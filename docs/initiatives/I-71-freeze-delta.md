@@ -1,6 +1,6 @@
 # I-71 — Freeze delta: cotas por vista de Dinámico en la ventana RackCad
 
-Frozen: NO
+Frozen: YES
 
 Unit: `I-71`. Workflow: V2. Archetype: EXTENSION. Rama `fix/dinamico-cotas-por-vista-ventana`, base `c8a5273d`.
 Contrato: [I-71-dinamico-cotas-por-vista-ventana.md](I-71-dinamico-cotas-por-vista-ventana.md). Decisiones: [decisions/I-71.md](../automation/decisions/I-71.md).
