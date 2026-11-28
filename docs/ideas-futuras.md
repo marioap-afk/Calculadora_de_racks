@@ -2231,6 +2231,8 @@ sexta y la séptima tanda está en sus secciones de arriba y no se repite.
 
 ### Separar las pruebas del clásico legacy (iniciativa corta)
 
+> ✅ **HECHO por I-70 (integrada el 2026-11-28).** Lo que queda abierto está en «I-70 — después del cierre (2026-11-28)», al final de este archivo.
+
 - **La decisión del Owner:** el editor clásico queda legacy ([ADR-0052](adr/0052-editor-clasico-legacy-ventana-rackcad-soportada.md)) y
   sus pruebas se separan: «Separarlas, no borrarlas». Va en otra iniciativa corta, después de I-64: «Después, en otra iniciativa». No
   retrasa el merge de I-64 a `main`.
@@ -2285,3 +2287,35 @@ del Owner tampoco lo recorrió («Séptima tanda: prueba guiada del Owner»), as
   - P-13, un catálogo que no valida.
 - **RACKCANTILEVER clásico:** su ventana también lee ya el catálogo de secciones por `StructuralSectionCatalogSource`, pero solo se probó el
   Cantilever de la ventana (X-1).
+
+## I-70 — después del cierre (2026-11-28)
+
+Lo que el cierre de I-70 (H83) deja fuera de su alcance. Los hechos están en `docs/automation/evidence/I-70-evidence.md`, §9.
+
+### Errores de binding ajenos en las pruebas de la ventana RackCad (no determinismo)
+
+- **Lo observado:** en la primera UI Full local del Candidato fallaron 6 pruebas de la ventana RackCad, todas por `Assert.Empty()` sobre los errores de
+  binding que capturan («'Error' property not found»):
+  - `SelectiveSafetyTabTests`, una;
+  - `RackCadPushBackEditorTests`, tres;
+  - `RackCadSafetyPanelTests`, dos.
+
+  No se reprodujeron: solas, repetidas o en la segunda Full sobre el mismo SHA, pasaron siempre. El Owner aceptó la segunda corrida (evidencia §9.4).
+- **La causa probable, sin demostrar:** varias clases de prueba, con su propio `BindingErrors : TraceListener`, cuelgan su oyente de
+  `PresentationTraceSources.DataBindingSource`, que es de todo el proceso. Así recogen cualquier error de binding que ocurra mientras corren: el de otra
+  colección en paralelo, o el de un cliente de accesibilidad. La falla coincidió con la concesión del control de pantalla a la sesión.
+- **Qué haría falta:** filtrar los mensajes por el árbol visual de la prueba, o serializar esas pruebas en una colección propia. Habría que medir antes si el
+  error es reproducible con un cliente de UI Automation activo. Es trabajo de pruebas de la ventana, no de I-70.
+
+### La medición de la suite habitual, ya hecha
+
+La primera corrida de I-70 no pudo medir la UI (Linux). La segunda la midió en Windows, con una muestra de cada suite en las mismas condiciones: UI Habitual
+unos 3,8 min más rápida que UI Full (evidencia §9.5). Core no se comparó en las mismas condiciones. El CI sigue corriendo Full, así que no ahorra.
+
+### Límites del inventario que conviene revisar al tocar esas pruebas
+
+- **`Workspace/`:** los revisores de la primera corrida clasificaron sus archivos grandes por las fuentes que leen, no cuerpo por cuerpo, y todos quedaron
+  en Habitual (evidencia §3). Una prueba de esos archivos que solo mire la pantalla clásica puede reclasificarse cuando se toque, con el criterio de
+  `AGENTS.md`.
+- **El nombre de la rama:** la de I-70, `claude/editor-clasico-legacy-tests-g9u4wj`, no sigue WORKFLOW §1 (los prefijos `claude/*` están retirados). La fijó
+  la sesión en la nube. Si esas sesiones van a abrir iniciativas, conviene que puedan elegir el nombre.

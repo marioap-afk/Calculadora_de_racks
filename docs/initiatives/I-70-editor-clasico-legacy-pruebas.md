@@ -3,7 +3,7 @@ schema: rackcad-initiative/v2
 id: I-70
 title: Separar las pruebas exclusivas del editor clasico como Legacy (H83)
 type: refactor
-status: candidate
+status: integrated
 workflow: V2
 conceptual_initiative: I-70
 delivery_unit: I-70
@@ -36,7 +36,8 @@ automation:
 
 # I-70 — Separar las pruebas exclusivas del editor clásico como Legacy (H83)
 
-Estado: **CANDIDATO** (sin integrar). Unidad: `I-70`; Owner la nombra H83. Rama: `claude/editor-clasico-legacy-tests-g9u4wj` (nombre fijado por
+Estado: **INTEGRADA** (2026-11-28). El Owner dispensó READY y la conformidad, y validó con un smoke sobre el DLL exacto, ejecutado por la sesión por
+orden suya ([evidencia](../automation/evidence/I-70-evidence.md) §9). Unidad: `I-70`; Owner la nombra H83. Rama: `claude/editor-clasico-legacy-tests-g9u4wj` (nombre fijado por
 la sesión en la nube). Autorización: mandato directo del Owner (WORKFLOW §2, caso d). Arquetipo EXTENSION: consume ADR-0052 sin reabrirlo.
 
 ## Objetivo
