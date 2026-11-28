@@ -218,3 +218,26 @@ Veredicto: **pendiente**. Ninguna prueba automatizada ni la validación históri
 | Invalidaciones de Freeze | 0 |
 | Findings escapados después del merge | UNKNOWN (no integrada) |
 | Duración activa del Owner | UNKNOWN |
+
+### 6.1 Ficha de ejecución para el Owner (texto exacto entregado en el chat)
+
+Antes de empezar: AutoCAD 2025 cerrado y vuelto a abrir; `NETLOAD` de
+`D:\w71\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll` (no cargar otro RackCad en esa sesión). Los datos de máquina (SHA, hashes,
+versiones) ya los midió la sesión (§6); el Owner solo anota lo que ve y firma.
+
+- **OV-1 — Nuevo.** `RACKCAD` → Nuevo → Dinámico. Pestaña Rack → desplegar «Poste y anotaciones» (debe abrir plegado). Comprobar: «Cotas» =
+  Ninguna y las tres casillas Frontal, Lateral, Planta marcadas. Elegir **Estándar**, desmarcar Lateral y Planta (solo Frontal). «Insertar en el
+  dibujo…» con Frontal · salida, Frontal · entrada, un Lateral y Planta. **Esperado:** solo las dos frontales tienen cotas.
+- **OV-2 — Actualizar y vista nueva.** En el mismo rack: marcar solo **Lateral** y Actualizar. **Esperado:** frontales y planta sin cotas, el
+  lateral con cotas. «Insertar vista…» con otro corte lateral y otra frontal. **Esperado:** el corte nuevo con cotas y la frontal nueva sin
+  ellas. Cambiar «Numerar frentes» y Actualizar otra vez. **Esperado:** la selección de casillas sigue igual y el dibujo también.
+- **OV-3 — Reapertura y precedencia.** Guardar, cerrar y reabrir el DWG; abrir el rack desde la ventana RackCad. **Esperado:** «Cotas» = Estándar,
+  solo Lateral marcada, y el estilo de las cotas se ve igual. Elegir **Ninguna** y Actualizar. **Esperado:** ninguna vista tiene cotas y las
+  casillas siguen como estaban (solo Lateral).
+- **OV-4 — Legacy e invariancia.** Abrir un Dinámico sin `DimensionViews` que tenga **frontal, lateral y planta dibujadas** (dibujado antes de
+  I-50, o creado en la ventana sin tocar sus casillas). **Esperado:** las tres casillas marcadas. Anotar `RACKBOMTOTAL`. Cambiar solo «Cotas»
+  (Ninguna → Estándar, o Estándar → Detallado) y Actualizar. **Esperado:** los tres tipos de vista con cotas al nivel elegido. Desmarcar
+  Planta y Actualizar. **Esperado:** solo la planta pierde sus cotas; `RACKBOMTOTAL` y la geometría iguales a antes. (El dato `null` conservado
+  no se ve en AutoCAD: lo cubren T-03 y S1.)
+
+Registro por punto: PASS / FAIL con lo observado; firma del Owner con fecha.
