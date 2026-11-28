@@ -132,6 +132,15 @@ namespace RackCad.UI.Tests
                 Assert.Equal(1, CotasStored(write.Design.DimensionViews));
                 Assert.Equal(1, CotasStored(write.System.DimensionViews));
                 Assert.Equal(DimensionDetail.Standard, write.System.Dimensions);
+
+                // AR-16: once inserted (MarkInserted), the reference is still what the new draft read (no policy): the three boxes again are null.
+                rig.Door.Written(new RackDesignWritten(write.RequestId, write.RackId, true, "AutoCAD insertó el rack nuevo «Dinámico 1» con 3 vistas.", "Dinámico 1"));
+                Assert.False(editor.IsNewRack);
+                Lay(view);
+                CotasSet(view, CotasLateral, true);
+                CotasSet(view, CotasPlanta, true);
+                Assert.Null(editor.Draft.Design!.DimensionViews);
+                Assert.True(editor.IsDirty, "lo insertado tenía 1");
             });
         }
 
@@ -277,6 +286,7 @@ namespace RackCad.UI.Tests
                 CotasChoose(view, "Detailed");
                 Assert.Equal(DimensionDetail.Standard, editor.Draft.Annotations.Dimensions);
                 Assert.Same(design, editor.Draft.Design);
+                Assert.Equal("Standard", CotasList(view).SelectedValue); // AR-15: the list shows the draft again
             });
         }
 
@@ -306,6 +316,9 @@ namespace RackCad.UI.Tests
                 rig.Door.AnswerLastWrite(true, "AutoCAD redibujó 2 vistas del rack con el borrador.");
                 Lay(view);
                 Assert.True(CotasBox(view, CotasLateral).IsEnabled);
+                Assert.True(CotasList(view).IsEnabled);
+                Assert.Equal("Standard", CotasList(view).SelectedValue); // AR-15: once AutoCAD answered, the list shows the draft
+                Assert.Equal(DimensionDetail.Standard, editor.Draft.Annotations.Dimensions);
             });
         }
 

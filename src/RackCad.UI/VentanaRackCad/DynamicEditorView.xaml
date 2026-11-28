@@ -230,11 +230,32 @@
                         </ItemsControl>
                         <Expander x:Name="PostExpander" Header="Poste y anotaciones" Margin="0,12,0,0" IsExpanded="False">
                             <StackPanel Margin="0,8,0,0">
-                                <ItemsControl ItemsSource="{Binding PostFields}" ItemTemplate="{StaticResource FieldTemplate}"
-                                              ItemsPanel="{StaticResource WrapItems}" />
+                                <!-- I-71: «Cotas» next to the fields of the rack, as the Selectivo (ADR-0035: the detail is global; «Ninguna» draws none). -->
+                                <WrapPanel>
+                                    <ItemsControl ItemsSource="{Binding PostFields}" ItemTemplate="{StaticResource FieldTemplate}"
+                                                  ItemsPanel="{StaticResource WrapItems}" />
+                                    <StackPanel x:Name="DimensionsChoicePanel" Width="190" Margin="0,0,12,10" DataContext="{Binding DimensionsChoice}">
+                                        <TextBlock Text="{Binding Label}" TextWrapping="Wrap" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
+                                        <ComboBox x:Name="DimensionsChoiceBox" Margin="0,2,0,0" ItemsSource="{Binding Options}" DisplayMemberPath="Label"
+                                                  SelectedValuePath="Value" SelectedValue="{Binding SelectedValue, Mode=TwoWay}" IsEnabled="{Binding IsEnabled}"
+                                                  AutomationProperties.Name="{Binding Label}" />
+                                        <TextBlock Text="{Binding Error}" Style="{StaticResource OptionalText}"
+                                                   Foreground="{DynamicResource ShellStatusErrorBrush}" />
+                                    </StackPanel>
+                                </WrapPanel>
                                 <CheckBox Content="Numerar frentes" Margin="0,2" IsChecked="{Binding NumberFronts, Mode=TwoWay}" IsEnabled="{Binding CanEdit}" />
                                 <CheckBox Content="Numerar niveles" Margin="0,2" IsChecked="{Binding NumberLevels, Mode=TwoWay}" IsEnabled="{Binding CanEdit}" />
                                 <CheckBox Content="Colocar nombre de rack" Margin="0,2" IsChecked="{Binding DrawRackName, Mode=TwoWay}" IsEnabled="{Binding CanEdit}" />
+                                <!-- I-71: the dimensions by kind of view (ADR-0035): Frontal is the exit and the entrance, Lateral the lateral and its cuts. -->
+                                <TextBlock Text="Mostrar cotas en:" Margin="0,8,0,2" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
+                                <WrapPanel>
+                                    <CheckBox x:Name="DimensionsFrontalCheck" Content="Frontal" Margin="0,2,12,2" IsChecked="{Binding DimensionsFrontal, Mode=TwoWay}"
+                                              IsEnabled="{Binding CanEdit}" AutomationProperties.Name="Mostrar cotas en la frontal" />
+                                    <CheckBox x:Name="DimensionsLateralCheck" Content="Lateral" Margin="0,2,12,2" IsChecked="{Binding DimensionsLateral, Mode=TwoWay}"
+                                              IsEnabled="{Binding CanEdit}" AutomationProperties.Name="Mostrar cotas en la lateral" />
+                                    <CheckBox x:Name="DimensionsPlantaCheck" Content="Planta" Margin="0,2,12,2" IsChecked="{Binding DimensionsPlanta, Mode=TwoWay}"
+                                              IsEnabled="{Binding CanEdit}" AutomationProperties.Name="Mostrar cotas en la planta" />
+                                </WrapPanel>
                             </StackPanel>
                         </Expander>
                     </StackPanel>

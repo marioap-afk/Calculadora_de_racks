@@ -285,7 +285,9 @@ uno o varios destinos. Recorre lo que el alcance exija:
 
 Desde I-50, **Selectivo, Dinámico y Push Back** deciden en su editor —«Mostrar cotas en»: Frontal, Lateral,
 Planta— en qué **tipos** de vista se dibujan las cotas
-([ADR-0035](../adr/0035-visibilidad-de-cotas-por-tipo-de-vista.md)). Recorre lo que el alcance exija:
+([ADR-0035](../adr/0035-visibilidad-de-cotas-por-tipo-de-vista.md)). En la ventana RackCad, el Dinámico los ofrece en
+**Rack › «Poste y anotaciones»** (plegado al abrir): la lista «Cotas» y las casillas Frontal, Lateral y Planta (I-71). Un Dinámico nuevo
+abre con «Ninguna» y las tres casillas marcadas, así que para ver cotas hay que elegir un nivel. Recorre lo que el alcance exija:
 
 - **Selección por tipo**: con un nivel de «Cotas» distinto de «Ninguna» y las tres casillas marcadas, el rack
   dibuja como siempre. Desmarca una: todas las vistas de ese tipo pierden sus cotas y colocan sus etiquetas como

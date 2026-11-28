@@ -113,13 +113,15 @@ Ese RED es de compilación, así que se mide además sobre un **esqueleto** y co
 
 | Variante de `DynamicDraftEditor.cs` | Resultado | Lo que demuestra |
 |---|---|---|
-| implementación | 27 pasan | GREEN |
+| implementación (exploratoria: producto sin commitear, antes del Freeze; AR-17) | 27 pasan | referencia de las variantes; el GREEN que cuenta es el de §5 |
 | esqueleto: `SetDimensionViews` sin efecto, `ShowsDimensions` = `false` | 26 fallan; pasa solo `TheBoxesChangeNeither…(True, True, True)` | T-02, T-04 (edición), T-05, T-08 y la precondición de T-03/T-09; con las tres casillas el diseño es el legacy por definición |
-| S1: `null` → 7 al cargar | 1 falla: `ALegacyNullStaysNull…` (`Assert.Null`) | guarda de T-03 |
+| S1: `null` → 7 al cargar en `Annotations` (no en la referencia) | 1 falla: `ALegacyNullStaysNull…` (`Assert.Null`) | guarda de T-03 |
 | S2: «Ninguna» borra la política al recomponer | 1 falla: `NoneWinsWithoutChanging…` | guarda de T-05 |
 | S3: la casilla mueve la geometría (`PalletDepth`) | 8 fallan: `TheBoxesChangeNeither…` (`Strings differ`) | guarda de T-09 |
 | S4: la casilla borra el estilo | 9 fallan: los 8 de T-09 y `NoneWins…` | guarda de estilo (T-05, T-09) |
 | S5: normalizar un valor presente al cargar (`& 7`) | 4 fallan: `APresentValue…` con 13, -1, -8 e `int.MinValue` | guarda de la ida y vuelta de T-04 |
 
-**Oráculo del rollback** (E-09): quitar `_editor.Annotations.DimensionViews = s.Views;` de `RestoreScalars` hace fallar
-`DiscardTheWriteInProgressAndARefusedRecompositionLeaveTheDetailAndThePolicyAsTheyWere` (`Assert.Null() Failure`); restaurada, pasa.
+**Oráculo del rollback** (E-09), exploratorio (producto sin commitear, antes del Freeze; AR-17): quitar
+`_editor.Annotations.DimensionViews = s.Views;` de `RestoreScalars` hace fallar
+`DiscardTheWriteInProgressAndARefusedRecompositionLeaveTheDetailAndThePolicyAsTheyWere` (`Assert.Null() Failure`); restaurada, pasa. Se
+repite sobre el commit del gate en §5.
