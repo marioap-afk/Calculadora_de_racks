@@ -23,6 +23,7 @@ namespace RackCad.UI.Tests
     /// selection matrix and status render inside their slots, and the shell actually lays the window out (sidebar scroll,
     /// preview draw, resize). Assertions are structural/semantic — never screenshots or pixel comparisons.
     /// </summary>
+    [Trait("Category", "Legacy")]
     public sealed class DynamicShellMigrationTests
     {
         // Every x:Name defined in RackDynamicSystemWindow.xaml. The migration reparented these into the shell's slots;

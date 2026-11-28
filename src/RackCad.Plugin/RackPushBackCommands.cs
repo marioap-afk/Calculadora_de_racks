@@ -47,6 +47,7 @@ namespace RackCad.Plugin
             try
             {
                 var window = new RackPushBackSystemWindow(canInsertInAutoCad: true);
+                RackLegacyEditorAdvisory.Write(); // ADR-0052: classic editor, Legacy
                 AcApplication.ShowModalWindow(window);
 
                 if (!(window.InsertionRequest is PushBackInsertionRequest request))
@@ -169,6 +170,7 @@ namespace RackCad.Plugin
 
             var window = new RackPushBackSystemWindow(canInsertInAutoCad: true);
             window.LoadExisting(project.PushBackDesign, embed.Id, embed.Name, project);
+            RackLegacyEditorAdvisory.Write(); // ADR-0052: classic editor, Legacy
             AcApplication.ShowModalWindow(window);
 
             if (!window.InsertRequested)

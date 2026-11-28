@@ -144,6 +144,7 @@ namespace RackCad.UI.Tests
         // ==================================================================== la superficie
 
         /// <summary>Las cuatro opciones se llaman por lo que son. «Izquierda» y «Derecha» ya no aparecen.</summary>
+        [Trait("Category", "Legacy")]
         [Fact]
         public void BootSelector_OffersThePhysicalLocations()
         {

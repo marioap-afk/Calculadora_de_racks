@@ -237,6 +237,7 @@ namespace RackCad.UI.Tests
             });
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void SelectiveSegmentsTieneTRESTerminacionesYLaTerceraCierraConEXITO()
         {

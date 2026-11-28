@@ -36,6 +36,7 @@ namespace RackCad.UI.Tests
     /// producto: los valores se capturan dentro y se aseveran fuera.</para>
     /// </summary>
     [Collection(EditorDiscardPromptCollection.Name)]
+    [Trait("Category", "Legacy")]
     public sealed class PushBackClassicCharacterizationCloseTests
     {
         private const string EscapeKey = "\x1B";

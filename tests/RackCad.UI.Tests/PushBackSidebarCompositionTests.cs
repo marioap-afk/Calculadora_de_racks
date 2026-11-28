@@ -20,6 +20,7 @@ namespace RackCad.UI.Tests
     /// vertical sections of one/two-column grids (the dense WrapPanels are gone) with full-width controls. Structural STA
     /// assertions over the REAL window — no pixels, no screenshots.
     /// </summary>
+    [Trait("Category", "Legacy")]
     public sealed class PushBackSidebarCompositionTests
     {
         /// <summary>Every control of the selected-cell editor, including its scope buttons.</summary>

@@ -19,6 +19,7 @@ namespace RackCad.UI.Tests
     /// fronteras que sí se pueden ejecutar están cubiertas además por <see cref="SelectivePendingEditorsTests"/>.
     /// </para>
     /// </summary>
+    [Trait("Category", "Legacy")]
     public class SelectiveTransactionBoundaryGuardTests
     {
         /// <summary>Las fronteras de la tabla C4 marcadas con ✔, por la firma con la que empieza su handler.</summary>

@@ -59,6 +59,7 @@ namespace RackCad.Tests
 
         // ---- 1. Los parametros de componente NO vuelven a la ventana principal ---------------------------
 
+        [Trait("Category", "Legacy")]
         [Theory]
         [InlineData("ColumnSectionBox")]
         [InlineData("BaseSectionBox")]
@@ -82,6 +83,7 @@ namespace RackCad.Tests
             Assert.DoesNotContain(control, MainWindowXaml, StringComparison.Ordinal);
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void LaVentanaPrincipalSigueTeniendoSusCuatroTARJETAS()
         {
@@ -102,6 +104,7 @@ namespace RackCad.Tests
             }
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void ElFormularioDelBrazoNoVuelveDebajoDeLaMatriz()
         {
@@ -115,6 +118,7 @@ namespace RackCad.Tests
 
         // ---- 2. Un ComboBox de catalogo NO sustituye al selector buscable ---------------------------------
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void LosConfiguradoresEligenSeccionConElSelectorBUSCABLE()
         {
@@ -310,6 +314,7 @@ namespace RackCad.Tests
 
         // ---- 8. Una operacion de matriz, una regeneracion -------------------------------------------------------
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void NoHayUnRecomputeDENTRODeUnBucleDeCeldas()
         {
@@ -334,6 +339,7 @@ namespace RackCad.Tests
             }
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void LaMatrizAplicaPorALCANCEYNoCeldaACelda()
         {
@@ -345,6 +351,7 @@ namespace RackCad.Tests
 
         // ---- 9. Cancelar no muta -------------------------------------------------------------------------------
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void LaVentanaPrincipalSoloAplicaLoQueElConfiguradorACEPTO()
         {
@@ -362,6 +369,7 @@ namespace RackCad.Tests
                 Regex.Matches(window, @"if \(window\.Result == null\)\s*\{\s*return;").Count);
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void LosConfiguradoresEditanUnaCOPIA()
         {
@@ -375,6 +383,7 @@ namespace RackCad.Tests
 
         // ---- 10. Los diagnosticos del componente se ven EN el componente ----------------------------------------
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void CadaConfiguradorMuestraSusPropiosDiagnosticos()
         {

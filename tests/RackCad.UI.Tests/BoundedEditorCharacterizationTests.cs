@@ -33,6 +33,7 @@ namespace RackCad.UI.Tests
     /// de sus botones y por sus <c>x:Name</c>, nunca por la forma del arbol, porque la forma del arbol es
     /// exactamente lo que la migracion cambia.</para>
     /// </summary>
+    [Trait("Category", "Legacy")]
     public sealed class BoundedEditorCharacterizationTests
     {
         private const string ColumnW = "AISC-W-W10X33";

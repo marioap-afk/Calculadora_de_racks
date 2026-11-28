@@ -180,6 +180,7 @@ namespace RackCad.UI.Tests
 
         // ==================== las superficies ====================
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void DefenseSection_HasTypeSelectorForSideA()
         {
@@ -196,6 +197,7 @@ namespace RackCad.UI.Tests
             });
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void DefenseSection_HasTypeSelectorForSideB()
         {
@@ -213,6 +215,7 @@ namespace RackCad.UI.Tests
         }
 
         /// <summary>«Ninguno» es una opcion del selector, y no la que se elige sola.</summary>
+        [Trait("Category", "Legacy")]
         [Fact]
         public void DefenseSection_HasExplicitNoneOption()
         {
@@ -234,6 +237,7 @@ namespace RackCad.UI.Tests
         }
 
         /// <summary>Un rack de un solo sentido tambien lleva su selector, en su unica seccion.</summary>
+        [Trait("Category", "Legacy")]
         [Fact]
         public void SingleSideDefenseSection_HasTypeSelector()
         {
@@ -252,6 +256,7 @@ namespace RackCad.UI.Tests
         }
 
         /// <summary>La fila general deja de ofrecer la familia DEFENSA: la decision se toma en un solo sitio.</summary>
+        [Trait("Category", "Legacy")]
         [Fact]
         public void GlobalPushBackDefenseTypeEditor_IsRemoved()
         {

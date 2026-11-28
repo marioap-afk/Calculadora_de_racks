@@ -16,6 +16,7 @@ namespace RackCad.UI.Tests
     /// declaracion de sitio sin cambiar lo que la ventana resuelve. La plantilla del shell se aplica SIN mostrar la
     /// ventana, asi que estas pruebas no necesitan la coleccion del aviso de descarte.</para>
     /// </summary>
+    [Trait("Category", "Legacy")]
     public sealed class PushBackClassicCharacterizationResourceTests
     {
         private static string[] SettersOf(Style style)

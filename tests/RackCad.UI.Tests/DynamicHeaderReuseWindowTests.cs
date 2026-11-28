@@ -437,6 +437,7 @@ namespace RackCad.UI.Tests
             Assert.Equal("Configuración 'Calculada' aplicada al módulo.", r.Status);
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void D26_GUARD_LaVentanaNoFijaLasBanderasDeLaReutilizacion_NiConservaLaRutaDelPreset()
         {

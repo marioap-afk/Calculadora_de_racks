@@ -24,6 +24,7 @@ namespace RackCad.UI.Tests
     /// changes the produced scene in any way — order, coordinates, colours, thickness or dash — breaks these tests, which
     /// is exactly the safety net the migration needs. Nothing here depends on pixels or on screenshots.
     /// </summary>
+    [Trait("Category", "Legacy")]
     public sealed class DynamicPreviewRendererCharacterizationTests
     {
         private static RackDynamicSystemWindow Shown()

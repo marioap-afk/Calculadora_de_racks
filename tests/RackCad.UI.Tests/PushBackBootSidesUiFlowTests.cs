@@ -135,6 +135,7 @@ namespace RackCad.UI.Tests
         // ==================================================================== §30 la superficie por lado
 
         /// <summary>Un rack compuesto ofrece la seccion del lado A…</summary>
+        [Trait("Category", "Legacy")]
         [Fact]
         public void PushBackComposite_ShowsBootSectionA()
         {
@@ -155,6 +156,7 @@ namespace RackCad.UI.Tests
         }
 
         /// <summary>…y la del lado B, con sus propios controles.</summary>
+        [Trait("Category", "Legacy")]
         [Fact]
         public void PushBackComposite_ShowsBootSectionB()
         {
@@ -177,6 +179,7 @@ namespace RackCad.UI.Tests
         }
 
         /// <summary>Y NO existe una tercera fila global de botas: seria una autoridad por encima de los dos lados.</summary>
+        [Trait("Category", "Legacy")]
         [Fact]
         public void PushBackComposite_DoesNotShowGenericBootRow()
         {
@@ -192,6 +195,7 @@ namespace RackCad.UI.Tests
             });
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void PushBackSimple_ShowsSingleBootSection()
         {
@@ -210,6 +214,7 @@ namespace RackCad.UI.Tests
             });
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void PushBackSimple_DoesNotShowGenericBootRow()
         {
@@ -226,6 +231,7 @@ namespace RackCad.UI.Tests
         }
 
         /// <summary>Cada seccion es autosuficiente: tipo, ubicacion y postes.</summary>
+        [Trait("Category", "Legacy")]
         [Fact]
         public void BootSectionA_HasTypePlacementAndPerPost()
         {
@@ -249,6 +255,7 @@ namespace RackCad.UI.Tests
             });
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void BootSectionB_HasTypePlacementAndPerPost()
         {
@@ -457,6 +464,7 @@ namespace RackCad.UI.Tests
         // ==================================================================== la superficie
 
         /// <summary>Un rack de un solo sentido tiene UNA seccion, y sin etiqueta de lado.</summary>
+        [Trait("Category", "Legacy")]
         [Fact]
         public void SimpleRack_HasOneUnlabelledBootSection()
         {
@@ -478,6 +486,7 @@ namespace RackCad.UI.Tests
         }
 
         /// <summary>Y uno compuesto tiene dos, con su etiqueta y las cuatro ubicaciones cada una.</summary>
+        [Trait("Category", "Legacy")]
         [Fact]
         public void CompositeRack_HasOneBootSectionPerSide()
         {

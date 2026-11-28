@@ -20,6 +20,7 @@ namespace RackCad.UI.Tests
     /// de produccion.
     /// </para>
     /// </summary>
+    [Trait("Category", "Legacy")]
     public sealed class DynamicHeaderBatchSeamGuardTests
     {
         [Fact]

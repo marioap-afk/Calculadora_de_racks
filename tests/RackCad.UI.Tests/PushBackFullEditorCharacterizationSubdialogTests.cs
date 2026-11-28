@@ -34,6 +34,7 @@ namespace RackCad.UI.Tests
         private static string DeltaText(string before, string after)
             => Describe(Delta(before, after));
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void CT_PB0_12_TheHeaderConfiguratorSeamStagesWhatItReturnsAndNullStagesNothing()
         {

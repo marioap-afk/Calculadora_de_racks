@@ -227,6 +227,7 @@ namespace RackCad.UI.Tests
             Assert.Equal("RackCad.UI.Shell", typeof(RackBoundedEditorShell).Namespace);
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void TheFourComponentWindowsComposeOverTheNeutralShell()
         {

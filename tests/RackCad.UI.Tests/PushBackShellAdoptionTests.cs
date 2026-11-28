@@ -18,6 +18,7 @@ namespace RackCad.UI.Tests
     /// status band (summary + messages) in the shell's StatusHost — never a second status inside the sidebar — while
     /// keeping every x:Name, handler, matrix, preview and action. Structural/semantic STA assertions only; no pixels.
     /// </summary>
+    [Trait("Category", "Legacy")]
     public sealed class PushBackShellAdoptionTests
     {
         private static T Named<T>(DependencyObject root, string name) where T : FrameworkElement

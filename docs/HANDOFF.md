@@ -12,6 +12,21 @@ RackCad es un plugin de AutoCAD 2025 (.NET 8, C#/WPF) para diseñar y dibujar ra
 con BOM. El trunk único es `main`; Domain y Application son puros, UI usa WPF sin AutoCAD y Plugin
 es el único adaptador de la API de AutoCAD.
 
+**I-70 — Separar las pruebas del editor clásico como Legacy (H83) — INTEGRADA** el **2026-11-28** (`claude/editor-clasico-legacy-tests-g9u4wj`,
+Workflow V2, EXTENSION, por mandato directo del Owner). Cumple el punto 3 de
+[ADR-0052](adr/0052-editor-clasico-legacy-ventana-rackcad-soportada.md):
+- **Las pruebas:** las que solo verifican la pantalla del editor clásico llevan `[Trait("Category", "Legacy")]` y salen de la suite habitual. Ninguna se
+  borra ni se omite.
+- **Tres comandos:** Habitual, Legacy y Full, definidos una sola vez en `AGENTS.md` («Comandos canonicos»). Full, el del Candidato, el del cierre y el del CI,
+  sigue sin filtro.
+- **El aviso:** las órdenes que abren una superficie clásica (RACKMENU, RACKNUEVO, RACKBIBLIOTECA, RACKBIBLIOTECAABRIR, RACKSELECTIVO, RACKPUSHBACK,
+  RACKCANTILEVER y RACKEDITAR) escriben una línea en la línea de comandos: el editor es Legacy y la edición soportada está en la ventana RACKCAD. El aviso no es
+  modal y no redirige.
+- **Sin cambios:** RACKEDITAR sigue abriendo el clásico (eso es H89).
+
+[Contrato](initiatives/I-70-editor-clasico-legacy-pruebas.md), [evidencia](automation/evidence/I-70-evidence.md) (inventario por clase, corridas y
+medición) y tag `integration/I-70`.
+
 **I-64 — Persistent RackCad Workspace (ID30; absorbe ID3) — INTEGRADA** el **2026-11-27** (`architecture/workspace-persistente-rackcad`,
 desde la rama lateral `architecture/workspace-persistente-rackcad-selectivo`; Workflow V2, NEW ARCHITECTURE). RACKCAD, RK y RACKPANEL abren
 la **ventana RackCad**, una paleta que no bloquea AutoCAD: a la izquierda, las secciones y la lista de los racks del dibujo, con buscador y
@@ -1551,6 +1566,13 @@ parámetro sin default**: los tres heredados siguen siendo entradas obligatorias
 
 ## 2. Última validación real
 
+**I-70 (2026-11-28) — smoke de 4 pasos sobre el DLL exacto del Candidato, ejecutado por la sesión por orden del Owner («Realiza tú el smoke»): PASS.**
+- RACKCAD abre la ventana sin aviso.
+- RACKMENU y RACKEDITAR escriben el aviso Legacy una sola vez, sin modal, y abren sus superficies clásicas, sin redirección.
+
+El PASS que el Owner declaró antes en el chat no tenía identidad de DLL. DLL, AutoCAD, biblioteca y lo no cubierto, en la
+[evidencia](automation/evidence/I-70-evidence.md) §9.7.
+
 **I-64 (2026-11-27) — OWNER VALIDATION APROBADA por prueba guiada, con excepción del Owner a la regla del SHA exacto.** Prueba general
 sobre `0a34fe71` («Ya terminé la prueba, todo está muy bien»; el G-1 que encontró se arregló en `8362d3de`, que esa prueba cubre por
 excepción) y prueba de Cabecera y Perfil estructural sobre `d1e11518` con el DLL de `c0dd7a6b` («Todo ok»). Por excepción del Owner, las
@@ -2127,6 +2149,15 @@ veredicto.
   catálogos sigue decorativa. `RACKDUPLICAR` no avisa por diseño (clona geometría ya dibujada a la misma escala).
 
 ## 4. Siguiente acción
+
+### Sin trabajo activo de I-70 (integrada el 2026-11-28)
+
+El seguimiento «Separar las pruebas del clásico legacy» de I-64 queda hecho. Para el día a día, la suite Habitual
+(`--filter "Category!=Legacy"`). Para el Candidato, el cierre y el CI, Full sin filtro. Una prueba nueva solo es Legacy si su único valor es la pantalla del
+clásico (AGENTS.md, «Habitual, Legacy y Full»). Seguimientos, en [ideas-futuras](ideas-futuras.md) («I-70 — después del cierre (2026-11-28)»):
+- **Seis pruebas de la ventana RackCad fallaron una vez** por errores de binding ajenos en una UI Full local, y no se reprodujeron: hay que hacer robusta su
+  captura.
+- **RACKEDITAR hacia la ventana RackCad** sigue siendo H89.
 
 ### Sin trabajo activo de I-64 (integrada el 2026-11-27)
 
@@ -4032,6 +4063,12 @@ visualmente** y no debe presentarse como tal.
 la Fase 5, depende de todas).
 
 ## 5. Última verificación vigente
+
+**Cierre de I-70 — 2026-11-28:** Candidato con CI de push exacta, las dos suites Full en local sobre ese SHA exacto (UI Full en su 2.ª corrida, con la 1.ª
+registrada como no determinismo y aceptada por el Owner), builds Debug, cobertura del Candidato y smoke sobre el DLL exacto. READY y la conformidad de
+Architect + Coordinator las dispensó el Owner. El commit de cierre, solo documental, lleva su propio CI. El merge `--no-ff`, la CI posterior al merge con
+cobertura, la cobertura diferida del Candidato y la limpieza se registran en `integration/I-70`. SHAs y conteos, en la
+[evidencia](automation/evidence/I-70-evidence.md) §9.
 
 **Cierre de I-64 — 2026-11-27:** Candidato `c0dd7a6b` con CI de push exacta, las dos suites en local sobre ese SHA, revisiones
 independientes por parte, smokes de la sesión en AutoCAD y la validación del Owner por prueba guiada, con su excepción a la regla del SHA

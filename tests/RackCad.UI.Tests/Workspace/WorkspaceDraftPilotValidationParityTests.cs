@@ -15,6 +15,7 @@ namespace RackCad.UI.Tests
     /// AnnotationScaleBox. The adapter of the pilot (Application) and NumericFieldValidation (UI) must give the same verdict, and
     /// the same message, for every text in every culture.
     /// </summary>
+    [Trait("Category", "Legacy")]
     public class WorkspaceDraftPilotValidationParityTests
     {
         [Fact]

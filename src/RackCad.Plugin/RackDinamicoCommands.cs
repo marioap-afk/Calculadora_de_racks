@@ -172,6 +172,7 @@ namespace RackCad.Plugin
             var window = new RackDynamicSystemWindow(canInsertInAutoCad: true);
             window.SetDimensionStyles(RackCommandSupport.ReadDimensionStyleNames(document));
             window.LoadExisting(project.DynamicDesign, embed.Id, embed.Name, project);
+            RackLegacyEditorAdvisory.Write(); // ADR-0052: classic editor, Legacy
             AcApplication.ShowModalWindow(window);
 
             if (!window.InsertRequested)

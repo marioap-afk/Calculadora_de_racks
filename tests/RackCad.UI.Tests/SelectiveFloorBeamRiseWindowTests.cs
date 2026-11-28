@@ -92,6 +92,7 @@ namespace RackCad.UI.Tests
 
         // ---- The run-wide elevation is gone ----
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void ThereIsNoGlobalElevationControlAnyMore()
         {
@@ -105,6 +106,7 @@ namespace RackCad.UI.Tests
             Assert.NotNull(panelBox);  // the elevation is a property of the frente, edited in the left panel
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void TheMatrixHeaderNoLongerCarriesPisoElevationOrHeight()
         {
@@ -235,6 +237,7 @@ namespace RackCad.UI.Tests
             Assert.Equal(17.0, onRise);
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void TheFrentePanelShowsTheFrenteOfTheSelectedCell()
         {
@@ -260,6 +263,7 @@ namespace RackCad.UI.Tests
 
         // ---- One recompute per bulk operation ----
 
+        [Trait("Category", "Legacy")]
         [Theory]
         [InlineData(1)]
         [InlineData(4)]
@@ -530,6 +534,7 @@ namespace RackCad.UI.Tests
             Assert.Equal(new[] { 0, 1, 2 }, all);
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void ThereIsExactlyOneTargetFondoSelector_AndItLivesInTheLeftPanel()
         {

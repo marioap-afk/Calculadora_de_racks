@@ -15,6 +15,7 @@ namespace RackCad.UI.Tests
     /// <para>Antes de I-39B la defensa era en tiempo de clic: el usuario pulsaba y recibía un error en la línea de
     /// estado. Estas pruebas fijan que ahora el botón se apaga y dice por qué.</para>
     /// </summary>
+    [Trait("Category", "Legacy")]
     public sealed class RichEditorBlockedActionTests
     {
         private static T Named<T>(Window window, string name) where T : FrameworkElement =>

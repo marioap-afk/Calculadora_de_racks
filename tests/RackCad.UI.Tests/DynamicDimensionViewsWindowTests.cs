@@ -23,6 +23,7 @@ namespace RackCad.UI.Tests
     /// bits desconocidos.
     /// </para>
     /// </summary>
+    [Trait("Category", "Legacy")]
     public sealed class DynamicDimensionViewsWindowTests
     {
         private const string PostId = "POSTE_OMEGA_3X3";

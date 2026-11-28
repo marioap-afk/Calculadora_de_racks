@@ -181,6 +181,7 @@ namespace RackCad.UI.Tests
 
         // ---- 4. Cableado real de las dos ventanas que declaran ámbito ----
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void PushBackDeclaresNoPendingWorkWhenNothingIsStaged()
         {
@@ -192,6 +193,7 @@ namespace RackCad.UI.Tests
             });
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void PushBackPendingWorkQuestionNamesWhatIsLost()
         {

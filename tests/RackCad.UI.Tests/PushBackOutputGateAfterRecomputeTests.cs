@@ -31,6 +31,7 @@ namespace RackCad.UI.Tests
     /// acepto y no detiene ninguna salida.
     /// </para>
     /// </summary>
+    [Trait("Category", "Legacy")]
     public class PushBackOutputGateAfterRecomputeTests
     {
         private const string BlockedFragment = "la estructura efectiva solo ofrece";

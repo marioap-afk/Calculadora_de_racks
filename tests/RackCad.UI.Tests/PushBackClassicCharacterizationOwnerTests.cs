@@ -46,6 +46,7 @@ namespace RackCad.UI.Tests
 
         // ================================================================================================== CT-12
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void TheWindowHasNoOwnerAndCentersOnItsOwnerWithTheStyleSizes()
         {
@@ -75,6 +76,7 @@ namespace RackCad.UI.Tests
 
         // ================================================================================================== CT-13
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void TheSafetyDialogIsOwnedByTheWindowAndCentersOnItsOwner()
         {
@@ -109,6 +111,7 @@ namespace RackCad.UI.Tests
             });
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void ThePerPostBootDialogIsOwnedByTheWindowNotByTheOpenSafetyDialog()
         {

@@ -5,6 +5,7 @@ using Xunit;
 namespace RackCad.UI.Tests
 {
     /// <summary>I-55 G3: first-view actions and their current AutoCAD gates, without opening modal paths.</summary>
+    [Trait("Category", "Legacy")]
     public sealed class FirstViewGateCharacterizationTests
     {
         private static string Read(params string[] relative)

@@ -19,6 +19,7 @@ namespace RackCad.UI.Tests
     /// con <see cref="PushBackFullEditorCharacterizationSupport.Ventana"/> y su carga va dentro del <c>try</c>; ninguna se muestra.</para>
     /// </summary>
     [Collection(EditorDiscardPromptCollection.Name)]
+    [Trait("Category", "Legacy")]
     public sealed class PushBackDeclaredCorrectionSideBNoticeTests
     {
         private const string Grid = "PushBackMatrixGrid";

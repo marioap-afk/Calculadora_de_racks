@@ -96,6 +96,7 @@ namespace RackCad.UI.Tests
             return window;
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void PushBack_EveryFrontOffersTheBlankBoxAndStartsActive()
         {
@@ -115,6 +116,7 @@ namespace RackCad.UI.Tests
             });
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void PushBack_BlankingAFrontEmptiesOnlyItsColumnAndKeepsItsConfigurationDormant()
         {
@@ -185,6 +187,7 @@ namespace RackCad.UI.Tests
             return window;
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void Dynamic_EveryFrontOffersTheBlankBoxAndStartsActive()
         {
@@ -205,6 +208,7 @@ namespace RackCad.UI.Tests
             });
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void Dynamic_BlankingAFrontKeepsItsCellsDormantAndReactivationRestoresIt()
         {
@@ -256,6 +260,7 @@ namespace RackCad.UI.Tests
             "SelectedPositionsBox", "SelectedPalletsDeepBox", "SelectedDepthStartBox"
         };
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void Dynamic_SelectingABlankFrontKeepsAValidSelectionAndDisablesLevelAndCellEditing()
         {
@@ -316,6 +321,7 @@ namespace RackCad.UI.Tests
             "PositionsBox", "FondosBox", "DepthStartBox"
         };
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void PushBack_SelectingABlankFrontKeepsAValidSelectionAndDisablesLevelAndCellEditing()
         {
@@ -350,6 +356,7 @@ namespace RackCad.UI.Tests
             });
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void Dynamic_RefusesToBlankTheLastActiveFront()
         {

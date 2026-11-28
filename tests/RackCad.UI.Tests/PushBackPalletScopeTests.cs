@@ -43,6 +43,7 @@ namespace RackCad.UI.Tests
             return design;
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void GeneralPallet_FreezesFrenteAltoPeso_AndKeepsFondoAndUnidadEditable()
         {

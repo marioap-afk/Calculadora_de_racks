@@ -176,6 +176,7 @@ namespace RackCad.UI.Tests
             Assert.Equal(alone, Rails(0));
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void TheClassicEditorKeepsTheBedAndTheSlopeOfAFront()
         {

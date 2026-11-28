@@ -17,6 +17,7 @@ namespace RackCad.UI.Tests
     /// <c>try</c>; ninguna se muestra y no se usa el teclado ni el foco real.</para>
     /// </summary>
     [Collection(EditorDiscardPromptCollection.Name)]
+    [Trait("Category", "Legacy")]
     public sealed class PushBackDeclaredCorrectionStandardRestoreTests
     {
         private static string Six(string persisted)

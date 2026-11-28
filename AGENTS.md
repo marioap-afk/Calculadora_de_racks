@@ -34,6 +34,31 @@ dotnet test tests/RackCad.UI.Tests/RackCad.UI.Tests.csproj            # suite UI
 dotnet build src/RackCad.Plugin/RackCad.Plugin.csproj -c Debug        # el DLL que se prueba con NETLOAD
 ```
 
+**Habitual, Legacy y Full (I-70, ADR-0052).** Las pruebas que SOLO verifican la pantalla del editor clasico llevan
+`[Trait("Category", "Legacy")]`; las demas no llevan categoria y forman la suite habitual. Esta es la UNICA definicion de los comandos:
+
+```powershell
+# HABITUAL — bucle local diario (excluye Legacy). NO sustituye a Full.
+dotnet test tests/RackCad.Tests/RackCad.Tests.csproj    --filter "Category!=Legacy"
+dotnet test tests/RackCad.UI.Tests/RackCad.UI.Tests.csproj --filter "Category!=Legacy"   # solo Windows
+# LEGACY — solo las pruebas del editor clasico
+dotnet test tests/RackCad.Tests/RackCad.Tests.csproj    --filter "Category=Legacy"
+dotnet test tests/RackCad.UI.Tests/RackCad.UI.Tests.csproj --filter "Category=Legacy"    # solo Windows
+# FULL — sin filtro: Habitual + Legacy. Es lo que significa «Full» en los gates de abajo y lo que corre el CI.
+dotnet test tests/RackCad.Tests/RackCad.Tests.csproj
+dotnet test tests/RackCad.UI.Tests/RackCad.UI.Tests.csproj                                # solo Windows
+```
+
+Un PASS de Habitual **nunca** sustituye a Full: «Core Full», «UI Full», el Candidato y el cierre se ejecutan SIN filtro, Legacy
+incluido. Una invocacion Legacy que selecciona cero pruebas es un FALLO (regla de seleccion mas abajo). **Criterio para clasificar
+una prueba nueva o existente:** es Legacy solo si su valor de regresion es EXCLUSIVAMENTE el layout, los controles, el wiring o la
+interaccion de una ventana del editor clasico (`RackSelectiveWindow`, `RackDynamicSystemWindow`, `RackPushBackSystemWindow`,
+`RackCantileverWindow`, `RackFlowBedWindow`, `RackLargueroWindow`, `RackFrameConfiguratorWindow` y sus dialogos propios). Si protege
+Domain, Application, calculo, geometria, BOM, catalogos, persistencia, servicios, modulos de editor compartidos, la ventana RackCad o
+cualquier resultado funcional cuyo frontend clasico es solo el arnes de la prueba, se queda en Habitual. Instanciar una ventana clasica
+no basta; ante la duda, Habitual. La anotacion va por metodo (o por clase solo si cada prueba de la clase es Legacy). Legacy es una
+categoria, nunca un `Skip`.
+
 **Hay DOS suites automatizadas y ambas son canonicas.** No existe un unico comando de pruebas: cuando
 un gate exige la validacion automatizada completa, exige **las dos** (ver «Pruebas — definicion de
 terminado»). La duracion de cada suite **se mide, no se declara**: este documento no fija ninguna

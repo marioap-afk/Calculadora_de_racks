@@ -409,6 +409,7 @@ namespace RackCad.Tests
         }
 
         /// <summary>G17 no introduce reparación desde el editor: eso vive en la ventana central.</summary>
+        [Trait("Category", "Legacy")]
         [Fact]
         public void GUARDA_NO_HAY_REPARACION_EN_EL_EDITOR_SELECTIVO()
         {

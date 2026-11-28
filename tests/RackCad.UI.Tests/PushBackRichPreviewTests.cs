@@ -127,6 +127,7 @@ namespace RackCad.UI.Tests
 
         // ---- 6. every view is a substantive 2D drawing ----
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void AllFourViews_AreSubstantiveTwoDimensionalDrawings()
         {
@@ -190,6 +191,7 @@ namespace RackCad.UI.Tests
             });
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void Planta_HasRealExtentOnBothAxes_NotOneOrTwoHorizontalLines()
         {
@@ -245,6 +247,7 @@ namespace RackCad.UI.Tests
 
         // ---- 7/8. the corte selector and the tope deactivation are visible in the drawing ----
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void ChangingTheLateralCorte_ChangesTheScene()
         {
@@ -302,6 +305,7 @@ namespace RackCad.UI.Tests
 
         // ---- 10/11. empty plan is safe, and rendering never mutates the plan ----
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void AnEmptyPlan_DoesNotThrow_AndLeavesTheCanvasEmpty()
         {
@@ -315,6 +319,7 @@ namespace RackCad.UI.Tests
             });
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void Rendering_DoesNotMutateThePlan()
         {
@@ -345,6 +350,7 @@ namespace RackCad.UI.Tests
 
         // ---- 12. the old simplified renderer is not a second productive path ----
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void TheSimplifiedRenderer_IsNoLongerInTheDrawingPath()
         {

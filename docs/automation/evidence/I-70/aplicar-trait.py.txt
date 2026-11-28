@@ -1,0 +1,59 @@
+import re,sys,glob,io
+SP="/tmp/claude-0/-home-user-Calculadora-de-racks/c64430ed-cc4c-5a74-9a87-16af45ca0b8a/scratchpad"
+DROP={"NingunaVentanaReconstruyeGeometriaDePreview","LaReglaBaseFollowsColumnNoVuelveAlCodeBehind","FirstViewEditorsConsumeTheSharedExposurePolicy"}
+TRAIT='[Trait("Category", "Legacy")]'
+rows=[]
+for f in sorted(glob.glob(SP+"/class_*.tsv")):
+    for l in open(f,encoding="utf-8"):
+        l=l.rstrip("\n")
+        if not l or l.startswith("#"): continue
+        p=l.split("\t")
+        rows.append(p[:5])
+log=[]; byfile={}
+for path,cls,disp,methods,reason in rows:
+    if disp=="NONE": continue
+    byfile.setdefault(path,[]).append((cls,disp,methods,reason))
+legacy_ids=[]
+for path,items in byfile.items():
+    raw=open(path,"rb").read()
+    crlf=b"\r\n" in raw
+    bom=raw.startswith(b"\xef\xbb\xbf")
+    text=raw.decode("utf-8-sig")
+    nl="\r\n" if crlf else "\n"
+    lines=text.split(nl)
+    inserts=set()  # line indexes before which to insert
+    for cls,disp,methods,reason in items:
+        if disp=="ALL_LEGACY":
+            name=cls.split("+")[-1]
+            idx=[i for i,l in enumerate(lines) if re.search(r"\b(class)\s+"+re.escape(name)+r"\b",l)]
+            if len(idx)!=1: log.append(f"ERR class {path} {cls} {len(idx)}"); continue
+            i=idx[0]
+            # skip back over attribute lines directly above
+            inserts.add(i)
+            legacy_ids.append((path,cls,"*"))
+        else:
+            for m in methods.split(","):
+                m=m.strip()
+                if not m or m in DROP: 
+                    if m in DROP: log.append(f"DROPPED {path} {m}")
+                    continue
+                idx=[i for i,l in enumerate(lines) if re.search(r"\b"+re.escape(m)+r"\s*(<[^>]*>)?\s*\(",l) and re.search(r"\b(void|Task|async)\b",l)]
+                if len(idx)!=1: log.append(f"ERR method {path} {m} {len(idx)}"); continue
+                i=idx[0]; j=i
+                # walk up to the [Fact/[Theory line
+                while j>=0 and not re.match(r"\s*\[(Fact|Theory)",lines[j]):
+                    j-=1
+                    if i-j>12: j=-1;break
+                if j<0: log.append(f"ERR noattr {path} {m}"); continue
+                inserts.add(j); legacy_ids.append((path,cls,m))
+    out=[]
+    for i,l in enumerate(lines):
+        if i in inserts:
+            ind=re.match(r"\s*",l).group(0); out.append(ind+TRAIT)
+        out.append(l)
+    data=nl.join(out).encode("utf-8")
+    if bom: data=b"\xef\xbb\xbf"+data
+    open(path,"wb").write(data)
+open(SP+"/apply.log","w").write("\n".join(log)+"\n")
+open(SP+"/legacy_ids.txt","w").write("\n".join("\t".join(x) for x in legacy_ids)+"\n")
+print(len(legacy_ids),"legacy entries;", len(log),"log lines")

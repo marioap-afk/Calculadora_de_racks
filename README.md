@@ -16,6 +16,9 @@ dotnet build src/RackCad.UI/RackCad.UI.csproj -c Debug
 dotnet build src/RackCad.Plugin/RackCad.Plugin.csproj -c Debug
 ```
 
+Pruebas: el bucle diario es Habitual (`--filter "Category!=Legacy"`); Legacy y Full (sin filtro) están en [AGENTS.md](AGENTS.md).
+El editor clásico es Legacy ([ADR-0052](docs/adr/0052-editor-clasico-legacy-ventana-rackcad-soportada.md)): al abrirlo desde RACKMENU, RACKNUEVO, RACKBIBLIOTECA, RACKEDITAR, RACKSELECTIVO, RACKPUSHBACK o RACKCANTILEVER, la línea de comandos avisa que la edición soportada está en la ventana RACKCAD.
+
 Con AutoCAD cerrado durante el build, carga mediante `NETLOAD`:
 
 ```text

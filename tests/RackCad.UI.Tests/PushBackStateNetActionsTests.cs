@@ -45,6 +45,7 @@ namespace RackCad.UI.Tests
             return "aviso=" + aviso + " " + string.Join(" ", Botones.Select(nombre => nombre.Replace("Button", string.Empty) + "=" + Btn(w, nombre).IsEnabled));
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void CT_PBT1A_12_TheElevenActionButtonsAreEnabledWithTheSideBNoticeVisibleAndWithoutIt()
         {

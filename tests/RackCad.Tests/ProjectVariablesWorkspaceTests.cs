@@ -775,6 +775,7 @@ namespace RackCad.Tests
         /// los intents de administracion del registro ni construye la lista de opciones: la recibe.
         /// </para>
         /// </summary>
+        [Trait("Category", "Legacy")]
         [Fact]
         public void GUARDA_EL_EDITOR_SELECTIVO_NO_ADMINISTRA_EL_REGISTRO()
         {

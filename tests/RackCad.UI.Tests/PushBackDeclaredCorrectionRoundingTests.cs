@@ -23,6 +23,7 @@ namespace RackCad.UI.Tests
     /// se usa el teclado ni el foco real.</para>
     /// </summary>
     [Collection(EditorDiscardPromptCollection.Name)]
+    [Trait("Category", "Legacy")]
     public sealed class PushBackDeclaredCorrectionRoundingTests
     {
         private const string Fondo = "pb-08-redondeo";

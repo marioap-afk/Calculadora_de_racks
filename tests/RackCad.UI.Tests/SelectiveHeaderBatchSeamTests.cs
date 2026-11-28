@@ -21,6 +21,7 @@ namespace RackCad.UI.Tests
     /// si el gesto gana un modal directo.
     /// </para>
     /// </summary>
+    [Trait("Category", "Legacy")]
     public sealed class SelectiveHeaderBatchSeamTests
     {
         private static RackSelectiveWindow WithSourceAt(int post, double height)

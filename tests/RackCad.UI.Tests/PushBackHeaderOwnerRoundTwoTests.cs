@@ -393,6 +393,7 @@ namespace RackCad.UI.Tests
 
         /// <summary>REGRESION del defecto 4: el alcance se dice en palabras del usuario, sin el termino
         /// arquitectonico «aplicables».</summary>
+        [Trait("Category", "Legacy")]
         [Fact]
         public void D4_REGRESION_TheScopeIsWordedForAUser_NotForAnArchitect()
         {
@@ -421,6 +422,7 @@ namespace RackCad.UI.Tests
 
         /// <summary>REGRESION del defecto 4: la operacion dice CUANTAS cabeceras cambio, en lugar de dejar que el
         /// usuario adivine el alcance real.</summary>
+        [Trait("Category", "Legacy")]
         [Fact]
         public void D4_REGRESION_TheStatusReportsHowManyHeadersWereChanged()
         {
@@ -446,6 +448,7 @@ namespace RackCad.UI.Tests
         }
 
         /// <summary>La pantalla separa las tres operaciones: configurar, reutilizar y alcance.</summary>
+        [Trait("Category", "Legacy")]
         [Fact]
         public void D4_REGRESION_TheThreeOperationsAreVisuallySeparated()
         {

@@ -16,6 +16,7 @@ namespace RackCad.UI.Tests
     /// the old inline fields instead of the session, driving the session here would NOT move the window's public props,
     /// so these fail closed. The windows load the real catalogs shipped next to the test binaries.
     /// </summary>
+    [Trait("Category", "Legacy")]
     public sealed class EditorShellAdoptionTests
     {
         [Fact]

@@ -18,6 +18,7 @@ namespace RackCad.UI.Tests
     /// (INV-17): estructura antes que valores, con <c>TargetFondos</c> re-resuelto en medio.
     /// </para>
     /// </summary>
+    [Trait("Category", "Legacy")]
     public sealed class SelectivePendingEditorsTests
     {
         // ---- helpers: gestos reales, sin seams nuevos ----

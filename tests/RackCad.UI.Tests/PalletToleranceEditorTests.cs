@@ -164,6 +164,7 @@ namespace RackCad.UI.Tests
         /// G4E (H). La UX vinculable es REUSABLE: la tolerancia no tiene un control propio, tiene otra
         /// instancia del mismo. Si alguien hubiera copiado el editor, habria dos clases y esta prueba lo diria.
         /// </summary>
+        [Trait("Category", "Legacy")]
         [Fact]
         public void LA_TOLERANCIA_USA_OTRA_INSTANCIA_DEL_MISMO_EDITOR_REUSABLE()
         {

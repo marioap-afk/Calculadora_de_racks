@@ -40,6 +40,7 @@ namespace RackCad.Plugin
                 var styles = RackCommandSupport.ReadDimensionStyleNames(document);
                 var host = new global::RackCad.UI.VentanaRackCad.RackModalHostWindow(
                     owner => global::RackCad.UI.VentanaRackCad.RackCadLibraryFlows.OpenDesign(owner, pending.Path, styles));
+                RackLegacyEditorAdvisory.Write(); // ADR-0052: classic editor, Legacy
                 AcApplication.ShowModalWindow(host.Window);
                 host.ThrowIfFailed();
 

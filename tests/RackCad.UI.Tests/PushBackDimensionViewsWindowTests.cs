@@ -123,6 +123,7 @@ namespace RackCad.UI.Tests
 
         // ---- T-20: la superficie existe y vive en el panel lateral ----------------------------------------------------
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void T20_ThePushBackWindow_NamesTheThreeBoxes_InItsSidebar()
         {
@@ -178,6 +179,7 @@ namespace RackCad.UI.Tests
 
         /// <summary>MIN-4: Lateral apagada por el usuario (y recalculada) antes de cargar un legacy; la carga la enciende de
         /// verdad, recalcula en el acto y el diseño resultante sigue siendo legacy <c>null</c>.</summary>
+        [Trait("Category", "Legacy")]
         [Fact]
         public void T19_MIN4_ARealProgrammaticTransitionDuringLoadFromModel_DoesNotTouch_AndLegacyStaysNull()
         {
@@ -305,6 +307,7 @@ namespace RackCad.UI.Tests
 
         /// <summary>H1, caracterizado y NO corregido: el editor de Push Back no tiene control de estilo, y su diseño sale con
         /// <c>DimensionStyle = null</c> aunque el documento cargado trajera uno, antes y después de tocar las casillas.</summary>
+        [Trait("Category", "Legacy")]
         [Fact(Skip = "SUSTITUIDA por PB-TC (D-PB-06), registro docs/automation/evidence/I-64-pilot/F4B-DRAFTS/superseding-characterization.md fila SUS-02: la ejecuta PushBackDeclaredCorrectionDimensionStyleTests.CT_PBTC_04_TheLoadedDimensionStyleSurvivesTheLoadsAndTheGestures")]
         public void T19_H1_TheDimensionStyleStillComesOutNull()
         {

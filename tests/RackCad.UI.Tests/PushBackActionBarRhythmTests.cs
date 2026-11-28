@@ -23,6 +23,7 @@ namespace RackCad.UI.Tests
     /// soportado. No fija posiciones absolutas, que se romperían con cualquier cambio de texto.
     /// </para>
     /// </summary>
+    [Trait("Category", "Legacy")]
     public sealed class PushBackActionBarRhythmTests
     {
         /// <summary>Los controles de acción de la barra, en orden visual.</summary>

@@ -28,6 +28,7 @@ namespace RackCad.UI.Tests
     /// que la unica diferencia es el consumidor.
     /// </para>
     /// </summary>
+    [Trait("Category", "Legacy")]
     public class PushBackLibrarySaveGateTests
     {
         private const string BlockedFragment = "la estructura efectiva solo ofrece";

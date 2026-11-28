@@ -50,6 +50,7 @@ namespace RackCad.UI.Tests
 
         // ---- the section is really VISIBLE inside the safety dialog ----
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void TheSafetyDialog_ShowsTheRearTopeSection_WithItsStateAndButton()
         {
@@ -80,6 +81,7 @@ namespace RackCad.UI.Tests
             });
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void TheSectionState_ReflectsSaqueAndDeactivatedCells()
         {
@@ -96,6 +98,7 @@ namespace RackCad.UI.Tests
             Assert.Contains("25", text, StringComparison.Ordinal);
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void TheSection_EditsOnlySaqueAndOffCells_OnAWorkingCopy()
         {
@@ -124,6 +127,7 @@ namespace RackCad.UI.Tests
             });
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void CancellingTheTopeGrid_LeavesTheWorkingCopyUntouched()
         {
@@ -178,6 +182,7 @@ namespace RackCad.UI.Tests
 
         // ---- no unexpected second dialog after Aceptar ----
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void NoTopeDialog_OpensByItself_AfterAccepting()
         {
@@ -252,6 +257,7 @@ namespace RackCad.UI.Tests
         /// ofrece UNA seccion POR LADO. Era la unica capacidad que le faltaba, y por la que existia una segunda
         /// superficie en la ventana principal: ahora la decision se toma en un solo sitio.
         /// </summary>
+        [Trait("Category", "Legacy")]
         [Fact]
         public void RearTope_IsEditedFromSafetyWindow_WithOneSectionPerSide()
         {
@@ -273,6 +279,7 @@ namespace RackCad.UI.Tests
         }
 
         /// <summary>Un rack de un solo sentido sigue ofreciendo UNA seccion, sin etiqueta: nada cambia para el.</summary>
+        [Trait("Category", "Legacy")]
         [Fact]
         public void SingleSidedRack_StillOffersOneSection()
         {

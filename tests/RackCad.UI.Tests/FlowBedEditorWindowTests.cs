@@ -15,6 +15,7 @@ namespace RackCad.UI.Tests
     /// <see cref="FlowBedConfiguration"/> is checked field by field against the fixture (not just non-null). The pure
     /// <c>LoadExisting</c>/<c>LoadForNew</c> identity tests are kept. Deterministic: no timing, no pixels.
     /// </summary>
+    [Trait("Category", "Legacy")]
     public sealed class FlowBedEditorWindowTests
     {
         // ---- Pure load identity + I-11 source exposure (kept) ----

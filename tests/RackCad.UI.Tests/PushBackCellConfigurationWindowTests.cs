@@ -73,6 +73,7 @@ namespace RackCad.UI.Tests
 
         // ---- Los dos controles existen y reflejan la celda ---------------------------------------------------
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void TheCellPanel_OffersItsOwnFondoAndPalletControls()
         {
@@ -246,6 +247,7 @@ namespace RackCad.UI.Tests
 
         // ---- Una operacion masiva = UNA recomputacion --------------------------------------------------------
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void AMassApplication_TriggersExactlyOneRecompute()
         {
@@ -326,6 +328,7 @@ namespace RackCad.UI.Tests
 
         // ---- El panel refleja la celda seleccionada ---------------------------------------------------------
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void SelectingAnotherCell_ReloadsItsOwnFondoAndPallet()
         {
@@ -453,6 +456,7 @@ namespace RackCad.UI.Tests
 
         // ---- La matriz informa del fondo efectivo -----------------------------------------------------------
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void TheMatrixCard_ShowsTheCellsEffectiveFondo_AndMarksAnOverride()
         {
