@@ -125,3 +125,96 @@ Ese RED es de compilación, así que se mide además sobre un **esqueleto** y co
 `_editor.Annotations.DimensionViews = s.Views;` de `RestoreScalars` hace fallar
 `DiscardTheWriteInProgressAndARefusedRecompositionLeaveTheDetailAndThePolicyAsTheyWere` (`Assert.Null() Failure`); restaurada, pasa. Se
 repite sobre el commit del gate en §5.
+
+## 5. Ronda del Candidato — SHA del gate `034a26f8323b8e1944cfeb4259dc41e9e28975fd`
+
+Base `origin/main` `c8a5273d` (sin avance; fetch 2026-11-28T22:2xZ y 22:57Z). Diff `c8a5273d..034a26f8`: solo los archivos permitidos por la orden
+(`DynamicEditorView.xaml`, la clase `DynamicEditorViewModel`, `DynamicDraftEditor.cs`, las dos pruebas, la guía §5.8 y los documentos propios).
+
+```text
+Candidate SHA:        034a26f8323b8e1944cfeb4259dc41e9e28975fd   (CANDIDATE-READY; FINAL_CANDIDATE_SHA no declarado, ver READY)
+Arbol limpio:         SI   (git status --porcelain = 0 antes y despues de cada corrida contada)
+SDK resuelto:         8.0.423 (%LOCALAPPDATA%\Microsoft\dotnet\dotnet.exe)
+Core Full local:      PASS  19694 superadas, 0 fallos, 403 omitidas, 20097 total (22:49:38Z-22:55:29Z, 5 m 32 s)
+UI Full local:        PASS  3417 superadas, 0 fallos, 48 omitidas, 3465 total (22:38:38Z-22:49:24Z, 10 m 32 s)
+Debug UI build:       PASS  0 errores, 0 avisos
+Debug Plugin build:   PASS  0 errores, 0 avisos (22:56:31Z)
+CI exact SHA:         run 46196862207, event=push, ref=refs/heads/fix/dinamico-cotas-por-vista-ventana, head_sha=034a26f8
+                      attempt 1: UI Tests FAILURE (6 pruebas de binding, ver abajo); Tests, Build UI, Build Plugin success
+                      attempt 2 (rerun del job fallido): los 4 jobs success
+Owner validation:     required; pending
+Biblioteca de bloques: D:\Base_de_datos_AutoCAD_V.0.dwg (override de settings.json)  SHA-256 68FE02C3C1A59FF69AF10E2719AD81199613852B25143D6700336D247C09E029
+```
+
+- Una Core Full anterior sobre el mismo SHA (22:30:20Z-22:37:37Z, 19694/0/403) **no cuenta**: el árbol quedó sucio durante la corrida por una sonda
+  temporal de diagnóstico en `tests/RackCad.UI.Tests` (invalidador «árbol sucio»).
+- **Focales sobre el SHA, árbol limpio**: Core `FullyQualifiedName~RackCad.Tests.DynamicDraftDimensionViewsTests` 27/27; UI, los 9 métodos de
+  `RackCadDynamicEditorTests.Dimensions.cs` 9/9. Relevantes (exploratorias, antes del commit): Core 787/787, UI 120/120.
+- **Oráculo del rollback sobre el SHA** (AR-17): con `_editor.Annotations.DimensionViews = s.Views;` quitado, la prueba del rollback falla
+  (`Assert.Null() Failure`); restaurado el archivo (md5 `3aa6466a…` igual) y el árbol limpio.
+
+### 5.1 No determinismo del job UI Tests (attempt 1)
+
+- MEASURED: las 6 pruebas que fallaron son **las mismas 6 y con el mismo texto** que I-70 registró en su §9.4 («BindingExpression path error: 'Error'
+  property not found…»): `SelectiveSafetyTabTests.The_safety_tab_is_built_with_no_binding_error_…`, `RackCadPushBackEditorTests.TheEditorViewHasItsFiveTabs…`,
+  `.TheSafetyTabOfATwoSidedPushBackShowsTheBotasOfSideB`, `.TheSafetyTabOfPushBackShowsItsColumns…`, `RackCadSafetyPanelTests.Selectivo_…` y `.Dinamico_…`.
+  I-71 no toca ninguno de esos archivos ni de sus vistas.
+- MEASURED: una sonda temporal (no versionada, ya borrada) con el oyente de `PresentationTraceSources.DataBindingSource` alrededor de los 9 escenarios
+  de I-71 registró **0 errores de binding** en cada uno. La UI Full local del mismo SHA y el attempt 2 del CI pasaron.
+- MEASURED: esta vez ocurrió en el CI, sin control de pantalla; la hipótesis de I-70 (el acceso de computer-use) no lo explica sola.
+- INFERENCE (no demostrada): las 6 pruebas construyen la tabla de seguridad, y `RackCadSafetyTableView.xaml:74` tiene
+  `<TextBlock DataContext="{Binding Length}" Text="{Binding Error}">`, que emite un error transitorio si `Text` se evalúa antes que su propio
+  `DataContext`; sería un defecto latente de esa vista, fuera del alcance de I-71 (archivo no permitido). Hallazgo para `docs/ideas-futuras.md` en el cierre.
+- **Decisión pendiente** (READY-05): por la regla de fallo repetido, el Ejecutor **no** aplica por analogía la aceptación del Owner en I-70 («Acepta la
+  2.ª y sigue»); el attempt 2 en verde es una señal de no determinismo (AGENTS.md, «Mismo SHA, misma clase, mismo entorno, resultados incompatibles»), no
+  una equivalencia. Decide el Coordinator (o el Owner).
+
+### 5.2 READY-01..09 (estado real)
+
+| ID | Estado | Nota |
+|---|---|---|
+| READY-01 | cumplido | Freeze delta congelado (`e1c160ed`; versión acordada `33f19b84`, blob `9eb2b49e`); sin diferimientos |
+| READY-02 | **pendiente** | el gate tiene su evidencia sobre `034a26f8`, pero su GATE PASS (revisión del diff contra el Freeze) es del Coordinator; D-01 abierta |
+| READY-03 | **pendiente** | sin REQUIRED abiertos ni discrepancia A; quedan dos decisiones: D-01 y el no determinismo de §5.1 |
+| READY-04 | cumplido | fetch y preflight a las 22:57Z: `origin/main` = `c8a5273d`, I-69 `b8ee58fa` y Largueros `e05c21cf` sin cambio; no hace falta rebase |
+| READY-05 | **pendiente** | focales y relevantes verdes; CI del SHA: attempt 1 rojo, attempt 2 verde (§5.1) |
+| READY-06 | **pendiente** | conformidad del Architect: ver decisiones §4; la del Coordinator no ha ocurrido |
+| READY-07 | cumplido | árbol limpio; HEAD del producto `034a26f8` |
+| READY-08 | cumplido | OV-1..OV-4 asignados a I-71 y preparados para este SHA (ficha §6) |
+| READY-09 | cumplido | blob acordado `9eb2b49e` = blob en `33f19b84`; `e1c160ed` solo cambia `Frozen`; el Freeze no cambia después; sin A-n |
+
+`FINAL_CANDIDATE_SHA` **no se declara** mientras READY-02, 03, 05 y 06 estén pendientes. Si se cumplen sin cambiar el SHA, `034a26f8` pasa a ser el
+Candidato final y la evidencia de esta sección se reutiliza por SHA exacto (misma clase, alcance y propósito; sin invalidantes).
+
+## 6. Owner Validation — identidad y ficha
+
+```text
+FINAL_CANDIDATE_SHA:   034a26f8323b8e1944cfeb4259dc41e9e28975fd (cuando se declare; hoy CANDIDATE-READY)
+DLL Debug:             D:\w71\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll
+Fecha del DLL:         2026-11-28 16:56:31 (local) / 2026-11-28T22:56:31Z, 495616 bytes
+InformationalVersion:  1.0.0+034a26f8323b8e1944cfeb4259dc41e9e28975fd
+SHA-256 del DLL:       9491F43BFA3AE15B63F420F0AB33BE19C5A46E8AAB8D0EB6499E1D685EE8248C
+RackCad.UI.dll:        1.0.0+034a26f8… SHA-256 375E619EA365C51FA154612408E49B6D77203DAA3400668488BA14DD5A6ABC2A
+AutoCAD:               AutoCAD 2025, R25.0.171.0.0 (acad.exe)
+Biblioteca de bloques: D:\Base_de_datos_AutoCAD_V.0.dwg, SHA-256 68FE02C3C1A59FF69AF10E2719AD81199613852B25143D6700336D247C09E029
+```
+
+La ficha para el Owner (pasos y resultados de OV-1..OV-4 del Freeze delta §6) se entrega en el chat; el Owner solo anota lo que ve y firma.
+Veredicto: **pendiente**. Ninguna prueba automatizada ni la validación histórica de I-50 lo sustituye.
+
+## 7. Métricas
+
+| Métrica | Valor |
+|---|---|
+| Arquetipo inicial / final | EXTENSION / EXTENSION; M-01..M-08 no activados |
+| Rondas Discovery / EXP | 1 (delta) / 0 activadas |
+| Rondas Architect / modo | 2 de diseño (R1 CHANGES REQUIRED, R2 AGREED) / SAME-SESSION ROLE, subagente de lectura |
+| Gates totales / verificables | 1 / 1 |
+| Full locales por Candidato | Core 2 (1 invalidada por árbol sucio), UI 1 |
+| Intentos e invalidaciones de Candidato | 1 / 0 |
+| Intentos CI del SHA y rojos no leídos | 2 attempts (1 rojo leído y diagnosticado) / 0 |
+| Rondas Owner | 0 de política; OV pendiente |
+| Desviaciones | D-01 (revisión del Coordinator del Discovery y la versión 2) |
+| Invalidaciones de Freeze | 0 |
+| Findings escapados después del merge | UNKNOWN (no integrada) |
+| Duración activa del Owner | UNKNOWN |
