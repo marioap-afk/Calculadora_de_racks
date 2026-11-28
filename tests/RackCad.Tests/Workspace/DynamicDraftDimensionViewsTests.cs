@@ -225,6 +225,15 @@ public class DynamicDraftDimensionViewsTests
         draft.SetDimensionViews(frontal, lateral, planta);
         var chosen = Snapshot(draft);
 
+        // Not vacuous (AR-01): the choice is in the design, and every kind turned off really lost its dimensions.
+        int? expected = frontal && lateral && planta ? null : (frontal ? 1 : 0) | (lateral ? 2 : 0) | (planta ? 4 : 0);
+        Assert.Equal(expected, Stored(chosen.Design.DimensionViews));
+        foreach (var view in ViewsOf(chosen.System))
+        {
+            var on = view.Kind == DimensionViewKind.Frontal ? frontal : view.Kind == DimensionViewKind.Lateral ? lateral : planta;
+            Assert.True(on == DimensionLegacySignature.DimensionCount(view.Instances) > 0, view.Key);
+        }
+
         Assert.Equal(DimensionStyle, chosen.Design.DimensionStyle);
         var before = ViewsOf(legacy.System).ToDictionary(v => v.Key);
         foreach (var view in ViewsOf(chosen.System))

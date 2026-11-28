@@ -121,6 +121,9 @@ namespace RackCad.UI.Tests
                 Assert.Equal((true, false, false), ((bool)CotasShown(view).F!, (bool)CotasShown(view).L!, (bool)CotasShown(view).P!));
                 Assert.Equal(DimensionDetail.Standard, editor.Draft.Design!.Dimensions);
                 Assert.Equal(1, CotasStored(editor.Draft.Design.DimensionViews));
+                // E-10: only the draft changed; nothing went to AutoCAD.
+                Assert.True(editor.IsDirty);
+                Assert.Empty(rig.Door.Writes);
 
                 editor.InsertWith(CotasExit, CotasEntrance, CotasPlantaView);
                 var write = Assert.Single(rig.Door.Writes);
@@ -149,6 +152,9 @@ namespace RackCad.UI.Tests
                 CotasSet(view, CotasFrontal, false);
                 CotasSet(view, CotasPlanta, false);
                 Assert.Equal(2, CotasStored(editor.Draft.Annotations.DimensionViews));
+                // E-10: «Modificado», and the drawing is not written until «Actualizar».
+                Assert.Equal("Modificado", editor.StatusText);
+                Assert.Empty(rig.Door.Writes);
                 editor.RequestWrite();
                 var update = rig.Door.Writes.Last();
                 Assert.False(update.Inserts);
@@ -300,6 +306,69 @@ namespace RackCad.UI.Tests
                 rig.Door.AnswerLastWrite(true, "AutoCAD redibujó 2 vistas del rack con el borrador.");
                 Lay(view);
                 Assert.True(CotasBox(view, CotasLateral).IsEnabled);
+            });
+        }
+
+        // ---- T-06 / E-05 (AR-02): «loaded» is what the draft read last (opening, «Descartar», a copy of «Duplicar»), never what it wrote
+
+        [Fact]
+        public void TheBoxesCompareWithWhatTheDraftReadAndAWriteDoesNotChangeThatButADiscardAfterItDoes()
+        {
+            StaTestRunner.Run(() =>
+            {
+                var rig = new Rig(new ModalPortDouble());
+                var editor = rig.OpenEditor(); // legacy: no policy
+                var view = CotasView(editor);
+
+                // (i) Lateral off (5), «Actualizar» written; Lateral on again: the value of the opening (null), not 7.
+                CotasSet(view, CotasLateral, false);
+                Assert.Equal(5, CotasStored(editor.Draft.Design!.DimensionViews));
+                editor.RequestWrite();
+                Assert.Equal(5, CotasStored(rig.Door.Writes.Last().Design.DimensionViews));
+                rig.Door.AnswerLastWrite(true, "AutoCAD redibujó 2 vistas del rack con el borrador.");
+                Lay(view);
+                CotasSet(view, CotasLateral, true);
+                Assert.Null(editor.Draft.Design!.DimensionViews);
+                Assert.True(editor.IsDirty, "lo escrito tenía 5");
+
+                // (ii) «Descartar» reads what was written (5), so from then on the three boxes on are 7, not null.
+                editor.Discard();
+                Lay(view);
+                Assert.Equal(5, CotasStored(editor.Draft.Annotations.DimensionViews));
+                Assert.Equal((true, false, true), ((bool)CotasShown(view).F!, (bool)CotasShown(view).L!, (bool)CotasShown(view).P!));
+                CotasSet(view, CotasLateral, true);
+                Assert.Equal(7, CotasStored(editor.Draft.Design!.DimensionViews));
+            });
+        }
+
+        [Fact]
+        public void ACopyOfDuplicarComparesWithTheCopiedDesignAndItsDiscardGoesBackToTheBaseOfTheOriginal()
+        {
+            StaTestRunner.Run(() =>
+            {
+                var rig = new Rig(new ModalPortDouble());
+                rig.Window.StartNewDynamic();
+                var original = rig.Window.NewDynamicEditor!;
+                var view = CotasView(original);
+                CotasSet(view, CotasPlanta, false);
+                Assert.Equal(3, CotasStored(original.Draft.Design!.DimensionViews));
+
+                // (iii) The copy reads the copied design (3): the three boxes on are 7 there, not null.
+                var copied = rig.Window.DuplicateDraft(rig.Window.ActiveDraft!);
+                Assert.True(copied.Opened, copied.Reason);
+                var copy = rig.Window.NewDynamicEditor!;
+                Assert.NotSame(original, copy);
+                var copyView = CotasView(copy);
+                Assert.Equal((true, true, false), ((bool)CotasShown(copyView).F!, (bool)CotasShown(copyView).L!, (bool)CotasShown(copyView).P!));
+                CotasSet(copyView, CotasPlanta, true);
+                Assert.Equal(7, CotasStored(copy.Draft.Design!.DimensionViews));
+
+                // Its «Descartar» goes back to the base of the original (a new Dinámico: no policy), and so do the boxes.
+                copy.Discard();
+                Lay(copyView);
+                Assert.Null(copy.Draft.Annotations.DimensionViews);
+                Assert.Equal((true, true, true), ((bool)CotasShown(copyView).F!, (bool)CotasShown(copyView).L!, (bool)CotasShown(copyView).P!));
+                Assert.Equal(3, CotasStored(original.Draft.Design!.DimensionViews));
             });
         }
 

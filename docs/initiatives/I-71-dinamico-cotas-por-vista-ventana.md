@@ -52,8 +52,9 @@ No se agrupa con nada: un problema, una superficie.
 ## 2. Objetivo
 
 El editor Dinámico (Pallet Flow) de la ventana RackCad ofrece «Cotas» y «Mostrar cotas en: Frontal / Lateral / Planta», como ya lo hacen
-Selectivo y Push Back, y la selección se conserva al insertar un rack nuevo, Actualizar, insertar otra vista, regenerar desde el diseño y
-guardar/reabrir el DWG.
+Selectivo y Push Back (con la semántica de «tocado» por cambio neto de Selectivo; Push Back y el clásico marcan «tocado» hasta la siguiente
+carga, y eso no se unifica aquí), y la selección se conserva al insertar un rack nuevo, Actualizar, insertar otra vista, regenerar desde el
+diseño y guardar/reabrir el DWG.
 
 ## 3. Problema
 
