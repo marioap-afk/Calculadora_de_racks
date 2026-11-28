@@ -1,0 +1,60 @@
+import re,subprocess,sys,os
+SP=os.environ["SP"]
+def files(suite,rev):
+    if rev=="HEAD0":
+        out=subprocess.check_output(["git","ls-tree","-r","--name-only","1ee24159315ab25e3993c96c18142d8f823f2bc6","tests/"+suite]).decode().split("\n")
+        return [(p,subprocess.check_output(["git","show","1ee24159315ab25e3993c96c18142d8f823f2bc6:"+p]).decode("utf-8-sig","replace")) for p in out if p.endswith(".cs")]
+    r=[]
+    for root,_,fs in os.walk("tests/"+suite):
+        for f in fs:
+            if f.endswith(".cs"):
+                p=os.path.join(root,f); r.append((p,open(p,encoding="utf-8-sig",errors="replace").read()))
+    return r
+decl=re.compile(r"^\s*\[(Fact|Theory)")
+def inventory(suite,rev):
+    ids=[]
+    for p,t in sorted(files(suite,rev)):
+        lines=t.splitlines(); cls_trait={}; cur=None; pend_cls=False
+        for i,l in enumerate(lines):
+            m=re.search(r"\bclass\s+(\w+)",l)
+            if m and not re.match(r"\s*//",l) and not l.strip().startswith("*") and re.match(r"\s*((public|internal|private|protected|sealed|static|abstract|partial)\s+)*class\b",l):
+                cur=m.group(1)
+                # class attrs above
+                j=i-1; tr=False
+                while j>=0 and (lines[j].strip().startswith("[") or lines[j].strip().startswith("///") or lines[j].strip()==""):
+                    if 'Category", "Legacy"' in lines[j]: tr=True
+                    j-=1
+                    if i-j>15:break
+                cls_trait[cur]=tr
+            if decl.match(l) and cur:
+                # method name: next line with '('
+                k=i; trait='Category", "Legacy"' in l
+                while k<len(lines) and not re.search(r"\b(void|Task)\s+(\w+)",lines[k]):
+                    if 'Category", "Legacy"' in lines[k]: trait=True
+                    k+=1
+                    if k-i>80:break
+                # attrs above
+                j=i-1
+                while j>=0 and lines[j].strip().startswith("["):
+                    if 'Category", "Legacy"' in lines[j]: trait=True
+                    j-=1
+                mm=re.search(r"\b(void|Task)\s+(\w+)",lines[k]) if k<len(lines) else None
+                name=mm.group(2) if mm else "?line%d"%i
+                skip="Skip" in l
+                ids.append((f"{p}::{cur}::{name}@{i+1}" if False else f"{p}::{cur}::{name}",bool(cls_trait.get(cur) or trait),skip))
+    return ids
+for suite in ("RackCad.Tests","RackCad.UI.Tests"):
+    b=inventory(suite,"HEAD0"); a=inventory(suite,"NOW")
+    tag="core" if suite=="RackCad.Tests" else "ui"
+    # use multiset of ids
+    from collections import Counter
+    cb=Counter(x[0] for x in b); ca=Counter(x[0] for x in a)
+    legacy=Counter(x[0] for x in a if x[1]); hab=Counter(x[0] for x in a if not x[1])
+    print(tag,"baseline declared",sum(cb.values()),"final declared",sum(ca.values()),"identical multiset:",cb==ca,
+          "| habitual",sum(hab.values()),"legacy",sum(legacy.values()),"sum",sum(hab.values())+sum(legacy.values()),
+          "| H∩L ids:",len([k for k in hab if k in legacy and hab[k] and legacy[k]]),
+          "| skip-declared baseline",sum(1 for x in b if x[2]),"final",sum(1 for x in a if x[2]),
+          "| legacy files",len(set(k.split("::")[0] for k in legacy)))
+    open(f"{SP}/ids_{tag}_before.txt","w").write("\n".join(sorted(x[0] for x in b)))
+    open(f"{SP}/ids_{tag}_legacy.txt","w").write("\n".join(sorted(legacy.elements())))
+    open(f"{SP}/ids_{tag}_habitual.txt","w").write("\n".join(sorted(hab.elements())))
