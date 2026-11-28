@@ -241,3 +241,29 @@ versiones) ya los midió la sesión (§6); el Owner solo anota lo que ve y firma
   no se ve en AutoCAD: lo cubren T-03 y S1.)
 
 Registro por punto: PASS / FAIL con lo observado; firma del Owner con fecha.
+
+## 8. Declaración del Candidato final
+
+Tras la resolución del Coordinator ([decisiones](../decisions/I-71.md) §5) y el fetch de las 23:1xZ (`origin/main` = `c8a5273d2b8e6ac3ed6eef6642aa3227f0ad0374`, sin
+avance), READY se completa sin cambiar el SHA de producto:
+
+| ID | Estado |
+|---|---|
+| READY-01 | cumplido (§5.2) |
+| READY-02 | cumplido: GATE PASS del Coordinator sobre `034a26f8`; D-01 resuelta (revisión posterior al Freeze, cronología conservada) |
+| READY-03 | cumplido: sin REQUIRED, discrepancia A ni decisión pendiente; READY-05 decidido por el Coordinator |
+| READY-04 | cumplido: `origin/main` sin avance, sin rebase |
+| READY-05 | cumplido por decisión del Coordinator: attempt 2 del run `46196862207` (push, `refs/heads/fix/dinamico-cotas-por-vista-ventana`, head_sha `034a26f8`, 4 jobs success); attempt 1 rojo registrado en §5.1 |
+| READY-06 | cumplido: Architect CONFORMING (decisiones §4) y Coordinator CONFORMING (decisiones §5) |
+| READY-07 | cumplido: producto en `034a26f8`, árbol limpio |
+| READY-08 | cumplido (§5.2) |
+| READY-09 | cumplido (§5.2); el Freeze no cambió después de `e1c160ed` |
+
+```text
+FINAL_CANDIDATE_SHA:  034a26f8323b8e1944cfeb4259dc41e9e28975fd
+Owner validation:     pending
+```
+
+`FINAL_CANDIDATE_SHA` es el SHA de **producto**. La punta de la rama es documental (commits posteriores que solo tocan `docs/automation/`) y no es el
+Candidato. La evidencia de §5 se reutiliza solo porque recae sobre ese SHA exacto, con su clase, alcance y propósito, y sin invalidantes: SDK
+8.0.423 sin cambio, árbol limpio al producirla y, para el smoke, la misma versión de AutoCAD y la misma biblioteca de bloques (§6).
