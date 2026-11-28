@@ -75,3 +75,9 @@ de 2–3 min depende de la UI (422 declaraciones Legacy de 2904, ~15 %), que no 
 `RackLegacyEditorAdvisory.Write()` (Plugin): una línea de la línea de comandos, no modal, sin acentos, sin abrir nada ni redirigir; solo antes de `ShowModalWindow` de una
 ventana/menú/puerta clásica (13 sitios: RACKMENU, RACKNUEVO, RACKBIBLIOTECA, RACKBIBLIOTECAABRIR, RACKSELECTIVO×2 (comando+RACKEDITAR), RACKPUSHBACK×2, RACKCANTILEVER×2, RACKEDITAR de dinámico, cama y cabecera).
 Una invocación = un aviso (RACKMENU avisa al abrir el menú, no otra vez desde sus módulos). La apertura de la ventana RackCad no lo llama. RACKEDITAR conserva su destino (H89 intacto).
+
+## 8. Owner Validation
+Owner Smoke de 4 pasos (soportado sin aviso, RACKMENU, RACKEDITAR, sin redirección): **PASS**, declarado por el Owner en el chat el 2026-11-28 («Demos como OK el smoke»).
+Límites del registro: el Owner no indicó el SHA ni la identidad del DLL cargado (el Candidato es `cf111fab`; la punta de la rama al probar era `82e8ee27`, solo documental),
+ni la versión de AutoCAD ni la biblioteca de bloques. Si el cierre exige identidad exacta del DLL (guía manual §7.1), hay que completarla.
+Pendiente aparte de la validación manual: UI Full local en Windows (y, con ello, la medición de tiempo de UI).
