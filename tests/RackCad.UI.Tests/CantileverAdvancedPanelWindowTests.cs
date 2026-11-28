@@ -19,6 +19,7 @@ namespace RackCad.UI.Tests
     /// <para>La confirmación de «volver a automático» entra por su costura y no por un <c>MessageBox</c>: un
     /// modal dentro de un manejador colgaría justo la prueba del camino que hay que probar.</para>
     /// </summary>
+    [Trait("Category", "Legacy")]
     public sealed class CantileverAdvancedPanelWindowTests
     {
         private const string ColumnW = "AISC-W-W10X33";

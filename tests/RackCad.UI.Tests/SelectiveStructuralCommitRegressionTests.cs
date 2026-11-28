@@ -20,6 +20,7 @@ namespace RackCad.UI.Tests
     /// el modelo resuelto describiendo un estado que ya no existe.
     /// </para>
     /// </summary>
+    [Trait("Category", "Legacy")]
     public sealed class SelectiveStructuralCommitRegressionTests
     {
         private static TextBox Box(RackSelectiveWindow window, string name) => (TextBox)window.FindName(name);

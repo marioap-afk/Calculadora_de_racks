@@ -450,6 +450,7 @@ namespace RackCad.UI.Tests
             Assert.Equal("AISC-C-C5X6_7", r);
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void Separador_SoloOfreceCanales()
         {
@@ -528,6 +529,7 @@ namespace RackCad.UI.Tests
             Assert.Equal(CantileverBraceBodyKind.ColdRolledRound, r.Item3);
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void Tensor_LaVistaSECCIONDelAdaptadorExisteYNoEsUnaVistaDeLinea()
         {
@@ -619,6 +621,7 @@ namespace RackCad.UI.Tests
             Assert.Equal(sectionId, r.Item2);
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void Tensor_SoloOfreceCanalYAngulo()
         {
@@ -634,6 +637,7 @@ namespace RackCad.UI.Tests
             Assert.True(r);
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void Tensor_LaRecetaNombraAdaptadoresYCartabones()
         {

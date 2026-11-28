@@ -59,6 +59,7 @@ namespace RackCad.UI.Tests
             }
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void ANewRack_OpensAsSingleSided_WithTheCompositeSectionCollapsed()
         {
@@ -316,6 +317,7 @@ namespace RackCad.UI.Tests
         /// de I-33, que guarda y restaura tooltips. Antes ese guardado devolvia el texto viejo sobre el campo ya
         /// reapuntado, y el usuario leia una explicacion que no correspondia a lo que iba a escribir.
         /// </summary>
+        [Trait("Category", "Legacy")]
         [Fact]
         public void TheDepthFieldToolTip_FollowsItsAuthority_ThroughReloads()
         {
@@ -606,6 +608,7 @@ namespace RackCad.UI.Tests
         /// dos controles.
         /// </para>
         /// </summary>
+        [Trait("Category", "Legacy")]
         [Fact]
         public void SideB_CanBeDeclaredFrontByFront_FromTheWindow()
         {
@@ -677,6 +680,7 @@ namespace RackCad.UI.Tests
         /// Cambiar de lado NO mueve el cursor: la celda seleccionada es una posicion FISICA del rack y existe en los
         /// dos lados. Es la causa raiz del bloqueo, aislada.
         /// </summary>
+        [Trait("Category", "Legacy")]
         [Fact]
         public void SwitchingSides_KeepsTheSelectedCell()
         {
@@ -708,6 +712,7 @@ namespace RackCad.UI.Tests
         /// segunda superficie para la misma decision, y una decision con dos sitios donde tomarla acaba divergiendo.
         /// El tope se configura en «Elementos de seguridad», junto al resto de la intencion de seguridad.
         /// </summary>
+        [Trait("Category", "Legacy")]
         [Fact]
         public void MainWindow_DoesNotOwnRearTopeEditor()
         {
@@ -925,6 +930,7 @@ namespace RackCad.UI.Tests
         }
 
         /// <summary>El selector ofrece los TRES: lado A, lado B y ambos. «Ambos» es edicion, no un tercer lado.</summary>
+        [Trait("Category", "Legacy")]
         [Fact]
         public void TheSideSelector_OffersBothSidesAndBoth()
         {
@@ -995,6 +1001,7 @@ namespace RackCad.UI.Tests
         /// Con «Ambos» y valores DISTINTOS, el campo no miente: se muestra vacio. Escribir uno lo aplica a los dos, y
         /// dejarlo vacio conserva el de cada lado.
         /// </summary>
+        [Trait("Category", "Legacy")]
         [Fact]
         public void WithBothSelected_ADifferingField_ShowsBlank_AndWritingItAppliesToBoth()
         {
@@ -1090,6 +1097,7 @@ namespace RackCad.UI.Tests
         /// Con «Ambos», los controles que por definicion son de UN lado —la presencia del frente y el ajuste de
         /// estructura— se deshabilitan CON SU MOTIVO, en vez de escribir en A a escondidas.
         /// </summary>
+        [Trait("Category", "Legacy")]
         [Fact]
         public void WithBothSelected_ThePerSideControls_AreDisabledWithAReason()
         {
@@ -1138,6 +1146,7 @@ namespace RackCad.UI.Tests
         /// fixture pone A y B deliberadamente distintos en TODOS los valores, asi que un solo campo que se lea del
         /// lado equivocado falla.
         /// </summary>
+        [Trait("Category", "Legacy")]
         [Fact]
         public void TheSelectedFrontPanel_ShowsTheChosenSide_FieldByField()
         {
@@ -1221,6 +1230,7 @@ namespace RackCad.UI.Tests
                && Math.Abs(Field(w, "FirstLevelHeightBox").Value.Value - first) < 1e-6;
 
         /// <summary>Con el compuesto APAGADO, ningun control exclusivo de A/B ocupa la pantalla.</summary>
+        [Trait("Category", "Legacy")]
         [Fact]
         public void WithTheCompositeOff_TheSideOnlyControls_AreHidden()
         {
@@ -1470,6 +1480,7 @@ namespace RackCad.UI.Tests
         }
 
         /// <summary>La casilla de presencia se llama como el dueño la entiende y explica para que sirve.</summary>
+        [Trait("Category", "Legacy")]
         [Fact]
         public void TheBlankCheck_IsNamedInProductLanguage()
         {
@@ -1496,6 +1507,7 @@ namespace RackCad.UI.Tests
         /// La seccion de estructura muestra la PROPUESTA y la EFECTIVA, para que no parezca «otro fondo». Es la
         /// duplicidad conceptual que el dueño reporto.
         /// </summary>
+        [Trait("Category", "Legacy")]
         [Fact]
         public void TheStructureSection_ShowsProposedAndEffective()
         {

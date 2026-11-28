@@ -66,6 +66,7 @@ namespace RackCad.UI.Tests
         // 1. The selector is ONE control, in the left panel, just before "Tramo"
         // =====================================================================
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void ThereIsExactlyOneTargetFondosSelector_AndItLivesInTheLeftPanel()
         {
@@ -82,6 +83,7 @@ namespace RackCad.UI.Tests
             Assert.Equal(1, buttons);
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void TheSelectorSitsImmediatelyBeforeTheTramoSection()
         {
@@ -304,6 +306,7 @@ namespace RackCad.UI.Tests
         // 4. The text gate 8A made false is gone
         // ==========================================================
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void TheObsoleteMatrixHeaderHintIsGone()
         {
@@ -319,6 +322,7 @@ namespace RackCad.UI.Tests
         // 5. The cabecera status ALWAYS describes (fondo visible, poste seleccionado)
         // ==========================================================================
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void NavigatingF1ToF2ToF3_MovesTheStatusAndTheData_NeverStickingOnFondoOne()
         {
@@ -362,6 +366,7 @@ namespace RackCad.UI.Tests
             Assert.Equal(new[] { "48", "60", "72" }, visibleDepths);      // the matrix really moved to each fondo
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void CustomizingTheThirdFondoAfterwards_TurnsItsOwnStatusCustom()
         {
@@ -386,6 +391,7 @@ namespace RackCad.UI.Tests
             Assert.Equal("Por defecto (del tramo) · fondo 1", statuses[1]);
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void TheStatusFollowsThePostToo_OnTheVisibleFondo()
         {
@@ -415,6 +421,7 @@ namespace RackCad.UI.Tests
         // 6. "Personalizar" seeds from the VISIBLE fondo's cabecera depth
         // ================================================================
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void TheCustomizeSeedUsesTheVisibleFondosCabeceraDepth_NotFondoZeros()
         {
@@ -440,6 +447,7 @@ namespace RackCad.UI.Tests
             Assert.Equal(new[] { 42.0, 54.0, 66.0 }, seeds);
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void AnExplicitCabeceraOverrideWins_OverTarimaMinusSix()
         {
@@ -455,6 +463,7 @@ namespace RackCad.UI.Tests
             Assert.Equal(50.0, seed); // the fondo's own override, not the derived value
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void TheSeedUsesTheDepthOnceItIsCommitted_NotTheTextStillBeingTyped()
         {

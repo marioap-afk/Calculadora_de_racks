@@ -38,6 +38,7 @@ namespace RackCad.UI.Tests
 
         // ---- 1. every redundant tope control is gone ----
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void EveryRedundantTopeControl_IsGoneFromTheWindow()
         {
@@ -63,6 +64,7 @@ namespace RackCad.UI.Tests
             });
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void TheCardMatrix_ShowsNoTopeState_AndKeepsClickAndCtrlClick()
         {
@@ -233,6 +235,7 @@ namespace RackCad.UI.Tests
 
         // ---- 5. front data vs cell data are separated, each with its own scopes ----
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void TheHighlightedPanel_SeparatesFrontDataFromCellData()
         {

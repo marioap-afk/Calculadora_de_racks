@@ -181,6 +181,7 @@ namespace RackCad.UI.Tests
 
         // ================================================================================================== CT-08
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void TheFirstTwoGuardsShowTheirTextReturnWithoutConfirmingTheStagedModuleAndDoNotClose()
         {
@@ -225,6 +226,7 @@ namespace RackCad.UI.Tests
             });
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void TheLastTwoGuardsConfirmTheStagedModuleFirstShowTheirDiagnosticAndDoNotClose()
         {
@@ -308,6 +310,7 @@ namespace RackCad.UI.Tests
                + " | InsertButton=" + enabledInsert + "/" + insertTip
                + " | CloseButton=True/<null>";
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void TheActionBarStateIsExactForEveryCombinationOfAutoCadAndNewOrExistingRack()
         {
@@ -327,6 +330,7 @@ namespace RackCad.UI.Tests
             });
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void InsertBatchIsAlwaysEnabledEvenWithInvalidInputs()
         {
@@ -349,6 +353,7 @@ namespace RackCad.UI.Tests
 
         // ================================================================================================== CT-17
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void CancellingSafetyChangesNeitherTheSelectionsNorTheRecomputePasses()
         {
@@ -379,6 +384,7 @@ namespace RackCad.UI.Tests
 
         // ================================================================================================== CT-23
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void InsertBatchWithAnInvalidFieldConfirmsTheModuleFirstAndStopsBeforeAnyDialog()
         {
@@ -411,6 +417,7 @@ namespace RackCad.UI.Tests
             });
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void InsertBatchWithABlockedOutputConfirmsTheModuleFirstAndStopsBeforeAnyDialog()
         {

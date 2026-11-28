@@ -181,6 +181,7 @@ namespace RackCad.UI.Tests
             Assert.True(r.Same);
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void Apply_WithoutASource_SaysSoAndDoesNothing()
         {
@@ -205,6 +206,7 @@ namespace RackCad.UI.Tests
             Assert.Contains("origen", r.Status);
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void TakeSource_RemembersOnlyTheAddress_AndTheCaptionNamesIt()
         {
@@ -223,6 +225,7 @@ namespace RackCad.UI.Tests
             Assert.Contains("personalizada", r.Caption);
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void PostTargets_TheSelectorDrivesTheApplicationTargets_AndReconcilesAfterAStructuralChange()
         {
@@ -263,6 +266,7 @@ namespace RackCad.UI.Tests
         // S-27 — la frontera C4 es ANTERIOR al lote
         // =============================================================================================================
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void S27_AnInvalidPendingField_AbortsTheGesture_WithoutPlanOutcomeMutationOrRecompute()
         {
@@ -291,6 +295,7 @@ namespace RackCad.UI.Tests
             Assert.Contains("Fondo de tarima inválido", r.Status);
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void S27_AValidPendingField_IsCommittedFirst_AndItsRecomputeIsCountedApart()
         {
@@ -320,6 +325,7 @@ namespace RackCad.UI.Tests
         // S-28 — un recompute por operacion confirmada; cero en Rejected y Cancelled
         // =============================================================================================================
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void S28_ACommittedDistribution_RunsExactlyOneRecompute()
         {
@@ -340,6 +346,7 @@ namespace RackCad.UI.Tests
             Assert.Equal(1, r.Recomputes);
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void S28_ARejectedPlan_RunsNoRecompute()
         {
@@ -362,6 +369,7 @@ namespace RackCad.UI.Tests
             Assert.Equal(0, r.Recomputes);
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void S28_ACancelledPlan_RunsNoRecompute_AndMutatesNothing()
         {
@@ -387,6 +395,7 @@ namespace RackCad.UI.Tests
             Assert.True(r.Same);
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void S28_APlanRejectedAsStaleAtMutate_RunsNoBatchRecompute()
         {
@@ -413,6 +422,7 @@ namespace RackCad.UI.Tests
             Assert.Equal(0, r.BatchRecomputes);
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void S28_ACommittedEdit_RunsExactlyOneRecompute()
         {
@@ -444,6 +454,7 @@ namespace RackCad.UI.Tests
         // S-32 — RR-01: PREPARE solo lee una resolucion vigente; C4 fuera del ambito del lote; stale entre PREPARE y MUTATE
         // =============================================================================================================
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void S32_WithARecomputePending_TheGestureEndsBeforeAnyPlan()
         {
@@ -475,6 +486,7 @@ namespace RackCad.UI.Tests
             Assert.True(r.Same);
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void S32_WithADeferredScopeOpen_TheGestureEndsBeforeAnyPlan()
         {
@@ -505,6 +517,7 @@ namespace RackCad.UI.Tests
             Assert.True(r.Same);
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void S32_WithNoResolvedSystem_TheGestureEndsBeforeAnyPlan()
         {
@@ -529,6 +542,7 @@ namespace RackCad.UI.Tests
             Assert.True(r.Same);
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void S32_TheEditingBoundaryRunsOutsideTheBatchScope_SoPrepareReadsACurrentResolution()
         {
@@ -550,6 +564,7 @@ namespace RackCad.UI.Tests
             Assert.IsType<HeaderBatchOutcome<SelectiveHeaderAddress>.Committed>(r.Outcome);
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void S32_ARecomputeBetweenPrepareAndMutate_IsRejectedAsStale_WithZeroMutation()
         {

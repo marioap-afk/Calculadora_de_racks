@@ -156,6 +156,7 @@ namespace RackCad.UI.Tests
             Assert.Equal(new[] { (1, 2) }, positions);
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void AMultiSelection_IsPainted_PrimaryAndIncludedDifferFromAnUnselectedCell()
         {
@@ -217,6 +218,7 @@ namespace RackCad.UI.Tests
             Assert.Equal(42.0, otherFondo); // the fondo on screen was not a target
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void AMultiFondoApply_RecomputesExactlyOnce()
         {

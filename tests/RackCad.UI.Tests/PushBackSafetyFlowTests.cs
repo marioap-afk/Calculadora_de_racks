@@ -151,6 +151,7 @@ namespace RackCad.UI.Tests
 
         // ---- cancelling has an explicit, tested meaning on BOTH dialogs ----
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void CancellingTheSafetyDialog_ChangesNothing_NeitherSafetyNorTope()
         {
@@ -177,6 +178,7 @@ namespace RackCad.UI.Tests
             });
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void CancellingOnlyTheTopeDialog_KeepsTheAcceptedSafety_AndLeavesTheTopeUntouched()
         {

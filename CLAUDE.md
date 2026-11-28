@@ -17,7 +17,7 @@ no duplica estado, arquitectura ni proceso.
 ```powershell
 git status
 git log --oneline -10
-dotnet test tests/RackCad.Tests/RackCad.Tests.csproj
+dotnet test tests/RackCad.Tests/RackCad.Tests.csproj --filter "Category!=Legacy"   # bucle habitual; Legacy y Full: AGENTS.md
 ```
 
 Para una validación de dibujo, usa el DLL Debug del worktree correspondiente y sigue

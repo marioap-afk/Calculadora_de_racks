@@ -67,6 +67,7 @@ namespace RackCad.UI.Tests
 
         // ==================== Matrix ====================
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void Matrix_HasOneCardPerSlot_JaggedGhostsShowDashAndAreNotEditable()
         {
@@ -89,6 +90,7 @@ namespace RackCad.UI.Tests
             });
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void Cards_ShowFondosAndPeraltes_FromTheAuthority_AndNoTope()
         {
@@ -119,6 +121,7 @@ namespace RackCad.UI.Tests
             });
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void PlainClick_OnTheRealCard_ReplacesSelectionAndLoadsTheCellEditor()
         {
@@ -198,6 +201,7 @@ namespace RackCad.UI.Tests
             });
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void GrowingAndShrinkingTheStructure_RebuildsTheCards()
         {
@@ -295,6 +299,7 @@ namespace RackCad.UI.Tests
             });
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void Preview_Planta_RendersVisibleGeometry()
         {
@@ -313,6 +318,7 @@ namespace RackCad.UI.Tests
             });
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void Preview_ChangingTheCorte_ChangesTheSignature()
         {
@@ -362,6 +368,7 @@ namespace RackCad.UI.Tests
             });
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void Preview_EmptyOrNullPlan_YieldsAnEmptyModelWithoutThrowing()
         {
@@ -374,6 +381,7 @@ namespace RackCad.UI.Tests
             Assert.True(empty.IsEmpty);
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void Preview_Build_DoesNotMutateThePlan()
         {
@@ -399,6 +407,7 @@ namespace RackCad.UI.Tests
             });
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void PreviewCanvas_PaintsLines_NotOnlyRectangles()
         {

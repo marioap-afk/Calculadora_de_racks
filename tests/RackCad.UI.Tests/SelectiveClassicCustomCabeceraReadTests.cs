@@ -85,6 +85,7 @@ namespace RackCad.UI.Tests
     /// its own. The rack: two fondos, P1 of fondo 2 with a custom cabecera of 42 in while the rule of that fondo is 34 in (a document of before
     /// can carry it; the load only adjusts the ones of fondo 0).
     /// </summary>
+    [Trait("Category", "Legacy")]
     public sealed class SelectiveClassicCustomCabeceraReadTests
     {
         private static string Json(SelectivePalletDesign? design)

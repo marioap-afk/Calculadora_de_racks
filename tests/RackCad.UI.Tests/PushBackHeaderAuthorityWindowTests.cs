@@ -376,6 +376,7 @@ namespace RackCad.UI.Tests
         }
 
         /// <summary>Un separador no ofrece ni alcance ni copia: la seccion de cabecera entera se oculta.</summary>
+        [Trait("Category", "Legacy")]
         [Fact]
         public void PBH02_And_PBH03_AreInvisibleOnASeparator()
         {

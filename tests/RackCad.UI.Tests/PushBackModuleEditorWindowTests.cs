@@ -54,6 +54,7 @@ namespace RackCad.UI.Tests
 
         // ===== Seleccion unica ==================================================================================
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void TheModuleSelector_IsSingleSelection_AndListsTheRackWideSequence()
         {
@@ -76,6 +77,7 @@ namespace RackCad.UI.Tests
             });
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void SelectingASeparator_HidesTheHeaderSection_LeavingOnlyItsLength()
         {
@@ -303,6 +305,7 @@ namespace RackCad.UI.Tests
 
         // ===== Deshabilitado CON EXPLICACION ====================================================================
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void AModuleSuppressedByI33_IsDisabled_WithTheReasonOnTheTooltip()
         {
@@ -344,6 +347,7 @@ namespace RackCad.UI.Tests
             });
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void ADerivedPost_HasNoLengthToEdit_AndSaysSo()
         {

@@ -75,6 +75,7 @@ namespace RackCad.UI.Tests
             Assert.Equal(250.0, independent);
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void ThePostStatus_DescribesTheVisibleFondo_NotAlwaysFondoZero()
         {
@@ -163,6 +164,7 @@ namespace RackCad.UI.Tests
             Assert.Equal(new[] { 1 }, omitted);
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void TheCabeceraAxisReusesTheSameTargetFondos_WithNoSecondSelector()
         {

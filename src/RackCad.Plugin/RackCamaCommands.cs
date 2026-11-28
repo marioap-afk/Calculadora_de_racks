@@ -227,6 +227,7 @@ namespace RackCad.Plugin
             // Pass the source FlowBedDocument so a SAVE-TO-LIBRARY of this drawing bed preserves its version + unknown
             // fields even though there is no source RackProject (I-11, item 4).
             window.LoadExisting(config, embed.Id, embed.Name, sourceDesign);
+            RackLegacyEditorAdvisory.Write(); // ADR-0052: classic editor, Legacy
             AcApplication.ShowModalWindow(window);
 
             if (!window.InsertRequested)

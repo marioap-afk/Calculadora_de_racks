@@ -25,6 +25,7 @@ namespace RackCad.UI.Tests
     /// de cada zona del shell, mas el orden de las zonas en la plantilla aplicada.</para>
     /// </summary>
     [Collection(EditorDiscardPromptCollection.Name)]
+    [Trait("Category", "Legacy")]
     public sealed class PushBackClassicCharacterizationKeyboardTests
     {
         private const string EscapeKey = "\x1B";

@@ -22,6 +22,7 @@ namespace RackCad.Tests
     /// compile error. It is a guard about the FILTER, not about how the tope draws.
     /// </para>
     /// </summary>
+    [Trait("Category", "Legacy")]
     public class SelectiveTopeFamilyIsolationGuardTests
     {
         private static DirectoryInfo RepoRoot()

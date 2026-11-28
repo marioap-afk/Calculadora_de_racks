@@ -78,6 +78,7 @@ namespace RackCad.UI.Tests
 
         // ---- 1. the window is composed over the shell (no bespoke outer Grid left) ----
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void SelectiveWindow_RootContentIsTheVisualShell()
         {
@@ -93,6 +94,7 @@ namespace RackCad.UI.Tests
 
         // ---- 2. no control was dropped in the reparent ----
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void SelectiveWindow_PreservesEveryNamedControl()
         {
@@ -107,6 +109,7 @@ namespace RackCad.UI.Tests
 
         // ---- 3. each control lands in the correct neutral slot (once, in its zone) ----
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void SelectiveWindow_PlacesEachControlInItsShellSlot()
         {
@@ -152,6 +155,7 @@ namespace RackCad.UI.Tests
 
         // ---- 4. disabled draw actions keep their reason and show-on-disabled ----
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void SelectiveWindow_DisabledDrawActions_KeepReasonAndShowOnDisabled()
         {
@@ -175,6 +179,7 @@ namespace RackCad.UI.Tests
             });
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void SelectiveWindow_DrawActionsEnabled_WhenEditingExistingFromAutoCad_WithTheirRealTooltips()
         {
@@ -196,6 +201,7 @@ namespace RackCad.UI.Tests
 
         // ---- 5. the matrix, fondo selector and status render inside their slots (recompute wiring intact) ----
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void SelectiveWindow_MatrixAndStatus_RenderInsideTheShellSlots()
         {
@@ -212,6 +218,7 @@ namespace RackCad.UI.Tests
             });
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void SelectiveWindow_MatrixCellClick_ChangesSelection_ThroughTheShellHostedGrid()
         {
@@ -231,6 +238,7 @@ namespace RackCad.UI.Tests
             });
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void SelectiveWindow_ApplyScopeAll_PropagatesThroughTheShellHostedControls()
         {
@@ -255,6 +263,7 @@ namespace RackCad.UI.Tests
             });
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void SelectiveWindow_JaggedLevels_RenderInTheShellHostedMatrix()
         {
@@ -280,6 +289,7 @@ namespace RackCad.UI.Tests
             });
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void SelectiveWindow_FondoSelector_AppearsForMultipleFondos_InTheMatrixSlot()
         {
@@ -300,6 +310,7 @@ namespace RackCad.UI.Tests
 
         // ---- 6. previews draw inside the shell slot for both views ----
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void SelectiveWindow_PreviewFrontalAndLateral_DrawInsideTheShellSlot()
         {
@@ -393,6 +404,7 @@ namespace RackCad.UI.Tests
 
         // ---- 8. the shell lays the window out: sidebar scroll, preview draw, resize ----
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void SelectiveWindow_ShellLaysOut_SidebarScrolls_PreviewDraws_AndResizes()
         {
@@ -426,6 +438,7 @@ namespace RackCad.UI.Tests
 
         // ---- the REAL window SHOWN at its minimum fits every zone in the client without overlap or preview clip ----
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void SelectiveWindow_ShownAtMinimum_FitsEveryZoneInClient_NoOverlapNoClip()
         {
@@ -482,6 +495,7 @@ namespace RackCad.UI.Tests
 
         // ---- the REAL window consumes the shared size contract, and nothing clips at the contractual minimum ----
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void SelectiveWindow_ConsumesTheSharedSizeContract_FromTokens()
         {
@@ -502,6 +516,7 @@ namespace RackCad.UI.Tests
             Assert.Equal(initH, wH);      // ShellInitialHeight token (no more Height="740")
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void SelectiveWindow_AtContractualMinimumSize_NothingIsClipped()
         {
@@ -560,6 +575,7 @@ namespace RackCad.UI.Tests
 
         // ---- 9. the dynamic editor is not regressed by the selective migration ----
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void DynamicWindow_StillComposedOverShell_NoRegression()
         {

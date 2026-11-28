@@ -284,6 +284,7 @@ namespace RackCad.Plugin
             }
 
             var window = new RackFrameConfiguratorWindow(project.Header, canInsertInAutoCad: true) { IsEditingExisting = true };
+            RackLegacyEditorAdvisory.Write(); // ADR-0052: classic editor, Legacy
             AcApplication.ShowModalWindow(window);
 
             if (!window.InsertRequested)

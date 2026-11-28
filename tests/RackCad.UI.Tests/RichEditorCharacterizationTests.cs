@@ -88,6 +88,7 @@ namespace RackCad.UI.Tests
 
         // ---- 1. Enter: que boton es la accion por defecto, ventana por ventana ----
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void TheDefaultActionOfEachRichEditorIsWhatItIsToday()
         {
@@ -111,6 +112,7 @@ namespace RackCad.UI.Tests
 
         // ---- 2. Escape: cinco cierran, una no ----
 
+        [Trait("Category", "Legacy")]
         [Fact(Skip = BaseEvidence)]
         public void FiveOfTheSixCloseWithEscapeAndPushBackDoesNot()
         {
@@ -135,6 +137,7 @@ namespace RackCad.UI.Tests
 
         // ---- 3. Caminos de cierre: no hay ninguna politica ----
 
+        [Trait("Category", "Legacy")]
         [Fact(Skip = BaseEvidence)]
         public void NoRichEditorInterceptsItsClosing()
         {
@@ -194,6 +197,7 @@ namespace RackCad.UI.Tests
             });
         }
 
+        [Trait("Category", "Legacy")]
         [Fact(Skip = BaseEvidence)]
         public void NeitherDeclaredScopeIsConsultedWhenTheWindowCloses()
         {
@@ -214,6 +218,7 @@ namespace RackCad.UI.Tests
 
         // ---- 5. Composicion y tamano ----
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void FourRichEditorsAreComposedOverTheSharedShellAndTwoAreNot()
         {
@@ -232,6 +237,7 @@ namespace RackCad.UI.Tests
             });
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void TheFourShellEditorsShareTheArchetypeSizeContractAndTheOtherTwoDoNot()
         {
@@ -273,6 +279,7 @@ namespace RackCad.UI.Tests
 
         // ---- 6. Ownership y foco ----
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void AllSixDeclareCenterOwner()
         {
@@ -285,6 +292,7 @@ namespace RackCad.UI.Tests
             });
         }
 
+        [Trait("Category", "Legacy")]
         [Fact(Skip = BaseEvidence)]
         public void FiveDeclareAnInitialFocusAndTheHeaderConfiguratorDoesNot()
         {
@@ -317,6 +325,7 @@ namespace RackCad.UI.Tests
             });
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void NoRichEditorDeclaresAnExplicitTabOrder()
         {
@@ -335,6 +344,7 @@ namespace RackCad.UI.Tests
 
         // ---- 7. La infraestructura de acciones y status sigue sin consumidores productivos ----
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void NoRichEditorConsumesTheSharedActionOrStatusInfrastructure()
         {

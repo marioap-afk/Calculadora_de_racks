@@ -169,6 +169,7 @@ namespace RackCad.UI.Tests
             Assert.Equal(new[] { 0, 0, 0 }, segments);
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void ThereIsStillExactlyOneTargetFondoSelector_ForEveryProperty()
         {

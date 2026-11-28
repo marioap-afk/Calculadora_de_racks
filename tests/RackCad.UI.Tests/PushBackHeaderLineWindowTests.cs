@@ -83,6 +83,7 @@ namespace RackCad.UI.Tests
         // ===== La UX del alcance ===============================================================================
 
         /// <summary>Los tres alcances, dichos en palabras del usuario y en orden de menor a mayor.</summary>
+        [Trait("Category", "Legacy")]
         [Fact]
         public void TheThreeScopes_AreOfferedInOrder()
         {
@@ -123,6 +124,7 @@ namespace RackCad.UI.Tests
         }
 
         /// <summary>Los atajos «Esta» y «Todas» solo SELECCIONAN: no modifican nada por si mismos.</summary>
+        [Trait("Category", "Legacy")]
         [Fact]
         public void ThePresets_OnlySelect_AndChangeNothingByThemselves()
         {

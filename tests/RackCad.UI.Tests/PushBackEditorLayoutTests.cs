@@ -75,6 +75,7 @@ namespace RackCad.UI.Tests
             return window;
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void Layout_HasTheFourZones_PanelMatrixPreviewAndActionBar()
         {
@@ -100,6 +101,7 @@ namespace RackCad.UI.Tests
             });
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void Matrix_IsTheCentralSurface_NotBuriedInTheLeftSettingsPanel()
         {
@@ -127,6 +129,7 @@ namespace RackCad.UI.Tests
             });
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void LinkedViews_AreSeparateButtons_NotOnlyACombo()
         {
@@ -153,6 +156,7 @@ namespace RackCad.UI.Tests
             });
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void ActionBar_CarriesTheWholeFlow_AndStaysVisibleAfterAResize()
         {
@@ -184,6 +188,7 @@ namespace RackCad.UI.Tests
             });
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void EssentialControls_HaveUsableWidths()
         {
@@ -206,6 +211,7 @@ namespace RackCad.UI.Tests
             });
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void Window_OpensAtAUsableSize_AndTheMinimumIsHonoured()
         {
@@ -225,6 +231,7 @@ namespace RackCad.UI.Tests
             });
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void Preview_GetsAUsefulShareOfTheWindow()
         {
@@ -309,6 +316,7 @@ namespace RackCad.UI.Tests
             });
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void ExistingEditorWindows_StillConstructAlongsideTheRedesign()
         {

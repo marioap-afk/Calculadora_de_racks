@@ -74,6 +74,7 @@ namespace RackCad.UI.Tests
 
         // ---- 1. composicion: ningun shell del arquetipo B lleva nombre de sistema (D12) ----
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void LosCuatroXAMLNombranElShellNEUTRAL()
         {
@@ -107,6 +108,7 @@ namespace RackCad.UI.Tests
 
         // ---- 2. el contrato de tamano del arquetipo B deja de ser letra muerta (D9) ----
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void LasCuatroCantileverAplicanElContratoDeTamanoDeSuPropioARQUETIPO()
         {
@@ -128,6 +130,7 @@ namespace RackCad.UI.Tests
             });
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void ElTamanoQueDeclaranEsElQueABREN()
         {
@@ -145,6 +148,7 @@ namespace RackCad.UI.Tests
             });
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void NingunaVentanaDelArquetipoBAplicaElEstiloDelArquetipoRICO()
         {
@@ -211,6 +215,7 @@ namespace RackCad.UI.Tests
 
         // ---- 3b. ninguna accion queda habilitada sin efecto, y la bloqueada dice por que (D6) ----
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void InsertarSeApagaConMotivoCuandoLaPiezaNoPuedeMaterializARSE()
         {
@@ -240,6 +245,7 @@ namespace RackCad.UI.Tests
             });
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void InsertarDistingueElMotivoDelLlamadorDelMotivoDeLaPieza()
         {
@@ -350,6 +356,7 @@ namespace RackCad.UI.Tests
 
         // ---- 3d. preview: autoridad y frescura declaradas (D4) ----
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void ElPreviewDelArquetipoSeDerivaSIEMPREDeLaCapturaActual()
         {
@@ -430,6 +437,7 @@ namespace RackCad.UI.Tests
 
         // ---- 4. el Larguero, ultima ventana del arquetipo sin shell ----
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void ElLargueroComponeSobreElShellYAplicaElContratoDelArquetipo()
         {
@@ -447,6 +455,7 @@ namespace RackCad.UI.Tests
             });
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void ElLargueroConservaSusCincoCamposSuLienzoYSuEstado()
         {
@@ -468,6 +477,7 @@ namespace RackCad.UI.Tests
             });
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void ElChromeDelLargueroSaleYaDeLosTokensCompartidos()
         {
@@ -489,6 +499,7 @@ namespace RackCad.UI.Tests
                 Color.FromRgb(0xFF, 0xFF, 0xFF));
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void ElLargueroSigueSinDeclararSelectorNiRecetaEnLinea()
         {
@@ -509,6 +520,7 @@ namespace RackCad.UI.Tests
             });
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void AlMinimoDelArquetipoLasAccionesYElDiagnosticoSiguenCOMPLETOS()
         {

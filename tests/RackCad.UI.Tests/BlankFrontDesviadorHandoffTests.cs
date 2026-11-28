@@ -73,6 +73,7 @@ namespace RackCad.UI.Tests
 
         // ---- Las dos listas son cosas distintas ---------------------------------------------------------------
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void ActiveFronts_WithDifferentLevels_GetPerFrenteAndPerPostLists()
         {
@@ -84,6 +85,7 @@ namespace RackCad.UI.Tests
             Assert.Equal(handoff.PerFrente.Length + 1, handoff.PerPost.Length);
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void TheLastPost_InheritsItsAdjacentFront_AndNeverFallsToOneArtificially()
         {
@@ -101,6 +103,7 @@ namespace RackCad.UI.Tests
 
         // ---- Frentes en blanco en cada posición ----------------------------------------------------------------
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void ALeadingBlankFront_EmptiesItsColumnAndLeavesTheOthersUntouched()
         {
@@ -111,6 +114,7 @@ namespace RackCad.UI.Tests
             Assert.Equal(new[] { 0, 2, 4, 4 }, handoff.PerPost);
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void AMiddleBlankFront_LeavesItsTwoPostsOnTheirActiveNeighbours()
         {
@@ -120,6 +124,7 @@ namespace RackCad.UI.Tests
             Assert.Equal(new[] { 3, 3, 4, 4 }, handoff.PerPost);
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void ATrailingBlankFront_EmptiesOnlyTheLastPost()
         {
@@ -130,6 +135,7 @@ namespace RackCad.UI.Tests
             Assert.Equal(new[] { 3, 3, 2, 0 }, handoff.PerPost);
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void TwoConsecutiveBlankFronts_LeaveTheirSharedPostEmpty()
         {
@@ -140,6 +146,7 @@ namespace RackCad.UI.Tests
             Assert.Equal(new[] { 3, 3, 0, 4, 4 }, handoff.PerPost);
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void ReactivatingAFront_RestoresBothListsExactly()
         {
@@ -297,6 +304,7 @@ namespace RackCad.UI.Tests
             return File.ReadAllText(path);
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void Dynamic_HandsBothListsAndKeepsItsSideSelector()
         {
@@ -308,6 +316,7 @@ namespace RackCad.UI.Tests
             Assert.DoesNotContain("showDesviadorSide: false", source);
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void PushBack_KeepsTheCanonicalPerPostListAndHidesItsSideSelectorExplicitly()
         {
@@ -317,6 +326,7 @@ namespace RackCad.UI.Tests
             Assert.Contains("showDesviadorSide: false", source);
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void Selective_KeepsEveryDefault_SoItsDialogIsUnchanged()
         {

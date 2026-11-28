@@ -32,6 +32,7 @@ namespace RackCad.UI.Tests
 
         // ---- Foco inicial: reemplaza a FiveDeclareAnInitialFocusAndTheHeaderConfiguratorDoesNot ----
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void TheSixDeclareAnInitialFocus()
         {
@@ -52,6 +53,7 @@ namespace RackCad.UI.Tests
             }
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void TheHeaderConfiguratorFocusesItsModelTreeAndNothingDestructive()
         {
@@ -136,6 +138,7 @@ namespace RackCad.UI.Tests
             });
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void TheCantileverEditorRoutesItsWarningsThroughTheSeverityScale()
         {

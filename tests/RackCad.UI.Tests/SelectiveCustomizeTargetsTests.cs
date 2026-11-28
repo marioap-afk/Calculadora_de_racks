@@ -21,6 +21,7 @@ namespace RackCad.UI.Tests
     /// Y el peralte del poste es una autoridad GLOBAL: si el usuario cancela el aviso, no puede quedar escrito.
     /// </para>
     /// </summary>
+    [Trait("Category", "Legacy")]
     public sealed class SelectiveCustomizeTargetsTests
     {
         private const string PostId = "POSTE_OMEGA_ATORNILLABLE_CON_TROQUEL_GOTA_DE_AGUA";

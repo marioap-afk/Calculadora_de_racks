@@ -13,6 +13,7 @@ namespace RackCad.UI.Tests
     /// I-43, gate 8.6F (O-43-03) en la VENTANA real: la preview dibuja el fondo VISIBLE, así que la cabecera que
     /// pinta en un poste tiene que ser la custom de <c>(fondo visible, poste)</c> — no la del fondo 0 ni la estándar.
     /// </summary>
+    [Trait("Category", "Legacy")]
     public sealed class SelectivePreviewCabeceraTests
     {
         private static RackFrameConfiguration Custom(RackSelectiveWindow window, double height)

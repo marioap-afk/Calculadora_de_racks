@@ -16,6 +16,7 @@ namespace RackCad.UI.Tests
     /// O-43-02 lo declara pero ninguna prueba lo miraba.
     /// </para>
     /// </summary>
+    [Trait("Category", "Legacy")]
     public sealed class SelectiveCommitCoverageTests
     {
         private static TextBox Box(RackSelectiveWindow window, string name) => (TextBox)window.FindName(name);

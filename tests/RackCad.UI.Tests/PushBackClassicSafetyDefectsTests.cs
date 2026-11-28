@@ -27,6 +27,7 @@ namespace RackCad.UI.Tests
     /// only the other side has) could not be switched off, and an off cell there was lost on «Aceptar».</item>
     /// </list>
     /// </summary>
+    [Trait("Category", "Legacy")]
     public sealed class PushBackClassicSafetyDefectsTests
     {
         private static RackPushBackSystemWindow Composite()

@@ -200,6 +200,7 @@ namespace RackCad.UI.Tests
 
         // ==================== las superficies ====================
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void SafetyWindow_HasDefenseSectionForSideA()
         {
@@ -218,6 +219,7 @@ namespace RackCad.UI.Tests
             });
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void SafetyWindow_HasDefenseSectionForSideB()
         {
@@ -238,6 +240,7 @@ namespace RackCad.UI.Tests
         }
 
         /// <summary>Un rack de un solo sentido ofrece UNA seccion, sin ruido de A/B — como los topes.</summary>
+        [Trait("Category", "Legacy")]
         [Fact]
         public void SafetyWindow_SingleSideHasSingleDefenseSection()
         {

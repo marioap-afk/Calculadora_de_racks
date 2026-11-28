@@ -195,6 +195,7 @@ namespace RackCad.UI.Tests
 
         // ================================================================ el estado que se lee
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void VINCULADO_SE_MUESTRA_LA_VARIABLE_SU_VALOR_EN_VIGOR_Y_EL_CONGELADO()
         {
@@ -259,6 +260,7 @@ namespace RackCad.UI.Tests
         /// I-48 G4E: el estado NOMBRA la propiedad, porque ya hay mas de una. Antes bastaba decir
         /// «literal»; con dos propiedades vinculables, no decir cual seria ambiguo.
         /// </summary>
+        [Trait("Category", "Legacy")]
         [Fact]
         public void SIN_VINCULO_EL_ESTADO_DICE_QUE_ES_UN_LITERAL_Y_DE_QUE_PROPIEDAD()
         {
@@ -372,6 +374,7 @@ namespace RackCad.UI.Tests
         /// I-48 G4C, prueba 16. Cerrar sin guardar NO es una frontera de escritura: un borrador invalido o
         /// pendiente no puede atrapar al usuario dentro de la ventana.
         /// </summary>
+        [Trait("Category", "Legacy")]
         [Fact]
         public void UN_BORRADOR_PENDIENTE_NO_IMPIDE_CERRAR_SIN_GUARDAR()
         {
@@ -393,6 +396,7 @@ namespace RackCad.UI.Tests
 
         // ================================================================ la reparacion no vive aqui
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void EL_EDITOR_NO_OFRECE_REPARAR()
         {

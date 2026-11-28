@@ -54,6 +54,7 @@ namespace RackCad.Plugin
             try
             {
                 var window = new RackCantileverWindow(canInsertInAutoCad: true);
+                RackLegacyEditorAdvisory.Write(); // ADR-0052: classic editor, Legacy
                 AcApplication.ShowModalWindow(window);
 
                 // A stand-alone component travels through the same seam and is drawn here, after the modal
@@ -220,6 +221,7 @@ namespace RackCad.Plugin
 
             var window = new RackCantileverWindow(canInsertInAutoCad: true);
             window.LoadExisting(project.CantileverLineDesign, embed.Id, embed.Name, project);
+            RackLegacyEditorAdvisory.Write(); // ADR-0052: classic editor, Legacy
             AcApplication.ShowModalWindow(window);
 
             if (!window.InsertRequested)

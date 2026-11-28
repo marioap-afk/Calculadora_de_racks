@@ -51,6 +51,7 @@ namespace RackCad.Plugin
                 var menu = new RackMainMenuWindow(
                     canInsertInAutoCad: true,
                     dimensionStyles: RackCommandSupport.ReadDimensionStyleNames(document));
+                RackLegacyEditorAdvisory.Write(); // ADR-0052: classic editor, Legacy
                 AcApplication.ShowModalWindow(menu);
 
                 // A structural section is NOT a rack: no system kind, no design payload, no round-trip. It
@@ -106,6 +107,7 @@ namespace RackCad.Plugin
                 var styles = RackCommandSupport.ReadDimensionStyleNames(document);
                 var host = new global::RackCad.UI.VentanaRackCad.RackModalHostWindow(
                     owner => global::RackCad.UI.VentanaRackCad.RackCadClassicFlows.OpenForNew(owner, kind, styles));
+                RackLegacyEditorAdvisory.Write(); // ADR-0052: classic editor, Legacy
                 AcApplication.ShowModalWindow(host.Window);
                 host.ThrowIfFailed();
 
@@ -131,6 +133,7 @@ namespace RackCad.Plugin
                 var styles = RackCommandSupport.ReadDimensionStyleNames(document);
                 var host = new global::RackCad.UI.VentanaRackCad.RackModalHostWindow(
                     owner => global::RackCad.UI.VentanaRackCad.RackCadClassicFlows.OpenFromLibrary(owner, styles));
+                RackLegacyEditorAdvisory.Write(); // ADR-0052: classic editor, Legacy
                 AcApplication.ShowModalWindow(host.Window);
                 host.ThrowIfFailed();
 

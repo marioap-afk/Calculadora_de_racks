@@ -408,6 +408,7 @@ namespace RackCad.Tests
         /// el Dinamico no tiene—, y no aparecen ni la cantidad ni la separacion de separadores, que son overrides de
         /// RACK del Dinamico y quedan fuera de I-35.
         /// </summary>
+        [Trait("Category", "Legacy")]
         [Fact]
         public void Fact1_ThePushBackXaml_NowHasItsOwnModuleSurface_WithoutCopyingTheDynamicOne()
         {
@@ -466,6 +467,7 @@ namespace RackCad.Tests
         /// palabra clave es que nunca se reasigna la configuracion desde el. Por eso la sesion transaccional de la
         /// fundacion es necesaria, y por eso tocar esta ventana compartida esta fuera de alcance sin decision.
         /// </summary>
+        [Trait("Category", "Legacy")]
         [Fact]
         public void Fact7_REGRESION_TheSharedHeaderConfigurator_HasNoConfirmCancel_AndMutatesByReference()
         {

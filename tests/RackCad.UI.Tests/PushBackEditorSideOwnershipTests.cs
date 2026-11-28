@@ -202,6 +202,7 @@ namespace RackCad.UI.Tests
             Assert.True(ok);
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void ThePanelKeepsTheRackModules_WhileEditingSideB()
         {
@@ -297,6 +298,7 @@ namespace RackCad.UI.Tests
             Assert.True(ok);
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void BothMode_RefreshDoesNotMarkUntouchedFieldsDirty()
         {
@@ -343,6 +345,7 @@ namespace RackCad.UI.Tests
             Assert.True(ok);
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void EqualValues_AreNotTreatedAsMixed()
         {
@@ -360,6 +363,7 @@ namespace RackCad.UI.Tests
 
         // ---------------------------------------------------------------- H12 en la ventana
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void CompositeRecompute_ReinforcementValidationExceptionIsContained()
         {

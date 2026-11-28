@@ -162,6 +162,7 @@ namespace RackCad.UI.Tests
             Assert.Equal(new[] { 42.0, 54.0, 54.0 }, depths); // 48-6 stays, 60-6 lands on the targets
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void AFondoWideEditWithTheVisibleFondoOutsideTheTargets_RecomputesExactlyOnce()
         {
@@ -192,6 +193,7 @@ namespace RackCad.UI.Tests
             Assert.Equal(new[] { 1, 2 }, targets); // the gate-3 rule still holds
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void TheTypedDepthDoesNotComeBackThroughBuildDesign()
         {
@@ -212,6 +214,7 @@ namespace RackCad.UI.Tests
 
         // ---- 2. The All reach of the two frente-wide flags ----
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void ThereIsStillExactlyOneTargetFondoSelector()
         {

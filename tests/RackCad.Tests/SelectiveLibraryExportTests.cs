@@ -310,6 +310,7 @@ namespace RackCad.Tests
             => File.ReadAllText(Path.Combine(
                 RepoRoot().FullName, "src", "RackCad.UI", "Systems", "Selective", "RackSelectiveWindow.xaml.cs"));
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void GUARDA_EL_EDITOR_EXPORTA_POR_LA_CAPA_PURA()
         {
@@ -317,6 +318,7 @@ namespace RackCad.Tests
         }
 
         /// <summary>La biblioteca sigue siendo literal-only: nada de este slice viaja al archivo.</summary>
+        [Trait("Category", "Legacy")]
         [Fact]
         public void GUARDA_LA_BIBLIOTECA_SIGUE_SIENDO_LITERAL()
         {

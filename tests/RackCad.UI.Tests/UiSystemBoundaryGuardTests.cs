@@ -59,6 +59,7 @@ namespace RackCad.UI.Tests
         /// lanza; compilar no basta para detectarlo. La cabecera exige una configuración, así que se le pasa
         /// la estándar.
         /// </summary>
+        [Trait("Category", "Legacy")]
         [Fact]
         public void EveryMigratedWindow_ConstructsWithItsXamlInitialised()
         {

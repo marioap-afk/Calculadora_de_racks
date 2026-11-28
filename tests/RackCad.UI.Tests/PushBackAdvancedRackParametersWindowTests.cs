@@ -37,6 +37,7 @@ namespace RackCad.UI.Tests
                 .First(m => m.IsHeader && m.AssociatedFrameConfiguration != null)
                 .AssociatedFrameConfiguration.Height;
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void TheFourScopes_LiveInTheirOwnSection_NotInTheSelectedModulePanel()
         {
@@ -70,6 +71,7 @@ namespace RackCad.UI.Tests
             });
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void TheReinforcementHeight_IsLabelledAndExplained_AsTheOwnerAsked()
         {
@@ -128,6 +130,7 @@ namespace RackCad.UI.Tests
             });
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void TurningTheReinforcementOff_DisablesItsHeight_WithTheReasonVisible()
         {

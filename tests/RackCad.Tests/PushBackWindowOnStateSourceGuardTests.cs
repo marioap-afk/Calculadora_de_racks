@@ -16,6 +16,7 @@ namespace RackCad.Tests
     /// carriers adopted first thing in <c>LoadFromModel</c>, the inputs of a pass built by the state and the test seam over the
     /// state. The expectation never changes to make it pass: the window does.
     /// </summary>
+    [Trait("Category", "Legacy")]
     public sealed class PushBackWindowOnStateSourceGuardTests
     {
         private const string WindowPath = "src/RackCad.UI/Systems/PushBack/RackPushBackSystemWindow.xaml.cs";

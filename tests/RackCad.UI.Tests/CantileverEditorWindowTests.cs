@@ -210,6 +210,7 @@ namespace RackCad.UI.Tests
             Assert.True(r.Item1, r.Item2);
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void ADefaultThatDoesNotFitTheBoxFormatIsNotDegradedWhenItIsReadBack()
         {
@@ -230,6 +231,7 @@ namespace RackCad.UI.Tests
             Assert.True(r.Item2, r.Item3);
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void EditingThatFieldStillTakesTheValueTheUserTyped()
         {
@@ -248,6 +250,7 @@ namespace RackCad.UI.Tests
 
         // ---- 3. The matrix ------------------------------------------------------------------------------------
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void TheMatrixHasOneCellPerStationLevelAndActiveSide()
         {
@@ -313,6 +316,7 @@ namespace RackCad.UI.Tests
             Assert.Empty(Enumerable.Range(0, r.Item2)); // the sparse list stayed empty
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void UnaOperacionDeMatrizProduceUNASolaRegeneracion()
         {
@@ -595,6 +599,7 @@ namespace RackCad.UI.Tests
             Assert.True(r.Item4);
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void LosInterruptoresDeLaPlantaNoVuelvenAResolverLaLinea()
         {

@@ -19,6 +19,7 @@ namespace RackCad.UI.Tests
     /// <summary>I-55 G10: every editor exposes each first view allowed by the product policy.</summary>
     public sealed class FirstViewFreedomTests
     {
+        [Trait("Category", "Legacy")]
         [Fact]
         public void Selective_NewRack_ExposesFrontalLateralAndPlanta()
         {
@@ -35,6 +36,7 @@ namespace RackCad.UI.Tests
             });
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void Dynamic_NewRack_ExposesEntranceExitPlantaAndLateral()
         {
@@ -52,6 +54,7 @@ namespace RackCad.UI.Tests
             });
         }
 
+        [Trait("Category", "Legacy")]
         [Theory]
         [InlineData("InsertLateralButton", "lateral", -1)]
         [InlineData("InsertExitButton", "frontal", 0)]
@@ -72,6 +75,7 @@ namespace RackCad.UI.Tests
             Assert.True(Guid.TryParse(result.RackId, out _));
         }
 
+        [Trait("Category", "Legacy")]
         [Theory]
         [InlineData("Insertar frontal", "frontal")]
         [InlineData("InsertLateralButton", "lateral")]
@@ -93,6 +97,7 @@ namespace RackCad.UI.Tests
             Assert.True(Guid.TryParse(result.RackId, out _));
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void Header_NewRack_ExposesLateralAndPlanta()
         {
@@ -110,6 +115,7 @@ namespace RackCad.UI.Tests
             });
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void Header_PlantaFirst_MintsOneIdentityAndCarriesItsTypedAddress()
         {
@@ -154,6 +160,7 @@ namespace RackCad.UI.Tests
             Assert.Equal(address, request.InitialAddress);
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void EntryPathsDoNotRetainTheHistoricFirstViewRejections()
         {

@@ -183,6 +183,7 @@ namespace RackCad.UI.Tests
 
         // ---- 7. Rear peralte differs between cells -------------------------------------------------------------
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void RearPeralte_CanDifferBetweenCells_ThroughTheControls()
         {
@@ -206,6 +207,7 @@ namespace RackCad.UI.Tests
 
         // ---- 9. Structure changes sync matrix + state ---------------------------------------------------------
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void ChangingFrontsAndLevels_SyncsMatrixAndState()
         {
@@ -230,6 +232,7 @@ namespace RackCad.UI.Tests
 
         // ---- Multi-selection via the visible cell-selection matrix --------------------------------------------
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void SelectingViaFrontLevelCombos_ReplacesSelectionWithASingleCell_AndSyncsTheMatrix()
         {
@@ -253,6 +256,7 @@ namespace RackCad.UI.Tests
 
         // ---- 10. Apply by scope --------------------------------------------------------------------------------
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void ApplyAll_SetsThePeralteOnEveryCell()
         {
@@ -295,6 +299,7 @@ namespace RackCad.UI.Tests
 
         // ---- 12/13. Valid vs invalid recompute ----------------------------------------------------------------
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void ValidRecompute_SetsSessionModel_AndAcceptsTheBaseline()
         {
@@ -310,6 +315,7 @@ namespace RackCad.UI.Tests
             Assert.True(r.Item4);   // AcceptComputation advanced the baseline
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void InvalidField_KeepsLastModel_DisablesActions_BlocksInsert_ThenCorrectionReEnables()
         {
@@ -452,6 +458,7 @@ namespace RackCad.UI.Tests
             Assert.Equal(3, result.InsertSection);
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void LateralSelector_MapsVisibleOrdinalsToPhysicalPostIndexes_AndFailsClosedWithoutAValidItem()
         {
@@ -628,6 +635,7 @@ namespace RackCad.UI.Tests
 
         // ---- 20. Existing editor windows still construct (regression) ----------------------------------------
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void ExistingEditorWindows_StillConstructAlongsidePushBack()
         {

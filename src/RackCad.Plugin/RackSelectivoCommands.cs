@@ -38,6 +38,7 @@ namespace RackCad.Plugin
             {
                 var window = new RackSelectiveWindow(canInsertInAutoCad: true);
                 window.SetDimensionStyles(RackCommandSupport.ReadDimensionStyleNames(AcApplication.DocumentManager.MdiActiveDocument));
+                RackLegacyEditorAdvisory.Write(); // ADR-0052: classic editor, Legacy
                 AcApplication.ShowModalWindow(window);
 
                 if (window.InsertRequested)
@@ -97,6 +98,7 @@ namespace RackCad.Plugin
 
             window.SetProjectVariables(options);
             window.LoadExisting(saved, open.Design, open.LinkedPropertyStates);
+            RackLegacyEditorAdvisory.Write(); // ADR-0052: classic editor, Legacy
             AcApplication.ShowModalWindow(window);
 
             if (window.BindingIntent != null)

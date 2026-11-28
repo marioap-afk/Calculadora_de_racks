@@ -213,6 +213,7 @@ namespace RackCad.UI.Tests
 
         // ================================================================================================== CT-16
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void TheHeaderConfiguratorIsOwnedByTheWindowCentersOnItsOwnerAndItsConfigurationIsAlwaysStaged()
         {
@@ -232,6 +233,7 @@ namespace RackCad.UI.Tests
 
         // ================================================================================================== CT-19
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void TheClassicWindowHasNoKeyboardHandlersNoTabOrderNoForcedFocusAndNoDialogResult()
         {
@@ -265,18 +267,21 @@ namespace RackCad.UI.Tests
 
         // ================================================================================================== CT-20
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void TheDefenseGridIsOwnedByTheWindow()
         {
             Matches(ClassicWindowSources(), @"new SafetyDefensaGridWindow\([^;]*\) \{ Owner = this \};", "el dueno de S-5");
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void TheTopeGridIsOwnedByTheWindow()
         {
             Matches(ClassicWindowSources(), @"new SafetyTopeGridWindow\([^;]*\) \{ Owner = this \};", "el dueno de S-6");
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void TheBomWindowIsOwnedByTheWindow()
         {
@@ -320,6 +325,7 @@ namespace RackCad.UI.Tests
 
         // ================================================================================================== CT-22
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void SaveToLibraryPromptsFirstThenMarksTheIdentityNamesItAndSavesTheLibraryProject()
         {
@@ -340,6 +346,7 @@ namespace RackCad.UI.Tests
             Assert.True(save > project, TextGuard + " Save(...) viene al final");
         }
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void TheHeaderConfiguratorWritesItsLayoutOnlyWhenItIsClosed()
         {
@@ -353,6 +360,7 @@ namespace RackCad.UI.Tests
 
         // ================================================================================================== CT-23 (fuente)
 
+        [Trait("Category", "Legacy")]
         [Fact]
         public void InsertBatchShowsItsDialogThenRequestsTheBatchAndClosesWithoutLookingAtCanInsertInAutoCad()
         {
