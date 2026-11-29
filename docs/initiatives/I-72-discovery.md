@@ -126,16 +126,16 @@ ausente falle en vez de caer al origen.
 | M-05 | **activado** | `RackFrameConfiguration` y su DTO los consumen otros sistemas y AUTH-13 |
 | M-06 | **activado** | puntos de extensión nuevos: clasificador de construcción, colección de placas de celosía, categoría de BOM |
 | M-07 | no activado | no hay framework, registro ni mecanismo genérico transversal |
-| M-08 | no activado | ver EXP-01 |
+| M-08 | **activado** (corregido tras la ronda 1 del Architect, AR-02) | ADR-0020 §4 fija `secciones.csv` «sin cambio funcional»; I-72 le añade una familia y una columna que cambia su reparto |
 
 **Arquetipo propuesto: FOUNDATION EVOLUTION.** No es NEW ARCHITECTURE: no crea una autoridad ni una persistencia transversal;
-amplía el catálogo, el DTO y el editor que ya existen.
+amplía el catálogo, el DTO y el editor que ya existen. M-08 es un disparador de FOUNDATION EVOLUTION.
 
 ## 11. Expansiones
 
 | ID | Resultado |
 |---|---|
-| EXP-01 | **Clase B, a confirmar por Coordinator y Architect.** ADR-0020 §4 llama a `secciones.csv` catálogo legado «sin cambio funcional» y rechaza meter *secciones AISC* con un rol nuevo. D-02 pone en `secciones.csv` *miembros con bloque y troqueles*, que es lo que ese catálogo contiene y lo que ADR-0020 §8 excluye del catálogo neutral. No se inventa un rol: el `rol` sigue siendo POSTE o CELOSIA |
+| EXP-01 | **Clase A, resuelta por decisión** (el Ejecutor la propuso como B; el Architect no la confirmó, AR-02, y «duda entre A y B cuenta como A»). ADR-0020 §4 llama a `secciones.csv` catálogo legado «sin cambio funcional» para «los miembros actuales». I-72 lo consume y lo extiende: una familia nueva de miembros con bloque, una columna que cambia el reparto y listas nuevas en `RackCatalog`. La resuelven el Owner (decisiones §3.1: piezas con bloque del catálogo legado) y el Coordinador (D-02 y D-08). El ADR nuevo de I-72 debe delimitar expresamente ADR-0020 §4. El `rol` no cambia: sigue siendo POSTE o CELOSIA |
 | EXP-02 | negativo: cada regla nueva tiene un dueño propuesto |
 | EXP-03 | negativo: persistencia localizada (§4) |
 | EXP-04 | negativo: consumidores a un salto, enumerados (§6), con un hueco declarado |
@@ -201,3 +201,55 @@ Lo que sale de ahí:
 
 Datos, no decisiones: fila PLANTA de `FIN_ALMA`; fila de catálogo de la placa M (5 × 5 × 3/16); el poste de 4 in se publica cuando
 exista su bloque.
+
+## 15. Adenda tras la ronda 1 del Architect (2026-11-29)
+
+Cierra el hueco declarado en §6 y corrige §4. MEASURED sobre la base `a0e12832`.
+
+### 15.1 Persistencia: cómo viaja una cabecera suelta
+
+- Se guarda como envoltorio `RackProjectDocument` (`CurrentSchemaVersion` «2.0»), con `Kind` = `Selective` y la cabecera en la
+  ranura `Header` (`RackProjectStore.Serialize`, camino de cabecera desnuda).
+- Al leer, `RackProjectStore.Deserialize` valida la versión **del envoltorio**, no la de `Header`. `BuildSelectiveHeader` hace
+  `document.Header?.ToConfiguration()`; con `Header` nulo el proyecto no es utilizable (`RackDesignValidation.IsUsableHeader`) y se
+  rechaza.
+- `RACKEDITAR` (`RackCabeceraCommands.EditCabecera`) captura el fallo de lectura y escribe el motivo; con `Header` nulo dice
+  «datos de cabecera inválidos». No abre la ventana.
+- El lector crudo de AUTH-13 (`AuthoredRawReader`) es de vocabulario cerrado: un miembro desconocido del DTO de cabecera, aunque sea
+  nulo, lanza «unknown member». Por eso un campo nuevo no puede escribirse como nulo en una cabecera formada.
+- `RackFrameProjectDocument` se anida además en los documentos de Selectivo (`PostCabeceras` y sus fondos) y de Dinámico (cabecera
+  del sistema y de cada módulo), y lo usan `DynamicRackSystemResolver` para copiar y `RackAuthoredComparator.FourKinds`.
+
+### 15.2 Entradas por las que un sistema recibe una cabecera
+
+| Entrada | Símbolo |
+|---|---|
+| Carga de documento con cabeceras anidadas | `SelectivePalletDesignDocument` (dos puntos de `ToConfiguration`), `DynamicRackSystemDocument` (tres); Push Back, por la estructura de Dinámico |
+| Carga de cabecera desnuda o de envoltorio | `RackProjectStore.DeserializeLegacyHeader`, `SystemRegistry.Default.BuildSelectiveHeader`, `RackFrameProjectStore.Deserialize` |
+| Edición embebida en la ventana | `SelectiveDraftEditor.Cabecera` → `CabeceraDraftEditor` con contexto embebido |
+| «Personalizar» en los editores clásicos | las tres ventanas clásicas → `RackFrameConfiguratorWindow` |
+| Biblioteca → configurador clásico | `UI/Editor/EditorModules.cs` (`MatchesLibrary`: cualquier proyecto con `Header`), `RackCadClassicFlows`, `RackCadLibraryFlows`, `RackMainMenuWindow` |
+| Copia por lotes (I-53) | `HeaderConfigurationSnapshot.TryCapture`, con dos llamadores: `SelectiveHeaderBatchPlanner` y `DynamicHeaderBatch`; su origen es siempre una cabecera del propio sistema |
+| Plantillas | `RackFrameTemplateProvider.Load()` y `RackFrameTemplateCatalog.All`: clásico (`RackFrameConfiguratorViewModel`), contexto embebido (`SelectiveEditorViewModel.Cabecera`), `CabeceraDraftEditor` y plantillas de usuario (`UserTemplateStore`) |
+| Constructores compartidos | `LateralHeaderLayoutBuilder` y `PlantaHeaderLayoutBuilder` (Selectivo, Dinámico, `RackViewBatchProducts`, servicios de dibujo), `BracingPanelMemberBuilder.RefreshPhysicalModel` (12 llamadores en `src`, sin catálogo), `BomBuilder.Build` y `Components` |
+
+### 15.3 Consumidores por id o por rol, y su regla
+
+| Consumidor | Hoy | Regla para I-72 |
+|---|---|---|
+| `CatalogValidator.BuildPieceIdSet` | ocho listas | añade las tres listas estructurales y `LatticePlates` |
+| `CatalogBlockParameters.Classify` | papel por lista legada | papeles propios: poste estructural, `LONGITUD` solo en lateral; celosía estructural, `LONGITUD`; placa M y placa base estructural, ninguno |
+| `CatalogManifestGuardTests` | constructores listados | añade el constructor estructural |
+| `BomBuilder.ResolveDescription`, `RackCatalogExtensions.DescribeId` | listas legadas | el BOM estructural resuelve descripciones en las listas estructurales |
+| `FrameModelValidator` | listas legadas y aviso de troquel de inicio | no se aplica a una estructural; sus avisos salen del resolvedor |
+| `HeaderBlockRole` y `LibraryPieceRequirementsV2` (AUTH-12) | sin papel para una placa de celosía | papel nuevo; AUTH-12 pasa de «consume» a «extiende» |
+| `BracingPanel.ResolveDiagonalDirection` | lo usan el dibujo y el alzado del editor | no cambia; la estructural tiene su regla propia en Domain |
+| `RackLogicalNameAllocator.IsUnassigned` | trata el nombre de una plantilla incorporada como «sin nombre» | una estructural nueva debe recibir «Cabecera N» igual |
+| `CabeceraDraftEditor.Normalize` y `HeightOf` | alto = horizontal superior + 4 in | en estructural el alto no se deriva |
+| `CabeceraDraftEditor.MinimumClear` | 4 in | en estructural, el alto de la placa |
+
+### 15.4 Hallazgo adicional
+
+El proveedor no entrega filas crudas de `base-plates.csv`, así que hoy el validador no puede informar una fila que el proveedor no
+cargó. `secciones.csv` sí tiene ese canal (`LoadSeccionRows`).
+

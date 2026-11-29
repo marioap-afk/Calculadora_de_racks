@@ -8,18 +8,18 @@ workflow: V2
 conceptual_initiative: I-72
 delivery_unit: I-72
 archetype: FOUNDATION EVOLUTION
-materiality: [M-02, M-04, M-05, M-06]
+materiality: [M-02, M-04, M-05, M-06, M-08]
 branch: feature/cabecera-estructural-atornillada
 base_branch: main
 priority:
 size:
 depends_on: [I-64]
 conflicts_with: [I-69]
-hot_files: [docs/ROADMAP.md, assets/catalogs/]
+hot_files: [docs/ROADMAP.md, assets/catalogs/, src/RackCad.Plugin/RackCabeceraCommands.Door.cs]
 coordination_strategy: los datos de catálogo los dicta el Owner; I-69 y Largueros intactos; no se escribe en los archivos de la ventana que edita Largueros; toda intersección se coordina antes de escribir
 context_packs: [catalogs-data, persistence, ui-editors, autocad-plugin, delivery-validation]
-consumes: [Rack Identity, View Identity, RACKDUPLICAR / Restamp Identity, Unknown-field Preservation in Persisted Envelopes, Shared View Foundation AUTH-08 y AUTH-12, ventana RackCad (I-64, ADR-0052)]
-extends: [Shared View Foundation AUTH-13 (comparador de cabecera), catálogo de piezas (ADR-0008)]
+consumes: [Rack Identity, View Identity, RACKDUPLICAR / Restamp Identity, Unknown-field Preservation in Persisted Envelopes, Shared View Foundation AUTH-08, ventana RackCad (I-64, ADR-0052)]
+extends: [Shared View Foundation AUTH-13 (comparador de cabecera), Shared View Foundation AUTH-12 (papel de la placa de celosía)]
 introduces: []
 discovery_ref: docs/initiatives/I-72-discovery.md
 freeze_ref:
@@ -42,8 +42,8 @@ automation:
 
 # I-72 — Cabecera estructural atornillada
 
-Estado: **Discovery entregado y Proposal V3 en revisión**. **IMPLEMENTATION AUTHORIZATION = NO.** No hay Freeze: falta la revisión
-del Coordinador y del Architect. El Owner ya respondió las tres preguntas del Discovery. Sin código ni pruebas hasta el acuerdo.
+Estado: **Proposal V4 en re-revisión del Architect**. **IMPLEMENTATION AUTHORIZATION = NO.** El Coordinador dio su conformidad a la
+V3; el Architect pidió cambios (ronda 1, nueve REQUIRED) y la V4 los responde. No hay Freeze. Sin código ni pruebas hasta el acuerdo.
 
 ## 1. Identidad y agrupación
 
@@ -51,7 +51,8 @@ Unidad única `I-72` de la iniciativa conceptual `I-72`. Abierta por la orden G0
 [WORKFLOW](../WORKFLOW.md) §2; fila creada en el bootstrap posterior al reclamo). Las órdenes literales son la fuente del alcance:
 [decisiones](../automation/decisions/I-72.md) §1 (G0) y §4 (Discovery y Proposal).
 
-Arquetipo **propuesto por el Ejecutor: FOUNDATION EVOLUTION**, por M-02, M-04, M-05 y M-06 (Discovery §10). Lo decide el Coordinador
+Arquetipo **propuesto por el Ejecutor: FOUNDATION EVOLUTION**, por M-02, M-04, M-05, M-06 y M-08 (Discovery §10); el Architect lo
+confirmó en su ronda 1. Lo decide el Coordinador
 y el Architect puede elevarlo ([INITIATIVE_LIFECYCLE](../INITIATIVE_LIFECYCLE.md) §3).
 
 ## 2. Objetivo
@@ -67,7 +68,7 @@ diseñar, dibujar ni contar. Comportamiento actual caracterizado en el [Discover
 
 ## 4. Alcance y no-objetivos
 
-Alcance propuesto: [Proposal V3](I-72-proposal-v3.md). Todavía no hay Freeze; cuando exista, será la autoridad de alcance,
+Alcance propuesto: [Proposal V4](I-72-proposal-v4.md). Todavía no hay Freeze; cuando exista, será la autoridad de alcance,
 invariantes, no-objetivos y matriz OV.
 
 No-objetivos que las órdenes ya fijan:
@@ -83,12 +84,13 @@ No-objetivos que las órdenes ya fijan:
 
 ```text
 Consumes:   Rack Identity; View Identity; RACKDUPLICAR / Restamp Identity; Unknown-field Preservation in Persisted Envelopes;
-            Shared View Foundation AUTH-08 y AUTH-12; ventana RackCad (I-64, ADR-0052)
-Extends:    Shared View Foundation AUTH-13 (comparador de cabecera); catálogo de piezas (ADR-0008)
+            Shared View Foundation AUTH-08; ventana RackCad (I-64, ADR-0052)
+Extends:    Shared View Foundation AUTH-13 (comparador de cabecera) y AUTH-12 (papel de la placa de celosía)
 Introduces: ninguna
 ```
 
-La comprobación DC-08 está en el Discovery §9. `depends_on` nombra la ventana RackCad (I-64). El bootstrap nombró también el catálogo
+La comprobación DC-08 está en el Discovery §9. El catálogo de piezas no es una entrada de FOUNDATIONS: I-72 lo extiende contra
+ADR-0020 §4, con M-08 activado y un ADR nuevo que lo delimita (Discovery §11, EXP-01). `depends_on` nombra la ventana RackCad (I-64). El bootstrap nombró también el catálogo
 neutral de secciones (I-36A) y se retiró: las piezas del caso inicial son piezas con bloque del catálogo legado, y AISC queda
 diferido (decisión D-08 del Coordinador). La fila de ROADMAP conserva «I-36A» hasta el cierre, que es cuando puede editarse
 ([WORKFLOW](../WORKFLOW.md) §2).
@@ -96,12 +98,12 @@ diferido (decisión D-08 del Coordinador). La fila de ROADMAP conserva «I-36A»
 ## 6. Discovery, decisiones y Freeze
 
 - Discovery: [I-72-discovery.md](I-72-discovery.md).
-- Proposal: [I-72-proposal-v3.md](I-72-proposal-v3.md), sin congelar. Sustituye a la [V1](I-72-proposal-v1.md) y a la
-  [V2](I-72-proposal-v2.md).
+- Proposal: [I-72-proposal-v4.md](I-72-proposal-v4.md), sin congelar. Sustituye a [V1](I-72-proposal-v1.md),
+  [V2](I-72-proposal-v2.md) y [V3](I-72-proposal-v3.md).
 - Freeze: no existe.
 - A-n: ninguna.
 - Decisiones: [decisions/I-72.md](../automation/decisions/I-72.md). §3, datos del Owner; §4, orden de Discovery con D-01…D-08; §5,
-  cierre de arriba; §6, largo del ángulo; §7, poste reforzado.
+  cierre de arriba; §6, largo del ángulo; §7, poste reforzado; §8, acuerdo del Coordinador y rondas del Architect.
 
 ## 7. Dependencias, archivos calientes y coordinación
 
