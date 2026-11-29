@@ -3,7 +3,7 @@ schema: rackcad-initiative/v2
 id: I-72
 title: Cabecera estructural atornillada
 type: feature
-status: discovery
+status: frozen
 workflow: V2
 conceptual_initiative: I-72
 delivery_unit: I-72
@@ -22,10 +22,10 @@ consumes: [Rack Identity, View Identity, RACKDUPLICAR / Restamp Identity, Unknow
 extends: [Shared View Foundation AUTH-13 (comparador de cabecera), Shared View Foundation AUTH-12 (papel de la placa de celosía), Computed Parameters & Project Summary (lector de diseño de cabecera y puerta de salida)]
 introduces: []
 discovery_ref: docs/initiatives/I-72-discovery.md
-freeze_ref:
+freeze_ref: docs/initiatives/I-72-proposal-v6.md
 freeze_delta_ref:
 amendment_refs: []
-ov_assignment_ref:
+ov_assignment_ref: docs/initiatives/I-72-proposal-v6.md
 decision_refs: [docs/automation/decisions/I-72.md]
 evidence_ref: docs/automation/evidence/I-72-evidence.md
 automation_state_path:
@@ -42,9 +42,9 @@ automation:
 
 # I-72 — Cabecera estructural atornillada
 
-Estado: **Proposal V6 acordada por el Architect (`AGREED`, ronda 4)**. **IMPLEMENTATION AUTHORIZATION = NO.** No hay Freeze: falta
-el acuerdo del Coordinador sobre esa versión exacta; su conformidad anterior fue sobre la V3. Sin código ni pruebas hasta el
-acuerdo.
+Estado: **Freeze hecho (2026-11-29)** sobre la [Proposal V6](I-72-proposal-v6.md): `AGREED` del Architect en la ronda 4 y acuerdo
+del Coordinador transmitido por el Owner. **IMPLEMENTATION AUTHORIZATION = NO.** Antes de cualquier código faltan esa autorización,
+el ADR nuevo aceptado por el Owner y las filas de datos del caso inicial.
 
 ## 1. Identidad y agrupación
 
@@ -69,8 +69,7 @@ diseñar, dibujar ni contar. Comportamiento actual caracterizado en el [Discover
 
 ## 4. Alcance y no-objetivos
 
-Alcance propuesto: [Proposal V6](I-72-proposal-v6.md). Todavía no hay Freeze; cuando exista, será la autoridad de alcance,
-invariantes, no-objetivos y matriz OV.
+Autoridad de alcance, invariantes, no-objetivos y matriz OV: la [Proposal V6](I-72-proposal-v6.md), congelada.
 
 No-objetivos que las órdenes ya fijan:
 
@@ -100,12 +99,12 @@ diferido (decisión D-08 del Coordinador). La fila de ROADMAP conserva «I-36A»
 ## 6. Discovery, decisiones y Freeze
 
 - Discovery: [I-72-discovery.md](I-72-discovery.md).
-- Proposal: [I-72-proposal-v6.md](I-72-proposal-v6.md), sin congelar. Sustituye a [V1](I-72-proposal-v1.md),
-  [V2](I-72-proposal-v2.md), [V3](I-72-proposal-v3.md), [V4](I-72-proposal-v4.md) y [V5](I-72-proposal-v5.md).
-- Freeze: no existe.
+- Freeze: [I-72-proposal-v6.md](I-72-proposal-v6.md), inmutable desde su commit de Freeze. Sustituye a [V1](I-72-proposal-v1.md),
+  [V2](I-72-proposal-v2.md), [V3](I-72-proposal-v3.md), [V4](I-72-proposal-v4.md) y [V5](I-72-proposal-v5.md), que quedan como
+  historia.
 - A-n: ninguna.
 - Decisiones: [decisions/I-72.md](../automation/decisions/I-72.md). §3, datos del Owner; §4, orden de Discovery con D-01…D-08; §5,
-  cierre de arriba; §6, largo del ángulo; §7, poste reforzado; §8, acuerdo del Coordinador y las cuatro rondas del Architect.
+  cierre de arriba; §6, largo del ángulo; §7, poste reforzado; §8, las cuatro rondas del Architect y el Freeze.
 
 ## 7. Dependencias, archivos calientes y coordinación
 
@@ -120,12 +119,12 @@ diferido (decisión D-08 del Coordinador). La fila de ROADMAP conserva «I-36A»
 
 ## 8. Gates funcionales
 
-G0, cerrado: reclamo, bootstrap y entorno. Propuestos, sin autorizar (Proposal §11): G1, geometría, conexiones, piezas y BOM; G2,
+G0, cerrado: reclamo, bootstrap y entorno. Congelados y sin autorizar (Proposal §11): G1, geometría, conexiones, piezas y BOM; G2,
 experiencia en la ventana RackCad.
 
 ## 9. Owner Validation
 
-- Asignación OV: propuesta en la Proposal §9; se fija en el Freeze.
+- Asignación OV: Proposal V6 §9, OV-1…OV-9.
 - Requiere AutoCAD: sí; es una categoría nueva de dibujo.
 - Requiere Owner Validation: sí; procedimiento en [validacion-manual-autocad.md](../guias/validacion-manual-autocad.md).
 
@@ -136,7 +135,7 @@ experiencia en la ventana RackCad.
 
 ## 11. Criterios de aceptación
 
-Los invariantes y la matriz OV del Freeze, cuando exista.
+Los invariantes (§8) y la matriz OV (§9) de la Proposal V6, sobre el Candidato final.
 
 ## 12. Condiciones para detenerse
 

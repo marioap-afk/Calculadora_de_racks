@@ -160,7 +160,7 @@ Orden de Discovery §1. MEASURED. El respaldo está **fuera del árbol versionad
 - Limitación: las extensiones se calcularon con líneas, polilíneas y círculos; arcos, splines y sombreados no cuentan.
 - No se ejecutó ninguna suite ni el validador real de catálogos en esta orden.
 
-## 7. Revisión del diseño (2026-11-29 y 30)
+## 7. Revisión del diseño y Freeze (2026-11-29)
 
 - MEASURED: cuatro rondas del Architect sobre las Proposals V3 a V6; commits, blobs y resultados en [decisiones](../decisions/I-72.md)
   §8.6. Resultado final: `AGREED` sobre `43afd8ae6572f8dab1c7e7476debf8f6e040ba07`,
@@ -171,7 +171,10 @@ Orden de Discovery §1. MEASURED. El respaldo está **fuera del árbol versionad
 - El Ejecutor comprobó en el código los REQUIRED de persistencia, entradas de sistemas, plantillas, editor, canal de fallo,
   población, comparador y puerta de salida antes de aceptarlos.
 - Rondas del Discovery: una, más la adenda §15 tras la ronda 1. Expansiones: EXP-01 (clase A resuelta por decisión), EXP-06 y EXP-08.
-- Sin Freeze. Sin Candidato. Ninguna suite ejecutada: todo el trabajo hasta aquí es documental.
+- **Freeze:** commit `8f20352f676751c9e3dfc82c67e3c2283af0c6f1`, `docs/initiatives/I-72-proposal-v6.md`, blob congelado
+  `09268af19cb6adefc80bbb72a4d6893f55770c44`. Diff respecto de la versión acordada: solo la línea `Frozen`. Trailers `Freeze`,
+  `Initiative-Id`, `Unit` y `Claim-Id` en el commit. Acuerdo del Coordinador transmitido por el Owner (decisiones §8.7).
+- Sin Candidato. Ninguna suite ejecutada: todo el trabajo hasta aquí es documental.
 - CI de `push` de la rama, verde en los commits que terminaron: `f3bd52fd`, `3eb42ad2`, `eb73b75b`, `76e67bd7`, `7731625c`,
   `99a4d2c1`, `9e9da7d1`, `4222242c`, `84f0a38f`, `bd39d69a`, `7b871c19`. Esas corridas no acreditan nada del producto: los
   commits solo tocan documentos.
