@@ -13,7 +13,7 @@ branch: feature/cabecera-estructural-atornillada
 base_branch: main
 priority:
 size:
-depends_on: [I-36A, I-64]
+depends_on: [I-64]
 conflicts_with: [I-69]
 hot_files: [docs/ROADMAP.md, assets/catalogs/]
 coordination_strategy: G0 solo prepara el entorno; los CSV compartidos los edita el Owner en el worktree de esta rama, append-only; I-69 y Largueros intactos; toda intersección se coordina antes de escribir
@@ -86,8 +86,10 @@ Extends:    UNKNOWN en el bootstrap
 Introduces: UNKNOWN en el bootstrap
 ```
 
-Se completan tras DC-08. Las listas vacías del encabezado no afirman ausencia. `depends_on` nombra las dos fundaciones que la orden
-cita: el catálogo de perfiles estructurales (I-36A) y la ventana RackCad (I-64).
+Se completan tras DC-08. Las listas vacías del encabezado no afirman ausencia. `depends_on` nombra la ventana RackCad (I-64), que la
+orden cita. El bootstrap nombró también el catálogo neutral de secciones (I-36A) y se retiró: el Owner definió las piezas como piezas
+con bloque del catálogo legado, y AISC queda para después ([decisiones](../automation/decisions/I-72.md) §3.1). La fila de ROADMAP
+conserva «I-36A» hasta el cierre, que es cuando puede editarse ([WORKFLOW](../WORKFLOW.md) §2).
 
 ## 6. Discovery, decisiones y Freeze
 
@@ -95,7 +97,8 @@ cita: el catálogo de perfiles estructurales (I-36A) y la ventana RackCad (I-64)
 - Freeze: no existe.
 - Freeze delta: no aplica todavía.
 - A-n: ninguna.
-- Decisiones: [decisions/I-72.md](../automation/decisions/I-72.md).
+- Decisiones: [decisions/I-72.md](../automation/decisions/I-72.md). Su §3 recoge los datos del Owner posteriores a G0: piezas, puntos de
+  conexión, lógica de armado, interfaz confirmada y lo que sigue pendiente de decisión.
 
 ## 7. Dependencias, archivos calientes y coordinación
 

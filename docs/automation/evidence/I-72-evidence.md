@@ -103,3 +103,28 @@ en G0):
   entraría en un `git add` de la carpeta.
 - Cambiar la biblioteca invalida la reutilización de una validación del Owner hecha con la anterior (`AGENTS.md`, «Reutilización de
   evidencia»).
+
+## 4. Datos preparados por el Owner (2026-11-29, sin commit)
+
+Lo que dictó y decidió el Owner está en [decisiones](../decisions/I-72.md) §3. Aquí, solo lo medido.
+
+- MEASURED: el Owner editó cinco CSV en el worktree de la rama: `base-plates.csv`, `blocks.csv`, `connection-layout.csv`,
+  `connection-points.csv` y `secciones.csv`. El Ejecutor completó, por dictado, las definiciones de `FIN_ALMA` y `FIN_PATIN`, el paso
+  de los dos troqueles de `PLACA_CELOSIA_M` de FRONTAL a LATERAL, el punto `CELOSIA` del ángulo, el `MONTAJE_POSTE` de la placa base
+  soldada, la fila de `secciones.csv` del ángulo y el peso por metro de los dos postes CPS.
+- MEASURED: el diff contra `eb73b75b` son 39 líneas añadidas y 2 quitadas en esos cinco archivos. **No está commiteado**, por orden
+  del Owner.
+- MEASURED: la biblioteca `D:\Base_de_datos_AutoCAD_V.0.dwg` cambió respecto de §3.4 y sigue en edición. Al escribir esto: 542 812
+  bytes, SHA-256 `b56d4a219dba69c9eee558446e8010eb3f757e5f8ac857ec0f86ce358a65501d`. No se abrió ni se inspeccionó.
+- RECONSTRUCTED: las reglas de `CatalogValidator` se replicaron con un script sobre los CSV editados; **no se ejecutó el validador real
+  ni ninguna suite**, por orden del Owner. Resultado del script: los tres registros de `PLACA_CELOSIA_M` en `connection-layout.csv`
+  dan `INVALID_LAYOUT_PIECE_REF`, y sus tres filas de `blocks.csv`, `UNRESOLVED_BLOCK_PIECE`. No hay puntos ni vistas inexistentes ni
+  claves duplicadas nuevas.
+- INFERENCE, por lectura del código de las pruebas: al subir estos CSV cambian `ShippedCatalogIntegrityTests` (fija 1 poste, 1 celosía,
+  11 filas, 1 error y 2 advertencias; pasan a ser 3 postes, 2 celosías y 14 filas) y `CatalogBackedStandardServiceTests` (espera
+  «Poste Omega 3x3 calibre 14»).
+- MEASURED: `catalog.PostProfiles` y `catalog.TrussProfiles` alimentan, sin filtro por tipo de pieza, los selectores de poste y
+  celosía: `SelectiveDraftEditor.PostChoices`, `PushBackEditorViewModel.BuildPostChoices` y `CabeceraEditorViewModel` en la ventana
+  RackCad; `RackSelectiveWindow`, `RackDynamicSystemWindow.BuildPostOptions`, `RackPushBackSystemWindow` y
+  `RackFrameConfiguratorViewModel` en el editor clásico. Las piezas nuevas aparecerán ahí.
+- La pregunta 2 de §3.3 deja de aplicar: el Owner declaró los puntos sobre piezas del catálogo legado. La pregunta 1 sigue abierta.
