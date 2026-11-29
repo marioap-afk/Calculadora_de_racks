@@ -418,3 +418,24 @@ Decisiones de implementación dentro del Freeze, para la revisión del Coordinad
 11. **Guías.** No se tocó ninguna guía: la Proposal §11 las asigna a G2.
 
 Pendientes ajenos a G1 que siguen abiertos: el CI rojo de `a65e39a3` (§8) y el punto (4) de AR-22 (decisiones §8.7).
+
+## 17. G1 — evidencia sobre el commit de cierre candidato (2026-11-29)
+
+Commit `7962cb8f20d6342e87ecb9c7a3416c579d826f0b`. Orden seguido: commit, árbol limpio, evidencia local, push de la punta y CI
+([INITIATIVE_LIFECYCLE](../../INITIATIVE_LIFECYCLE.md) §7, punto 6). Estos hechos son posteriores a ese commit y por eso se registran
+en el siguiente.
+
+- MEASURED, **Core Full local**: 20392 pruebas, 19989 pasan, 0 fallan, 403 omitidas; 347 s; SDK 8.0.423. Árbol limpio al empezar y
+  al terminar.
+- MEASURED, **build Debug** de `RackCad.UI` y de `RackCad.Plugin`: 0 errores y 0 advertencias, con AutoCAD cerrado.
+- MEASURED, **UI focal** (`FormedSelectorIdentityUiTests`, `RackFrameConfiguratorViewModelTests` y las clases con «Cabecera» en
+  su nombre): 121 seleccionadas, 121 pasan. La suite completa de UI no se corrió en local (LC-UI): la corre el CI.
+- MEASURED: `origin/main` sigue en `a0e12832`, la base del reclamo. No hubo rebase.
+- MEASURED, archivos tocados desde la base: 33 de `src/RackCad.Application`, 4 de `src/RackCad.Domain`, 1 de `src/RackCad.Plugin`
+  (`KindHandlers/CabeceraKindHandler.cs`), 15 de `tests/RackCad.Tests`, 1 de `tests/RackCad.UI.Tests` y 7 de `assets/catalogs`. De
+  la lista de parada de la Proposal §10 no se tocó ninguno; de los archivos calientes, solo los catálogos y la fila propia del
+  ROADMAP.
+- **CI de `push` de `7962cb8f`**, rama `feature/cabecera-estructural-atornillada`, corrida `46324389387`: terminada en verde, con evento push y sus cuatro jobs requeridos en success: Tests (Domain + Application), UI Tests, Build UI y Build Plugin without AutoCAD.
+
+**Estado del gate.** G1 está implementado y con su evidencia. **No está cerrado:** el punto 5 de LIFECYCLE §7 pide que el
+Coordinador revise el diff contra el Freeze, los hallazgos y las desviaciones (§16). G2 no está autorizado.
