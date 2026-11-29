@@ -20,6 +20,19 @@ namespace RackCad.Application.Persistence
         public double Height { get; set; }
         public double Depth { get; set; }
 
+        public FrameConstruction? Construction { get; set; }
+        public double? CelosiaStartElevation { get; set; }
+
+        /// <summary>Why a default read refuses a structural bolted cabecera (ADR-0053).</summary>
+        public const string StructuralRejection =
+            "La cabecera es estructural atornillada: solo se abre como cabecera suelta en la ventana RackCad.";
+
+        /// <summary>True when this document declares a structural bolted cabecera. A method, not a property: a
+        /// property would be serialized.</summary>
+        public bool IsStructural() => Construction == FrameConstruction.StructuralBolted;
+
+        public RackFrameConfiguration ToLooseCabeceraConfiguration() => ToConfiguration();
+
         /// <summary>Post peralte (in); nullable so legacy projects fall back to 0 = inherit the profile width.</summary>
         public double? PostPeralte { get; set; }
 
@@ -49,6 +62,8 @@ namespace RackCad.Application.Persistence
                 Units = configuration.Units,
                 Height = configuration.Height,
                 Depth = configuration.Depth,
+                Construction = configuration.Construction,
+                CelosiaStartElevation = configuration.CelosiaStartElevation,
                 PostPeralte = configuration.PostPeralte,
                 CelosiaStartTroquel = configuration.CelosiaStartTroquel,
                 DiagonalStartOffsetTroqueles = configuration.DiagonalStartOffsetTroqueles,
@@ -90,6 +105,8 @@ namespace RackCad.Application.Persistence
                 Units = string.IsNullOrWhiteSpace(Units) ? "in" : Units,
                 Height = Height,
                 Depth = Depth,
+                Construction = Construction ?? FrameConstruction.Formed,
+                CelosiaStartElevation = CelosiaStartElevation,
                 PostPeralte = PostPeralte ?? 0.0, // legacy: 0 = inherit the profile width
                 CelosiaStartTroquel = CelosiaStartTroquel ?? domainDefaults.CelosiaStartTroquel,
                 DiagonalStartOffsetTroqueles = DiagonalStartOffsetTroqueles ?? domainDefaults.DiagonalStartOffsetTroqueles,
@@ -127,6 +144,7 @@ namespace RackCad.Application.Persistence
         public bool HasReinforcement { get; set; }
         public string ReinforcementCatalogId { get; set; }
         public double ReinforcementHeight { get; set; }
+        public string LatticePlateCatalogId { get; set; }
 
         public static PostDocument From(PostAssembly post)
         {
@@ -136,7 +154,8 @@ namespace RackCad.Application.Persistence
                 Description = post.Description,
                 HasReinforcement = post.HasReinforcement,
                 ReinforcementCatalogId = post.ReinforcementCatalogId,
-                ReinforcementHeight = post.ReinforcementHeight
+                ReinforcementHeight = post.ReinforcementHeight,
+                LatticePlateCatalogId = post.LatticePlateCatalogId
             };
         }
 
@@ -149,7 +168,8 @@ namespace RackCad.Application.Persistence
                 Description = Description,
                 HasReinforcement = HasReinforcement,
                 ReinforcementCatalogId = ReinforcementCatalogId,
-                ReinforcementHeight = ReinforcementHeight
+                ReinforcementHeight = ReinforcementHeight,
+                LatticePlateCatalogId = LatticePlateCatalogId
             };
         }
     }

@@ -18,6 +18,8 @@ namespace RackCad.Application.Persistence
         public string SchemaVersion { get; set; } = CurrentSchemaVersion;
         public RackSystemKind Kind { get; set; } = RackSystemKind.Selective;
         public RackFrameProjectDocument Header { get; set; }
+
+        public RackFrameProjectDocument StructuralHeader { get; set; }
         public DynamicRackSystemDocument DynamicSystem { get; set; }
 
         /// <summary>Selective pallet-rack design (schema-versioned DTO); set when Kind is SelectiveRack.</summary>

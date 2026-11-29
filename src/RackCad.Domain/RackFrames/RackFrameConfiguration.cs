@@ -18,6 +18,18 @@ namespace RackCad.Domain.RackFrames
         public double Depth { get; set; }
 
         /// <summary>
+        /// How this cabecera is built; <see cref="FrameConstruction.Formed"/> unless said otherwise. The ONE authority
+        /// for which rules apply to it (ADR-0053): nothing infers it from the pieces.
+        /// </summary>
+        public FrameConstruction Construction { get; set; }
+
+        /// <summary>
+        /// Structural bolted only: elevation (in) of the LOWER edge of the first lattice plate. Null on a formed
+        /// cabecera, where the celosía starts at <see cref="CelosiaStartTroquel"/>.
+        /// </summary>
+        public double? CelosiaStartElevation { get; set; }
+
+        /// <summary>
         /// Post peralte (in) as a design value. 0 = inherit the post profile's catalog width. Not visible in the
         /// LATERAL (the post is seen edge-on) but drives the PLANTA post/celosía/plate — and, when this frame is a
         /// selective per-post cabecera, the frontal too.

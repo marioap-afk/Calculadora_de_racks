@@ -68,6 +68,8 @@ namespace RackCad.Application.Persistence
             return configuration;
         }
 
+        public RackFrameConfiguration DeserializeLoose(string json) => Deserialize(json);
+
         /// <summary>
         /// Deep-clone a configuration — the SINGLE canonical clone every editor shares (initiative I-17). The
         /// PERSISTED model (metadata, posts, plates, horizontals, panels) is copied by round-tripping through

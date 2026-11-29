@@ -116,6 +116,8 @@ namespace RackCad.Application.Persistence
             return isWrapper ? DeserializeWrapper(json) : DeserializeLegacyHeader(json);
         }
 
+        public RackProject DeserializeLooseCabecera(string json) => Deserialize(json);
+
         /// <summary>
         /// Try to deserialize a persisted design into a project (e.g. the inner <c>Design</c> a drawing block carries for
         /// its dynamic/cabecera view). Returns false, <paramref name="project"/> null, on any failure.
