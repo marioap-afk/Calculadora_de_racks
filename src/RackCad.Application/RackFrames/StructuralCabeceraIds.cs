@@ -1,0 +1,34 @@
+namespace RackCad.Application.RackFrames
+{
+    /// <summary>
+    /// Connection-point ids the STRUCTURAL BOLTED cabecera is anchored on (ADR-0053) — the counterpart of
+    /// <see cref="CatalogIds"/> for the formed one. They are constants of the structural rule, not data a document may
+    /// change: a panel that names other points does not resolve.
+    /// </summary>
+    public static class StructuralCabeceraIds
+    {
+        /// <summary>Where the web of the channel ends; the lattice plate is welded there on a plain post.</summary>
+        public const string WebEndPoint = "FIN_ALMA";
+
+        /// <summary>Where the flange ends; a reinforcement (a second, mirrored channel) mates there.</summary>
+        public const string FlangeEndPoint = "FIN_PATIN";
+
+        /// <summary>First hole of the lattice plate (LATERAL): both ends of a travesaño, and the END of a diagonal.</summary>
+        public const string PlateFirstHole = "TROQUEL_CELOSIA_1";
+
+        /// <summary>Second hole of the lattice plate (LATERAL): the START of a diagonal.</summary>
+        public const string PlateSecondHole = "TROQUEL_CELOSIA_2";
+
+        /// <summary>The single point the lattice plate declares in PLANTA, where its two holes overlap.</summary>
+        public const string PlatePlantaHole = "TROQUEL_CELOSIA";
+
+        /// <summary>The hole a celosía member is inserted by.</summary>
+        public const string MemberHole = "CELOSIA";
+
+        /// <summary>The base plate's mate onto the post origin.</summary>
+        public const string BasePlateMount = "MONTAJE_POSTE";
+
+        public const string DiagonalStartPoint = PlateSecondHole;
+        public const string DiagonalEndPoint = PlateFirstHole;
+    }
+}
