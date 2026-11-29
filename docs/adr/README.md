@@ -88,6 +88,7 @@ en una sesión. Esas van en comentarios de código o en el cuerpo del commit.
 | [0051](0051-exportacion-excel-nativa-sobre-la-plataforma.md) | Exportación Excel nativa (Table y PivotTable) sobre la plataforma, sin biblioteca externa | aceptado |
 | [0049](0049-parametros-calculados-namespace-rack-y-resumen-de-proyecto.md) | Parámetros calculados de solo lectura, namespace built-in `rack` del motor de expresiones y resumen de proyecto (sucesor parcial de ADR-0043) | aceptado |
 | [0052](0052-editor-clasico-legacy-ventana-rackcad-soportada.md) | El editor clásico queda como legacy; la ventana RackCad es el editor soportado | aceptado |
+| [0053](0053-cabecera-estructural-construccion-catalogo-y-frontera-de-persistencia.md) | La cabecera declara su construcción; el catálogo legado reparte por `construccion` y una estructural se rechaza por defecto | propuesto |
 
 Iniciativa `docs/adr-retroactivos` (I-07): los ADR-0006…0018 retro-documentan las trece decisiones de la
 antigua tabla de HANDOFF §7, una por ADR, y fueron **aceptados por el dueño el 2026-07-22** («Sí,
@@ -271,3 +272,9 @@ mediante `integration/I-57`. Es un ADR de producto y no redefine los hechos neut
 **Complementa a ADR-0010**, que sigue `aceptado` y recibió una nota posterior fechada; no lo reemplaza. La aceptación
 completa el Consensus Freeze y abre únicamente G3 de I-55, caracterización de producto sin cambios de producción.
 Registro en [`docs/automation/decisions/I-55.md`](../automation/decisions/I-55.md).
+
+Iniciativa I-72 (`feature/cabecera-estructural-atornillada`): **ADR-0053 nació `propuesto` el 2026-11-29**, después del Consensus
+Freeze de la Proposal V6 y antes de cualquier código. Es una proyección de esa Proposal. **No reemplaza a ningún ADR:** delimita
+la decisión 4 de ADR-0020 —`secciones.csv` recibe una familia nueva de miembros con bloque y una columna que cambia su reparto— y
+extiende las decisiones 4 y 5 de ADR-0049 solo para el kind `cabecera`. Registro en
+[`docs/automation/decisions/I-72.md`](../automation/decisions/I-72.md) §9.

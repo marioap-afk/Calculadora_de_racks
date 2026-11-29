@@ -43,8 +43,10 @@ automation:
 # I-72 — Cabecera estructural atornillada
 
 Estado: **Freeze hecho (2026-11-29)** sobre la [Proposal V6](I-72-proposal-v6.md): `AGREED` del Architect en la ronda 4 y acuerdo
-del Coordinador transmitido por el Owner. **IMPLEMENTATION AUTHORIZATION = NO.** Antes de cualquier código faltan esa autorización,
-el ADR nuevo aceptado por el Owner y las filas de datos del caso inicial.
+del Coordinador transmitido por el Owner. **G1 autorizado (2026-11-29)** por el Owner
+([decisiones](../automation/decisions/I-72.md) §9); G2 sin autorizar. Antes de cualquier código faltan la aceptación del
+[ADR-0053](../adr/0053-cabecera-estructural-construccion-catalogo-y-frontera-de-persistencia.md), que está `propuesto`, y las filas
+de datos del caso inicial.
 
 ## 1. Identidad y agrupación
 
@@ -104,7 +106,8 @@ diferido (decisión D-08 del Coordinador). La fila de ROADMAP conserva «I-36A»
   historia.
 - A-n: ninguna.
 - Decisiones: [decisions/I-72.md](../automation/decisions/I-72.md). §3, datos del Owner; §4, orden de Discovery con D-01…D-08; §5,
-  cierre de arriba; §6, largo del ángulo; §7, poste reforzado; §8, las cuatro rondas del Architect y el Freeze.
+  cierre de arriba; §6, largo del ángulo; §7, poste reforzado; §8, las cuatro rondas del Architect y el Freeze; §9, apertura de G1.
+- ADR: [ADR-0053](../adr/0053-cabecera-estructural-construccion-catalogo-y-frontera-de-persistencia.md), `propuesto`.
 
 ## 7. Dependencias, archivos calientes y coordinación
 
@@ -119,8 +122,8 @@ diferido (decisión D-08 del Coordinador). La fila de ROADMAP conserva «I-36A»
 
 ## 8. Gates funcionales
 
-G0, cerrado: reclamo, bootstrap y entorno. Congelados y sin autorizar (Proposal §11): G1, geometría, conexiones, piezas y BOM; G2,
-experiencia en la ventana RackCad.
+G0, cerrado: reclamo, bootstrap y entorno. Congelados (Proposal §11): G1, geometría, conexiones, piezas y BOM, **autorizado** y sin
+código todavía (decisiones §9); G2, experiencia en la ventana RackCad, sin autorizar.
 
 ## 9. Owner Validation
 

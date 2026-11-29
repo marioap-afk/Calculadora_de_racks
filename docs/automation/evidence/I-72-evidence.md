@@ -178,3 +178,22 @@ Orden de Discovery §1. MEASURED. El respaldo está **fuera del árbol versionad
 - CI de `push` de la rama, verde en los commits que terminaron: `f3bd52fd`, `3eb42ad2`, `eb73b75b`, `76e67bd7`, `7731625c`,
   `99a4d2c1`, `9e9da7d1`, `4222242c`, `84f0a38f`, `bd39d69a`, `7b871c19`. Esas corridas no acreditan nada del producto: los
   commits solo tocan documentos.
+
+## 8. Apertura de G1 (2026-11-29)
+
+- Autorización de G1 y lectura del Ejecutor: [decisiones](../decisions/I-72.md) §9.1.
+- MEASURED al abrir: `HEAD` = `origin/feature/cabecera-estructural-atornillada` = `a65e39a3a75925be9e9c8a264c27187f4bff92dd`;
+  `origin/main` = `a0e12832f636eebf8787171d81db420641a67561`, sin cambio desde el reclamo. El worktree solo tiene modificados los
+  cinco CSV del Owner.
+- MEASURED: sesión con modelo `claude-fable-5-2` y effort `xhigh`.
+- MEASURED: el último ADR de `main` es el 0052 y ninguna rama, local o remota, tiene un archivo `docs/adr/0053-*` ni más alto.
+  El ADR de I-72 toma el 0053.
+- ADR-0053 redactado en estado `propuesto`. Ningún código, prueba ni dato en este paso; ninguna suite ejecutada.
+- El Owner concedió a la sesión el control de pantalla de AutoCAD 2025 para el smoke de G2. No se usó en este paso.
+- MEASURED, CI de `push` de los commits del Freeze: `43afd8ae`, `be3c5508` y `8f20352f`, verde. **`a65e39a3`, rojo** (corrida
+  `46311965331`): el job de pruebas de UI falló 6 de 3465; los jobs de Core, build de UI y build del Plugin, verdes.
+  - Las seis: `RackCadSafetyPanelTests` (Selectivo y Dinámico), `RackCadPushBackEditorTests` (tres) y `SelectiveSafetyTabTests`
+    (una), todas con «BindingExpression path error: 'Error' property not found».
+  - MEASURED: `a65e39a3` solo toca tres documentos, y la rama no toca `src`, `tests` ni `assets` respecto de su base.
+  - Son las mismas seis pruebas y el mismo mensaje del modo de fallo intermitente visto en I-70 y en I-71. **No se clasifica ni se
+    acepta por analogía:** se devuelve al Coordinador y al Owner. No se relanzó la corrida.
