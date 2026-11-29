@@ -334,6 +334,11 @@ namespace RackCad.Tests
                 nameof(RackFrameConfiguration.Units),
                 nameof(RackFrameConfiguration.Height),
                 nameof(RackFrameConfiguration.Depth),
+                // I-72 (ADR-0053): the document carries both, and writes them only for a structural bolted cabecera.
+                // DeepCopy keeps them because it reads its own round trip with the loose-cabecera read
+                // (StructuralHeaderPersistenceTests.DeepCopyKeepsTheConstruction).
+                nameof(RackFrameConfiguration.Construction),
+                nameof(RackFrameConfiguration.CelosiaStartElevation),
                 nameof(RackFrameConfiguration.PostPeralte),
                 nameof(RackFrameConfiguration.CelosiaStartTroquel),
                 nameof(RackFrameConfiguration.DiagonalStartOffsetTroqueles),

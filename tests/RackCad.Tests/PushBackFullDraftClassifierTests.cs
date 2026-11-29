@@ -300,6 +300,8 @@ namespace RackCad.Tests
                 "Project $.PushBack fila=$.PushBack dueno=Container",
                 "Project $.SchemaVersion fila=$.SchemaVersion dueno=Envelope",
                 "Project $.SelectiveRack fila=$.SelectiveRack dueno=Envelope",
+                // I-72 (ADR-0053): the new wrapper slot is classified like the other inactive payloads.
+                "Project $.StructuralHeader fila=$.StructuralHeader dueno=Envelope",
                 "Payload $.Composite fila=$.Composite dueno=Editor",
                 "Payload $.DefensePieceId fila=$.DefensePieceId dueno=Editor",
                 "Payload $.Fronts fila=$.Fronts dueno=Editor",
