@@ -186,8 +186,8 @@ Lo que sale de ahí:
 
 ## 14. Pendiente del Owner
 
-> La pregunta 1 quedó respondida el 2026-11-29: [decisiones](../automation/decisions/I-72.md) §5 y
-> [Proposal V2](I-72-proposal-v2.md) §3.6. Las preguntas 2 y 3 siguen abiertas.
+> Las tres preguntas quedaron respondidas el 2026-11-29: [decisiones](../automation/decisions/I-72.md) §5, §6 y §7. Su diseño
+> está en la [Proposal V3](I-72-proposal-v3.md) §3.6, §3.3 y §3.5.
 
 1. **Cierre de arriba (D-04), la única pregunta geométrica indispensable.** Los 8 in y los 44 in ¿se miden al borde inferior de la
    placa M, que es su origen? Y en el tope: ¿cuánto debe quedar entre ese borde inferior de la última placa y el extremo del poste?
