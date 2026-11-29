@@ -321,3 +321,100 @@ sabotaje es un cambio de una línea, medido y revertido con `git checkout`:
 
 Las cinco filas de la tabla de la Proposal §3.6 son casos de prueba (132, 120, 104, 101 y 100 in). Con el alto de 240 in de la
 plantilla salen placas en 8, 52, 96, 140, 184, 228 y 234 in: entre las dos últimas queda 1 in (decisiones §10).
+
+## 14. G1 — resolvedor, BOM, cabecera suelta y puerta de salida (2026-11-29)
+
+Commit `ee4724a4`. INV-05, 06a, 07, 08, 09, 10, 14, 19, 20, 21, 25, 26 y 27.
+
+- **Orden real de esta pieza:** el código se escribió antes que sus pruebas. El RED no se observó primero: se midió después, por
+  sabotaje sobre el commit, regla por regla (tabla de abajo). Es la diferencia con las piezas de §10 a §12, que sí tienen commit
+  rojo previo.
+- MEASURED con el árbol de `ee4724a4` antes de crearlo: 100 de 100 (resolvedor, cabecera suelta, guardas del manifiesto y
+  parámetros). Build Debug de `RackCad.UI` y de `RackCad.Plugin`: 0 errores y 0 advertencias, con AutoCAD cerrado.
+- MEASURED después del commit, árbol limpio, filtro de las clases `StructuralCabeceraResolverTests`, `StructuralLooseCabeceraTests`
+  y `CatalogManifestGuardTests` (92 seleccionadas). Cada sabotaje cambia una línea, se mide y se revierte con `git checkout`:
+
+| Sabotaje | Invariante | Fallan | Pasan |
+|---|---|---|---|
+| Sin sabotaje | — | 0 | 92 |
+| Placa M en la cara del poste, no en `FIN_ALMA` | INV-05 | 6 | 86 |
+| La diagonal termina en el troquel 2 | INV-05 | 4 | 88 |
+| El travesaño va al troquel 2 | INV-05 | 1 | 91 |
+| Largo de corte sin sobrante | INV-07 | 4 | 88 |
+| `LONGITUD` con el largo de corte | INV-07 | 1 | 91 |
+| «Ambos» cuenta una pieza | INV-08 | 2 | 90 |
+| Conexión ausente cae al origen sin motivo | INV-09 | 10 | 82 |
+| Bloque ausente sin motivo | INV-09 | 8 | 84 |
+| Cantidad distinta de 1 aceptada | INV-10 | 3 | 89 |
+| Placas encimadas aceptadas | INV-10 | 1 | 91 |
+| Placa por encima del tope aceptada | INV-10 | 1 | 91 |
+| Arreglo doble dibujado como simple | INV-10 | 4 | 88 |
+| La placa reforzada se queda en el alma | INV-19 | 4 | 88 |
+| Placa a caballo aceptada | INV-19 | 1 | 91 |
+| Planta sin colapsar tramos iguales | INV-20 | 4 | 88 |
+| Planta: lado B sin espejear | INV-20 | 3 | 89 |
+| X de planta distinta aceptada | INV-26 | 1 | 91 |
+| La puerta permite una estructural que no resuelve | INV-27 | 1 | 91 |
+| Reestampado por la lectura por defecto | INV-14 | 1 | 91 |
+| Tras revertir | — | 0 | 92 |
+
+Valores de referencia de la Proposal §3.3, calculados desde las filas del catálogo: travesaño 32.632 in entre barrenos y 34.132 de
+corte; diagonal 51.622 y 53.122. Poste reforzado de 3 in: troquel a 7.32 in de la cara exterior (§3.5).
+
+## 15. G1 — selectores y entradas de sistemas (INV-03, INV-15, 2026-11-29)
+
+- **INV-03**, commit `9abfada8`, solo pruebas. MEASURED antes del commit: Core 14 de 14; UI focal
+  (`FormedSelectorIdentityUiTests` y `RackFrameConfiguratorViewModelTests`) 15 de 15.
+  MEASURED después del commit, por sabotaje del reparto del catálogo, filtro de 70 pruebas:
+
+| Sabotaje | Fallan | Pasan |
+|---|---|---|
+| Sin sabotaje | 0 | 70 |
+| Postes estructurales a la lista legada | 10 | 60 |
+| Celosías estructurales a la lista legada | 7 | 63 |
+| Placas base estructurales a la lista legada | 6 | 64 |
+| Poste estructural con `LONGITUD` también en planta (INV-21) | 2 | 68 |
+| Tras revertir | 0 | 70 |
+
+- **INV-15**, commit `ce8d25c0`, solo pruebas: una por fila de la tabla de la Proposal §6. MEASURED antes del commit: 9 de 9.
+  La fila de `RACKEDITAR` queda cubierta en G1 por la lectura por defecto (INV-16a); su aviso es de G2 (INV-16b).
+
+## 16. G1 — invariante → prueba, y lo que el Coordinador debe revisar
+
+| Invariante | Clase de prueba |
+|---|---|
+| INV-01 | `FormedHeaderCharacterizationTests` |
+| INV-02, INV-04, INV-23 | `StructuralCatalogTests`, `ShippedCatalogIntegrityTests` |
+| INV-03 | `FormedSelectorIdentityTests`, `FormedSelectorIdentityUiTests` (UI) |
+| INV-05, 06a, 07, 08, 09, 10, 19, 20, 21, 26 | `StructuralCabeceraResolverTests`, `CatalogManifestGuardTests` |
+| INV-06a, INV-18 | `StructuralElevationsTests` |
+| INV-11, 12, 16a, 28 | `StructuralHeaderPersistenceTests` |
+| INV-13 | `StructuralHeaderAuthoredTests` |
+| INV-14, 25, 27 | `StructuralLooseCabeceraTests`, `StructuralHeaderAuthoredTests` |
+| INV-15 | `StructuralSystemEntriesTests`, `StructuralHeaderPersistenceTests` |
+| INV-22 | `FormedPersistenceCharacterizationTests` |
+
+Quedan para G2 por el Freeze: INV-06b, INV-16b, INV-17, INV-24 y la matriz OV.
+
+Decisiones de implementación dentro del Freeze, para la revisión del Coordinador:
+
+1. **BOM «por lado».** La Proposal §3.8 dice «horizontal y diagonal por largo de corte y por lado». `BomLine` no tiene lado, así
+   que el BOM cuenta piezas físicas por lado («Ambos» son dos) y las agrupa por categoría, perfil y largo de corte. No hay una línea
+   por lado.
+2. **Categoría nueva del BOM:** «Placa de celosía», entre «Placa base» y «Horizontal».
+3. **`PushBackEditableStateOwnership.cs`** (§11): archivo fuera de la escritura prevista de la Proposal §10.
+4. **Cabecera desnuda estructural.** La entrada de cabecera suelta y el comparador aceptan también una cabecera estructural sin
+   envoltorio. No hay ranura con la que deba coincidir; ningún escritor del producto la produce.
+5. **Selectivo.** Su almacén no convierte las cabeceras anidadas, así que rechaza una estructural con una comprobación explícita.
+6. **Catálogo nulo en la vía del handler.** `HandlerBlockedReason` normaliza un catálogo nulo a uno vacío, como ya hacía para Push
+   Back; con un catálogo vacío una estructural no resuelve y se bloquea con su motivo.
+7. **Texto de la placa a caballo.** El motivo es «Una placa M queda a caballo del final del refuerzo (…): modifica la altura del
+   refuerzo o el claro entre placas M.», con las palabras del Owner literales al final.
+8. **Paneles de cierre.** Llevan diagonal los paneles entre placas del arreglo; los que acaban en la placa intermedia o en la de
+   cierre, no (Proposal §3.6).
+9. **Plantilla de 240 in.** Con la regla congelada salen placas en 228 y 234 in, a 1 in una de otra (decisiones §10). Avisado al
+   Owner; sin respuesta todavía.
+10. **`DeepCopy`.** Lee su propia ida y vuelta por la lectura de cabecera suelta, que es la que conserva la construcción.
+11. **Guías.** No se tocó ninguna guía: la Proposal §11 las asigna a G2.
+
+Pendientes ajenos a G1 que siguen abiertos: el CI rojo de `a65e39a3` (§8) y el punto (4) de AR-22 (decisiones §8.7).

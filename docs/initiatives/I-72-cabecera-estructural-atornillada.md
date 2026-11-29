@@ -46,7 +46,8 @@ Estado: **Freeze hecho (2026-11-29)** sobre la [Proposal V6](I-72-proposal-v6.md
 del Coordinador transmitido por el Owner. **G1 autorizado (2026-11-29)** por el Owner
 ([decisiones](../automation/decisions/I-72.md) §9); G2 sin autorizar.
 [ADR-0053](../adr/0053-cabecera-estructural-construccion-catalogo-y-frontera-de-persistencia.md) **aceptado** por el Owner y filas
-de datos del caso inicial **dictadas** (decisiones §9.5 y §10). G1 en implementación.
+de datos del caso inicial **dictadas** (decisiones §9.5 y §10). **G1 implementado**, a la espera de la revisión del Coordinador:
+invariante → prueba y decisiones de implementación en la [evidencia](../automation/evidence/I-72-evidence.md) §16.
 
 ## 1. Identidad y agrupación
 
@@ -123,8 +124,8 @@ diferido (decisión D-08 del Coordinador). La fila de ROADMAP conserva «I-36A»
 
 ## 8. Gates funcionales
 
-G0, cerrado: reclamo, bootstrap y entorno. Congelados (Proposal §11): G1, geometría, conexiones, piezas y BOM, **autorizado** y en
-implementación (decisiones §9 y §10); G2, experiencia en la ventana RackCad, sin autorizar.
+G0, cerrado: reclamo, bootstrap y entorno. Congelados (Proposal §11): G1, geometría, conexiones, piezas y BOM, **implementado** y sin
+cerrar: falta la revisión del Coordinador (evidencia §9 a §16); G2, experiencia en la ventana RackCad, sin autorizar.
 
 ## 9. Owner Validation
 
