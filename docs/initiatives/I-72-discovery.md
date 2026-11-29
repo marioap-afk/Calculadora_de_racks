@@ -186,6 +186,9 @@ Lo que sale de ahí:
 
 ## 14. Pendiente del Owner
 
+> La pregunta 1 quedó respondida el 2026-11-29: [decisiones](../automation/decisions/I-72.md) §5 y
+> [Proposal V2](I-72-proposal-v2.md) §3.6. Las preguntas 2 y 3 siguen abiertas.
+
 1. **Cierre de arriba (D-04), la única pregunta geométrica indispensable.** Los 8 in y los 44 in ¿se miden al borde inferior de la
    placa M, que es su origen? Y en el tope: ¿cuánto debe quedar entre ese borde inferior de la última placa y el extremo del poste?
    Con los 4 in de las formadas la placa, de 5 in, sobresale 1 in. La misma respuesta debe decir qué pasa cuando el sobrante sobre la

@@ -42,8 +42,8 @@ automation:
 
 # I-72 — Cabecera estructural atornillada
 
-Estado: **Discovery entregado y Proposal V1 en revisión**. **IMPLEMENTATION AUTHORIZATION = NO.** No hay Freeze: la Proposal tiene
-un punto abierto que depende del Owner ([Discovery](I-72-discovery.md) §14). Sin código ni pruebas hasta el acuerdo.
+Estado: **Discovery entregado y Proposal V2 en revisión**. **IMPLEMENTATION AUTHORIZATION = NO.** No hay Freeze: falta la revisión
+del Coordinador y del Architect. El cierre de arriba ya lo decidió el Owner. Sin código ni pruebas hasta el acuerdo.
 
 ## 1. Identidad y agrupación
 
@@ -67,7 +67,7 @@ diseñar, dibujar ni contar. Comportamiento actual caracterizado en el [Discover
 
 ## 4. Alcance y no-objetivos
 
-Alcance propuesto: [Proposal V1](I-72-proposal-v1.md). Todavía no hay Freeze; cuando exista, será la autoridad de alcance,
+Alcance propuesto: [Proposal V2](I-72-proposal-v2.md). Todavía no hay Freeze; cuando exista, será la autoridad de alcance,
 invariantes, no-objetivos y matriz OV.
 
 No-objetivos que las órdenes ya fijan:
@@ -96,10 +96,11 @@ diferido (decisión D-08 del Coordinador). La fila de ROADMAP conserva «I-36A»
 ## 6. Discovery, decisiones y Freeze
 
 - Discovery: [I-72-discovery.md](I-72-discovery.md).
-- Proposal: [I-72-proposal-v1.md](I-72-proposal-v1.md), sin congelar.
+- Proposal: [I-72-proposal-v2.md](I-72-proposal-v2.md), sin congelar. Sustituye a la [V1](I-72-proposal-v1.md).
 - Freeze: no existe.
 - A-n: ninguna.
-- Decisiones: [decisions/I-72.md](../automation/decisions/I-72.md). §3, datos del Owner; §4, orden de Discovery con D-01…D-08.
+- Decisiones: [decisions/I-72.md](../automation/decisions/I-72.md). §3, datos del Owner; §4, orden de Discovery con D-01…D-08; §5,
+  cierre de arriba.
 
 ## 7. Dependencias, archivos calientes y coordinación
 
