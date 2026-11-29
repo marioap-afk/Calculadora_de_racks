@@ -128,3 +128,34 @@ Lo que dictó y decidió el Owner está en [decisiones](../decisions/I-72.md) §
   RackCad; `RackSelectiveWindow`, `RackDynamicSystemWindow.BuildPostOptions`, `RackPushBackSystemWindow` y
   `RackFrameConfiguratorViewModel` en el editor clásico. Las piezas nuevas aparecerán ahí.
 - La pregunta 2 de §3.3 deja de aplicar: el Owner declaró los puntos sobre piezas del catálogo legado. La pregunta 1 sigue abierta.
+
+## 5. Respaldo de los datos del Owner (2026-11-29)
+
+Orden de Discovery §1. MEASURED. El respaldo está **fuera del árbol versionado**, en `D:\i72-respaldo\20261129\`.
+
+| Contenido | Identidad (SHA-256) |
+|---|---|
+| `i72-owner-csv.patch`: `git diff --binary HEAD -- assets/catalogs` contra `76e67bd7` | `38a05cb7bb0b415fd76280f9fbe2d939dc4238002482e9b999c0347cc86d732f` |
+| `csv-owner/base-plates.csv` | `cdefb8bd5527784236e8a0213e6b757e2b11247acb5823413b9c9093bc7f845e` |
+| `csv-owner/blocks.csv` | `5ab6beb5901ac0c4890173308873b1b6df21fe04ffb35f58238d8405f728d7c4` |
+| `csv-owner/connection-layout.csv` | `c52a2c92533b18cfffa5a5a3a73e4087b239c45c6e4c8f1ee89a3012d68d3343` |
+| `csv-owner/connection-points.csv` | `c1af67c1d6225bc413a69a7b8fce88b74574ab9fe04f7b8b734e22464dfa44b8` |
+| `csv-owner/secciones.csv` | `e8c93adc7bc0dbedf8032649def614202f6e613944da901992164f8d886f0997` |
+| `csv-i72-sin-omega/secciones.csv`: el del Owner con la fila del poste omega como en `HEAD` (D-03) | `fc86120c9689c1fda3934f123b3e3bfe883e06a3df5f3b6b7ae6400590f9ef13` |
+| `omega-rename.txt`: la fila del poste omega antes y después | `17de0e72fddff804a58463dc8711e35200a03986fbe4b012c8e2d1b05bead581` |
+| `biblioteca/Base_de_datos_AutoCAD_V.0.dwg`: los bloques aportados, 542 812 bytes | `b56d4a219dba69c9eee558446e8010eb3f757e5f8ac857ec0f86ce358a65501d` |
+| `biblioteca/Base_de_datos_AutoCAD_V.0.bak`: el guardado anterior, 541 178 bytes | `202a1fbb8296f12672309f2ed8eda6e3afca71934d33dbf94efd442d8409f5d0` |
+
+- **Recuperación verificada:** el patch se aplicó sobre copias de los cinco archivos de `HEAD` en una carpeta aparte y el resultado
+  coincide, archivo por archivo, con el respaldo y con el worktree. `git apply --check -R` del patch sobre el worktree pasa.
+- `csv-i72-sin-omega/secciones.csv` difiere del archivo del Owner solo en la fila del poste omega.
+- Los cinco CSV siguen modificados y sin commit en el worktree. No se aislaron: los commits de documentos añaden rutas explícitas.
+- La biblioteca anterior a los cambios del Owner (SHA `68fe02c3…e029`, §3.4) ya no existe en disco: AutoCAD reescribió el `.bak`.
+
+## 6. Medición de los bloques (2026-11-29)
+
+- MEASURED con `accoreconsole.exe` de AutoCAD 2025, opción `/readonly`, sobre una copia de `biblioteca/Base_de_datos_AutoCAD_V.0.dwg`
+  del respaldo (SHA `b56d4a21…501d`). Un guion leyó la tabla de bloques y los parámetros dinámicos; no se guardó nada.
+- Resultados: [Discovery](../../initiatives/I-72-discovery.md) §12.
+- Limitación: las extensiones se calcularon con líneas, polilíneas y círculos; arcos, splines y sombreados no cuentan.
+- No se ejecutó ninguna suite ni el validador real de catálogos en esta orden.
