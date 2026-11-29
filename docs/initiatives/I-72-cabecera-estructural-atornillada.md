@@ -42,9 +42,9 @@ automation:
 
 # I-72 — Cabecera estructural atornillada
 
-Estado: **Proposal V6 en re-revisión del Architect**. **IMPLEMENTATION AUTHORIZATION = NO.** El Coordinador dio su conformidad a la
-V3. El Architect lleva tres rondas: cerró AR-01…AR-18 y abrió un REQUIRED en la tercera, que la V6 responde. No hay Freeze. Sin
-código ni pruebas hasta el acuerdo.
+Estado: **Proposal V6 acordada por el Architect (`AGREED`, ronda 4)**. **IMPLEMENTATION AUTHORIZATION = NO.** No hay Freeze: falta
+el acuerdo del Coordinador sobre esa versión exacta; su conformidad anterior fue sobre la V3. Sin código ni pruebas hasta el
+acuerdo.
 
 ## 1. Identidad y agrupación
 
@@ -105,7 +105,7 @@ diferido (decisión D-08 del Coordinador). La fila de ROADMAP conserva «I-36A»
 - Freeze: no existe.
 - A-n: ninguna.
 - Decisiones: [decisions/I-72.md](../automation/decisions/I-72.md). §3, datos del Owner; §4, orden de Discovery con D-01…D-08; §5,
-  cierre de arriba; §6, largo del ángulo; §7, poste reforzado; §8, acuerdo del Coordinador y rondas del Architect.
+  cierre de arriba; §6, largo del ángulo; §7, poste reforzado; §8, acuerdo del Coordinador y las cuatro rondas del Architect.
 
 ## 7. Dependencias, archivos calientes y coordinación
 
