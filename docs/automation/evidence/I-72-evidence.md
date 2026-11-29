@@ -237,4 +237,32 @@ MEASURED después del commit, sobre `364406bd` con el árbol limpio: la caracter
 (`LateralHeaderLayoutBuilderTests`, `PlantaHeaderLayoutBuilderTests`, `BomBuilderTests`, `BracingPanelMemberBuilderTests` y
 `RackFrameConfigurationFactoryTests`): 124 seleccionadas, 124 pasan. SDK 8.0.423.
 
-Pendiente de medir: que los pines valgan también en el CI, cuyo job de Core corre en otro sistema operativo.
+MEASURED: CI de `push` de `c0cfcd7e` (la caracterización y esta evidencia), corrida `46316888192`, los cuatro jobs en verde. Los pines
+valen también en el job de Core del CI, que corre en otro sistema operativo.
+
+## 10. G1 — catálogo estructural (INV-02, INV-04, INV-23, 2026-11-29)
+
+Decisiones 2 y 3 del ADR-0053. Datos: decisiones §10. Commits: `bac9f42b` (rojo: datos, superficie y pruebas) y
+`1ae6c6eba44e83c6fa34e6bd6c7d38fe72577bd8` (verde). Se empujan juntos: el rojo no tiene corrida propia de CI.
+
+- **Datos.** Generados desde `HEAD` más el respaldo del Owner (§5), tomando solo las filas de las cuatro piezas del caso inicial y
+  de sus cinco puntos. MEASURED en el diff: `secciones.csv` +2 columnas y +2 filas; `base-plates.csv` +1 columna y +1 fila;
+  `blocks.csv` +12; `connection-layout.csv` +16 (14 del Owner y las dos de PLANTA dictadas en decisiones §10);
+  `connection-points.csv` +5; `lattice-plates.csv` y `structural-header-templates.json`, nuevos. Ninguna fila existente cambia. No
+  entran el renombre del poste omega ni el poste de 4 in.
+- **RED**, MEASURED con el árbol de `bac9f42b` antes de crearlo: fallan 39 pruebas.
+  - INV-02: con los CSV del Owner y sin el reparto, las piezas estructurales entran en `PostProfiles`, `TrussProfiles` y
+    `BasePlates`, y las listas estructurales están vacías.
+  - INV-04: fallan tres pruebas **existentes** de `ShippedCatalogIntegrityTests` (línea base, referencias colgantes y reparto por
+    rol): sin la colección de placas, la placa M no es una pieza conocida.
+  - INV-23: el validador no conoce las reglas de `construccion` ni las de plantillas.
+- **GREEN**, MEASURED con el árbol de `1ae6c6eb` antes de crearlo: 403 seleccionadas, 403 pasan (catálogo, validador, plantillas,
+  guardas de carpeta y espacio de nombres, BOM, lateral, planta y la caracterización de INV-01, que no se mueve).
+- **Línea base de INV-04 sin tocar:** `ShippedCatalog_ValidatorReportsOnlyTheKnownBaseline` sigue exigiendo 1 error y 2 advertencias y
+  `ShippedSecciones_SplitByRoleIsUnchanged` sigue exigiendo 1 poste, 1 celosía, 8 largueros y 1 separador. Solo cambió, a
+  conciencia, el conteo de filas crudas de `secciones.csv`: 11 → 13.
+- **Core Full local**, MEASURED sobre `1ae6c6eb` con el árbol limpio: 20191 pruebas, 19788 pasan, 0 fallan, 403 omitidas; 375 s.
+  No es el cierre del gate: es una comprobación intermedia porque el reparto toca la carga del catálogo de todos los sistemas.
+
+Pendiente de INV-03 en G1: la identidad de los selectores en la interfaz. La parte de plantillas está cubierta
+(`TheFormedTemplateListIsExactlyTheOneOfMain`).
