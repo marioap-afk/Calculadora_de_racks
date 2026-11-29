@@ -25,7 +25,10 @@ namespace RackCad.Application.Systems.Shared
 
         public static IRackAuthoredComparatorPort<RackAuthoredInput, RackFrameConfiguration> Cabecera()
             => new AuthoredComparator<RackFrameProjectDocument, RackFrameConfiguration>(RackEmbedDocument.KindCabecera,
-                AuthoredCanonical.Header, AuthoredTypedValues.Same, d => d.ToConfiguration());
+                // The cabecera port IS a loose-cabecera entry (ADR-0053): it accepts a structural bolted one. The raw
+                // stage already refused a slot and a construction that disagree, and the canonical one a structural
+                // cabecera without its celosía start, so this materializer cannot throw on what passed the gate.
+                AuthoredCanonical.Header, AuthoredTypedValues.Same, d => d.ToLooseCabeceraConfiguration());
 
         // Existing generic unsupported ports are deliberately unchanged. Only these four
         // concrete factories compose the private typed pipeline; it cannot cast arbitrary inputs or domains.

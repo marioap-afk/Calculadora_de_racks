@@ -75,8 +75,20 @@ namespace RackCad.Application.Systems.Shared
             }
         }
 
-        private static void RackFrameProjectDocument(JsonElement node, string path)
+        /// <summary>Whether the cabecera being read may, must or must not be structural bolted (ADR-0053).</summary>
+        private enum StructuralCabecera
         {
+            /// <summary>A cabecera nested in a system, or the Header slot of a loose one: a structural one is unreadable.</summary>
+            Forbidden = 0,
+            /// <summary>A bare header, which has no slot to agree with.</summary>
+            Allowed,
+            /// <summary>The StructuralHeader slot: anything else is unreadable.</summary>
+            Required
+        }
+
+        private static void RackFrameProjectDocument(JsonElement node, string path, StructuralCabecera structural = StructuralCabecera.Forbidden)
+        {
+            bool isStructural = false;
             foreach (var member in Members(node, path))
             {
                 string p = path + "." + member.Name;
@@ -84,6 +96,12 @@ namespace RackCad.Application.Systems.Shared
                 switch (member.Name.ToUpperInvariant())
                 {
                     case "SCHEMAVERSION": Schema(value, p, false); break;
+                    case "CONSTRUCTION":
+                        if (value.ValueKind != JsonValueKind.Null &&
+                            EnumValue<RackCad.Domain.RackFrames.FrameConstruction>(value, p) == RackCad.Domain.RackFrames.FrameConstruction.StructuralBolted)
+                            isStructural = true;
+                        break;
+                    case "CELOSIASTARTELEVATION": Nullable(value, p, (v, p) => Number(v, p)); break;
                     case "NAME": String(value, p); break;
                     case "UNITS": String(value, p); break;
                     case "HEIGHT": Number(value, p); break;
@@ -107,6 +125,14 @@ namespace RackCad.Application.Systems.Shared
                     default: throw Invalid(p, "unknown member");
                 }
             }
+
+            // ADR-0053: a structural bolted cabecera is authored ONLY as a loose cabecera, in its own slot. Rejecting
+            // it here — in the raw stage — keeps a nested one of a Dinámico or a Push Back from ever reaching the
+            // materializer, which runs outside the gate and would throw instead of answering Unreadable.
+            if (structural == StructuralCabecera.Forbidden && isStructural)
+                throw Invalid(path, "structural cabecera outside the loose cabecera slot");
+            if (structural == StructuralCabecera.Required && !isStructural)
+                throw Invalid(path, "structural slot without a structural construction");
         }
 
         private static void PostDocument(JsonElement node, string path)
@@ -122,6 +148,7 @@ namespace RackCad.Application.Systems.Shared
                     case "HASREINFORCEMENT": Boolean(value, p); break;
                     case "REINFORCEMENTCATALOGID": String(value, p); break;
                     case "REINFORCEMENTHEIGHT": Number(value, p); break;
+                    case "LATTICEPLATECATALOGID": String(value, p); break;
                     default: throw Invalid(p, "unknown member");
                 }
             }

@@ -65,6 +65,8 @@ namespace RackCad.Application.Systems.Shared
                 && a.Height == b.Height
                 && a.Depth == b.Depth
                 && a.PostPeralte == b.PostPeralte
+                && a.Construction == b.Construction
+                && a.CelosiaStartElevation == b.CelosiaStartElevation
                 && a.CelosiaStartTroquel == b.CelosiaStartTroquel
                 && a.DiagonalStartOffsetTroqueles == b.DiagonalStartOffsetTroqueles
                 && a.DiagonalEndOffsetTroqueles == b.DiagonalEndOffsetTroqueles
@@ -89,6 +91,7 @@ namespace RackCad.Application.Systems.Shared
                 && a.HasReinforcement == b.HasReinforcement
                 && a.ReinforcementCatalogId == b.ReinforcementCatalogId
                 && a.ReinforcementHeight == b.ReinforcementHeight
+                && a.LatticePlateCatalogId == b.LatticePlateCatalogId
                 ;
 
         internal static bool Same(PlateDocument a, PlateDocument b)

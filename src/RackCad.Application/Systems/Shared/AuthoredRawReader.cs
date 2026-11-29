@@ -56,7 +56,8 @@ namespace RackCad.Application.Systems.Shared
             if (!wrapper)
             {
                 if (kind != RackEmbedDocument.KindCabecera) throw Invalid("project.Kind", "missing wrapper");
-                RackFrameProjectDocument(root, "Header");
+                // A bare header has no slot to agree with: its own construction decides (ADR-0053).
+                RackFrameProjectDocument(root, "Header", StructuralCabecera.Allowed);
                 return (name, root.Clone());
             }
             var expected = kind switch
@@ -75,6 +76,7 @@ namespace RackCad.Application.Systems.Shared
                 _ => "HEADER"
             };
             JsonElement payload = default;
+            JsonElement structuralPayload = default;
             foreach (var member in Members(root, "project"))
             {
                 var v = member.Value;
@@ -84,6 +86,13 @@ namespace RackCad.Application.Systems.Shared
                 if (key == "KIND")
                 {
                     if (EnumValue<RackSystemKind>(v, path) != expected) throw Invalid(path, "wrong payload kind");
+                    continue;
+                }
+                if (key == "STRUCTURALHEADER")
+                {
+                    // ADR-0053: the slot of a LOOSE structural bolted cabecera. Any other kind may only carry it null.
+                    if (kind == RackEmbedDocument.KindCabecera) { structuralPayload = v; continue; }
+                    if (v.ValueKind != JsonValueKind.Null) throw Invalid(path, "ambiguous inactive payload");
                     continue;
                 }
                 if (key == slot) { payload = v; continue; }
@@ -103,7 +112,17 @@ namespace RackCad.Application.Systems.Shared
                     var line = Property(payload, "Line");
                     Identity(Property(line, "Id"), "Cantilever.Line.Id");
                     break;
-                case RackEmbedDocument.KindCabecera: RackFrameProjectDocument(payload, slot); break;
+                case RackEmbedDocument.KindCabecera:
+                    if (structuralPayload.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null)
+                    {
+                        // Slot and field must agree: the Header slot never carries a structural cabecera.
+                        RackFrameProjectDocument(payload, slot, StructuralCabecera.Forbidden);
+                        break;
+                    }
+                    if (payload.ValueKind is not (JsonValueKind.Undefined or JsonValueKind.Null))
+                        throw Invalid("project", "header and structural header together");
+                    RackFrameProjectDocument(structuralPayload, "StructuralHeader", StructuralCabecera.Required);
+                    return (name, structuralPayload.Clone());
             }
             return (name, payload.Clone());
         }

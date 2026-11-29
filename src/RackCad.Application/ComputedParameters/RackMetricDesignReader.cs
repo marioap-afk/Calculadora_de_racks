@@ -71,7 +71,7 @@ namespace RackCad.Application.ComputedParameters
                         return new RackProjectStore().Deserialize(designJson)?.CantileverLineDesign != null;
 
                     case RackEmbedDocument.KindCabecera:
-                        return new RackProjectStore().Deserialize(designJson)?.Header != null;
+                        return new RackProjectStore().DeserializeLooseCabecera(designJson)?.Header != null;
 
                     case RackEmbedDocument.KindCama:
                         return new FlowBedConfigurationStore().Deserialize(designJson) != null;
