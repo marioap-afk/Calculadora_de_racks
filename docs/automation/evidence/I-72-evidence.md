@@ -32,3 +32,74 @@ MEASURED sobre `origin` el 2026-11-29, con `git diff --name-only origin/main...o
 
 Ninguna rama activa lleva cambios sin integrar en `assets/catalogs/`. La intersección con Largueros es de producto y se resuelve
 antes de implementar, no en G0.
+
+I-69 y I-72 añaden filas al final de los mismos CSV. Quien integre en segundo lugar encontrará un conflicto textual al final de
+`blocks.csv` y `connection-layout.csv`, que se resuelve conservando los dos grupos de filas (INFERENCE).
+
+## 3. Preparación de catálogos y biblioteca DWG (G0)
+
+MEASURED sobre la base `a0e12832`, leyendo código y datos. No es Discovery y no decide diseño.
+
+### 3.1 Dónde se editan y desde dónde se consumen los catálogos
+
+- **Fuente editable:** `assets/catalogs/` del worktree de esta rama. Es lo único que se edita.
+- **Consumo:** `CatalogDirectory.Resolve()` devuelve la carpeta `catalogs/` que está junto a `RackCad.Application.dll`. Para el DLL
+  de NETLOAD es `src/RackCad.Plugin/bin/Debug/net8.0-windows/catalogs/`; el build del Plugin la copia en cada compilación
+  (`CopyToOutputDirectory=Always`). Las suites tienen la suya en `tests/RackCad.Tests/bin/Debug/net8.0/catalogs/` y
+  `tests/RackCad.UI.Tests/bin/Debug/net8.0-windows/catalogs/` (`PreserveNewest`).
+- Esas copias no se editan a mano (`AGENTS.md`): el siguiente build las pisa. El worktree recién creado todavía no tiene `bin/`.
+- En esta máquina no hay bundle del Autoloader instalado (`ApplicationPlugins` de usuario y de equipo, sin RackCad).
+
+### 3.2 Qué catálogo interviene
+
+| Archivo de `assets/catalogs/` | ¿Interviene? | Motivo |
+|---|---|---|
+| `blocks.csv` | **Sí** | una fila por pieza y vista para toda pieza que se dibuje con un bloque de la biblioteca; `blockName` exacto al DWG |
+| `connection-points.csv` | **Sí**, si hace falta un punto con nombre nuevo | define el punto (`id`, `displayName`, `description`, `role`); hoy tiene 15 filas |
+| `connection-layout.csv` | **Sí** | posición de cada punto por pieza y vista, con sus pendientes por parámetro |
+| `base-plates.csv` | **Sí**, si el poste estructural lleva una placa base nueva | hoy solo existe la placa de la cabecera de poste omega |
+| `structural-sections-c.csv`, `structural-sections-l.csv` | No se editan | generados desde AISC v16.0 y con SHA-256 en el manifiesto; ya traen 32 canales C y 137 ángulos L |
+| `structural-section-status.csv` | Solo para deshabilitar una sección | único archivo editable del catálogo neutral; hoy está vacío |
+| `structural-sections-w/hss-rect/s.csv`, `structural-section-sources.csv`, `structural-sections-manifest.json` | No | generados |
+| `secciones.csv` | No, salvo decisión de diseño | catálogo legado por rol; una fila nueva cambia conteos que una prueba fija |
+| `views.csv` | No | `FRONTAL`, `LATERAL` y `PLANTA` ya existen |
+| `header-templates.json`, `defaults.json` | No en G0 | recetas de la cabecera de poste omega; su papel en la categoría nueva es de diseño |
+| `mensulas.csv`, `flow-bed-profiles.csv`, `seguridad.csv` | No | otras familias |
+
+Los perfiles del catálogo neutral no se dibujan con bloques: `StructuralSectionMaterializer` crea la definición a partir de la
+geometría derivada, sin `blocks-library.dwg` ni fila en `blocks.csv` (ADR-0022; mismo precedente en Cantilever). No están en el
+catálogo neutral los canales `MC` ni los ángulos dobles `2L`.
+
+### 3.3 Qué exigen hoy el validador y las pruebas a una fila nueva
+
+- `CatalogValidator`: una fila de `connection-layout.csv` cuyo `pieceId` no esté en una de las ocho listas de piezas (postes,
+  celosía, separadores y largueros de `secciones.csv`; `base-plates.csv`; `mensulas.csv`; `flow-bed-profiles.csv`; `seguridad.csv`)
+  es **error** `INVALID_LAYOUT_PIECE_REF`. Un punto que no esté en `connection-points.csv` es error
+  `INVALID_CONNECTION_POINT_REF`. Una fila de `blocks.csv` cuya pieza no esté en esas listas es **advertencia**
+  `UNRESOLVED_BLOCK_PIECE`. Un id de sección del catálogo neutral (`AISC-C-…`) no cuenta como pieza.
+- `ShippedCatalogIntegrityTests` fija la línea base del catálogo distribuido: un error (`DUPLICATE_ID` de `TROQUEL_TOPE`), dos
+  advertencias `UNRESOLVED_BLOCK_PIECE`, y el reparto de `secciones.csv` (1 poste, 1 celosía, 8 largueros, 1 separador; 11 filas).
+- `CatalogManifestGuardTests` compara los parámetros dinámicos que Application aplica a cada bloque con el manifiesto esperado.
+
+Consecuencia: dos preguntas quedan abiertas para el Coordinador antes de que existan filas de conexión (UNKNOWN, no se resuelven
+en G0):
+
+1. **En qué catálogo vive como pieza una placa de unión atornillada.** Hoy el único catálogo de placas es `base-plates.csv`, y G0
+   prohíbe crear catálogos paralelos.
+2. **Con qué `pieceId` se declaran los puntos de conexión de un poste o una celosía que salen del catálogo neutral.**
+
+### 3.4 Biblioteca DWG
+
+- Ruta resuelta en esta máquina: `D:\Base_de_datos_AutoCAD_V.0.dwg`, por `BlockLibraryPath` de `%APPDATA%\RackCad\settings.json`
+  (`BlockLibraryLocator.ResolvePath`). Sin ese ajuste sería `catalogs/blocks-library.dwg` junto al DLL.
+- Identidad antes de que el Owner la modifique: 482 316 bytes, modificada el 2026-11-26, SHA-256
+  `68fe02c3c1a59ff69af10e2719ad81199613852b25143d6700336d247c09e029`.
+- El ajuste es por usuario: la misma biblioteca sirve a todos los worktrees y a cualquier DLL de RackCad de la máquina. No se versiona.
+- `BlockLibraryImporter` lee el archivo de disco en una base lateral, sin necesidad de tenerlo abierto, y clona **solo las
+  definiciones que al dibujo activo le faltan** (`DuplicateRecordCloning.Ignore`). `BlockLibraryDatabaseCache` invalida por ruta,
+  fecha y tamaño: un guardado se ve en el siguiente comando, sin reiniciar AutoCAD. Un bloque que el dibujo ya tiene **no** se
+  actualiza desde la biblioteca.
+- `.gitignore` no excluye `assets/catalogs/*.dwg`, y el build del Plugin copia `*.dwg` de esa carpeta: una biblioteca dejada ahí
+  entraría en un `git add` de la carpeta.
+- Cambiar la biblioteca invalida la reutilización de una validación del Owner hecha con la anterior (`AGENTS.md`, «Reutilización de
+  evidencia»).
