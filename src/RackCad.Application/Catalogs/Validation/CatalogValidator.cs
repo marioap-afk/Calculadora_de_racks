@@ -58,6 +58,9 @@ namespace RackCad.Application.Catalogs.Validation
             ValidateReferences(catalog, pieceIds, mensulaIds, connectionPointIds, report);
             ValidateBlocksAndViews(catalog, pieceIds, viewIds, report);
             ValidateDiscardedRows(rawSecciones, report);
+            ValidateRejectedRows(rejectedRows, report);
+            ValidateStructuralTemplates(catalog, structuralTemplates, report);
+            ValidateFormedTemplates(catalog, formedTemplates, report);
 
             if (libraryManifest != null)
             {
@@ -80,7 +83,42 @@ namespace RackCad.Application.Catalogs.Validation
                 throw new ArgumentNullException(nameof(provider));
             }
 
-            return Validate(provider.Load(), provider.LoadSeccionRows(), libraryManifest);
+            return Validate(
+                provider.Load(),
+                provider.LoadSeccionRows(),
+                libraryManifest,
+                provider.LoadRejectedRows(),
+                LoadFormedTemplates(provider.DirectoryPath),
+                LoadStructuralTemplates(provider.DirectoryPath));
+        }
+
+        /// <summary>The formed templates of the folder, or null when it ships none: the hardcoded fallback list is
+        /// product code, not catalog data, so there is nothing of the folder to validate.</summary>
+        private static IReadOnlyList<RackFrameTemplate> LoadFormedTemplates(string directory)
+        {
+            try
+            {
+                return System.IO.File.Exists(System.IO.Path.Combine(directory, RackFrameTemplateProvider.TemplatesFile))
+                    ? new RackFrameTemplateProvider(directory).Load()
+                    : null;
+            }
+            catch (InvalidOperationException)
+            {
+                // A malformed templates file is reported where it is read (the editor); it is not a piece finding.
+                return null;
+            }
+        }
+
+        private static IReadOnlyList<StructuralHeaderTemplate> LoadStructuralTemplates(string directory)
+        {
+            try
+            {
+                return new StructuralHeaderTemplateProvider(directory).Load();
+            }
+            catch (InvalidOperationException)
+            {
+                return null;
+            }
         }
 
         /// <summary>Validate the catalog folder at <paramref name="directory"/>.</summary>
@@ -96,8 +134,10 @@ namespace RackCad.Application.Catalogs.Validation
             IReadOnlyList<SeccionCatalogEntry> rawSecciones,
             CatalogValidationReport report)
         {
-            // Independent catalogs: an id must be unique within each.
-            CheckListDuplicates("Placas base", catalog.BasePlates, report);
+            // Independent catalogs: an id must be unique within each. base-plates.csv is ONE sheet split in two lists
+            // by "construccion", so both lists share one id namespace.
+            CheckListDuplicates("Placas base", Both(catalog.BasePlates, catalog.StructuralBasePlates), report);
+            CheckListDuplicates("Placas de celosía", catalog.LatticePlates, report);
             CheckListDuplicates("Ménsulas", catalog.Mensulas, report);
             CheckListDuplicates("Cama de rodamiento", catalog.FlowBedProfiles, report);
             CheckListDuplicates("Seguridad", catalog.SafetyElements, report);
@@ -112,8 +152,8 @@ namespace RackCad.Application.Catalogs.Validation
             else
             {
                 // No raw rows (legacy split files or a bare catalog): fall back to per-list checks.
-                CheckListDuplicates("Postes", catalog.PostProfiles, report);
-                CheckListDuplicates("Celosías", catalog.TrussProfiles, report);
+                CheckListDuplicates("Postes", Both(catalog.PostProfiles, catalog.StructuralPostProfiles), report);
+                CheckListDuplicates("Celosías", Both(catalog.TrussProfiles, catalog.StructuralTrussProfiles), report);
                 CheckListDuplicates("Separadores", catalog.SpacerProfiles, report);
                 CheckListDuplicates("Largueros", catalog.BeamProfiles, report);
             }
@@ -401,6 +441,160 @@ namespace RackCad.Application.Catalogs.Validation
             }
         }
 
+        // ---- Construccion (ADR-0053): rows not loaded, and templates --------------------------------------
+
+        private static void ValidateRejectedRows(
+            IReadOnlyList<CatalogRejectedRow> rejectedRows,
+            CatalogValidationReport report)
+        {
+            foreach (var row in rejectedRows ?? Array.Empty<CatalogRejectedRow>())
+            {
+                if (row == null)
+                {
+                    continue;
+                }
+
+                // An ERROR, unlike a row dropped by an unknown rol: a wrong construccion is how a structural piece
+                // would end up offered by a selector of the formed systems, or silently missing from its own.
+                report.Add(new CatalogValidationIssue(
+                    CatalogValidationSeverity.Error,
+                    CatalogValidationCategory.DiscardedRow,
+                    row.Code,
+                    row.Message,
+                    Display(row.File) + ": " + Display(row.Id)));
+            }
+        }
+
+        private static void ValidateStructuralTemplates(
+            RackCatalog catalog,
+            IReadOnlyList<StructuralHeaderTemplate> templates,
+            CatalogValidationReport report)
+        {
+            var posts = ToIdSet(catalog.StructuralPostProfiles);
+            var truss = ToIdSet(catalog.StructuralTrussProfiles);
+            var plates = ToIdSet(catalog.StructuralBasePlates);
+            var latticePlates = ToIdSet(catalog.LatticePlates);
+            var formedPosts = ToIdSet(catalog.PostProfiles);
+            var formedTruss = ToIdSet(catalog.TrussProfiles);
+            var formedPlates = ToIdSet(catalog.BasePlates);
+            var none = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            foreach (var template in templates ?? Array.Empty<StructuralHeaderTemplate>())
+            {
+                if (template == null)
+                {
+                    continue;
+                }
+
+                // No fallback to defaults.json here: each of the five pieces must be a piece of ITS structural list.
+                CheckStructuralTemplatePiece(report, template, nameof(template.Post), template.Post, posts, formedPosts);
+                CheckStructuralTemplatePiece(report, template, nameof(template.BasePlate), template.BasePlate, plates, formedPlates);
+                CheckStructuralTemplatePiece(report, template, nameof(template.LatticePlate), template.LatticePlate, latticePlates, none);
+                CheckStructuralTemplatePiece(report, template, nameof(template.HorizontalProfile), template.HorizontalProfile, truss, formedTruss);
+                CheckStructuralTemplatePiece(report, template, nameof(template.DiagonalProfile), template.DiagonalProfile, truss, formedTruss);
+            }
+        }
+
+        private static void CheckStructuralTemplatePiece(
+            CatalogValidationReport report,
+            StructuralHeaderTemplate template,
+            string field,
+            string pieceId,
+            HashSet<string> allowed,
+            HashSet<string> formed)
+        {
+            var where = StructuralHeaderTemplateProvider.TemplatesFile + ": " + Display(template.Id) + " / " + field;
+
+            if (string.IsNullOrWhiteSpace(pieceId))
+            {
+                report.Add(new CatalogValidationIssue(
+                    CatalogValidationSeverity.Error,
+                    CatalogValidationCategory.InvalidReference,
+                    "STRUCTURAL_TEMPLATE_EMPTY_PIECE",
+                    "La plantilla estructural no nombra la pieza; no hay valor por defecto que la supla.",
+                    where));
+                return;
+            }
+
+            var id = pieceId.Trim();
+            if (allowed.Contains(id))
+            {
+                return;
+            }
+
+            if (formed.Contains(id))
+            {
+                report.Add(new CatalogValidationIssue(
+                    CatalogValidationSeverity.Error,
+                    CatalogValidationCategory.InvalidReference,
+                    "STRUCTURAL_TEMPLATE_FORMED_PIECE",
+                    "La plantilla estructural usa '" + id + "', que es una pieza de la cabecera formada.",
+                    where));
+                return;
+            }
+
+            report.Add(new CatalogValidationIssue(
+                CatalogValidationSeverity.Error,
+                CatalogValidationCategory.InvalidReference,
+                "STRUCTURAL_TEMPLATE_UNKNOWN_PIECE",
+                "La plantilla estructural usa '" + id + "', que no existe en el catálogo de esa pieza.",
+                where));
+        }
+
+        private static void ValidateFormedTemplates(
+            RackCatalog catalog,
+            IReadOnlyList<RackFrameTemplate> templates,
+            CatalogValidationReport report)
+        {
+            var structural = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            AddIds(structural, catalog.StructuralPostProfiles);
+            AddIds(structural, catalog.StructuralTrussProfiles);
+            AddIds(structural, catalog.StructuralBasePlates);
+            AddIds(structural, catalog.LatticePlates);
+
+            foreach (var template in templates ?? Array.Empty<RackFrameTemplate>())
+            {
+                if (template == null)
+                {
+                    continue;
+                }
+
+                // Only the structural ids are checked: an empty or unknown id in a formed template keeps its
+                // historical fallback to defaults.json and is not a finding.
+                CheckFormedTemplatePiece(report, template, nameof(template.Post), template.Post, structural);
+                CheckFormedTemplatePiece(report, template, nameof(template.BasePlate), template.BasePlate, structural);
+                CheckFormedTemplatePiece(report, template, nameof(template.DiagonalProfile), template.DiagonalProfile, structural);
+
+                foreach (var profile in (template.Horizontals ?? Array.Empty<TemplateHorizontal>())
+                    .Where(horizontal => horizontal != null && !string.IsNullOrWhiteSpace(horizontal.Profile))
+                    .Select(horizontal => horizontal.Profile.Trim())
+                    .Distinct(StringComparer.OrdinalIgnoreCase))
+                {
+                    CheckFormedTemplatePiece(report, template, nameof(template.Horizontals), profile, structural);
+                }
+            }
+        }
+
+        private static void CheckFormedTemplatePiece(
+            CatalogValidationReport report,
+            RackFrameTemplate template,
+            string field,
+            string pieceId,
+            HashSet<string> structural)
+        {
+            if (string.IsNullOrWhiteSpace(pieceId) || !structural.Contains(pieceId.Trim()))
+            {
+                return;
+            }
+
+            report.Add(new CatalogValidationIssue(
+                CatalogValidationSeverity.Error,
+                CatalogValidationCategory.InvalidReference,
+                "FORMED_TEMPLATE_STRUCTURAL_PIECE",
+                "La plantilla de cabecera formada usa '" + pieceId.Trim() + "', que es una pieza de la cabecera estructural.",
+                RackFrameTemplateProvider.TemplatesFile + ": " + Display(template.Id) + " / " + field));
+        }
+
         // ---- Helpers ------------------------------------------------------------------------------------
 
         private static HashSet<string> BuildPieceIdSet(RackCatalog catalog)
@@ -414,8 +608,16 @@ namespace RackCad.Application.Catalogs.Validation
             AddIds(ids, catalog.Mensulas);
             AddIds(ids, catalog.FlowBedProfiles);
             AddIds(ids, catalog.SafetyElements);
+            // Structural bolted cabecera (ADR-0053): its pieces are catalog pieces like any other.
+            AddIds(ids, catalog.StructuralPostProfiles);
+            AddIds(ids, catalog.StructuralTrussProfiles);
+            AddIds(ids, catalog.StructuralBasePlates);
+            AddIds(ids, catalog.LatticePlates);
             return ids;
         }
+
+        private static IEnumerable<TEntry> Both<TEntry>(IEnumerable<TEntry> first, IEnumerable<TEntry> second)
+            => (first ?? Enumerable.Empty<TEntry>()).Concat(second ?? Enumerable.Empty<TEntry>());
 
         private static HashSet<string> ToIdSet<TEntry>(IEnumerable<TEntry> entries) where TEntry : CatalogEntryBase
         {

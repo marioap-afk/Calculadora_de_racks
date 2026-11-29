@@ -115,6 +115,17 @@ namespace RackCad.Application.Catalogs
                 && string.Equals(block?.View, view, StringComparison.OrdinalIgnoreCase));
         }
 
+        public static LatticePlateCatalogEntry FindLatticePlate(this IEnumerable<LatticePlateCatalogEntry> plates, string id)
+        {
+            if (plates == null || string.IsNullOrWhiteSpace(id))
+            {
+                return null;
+            }
+
+            return plates.FirstOrDefault(plate =>
+                string.Equals(plate?.Id, id, StringComparison.OrdinalIgnoreCase));
+        }
+
         /// <summary>
         /// Human-readable description for a catalog id, searched across every catalog list. Falls
         /// back to the id itself when not found. Replaces fragile id-prefix string manipulation.
@@ -128,17 +139,25 @@ namespace RackCad.Application.Catalogs
 
             var profile = catalog.PostProfiles.FindProfile(id)
                 ?? catalog.TrussProfiles.FindProfile(id)
-                ?? catalog.SpacerProfiles.FindProfile(id);
+                ?? catalog.SpacerProfiles.FindProfile(id)
+                ?? catalog.StructuralPostProfiles.FindProfile(id)
+                ?? catalog.StructuralTrussProfiles.FindProfile(id);
 
             if (profile != null)
             {
                 return profile.Label; // display name, else description, else id
             }
 
-            var plate = catalog.BasePlates.FindBasePlate(id);
+            var plate = catalog.BasePlates.FindBasePlate(id) ?? catalog.StructuralBasePlates.FindBasePlate(id);
             if (plate != null)
             {
                 return plate.Label;
+            }
+
+            var latticePlate = catalog.LatticePlates.FindLatticePlate(id);
+            if (latticePlate != null)
+            {
+                return latticePlate.Label;
             }
 
             var point = catalog.ConnectionPoints.FindConnectionPoint(id);
