@@ -314,3 +314,18 @@ capturas muestran datos de la cuenta del equipo).
 - Al terminar: `FILEDIA` restaurado a 1; los dos DWG de prueba guardados; AutoCAD queda abierto con ellos para que el Owner pueda revisarlos.
 
 **Smoke técnico: satisfactorio (4/4 PASS).** Owner Validation: **pending** — se presenta al Owner para su aceptación explícita.
+
+## 10. Owner Validation — veredicto
+
+```text
+Owner validation:      APROBADA (2026-11-28, declarada por el Owner en el chat: «Sí, la acepto»)
+Sobre:                 FINAL_CANDIDATE_SHA 034a26f8323b8e1944cfeb4259dc41e9e28975fd
+DLL:                   1.0.0+034a26f8…, SHA-256 9491F43BFA3AE15B63F420F0AB33BE19C5A46E8AAB8D0EB6499E1D685EE8248C
+AutoCAD:               2025 R25.0.171.0.0
+Biblioteca de bloques: D:\Base_de_datos_AutoCAD_V.0.dwg, SHA-256 68FE02C3C1A59FF69AF10E2719AD81199613852B25143D6700336D247C09E029
+Escenarios:            OV-1..OV-4 (§9), ejecutados por el Ejecutor y revisados por el Owner
+Duración activa del Owner: UNKNOWN (no declarada)
+```
+
+Decisión registrada en [decisiones](../decisions/I-71.md) §6. Siguen pendientes el cierre documental y la integración, que exigen orden de
+integración (WORKFLOW §11.5).
