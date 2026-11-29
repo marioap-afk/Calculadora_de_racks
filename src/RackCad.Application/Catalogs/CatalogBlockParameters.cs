@@ -92,7 +92,14 @@ namespace RackCad.Application.Catalogs
             Parrilla,
 
             /// <summary>Desviador / guía / defensa: a single stretched LONGITUD in every view drawn.</summary>
-            StretchLongitud
+            StretchLongitud,
+
+            /// <summary>Structural bolted cabecera post (ADR-0053): LONGITUD in LATERAL only — its planta block has no
+            /// PERALTE and is drawn as it is.</summary>
+            StructuralPost,
+
+            /// <summary>Structural bolted celosía: LONGITUD (hole to hole) in LATERAL and in PLANTA, and nothing else.</summary>
+            StructuralTruss
         }
 
         private static void AddRoleGrips(ISet<string> result, ParamRole role, string view)
@@ -164,6 +171,12 @@ namespace RackCad.Application.Catalogs
                 case ParamRole.StretchLongitud:
                     result.Add(length);
                     break;
+                case ParamRole.StructuralPost:
+                    if (IsLateral(view)) result.Add(length);
+                    break;
+                case ParamRole.StructuralTruss:
+                    if (IsLateral(view) || IsPlanta(view)) result.Add(length);
+                    break;
             }
         }
 
@@ -175,6 +188,10 @@ namespace RackCad.Application.Catalogs
             }
 
             if (IsRailPiece(catalog, pieceId)) return ParamRole.Rail;
+            // Structural bolted cabecera (ADR-0053). Its welded base plate and its lattice plate take no parameter at
+            // all, so they are not classified here and fall through to None.
+            if (ContainsId(catalog.StructuralPostProfiles, pieceId)) return ParamRole.StructuralPost;
+            if (ContainsId(catalog.StructuralTrussProfiles, pieceId)) return ParamRole.StructuralTruss;
             if (ContainsId(catalog.PostProfiles, pieceId)) return ParamRole.Post;
             if (ContainsId(catalog.TrussProfiles, pieceId)) return ParamRole.Truss;
             if (ContainsId(catalog.SpacerProfiles, pieceId)) return ParamRole.Separator;

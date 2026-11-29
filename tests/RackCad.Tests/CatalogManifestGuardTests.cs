@@ -84,7 +84,13 @@ namespace RackCad.Tests
             (TestCatalogIds.Safety.Dynamic.EntranceGuide, "PLANTA", new[] { LO }),
             (TestCatalogIds.Safety.Dynamic.ForkliftDefense, "FRONTAL", new[] { LO }),
             (TestCatalogIds.Safety.Dynamic.ForkliftDefense, "LATERAL", new[] { LO }),
-            (TestCatalogIds.Safety.Dynamic.ForkliftDefense, "PLANTA", new[] { LO })
+            (TestCatalogIds.Safety.Dynamic.ForkliftDefense, "PLANTA", new[] { LO }),
+
+            // I-72 (ADR-0053) — structural bolted cabecera. Its welded base plate and its lattice plate take no
+            // parameter in any view, and its post takes none in PLANTA: they are observed and must stay empty.
+            (StructuralHeaderFixtures.Post, "LATERAL", new[] { LO }),
+            (StructuralHeaderFixtures.Angle, "LATERAL", new[] { LO }),
+            (StructuralHeaderFixtures.Angle, "PLANTA", new[] { LO })
         };
 
         [Fact]
@@ -265,7 +271,19 @@ namespace RackCad.Tests
             list.AddRange(HeaderInstances(catalog));                             // poste, placa, celosía
             list.AddRange(HeaderInstancesWithPlateOverride(catalog));            // placa LATERAL con PERALTE (override manual)
             list.AddRange(FlowBedInstances(catalog));                            // riel
+            list.AddRange(StructuralHeaderInstances(catalog));                   // poste, placa base, placa de celosía y ángulo estructurales
             return list;
+        }
+
+        /// <summary>I-72: the two views of a structural bolted cabecera with a partial reinforcement, from its resolver.</summary>
+        private static IEnumerable<HeaderBlockInstance> StructuralHeaderInstances(RackCatalog catalog)
+        {
+            var configuration = StructuralHeaderFixtures.Reference();
+            configuration.LeftPost.HasReinforcement = true;
+            configuration.LeftPost.ReinforcementHeight = 60.0;
+            var resolution = new StructuralCabeceraResolver().Resolve(configuration, catalog);
+            Assert.True(resolution.IsResolved, string.Join(" | ", resolution.Reasons));
+            return resolution.Model.Lateral.Concat(resolution.Model.Planta);
         }
 
         private static IEnumerable<HeaderBlockInstance> SelectiveInstances(RackCatalog catalog, SelectivePalletDesign design)

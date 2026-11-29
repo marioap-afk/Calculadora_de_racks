@@ -2,7 +2,9 @@ using Autodesk.AutoCAD.ApplicationServices;
 using Autodesk.AutoCAD.DatabaseServices;
 using RackCad.Application.Bom;
 using RackCad.Application.Catalogs;
+using RackCad.Application.ComputedParameters;
 using RackCad.Application.Persistence;
+using RackCad.Application.RackFrames;
 
 namespace RackCad.Plugin.KindHandlers
 {
@@ -25,44 +27,38 @@ namespace RackCad.Plugin.KindHandlers
         public BomBuildResult BuildBom(
             RackEmbedDocument embed, RackCatalog catalog, ProjectVariablesDocument projectVariables)
         {
-            var bom = Build(embed, catalog);
+            var bom = Build(embed, catalog, out var error);
 
             return bom == null
-                ? BomBuildResult.UnreadablePayload(embed.Id, embed.Name, "El diseno embebido no se pudo interpretar.")
+                ? BomBuildResult.UnreadablePayload(embed.Id, embed.Name, error ?? "El diseno embebido no se pudo interpretar.")
                 : BomBuildResult.Success(bom);
         }
 
-        private BillOfMaterials Build(RackEmbedDocument embed, RackCatalog catalog)
+        /// <summary>
+        /// I-72 (ADR-0053) — lee por la entrada de cabecera suelta y cuenta por la funcion de Application: una cabecera
+        /// formada se cuenta como antes y una estructural desde su modelo resuelto. Es la misma lectura que usa el
+        /// lector de la poblacion del proyecto.
+        /// </summary>
+        private BillOfMaterials Build(RackEmbedDocument embed, RackCatalog catalog, out string error)
         {
-            var header = new RackProjectStore().Deserialize(embed.Design)?.Header;
-            return header == null ? null : BomBuilder.Build(header, catalog);
+            error = null;
+            var header = LooseCabecera.Read(embed.Design)?.Header;
+            return header == null ? null : LooseCabecera.BuildBom(header, catalog, out error);
         }
 
-        /// <summary>La cabecera no publica diagnosticos bloqueantes propios: su salida no se filtra aqui (I-42/H11).</summary>
-        public string OutputBlockedReason(RackEmbedDocument embed, RackCatalog catalog) => null;
+        /// <summary>
+        /// I-72 (ADR-0053) — delega en la puerta de salida unica y no compone nada: una cabecera estructural que no
+        /// resuelve se bloquea con su motivo; una formada no se filtra, como antes (I-42/H11).
+        /// </summary>
+        public string OutputBlockedReason(RackEmbedDocument embed, RackCatalog catalog)
+            => RackOutputVerdict.HandlerBlockedReason(Kind, embed?.Design, catalog);
 
         public RestampResult RestampDesign(string designJson, string newId, string copyName)
         {
-            var store = new RackProjectStore();
-            RackProject project;
-
-            try
-            {
-                project = store.Deserialize(designJson);
-            }
-            catch (System.Exception ex)
-            {
-                // I-47 G14: fallar es un valor, no un JSON original devuelto como si nada hubiera pasado.
-                return RestampResult.Failure(ex.Message);
-            }
-
-            if (project?.Header == null)
-            {
-                return RestampResult.Success(designJson);
-            }
-
-            project.Header.Name = copyName;
-            return RestampResult.Success(store.Serialize(project));
+            // I-72 (ADR-0053): por la entrada de cabecera suelta, que conserva la construccion del duplicado.
+            // I-47 G14: fallar es un valor, no un JSON original devuelto como si nada hubiera pasado.
+            var restamped = LooseCabecera.Restamp(designJson, copyName, out var error);
+            return restamped == null ? RestampResult.Failure(error) : RestampResult.Success(restamped);
         }
     }
 }

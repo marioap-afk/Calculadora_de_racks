@@ -2,7 +2,9 @@ using System;
 using RackCad.Application.Bom;
 using RackCad.Application.Catalogs;
 using RackCad.Application.Persistence;
+using RackCad.Application.RackFrames;
 using RackCad.Application.Systems.PushBack;
+using RackCad.Domain.RackFrames;
 
 namespace RackCad.Application.ComputedParameters
 {
@@ -81,6 +83,11 @@ namespace RackCad.Application.ComputedParameters
                 throw new ArgumentNullException(nameof(catalog));
             }
 
+            if (string.Equals(kindToken, RackEmbedDocument.KindCabecera, StringComparison.Ordinal))
+            {
+                return EvaluateCabecera(designJson, catalog);
+            }
+
             if (!string.Equals(kindToken, RackEmbedDocument.KindPushBack, StringComparison.Ordinal))
             {
                 return RackOutputDecision.Allow;
@@ -111,6 +118,38 @@ namespace RackCad.Application.ComputedParameters
                 var system = new PushBackResolver(catalog.Catalog).Resolve(project.PushBackDesign);
                 var reason = RackBomOutputGate.For(system).Reason;
                 return reason == null ? RackOutputDecision.Allow : RackOutputDecision.Deny(reason);
+            }
+            catch (Exception)
+            {
+                return RackOutputDecision.Undetermined(RackOutputUndeterminedReason.ResolveFailed);
+            }
+        }
+
+        /// <summary>
+        /// La rama de <c>cabecera</c> (I-72, ADR-0053, que extiende D-27). Sigue siendo ESTA la unica composicion de la
+        /// puerta: el handler de cabecera delega aqui y no compone nada. Solo cambia el resultado de un diseno que se
+        /// lee como cabecera ESTRUCTURAL: se resuelve, y sin motivos es <c>Allow</c>, con motivos <c>Deny</c> con el
+        /// motivo, y sin catalogo o con una excepcion <c>Undetermined</c>. Cualquier otro diseno de cabecera —formada
+        /// o ilegible— sigue en <c>Allow</c> sin leer mas, como antes.
+        /// </summary>
+        private static RackOutputDecision EvaluateCabecera(string designJson, RackCatalogInput catalog)
+        {
+            if (!LooseCabecera.TryRead(designJson, out var header) || header.Construction != FrameConstruction.StructuralBolted)
+            {
+                return RackOutputDecision.Allow;
+            }
+
+            if (!catalog.IsLoaded)
+            {
+                return RackOutputDecision.Undetermined(RackOutputUndeterminedReason.CatalogUnavailable);
+            }
+
+            try
+            {
+                var resolution = LooseCabecera.Resolve(header, catalog.Catalog);
+                return resolution.IsResolved
+                    ? RackOutputDecision.Allow
+                    : RackOutputDecision.Deny(LooseCabecera.Reason(resolution.Reasons));
             }
             catch (Exception)
             {
