@@ -251,6 +251,8 @@ Cierra el hueco declarado en §6 y corrige §4. MEASURED sobre la base `a0e12832
 | Comparadores AUTH-13 (`RackAuthoredComparator.FourKinds`) | crudo y canónico dentro de la captura; la materialización, fuera | el puerto de cabecera acepta la estructural; una anidada estructural se rechaza en crudo o canónico (ronda 2, AR-15) |
 | Proyección (`RackProjectionKindSessions`) | tercera ruta de dibujo, sin bloqueo de salida para `cabecera` | resuelve antes de dibujar, como las otras dos |
 | Preflight de fuentes internas de `cabecera` (`RackProjectStore`) | lectura por defecto, con fallback benigno | usa la lectura que acepta una estructural |
+| `RackOutputVerdict` (puerta de salida, I-63 D-27) | única composición de la puerta; solo Push Back lee el diseño, los demás kinds dan `Allow` | recibe la rama de `cabecera`; el handler delega en ella (ronda 3, AR-19) |
+| `SelectiveAuthoredAuthority` (puerto AUTH-13 de Selectivo) | sin etapa cruda ni canónica; no convierte las cabeceras anidadas | la lectura del almacén de Selectivo rechaza una anidada estructural (ronda 3, AR-20) |
 
 ### 15.4 Hallazgo adicional
 
