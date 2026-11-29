@@ -1,6 +1,6 @@
 # I-72 — Proposal V6: cabecera estructural atornillada
 
-Frozen: NO
+Frozen: YES
 
 Unit: `I-72`. Workflow: V2. Archetype propuesto: FOUNDATION EVOLUTION (M-02, M-04, M-05, M-06, M-08). Rama
 `feature/cabecera-estructural-atornillada`, base `a0e12832`.
