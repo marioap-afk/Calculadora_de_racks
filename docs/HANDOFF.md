@@ -12,6 +12,19 @@ RackCad es un plugin de AutoCAD 2025 (.NET 8, C#/WPF) para diseñar y dibujar ra
 con BOM. El trunk único es `main`; Domain y Application son puros, UI usa WPF sin AutoCAD y Plugin
 es el único adaptador de la API de AutoCAD.
 
+**I-71 — Cotas por vista de Dinámico en la ventana RackCad — INTEGRADA** el **2026-11-28** (`fix/dinamico-cotas-por-vista-ventana`, Workflow V2,
+EXTENSION, por orden del Coordinador transmitida por el Owner). El editor Dinámico de la ventana ofrece lo que ya tenían Selectivo y Push Back:
+- **Dónde:** pestaña Rack › «Poste y anotaciones» (sigue plegado al abrir): la lista «Cotas» (Ninguna, Mínimo, Estándar, Detallado) y «Mostrar cotas en:»
+  con Frontal (salida y entrada), Lateral (el lateral y sus cortes) y Planta.
+- **La política** es la de I-50 ([ADR-0035](adr/0035-visibilidad-de-cotas-por-tipo-de-vista.md)), sin cambios: un Dinámico nuevo abre con «Ninguna» y
+  las tres casillas marcadas; un rack sin política conserva el `null` legacy mientras nadie cambie las casillas, y volver a la selección leída devuelve
+  exactamente el valor leído (la semántica por cambio neto de Selectivo).
+- **El viaje:** la selección llega al dibujo por el camino de siempre (borrador → diseño → Actualizar, Insertar vista o la inserción nueva) y se conserva al
+  guardar y reabrir. Sin DTO, emisores, comandos ni puertas nuevos; el editor clásico no cambia.
+
+[Contrato](initiatives/I-71-dinamico-cotas-por-vista-ventana.md), [Freeze delta](initiatives/I-71-freeze-delta.md),
+[decisiones](automation/decisions/I-71.md), [evidencia](automation/evidence/I-71-evidence.md) y tag `integration/I-71`.
+
 **I-70 — Separar las pruebas del editor clásico como Legacy (H83) — INTEGRADA** el **2026-11-28** (`claude/editor-clasico-legacy-tests-g9u4wj`,
 Workflow V2, EXTENSION, por mandato directo del Owner). Cumple el punto 3 de
 [ADR-0052](adr/0052-editor-clasico-legacy-ventana-rackcad-soportada.md):
@@ -1566,6 +1579,16 @@ parámetro sin default**: los tres heredados siguen siendo entradas obligatorias
 
 ## 2. Última validación real
 
+**I-71 (2026-11-28) — OWNER VALIDATION APROBADA sobre el Candidato final.** El Ejecutor ejecutó en AutoCAD la ronda única OV-1..OV-4 con el DLL exacto
+del Candidato y el acceso que le concedió el Owner, y el Owner la aceptó en el chat («Sí, la acepto»):
+- **OV-1:** un Dinámico nuevo abre con «Ninguna» y las tres casillas; con Estándar y solo Frontal, solo la salida y la entrada tienen cotas.
+- **OV-2:** solo Lateral y Actualizar; el corte y la frontal que se insertan después siguen su tipo, y otra actualización no pierde la selección.
+- **OV-3:** guardar, cerrar y reabrir conserva selección, nivel y estilo; con «Ninguna», cero cotas y las casillas como estaban.
+- **OV-4:** un Dinámico sin política abre con las tres casillas y lo conserva al cambiar solo «Cotas»; al apagar Planta solo la planta pierde sus cotas y la
+  geometría y el BOM no cambian.
+
+Identidad del DLL, AutoCAD, biblioteca, mediciones y lo observado, en la [evidencia](automation/evidence/I-71-evidence.md) §9 y §10.
+
 **I-70 (2026-11-28) — smoke de 4 pasos sobre el DLL exacto del Candidato, ejecutado por la sesión por orden del Owner («Realiza tú el smoke»): PASS.**
 - RACKCAD abre la ventana sin aviso.
 - RACKMENU y RACKEDITAR escriben el aviso Legacy una sola vez, sin modal, y abren sus superficies clásicas, sin redirección.
@@ -2149,6 +2172,15 @@ veredicto.
   catálogos sigue decorativa. `RACKDUPLICAR` no avisa por diseño (clona geometría ya dibujada a la misma escala).
 
 ## 4. Siguiente acción
+
+### Sin trabajo activo de I-71 (integrada el 2026-11-28)
+
+Los tres editores con cotas (Selectivo, Dinámico y Push Back) ofrecen ya «Mostrar cotas en» en la ventana RackCad. Seguimientos, en
+[ideas-futuras](ideas-futuras.md) («I-71 — después del cierre (2026-11-28)»):
+- **Las seis pruebas de binding de I-70 fallaron otra vez**, ahora en el CI y sin control de pantalla; el Coordinador aceptó el reintento para esta
+  entrega. La causa sigue sin demostrar; hay una sospecha concreta en la tabla de seguridad.
+- **«Tocado» no es igual en todos los editores:** Selectivo y Dinámico de la ventana comparan con lo leído; Push Back de la ventana y el clásico marcan
+  «tocado» hasta la siguiente carga. Solo cambia el dato guardado (`null` frente a 7), no el dibujo.
 
 ### Sin trabajo activo de I-70 (integrada el 2026-11-28)
 
@@ -4063,6 +4095,12 @@ visualmente** y no debe presentarse como tal.
 la Fase 5, depende de todas).
 
 ## 5. Última verificación vigente
+
+**Cierre de I-71 — 2026-11-28:** Candidato final con las dos suites Full en local sobre ese SHA exacto y con el árbol limpio, builds Debug de UI y Plugin,
+CI de push exacta (el primer intento rojo por las seis pruebas de binding de I-70; el Coordinador aceptó el segundo, verde, sobre el mismo SHA y la misma
+rama), conformidad del Architect y del Coordinador, y Owner Validation aprobada sobre el DLL exacto. El commit de cierre, solo documental, lleva su propio
+CI y sus suites Full. El merge `--no-ff`, la CI posterior al merge con cobertura, la cobertura diferida del Candidato y la limpieza se registran en
+`integration/I-71`. SHAs y conteos, en la [evidencia](automation/evidence/I-71-evidence.md) §5, §8, §9 y §11.
 
 **Cierre de I-70 — 2026-11-28:** Candidato con CI de push exacta, las dos suites Full en local sobre ese SHA exacto (UI Full en su 2.ª corrida, con la 1.ª
 registrada como no determinismo y aceptada por el Owner), builds Debug, cobertura del Candidato y smoke sobre el DLL exacto. READY y la conformidad de

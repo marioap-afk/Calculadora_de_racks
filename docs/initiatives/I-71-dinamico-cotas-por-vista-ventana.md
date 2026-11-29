@@ -3,7 +3,7 @@ schema: rackcad-initiative/v2
 id: I-71
 title: Completar cotas por vista de Dinámico en la ventana RackCad
 type: fix
-status: implementing
+status: integrated
 workflow: V2
 conceptual_initiative: I-71
 delivery_unit: I-71
@@ -41,6 +41,9 @@ automation:
 ---
 
 # I-71 — Completar cotas por vista de Dinámico en la ventana RackCad
+
+Estado: **INTEGRADA** (2026-11-28). Conformidad de Architect y Coordinator; Owner Validation aprobada sobre el Candidato final
+([evidencia](../automation/evidence/I-71-evidence.md) §8-§10). Merge, CI posterior y limpieza en el tag `integration/I-71`.
 
 ## 1. Identidad y agrupación
 

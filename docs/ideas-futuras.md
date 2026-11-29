@@ -2319,3 +2319,39 @@ unos 3,8 min más rápida que UI Full (evidencia §9.5). Core no se comparó en 
   `AGENTS.md`.
 - **El nombre de la rama:** la de I-70, `claude/editor-clasico-legacy-tests-g9u4wj`, no sigue WORKFLOW §1 (los prefijos `claude/*` están retirados). La fijó
   la sesión en la nube. Si esas sesiones van a abrir iniciativas, conviene que puedan elegir el nombre.
+
+## I-71 — después del cierre (2026-11-28)
+
+Lo que el cierre de I-71 (cotas por vista de Dinámico en la ventana RackCad) deja fuera de su alcance. Los hechos están en
+`docs/automation/evidence/I-71-evidence.md`, §5.1 y §9.
+
+### Las seis pruebas de binding, otra vez, ahora en el CI
+
+- **Lo observado:** las mismas seis pruebas de «I-70 — después del cierre» fallaron en el primer intento del job UI Tests del CI del Candidato de I-71, con
+  el mismo texto («'Error' property not found»). El reintento del mismo run pasó, la UI Full local del mismo SHA pasó y una sonda con el oyente de
+  binding alrededor de los nueve escenarios nuevos de I-71 registró cero errores. El Coordinador aceptó el reintento para esa entrega.
+- **Lo que cambia respecto de I-70:** en el CI no hay control de pantalla, así que la concesión de computer-use no basta para explicarlo.
+- **La sospecha, sin demostrar:** las seis pruebas construyen la tabla de seguridad, y `RackCadSafetyTableView.xaml:74` tiene
+  `<TextBlock DataContext="{Binding Length}" Text="{Binding Error}">`. Si `Text` se evalúa antes que su propio `DataContext`, WPF emite un error transitorio
+  sobre el ítem de la fila. El `DimensionsChoicePanel` de `DynamicEditorView.xaml` (I-71) usa el mismo patrón `DataContext` + hijo `{Binding Error}`; hoy no
+  emite errores, pero un arreglo debería incluirlo.
+- **Qué haría falta:** reproducirlo (por ejemplo, forzando el orden de evaluación o corriendo esas clases en paralelo con la tabla de seguridad), y si se
+  confirma, quitar el patrón (enlazar con ruta completa, `Length.Error`) o filtrar los mensajes por el árbol visual de cada prueba. Trabajo de las vistas y de
+  las pruebas de la ventana, no de I-71.
+
+### «Tocado» de las casillas de cotas, distinto según el editor
+
+- Selectivo y Dinámico de la ventana comparan con la política leída (cambio neto: volver a las casillas leídas devuelve exactamente lo leído, `null`
+  incluido). Push Back de la ventana (`PushBackEditorViewModel`) y el editor clásico Dinámico marcan «tocado» hasta la siguiente carga y guardan 7 donde
+  los otros guardan `null`. El dibujo es el mismo (ADR-0035 §5). Unificarlo, si se quiere, es una decisión propia (I-71 lo dejó como no-objetivo).
+
+### Actualizar todo sin prueba propia de la política
+
+- «Actualizar todo» escribe la misma `SnapshotForWrite` que Actualizar, así que lleva la política por construcción (evidencia DC-04). No hay una prueba que
+  lo fije con el Rig de `RackCadUpdateAllTests` (AR-05 del Architect, opcional).
+
+### Nombres de las definiciones anidadas entre redibujos
+
+- En el smoke de I-71 las definiciones anidadas de las vistas alternan sufijo entre redibujos (`DIN_…_Post_0` / `…_0_1`, `Cabecera F54 A204` / `…_1`,
+  `Cama dinamica F1` / `…_1`) con geometría idéntica. Es anterior a I-71 y no tiene efecto visible; conviene saberlo antes de comparar dibujos por
+  nombre de bloque (evidencia §9, notas de diagnóstico).

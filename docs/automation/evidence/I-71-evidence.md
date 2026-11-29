@@ -329,3 +329,14 @@ Duración activa del Owner: UNKNOWN (no declarada)
 
 Decisión registrada en [decisiones](../decisions/I-71.md) §6. Siguen pendientes el cierre documental y la integración, que exigen orden de
 integración (WORKFLOW §11.5).
+
+## 11. Cierre documental e integración
+
+- **Commit de cierre** (este): solo documentación desde el Candidato `034a26f8` (HANDOFF §1, §2, §4 y §5; ROADMAP, fila propia; contrato, estado;
+  `ideas-futuras.md`, «I-71 — después del cierre»; esta sección). Su SHA, su CI y sus suites Full se registran en el cuerpo de commits posteriores y en
+  el tag, nunca aquí (WORKFLOW §11.4).
+- **Hallazgos fuera de alcance** transferidos a `docs/ideas-futuras.md`: el no determinismo de las seis pruebas de binding (con la sospecha de
+  `RackCadSafetyTableView.xaml:74`), la semántica de «tocado» distinta en Push Back y el clásico, la falta de prueba propia de Actualizar todo y los
+  sufijos de las definiciones anidadas.
+- **FOUNDATIONS:** sin cambios; I-71 consume `DimensionViews` y la ventana sin extenderlas (DC-08).
+- **Merge, CI posterior, cobertura del Candidato, limpieza:** en el tag `integration/I-71`.
