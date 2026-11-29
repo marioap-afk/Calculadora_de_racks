@@ -200,3 +200,41 @@ Orden de Discovery §1. MEASURED. El respaldo está **fuera del árbol versionad
 - MEASURED: CI de `push` de `2fd9e555` (ADR propuesto), verde. Respecto de `a65e39a3` ese commit solo cambia documentos.
 - ADR-0053 `aceptado` por el Owner sobre el blob `4f61d6936f74a7d9d868b4e1fd1cad1418117e04` de `2fd9e555`
   ([decisiones](../decisions/I-72.md) §9.5). Filas de datos del caso inicial dictadas (decisiones §10).
+
+## 9. G1 — caracterización de la cabecera formada (INV-01, 2026-11-29)
+
+Prueba: `tests/RackCad.Tests/FormedHeaderCharacterizationTests.cs`, commit `364406bd846c2e8947f17dab1e9a31ad3793c5f4`. Solo pruebas.
+
+- **Base de los pines.** MEASURED: `git diff a0e12832..93554bb7 -- src tests assets` no lista nada. Los pines se capturaron con el
+  código de producto y los catálogos de `93554bb7`, que son los de `main`.
+- **Árbol limpio para capturarlos.** Los cinco CSV del Owner se devolvieron a `HEAD` después de comprobar que el respaldo
+  (`csv-owner/`, §5) coincide byte a byte con lo que había en el worktree (SHA-256 iguales en los cinco) y que `csv-head/` coincide
+  con `HEAD`. Sus filas vuelven a la rama en el commit de datos (decisiones §10).
+- **Corpus:** 20 escenarios. Estándar a 96, 132, 180 y 240 in; compacta y alta en X; refuerzo en un lado, en los dos y más alto
+  que el poste; cantidad 2; diagonal doble, X y K; direcciones explícitas, sin celosía y `Custom`; caras posterior y ambas;
+  peraltes de diseño; parámetros avanzados de celosía; elevaciones fuera de la retícula; y poste y placa distintos por lado, con un
+  catálogo propio porque el distribuido trae un solo poste y una sola placa.
+- **Qué fija cada pin:** las instancias del lateral y de la planta en su orden de producción, los totales del layout, los miembros
+  físicos, las líneas del BOM y los componentes. Los 20 pines son distintos entre sí.
+
+MEASURED antes del commit, con `--filter "FullyQualifiedName~FormedHeaderCharacterizationTests"` (42 pruebas seleccionadas en
+todas las corridas). Cada sabotaje es una línea cambiada en un constructor, medida y revertida con `git checkout`:
+
+| Corrida | Fallan | Pasan |
+|---|---|---|
+| Sin sabotaje | 0 | 42 |
+| `LateralHeaderLayoutBuilder`: `LONGITUD` del poste + 1 | 20 | 22 |
+| `PlantaHeaderLayoutBuilder`: `LONGITUD` de la celosía + 1 | 20 | 22 |
+| `BomBuilder.Build`: largo del poste + 1 | 20 | 22 |
+| `BracingPanelMemberBuilder`: largo del travesaño + 1 | 20 | 22 |
+| `RackFrameConfigurationFactory`: tope de las elevaciones − 2 | 19 | 23 |
+| Tras revertir | 0 | 42 |
+
+El sabotaje de la fábrica deja en pie el escenario de lados distintos, que no la usa. Las 22 que pasan en cada sabotaje son las que
+no miran pines: cobertura del corpus, correspondencia pin–escenario y «regenerar el modelo físico no cambia las vistas».
+
+MEASURED después del commit, sobre `364406bd` con el árbol limpio: la caracterización más las pruebas existentes de la cabecera
+(`LateralHeaderLayoutBuilderTests`, `PlantaHeaderLayoutBuilderTests`, `BomBuilderTests`, `BracingPanelMemberBuilderTests` y
+`RackFrameConfigurationFactoryTests`): 124 seleccionadas, 124 pasan. SDK 8.0.423.
+
+Pendiente de medir: que los pines valgan también en el CI, cuyo job de Core corre en otro sistema operativo.
