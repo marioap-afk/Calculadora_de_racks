@@ -267,3 +267,50 @@ Owner validation:     pending
 `FINAL_CANDIDATE_SHA` es el SHA de **producto**. La punta de la rama es documental (commits posteriores que solo tocan `docs/automation/`) y no es el
 Candidato. La evidencia de §5 se reutiliza solo porque recae sobre ese SHA exacto, con su clase, alcance y propósito, y sin invalidantes: SDK
 8.0.423 sin cambio, árbol limpio al producirla y, para el smoke, la misma versión de AutoCAD y la misma biblioteca de bloques (§6).
+
+## 9. Smoke técnico en AutoCAD sobre `FINAL_CANDIDATE_SHA` (ejecutado por el Ejecutor)
+
+Por orden del Owner/Coordinador del 2026-11-28, el Ejecutor ejecutó la ronda única OV-1..OV-4 con el acceso a AutoCAD concedido por el Owner al
+inicio de la sesión. **No es la aceptación del Owner**: Owner Validation sigue `pending` hasta su confirmación explícita.
+
+```text
+Fecha y zona:          2026-11-28, 17:44-18:22 hora local (UTC-6)
+Operador:              Ejecutor I-71 (Claude, sesión de escritorio, control de pantalla de AutoCAD); el Owner podía observar
+Commit:                FINAL_CANDIDATE_SHA 034a26f8323b8e1944cfeb4259dc41e9e28975fd
+Worktree:              D:\w71 (punta documental de la rama posterior; el DLL no se recompiló)
+DLL cargado:           D:\w71\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll (NETLOAD, «Load Once»)
+InformationalVersion:  1.0.0+034a26f8323b8e1944cfeb4259dc41e9e28975fd (antes y después del smoke)
+SHA-256 del DLL:       9491F43BFA3AE15B63F420F0AB33BE19C5A46E8AAB8D0EB6499E1D685EE8248C (antes y después)
+Otra versión cargada:  ninguna (sin bundle en ApplicationPlugins, sin Applications\RackCad en el registro, Startup Suite vacía);
+                       módulos RackCad del proceso acad.exe: solo los cuatro de D:\w71
+AutoCAD:               AutoCAD 2025 R25.0.171.0.0, arrancado limpio para el smoke (no había otra instancia)
+Biblioteca de bloques: D:\Base_de_datos_AutoCAD_V.0.dwg, SHA-256 68FE02C3C1A59FF69AF10E2719AD81199613852B25143D6700336D247C09E029
+DWG de prueba:         D:\i71-smoke\ov-i71-nuevo.dwg (OV-1..OV-3) y D:\i71-smoke\ov-i71-legacy.dwg (OV-4), creados para el smoke con la
+                       plantilla por defecto acadiso.dwt; ningún documento del Owner se abrió ni modificó
+```
+
+**Método.** Cada paso se hizo en la ventana RackCad (Rack › «Poste y anotaciones», Actualizar, Insertar vista, Insertar en el dibujo). El resultado
+se midió además por COM de solo lectura (`views.ps1`, en el scratchpad de la sesión): por cada vista del rack, el número de cotas de su
+definición, `Dimensions`, `DimensionViews` y `DimensionStyle` del diseño embebido, y una firma física de las piezas (sin cotas ni textos, con los
+anidados recorridos). Las lecturas y las capturas se guardan en `D:\i71-smoke\evidencia\` (no se versionan: el repositorio es público y las
+capturas muestran datos de la cuenta del equipo).
+
+| OV | Resultado | Observación (medida) |
+|---|---|---|
+| OV-1 | **PASS** | Rack › «Poste y anotaciones» abre plegado; «Cotas» = Ninguna y Frontal, Lateral y Planta marcadas. Con Estándar y solo Frontal, «Insertar en el dibujo…» con salida, lateral (poste 1), planta y entrada: `DimensionViews=1`, `Dimensions=2` en las 4 vistas; cotas: salida 6, entrada 6, lateral 0, planta 0 |
+| OV-2 | **PASS** | Solo Lateral y Actualizar: `DimensionViews=2`; lateral 13 cotas, frontales y planta 0. Insertar vista con el corte del poste 2 y otra frontal de salida: corte nuevo 13 cotas, frontal nueva 0. «Numerar frentes» y Actualizar: 6 vistas redibujadas, selección intacta (laterales 13, frontales y planta 0) |
+| OV-3 | **PASS** | QSAVE, CLOSE y reapertura: el DWG conserva `DimensionViews=2`, `Dimensions=2` y estilo `null` (automático) en las 6 vistas; «Editar aquí» muestra Estándar y solo Lateral. «Ninguna» y Actualizar: 0 cotas en las 6 vistas, `DimensionViews=2` conservado y la casilla Lateral sigue marcada |
+| OV-4 | **PASS** | Dinámico creado en la ventana sin tocar casillas ni «Cotas», insertado con frontal, lateral y planta: `DimensionViews` **ausente**, `Dimensions=0`. Releído del dibujo: tres casillas marcadas. BOM base: 1 rack, 96 componentes, 203 piezas, 11 partidas. Solo «Cotas» → Estándar y Actualizar: frontal 6, lateral 13, planta 10 cotas, y `DimensionViews` **sigue ausente** en el DWG. Planta desmarcada y Actualizar: `DimensionViews=3`, planta 0 cotas, frontal 6 y lateral 13; firmas físicas de frontal y planta idénticas a las de antes y la del lateral idéntica línea a línea salvo el sufijo `_1` de 7 definiciones anidadas; BOM recalculado: 96, 203 y 11, igual que la base |
+
+**Notas de diagnóstico** (no cambian el resultado):
+
+- Una lectura COM tomada justo después de Actualizar contó 5 cotas en la frontal; releída a los pocos segundos tenía las 6 de antes (204, 50, 53.494,
+  6.605, 72 y 72). Es una lectura transitoria tras la redefinición, ya conocida en la operación por COM; las mediciones finales se tomaron con
+  espera.
+- La firma física por nombres de bloque varía entre redibujos porque las definiciones anidadas alternan sufijo (`DIN_…_Post_0` / `…_0_1`,
+  `Cabecera F54 A204` / `…_1`, `Cama dinamica F1` / `…_1`). Es preexistente y ajeno a I-71: con los nombres normalizados la geometría es idéntica.
+  Volviendo a marcar Planta, el diseño regresó a `DimensionViews` ausente (la referencia leída era `null`, E-05).
+- El aviso no bloqueante de INSUNITS (I-05) apareció porque la plantilla por defecto es métrica; no afecta a las cotas por vista.
+- Al terminar: `FILEDIA` restaurado a 1; los dos DWG de prueba guardados; AutoCAD queda abierto con ellos para que el Owner pueda revisarlos.
+
+**Smoke técnico: satisfactorio (4/4 PASS).** Owner Validation: **pending** — se presenta al Owner para su aceptación explícita.
