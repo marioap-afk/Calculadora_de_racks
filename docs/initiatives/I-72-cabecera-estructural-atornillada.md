@@ -19,7 +19,7 @@ hot_files: [docs/ROADMAP.md, assets/catalogs/, src/RackCad.Plugin/RackCabeceraCo
 coordination_strategy: los datos de catálogo los dicta el Owner; I-69 y Largueros intactos; no se escribe en los archivos de la ventana que edita Largueros; toda intersección se coordina antes de escribir
 context_packs: [catalogs-data, persistence, ui-editors, autocad-plugin, delivery-validation]
 consumes: [Rack Identity, View Identity, RACKDUPLICAR / Restamp Identity, Unknown-field Preservation in Persisted Envelopes, Shared View Foundation AUTH-08, ventana RackCad (I-64, ADR-0052)]
-extends: [Shared View Foundation AUTH-13 (comparador de cabecera), Shared View Foundation AUTH-12 (papel de la placa de celosía)]
+extends: [Shared View Foundation AUTH-13 (comparador de cabecera), Shared View Foundation AUTH-12 (papel de la placa de celosía), Computed Parameters & Project Summary (lector de diseño de cabecera)]
 introduces: []
 discovery_ref: docs/initiatives/I-72-discovery.md
 freeze_ref:
@@ -42,8 +42,9 @@ automation:
 
 # I-72 — Cabecera estructural atornillada
 
-Estado: **Proposal V4 en re-revisión del Architect**. **IMPLEMENTATION AUTHORIZATION = NO.** El Coordinador dio su conformidad a la
-V3; el Architect pidió cambios (ronda 1, nueve REQUIRED) y la V4 los responde. No hay Freeze. Sin código ni pruebas hasta el acuerdo.
+Estado: **Proposal V5 en re-revisión del Architect**. **IMPLEMENTATION AUTHORIZATION = NO.** El Coordinador dio su conformidad a la
+V3. El Architect pidió cambios dos veces: cerró los trece hallazgos de la ronda 1 y abrió dos REQUIRED en la ronda 2, que la V5
+responde. No hay Freeze. Sin código ni pruebas hasta el acuerdo.
 
 ## 1. Identidad y agrupación
 
@@ -68,7 +69,7 @@ diseñar, dibujar ni contar. Comportamiento actual caracterizado en el [Discover
 
 ## 4. Alcance y no-objetivos
 
-Alcance propuesto: [Proposal V4](I-72-proposal-v4.md). Todavía no hay Freeze; cuando exista, será la autoridad de alcance,
+Alcance propuesto: [Proposal V5](I-72-proposal-v5.md). Todavía no hay Freeze; cuando exista, será la autoridad de alcance,
 invariantes, no-objetivos y matriz OV.
 
 No-objetivos que las órdenes ya fijan:
@@ -85,7 +86,8 @@ No-objetivos que las órdenes ya fijan:
 ```text
 Consumes:   Rack Identity; View Identity; RACKDUPLICAR / Restamp Identity; Unknown-field Preservation in Persisted Envelopes;
             Shared View Foundation AUTH-08; ventana RackCad (I-64, ADR-0052)
-Extends:    Shared View Foundation AUTH-13 (comparador de cabecera) y AUTH-12 (papel de la placa de celosía)
+Extends:    Shared View Foundation AUTH-13 (comparador de cabecera) y AUTH-12 (papel de la placa de celosía);
+            Computed Parameters & Project Summary (lector de diseño de cabecera)
 Introduces: ninguna
 ```
 
@@ -98,8 +100,8 @@ diferido (decisión D-08 del Coordinador). La fila de ROADMAP conserva «I-36A»
 ## 6. Discovery, decisiones y Freeze
 
 - Discovery: [I-72-discovery.md](I-72-discovery.md).
-- Proposal: [I-72-proposal-v4.md](I-72-proposal-v4.md), sin congelar. Sustituye a [V1](I-72-proposal-v1.md),
-  [V2](I-72-proposal-v2.md) y [V3](I-72-proposal-v3.md).
+- Proposal: [I-72-proposal-v5.md](I-72-proposal-v5.md), sin congelar. Sustituye a [V1](I-72-proposal-v1.md),
+  [V2](I-72-proposal-v2.md), [V3](I-72-proposal-v3.md) y [V4](I-72-proposal-v4.md).
 - Freeze: no existe.
 - A-n: ninguna.
 - Decisiones: [decisions/I-72.md](../automation/decisions/I-72.md). §3, datos del Owner; §4, orden de Discovery con D-01…D-08; §5,

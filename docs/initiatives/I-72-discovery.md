@@ -247,6 +247,10 @@ Cierra el hueco declarado en §6 y corrige §4. MEASURED sobre la base `a0e12832
 | `RackLogicalNameAllocator.IsUnassigned` | trata el nombre de una plantilla incorporada como «sin nombre» | una estructural nueva debe recibir «Cabecera N» igual |
 | `CabeceraDraftEditor.Normalize` y `HeightOf` | alto = horizontal superior + 4 in | en estructural el alto no se deriva |
 | `CabeceraDraftEditor.MinimumClear` | 4 in | en estructural, el alto de la placa |
+| `RackMetricDesignReader.IsReadable` (población del proyecto, I-63) | para `cabecera`: `Deserialize(...)?.Header != null` | usa la entrada de cabecera suelta: una estructural es legible, igual que para el handler del BOM (ronda 2, AR-14) |
+| Comparadores AUTH-13 (`RackAuthoredComparator.FourKinds`) | crudo y canónico dentro de la captura; la materialización, fuera | el puerto de cabecera acepta la estructural; una anidada estructural se rechaza en crudo o canónico (ronda 2, AR-15) |
+| Proyección (`RackProjectionKindSessions`) | tercera ruta de dibujo, sin bloqueo de salida para `cabecera` | resuelve antes de dibujar, como las otras dos |
+| Preflight de fuentes internas de `cabecera` (`RackProjectStore`) | lectura por defecto, con fallback benigno | usa la lectura que acepta una estructural |
 
 ### 15.4 Hallazgo adicional
 
