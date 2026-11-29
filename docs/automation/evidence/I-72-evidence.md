@@ -266,3 +266,58 @@ Decisiones 2 y 3 del ADR-0053. Datos: decisiones §10. Commits: `bac9f42b` (rojo
 
 Pendiente de INV-03 en G1: la identidad de los selectores en la interfaz. La parte de plantillas está cubierta
 (`TheFormedTemplateListIsExactlyTheOneOfMain`).
+
+## 11. G1 — frontera de persistencia (INV-11, INV-12, INV-16a, INV-22, INV-28, 2026-11-29)
+
+Decisión 4 del ADR-0053. Commits: `c03ba843` (caracterización), `1051a441` (rojo), `763260f6` (verde) y `fdfc7923` (censos).
+
+- **Caracterización de INV-22**, `FormedPersistenceCharacterizationTests`, capturada sobre `b168f39b`. MEASURED: `git diff
+  a0e12832 HEAD -- src/RackCad.Application/Persistence src/RackCad.Application/Systems/Shared` no listaba nada, así que el código
+  de persistencia era el de `main`. Seis pines SHA-256 de lo que el almacén escribe y de lo que reescribe tras leerlo: cabecera
+  suelta y cabecera desnuda (estándar y con refuerzo, peraltes, caras y arreglos), un Selectivo con cabeceras anidadas en dos
+  fondos y un Dinámico con las cabeceras de sus módulos. Deterministas en dos procesos distintos. Verde 14/14.
+- **RED**, MEASURED con el árbol de `1051a441` antes de crearlo: fallan 26 de 81. Los seis pines de INV-22 se mueven, porque la
+  superficie escribe los campos nuevos en toda cabecera; las lecturas por defecto aceptan una estructural; el JSON no tiene la
+  ranura; la entrada suelta no exige que ranura y campo coincidan; los constructores de la formada la dibujan y la cuentan.
+- **GREEN**, MEASURED con el árbol de `763260f6` antes de crearlo: 81 de 81, con los pines de INV-22 y de INV-01 en su sitio.
+- **Core Full local sobre `763260f6`**, árbol limpio: 20230 pruebas, **2 fallan**, 19825 pasan, 403 omitidas. Los dos fallos son
+  censos que obligan a clasificar cada miembro nuevo: `RackFrameConfigurationDeepCopyTests` (propiedades de la cabecera) y
+  `PushBackFullDraftClassifierTests` (miembros del envoltorio). Corregidos en `fdfc7923`.
+- **Desviación a informar en la revisión del gate:** `fdfc7923` toca
+  `src/RackCad.Application/Systems/PushBack/PushBackEditableStateOwnership.cs`, que no figura en la escritura prevista de la Proposal
+  §10. Es una fila de datos: la ranura `StructuralHeader` clasificada como las demás ranuras inactivas de un proyecto Push Back.
+
+## 12. G1 — AUTH-13 y lector de la población (INV-13, INV-25, 2026-11-29)
+
+Commit `113f54cd80bfb675001ba8c6238d80c505496e92`.
+
+- **RED**, MEASURED retirando la implementación con `git stash` de sus seis archivos y dejando las pruebas: fallan 8 de 19. Sin
+  ella una cabecera estructural es ilegible para el comparador («unknown member»): dos vistas iguales no dan valor único, dos que
+  difieren en un campo nuevo no dan `Divergent`, y el lector de la población no la cuenta. Las 11 que pasan sin implementación
+  esperan `Unreadable`, que el vocabulario cerrado ya daba por otro motivo.
+- **GREEN**, MEASURED con la implementación restaurada: 19 de 19; con los dos censos, 32 de 32.
+- **Core Full local sobre `113f54cd`**, árbol limpio: 20249 pruebas, 19846 pasan, 0 fallan, 403 omitidas; 376 s.
+- Pendiente de INV-25: la mitad del handler. La equivalencia lector–handler se cierra cuando exista la función de Application
+  con la que el handler arma el BOM.
+
+## 13. G1 — elevaciones, fábrica y regla «Auto» (INV-18, A-5, A-8, 2026-11-29)
+
+Commit `09078b68`. MEASURED con su árbol antes de crearlo: 90 de 90 (30 propias, más fábrica de la formada, INV-01 y guardas).
+
+MEASURED después del commit, sobre `09078b68` con el árbol limpio, filtro `StructuralElevationsTests` (30 seleccionadas). Cada
+sabotaje es un cambio de una línea, medido y revertido con `git checkout`:
+
+| Corrida | Fallan | Pasan |
+|---|---|---|
+| Sin sabotaje | 0 | 30 |
+| Cierre a 0 in del tope en vez de 1 | 6 | 24 |
+| El arreglo deja placas que sobresalen | 2 | 28 |
+| Cierre aunque se encime | 2 | 28 |
+| Intermedia sin redondear hacia abajo | 3 | 27 |
+| Sin placa intermedia | 3 | 27 |
+| Diagonal también en los paneles de cierre | 2 | 28 |
+| «Auto» arranca en el poste izquierdo | 3 | 27 |
+| Tras revertir | 0 | 30 |
+
+Las cinco filas de la tabla de la Proposal §3.6 son casos de prueba (132, 120, 104, 101 y 100 in). Con el alto de 240 in de la
+plantilla salen placas en 8, 52, 96, 140, 184, 228 y 234 in: entre las dos últimas queda 1 in (decisiones §10).
