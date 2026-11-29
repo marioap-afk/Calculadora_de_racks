@@ -5,6 +5,7 @@ using RackCad.Application.Catalogs;
 using RackCad.Application.Persistence;
 using RackCad.Application.Systems.Dynamic;
 using RackCad.Application.Systems.Selective;
+using RackCad.Application.Systems.Shared;
 using RackCad.Domain.Systems.Dynamic;
 using RackCad.Domain.Systems.Selective;
 using RackCad.Domain.Systems.Shared;
@@ -70,6 +71,29 @@ namespace RackCad.Application.VentanaRackCad
 
         /// <summary>Numbering, rack name, annotation scale and dimensions. <c>DimensionViews</c> stays null (legacy) until it is chosen.</summary>
         public DynamicAnnotationOptions Annotations { get; set; } = new DynamicAnnotationOptions();
+
+        /// <summary>
+        /// «Mostrar cotas en» (I-71, ADR-0035), as the Selectivo of the window chooses it: boxes that show what the loaded policy shows are
+        /// «not touched» (<see cref="DimensionViewPolicy.FromEditor"/>), so the value written is exactly the loaded one (null stays null, a
+        /// present int comes back equal); otherwise only the bits Frontal, Lateral and Planta are replaced and every other bit is kept.
+        /// «Loaded» is what <see cref="LoadFrom"/> read last (null for a new rack). The caller recomposes.
+        /// </summary>
+        public void SetDimensionViews(bool frontal, bool lateral, bool planta)
+        {
+            var touched = frontal != Shows(_loadedDimensionViews, DimensionViewKind.Frontal)
+                          || lateral != Shows(_loadedDimensionViews, DimensionViewKind.Lateral)
+                          || planta != Shows(_loadedDimensionViews, DimensionViewKind.Planta);
+            Annotations.DimensionViews = DimensionViewPolicy.FromEditor(_loadedDimensionViews, touched, frontal, lateral, planta);
+        }
+
+        /// <summary>What the box of a kind of view shows: whether the policy of the draft draws that kind, whatever the global detail.</summary>
+        public bool ShowsDimensions(DimensionViewKind kind) => Shows(Annotations.DimensionViews, kind);
+
+        private static bool Shows(DimensionViewVisibility? views, DimensionViewKind kind)
+            => DimensionViewPolicy.EffectiveDetail(DimensionDetail.Minimal, views, kind) != DimensionDetail.None;
+
+        // The policy of dimensions that the last load read: what «Mostrar cotas en» compares with to keep it exactly (I-71).
+        private DimensionViewVisibility? _loadedDimensionViews;
 
         /// <summary>A fixed header height instead of the one derived from the levels; null = derived.</summary>
         public double? ManualHeaderHeight { get; set; }
@@ -246,6 +270,7 @@ namespace RackCad.Application.VentanaRackCad
                 DimensionViews = loaded.DimensionViews,
                 DimensionStyle = loaded.DimensionStyle,
             };
+            _loadedDimensionViews = loaded.DimensionViews; // I-71: the policy of the opening, kept exactly until a box changes it
             SeparatorCountOverride = System.SeparatorCountOverride;
             SeparatorSpacingOverride = System.SeparatorSpacingOverride;
             DerivedPostReinforced = System.DerivedPostReinforced;

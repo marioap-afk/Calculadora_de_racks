@@ -605,6 +605,67 @@ namespace RackCad.UI.VentanaRackCad
             set { if (_editor.Annotations.DrawRackName != value) SetAnnotation(() => _editor.Annotations.DrawRackName = value); }
         }
 
+        // ------------------------------------------------------------------ «Cotas» and «Mostrar cotas en» (I-71; ADR-0035, as the Selectivo)
+
+        /// <summary>«Cotas»: the global detail of the dimensions (Ninguna, Mínimo, Estándar, Detallado); «Ninguna» draws none in any view.</summary>
+        public SelectiveChoiceItem DimensionsChoice => _dimensionsChoice;
+
+        /// <summary>«Mostrar cotas en: Frontal»: the frontal of the exit and the one of the entrance.</summary>
+        public bool DimensionsFrontal
+        {
+            get => _editor.ShowsDimensions(DimensionViewKind.Frontal);
+            set { if (DimensionsFrontal != value) SetViews(value, DimensionsLateral, DimensionsPlanta); }
+        }
+
+        /// <summary>«Mostrar cotas en: Lateral»: the lateral and every cut by post.</summary>
+        public bool DimensionsLateral
+        {
+            get => _editor.ShowsDimensions(DimensionViewKind.Lateral);
+            set { if (DimensionsLateral != value) SetViews(DimensionsFrontal, value, DimensionsPlanta); }
+        }
+
+        /// <summary>«Mostrar cotas en: Planta».</summary>
+        public bool DimensionsPlanta
+        {
+            get => _editor.ShowsDimensions(DimensionViewKind.Planta);
+            set { if (DimensionsPlanta != value) SetViews(DimensionsFrontal, DimensionsLateral, value); }
+        }
+
+        // A box writes the draft like any other change (recomposed, undone when it cannot be); the three boxes then show what the draft has,
+        // also when nothing was written (AutoCAD writing, a refused recomposition).
+        private void SetViews(bool frontal, bool lateral, bool planta)
+        {
+            Apply(() => _editor.SetDimensionViews(frontal, lateral, planta), null);
+            RaiseDimensionViews();
+        }
+
+        private void RaiseDimensionViews()
+        {
+            OnPropertyChanged(nameof(DimensionsFrontal));
+            OnPropertyChanged(nameof(DimensionsLateral));
+            OnPropertyChanged(nameof(DimensionsPlanta));
+        }
+
+        private SelectiveChoiceItem BuildDimensionsChoice() =>
+            new("dims", "Cotas", DimensionDetails.Select(d => new SelectiveChoiceOption(d.Detail.ToString(), d.Label)).ToList(),
+                _editor.Annotations.Dimensions.ToString(), string.Empty, value =>
+                {
+                    if (!Enum.TryParse<DimensionDetail>(value, out var detail) || !Enum.IsDefined(typeof(DimensionDetail), detail))
+                        return "Elige el detalle de las cotas.";
+                    return Apply(() => _editor.Annotations.Dimensions = detail, null);
+                }, !CanEdit);
+
+        // The labels of the Selectivo for the same detail.
+        private static readonly IReadOnlyList<(DimensionDetail Detail, string Label)> DimensionDetails = new[]
+        {
+            (DimensionDetail.None, "Ninguna"),
+            (DimensionDetail.Minimal, "Mínimo"),
+            (DimensionDetail.Standard, "Estándar"),
+            (DimensionDetail.Detailed, "Detallado"),
+        };
+
+        private SelectiveChoiceItem _dimensionsChoice;
+
         public bool DerivedPostReinforced
         {
             get => _editor.DerivedPostReinforced;
@@ -1067,15 +1128,16 @@ namespace RackCad.UI.VentanaRackCad
             matrix.NormalizeSelection();
         }
 
-        private (double Depth, double Peralte, string Post, double? Manual, int? SepCount, double? SepSpacing, bool Reinforced, double? Reinforcement, bool NumF, bool NumL, bool RackName, double Scale, DimensionDetail Dims) CaptureScalars()
+        // I-71: the policy of «Mostrar cotas en» (Views) is a scalar of the rack too, so a refused recomposition gives it back as well.
+        private (double Depth, double Peralte, string Post, double? Manual, int? SepCount, double? SepSpacing, bool Reinforced, double? Reinforcement, bool NumF, bool NumL, bool RackName, double Scale, DimensionDetail Dims, DimensionViewVisibility? Views) CaptureScalars()
         {
             var a = _editor.Annotations;
             return (_editor.PalletDepth, _editor.PostPeralte, _editor.PostCatalogId, _editor.ManualHeaderHeight, _editor.SeparatorCountOverride,
                 _editor.SeparatorSpacingOverride, _editor.DerivedPostReinforced, _editor.DerivedPostReinforcementHeight,
-                a.NumberFronts, a.NumberLevels, a.DrawRackName, a.AnnotationScale, a.Dimensions);
+                a.NumberFronts, a.NumberLevels, a.DrawRackName, a.AnnotationScale, a.Dimensions, a.DimensionViews);
         }
 
-        private void RestoreScalars((double Depth, double Peralte, string Post, double? Manual, int? SepCount, double? SepSpacing, bool Reinforced, double? Reinforcement, bool NumF, bool NumL, bool RackName, double Scale, DimensionDetail Dims) s)
+        private void RestoreScalars((double Depth, double Peralte, string Post, double? Manual, int? SepCount, double? SepSpacing, bool Reinforced, double? Reinforcement, bool NumF, bool NumL, bool RackName, double Scale, DimensionDetail Dims, DimensionViewVisibility? Views) s)
         {
             _editor.PalletDepth = s.Depth;
             _editor.PostPeralte = s.Peralte;
@@ -1090,6 +1152,7 @@ namespace RackCad.UI.VentanaRackCad
             _editor.Annotations.DrawRackName = s.RackName;
             _editor.Annotations.AnnotationScale = s.Scale;
             _editor.Annotations.Dimensions = s.Dims;
+            _editor.Annotations.DimensionViews = s.Views;
         }
 
         private void RaiseState()
@@ -1128,6 +1191,18 @@ namespace RackCad.UI.VentanaRackCad
             OnPropertyChanged(nameof(NumberLevels));
             OnPropertyChanged(nameof(DrawRackName));
             OnPropertyChanged(nameof(DerivedPostReinforced));
+            // I-71: «Cotas» keeps its item (refreshed in place, as the fields), and the three boxes show the draft.
+            if (_dimensionsChoice == null)
+            {
+                _dimensionsChoice = BuildDimensionsChoice();
+                OnPropertyChanged(nameof(DimensionsChoice));
+            }
+            else
+            {
+                _dimensionsChoice.Refresh(BuildDimensionsChoice());
+            }
+
+            RaiseDimensionViews();
             RebuildSafety();
             RebuildSelection();
             RefreshInsertPanel(); // T4 ins: the open panel of «Insertar vista…» follows the draft (DG-08)
