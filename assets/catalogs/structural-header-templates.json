@@ -1,0 +1,15 @@
+[
+  {
+    "id": "EST-CPS3",
+    "name": "Estructural CPS 3\"",
+    "defaultHeight": 240.0,
+    "defaultDepth": 42.0,
+    "post": "POSTE_CPS_3_X_5.21_TROQUEL_REDONDO",
+    "basePlate": "PLACA_BASE_DE_CABECERA_SOLDADA_DE_PLACA_CALIBRE_3_8",
+    "latticePlate": "PLACA_CELOSIA_M",
+    "horizontalProfile": "CELOSIA_ANGULO_1.5_X_1.5_3_16",
+    "diagonalProfile": "CELOSIA_ANGULO_1.5_X_1.5_3_16",
+    "celosiaStartElevation": 8.0,
+    "defaultArrangement": "SingleDiagonal"
+  }
+]

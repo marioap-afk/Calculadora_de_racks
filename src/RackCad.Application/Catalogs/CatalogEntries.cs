@@ -55,6 +55,12 @@ namespace RackCad.Application.Catalogs
         // ---- Engineering ----
         public string Gauge { get; set; }
         public double WeightPerMeter { get; set; }
+
+        /// <summary>
+        /// Steel left beyond each end hole of a bolted member (in): cut length = hole-to-hole distance + 2 × this.
+        /// NULLABLE on purpose: a member without the datum has no cut length — absent is not zero (ADR-0053, I-72).
+        /// </summary>
+        public double? SobranteExtremo { get; set; }
     }
 
     /// <summary>
@@ -68,6 +74,16 @@ namespace RackCad.Application.Catalogs
     {
         /// <summary>POSTE, CELOSIA (accent tolerated), LARGUERO or SEPARADOR.</summary>
         public string Rol { get; set; }
+
+        /// <summary>
+        /// Which cabecera construction the piece belongs to: blank or FORMADA (every row before I-72), or ESTRUCTURAL.
+        /// It does NOT change the rol; it changes which typed list the row is routed into
+        /// (<see cref="CatalogConstructions"/>, ADR-0053).
+        /// </summary>
+        public string Construccion { get; set; }
+
+        /// <summary>See <see cref="ProfileCatalogEntry.SobranteExtremo"/>. Blank stays null.</summary>
+        public double? SobranteExtremo { get; set; }
 
         public string Family { get; set; }
         public double Width { get; set; }
@@ -174,6 +190,28 @@ namespace RackCad.Application.Catalogs
 
         /// <summary>The standard plate PERALTE for a post of <paramref name="postPeralte"/> (the advanced editor may override this).</summary>
         public double StandardPeralte(double postPeralte) => PeralteBase + PeraltePorPeraltePoste * postPeralte;
+
+        /// <summary>Blank or FORMADA, or ESTRUCTURAL: routes the plate into <see cref="RackCatalog.BasePlates"/> or
+        /// <see cref="RackCatalog.StructuralBasePlates"/> (<see cref="CatalogConstructions"/>, ADR-0053).</summary>
+        public string Construccion { get; set; }
+    }
+
+    /// <summary>
+    /// A lattice plate ("placa de celosía", e.g. the «placa M»): a plate WELDED to a structural post that carries the
+    /// holes the bolted celosía mates on. A physical piece of its own, counted in the BOM — never a base plate
+    /// (<c>base-plates.csv</c> feeds the base-plate selectors). Its holes live in the connection layout.
+    /// </summary>
+    public sealed class LatticePlateCatalogEntry : CatalogEntryBase
+    {
+        /// <summary>Extent along the depth direction, away from the post (in).</summary>
+        public double Width { get; set; }
+
+        /// <summary>Extent along the post (in). The plate's elevation is its LOWER edge, so this is what must fit under the post top.</summary>
+        public double Height { get; set; }
+
+        public double Thickness { get; set; }
+        public string Units { get; set; }
+        public double WeightEach { get; set; }
     }
 
     /// <summary>
@@ -292,5 +330,21 @@ namespace RackCad.Application.Catalogs
         public IReadOnlyList<ViewCatalogEntry> Views { get; set; } = new List<ViewCatalogEntry>();
         public IReadOnlyList<BlockCatalogEntry> Blocks { get; set; } = new List<BlockCatalogEntry>();
         public RackDefaults Defaults { get; set; } = new RackDefaults();
+
+        // ---- Structural bolted cabecera (ADR-0053) ----
+        // Rows marked ESTRUCTURAL never enter PostProfiles / TrussProfiles / BasePlates: every existing selector
+        // reads those three lists unfiltered, so keeping them apart is what keeps the selectors unchanged.
+
+        /// <summary>Posts of the structural bolted cabecera (<c>secciones.csv</c>, rol POSTE, construccion ESTRUCTURAL).</summary>
+        public IReadOnlyList<ProfileCatalogEntry> StructuralPostProfiles { get; set; } = new List<ProfileCatalogEntry>();
+
+        /// <summary>Bolted celosía members (<c>secciones.csv</c>, rol CELOSIA, construccion ESTRUCTURAL).</summary>
+        public IReadOnlyList<ProfileCatalogEntry> StructuralTrussProfiles { get; set; } = new List<ProfileCatalogEntry>();
+
+        /// <summary>Base plates of the structural bolted cabecera (<c>base-plates.csv</c>, construccion ESTRUCTURAL).</summary>
+        public IReadOnlyList<BasePlateCatalogEntry> StructuralBasePlates { get; set; } = new List<BasePlateCatalogEntry>();
+
+        /// <summary>Lattice plates welded to a structural post (<c>lattice-plates.csv</c>).</summary>
+        public IReadOnlyList<LatticePlateCatalogEntry> LatticePlates { get; set; } = new List<LatticePlateCatalogEntry>();
     }
 }

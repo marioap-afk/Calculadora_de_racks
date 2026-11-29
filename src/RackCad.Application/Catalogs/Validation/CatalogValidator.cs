@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using RackCad.Application.RackFrames;
 
 namespace RackCad.Application.Catalogs.Validation
 {
@@ -24,10 +25,17 @@ namespace RackCad.Application.Catalogs.Validation
         /// the split has already dropped them. Supply <paramref name="libraryManifest"/> to fold the
         /// blocks-library.dwg comparison into the same report.
         /// </summary>
+        /// <param name="rejectedRows">Rows the provider did not load because of their "construccion"; each one is an
+        /// error. Without them that check is skipped, exactly like <paramref name="rawSecciones"/>.</param>
+        /// <param name="formedTemplates">Templates of the formed cabecera, checked for structural pieces.</param>
+        /// <param name="structuralTemplates">Templates of the structural bolted cabecera, checked piece by piece.</param>
         public static CatalogValidationReport Validate(
             RackCatalog catalog,
             IReadOnlyList<SeccionCatalogEntry> rawSecciones = null,
-            CatalogBlockManifest libraryManifest = null)
+            CatalogBlockManifest libraryManifest = null,
+            IReadOnlyList<CatalogRejectedRow> rejectedRows = null,
+            IReadOnlyList<RackFrameTemplate> formedTemplates = null,
+            IReadOnlyList<StructuralHeaderTemplate> structuralTemplates = null)
         {
             var report = new CatalogValidationReport();
 

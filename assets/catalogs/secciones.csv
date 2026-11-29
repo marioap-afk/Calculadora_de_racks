@@ -1,4 +1,4 @@
-rol,id,displayName,description,family,peraltes,mensula,width,depth,thickness,units,gauge,weightPerMeter,material,finish,partNumber,manufacturer,unitCost,currency,costUnit,Ix,Iy,norma,perforacion
+rol,id,displayName,description,family,peraltes,mensula,width,depth,thickness,units,gauge,weightPerMeter,material,finish,partNumber,manufacturer,unitCost,currency,costUnit,Ix,Iy,norma,perforacion,construccion,sobranteExtremo
 POSTE,POSTE_OMEGA_ATORNILLABLE_CON_TROQUEL_GOTA_DE_AGUA,"Poste omega atornillable con
 troquel gota de agua de cinta
 calibre 14 ",Poste Omega 3x3 calibre 14,Omega,,,3,3,0.0747,in,14,,,,,,,,,,,,
@@ -12,3 +12,5 @@ LARGUERO,LARGUERO_ESCALON_INVERTIDO_CAL14_3_REMACHES,Larguero escalón invertido
 LARGUERO,LARGUERO_ESCALON_CON_ANGULO_3_REMACHES,Larguero escalón con ángulo con ménsula 3 remaches,,Larguero,3;3.5;4;4.5;5;5.5;6,MENSULA_3_REMACHES_CAL_10,,,,,,,,,,,,,,,,,
 LARGUERO,LARGUERO_ESCALON_INVERTIDO_CON_ANGULO_3_REMACHES,Larguero escalón invertido con ángulo con ménsula 3 remaches,,Larguero,3;3.5;4;4.5;5;5.5;6,MENSULA_3_REMACHES_CAL_10,,,,,,,,,,,,,,,,,
 LARGUERO,LARGUERO_TUBO_1_9_3_REMACHES,"Larguero tubo 1.9"" con ménsula 3 remaches",,Larguero,1.9,MENSULA_3_REMACHES_CAL_10,,,,,,,,,,,,,,,,,
+POSTE,POSTE_CPS_3_X_5.21_TROQUEL_REDONDO,"Poste de canal CPS  de 3"" x 5.21 kg/m","Poste de canal CPS  de 3"" x 5.21 kg/m",Canal,,,3,,,in,,5.21,,,,,,,,,,,,ESTRUCTURAL,
+CELOSIA,CELOSIA_ANGULO_1.5_X_1.5_3_16,"Celosia de angulo de 1 1/2"" x 1 1/2"" x 3/16""","Celosia de angulo de 1 1/2"" x 1 1/2"" x 3/16""",Angulo,,,1.5,1.5,0.1875,in,,,,,,,,,,,,,,ESTRUCTURAL,0.75

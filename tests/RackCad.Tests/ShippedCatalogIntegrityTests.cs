@@ -87,7 +87,10 @@ namespace RackCad.Tests
 
             // I-18a (PB-0): +1 row for LARGUERO_ESCALON_TROQUEL_REDONDO (Push Back high-end beam).
             // I-69: +4 larguero rows from the Owner.
-            Assert.Equal(11, rows.Count);
+            // I-72: +2 rows from the Owner for the structural bolted cabecera (the CPS 3" post and the 1-1/2" angle),
+            // both marked ESTRUCTURAL. The typed lists asserted in ShippedSecciones_SplitByRoleIsUnchanged do NOT
+            // move: those two rows are routed to the structural lists (StructuralCatalogTests).
+            Assert.Equal(13, rows.Count);
             Assert.All(rows, row => Assert.True(SeccionRoles.IsRecognized(row.Rol), "rol no reconocido: " + row.Rol));
         }
 

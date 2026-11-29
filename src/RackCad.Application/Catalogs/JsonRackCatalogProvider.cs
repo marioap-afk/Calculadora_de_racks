@@ -19,6 +19,9 @@ namespace RackCad.Application.Catalogs
         public const string PostProfilesFile = "post-profiles.json";
         public const string TrussProfilesFile = "truss-profiles.json";
         public const string BasePlatesFile = "base-plates.json";
+
+        /// <summary>Lattice plates of the structural bolted cabecera (ADR-0053).</summary>
+        public const string LatticePlatesFile = "lattice-plates.json";
         public const string FlowBedProfilesFile = "flow-bed-profiles.json";
         public const string BeamProfilesFile = "beam-profiles.json";
         public const string MensulasFile = "mensulas.json";
@@ -167,6 +170,20 @@ namespace RackCad.Application.Catalogs
         /// <c>secciones.csv</c> (there is nothing to discard by rol in that shape).
         /// </summary>
         public IReadOnlyList<SeccionCatalogEntry> LoadSeccionRows() => ReadArray<SeccionCatalogEntry>(SeccionesFile);
+
+        /// <summary>The catalog folder this provider reads. The validator uses it to find the header templates.</summary>
+        public string DirectoryPath => _directory;
+
+        /// <summary>The raw base-plate rows (<c>base-plates.csv</c>) BEFORE the construccion split.</summary>
+        public IReadOnlyList<BasePlateCatalogEntry> LoadBasePlateRows() => ReadArray<BasePlateCatalogEntry>(BasePlatesFile);
+
+        /// <summary>
+        /// The rows <see cref="Load"/> does NOT load because of their "construccion" (an unknown value, or ESTRUCTURAL
+        /// on a rol without a structural list), each with its file, id and reason. <see cref="Load"/> stays tolerant
+        /// and hides them; the validator reports them as errors (ADR-0053). Additive, like
+        /// <see cref="LoadSeccionRows"/>: <see cref="Load"/> and its cache are untouched.
+        /// </summary>
+        public IReadOnlyList<CatalogRejectedRow> LoadRejectedRows() => new List<CatalogRejectedRow>();
 
         private static ProfileCatalogEntry ToProfile(SeccionCatalogEntry row)
         {
