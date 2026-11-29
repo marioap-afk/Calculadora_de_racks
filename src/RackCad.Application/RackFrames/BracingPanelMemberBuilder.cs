@@ -15,6 +15,20 @@ namespace RackCad.Application.RackFrames
                 return;
             }
 
+            if (configuration.Construction == FrameConstruction.StructuralBolted)
+            {
+                // The members of a structural bolted cabecera exist ONLY in its resolved model, which needs the
+                // catalog this method never receives (ADR-0053). It must not fail — twelve callers refresh without
+                // knowing the construction — and it must not invent formed members either: it leaves none.
+                configuration.Members.Clear();
+                foreach (var panel in configuration.BracingPanels)
+                {
+                    panel.Members.Clear();
+                }
+
+                return;
+            }
+
             ResolvePanelElevations(configuration);
 
             var offsets = DiagonalOffsets.From(configuration);

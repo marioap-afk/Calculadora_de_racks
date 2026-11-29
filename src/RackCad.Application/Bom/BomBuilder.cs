@@ -73,6 +73,8 @@ namespace RackCad.Application.Bom
 
         public static BillOfMaterials Build(RackFrameConfiguration configuration, RackCatalog catalog)
         {
+            RackFrames.FormedCabecera.Require(configuration);
+
             var raw = new List<RawItem>();
 
             if (configuration != null)

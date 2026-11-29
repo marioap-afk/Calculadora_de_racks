@@ -28,6 +28,7 @@ namespace RackCad.Application.RackFrames
         {
             if (config == null) throw new ArgumentNullException(nameof(config));
             if (p == null) throw new ArgumentNullException(nameof(p));
+            FormedCabecera.Require(config);
 
             var view = p.View;
             var paso = p.PasoTroquel > 0 ? p.PasoTroquel : 2.0;

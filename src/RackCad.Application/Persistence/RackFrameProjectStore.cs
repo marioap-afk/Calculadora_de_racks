@@ -30,7 +30,14 @@ namespace RackCad.Application.Persistence
             return JsonSerializer.Serialize(RackFrameProjectDocument.FromConfiguration(configuration), SerializerOptions);
         }
 
-        public RackFrameConfiguration Deserialize(string json)
+        /// <summary>The DEFAULT read: it refuses a structural bolted cabecera with its reason (ADR-0053).</summary>
+        public RackFrameConfiguration Deserialize(string json) => Read(json, loose: false);
+
+        /// <summary>The LOOSE-CABECERA read of a bare header: the one that also accepts a structural bolted cabecera.
+        /// See <see cref="RackProjectStore.DeserializeLooseCabecera"/> for who may call it.</summary>
+        public RackFrameConfiguration DeserializeLoose(string json) => Read(json, loose: true);
+
+        private RackFrameConfiguration Read(string json, bool loose)
         {
             if (string.IsNullOrWhiteSpace(json))
             {
@@ -58,7 +65,7 @@ namespace RackCad.Application.Persistence
             // ({} used to load as a 0-height cabecera in silence) is refused instead of drawn.
             SchemaGuard.CheckReadable(document.SchemaVersion, RackFrameProjectDocument.CurrentSchemaVersion, "El proyecto");
 
-            var configuration = document.ToConfiguration();
+            var configuration = loose ? document.ToLooseCabeceraConfiguration() : document.ToConfiguration();
             if (!RackDesignValidation.IsUsableHeader(configuration))
             {
                 throw new InvalidOperationException("El proyecto no contiene una cabecera usable (alto, fondo y postes).");
@@ -67,8 +74,6 @@ namespace RackCad.Application.Persistence
             builder.RefreshPhysicalModel(configuration);
             return configuration;
         }
-
-        public RackFrameConfiguration DeserializeLoose(string json) => Deserialize(json);
 
         /// <summary>
         /// Deep-clone a configuration — the SINGLE canonical clone every editor shares (initiative I-17). The
@@ -93,7 +98,9 @@ namespace RackCad.Application.Persistence
                 return null;
             }
 
-            var clone = Deserialize(Serialize(configuration));
+            // The clone copies what is ALREADY in memory, so it keeps the construction: it is not a read of stored
+            // data and must not go through the default-deny read (ADR-0053).
+            var clone = DeserializeLoose(Serialize(configuration));
 
             // Runtime-only overrides omitted by the document AND not rebuilt by RefreshPhysicalModel: carry them
             // across so the canonical clone is complete (they never reach the persisted wire form).

@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Text.Json.Serialization;
 using RackCad.Domain.RackFrames;
 
 namespace RackCad.Application.Persistence
@@ -20,7 +22,18 @@ namespace RackCad.Application.Persistence
         public double Height { get; set; }
         public double Depth { get; set; }
 
+        // ---- Structural bolted cabecera (ADR-0053, decision 4) ----
+        // Both members are WRITTEN ONLY for a structural cabecera. A formed one must keep its exact bytes: an older
+        // build reads these documents with a closed vocabulary (AUTH-13), so a stray member — even a null — would
+        // make every existing rack unreadable to it.
+
+        /// <summary>Null = formed (every document before I-72).</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public FrameConstruction? Construction { get; set; }
+
+        /// <summary>Elevation (in) of the lower edge of the first lattice plate. Null on a formed cabecera; on a
+        /// structural one a missing value makes the document invalid.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public double? CelosiaStartElevation { get; set; }
 
         /// <summary>Why a default read refuses a structural bolted cabecera (ADR-0053).</summary>
@@ -31,7 +44,25 @@ namespace RackCad.Application.Persistence
         /// property would be serialized.</summary>
         public bool IsStructural() => Construction == FrameConstruction.StructuralBolted;
 
-        public RackFrameConfiguration ToLooseCabeceraConfiguration() => ToConfiguration();
+        /// <summary>
+        /// The LOOSE-CABECERA read: the only one that accepts a structural bolted cabecera. Everything that receives a
+        /// cabecera as part of a system — and every read that existed before I-72 — goes through
+        /// <see cref="ToConfiguration"/>, which refuses it.
+        /// </summary>
+        public RackFrameConfiguration ToLooseCabeceraConfiguration()
+        {
+            if (!IsStructural())
+            {
+                return ToModel(structural: false);
+            }
+
+            if (!CelosiaStartElevation.HasValue)
+            {
+                throw new InvalidOperationException("La cabecera estructural no dice dónde empieza su celosía.");
+            }
+
+            return ToModel(structural: true);
+        }
 
         /// <summary>Post peralte (in); nullable so legacy projects fall back to 0 = inherit the profile width.</summary>
         public double? PostPeralte { get; set; }
@@ -56,14 +87,15 @@ namespace RackCad.Application.Persistence
 
         public static RackFrameProjectDocument FromConfiguration(RackFrameConfiguration configuration)
         {
+            var structural = configuration.Construction == FrameConstruction.StructuralBolted;
             var document = new RackFrameProjectDocument
             {
                 Name = configuration.Name,
                 Units = configuration.Units,
                 Height = configuration.Height,
                 Depth = configuration.Depth,
-                Construction = configuration.Construction,
-                CelosiaStartElevation = configuration.CelosiaStartElevation,
+                Construction = structural ? FrameConstruction.StructuralBolted : (FrameConstruction?)null,
+                CelosiaStartElevation = structural ? configuration.CelosiaStartElevation : null,
                 PostPeralte = configuration.PostPeralte,
                 CelosiaStartTroquel = configuration.CelosiaStartTroquel,
                 DiagonalStartOffsetTroqueles = configuration.DiagonalStartOffsetTroqueles,
@@ -74,8 +106,8 @@ namespace RackCad.Application.Persistence
                 PanelClear = configuration.PanelClear,
                 StandardBaselineId = configuration.StandardBaselineId,
                 StandardBaselineVersion = configuration.StandardBaselineVersion,
-                LeftPost = PostDocument.From(configuration.LeftPost),
-                RightPost = PostDocument.From(configuration.RightPost),
+                LeftPost = PostDocument.From(configuration.LeftPost, structural),
+                RightPost = PostDocument.From(configuration.RightPost, structural),
                 LeftBasePlate = PlateDocument.From(configuration.LeftBasePlate),
                 RightBasePlate = PlateDocument.From(configuration.RightBasePlate)
             };
@@ -93,7 +125,22 @@ namespace RackCad.Application.Persistence
             return document;
         }
 
+        /// <summary>
+        /// The DEFAULT read. It refuses a structural bolted cabecera with its reason (ADR-0053): the standalone
+        /// stores, the nested cabeceras of a Selectivo, a Dinámico or a Push Back, and anything written later all land
+        /// here, so a forgotten entry fails closed instead of drawing a structural cabecera as a formed one.
+        /// </summary>
         public RackFrameConfiguration ToConfiguration()
+        {
+            if (IsStructural())
+            {
+                throw new InvalidOperationException(StructuralRejection);
+            }
+
+            return ToModel(structural: false);
+        }
+
+        private RackFrameConfiguration ToModel(bool structural)
         {
             // Legacy fallbacks come from the DOMAIN defaults (a fresh configuration), not re-declared
             // literals: if the standard changes there, loaded legacy projects follow it.
@@ -105,8 +152,8 @@ namespace RackCad.Application.Persistence
                 Units = string.IsNullOrWhiteSpace(Units) ? "in" : Units,
                 Height = Height,
                 Depth = Depth,
-                Construction = Construction ?? FrameConstruction.Formed,
-                CelosiaStartElevation = CelosiaStartElevation,
+                Construction = structural ? FrameConstruction.StructuralBolted : FrameConstruction.Formed,
+                CelosiaStartElevation = structural ? CelosiaStartElevation : null,
                 PostPeralte = PostPeralte ?? 0.0, // legacy: 0 = inherit the profile width
                 CelosiaStartTroquel = CelosiaStartTroquel ?? domainDefaults.CelosiaStartTroquel,
                 DiagonalStartOffsetTroqueles = DiagonalStartOffsetTroqueles ?? domainDefaults.DiagonalStartOffsetTroqueles,
@@ -117,8 +164,8 @@ namespace RackCad.Application.Persistence
                 PanelClear = PanelClear ?? domainDefaults.PanelClear,
                 StandardBaselineId = StandardBaselineId,
                 StandardBaselineVersion = StandardBaselineVersion,
-                LeftPost = LeftPost?.ToDomain(PostSide.Left),
-                RightPost = RightPost?.ToDomain(PostSide.Right),
+                LeftPost = LeftPost?.ToDomain(PostSide.Left, structural),
+                RightPost = RightPost?.ToDomain(PostSide.Right, structural),
                 LeftBasePlate = LeftBasePlate?.ToDomain(PostSide.Left),
                 RightBasePlate = RightBasePlate?.ToDomain(PostSide.Right)
             };
@@ -144,9 +191,12 @@ namespace RackCad.Application.Persistence
         public bool HasReinforcement { get; set; }
         public string ReinforcementCatalogId { get; set; }
         public double ReinforcementHeight { get; set; }
+
+        /// <summary>Structural bolted only; never written for a formed cabecera (see the cabecera document).</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public string LatticePlateCatalogId { get; set; }
 
-        public static PostDocument From(PostAssembly post)
+        public static PostDocument From(PostAssembly post, bool structural = false)
         {
             return post == null ? null : new PostDocument
             {
@@ -155,11 +205,13 @@ namespace RackCad.Application.Persistence
                 HasReinforcement = post.HasReinforcement,
                 ReinforcementCatalogId = post.ReinforcementCatalogId,
                 ReinforcementHeight = post.ReinforcementHeight,
-                LatticePlateCatalogId = post.LatticePlateCatalogId
+                LatticePlateCatalogId = structural && !string.IsNullOrWhiteSpace(post.LatticePlateCatalogId)
+                    ? post.LatticePlateCatalogId
+                    : null
             };
         }
 
-        public PostAssembly ToDomain(PostSide side)
+        public PostAssembly ToDomain(PostSide side, bool structural = false)
         {
             return new PostAssembly
             {
@@ -169,7 +221,7 @@ namespace RackCad.Application.Persistence
                 HasReinforcement = HasReinforcement,
                 ReinforcementCatalogId = ReinforcementCatalogId,
                 ReinforcementHeight = ReinforcementHeight,
-                LatticePlateCatalogId = LatticePlateCatalogId
+                LatticePlateCatalogId = structural ? LatticePlateCatalogId : null
             };
         }
     }

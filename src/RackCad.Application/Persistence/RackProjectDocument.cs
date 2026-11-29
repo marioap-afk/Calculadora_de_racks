@@ -19,6 +19,13 @@ namespace RackCad.Application.Persistence
         public RackSystemKind Kind { get; set; } = RackSystemKind.Selective;
         public RackFrameProjectDocument Header { get; set; }
 
+        /// <summary>
+        /// A LOOSE structural bolted cabecera (ADR-0053, decision 4); <see cref="Header"/> is then absent. It has its
+        /// own slot so a build without I-72 finds no <c>Header</c> and refuses the project as unusable, instead of
+        /// drawing, editing or duplicating it with the rules of the formed cabecera. The wrapper major does NOT move.
+        /// Never written when null: a stray member would change the bytes of every other project.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public RackFrameProjectDocument StructuralHeader { get; set; }
         public DynamicRackSystemDocument DynamicSystem { get; set; }
 

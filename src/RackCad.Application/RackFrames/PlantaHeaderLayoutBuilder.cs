@@ -55,6 +55,8 @@ namespace RackCad.Application.RackFrames
                 return instances;
             }
 
+            FormedCabecera.Require(config);
+
             var depth = config.Depth > 0.0 ? config.Depth : FallbackDepth;
 
             // Each side resolves ITS OWN post/plate/peralte — the configurator edits them per side, and the
