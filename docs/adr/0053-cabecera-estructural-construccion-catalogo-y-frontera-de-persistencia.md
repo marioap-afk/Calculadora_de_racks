@@ -1,9 +1,9 @@
 # ADR-0053: La cabecera declara su construcción; el catálogo legado reparte por `construccion` y una estructural se rechaza por defecto
 
-- **Estado:** propuesto
-- **Fecha:** 2026-11-29
-- **Decisores:** Owner del repositorio (único que lo acepta). Redactado por la sesión de I-72 (Claude) como proyección de la
-  Proposal V6 congelada.
+- **Estado:** aceptado
+- **Fecha:** 2026-11-29 (redacción y aceptación)
+- **Decisores:** Owner del repositorio (**acepta**, 2026-11-29, en el chat: «Acepto el Adr»). Redactado por la sesión de I-72
+  (Claude) como proyección de la Proposal V6 congelada.
 - **Iniciativa relacionada:** I-72 — `feature/cabecera-estructural-atornillada`
   ([contrato](../initiatives/I-72-cabecera-estructural-atornillada.md), [Proposal V6](../initiatives/I-72-proposal-v6.md), Freeze
   `8f20352f`).

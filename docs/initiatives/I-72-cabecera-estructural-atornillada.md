@@ -3,7 +3,7 @@ schema: rackcad-initiative/v2
 id: I-72
 title: Cabecera estructural atornillada
 type: feature
-status: frozen
+status: implementing
 workflow: V2
 conceptual_initiative: I-72
 delivery_unit: I-72
@@ -44,9 +44,9 @@ automation:
 
 Estado: **Freeze hecho (2026-11-29)** sobre la [Proposal V6](I-72-proposal-v6.md): `AGREED` del Architect en la ronda 4 y acuerdo
 del Coordinador transmitido por el Owner. **G1 autorizado (2026-11-29)** por el Owner
-([decisiones](../automation/decisions/I-72.md) §9); G2 sin autorizar. Antes de cualquier código faltan la aceptación del
-[ADR-0053](../adr/0053-cabecera-estructural-construccion-catalogo-y-frontera-de-persistencia.md), que está `propuesto`, y las filas
-de datos del caso inicial.
+([decisiones](../automation/decisions/I-72.md) §9); G2 sin autorizar.
+[ADR-0053](../adr/0053-cabecera-estructural-construccion-catalogo-y-frontera-de-persistencia.md) **aceptado** por el Owner y filas
+de datos del caso inicial **dictadas** (decisiones §9.5 y §10). G1 en implementación.
 
 ## 1. Identidad y agrupación
 
@@ -107,7 +107,8 @@ diferido (decisión D-08 del Coordinador). La fila de ROADMAP conserva «I-36A»
 - A-n: ninguna.
 - Decisiones: [decisions/I-72.md](../automation/decisions/I-72.md). §3, datos del Owner; §4, orden de Discovery con D-01…D-08; §5,
   cierre de arriba; §6, largo del ángulo; §7, poste reforzado; §8, las cuatro rondas del Architect y el Freeze; §9, apertura de G1.
-- ADR: [ADR-0053](../adr/0053-cabecera-estructural-construccion-catalogo-y-frontera-de-persistencia.md), `propuesto`.
+- ADR: [ADR-0053](../adr/0053-cabecera-estructural-construccion-catalogo-y-frontera-de-persistencia.md), `aceptado` el 2026-11-29.
+- Datos del caso inicial dictados por el Owner: decisiones §10.
 
 ## 7. Dependencias, archivos calientes y coordinación
 
@@ -122,8 +123,8 @@ diferido (decisión D-08 del Coordinador). La fila de ROADMAP conserva «I-36A»
 
 ## 8. Gates funcionales
 
-G0, cerrado: reclamo, bootstrap y entorno. Congelados (Proposal §11): G1, geometría, conexiones, piezas y BOM, **autorizado** y sin
-código todavía (decisiones §9); G2, experiencia en la ventana RackCad, sin autorizar.
+G0, cerrado: reclamo, bootstrap y entorno. Congelados (Proposal §11): G1, geometría, conexiones, piezas y BOM, **autorizado** y en
+implementación (decisiones §9 y §10); G2, experiencia en la ventana RackCad, sin autorizar.
 
 ## 9. Owner Validation
 

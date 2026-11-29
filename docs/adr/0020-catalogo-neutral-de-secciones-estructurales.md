@@ -151,3 +151,11 @@ implementar, conforme a los criterios 1 y 2 de [`adr/README.md`](README.md).
 - `docs/ROADMAP.md` Fase 6: I-36A → I-36B → I-37 → I-38
 - Guía: [`docs/guias/secciones-estructurales.md`](../guias/secciones-estructurales.md)
 - Fuente de datos: AISC Shapes Database v16.0 (American Institute of Steel Construction)
+
+## Notas posteriores
+
+- **2026-11-29 — Delimitado por [ADR-0053](0053-cabecera-estructural-construccion-catalogo-y-frontera-de-persistencia.md)** (I-72),
+  que el Owner aceptó ese mismo día. ADR-0020 permanece `aceptado` y no es reemplazado. ADR-0053 delimita la decisión 4:
+  `secciones.csv` recibe una familia nueva de miembros con bloque —la cabecera estructural atornillada— y una columna
+  `construccion` que cambia el reparto de sus filas. Para los miembros que ya existían no hay cambio funcional, y las demás
+  decisiones de este registro siguen vigentes.

@@ -197,3 +197,6 @@ Orden de Discovery §1. MEASURED. El respaldo está **fuera del árbol versionad
   - MEASURED: `a65e39a3` solo toca tres documentos, y la rama no toca `src`, `tests` ni `assets` respecto de su base.
   - Son las mismas seis pruebas y el mismo mensaje del modo de fallo intermitente visto en I-70 y en I-71. **No se clasifica ni se
     acepta por analogía:** se devuelve al Coordinador y al Owner. No se relanzó la corrida.
+- MEASURED: CI de `push` de `2fd9e555` (ADR propuesto), verde. Respecto de `a65e39a3` ese commit solo cambia documentos.
+- ADR-0053 `aceptado` por el Owner sobre el blob `4f61d6936f74a7d9d868b4e1fd1cad1418117e04` de `2fd9e555`
+  ([decisiones](../decisions/I-72.md) §9.5). Filas de datos del caso inicial dictadas (decisiones §10).
