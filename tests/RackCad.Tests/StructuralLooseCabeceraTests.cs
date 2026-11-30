@@ -292,5 +292,70 @@ namespace RackCad.Tests
             Assert.DoesNotContain("RackOutputVerdict.HandlerBlockedReason(", gate);
             Assert.Matches(@"=>\s*null\s*;", gate);
         }
+
+        // ---- INV-16b: RACKEDITAR on a structural cabecera gives a notice and never reaches the classic editor ----
+
+        [Theory]
+        [InlineData("resuelve")]
+        [InlineData("no resuelve")]
+        [InlineData("desnuda")]
+        public void RackEditarGetsANoticeForAStructuralLooseCabecera(string design)
+        {
+            var json = design == "resuelve" ? StructuralJson()
+                : design == "no resuelve" ? Unresolvable()
+                : new RackFrameProjectStore().Serialize(StructuralHeaderFixtures.Reference());
+
+            var notice = LooseCabecera.ClassicEditNotice(json);
+
+            Assert.Equal(LooseCabecera.ClassicEditNoticeText, notice);
+            Assert.Contains("estructural atornillada", notice);
+            Assert.Contains("ventana RackCad", notice);
+        }
+
+        [Theory]
+        [InlineData("formada")]
+        [InlineData("formada desnuda")]
+        [InlineData("ilegible")]
+        [InlineData("vacio")]
+        [InlineData("nulo")]
+        public void RackEditarGetsNoNoticeForAnythingElseSoTheClassicPathGoesOnAsBefore(string design)
+        {
+            var json = design == "formada" ? Json(Formed())
+                : design == "formada desnuda" ? new RackFrameProjectStore().Serialize(Formed())
+                : design == "ilegible" ? "{ esto no es JSON"
+                : design == "vacio" ? string.Empty
+                : null;
+
+            Assert.Null(LooseCabecera.ClassicEditNotice(json));
+        }
+
+        [Fact]
+        public void TheCabeceraHandlerGivesTheNoticeAndReturnsBeforeTheClassicEditor()
+        {
+            var edit = Member(Handler(), "Edit");
+
+            var notice = edit.IndexOf("LooseCabecera.ClassicEditNotice(", StringComparison.Ordinal);
+            var written = edit.IndexOf(".WriteMessage(", StringComparison.Ordinal);
+            var leaves = edit.IndexOf("return;", StringComparison.Ordinal);
+            var classic = edit.IndexOf("RackCabeceraCommands.EditCabecera(", StringComparison.Ordinal);
+
+            Assert.True(notice >= 0, "El handler no pide el aviso.");
+            Assert.True(classic >= 0, "El handler ya no llega al editor clásico con una formada.");
+            Assert.True(notice < written && written < leaves && leaves < classic,
+                "El aviso debe escribirse y el handler debe salir ANTES de llamar al editor clásico.");
+        }
+
+        [Fact]
+        public void TheGuardOfTheNoticeRecognizesTheHandlerOfG1AsNotGivingIt()
+        {
+            // The positive control: the Edit the handler had before G2 must NOT pass the guard above.
+            const string g1 = "public void Edit(Document document, ObjectId blockId, RackEmbedDocument embed)\n"
+                + "            => RackCabeceraCommands.EditCabecera(document, blockId, embed);\n\n        public BomBuildResult BuildBom(";
+
+            var edit = Member(g1, "Edit");
+
+            Assert.True(edit.IndexOf("LooseCabecera.ClassicEditNotice(", StringComparison.Ordinal) < 0);
+            Assert.Contains("RackCabeceraCommands.EditCabecera(", edit);
+        }
     }
 }

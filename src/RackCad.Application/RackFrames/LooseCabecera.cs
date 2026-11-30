@@ -80,6 +80,21 @@ namespace RackCad.Application.RackFrames
                 ? "La cabecera estructural no se pudo resolver."
                 : "La cabecera estructural no se puede resolver: " + string.Join(" ", reasons);
 
+        /// <summary>What RACKEDITAR says instead of opening the classic editor on a structural bolted cabecera.</summary>
+        public const string ClassicEditNoticeText =
+            "Esta cabecera es estructural atornillada: se edita en la ventana RackCad (comando RACKCAD), no en el editor clásico.";
+
+        /// <summary>
+        /// The notice RACKEDITAR gives INSTEAD of opening the classic editor: a structural bolted cabecera is edited
+        /// only in the RackCad window (ADR-0053; the classic editor is Legacy, ADR-0052). Null for anything else — a
+        /// formed cabecera goes on to the classic editor exactly as before, and so does a design that cannot be read,
+        /// so the classic path reports its own failure as it always did.
+        /// </summary>
+        public static string ClassicEditNotice(string designJson)
+        {
+            return null;
+        }
+
         /// <summary>
         /// Re-stamps the design of a duplicated cabecera with the name of the copy. It keeps the construction: a
         /// structural cabecera goes back out in its own slot. Returns null, with <paramref name="error"/>, when the
