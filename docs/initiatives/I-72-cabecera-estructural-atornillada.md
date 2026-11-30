@@ -44,10 +44,11 @@ automation:
 
 Estado: **Freeze hecho (2026-11-29)** sobre la [Proposal V6](I-72-proposal-v6.md): `AGREED` del Architect en la ronda 4 y acuerdo
 del Coordinador transmitido por el Owner. **G1 autorizado (2026-11-29)** por el Owner
-([decisiones](../automation/decisions/I-72.md) §9); G2 sin autorizar.
+([decisiones](../automation/decisions/I-72.md) §9).
 [ADR-0053](../adr/0053-cabecera-estructural-construccion-catalogo-y-frontera-de-persistencia.md) **aceptado** por el Owner y filas
-de datos del caso inicial **dictadas** (decisiones §9.5 y §10). **G1 implementado**, a la espera de la revisión del Coordinador:
-invariante → prueba y decisiones de implementación en la [evidencia](../automation/evidence/I-72-evidence.md) §16.
+de datos del caso inicial **dictadas** (decisiones §9.5 y §10). **G1 cerrado (2026-11-29)** sobre `7962cb8f`: invariante →
+prueba y decisiones de implementación en la [evidencia](../automation/evidence/I-72-evidence.md) §16 y §17. **G2 autorizado
+(2026-11-29)** y en implementación (decisiones §11).
 
 ## 1. Identidad y agrupación
 
@@ -107,7 +108,8 @@ diferido (decisión D-08 del Coordinador). La fila de ROADMAP conserva «I-36A»
   historia.
 - A-n: ninguna.
 - Decisiones: [decisions/I-72.md](../automation/decisions/I-72.md). §3, datos del Owner; §4, orden de Discovery con D-01…D-08; §5,
-  cierre de arriba; §6, largo del ángulo; §7, poste reforzado; §8, las cuatro rondas del Architect y el Freeze; §9, apertura de G1.
+  cierre de arriba; §6, largo del ángulo; §7, poste reforzado; §8, las cuatro rondas del Architect y el Freeze; §9, apertura de G1;
+  §11, cierre de G1 y apertura de G2.
 - ADR: [ADR-0053](../adr/0053-cabecera-estructural-construccion-catalogo-y-frontera-de-persistencia.md), `aceptado` el 2026-11-29.
 - Datos del caso inicial dictados por el Owner: decisiones §10.
 
@@ -124,8 +126,8 @@ diferido (decisión D-08 del Coordinador). La fila de ROADMAP conserva «I-36A»
 
 ## 8. Gates funcionales
 
-G0, cerrado: reclamo, bootstrap y entorno. Congelados (Proposal §11): G1, geometría, conexiones, piezas y BOM, **implementado** y sin
-cerrar: falta la revisión del Coordinador (evidencia §9 a §16); G2, experiencia en la ventana RackCad, sin autorizar.
+G0, cerrado: reclamo, bootstrap y entorno. Congelados (Proposal §11): G1, geometría, conexiones, piezas y BOM, **cerrado**
+sobre `7962cb8f` (evidencia §9 a §17; decisiones §11); G2, experiencia en la ventana RackCad, **autorizado** y en implementación.
 
 ## 9. Owner Validation
 
