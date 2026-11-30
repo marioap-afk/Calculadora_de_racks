@@ -98,6 +98,7 @@ namespace RackCad.Application.VentanaRackCad
 
         private readonly RackCatalog _catalog;
         private readonly IReadOnlyList<RackFrameTemplate> _templates;
+        private IReadOnlyList<StructuralHeaderTemplate> _structuralTemplates;
         private RackFrameConfiguration _config;
         private string _openedJson;
         private string _openedTemplateId;
@@ -105,12 +106,16 @@ namespace RackCad.Application.VentanaRackCad
         private string _templateId;
         private double _generatedHeight;
 
-        public CabeceraDraftEditor(RackFrameConfiguration opened, RackCatalog catalog, IReadOnlyList<RackFrameTemplate> templates, CabeceraDraftContext context)
+        /// <param name="structuralTemplates">The templates of the structural bolted cabecera (ADR-0053). Null = those of the catalog folder,
+        /// read the first time they are needed; an editor that never shows the type never reads them.</param>
+        public CabeceraDraftEditor(RackFrameConfiguration opened, RackCatalog catalog, IReadOnlyList<RackFrameTemplate> templates, CabeceraDraftContext context,
+            IReadOnlyList<StructuralHeaderTemplate> structuralTemplates = null)
         {
             if (opened == null) throw new ArgumentNullException(nameof(opened));
             _catalog = catalog ?? new RackCatalog();
             _templates = (templates ?? Array.Empty<RackFrameTemplate>()).Where(t => t != null).ToList();
             if (_templates.Count == 0) _templates = RackFrameTemplateCatalog.All;
+            _structuralTemplates = structuralTemplates?.Where(t => t != null).ToList();
             Context = context ?? CabeceraDraftContext.Standalone;
 
             _config = Store.DeepCopy(opened);
@@ -124,6 +129,48 @@ namespace RackCad.Application.VentanaRackCad
         }
 
         public CabeceraDraftContext Context { get; }
+
+        // ------------------------------------------------------------------ the structural bolted cabecera (I-72, ADR-0053)
+
+        /// <summary>The construction of the working frame. Only a cabecera of its own can be structural bolted.</summary>
+        public FrameConstruction Construction => _config.Construction;
+
+        public bool IsStructural => _config.Construction == FrameConstruction.StructuralBolted;
+
+        /// <summary>«Tipo de cabecera» exists only in a cabecera of its own: inside a rack the field is not there (Proposal I-72 §5).</summary>
+        public bool CanChangeConstruction => !Context.Embedded;
+
+        public IReadOnlyList<StructuralHeaderTemplate> StructuralTemplates => _structuralTemplates ?? Array.Empty<StructuralHeaderTemplate>();
+
+        /// <summary>The name of the template of the working frame, whatever its construction.</summary>
+        public string TemplateName => Template?.Name;
+
+        /// <summary>The smallest clear a write accepts: <see cref="MinimumClear"/> in a formed cabecera.</summary>
+        public double MinimumPanelClear => MinimumClear;
+
+        /// <summary>Why «Actualizar» and «Insertar» are blocked; null when nothing blocks them.</summary>
+        public string OutputBlockedReason => null;
+
+        public IReadOnlyList<CabeceraChange> RegenerationLossesForConstruction(FrameConstruction construction) => Array.Empty<CabeceraChange>();
+
+        public CabeceraEdit SetConstruction(FrameConstruction construction) => CabeceraEdit.Refuse("Pendiente.");
+
+        public IReadOnlyList<CabeceraChange> RegenerationLossesForCelosiaStart(double elevation) => Array.Empty<CabeceraChange>();
+
+        public CabeceraEdit SetCelosiaStartElevation(double elevation) => CabeceraEdit.Refuse("Pendiente.");
+
+        public CabeceraEdit SetPanelFace(IEnumerable<int> panels, FrameSide face) => CabeceraEdit.Refuse("Pendiente.");
+
+        public CabeceraEdit SetHorizontalFace(IEnumerable<int> horizontals, FrameSide face) => CabeceraEdit.Refuse("Pendiente.");
+
+        public CabeceraEdit SetSideLatticePlate(IEnumerable<PostSide> sides, string plateId) => CabeceraEdit.Refuse("Pendiente.");
+
+        public static string ConstructionLabel(FrameConstruction construction)
+            => construction == FrameConstruction.StructuralBolted ? "Estructural atornillada" : "Formada";
+
+        /// <summary>«Lado» of the lattice plate a piece bolts on: A (front), B (back) or both.</summary>
+        public static string SideLabel(FrameSide face)
+            => face == FrameSide.Back ? "Lado B" : face == FrameSide.Both ? "Ambos lados" : "Lado A";
 
         public RackCatalog Catalog => _catalog;
 
