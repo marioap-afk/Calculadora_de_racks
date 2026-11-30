@@ -408,6 +408,61 @@ namespace RackCad.UI.Tests
             Assert.Equal(FrameConstruction.StructuralBolted, vm.Editor.Snapshot().Construction);
         }
 
+        // ---- The view, with real WPF ------------------------------------------------------------------------------
+
+        private static void Lay(System.Windows.FrameworkElement view, double width = 1300, double height = 900)
+        {
+            view.Measure(new System.Windows.Size(width, height));
+            view.Arrange(new System.Windows.Rect(0, 0, width, height));
+            view.UpdateLayout();
+        }
+
+        private static IEnumerable<T> Descendants<T>(System.Windows.DependencyObject root) where T : System.Windows.DependencyObject
+        {
+            var count = VisualTreeHelper.GetChildrenCount(root);
+            for (var i = 0; i < count; i++)
+            {
+                var child = VisualTreeHelper.GetChild(root, i);
+                if (child is T match) yield return match;
+                foreach (var nested in Descendants<T>(child)) yield return nested;
+            }
+        }
+
+        [Fact]
+        public void TheViewDrawsTheLatticePlatesAndSaysTheRulesOfTheStructuralAndAFormedOneLooksAsBefore() => StaTestRunner.Run(() =>
+        {
+            var structural = new CabeceraEditorView(Vm(Structural()));
+            var formed = new CabeceraEditorView(Vm(Formed()));
+            Lay(structural);
+            Lay(formed);
+
+            static int Plates(CabeceraEditorView view) => Descendants<System.Windows.Controls.Border>(view.ElevationRows)
+                .Count(border => (border.Name == "LeftPlate" || border.Name == "RightPlate") && border.Visibility == System.Windows.Visibility.Visible);
+
+            // The alzado: a plate on each post of each of the five horizontals; none in a formed cabecera.
+            Assert.Equal(10, Plates(structural));
+            Assert.Equal(0, Plates(formed));
+            Assert.Equal(System.Windows.Visibility.Visible, structural.PlateLegend.Visibility);
+            Assert.Equal(System.Windows.Visibility.Collapsed, formed.PlateLegend.Visibility);
+
+            // Every tab lays out with its fields, and the notes say the rule of each construction.
+            foreach (var view in new[] { structural, formed })
+            {
+                foreach (System.Windows.Controls.TabItem tab in view.Tabs.Items)
+                {
+                    view.Tabs.SelectedItem = tab;
+                    Lay(view);
+                }
+            }
+
+            Assert.Contains("En pulgadas", structural.CelosiaNoteText.Text);
+            Assert.Contains("bloqueados", structural.NoticesNoteText.Text);
+            Assert.Equal("En troqueles, no en pulgadas. Cambiar el inicio no mueve las horizontales: si no coinciden, «Comprobación» lo dice.", formed.CelosiaNoteText.Text);
+            Assert.Equal("Cambiar la plantilla o el alto regenera la cabecera; el poste, la profundidad y el peralte se escriben sin regenerar.", formed.EssentialsNoteText.Text);
+            Assert.Equal("Todos los avisos a la vez. Un aviso no impide escribir; un valor no válido no llega al borrador y se queda en su campo con el motivo.", formed.NoticesNoteText.Text);
+            Assert.StartsWith("Existen en el modelo y hoy no tienen control.", formed.FixedNoteText.Text);
+        });
+
         [Fact]
         public void ANewStructuralCabeceraKeepsNoNameSoItTakesTheAutomaticOne()
         {

@@ -72,8 +72,10 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>Unique in the elevation: «P2, panel de 44 in, diagonal simple, elegido».</summary>
         public string AccessibleText { get => _accessibleText; private set => SetProperty(ref _accessibleText, value); }
 
-        internal void Set(string value, string text, bool selected, bool primary, bool differs, bool isDouble, Geometry bracing, string noBracing, double height, string accessible)
+        internal void Set(string value, string text, bool selected, bool primary, bool differs, bool isDouble, Geometry bracing, string noBracing, double height, string accessible,
+            bool hasPlates = false)
         {
+            HasPlates = hasPlates;
             Value = value;
             Text = text;
             IsSelected = selected;
@@ -322,6 +324,7 @@ namespace RackCad.UI.VentanaRackCad
         private string _addClear = DefaultNewPanelClear;
         private string _message = string.Empty;
         private bool _messageIsError;
+        private string _outputBlocked; // I-72: why a structural cabecera that does not resolve cannot be written; null otherwise
 
         private IReadOnlyList<object> _essentials = Array.Empty<object>();
         private IReadOnlyList<SelectiveCalcItem> _calculated = Array.Empty<SelectiveCalcItem>();
@@ -421,12 +424,19 @@ namespace RackCad.UI.VentanaRackCad
         public string SubLine => IsEmbedded
             ? "Editas una copia de la cabecera de " + (_editor.Context.Where ?? Title) + " de " + HostName + ". «Aplicar al borrador» la pasa al rack, que queda «Modificado»; el dibujo cambia con «Actualizar» de " + HostName + ". Nada aquí escribe en AutoCAD."
             : _isNewRack // T7 cab: a new cabecera of «Nuevo»
-                ? "Cabecera nueva · plantilla «" + (_editor.Template?.Name ?? string.Empty) + "». Todavía no está en el dibujo: se coloca con «Insertar en el dibujo…», sin bloquear AutoCAD."
-                : "Cabecera · plantilla «" + (_editor.Template?.Name ?? string.Empty) + "». Lee y escribe por su puerta (RACKCABECERAABRIR / RACKCABECERAAPLICAR), sin bloquear AutoCAD.";
+                ? "Cabecera nueva · plantilla «" + (_editor.TemplateName ?? string.Empty) + "». Todavía no está en el dibujo: se coloca con «Insertar en el dibujo…», sin bloquear AutoCAD."
+                : "Cabecera · plantilla «" + (_editor.TemplateName ?? string.Empty) + "». Lee y escribe por su puerta (RACKCABECERAABRIR / RACKCABECERAAPLICAR), sin bloquear AutoCAD.";
 
         // ------------------------------------------------------------------ the head: standalone
 
-        public bool CanUpdate => IsStandalone && !_writing && IsDirty && _update != null && !_isNewRack && !PropertiesBlockUpdate; // T7 cab
+        public bool CanUpdate => IsStandalone && !_writing && IsDirty && _update != null && !_isNewRack && !PropertiesBlockUpdate // T7 cab
+                                 && _outputBlocked == null; // I-72: a structural cabecera that does not resolve is not written
+
+        /// <summary>
+        /// I-72 (Proposal §6): why «Actualizar» and «Insertar» are blocked for a structural bolted cabecera that does not resolve — the
+        /// reasons of the resolver, the same ones «Comprobación» lists. Empty when nothing blocks them (always, for a formed one).
+        /// </summary>
+        public string OutputBlockedText => _outputBlocked ?? string.Empty;
 
         public string UpdateBlockedText
         {
@@ -437,6 +447,7 @@ namespace RackCad.UI.VentanaRackCad
                 if (_writing) return _writeTaken ? TakenWriteText : WaitingWriteText;
                 if (_update == null) return "La ventana no tiene la puerta de AutoCAD para escribir la cabecera.";
                 if (PropertiesBlockUpdate) return PropertiesTab.BlockedText; // T7 cab: VA-07
+                if (_outputBlocked != null) return _outputBlocked; // I-72
                 return string.Empty;
             }
         }
@@ -751,7 +762,7 @@ namespace RackCad.UI.VentanaRackCad
 
         public IReadOnlyList<CabeceraRestoreBox> RestoreBoxes => _restoreBoxes;
 
-        public string RestoreIntro => "Vuelve a la plantilla «" + (_editor.Template?.Name ?? string.Empty) + "» a " + CabeceraDraftEditor.Inches(_editor.GeneratedHeight)
+        public string RestoreIntro => "Vuelve a la plantilla «" + (_editor.TemplateName ?? string.Empty) + "» a " + CabeceraDraftEditor.Inches(_editor.GeneratedHeight)
                                       + ", con el poste y la profundidad de ahora. Marca lo que quieres restaurar:";
 
         public string RestoreFoot => IsEmbedded ? "Va a la copia: " + HostName + " no cambia hasta «Aplicar al borrador»." : "Va al borrador: el dibujo no cambia hasta «Actualizar».";
@@ -882,6 +893,30 @@ namespace RackCad.UI.VentanaRackCad
 
         public IReadOnlyList<string> Notices => _notices;
 
+        // ------------------------------------------------------------------ I-72: what the screen says follows the construction
+
+        public bool IsStructural => _editor.IsStructural;
+
+        public bool IsFormed => !_editor.IsStructural;
+
+        /// <summary>The note under «Lo esencial». A formed cabecera reads the text of always.</summary>
+        public string EssentialsNote => _editor.IsStructural
+            ? "Cambiar el tipo, la plantilla o el alto regenera la cabecera; el poste y la profundidad se escriben sin regenerar. El peralte lo da el canal."
+            : "Cambiar la plantilla o el alto regenera la cabecera; el poste, la profundidad y el peralte se escriben sin regenerar.";
+
+        /// <summary>The note under «Comprobación»: in a structural cabecera its lines are what blocks the drawing (Proposal I-72 §6).</summary>
+        public string NoticesNote => _editor.IsStructural
+            ? "Son los motivos por los que la cabecera no se puede dibujar: mientras haya uno, «Actualizar» e «Insertar» quedan bloqueados. Un valor no válido no llega al borrador y se queda en su campo con el motivo."
+            : "Todos los avisos a la vez. Un aviso no impide escribir; un valor no válido no llega al borrador y se queda en su campo con el motivo.";
+
+        public string CelosiaNote => _editor.IsStructural
+            ? "En pulgadas, desde el pie del poste al borde inferior de la primera placa M. Cambiar el inicio genera de nuevo las elevaciones; las separaciones de la diagonal en troqueles no aplican."
+            : "En troqueles, no en pulgadas. Cambiar el inicio no mueve las horizontales: si no coinciden, «Comprobación» lo dice.";
+
+        public string FixedNote => _editor.IsStructural
+            ? "La regla de las elevaciones: una placa M cada claro estándar mientras quepa entera en el poste, y una de cierre bajo el tope si no se encima con la última."
+            : "Existen en el modelo y hoy no tienen control. «Estado físico» de la horizontal y «Cara de montaje» no se ofrecen: no cambian el dibujo ni el BOM, y la celosía va siempre en el centro.";
+
         public string NoNoticesText => _notices.Count > 0 ? string.Empty : "Sin avisos: el modelo es consistente.";
 
         // ------------------------------------------------------------------ «Alzado» (CB-04)
@@ -914,11 +949,15 @@ namespace RackCad.UI.VentanaRackCad
             }
         }
 
-        public bool CanAddPanel => CanEdit && TryNumber(_addClear, out var clear) && clear >= CabeceraDraftEditor.MinimumClear;
+        public bool CanAddPanel => CanEdit && TryNumber(_addClear, out var clear) && clear >= _editor.MinimumPanelClear;
 
-        public string AddPanelNote => TryNumber(_addClear, out var clear) && clear >= CabeceraDraftEditor.MinimumClear
-            ? "La altura del poste pasa a " + CabeceraDraftEditor.Inches(_editor.TopElevation + clear + RackFrameConfigurationFactory.PostTopRemate) + "."
-            : "El claro del panel nuevo debe ser de al menos " + CabeceraDraftEditor.Inches(CabeceraDraftEditor.MinimumClear) + " (el mínimo de un panel).";
+        // I-72: the minimum is the one of the draft (4 in formed; the height of the lattice plate, structural), and a structural post does not grow.
+        public string AddPanelNote => TryNumber(_addClear, out var clear) && clear >= _editor.MinimumPanelClear
+            ? (_editor.IsStructural
+                ? "El alto del poste no cambia (" + CabeceraDraftEditor.Inches(_editor.Height) + "): la placa M del panel nuevo debe caber bajo el tope."
+                : "La altura del poste pasa a " + CabeceraDraftEditor.Inches(_editor.TopElevation + clear + RackFrameConfigurationFactory.PostTopRemate) + ".")
+            : "El claro del panel nuevo debe ser de al menos " + CabeceraDraftEditor.Inches(_editor.MinimumPanelClear)
+              + (_editor.IsStructural ? " (el alto de la placa de celosía)." : " (el mínimo de un panel).");
 
         public string InspectorTitle
         {
@@ -972,13 +1011,14 @@ namespace RackCad.UI.VentanaRackCad
                 if (panels.Count == 0) return string.Empty;
                 var mixed = panels.Select(p => p.StartConnectionPointId).Distinct(StringComparer.OrdinalIgnoreCase).Count() > 1
                             || panels.Select(p => p.EndConnectionPointId).Distinct(StringComparer.OrdinalIgnoreCase).Count() > 1;
+                if (_editor.IsStructural) return "Troquel 2 de la placa M → troquel 1 de la placa opuesta";
                 return mixed ? Varies : "En el poste → en el travesaño";
             }
         }
 
         public IReadOnlyList<object> HorizontalFields => _horizontalFields;
 
-        public bool CanSplit => CanEdit && SelectedPanels.Count == 1 && SelectedHorizontals.Count == 0 && PanelClear(SelectedPanels[0]) >= 2.0 * CabeceraDraftEditor.MinimumClear;
+        public bool CanSplit => CanEdit && SelectedPanels.Count == 1 && SelectedHorizontals.Count == 0 && PanelClear(SelectedPanels[0]) >= 2.0 * _editor.MinimumPanelClear;
 
         public bool CanCombine => CanEdit && SelectedPanels.Count == 1 && SelectedHorizontals.Count == 0 && SelectedPanels[0] < _editor.PanelCount - 1 && _editor.HorizontalCount > 2;
 
@@ -989,7 +1029,10 @@ namespace RackCad.UI.VentanaRackCad
         public bool CanDelete => CanEdit && SelectedHorizontals.Count > 0 && _editor.HorizontalCount - SelectedHorizontals.Count >= 2;
 
         public string TopNote => SelectedHorizontals.Contains(_editor.HorizontalCount - 1)
-            ? "H" + _editor.HorizontalCount + " es la última: moverla cambia la altura del poste (esta + 4 in) sin regenerar nada." : string.Empty;
+            ? (_editor.IsStructural
+                ? "H" + _editor.HorizontalCount + " es la última: su placa M no puede pasar del tope del poste; moverla no cambia el alto."
+                : "H" + _editor.HorizontalCount + " es la última: moverla cambia la altura del poste (esta + 4 in) sin regenerar nada.")
+            : string.Empty;
 
         /// <summary>A click on a row: alone, with Ctrl (add or remove) or with Shift (a range of the same kind from the primary one).</summary>
         public void ClickRow(bool isPanel, int index, bool ctrl, bool shift)
@@ -1133,6 +1176,7 @@ namespace RackCad.UI.VentanaRackCad
             _calculated = BuildCalculated();
             _changes = _editor.Changes().Select(c => c.Line).ToList();
             _notices = _editor.Notices();
+            _outputBlocked = _editor.OutputBlockedReason; // I-72
             BuildRows();
             MergeList(ref _panelFields, BuildPanelFields(), nameof(PanelFields));
             MergeList(ref _connectionFields, BuildConnectionFields(), nameof(ConnectionFields));
@@ -1154,9 +1198,10 @@ namespace RackCad.UI.VentanaRackCad
             foreach (var name in new[]
             {
                 nameof(Name), nameof(IsNameReadOnly), nameof(Title), nameof(IsWriting), nameof(CanEdit), nameof(IsDirty), nameof(IsCustom), nameof(StatusText),
-                nameof(DiffText), nameof(SubLine), nameof(CanUpdate), nameof(UpdateBlockedText), nameof(CanDiscard), nameof(CanRestore), nameof(CanClose),
+                nameof(DiffText), nameof(SubLine), nameof(CanUpdate), nameof(UpdateBlockedText), nameof(OutputBlockedText), nameof(CanDiscard), nameof(CanRestore), nameof(CanClose),
                 nameof(CanApply), nameof(CanCopy), nameof(CopyBlockedText), nameof(HeightNote), nameof(Calculated), nameof(Changes), nameof(HasChanges), nameof(ChangesSummary),
-                nameof(NoChangesText), nameof(Notices), nameof(NoNoticesText), nameof(ElevationSummary), nameof(BaseText), nameof(AllPanelsSelected),
+                nameof(NoChangesText), nameof(Notices), nameof(NoNoticesText), nameof(IsStructural), nameof(IsFormed), nameof(EssentialsNote), nameof(NoticesNote),
+                nameof(CelosiaNote), nameof(FixedNote), nameof(ElevationSummary), nameof(BaseText), nameof(AllPanelsSelected),
                 nameof(AllHorizontalsSelected), nameof(EverythingSelected), nameof(SelectedPanels), nameof(SelectedHorizontals), nameof(CanAddPanel),
                 nameof(AddPanelNote), nameof(InspectorTitle), nameof(TargetText), nameof(HasPanelSelection), nameof(HasHorizontalSelection),
                 nameof(PanelGroupTitle), nameof(HorizontalGroupTitle), nameof(ConnectionsSummary), nameof(CanSplit), nameof(CanCombine),
@@ -1175,15 +1220,21 @@ namespace RackCad.UI.VentanaRackCad
         {
             var readOnly = !CanEdit;
             var context = _editor.Context;
-            var templates = _editor.Templates.Select(t => new SelectiveChoiceOption(t.Id, TemplateLabel(t))).ToList();
+            // I-72: a structural bolted cabecera offers ITS templates and ITS posts; a formed one, the ones of always.
+            var structural = _editor.IsStructural;
+            var templates = structural
+                ? _editor.StructuralTemplates.Select(t => new SelectiveChoiceOption(t.Id, t.Name ?? t.Id)).ToList()
+                : _editor.Templates.Select(t => new SelectiveChoiceOption(t.Id, TemplateLabel(t))).ToList();
             var template = new SelectiveChoiceItem("tpl", "Plantilla", templates, _editor.TemplateId,
                 "Da perfiles, arreglo y placa; conserva el alto y la profundidad.", value => Regenerate(() => _editor.SetTemplate(value),
-                    "Cambiar a la plantilla «" + TemplateLabel(_editor.Templates.FirstOrDefault(t => t.Id == value)) + "»", _editor.RegenerationLossesForTemplate(value)), readOnly);
-            var posts = Options(_editor.Catalog.PostProfiles, _editor.Side(PostSide.Left)?.PostCatalogId);
+                    "Cambiar a la plantilla «" + (templates.FirstOrDefault(t => t.Value == value)?.Label ?? string.Empty) + "»", _editor.RegenerationLossesForTemplate(value)), readOnly);
+            var posts = Options(PostChoices(), _editor.Side(PostSide.Left)?.PostCatalogId);
             var post = new SelectiveChoiceItem("post", "Poste", posts, _editor.Side(PostSide.Left)?.PostCatalogId,
                 "Los dos postes; el refuerzo, en «Postes y placas».", value => Apply(() => _editor.SetPostProfile(value)), readOnly);
             var height = new DynamicFieldItem("alto", "Alto", "in", CabeceraDraftEditor.Num(_editor.Height),
-                "La altura del poste: la última horizontal (" + CabeceraDraftEditor.Inches(_editor.TopElevation) + ") + 4 in. Escribir otro alto regenera desde la plantilla.",
+                structural
+                    ? "El largo del poste: es un dato y no se deduce de las horizontales. Escribir otro alto regenera desde la plantilla."
+                    : "La altura del poste: la última horizontal (" + CabeceraDraftEditor.Inches(_editor.TopElevation) + ") + 4 in. Escribir otro alto regenera desde la plantilla.",
                 text =>
                 {
                     if (!TryNumber(text, out var value) || !(value > 0.0)) return "El alto debe ser un número mayor que cero.";
@@ -1209,7 +1260,27 @@ namespace RackCad.UI.VentanaRackCad
                     if (!TryNumber(text, out var value) || !(value > 0.0)) return "El peralte debe ser un número mayor que cero (vacío = " + (context.Embedded ? "el del rack" : "el del perfil") + ").";
                     return Apply(() => _editor.SetPostPeralte(value));
                 }, readOnly || peralteLocked);
-            return new object[] { template, post, height, depth, peralte };
+            if (structural)
+            {
+                // The peralte of a channel post is the one of the channel: shown, never edited.
+                var channel = _editor.Catalog.StructuralPostProfiles.FindProfile(_editor.Side(PostSide.Left)?.PostCatalogId);
+                peralte = new DynamicFieldItem("peralte", "Peralte del poste", "in", channel != null && channel.Width > 0.0 ? CabeceraDraftEditor.Num(channel.Width) : string.Empty,
+                    "Lo da el canal: no se edita.", text => Apply(() => _editor.SetPostPeralte(null)), true);
+            }
+
+            // «Tipo de cabecera» exists only in a cabecera of its own: inside a rack the fields are the ones of always (Proposal I-72 §5).
+            if (!_editor.CanChangeConstruction) return new object[] { template, post, height, depth, peralte };
+            var types = new[] { FrameConstruction.Formed, FrameConstruction.StructuralBolted }
+                .Select(t => new SelectiveChoiceOption(t.ToString(), CabeceraDraftEditor.ConstructionLabel(t))).ToList();
+            var type = new SelectiveChoiceItem("tipo", "Tipo de cabecera", types, _editor.Construction.ToString(),
+                "Decide qué plantillas, postes y celosía se ofrecen. Cambiarlo regenera con las piezas de la plantilla del tipo; conserva el alto y la profundidad.",
+                value =>
+                {
+                    if (!Enum.TryParse<FrameConstruction>(value, out var next)) return "Elige un tipo de cabecera.";
+                    return Regenerate(() => _editor.SetConstruction(next), "Cambiar el tipo a «" + CabeceraDraftEditor.ConstructionLabel(next) + "»",
+                        _editor.RegenerationLossesForConstruction(next));
+                }, readOnly);
+            return new object[] { type, template, post, height, depth, peralte };
         }
 
         private IReadOnlyList<SelectiveCalcItem> BuildCalculated()
@@ -1220,15 +1291,22 @@ namespace RackCad.UI.VentanaRackCad
             var stdBraced = standard?.BracingPanels.Count(p => p.Arrangement != BracingPattern.NoBracing) ?? 0;
             var list = new List<SelectiveCalcItem>
             {
-                new SelectiveCalcItem("Altura del poste", CabeceraDraftEditor.Inches(_editor.Height), "La última horizontal + 4 in de remate."),
+                new SelectiveCalcItem("Altura del poste", CabeceraDraftEditor.Inches(_editor.Height),
+                    _editor.IsStructural ? "El largo del poste: un dato que se escribe en «Alto»." : "La última horizontal + 4 in de remate."),
                 new SelectiveCalcItem("Paneles", panels.Count.ToString(CultureInfo.InvariantCulture), braced + " con celosía · " + (panels.Count - braced) + " sin celosía"),
-                new SelectiveCalcItem("Horizontales", _editor.HorizontalCount.ToString(CultureInfo.InvariantCulture), _editor.Horizontals.Count(h => h.Quantity > 1) + " dobles"),
+                new SelectiveCalcItem("Horizontales", _editor.HorizontalCount.ToString(CultureInfo.InvariantCulture), 
+                    _editor.IsStructural ? "Un travesaño por horizontal y por lado." : _editor.Horizontals.Count(h => h.Quantity > 1) + " dobles"),
                 new SelectiveCalcItem("Profundidad", CabeceraDraftEditor.Inches(_editor.Configuration.Depth), _editor.Context.LockedDepth.HasValue ? "La del rack." : "La de esta cabecera."),
             };
+            if (_editor.IsStructural)
+            {
+                list.Add(new SelectiveCalcItem("Placas M", (2 * _editor.HorizontalCount).ToString(CultureInfo.InvariantCulture), "Dos por horizontal: una soldada a cada poste."));
+            }
+
             if (standard != null)
             {
                 list.Add(new SelectiveCalcItem("Lo que da la plantilla", Count(standard.BracingPanels.Count, "panel", "paneles"),
-                    "«" + TemplateLabel(_editor.Template) + "» a " + CabeceraDraftEditor.Inches(_editor.GeneratedHeight) + ": " + stdBraced + " con celosía y "
+                    "«" + (_editor.IsStructural ? _editor.TemplateName : TemplateLabel(_editor.Template)) + "» a " + CabeceraDraftEditor.Inches(_editor.GeneratedHeight) + ": " + stdBraced + " con celosía y "
                     + (standard.BracingPanels.Count - stdBraced) + " de cierre, sin diagonal."));
             }
 
@@ -1256,9 +1334,14 @@ namespace RackCad.UI.VentanaRackCad
                     var h = horizontals[row.Index];
                     var isDouble = h.Quantity > 1;
                     var value = CabeceraDraftEditor.Inches(h.Elevation);
-                    var text = "horizontal" + (isDouble ? " doble" : string.Empty) + (string.IsNullOrWhiteSpace(h.Notes) ? string.Empty : " · nota");
+                    // I-72: every horizontal of a structural cabecera carries a lattice plate on each post, and its travesaño has a side.
+                    var plates = _editor.IsStructural;
+                    var side = plates ? Lower(CabeceraDraftEditor.SideLabel(h.MountingFace)) : string.Empty;
+                    var text = "horizontal" + (isDouble ? " doble" : string.Empty) + (plates ? " · 2 placas M · " + side : string.Empty)
+                               + (string.IsNullOrWhiteSpace(h.Notes) ? string.Empty : " · nota");
                     row.Set(value, text, selected, primary, _editor.HorizontalDiffers(row.Index), isDouble, null, string.Empty, 22.0,
-                        row.Label + ", horizontal a " + value + (isDouble ? ", doble" : string.Empty) + (selected ? ", elegida" : string.Empty));
+                        row.Label + ", horizontal a " + value + (isDouble ? ", doble" : string.Empty) + (plates ? ", con una placa M en cada poste, " + side : string.Empty)
+                        + (selected ? ", elegida" : string.Empty), plates);
                 }
                 else
                 {
@@ -1267,8 +1350,11 @@ namespace RackCad.UI.VentanaRackCad
                     var value = CabeceraDraftEditor.Inches(clear);
                     var arrangement = CabeceraDraftEditor.ArrangementLabel(p.Arrangement);
                     var diagonal = p.Arrangement == BracingPattern.SingleDiagonal || p.Arrangement == BracingPattern.DoubleDiagonal;
-                    var text = Lower(arrangement) + (diagonal ? " · " + Lower(CabeceraDraftEditor.DirectionLabel(p.DiagonalDirection)) : string.Empty);
-                    var runs = p.ResolveDiagonalDirection();
+                    var text = Lower(arrangement) + (diagonal ? " · " + Lower(CabeceraDraftEditor.DirectionLabel(p.DiagonalDirection)) : string.Empty)
+                               + (diagonal && _editor.IsStructural ? " · " + Lower(CabeceraDraftEditor.SideLabel(p.MountingFace)) : string.Empty);
+                    // I-72 (A-8): ONE rule per construction. The structural one — the first panel starts at the RIGHT post — is the rule its
+                    // resolver draws and counts with; the formed one is the rule of the drawn lateral, as before.
+                    var runs = _editor.IsStructural ? StructuralDiagonalRule.Direction(p) : p.ResolveDiagonalDirection();
                     Geometry geometry = null;
                     switch (p.Arrangement)
                     {
@@ -1300,7 +1386,10 @@ namespace RackCad.UI.VentanaRackCad
             if (panels.Count == 0) return Array.Empty<object>();
             var readOnly = !CanEdit;
             var chosen = panels.Select(i => _editor.Panels[i]).ToList();
+            // I-72: a structural cabecera has only «Sin celosía» and «Diagonal simple» (and whatever a document brought, so it is seen).
+            var structural = _editor.IsStructural;
             var arrangements = Enum.GetValues(typeof(BracingPattern)).Cast<BracingPattern>()
+                .Where(a => !structural || a == BracingPattern.NoBracing || a == BracingPattern.SingleDiagonal || chosen.Any(p => p.Arrangement == a))
                 .Select(a => new SelectiveChoiceOption(a.ToString(), CabeceraDraftEditor.ArrangementLabel(a))).ToList();
             var directions = Enum.GetValues(typeof(DiagonalDirection)).Cast<DiagonalDirection>()
                 .Select(d => new SelectiveChoiceOption(d.ToString(), CabeceraDraftEditor.DirectionLabel(d))).ToList();
@@ -1309,20 +1398,27 @@ namespace RackCad.UI.VentanaRackCad
             var arrangement = Choice("pArr", "Arreglo", arrangements, chosen.Select(p => p.Arrangement.ToString()), "Hoy «Arreglo de panel».",
                 value => Apply(() => _editor.SetPanelArrangement(SelectedPanels, (BracingPattern)Enum.Parse(typeof(BracingPattern), value))), readOnly);
             var direction = Choice("pDir", "Dirección", directions, chosen.Select(p => p.DiagonalDirection.ToString()),
-                anyDiagonal ? "Auto alterna de un panel al siguiente." : "Solo en diagonal simple o doble.",
+                structural ? (anyDiagonal ? "Auto arranca el primer panel en el poste derecho y alterna." : "Solo con diagonal simple.")
+                    : anyDiagonal ? "Auto alterna de un panel al siguiente." : "Solo en diagonal simple o doble.",
                 value => Apply(() => _editor.SetPanelDirection(SelectedPanels, (DiagonalDirection)Enum.Parse(typeof(DiagonalDirection), value))), readOnly || !anyDiagonal);
-            var profile = Choice("pProf", "Perfil de la diagonal", Options(_editor.Catalog.TrussProfiles, chosen.Select(p => p.DiagonalProfileId).ToArray()),
+            var profile = Choice("pProf", "Perfil de la diagonal", Options(TrussChoices(), chosen.Select(p => p.DiagonalProfileId).ToArray()),
                 chosen.Select(p => p.DiagonalProfileId), string.Empty, value => Apply(() => _editor.SetPanelProfile(SelectedPanels, value)), readOnly || allNone);
             var clears = chosen.Select(p => CabeceraDraftEditor.Num(p.EndElevation - p.StartElevation)).Distinct().ToList();
             var clear = new DynamicFieldItem("pClear", "Claro", "in", clears.Count == 1 ? clears[0] : string.Empty,
-                clears.Count == 1 ? "La distancia entre sus dos horizontales; cambiarlo mueve lo de arriba y la altura del poste." : Varies + "; escribir aquí lo iguala.",
+                clears.Count != 1 ? Varies + "; escribir aquí lo iguala."
+                    : structural ? "La distancia entre sus dos horizontales; cambiarlo mueve lo de arriba. El alto del poste no cambia."
+                    : "La distancia entre sus dos horizontales; cambiarlo mueve lo de arriba y la altura del poste.",
                 text =>
                 {
                     // Correction 5 of the review: the draft refuses a clear under the minimum of a panel, with its reason in the field.
-                    if (!TryNumber(text, out var value)) return "El claro debe ser un número de al menos " + CabeceraDraftEditor.Inches(CabeceraDraftEditor.MinimumClear) + ".";
+                    if (!TryNumber(text, out var value)) return "El claro debe ser un número de al menos " + CabeceraDraftEditor.Inches(_editor.MinimumPanelClear) + ".";
                     return Apply(() => _editor.SetPanelClear(SelectedPanels, value));
                 }, readOnly);
-            return new object[] { arrangement, direction, profile, clear };
+            if (!structural) return new object[] { arrangement, direction, profile, clear };
+            var face = Choice("pFace", "Lado", Faces(), chosen.Select(p => p.MountingFace.ToString()),
+                "El lado de la placa M en el que va la diagonal; «Ambos lados» son dos piezas.",
+                value => Apply(() => _editor.SetPanelFace(SelectedPanels, ParseFace(value))), readOnly || allNone);
+            return new object[] { arrangement, direction, profile, face, clear };
         }
 
         private IReadOnlyList<object> BuildConnectionFields()
@@ -1331,6 +1427,18 @@ namespace RackCad.UI.VentanaRackCad
             if (panels.Count == 0) return Array.Empty<object>();
             var readOnly = !CanEdit;
             var chosen = panels.Select(i => _editor.Panels[i]).ToList();
+            if (_editor.IsStructural)
+            {
+                // I-72: the two holes of the lattice plate are constants of the structural rule — shown, never edited.
+                return new object[]
+                {
+                    Choice("pStart", "Punto de inicio", Points(string.Empty, chosen.Select(p => p.StartConnectionPointId).ToArray()), chosen.Select(p => p.StartConnectionPointId),
+                        "El troquel 2 de la placa M del poste de arranque. No se edita.", value => Apply(() => _editor.SetPanelStartPoint(SelectedPanels, value)), true),
+                    Choice("pEnd", "Punto de fin", Points(string.Empty, chosen.Select(p => p.EndConnectionPointId).ToArray()), chosen.Select(p => p.EndConnectionPointId),
+                        "El troquel 1 de la placa M del poste opuesto, un nivel arriba. No se edita.", value => Apply(() => _editor.SetPanelEndPoint(SelectedPanels, value)), true),
+                };
+            }
+
             // CB-12: only the points of their role (today every list offers the 15 points of the catalog, inventory dolor 17).
             var start = Choice("pStart", "Punto de inicio", Points("Poste", chosen.Select(p => p.StartConnectionPointId).ToArray()), chosen.Select(p => p.StartConnectionPointId),
                 "En el poste.", value => Apply(() => _editor.SetPanelStartPoint(SelectedPanels, value)), readOnly);
@@ -1347,11 +1455,15 @@ namespace RackCad.UI.VentanaRackCad
             var chosen = horizontals.Select(i => _editor.Horizontals[i]).ToList();
             var list = new List<object>();
             var last = _editor.HorizontalCount - 1;
+            var structural = _editor.IsStructural; // I-72
             if (horizontals.Count == 1)
             {
                 var index = horizontals[0];
                 list.Add(new DynamicFieldItem("hElev", "Elevación", "in", CabeceraDraftEditor.Num(chosen[0].Elevation),
-                    index == last ? "La última: la altura del poste es esta + 4 in." : index == 0 ? "La primera: en el troquel de inicio." : "Desde la base del poste.",
+                    structural
+                        ? (index == last ? "La última: su placa M no puede pasar del tope del poste." : index == 0 ? "La primera: el inicio de la celosía."
+                            : "Del pie del poste al borde inferior de su placa M.")
+                        : index == last ? "La última: la altura del poste es esta + 4 in." : index == 0 ? "La primera: en el troquel de inicio." : "Desde la base del poste.",
                     text =>
                     {
                         if (!TryNumber(text, out var value) || !(value >= 0.0)) return "La elevación debe ser un número de 0 o más.";
@@ -1382,16 +1494,24 @@ namespace RackCad.UI.VentanaRackCad
                     }, readOnly));
             }
 
-            list.Add(Choice("hProf", "Perfil", Options(_editor.Catalog.TrussProfiles, chosen.Select(h => h.ProfileId).ToArray()), chosen.Select(h => h.ProfileId), string.Empty,
+            list.Add(Choice("hProf", "Perfil", Options(TrussChoices(), chosen.Select(h => h.ProfileId).ToArray()), chosen.Select(h => h.ProfileId), string.Empty,
                 value => Apply(() => _editor.SetHorizontalProfile(SelectedHorizontals, value)), readOnly));
+            if (structural)
+            {
+                list.Add(Choice("hFace", "Lado", Faces(), chosen.Select(h => h.MountingFace.ToString()),
+                    "El lado de la placa M en el que va el travesaño; «Ambos lados» son dos piezas.",
+                    value => Apply(() => _editor.SetHorizontalFace(SelectedHorizontals, ParseFace(value))), readOnly));
+            }
+
             var quantities = chosen.Select(h => h.Quantity.ToString(CultureInfo.InvariantCulture)).Distinct().ToList();
             list.Add(new DynamicFieldItem("hQty", "Cantidad", string.Empty, quantities.Count == 1 ? quantities[0] : string.Empty,
-                quantities.Count == 1 ? "2 = horizontal doble: otro travesaño un troquel más arriba." : Varies + "; escribir aquí lo iguala.",
+                structural ? "Fija en 1: para piezas en los dos lados de la placa usa «Lado»."
+                    : quantities.Count == 1 ? "2 = horizontal doble: otro travesaño un troquel más arriba." : Varies + "; escribir aquí lo iguala.",
                 text =>
                 {
                     if (!int.TryParse((text ?? string.Empty).Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var value) || value < 1) return "La cantidad debe ser un entero de 1 o más.";
                     return Apply(() => _editor.SetHorizontalQuantity(SelectedHorizontals, value));
-                }, readOnly));
+                }, readOnly || structural));
             var notes = chosen.Select(h => h.Notes ?? string.Empty).Distinct().ToList();
             list.Add(new DynamicFieldItem("hNotes", "Notas", string.Empty, notes.Count == 1 ? notes[0] : string.Empty,
                 notes.Count == 1 ? "Solo informativas: no cambian el dibujo ni el BOM." : Varies + "; escribir aquí lo iguala.",
@@ -1413,22 +1533,23 @@ namespace RackCad.UI.VentanaRackCad
             var named = sides.Length == 1 ? (sides[0] == PostSide.Left ? "Izquierdo: " : "Derecho: ") : string.Empty;
             var anyReinforced = posts.Any(p => p.HasReinforcement);
             var allReinforced = posts.Count > 0 && posts.All(p => p.HasReinforcement);
+            var structural = _editor.IsStructural; // I-72
             var fields = new List<object>
             {
-                Choice(key + "Post", named + "Perfil", Options(_editor.Catalog.PostProfiles, posts.Select(p => p.PostCatalogId).ToArray()), posts.Select(p => p.PostCatalogId), string.Empty,
+                Choice(key + "Post", named + "Perfil", Options(PostChoices(), posts.Select(p => p.PostCatalogId).ToArray()), posts.Select(p => p.PostCatalogId), string.Empty,
                     value => Apply(() => _editor.SetSidePost(sides, value)), readOnly),
                 Text(key + "Desc", named + "Descripción", posts.Select(p => p.Description ?? string.Empty), string.Empty, text => Apply(() => _editor.SetSideDescription(sides, text)), readOnly),
                 new CabeceraCheckItem(key + "Ref", named + "Poste reforzado" + (anyReinforced && !allReinforced ? " (varía; marcar lo pone en los dos)" : string.Empty),
                     anyReinforced && !allReinforced ? (bool?)null : allReinforced, value => Apply(() => _editor.SetSideReinforced(sides, value)), readOnly),
-                Choice(key + "RefT", named + "Tipo de refuerzo", Options(_editor.Catalog.PostProfiles, posts.Select(p => p.ReinforcementCatalogId).ToArray()), posts.Select(p => p.ReinforcementCatalogId),
-                    "Un refuerzo es un poste.", value => Apply(() => _editor.SetSideReinforcementType(sides, value)), readOnly || !anyReinforced),
+                Choice(key + "RefT", named + "Tipo de refuerzo", Options(PostChoices(), posts.Select(p => p.ReinforcementCatalogId).ToArray()), posts.Select(p => p.ReinforcementCatalogId),
+                    structural ? "Un refuerzo es otro canal, espejeado contra el poste: los dos forman una caja." : "Un refuerzo es un poste.", value => Apply(() => _editor.SetSideReinforcementType(sides, value)), readOnly || !anyReinforced),
                 Number(key + "RefH", named + "Altura del refuerzo", "in", posts.Select(p => CabeceraDraftEditor.Num(p.ReinforcementHeight)),
-                    "Desde la base; la celosía de esa zona se ancla al troquel del refuerzo.", text =>
+                    structural ? "Desde la base; dentro de esa zona la placa M va en la cara plana del refuerzo." : "Desde la base; la celosía de esa zona se ancla al troquel del refuerzo.", text =>
                     {
                         if (!TryNumber(text, out var value) || !(value >= 0.0)) return "La altura del refuerzo debe ser un número de 0 o más.";
                         return Apply(() => _editor.SetSideReinforcementHeight(sides, value));
                     }, readOnly || !anyReinforced),
-                Choice(key + "Plate", named + "Placa", Options(_editor.Catalog.BasePlates, plates.Select(p => p.PlateCatalogId).ToArray()), plates.Select(p => p.PlateCatalogId), string.Empty,
+                Choice(key + "Plate", named + "Placa", Options(structural ? _editor.Catalog.StructuralBasePlates : _editor.Catalog.BasePlates, plates.Select(p => p.PlateCatalogId).ToArray()), plates.Select(p => p.PlateCatalogId), string.Empty,
                     value => Apply(() => _editor.SetSidePlate(sides, value)), readOnly),
                 Number(key + "PlPer", named + "Peralte de la placa", "in", plates.Select(p => p.PeralteOverride.HasValue ? CabeceraDraftEditor.Num(p.PeralteOverride.Value) : string.Empty),
                     "Vacío = el del poste.", text =>
@@ -1440,6 +1561,17 @@ namespace RackCad.UI.VentanaRackCad
                 Choice(key + "PlPt", named + "Punto de montaje", Points("BasePlate", plates.Select(p => p.ConnectionPointId).ToArray()), plates.Select(p => p.ConnectionPointId),
                     "Solo los puntos de placa.", value => Apply(() => _editor.SetSidePlatePoint(sides, value)), readOnly),
             };
+            if (structural)
+            {
+                // I-72: the lattice plate is a piece of the post; the base plate has the measures of its block and one mount.
+                fields.Insert(6, Choice(key + "LPlate", named + "Placa de celosía", Options(_editor.Catalog.LatticePlates, posts.Select(p => p.LatticePlateCatalogId).ToArray()),
+                    posts.Select(p => p.LatticePlateCatalogId), "La placa M soldada al poste en cada horizontal.", value => Apply(() => _editor.SetSideLatticePlate(sides, value)), readOnly));
+                fields[7] = new DynamicFieldItem(key + "PlPer", named + "Peralte de la placa", "in", string.Empty, "El de su bloque: no se edita.",
+                    text => Apply(() => _editor.SetSidePlatePeralte(sides, null)), true);
+                fields[8] = Choice(key + "PlPt", named + "Punto de montaje", Points("BasePlate", plates.Select(p => p.ConnectionPointId).ToArray()), plates.Select(p => p.ConnectionPointId),
+                    "Fijo: la placa base se monta por su punto sobre el origen del poste.", value => Apply(() => _editor.SetSidePlatePoint(sides, value)), true);
+            }
+
             return new CabeceraSideColumn(title, fields);
         }
 
@@ -1447,6 +1579,24 @@ namespace RackCad.UI.VentanaRackCad
         {
             var readOnly = !CanEdit;
             var c = _editor.Configuration;
+            if (_editor.IsStructural)
+            {
+                // I-72: in inches, and an input of the rule of the elevations, so it regenerates like «Alto». The two separations of the
+                // diagonal in troqueles do not apply.
+                var start = c.CelosiaStartElevation ?? _editor.StructuralTemplate?.CelosiaStartElevation ?? 0.0;
+                return new object[]
+                {
+                    new DynamicFieldItem("celStartIn", "Inicio de la celosía", "in", CabeceraDraftEditor.Num(start),
+                        "Del pie del poste al borde inferior de la primera placa M. Cambiarlo genera de nuevo las elevaciones.",
+                        text =>
+                        {
+                            if (!TryNumber(text, out var value) || !(value >= 0.0)) return "El inicio de la celosía debe ser un número de 0 o más.";
+                            return Regenerate(() => _editor.SetCelosiaStartElevation(value), "Cambiar el inicio de la celosía a " + CabeceraDraftEditor.Inches(value),
+                                _editor.RegenerationLossesForCelosiaStart(value));
+                        }, readOnly),
+                };
+            }
+
             return new object[]
             {
                 Int("celStart", "Inicio de la celosía (troquel)", c.CelosiaStartTroquel, 1, "La primera horizontal va en el troquel n: (n − 1) × 2 in.", v => _editor.SetCelosiaStart(v), readOnly),
@@ -1458,6 +1608,17 @@ namespace RackCad.UI.VentanaRackCad
         private IReadOnlyList<SelectiveCalcItem> BuildFixed()
         {
             var c = _editor.Configuration;
+            if (_editor.IsStructural)
+            {
+                var plate = _editor.LatticePlateHeight;
+                return new[]
+                {
+                    new SelectiveCalcItem("Claro estándar", CabeceraDraftEditor.Inches(c.PanelClear), "Entre las placas M del arreglo."),
+                    new SelectiveCalcItem("Alto de la placa M", plate.HasValue ? CabeceraDraftEditor.Inches(plate.Value) : "—", "De su fila de catálogo; es el claro mínimo entre dos placas."),
+                    new SelectiveCalcItem("Cierre", CabeceraDraftEditor.Inches(RackFrameConfigurationFactory.StructuralClosingClearance), "La placa de cierre queda con su borde superior a esta distancia bajo el tope."),
+                };
+            }
+
             return new[]
             {
                 new SelectiveCalcItem("Paso de troquel", CabeceraDraftEditor.Inches(c.PasoTroquel), "Los troqueles del poste."),
@@ -1629,6 +1790,16 @@ namespace RackCad.UI.VentanaRackCad
 
             return list;
         }
+
+        // I-72: the lists a cabecera offers follow its construction; a formed one reads exactly the lists it read before.
+        private IReadOnlyList<ProfileCatalogEntry> PostChoices() => _editor.IsStructural ? _editor.Catalog.StructuralPostProfiles : _editor.Catalog.PostProfiles;
+
+        private IReadOnlyList<ProfileCatalogEntry> TrussChoices() => _editor.IsStructural ? _editor.Catalog.StructuralTrussProfiles : _editor.Catalog.TrussProfiles;
+
+        private static IReadOnlyList<SelectiveChoiceOption> Faces()
+            => new[] { FrameSide.Front, FrameSide.Back, FrameSide.Both }.Select(f => new SelectiveChoiceOption(f.ToString(), CabeceraDraftEditor.SideLabel(f))).ToList();
+
+        private static FrameSide ParseFace(string value) => Enum.TryParse<FrameSide>(value, out var face) ? face : FrameSide.Front;
 
         private static string TemplateLabel(RackFrameTemplate template)
         {
