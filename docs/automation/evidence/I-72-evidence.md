@@ -439,3 +439,276 @@ en el siguiente.
 
 **Estado del gate.** G1 está implementado y con su evidencia. **No está cerrado:** el punto 5 de LIFECYCLE §7 pide que el
 Coordinador revise el diff contra el Freeze, los hallazgos y las desviaciones (§16). G2 no está autorizado.
+
+## 18. G2 — apertura y aviso de `RACKEDITAR` (INV-16b, 2026-11-29)
+
+- Apertura: [decisiones](../decisions/I-72.md) §11, commit `ed8f5de8` (solo documentos). Sesión medida con `get_session("self")`:
+  modelo `claude-fable-5-2`, effort `xhigh`.
+- **RED**, commit `0faa283b`: superficie sin comportamiento (`LooseCabecera.ClassicEditNotice` devuelve nulo) y pruebas. MEASURED,
+  clase `StructuralLooseCabeceraTests`: 37 seleccionadas, 4 fallan (los tres casos del predicado y la guarda del handler) y 33
+  pasan.
+- **GREEN**, commit `339ef3c0`: el predicado da el aviso cuando el diseño se lee por la entrada de cabecera suelta como
+  estructural; `CabeceraKindHandler.Edit` lo escribe en la línea de comandos y sale antes de `EditCabecera`. MEASURED: 46
+  seleccionadas, 46 pasan (cabecera suelta, guarda de la población y guardas del kind handler). Build Debug del Plugin: 0 errores
+  y 0 advertencias.
+- Texto del aviso: «Esta cabecera es estructural atornillada: se edita en la ventana RackCad (comando RACKCAD), no en el editor
+  clásico.» Con una formada, o con un diseño que no se puede leer, no hay aviso y el camino clásico sigue como antes.
+
+## 19. G2 — reglas del editor (INV-24, Application, 2026-11-29)
+
+- **RED**, commit `bade9a14`: superficie sin comportamiento en `CabeceraDraftEditor` y la clase `StructuralCabeceraEditorTests`.
+  MEASURED: 54 seleccionadas, 51 fallan y 3 pasan (los controles de la formada).
+- **GREEN**, commit `1100b6aa`. MEASURED: `StructuralCabeceraEditorTests` 54 de 54; Core focal (clases `Structural*`,
+  `FormedSelector*`, `CabeceraDoor*`, `FormedHeader*` y `FormedPersistence*`) 2694 de 2694; UI focal de cabecera 121 de 121, las
+  mismas que en el cierre de G1: el editor de la formada no cambió.
+- Lo que fijan las pruebas, con el marco de referencia de 132 in (placas en 8, 52, 96, 110 y 126; placa de 5 in):
+
+| Regla de la Proposal §5.1 | Prueba |
+|---|---|
+| El alto no se recalcula al abrir, al descartar ni tras una escritura | `OpeningAStructuralCabeceraDoesNotRecalculateItsHeight`, `NoWriteThatMovesAddsOrRemovesAHorizontalChangesTheHeight`, `TheHeightSurvivesDiscardAndTheWrittenBaseline` |
+| Escribir otro alto regenera con la regla de la estructural (120, 104 y 100 in de la tabla del §3.6) | `WritingAnotherHeightRegeneratesFromTheTemplateWithTheRuleOfTheStructural` |
+| Una placa por encima del tope: «Elevación», «Desplazar», «Claro», «Agregar panel arriba» y «Duplicar arriba» se rechazan y no cambian nada | `AnOperationThatLeavesAPlateAboveTheTopIsRefusedAndChangesNothing`, 5 casos |
+| Dos placas a menos de `h`: las cinco anteriores y «Dividir en dos» | `AnOperationThatLeavesTwoPlatesCloserThanAPlateHeightIsRefusedAndChangesNothing`, 6 casos |
+| El claro mínimo es el alto de la placa; exactamente `h` se acepta | `TheMinimumClearIsTheHeightOfTheLatticePlateAndExactlyThatMuchIsAccepted` |
+| El cambio de tipo deja las piezas de la plantilla y conserva alto, profundidad y nombre | `ChangingTheTypeToStructural…`, `ChangingTheTypeBackToFormed…` |
+| El tipo solo existe en la cabecera suelta | `InsideARackTheTypeDoesNotExistAndAStructuralCabeceraIsNotOpened` |
+| «Comprobación» muestra los motivos del resolvedor y no los avisos de troquel | `ComprobacionIsEmpty…`, `ComprobacionShowsTheReasonsOfTheResolverAndTheyBlockTheOutput`, `APlateStraddling…` |
+| Lo no soportado se rechaza al escribir (§6) | `AWriteTheStructuralDoesNotSupportIsRefusedAndChangesNothing`, 19 casos |
+
+## 20. G2 — puerta de la ventana (2026-11-29)
+
+- **RED**, commit `62f55964`: clase `StructuralCabeceraDoorTests`. MEASURED: 6 seleccionadas, 4 fallan y 2 pasan (ranura y
+  construcción que no coinciden, y la formada con los mismos bytes).
+- **GREEN**, commit `1e8566a0`: `AnswerForOpen`, `PlanApply` y `CabeceraDesignRead.Header` leen por la entrada de cabecera
+  suelta. MEASURED: 71 seleccionadas, 71 pasan (puerta, entradas de sistemas y frontera de persistencia).
+
+## 21. G2 — campos y alzado de la ventana (INV-06b, INV-17, INV-24 UI, 2026-11-29)
+
+- **RED**, commit `7b3cdf01`: clase `StructuralCabeceraEditorUiTests` y la propiedad `CabeceraElevationRow.HasPlates` sin valor.
+  MEASURED: 13 seleccionadas, 11 fallan y 2 pasan (el contexto embebido y la escritura de una que resuelve).
+- **GREEN**, commit `7875e224`. MEASURED: `StructuralCabeceraEditorUiTests` 14 de 14, con una prueba más de la vista con WPF real;
+  antes de añadirla, UI focal de cabecera 174 de 174.
+- INV-06b: `TheAlzadoDrawsTheDiagonalFromTheRightPostAndAlternatesAsTheResolverDoes` compara lo que dibuja el alzado con el
+  miembro del modelo resuelto, panel por panel, y con una formada como control.
+- INV-17: `AFormedCabeceraOfItsOwnOffersTheTypeAndNoneOfTheStructuralFields`, `InsideARackThereIsNoTypeAndNoStructuralField` y
+  `AStructuralCabeceraShowsItsFieldsInEveryTab`. En una formada y dentro de un rack las claves, las listas y los textos son los
+  de antes.
+- Las cinco notas fijas del XAML que explican una regla pasan a enlazarse; para una formada devuelven el mismo literal, y la
+  prueba de la vista lo compara.
+- La suite completa de UI no se corrió en local (LC-UI): la corre el CI.
+
+## 22. G2 — cableado del dibujo y canal de fallo (2026-11-29)
+
+Commit `4b57bbdb`. AutoCAD no corre en las pruebas: lo que se fija es el texto del Plugin, y el comportamiento se observa en el
+smoke.
+
+- **Orden real de esta pieza:** el código se escribió antes que sus guardas, como el resolvedor en §14. El RED se midió después,
+  con las guardas puestas y los cambios del Plugin retirados con `git stash`: 37 seleccionadas, 9 fallan y 28 pasan. Con los
+  cambios de vuelta: 37 de 37.
+- MEASURED: guardas de fuente del repositorio (clases `*GuardTests`, `*SourceGuard*`, `CabeceraDoor*`, `UpdateAllRunTests` y las
+  de la población y de unidades): 2643 seleccionadas, 2608 pasan, 35 omitidas y 0 fallan. Build Debug del Plugin: 0 errores y 0
+  advertencias, con AutoCAD cerrado.
+- **Guarda actualizada a conciencia** (Proposal §10): `CabeceraDoorTests`, mitad de «Insertar». Pasa de tres paradas a cuatro y
+  de cuatro `return` a cinco; el primer redibujo es ahora el primero de cualquiera de las dos construcciones. La prueba conserva
+  su control positivo y gana uno para la parada nueva.
+- Guardas nuevas, `StructuralCabeceraDrawingGuardTests`: la compuerta va después del preflight y antes de cualquier redibujo y de
+  la cola de vistas; una sola autoridad del Plugin llama al resolvedor; la compuerta escribe el motivo; el lote de vistas se
+  bloquea en su puerto de resolución; la proyección tiene bloqueo de salida; los métodos de los servicios de dibujo que usan
+  Selectivo y el clásico no despachan; y `RackCabeceraCommands.cs` no conoce la estructural.
+
+## 23. G2 — guías (2026-11-29)
+
+Commit `4bd979ad`, solo documentos: guía nueva [cabecera-estructural-atornillada.md](../../guias/cabecera-estructural-atornillada.md)
+y secciones o enlaces en `generacion-cabecera-lateral.md`, `catalogos-y-plantillas.md`, `modelo-de-datos.md`, `glosario.md` y
+`validacion-manual-autocad.md`.
+
+## 24. G2 — ronda del Candidato sobre `9fbdce93f27c86e2ca9d89f96024d2b8c8bce8a0` (2026-11-29)
+
+`9fbdce93` es el último commit que toca producto o pruebas. Lo que la rama lleva después es documental y no cambia el binario.
+Base `origin/main` `a0e12832`, sin avance (fetch del 2026-11-30T03:14Z): no hubo rebase.
+
+```text
+Candidate SHA:        9fbdce93f27c86e2ca9d89f96024d2b8c8bce8a0   (CANDIDATE-READY; FINAL_CANDIDATE_SHA no declarado, ver §27)
+Arbol limpio:         SI   (git status --porcelain = 0 antes y despues de cada corrida contada)
+SDK resuelto:         8.0.423 (%LOCALAPPDATA%\Microsoft\dotnet\dotnet.exe)
+Core Full local:      PASS  20076 superadas, 0 fallos, 403 omitidas, 20479 total (5 m 40 s; termina 2026-11-30T02:20:40Z)
+UI Full local:        PASS  3432 superadas, 0 fallos, 48 omitidas, 3480 total (2026-11-30T02:52:33Z-03:06:54Z, 862 s)
+Debug UI build:       PASS  0 errores, 0 avisos
+Debug Plugin build:   PASS  0 errores, 0 avisos (DLL de 2026-11-30T02:22:51Z)
+CI exact SHA:         GREEN  run 46340470024, event=push, ref=refs/heads/feature/cabecera-estructural-atornillada,
+                      head_sha=9fbdce93, attempt 1: Tests (Domain + Application), UI Tests (WPF controls, net8.0-windows),
+                      Build UI y Build Plugin without AutoCAD en success
+Owner validation:     required; pending
+Biblioteca de bloques: D:\Base_de_datos_AutoCAD_V.0.dwg (override de settings.json)
+                      SHA-256 B56D4A219DBA69C9EEE558446E8010EB3F757E5F8AC857EC0F86CE358A65501D
+```
+
+- La biblioteca es la misma de §4: mismo SHA-256, modificada por última vez el 2026-11-29 13:08:45 (hora local).
+- Una Core Full anterior, sobre `4b57bbdb`, **no cuenta**: dio 1 fallo, `PushBackCabeceraInsertedViewDesignTests`, una guarda que
+  fijaba dos llamadas a `BuildCabeceraPayload` en la mitad de «Insertar», que ahora tiene cuatro (dos por vista, una por
+  construcción). Se actualizó a conciencia en `9fbdce93`, con una afirmación más: los dos redibujos de la estructural.
+- **Error de operación del Ejecutor:** mientras esa corrida seguía en marcha se lanzó por error un segundo `dotnet test`. Se
+  detuvieron sus procesos en el momento. La corrida contada, la de `9fbdce93`, corrió sola.
+- MEASURED, archivos tocados desde la base (`a0e12832..9fbdce93`): 35 de `src/RackCad.Application`, 4 de `src/RackCad.Domain`, 6
+  de `src/RackCad.Plugin`, 3 de `src/RackCad.UI`, 20 de `tests/RackCad.Tests`, 2 de `tests/RackCad.UI.Tests`, 7 de
+  `assets/catalogs` y 21 documentos. En G2 (`7962cb8f..9fbdce93`): 3 de Application, 6 del Plugin, 3 de UI, 6 y 1 de pruebas y 9
+  documentos.
+- MEASURED: de la lista de parada de la Proposal §10 no se tocó ninguno. De los archivos calientes, los catálogos (G1), la fila
+  propia del ROADMAP (G0) y `RackCabeceraCommands.Door.cs` (G2, un solo agente).
+
+Identidad de lo que se entrega para validar:
+
+```text
+DLL Debug:             <worktree>\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll
+InformationalVersion:  1.0.0+9fbdce93f27c86e2ca9d89f96024d2b8c8bce8a0
+SHA-256 del DLL:       F1A657550BC15FB5F510799EC5EB3BBB144FEDCF9BC39BFCA438BBCE4A288234   (498176 bytes)
+RackCad.UI.dll:        1.0.0+9fbdce93…  SHA-256 D7ECE47B102EB4EE6A5612BDFB3389387898BDAA074881C893FB15178E3A4A81
+RackCad.Application:   1.0.0+9fbdce93…  SHA-256 9F2F5C06109FCCEE99016EF24732E5A675BCCF78FAC8F1B4C7C3F278A0DDD37C
+RackCad.Domain:        1.0.0+9fbdce93…  SHA-256 3DF9A1C11E4700A4781DAC99CE8E4AC0572BF9658F747D5C2D9125FC968596FA
+AutoCAD:               AutoCAD 2025, R25.0.171.0.0 (acad.exe)
+```
+
+`<worktree>` es el worktree de la rama `feature/cabecera-estructural-atornillada` en la máquina del Owner. Los hashes se midieron
+antes del smoke y después de él y de la UI Full: son los mismos.
+
+## 25. G2 — smoke técnico en AutoCAD sobre `9fbdce93` (2026-11-29, ejecutado por el Ejecutor)
+
+El Owner pidió al Ejecutor el acceso a AutoCAD para hacer el smoke. **No es la aceptación del Owner**: Owner Validation sigue
+`pending` hasta su confirmación explícita.
+
+```text
+Fecha y zona:          2026-11-29, 20:23-20:46 y 21:07-21:13 hora local (UTC-6)
+Operador:              Ejecutor I-72 (Claude, sesión de escritorio): órdenes por COM y control de pantalla de AutoCAD
+Commit:                9fbdce93f27c86e2ca9d89f96024d2b8c8bce8a0, árbol limpio
+DLL cargado:           <worktree>\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll (NETLOAD, «Load Once»)
+InformationalVersion:  1.0.0+9fbdce93f27c86e2ca9d89f96024d2b8c8bce8a0 (antes y después del smoke)
+SHA-256 del DLL:       F1A657550BC15FB5F510799EC5EB3BBB144FEDCF9BC39BFCA438BBCE4A288234 (antes y después)
+AutoCAD:               AutoCAD 2025 R25.0.171.0.0
+Biblioteca de bloques: D:\Base_de_datos_AutoCAD_V.0.dwg, SHA-256 B56D4A219DBA69C9EEE558446E8010EB3F757E5F8AC857EC0F86CE358A65501D
+Dibujo:                D:\i72-smoke\ov-i72.dwg, nuevo desde acad.dwt, INSUNITS=1
+                       SHA-256 al terminar ffc3d23a03c56e087fc49b9c37a78206029e220bc466915e4fbd38e3294f85db
+Evidencia local:       D:\i72-smoke\evidencia: volcados de texto de cada paso y capturas en `capturas\`
+```
+
+- Los volcados se leen del dibujo por COM: cada referencia de bloque de la definición de la vista, con su punto, su giro, su
+  `LONGITUD` y si está espejada; y el sobre RackCad de la definición (kind, vista, nombre, id y construcción).
+- **Las capturas no se versionan** (repositorio público): la barra de título de AutoCAD muestra parte del nombre de una cuenta.
+- No se listaron los módulos cargados en el proceso. Que el DLL cargado es el de esta rama lo acredita el comportamiento: el
+  tipo de cabecera solo existe en ella.
+
+| Paso | OV | Qué se hizo | Qué se observó | Resultado |
+|---|---|---|---|---|
+| S1 | OV-1, OV-2 | Cabecera nueva en la ventana; «Tipo de cabecera» a «Estructural atornillada»; insertar lateral en (0,0) y planta en (200,0) | Pregunta antes de regenerar, con lo que se pierde. Queda de 132 × 42, plantilla «Estructural CPS 3"», peralte 3 de solo lectura y 10 placas M. `RackCad ID18: COMPLETED (2/2)`; nombre automático «Cabecera 1». Lateral, 21 piezas: 2 postes de 132 (x = 0 y 42, el derecho espejado), 2 placas base, 10 placas M (x = 0.184 y 41.816; y = 8, 52, 96, 110 y 126), 5 travesaños de 32.632 (x = 4.684, a 0.5 in sobre cada placa) y 2 diagonales de 51.622: la del panel 1 sale del poste derecho, en (37.316, 12.5) con 129.21°, y la del panel 2 del izquierdo, en (4.684, 56.5) con 50.79°. Planta, 8 piezas: 2 postes, 2 placas base, 2 placas M y un ángulo por lado (y = +0.094 y −0.094) de 32.632 | PASS |
+| S2 | OV-7 | `RACKEDITAR` sobre la lateral | El aviso de §18 en la línea de órdenes; no se abrió la ventana clásica | PASS |
+| S3 | OV-3 | «Editar aquí»; travesaños a «Ambos lados» y diagonal del panel 1 a «Lado A»; «Actualizar» | Al abrir, el diseño es el insertado. Se redibujan las 2 vistas. El dibujo no cambia: la lateral dibuja una pieza por miembro y la planta un tramo por lado ocupado, y los dos lados ya lo estaban. El BOM sí cambia (S4) | PASS |
+| S4 | OV-4 | BOM de «Cabecera 1» y `RACKBOMTOTAL` | 26 piezas: Poste 132 × 2, Placa base × 2, Placa de celosía × 10, Horizontal 34.13 × 10 y Diagonal 53.12 × 2. El total del dibujo coincide: 26 | PASS |
+| S5 | OV-5 | Guardar, cerrar y reabrir; `RACKDUPLICAR` | Tras reabrir, el volcado es idéntico. La copia, «Cabecera 1 - copia», tiene id nuevo, sigue siendo estructural y tiene las mismas piezas en sus dos vistas | PASS |
+| S6 | OV-8 | «Cabecera 2» con refuerzo de 60 in; después, refuerzo de 54 in | Con 60: canales de refuerzo de 60 en x = 2.82 y 39.18; placas M de 8 y 52 in en la cara plana (x = 2.82 y 39.18) y las de 96, 110 y 126 en el alma (x = 0.184 y 41.816); travesaños de 27.36 abajo (x = 7.32) y de 32.632 arriba; diagonales de 48.462 y 49.998. Con 54: «Comprobación» dice «Una placa M queda a caballo del final del refuerzo (placa a 52 in, refuerzo hasta 54 in): modifica la altura del refuerzo o el claro entre placas M.» e «Insertar con 2 vistas» queda deshabilitado con ese motivo | PASS |
+| S7 | OV-5, OV-8 | «Insertar vista…» de «Cabecera 2»: planta en (300,0); BOM | `RackCad ID18: COMPLETED (1/1)`. La lateral se redibuja igual y la planta nueva tiene 14 piezas: los 4 canales, 2 placas base, 4 placas M (las dos posiciones por poste) y 4 tramos de ángulo (27.36 y 32.632 en el lado A; 27.36 y 29.996 en el B). BOM, 23 piezas, con la línea «Refuerzo» 60 × 2 | PASS |
+| S8 | OV-9 | Quitar la fila `POSTE_CPS_3_X_5.21_TROQUEL_REDONDO,FIN_ALMA,LATERAL` de `connection-layout.csv` y «Actualizar» | Línea de órdenes: «…no se puede resolver: Falta la conexión FIN_ALMA de 'POSTE_CPS_3_X_5.21_TROQUEL_REDONDO' en la vista LATERAL. No se modificó ningún bloque.» La ventana dice que AutoCAD no redibujó ninguna vista. El volcado de antes y el de después son idénticos. Al reabrir el editor, «Comprobación» muestra el motivo y «Actualizar» queda deshabilitado | PASS |
+| S9 | — | `RACKPROYECTAR` de la lateral de «Cabecera 1» a planta | Vista enlazada «Cabecera 1 - planta_1», mismo id, con las mismas 8 piezas que la planta original | PASS |
+| S10 | OV-6 | Cabecera formada nueva, «Cabecera 3», lateral y planta | Las piezas de la formada de siempre: 11 en la lateral y 5 en la planta | PASS |
+| S11 | — | «Cabecera 3»: tipo a estructural y «Actualizar» | Las dos vistas quedan iguales a las de la estructural estándar (S1), con el mismo id | PASS |
+| S12 | OV-6 | «Cabecera 3»: tipo de vuelta a formada y «Actualizar» | Las piezas son idénticas a las de S10. El JSON de la formada no lleva ningún campo de la estructural | PASS |
+| S13 | OV-6 | Borrador de Selectivo: la cabecera de un poste | No hay «Tipo de cabecera» y la lista «Poste» solo ofrece el poste omega | PASS |
+| S14 | — | Volcado del estado final, guardado y cierre de la primera sesión | 4 cabeceras lógicas y 9 definiciones de vista; `DBMOD=0` | PASS |
+| S15 | OV-6 | Segunda sesión. Borradores nuevos de Dinámico, de Push Back y de cabecera formada en la ventana; `RACKEDITAR` sobre «Cabecera 3», que es formada | Dinámico: el editor no tiene lista de postes ni editor de cabecera. Push Back: su lista «Poste» ofrece solo el poste omega. Cabecera formada: «Plantilla» ofrece «Estándar (3 paneles)», «Compacta (2 paneles)» y «Alta (4 paneles, X)», y «Poste» solo el omega. `RACKEDITAR` sobre la formada abre el configurador clásico, como antes; sus listas ofrecen las mismas tres plantillas y solo el poste omega. Se cerró con «Cerrar», sin escribir | PASS |
+| S16 | — | «Duplicar» de un borrador de cabecera pasado a estructural; «Descartar» de la copia | La copia, «Borrador 4», es estructural, con las mismas placas M y los mismos lados, y queda «Modificado». Su «Descartar» la devuelve a la formada con la que se abrió su original | PASS |
+
+- **S8, cómo se hizo:** la fila se quitó de la copia de salida del catálogo (`bin\Debug\net8.0-windows\catalogs`), no del archivo
+  versionado. Al terminar se restauró: su SHA-256 vuelve a ser el del archivo versionado
+  (`B0CE2C0EA37188694CA24FB28B350B855D9192FEFF2BF9CDD89192004A5F9217`) y el worktree siguió limpio.
+- **S10 a S12:** el sobre de «Cabecera 3» creció 9 caracteres tras la ida y vuelta: `StandardBaselineId` pasa de `STD-3P` a
+  `TEMPLATE-STD-3P`. Lo hace cualquier regeneración desde una plantilla, también en `main`; no es un campo de I-72.
+- **OV-6, lo que el smoke no cubre:** «una cabecera formada existente se dibuja igual» se observó con una formada dibujada por
+  este mismo DLL, no con una dibujada por `main`. La igualdad con `main` la fijan las pruebas de INV-01 y de INV-22.
+- **Segunda sesión (S15 y S16):** mismo DLL y mismo dibujo, después de la UI Full de §24. No escribió nada: `DBMOD=0` y el
+  SHA-256 del dibujo es el mismo que al terminar la primera. Los cuatro borradores de prueba se descartaron. Los dos primeros
+  `NETLOAD` fallaron («Unable to load») porque el Ejecutor escribió mal la ruta; no cargaron nada. El tercero cargó con «Load
+  Once».
+- AutoCAD se cerró con `QUIT` las dos veces, con `DBMOD=0`.
+- Comprobado sobre los volcados guardados: S3 y S5 son iguales; el de antes y el de después de S8 son iguales; la planta de S9 es
+  igual a la original; S10 y S12 son iguales; S11 es igual a S1; la copia de S5 es igual a su original.
+
+**Smoke técnico: satisfactorio.** Owner Validation: **pending**; OV-1…OV-9 se presentan al Owner para su ejecución o aceptación.
+
+## 26. G2 — invariante → prueba, y lo que el Coordinador debe revisar
+
+| Invariante | Prueba | Observado además en el smoke |
+|---|---|---|
+| INV-06b | `StructuralCabeceraEditorUiTests.TheAlzadoDrawsTheDiagonalFromTheRightPostAndAlternatesAsTheResolverDoes` | S1 |
+| INV-16b | `StructuralLooseCabeceraTests` (predicado, guarda del kind handler y control positivo) | S2 |
+| INV-17 | `StructuralCabeceraEditorUiTests` (tres pruebas, §21) y `StructuralCabeceraEditorTests.InsideARack…` | S1, S13 y S15 |
+| INV-24 | `StructuralCabeceraEditorTests` (54) y `StructuralCabeceraEditorUiTests` (14) | S1, S6, S10 a S12 |
+| Canal de fallo (Proposal §6) | `StructuralCabeceraDrawingGuardTests`, `StructuralCabeceraDoorTests`, `CabeceraDoorTests` | S6 y S8 |
+
+Decisiones de implementación dentro del Freeze, para la revisión del Coordinador:
+
+1. **«Resolver una vez» con memoria por instancia.** `StructuralCabeceraDraw` guarda la resolución por instancia de
+   `RackFrameConfiguration` (`ConditionalWeakTable`). La compuerta, los redibujos y la cola de vistas usan la misma resolución, sin
+   cambiar las firmas que fija `CabeceraDoorTests`. Las llamadas de la formada quedan literales, como pide A-4 de la Proposal.
+2. **«Inicio de la celosía» regenera**, igual que «Alto»: pregunta antes y enumera lo que se pierde.
+3. **La regla de colocación rechaza lo que añade un problema**, no lo que ya estaba. Un marco que ya tenía una placa mal puesta se
+   puede reparar paso a paso; sus motivos siguen en «Comprobación» y bloquean la salida.
+4. **Tres escrituras no pasan por la regla de colocación:** «Restaurar», «Igualar lados» y el cambio de «Placa de celosía». Lo que
+   dejen mal sale en «Comprobación» y bloquea «Actualizar» e «Insertar».
+5. **Solo lectura en la estructural:** punto de montaje de la placa base, peraltes de poste y de placa, cantidad de horizontales
+   (1) y los campos de conexión. Los arreglos se limitan a «Sin celosía» y «Diagonal simple». Lo demás no soportado se rechaza al
+   escribir (§19).
+6. **El cambio de tipo conserva el alto y la profundidad del borrador** (Proposal §5.1). El 240 × 42 de la plantilla no se usa al
+   cambiar de tipo: una cabecera nueva pasa a estructural con el 132 × 42 que traía. Para 240 in se escribe «Alto».
+7. **Dos guardas actualizadas a conciencia:** `CabeceraDoorTests` (§22) y `PushBackCabeceraInsertedViewDesignTests` (§24).
+8. **Guardas del Plugin escritas después del código** (§22), con el RED medido después.
+9. **Texto que no se tocó.** La oferta «Editar aquí» de la ventana dice que `RACKEDITAR` sigue siendo el configurador clásico. Con
+   una estructural, `RACKEDITAR` da el aviso de §18. El texto vive en `RackCadWindowView.xaml`, que es de la lista de parada.
+10. **«Duplicar» de un borrador.** `RackCadWindowViewModel.Cabecera.cs` (lista de parada) lee la base del borrador por la lectura
+    por defecto. Hoy la base de un borrador nuevo es siempre la formada de «Nuevo», así que no falla. No hay prueba de ventana de
+    «Duplicar» con un borrador estructural; el smoke lo observa (S16).
+11. **Observaciones del smoke que no son de I-72:** `StandardBaselineId` pasa de `STD-3P` a `TEMPLATE-STD-3P` al regenerar desde
+    una plantilla, también con la formada y ya en `main`; el bloque de la placa base muestra su `LONGITUD` por defecto, porque el
+    resolvedor no le pone ninguna; AutoCAD tenía `FILEDIA=0` al empezar y no se cambió.
+
+Pendientes que no decide el Ejecutor y siguen abiertos:
+
+- La plantilla de 240 in deja placas en 228 y 234 in, a 1 in una de otra (decisiones §10; §16, punto 9). Sin respuesta del Owner.
+- El CI rojo de `a65e39a3` (§8).
+- El punto (4) de AR-22 (decisiones §8.7). El smoke muestra que una estructural que no resuelve no se inserta ni se actualiza (S6 y
+  S8); añadir un escenario OV es decisión del Coordinador.
+
+## 27. READY — estado tras G2
+
+| Condición | Estado |
+|---|---|
+| READY-01 | cumplido: alcance de la Proposal V6 completo; ningún diferimiento |
+| READY-02 | **pendiente**: G2 implementado y con evidencia, sin la revisión de cierre del Coordinador (LIFECYCLE §7, punto 5) |
+| READY-03 | **pendiente**: los tres puntos abiertos de §26 |
+| READY-04 | sin rebase que hacer hoy: `origin/main` sigue en la base `a0e12832`; se vuelve a comprobar al fijar el Candidato |
+| READY-05 | cumplido sobre `9fbdce93` (§24) |
+| READY-06 | **pendiente**: conformidad del Architect y del Coordinador sobre `9fbdce93` |
+| READY-07 | cumplido: árbol limpio; producto en `9fbdce93` |
+| READY-08 | cumplido: OV-1…OV-9 asignados a I-72 (Proposal §9) y preparados para este SHA (§25 y guía de validación §5.6) |
+| READY-09 | cumplido: Freeze `8f20352f`, blob `09268af1`, sin cambios posteriores y sin A-n |
+
+`FINAL_CANDIDATE_SHA` **no se declara** mientras READY-02, 03 y 06 estén pendientes. Si se cumplen sin cambiar el SHA, `9fbdce93`
+pasa a ser el Candidato final y la evidencia de §24 y §25 vale por SHA exacto. Cualquier corrección que toque producto o pruebas
+crea un SHA nuevo y hay que repetirla.
+
+## 28. Borrador de las entradas de FOUNDATIONS que I-72 extiende (LIFECYCLE §4.1)
+
+Texto factual para la conformidad. `docs/FOUNDATIONS.md` no se edita hasta el commit de cierre (WORKFLOW §11.4).
+
+- **Shared View Foundation — AUTH-13 Authored Comparators.** El puerto de `cabecera` es una entrada de cabecera suelta: acepta una
+  cabecera estructural atornillada y materializa con `ToLooseCabeceraConfiguration`. La etapa cruda rechaza una ranura y una
+  construcción que no coinciden; la canónica trata un «Formada» explícito como ausente y rechaza una estructural sin inicio de
+  celosía. La igualdad tipada compara también la construcción, el inicio de celosía y la placa de celosía. Los otros kinds no
+  cambian. Pruebas: `StructuralHeaderAuthoredTests`. Fuente: ADR-0053.
+- **Shared View Foundation — AUTH-12 Block Requirements.** `RackHeaderBlockRequirementRoleClassifier` clasifica el papel nuevo
+  `HeaderBlockRole.LatticePlate` como `Required`. Prueba: el censo
+  `I59F2ContractTests.CT59_11_ALL_CURRENT_SOURCE_ROLES_HAVE_THE_FROZEN_TOTAL_MAPPING`, que recorre todos los papeles.
+- **Computed Parameters & Project Summary.** La fila de `cabecera` del lector de diseño (`RackMetricDesignReader`, D-26) lee por
+  `DeserializeLooseCabecera`, así que una estructural cuenta en la población. `RackOutputVerdict` (D-27) gana la rama de
+  `cabecera`: un diseño que se lee como estructural se resuelve y da `Allow`, `Deny` con el motivo o `Undetermined`; una formada o
+  un diseño ilegible siguen en `Allow`. La puerta sigue siendo la única composición y el handler de cabecera delega en ella.
+  Pruebas: `StructuralLooseCabeceraTests` y `StructuralHeaderAuthoredTests`. Fuente: ADR-0053.
+- Persistencia: la ranura `StructuralHeader` y la frontera entre la lectura por defecto y la de cabecera suelta son de I-72 y no
+  crean una fundación: no hay consumidor fuera de la iniciativa.

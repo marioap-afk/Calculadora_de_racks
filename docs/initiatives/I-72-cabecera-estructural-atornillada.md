@@ -48,7 +48,8 @@ del Coordinador transmitido por el Owner. **G1 autorizado (2026-11-29)** por el 
 [ADR-0053](../adr/0053-cabecera-estructural-construccion-catalogo-y-frontera-de-persistencia.md) **aceptado** por el Owner y filas
 de datos del caso inicial **dictadas** (decisiones §9.5 y §10). **G1 cerrado (2026-11-29)** sobre `7962cb8f`: invariante →
 prueba y decisiones de implementación en la [evidencia](../automation/evidence/I-72-evidence.md) §16 y §17. **G2 autorizado
-(2026-11-29)** y en implementación (decisiones §11).
+(2026-11-29)** (decisiones §11) e **implementado**: el SHA de producto es `9fbdce93`, con su evidencia en §18 a §28. Falta la
+revisión de cierre del Coordinador. `FINAL_CANDIDATE_SHA` no está declarado y Owner Validation sigue pendiente.
 
 ## 1. Identidad y agrupación
 
@@ -116,8 +117,9 @@ diferido (decisión D-08 del Coordinador). La fila de ROADMAP conserva «I-36A»
 ## 7. Dependencias, archivos calientes y coordinación
 
 - `assets/catalogs/` es archivo caliente ([WORKFLOW](../WORKFLOW.md) §7): filas nuevas al final, sin reordenar y sin cambiar el
-  encoding. Las filas de I-72 las dicta el Owner. Sus CSV siguen sin commit en el worktree y están respaldados fuera del
-  repositorio ([evidencia](../automation/evidence/I-72-evidence.md) §5).
+  encoding. Las filas de I-72 las dictó el Owner y están en la rama desde G1 (`bac9f42b`). Lo que el Owner editó fuera del
+  alcance (D-03) no está en la rama: sigue respaldado fuera del repositorio ([evidencia](../automation/evidence/I-72-evidence.md)
+  §5).
 - I-69 (`feature/selectivo-catalogo-componentes`) sigue abierta y añade filas al final de los mismos CSV.
 - Largueros (`architecture/workspace-persistente-rackcad-t6-lg`) sigue abierta sobre archivos de la ventana RackCad que I-72 no
   prevé tocar (Proposal §10).
@@ -127,13 +129,15 @@ diferido (decisión D-08 del Coordinador). La fila de ROADMAP conserva «I-36A»
 ## 8. Gates funcionales
 
 G0, cerrado: reclamo, bootstrap y entorno. Congelados (Proposal §11): G1, geometría, conexiones, piezas y BOM, **cerrado**
-sobre `7962cb8f` (evidencia §9 a §17; decisiones §11); G2, experiencia en la ventana RackCad, **autorizado** y en implementación.
+sobre `7962cb8f` (evidencia §9 a §17; decisiones §11); G2, experiencia en la ventana RackCad, **implementado** sobre `9fbdce93`
+(evidencia §18 a §28), a la espera de la revisión de cierre del Coordinador. Estado de READY: evidencia §27.
 
 ## 9. Owner Validation
 
 - Asignación OV: Proposal V6 §9, OV-1…OV-9.
 - Requiere AutoCAD: sí; es una categoría nueva de dibujo.
 - Requiere Owner Validation: sí; procedimiento en [validacion-manual-autocad.md](../guias/validacion-manual-autocad.md).
+- Smoke técnico del Ejecutor sobre `9fbdce93`: evidencia §25. No sustituye la aceptación del Owner, que sigue pendiente.
 
 ## 10. Evidencia y entrega
 
