@@ -43,6 +43,22 @@ namespace RackCad.Plugin.Drawing
                 payloadJson,
                 regen);
 
+        /// <summary>
+        /// I-72 (ADR-0053) — redraws the PLANTA view of a STRUCTURAL BOLTED cabecera in place, from a model that is
+        /// ALREADY resolved (<see cref="StructuralCabeceraDraw"/>): the same resolution the lateral is drawn from.
+        /// The methods above keep building the formed cabecera and do not dispatch by construction.
+        /// </summary>
+        public HeaderPlacementResult RedrawStructuralInPlace(Document document, ObjectId blockId, StructuralCabeceraModel model, string payloadJson, bool regen = true)
+            => ViewBlockDraw.RedrawInPlace(
+                document,
+                blockId,
+                model != null && !blockId.IsNull,
+                "No hay cabecera para actualizar.",
+                drawer,
+                catalog => new HeaderRunPlan(new List<HeaderGroup>(), model.Planta),
+                payloadJson,
+                regen);
+
         internal PreparedViewRedraw PrepareRedraw(Database database, ObjectId blockId, RackFrameConfiguration config, string payloadJson)
             => ViewBlockDraw.PrepareRedraw(database, blockId, config != null && !blockId.IsNull,
                 "No hay cabecera para actualizar.", drawer,

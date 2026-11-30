@@ -3,6 +3,7 @@ using System.Linq;
 using Autodesk.AutoCAD.ApplicationServices;
 using Autodesk.AutoCAD.DatabaseServices;
 using RackCad.Application.Persistence;
+using RackCad.Application.RackFrames;
 using RackCad.Application.Systems.Shared;
 using RackCad.Domain.RackFrames;
 using RackCad.Domain.Systems.Shared;
@@ -18,6 +19,13 @@ namespace RackCad.Plugin
     /// of the identity split into lateral and planta, the preflight of every inner design, the redraw in place of each one with the payload
     /// of its own envelope, the name of each block, and ONE regeneration).
     /// T7 cab: and the drawing half of «Insertar», <see cref="ApplyCabeceraInsert"/>, which is NOT a copy: RACKEDITAR runs it too.
+    /// <para>
+    /// I-72 (ADR-0053; Proposal §6): both halves are entries of the LOOSE cabecera, so they choose the rule by its construction. A
+    /// structural bolted cabecera is resolved ONCE, whole, BEFORE any block is touched (<see cref="StructuralCabeceraDraw.TryResolve"/>):
+    /// if it does not resolve, nothing is redefined or inserted in any view and its reason is written on the command line. When it does,
+    /// its views are redrawn from that resolved model, AROUND the calls of the formed cabecera, which stay exactly as they were (the
+    /// builders of the formed one do not dispatch, and the guards of source in Core fix its steps).
+    /// </para>
     /// </summary>
     public sealed partial class RackCabeceraCommands
     {
@@ -40,11 +48,18 @@ namespace RackCad.Plugin
                 return (0, 0);
             }
 
+            // I-72: a structural bolted cabecera is resolved ONCE and whole BEFORE any block is touched; if it does not resolve, its
+            // reason is on the command line and no view is redrawn. A formed cabecera passes with no model and runs its steps below.
+            if (!StructuralCabeceraDraw.TryResolve(config, editor, out var structural)) return (0, 0);
+
             // Redraw with regen:false and regenerate ONCE below.
             var updated = 0;
             foreach (var lat in lateralBlocks)
             {
-                var r = new LateralHeaderDrawService().RedrawInPlace(
+                var r = structural != null
+                    ? new LateralHeaderDrawService().RedrawStructuralInPlace(
+                        document, lat.BlockId, structural, BuildCabeceraPayload(config, id, name, RackEmbedDocument.ViewLateral, lat.Embed, preflight.ResolvedByBlock[lat.BlockId]), regen: false)
+                    : new LateralHeaderDrawService().RedrawInPlace(
                     document, lat.BlockId, config, BuildCabeceraPayload(config, id, name, RackEmbedDocument.ViewLateral, lat.Embed, preflight.ResolvedByBlock[lat.BlockId]), regen: false);
                 if (r != null && r.Success)
                 {
@@ -55,7 +70,10 @@ namespace RackCad.Plugin
 
             foreach (var pb in plantaBlocks)
             {
-                var r = new PlantaHeaderDrawService().RedrawInPlace(
+                var r = structural != null
+                    ? new PlantaHeaderDrawService().RedrawStructuralInPlace(
+                        document, pb.BlockId, structural, BuildCabeceraPayload(config, id, name, RackEmbedDocument.ViewPlanta, pb.Embed, preflight.ResolvedByBlock[pb.BlockId]), regen: false)
+                    : new PlantaHeaderDrawService().RedrawInPlace(
                     document, pb.BlockId, config, BuildCabeceraPayload(config, id, name, RackEmbedDocument.ViewPlanta, pb.Embed, preflight.ResolvedByBlock[pb.BlockId]), regen: false);
                 if (r != null && r.Success)
                 {
@@ -121,6 +139,10 @@ namespace RackCad.Plugin
                 return (0, 0);
             }
 
+            // I-72: as in ApplyCabeceraUpdate — ONE resolution of a structural bolted cabecera, whole, before any block is touched and
+            // before the queue of the new views is prepared (the queue reads this same resolution).
+            if (!StructuralCabeceraDraw.TryResolve(config, editor, out var structural)) return (0, 0);
+
             // I-05: a NEW linked view is inserted below; warn once if the drawing is not in inches, BEFORE any block is (re)drawn.
             RackUnitsGuard.WarnIfNotInches(document);
 
@@ -141,7 +163,10 @@ namespace RackCad.Plugin
             var updated = 0;
             foreach (var lat in lateralBlocks)
             {
-                var r = new LateralHeaderDrawService().RedrawInPlace(
+                var r = structural != null
+                    ? new LateralHeaderDrawService().RedrawStructuralInPlace(
+                        document, lat.BlockId, structural, BuildCabeceraPayload(config, id, name, RackEmbedDocument.ViewLateral, lat.Embed, preflight.ResolvedByBlock[lat.BlockId]), regen: false)
+                    : new LateralHeaderDrawService().RedrawInPlace(
                     document, lat.BlockId, config, BuildCabeceraPayload(config, id, name, RackEmbedDocument.ViewLateral, lat.Embed, preflight.ResolvedByBlock[lat.BlockId]), regen: false);
                 if (r != null && r.Success)
                 {
@@ -152,7 +177,10 @@ namespace RackCad.Plugin
 
             foreach (var pb in plantaBlocks)
             {
-                var r = new PlantaHeaderDrawService().RedrawInPlace(
+                var r = structural != null
+                    ? new PlantaHeaderDrawService().RedrawStructuralInPlace(
+                        document, pb.BlockId, structural, BuildCabeceraPayload(config, id, name, RackEmbedDocument.ViewPlanta, pb.Embed, preflight.ResolvedByBlock[pb.BlockId]), regen: false)
+                    : new PlantaHeaderDrawService().RedrawInPlace(
                     document, pb.BlockId, config, BuildCabeceraPayload(config, id, name, RackEmbedDocument.ViewPlanta, pb.Embed, preflight.ResolvedByBlock[pb.BlockId]), regen: false);
                 if (r != null && r.Success)
                 {

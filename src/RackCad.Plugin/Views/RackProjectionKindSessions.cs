@@ -359,7 +359,9 @@ namespace RackCad.Plugin.Views
                 session => session.SiblingInput(),
                 RackAuthoredComparatorPorts.Cabecera(),
                 resolvePort: RackResolvePorts.Cabecera<RackFrameConfiguration, RackFrameConfiguration>(design => design),
-                outputBlocking: system => null,
+                // I-72 (Proposal §6): the projection gets the output block of the cabecera — a structural bolted one that does
+                // not resolve is projected in no view, with its reason. A formed one is not filtered (null), as before.
+                outputBlocking: system => StructuralCabeceraDraw.BlockedReason(system, catalog),
                 availability: system => new CabeceraViewAvailabilityFacts(),
                 candidates: (system, availability) => new[]
                 {

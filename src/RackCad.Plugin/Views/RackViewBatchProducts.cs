@@ -111,8 +111,12 @@ namespace RackCad.Plugin.Views
                 address => RackViewAvailability.Evaluate(Decoded(RackSystemKind.Selective, address), facts).Status
                     == RackViewAvailabilityStatus.Available,
                 RackBlockRequirementExtractors.HeaderRun);
+            // I-72 (Proposal §6): a structural bolted cabecera that does not resolve blocks the WHOLE batch here, at its one
+            // resolution, before any view is prepared or placed; its reason travels in the diagnostic of the queue. A formed
+            // cabecera is not filtered (the reason is null), exactly as before.
             var preparer = new RackProductPreparer<RackFrameConfiguration, RackFrameConfiguration, HeaderRunPlan>(
-                Cached(RackResolvePorts.Cabecera<RackFrameConfiguration, RackFrameConfiguration>(_ => configuration)), port,
+                Cached(RackResolvePorts.Cabecera<RackFrameConfiguration, RackFrameConfiguration>(
+                    _ => configuration, resolved => StructuralCabeceraDraw.BlockedReason(resolved, catalog))), port,
                 CabeceraViewFrameAdapter.Resolve,
                 (resolved, address) => HeaderName(catalog, resolved, address, rackName));
             var serialized = Project(RackProject.ForSelective(configuration), innerSource);
@@ -189,6 +193,16 @@ namespace RackCad.Plugin.Views
 
         internal static HeaderRunPlan HeaderPlan(RackFrameConfiguration configuration, RackViewAddress address, RackCatalog catalog)
         {
+            // I-72 (ADR-0053): the entries of the LOOSE cabecera choose the rule by its construction; the builders of the formed
+            // one below do not dispatch (given a structural cabecera they refuse it). Both views come out of ONE resolution.
+            if (StructuralCabeceraDraw.IsStructural(configuration))
+            {
+                var planta = address.Kind == DimensionViewKind.Planta;
+                return StructuralCabeceraDraw.Plan(configuration, catalog, planta, planta
+                    ? RackViewBaseName.CabeceraPlanta(configuration.Name)
+                    : RackViewBaseName.CabeceraLateral(catalog, configuration, configuration.Name));
+            }
+
             if (address.Kind == DimensionViewKind.Planta)
                 return HeaderInstanceGrouper.Group(new PlantaHeaderLayoutBuilder().Build(configuration, catalog),
                     RackViewBaseName.CabeceraPlanta(configuration.Name));
