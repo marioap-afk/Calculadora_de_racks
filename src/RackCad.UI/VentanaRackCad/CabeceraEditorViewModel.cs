@@ -20,6 +20,7 @@ namespace RackCad.UI.VentanaRackCad
         private bool _differs;
         private bool _isDouble;
         private bool _hasBracing;
+        private bool _hasPlates;
         private Geometry _bracing = Geometry.Empty;
         private string _noBracingText = string.Empty;
         private double _rowHeight = 28.0;
@@ -56,6 +57,9 @@ namespace RackCad.UI.VentanaRackCad
         public bool IsDouble { get => _isDouble; private set => SetProperty(ref _isDouble, value); }
 
         public bool HasBracing { get => _hasBracing; private set => SetProperty(ref _hasBracing, value); }
+
+        /// <summary>A horizontal of a structural bolted cabecera: a lattice plate («placa M») welded to each post (I-72).</summary>
+        public bool HasPlates { get => _hasPlates; private set => SetProperty(ref _hasPlates, value); }
 
         /// <summary>The diagonals of the panel in a 100 × 100 box (stretched to the row).</summary>
         public Geometry Bracing { get => _bracing; private set => SetProperty(ref _bracing, value); }
