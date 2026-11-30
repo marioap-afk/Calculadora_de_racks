@@ -158,6 +158,23 @@ cotas y tarimas. Para dinámico, cubre fondos/niveles variables, IN/OUT, interme
 y sus cuatro clases de vista. Para cama standalone, comprueba riel, rodillos, frenos, tope y el tipo
 seleccionado.
 
+Para la **cabecera estructural atornillada** (I-72; ver
+[cabecera-estructural-atornillada.md](cabecera-estructural-atornillada.md)), en la ventana RackCad:
+
+- crea una con «Nuevo» › «Cabecera en esta ventana» y «Tipo de cabecera»: Estructural atornillada, e inserta la **lateral**:
+  postes, placas base, una placa M por poste en cada horizontal, travesaños en el troquel 1 y diagonales en zigzag que
+  arrancan en el poste **derecho**;
+- inserta la **planta**: placas M y miembros por lado;
+- cambia «Lado» (travesaños en ambos lados, diagonales en A) y «Actualizar»: el dibujo y el BOM siguen de acuerdo;
+- BOM de la cabecera y `RACKBOMTOTAL`: piezas, cantidades y largos de corte (largo entre barrenos + dos sobrantes);
+- guarda, cierra y reabre el DWG; `RACKDUPLICAR`; «Insertar vista…»: nada se pierde y la copia sigue siendo estructural;
+- los selectores de Selectivo, Dinámico, Push Back y cabecera formada, y las plantillas del clásico, **no** listan nada
+  estructural; una cabecera formada que ya estaba se dibuja igual;
+- `RACKEDITAR` sobre la estructural: aviso en la línea de comandos, sin ventana clásica;
+- poste reforzado con altura parcial: caja en la zona, placa M en la cara plana abajo y en el alma arriba, línea «Refuerzo» en
+  el BOM; una altura que deja una placa a caballo se rechaza con su texto;
+- quita una fila de conexión del poste en el CSV y «Actualizar»: el motivo sale en «Comprobación» y ningún bloque cambia.
+
 En **dinámico y Push Back** (I-67), cada intervalo entre niveles queda en el primer troquel real que cumple o supera su
 separación requerida (peralte + tarima + holgura), medido desde la elevación real del nivel anterior: un requisito de
 45" sobre troqueles de 2" da 46" en todos los intervalos, nunca 44". En dinámico, todos los niveles conservan la subida

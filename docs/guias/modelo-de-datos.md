@@ -24,8 +24,16 @@ Cada archivo es una "tabla". La columna `id` es la **clave primaria** (lo que ot
 | `connection-layout.csv` | `pieceId`+`connectionPointId`+`view` | → cualquier pieza, → `connection-points` **y** → `views` |
 | `blocks.csv` | `pieceId`+`view` | → cualquier pieza **y** → `views` |
 | `seguridad.csv` | `id` | No como FK explícita; **convención**: cada elemento dibujable usa los bloques `<id>_<VISTA>` de `blocks.csv` (FRONTAL/LATERAL/PLANTA). Lleva costo (`unitCost`/`currency`/`costUnit`) y peso (`weightEach`) para el cotizador futuro |
+| `lattice-plates.csv` | `id` | No (placas de celosía de la cabecera estructural; sus barrenos → `connection-layout`) |
 | `header-templates.json` | `id` | → perfiles, placa y puntos |
+| `structural-header-templates.json` | `id` | → poste, celosía y placa base con `construccion=ESTRUCTURAL`, y → `lattice-plates` |
 | `defaults.json` | (única) | → perfiles, placa y puntos |
+
+> **Nota (I-72): la columna `construccion`.** En `secciones.csv` y en `base-plates.csv`, `construccion=ESTRUCTURAL` no
+> cambia el rol de la fila: cambia la lista de `RackCatalog` a la que va (`StructuralPostProfiles`,
+> `StructuralTrussProfiles`, `StructuralBasePlates`). Las listas de siempre no reciben ninguna fila `ESTRUCTURAL`, así que los
+> selectores de los sistemas ofrecen lo mismo que antes. Ver
+> [cabecera-estructural-atornillada.md](cabecera-estructural-atornillada.md).
 
 > **Nota (compatibilidad):** los tres CSV separados `post-profiles.csv`, `truss-profiles.csv` y
 > `beam-profiles.csv` son **fallback legacy** (mismos `id` y mismos campos que las filas de `secciones.csv`).

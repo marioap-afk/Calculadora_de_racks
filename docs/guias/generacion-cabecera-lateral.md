@@ -7,6 +7,12 @@ es **uno de los cuatro tipos de rack** que dibuja el plugin (cabecera, sistema d
 y selectivo); el **mismo patrón por bloques + round-trip** descrito aquí sirve a los cuatro (ver
 [Patrón unificado](#patrón-unificado-block-based--round-trip-para-los-4-tipos)).
 
+> **Alcance:** esta guía describe la cabecera **formada**, la de poste omega con la celosía en los troqueles del
+> poste. La cabecera **estructural atornillada** (poste de canal, placas de celosía soldadas y ángulo atornillado)
+> tiene sus propias reglas y su propio resolvedor: ver
+> [cabecera-estructural-atornillada.md](cabecera-estructural-atornillada.md). Los constructores de esta guía no
+> eligen por construcción: si reciben una estructural, fallan con su motivo.
+
 > **Estado:** la **lógica pura** y el **dibujo en AutoCAD** de la cabecera lateral ya están implementados y
 > compilan en Windows. Los comandos `RACKCABECERA` / `QUICKCABECERA` y el botón **Insertar en AutoCAD**
 > del configurador dibujan la cabecera como **un bloque**;

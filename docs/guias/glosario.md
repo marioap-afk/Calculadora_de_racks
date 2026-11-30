@@ -12,6 +12,12 @@ C#, el texto conserva primero la palabra usada por ingeniería de racks.
 | Horizontal | Miembro transversal de una cabecera; sus elevaciones son fuente de verdad para derivar paneles |
 | Panel | Espacio entre dos horizontales consecutivas; contiene el arreglo de celosía |
 | Celosía | Conjunto de diagonales y horizontales que arriostra la cabecera |
+| Cabecera formada | La cabecera de poste omega, con la celosía en los troqueles del poste |
+| Cabecera estructural atornillada | Cabecera de poste de canal, con placas de celosía soldadas al poste y celosía de ángulo atornillada a ellas. Solo existe como cabecera suelta y solo se edita en la ventana RackCad |
+| Placa de celosía (placa M) | Placa soldada al poste de una cabecera estructural en cada horizontal; lleva dos troqueles, el del travesaño y el de la diagonal |
+| Travesaño | La horizontal de una cabecera estructural: va de placa a placa en un mismo nivel |
+| Lado A / Lado B | La cara de la placa de celosía a la que se atornilla una pieza. «Ambos lados» son dos piezas |
+| Sobrante de extremo | Acero que queda más allá del barreno de extremo de un miembro atornillado; el largo de corte es la distancia entre barrenos más dos sobrantes |
 | Larguero | Miembro horizontal que soporta tarimas entre postes |
 | Ménsula | Conector del larguero al poste; forma parte de su receta física |
 | Placa base | Pieza en la base del poste; puede derivar o sobrescribir su peralte |
