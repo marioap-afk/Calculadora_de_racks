@@ -16,8 +16,21 @@ namespace RackCad.Plugin.KindHandlers
 
         public string BomLabel => "Cabecera";
 
+        /// <summary>
+        /// I-72 (ADR-0053) — una cabecera estructural atornillada se edita solo en la ventana RackCad: RACKEDITAR avisa
+        /// y no abre el editor clasico. Una formada, o un diseno que no se puede leer, sigue al clasico como antes.
+        /// </summary>
         public void Edit(Document document, ObjectId blockId, RackEmbedDocument embed)
-            => RackCabeceraCommands.EditCabecera(document, blockId, embed);
+        {
+            var notice = LooseCabecera.ClassicEditNotice(embed?.Design);
+            if (notice != null)
+            {
+                document.Editor.WriteMessage("\nRackCad: " + notice);
+                return;
+            }
+
+            RackCabeceraCommands.EditCabecera(document, blockId, embed);
+        }
 
         /// <summary>
         /// I-47 G13 — el contrato compartido lleva ahora el registro de variables del dibujo. Este kind no tiene

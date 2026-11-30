@@ -92,7 +92,9 @@ namespace RackCad.Application.RackFrames
         /// </summary>
         public static string ClassicEditNotice(string designJson)
         {
-            return null;
+            return TryRead(designJson, out var header) && header.Construction == FrameConstruction.StructuralBolted
+                ? ClassicEditNoticeText
+                : null;
         }
 
         /// <summary>
