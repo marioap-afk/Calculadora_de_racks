@@ -175,6 +175,15 @@ Para la **cabecera estructural atornillada** (I-72; ver
   el BOM; una altura que deja una placa a caballo se rechaza con su texto;
 - quita una fila de conexión del poste en el CSV y «Actualizar»: el motivo sale en «Comprobación» y ningún bloque cambia.
 
+Para **OV-10 de I-72 A-1**, repite en una cabecera suelta formada y otra estructural de 132 in de alto:
+
+- En **Alzado**, escribe 50 in en **Claro general** y elige **Aplicar claro general**. Cancela una vez y comprueba
+  que se conservó el borrador. Repite y confirma. La altura sigue en 132 in y los paneles regulares quedan a 50 in.
+- Selecciona P1, escribe 70 in en **Nuevo claro** y elige **Cambiar y recalcular arriba**. Revisa las nuevas elevaciones
+  y aplica. P1 queda en 70 in, el claro general sigue en 50 in y cada construcción conserva su remate.
+- Prueba un claro que exceda la altura y comprueba el motivo. Actualiza o inserta la cabecera, cierra y reabre el
+  dibujo y verifica el alto, el claro general y las elevaciones.
+
 En **dinámico y Push Back** (I-67), cada intervalo entre niveles queda en el primer troquel real que cumple o supera su
 separación requerida (peralte + tarima + holgura), medido desde la elevación real del nivel anterior: un requisito de
 45" sobre troqueles de 2" da 46" en todos los intervalos, nunca 44". En dinámico, todos los niveles conservan la subida

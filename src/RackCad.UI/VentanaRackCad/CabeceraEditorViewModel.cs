@@ -315,6 +315,7 @@ namespace RackCad.UI.VentanaRackCad
         private bool _isRegenOpen;
         private Func<CabeceraEdit> _pendingRegen;
         private string _regenText = string.Empty;
+        private bool _regenKeepsSelection;
         private IReadOnlyList<string> _regenLosses = Array.Empty<string>();
         private bool _isRestoreOpen;
         private bool _isRestoreLossesExpanded;
@@ -831,6 +832,10 @@ namespace RackCad.UI.VentanaRackCad
             }
         }
 
+        public string RegenTitle { get; private set; } = "¿Regenerar desde la plantilla?";
+
+        public string RegenApplyText { get; private set; } = "Regenerar y perder estos cambios";
+
         public string RegenText => _regenText;
 
         public IReadOnlyList<string> RegenLosses => _regenLosses;
@@ -838,6 +843,7 @@ namespace RackCad.UI.VentanaRackCad
         public void ConfirmRegen(bool regenerate)
         {
             var pending = _pendingRegen;
+            var keepSelection = _regenKeepsSelection;
             _pendingRegen = null;
             IsRegenOpen = false;
             if (!regenerate || pending == null)
@@ -854,7 +860,7 @@ namespace RackCad.UI.VentanaRackCad
                 return;
             }
 
-            CleanSelection(resetToFirst: true);
+            CleanSelection(resetToFirst: !keepSelection);
             Say(result.Notice, false);
             Rebuild();
         }
@@ -915,7 +921,9 @@ namespace RackCad.UI.VentanaRackCad
 
         public string FixedNote => _editor.IsStructural
             ? "La regla de las elevaciones: una placa M cada claro estándar mientras quepa entera en el poste, y una de cierre bajo el tope si no se encima con la última."
-            : "Existen en el modelo y hoy no tienen control. «Estado físico» de la horizontal y «Cara de montaje» no se ofrecen: no cambian el dibujo ni el BOM, y la celosía va siempre en el centro.";
+                        : IsStandalone
+                ? "El claro general se cambia en «Alzado». La celosía va en el centro del poste."
+                : "Existen en el modelo y hoy no tienen control. «Estado físico» de la horizontal y «Cara de montaje» no se ofrecen: no cambian el dibujo ni el BOM, y la celosía va siempre en el centro.";
 
         public string NoNoticesText => _notices.Count > 0 ? string.Empty : "Sin avisos: el modelo es consistente.";
 
@@ -1207,6 +1215,7 @@ namespace RackCad.UI.VentanaRackCad
                 nameof(PanelGroupTitle), nameof(HorizontalGroupTitle), nameof(ConnectionsSummary), nameof(CanSplit), nameof(CanCombine),
                 nameof(CanPanelsToStandard), nameof(CanDuplicate), nameof(CanDelete), nameof(TopNote), nameof(SidesTogether), nameof(SidesSummary),
                 nameof(FixedValues), nameof(RestoreIntro), nameof(RestoreFoot), nameof(CanConfirmRestore), nameof(CanConfirmCopy),
+                nameof(GeneralClearInput), nameof(PanelLayoutClearInput), nameof(HasPanelLayoutSelection),
             })
             {
                 OnPropertyChanged(name);
@@ -1622,7 +1631,7 @@ namespace RackCad.UI.VentanaRackCad
             return new[]
             {
                 new SelectiveCalcItem("Paso de troquel", CabeceraDraftEditor.Inches(c.PasoTroquel), "Los troqueles del poste."),
-                new SelectiveCalcItem("Claro estándar", CabeceraDraftEditor.Inches(c.PanelClear), "El del modelo; la plantilla genera siempre con 44 in."),
+                new SelectiveCalcItem("Claro estándar", CabeceraDraftEditor.Inches(c.PanelClear), "El claro general del arreglo. El valor inicial es 44 in."),
                 new SelectiveCalcItem("Remate del poste", CabeceraDraftEditor.Inches(RackFrameConfigurationFactory.PostTopRemate), "Sobre la última horizontal."),
                 new SelectiveCalcItem("Diagonal doble", Count(c.DiagonalDoubleSpacingTroqueles, "troquel", "troqueles"), "Entre las dos diagonales."),
                 new SelectiveCalcItem("Horizontal doble", Count(c.HorizontalDoubleOffsetTroqueles, "troquel", "troqueles"), "Entre los dos travesaños."),
@@ -1669,13 +1678,26 @@ namespace RackCad.UI.VentanaRackCad
                 return null;
             }
 
-            _pendingRegen = regenerate;
-            _regenText = what + " vuelve a calcular horizontales, paneles, postes y placas desde la plantilla. Se perderán estos cambios:";
-            _regenLosses = losses.Select(c => c.Line).ToList();
+            ShowRegeneration(regenerate, "¿Regenerar desde la plantilla?", "Regenerar y perder estos cambios",
+                what + " vuelve a calcular horizontales, paneles, postes y placas desde la plantilla. Se perderán estos cambios:",
+                losses.Select(c => c.Line).ToList());
+            return null;
+        }
+
+        private void ShowRegeneration(Func<CabeceraEdit> apply, string title, string applyText, string text,
+            IReadOnlyList<string> changes, bool keepSelection = false)
+        {
+            _pendingRegen = apply;
+            _regenKeepsSelection = keepSelection;
+            RegenTitle = title;
+            RegenApplyText = applyText;
+            _regenText = text;
+            _regenLosses = changes;
+            OnPropertyChanged(nameof(RegenTitle));
+            OnPropertyChanged(nameof(RegenApplyText));
             OnPropertyChanged(nameof(RegenText));
             OnPropertyChanged(nameof(RegenLosses));
             IsRegenOpen = true;
-            return null;
         }
 
         private void Structural(Func<CabeceraEdit> write, bool allowed, Func<IEnumerable<(bool, int)>> select)

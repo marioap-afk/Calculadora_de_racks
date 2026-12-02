@@ -130,7 +130,7 @@ La Proposal V6 §11 fija ambos gates.
 
 ## 9. Owner Validation
 
-- Asignación OV: Proposal V6 §9, OV-1…OV-9.
+- Asignación OV: Proposal V6 §9, OV-1…OV-9, y enmienda A-1, OV-10.
 - Requiere AutoCAD: sí; es una categoría nueva de dibujo.
 - Requiere Owner Validation: sí; procedimiento en [validacion-manual-autocad.md](../guias/validacion-manual-autocad.md).
 - Smoke técnico en evidencia §§25 y 29. Ficha del Candidato y aceptación del Owner pendiente en evidencia §33.

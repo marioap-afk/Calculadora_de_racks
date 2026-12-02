@@ -245,12 +245,12 @@
 
                 <Border x:Name="RegenPanel" Style="{StaticResource QuestionPanel}" Visibility="{Binding IsRegenOpen, Converter={StaticResource FlagToVisibility}}">
                     <StackPanel>
-                        <TextBlock Text="¿Regenerar desde la plantilla?" FontWeight="SemiBold" Foreground="{DynamicResource ShellTextPrimaryBrush}" />
+                        <TextBlock Text="{Binding RegenTitle}" FontWeight="SemiBold" Foreground="{DynamicResource ShellTextPrimaryBrush}" />
                         <TextBlock x:Name="RegenText" Text="{Binding RegenText}" TextWrapping="Wrap" Margin="0,4,0,4" Foreground="{DynamicResource ShellTextPrimaryBrush}" />
                         <ItemsControl x:Name="RegenLossList" ItemsSource="{Binding RegenLosses}" ItemTemplate="{StaticResource LineTemplate}" Margin="12,0,0,0"
-                                      AutomationProperties.Name="Lo que se pierde al regenerar" />
+                                      AutomationProperties.Name="Cambios al regenerar" />
                         <WrapPanel Margin="0,6,0,0">
-                            <Button x:Name="RegenYesButton" Content="Regenerar y perder estos cambios" Style="{StaticResource DangerButton}" Click="OnRegenYesClick" />
+                            <Button x:Name="RegenYesButton" Content="{Binding RegenApplyText}" Style="{StaticResource DangerButton}" Click="OnRegenYesClick" />
                             <Button x:Name="RegenNoButton" Content="Cancelar" Style="{StaticResource SmallButton}"
                                     AutomationProperties.Name="Cancelar la regeneración" Click="OnRegenNoClick" />
                         </WrapPanel>
@@ -443,6 +443,17 @@
                                 <Ellipse Width="8" Height="8" Fill="{DynamicResource ShellStatusWarningBrush}" Margin="0,0,4,0" VerticalAlignment="Center" />
                                 <TextBlock Text="Distinta del estándar" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
                             </WrapPanel>
+                            <WrapPanel x:Name="GeneralClearControls" Margin="0,10,0,0"
+                                       Visibility="{Binding IsStandalone, Converter={StaticResource FlagToVisibility}}">
+                                <StackPanel Margin="0,0,12,0">
+                                    <TextBlock Text="Claro general (in)" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
+                                    <TextBox x:Name="GeneralClearBox" Width="80" Padding="4,3" HorizontalAlignment="Left"
+                                             AutomationProperties.Name="Claro general en pulgadas"
+                                             Text="{Binding GeneralClearInput, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                </StackPanel>
+                                <Button x:Name="GeneralClearButton" Content="Aplicar claro general" Style="{StaticResource SmallButton}"
+                                        VerticalAlignment="Bottom" IsEnabled="{Binding CanEdit}" Click="OnGeneralClearClick" />
+                            </WrapPanel>
                             <WrapPanel Margin="0,10,0,0">
                                 <StackPanel Margin="0,0,12,0">
                                     <TextBlock Text="Claro del panel nuevo" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
@@ -469,6 +480,17 @@
                                 <StackPanel x:Name="PanelGroup" Visibility="{Binding HasPanelSelection, Converter={StaticResource FlagToVisibility}}">
                                     <TextBlock Text="{Binding PanelGroupTitle}" FontWeight="SemiBold" Margin="0,4,0,4" Foreground="{DynamicResource ShellTextPrimaryBrush}" />
                                     <ItemsControl x:Name="PanelFieldList" ItemsSource="{Binding PanelFields}" ItemsPanel="{StaticResource WrapItems}" AutomationProperties.Name="Panel" />
+                                    <WrapPanel x:Name="PanelClearControls" Margin="0,0,0,8"
+                                               Visibility="{Binding HasPanelLayoutSelection, Converter={StaticResource FlagToVisibility}}">
+                                        <StackPanel Margin="0,0,8,0">
+                                            <TextBlock Text="Nuevo claro (in)" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
+                                            <TextBox x:Name="PanelClearBox" Width="80" Padding="4,3" HorizontalAlignment="Left"
+                                                     AutomationProperties.Name="Nuevo claro del panel en pulgadas"
+                                                     Text="{Binding PanelLayoutClearInput, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                        </StackPanel>
+                                        <Button x:Name="PanelClearReflowButton" Content="Cambiar y recalcular arriba" Style="{StaticResource SmallButton}"
+                                                VerticalAlignment="Bottom" IsEnabled="{Binding CanEdit}" Click="OnPanelClearReflowClick" />
+                                    </WrapPanel>
                                     <Expander x:Name="ConnectionsExpander" IsExpanded="{Binding IsConnectionsExpanded, Mode=TwoWay}" Margin="0,0,0,6"
                                               AutomationProperties.Name="Conexiones de la diagonal">
                                         <Expander.Header>

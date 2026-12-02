@@ -106,6 +106,10 @@ namespace RackCad.UI.VentanaRackCad
 
         private void OnSelectAllClick(object sender, RoutedEventArgs e) => Contained(() => _viewModel.SelectKind(true, true));
 
+        private void OnGeneralClearClick(object sender, RoutedEventArgs e) => Contained(_viewModel.PreviewGeneralClear);
+
+        private void OnPanelClearReflowClick(object sender, RoutedEventArgs e) => Contained(_viewModel.PreviewPanelClear);
+
         private void OnAddPanelClick(object sender, RoutedEventArgs e) => Contained(_viewModel.AddPanel);
 
         private void OnSplitClick(object sender, RoutedEventArgs e) => Contained(_viewModel.SplitPanel);

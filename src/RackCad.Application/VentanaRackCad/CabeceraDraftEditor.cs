@@ -82,7 +82,7 @@ namespace RackCad.Application.VentanaRackCad
     /// domain (<see cref="BracingPanel.MountingFace"/>, <see cref="FrameHorizontal.MountingFace"/>) as it is.
     /// </para>
     /// </summary>
-    public sealed class CabeceraDraftEditor
+    public sealed partial class CabeceraDraftEditor
     {
         private const double Tolerance = 0.01;
 
@@ -238,14 +238,14 @@ namespace RackCad.Application.VentanaRackCad
             {
                 var template = StructuralTemplates.FirstOrDefault();
                 if (template == null) return CabeceraEdit.Refuse("No hay ninguna plantilla de cabecera estructural en el catálogo (" + StructuralHeaderTemplateProvider.TemplatesFile + ").");
-                built = BuildStructural(template, height, template.CelosiaStartElevation, keepPost: false, out var reason);
+                built = BuildStructural(template, height, template.CelosiaStartElevation, keepPost: false, out var reason, SavedPanelClear);
                 if (built == null) return CabeceraEdit.Refuse(reason);
                 templateName = template.Name;
             }
             else
             {
                 var template = FormedStandardTemplate();
-                built = BuildFormed(template, null, height, 0.0);
+                built = BuildFormed(template, null, height, 0.0, SavedPanelClear);
                 if (built == null) return CabeceraEdit.Refuse("No se pudo generar la cabecera formada con ese alto y esa profundidad.");
                 templateName = template.Name;
             }
@@ -264,7 +264,7 @@ namespace RackCad.Application.VentanaRackCad
         {
             if (!IsStructural || !(elevation >= 0.0) || Near(elevation, CelosiaStart())) return Array.Empty<CabeceraChange>();
             var list = Changes().ToList();
-            list.AddRange(ReplacementLosses(BuildStructural(StructuralTemplate, Height, elevation, keepPost: true, out _), horizontals: true, panels: true));
+            list.AddRange(ReplacementLosses(BuildStructural(StructuralTemplate, Height, elevation, keepPost: true, out _, SavedPanelClear), horizontals: true, panels: true));
             return list;
         }
 
@@ -277,7 +277,7 @@ namespace RackCad.Application.VentanaRackCad
             if (!IsStructural) return CabeceraEdit.Refuse("El inicio de la celosía en pulgadas es de la cabecera estructural; en la formada va en troqueles.");
             if (!(elevation >= 0.0) || double.IsNaN(elevation) || double.IsInfinity(elevation)) return CabeceraEdit.Refuse("El inicio de la celosía debe ser un número de 0 o más.");
             if (Near(elevation, CelosiaStart())) return CabeceraEdit.Done();
-            var built = BuildStructural(StructuralTemplate, Height, elevation, keepPost: true, out var reason);
+            var built = BuildStructural(StructuralTemplate, Height, elevation, keepPost: true, out var reason, SavedPanelClear);
             if (built == null) return CabeceraEdit.Refuse(reason);
             return Replace(built, _templateId, Height, "Cabecera regenerada con la celosía desde " + Inches(elevation) + ".");
         }
@@ -1113,6 +1113,10 @@ namespace RackCad.Application.VentanaRackCad
             return CabeceraEdit.Done(notice);
         }
 
+        private double? SavedPanelClear => !Context.Embedded && double.IsFinite(_config.PanelClear) && _config.PanelClear >= MinimumClear
+            ? _config.PanelClear
+            : null;
+
         private RackFrameConfiguration Build(string templateId, double height) => Build(templateId, height, out _);
 
         // The frame the template gives, by the rule of the construction of the working frame (ADR-0053: the entries of the loose cabecera
@@ -1125,19 +1129,19 @@ namespace RackCad.Application.VentanaRackCad
                 var structural = FindStructuralTemplate(templateId) ?? StructuralTemplates.FirstOrDefault();
                 // The start that was written is an input of the rule, like the height; another template brings its own.
                 var own = structural != null && string.Equals(structural.Id, _templateId, StringComparison.OrdinalIgnoreCase);
-                return BuildStructural(structural, height, own ? CelosiaStart() : structural?.CelosiaStartElevation, keepPost: true, out reason);
+                return BuildStructural(structural, height, own ? CelosiaStart() : structural?.CelosiaStartElevation, keepPost: true, out reason, SavedPanelClear);
             }
 
-            return BuildFormed(FindTemplate(templateId) ?? _templates[0], _config.LeftPost?.PostCatalogId, height, _config.PostPeralte);
+            return BuildFormed(FindTemplate(templateId) ?? _templates[0], _config.LeftPost?.PostCatalogId, height, _config.PostPeralte, SavedPanelClear);
         }
 
-        private RackFrameConfiguration BuildFormed(RackFrameTemplate template, string postId, double height, double postPeralte)
+        private RackFrameConfiguration BuildFormed(RackFrameTemplate template, string postId, double height, double postPeralte, double? panelClear)
         {
             var depth = _config.Depth > 0.0 ? _config.Depth : template.DefaultDepth;
             if (!(height > 0.0) || !(depth > 0.0)) return null;
             try
             {
-                var built = new RackFrameConfigurationFactory(_catalog).Build(template, postId, height, depth);
+                var built = new RackFrameConfigurationFactory(_catalog).Build(template, postId, height, depth, panelClear);
                 built.PostPeralte = postPeralte;
                 ImposeContext(built);
                 Normalize(built, null);
@@ -1552,7 +1556,7 @@ namespace RackCad.Application.VentanaRackCad
 
         // The structural frame a template gives with a height and the depth of now. There is no fallback: a template that names a piece
         // the structural catalog does not have, or a height where not even the first plate fits, comes back null with its reason.
-        private RackFrameConfiguration BuildStructural(StructuralHeaderTemplate template, double height, double? start, bool keepPost, out string reason)
+        private RackFrameConfiguration BuildStructural(StructuralHeaderTemplate template, double height, double? start, bool keepPost, out string reason, double? panelClear)
         {
             reason = null;
             if (template == null)
@@ -1563,7 +1567,7 @@ namespace RackCad.Application.VentanaRackCad
 
             var depth = _config.Depth > 0.0 ? _config.Depth : template.DefaultDepth;
             var source = start.HasValue && !Nullable.Equals(start, template.CelosiaStartElevation) ? WithStart(template, start.Value) : template;
-            if (!new RackFrameConfigurationFactory(_catalog).TryBuildStructural(source, height, depth, out var built, out reason)) return null;
+            if (!new RackFrameConfigurationFactory(_catalog).TryBuildStructural(source, height, depth, out var built, out reason, panelClear)) return null;
 
             // As in the formed cabecera, a regeneration keeps the post of now; a change of type does not (§5.1).
             var post = keepPost && IsStructural ? _catalog.StructuralPostProfiles.FindProfile(_config.LeftPost?.PostCatalogId) : null;

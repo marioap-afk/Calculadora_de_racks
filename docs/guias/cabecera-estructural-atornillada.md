@@ -106,6 +106,15 @@ Reglas del editor:
   quedan bloqueados con ese motivo.
 - **Nombre.** Una cabecera nueva sin nombre recibe «Cabecera N» al insertarse, igual que una formada.
 
+En **Alzado** de una cabecera suelta, formada o estructural:
+
+- Escribe el **Claro general** y elige **Aplicar claro general**. El arreglo se recalcula a la altura actual desde
+  la primera horizontal. Los paneles regulares usan ese claro y el remate sigue la regla del tipo de cabecera.
+- Para cambiar un tramo, selecciona un panel, escribe **Nuevo claro** y elige **Cambiar y recalcular arriba**.
+  Los paneles inferiores se conservan. Arriba se usa el claro general y el número de paneles puede cambiar.
+- Revisa la vista previa y elige **Aplicar recálculo** o **Cancelar**. El cambio se incorpora al borrador.
+  **Actualizar** escribe las vistas. Si el panel solicitado no cabe a esa altura, el editor explica el motivo.
+
 Dentro de un rack el campo «Tipo de cabecera» no existe y las plantillas son las de siempre.
 
 ## 4. Dibujo, BOM y fallo

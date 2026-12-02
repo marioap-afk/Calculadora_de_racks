@@ -248,7 +248,7 @@ namespace RackCad.UI.Tests
             type.SelectedValue = nameof(FrameConstruction.StructuralBolted);
 
             // Nothing changed yet: the editor asks inline and lists what is lost.
-            Assert.True(vm.IsRegenOpen);
+            Assert.True(vm.IsRegenOpen, vm.Message);
             Assert.Contains("Estructural atornillada", vm.RegenText);
             Assert.NotEmpty(vm.RegenLosses);
             Assert.False(vm.Editor.IsStructural);
@@ -363,7 +363,7 @@ namespace RackCad.UI.Tests
             start.Text = "10";
             start.Commit();
             // It regenerates the elevations, so it asks first: the two sides just written would be lost.
-            Assert.True(vm.IsRegenOpen);
+            Assert.True(vm.IsRegenOpen, vm.Message);
             vm.ConfirmRegen(regenerate: true);
             Assert.Equal(new[] { 10.0, 54.0, 98.0, 112.0, 126.0 }, vm.Editor.Horizontals.Select(h => h.Elevation).ToArray());
             Assert.Equal("10", Item<DynamicFieldItem>(vm.CelosiaFields, "celStartIn").Text);
@@ -460,8 +460,49 @@ namespace RackCad.UI.Tests
             Assert.Equal("En troqueles, no en pulgadas. Cambiar el inicio no mueve las horizontales: si no coinciden, «Comprobación» lo dice.", formed.CelosiaNoteText.Text);
             Assert.Equal("Cambiar la plantilla o el alto regenera la cabecera; el poste, la profundidad y el peralte se escriben sin regenerar.", formed.EssentialsNoteText.Text);
             Assert.Equal("Todos los avisos a la vez. Un aviso no impide escribir; un valor no válido no llega al borrador y se queda en su campo con el motivo.", formed.NoticesNoteText.Text);
-            Assert.StartsWith("Existen en el modelo y hoy no tienen control.", formed.FixedNoteText.Text);
+            Assert.Contains("se cambia en «Alzado»", formed.FixedNoteText.Text);
         });
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void TheViewPreviewsCancelsAndAppliesBothClearActions(bool structural) => StaTestRunner.Run(() =>
+        {
+            var vm = Vm(structural ? Structural() : Formed());
+            var view = new CabeceraEditorView(vm);
+            view.Tabs.SelectedItem = view.AlzadoTab;
+            Lay(view);
+            var before = vm.Editor.Json;
+            vm.ClickRow(true, 0, false, false);
+
+            view.GeneralClearBox.SetCurrentValue(System.Windows.Controls.TextBox.TextProperty, "50");
+            view.GeneralClearBox.GetBindingExpression(System.Windows.Controls.TextBox.TextProperty)?.UpdateSource();
+            view.GeneralClearButton.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+            Assert.True(vm.IsRegenOpen, vm.Message);
+            Assert.Equal("Vista previa del recálculo", vm.RegenTitle);
+            Assert.NotEmpty(vm.RegenLosses);
+            Assert.Equal(before, vm.Editor.Json);
+            view.RegenNoButton.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+            Assert.False(vm.IsRegenOpen);
+            Assert.Equal(before, vm.Editor.Json);
+
+            view.GeneralClearButton.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+            view.RegenYesButton.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+            Assert.Equal(50, vm.Editor.Configuration.PanelClear);
+            Assert.Equal(132, vm.Editor.Height);
+
+            view.PanelClearBox.SetCurrentValue(System.Windows.Controls.TextBox.TextProperty, "70");
+            view.PanelClearBox.GetBindingExpression(System.Windows.Controls.TextBox.TextProperty)?.UpdateSource();
+            view.PanelClearReflowButton.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+            Assert.True(vm.IsRegenOpen, vm.Message);
+            Assert.Contains("P1 y los paneles superiores", vm.RegenText);
+            Assert.Equal(50, vm.Editor.Panels[0].ClearHeight);
+            view.RegenYesButton.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+            Assert.Equal(70, vm.Editor.Panels[0].ClearHeight);
+            Assert.Equal(50, vm.Editor.Configuration.PanelClear);
+            Assert.Equal(132, vm.Editor.Height);
+        });
+
 
         [Fact]
         public void ANewStructuralCabeceraKeepsNoNameSoItTakesTheAutomaticOne()

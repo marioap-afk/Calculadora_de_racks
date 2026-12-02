@@ -41,6 +41,9 @@ namespace RackCad.Application.RackFrames
         }
 
         public RackFrameConfiguration Build(RackFrameTemplate template, string postCatalogId, double height, double depth)
+            => Build(template, postCatalogId, height, depth, null);
+
+        internal RackFrameConfiguration Build(RackFrameTemplate template, string postCatalogId, double height, double depth, double? panelClear)
         {
             if (template == null)
             {
@@ -91,6 +94,8 @@ namespace RackCad.Application.RackFrames
                 RightBasePlate = CreateBasePlate(PostSide.Right, plateId, basePlate, plateConnectionId)
             };
 
+            if (panelClear.HasValue) configuration.PanelClear = panelClear.Value;
+
             // Parametric standard model: the first travesaño sits at the celosía troquel, then panels of
             // PanelClear, then 0/1/2 closing travesaños that absorb the leftover while clearing the post top.
             // Closing panels carry no diagonal. The shape no longer comes from the template's elevations (it
@@ -131,7 +136,13 @@ namespace RackCad.Application.RackFrames
             if (troquelStart < 1) troquelStart = 1;
             if (remate < 0.0) remate = 0.0;
 
-            var yFirst = (troquelStart - 1) * paso;
+            return ComputeFormedElevations(height, (troquelStart - 1) * paso, paso, claro, remate, out standardCount);
+        }
+
+        internal static IReadOnlyList<double> ComputeFormedElevations(
+            double height, double yFirst, double paso, double claro, double remate, out int standardCount)
+        {
+            if (paso <= 0.0) paso = 2.0;
             // The top horizontal sits `remate` below the post top, so target it there; then the built height = the
             // requested height (top + remate) instead of drifting a troquel above it.
             var topTarget = height - remate;
@@ -267,6 +278,11 @@ namespace RackCad.Application.RackFrames
         public bool TryBuildStructural(
             StructuralHeaderTemplate template, double height, double depth,
             out RackFrameConfiguration configuration, out string reason)
+            => TryBuildStructural(template, height, depth, out configuration, out reason, null);
+
+        internal bool TryBuildStructural(
+            StructuralHeaderTemplate template, double height, double depth,
+            out RackFrameConfiguration configuration, out string reason, double? panelClear)
         {
             configuration = null;
             reason = null;
@@ -326,6 +342,17 @@ namespace RackCad.Application.RackFrames
                 StandardBaselineId = "TEMPLATE-" + (template.Id ?? "CUSTOM"),
                 StandardBaselineVersion = "0.1"
             };
+
+            if (panelClear.HasValue)
+            {
+                if (!double.IsFinite(panelClear.Value) || panelClear.Value < latticePlate.Height)
+                {
+                    reason = "El claro general debe ser al menos el alto de la placa de celosía.";
+                    return false;
+                }
+
+                frame.PanelClear = panelClear.Value;
+            }
 
             if (!TryComputeStructuralElevations(
                     height, latticePlate.Height, template.CelosiaStartElevation.Value, frame.PanelClear,
