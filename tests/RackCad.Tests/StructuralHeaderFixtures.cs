@@ -14,6 +14,8 @@ namespace RackCad.Tests
     {
         internal const string Post = "POSTE_CPS_3_X_5.21_TROQUEL_REDONDO";
         internal const string Angle = "CELOSIA_ANGULO_1.5_X_1.5_3_16";
+        internal const string FourInchPost = "POSTE_CPS_4_X_6.7_TROQUEL_REDONDO";
+        internal const string TwoInchAngle = "CELOSIA_ANGULO_2_X_2_1_8";
         internal const string PlateM = "PLACA_CELOSIA_M";
         internal const string WeldedBasePlate = "PLACA_BASE_DE_CABECERA_SOLDADA_DE_PLACA_CALIBRE_3_8";
 

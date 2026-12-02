@@ -86,11 +86,14 @@ namespace RackCad.Tests
             (TestCatalogIds.Safety.Dynamic.ForkliftDefense, "LATERAL", new[] { LO }),
             (TestCatalogIds.Safety.Dynamic.ForkliftDefense, "PLANTA", new[] { LO }),
 
-            // I-72 (ADR-0053) — structural bolted cabecera. Its welded base plate and its lattice plate take no
-            // parameter in any view, and its post takes none in PLANTA: they are observed and must stay empty.
+            // I-72 (ADR-0053 and A-2) — both post sizes, with the optional base plate PERALTE observed in PLANTA.
             (StructuralHeaderFixtures.Post, "LATERAL", new[] { LO }),
+            (StructuralHeaderFixtures.FourInchPost, "LATERAL", new[] { LO }),
             (StructuralHeaderFixtures.Angle, "LATERAL", new[] { LO }),
-            (StructuralHeaderFixtures.Angle, "PLANTA", new[] { LO })
+            (StructuralHeaderFixtures.Angle, "PLANTA", new[] { LO }),
+            (StructuralHeaderFixtures.TwoInchAngle, "LATERAL", new[] { LO }),
+            (StructuralHeaderFixtures.TwoInchAngle, "PLANTA", new[] { LO }),
+            (StructuralHeaderFixtures.WeldedBasePlate, "PLANTA", new[] { PE })
         };
 
         [Fact]
@@ -283,7 +286,16 @@ namespace RackCad.Tests
             configuration.LeftPost.ReinforcementHeight = 60.0;
             var resolution = new StructuralCabeceraResolver().Resolve(configuration, catalog);
             Assert.True(resolution.IsResolved, string.Join(" | ", resolution.Reasons));
-            return resolution.Model.Lateral.Concat(resolution.Model.Planta);
+            var fourInch = StructuralHeaderFixtures.Reference();
+            fourInch.LeftPost.PostCatalogId = StructuralHeaderFixtures.FourInchPost;
+            fourInch.RightPost.PostCatalogId = StructuralHeaderFixtures.FourInchPost;
+            foreach (var horizontal in fourInch.Horizontals) horizontal.ProfileId = StructuralHeaderFixtures.TwoInchAngle;
+            foreach (var panel in fourInch.BracingPanels) panel.DiagonalProfileId = StructuralHeaderFixtures.TwoInchAngle;
+            var fourInchResolution = new StructuralCabeceraResolver().Resolve(fourInch, catalog);
+            Assert.True(fourInchResolution.IsResolved, string.Join(" | ", fourInchResolution.Reasons));
+
+            return resolution.Model.Lateral.Concat(resolution.Model.Planta)
+                .Concat(fourInchResolution.Model.Lateral).Concat(fourInchResolution.Model.Planta);
         }
 
         private static IEnumerable<HeaderBlockInstance> SelectiveInstances(RackCatalog catalog, SelectivePalletDesign design)

@@ -62,10 +62,11 @@ namespace RackCad.Tests
         public void TheDynamicEditorDoesNotKnowAStructuralPost()
         {
             var catalog = Catalog;
-            var structural = Assert.Single(catalog.StructuralPostProfiles).Id;
+            Assert.NotEmpty(catalog.StructuralPostProfiles);
 
-            // The editor accepts a post only if it is one of PostProfiles: a structural post is not one of them.
-            Assert.DoesNotContain(catalog.PostProfiles, post => string.Equals(post.Id, structural, StringComparison.OrdinalIgnoreCase));
+            // The editor accepts only posts in PostProfiles.
+            Assert.All(catalog.StructuralPostProfiles, structural =>
+                Assert.DoesNotContain(catalog.PostProfiles, post => string.Equals(post.Id, structural.Id, StringComparison.OrdinalIgnoreCase)));
             Assert.Equal(TestCatalogIds.Profiles.Posts.Standard, new DynamicDraftEditor(catalog).PostCatalogId);
         }
 

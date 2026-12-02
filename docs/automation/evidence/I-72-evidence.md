@@ -876,3 +876,18 @@ Biblioteca de bloques: D:\Base_de_datos_AutoCAD_V.0.dwg  SHA-256 B56D4A219DBA69C
    Luego selecciona P1, da 70 in a **Nuevo claro** y usa **Cambiar y recalcular arriba**. Comprueba que el poste sigue
    en 132 in y que el cierre se ajusta. Verifica motivo ante un claro imposible. Guarda, reabre y verifica el resultado.
 3. Registra PASS/FAIL por escenario, fecha, observaciones y el veredicto explícito del Owner.
+
+## 36. Ronda A-2 — canal de 4 in
+
+La [enmienda A-2](../../initiatives/I-72-A-2.md) y [decisiones §15](../decisions/I-72.md#15-canal-de-4-in-dentro-de-i-72-2026-12-02)
+registran el delta y la medición de los nuevos bloques en una copia del DWG. La biblioteca original tiene SHA-256
+`AE684104001F1E424FA42AF2218E3506079E0DED9BC5E1067E29A6C1B8C8C296`. El bloque lateral de la placa conserva el largo de fábrica.
+En planta se identificaron parámetros separados `PERALTE` y `LONGITUD`. El valor efectivo en AutoCAD se comprueba en OV-11.
+
+- **RED focal:** 2 fallos de 2 seleccionadas antes de aplicar los predeterminados. **GREEN de desarrollo:** 170 de 170 en las
+  suites focales de catálogo, editor y resolvedor.
+- **Primer push de A-2:** `5d5eb004c16592b10fe5cc87dcba37b394e3b05e`, [corrida 46978887742](https://github.com/marioap-afk/Calculadora_de_racks/actions/runs/46978887742).
+  Core registró tres fallos. Se informó al Coordinador y se corrigieron las pruebas obsoletas en la propia A-2: el censo de
+  filas, la exclusión de perfiles en la formada y el caso de placa de 5 in que el guardia del manifiesto debe observar con el
+  resolvedor de producción. UI y build UI en verde. El job Plugin quedó omitido por la dependencia de Core. Se cancelaron
+  las suites Full locales en curso de ese SHA y la evidencia del Candidato se ejecuta en el nuevo SHA.
