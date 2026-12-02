@@ -48,6 +48,10 @@ namespace RackCad.Application.Catalogs
             var piece = pieceId.Trim();
             var viewName = view.Trim();
 
+            // The structural plate can be widened in planta when paired with the 4 in channel.
+            if (IsPlanta(viewName) && catalog.StructuralBasePlates.FindBasePlate(piece)?.PeralteBase > 0.0)
+                result.Add(SelectiveRackDefaults.PeralteParam);
+
             // 1. Layout slide params for THIS exact piece+view only (never a different view of the same piece).
             foreach (var row in catalog.ConnectionLayout ?? Enumerable.Empty<ConnectionLayoutEntry>())
             {
@@ -188,8 +192,7 @@ namespace RackCad.Application.Catalogs
             }
 
             if (IsRailPiece(catalog, pieceId)) return ParamRole.Rail;
-            // Structural bolted cabecera (ADR-0053). Its welded base plate and its lattice plate take no parameter at
-            // all, so they are not classified here and fall through to None.
+            // Structural bolted cabecera (ADR-0053). The optional base-plate grip is handled in ExpectedParameters.
             if (ContainsId(catalog.StructuralPostProfiles, pieceId)) return ParamRole.StructuralPost;
             if (ContainsId(catalog.StructuralTrussProfiles, pieceId)) return ParamRole.StructuralTruss;
             if (ContainsId(catalog.PostProfiles, pieceId)) return ParamRole.Post;

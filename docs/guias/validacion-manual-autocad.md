@@ -184,6 +184,13 @@ Para **OV-10 de I-72 A-1**, repite en una cabecera suelta formada y otra estruct
 - Prueba un claro que exceda la altura y comprueba el motivo. Actualiza o inserta la cabecera, cierra y reabre el
   dibujo y verifica el alto, el claro general y las elevaciones.
 
+Para **OV-11 de I-72 A-2**, selecciona el canal de 4 in en una cabecera suelta estructural de 132 in.
+Comprueba el perfil de 2 in en travesaños y diagonales, y en planta mide el peralte de 5 in de la placa base.
+Compara su longitud con la placa del canal de 3 in en la misma vista. Comprueba que la altura y los paneles se
+conservan. Actualiza, guarda y reabre el dibujo. Verifica las piezas y largos de corte en el BOM.
+Comprueba también la selección de un solo poste en **Postes y placas**. En la cabecera mixta, la placa de 5 in
+corresponde al poste de 4 in.
+
 En **dinámico y Push Back** (I-67), cada intervalo entre niveles queda en el primer troquel real que cumple o supera su
 separación requerida (peralte + tarima + holgura), medido desde la elevación real del nivel anterior: un requisito de
 45" sobre troqueles de 2" da 46" en todos los intervalos, nunca 44". En dinámico, todos los niveles conservan la subida

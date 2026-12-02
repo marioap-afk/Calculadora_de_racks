@@ -14,3 +14,5 @@ LARGUERO,LARGUERO_ESCALON_INVERTIDO_CON_ANGULO_3_REMACHES,Larguero escalón inve
 LARGUERO,LARGUERO_TUBO_1_9_3_REMACHES,"Larguero tubo 1.9"" con ménsula 3 remaches",,Larguero,1.9,MENSULA_3_REMACHES_CAL_10,,,,,,,,,,,,,,,,,
 POSTE,POSTE_CPS_3_X_5.21_TROQUEL_REDONDO,"Poste de canal CPS  de 3"" x 5.21 kg/m","Poste de canal CPS  de 3"" x 5.21 kg/m",Canal,,,3,,,in,,5.21,,,,,,,,,,,,ESTRUCTURAL,
 CELOSIA,CELOSIA_ANGULO_1.5_X_1.5_3_16,"Celosia de angulo de 1 1/2"" x 1 1/2"" x 3/16""","Celosia de angulo de 1 1/2"" x 1 1/2"" x 3/16""",Angulo,,,1.5,1.5,0.1875,in,,,,,,,,,,,,,,ESTRUCTURAL,0.75
+POSTE,POSTE_CPS_4_X_6.7_TROQUEL_REDONDO,"Poste de canal CPS  de 4"" x 6.7 kg/m","Poste de canal CPS  de 4"" x 6.7 kg/m",Canal,,,4,,,in,,6.7,,,,,,,,,,,,ESTRUCTURAL,
+CELOSIA,CELOSIA_ANGULO_2_X_2_1_8,"Celosia de angulo de 2"" x 2"" x 1/8""","Celosia de angulo de 2"" x 2"" x 1/8""",Angulo,,,2,2,0.125,in,,,,,,,,,,,,,,ESTRUCTURAL,0.75

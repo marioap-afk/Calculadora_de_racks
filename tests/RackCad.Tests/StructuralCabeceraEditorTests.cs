@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using RackCad.Application.Catalogs;
+using RackCad.Application.Drawing;
 using RackCad.Application.Persistence;
 using RackCad.Application.RackFrames;
 using RackCad.Application.VentanaRackCad;
@@ -47,6 +48,50 @@ namespace RackCad.Tests
             IReadOnlyList<StructuralHeaderTemplate> templates = null)
             => new CabeceraDraftEditor(opened ?? Structural(), catalog ?? Catalog, RackFrameTemplateCatalog.All,
                 context ?? CabeceraDraftContext.Standalone, templates ?? Templates);
+
+        [Theory]
+        [InlineData(null)]
+        [InlineData(PostSide.Left)]
+        [InlineData(PostSide.Right)]
+        public void SelectingTheFourInchChannelSetsTheAngleAndSizesOnlyTheMatchingBasePlate(PostSide? oneSide)
+        {
+            const string post = "POSTE_CPS_4_X_6.7_TROQUEL_REDONDO";
+            const string angle = "CELOSIA_ANGULO_2_X_2_1_8";
+            var editor = Editor();
+            var before = Elevations(editor);
+
+            var edit = oneSide.HasValue ? editor.SetSidePost(new[] { oneSide.Value }, post) : editor.SetPostProfile(post);
+            Assert.True(edit.Applied);
+            Assert.Equal(132.0, editor.Height);
+            Assert.Equal(42.0, editor.Configuration.Depth);
+            Assert.Equal(before, Elevations(editor));
+            Assert.Equal(oneSide == PostSide.Right ? Post : post, editor.Side(PostSide.Left).PostCatalogId);
+            Assert.Equal(oneSide == PostSide.Left ? Post : post, editor.Side(PostSide.Right).PostCatalogId);
+            Assert.All(editor.Horizontals, item => Assert.Equal(angle, item.ProfileId));
+            Assert.All(editor.Panels, item => Assert.Equal(angle, item.DiagonalProfileId));
+
+            var configuration = editor.Snapshot();
+            var result = LooseCabecera.Resolve(configuration, Catalog);
+            Assert.True(result.IsResolved, string.Join(" | ", result.Reasons));
+            var model = result.Model;
+            var planta = model.Planta.Where(block => block.Role == HeaderBlockRole.BasePlate).ToList();
+            Assert.Equal(2, planta.Count);
+            for (var index = 0; index < planta.Count; index++)
+            {
+                var side = index == 0 ? PostSide.Left : PostSide.Right;
+                if (oneSide.HasValue && oneSide.Value != side)
+                    Assert.Empty(planta[index].DynamicParameters);
+                else
+                    Assert.Equal(new KeyValuePair<string, double>("PERALTE", 5.0), Assert.Single(planta[index].DynamicParameters));
+            }
+            Assert.All(model.Lateral.Where(block => block.Role == HeaderBlockRole.BasePlate), block => Assert.Empty(block.DynamicParameters));
+
+            Assert.True(editor.SetHeight(144.0).Applied);
+            Assert.Equal(oneSide == PostSide.Right ? Post : post, editor.Side(PostSide.Left).PostCatalogId);
+            Assert.Equal(oneSide == PostSide.Left ? Post : post, editor.Side(PostSide.Right).PostCatalogId);
+            Assert.All(editor.Horizontals, item => Assert.Equal(angle, item.ProfileId));
+            Assert.All(editor.Panels, item => Assert.Equal(angle, item.DiagonalProfileId));
+        }
 
         private static double[] Elevations(CabeceraDraftEditor editor) => editor.Horizontals.Select(h => h.Elevation).ToArray();
 

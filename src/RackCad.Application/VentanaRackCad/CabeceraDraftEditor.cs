@@ -343,6 +343,9 @@ namespace RackCad.Application.VentanaRackCad
 
         public BasePlatePlacement Plate(PostSide side) => side == PostSide.Left ? _config.LeftBasePlate : _config.RightBasePlate;
 
+        public double? StructuralBasePlatePeralte(PostSide side) => StructuralCabeceraResolver.BasePlatePeralte(
+            Side(side)?.PostCatalogId, _catalog.StructuralBasePlates.FindBasePlate(Plate(side)?.PlateCatalogId));
+
         /// <summary>The two posts and plates are the same (CB-07: «Igual en los dos postes»).</summary>
         public bool SidesAreEqual => SameSide(_config.LeftPost, _config.RightPost) && SamePlate(_config.LeftBasePlate, _config.RightBasePlate);
 
@@ -630,15 +633,19 @@ namespace RackCad.Application.VentanaRackCad
             var id = (postId ?? string.Empty).Trim();
             if (id.Length == 0) return CabeceraEdit.Refuse("Elige un poste del catálogo.");
             if (IsStructural && !IsStructuralPost(id)) return CabeceraEdit.Refuse(StructuralPostText);
+            var changed = false;
             foreach (var post in new[] { _config.LeftPost, _config.RightPost })
             {
                 if (post == null) continue;
                 var old = post.PostCatalogId;
+                changed |= !Same(old, id);
                 post.PostCatalogId = id;
                 post.Description = DescriptionOf(id, post.Description);
                 if (Same(post.ReinforcementCatalogId, old)) post.ReinforcementCatalogId = id;
             }
 
+            if (IsStructural && changed && Same(id, StructuralCabeceraIds.FourInchPost))
+                SetFourInchBracing(_config);
             return CabeceraEdit.Done();
         }
 
@@ -885,9 +892,30 @@ namespace RackCad.Application.VentanaRackCad
         // ------------------------------------------------------------------ «Postes y placas»
 
         public CabeceraEdit SetSidePost(IEnumerable<PostSide> sides, string postId)
-            => string.IsNullOrWhiteSpace(postId) ? CabeceraEdit.Refuse("Elige un poste del catálogo.")
-                : IsStructural && !IsStructuralPost(postId) ? CabeceraEdit.Refuse(StructuralPostText)
-                : EditSides(sides, (post, plate) => { post.PostCatalogId = postId.Trim(); post.Description = DescriptionOf(postId.Trim(), post.Description); });
+        {
+            var id = (postId ?? string.Empty).Trim();
+            if (id.Length == 0) return CabeceraEdit.Refuse("Elige un poste del catálogo.");
+            if (IsStructural && !IsStructuralPost(id)) return CabeceraEdit.Refuse(StructuralPostText);
+
+            var changed = false;
+            var edit = EditSides(sides, (post, plate) =>
+            {
+                changed |= !Same(post.PostCatalogId, id);
+                post.PostCatalogId = id;
+                post.Description = DescriptionOf(id, post.Description);
+            });
+            if (IsStructural && changed && Same(id, StructuralCabeceraIds.FourInchPost))
+                SetFourInchBracing(_config);
+            return edit;
+        }
+
+        private static void SetFourInchBracing(RackFrameConfiguration configuration)
+        {
+            foreach (var horizontal in configuration.Horizontals)
+                horizontal.ProfileId = StructuralCabeceraIds.TwoInchAngle;
+            foreach (var panel in configuration.BracingPanels)
+                panel.DiagonalProfileId = StructuralCabeceraIds.TwoInchAngle;
+        }
 
         public CabeceraEdit SetSideDescription(IEnumerable<PostSide> sides, string description)
             => EditSides(sides, (post, plate) => post.Description = (description ?? string.Empty).Trim());
@@ -920,7 +948,7 @@ namespace RackCad.Application.VentanaRackCad
 
         /// <summary>«Peralte de la placa»: null = the one of the post.</summary>
         public CabeceraEdit SetSidePlatePeralte(IEnumerable<PostSide> sides, double? peralte)
-            => IsStructural ? CabeceraEdit.Refuse("En una cabecera estructural las medidas de la placa base son las de su bloque: su peralte no se edita.")
+            => IsStructural ? CabeceraEdit.Refuse("En una cabecera estructural el peralte de la placa base se determina al elegir el poste.")
                 : peralte.HasValue && (!(peralte.Value > 0.0) || double.IsNaN(peralte.Value) || double.IsInfinity(peralte.Value))
                 ? CabeceraEdit.Refuse("El peralte de la placa debe ser un número mayor que cero (vacío = el del poste).")
                 : EditSides(sides, (post, plate) => plate.PeralteOverride = peralte);
@@ -1573,15 +1601,23 @@ namespace RackCad.Application.VentanaRackCad
             var post = keepPost && IsStructural ? _catalog.StructuralPostProfiles.FindProfile(_config.LeftPost?.PostCatalogId) : null;
             if (post != null)
             {
-                foreach (var side in new[] { built.LeftPost, built.RightPost })
-                {
-                    side.PostCatalogId = post.Id;
-                    side.Description = string.IsNullOrWhiteSpace(post.Description) ? post.Id : post.Description.Trim();
-                }
+                var right = _catalog.StructuralPostProfiles.FindProfile(_config.RightPost?.PostCatalogId);
+                var usesFourInchPost = Same(post.Id, StructuralCabeceraIds.FourInchPost)
+                    || Same(right?.Id, StructuralCabeceraIds.FourInchPost);
+                if (!usesFourInchPost) right = post;
+                SetBuiltPost(built.LeftPost, post);
+                SetBuiltPost(built.RightPost, right ?? post);
+                if (usesFourInchPost) SetFourInchBracing(built);
             }
 
             Normalize(built, null);
             return built;
+        }
+
+        private static void SetBuiltPost(PostAssembly side, ProfileCatalogEntry profile)
+        {
+            side.PostCatalogId = profile.Id;
+            side.Description = string.IsNullOrWhiteSpace(profile.Description) ? profile.Id : profile.Description.Trim();
         }
 
         private static StructuralHeaderTemplate WithStart(StructuralHeaderTemplate template, double start) => new StructuralHeaderTemplate

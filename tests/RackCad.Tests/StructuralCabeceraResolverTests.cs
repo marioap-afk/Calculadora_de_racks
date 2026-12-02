@@ -201,7 +201,7 @@ namespace RackCad.Tests
         public void TheBlockIsStretchedBetweenHolesAndTheBomCountsTheCutLengthOfTheSameMember()
         {
             var catalog = Catalog;
-            var allowance = catalog.StructuralTrussProfiles.Single().SobranteExtremo.Value;
+            var allowance = catalog.StructuralTrussProfiles.Single(entry => entry.Id == Angle).SobranteExtremo.Value;
             var model = Model(StructuralHeaderFixtures.Reference(), catalog);
             var drawn = model.Lateral.Where(instance => instance.Role == HeaderBlockRole.Horizontal || instance.Role == HeaderBlockRole.Diagonal).ToList();
             var bom = StructuralCabeceraBom.Build(model, catalog);
@@ -713,6 +713,8 @@ namespace RackCad.Tests
             foreach (var instance in model.Lateral.Concat(model.Planta))
             {
                 var expected = CatalogBlockParameters.ExpectedParameters(catalog, instance.PieceId, instance.View);
+                // The case with 3 in posts keeps the block default for the optional base plate grip.
+                if (instance.Role == HeaderBlockRole.BasePlate && instance.View == Planta) expected.Clear();
                 Assert.True(
                     expected.SetEquals(instance.DynamicParameters.Keys),
                     instance.PieceId + " @ " + instance.View + ": lleva [" + string.Join(",", instance.DynamicParameters.Keys) + "], el manifiesto declara [" + string.Join(",", expected) + "]");
@@ -725,7 +727,8 @@ namespace RackCad.Tests
             foreach (var view in new[] { Lateral, Planta, "FRONTAL" })
             {
                 Assert.Empty(CatalogBlockParameters.ExpectedParameters(catalog, PlateM, view));
-                Assert.Empty(CatalogBlockParameters.ExpectedParameters(catalog, BasePlate, view));
+                if (view == Planta) Assert.Equal(new[] { "PERALTE" }, CatalogBlockParameters.ExpectedParameters(catalog, BasePlate, view));
+                else Assert.Empty(CatalogBlockParameters.ExpectedParameters(catalog, BasePlate, view));
             }
         }
     }

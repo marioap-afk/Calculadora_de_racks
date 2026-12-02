@@ -1572,10 +1572,14 @@ namespace RackCad.UI.VentanaRackCad
             };
             if (structural)
             {
-                // I-72: the lattice plate is a piece of the post; the base plate has the measures of its block and one mount.
+                // I-72: the lattice plate belongs to the post and the base plate has one fixed mount.
                 fields.Insert(6, Choice(key + "LPlate", named + "Placa de celosía", Options(_editor.Catalog.LatticePlates, posts.Select(p => p.LatticePlateCatalogId).ToArray()),
                     posts.Select(p => p.LatticePlateCatalogId), "La placa M soldada al poste en cada horizontal.", value => Apply(() => _editor.SetSideLatticePlate(sides, value)), readOnly));
-                fields[7] = new DynamicFieldItem(key + "PlPer", named + "Peralte de la placa", "in", string.Empty, "El de su bloque: no se edita.",
+                var platePeraltes = sides.Select(_editor.StructuralBasePlatePeralte).Distinct().ToList();
+                var platePeralte = platePeraltes.Count == 1 ? platePeraltes[0] : null;
+                var platePeralteHint = platePeraltes.Count > 1 ? Varies : "Predeterminado por el poste y la placa.";
+                fields[7] = new DynamicFieldItem(key + "PlPer", named + "Peralte de la placa", "in",
+                    platePeralte.HasValue ? CabeceraDraftEditor.Num(platePeralte.Value) : string.Empty, platePeralteHint,
                     text => Apply(() => _editor.SetSidePlatePeralte(sides, null)), true);
                 fields[8] = Choice(key + "PlPt", named + "Punto de montaje", Points("BasePlate", plates.Select(p => p.ConnectionPointId).ToArray()), plates.Select(p => p.ConnectionPointId),
                     "Fijo: la placa base se monta por su punto sobre el origen del poste.", value => Apply(() => _editor.SetSidePlatePoint(sides, value)), true);

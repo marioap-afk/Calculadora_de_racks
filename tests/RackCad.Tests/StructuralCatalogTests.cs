@@ -41,12 +41,12 @@ namespace RackCad.Tests
         }
 
         [Fact]
-        public void TheStructuralListsHoldExactlyTheInitialCase()
+        public void TheStructuralListsHoldExactlyTheAuthorizedPieces()
         {
             var catalog = Shipped;
 
-            Assert.Equal(new[] { Post }, Ids(catalog.StructuralPostProfiles));
-            Assert.Equal(new[] { Angle }, Ids(catalog.StructuralTrussProfiles));
+            Assert.Equal(new[] { Post, "POSTE_CPS_4_X_6.7_TROQUEL_REDONDO" }, Ids(catalog.StructuralPostProfiles));
+            Assert.Equal(new[] { Angle, "CELOSIA_ANGULO_2_X_2_1_8" }, Ids(catalog.StructuralTrussProfiles));
             Assert.Equal(new[] { WeldedBasePlate }, Ids(catalog.StructuralBasePlates));
             Assert.Equal(new[] { PlateM }, Ids(catalog.LatticePlates));
         }
@@ -61,10 +61,10 @@ namespace RackCad.Tests
             Assert.Equal(5.0, plate.Height);
             Assert.Equal(0.1875, plate.Thickness);
 
-            var angle = Assert.Single(catalog.StructuralTrussProfiles);
+            var angle = catalog.StructuralTrussProfiles.Single(entry => entry.Id == Angle);
             Assert.Equal(0.75, angle.SobranteExtremo);
 
-            var post = Assert.Single(catalog.StructuralPostProfiles);
+            var post = catalog.StructuralPostProfiles.Single(entry => entry.Id == Post);
             Assert.Equal(3.0, post.Width);
             Assert.Null(post.SobranteExtremo);
 

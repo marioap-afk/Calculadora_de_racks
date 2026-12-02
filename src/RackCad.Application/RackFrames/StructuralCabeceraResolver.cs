@@ -135,6 +135,10 @@ namespace RackCad.Application.RackFrames
 
         // ---- Reading: everything the catalog must declare ------------------------------------------------------
 
+        internal static double? BasePlatePeralte(string postId, BasePlateCatalogEntry plate)
+            => string.Equals(postId, StructuralCabeceraIds.FourInchPost, StringComparison.OrdinalIgnoreCase)
+                && plate != null && plate.PeralteBase > 0.0 ? plate.PeralteBase : null;
+
         private sealed class Side
         {
             public PostSide PostSide;
@@ -149,6 +153,7 @@ namespace RackCad.Application.RackFrames
             public string BasePlateId;
             public string BasePlateLateralBlock;
             public string BasePlatePlantaBlock;
+            public double? BasePlatePeralte;
             public Point2D MountLateral;
             public Point2D MountPlanta;
             public LatticePlateCatalogEntry Plate;
@@ -235,7 +240,8 @@ namespace RackCad.Application.RackFrames
 
             // Base plate.
             side.BasePlateId = Trim(basePlate?.PlateCatalogId);
-            if (catalog.StructuralBasePlates.FindBasePlate(side.BasePlateId) == null)
+            var plateEntry = catalog.StructuralBasePlates.FindBasePlate(side.BasePlateId);
+            if (plateEntry == null)
             {
                 reasons.Add("La placa base del poste " + name + " '" + side.BasePlateId + "' no es una placa base del catálogo estructural.");
             }
@@ -243,6 +249,7 @@ namespace RackCad.Application.RackFrames
             {
                 side.BasePlateLateralBlock = RequireBlock(catalog, side.BasePlateId, LateralView, reasons);
                 side.BasePlatePlantaBlock = RequireBlock(catalog, side.BasePlateId, PlantaView, reasons);
+                side.BasePlatePeralte = BasePlatePeralte(side.PostId, plateEntry);
                 side.MountLateral = RequirePoint(catalog, side.BasePlateId, StructuralCabeceraIds.BasePlateMount, LateralView, reasons);
                 side.MountPlanta = RequirePoint(catalog, side.BasePlateId, StructuralCabeceraIds.BasePlateMount, PlantaView, reasons);
             }
@@ -556,8 +563,7 @@ namespace RackCad.Application.RackFrames
             {
                 var origin = new Point2D(side.OriginX, 0.0);
 
-                // The base plate mates its MONTAJE_POSTE onto the post origin. It receives no parameter: the welded
-                // plate is used with the measures of its own block.
+                // The base plate mates its MONTAJE_POSTE onto the post origin. The lateral view keeps the block length.
                 instances.Add(new HeaderBlockInstance
                 {
                     Role = HeaderBlockRole.BasePlate,
@@ -663,7 +669,7 @@ namespace RackCad.Application.RackFrames
                     Insertion = origin
                 });
 
-                instances.Add(new HeaderBlockInstance
+                var basePlate = new HeaderBlockInstance
                 {
                     Role = HeaderBlockRole.BasePlate,
                     PieceId = side.BasePlateId,
@@ -672,7 +678,10 @@ namespace RackCad.Application.RackFrames
                     MirroredX = side.Mirrored,
                     ConnectionAnchor = origin,
                     Insertion = new Point2D(origin.X - side.Sign * side.MountPlanta.X, origin.Y - side.MountPlanta.Y)
-                });
+                };
+                if (side.BasePlatePeralte.HasValue)
+                    basePlate.DynamicParameters[SelectiveRackDefaults.PeralteParam] = side.BasePlatePeralte.Value;
+                instances.Add(basePlate);
 
                 if (side.Reinforced)
                 {
