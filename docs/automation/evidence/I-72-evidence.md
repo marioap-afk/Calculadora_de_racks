@@ -712,3 +712,103 @@ Texto factual para la conformidad. `docs/FOUNDATIONS.md` no se edita hasta el co
   Pruebas: `StructuralLooseCabeceraTests` y `StructuralHeaderAuthoredTests`. Fuente: ADR-0053.
 - Persistencia: la ranura `StructuralHeader` y la frontera entre la lectura por defecto y la de cabecera suelta son de I-72 y no
   crean una fundación: no hay consumidor fuera de la iniciativa.
+
+## 29. Recuperación y pendientes de la ronda inicial
+
+- Al retomar el 2026-12-02, el checkout principal y el worktree de I-72 estaban limpios. Punta local y remota de la rama `21758bf54ffcd02d8eb809ccc0a887cb79f8a80b`, `origin/main` en `a0e12832f636eebf8787171d81db420641a67561`. Reflog y stash sin trabajo de cierre pendiente. La revisión final del Architect de la sesión anterior terminó por límite de ejecución, sin dictamen. El `AGREED` de la revisión de diseño de §7 sigue vigente.
+- La frase introductoria de §24 sobre el binario queda rectificada: el DLL lleva el SHA en `InformationalVersion`. Un build de `21758bf5` llevaría ese SHA. Las pruebas, builds y smoke de §§24–25 identifican `9fbdce93f27c86e2ca9d89f96024d2b8c8bce8a0`.
+- **240 in:** decisión del Owner registrada en decisiones §12. La expectativa de las placas de 228 y 234 in está en `StructuralElevationsTests.TheHeightOfTheShippedTemplateClosesSixInchesAboveItsLastArrayPlate`.
+- **CI histórico:** [Corrida 46311965331](https://github.com/marioap-afk/Calculadora_de_racks/actions/runs/46311965331), `event=push`, rama `refs/heads/feature/cabecera-estructural-atornillada`, `head_sha=a65e39a3a75925be9e9c8a264c27187f4bff92dd`. El intento 1 conserva los seis fallos de binding de §8. Se relanzó únicamente el job UI `141500150417`. En el intento 2, [UI `143659501180`](https://github.com/marioap-afk/Calculadora_de_racks/actions/runs/46311965331/job/143659501180) terminó en `success` el 2026-12-02 12:16:22 UTC−6 (3,417 superadas, 0 fallos, 48 omitidas, 3,465 total). Los otros tres jobs conservaron sus ejecuciones originales. Clasificación: fallo intermitente de UI observado sobre el mismo SHA. La causa del binding queda sin demostrar. Se cierra la decisión histórica.
+- **AR-22 (4) — smoke técnico PASS, 2026-12-02 11:55–11:56 UTC−6.** Sesión aislada de AutoCAD 2025 R25.0.171.0.0. `NETLOAD` con aprobación «Load Once» del Owner sobre una copia idéntica del DLL de §24, con los hashes de Plugin, UI, Application y Domain comprobados. Se usó la misma biblioteca de §24. El DWG de prueba se copió de §25 y contenía cuatro cabeceras, incluida una formada y una estructural reforzada.
+  - **Control:** `RACKBOMTOTAL` mostró 4 racks, 4 copias y 86 piezas. Se retiró solo la fila `POSTE_CPS_3_X_5.21_TROQUEL_REDONDO,FIN_PATIN,LATERAL` de la copia aislada del catálogo. El resolvedor pide esa conexión cuando hay refuerzo.
+  - **Caso de fallo:** el comando informó «sin total del dibujo: 1 rack tiene un problema que impide cotizarlo». RackCad indicó «Sin total», identificó a «Cabecera 2» y la conexión `FIN_PATIN` ausente en LATERAL. Los otros tres racks siguieron en el inventario. La tabla del total quedó vacía y Excel y CSV deshabilitados.
+  - Se restauró el CSV aislado a SHA-256 `B0CE2C0EA37188694CA24FB28B350B855D9192FEFF2BF9CDD89192004A5F9217`. Los dos DWG conservan SHA-256 `FFC3D23A03C56E087FC49B9C37A78206029E220BC466915E4FBD38E3294F85DB`. Bitácora local `D:\i72-smoke\ar22-20261202\autocad-command.log`. El paso acredita el SHA de §§24–25. Owner Validation sigue pendiente.
+
+## 30. Conformidad de la ronda inicial
+
+**Architect: NON-CONFORMING** sobre `9fbdce93f27c86e2ca9d89f96024d2b8c8bce8a0`, Proposal V6 congelada en `8f20352f`, blob `09268af19cb6adefc80bbb72a4d6893f55770c44`, ADR-0053 y decisiones §§8–12. Modo y resolución del Coordinador en decisiones §13.
+
+- **CF-01 — REQUIRED, MATERIAL (evidencia).** `RackOutputVerdict.EvaluateCabecera` contempla `Undetermined(ResolveFailed)`. `StructuralLooseCabeceraTests` verificaba `Undetermined(CatalogUnavailable)`, y la prueba de `ResolveFailed` en `ComputedParametersPopulationTests` usaba Push Back. Quitar el manejo de excepciones de cabecera dejaba esas pruebas intactas. Faltaba el oráculo conductual de Proposal V6 §8, INV-27. Corrección autorizada en decisiones §13.
+- **CF-02 — NON-MATERIAL (cronología).** §§14 y 22 registran RED posterior al código para el resolvedor y las guardas de cableado. Se conserva la secuencia y sus resultados. Para G2, las pruebas conductuales de §§18–21 sí documentan RED→GREEN sobre las obligaciones de Proposal V6 §11. Las guardas de §22 acreditan estructura y el smoke de §25 aporta la observación conductual del cableado.
+- **CF-03 — NON-MATERIAL (alcance de archivo).** La fila de `StructuralHeader` en `PushBackEditableStateOwnership.cs` clasifica una ranura inactiva para el censo compartido. La lectura por defecto la rechaza. `SelectivePalletDesignStore` implementa el rechazo explícito que ya ordenan Proposal V6 §4 y §6. Véase también la precisión editorial de AR-22.
+- **CF-04 — BEHAVIORAL-WITHIN-FREEZE.** Disposiciones §§16 y 26: el BOM cuenta cada lado físico con agrupación por perfil y largo de corte. El resolvedor y el lote comparten la resolución por instancia de la operación. El editor mantiene alto y profundidad al cambiar de tipo, permite reparar un problema previo por pasos y bloquea la salida mientras persistan los motivos de «Comprobación». La misma frontera protege el restamp y los sistemas. Los casos de plantilla, refuerzo, regeneración, lista de arreglos, placa base y lectura por defecto concuerdan con Proposal V6 §§2–6 y ADR-0053.
+- **CF-05 — EDITORIAL.** El texto heredado de «Editar aquí» sobre `RACKEDITAR` no describe la estructural. El aviso real de INV-16b se da en el comando. El texto está en un archivo reservado por Proposal V6 §10. §26 conserva también las observaciones sobre la versión de plantilla, el valor por defecto del bloque y `FILEDIA` como hechos del smoke.
+- **CF-06 — OWNER-RESERVED, resuelta.** Las decisiones de 240 in, el relanzamiento histórico y AR-22 (4) son las de decisiones §12. El cierre autorizado y la conformidad conservan sus registros propios.
+
+## 31. Nueva ronda y evidencia
+
+- **SHA evaluado:** `662e96481524264290b41330c2ff662d06a2af68`. Base `origin/main`: `a0e12832f636eebf8787171d81db420641a67561`. Preflight READY-04 sin rebase. La rama publicó este commit por separado para que tuviera su propia corrida.
+- **CF-01:** `ComputedParametersPopulationTests.I72_INV27_CabeceraEstructuralConExcepcionDelResolverEsUndetermined` reusa el catálogo con lista que lanza y ejecuta el resolvedor de cabecera. RED con el `catch` desactivado temporalmente: 1 seleccionada, 1 fallida, `InvalidOperationException: catalogo roto` desde la enumeración de perfiles. GREEN con el código restaurado y el HEAD exacto limpio: 2,712 de 2,712 en el filtro relevante, incluida la nueva regresión. El delta desde la punta anterior es la prueba versionada.
+- **Árbol y SDK:** los dos worktrees estaban limpios al comienzo y al final de sus mediciones. SDK resuelto `8.0.423`. Core se midió en el worktree de la rama y UI y los builds en el checkout separado `D:\i72-validation-662e9648` del mismo commit. Bitácoras y TRX locales en `D:\i72-smoke\ar22-20261202`.
+- **Core Full local:** 20,077 superadas, 0 fallos, 403 omitidas, 20,480 total. 657 s de pared.
+- **UI Full local:** 3,432 superadas, 0 fallos, 48 omitidas, 3,480 total. 945 s de pared.
+- **Builds Debug de UI y Plugin:** 0 errores, 0 advertencias en ambos. Se verificaron versión y SHA-256 de los cuatro ensamblados del Plugin.
+- **CI exacto:** [Corrida 46939298249](https://github.com/marioap-afk/Calculadora_de_racks/actions/runs/46939298249), intento 1, `event=push`, `ref=refs/heads/feature/cabecera-estructural-atornillada` confirmado en el log, `head_sha` de esta sección. Los cuatro jobs terminaron en `success`: Core `143669193762`, UI `143669192917`, build UI `143669193640`, build Plugin `143673179780`.
+- **Cobertura:** la política de [WORKFLOW §4.5 y §11.5](../../WORKFLOW.md) conserva la comprobación de Cobertura del Candidato para el flujo de integración. El despacho de cobertura es una señal independiente del CI de rama.
+- **Smoke y Owner Validation:** se conserva el historial técnico de §§25 y 29 en el SHA allí observado. Owner Validation se entrega para el SHA de esta ronda, con la identidad medida del DLL en §33.
+
+## 32. Conformidad y READY de la nueva ronda
+
+Identidad revisada en §31. Proposal V6 congelada en `8f20352f`, blob `09268af19cb6adefc80bbb72a4d6893f55770c44`, ADR-0053 aceptado y decisiones §§8–13. Veredictos y modo en decisiones §13.
+
+- **INV-01…INV-04, INV-22 y INV-23:** se comprobaron los corpus de formada, los catálogos y los selectores por identidad. Ver la matriz §16.
+- **INV-05…INV-10, INV-18…INV-21 y INV-26:** se comprobó el modelo resuelto contra las pruebas de placas, barrenos, largos de dibujo y corte, refuerzo, planta, manifiesto y cierre superior. INV-06b comparte `StructuralDiagonalRule` con el alzado. Ver §§13–16 y §26.
+- **INV-11…INV-16, INV-25 y INV-28:** se comprobó la frontera de cabecera suelta, las lecturas de sistemas, AUTH-13, restamp, población y aviso al editor clásico. Ver §§11–16 y §26.
+- **INV-17 e INV-24:** se comprobó la exclusividad del editor de cabecera suelta, las transiciones de tipo, alto y claro, y los rechazos del editor. Ver §§19–22 y §26.
+- **INV-27:** CF-01 queda cubierto por §31, junto con las otras rutas de veredicto y delegación de §16. El smoke §29 documenta el caso AR-22 (4) sobre el SHA observado allí.
+- **Fundaciones y alcance:** se verificó §28 contra el clasificador de papel requerido, el comparador AUTH-13 y D-26/D-27. EXP-01 A queda resuelta por ADR-0053 y las decisiones del Freeze. El diff respeta las rutas de parada de Proposal V6 §10. La prueba nueva abarca el contrato de I-72 y usa su fixture de cabecera estructural.
+
+| READY | Dictamen |
+|---|---|
+| 01 | Alcance congelado completo. |
+| 02 | G1 cerrado en la ronda anterior. G2 cerrado por autorización de decisiones §12 y revisión del Coordinador §13. Guías de producto versionadas en §23. |
+| 03 | CF-01 corregido. Las tres decisiones de §26 están resueltas en §29 y decisiones §12. |
+| 04 | Base remota y preflight comprobados en §31. |
+| 05 | Focal, Core Full y CI de push propio verdes en §31. |
+| 06 | Architect y Coordinador `CONFORMING` para el SHA exacto de §31. |
+| 07 | Ambos worktrees limpios al medir. Punta de producto y propiedad de rama comprobadas. |
+| 08 | OV-1…OV-9 asignados por Proposal V6 §9 e instrucciones preparadas en §33. |
+| 09 | Identidad del Freeze verificada contra el commit congelado. Ninguna A-n. |
+
+```text
+FINAL_CANDIDATE_SHA:  662e96481524264290b41330c2ff662d06a2af68
+Arbol limpio:         SI
+SDK resuelto:         8.0.423
+Core Full local:      PASS (§31)
+UI Full local:        PASS (§31)
+Debug UI build:       PASS (§31)
+Debug Plugin build:   PASS (§31)
+CI exact SHA:         GREEN (run 46939298249, ui-tests success; §31)
+Owner validation:     pending
+Biblioteca de bloques: D:\Base_de_datos_AutoCAD_V.0.dwg  SHA-256 B56D4A219DBA69C9EEE558446E8010EB3F757E5F8AC857EC0F86CE358A65501D
+```
+
+## 33. Ficha de Owner Validation
+
+**Estado: PENDING.** Matriz de la [Proposal V6 §9](../../initiatives/I-72-proposal-v6.md#9-owner-validation), aplicada con la [guía §§3 y 5–7](../../guias/validacion-manual-autocad.md).
+
+| Identidad para NETLOAD | Valor |
+|---|---|
+| SHA | `662e96481524264290b41330c2ff662d06a2af68` |
+| DLL Debug | `D:\i72-validation-662e9648\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll` |
+| InformationalVersion | `1.0.0+662e96481524264290b41330c2ff662d06a2af68` |
+| SHA-256 del DLL | `13EF54E2F8EF37EC53E075F4A8BE7A24C5D725AF3987E024524BC689228C0837` |
+| AutoCAD | AutoCAD 2025 R25.0.171.0.0 |
+| Biblioteca configurada | `D:\Base_de_datos_AutoCAD_V.0.dwg` |
+| SHA-256 de biblioteca | `B56D4A219DBA69C9EEE558446E8010EB3F757E5F8AC857EC0F86CE358A65501D` |
+
+1. Inicia una sesión limpia de AutoCAD 2025 y abre un DWG de prueba en pulgadas. Conserva una copia de un DWG previo con una cabecera formada para OV-6.
+2. Antes de `NETLOAD`, comprueba `ProductVersion` con `[System.Diagnostics.FileVersionInfo]::GetVersionInfo($dll).ProductVersion` y el hash con `Get-FileHash -LiteralPath $dll -Algorithm SHA256`, donde `$dll` es la ruta absoluta de la tabla. Si la versión o el hash difieren, detén la validación. Tras cargarlo, ejecuta `RACKCAD` y confirma la biblioteca en Configuración.
+3. Ejecuta la matriz y el checklist aplicable de la guía. Usa un dibujo recuperable y deja OV-9 para el final. Registra PASS/FAIL por escenario, lo observado, versión de AutoCAD, biblioteca y su hash, DLL y su hash, y veredicto explícito con fecha y zona.
+
+| OV | Qué hacer y qué comprobar |
+|---|---|
+| OV-1 | «Nuevo» › «Cabecera en esta ventana» › «Estructural atornillada». Inserta la lateral del caso de 132 × 42 in. Comprueba postes, placas base, pares de placas M a 8, 52, 96, 110 y 126 in, travesaños en el troquel 1 y zigzag desde el poste derecho. |
+| OV-2 | Inserta la planta de la misma cabecera. Comprueba las placas M y una instancia por tramo y lado ocupado, con lado A en +Y y B en −Y. |
+| OV-3 | «Editar aquí», travesaños en «Ambos lados», diagonales en «Lado A», «Actualizar». Comprueba que las vistas ligadas conservan su identidad y se redibujan. El BOM cuenta las piezas físicas por lado. |
+| OV-4 | Abre el BOM individual y ejecuta `RACKBOMTOTAL`. Comprueba cantidades y largos de corte. En la referencia, 34.132 in de corte frente a 32.632 in entre barrenos para el travesaño, y 53.122 frente a 51.622 in para la diagonal. Al cotizar un dibujo con solo la cabecera del OV-3, comprueba 26 piezas en total. |
+| OV-5 | Guarda, cierra y reabre el DWG. Duplica con `RACKDUPLICAR` e inserta una vista con «Insertar vista…». Comprueba construcción, lados y placas preservados. La copia tiene identidad propia y la vista añadida queda ligada a su cabecera. |
+| OV-6 | Revisa Selectivo, Dinámico y Push Back, los selectores de cabecera formada y las plantillas del clásico. Comprueba que la oferta existente sigue sin piezas ni plantillas estructurales. Abre una cabecera formada de un DWG anterior y verifica que se redibuja igual. |
+| OV-7 | Ejecuta `RACKEDITAR` sobre una cabecera estructural. Comprueba el aviso que dirige a la ventana RackCad y que el clásico permanece cerrado. |
+| OV-8 | Prueba refuerzo parcial de 60 in en la cabecera de referencia. Comprueba la caja de dos canales, placas a 8 y 52 in en la cara plana y las de arriba en el alma, largos distintos y la línea «Refuerzo» de 60 in. Prueba 54 in y confirma el rechazo con el motivo de la placa a caballo y el texto sobre modificar la altura del refuerzo o el claro entre placas M. |
+| OV-9 | En otra sesión carga una copia idéntica de la carpeta Debug con sus DLL y catálogos. Abre «Editar aquí» y prepara un cambio válido que se pueda actualizar. En el CSV de esa copia retira la fila de `POSTE_CPS_3_X_5.21_TROQUEL_REDONDO,FIN_ALMA,LATERAL` y pulsa «Actualizar» en un DWG descartable con una cabecera estructural ya colocada. Comprueba el motivo en «Comprobación» o en la línea de órdenes y que ningún bloque cambia. Restaura el CSV de la copia al terminar. |

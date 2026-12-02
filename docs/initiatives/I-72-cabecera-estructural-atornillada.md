@@ -42,14 +42,10 @@ automation:
 
 # I-72 — Cabecera estructural atornillada
 
-Estado: **Freeze hecho (2026-11-29)** sobre la [Proposal V6](I-72-proposal-v6.md): `AGREED` del Architect en la ronda 4 y acuerdo
-del Coordinador transmitido por el Owner. **G1 autorizado (2026-11-29)** por el Owner
-([decisiones](../automation/decisions/I-72.md) §9).
-[ADR-0053](../adr/0053-cabecera-estructural-construccion-catalogo-y-frontera-de-persistencia.md) **aceptado** por el Owner y filas
-de datos del caso inicial **dictadas** (decisiones §9.5 y §10). **G1 cerrado (2026-11-29)** sobre `7962cb8f`: invariante →
-prueba y decisiones de implementación en la [evidencia](../automation/evidence/I-72-evidence.md) §16 y §17. **G2 autorizado
-(2026-11-29)** (decisiones §11) e **implementado**: el SHA de producto es `9fbdce93`, con su evidencia en §18 a §28. Falta la
-revisión de cierre del Coordinador. `FINAL_CANDIDATE_SHA` no está declarado y Owner Validation sigue pendiente.
+**G1 y G2 cerrados.** La [Proposal V6](I-72-proposal-v6.md) quedó congelada el 2026-11-29 y el Owner aceptó
+[ADR-0053](../adr/0053-cabecera-estructural-construccion-catalogo-y-frontera-de-persistencia.md).
+El [registro de decisiones](../automation/decisions/I-72.md) §§12–13 documenta la autorización de cierre y la conformidad.
+**Candidato final declarado. Owner Validation pendiente.** La identidad y la ficha están en [evidencia §§32–33](../automation/evidence/I-72-evidence.md#32-conformidad-y-ready-de-la-nueva-ronda).
 
 ## 1. Identidad y agrupación
 
@@ -128,16 +124,16 @@ diferido (decisión D-08 del Coordinador). La fila de ROADMAP conserva «I-36A»
 
 ## 8. Gates funcionales
 
-G0, cerrado: reclamo, bootstrap y entorno. Congelados (Proposal §11): G1, geometría, conexiones, piezas y BOM, **cerrado**
-sobre `7962cb8f` (evidencia §9 a §17; decisiones §11); G2, experiencia en la ventana RackCad, **implementado** sobre `9fbdce93`
-(evidencia §18 a §28), a la espera de la revisión de cierre del Coordinador. Estado de READY: evidencia §27.
+G0, cerrado por reclamo, bootstrap y entorno. G1, geometría, conexiones, piezas y BOM, **cerrado** con evidencia
+§§9–17 y decisiones §11. G2, experiencia en la ventana RackCad, **cerrado** con evidencia §§18–26, §§29–32 y decisiones §§12–13.
+La Proposal V6 §11 fija ambos gates.
 
 ## 9. Owner Validation
 
 - Asignación OV: Proposal V6 §9, OV-1…OV-9.
 - Requiere AutoCAD: sí; es una categoría nueva de dibujo.
 - Requiere Owner Validation: sí; procedimiento en [validacion-manual-autocad.md](../guias/validacion-manual-autocad.md).
-- Smoke técnico del Ejecutor sobre `9fbdce93`: evidencia §25. No sustituye la aceptación del Owner, que sigue pendiente.
+- Smoke técnico en evidencia §§25 y 29. Ficha del Candidato y aceptación del Owner pendiente en evidencia §33.
 
 ## 10. Evidencia y entrega
 
