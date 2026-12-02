@@ -812,3 +812,67 @@ Biblioteca de bloques: D:\Base_de_datos_AutoCAD_V.0.dwg  SHA-256 B56D4A219DBA69C
 | OV-7 | Ejecuta `RACKEDITAR` sobre una cabecera estructural. Comprueba el aviso que dirige a la ventana RackCad y que el clásico permanece cerrado. |
 | OV-8 | Prueba refuerzo parcial de 60 in en la cabecera de referencia. Comprueba la caja de dos canales, placas a 8 y 52 in en la cara plana y las de arriba en el alma, largos distintos y la línea «Refuerzo» de 60 in. Prueba 54 in y confirma el rechazo con el motivo de la placa a caballo y el texto sobre modificar la altura del refuerzo o el claro entre placas M. |
 | OV-9 | En otra sesión carga una copia idéntica de la carpeta Debug con sus DLL y catálogos. Abre «Editar aquí» y prepara un cambio válido que se pueda actualizar. En el CSV de esa copia retira la fila de `POSTE_CPS_3_X_5.21_TROQUEL_REDONDO,FIN_ALMA,LATERAL` y pulsa «Actualizar» en un DWG descartable con una cabecera estructural ya colocada. Comprueba el motivo en «Comprobación» o en la línea de órdenes y que ningún bloque cambia. Restaura el CSV de la copia al terminar. |
+
+## 34. Ronda A-1 — claro general y recálculo a altura fija
+
+La decisión de continuar en I-72 está en [decisiones §14](../decisions/I-72.md#14-claro-general-y-recálculo-dentro-de-i-72-2026-12-02)
+y el delta en [A-1](../../initiatives/I-72-A-1.md). El Candidato y la ficha de §§32–33 quedan como historial de su ronda.
+La base de esta ronda sigue en `a0e12832f636eebf8787171d81db420641a67561`. El Freeze de Proposal V6 conserva su blob original.
+
+| Evidencia | Resultado |
+|---|---|
+| RED Core A1-INV-01 y A1-INV-02 | 8 seleccionadas. 6 fallan al desactivar la preparación y 2 controles de rechazo pasan. |
+| GREEN Core focal | 134 de 134 durante la implementación. Core Full vuelve a ejecutar esas pruebas sobre el SHA final. Incluye claro general, panel de 70 in, altura fija, remate, persistencia, conservación de ajustes y rechazo transaccional. |
+| RED WPF A1-INV-03 | 2 seleccionadas y 2 fallan al desactivar la vista previa, con la pestaña Alzado activada en la vista de prueba. |
+| GREEN WPF focal | 37 de 37 en el filtro de desarrollo y 2 de 2 sobre el SHA limpio tras el RED final. Los botones reales en Alzado muestran la vista previa y ejercitan Cancelar y Aplicar en ambos tipos. |
+| Core Full local | 20,085 superadas, 0 fallos, 403 omitidas, 20,488 total. Duración de ejecución informada por el runner: 11 m 45 s. |
+| UI Full local | 3,434 superadas, 0 fallos, 48 omitidas, 3,482 total. Duración de ejecución informada por el runner: 15 m 2 s. |
+| Build UI y Plugin Debug | 0 errores y 0 advertencias en ambos. Los cuatro ensamblados del Plugin identifican el SHA de esta ronda. |
+| CI de push del SHA exacto | [Corrida 46952095617](https://github.com/marioap-afk/Calculadora_de_racks/actions/runs/46952095617), intento 1, `event=push`, `ref=refs/heads/feature/cabecera-estructural-atornillada` confirmado en el log y `head_sha` de §35. `success` en Core, UI, build UI y build Plugin. |
+
+Core Full se ejecutó en el worktree de I-72 y UI Full y builds en `D:\i72-a1-6153766d`, con árbol limpio y SDK 8.0.423.
+Los TRX de esta ronda son `A1-core-full.trx` y `A1-ui-full.trx`. Se conserva la cobertura según la cadencia de WORKFLOW §11.5.
+
+## 35. READY y Owner Validation de A-1
+
+**Architect y Coordinador — CONFORMING** en modo SAME-SESSION ROLE. Se revisó el delta sobre
+`6153766d1f72ffce71b18d53e544b6bd1d99864a` contra Proposal V6 y la enmienda A-1. Las dos operaciones quedan en la
+cabecera suelta de RackCad. Se comprueba que usan un solo plan por vista previa y que conservan alto y fondo.
+Se verifica que las reglas de elevación siguen en la fábrica, que `PanelClear` conserva su campo y fallback y que cada
+construcción aplica su remate. Las pruebas de la §34 comprueban el recálculo y la confirmación en WPF.
+Las guardas, guías y Owner Validation del Freeze siguen aplicables al nuevo SHA. G2 queda cerrado con la enmienda.
+
+| READY | Evidencia |
+|---|---|
+| 01–03 | Alcance de V6 y A-1 completo. Cierre de G2 y guías en la rama. Cero REQUIRED abiertos. |
+| 04–05 | Base sin avance, evidencia local y CI exacto en §34. |
+| 06–07 | Conformidad y registro de este SHA. Árbol limpio al producir la evidencia. |
+| 08–09 | OV-1…OV-10 preparados para esta ronda. Freeze inmutable y A-1 versionada antes de la implementación. |
+
+```text
+FINAL_CANDIDATE_SHA:  6153766d1f72ffce71b18d53e544b6bd1d99864a
+Arbol limpio:         SI
+SDK resuelto:         8.0.423
+Core Full local:      PASS
+UI Full local:        PASS
+Debug UI build:       PASS
+Debug Plugin build:   PASS
+CI exact SHA:         GREEN (run 46952095617, ui-tests success)
+Owner validation:     pending
+Biblioteca de bloques: D:\Base_de_datos_AutoCAD_V.0.dwg  SHA-256 B56D4A219DBA69C9EEE558446E8010EB3F757E5F8AC857EC0F86CE358A65501D
+```
+
+| Identidad para NETLOAD | Valor |
+|---|---|
+| DLL Debug | `D:\i72-a1-6153766d\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll` |
+| InformationalVersion | `1.0.0+6153766d1f72ffce71b18d53e544b6bd1d99864a` |
+| SHA-256 del DLL | `C87DCFCDF8D160FAC81FF0357B32F8FF174F497E5EB455AF53DBA0FB5524836B` |
+| AutoCAD | AutoCAD 2025 R25.0.171.0.0 |
+
+1. En una sesión limpia de AutoCAD 2025, carga el DLL de esta tabla con `NETLOAD`. Verifica su ProductVersion y hash antes
+   de cargar y usa la biblioteca de esta ronda. Abre RACKCAD en un dibujo de prueba en pulgadas.
+2. Ejecuta los escenarios OV-1…OV-9 descritos en §33 con el DLL de esta tabla. Para **OV-10**, en cada construcción de
+   132 in, cambia el claro general a 50 in y comprueba la vista previa, Cancelar y Aplicar.
+   Luego selecciona P1, da 70 in a **Nuevo claro** y usa **Cambiar y recalcular arriba**. Comprueba que el poste sigue
+   en 132 in y que el cierre se ajusta. Verifica motivo ante un claro imposible. Guarda, reabre y verifica el resultado.
+3. Registra PASS/FAIL por escenario, fecha, observaciones y el veredicto explícito del Owner.

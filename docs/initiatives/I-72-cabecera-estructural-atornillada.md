@@ -45,7 +45,7 @@ automation:
 **G1 y G2 cerrados.** La [Proposal V6](I-72-proposal-v6.md) quedó congelada el 2026-11-29 y el Owner aceptó
 [ADR-0053](../adr/0053-cabecera-estructural-construccion-catalogo-y-frontera-de-persistencia.md).
 El [registro de decisiones](../automation/decisions/I-72.md) §§12–13 documenta la autorización de cierre y la conformidad.
-**Nueva ronda en curso por A-1.** La [enmienda](I-72-A-1.md) añade las dos operaciones de claro a la cabecera suelta. La ronda anterior queda en evidencia §§32–33 y la Owner Validation se prepara para el nuevo Candidato.
+**Candidato de A-1 declarado. Owner Validation pendiente.** La [enmienda](I-72-A-1.md) añade las dos operaciones de claro a la cabecera suelta. La identidad y la ficha vigente están en [evidencia §§34–35](../automation/evidence/I-72-evidence.md#35-ready-y-owner-validation-de-a-1).
 
 ## 1. Identidad y agrupación
 
