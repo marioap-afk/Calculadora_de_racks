@@ -422,7 +422,7 @@ namespace RackCad.UI.VentanaRackCad
             }
         }
 
-        private string TemplateCaption => _editor.ShowsTemplate ? " · plantilla «" + (_editor.TemplateName ?? string.Empty) + "»" : string.Empty;
+        private string TemplateCaption => " · plantilla «" + (_editor.TemplateName ?? string.Empty) + "»";
 
         public string SubLine => IsEmbedded
             ? "Editas una copia de la cabecera de " + (_editor.Context.Where ?? Title) + " de " + HostName + ". «Aplicar al borrador» la pasa al rack, que queda «Modificado»; el dibujo cambia con «Actualizar» de " + HostName + ". Nada aquí escribe en AutoCAD."
@@ -765,8 +765,7 @@ namespace RackCad.UI.VentanaRackCad
 
         public IReadOnlyList<CabeceraRestoreBox> RestoreBoxes => _restoreBoxes;
 
-        public string RestoreIntro => (_editor.ShowsTemplate ? "Vuelve a la plantilla «" + (_editor.TemplateName ?? string.Empty) + "»" : "Recupera el arreglo estándar")
-                                      + " a " + CabeceraDraftEditor.Inches(_editor.GeneratedHeight)
+        public string RestoreIntro => "Vuelve a la plantilla «" + (_editor.TemplateName ?? string.Empty) + "» a " + CabeceraDraftEditor.Inches(_editor.GeneratedHeight)
                                       + ", con el poste y la profundidad de ahora. Marca lo que quieres restaurar:";
 
         public string RestoreFoot => IsEmbedded ? "Va a la copia: " + HostName + " no cambia hasta «Aplicar al borrador»." : "Va al borrador: el dibujo no cambia hasta «Actualizar».";
@@ -910,8 +909,7 @@ namespace RackCad.UI.VentanaRackCad
 
         /// <summary>The note under «Lo esencial». A formed cabecera reads the text of always.</summary>
         public string EssentialsNote => _editor.IsStructural
-            ? (_editor.ShowsTemplate ? "Cambiar el tipo, la plantilla o el alto" : "Cambiar el tipo o el alto")
-                + " regenera la cabecera. El poste y la profundidad se editan directamente. El peralte lo da el canal."
+            ? "Cambiar el tipo, la plantilla o el alto regenera la cabecera. La plantilla conserva los perfiles de poste y la profundidad. El peralte lo da el canal."
             : "Cambiar la plantilla o el alto regenera la cabecera; el poste, la profundidad y el peralte se escriben sin regenerar.";
 
         /// <summary>The note under «Comprobación»: in a structural cabecera its lines are what blocks the drawing (Proposal I-72 §6).</summary>
@@ -1274,18 +1272,15 @@ namespace RackCad.UI.VentanaRackCad
                     "Lo da el canal: no se edita.", text => Apply(() => _editor.SetPostPeralte(null)), true);
             }
 
-            var fields = new List<object>();
-            if (_editor.ShowsTemplate)
-            {
-                var templates = structural
-                    ? _editor.StructuralTemplates.Select(t => new SelectiveChoiceOption(t.Id, t.Name ?? t.Id)).ToList()
-                    : _editor.Templates.Select(t => new SelectiveChoiceOption(t.Id, TemplateLabel(t))).ToList();
-                fields.Add(new SelectiveChoiceItem("tpl", "Plantilla", templates, _editor.TemplateId,
-                    "Da perfiles, arreglo y placa; conserva el alto y la profundidad.", value => Regenerate(() => _editor.SetTemplate(value),
-                        "Cambiar a la plantilla «" + (templates.FirstOrDefault(t => t.Value == value)?.Label ?? string.Empty) + "»",
-                        _editor.RegenerationLossesForTemplate(value)), readOnly));
-            }
-            fields.AddRange(new object[] { post, height, depth, peralte });
+            var templates = structural
+                ? _editor.StructuralTemplates.Select(t => new SelectiveChoiceOption(t.Id, t.Name ?? t.Id)).ToList()
+                : _editor.Templates.Select(t => new SelectiveChoiceOption(t.Id, TemplateLabel(t))).ToList();
+            var template = new SelectiveChoiceItem("tpl", "Plantilla", templates, _editor.TemplateId,
+                "Define placas y celosía. Conserva el alto, la profundidad y los perfiles de poste.",
+                value => Regenerate(() => _editor.SetTemplate(value),
+                    "Cambiar a la plantilla «" + (templates.FirstOrDefault(t => t.Value == value)?.Label ?? string.Empty) + "»",
+                    _editor.RegenerationLossesForTemplate(value)), readOnly);
+            var fields = new List<object> { template, post, height, depth, peralte };
 
             if (!_editor.CanChangeConstruction) return fields;
             var types = new[] { FrameConstruction.Formed, FrameConstruction.StructuralBolted }
@@ -1325,10 +1320,8 @@ namespace RackCad.UI.VentanaRackCad
             if (standard != null)
             {
                 var template = _editor.IsStructural ? _editor.TemplateName : TemplateLabel(_editor.Template);
-                var label = _editor.ShowsTemplate ? "Lo que da la plantilla" : "Arreglo estándar";
-                var name = _editor.ShowsTemplate ? "«" + template + "» a " : "A ";
-                list.Add(new SelectiveCalcItem(label, Count(standard.BracingPanels.Count, "panel", "paneles"),
-                    name + CabeceraDraftEditor.Inches(_editor.GeneratedHeight) + ": " + stdBraced + " con celosía y "
+                list.Add(new SelectiveCalcItem("Lo que da la plantilla", Count(standard.BracingPanels.Count, "panel", "paneles"),
+                    "«" + template + "» a " + CabeceraDraftEditor.Inches(_editor.GeneratedHeight) + ": " + stdBraced + " con celosía y "
                     + (standard.BracingPanels.Count - stdBraced) + " de cierre, sin diagonal."));
             }
 

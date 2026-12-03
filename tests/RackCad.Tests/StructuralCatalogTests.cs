@@ -288,7 +288,6 @@ namespace RackCad.Tests
         {
             Id = "EST",
             Name = "Estructural",
-            Post = "PS",
             BasePlate = "BS",
             LatticePlate = "LP",
             HorizontalProfile = "TS",
@@ -301,7 +300,7 @@ namespace RackCad.Tests
             => CatalogValidator.Validate(CatalogWithBothConstructions(), formedTemplates: formed, structuralTemplates: structural);
 
         [Fact]
-        public void AStructuralTemplateWithItsFivePiecesIsClean()
+        public void AStructuralTemplateWithItsFourLayoutPiecesIsClean()
         {
             var report = ValidateTemplates(null, new[] { GoodStructuralTemplate() });
 
@@ -311,20 +310,18 @@ namespace RackCad.Tests
         public static IEnumerable<object[]> BrokenStructuralTemplatePieces()
         {
             // field, value, formed id of the same kind, expected code
-            foreach (var field in new[] { "Post", "BasePlate", "LatticePlate", "HorizontalProfile", "DiagonalProfile" })
+            foreach (var field in new[] { "BasePlate", "LatticePlate", "HorizontalProfile", "DiagonalProfile" })
             {
                 yield return new object[] { field, "", "STRUCTURAL_TEMPLATE_EMPTY_PIECE" };
                 yield return new object[] { field, "   ", "STRUCTURAL_TEMPLATE_EMPTY_PIECE" };
                 yield return new object[] { field, "NO_EXISTE", "STRUCTURAL_TEMPLATE_UNKNOWN_PIECE" };
             }
 
-            yield return new object[] { "Post", "PF", "STRUCTURAL_TEMPLATE_FORMED_PIECE" };
             yield return new object[] { "BasePlate", "BF", "STRUCTURAL_TEMPLATE_FORMED_PIECE" };
             yield return new object[] { "HorizontalProfile", "TF", "STRUCTURAL_TEMPLATE_FORMED_PIECE" };
             yield return new object[] { "DiagonalProfile", "TF", "STRUCTURAL_TEMPLATE_FORMED_PIECE" };
             // A piece of the structural catalog in the wrong slot is not the piece the slot asks for either.
             yield return new object[] { "LatticePlate", "BS", "STRUCTURAL_TEMPLATE_UNKNOWN_PIECE" };
-            yield return new object[] { "Post", "TS", "STRUCTURAL_TEMPLATE_UNKNOWN_PIECE" };
         }
 
         [Theory]
@@ -407,7 +404,7 @@ namespace RackCad.Tests
                 var report = CatalogValidator.ValidateDirectory(directory);
 
                 Assert.Single(report.WithCode("FORMED_TEMPLATE_STRUCTURAL_PIECE"));
-                Assert.Single(report.WithCode("STRUCTURAL_TEMPLATE_FORMED_PIECE"));
+                Assert.Empty(report.WithCode("STRUCTURAL_TEMPLATE_FORMED_PIECE"));
                 // basePlate, latticePlate, horizontalProfile and diagonalProfile are missing in the structural one.
                 Assert.Equal(4, report.WithCode("STRUCTURAL_TEMPLATE_EMPTY_PIECE").Count());
             });
@@ -421,10 +418,10 @@ namespace RackCad.Tests
             var template = Assert.Single(StructuralHeaderTemplateProvider.FromBaseDirectory().Load());
 
             Assert.Equal("EST-CPS3", template.Id);
-            Assert.Equal("Estructural CPS 3\"", template.Name);
+            Assert.Equal("Estructural estándar", template.Name);
             Assert.Equal(240.0, template.DefaultHeight);
             Assert.Equal(42.0, template.DefaultDepth);
-            Assert.Equal(Post, template.Post);
+            Assert.Equal(Post, Shipped.Defaults.StructuralPost);
             Assert.Equal(WeldedBasePlate, template.BasePlate);
             Assert.Equal(PlateM, template.LatticePlate);
             Assert.Equal(Angle, template.HorizontalProfile);

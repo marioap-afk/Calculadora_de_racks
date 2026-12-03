@@ -168,7 +168,6 @@ namespace RackCad.Tests
 
         public static IEnumerable<object[]> BrokenTemplates()
         {
-            yield return new object[] { "Post", TestCatalogIds.Profiles.Posts.Standard, "poste" };
             yield return new object[] { "BasePlate", TestCatalogIds.BasePlates.Standard, "placa base" };
             yield return new object[] { "LatticePlate", "", "placa de celosía" };
             yield return new object[] { "HorizontalProfile", TestCatalogIds.Profiles.Truss.Standard, "travesaño" };
@@ -188,6 +187,16 @@ namespace RackCad.Tests
             Assert.False(built);
             Assert.Null(configuration);
             Assert.Contains(named, reason);
+        }
+
+        [Fact]
+        public void AnExplicitFormedPostIsRejectedByTheStructuralFactory()
+        {
+            var factory = new RackFrameConfigurationFactory(StructuralHeaderFixtures.Catalog);
+            Assert.False(factory.TryBuildStructural(ShippedTemplate(), 132.0, 42.0, out var configuration,
+                out var reason, leftPostId: TestCatalogIds.Profiles.Posts.Standard));
+            Assert.Null(configuration);
+            Assert.Contains("poste", reason);
         }
 
         [Fact]

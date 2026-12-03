@@ -348,8 +348,7 @@ namespace RackCad.Tests
 
             // It says first what is lost: the pieces are replaced, always.
             var losses = editor.RegenerationLossesForConstruction(FrameConstruction.StructuralBolted);
-            Assert.Contains(losses, loss => loss.Text.Contains("se reemplazan por los predeterminados de la cabecera estructural"));
-            Assert.DoesNotContain(losses, loss => loss.Text.Contains(Templates[0].Name));
+            Assert.Contains(losses, loss => loss.Text.Contains("perfil estructural predeterminado") && loss.Text.Contains(Templates[0].Name));
 
             var result = editor.SetConstruction(FrameConstruction.StructuralBolted);
 
@@ -446,7 +445,7 @@ namespace RackCad.Tests
         }
 
         [Fact]
-        public void AnotherStructuralTemplateRegeneratesWithItsOwnStart()
+        public void AnotherStructuralTemplateRegeneratesWithItsOwnStartAndKeepsEachPost()
         {
             var other = new StructuralHeaderTemplate
             {
@@ -454,7 +453,6 @@ namespace RackCad.Tests
                 Name = "Estructural de prueba",
                 DefaultHeight = 132.0,
                 DefaultDepth = 42.0,
-                Post = Post,
                 BasePlate = BasePlate,
                 LatticePlate = PlateM,
                 HorizontalProfile = Angle,
@@ -463,12 +461,17 @@ namespace RackCad.Tests
                 DefaultArrangement = BracingPattern.NoBracing
             };
             var editor = Editor(templates: new[] { Templates[0], other });
+            Assert.True(editor.SetSidePost(new[] { PostSide.Right }, StructuralHeaderFixtures.FourInchPost).Applied);
 
             var result = editor.SetTemplate("EST-OTRA");
 
             Assert.True(result.Applied, result.Error);
             Assert.Equal("EST-OTRA", editor.TemplateId);
             Assert.Equal("Estructural de prueba", editor.TemplateName);
+            Assert.Equal(Post, editor.Side(PostSide.Left).PostCatalogId);
+            Assert.Equal(StructuralHeaderFixtures.FourInchPost, editor.Side(PostSide.Right).PostCatalogId);
+            Assert.Equal(42.0, editor.Configuration.Depth);
+            Assert.All(editor.Horizontals, horizontal => Assert.Equal(StructuralHeaderFixtures.TwoInchAngle, horizontal.ProfileId));
             Assert.Equal(new[] { 10.0, 54.0, 98.0, 112.0, 126.0 }, Elevations(editor));
             Assert.All(editor.Panels, panel => Assert.Equal(BracingPattern.NoBracing, panel.Arrangement));
             Assert.Equal(132.0, editor.Height);

@@ -10,6 +10,7 @@ namespace RackCad.Application.Catalogs
     public sealed class RackDefaults
     {
         public string Post { get; set; } = CatalogIds.StandardPost;
+        public string StructuralPost { get; set; } = StructuralCabeceraIds.DefaultPost;
         public string BasePlate { get; set; } = CatalogIds.BasePlate;
         public string DiagonalProfile { get; set; } = CatalogIds.Diagonal;
         public string HorizontalProfile { get; set; } = CatalogIds.IntermediateHorizontal;

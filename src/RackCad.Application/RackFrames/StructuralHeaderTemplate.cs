@@ -8,9 +8,9 @@ using RackCad.Domain.RackFrames;
 namespace RackCad.Application.RackFrames
 {
     /// <summary>
-    /// Template of a STRUCTURAL BOLTED cabecera (ADR-0053). It names every piece — post, base plate, lattice plate
-    /// and the celosía profiles — and where the celosía starts. Unlike <see cref="RackFrameTemplate"/> there is NO
-    /// fallback to <c>defaults.json</c>: an empty or wrong piece is a catalog error, not something to paper over.
+    /// Layout of a structural bolted cabecera: plates, celosía profiles, and the start and pattern of the celosía.
+    /// The posts come from the draft or the structural default in <c>defaults.json</c>. Older templates may
+    /// include a <c>post</c> property, which the JSON reader ignores.
     /// </summary>
     public sealed class StructuralHeaderTemplate
     {
@@ -19,7 +19,6 @@ namespace RackCad.Application.RackFrames
         public double DefaultHeight { get; set; }
         public double DefaultDepth { get; set; }
 
-        public string Post { get; set; }
         public string BasePlate { get; set; }
         public string LatticePlate { get; set; }
         public string HorizontalProfile { get; set; }

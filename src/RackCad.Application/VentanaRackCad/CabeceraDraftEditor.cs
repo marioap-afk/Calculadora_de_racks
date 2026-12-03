@@ -147,8 +147,6 @@ namespace RackCad.Application.VentanaRackCad
         /// </summary>
         public IReadOnlyList<StructuralHeaderTemplate> StructuralTemplates => _structuralTemplates ??= LoadStructuralTemplates();
 
-        public bool ShowsTemplate => !IsStructural || StructuralTemplates.Count > 1;
-
         /// <summary>The structural template of the working frame; null in a formed cabecera or with no structural template at all.</summary>
         public StructuralHeaderTemplate StructuralTemplate
             => IsStructural ? FindStructuralTemplate(_templateId) ?? StructuralTemplates.FirstOrDefault() : null;
@@ -210,12 +208,13 @@ namespace RackCad.Application.VentanaRackCad
         {
             if (!CanChangeConstruction || construction == _config.Construction) return Array.Empty<CabeceraChange>();
             var name = construction == FrameConstruction.StructuralBolted ? StructuralTemplates.FirstOrDefault()?.Name : FormedStandardTemplate()?.Name;
-            var defaults = construction == FrameConstruction.StructuralBolted && StructuralTemplates.Count <= 1
-                ? "los predeterminados de la cabecera estructural" : "los de la plantilla «" + Text(name) + "»";
+            var template = "la plantilla «" + Text(name) + "»";
+            var pieces = construction == FrameConstruction.StructuralBolted
+                ? "los postes toman el perfil estructural predeterminado. Las placas y la celosía se reemplazan por las de " + template
+                : "postes, placas y celosía se reemplazan por los de " + template;
             var list = new List<CabeceraChange>
             {
-                new CabeceraChange(CabeceraChangeCategory.Posts, "Piezas",
-                    "postes, placas y celosía se reemplazan por " + defaults),
+                new CabeceraChange(CabeceraChangeCategory.Posts, "Piezas", pieces),
                 new CabeceraChange(CabeceraChangeCategory.Horizontals, "Horizontales y paneles",
                     "se generan de nuevo con la regla de la cabecera " + Lower(ConstructionLabel(construction)) + "; se conservan el alto y la profundidad"),
             };
@@ -260,8 +259,7 @@ namespace RackCad.Application.VentanaRackCad
             Normalize(_config, null);
             _templateId = TemplateIdOf(_config);
             _generatedHeight = Height;
-            var fromTemplate = ShowsTemplate ? " desde «" + Text(templateName) + "»" : string.Empty;
-            return CabeceraEdit.Done("Cabecera " + Lower(ConstructionLabel(construction)) + " generada" + fromTemplate + " a " + Inches(Height) + ".");
+            return CabeceraEdit.Done("Cabecera " + Lower(ConstructionLabel(construction)) + " generada desde «" + Text(templateName) + "» a " + Inches(Height) + ".");
         }
 
         /// <summary>What «Inicio de la celosía» <paramref name="elevation"/> would lose: as the height, it generates the elevations again.</summary>
@@ -629,8 +627,7 @@ namespace RackCad.Application.VentanaRackCad
         {
             if (!(height > 0.0) || double.IsNaN(height) || double.IsInfinity(height)) return CabeceraEdit.Refuse("El alto debe ser un número mayor que cero.");
             if (Math.Abs(height - Height) < Tolerance) return CabeceraEdit.Done();
-            var fromTemplate = ShowsTemplate ? " desde «" + Text(TemplateName) + "»" : string.Empty;
-            return Regenerate(_templateId, height, "Cabecera regenerada" + fromTemplate + " a " + Inches(height) + ".");
+            return Regenerate(_templateId, height, "Cabecera regenerada desde «" + Text(TemplateName) + "» a " + Inches(height) + ".");
         }
 
         /// <summary>«Poste»: the profile of the two posts, without regenerating; a reinforcement of the same profile follows it.</summary>
@@ -1601,29 +1598,14 @@ namespace RackCad.Application.VentanaRackCad
 
             var depth = _config.Depth > 0.0 ? _config.Depth : template.DefaultDepth;
             var source = start.HasValue && !Nullable.Equals(start, template.CelosiaStartElevation) ? WithStart(template, start.Value) : template;
-            if (!new RackFrameConfigurationFactory(_catalog).TryBuildStructural(source, height, depth, out var built, out reason, panelClear)) return null;
-
-            // As in the formed cabecera, a regeneration keeps the post of now; a change of type does not (§5.1).
-            var post = keepPost && IsStructural ? _catalog.StructuralPostProfiles.FindProfile(_config.LeftPost?.PostCatalogId) : null;
-            if (post != null)
-            {
-                var right = _catalog.StructuralPostProfiles.FindProfile(_config.RightPost?.PostCatalogId);
-                var usesFourInchPost = Same(post.Id, StructuralCabeceraIds.FourInchPost)
-                    || Same(right?.Id, StructuralCabeceraIds.FourInchPost);
-                if (!usesFourInchPost) right = post;
-                SetBuiltPost(built.LeftPost, post);
-                SetBuiltPost(built.RightPost, right ?? post);
-                if (usesFourInchPost) SetFourInchBracing(built);
-            }
+            var leftPostId = keepPost ? _config.LeftPost?.PostCatalogId : null;
+            var rightPostId = keepPost ? _config.RightPost?.PostCatalogId : null;
+            if (!new RackFrameConfigurationFactory(_catalog).TryBuildStructural(
+                source, height, depth, out var built, out reason, leftPostId, rightPostId, panelClear))
+                return null;
 
             Normalize(built, null);
             return built;
-        }
-
-        private static void SetBuiltPost(PostAssembly side, ProfileCatalogEntry profile)
-        {
-            side.PostCatalogId = profile.Id;
-            side.Description = string.IsNullOrWhiteSpace(profile.Description) ? profile.Id : profile.Description.Trim();
         }
 
         private static StructuralHeaderTemplate WithStart(StructuralHeaderTemplate template, double start) => new StructuralHeaderTemplate
@@ -1632,7 +1614,6 @@ namespace RackCad.Application.VentanaRackCad
             Name = template.Name,
             DefaultHeight = template.DefaultHeight,
             DefaultDepth = template.DefaultDepth,
-            Post = template.Post,
             BasePlate = template.BasePlate,
             LatticePlate = template.LatticePlate,
             HorizontalProfile = template.HorizontalProfile,

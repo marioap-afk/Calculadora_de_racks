@@ -7,6 +7,7 @@ namespace RackCad.Application.RackFrames
     /// </summary>
     public static class StructuralCabeceraIds
     {
+        internal const string DefaultPost = "POSTE_CPS_3_X_5.21_TROQUEL_REDONDO";
         internal const string FourInchPost = "POSTE_CPS_4_X_6.7_TROQUEL_REDONDO";
         internal const string TwoInchAngle = "CELOSIA_ANGULO_2_X_2_1_8";
 

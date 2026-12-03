@@ -210,10 +210,9 @@ a la cabecera de un rack y a las plantillas de usuario.
 [
   {
     "id": "EST-CPS3",
-    "name": "Estructural CPS 3\"",
+    "name": "Estructural estándar",
     "defaultHeight": 240.0,
     "defaultDepth": 42.0,
-    "post": "POSTE_CPS_3_X_5.21_TROQUEL_REDONDO",
     "basePlate": "PLACA_BASE_DE_CABECERA_SOLDADA_DE_PLACA_CALIBRE_3_8",
     "latticePlate": "PLACA_CELOSIA_M",
     "horizontalProfile": "CELOSIA_ANGULO_1.5_X_1.5_3_16",
@@ -228,15 +227,19 @@ a la cabecera de un rack y a las plantillas de usuario.
 |-------|-------------|-------------|
 | `id`, `name` | si | Identificador y nombre que se ve en «Plantilla». |
 | `defaultHeight`, `defaultDepth` | si | Alto y fondo sugeridos, en pulgadas. |
-| `post` | si | Poste: una fila `rol=POSTE` con `construccion=ESTRUCTURAL`. |
 | `basePlate` | si | Placa base con `construccion=ESTRUCTURAL`. |
 | `latticePlate` | si | Placa de celosia: un id de `lattice-plates.csv`. |
 | `horizontalProfile`, `diagonalProfile` | si | Celosia: filas `rol=CELOSIA` con `construccion=ESTRUCTURAL`. |
 | `celosiaStartElevation` | si | Borde inferior de la primera placa de celosia, en pulgadas. |
 | `defaultArrangement` | no | `SingleDiagonal` (por defecto) o `NoBracing`. |
 
-> **No hay valores por defecto.** A diferencia de `header-templates.json`, una pieza vacia, inexistente o del catalogo formado
-> no cae a `defaults.json`: es un error del validador, y la plantilla no genera ninguna cabecera.
+Para guardar otro arreglo, añade un objeto al archivo con un `id` único y un nombre nuevo. El selector **Plantilla**
+muestra los arreglos al abrir el editor. Al aplicar otro arreglo, RackCad conserva los perfiles elegidos en **Poste**.
+El campo `structuralPost` de `defaults.json` define el perfil inicial al cambiar a estructural. Los archivos de
+plantilla anteriores con `post` se pueden seguir abriendo.
+
+Las placas y los perfiles de celosía deben ser piezas del catálogo estructural. El validador señala cualquier referencia
+vacía o que no corresponda al tipo de pieza.
 
 ## Valores por defecto (`defaults.json`)
 
@@ -258,7 +261,8 @@ a la cabecera de un rack y a las plantillas de usuario.
 
 | Campo | Descripcion |
 |-------|-------------|
-| `post` / `basePlate` / `diagonalProfile` / `horizontalProfile` | Piezas por defecto cuando la plantilla o el editor no especifican. |
+| `post` / `basePlate` / `diagonalProfile` / `horizontalProfile` | Piezas por defecto de la cabecera formada. |
+| `structuralPost` | Perfil inicial al cambiar a cabecera estructural. |
 | `braceStart/EndConnectionPoint`, `basePlateConnectionPoint` | Puntos de conexion por defecto. |
 | `defaultHeaderHeight` | Alto por defecto (lo usa el modo dinamico y la cabecera estandar). |
 | `headerEndAllowance` | Las 6" que cada cabecera de extremo agrega al fondo de tarima. |

@@ -62,7 +62,7 @@ Las filas las dicta el dueño; el código no las suple. Detalle de cada archivo 
 | `secciones.csv` | Columna `construccion`: `ESTRUCTURAL` en el poste de canal y en el ángulo. Columna `sobranteExtremo` en el ángulo |
 | `base-plates.csv` | Columna `construccion`: `ESTRUCTURAL` en la placa base soldada |
 | `lattice-plates.csv` | Las placas de celosía, con su ancho, su alto y su espesor |
-| `structural-header-templates.json` | Las plantillas: poste, placa base, placa de celosía, perfiles, inicio de la celosía y medidas por defecto |
+| `structural-header-templates.json` | Configuración de las plantillas: placas, perfiles de celosía, inicio, arreglo y dimensiones sugeridas |
 | `connection-layout.csv` | Los puntos de cada pieza por vista (tabla de abajo) |
 | `blocks.csv` | El bloque de cada pieza en LATERAL y en PLANTA |
 
@@ -100,7 +100,7 @@ Reglas del editor:
 - **Operaciones que se rechazan.** «Elevación», «Desplazar», «Claro», «Agregar panel arriba», «Duplicar arriba» y «Dividir en
   dos» se rechazan si una placa quedaría por encima del tope o a menos de `h` de otra. El marco queda como estaba.
 - **Claro mínimo:** el alto de la placa.
-- **Cambio de tipo.** Genera la cabecera desde la plantilla del tipo, con sus piezas. Conserva el alto, la profundidad y el
+- **Cambio de tipo.** Genera la cabecera con el arreglo del tipo y su poste predeterminado. Conserva el alto, la profundidad y el
   nombre. Avisa antes.
 - **«Comprobación»** muestra los motivos por los que la cabecera no se resuelve. Mientras haya uno, «Actualizar» e «Insertar»
   quedan bloqueados con ese motivo.

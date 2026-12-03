@@ -470,11 +470,9 @@ namespace RackCad.Application.Catalogs.Validation
             IReadOnlyList<StructuralHeaderTemplate> templates,
             CatalogValidationReport report)
         {
-            var posts = ToIdSet(catalog.StructuralPostProfiles);
             var truss = ToIdSet(catalog.StructuralTrussProfiles);
             var plates = ToIdSet(catalog.StructuralBasePlates);
             var latticePlates = ToIdSet(catalog.LatticePlates);
-            var formedPosts = ToIdSet(catalog.PostProfiles);
             var formedTruss = ToIdSet(catalog.TrussProfiles);
             var formedPlates = ToIdSet(catalog.BasePlates);
             var none = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -486,8 +484,6 @@ namespace RackCad.Application.Catalogs.Validation
                     continue;
                 }
 
-                // No fallback to defaults.json here: each of the five pieces must be a piece of ITS structural list.
-                CheckStructuralTemplatePiece(report, template, nameof(template.Post), template.Post, posts, formedPosts);
                 CheckStructuralTemplatePiece(report, template, nameof(template.BasePlate), template.BasePlate, plates, formedPlates);
                 CheckStructuralTemplatePiece(report, template, nameof(template.LatticePlate), template.LatticePlate, latticePlates, none);
                 CheckStructuralTemplatePiece(report, template, nameof(template.HorizontalProfile), template.HorizontalProfile, truss, formedTruss);

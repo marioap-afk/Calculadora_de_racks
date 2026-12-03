@@ -269,20 +269,22 @@ namespace RackCad.Application.RackFrames
         }
 
         /// <summary>
-        /// Builds a STRUCTURAL BOLTED cabecera from its template and the two dimensions. Unlike <see cref="Build"/>
-        /// there is NO fallback to <see cref="RackDefaults"/>: a template that does not name one of its pieces, a piece
-        /// that is not in its structural list, or an arrangement the structural cabecera does not support, fails with
-        /// its reason. Travesaños go on side A and diagonals on side B, the standard of the Owner; the first diagonal
-        /// starts at the right post (<see cref="StructuralDiagonalRule"/>).
+        /// Builds a structural cabecera using the default post profile.
         /// </summary>
         public bool TryBuildStructural(
             StructuralHeaderTemplate template, double height, double depth,
             out RackFrameConfiguration configuration, out string reason)
-            => TryBuildStructural(template, height, depth, out configuration, out reason, null);
+            => TryBuildStructural(template, height, depth, out configuration, out reason, leftPostId: null);
 
-        internal bool TryBuildStructural(
+        /// <summary>
+        /// Builds a structural cabecera from the template, dimensions and selected posts.
+        /// The structural default is used when no left post is supplied. The right post inherits the left
+        /// when omitted. Explicit selections and the pieces of the template must resolve in the structural catalog.
+        /// </summary>
+        public bool TryBuildStructural(
             StructuralHeaderTemplate template, double height, double depth,
-            out RackFrameConfiguration configuration, out string reason, double? panelClear)
+            out RackFrameConfiguration configuration, out string reason,
+            string leftPostId, string rightPostId = null, double? panelClear = null)
         {
             configuration = null;
             reason = null;
@@ -299,18 +301,27 @@ namespace RackCad.Application.RackFrames
                 return false;
             }
 
-            var post = catalog.StructuralPostProfiles.FindProfile(template.Post);
+            var defaults = catalog.Defaults ?? new RackDefaults();
+            var leftId = FirstNonEmpty(leftPostId, defaults.StructuralPost);
+            var rightId = FirstNonEmpty(rightPostId, leftId);
+            var leftPost = catalog.StructuralPostProfiles.FindProfile(leftId);
+            var rightPost = catalog.StructuralPostProfiles.FindProfile(rightId);
+            if (leftPost == null || rightPost == null)
+            {
+                reason = "El poste '" + (leftPost == null ? leftId : rightId) + "' no está en el catálogo estructural.";
+                return false;
+            }
+
             var plate = catalog.StructuralBasePlates.FindBasePlate(template.BasePlate);
             var latticePlate = catalog.LatticePlates.FindLatticePlate(template.LatticePlate);
             var horizontal = catalog.StructuralTrussProfiles.FindProfile(template.HorizontalProfile);
             var diagonal = catalog.StructuralTrussProfiles.FindProfile(template.DiagonalProfile);
 
-            if (post == null || plate == null || latticePlate == null || horizontal == null || diagonal == null)
+            if (plate == null || latticePlate == null || horizontal == null || diagonal == null)
             {
                 reason = "La plantilla estructural '" + (template.Name ?? template.Id) + "' nombra una pieza que no está en el catálogo estructural: "
                     + string.Join(", ", new[]
                     {
-                        post == null ? "poste" : null,
                         plate == null ? "placa base" : null,
                         latticePlate == null ? "placa de celosía" : null,
                         horizontal == null ? "travesaño" : null,
@@ -329,6 +340,20 @@ namespace RackCad.Application.RackFrames
             {
                 reason = "La cabecera estructural solo admite «Sin celosía» o «Diagonal simple».";
                 return false;
+            }
+
+            if (string.Equals(leftPost.Id, StructuralCabeceraIds.FourInchPost, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(rightPost.Id, StructuralCabeceraIds.FourInchPost, StringComparison.OrdinalIgnoreCase))
+            {
+                var angle = catalog.StructuralTrussProfiles.FindProfile(StructuralCabeceraIds.TwoInchAngle);
+                if (angle == null)
+                {
+                    reason = "La celosía de 2 in del poste de 4 in no está en el catálogo estructural.";
+                    return false;
+                }
+
+                horizontal = angle;
+                diagonal = angle;
             }
 
             var frame = new RackFrameConfiguration
@@ -362,8 +387,8 @@ namespace RackCad.Application.RackFrames
             }
 
             var mount = FirstNonEmpty(catalog.MountConnectionPointId(plate.Id), StructuralCabeceraIds.BasePlateMount);
-            frame.LeftPost = CreateStructuralPost(PostSide.Left, post, latticePlate.Id);
-            frame.RightPost = CreateStructuralPost(PostSide.Right, post, latticePlate.Id);
+            frame.LeftPost = CreateStructuralPost(PostSide.Left, leftPost, latticePlate.Id);
+            frame.RightPost = CreateStructuralPost(PostSide.Right, rightPost, latticePlate.Id);
             frame.LeftBasePlate = CreateStructuralBasePlate(PostSide.Left, plate, mount);
             frame.RightBasePlate = CreateStructuralBasePlate(PostSide.Right, plate, mount);
 

@@ -184,10 +184,10 @@ Para **OV-10 de I-72 A-1**, repite en una cabecera suelta formada y otra estruct
 - Prueba un claro que exceda la altura y comprueba el motivo. Actualiza o inserta la cabecera, cierra y reabre el
   dibujo y verifica el alto, el claro general y las elevaciones.
 
-Para **OV-11 de I-72 A-2 y A-3**, cambia una cabecera suelta de 132 in a estructural. Con la única plantilla
-estructural de catálogo, en **Lo esencial** aparecen el tipo y el poste. Comprueba que el selector de plantilla y
-el nombre «Estructural CPS 3» quedan ocultos. Elige el canal de 4 in y confirma el perfil y peralte mostrados.
-Abre **Restaurar estándar…**, verifica que ofrece recuperar el arreglo estándar y cancela.
+Para **OV-11 de I-72**, cambia una cabecera suelta de 132 in a estructural. En **Lo esencial** comprueba los
+campos **Plantilla** y **Poste**, y el nombre **Estructural estándar**. Elige el canal de 4 in y confirma
+el perfil y peralte mostrados. Abre **Restaurar estándar…**, comprueba el nombre del arreglo y cancela.
+Si tienes otra plantilla de configuración en el catálogo, aplícala y comprueba que el perfil de cada poste se conserva.
 Comprueba el perfil de 2 in en travesaños y diagonales, y en planta mide el peralte de 5 in de la placa base.
 Compara su longitud con la placa del canal de 3 in en la misma vista. Comprueba que la altura y los paneles se
 conservan. Actualiza, guarda y reabre el dibujo. Verifica las piezas y largos de corte en el BOM.
