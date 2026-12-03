@@ -41,7 +41,7 @@ namespace RackCad.UI.Tests
             // unfolding «Poste y anotaciones».
             Assert.Equal(new[] { "Estructura", "Tarima", "Larguero y holguras", "Peralte de poste" }, vm.EssentialGroups.Select(g => g.Title).ToArray());
             string Labels(int group) => string.Join("|", vm.EssentialGroups[group].Fields.Select(f => f is DynamicFieldItem d ? d.Label : ((SelectiveChoiceItem)f).Label));
-            Assert.Equal("Frentes (bahías)|Niveles|Fondos|Tarimas por nivel", Labels(0));
+            Assert.Equal("Tipo de cabecera|Frentes (bahías)|Niveles|Fondos|Tarimas por nivel", Labels(0));
             Assert.Equal("Ancho|Alto|Profundidad|Profundidad de cabecera", Labels(1)); // one fondo: the depth of the cabecera stays here
             Assert.Equal("Larguero|Peralte del larguero|Holgura horizontal|Holgura vertical", Labels(2));
             Assert.Equal("Peralte del poste", Labels(3)); // T5 pp
@@ -764,6 +764,10 @@ namespace RackCad.UI.Tests
                     view.PostExpander.IsExpanded = true;
                     Lay(view);
                     Assert.Contains(Descendants<TextBlock>(view.EssentialsList), t => t.Text == "Larguero y holguras");
+                    var headerType = Assert.Single(Descendants<ComboBox>(view.EssentialsList),
+                        combo => combo.DataContext is SelectiveChoiceItem choice && choice.Key == "headerConstruction");
+                    Assert.Equal(new[] { "Formada", "Estructural atornillada" },
+                        headerType.Items.Cast<SelectiveChoiceOption>().Select(option => option.Label));
                     var fondoBoxes = Descendants<TextBox>(view.FondoRowList).Select(Name).ToList();
                     Assert.Contains("Fondo 1: separación al fondo siguiente", fondoBoxes);
                     Assert.Contains("Fondo 2: profundidad de cabecera", fondoBoxes);

@@ -562,7 +562,7 @@ namespace RackCad.UI.VentanaRackCad
         // The groups of «Lo esencial» of the approved draft, by the keys of their fields.
         private static readonly (string Title, string[] Keys)[] EssentialLayout =
         {
-            ("Estructura", new[] { "fronts", "rLevels", "fondos", "rCount" }),
+            ("Estructura", new[] { "headerConstruction", "fronts", "rLevels", "fondos", "rCount" }),
             ("Tarima", new[] { "rWidth", "rHeight", "depth", "cabecera" }),
             ("Larguero y holguras", new[] { "rBeam", "rPeralte", "tolerance", "clearance" }),
             ("Peralte de poste", new[] { "peralte" }), // T5 pp: the peralte of every post, seen without unfolding «Poste y anotaciones»; not «Poste» (the list of the expander has that name)
