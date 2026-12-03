@@ -24,7 +24,7 @@ introduces: []
 discovery_ref: docs/initiatives/I-72-discovery.md
 freeze_ref: docs/initiatives/I-72-proposal-v6.md
 freeze_delta_ref:
-amendment_refs: [docs/initiatives/I-72-A-1.md, docs/initiatives/I-72-A-2.md, docs/initiatives/I-72-A-3.md, docs/initiatives/I-72-A-4.md, docs/initiatives/I-72-A-5.md]
+amendment_refs: [docs/initiatives/I-72-A-1.md, docs/initiatives/I-72-A-2.md, docs/initiatives/I-72-A-3.md, docs/initiatives/I-72-A-4.md, docs/initiatives/I-72-A-5.md, docs/initiatives/I-72-A-6.md]
 ov_assignment_ref: docs/initiatives/I-72-proposal-v6.md
 decision_refs: [docs/automation/decisions/I-72.md]
 evidence_ref: docs/automation/evidence/I-72-evidence.md
@@ -45,7 +45,7 @@ automation:
 **G1 y G2 cerrados.** La [Proposal V6](I-72-proposal-v6.md) quedó congelada el 2026-11-29 y el Owner aceptó
 [ADR-0053](../adr/0053-cabecera-estructural-construccion-catalogo-y-frontera-de-persistencia.md).
 El [registro de decisiones](../automation/decisions/I-72.md) §§12–13 documenta la autorización de cierre y la conformidad.
-**Candidato de A-5 declarado. Owner Validation pendiente.** [A-1](I-72-A-1.md) añade las dos operaciones de claro en la cabecera suelta y
+**A-6 en implementación.** La [integración en sistemas](I-72-A-6.md) sigue la validación de la cabecera suelta de A-5. [A-1](I-72-A-1.md) añade las dos operaciones de claro en la cabecera suelta y
 [A-2](I-72-A-2.md) incorpora el canal de 4 in. [A-4](I-72-A-4.md) separa las plantillas de los perfiles de poste. [A-5](I-72-A-5.md) recupera la celosía de plantilla al volver a 3 in. La identidad del Candidato y las instrucciones OV-1…OV-11 están en la [ficha de A-5](../automation/evidence/I-72-evidence.md#40-ronda-a-5-y-candidato-para-owner-validation).
 
 ## 1. Identidad y agrupación
@@ -131,7 +131,7 @@ La Proposal V6 §11 fija ambos gates.
 
 ## 9. Owner Validation
 
-- Asignación OV: Proposal V6 §9, OV-1…OV-9, enmienda A-1, OV-10, y enmiendas A-2…A-5, OV-11.
+- Asignación OV: Proposal V6 §9, OV-1…OV-9, enmienda A-1, OV-10, enmiendas A-2…A-5, OV-11, y A-6, OV-12…OV-15.
 - Requiere AutoCAD: sí; es una categoría nueva de dibujo.
 - Requiere Owner Validation: sí; procedimiento en [validacion-manual-autocad.md](../guias/validacion-manual-autocad.md).
 - Smoke técnico en evidencia §§25 y 29. Ficha del Candidato y aceptación del Owner pendiente en evidencia §33.
