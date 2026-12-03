@@ -1112,3 +1112,80 @@ Abre una sesión limpia de AutoCAD 2025 y carga el DLL de la tabla con `NETLOAD`
 volviendo a 3 in un lado a la vez desde **Postes y placas**. En **Estructural estándar** confirma 2 in con un canal de
 4 in y 1½ in al quitar el último. Comprueba ambos perfiles en **Alzado**, las elevaciones y la cabecera redibujada.
 Registra PASS/FAIL por escenario, observaciones y el veredicto explícito del Owner.
+
+## 41. Ronda A-7 — correcciones a la integración en sistemas, sin Candidato
+
+[A-7](../../initiatives/I-72-A-7.md) corrige [A-6](../../initiatives/I-72-A-6.md) tras la revisión que el Owner pidió
+([decisiones §21](../decisions/I-72.md)). La base de la revisión es `fbeb1f4614f7183b635fd47f5b9c4476db0fb033`.
+[ADR-0054](../../adr/0054-rack-con-cabeceras-estructurales-linea-de-esquema-y-entradas.md) nace `propuesto`. **Esta ronda no
+declara Candidato.** A-6 no tenía sección de evidencia; esta es la primera de la integración en sistemas.
+
+| Commit | Contenido |
+|---|---|
+| `117a7a4498253499e1d25f70b924aab89e707029` | A-7, ADR-0054 `propuesto`, decisiones §21, índice de ADR y contrato. Versionado antes del producto. |
+| `2e81461ea04c1eba39d384ef4f426794b816861d` | Producto y pruebas de A-7. |
+
+**Línea base.** Core Habitual (`Category!=Legacy`) sobre `fbeb1f46`: 20 062 superadas, 0 fallos, 403 omitidas, 20 465 total.
+Duración del runner 8 m 36 s. La suite de UI **no** se corrió sobre `fbeb1f46`.
+
+**RED y GREEN, con lo que se midió y lo que no.**
+
+- `StructuralSystemSchemaTests` se ejecutó contra el producto de `fbeb1f46` antes de corregirlo: 32 fallos y 11 superadas de
+  43 casos. Dos de los 32 fallaban por el arreglo de la prueba y no por el producto; se corrigió el arreglo.
+- `StructuralRackEntryTests`, `SelectiveStructuralBeamTests`, `HeaderConstructionDispatchGuardTests` y
+  `SelectiveStructuralBeamUiTests` se escribieron junto con la implementación. **No tienen corrida RED propia.**
+- RED indirecto del larguero: al quitar la sustitución silenciosa del resolvedor fallaron pruebas de A-6 cuyos arreglos dependían
+  de ella, seis en `SelectivePerFondoTests` y dos en `CatalogManifestGuardTests`. Ahora eligen el larguero de troquel redondo.
+- Controles positivos: `TheGuardOfTheNoticeRecognizesTheHandlerOfA6AsNotGivingIt` prueba que el `Edit` de A-6 no pasa la guarda
+  del aviso, y `TheCountOfTheGuardSeesABranchAndIgnoresAComment` prueba que el conteo de ramas ve una rama y no un comentario.
+- Dos pruebas ajenas cambiaron de contrato con A-7 (decisiones §21): la versión futura `3.0` del piloto de Push Back y la guarda
+  de texto F4-T1B del handler. Fallaron en una corrida intermedia y se ajustaron.
+
+**Fallo heredado de A-6.** La primera corrida de UI Full sobre el árbol de trabajo dio 1 fallo de 3 487:
+`RackCadSelectiveEditorTests.AChangeThatCannotBeRecomposedGoesBackToTheLastValidOneWithTheSelectionAndDoesNotTurnOffUpdate`. El
+commit local `e301a866` de A-6 quitó «Poste» de «Poste y anotaciones» y la prueba lo buscaba ahí. A-7 no toca ese view model. La
+causa se determinó leyendo el código y el historial, no con una corrida sobre la base. La prueba se reparó conservando su intención
+y el producto no cambió por ello.
+
+| Obligación | Pruebas |
+|---|---|
+| A7-INV-01 | `StructuralSystemSchemaTests`: `AStructuralRackIsWrittenOnTheStructuralLine`, `TheBuildOfMainRefusesAStructuralRack`, `NoRackWritesAnOptionalCabeceraMarker`, `AStructuralRackReadsBackOnItsLine`. |
+| A7-INV-02 | `StructuralSystemSchemaTests`: `StructuralContentBelowItsLineIsRefusedInsteadOfReadAsFormed`, `ASelectivoThatLeftTheStructuralLineBehindNeverGoesBackDown`, `AWrapperThatLeftTheStructuralLineBehindNeverGoesBackDown`, `AFormedRackStaysOnTheLineItHadBeforeI72`, `AMajorAboveTheStructuralLineIsStillRefused`, `ABoundSelectivoThatBecomesStructuralMovesUpAndKeepsItsBinding`. |
+| A7-INV-03 | `StructuralRackEntryTests`: `RackEditarGetsANoticeForARackWithStructuralCabeceras`, `RackEditarGetsNoNoticeForAFormedRackSoTheClassicPathGoesOnAsBefore`, `TheNoticeFollowsTheContentAndNotTheLine`, `TheHandlerGivesTheNoticeAndReturnsBeforeTheClassicEditor`. |
+| A7-INV-04 | `StructuralSystemSchemaTests.TheDesignLibraryDoesNotTakeARackWithStructuralCabeceras` y `RackLibrarySourceDesignTests`. |
+| A7-INV-05 | `StructuralRackEntryTests`: `OnlyABlockedOutputReasonIsADeny`, `TheHandlerDelegatesItsOutputGateAndComposesNothing`, `BelowTheStructuralLineASelectivoAndADinamicoAreAllowedWithoutBeingRead`, `AStructuralRackThatCanBeProducedIsAllowed`, `AStructuralRackWithoutACatalogIsUndetermined`, `AFormedCabeceraNextToAStructuralOneBlocksTheDinamicoWithItsReason`, `TheRawReaderTakesStructuralCabecerasOnlyOnTheStructuralLine`. |
+| A7-INV-06 | `SelectiveStructuralBeamTests`, las catorce pruebas de la clase, y `SelectiveStructuralBeamUiTests`, las dos de la ventana. |
+| A7-INV-07 | `HeaderConstructionDispatchGuardTests`: `TheCatalogCarriesTheStructuralTemplatesOfItsFolder`, `ASystemBuildsItsStructuralCabeceraFromTheCatalogItWasGiven`, `ATemplatesFileThatIsNotJsonLeavesTheCatalogWithoutTemplatesAndTheRestLoaded`, `NoSystemReadsTheTemplatesFileByItself`. |
+| A7-INV-08 | `HeaderConstructionDispatchGuardTests`: `TheRulesOfEachConstructionAreTheOnesTheSystemsUsed`, `EachConstructionOffersItsOwnPostsAndItsOwnBasePlate`, `TheBranchesOnTheConstructionInTheSystemFilesDoNotGrow`, `TheHookAndThePitchOfTheStructuralPostAreNamedOnlyByTheAuthority`. |
+
+Las obligaciones A7-INV-03 y A7-INV-05 se prueban en parte **sobre el texto** de los handlers del Plugin: el Plugin no se ejecuta
+sin AutoCAD. Su comportamiento real queda para el smoke.
+
+| Evidencia local sobre `2e81461e`, árbol limpio | Resultado |
+|---|---|
+| Core Full, sin filtro | 20 199 superadas, 0 fallos, 403 omitidas, 20 602 total. Duración del runner 8 m 22 s. |
+| UI Full, sin filtro | 3 439 superadas, 0 fallos, 48 omitidas, 3 487 total. Duración del runner 10 m 14 s. |
+| Build del Plugin Debug a una salida temporal | 0 errores y 0 advertencias. AutoCAD estaba abierto y bloquea el DLL del worktree. |
+| CI de push | [CI 47184330751](https://github.com/marioap-afk/Calculadora_de_racks/actions/runs/47184330751), `event=push`, SHA exacto y cuatro jobs verdes. |
+
+SDK 8.0.423. El DLL de la salida temporal no se usó para ningún smoke.
+
+**Revisión.** La revisión de A-6, las correcciones y la lectura de conformidad de A-7 son de la misma sesión (SAME-SESSION
+ROLE). **No hay revisión independiente de A-7.**
+
+**Abierto.**
+
+- Hallazgo 3: quedan 45 ramas por tipo en 19 archivos de `Systems/`, fijadas por la guarda. No se convirtieron en una estrategia.
+- Hallazgo 6: el campo «Poste» sigue siendo uno para los dos tipos. Es decisión del Owner.
+- Los supuestos de decisiones §21 esperan la confirmación del Owner.
+
+```text
+FINAL_CANDIDATE_SHA:  no declarado
+ADR-0054:             propuesto, pendiente de aceptar
+Core Full local:      PASS
+UI Full local:        PASS
+Debug Plugin build:   PASS (salida temporal)
+CI exact SHA:         GREEN (run 47184330751)
+Smoke en AutoCAD:     pendiente
+Owner validation:     pendiente (OV-12…OV-15 con los pasos de A-7)
+```
