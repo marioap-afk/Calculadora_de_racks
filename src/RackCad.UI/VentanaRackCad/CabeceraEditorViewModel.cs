@@ -1276,7 +1276,8 @@ namespace RackCad.UI.VentanaRackCad
                 ? _editor.StructuralTemplates.Select(t => new SelectiveChoiceOption(t.Id, t.Name ?? t.Id)).ToList()
                 : _editor.Templates.Select(t => new SelectiveChoiceOption(t.Id, TemplateLabel(t))).ToList();
             var template = new SelectiveChoiceItem("tpl", "Plantilla", templates, _editor.TemplateId,
-                "Define placas y celosía. Conserva el alto, la profundidad y los perfiles de poste.",
+                structural ? "Define placas y celosía. Conserva el alto, la profundidad y el perfil de cada poste."
+                    : "Da perfiles, arreglo y placa. Conserva el alto y la profundidad.",
                 value => Regenerate(() => _editor.SetTemplate(value),
                     "Cambiar a la plantilla «" + (templates.FirstOrDefault(t => t.Value == value)?.Label ?? string.Empty) + "»",
                     _editor.RegenerationLossesForTemplate(value)), readOnly);
