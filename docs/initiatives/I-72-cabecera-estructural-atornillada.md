@@ -45,8 +45,8 @@ automation:
 **G1 y G2 cerrados.** La [Proposal V6](I-72-proposal-v6.md) quedó congelada el 2026-11-29 y el Owner aceptó
 [ADR-0053](../adr/0053-cabecera-estructural-construccion-catalogo-y-frontera-de-persistencia.md).
 El [registro de decisiones](../automation/decisions/I-72.md) §§12–13 documenta la autorización de cierre y la conformidad.
-**Ronda A-5 en validación.** [A-1](I-72-A-1.md) añade las dos operaciones de claro en la cabecera suelta y
-[A-2](I-72-A-2.md) incorpora el canal de 4 in. [A-4](I-72-A-4.md) separa las plantillas de los perfiles de poste. [A-5](I-72-A-5.md) recupera la celosía de plantilla al volver a 3 in. La evidencia de la ronda anterior está en la [ficha de A-4](../automation/evidence/I-72-evidence.md#39-ronda-a-4-y-candidato-para-owner-validation).
+**Candidato de A-5 declarado. Owner Validation pendiente.** [A-1](I-72-A-1.md) añade las dos operaciones de claro en la cabecera suelta y
+[A-2](I-72-A-2.md) incorpora el canal de 4 in. [A-4](I-72-A-4.md) separa las plantillas de los perfiles de poste. [A-5](I-72-A-5.md) recupera la celosía de plantilla al volver a 3 in. La identidad del Candidato y las instrucciones OV-1…OV-11 están en la [ficha de A-5](../automation/evidence/I-72-evidence.md#40-ronda-a-5-y-candidato-para-owner-validation).
 
 ## 1. Identidad y agrupación
 

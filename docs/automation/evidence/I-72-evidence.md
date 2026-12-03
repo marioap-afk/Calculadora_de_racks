@@ -1058,3 +1058,57 @@ Ejecuta OV-1…OV-9 de §33, OV-10 de §35 y OV-11 de §37 con este DLL. Para OV
 en la estructural, y que **Estructural estándar** siga seleccionado al pasar del canal de 3 al de 4 in. Si el catálogo
 tiene otro arreglo, aplícalo y confirma que conserva los perfiles de ambos postes, el alto y el fondo. Verifica también
 **Restaurar estándar** y las medidas de A-2. Registra PASS/FAIL por escenario y el veredicto del Owner.
+
+## 40. Ronda A-5 y Candidato para Owner Validation
+
+[A-5](../../initiatives/I-72-A-5.md) corrige la transición al quitar el último canal de 4 in. Los travesaños y las
+diagonales que usan su ángulo predeterminado de 2 in recuperan los perfiles de la plantilla activa. Se reproducía
+en **Poste** y **Postes y placas**. RED Core 2 fallos de 2 seleccionadas. GREEN de desarrollo 135 de 135 Core y
+32 de 32 WPF. El modelo lateral y ambos selectores de perfil se comprueban después de cambiar el poste.
+
+**Architect y Coordinador — CONFORMING** en SAME-SESSION ROLE frente a Proposal V6 y A-1…A-5. Se comprobó que
+las dos rutas aplican la misma regla y que un solo canal de 4 in mantiene los perfiles vigentes. La transición
+no regenera alturas ni paneles. Cero REQUIRED abiertos.
+
+| READY | Evidencia |
+|---|---|
+| 01–03 | Alcance de cabecera suelta completo. G2 cerrado. Guía de OV-11 y regresiones actualizadas. |
+| 04–05 | Base `a0e12832f636eebf8787171d81db420641a67561` verificada. [CI 47039433887](https://github.com/marioap-afk/Calculadora_de_racks/actions/runs/47039433887), `event=push`, `ref=refs/heads/feature/cabecera-estructural-atornillada`, SHA exacto y cuatro jobs requeridos verdes. |
+| 06–07 | Conformidad del SHA y evidencia local completa con el DLL identificado. |
+| 08–09 | OV-1…OV-11 preparados. Freeze inmutable y enmiendas en secuencia. A-5 versionada en `71670285` antes del commit de producto. |
+
+| Evidencia local | Resultado |
+|---|---|
+| Core Full | 20 085 superadas, 0 fallos, 403 omitidas, 20 488 total. Duración del runner 8 m 33 s. |
+| UI Full | 3 434 superadas, 0 fallos, 48 omitidas, 3 482 total. Duración del runner 10.4863 min. |
+| Builds UI y Plugin Debug | 0 errores y 0 advertencias. DLL marcado con el SHA exacto. |
+
+Core Full se ejecutó en el worktree de I-72. UI Full y ambos builds se ejecutaron en `D:\i72-a5-bb531e15`.
+Árboles limpios y SDK 8.0.423. Los TRX son `A5-core-full.trx` y `A5-ui-full.trx`. La cobertura sigue la
+cadencia de WORKFLOW §11.5.
+
+```text
+FINAL_CANDIDATE_SHA:  bb531e150ba86b5abf0ba1c683e057792234ab9b
+Arbol limpio:         SI
+SDK resuelto:         8.0.423
+Core Full local:      PASS
+UI Full local:        PASS
+Debug UI build:       PASS
+Debug Plugin build:   PASS
+CI exact SHA:         GREEN (run 47039433887, ui-tests success)
+Owner validation:     pending
+Biblioteca de bloques: D:\Base_de_datos_AutoCAD_V.0.dwg  SHA-256 AE684104001F1E424FA42AF2218E3506079E0DED9BC5E1067E29A6C1B8C8C296
+```
+
+| Identidad para NETLOAD | Valor |
+|---|---|
+| DLL Debug | `D:\i72-a5-bb531e15\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll` |
+| InformationalVersion | `1.0.0+bb531e150ba86b5abf0ba1c683e057792234ab9b` |
+| SHA-256 del DLL | `4CE4E715C7698D919F71BE50F2E4E793EB81893E384576EA073DF5FF882A348B` |
+| AutoCAD | AutoCAD 2025 R25.0.171.0.0 |
+
+Abre una sesión limpia de AutoCAD 2025 y carga el DLL de la tabla con `NETLOAD`. Ejecuta OV-1…OV-9 de §33, OV-10 de
+§35 y OV-11 de §§37–39 con la biblioteca registrada. Añade a OV-11 el ciclo 3 → 4 → 3 in desde **Poste**. Repite
+volviendo a 3 in un lado a la vez desde **Postes y placas**. En **Estructural estándar** confirma 2 in con un canal de
+4 in y 1½ in al quitar el último. Comprueba ambos perfiles en **Alzado**, las elevaciones y la cabecera redibujada.
+Registra PASS/FAIL por escenario, observaciones y el veredicto explícito del Owner.
