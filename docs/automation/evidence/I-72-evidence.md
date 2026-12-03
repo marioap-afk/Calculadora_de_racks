@@ -944,3 +944,59 @@ Biblioteca de bloques: D:\Base_de_datos_AutoCAD_V.0.dwg  SHA-256 AE684104001F1E4
    de los paneles. Actualiza, guarda y reabre el dibujo, y verifica el BOM. Repite la selección en un solo lado
    desde **Postes y placas** y comprueba la placa de 5 in en el lado del canal de 4 in.
 3. Registra PASS/FAIL por escenario, fecha, observaciones y el veredicto explícito del Owner.
+
+## 38. Ronda A-3 y Candidato para Owner Validation
+
+[A-3](../../initiatives/I-72-A-3.md) retira el selector de plantilla de la cabecera estructural cuando solo hay una opción.
+El estándar de catálogo sigue siendo el origen de la regeneración. El cambio de tipo y el selector de poste se probaron
+en WPF hasta seleccionar CPS de 4 in. RED focal 1 de 1 por aparecer el selector. GREEN WPF 32 de 32.
+El primer push `f9fb02fb38fff37cf8e8c046edbd51f088a4a914` ([CI 47007816566](https://github.com/marioap-afk/Calculadora_de_racks/actions/runs/47007816566))
+falló Core en la comprobación del aviso de reemplazo de piezas. Se actualizó la aserción para exigir el nuevo aviso y
+comprobar que omite el nombre de la plantilla. Core focal 57 de 57. La nueva ronda acredita únicamente su SHA exacto.
+
+**Architect y Coordinador — CONFORMING** en SAME-SESSION ROLE frente a Proposal V6 y A-1…A-3. El diff de producto
+afecta los controles y textos de la cabecera suelta. Se verificaron las claves de plantilla y el comportamiento
+de regeneración con el estándar. No quedan hallazgos REQUIRED de A-3.
+
+| READY | Evidencia |
+|---|---|
+| 01–03 | Alcance de la cabecera suelta completo. G2 cerrado, guía de OV-11 actualizada y cero REQUIRED abiertos. |
+| 04–05 | Base `a0e12832f636eebf8787171d81db420641a67561` comprobada. [CI 47009156891](https://github.com/marioap-afk/Calculadora_de_racks/actions/runs/47009156891) con `event=push`, `ref=refs/heads/feature/cabecera-estructural-atornillada`, SHA de esta ficha y los cuatro jobs requeridos verdes. |
+| 06–07 | Conformidad de este SHA y evidencia local de las dos suites sin filtro y ambos builds Debug. |
+| 08–09 | OV-1…OV-11 preparados. Freeze inmutable y enmiendas en secuencia. A-3 se versionó en `2d081106` antes del commit de producto. |
+
+| Evidencia local | Resultado |
+|---|---|
+| Core Full | 20 088 superadas, 0 fallos, 403 omitidas, 20 491 total. Duración del runner 8 m 27 s. |
+| UI Full | 3 434 superadas, 0 fallos, 48 omitidas, 3 482 total. Duración del runner 11.6821 min. |
+| Builds UI y Plugin Debug | 0 errores y 0 advertencias. Los cuatro ensamblados identifican el SHA del Candidato. |
+
+Core Full se ejecutó en el worktree de I-72. UI Full y ambos builds se ejecutaron en `D:\i72-a3-9d51b7f3`.
+Los dos árboles estaban limpios y el SDK fue 8.0.423. Los TRX son `A3-core-full-9d51b7f3.trx` y `A3-ui-full-9d51b7f3.trx`.
+La cobertura sigue la cadencia de WORKFLOW §11.5.
+
+```text
+FINAL_CANDIDATE_SHA:  9d51b7f3b06b0f4942fce1567d08c67442dd7f16
+Arbol limpio:         SI
+SDK resuelto:         8.0.423
+Core Full local:      PASS
+UI Full local:        PASS
+Debug UI build:       PASS
+Debug Plugin build:   PASS
+CI exact SHA:         GREEN (run 47009156891, ui-tests success)
+Owner validation:     pending
+Biblioteca de bloques: D:\Base_de_datos_AutoCAD_V.0.dwg  SHA-256 AE684104001F1E424FA42AF2218E3506079E0DED9BC5E1067E29A6C1B8C8C296
+```
+
+| Identidad para NETLOAD | Valor |
+|---|---|
+| DLL Debug | `D:\i72-a3-9d51b7f3\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll` |
+| InformationalVersion | `1.0.0+9d51b7f3b06b0f4942fce1567d08c67442dd7f16` |
+| SHA-256 del DLL | `CD5280699CEEFB4B7819FEF5FB130E026E9259189C201BBD78D0D680EB913C41` |
+| AutoCAD | AutoCAD 2025 R25.0.171.0.0 |
+
+En una sesión limpia de AutoCAD 2025, carga el DLL de la tabla con `NETLOAD` y usa la biblioteca registrada.
+Ejecuta OV-1…OV-9 de §33, OV-10 de §35 y OV-11 de §37 con este DLL. Añade a OV-11 el cambio de tipo a estructural
+y la selección de CPS de 4 in. Verifica que «Plantilla» y «Estructural CPS 3» quedan ocultos, que aparece el perfil de 4 in,
+y que «Restaurar estándar…» muestra el arreglo estándar. Cancela la restauración y continúa con las mediciones de OV-11.
+Registra PASS/FAIL por escenario, observaciones y veredicto explícito del Owner.
