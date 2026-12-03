@@ -1189,3 +1189,90 @@ CI exact SHA:         GREEN (run 47184330751)
 Smoke en AutoCAD:     pendiente
 Owner validation:     pendiente (OV-12…OV-15 con los pasos de A-7)
 ```
+
+## 42. Ronda A-8 — un solo tipo de cabecera por rack, sin Candidato
+
+[A-8](../../initiatives/I-72-A-8.md) simplifica la integración en sistemas: un rack usa un solo tipo de cabecera. El Owner lo pidió
+al responder a la pregunta sobre ADR-0054 ([decisiones §22](../decisions/I-72.md)). La base de la ronda es
+`345f458edad9d53422612a59e076df83ee74622e`, con el producto de A-7 en `2e81461e`.
+[ADR-0054](../../adr/0054-rack-con-cabeceras-estructurales-linea-de-esquema-y-entradas.md) sigue `propuesto` y se revisó con esta
+ronda. **Esta ronda no declara Candidato.**
+
+| Commit | Contenido |
+|---|---|
+| `898c2097f1a39c1740484410d7ab524344cfb469` | A-8, ADR-0054 revisado, decisiones §22, contrato, índice de ADR y nota en el borrador de alcance de A-6. Versionado antes del producto. |
+| `74dba830c7352f149fd5cacf7a9d4bbc5cb1e74d` | Producto y pruebas de A-8. |
+| `7c043b431998e1c821d3984ac21932c68c0dba20` | Una prueba más: el resolvedor de Push Back en los dos sentidos. El producto es el de `74dba830`. |
+
+**Línea base.** La de §41 sobre `2e81461e`: Core Full 20 199 superadas de 20 602 y UI Full 3 439 de 3 487, sin fallos.
+
+**RED y GREEN, con lo que se midió y lo que no.**
+
+- Las pruebas de A-8 se escribieron junto con la implementación. **No tienen corrida RED contra el producto de A-7.**
+- La primera corrida focal de Core dio 10 fallos de 224 casos:
+  - Ocho eran del arreglo de la prueba. `RackProject.ForDynamic` ya rechazaba un Dinámico mezclado al crearlo, y el arreglo
+    pretendía escribirlo. El diseño mezclado del Dinámico se arma ahora a mano sobre el JSON, y
+    `ADesignThatMixesTheTwoTypesIsNeverWrittenAsAFormedRack` fija ese rechazo.
+  - Uno era del producto. El borrador del Selectivo daba el motivo de la lectura, «…no se lee», y no el que dice qué hacer. El
+    borrador pregunta ahora la regla antes de copiar el diseño por su documento.
+  - Uno destapó el hallazgo de «Restaurar layout…» de Push Back ([decisiones §22](../decisions/I-72.md)). La prueba usa la
+    cabecera de una línea, que sí vuelve a la calculada.
+- La segunda corrida focal dio Core 216 de 216 y UI 52 de 52.
+- Control positivo de la guarda de texto. El patrón de `NoEditorOfARackOffersACabeceraTypeForOneLine` encuentra seis archivos en
+  el producto de A-7 y ninguno en `7c043b43`. Se midió con `git grep` sobre los dos commits, no ejecutando la prueba contra A-7.
+- La corrida previa de Core Full sobre el árbol de trabajo, antes de versionar, dio 20 197 superadas y 0 fallos de 20 600.
+
+**Pruebas que cambiaron.** Hay veinte pruebas nuevas, dieciocho de Core y dos de la ventana. Se retiraron diez pruebas de A-6 y
+A-7 que construían o editaban un rack mezclado y se reescribieron seis. El caso de datos `Structural.OneCabecera` pasó a ser
+`Structural.Mixed`. Ninguna de las retiradas o reescritas existe en `main`: se comprobó comparando los nombres de los métodos de
+cada archivo con los de `main`.
+
+| Obligación | Pruebas |
+|---|---|
+| A8-INV-01 | `SelectivePerFondoTests.ASelectivoThatMixesTheTwoTypesIsNotResolved`, `DynamicSystemMultiViewBuilderTests.ADinamicoThatMixesTheTwoTypesIsNotResolved` y `PushBackBomTests.APushBackThatMixesTheTwoTypesIsNotResolved`. Las tres prueban los dos sentidos. |
+| A8-INV-02 | `StructuralSystemSchemaTests`: `AStoredDesignThatMixesTheTwoTypesIsRefusedWithItsReason`, `AFormedCabeceraInAStructuralRackIsRefusedOnReadToo`, `ADesignThatMixesTheTwoTypesIsNeverWrittenAsAFormedRack`, `TheStoredCabeceraOfACalculatedModuleDoesNotMakeADinamicoAMixedDesign`, `AStructuralRackMadeInTheWindowIsWrittenOnItsLineAndReadsBack`. |
+| A8-INV-03 | `HeaderConstructionDispatchGuardTests.NoEditorOfARackOffersACabeceraTypeForOneLine`, `StructuralCabeceraEditorTests.InsideARackTheTypeDoesNotExistAndTheCabeceraIsOfTheTypeOfTheRack`, `SelectiveStructuralBeamTests.TheCabeceraOfAPostIsOfTheTypeOfItsRack` y, en la ventana, `StructuralCabeceraEditorUiTests.InsideAStructuralRackTheCabeceraIsStructuralAndTheTypeIsNotAField`. |
+| A8-INV-04 | Selectivo: `SelectiveStructuralBeamTests.TheCabeceraOfAPostIsOfTheTypeOfItsRack` y `SelectiveStructuralBeamUiTests.TheTypeOfARackDoesNotChangeWhileAPostHoldsACustomCabecera`. Dinámico: `DynamicSystemMultiViewBuilderTests.TheEditorDoesNotChangeTheTypeOfARackThatHoldsACustomCabecera`. Push Back: `PushBackBomTests.TheEditorDoesNotChangeTheTypeOfARackThatHoldsACustomCabecera`. |
+| A8-INV-05 | `StructuralRackEntryTests`: `AStoredDesignThatMixesTheTwoTypesIsUnreadableForTheGate` y `AStoredDesignThatMixesTheTwoTypesNeverOpensInTheClassicEditor`. |
+| A8-INV-06 | `SelectiveStructuralBeamTests`: `ALevelThatNamesNoLargueroTakesTheDefaultOnlyInAStructuralRack` y `EveryFrontOfAStructuralRackIsValidated`. `SelectivePerFondoTests.AStructuralSelectiveFrontUsesTheRoundBracketAtTheStructuralPunchElevation`. |
+| A8-INV-07 | `HeaderConstructionDispatchGuardTests.TheBranchesOnTheConstructionInTheSystemFilesDoNotGrow`, con la tabla fijada en 34 ramas y 18 archivos. La guarda falla también si aparece una rama en un archivo que no está en la tabla. |
+
+**Límites de estas pruebas.**
+
+- A8-INV-04 en Dinámico y Push Back se prueba en el borrador: el cambio se rechaza con el motivo y cambia después de restaurar.
+  El regreso al último estado válido lo hace el `Apply` de cada vista-modelo, que I-64 ya probaba para cualquier cambio que no se
+  recompone. No hay una prueba nueva de la ventana para el cambio de tipo en esos dos sistemas.
+- A8-INV-04 en Push Back usa la cabecera de una **línea**. La de un módulo no siempre vuelve a la calculada con «Restaurar
+  layout…» ([decisiones §22](../decisions/I-72.md)).
+- A8-INV-05: que `RACKEDITAR` de Dinámico y Push Back escriba el motivo se leyó en el código de los comandos del Plugin. La prueba
+  comprueba que el aviso no se da y que la lectura del almacén lanza ese motivo. El Plugin no se ejecuta sin AutoCAD.
+
+| Evidencia local sobre `7c043b43`, árbol limpio | Resultado |
+|---|---|
+| Core Full, sin filtro | 20 198 superadas, 0 fallos, 403 omitidas, 20 601 total. Duración del runner 9 m 6 s. |
+| UI Full, sin filtro | 3 441 superadas, 0 fallos, 48 omitidas, 3 489 total. Duración del runner 16 m 47 s. |
+| Build del Plugin Debug a una salida temporal | 0 errores y 0 advertencias. AutoCAD estaba abierto y bloquea el DLL del worktree. |
+| CI de push | [CI 47200118512](https://github.com/marioap-afk/Calculadora_de_racks/actions/runs/47200118512), `event=push`, SHA exacto y cuatro jobs verdes. El de `74dba830` es [CI 47199486228](https://github.com/marioap-afk/Calculadora_de_racks/actions/runs/47199486228), también verde. |
+
+SDK 8.0.423. El DLL de la salida temporal no se usó para ningún smoke.
+
+**Revisión.** A-8, su implementación y la lectura de conformidad son de la misma sesión que A-7 (SAME-SESSION ROLE). **No hay
+revisión independiente de A-8.**
+
+**Abierto.**
+
+- El Owner no ha aceptado ADR-0054 ni confirmado los supuestos de decisiones §§21–22.
+- Hallazgo 3: quedan 34 ramas por tipo en 18 archivos de `Systems/`, fijadas por la guarda. No son una estrategia por tipo.
+- Hallazgo 6: el campo «Poste» sigue siendo uno para los dos tipos.
+- El hallazgo de «Restaurar layout…» de Push Back espera decisión del Owner.
+
+```text
+FINAL_CANDIDATE_SHA:  no declarado
+ADR-0054:             propuesto, revisado con A-8, pendiente de aceptar
+Core Full local:      PASS
+UI Full local:        PASS
+Debug Plugin build:   PASS (salida temporal)
+CI exact SHA:         GREEN (run 47200118512)
+Smoke en AutoCAD:     pendiente
+Owner validation:     pendiente (OV-12…OV-15 con los pasos de A-8)
+```
