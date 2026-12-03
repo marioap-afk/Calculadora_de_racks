@@ -3,6 +3,8 @@ using System.Linq;
 using RackCad.Domain.Systems.Selective;
 using RackCad.Domain.Systems.Shared;
 
+using RackCad.Domain.RackFrames;
+
 namespace RackCad.Domain.Systems.Dynamic
 {
     /// <summary>
@@ -40,6 +42,8 @@ namespace RackCad.Domain.Systems.Dynamic
 
         /// <summary>Resolved rack-wide post PERALTE shared by every calculated or custom header.</summary>
         public double PostPeralte { get; set; }
+
+        public FrameConstruction HeaderConstruction { get; set; }
 
         /// <summary>Resolved vertical depth of the selected entrance/exit beam (catalog-driven).</summary>
         public double InOutBeamDepth { get; set; } = DynamicRackDefaults.DefaultBeamDepth;

@@ -5,6 +5,7 @@ using System.Linq;
 using RackCad.Application.Catalogs;
 using RackCad.Application.Persistence;
 using RackCad.Application.Systems.Dynamic;
+using RackCad.Domain.RackFrames;
 using RackCad.Application.Systems.PushBack;
 using RackCad.Application.Systems.PushBack.Draft;
 using RackCad.Application.Systems.Shared;
@@ -107,10 +108,12 @@ namespace RackCad.Application.VentanaRackCad
         public bool IsTwoSided => Composite.SideBPresent;
 
         /// <summary>The output is blocked by a diagnostic of the composite (the gate of the classic editor: no insert, no update, no library).</summary>
-        public bool IsOutputBlocked => System != null && PushBackEditorOutputGate.IsBlocked(Composite, System);
+        public bool IsOutputBlocked => System != null
+            && (Computation.OutputBlockReason != null || PushBackEditorOutputGate.IsBlocked(Composite, System));
 
         /// <summary>The first diagnostic that blocks, else the first warning; null when there is none.</summary>
-        public string OutputStatus => System == null ? null : PushBackEditorOutputGate.StatusOr(Composite, System, null);
+        public string OutputStatus => Computation?.OutputBlockReason
+            ?? (System == null ? null : PushBackEditorOutputGate.StatusOr(Composite, System, null));
 
         /// <summary>The rear peraltes the catalog admits for the rear beam (the list of the classic editor when the catalog has none).</summary>
         public IReadOnlyList<double> AllowedRearPeraltes()
@@ -518,6 +521,33 @@ namespace RackCad.Application.VentanaRackCad
         /// The length of a module goes to the draft at once: a value is an own length, an empty one gives back the calculated length (with a
         /// custom cabecera it keeps the cabecera). Null when it was taken; otherwise why not. The caller recomposes.
         /// </summary>
+        public void SetLineHeaderConstruction(string moduleId, int postIndex, FrameConstruction? construction)
+        {
+            var session = Composite.SideA.ModuleSession;
+            var structure = System?.Structure;
+            var module = structure?.Modules.FirstOrDefault(candidate => candidate.IsHeader && candidate.ModuleId == moduleId);
+            if (module == null || !DynamicFrontActivation.BoundaryExists(structure, postIndex)
+                || !DynamicDepthGeometry.CoverageAtPost(structure, postIndex).Contains(module.Index + 1))
+            {
+                throw new InvalidOperationException("Esa cabecera ya no existe en la línea elegida.");
+            }
+
+            if (construction.HasValue)
+            {
+                var header = DynamicFrontGeometry.ChangeHeaderConstruction(structure, Catalog, module, postIndex, construction.Value);
+                var applied = session.ApplyHeaderConfigurationToLine(header, postIndex, new[] { moduleId });
+                if (!applied.Applied)
+                {
+                    throw new InvalidOperationException(applied.RejectionReason);
+                }
+            }
+            else
+            {
+                session.ResetLineOverride(moduleId, postIndex);
+            }
+            Composite.SideA.CommitModuleEdits();
+        }
+
         public string SetModuleLength(string moduleId, double? length)
         {
             var session = Composite.SideA.ModuleSession;

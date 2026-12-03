@@ -175,6 +175,22 @@ namespace RackCad.Application.Systems.Dynamic
             return header;
         }
 
+        internal static void ApplyHeaderConstruction(DynamicRackSystem system, RackCatalog catalog,
+            FrameConstruction construction, double height, double peralte)
+        {
+            system.HeaderConstruction = construction;
+            if (construction == FrameConstruction.Formed)
+            {
+                return;
+            }
+
+            var post = SystemCabecera.StructuralPost(catalog, peralte);
+            foreach (var module in system.Modules.Where(item => item.IsHeader && item.UseCalculatedHeaderConfiguration))
+            {
+                module.AssociatedFrameConfiguration = SystemCabecera.BuildStructural(catalog, post, height, module.Length);
+            }
+        }
+
         /// <summary>Applies the rack-wide post PERALTE without replacing custom header configurations.</summary>
         public void ApplyPostPeralte(DynamicRackSystem system, double postPeralte)
         {
@@ -185,7 +201,7 @@ namespace RackCad.Application.Systems.Dynamic
 
             system.PostPeralte = postPeralte;
             foreach (var configuration in system.Modules
-                         .Where(module => module.IsHeader && module.AssociatedFrameConfiguration != null)
+                         .Where(module => module.IsHeader && module.AssociatedFrameConfiguration?.Construction == FrameConstruction.Formed)
                          .Select(module => module.AssociatedFrameConfiguration))
             {
                 configuration.PostPeralte = postPeralte;

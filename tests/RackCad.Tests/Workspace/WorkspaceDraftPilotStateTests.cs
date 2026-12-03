@@ -289,6 +289,7 @@ internal static class PilotCensus
         ["PushBackEditorInputs.PalletsDeep"] = E,
         ["PushBackEditorInputs.PostCatalogId"] = E,
         ["PushBackEditorInputs.PostPeralte"] = E,
+        ["PushBackEditorInputs.HeaderConstruction"] = E,
         ["PushBackEditorInputs.PalletTolerance"] = E,
         ["PushBackEditorInputs.FirstLevelDatum"] = E,
         ["PushBackEditorInputs.BeamDepth"] = E,

@@ -89,6 +89,16 @@ namespace RackCad.Tests
             Assert.NotEqual(PlateM, catalog.DescribeId(PlateM));
         }
 
+        [Fact]
+        public void TheShippedStructuralSeparatorIsSeparateAndDeclaresItsMeasuredPlantaGrip()
+        {
+            const string id = "SEPARADOR_DE_CABECERA_ESTRUCTURAL_DE_CINTA_CALIBRE_14";
+            var catalog = Shipped;
+            Assert.DoesNotContain(catalog.SpacerProfiles, item => item.Id == id);
+            Assert.Equal(id, Assert.Single(catalog.StructuralSpacerProfiles).Id);
+            Assert.Equal(new[] { "Distance1", "LONGITUD" },
+                CatalogBlockParameters.ExpectedParameters(catalog, id, "PLANTA").OrderBy(name => name));
+        }
         // ---- Routing on a synthetic folder --------------------------------------------------------------------
 
         private const string RoutedSecciones =
@@ -101,7 +111,7 @@ namespace RackCad.Tests
             + "LARGUERO,B_FORMADO,Larguero,,\n"
             + "SEPARADOR,S_FORMADO,Separador,,\n"
             + "LARGUERO,B_ESTRUCTURAL,Larguero mal marcado,ESTRUCTURAL,\n"
-            + "SEPARADOR,S_ESTRUCTURAL,Separador mal marcado,ESTRUCTURAL,\n"
+            + "SEPARADOR,S_ESTRUCTURAL,Separador estructural,ESTRUCTURAL,\n"
             + "POSTE,P_RARA,Poste con construccion rara,SOLDADA,\n";
 
         private const string RoutedBasePlates =
@@ -150,6 +160,7 @@ namespace RackCad.Tests
 
                 Assert.Equal(new[] { "P_ESTRUCTURAL" }, Ids(catalog.StructuralPostProfiles));
                 Assert.Equal(new[] { "T_ESTRUCTURAL" }, Ids(catalog.StructuralTrussProfiles));
+                Assert.Equal(new[] { "S_ESTRUCTURAL" }, Ids(catalog.StructuralSpacerProfiles));
                 Assert.Equal(new[] { "BP_ESTRUCTURAL" }, Ids(catalog.StructuralBasePlates));
 
                 Assert.Equal(0.75, Assert.Single(catalog.StructuralTrussProfiles).SobranteExtremo);
@@ -167,7 +178,6 @@ namespace RackCad.Tests
                     new[]
                     {
                         "secciones.csv|B_ESTRUCTURAL|" + CatalogConstructions.ConstruccionNotAllowedCode,
-                        "secciones.csv|S_ESTRUCTURAL|" + CatalogConstructions.ConstruccionNotAllowedCode,
                         "secciones.csv|P_RARA|" + CatalogConstructions.UnknownConstruccionCode,
                         "base-plates.csv|BP_RARA|" + CatalogConstructions.UnknownConstruccionCode
                     },
@@ -230,7 +240,7 @@ namespace RackCad.Tests
                     new[] { "base-plates.csv: BP_RARA", "secciones.csv: P_RARA" },
                     report.WithCode(CatalogConstructions.UnknownConstruccionCode).Select(issue => issue.Location).OrderBy(l => l, StringComparer.Ordinal));
                 Assert.Equal(
-                    new[] { "secciones.csv: B_ESTRUCTURAL", "secciones.csv: S_ESTRUCTURAL" },
+                    new[] { "secciones.csv: B_ESTRUCTURAL" },
                     report.WithCode(CatalogConstructions.ConstruccionNotAllowedCode).Select(issue => issue.Location).OrderBy(l => l, StringComparer.Ordinal));
                 Assert.All(
                     report.WithCode(CatalogConstructions.UnknownConstruccionCode).Concat(report.WithCode(CatalogConstructions.ConstruccionNotAllowedCode)),

@@ -5,6 +5,8 @@ using RackCad.Domain.Systems.Dynamic;
 using RackCad.Domain.Systems.Selective;
 using RackCad.Domain.Systems.Shared;
 
+using RackCad.Domain.RackFrames;
+
 namespace RackCad.Application.Systems.PushBack
 {
     /// <summary>
@@ -20,6 +22,8 @@ namespace RackCad.Application.Systems.PushBack
         public int PalletsDeep { get; set; } = DynamicRackDefaults.DefaultPalletsDeep;
         public string PostCatalogId { get; set; }
         public double PostPeralte { get; set; }
+
+        public FrameConstruction HeaderConstruction { get; set; }
         public double PalletTolerance { get; set; } = DynamicRackDefaults.DefaultPalletTolerance;
 
         /// <summary>

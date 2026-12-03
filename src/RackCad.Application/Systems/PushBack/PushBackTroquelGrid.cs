@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using RackCad.Application.Catalogs;
+using RackCad.Application.RackFrames;
+using RackCad.Domain.RackFrames;
 using RackCad.Application.Systems.Dynamic;
 using RackCad.Application.Systems.Selective;
 using RackCad.Domain.Systems.Dynamic;
@@ -34,7 +36,8 @@ namespace RackCad.Application.Systems.PushBack
         {
             var postId = DynamicFrontGeometry.PostId(structure, catalog);
             var entry = catalog?.ConnectionLayout.FindConnectionLayout(
-                postId, SelectiveRackDefaults.PostBeamPoint, "FRONTAL");
+                postId, structure?.HeaderConstruction == FrameConstruction.StructuralBolted
+                    ? StructuralCabeceraIds.PostTroquel : SelectiveRackDefaults.PostBeamPoint, "FRONTAL");
             if (entry == null)
             {
                 return 0.0;
@@ -52,14 +55,17 @@ namespace RackCad.Application.Systems.PushBack
         /// de camino entre dos troqueles caiga siempre del mismo lado. Los niveles superiores no se ajustan al más
         /// cercano (I-67).
         /// </summary>
-        public static double Snap(double value, double gridBase)
+        public static double Pitch(DynamicRackSystem structure)
+            => structure?.HeaderConstruction == FrameConstruction.StructuralBolted
+                ? StructuralCabeceraIds.PostPitch : SelectiveRackDefaults.TroquelPaso;
+
+        public static double Snap(double value, double gridBase, double pitch = SelectiveRackDefaults.TroquelPaso)
         {
             if (double.IsNaN(gridBase) || double.IsInfinity(gridBase))
             {
                 return value;
             }
 
-            var pitch = SelectiveRackDefaults.TroquelPaso;
             if (pitch <= 0.0)
             {
                 return value;

@@ -2,6 +2,8 @@ using System.Collections.Generic;
 using RackCad.Domain.Systems.Selective;
 using RackCad.Domain.Systems.Shared;
 
+using RackCad.Domain.RackFrames;
+
 namespace RackCad.Application.Systems.Selective
 {
     /// <summary>
@@ -14,6 +16,8 @@ namespace RackCad.Application.Systems.Selective
     {
         public string PostId { get; set; }
         public double PostPeralte { get; set; }
+
+        public FrameConstruction HeaderConstruction { get; set; }
         public double PalletTolerance { get; set; }
         public double VerticalClearance { get; set; }
         public double FloorBeamRise { get; set; }

@@ -91,7 +91,7 @@ namespace RackCad.Tests
             // both marked ESTRUCTURAL. The typed lists asserted in ShippedSecciones_SplitByRoleIsUnchanged do NOT
             // move: those two rows are routed to the structural lists (StructuralCatalogTests).
             // I-72 A-2: +2 ESTRUCTURAL rows for the CPS 4" post and the 2" angle.
-            Assert.Equal(15, rows.Count);
+            Assert.Equal(16, rows.Count);
             Assert.All(rows, row => Assert.True(SeccionRoles.IsRecognized(row.Rol), "rol no reconocido: " + row.Rol));
         }
 

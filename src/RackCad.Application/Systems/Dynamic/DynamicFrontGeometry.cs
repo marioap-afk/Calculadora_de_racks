@@ -142,7 +142,8 @@ namespace RackCad.Application.Systems.Dynamic
             var parameters = new Dictionary<string, double> { [SelectiveRackDefaults.PeralteParam] = peralte };
             var troquelEntry = catalog?.ConnectionLayout.FindConnectionLayout(
                 postId,
-                SelectiveRackDefaults.PostBeamPoint,
+                system.HeaderConstruction == FrameConstruction.StructuralBolted
+                    ? StructuralCabeceraIds.PostTroquel : SelectiveRackDefaults.PostBeamPoint,
                 RackEmbedView.Frontal);
             var troquel = SelectivePostGeometry.Resolve(troquelEntry, parameters).X;
             var posts = new List<double> { 0.0 };
@@ -167,15 +168,19 @@ namespace RackCad.Application.Systems.Dynamic
 
         public static string PostId(DynamicRackSystem system, RackCatalog catalog)
             => system?.Modules.FirstOrDefault(module => module.IsHeader
-                    && module.AssociatedFrameConfiguration?.LeftPost != null)?
+                    && module.AssociatedFrameConfiguration?.Construction == system.HeaderConstruction
+                    && module.AssociatedFrameConfiguration.LeftPost != null)?
                 .AssociatedFrameConfiguration.LeftPost.PostCatalogId
-               ?? catalog?.Defaults?.Post;
+               ?? (system?.HeaderConstruction == FrameConstruction.StructuralBolted
+                   ? SystemCabecera.StructuralPost(catalog, system.PostPeralte) : catalog?.Defaults?.Post);
 
         public static string PlateId(DynamicRackSystem system, RackCatalog catalog)
             => system?.Modules.FirstOrDefault(module => module.IsHeader
-                    && module.AssociatedFrameConfiguration?.LeftBasePlate != null)?
+                    && module.AssociatedFrameConfiguration?.Construction == system.HeaderConstruction
+                    && module.AssociatedFrameConfiguration.LeftBasePlate != null)?
                 .AssociatedFrameConfiguration.LeftBasePlate.PlateCatalogId
-               ?? catalog?.Defaults?.BasePlate;
+               ?? (system?.HeaderConstruction == FrameConstruction.StructuralBolted
+                   ? StructuralHeaderTemplateProvider.FromBaseDirectory().Load().FirstOrDefault()?.BasePlate : catalog?.Defaults?.BasePlate);
 
         public static double Height(DynamicRackSystem system)
             => system?.Modules.Where(module => module.IsHeader && module.AssociatedFrameConfiguration != null)
@@ -278,6 +283,21 @@ namespace RackCad.Application.Systems.Dynamic
         /// inherit the tallest adjacent front; manually edited headers remain authoritative. Lateral drawing and
         /// BOM consume this same rule so a tall front changes only its two adjacent header sections and quantities.
         /// </summary>
+        internal static RackFrameConfiguration ChangeHeaderConstruction(DynamicRackSystem system, RackCatalog catalog,
+            DynamicRackModule module, int postIndex, FrameConstruction construction)
+        {
+            var current = HeaderConfigurationAtPost(system, module, catalog, postIndex);
+            if (current.Construction == construction)
+            {
+                return current;
+            }
+            return construction == FrameConstruction.StructuralBolted
+                ? SystemCabecera.BuildStructural(catalog, SystemCabecera.StructuralPost(catalog, system.PostPeralte),
+                    current.Height, module.Length)
+                : new DynamicRackSystemBuilder(catalog).BuildHeaderConfiguration(RackFrameTemplateCatalog.Default,
+                    catalog.Defaults?.Post, current.Height, module.Length, system.PostPeralte);
+        }
+
         public static RackFrameConfiguration HeaderConfigurationAtPost(
             DynamicRackSystem system,
             DynamicRackModule module,
@@ -363,6 +383,10 @@ namespace RackCad.Application.Systems.Dynamic
             }
 
             var postId = configuration.LeftPost?.PostCatalogId ?? PostId(system, catalog);
+            if (configuration.Construction == FrameConstruction.StructuralBolted)
+            {
+                return SystemCabecera.BuildStructural(catalog, postId, height, module.Length);
+            }
             return new DynamicRackSystemBuilder(catalog).BuildHeaderConfiguration(
                 RackFrameTemplateCatalog.Default,
                 postId,

@@ -154,7 +154,7 @@ namespace RackCad.Application.Catalogs.Validation
                 // No raw rows (legacy split files or a bare catalog): fall back to per-list checks.
                 CheckListDuplicates("Postes", Both(catalog.PostProfiles, catalog.StructuralPostProfiles), report);
                 CheckListDuplicates("Celosías", Both(catalog.TrussProfiles, catalog.StructuralTrussProfiles), report);
-                CheckListDuplicates("Separadores", catalog.SpacerProfiles, report);
+                CheckListDuplicates("Separadores", Both(catalog.SpacerProfiles, catalog.StructuralSpacerProfiles), report);
                 CheckListDuplicates("Largueros", catalog.BeamProfiles, report);
             }
         }
@@ -547,6 +547,7 @@ namespace RackCad.Application.Catalogs.Validation
             AddIds(structural, catalog.StructuralTrussProfiles);
             AddIds(structural, catalog.StructuralBasePlates);
             AddIds(structural, catalog.LatticePlates);
+            AddIds(structural, catalog.StructuralSpacerProfiles);
 
             foreach (var template in templates ?? Array.Empty<RackFrameTemplate>())
             {
@@ -599,6 +600,7 @@ namespace RackCad.Application.Catalogs.Validation
             AddIds(ids, catalog.PostProfiles);
             AddIds(ids, catalog.TrussProfiles);
             AddIds(ids, catalog.SpacerProfiles);
+            AddIds(ids, catalog.StructuralSpacerProfiles);
             AddIds(ids, catalog.BeamProfiles);
             AddIds(ids, catalog.BasePlates);
             AddIds(ids, catalog.Mensulas);

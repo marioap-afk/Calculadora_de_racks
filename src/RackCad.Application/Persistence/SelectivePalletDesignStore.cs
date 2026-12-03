@@ -61,7 +61,10 @@ namespace RackCad.Application.Persistence
             }
 
             ValidatePropertyValues(document);
-            RejectStructuralCabeceras(document);
+            if (!SystemCabeceraDocument.AllowsStructural(document.CabeceraVersion, document.HeaderConstruction))
+            {
+                RejectStructuralCabeceras(document);
+            }
 
             return document;
         }

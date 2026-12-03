@@ -133,7 +133,7 @@ namespace RackCad.Application.Systems.Selective
                         var key = GroupKey(resolvedHeight, framePeralte, depthK);
                         if (!shared.TryGetValue(key, out group))
                         {
-                            var cabecera = factory.Build(template, system.PostId, resolvedHeight, depthK);
+                            var cabecera = SelectiveCabeceraAuthority.BuildStandard(system, catalog, factory, template, resolvedHeight, depthK, i);
                             group = NewGroup(groups, cabecera, catalog, framePeralte, system.DrawBasePlate);
                             shared[key] = group;
                         }
@@ -163,7 +163,7 @@ namespace RackCad.Application.Systems.Selective
                     var key = GroupKey(h, framePeralte, depthK);
                     if (!shared.TryGetValue(key, out var group))
                     {
-                        var cabecera = factory.Build(template, system.PostId, h, depthK);
+                        var cabecera = SelectiveCabeceraAuthority.BuildStandard(system, catalog, factory, template, h, depthK, i);
                         group = NewGroup(groups, cabecera, catalog, framePeralte, system.DrawBasePlate);
                         shared[key] = group;
                     }
@@ -287,7 +287,7 @@ namespace RackCad.Application.Systems.Selective
         private PlantaGroupBuilder NewGroup(List<PlantaGroupBuilder> groups, RackFrameConfiguration cabecera, RackCatalog catalog, double framePeralte, bool drawBasePlate)
         {
             var pieces = new List<HeaderBlockInstance>();
-            foreach (var instance in frameBuilder.Build(cabecera, catalog, new Point2D(0.0, 0.0), framePeralte))
+            foreach (var instance in frameBuilder.BuildForSystem(cabecera, catalog, framePeralte))
             {
                 if (!drawBasePlate && instance.Role == HeaderBlockRole.BasePlate)
                 {
@@ -421,11 +421,6 @@ namespace RackCad.Application.Systems.Selective
             }
 
             var block = catalog?.Blocks.FindBlock(DynamicRackDefaults.SeparatorCatalogId, PlantaView)?.BlockName;
-            if (string.IsNullOrWhiteSpace(block))
-            {
-                return; // no PLANTA separador block yet
-            }
-
             var separatorMate = CatalogLookup.Local(catalog, DynamicRackDefaults.SeparatorCatalogId, DynamicRackDefaults.SeparatorMatePoint, PlantaView);
             var troquelEntry = catalog?.ConnectionLayout.FindConnectionLayout(system.PostId, DynamicRackDefaults.SeparatorPostPoint, PlantaView);
 
@@ -445,8 +440,16 @@ namespace RackCad.Application.Systems.Selective
 
                 foreach (var gap in gaps)
                 {
-                    var anchor = new Point2D(gap.BackOffset - troquel.X, frenteYs[i] + troquel.Y);
-                    instances.Add(SelectiveSeparadorPlacement.Separador(block, PlantaView, anchor, separatorMate, gap.Length));
+                    var structural = SelectiveCabeceraAuthority.SeparatorAt(system, catalog, gap, i);
+                    if (structural != null)
+                    {
+                        instances.Add(structural.InPlanta(new Point2D(gap.BackOffset, frenteYs[i]), gap.Length));
+                    }
+                    else if (!string.IsNullOrWhiteSpace(block))
+                    {
+                        var anchor = new Point2D(gap.BackOffset - troquel.X, frenteYs[i] + troquel.Y);
+                        instances.Add(SelectiveSeparadorPlacement.Separador(block, PlantaView, anchor, separatorMate, gap.Length));
+                    }
                 }
             }
         }

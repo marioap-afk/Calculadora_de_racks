@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using RackCad.Application.Catalogs;
+using RackCad.Application.RackFrames;
 using RackCad.Domain.RackFrames;
 using RackCad.Domain.Systems.Selective;
 
@@ -40,6 +41,7 @@ namespace RackCad.Application.Systems.Selective
 
             system.PostId = design.PostId;
             system.PostPeralte = design.PostPeralte;
+            system.HeaderConstruction = design.HeaderConstruction;
             system.PalletDepth = design.PalletDepth;
             system.DepthCount = Math.Max(1, design.DepthCount);
             foreach (var separator in design.SeparatorLengths)
@@ -120,7 +122,22 @@ namespace RackCad.Application.Systems.Selective
 
             // Each fondo (doble profundidad) resolves its OWN vertical levels AND its OWN frente count — a corner
             // layout can have, say, 3 frentes on one line and 6 on the next. Fondo 0 is the primary/front face.
-            var bays0 = ResolveFondo(design.Bays, paso, tolerance, clearance, gridBase, design.FloorBeamRise, CachedBeamStartY);
+            List<SelectiveBay> ResolveDepth(IList<SelectiveBayDesign> bays, int fondo)
+            {
+                bool HasStructuralPost(int index)
+                {
+                    var header = SelectiveCabeceraAuthority.CustomAt(design, fondo, index);
+                    return (header?.Construction ?? design.HeaderConstruction) == FrameConstruction.StructuralBolted;
+                }
+
+                return ResolveFondo(bays, paso, tolerance, clearance, gridBase, design.FloorBeamRise, catalog, CachedBeamStartY,
+                    bay => HasStructuralPost(bay) || HasStructuralPost(bay + 1)
+                        ? catalog.ConnectionLayout.FindConnectionLayout(catalog.Defaults?.StructuralPost,
+                            StructuralCabeceraIds.PostTroquel, SelectiveRackDefaults.View)?.LocalY
+                        : null);
+            }
+
+            var bays0 = ResolveDepth(design.Bays, 0);
             foreach (var bay in bays0)
             {
                 system.Bays.Add(bay);
@@ -132,7 +149,7 @@ namespace RackCad.Application.Systems.Selective
             for (var k = 1; k < fondoCount; k++)
             {
                 // Keep each fondo's OWN frente count (no padding/truncation). Its overlapping frentes are aligned below.
-                system.FondoBays.Add(ResolveFondo(BaysForFondo(design, k), paso, tolerance, clearance, gridBase, design.FloorBeamRise, CachedBeamStartY));
+                system.FondoBays.Add(ResolveDepth(BaysForFondo(design, k), k));
             }
 
             // The LONGEST fondo (most frentes) is the width master: every fondo adopts its per-bay width for the frentes
@@ -247,17 +264,28 @@ namespace RackCad.Application.Systems.Selective
         /// posts of every fondo align. A bay with no levels stays an empty frente (Height from its override, else 0).
         /// </summary>
         private static List<SelectiveBay> ResolveFondo(
-            IList<SelectiveBayDesign> designBays, double paso, double tolerance, double clearance,
-            double gridBase, double floorBeamRise, Func<string, double> cachedBeamStartY)
+            IList<SelectiveBayDesign> designBays, double formedPitch, double tolerance, double clearance,
+            double formedGridBase, double floorBeamRise, RackCatalog catalog,
+            Func<string, double> cachedBeamStartY, Func<int, double?> structuralGrid)
         {
             var bays = new List<SelectiveBay>();
             foreach (var bayDesign in designBays)
             {
+                var grid = structuralGrid(bays.Count);
+                var gridBase = grid ?? formedGridBase;
+                var paso = grid.HasValue ? StructuralCabeceraIds.PostPitch : formedPitch;
                 var bay = new SelectiveBay
                 {
                     BeamLength = BayBeamLength(bayDesign, tolerance, out var governingBeamId),
-                    GoverningBeamId = governingBeamId
+                    GoverningBeamId = BeamId(governingBeamId)
                 };
+                string BeamId(string id)
+                {
+                    if (!grid.HasValue) return id;
+                    var profile = catalog.BeamProfiles.FirstOrDefault(beam => string.Equals(beam.Id, id, StringComparison.OrdinalIgnoreCase));
+                    return string.Equals(profile?.Mensula, StructuralCabeceraIds.RoundBeamBracket, StringComparison.OrdinalIgnoreCase)
+                        ? id : StructuralCabeceraIds.SelectiveBeam;
+                }
                 // Copy the medio-frente tramos verbatim (free measures, not derived from pallets). Geometry validity
                 // (do the specified tramos + intermediate posts fit the bay?) is resolved later against the SHARED
                 // BeamLength in SelectiveMedioFrente — extra fondos adopt fondo 0's width, which isn't known here.
@@ -288,7 +316,7 @@ namespace RackCad.Application.Systems.Selective
                     // A 0.0 override is a real value, so the coalesce must be on null, never on "is it zero".
                     var effectiveRise = bayDesign.FloorBeamRiseOverride ?? floorBeamRise;
                     y = gridBase + RoundUpToMultiple(effectiveRise, paso);
-                    AddBeam(bay, y, levels[0]);
+                    AddBeam(bay, y, levels[0], BeamId(levels[0].BeamId));
                     start = 1;
                 }
                 else if (levels.Count == 1)
@@ -309,21 +337,21 @@ namespace RackCad.Application.Systems.Selective
                         ? levels[1].ClearOverride.Value
                         : RoundUpToMultiple(PalletAlto(levels[0]) + clearance, SelectiveRackDefaults.TroquelPaso);
                     y = SnapUp(firstClear, gridBase, paso);
-                    AddBeam(bay, y, levels[1]);
+                    AddBeam(bay, y, levels[1], BeamId(levels[1].BeamId));
                     start = 2;
                 }
 
                 for (var j = start; j < levels.Count; j++)
                 {
                     y += SeparationFor(levels[j], PalletAlto(levels[j - 1]), clearance, paso);
-                    AddBeam(bay, y, levels[j]);
+                    AddBeam(bay, y, levels[j], BeamId(levels[j].BeamId));
                 }
 
                 // Height this bay needs. The top pallet rests on the beam's escalón (INICIO_PERFIL's Y above the
                 // troquel), so the third-of-the-pallet coverage is measured from THAT surface, not the troquel.
                 // A manual per-bay override replaces the computed height.
                 var top = levels[levels.Count - 1];
-                var loadSurface = y + cachedBeamStartY(top.BeamId);
+                var loadSurface = y + cachedBeamStartY(BeamId(top.BeamId));
                 bay.Height = WithOverride(RoundUpToFoot(loadSurface + PalletAlto(top) / 3.0), bayDesign.HeightOverride);
                 bays.Add(bay);
             }
@@ -335,11 +363,11 @@ namespace RackCad.Application.Systems.Selective
         private static double WithOverride(double auto, double? over)
             => over.HasValue && over.Value > 0.0 ? over.Value : auto;
 
-        private static void AddBeam(SelectiveBay bay, double y, SelectiveCell cell)
+        private static void AddBeam(SelectiveBay bay, double y, SelectiveCell cell, string beamId)
             => bay.Levels.Add(new SelectiveLevel
             {
                 Y = y,
-                BeamId = cell.BeamId,
+                BeamId = beamId,
                 BeamPeralte = cell.BeamPeralte,
                 PalletFrente = cell.Pallet?.Frente ?? 0.0,
                 PalletAlto = cell.Pallet?.Alto ?? 0.0,

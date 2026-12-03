@@ -24,6 +24,20 @@ namespace RackCad.Application.RackFrames
     {
         private const double Tolerance = 1e-6;
 
+        public LateralHeaderLayout BuildForSystem(
+            RackFrameConfiguration configuration, LateralHeaderParameters parameters, RackCatalog catalog)
+        {
+            if (configuration?.Construction != FrameConstruction.StructuralBolted)
+            {
+                return Build(configuration, parameters, catalog);
+            }
+
+            var model = SystemCabecera.ResolveStructural(configuration, catalog);
+            var horizontals = model.Members.Where(member => member.Kind == StructuralMemberKind.Travesano).ToList();
+            return new LateralHeaderLayout(model.Lateral, horizontals.FirstOrDefault()?.HoleDistance ?? 0.0,
+                horizontals.Count, model.Members.Count(member => member.Kind == StructuralMemberKind.Diagonal), 0.0);
+        }
+
         public LateralHeaderLayout Build(RackFrameConfiguration config, LateralHeaderParameters p, RackCatalog catalog)
         {
             if (config == null) throw new ArgumentNullException(nameof(config));

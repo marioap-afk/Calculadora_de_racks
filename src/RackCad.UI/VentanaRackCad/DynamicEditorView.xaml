@@ -206,6 +206,13 @@
                         <TextBlock Text="Lo esencial" Style="{StaticResource GroupTitle}" Margin="0,0,0,2" />
                         <TextBlock TextWrapping="Wrap" Margin="0,0,0,8" Foreground="{DynamicResource ShellTextSecondaryBrush}"
                                    Text="Escribe en todo el rack. Para un frente, un nivel o una celda, usa «Matriz»." />
+                        <StackPanel Width="240" HorizontalAlignment="Left" Margin="0,0,12,10" DataContext="{Binding HeaderConstructionChoice}">
+                            <TextBlock Text="{Binding Label}" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
+                            <ComboBox Margin="0,2,0,0" ItemsSource="{Binding Options}" DisplayMemberPath="Label"
+                                      SelectedValuePath="Value" SelectedValue="{Binding SelectedValue, Mode=TwoWay}" IsEnabled="{Binding IsEnabled}"
+                                      AutomationProperties.Name="{Binding Label}" />
+                            <TextBlock Text="{Binding Error}" Style="{StaticResource OptionalText}" Foreground="{DynamicResource ShellStatusErrorBrush}" />
+                        </StackPanel>
                         <ItemsControl x:Name="EssentialsList" ItemsSource="{Binding Essentials}" ItemTemplate="{StaticResource FieldTemplate}"
                                       ItemsPanel="{StaticResource WrapItems}" />
                         <TextBlock Text="Calculado" Style="{StaticResource GroupTitle}" />
@@ -472,6 +479,21 @@
                         <ItemsControl x:Name="BedFieldList" ItemsSource="{Binding BedFields}" ItemTemplate="{StaticResource FieldTemplate}"
                                       ItemsPanel="{StaticResource WrapItems}" />
                         <TextBlock Text="Módulos" Style="{StaticResource GroupTitle}" />
+                        <Expander Header="Tipo de cabecera por línea" Margin="0,0,0,8">
+                            <ItemsControl ItemsSource="{Binding HeaderLineChoices}" ItemsPanel="{StaticResource WrapItems}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Width="220" Margin="0,2,12,6">
+                                            <TextBlock Text="{Binding Label}" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
+                                            <ComboBox ItemsSource="{Binding Options}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                                                      SelectedValue="{Binding SelectedValue, Mode=TwoWay}" IsEnabled="{Binding IsEnabled}"
+                                                      AutomationProperties.Name="{Binding Label}" />
+                                            <TextBlock Text="{Binding Error}" Style="{StaticResource OptionalText}" Foreground="{DynamicResource ShellStatusErrorBrush}" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </Expander>
                         <DataGrid x:Name="ModulesGrid" ItemsSource="{Binding Modules}" AutoGenerateColumns="False" IsReadOnly="True"
                                   HeadersVisibility="Column" MaxHeight="320" CanUserAddRows="False" AutomationProperties.Name="Módulos">
                             <DataGrid.Columns>

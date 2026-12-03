@@ -140,6 +140,7 @@ namespace RackCad.Application.Catalogs
             var profile = catalog.PostProfiles.FindProfile(id)
                 ?? catalog.TrussProfiles.FindProfile(id)
                 ?? catalog.SpacerProfiles.FindProfile(id)
+                ?? catalog.StructuralSpacerProfiles.FindProfile(id)
                 ?? catalog.StructuralPostProfiles.FindProfile(id)
                 ?? catalog.StructuralTrussProfiles.FindProfile(id);
 

@@ -1336,6 +1336,7 @@ namespace RackCad.Application.Systems.Selective
             {
                 PostId = inputs.PostId,
                 PostPeralte = inputs.PostPeralte,
+                HeaderConstruction = inputs.HeaderConstruction,
                 PalletTolerance = inputs.PalletTolerance,
                 VerticalClearance = inputs.VerticalClearance,
                 FloorBeamRise = inputs.FloorBeamRise,

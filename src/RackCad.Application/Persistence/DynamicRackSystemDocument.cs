@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json.Serialization;
 using RackCad.Application.Systems.Dynamic;
+using RackCad.Domain.RackFrames;
 using RackCad.Domain.Systems.Dynamic;
 using RackCad.Domain.Systems.Shared;
 
@@ -34,6 +35,12 @@ namespace RackCad.Application.Persistence
         public double? PalletTolerance { get; set; }
         public string InOutBeamCatalogId { get; set; }
         public string HeaderPostCatalogId { get; set; }
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public int? CabeceraVersion { get; set; }
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public FrameConstruction? HeaderConstruction { get; set; }
+
         public double? PostPeralte { get; set; }
         public int? SeparatorCountOverride { get; set; }
         public double? SeparatorSpacingOverride { get; set; }
@@ -102,6 +109,7 @@ namespace RackCad.Application.Persistence
                     ? DynamicRackDefaults.InOutBeamCatalogId
                     : system.InOutBeamCatalogId,
                 HeaderPostCatalogId = postId,
+                HeaderConstruction = system.HeaderConstruction == FrameConstruction.Formed ? null : system.HeaderConstruction,
                 PostPeralte = system.PostPeralte > 0.0
                     ? system.PostPeralte
                     : system.Modules.FirstOrDefault(module => module.IsHeader
@@ -135,6 +143,12 @@ namespace RackCad.Application.Persistence
                 document.Modules.Add(DynamicRackModuleDocument.From(module));
             }
 
+            if (document.HeaderConstruction.HasValue
+                || document.Modules.Any(module => module?.Header?.IsStructural() == true)
+                || document.HeaderLineOverrides?.Any(line => line?.Header?.IsStructural() == true) == true)
+            {
+                document.CabeceraVersion = SystemCabeceraDocument.Version;
+            }
             return document;
         }
 
@@ -156,6 +170,7 @@ namespace RackCad.Application.Persistence
                 PalletTolerance = design.PalletTolerance,
                 InOutBeamCatalogId = design.InOutBeamCatalogId,
                 HeaderPostCatalogId = design.HeaderPostCatalogId,
+                HeaderConstruction = design.HeaderConstruction == FrameConstruction.Formed ? null : design.HeaderConstruction,
                 PostPeralte = design.PostPeralte > 0.0 ? design.PostPeralte : (double?)null,
                 SeparatorCountOverride = design.SeparatorCountOverride,
                 SeparatorSpacingOverride = design.SeparatorSpacingOverride,
@@ -190,11 +205,18 @@ namespace RackCad.Application.Persistence
                 document.Modules.Add(DynamicRackModuleDocument.From(module));
             }
 
+            if (document.HeaderConstruction.HasValue
+                || document.Modules.Any(module => module?.Header?.IsStructural() == true)
+                || document.HeaderLineOverrides?.Any(line => line?.Header?.IsStructural() == true) == true)
+            {
+                document.CabeceraVersion = SystemCabeceraDocument.Version;
+            }
             return document;
         }
 
         public DynamicRackDesign ToDesign()
         {
+            var allowStructural = SystemCabeceraDocument.AllowsStructural(CabeceraVersion, HeaderConstruction);
             var design = new DynamicRackDesign
             {
                 Pallet = new PalletSpecification(
@@ -220,6 +242,7 @@ namespace RackCad.Application.Persistence
                 DerivedPostReinforcementHeight = DerivedPostReinforcementHeight,
                 DerivedPostHeight = DerivedPostHeight,
                 ManualHeaderHeightOverride = ManualHeaderHeightOverride,
+                HeaderConstruction = HeaderConstruction ?? FrameConstruction.Formed,
                 NumberFronts = NumberFronts ?? false,
                 NumberLevels = NumberLevels ?? false,
                 DrawRackName = DrawRackName ?? false,
@@ -232,7 +255,7 @@ namespace RackCad.Application.Persistence
 
             foreach (var line in HeaderLineOverrides ?? Enumerable.Empty<DynamicHeaderLineOverrideDocument>())
             {
-                var restored = line?.ToDomain();
+                var restored = line?.ToDomain(allowStructural);
                 if (restored?.Header != null)
                 {
                     design.HeaderLineOverrides.Add(restored);
@@ -249,7 +272,7 @@ namespace RackCad.Application.Persistence
 
             foreach (var module in Modules ?? Enumerable.Empty<DynamicRackModuleDocument>())
             {
-                design.Modules.Add(module.ToDesign());
+                design.Modules.Add(module.ToDesign(allowStructural));
             }
 
             foreach (var peralte in IntermediateBeamDepths ?? Enumerable.Empty<double>())
@@ -293,6 +316,7 @@ namespace RackCad.Application.Persistence
 
         public DynamicRackSystem ToDomain()
         {
+            var allowStructural = SystemCabeceraDocument.AllowsStructural(CabeceraVersion, HeaderConstruction);
             var system = new DynamicRackSystem
             {
                 Kind = RackSystemKind.PalletFlow,
@@ -315,6 +339,7 @@ namespace RackCad.Application.Persistence
                 DerivedPostReinforcementHeight = DerivedPostReinforcementHeight,
                 DerivedPostHeight = DerivedPostHeight,
                 ManualHeaderHeightOverride = ManualHeaderHeightOverride,
+                HeaderConstruction = HeaderConstruction ?? FrameConstruction.Formed,
                 NumberFronts = NumberFronts ?? false,
                 NumberLevels = NumberLevels ?? false,
                 DrawRackName = DrawRackName ?? false,
@@ -327,7 +352,7 @@ namespace RackCad.Application.Persistence
 
             foreach (var line in HeaderLineOverrides ?? Enumerable.Empty<DynamicHeaderLineOverrideDocument>())
             {
-                var restored = line?.ToDomain();
+                var restored = line?.ToDomain(allowStructural);
                 if (restored?.Header != null)
                 {
                     system.HeaderLineOverrides.Add(restored);
@@ -344,7 +369,7 @@ namespace RackCad.Application.Persistence
 
             foreach (var module in Modules ?? Enumerable.Empty<DynamicRackModuleDocument>())
             {
-                system.Modules.Add(module.ToDomain());
+                system.Modules.Add(module.ToDomain(allowStructural));
             }
 
             if (system.PostPeralte <= 0.0)
@@ -810,12 +835,12 @@ namespace RackCad.Application.Persistence
             return result.Count == 0 ? null : result;   // absent when empty: the document does not grow for nothing
         }
 
-        public DynamicHeaderLineOverride ToDomain()
+        public DynamicHeaderLineOverride ToDomain(bool allowStructural = false)
             => new DynamicHeaderLineOverride
             {
                 PostIndex = PostIndex,
                 ModuleId = ModuleId,
-                Header = Header?.ToConfiguration()
+                Header = SystemCabeceraDocument.Read(Header, allowStructural)
             };
     }
 
@@ -864,7 +889,7 @@ namespace RackCad.Application.Persistence
             };
         }
 
-        public DynamicRackModule ToDomain()
+        public DynamicRackModule ToDomain(bool allowStructural = false)
         {
             return new DynamicRackModule
             {
@@ -881,11 +906,11 @@ namespace RackCad.Application.Persistence
                 // los datos predeterminados bajo la etiqueta «Personalizada»; se repara al leer, no en la UI.
                 UseCalculatedHeaderConfiguration = Header == null || (UseCalculatedHeaderConfiguration ?? false),
                 Notes = Notes,
-                AssociatedFrameConfiguration = Header?.ToConfiguration()
+                AssociatedFrameConfiguration = SystemCabeceraDocument.Read(Header, allowStructural)
             };
         }
 
-        public DynamicRackModuleDesign ToDesign()
+        public DynamicRackModuleDesign ToDesign(bool allowStructural = false)
         {
             return new DynamicRackModuleDesign
             {
@@ -897,7 +922,7 @@ namespace RackCad.Application.Persistence
                 // Misma reparacion que ToDomain (I-40, ronda 3): sin cabecera guardada, procedencia calculada.
                 UseCalculatedHeaderConfiguration = Header == null || (UseCalculatedHeaderConfiguration ?? false),
                 Notes = Notes,
-                HeaderConfiguration = Header?.ToConfiguration()
+                HeaderConfiguration = SystemCabeceraDocument.Read(Header, allowStructural)
             };
         }
     }

@@ -3,7 +3,9 @@ using RackCad.Application.Bom;
 using RackCad.Application.Catalogs;
 using RackCad.Application.Persistence;
 using RackCad.Application.RackFrames;
+using RackCad.Application.Systems.Dynamic;
 using RackCad.Application.Systems.PushBack;
+using RackCad.Application.Systems.Selective;
 using RackCad.Domain.RackFrames;
 
 namespace RackCad.Application.ComputedParameters
@@ -88,6 +90,11 @@ namespace RackCad.Application.ComputedParameters
                 return EvaluateCabecera(designJson, catalog);
             }
 
+            var embeddedCabeceras = designJson?.IndexOf("\"CabeceraVersion\"", StringComparison.OrdinalIgnoreCase) >= 0;
+            if (kindToken == RackEmbedDocument.KindSelective || kindToken == RackEmbedDocument.KindDynamic)
+            {
+                return embeddedCabeceras ? EvaluateEmbedded(kindToken, designJson, catalog) : RackOutputDecision.Allow;
+            }
             if (!string.Equals(kindToken, RackEmbedDocument.KindPushBack, StringComparison.Ordinal))
             {
                 return RackOutputDecision.Allow;
@@ -117,7 +124,65 @@ namespace RackCad.Application.ComputedParameters
             {
                 var system = new PushBackResolver(catalog.Catalog).Resolve(project.PushBackDesign);
                 var reason = RackBomOutputGate.For(system).Reason;
-                return reason == null ? RackOutputDecision.Allow : RackOutputDecision.Deny(reason);
+                if (reason != null) return RackOutputDecision.Deny(reason);
+                return embeddedCabeceras ? ValidateEmbeddedBom(() => PushBackBomBuilder.Build(system, catalog.Catalog))
+                    : RackOutputDecision.Allow;
+            }
+            catch (Exception)
+            {
+                return RackOutputDecision.Undetermined(RackOutputUndeterminedReason.ResolveFailed);
+            }
+        }
+
+        private static RackOutputDecision EvaluateEmbedded(string kindToken, string json, RackCatalogInput catalog)
+        {
+            if (!catalog.IsLoaded)
+            {
+                return RackOutputDecision.Undetermined(RackOutputUndeterminedReason.CatalogUnavailable);
+            }
+
+            if (kindToken == RackEmbedDocument.KindSelective)
+            {
+                SelectivePalletDesignDocument document;
+                try
+                {
+                    document = new SelectivePalletDesignStore().Deserialize(json);
+                }
+                catch (InvalidOperationException)
+                {
+                    return RackOutputDecision.Undetermined(RackOutputUndeterminedReason.DesignUnreadable);
+                }
+                return ValidateEmbeddedBom(() => SelectiveBomBuilder.Build(
+                    new SelectiveGeometryResolver().Resolve(document.ToDomain(), catalog.Catalog), catalog.Catalog));
+            }
+
+            RackProject project;
+            try
+            {
+                project = new RackProjectStore().Deserialize(json);
+            }
+            catch (InvalidOperationException)
+            {
+                return RackOutputDecision.Undetermined(RackOutputUndeterminedReason.DesignUnreadable);
+            }
+            if (project?.DynamicDesign == null)
+            {
+                return RackOutputDecision.Undetermined(RackOutputUndeterminedReason.DesignUnreadable);
+            }
+            return ValidateEmbeddedBom(() => SystemBomBuilder.Build(
+                new DynamicRackSystemResolver(catalog.Catalog).Resolve(project.DynamicDesign).System, catalog.Catalog));
+        }
+
+        private static RackOutputDecision ValidateEmbeddedBom(Func<BillOfMaterials> build)
+        {
+            try
+            {
+                build();
+                return RackOutputDecision.Allow;
+            }
+            catch (InvalidOperationException ex)
+            {
+                return RackOutputDecision.Deny(ex.Message);
             }
             catch (Exception)
             {

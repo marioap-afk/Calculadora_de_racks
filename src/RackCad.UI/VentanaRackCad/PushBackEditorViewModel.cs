@@ -15,6 +15,8 @@ using RackCad.Domain.Systems.Selective;
 using RackCad.Domain.Systems.Shared;
 using RackCad.UI.Views;
 
+using RackCad.Domain.RackFrames;
+
 namespace RackCad.UI.VentanaRackCad
 {
     /// <summary>
@@ -416,6 +418,10 @@ namespace RackCad.UI.VentanaRackCad
         public IReadOnlyList<DynamicFieldItem> TwoWayFields => _twoWayFields;
 
         public IReadOnlyList<DynamicFieldItem> PostFields => _postFields;
+
+        public IReadOnlyList<SelectiveChoiceItem> HeaderLineChoices => SystemCabeceraChoices.Lines(
+            _draft.System?.Structure, (id, post, type) =>
+                Apply(() => _draft.SetLineHeaderConstruction(id, post, type), null, refusalOnThrow: true), !CanEdit);
 
         public IReadOnlyList<SelectiveChoiceItem> PostChoices => _postChoices;
 
@@ -1002,6 +1008,7 @@ namespace RackCad.UI.VentanaRackCad
             Merge(ref _twoWayFields, BuildTwoWayFields(), nameof(TwoWayFields));
             Merge(ref _postFields, BuildPostFields(), nameof(PostFields));
             MergeChoices(ref _postChoices, BuildPostChoices(), nameof(PostChoices));
+            OnPropertyChanged(nameof(HeaderLineChoices));
             Merge(ref _advancedFields, BuildAdvancedFields(), nameof(AdvancedFields));
             Merge(ref _topeFields, BuildTopeFields(), nameof(TopeFields));
             MergeChoices(ref _topeChoices, BuildTopeChoices(), nameof(TopeChoices));
@@ -1230,15 +1237,24 @@ namespace RackCad.UI.VentanaRackCad
                 .Select((label, index) => new SelectiveChoiceOption(index.ToString(CultureInfo.InvariantCulture), label)).ToList();
             var units = new[] { new SelectiveChoiceOption("kg", "kg"), new SelectiveChoiceOption("lb", "lb") };
             var pallet = _draft.State.Pallet;
-            return new[]
+            var choices = new List<SelectiveChoiceItem>
             {
-                new SelectiveChoiceItem("post", "Poste", posts, _draft.State.PostCatalogId, string.Empty,
-                    id => Apply(() => _draft.State.PostCatalogId = id, null), !CanEdit),
+                SystemCabeceraChoices.Default(_draft.State.HeaderConstruction,
+                    value => Apply(() => _draft.State.HeaderConstruction = value, null), !CanEdit)
+            };
+            if (_draft.State.HeaderConstruction == FrameConstruction.Formed)
+            {
+                choices.Add(new SelectiveChoiceItem("post", "Poste", posts, _draft.State.PostCatalogId, string.Empty,
+                    id => Apply(() => _draft.State.PostCatalogId = id, null), !CanEdit));
+            }
+            choices.AddRange(new[]
+            {
                 new SelectiveChoiceItem("dims", "Cotas", dims, ((int)_draft.State.Dimensions).ToString(CultureInfo.InvariantCulture), string.Empty,
                     value => Apply(() => _draft.State.Dimensions = (DimensionDetail)int.Parse(value, CultureInfo.InvariantCulture), null), !CanEdit),
                 new SelectiveChoiceItem("unit", "Unidad del peso", units, pallet.WeightUnit ?? "kg", string.Empty,
                     unit => Apply(() => _draft.State.Pallet = new PalletSpecification(pallet.Front, pallet.Depth, pallet.Height, pallet.Weight, unit), null), !CanEdit),
-            };
+            });
+            return choices;
         }
 
         private IReadOnlyList<DynamicCalcItem> BuildCalculated()

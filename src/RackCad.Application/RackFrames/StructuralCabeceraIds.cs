@@ -7,6 +7,13 @@ namespace RackCad.Application.RackFrames
     /// </summary>
     public static class StructuralCabeceraIds
     {
+        internal const string Separator = "SEPARADOR_DE_CABECERA_ESTRUCTURAL_DE_CINTA_CALIBRE_14";
+        internal const string SeparatorPlatePeralte = "Distance1";
+        internal const string PostTroquel = "TROQUEL";
+        internal const double PostPitch = 4.0;
+        internal const string SelectiveBeam = "LARGUERO_ESCALON_TROQUEL_REDONDO";
+        internal const string RoundBeamBracket = "MENSULA_TROQUEL_REDONDO_CAL_10";
+
         internal const string DefaultPost = "POSTE_CPS_3_X_5.21_TROQUEL_REDONDO";
         internal const string FourInchPost = "POSTE_CPS_4_X_6.7_TROQUEL_REDONDO";
         internal const string TwoInchAngle = "CELOSIA_ANGULO_2_X_2_1_8";

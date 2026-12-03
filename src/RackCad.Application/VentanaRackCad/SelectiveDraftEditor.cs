@@ -202,6 +202,8 @@ namespace RackCad.Application.VentanaRackCad
         /// <summary>«Peralte poste», in inches.</summary>
         public double PostPeralte { get; set; } = 3.0;
 
+        public FrameConstruction HeaderConstruction { get; set; }
+
         /// <summary>The horizontal tolerance, in inches. Read only while a project variable or a formula governs it (<see cref="IsLinked"/>).</summary>
         public double PalletTolerance { get; set; }
 
@@ -783,6 +785,8 @@ namespace RackCad.Application.VentanaRackCad
         /// <summary>Why the last recomposition did not run; null when it ran.</summary>
         public string LastError { get; private set; }
 
+        public string OutputBlockReason { get; private set; }
+
         /// <summary>What the last load had to change to open the design (a post the catalog does not have, an empty front); null when nothing.</summary>
         public string LoadNotice { get; private set; }
 
@@ -897,6 +901,7 @@ namespace RackCad.Application.VentanaRackCad
                 system.Name = Name?.Trim();
                 Design = design;
                 System = system;
+                OutputBlockReason = SelectiveCabeceraAuthority.SeparatorBlockReason(system, Catalog);
                 return true;
             }
             catch (Exception ex)
@@ -964,6 +969,7 @@ namespace RackCad.Application.VentanaRackCad
             PostId = ChoosePost(design.PostId, out var postNotice);
             if (postNotice != null) notices.Add(postNotice);
             PostPeralte = design.PostPeralte;
+            HeaderConstruction = design.HeaderConstruction;
             PalletTolerance = design.PalletTolerance;
             VerticalClearance = design.VerticalClearance;
             // 0 is a legitimate rise ("no elevation at all"), so only a NEGATIVE value falls back to the default.
@@ -1067,6 +1073,7 @@ namespace RackCad.Application.VentanaRackCad
             {
                 PostId = PostId.Trim(),
                 PostPeralte = PostPeralte,
+                HeaderConstruction = HeaderConstruction,
                 PalletTolerance = PalletTolerance,
                 VerticalClearance = VerticalClearance,
                 FloorBeamRise = _legacyFloorBeamRise, // legacy field only: every front carries its own value

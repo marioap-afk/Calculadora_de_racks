@@ -4,6 +4,8 @@ using System.Linq;
 using RackCad.Application.Catalogs;
 using RackCad.Application.Drawing;
 using RackCad.Application.Geometry;
+using RackCad.Application.RackFrames;
+using RackCad.Domain.RackFrames;
 using RackCad.Application.Systems.Shared;
 using RackCad.Domain.Systems.Dynamic;
 using RackCad.Domain.Systems.Selective;
@@ -86,11 +88,28 @@ namespace RackCad.Application.Systems.Dynamic
 
                 var x = layout.PostPositions[postIndex];
                 var origin = new Point2D(x, 0.0);
+                var header = DynamicFrontGeometry.HeaderConfigurationAtCut(system, catalog, postIndex, end);
+                if (header?.Construction == FrameConstruction.StructuralBolted)
+                {
+                    SystemCabecera.AppendFrontal(instances, header, catalog, origin,
+                        end == DynamicRackEnd.Exit ? PostSide.Left : PostSide.Right, drawPlate: true);
+                    continue;
+                }
+                var ownFormed = system.HeaderConstruction == FrameConstruction.StructuralBolted && header != null;
+                var linePostId = ownFormed ? header.LeftPost?.PostCatalogId ?? catalog.Defaults?.Post : postId;
+                var linePlateId = ownFormed ? header.LeftBasePlate?.PlateCatalogId ?? catalog.Defaults?.BasePlate : plateId;
+                var linePeralte = ownFormed && header.PostPeralte > 0.0 ? header.PostPeralte : postPeralte;
+                var linePlatePeralte = ownFormed
+                    ? header.LeftBasePlate?.PeralteOverride ?? catalog.BasePlates.FindBasePlate(linePlateId)?.StandardPeralte(linePeralte) ?? 0.0
+                    : platePeralte;
+                var linePlateMate = ownFormed
+                    ? CatalogLookup.Local(catalog, linePlateId, SelectiveRackDefaults.PlateMatePoint, View)
+                    : plateMate;
                 var post = new HeaderBlockInstance
                 {
                     Role = HeaderBlockRole.Post,
-                    PieceId = postId,
-                    BlockName = postBlock,
+                    PieceId = linePostId,
+                    BlockName = ownFormed ? CatalogLookup.Block(catalog, linePostId, View) : postBlock,
                     View = View,
                     ConnectionAnchor = origin,
                     Insertion = origin
@@ -109,23 +128,23 @@ namespace RackCad.Application.Systems.Dynamic
                 post.DynamicParameters[SelectiveRackDefaults.LengthParam] = resolvedHeight > 0.0
                     ? resolvedHeight
                     : DynamicFrontGeometry.HeaderHeightAtPost(system, catalog, postIndex, end);
-                post.DynamicParameters[SelectiveRackDefaults.PeralteParam] = postPeralte;
+                post.DynamicParameters[SelectiveRackDefaults.PeralteParam] = linePeralte;
                 instances.Add(post);
 
-                if (!string.IsNullOrWhiteSpace(plateId))
+                if (!string.IsNullOrWhiteSpace(linePlateId))
                 {
                     var plate = new HeaderBlockInstance
                     {
                         Role = HeaderBlockRole.BasePlate,
-                        PieceId = plateId,
-                        BlockName = plateBlock,
+                        PieceId = linePlateId,
+                        BlockName = ownFormed ? CatalogLookup.Block(catalog, linePlateId, View) : plateBlock,
                         View = View,
                         ConnectionAnchor = origin,
-                        Insertion = new Point2D(origin.X - plateMate.X, origin.Y - plateMate.Y)
+                        Insertion = new Point2D(origin.X - linePlateMate.X, origin.Y - linePlateMate.Y)
                     };
-                    if (platePeralte > 0.0)
+                    if (linePlatePeralte > 0.0)
                     {
-                        plate.DynamicParameters[SelectiveRackDefaults.PeralteParam] = platePeralte;
+                        plate.DynamicParameters[SelectiveRackDefaults.PeralteParam] = linePlatePeralte;
                     }
 
                     instances.Add(plate);

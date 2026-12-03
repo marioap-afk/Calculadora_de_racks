@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using RackCad.Domain.RackFrames;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
@@ -212,6 +213,7 @@ namespace RackCad.Tests
             state.PalletsDeep = 5;
             state.PostCatalogId = "POSTE-X";
             state.PostPeralte = 3.25;
+            state.HeaderConstruction = FrameConstruction.StructuralBolted;
             state.PalletTolerance = 3.5;
             state.BeamDepth = 5.5;
             state.AnnotationScale = 1.75;
@@ -345,7 +347,7 @@ namespace RackCad.Tests
             void Add(Class kind, params string[] keys) { foreach (var key in keys) table[key] = kind; }
 
             Add(Class.E, "PushBackEditableState.Editor", "PushBackEditableState.Pallet", "PushBackEditableState.PalletsDeep",
-                "PushBackEditableState.PostCatalogId", "PushBackEditableState.PostPeralte", "PushBackEditableState.PalletTolerance",
+                "PushBackEditableState.PostCatalogId", "PushBackEditableState.PostPeralte", "PushBackEditableState.HeaderConstruction", "PushBackEditableState.PalletTolerance",
                 "PushBackEditableState.BeamDepth", "PushBackEditableState.AnnotationScale", "PushBackEditableState.FirstLevelDatum",
                 "PushBackEditableState.NumberFronts", "PushBackEditableState.NumberLevels", "PushBackEditableState.DrawRackName",
                 "PushBackEditableState.Dimensions", "PushBackEditableState.DimensionStyle", "PushBackEditableState.LoadedDimensionViews",
@@ -385,7 +387,7 @@ namespace RackCad.Tests
                 "PushBackEditorCell.PalletsDeepOverride", "PushBackEditorCell.DrawPallet");
 
             Add(Class.E, "PushBackEditorInputs.Pallet", "PushBackEditorInputs.PalletsDeep", "PushBackEditorInputs.PostCatalogId",
-                "PushBackEditorInputs.PostPeralte", "PushBackEditorInputs.PalletTolerance", "PushBackEditorInputs.FirstLevelDatum",
+                "PushBackEditorInputs.PostPeralte", "PushBackEditorInputs.HeaderConstruction", "PushBackEditorInputs.PalletTolerance", "PushBackEditorInputs.FirstLevelDatum",
                 "PushBackEditorInputs.BeamDepth", "PushBackEditorInputs.Annotations", "PushBackEditorInputs.ManualHeaderHeightOverride",
                 "PushBackEditorInputs.DerivedPostReinforced", "PushBackEditorInputs.DerivedPostReinforcementHeight",
                 "PushBackEditorInputs.DerivedPostHeight", "PushBackEditorInputs.SeparatorCountOverride",
@@ -654,7 +656,7 @@ namespace RackCad.Tests
             // of the six advanced scopes (and the annotation options it holds) is not part of the state.
             var outside = new HashSet<string>(StringComparer.Ordinal)
             {
-                "PushBackEditorInputs.Pallet", "PushBackEditorInputs.PalletsDeep", "PushBackEditorInputs.PostCatalogId", "PushBackEditorInputs.PostPeralte",
+                "PushBackEditorInputs.Pallet", "PushBackEditorInputs.PalletsDeep", "PushBackEditorInputs.PostCatalogId", "PushBackEditorInputs.PostPeralte", "PushBackEditorInputs.HeaderConstruction",
                 "PushBackEditorInputs.PalletTolerance", "PushBackEditorInputs.FirstLevelDatum", "PushBackEditorInputs.BeamDepth",
                 "PushBackEditorInputs.Annotations", "PushBackEditorInputs.SafetySelections",
             };

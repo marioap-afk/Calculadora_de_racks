@@ -3,6 +3,9 @@ using System.Collections.Generic;
 using System.Linq;
 using RackCad.Application.Catalogs;
 using RackCad.Application.Drawing;
+using RackCad.Application.Persistence;
+using RackCad.Application.VentanaRackCad;
+using RackCad.Domain.RackFrames;
 using RackCad.Application.Systems.Dynamic;
 using RackCad.Application.Systems.Selective;
 using RackCad.Domain.Systems.Dynamic;
@@ -22,6 +25,87 @@ namespace RackCad.Tests
             design.Fronts.Add(new DynamicRackFrontDesign { PalletCount = 1 });
             design.Fronts.Add(new DynamicRackFrontDesign { PalletCount = 3 });
             return new DynamicRackSystemResolver(Catalog).Resolve(design).System;
+        }
+
+        [Fact]
+        public void StructuralHeaderOnOneLineAppearsInPlantaLateralAndBom()
+        {
+            var catalog = Catalog;
+            var design = DynamicFrontGeometryTests.Design();
+            design.PalletsDeep = 2;
+            var system = new DynamicRackSystemResolver(catalog).Resolve(design).System;
+            var module = system.Modules.First(item => item.IsHeader);
+            var header = StructuralHeaderFixtures.Reference();
+            header.Depth = module.Length;
+            system.HeaderLineOverrides.Add(new DynamicHeaderLineOverride
+            {
+                ModuleId = module.ModuleId,
+                PostIndex = 0,
+                Header = header
+            });
+
+            var planta = new DynamicSystemPlantaBuilder().Build(system, catalog);
+            var lateral = new DynamicSystemLateralBuilder().Build(system, catalog, 0).Flatten().Instances;
+            var bom = SystemBomBuilder.Build(system, catalog);
+
+            Assert.Contains(planta, instance => instance.PieceId == StructuralHeaderFixtures.Post);
+            Assert.Contains(lateral, instance => instance.PieceId == StructuralHeaderFixtures.PlateM);
+            Assert.Contains(bom.Components, component => component.Pieces.Any(piece => piece.ProfileId == StructuralHeaderFixtures.PlateM));
+        }
+
+        [Fact]
+        public void StructuralDefaultAndLineOverrideSurviveDynamicRoundTrip()
+        {
+            const string separator = "SEPARADOR_DE_CABECERA_ESTRUCTURAL_DE_CINTA_CALIBRE_14";
+            var catalog = Catalog;
+            var design = DynamicFrontGeometryTests.Design();
+            design.PalletsDeep = 3;
+            design.HeaderConstruction = FrameConstruction.StructuralBolted;
+            design.PostPeralte = 4.0;
+            var resolver = new DynamicRackSystemResolver(catalog);
+            var initial = resolver.Resolve(design).System;
+            design = resolver.Snapshot(initial, design.LoadLevels, design.FirstLevelHeight, design.BeamDepth, catalog.Defaults.Post);
+            var first = initial.Modules.First(item => item.IsHeader);
+            var narrower = StructuralHeaderFixtures.Reference();
+            narrower.Depth = first.Length;
+            design.HeaderLineOverrides.Add(new DynamicHeaderLineOverride
+            {
+                PostIndex = 0,
+                ModuleId = first.ModuleId,
+                Header = narrower
+            });
+
+            var store = new RackProjectStore();
+            var copy = store.Deserialize(store.Serialize(RackProject.ForDynamic(design))).DynamicDesign;
+            Assert.Equal(FrameConstruction.StructuralBolted, copy.HeaderConstruction);
+            Assert.Equal(StructuralHeaderFixtures.Post, Assert.Single(copy.HeaderLineOverrides).Header.LeftPost.PostCatalogId);
+            var system = resolver.Resolve(copy).System;
+            var planta = new DynamicSystemPlantaBuilder().Build(system, catalog);
+            var widths = planta.Where(item => item.PieceId == separator)
+                .Select(item => item.DynamicParameters["Distance1"]).Distinct().OrderBy(width => width);
+            Assert.Equal(new[] { 3.0, 4.0 }, widths);
+            var frontal = new DynamicSystemFrontalBuilder().Build(system, catalog, DynamicRackEnd.Exit);
+            Assert.Contains(frontal, item => item.PieceId == StructuralHeaderFixtures.Post);
+            Assert.Contains(frontal, item => item.PieceId == StructuralHeaderFixtures.FourInchPost);
+            Assert.Contains(SystemBomBuilder.Build(system, catalog).Components, component => component.ProfileId == separator);
+        }
+
+        [Fact]
+        public void EditorChangesOneCabeceraAndCanReturnItToTheRackDefault()
+        {
+            var draft = DynamicDraftEditor.CreateNew(Catalog);
+            draft.HeaderConstruction = FrameConstruction.StructuralBolted;
+            Assert.True(draft.Recompose(), draft.LastError);
+            var module = draft.System.Modules.First(item => item.IsHeader);
+            Assert.Equal(FrameConstruction.StructuralBolted, module.AssociatedFrameConfiguration.Construction);
+
+            Assert.True(draft.SetLineHeaderConstruction(module.ModuleId, 0, FrameConstruction.Formed), draft.LastError);
+            var saved = draft.SnapshotForWrite();
+            Assert.Equal(FrameConstruction.StructuralBolted, saved.Design.HeaderConstruction);
+            Assert.Equal(FrameConstruction.Formed, Assert.Single(saved.Design.HeaderLineOverrides).Header.Construction);
+
+            Assert.True(draft.SetLineHeaderConstruction(module.ModuleId, 0, null), draft.LastError);
+            Assert.Empty(draft.SnapshotForWrite().Design.HeaderLineOverrides);
         }
 
         [Fact]

@@ -2,9 +2,11 @@ using System.Collections.Generic;
 using System.Linq;
 using RackCad.Application.Catalogs;
 using RackCad.Application.Drawing;
+using RackCad.Application.ComputedParameters;
 using RackCad.Application.Persistence;
 using RackCad.Application.Systems.Selective;
 using RackCad.Application.Systems.Shared;
+using RackCad.Domain.RackFrames;
 using RackCad.Domain.Systems.Selective;
 using Xunit;
 
@@ -94,6 +96,87 @@ namespace RackCad.Tests
             var lateralStack = new SelectiveLateralBuilder().Cortes(system, Catalog)
                 .Sum(c => c.Largueros.Count(x => x.Role == HeaderBlockRole.Separator));
             Assert.Equal(lateralStack, separadores.Sum(c => c.Quantity));
+        }
+
+        [Theory]
+        [InlineData(3, 3, 3)]
+        [InlineData(3, 4, 3)]
+        [InlineData(4, 3, 3)]
+        [InlineData(4, 4, 4)]
+        public void StructuralSeparatorUsesBothPostOriginsAndCountsTheLateralStack(int firstWidth, int secondWidth, double expected)
+        {
+            const string separator = "SEPARADOR_DE_CABECERA_ESTRUCTURAL_DE_CINTA_CALIBRE_14";
+            var catalog = Catalog;
+            var design = PerFondoDesign();
+            design.HeaderConstruction = FrameConstruction.StructuralBolted;
+            var first = StructuralHeaderFixtures.Reference();
+            var second = StructuralHeaderFixtures.Reference();
+            first.RightPost.PostCatalogId = firstWidth == 4 ? StructuralHeaderFixtures.FourInchPost : StructuralHeaderFixtures.Post;
+            second.LeftPost.PostCatalogId = secondWidth == 4 ? StructuralHeaderFixtures.FourInchPost : StructuralHeaderFixtures.Post;
+            design.PostCabeceras.Add(first);
+            design.ExtraFondoPostCabeceras.Add(new List<RackFrameConfiguration> { second });
+            var store = new SelectivePalletDesignStore();
+            var copy = store.Deserialize(store.Serialize(SelectivePalletDesignDocument.From(design, "i72", "Prueba"))).ToDomain();
+            var system = new SelectiveGeometryResolver().Resolve(copy, catalog);
+
+            var planta = new SelectivePlantaBuilder().Build(system, catalog);
+            var atFirstPost = Assert.Single(planta, item => item.PieceId == separator && item.Insertion.Y == 0);
+            Assert.Equal(42.0, atFirstPost.Insertion.X);
+            Assert.Equal(expected, atFirstPost.DynamicParameters["Distance1"]);
+            Assert.Equal(8.0, atFirstPost.DynamicParameters["LONGITUD"]);
+
+            var lateral = new SelectiveLateralBuilder().Cortes(system, catalog);
+            var stack = lateral[0].Largueros.Where(item => item.PieceId == separator).ToList();
+            Assert.NotEmpty(stack);
+            Assert.All(stack, item =>
+            {
+                Assert.Equal(42.0, item.Insertion.X);
+                Assert.Equal(0.875, item.Insertion.Y % 4.0, 6);
+                Assert.DoesNotContain("Distance1", item.DynamicParameters.Keys);
+            });
+            var bom = SelectiveBomBuilder.Build(system, catalog);
+            var total = Assert.Single(bom.Components, component => component.ProfileId == separator);
+            Assert.Equal(lateral.Sum(cut => cut.Largueros.Count(item => item.PieceId == separator)), total.Quantity);
+        }
+
+        [Fact]
+        public void AnOmegaToCpsSeparatorBlocksPlantaLateralAndBom()
+        {
+            var design = PerFondoDesign();
+            design.PostCabeceras.Add(StructuralHeaderFixtures.Reference());
+            var catalog = Catalog;
+            var system = new SelectiveGeometryResolver().Resolve(design, catalog);
+            Assert.Contains("montaje del separador", Assert.ThrowsAny<System.InvalidOperationException>(
+                () => new SelectivePlantaBuilder().Build(system, catalog)).Message);
+            Assert.Contains("montaje del separador", Assert.ThrowsAny<System.InvalidOperationException>(
+                () => new SelectiveLateralBuilder().Cortes(system, catalog)).Message);
+            Assert.Contains("montaje del separador", Assert.ThrowsAny<System.InvalidOperationException>(
+                () => SelectiveBomBuilder.Build(system, catalog)).Message);
+            var json = new SelectivePalletDesignStore().Serialize(SelectivePalletDesignDocument.From(design, "i72", "Prueba"));
+            var decision = RackOutputVerdict.Evaluate(RackEmbedDocument.KindSelective, json, RackCatalogInput.Loaded(catalog));
+            Assert.Equal(RackOutputVerdictKind.Deny, decision.Kind);
+            Assert.Contains("montaje del separador", decision.DenyReason);
+        }
+
+        [Fact]
+        public void MixedSelectiveFrontUsesTheRoundBracketAtTheStructuralPunchElevation()
+        {
+            var design = PerFondoDesign();
+            design.DepthCount = 1;
+            design.PostCabeceras.Add(StructuralHeaderFixtures.Reference());
+            var catalog = Catalog;
+            var system = new SelectiveGeometryResolver().Resolve(design, catalog);
+            var beams = system.Bays[0].Levels;
+            Assert.NotEmpty(beams);
+            Assert.All(beams, beam =>
+            {
+                Assert.Equal("LARGUERO_ESCALON_TROQUEL_REDONDO", beam.BeamId);
+                Assert.Equal(0.875, beam.Y % 4.0, 6);
+            });
+            var frontal = new SelectiveFrontalBuilder().Build(system, catalog);
+            Assert.Contains(frontal, item => item.PieceId == StructuralHeaderFixtures.Post);
+            Assert.Contains(frontal, item => item.Role == HeaderBlockRole.Beam
+                && item.PieceId == "LARGUERO_ESCALON_TROQUEL_REDONDO");
         }
 
         private const string TopeId = TestCatalogIds.Safety.Stops.Beam;

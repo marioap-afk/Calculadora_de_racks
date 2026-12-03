@@ -138,7 +138,7 @@ namespace RackCad.Application.Systems.Dynamic
                     // Build the header and key the group on the resulting geometry, so two headers share a
                     // definition only when their drawing is truly identical (any edit separates them).
                     var parameters = LateralHeaderParametersFactory.FromConfiguration(configuration);
-                    var layout = headerBuilder.Build(configuration, parameters, catalog);
+                    var layout = headerBuilder.BuildForSystem(configuration, parameters, catalog);
                     var signature = LayoutSignature(layout.Instances);
 
                     if (!groups.TryGetValue(signature, out var group))
@@ -150,14 +150,30 @@ namespace RackCad.Application.Systems.Dynamic
 
                     // Every other header is mirrored; a mirrored reference is inserted at the module's far edge
                     // so it still fills [StartX, EndX] but flips the celosía.
-                    var mirrored = headerOrdinal % 2 == 1;
+                    var mirrored = configuration.Construction == FrameConstruction.StructuralBolted
+                        ? DynamicSeparatorGeometry.Mirrors(system, module)
+                        : headerOrdinal % 2 == 1;
                     var insertionX = mirrored ? module.StartX + module.Length : module.StartX;
                     group.Placements.Add(new HeaderPlacement(insertionX, mirrored));
                     headerOrdinal++;
                 }
-                else if (module.Kind == DynamicRackModuleKind.Separator && module.Length > 0.0 && context.SeparatorBlock != null)
+                else if (module.Kind == DynamicRackModuleKind.Separator && module.Length > 0.0)
                 {
+                    var structural = DynamicSeparatorGeometry.StructuralAt(system, module, catalog, postIndex, "LATERAL", out var height, out var origin, out var length);
+                    if (structural != null)
+                    {
+                        foreach (var level in structural.Levels(height, system.SeparatorCountOverride, system.SeparatorSpacingOverride))
+                        {
+                            loose.Add(structural.InLateral(origin, level, length));
+                        }
+                        continue;
+                    }
+
                     var separatorContext = ContextAt(0.5 * (module.StartX + module.EndX));
+                    if (separatorContext.SeparatorBlock == null)
+                    {
+                        continue;
+                    }
                     foreach (var level in separatorContext.Levels)
                     {
                         loose.Add(MakeSeparator(
@@ -337,8 +353,10 @@ namespace RackCad.Application.Systems.Dynamic
 
             var configuration = headerModule.AssociatedFrameConfiguration;
             context.Height = height > 0.0 ? height : configuration.Height;
-            context.PostId = configuration.LeftPost?.PostCatalogId;
-            context.PlateId = configuration.LeftBasePlate?.PlateCatalogId;
+            context.Structural = system.HeaderConstruction == FrameConstruction.StructuralBolted;
+            context.Catalog = catalog;
+            context.PostId = DynamicFrontGeometry.PostId(system, catalog);
+            context.PlateId = DynamicFrontGeometry.PlateId(system, catalog);
             var troquelSeparador = Local(catalog, context.PostId, DynamicRackDefaults.SeparatorPostPoint, "LATERAL");
             context.TroquelSeparadorX = troquelSeparador.X;
             context.Montaje = Local(catalog, context.PlateId, "MONTAJE_POSTE", "LATERAL");
@@ -423,10 +441,9 @@ namespace RackCad.Application.Systems.Dynamic
                 return;
             }
 
-            var placement = DynamicDerivedPostGeometry.Resolve(
-                offset,
-                reinforced,
-                context.FinPoste);
+            var placement = context.Structural
+                ? DynamicDerivedPostGeometry.ResolveStructural(context.Catalog, context.PostId, offset, reinforced, "LATERAL")
+                : DynamicDerivedPostGeometry.Resolve(offset, reinforced, context.FinPoste);
             var origin = placement.PrimaryOrigin;
 
             // Base plate (same as the header's), mated at the post origin.
@@ -464,10 +481,24 @@ namespace RackCad.Application.Systems.Dynamic
                     BlockName = context.PostBlock,
                     View = "LATERAL",
                     ConnectionAnchor = reinforcementOrigin,
-                    Insertion = reinforcementOrigin
+                    Insertion = reinforcementOrigin,
+                    MirroredX = context.Structural
                 };
                 reinforcement.DynamicParameters[SelectiveRackDefaults.LengthParam] = context.DerivedReinforcementHeight;
                 instances.Add(reinforcement);
+                if (context.Structural)
+                {
+                    instances.Add(new HeaderBlockInstance
+                    {
+                        Role = HeaderBlockRole.BasePlate,
+                        PieceId = context.PlateId,
+                        BlockName = context.PlateBlock,
+                        View = "LATERAL",
+                        MirroredX = true,
+                        ConnectionAnchor = reinforcementOrigin,
+                        Insertion = new Point2D(reinforcementOrigin.X + context.Montaje.X, reinforcementOrigin.Y - context.Montaje.Y)
+                    });
+                }
             }
         }
 
@@ -502,6 +533,8 @@ namespace RackCad.Application.Systems.Dynamic
             public string PlateBlock { get; set; }
             public Point2D Montaje { get; set; }
             public Point2D FinPoste { get; set; }
+            public bool Structural { get; set; }
+            public RackCatalog Catalog { get; set; }
             public double TroquelSeparadorX { get; set; }
 
             public string SeparatorId { get; set; }

@@ -112,7 +112,7 @@ namespace RackCad.Application.Systems.Selective
                         continue;
                     }
 
-                    cabecera = factory.Build(template, system.PostId, heightP, SelectiveDepthLayout.CabeceraDepthOfFondo(system, firstReaching));
+                    cabecera = SelectiveCabeceraAuthority.BuildStandard(system, catalog, factory, template, heightP, SelectiveDepthLayout.CabeceraDepthOfFondo(system, firstReaching), i);
                 }
 
                 var extras = new List<HeaderBlockInstance>();
@@ -140,7 +140,7 @@ namespace RackCad.Application.Systems.Selective
                         continue;
                     }
 
-                    AddCabeceraAtOffset(extras, factory.Build(template, system.PostId, heightK, SelectiveDepthLayout.CabeceraDepthOfFondo(system, k)), offsets[k] - anchorOffset, catalog);
+                    AddCabeceraAtOffset(extras, SelectiveCabeceraAuthority.BuildStandard(system, catalog, factory, template, heightK, SelectiveDepthLayout.CabeceraDepthOfFondo(system, k), i), offsets[k] - anchorOffset, catalog);
                 }
 
                 // Largueros: every REACHING fondo contributes its OWN levels at its own X offset + depth (anchor-relative).
@@ -243,7 +243,7 @@ namespace RackCad.Application.Systems.Selective
             }
 
             var parameters = LateralHeaderParametersFactory.FromConfiguration(cabecera);
-            var layout = layoutBuilder.Build(cabecera, parameters, catalog);
+            var layout = layoutBuilder.BuildForSystem(cabecera, parameters, catalog);
             foreach (var instance in layout.Instances)
             {
                 result.Add(Translate(instance, offset));
@@ -279,23 +279,37 @@ namespace RackCad.Application.Systems.Selective
             // Reaching fondos, adjacent pairs and gaps: the shared physical topology, resolved once (I-22, E6). The
             // lateral projects each gap as a vertical stack of separadors at this corte.
             var gaps = SelectiveSeparadorPlan.GapsAt(system, postIndex);
-            if (gaps.Count == 0 || string.IsNullOrWhiteSpace(system.PostId))
+            if (gaps.Count == 0)
             {
                 return;
             }
 
             var separatorBlock = CatalogLookup.Block(catalog, DynamicRackDefaults.SeparatorCatalogId, DynamicRackDefaults.SeparatorView);
-            if (string.IsNullOrWhiteSpace(separatorBlock))
-            {
-                return; // no separador block defined yet
-            }
-
             var separatorMate = CatalogLookup.Local(catalog, DynamicRackDefaults.SeparatorCatalogId, DynamicRackDefaults.SeparatorMatePoint, DynamicRackDefaults.SeparatorView);
             var troquelSeparador = CatalogLookup.Local(catalog, system.PostId, DynamicRackDefaults.SeparatorPostPoint, LateralView);
             const double paso = SelectiveRackDefaults.TroquelPaso; // the standard troquel pitch (single source, I-22)
 
             foreach (var gap in gaps)
             {
+                var structural = SelectiveCabeceraAuthority.SeparatorAt(system, catalog, gap, postIndex);
+                if (structural != null)
+                {
+                    var firstHeight = SelectiveCabeceraAuthority.UsableCustomAt(system, gap.FrontFondo, postIndex)?.Height
+                        ?? SelectivePostGeometry.PostHeight(fondoBays[gap.FrontFondo], postIndex, fondoFallback[gap.FrontFondo]);
+                    var secondHeight = SelectiveCabeceraAuthority.UsableCustomAt(system, gap.BackFondo, postIndex)?.Height
+                        ?? SelectivePostGeometry.PostHeight(fondoBays[gap.BackFondo], postIndex, fondoFallback[gap.BackFondo]);
+                    foreach (var level in structural.Levels(Math.Min(firstHeight, secondHeight), maxSpacing: SeparatorMaxSpacing))
+                    {
+                        result.Add(structural.InLateral(gap.BackOffset - anchorOffset, level, gap.Length));
+                    }
+                    continue;
+                }
+
+                if (string.IsNullOrWhiteSpace(separatorBlock) || string.IsNullOrWhiteSpace(system.PostId))
+                {
+                    continue;
+                }
+
                 // Tie up to where BOTH fondos exist (the shorter one).
                 var height = Math.Min(
                     SelectivePostGeometry.PostHeight(fondoBays[gap.FrontFondo], postIndex, fondoFallback[gap.FrontFondo]),

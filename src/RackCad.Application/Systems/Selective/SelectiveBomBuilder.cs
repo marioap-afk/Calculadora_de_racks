@@ -228,8 +228,7 @@ namespace RackCad.Application.Systems.Selective
         {
             // Count from the LATERAL cortes — that view carries the full vertical stack (the planta collapses it to one
             // line per frente). Group by LONGITUD (the fondo gap): different gaps are different cut lengths.
-            var byLength = new Dictionary<double, int>();
-            var order = new List<double>();
+            var byPiece = new Dictionary<(string Id, double Length), int>();
             foreach (var corte in CountingCortes(system, catalog))
             {
                 foreach (var instance in corte.Largueros)
@@ -239,23 +238,16 @@ namespace RackCad.Application.Systems.Selective
                         continue;
                     }
 
-                    var length = Round(Param(instance, SelectiveRackDefaults.LengthParam));
-                    if (!byLength.ContainsKey(length))
-                    {
-                        byLength[length] = 0;
-                        order.Add(length);
-                    }
-
-                    byLength[length]++;
+                    var key = (instance.PieceId, Round(Param(instance, SelectiveRackDefaults.LengthParam)));
+                    byPiece[key] = byPiece.TryGetValue(key, out var quantity) ? quantity + 1 : 1;
                 }
             }
 
-            var id = DynamicRackDefaults.SeparatorCatalogId;
-            var profile = catalog?.SpacerProfiles?.FirstOrDefault(s => string.Equals(s?.Id, id, StringComparison.OrdinalIgnoreCase));
-            var label = profile?.Label ?? id;
-            foreach (var length in order.OrderBy(l => l))
+            foreach (var entry in byPiece.OrderBy(piece => piece.Key.Length).ThenBy(piece => piece.Key.Id, StringComparer.Ordinal))
             {
-                var quantity = byLength[length];
+                var (id, length) = entry.Key;
+                var label = catalog?.DescribeId(id) ?? id;
+                var quantity = entry.Value;
                 components.Add(new BomComponent
                 {
                     Category = Separador,
@@ -430,7 +422,7 @@ namespace RackCad.Application.Systems.Selective
         private static void AddCabeceraComponents(List<BomComponent> components, SelectiveRackSystem system, RackCatalog catalog)
         {
             // Each selective frame IS a cabecera; reuse the same component grouping the standalone/dynamic cabecera BOM uses.
-            components.AddRange(BomBuilder.Components(EnumerateCabeceras(system, catalog), catalog));
+            components.AddRange(BomBuilder.SystemComponents(EnumerateCabeceras(system, catalog), catalog));
         }
 
         /// <summary>Every cabecera (frame) in the system: per fondo, one per frame position (custom on fondo 0, else a
@@ -459,7 +451,8 @@ namespace RackCad.Application.Systems.Selective
                         // A custom cabecera restored from persistence carries Horizontals + BracingPanels but an EMPTY
                         // Members list (derived data is regenerated on load), so materialize its celosía too — otherwise
                         // its travesaños/diagonales are silently dropped from the BOM (unlike a standard cabecera).
-                        if (custom.Members == null || custom.Members.Count == 0)
+                        if (custom.Construction != FrameConstruction.StructuralBolted
+                            && (custom.Members == null || custom.Members.Count == 0))
                         {
                             memberBuilder.RefreshPhysicalModel(custom);
                         }
@@ -471,7 +464,7 @@ namespace RackCad.Application.Systems.Selective
                         var height = SelectivePostGeometry.PostHeight(bays, i, fallbackK);
                         if (height > 0.0)
                         {
-                            yield return StandardCabecera(factory, memberBuilder, template, system.PostId, height, depthK);
+                            yield return StandardCabecera(system, catalog, factory, memberBuilder, template, height, depthK, i);
                         }
                     }
                 }
@@ -489,7 +482,7 @@ namespace RackCad.Application.Systems.Selective
                     var height = bays[i].Height > 0.0 ? bays[i].Height : system.Height;
                     for (var t = 1; t < tramos.Count; t++)
                     {
-                        yield return StandardCabecera(factory, memberBuilder, template, system.PostId, height, depthK);
+                        yield return StandardCabecera(system, catalog, factory, memberBuilder, template, height, depthK, i);
                     }
                 }
             }
@@ -498,11 +491,14 @@ namespace RackCad.Application.Systems.Selective
         /// <summary>A standard frame with its celosía materialized into Members (a fresh config, so it's safe to mutate),
         /// so <see cref="BomBuilder"/> counts the horizontals + diagonals — not just the posts + plates.</summary>
         private static RackFrameConfiguration StandardCabecera(
-            RackFrameConfigurationFactory factory, BracingPanelMemberBuilder memberBuilder,
-            RackFrameTemplate template, string postId, double height, double depth)
+            SelectiveRackSystem system, RackCatalog catalog, RackFrameConfigurationFactory factory,
+            BracingPanelMemberBuilder memberBuilder, RackFrameTemplate template, double height, double depth, int post)
         {
-            var cabecera = factory.Build(template, postId, height, depth);
-            memberBuilder.RefreshPhysicalModel(cabecera);
+            var cabecera = SelectiveCabeceraAuthority.BuildStandard(system, catalog, factory, template, height, depth, post);
+            if (cabecera.Construction == FrameConstruction.Formed)
+            {
+                memberBuilder.RefreshPhysicalModel(cabecera);
+            }
             return cabecera;
         }
 

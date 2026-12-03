@@ -1,6 +1,10 @@
 using System;
 using System.Linq;
 using RackCad.Application.Catalogs;
+using RackCad.Application.Drawing;
+using RackCad.Application.Persistence;
+using RackCad.Application.VentanaRackCad;
+using RackCad.Domain.RackFrames;
 using RackCad.Application.Systems.Dynamic;
 using RackCad.Application.Systems.PushBack;
 using RackCad.Domain.Systems.Dynamic;
@@ -36,6 +40,56 @@ namespace RackCad.Tests
         private static PushBackSystem System(RackCatalog catalog) => new PushBackResolver(catalog).Resolve(Design());
 
         private static int Cells(PushBackSystem system) => system.Structure.Fronts.Sum(front => Math.Max(1, front.LoadLevels));
+
+        [Fact]
+        public void StructuralConstructionSurvivesPushBackSaveAndBuildsCabecerasAndSeparators()
+        {
+            const string separator = "SEPARADOR_DE_CABECERA_ESTRUCTURAL_DE_CINTA_CALIBRE_14";
+            var catalog = Catalog;
+            var design = Design();
+            design.Structure.HeaderConstruction = FrameConstruction.StructuralBolted;
+            design.Structure.PostPeralte = 4.0;
+
+            var store = new RackProjectStore();
+            var loaded = store.Deserialize(store.Serialize(RackProject.ForPushBack(design))).PushBackDesign;
+            Assert.Equal(FrameConstruction.StructuralBolted, loaded.Structure.HeaderConstruction);
+            var system = new PushBackResolver(catalog).Resolve(loaded);
+
+            var planta = new PushBackSystemPlantaBuilder().Build(system, catalog);
+            var separators = planta.Where(item => item.PieceId == separator).ToList();
+            Assert.NotEmpty(separators);
+            Assert.All(separators, item => Assert.Equal(4.0, item.DynamicParameters["Distance1"]));
+            Assert.Contains(planta, item => item.PieceId == StructuralHeaderFixtures.FourInchPost);
+
+            var lateral = new PushBackSystemLateralBuilder().Build(system, catalog, 0).Flatten().Instances;
+            Assert.Contains(lateral, item => item.PieceId == separator && item.View == "FRONTAL");
+            Assert.Contains(lateral, item => item.PieceId == StructuralHeaderFixtures.PlateM);
+            var bom = PushBackBomBuilder.Build(system, catalog);
+            Assert.Contains(bom.Components, component => component.ProfileId == separator && component.Quantity > 0);
+            Assert.Contains(bom.Lines, piece => piece.ProfileId == StructuralHeaderFixtures.FourInchPost);
+        }
+
+        [Fact]
+        public void EditorPersistsAndClearsAConstructionExceptionOnOneLine()
+        {
+            var draft = PushBackDraftEditor.CreateNew(Catalog);
+            draft.State.HeaderConstruction = FrameConstruction.StructuralBolted;
+            Assert.True(draft.Recompose(), draft.LastError);
+            var module = draft.System.Structure.Modules.First(item => item.IsHeader);
+            Assert.Equal(FrameConstruction.StructuralBolted, module.AssociatedFrameConfiguration.Construction);
+
+            draft.SetLineHeaderConstruction(module.ModuleId, 0, FrameConstruction.Formed);
+            Assert.True(draft.Recompose(), draft.LastError);
+            Assert.True(draft.IsOutputBlocked);
+            Assert.Contains("montaje del separador", draft.OutputStatus);
+            var saved = draft.SnapshotForWrite();
+            Assert.Equal(FrameConstruction.StructuralBolted, saved.Design.Structure.HeaderConstruction);
+            Assert.Equal(FrameConstruction.Formed, Assert.Single(saved.Design.Structure.HeaderLineOverrides).Header.Construction);
+            draft.SetLineHeaderConstruction(module.ModuleId, 0, null);
+            Assert.True(draft.Recompose(), draft.LastError);
+            Assert.False(draft.IsOutputBlocked);
+            Assert.Empty(draft.SnapshotForWrite().Design.Structure.HeaderLineOverrides);
+        }
 
         [Fact]
         public void Bom_OneInOutAndOneRedondoPerCell_NoSecondInOut()

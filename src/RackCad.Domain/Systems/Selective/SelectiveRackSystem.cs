@@ -22,6 +22,8 @@ namespace RackCad.Domain.Systems.Selective
         /// <summary>Peralte of the post (drives the larguero troquel X via the parametric mate).</summary>
         public double PostPeralte { get; set; }
 
+        public FrameConstruction HeaderConstruction { get; set; }
+
         /// <summary>Pallet depth / fondo (in): the cabeceras' depth in the LATERAL view.</summary>
         public double PalletDepth { get; set; }
 

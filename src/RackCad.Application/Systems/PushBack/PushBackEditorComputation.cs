@@ -26,10 +26,11 @@ namespace RackCad.Application.Systems.PushBack
             HeaderRunPlan entradaSalida,
             HeaderRunPlan posterior,
             HeaderRunPlan planta,
-            IReadOnlyList<DynamicLateralCorte> lateralCortes)
+            IReadOnlyList<DynamicLateralCorte> lateralCortes, string outputBlockReason = null)
         {
             IsValid = isValid;
             Error = error;
+            OutputBlockReason = outputBlockReason;
             Design = design;
             System = system;
             Bom = bom;
@@ -42,6 +43,7 @@ namespace RackCad.Application.Systems.PushBack
 
         public bool IsValid { get; }
         public string Error { get; }
+        public string OutputBlockReason { get; }
 
         /// <summary>The assembled, persistable Push Back design (shared dynamic structure + rear peraltes/topes/safety).</summary>
         public PushBackDesign Design { get; }
@@ -76,6 +78,9 @@ namespace RackCad.Application.Systems.PushBack
             HeaderRunPlan planta,
             IReadOnlyList<DynamicLateralCorte> lateralCortes)
             => new PushBackEditorComputation(true, null, design, system, bom, lateral, entradaSalida, posterior, planta, lateralCortes);
+
+        internal static PushBackEditorComputation Blocked(PushBackDesign design, PushBackSystem system, string reason)
+            => new PushBackEditorComputation(true, null, design, system, null, null, null, null, null, null, reason);
 
         public static PushBackEditorComputation Failure(string error)
             => new PushBackEditorComputation(false, error, null, null, null, null, null, null, null, new List<DynamicLateralCorte>());

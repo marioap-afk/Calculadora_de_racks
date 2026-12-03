@@ -14,7 +14,8 @@ namespace RackCad.Application.Catalogs
         Beams,
         Spacers,
         StructuralPosts,
-        StructuralTruss
+        StructuralTruss,
+        StructuralSpacers
     }
 
     /// <summary>A catalog row the provider did NOT load because of its "construccion", for the validator to report.</summary>
@@ -117,13 +118,14 @@ namespace RackCad.Application.Catalogs
             {
                 case SeccionRole.Post: return SeccionDestination.StructuralPosts;
                 case SeccionRole.Truss: return SeccionDestination.StructuralTruss;
+                case SeccionRole.Spacer: return SeccionDestination.StructuralSpacers;
                 default:
                     rejection = new CatalogRejectedRow(
                         "secciones.csv",
                         row.Id,
                         ConstruccionNotAllowedCode,
                         "La fila tiene construccion ESTRUCTURAL y rol '" + (row.Rol ?? string.Empty).Trim()
-                            + "', que no tiene lista estructural (solo POSTE y CELOSIA); no se carga.");
+                            + "', que no tiene lista estructural (solo POSTE, CELOSIA y SEPARADOR); no se carga.");
                     return SeccionDestination.Dropped;
             }
         }

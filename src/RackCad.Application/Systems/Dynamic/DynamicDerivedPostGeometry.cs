@@ -1,4 +1,7 @@
+using RackCad.Application.Catalogs;
 using RackCad.Application.Geometry;
+using RackCad.Application.RackFrames;
+using RackCad.Application.Systems.Shared;
 
 namespace RackCad.Application.Systems.Dynamic
 {
@@ -27,6 +30,23 @@ namespace RackCad.Application.Systems.Dynamic
     /// </summary>
     public static class DynamicDerivedPostGeometry
     {
+        internal static DynamicDerivedPostPlacement ResolveStructural(RackCatalog catalog, string postId,
+            double boundaryX, bool reinforced, string view)
+        {
+            if (!reinforced)
+            {
+                return Resolve(boundaryX, false, default);
+            }
+
+            var flange = catalog.ConnectionLayout.FindConnectionLayout(postId, StructuralCabeceraIds.FlangeEndPoint, view);
+            if (flange?.LocalX is not > 0.0)
+            {
+                throw new StructuralSeparatorException("Falta el fin de patín del poste derivado " + postId + " en " + view + ".");
+            }
+            return new DynamicDerivedPostPlacement(new Point2D(boundaryX - flange.LocalX, 0.0), true,
+                new Point2D(boundaryX + flange.LocalX, 0.0));
+        }
+
         public static DynamicDerivedPostPlacement Resolve(
             double boundaryX,
             bool reinforced,

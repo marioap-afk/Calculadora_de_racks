@@ -29,6 +29,7 @@ namespace RackCad.Application.Systems.Shared
                 && a.PalletTolerance == b.PalletTolerance
                 && a.InOutBeamCatalogId == b.InOutBeamCatalogId
                 && a.HeaderPostCatalogId == b.HeaderPostCatalogId
+                && a.HeaderConstruction == b.HeaderConstruction
                 && a.PostPeralte == b.PostPeralte
                 && a.SeparatorCountOverride == b.SeparatorCountOverride
                 && a.SeparatorSpacingOverride == b.SeparatorSpacingOverride

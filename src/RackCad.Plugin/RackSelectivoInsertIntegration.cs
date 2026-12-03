@@ -265,7 +265,7 @@ namespace RackCad.Plugin
                 var cut = new SelectiveLateralBuilder().Cortes(resolved, catalog)
                     .First(item => item.PostIndex == address.Variant.Index);
                 var parameters = LateralHeaderParametersFactory.FromConfiguration(cut.Cabecera);
-                var layout = new LateralHeaderLayoutBuilder().Build(cut.Cabecera, parameters, catalog);
+                var layout = new LateralHeaderLayoutBuilder().BuildForSystem(cut.Cabecera, parameters, catalog);
                 return HeaderInstanceGrouper.Group(layout.Instances.Concat(cut.Largueros).ToList(), ViewName(resolved, address));
             }
 

@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using RackCad.Application.Catalogs;
 using RackCad.Application.Geometry;
+using RackCad.Application.RackFrames;
+using RackCad.Domain.RackFrames;
 using RackCad.Domain.Systems.Selective;
 
 namespace RackCad.Application.Systems.Selective
@@ -26,7 +28,19 @@ namespace RackCad.Application.Systems.Selective
             var troquelXs = new List<double>(system.Bays.Count + 1);
             for (var i = 0; i <= system.Bays.Count; i++)
             {
-                troquelXs.Add(ResolveX(troquel, new Dictionary<string, double> { [SelectiveRackDefaults.PeralteParam] = PostPeralteAt(system, i) }));
+                var peralte = PostPeralteAt(system, i);
+                var header = SelectiveCabeceraAuthority.UsableCustomAt(system, 0, i);
+                if ((header?.Construction ?? system.HeaderConstruction) == FrameConstruction.StructuralBolted)
+                {
+                    var id = header?.LeftPost?.PostCatalogId ?? SystemCabecera.StructuralPost(catalog, peralte);
+                    var point = catalog.ConnectionLayout.FindConnectionLayout(id, StructuralCabeceraIds.PostTroquel, view)
+                        ?? throw new global::System.InvalidOperationException("Falta el troquel frontal de " + id + ".");
+                    troquelXs.Add(point.LocalX);
+                }
+                else
+                {
+                    troquelXs.Add(ResolveX(troquel, new Dictionary<string, double> { [SelectiveRackDefaults.PeralteParam] = peralte }));
+                }
             }
 
             var xs = new List<double> { 0.0 };

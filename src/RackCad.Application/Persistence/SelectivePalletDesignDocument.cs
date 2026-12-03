@@ -81,6 +81,12 @@ namespace RackCad.Application.Persistence
         /// carries only this, and it describes fondo 0 alone.</summary>
         public List<RackFrameProjectDocument> PostCabeceras { get; set; } = new List<RackFrameProjectDocument>();
 
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public int? CabeceraVersion { get; set; }
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public FrameConstruction? HeaderConstruction { get; set; }
+
         /// <summary>
         /// Per-post cabeceras of the fondos AFTER fondo 0 (I-43): entry <c>k-1</c> is fondo <c>k</c>. NULLABLE and
         /// additive — a legacy document has no such field, which deserializes to null and means "every extra fondo is
@@ -220,6 +226,7 @@ namespace RackCad.Application.Persistence
                 Name = name,
                 PostId = design.PostId,
                 PostPeralte = design.PostPeralte,
+                HeaderConstruction = design.HeaderConstruction == FrameConstruction.Formed ? null : design.HeaderConstruction,
                 PalletTolerance = design.PalletTolerance,
                 VerticalClearance = design.VerticalClearance,
                 FloorBeamRise = design.FloorBeamRise,
@@ -247,6 +254,14 @@ namespace RackCad.Application.Persistence
                 }
 
                 document.ExtraFondoBays.Add(fondoDoc);
+            }
+
+            if (document.HeaderConstruction.HasValue
+                || design.PostCabeceras.Any(cabecera => cabecera?.Construction == FrameConstruction.StructuralBolted)
+                || design.ExtraFondoPostCabeceras.Any(row => row != null
+                    && row.Any(cabecera => cabecera?.Construction == FrameConstruction.StructuralBolted)))
+            {
+                document.CabeceraVersion = SystemCabeceraDocument.Version;
             }
 
             foreach (var cabecera in design.PostCabeceras)
@@ -341,10 +356,12 @@ namespace RackCad.Application.Persistence
 
         public SelectivePalletDesign ToDomain()
         {
+            var allowStructural = SystemCabeceraDocument.AllowsStructural(CabeceraVersion, HeaderConstruction);
             var design = new SelectivePalletDesign
             {
                 PostId = PostId,
                 PostPeralte = PostPeralte,
+                HeaderConstruction = HeaderConstruction ?? FrameConstruction.Formed,
                 PalletTolerance = PalletTolerance,
                 VerticalClearance = VerticalClearance,
                 FloorBeamRise = FloorBeamRise,
@@ -385,7 +402,7 @@ namespace RackCad.Application.Persistence
 
             foreach (var cabecera in PostCabeceras ?? Enumerable.Empty<RackFrameProjectDocument>())
             {
-                design.PostCabeceras.Add(cabecera?.ToConfiguration());
+                design.PostCabeceras.Add(SystemCabeceraDocument.Read(cabecera, allowStructural));
             }
 
             // Absent field (a legacy document) = no extra rows at all = every fondo after 0 is standard. There is no
@@ -394,7 +411,7 @@ namespace RackCad.Application.Persistence
             {
                 design.ExtraFondoPostCabeceras.Add(row == null
                     ? new List<RackFrameConfiguration>()
-                    : row.Select(cabecera => cabecera?.ToConfiguration()).ToList());
+                    : row.Select(cabecera => SystemCabeceraDocument.Read(cabecera, allowStructural)).ToList());
             }
 
             foreach (var peralte in PostPeraltes ?? Enumerable.Empty<double>())

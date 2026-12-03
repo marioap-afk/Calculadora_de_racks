@@ -10,6 +10,8 @@ using RackCad.Domain.Systems.PushBack;
 using RackCad.Domain.Systems.Selective;
 using RackCad.Domain.Systems.Shared;
 
+using RackCad.Domain.RackFrames;
+
 namespace RackCad.Application.Systems.PushBack
 {
     /// <summary>Whether a design is a rack whose editable state survives a round trip without losing anything.</summary>
@@ -61,6 +63,8 @@ namespace RackCad.Application.Systems.PushBack
         public int PalletsDeep { get; set; }
         public string PostCatalogId { get; set; }
         public double PostPeralte { get; set; }
+
+        public FrameConstruction HeaderConstruction { get; set; }
         public double PalletTolerance { get; set; }
         public double BeamDepth { get; set; }
         public double AnnotationScale { get; set; }
@@ -137,6 +141,7 @@ namespace RackCad.Application.Systems.PushBack
             PalletTolerance = inputs.PalletTolerance > 0.0 ? inputs.PalletTolerance : DynamicRackDefaults.DefaultPalletTolerance;
             PostCatalogId = ResolvePostCatalogId(catalog, inputs.PostCatalogId);
             PostPeralte = inputs.PostPeralte;
+            HeaderConstruction = inputs.HeaderConstruction;
             BeamDepth = inputs.BeamDepth > 0.0 ? inputs.BeamDepth : DynamicRackDefaults.DefaultBeamDepth;
 
             Advanced.ManualHeaderHeightOverride = inputs.ManualHeaderHeightOverride;
@@ -313,6 +318,7 @@ namespace RackCad.Application.Systems.PushBack
                         BeamDepth = design.Structure?.BeamDepth ?? 6.0,
                         HeaderPostCatalogId = design.Structure?.HeaderPostCatalogId,
                         PostPeralte = design.Structure?.PostPeralte ?? 0.0,
+                        HeaderConstruction = design.Structure?.HeaderConstruction ?? FrameConstruction.Formed,
                         // Side B is rebuilt with the SAME datum as the document.
                         FirstLevelDatum = design.Structure?.FirstLevelDatum
                     },
@@ -380,6 +386,7 @@ namespace RackCad.Application.Systems.PushBack
                 SeparatorSpacingOverride = Advanced.SeparatorSpacingOverride,
                 PostCatalogId = PostCatalogId,
                 PostPeralte = PostPeralte,
+                HeaderConstruction = HeaderConstruction,
                 PalletTolerance = PalletTolerance,
                 BeamDepth = BeamDepth,
                 Annotations = new DynamicAnnotationOptions

@@ -5,6 +5,7 @@ using System.Linq;
 using RackCad.Application.Bom;
 using RackCad.Application.Catalogs;
 using RackCad.Application.Drawing;
+using RackCad.Application.RackFrames;
 using RackCad.Application.Systems.Selective;
 using RackCad.Domain.RackFrames;
 using RackCad.Domain.Systems.Dynamic;
@@ -58,7 +59,7 @@ namespace RackCad.Application.Systems.Dynamic
                 }
             }
 
-            var components = BomBuilder.Components(headerConfigurations, catalog).ToList();
+            var components = BomBuilder.SystemComponents(headerConfigurations, catalog).ToList();
             AddDerivedPostComponents(components, system, catalog, postLineCount);
             AddSeparatorComponents(components, system, catalog, postLineCount);
             AddInOutBeamComponents(components, system, catalog);
@@ -83,7 +84,7 @@ namespace RackCad.Application.Systems.Dynamic
                 return;
             }
 
-            var quantities = new Dictionary<double, int>();
+            var quantities = new Dictionary<(string Id, double Length), int>();
             for (var postIndex = 0; postIndex < postLineCount; postIndex++)
             {
                 // I-33 (Owner): sin frontera física no hay separadores anclados a ella.
@@ -103,32 +104,30 @@ namespace RackCad.Application.Systems.Dynamic
                     // usan el corte lateral y las cabeceras. Con una altura por poste —el maximo de sus frentes
                     // adyacentes— un rack compuesto con lados de distinta altura compraba filas de separador de la
                     // zona alta tambien en la zona baja. Sin zonas declaradas responde exactamente lo de antes.
-                    var levelCount = DynamicSeparatorGeometry.Levels(
-                        system,
-                        catalog,
-                        DynamicFrontGeometry.PostHeightAt(
-                            system, postIndex, 0.5 * (module.StartX + module.EndX))).Count;
-                    var length = Round(module.Length);
-                    quantities[length] = quantities.TryGetValue(length, out var current)
-                        ? current + levelCount
-                        : levelCount;
+                    var structural = DynamicSeparatorGeometry.StructuralAt(system, module, catalog, postIndex, "LATERAL", out var height, out _, out var length);
+                    var levelCount = structural?.Levels(height, system.SeparatorCountOverride, system.SeparatorSpacingOverride).Count
+                        ?? DynamicSeparatorGeometry.Levels(system, catalog, height).Count;
+                    var id = structural == null ? DynamicRackDefaults.SeparatorCatalogId : StructuralCabeceraIds.Separator;
+                    var key = (id, Round(length));
+                    quantities[key] = quantities.TryGetValue(key, out var current) ? current + levelCount : levelCount;
                 }
             }
 
-            var profileId = DynamicRackDefaults.SeparatorCatalogId;
-            var description = catalog?.DescribeId(profileId) ?? profileId;
-            foreach (var group in quantities.Where(item => item.Value > 0).OrderBy(item => item.Key))
+            foreach (var group in quantities.Where(item => item.Value > 0)
+                         .OrderBy(item => item.Key.Length).ThenBy(item => item.Key.Id, StringComparer.Ordinal))
             {
+                var (profileId, length) = group.Key;
+                var description = catalog?.DescribeId(profileId) ?? profileId;
                 components.Add(new BomComponent
                 {
                     Category = Separator,
                     ProfileId = profileId,
                     Description = description,
-                    Length = group.Key,
+                    Length = length,
                     Quantity = group.Value,
                     Pieces = new List<BomLine>
                     {
-                        Piece(Separator, profileId, description, group.Key, 1)
+                        Piece(Separator, profileId, description, length, 1)
                     }
                 });
             }
@@ -203,8 +202,8 @@ namespace RackCad.Application.Systems.Dynamic
             }
 
             var plateId = DynamicFrontGeometry.PlateId(system, catalog);
-            var postDescription = catalog?.PostProfiles.FindProfile(postId)?.Label ?? postId;
-            var plateDescription = catalog?.BasePlates.FindBasePlate(plateId)?.Label ?? plateId ?? string.Empty;
+            var postDescription = catalog?.DescribeId(postId) ?? postId;
+            var plateDescription = catalog?.DescribeId(plateId) ?? plateId ?? string.Empty;
             var grouped = new Dictionary<(double Primary, double Reinforcement), int>();
             for (var postIndex = 0; postIndex < postLineCount; postIndex++)
             {

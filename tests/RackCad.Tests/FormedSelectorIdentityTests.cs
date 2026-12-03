@@ -103,8 +103,8 @@ namespace RackCad.Tests
                 => Directory.EnumerateFiles(Path.Combine(root, relative.Replace('/', Path.DirectorySeparatorChar)), "*.cs", SearchOption.AllDirectories)
                     .Where(path => filter == null || filter(Path.GetFileName(path)));
 
-            // The three systems, in Application and in the classic UI; the classic configurator of the cabecera.
-            foreach (var path in Under("src/RackCad.Application/Systems")) yield return path;
+            // A-6 gives the system separator resolver an explicitly structural entry. The formed selectors remain closed.
+            foreach (var path in Under("src/RackCad.Application/Systems", name => name != "StructuralSeparator.cs")) yield return path;
             foreach (var path in Under("src/RackCad.UI/Systems")) yield return path;
             foreach (var path in Under("src/RackCad.UI/RackFrames")) yield return path;
 
@@ -115,7 +115,7 @@ namespace RackCad.Tests
         }
 
         [Fact]
-        public void NoSystemAndNoClassicEditorReadsAStructuralList()
+        public void FormedSelectorsDoNotReadStructuralLists()
         {
             var files = FilesThatMustNotKnowTheStructuralLists().ToList();
             var pattern = new Regex(@"\b(" + string.Join("|", StructuralLists) + @")\b");

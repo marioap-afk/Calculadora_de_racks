@@ -10,6 +10,8 @@ using RackCad.Domain.Systems.Dynamic;
 using RackCad.Domain.Systems.Selective;
 using RackCad.Domain.Systems.Shared;
 
+using RackCad.Domain.RackFrames;
+
 namespace RackCad.Application.VentanaRackCad
 {
     /// <summary>What «Actualizar» hands to AutoCAD: copies of the design (and its JSON) and of the system, and the trimmed name.</summary>
@@ -68,6 +70,8 @@ namespace RackCad.Application.VentanaRackCad
 
         /// <summary>«Peralte de poste», in inches; applied to every cabecera, also the custom ones (as the classic editor does).</summary>
         public double PostPeralte { get; set; }
+
+        public FrameConstruction HeaderConstruction { get; set; }
 
         /// <summary>Numbering, rack name, annotation scale and dimensions. <c>DimensionViews</c> stays null (legacy) until it is chosen.</summary>
         public DynamicAnnotationOptions Annotations { get; set; } = new DynamicAnnotationOptions();
@@ -222,6 +226,8 @@ namespace RackCad.Application.VentanaRackCad
         /// <summary>Why the last recomposition did not run; null when it ran.</summary>
         public string LastError { get; private set; }
 
+        public string OutputBlockReason { get; private set; }
+
         /// <summary>What the last rebuild of the module sequence reported (kept or lost customizations); null when there was none.</summary>
         public string LastRebuildReport { get; private set; }
 
@@ -249,6 +255,7 @@ namespace RackCad.Application.VentanaRackCad
             var resolution = _resolver.Resolve(loaded);
             Design = loaded;
             System = resolution.System;
+            OutputBlockReason = DynamicSeparatorGeometry.BlockReason(System, Catalog);
             Name = name;
             System.Name = Name?.Trim();
             _headerBatch.ForgetSource();
@@ -259,6 +266,7 @@ namespace RackCad.Application.VentanaRackCad
             PalletDepth = System.Pallet.Depth;
             _palletsDeepTotal = System.PalletsDeep;
             PostPeralte = System.PostPeralte > 0.0 ? System.PostPeralte : DynamicFrontGeometry.PostPeralte(System, Catalog);
+            HeaderConstruction = System.HeaderConstruction;
             Matrix.RestoreFromResolved(System.Fronts);
             Annotations = new DynamicAnnotationOptions
             {
@@ -310,6 +318,37 @@ namespace RackCad.Application.VentanaRackCad
         /// assembled and resolved again. False with <see cref="LastError"/> when it cannot run; the last valid system and design stay.
         /// </summary>
         public bool Recompose(bool restoreStandard = false)
+            => Recompose(restoreStandard, null);
+
+        public bool SetLineHeaderConstruction(string moduleId, int postIndex, FrameConstruction? construction)
+            => Recompose(false, system =>
+            {
+                var module = system.Modules.FirstOrDefault(candidate => candidate.IsHeader && candidate.ModuleId == moduleId);
+                if (module == null || !DynamicFrontActivation.BoundaryExists(system, postIndex)
+                    || !DynamicDepthGeometry.CoverageAtPost(system, postIndex).Contains(module.Index + 1))
+                {
+                    throw new InvalidOperationException("Esa cabecera ya no existe en la línea elegida.");
+                }
+                var edited = construction.HasValue
+                    ? DynamicFrontGeometry.ChangeHeaderConstruction(system, Catalog, module, postIndex, construction.Value)
+                    : null;
+                var prior = system.HeaderLineOverrides.FirstOrDefault(line => line.PostIndex == postIndex && line.ModuleId == moduleId);
+                if (prior != null)
+                {
+                    system.HeaderLineOverrides.Remove(prior);
+                }
+                if (edited != null)
+                {
+                    system.HeaderLineOverrides.Add(new DynamicHeaderLineOverride
+                    {
+                        ModuleId = moduleId,
+                        PostIndex = postIndex,
+                        Header = edited
+                    });
+                }
+            });
+
+        private bool Recompose(bool restoreStandard, Action<DynamicRackSystem> editLines)
         {
             LastError = null;
 
@@ -394,6 +433,8 @@ namespace RackCad.Application.VentanaRackCad
                     _assembler.UpdateHeaderHeightInPlace(system, headerHeight, PostCatalogId);
                 }
 
+                system.HeaderConstruction = HeaderConstruction;
+                editLines?.Invoke(system);
                 _builder.ApplyPostPeralte(system, PostPeralte);
                 system.SeparatorCountOverride = SeparatorCountOverride.HasValue && SeparatorCountOverride.Value >= 1 ? SeparatorCountOverride : null;
                 system.SeparatorSpacingOverride = SeparatorSpacingOverride.HasValue && SeparatorSpacingOverride.Value > 0.0 ? SeparatorSpacingOverride : null;
@@ -418,6 +459,7 @@ namespace RackCad.Application.VentanaRackCad
                 var resolution = _resolver.Resolve(design);
                 System = resolution.System;
                 System.Name = Name?.Trim();
+                OutputBlockReason = DynamicSeparatorGeometry.BlockReason(System, Catalog);
                 Design = design;
                 Matrix.RefreshFromResolved(System.Fronts);
                 _palletsDeepTotal = palletsDeep;

@@ -59,7 +59,8 @@ namespace RackCad.Application.VentanaRackCad
         double RackPostPeralte = 0.0,
         string PostPeralteOrigin = null,
         Func<double, CabeceraHeightNote> HeightReview = null,
-        string Where = null)
+        string Where = null,
+        bool AllowsStructural = false)
     {
         public static readonly CabeceraDraftContext Standalone = new CabeceraDraftContext(false);
     }
@@ -139,7 +140,7 @@ namespace RackCad.Application.VentanaRackCad
         public bool IsStructural => _config.Construction == FrameConstruction.StructuralBolted;
 
         /// <summary>«Tipo de cabecera» exists only in a cabecera of its own: inside a rack the field is not there (Proposal I-72 §5).</summary>
-        public bool CanChangeConstruction => !Context.Embedded;
+        public bool CanChangeConstruction => !Context.Embedded || Context.AllowsStructural;
 
         /// <summary>
         /// The templates of the structural bolted cabecera. They come from their own file and never mix with
@@ -1579,7 +1580,7 @@ namespace RackCad.Application.VentanaRackCad
         // Inside a rack there is no structural cabecera: the systems refuse it at their reads (ADR-0053), and this editor too.
         private void RequireLooseForStructural(RackFrameConfiguration config)
         {
-            if (Context.Embedded && config.Construction == FrameConstruction.StructuralBolted)
+            if (!CanChangeConstruction && config.Construction == FrameConstruction.StructuralBolted)
                 throw new InvalidOperationException("Una cabecera estructural atornillada solo se edita como cabecera suelta, no dentro de un rack.");
         }
 

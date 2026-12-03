@@ -323,6 +323,7 @@ namespace RackCad.Application.Systems.PushBack
                     .ToList();
             }
             state.LastModuleReconciliation = reconciliation.Reconcile(intents, system, restoredIds);
+            DynamicRackSystemBuilder.ApplyHeaderConstruction(system, catalog, editorInputs.HeaderConstruction, headerHeight, postPeralte);
 
             // I-40 — las configuraciones por LINEA. Se llevan igual que las de modulo: la ACEPTADA cuando la hay, y
             // si no la que el baseline ya tenia, de modo que un recalculo disparado por cualquier otro control las
@@ -466,9 +467,10 @@ namespace RackCad.Application.Systems.PushBack
         public PushBackEditorComputation BuildFrom(
             PushBackDesign design, PushBackSide frontalSide = PushBackSide.A)
         {
+            PushBackSystem system = null;
             try
             {
-                var system = pushResolver.Resolve(design);
+                system = pushResolver.Resolve(design);
                 var bom = PushBackBomBuilder.Build(system, catalog);
                 var lateral = lateralBuilder.Build(system, catalog);
                 var cortes = lateralBuilder.Cortes(system, catalog); // the per-post lateral sections, computed once here
@@ -488,6 +490,10 @@ namespace RackCad.Application.Systems.PushBack
                     system, catalog, PushBackFrontalEnd.Posterior, frontalSide);
                 var planta = plantaBuilder.BuildPlan(system, catalog);
                 return PushBackEditorComputation.Success(design, system, bom, lateral, entradaSalida, posterior, planta, cortes);
+            }
+            catch (StructuralSeparatorException ex) when (system != null)
+            {
+                return PushBackEditorComputation.Blocked(design, system, ex.Message);
             }
             catch (Exception ex)
             {

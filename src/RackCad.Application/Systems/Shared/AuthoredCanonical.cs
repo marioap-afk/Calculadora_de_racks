@@ -41,6 +41,7 @@ namespace RackCad.Application.Systems.Shared
             d.BeamDepth ??= DynamicRackDefaults.LegacyDefaultBeamDepth;
             d.PalletTolerance ??= DynamicRackDefaults.DefaultPalletTolerance;
             d.PostPeralte ??= 0;
+            if (d.HeaderConstruction == FrameConstruction.Formed) d.HeaderConstruction = null;
             d.AnnotationScale ??= 1;
             d.NumberFronts ??= false;
             d.NumberLevels ??= false;

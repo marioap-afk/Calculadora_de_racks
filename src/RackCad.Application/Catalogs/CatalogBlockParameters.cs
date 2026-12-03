@@ -90,6 +90,7 @@ namespace RackCad.Application.Catalogs
             InOutBeam,
             Truss,
             Separator,
+            StructuralSeparator,
             Rail,
             Pallet,
             Tope,
@@ -147,6 +148,9 @@ namespace RackCad.Application.Catalogs
                     if (IsLateral(view) || IsPlanta(view)) result.Add(length);
                     if (IsPlanta(view)) result.Add(peralte);
                     break;
+                case ParamRole.StructuralSeparator:
+                    if (IsPlanta(view)) result.Add(StructuralCabeceraIds.SeparatorPlatePeralte);
+                    goto case ParamRole.Separator;
                 case ParamRole.Separator:
                     // The separator block is drawn in the FRONTAL elevation (DynamicRackDefaults.SeparatorView,
                     // used by both DynamicSystemLateralBuilder and SelectiveLateralBuilder) and in PLANTA. No
@@ -176,7 +180,7 @@ namespace RackCad.Application.Catalogs
                     result.Add(length);
                     break;
                 case ParamRole.StructuralPost:
-                    if (IsLateral(view)) result.Add(length);
+                    if (IsLateral(view) || IsFrontal(view)) result.Add(length);
                     break;
                 case ParamRole.StructuralTruss:
                     if (IsLateral(view) || IsPlanta(view)) result.Add(length);
@@ -197,6 +201,7 @@ namespace RackCad.Application.Catalogs
             if (ContainsId(catalog.StructuralTrussProfiles, pieceId)) return ParamRole.StructuralTruss;
             if (ContainsId(catalog.PostProfiles, pieceId)) return ParamRole.Post;
             if (ContainsId(catalog.TrussProfiles, pieceId)) return ParamRole.Truss;
+            if (ContainsId(catalog.StructuralSpacerProfiles, pieceId)) return ParamRole.StructuralSeparator;
             if (ContainsId(catalog.SpacerProfiles, pieceId)) return ParamRole.Separator;
 
             // The dynamic in/out beam is a larguero (BeamProfiles) with a distinct LATERAL contract, so it is

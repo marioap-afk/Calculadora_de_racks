@@ -322,6 +322,7 @@ namespace RackCad.Application.Catalogs
 
         /// <summary>Spacer ("separador de cabecera") profiles that tie adjacent frames (dynamic) or fondos (selectivo doble profundidad).</summary>
         public IReadOnlyList<ProfileCatalogEntry> SpacerProfiles { get; set; } = new List<ProfileCatalogEntry>();
+        public IReadOnlyList<ProfileCatalogEntry> StructuralSpacerProfiles { get; set; } = new List<ProfileCatalogEntry>();
 
         /// <summary>Safety accessories (protectores, desviadores, topes, guardas, parrillas) — for selection + BOM.</summary>
         public IReadOnlyList<SafetyElementCatalogEntry> SafetyElements { get; set; } = new List<SafetyElementCatalogEntry>();

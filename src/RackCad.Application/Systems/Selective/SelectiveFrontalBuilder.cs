@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using RackCad.Application.Catalogs;
 using RackCad.Application.Drawing;
 using RackCad.Application.Geometry;
+using RackCad.Application.RackFrames;
+using RackCad.Domain.RackFrames;
 using RackCad.Domain.Systems.Selective;
 
 namespace RackCad.Application.Systems.Selective
@@ -100,7 +102,18 @@ namespace RackCad.Application.Systems.Selective
                 var plateEntry = catalog?.BasePlates.FindBasePlate(plateId);
                 var platePeralte = cabecera?.LeftBasePlate?.PeralteOverride ?? plateEntry?.StandardPeralte(postPeralte) ?? 0.0;
 
-                AddPostWithPlate(instances, catalog, view, system.PostId, postBlock, CachedBlock, origin, postHeight, postPeralte, plateId, platePeralte, system.DrawBasePlate);
+                if ((cabecera?.Construction ?? system.HeaderConstruction) == FrameConstruction.StructuralBolted)
+                {
+                    var header = SelectiveCabeceraAuthority.EffectiveCustomAt(system, 0, i)
+                        ?? SystemCabecera.BuildStructural(catalog, SystemCabecera.StructuralPost(catalog, postPeralte),
+                            postHeight, SelectiveDepthLayout.CabeceraDepthOfFondo(system, 0));
+                    plateId = SystemCabecera.AppendFrontal(instances, header, catalog, origin, PostSide.Left, system.DrawBasePlate);
+                }
+                else
+                {
+                    AddPostWithPlate(instances, catalog, view, system.PostId, postBlock, CachedBlock, origin,
+                        postHeight, postPeralte, plateId, platePeralte, system.DrawBasePlate);
+                }
 
                 // A LATERAL at this frente replaces the botas; otherwise the botas draw.
                 if (SelectiveSafetyPlacement.DrawsAt(laterales, i))

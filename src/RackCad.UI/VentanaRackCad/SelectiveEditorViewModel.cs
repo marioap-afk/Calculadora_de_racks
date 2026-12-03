@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using RackCad.Domain.Systems.Dynamic;
+using RackCad.Application.Systems.Dynamic;
 using RackCad.Application.Persistence;
 using RackCad.Application.ProjectVariables;
 using RackCad.Application.Systems.Selective;
@@ -10,10 +12,52 @@ using RackCad.Application.VentanaRackCad;
 using RackCad.Domain.Systems.Selective;
 using RackCad.Domain.Systems.Shared;
 
+using RackCad.Domain.RackFrames;
+
 namespace RackCad.UI.VentanaRackCad
 {
     /// <summary>One option of a list of the Selectivo editor: the value it writes and what it shows.</summary>
     public sealed record SelectiveChoiceOption(string Value, string Label);
+
+    internal static class SystemCabeceraChoices
+    {
+        public static readonly IReadOnlyList<SelectiveChoiceOption> Types = new[]
+        {
+            new SelectiveChoiceOption(nameof(FrameConstruction.Formed), "Formada"),
+            new SelectiveChoiceOption(nameof(FrameConstruction.StructuralBolted), "Estructural atornillada")
+        };
+
+        private static readonly IReadOnlyList<SelectiveChoiceOption> LineTypes =
+            new[] { new SelectiveChoiceOption("inherit", "Heredar") }.Concat(Types).ToList();
+
+        public static IReadOnlyList<SelectiveChoiceItem> Lines(DynamicRackSystem system,
+            Func<string, int, FrameConstruction?, string> apply, bool readOnly)
+        {
+            if (system == null) return Array.Empty<SelectiveChoiceItem>();
+
+            var choices = new List<SelectiveChoiceItem>();
+            for (var i = 0; i <= system.Fronts.Count; i++)
+            {
+                var postIndex = i;
+                if (!DynamicFrontActivation.BoundaryExists(system, postIndex)) continue;
+                var coverage = DynamicDepthGeometry.CoverageAtPost(system, postIndex);
+                foreach (var module in system.Modules.Where(item => item.IsHeader && coverage.Contains(item.Index + 1)))
+                {
+                    var own = DynamicFrontGeometry.LineOverride(system, module, postIndex);
+                    var label = "Línea " + (postIndex + 1) + " · cabecera " + (module.Index + 1);
+                    choices.Add(new SelectiveChoiceItem(module.ModuleId + "-" + postIndex, label, LineTypes,
+                        own?.Construction.ToString() ?? "inherit", string.Empty,
+                        selected => apply(module.ModuleId, postIndex,
+                            selected == "inherit" ? null : Enum.Parse<FrameConstruction>(selected)), readOnly));
+                }
+            }
+            return choices;
+        }
+
+        public static SelectiveChoiceItem Default(FrameConstruction value, Func<FrameConstruction, string> apply, bool readOnly)
+            => new SelectiveChoiceItem("headerConstruction", "Tipo de cabecera", Types, value.ToString(),
+                "Predeterminado del rack.", selected => apply(Enum.Parse<FrameConstruction>(selected)), readOnly);
+    }
 
     /// <summary>
     /// One value of the Selectivo editor chosen from a list (a post or a larguero of the catalog, a peralte the catalog allows, the detail of
@@ -707,7 +751,7 @@ namespace RackCad.UI.VentanaRackCad
 
         // E2 P3: a new Selectivo of the window is written with «Insertar en el dibujo…», never with «Actualizar».
         public bool CanUpdate => _update != null && !_isNewRack && _loadError == null && _dirty && !_writing && !_segmentsPending && !PropertiesBlockUpdate && _editor.Design != null
-                                 && string.IsNullOrEmpty(_editor.LastError);
+                                 && string.IsNullOrEmpty(_editor.LastError) && _editor.OutputBlockReason == null;
 
         public string UpdateBlockedText
         {
@@ -720,6 +764,7 @@ namespace RackCad.UI.VentanaRackCad
                 if (_segmentsPending) return PendingSegmentsText;
                 if (!_dirty) return "Sin cambios que escribir.";
                 if (!string.IsNullOrEmpty(_editor.LastError)) return _editor.LastError;
+                if (_editor.OutputBlockReason != null) return _editor.OutputBlockReason;
                 if (PropertiesBlockUpdate) return PropertiesTab.BlockedText; // T4 va (VA-07)
                 return string.Empty;
             }
@@ -2197,6 +2242,12 @@ namespace RackCad.UI.VentanaRackCad
             list.Add(peralte);
             list.Add(Holgura("tolerance", "Holgura horizontal", "A los lados de cada tarima.", Tolerance, _editor.PalletTolerance, v => _editor.PalletTolerance = v));
             list.Add(Holgura("clearance", "Holgura vertical", "Sobre cada tarima.", Clearance, _editor.VerticalClearance, v => _editor.VerticalClearance = v));
+            list.Add(SystemCabeceraChoices.Default(_editor.HeaderConstruction,
+                value => Apply(() =>
+                {
+                    _editor.HeaderConstruction = value;
+                    return Done;
+                }), !CanEdit));
             list.Add(RackPeralteEssential()); // T5 pp: «Poste» › «Peralte del poste», para todos los postes
             return list;
         }
