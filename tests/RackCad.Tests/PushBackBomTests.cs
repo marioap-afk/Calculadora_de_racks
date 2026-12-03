@@ -76,6 +76,38 @@ namespace RackCad.Tests
         }
 
         [Fact]
+        public void APushBackThatMixesTheTwoTypesIsNotResolved()
+        {
+            // I-72 A-8: a rack has ONE cabecera type. The Push Back asks the rule through its structure, in both directions.
+            var catalog = Catalog;
+            var resolver = new PushBackResolver(catalog);
+
+            foreach (var construction in new[] { FrameConstruction.Formed, FrameConstruction.StructuralBolted })
+            {
+                // A design that names its modules, as a stored one does.
+                var design = Design();
+                design.Structure.HeaderConstruction = construction;
+                var structure = resolver.Resolve(design).Structure;
+                design.Structure = new DynamicRackSystemResolver(catalog).Snapshot(structure, design.Structure.LoadLevels,
+                    design.Structure.FirstLevelHeight, design.Structure.BeamDepth, catalog.Defaults.Post);
+                Assert.Equal(construction, design.Structure.HeaderConstruction);
+                Assert.All(resolver.Resolve(design).Structure.Modules.Where(item => item.IsHeader),
+                    item => Assert.Equal(construction, item.AssociatedFrameConfiguration.Construction));
+
+                var module = design.Structure.Modules.First(item => item.IsHeader);
+                var other = construction == FrameConstruction.Formed
+                    ? StructuralHeaderFixtures.Reference()
+                    : new RackCad.Application.RackFrames.RackFrameConfigurationFactory(catalog).Build(
+                        RackCad.Application.RackFrames.RackFrameTemplateCatalog.FindStandardOrDefault(), catalog.Defaults.Post, 120.0, module.Length);
+                other.Depth = module.Length;
+                design.Structure.HeaderLineOverrides.Add(new DynamicHeaderLineOverride { ModuleId = module.ModuleId, PostIndex = 0, Header = other });
+
+                Assert.Equal(RackCad.Application.Systems.Shared.RackHeaderType.MixedReason,
+                    Assert.Throws<RackCad.Application.Systems.Shared.RackOutputBlockedException>(() => resolver.Resolve(design)).Message);
+            }
+        }
+
+        [Fact]
         public void TheEditorDoesNotChangeTheTypeOfARackThatHoldsACustomCabecera()
         {
             // I-72 A-8: a rack has ONE cabecera type. Here the custom cabecera is the one of a LINE.
