@@ -148,9 +148,12 @@ namespace RackCad.UI.Tests
             vm.SelectKind(panels: true, horizontals: true);
 
             // «Cabecera»
-            Assert.Equal(new[] { "tipo", "tpl", "post", "alto", "depth", "peralte" }, Keys(vm.Essentials));
+            Assert.Equal(new[] { "tipo", "post", "alto", "depth", "peralte" }, Keys(vm.Essentials));
             Assert.Equal(nameof(FrameConstruction.StructuralBolted), Item<SelectiveChoiceItem>(vm.Essentials, "tipo").SelectedValue);
-            Assert.Equal(Templates.Select(t => t.Id), Item<SelectiveChoiceItem>(vm.Essentials, "tpl").Options.Select(o => o.Value));
+            Assert.DoesNotContain("CPS 3", vm.SubLine);
+            Assert.DoesNotContain("CPS 3", vm.RestoreIntro);
+            Assert.DoesNotContain("plantilla", vm.EssentialsNote);
+            Assert.Contains(vm.Calculated, row => row.Label == "Arreglo estándar");
             Assert.Equal(catalog.StructuralPostProfiles.Select(p => p.Id), Item<SelectiveChoiceItem>(vm.Essentials, "post").Options.Select(o => o.Value));
             var peralte = Item<DynamicFieldItem>(vm.Essentials, "peralte");
             Assert.True(peralte.IsReadOnly);
@@ -264,7 +267,14 @@ namespace RackCad.UI.Tests
             Assert.Equal("10", vm.Calculated.Single(row => row.Label == "Placas M").Value);
             Assert.True(vm.IsDirty);
             Assert.False(vm.MessageIsError);
-            Assert.Contains(Templates[0].Name, vm.SubLine);
+            Assert.DoesNotContain(Templates[0].Name, vm.SubLine);
+            Assert.DoesNotContain(Templates[0].Name, vm.Message);
+
+            const string fourInchPost = "POSTE_CPS_4_X_6.7_TROQUEL_REDONDO";
+            Item<SelectiveChoiceItem>(vm.Essentials, "post").SelectedValue = fourInchPost;
+            Assert.Equal(fourInchPost, vm.Editor.Side(PostSide.Left).PostCatalogId);
+            Assert.Equal("4", Item<DynamicFieldItem>(vm.Essentials, "peralte").Text);
+            Assert.DoesNotContain(Templates[0].Name, vm.SubLine);
         }
 
         [Fact]

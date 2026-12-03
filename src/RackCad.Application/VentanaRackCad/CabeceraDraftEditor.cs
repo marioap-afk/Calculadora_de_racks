@@ -147,6 +147,8 @@ namespace RackCad.Application.VentanaRackCad
         /// </summary>
         public IReadOnlyList<StructuralHeaderTemplate> StructuralTemplates => _structuralTemplates ??= LoadStructuralTemplates();
 
+        public bool ShowsTemplate => !IsStructural || StructuralTemplates.Count > 1;
+
         /// <summary>The structural template of the working frame; null in a formed cabecera or with no structural template at all.</summary>
         public StructuralHeaderTemplate StructuralTemplate
             => IsStructural ? FindStructuralTemplate(_templateId) ?? StructuralTemplates.FirstOrDefault() : null;
@@ -208,10 +210,12 @@ namespace RackCad.Application.VentanaRackCad
         {
             if (!CanChangeConstruction || construction == _config.Construction) return Array.Empty<CabeceraChange>();
             var name = construction == FrameConstruction.StructuralBolted ? StructuralTemplates.FirstOrDefault()?.Name : FormedStandardTemplate()?.Name;
+            var defaults = construction == FrameConstruction.StructuralBolted && StructuralTemplates.Count <= 1
+                ? "los predeterminados de la cabecera estructural" : "los de la plantilla «" + Text(name) + "»";
             var list = new List<CabeceraChange>
             {
                 new CabeceraChange(CabeceraChangeCategory.Posts, "Piezas",
-                    "postes, placas y celosía pasan a ser los de la plantilla «" + Text(name) + "»; no se reutiliza ninguna de las de ahora"),
+                    "postes, placas y celosía se reemplazan por " + defaults),
                 new CabeceraChange(CabeceraChangeCategory.Horizontals, "Horizontales y paneles",
                     "se generan de nuevo con la regla de la cabecera " + Lower(ConstructionLabel(construction)) + "; se conservan el alto y la profundidad"),
             };
@@ -256,7 +260,8 @@ namespace RackCad.Application.VentanaRackCad
             Normalize(_config, null);
             _templateId = TemplateIdOf(_config);
             _generatedHeight = Height;
-            return CabeceraEdit.Done("Cabecera " + Lower(ConstructionLabel(construction)) + " generada desde «" + Text(templateName) + "» a " + Inches(Height) + ".");
+            var fromTemplate = ShowsTemplate ? " desde «" + Text(templateName) + "»" : string.Empty;
+            return CabeceraEdit.Done("Cabecera " + Lower(ConstructionLabel(construction)) + " generada" + fromTemplate + " a " + Inches(Height) + ".");
         }
 
         /// <summary>What «Inicio de la celosía» <paramref name="elevation"/> would lose: as the height, it generates the elevations again.</summary>
@@ -624,7 +629,8 @@ namespace RackCad.Application.VentanaRackCad
         {
             if (!(height > 0.0) || double.IsNaN(height) || double.IsInfinity(height)) return CabeceraEdit.Refuse("El alto debe ser un número mayor que cero.");
             if (Math.Abs(height - Height) < Tolerance) return CabeceraEdit.Done();
-            return Regenerate(_templateId, height, "Cabecera regenerada desde «" + Text(TemplateName) + "» a " + Inches(height) + ".");
+            var fromTemplate = ShowsTemplate ? " desde «" + Text(TemplateName) + "»" : string.Empty;
+            return Regenerate(_templateId, height, "Cabecera regenerada" + fromTemplate + " a " + Inches(height) + ".");
         }
 
         /// <summary>«Poste»: the profile of the two posts, without regenerating; a reinforcement of the same profile follows it.</summary>

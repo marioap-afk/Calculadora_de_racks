@@ -422,11 +422,13 @@ namespace RackCad.UI.VentanaRackCad
             }
         }
 
+        private string TemplateCaption => _editor.ShowsTemplate ? " · plantilla «" + (_editor.TemplateName ?? string.Empty) + "»" : string.Empty;
+
         public string SubLine => IsEmbedded
             ? "Editas una copia de la cabecera de " + (_editor.Context.Where ?? Title) + " de " + HostName + ". «Aplicar al borrador» la pasa al rack, que queda «Modificado»; el dibujo cambia con «Actualizar» de " + HostName + ". Nada aquí escribe en AutoCAD."
             : _isNewRack // T7 cab: a new cabecera of «Nuevo»
-                ? "Cabecera nueva · plantilla «" + (_editor.TemplateName ?? string.Empty) + "». Todavía no está en el dibujo: se coloca con «Insertar en el dibujo…», sin bloquear AutoCAD."
-                : "Cabecera · plantilla «" + (_editor.TemplateName ?? string.Empty) + "». Lee y escribe por su puerta (RACKCABECERAABRIR / RACKCABECERAAPLICAR), sin bloquear AutoCAD.";
+                ? "Cabecera nueva" + TemplateCaption + ". Todavía no está en el dibujo: se coloca con «Insertar en el dibujo…», sin bloquear AutoCAD."
+                : "Cabecera" + TemplateCaption + ". Lee y escribe por su puerta (RACKCABECERAABRIR / RACKCABECERAAPLICAR), sin bloquear AutoCAD.";
 
         // ------------------------------------------------------------------ the head: standalone
 
@@ -763,7 +765,8 @@ namespace RackCad.UI.VentanaRackCad
 
         public IReadOnlyList<CabeceraRestoreBox> RestoreBoxes => _restoreBoxes;
 
-        public string RestoreIntro => "Vuelve a la plantilla «" + (_editor.TemplateName ?? string.Empty) + "» a " + CabeceraDraftEditor.Inches(_editor.GeneratedHeight)
+        public string RestoreIntro => (_editor.ShowsTemplate ? "Vuelve a la plantilla «" + (_editor.TemplateName ?? string.Empty) + "»" : "Recupera el arreglo estándar")
+                                      + " a " + CabeceraDraftEditor.Inches(_editor.GeneratedHeight)
                                       + ", con el poste y la profundidad de ahora. Marca lo que quieres restaurar:";
 
         public string RestoreFoot => IsEmbedded ? "Va a la copia: " + HostName + " no cambia hasta «Aplicar al borrador»." : "Va al borrador: el dibujo no cambia hasta «Actualizar».";
@@ -907,7 +910,8 @@ namespace RackCad.UI.VentanaRackCad
 
         /// <summary>The note under «Lo esencial». A formed cabecera reads the text of always.</summary>
         public string EssentialsNote => _editor.IsStructural
-            ? "Cambiar el tipo, la plantilla o el alto regenera la cabecera; el poste y la profundidad se escriben sin regenerar. El peralte lo da el canal."
+            ? (_editor.ShowsTemplate ? "Cambiar el tipo, la plantilla o el alto" : "Cambiar el tipo o el alto")
+                + " regenera la cabecera. El poste y la profundidad se editan directamente. El peralte lo da el canal."
             : "Cambiar la plantilla o el alto regenera la cabecera; el poste, la profundidad y el peralte se escriben sin regenerar.";
 
         /// <summary>The note under «Comprobación»: in a structural cabecera its lines are what blocks the drawing (Proposal I-72 §6).</summary>
@@ -1229,20 +1233,13 @@ namespace RackCad.UI.VentanaRackCad
         {
             var readOnly = !CanEdit;
             var context = _editor.Context;
-            // I-72: a structural bolted cabecera offers ITS templates and ITS posts; a formed one, the ones of always.
             var structural = _editor.IsStructural;
-            var templates = structural
-                ? _editor.StructuralTemplates.Select(t => new SelectiveChoiceOption(t.Id, t.Name ?? t.Id)).ToList()
-                : _editor.Templates.Select(t => new SelectiveChoiceOption(t.Id, TemplateLabel(t))).ToList();
-            var template = new SelectiveChoiceItem("tpl", "Plantilla", templates, _editor.TemplateId,
-                "Da perfiles, arreglo y placa; conserva el alto y la profundidad.", value => Regenerate(() => _editor.SetTemplate(value),
-                    "Cambiar a la plantilla «" + (templates.FirstOrDefault(t => t.Value == value)?.Label ?? string.Empty) + "»", _editor.RegenerationLossesForTemplate(value)), readOnly);
             var posts = Options(PostChoices(), _editor.Side(PostSide.Left)?.PostCatalogId);
             var post = new SelectiveChoiceItem("post", "Poste", posts, _editor.Side(PostSide.Left)?.PostCatalogId,
                 "Los dos postes; el refuerzo, en «Postes y placas».", value => Apply(() => _editor.SetPostProfile(value)), readOnly);
             var height = new DynamicFieldItem("alto", "Alto", "in", CabeceraDraftEditor.Num(_editor.Height),
                 structural
-                    ? "El largo del poste: es un dato y no se deduce de las horizontales. Escribir otro alto regenera desde la plantilla."
+                    ? "Longitud del poste. Escribir otro alto regenera el arreglo de cabecera."
                     : "La altura del poste: la última horizontal (" + CabeceraDraftEditor.Inches(_editor.TopElevation) + ") + 4 in. Escribir otro alto regenera desde la plantilla.",
                 text =>
                 {
@@ -1277,19 +1274,32 @@ namespace RackCad.UI.VentanaRackCad
                     "Lo da el canal: no se edita.", text => Apply(() => _editor.SetPostPeralte(null)), true);
             }
 
-            // «Tipo de cabecera» exists only in a cabecera of its own: inside a rack the fields are the ones of always (Proposal I-72 §5).
-            if (!_editor.CanChangeConstruction) return new object[] { template, post, height, depth, peralte };
+            var fields = new List<object>();
+            if (_editor.ShowsTemplate)
+            {
+                var templates = structural
+                    ? _editor.StructuralTemplates.Select(t => new SelectiveChoiceOption(t.Id, t.Name ?? t.Id)).ToList()
+                    : _editor.Templates.Select(t => new SelectiveChoiceOption(t.Id, TemplateLabel(t))).ToList();
+                fields.Add(new SelectiveChoiceItem("tpl", "Plantilla", templates, _editor.TemplateId,
+                    "Da perfiles, arreglo y placa; conserva el alto y la profundidad.", value => Regenerate(() => _editor.SetTemplate(value),
+                        "Cambiar a la plantilla «" + (templates.FirstOrDefault(t => t.Value == value)?.Label ?? string.Empty) + "»",
+                        _editor.RegenerationLossesForTemplate(value)), readOnly));
+            }
+            fields.AddRange(new object[] { post, height, depth, peralte });
+
+            if (!_editor.CanChangeConstruction) return fields;
             var types = new[] { FrameConstruction.Formed, FrameConstruction.StructuralBolted }
                 .Select(t => new SelectiveChoiceOption(t.ToString(), CabeceraDraftEditor.ConstructionLabel(t))).ToList();
             var type = new SelectiveChoiceItem("tipo", "Tipo de cabecera", types, _editor.Construction.ToString(),
-                "Decide qué plantillas, postes y celosía se ofrecen. Cambiarlo regenera con las piezas de la plantilla del tipo; conserva el alto y la profundidad.",
+                "Define los postes, la celosía y el arreglo. Cambiarlo regenera la cabecera con el mismo alto y profundidad.",
                 value =>
                 {
                     if (!Enum.TryParse<FrameConstruction>(value, out var next)) return "Elige un tipo de cabecera.";
                     return Regenerate(() => _editor.SetConstruction(next), "Cambiar el tipo a «" + CabeceraDraftEditor.ConstructionLabel(next) + "»",
                         _editor.RegenerationLossesForConstruction(next));
                 }, readOnly);
-            return new object[] { type, template, post, height, depth, peralte };
+            fields.Insert(0, type);
+            return fields;
         }
 
         private IReadOnlyList<SelectiveCalcItem> BuildCalculated()
@@ -1314,8 +1324,11 @@ namespace RackCad.UI.VentanaRackCad
 
             if (standard != null)
             {
-                list.Add(new SelectiveCalcItem("Lo que da la plantilla", Count(standard.BracingPanels.Count, "panel", "paneles"),
-                    "«" + (_editor.IsStructural ? _editor.TemplateName : TemplateLabel(_editor.Template)) + "» a " + CabeceraDraftEditor.Inches(_editor.GeneratedHeight) + ": " + stdBraced + " con celosía y "
+                var template = _editor.IsStructural ? _editor.TemplateName : TemplateLabel(_editor.Template);
+                var label = _editor.ShowsTemplate ? "Lo que da la plantilla" : "Arreglo estándar";
+                var name = _editor.ShowsTemplate ? "«" + template + "» a " : "A ";
+                list.Add(new SelectiveCalcItem(label, Count(standard.BracingPanels.Count, "panel", "paneles"),
+                    name + CabeceraDraftEditor.Inches(_editor.GeneratedHeight) + ": " + stdBraced + " con celosía y "
                     + (standard.BracingPanels.Count - stdBraced) + " de cierre, sin diagonal."));
             }
 
