@@ -93,6 +93,43 @@ namespace RackCad.Tests
             Assert.All(editor.Panels, item => Assert.Equal(angle, item.DiagonalProfileId));
         }
 
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void ReturningToThreeInchPostsRestoresTheTemplateBracing(bool sideBySide)
+        {
+            var editor = Editor();
+            var before = Elevations(editor);
+
+            Assert.True(editor.SetPostProfile(StructuralHeaderFixtures.FourInchPost).Applied);
+            if (sideBySide)
+            {
+                Assert.True(editor.SetSidePost(new[] { PostSide.Left }, Post).Applied);
+                Assert.All(editor.Horizontals, item => Assert.Equal(StructuralHeaderFixtures.TwoInchAngle, item.ProfileId));
+                Assert.All(editor.Panels, item => Assert.Equal(StructuralHeaderFixtures.TwoInchAngle, item.DiagonalProfileId));
+                Assert.True(editor.SetSidePost(new[] { PostSide.Right }, Post).Applied);
+            }
+            else
+            {
+                Assert.True(editor.SetPostProfile(Post).Applied);
+            }
+
+            Assert.Equal(132.0, editor.Height);
+            Assert.Equal(before, Elevations(editor));
+            Assert.Equal(Post, editor.Side(PostSide.Left).PostCatalogId);
+            Assert.Equal(Post, editor.Side(PostSide.Right).PostCatalogId);
+            Assert.All(editor.Horizontals, item => Assert.Equal(Templates[0].HorizontalProfile, item.ProfileId));
+            Assert.All(editor.Panels, item => Assert.Equal(Templates[0].DiagonalProfile, item.DiagonalProfileId));
+
+            var result = LooseCabecera.Resolve(editor.Snapshot(), Catalog);
+            Assert.True(result.IsResolved, string.Join(" | ", result.Reasons));
+            var members = result.Model.Lateral
+                .Where(block => block.Role == HeaderBlockRole.Horizontal || block.Role == HeaderBlockRole.Diagonal);
+            Assert.Contains(members, block => block.Role == HeaderBlockRole.Horizontal);
+            Assert.Contains(members, block => block.Role == HeaderBlockRole.Diagonal);
+            Assert.All(members, block => Assert.Equal(Angle, block.PieceId));
+        }
+
         private static double[] Elevations(CabeceraDraftEditor editor) => editor.Horizontals.Select(h => h.Elevation).ToArray();
 
         private static RackCatalog WithoutRow(string piece, string point, string view)

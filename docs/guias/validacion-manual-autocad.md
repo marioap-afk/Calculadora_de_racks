@@ -192,7 +192,9 @@ Comprueba el perfil de 2 in en travesaños y diagonales, y en planta mide el per
 Compara su longitud con la placa del canal de 3 in en la misma vista. Comprueba que la altura y los paneles se
 conservan. Actualiza, guarda y reabre el dibujo. Verifica las piezas y largos de corte en el BOM.
 Comprueba también la selección de un solo poste en **Postes y placas**. En la cabecera mixta, la placa de 5 in
-corresponde al poste de 4 in.
+corresponde al poste de 4 in. Conserva un solo canal de 4 in y comprueba que la celosía sigue en 2 in.
+Cambia el último a 3 in. En **Estructural estándar**, travesaños y diagonales recuperan el perfil de 1½ in,
+con el mismo alto y las mismas elevaciones. Repite cambiando ambos canales a 3 in desde **Poste**.
 
 En **dinámico y Push Back** (I-67), cada intervalo entre niveles queda en el primer troquel real que cumple o supera su
 separación requerida (peralte + tarima + holgura), medido desde la elevación real del nivel anterior: un requisito de

@@ -278,6 +278,13 @@ namespace RackCad.UI.Tests
             Assert.Equal(fourInchPost, vm.Editor.Side(PostSide.Left).PostCatalogId);
             Assert.Equal("4", Item<DynamicFieldItem>(vm.Essentials, "peralte").Text);
             Assert.Contains(Templates[0].Name, vm.SubLine);
+
+            vm.SelectKind(panels: true, horizontals: true);
+            Assert.Equal("CELOSIA_ANGULO_2_X_2_1_8", Item<SelectiveChoiceItem>(vm.HorizontalFields, "hProf").SelectedValue);
+            Assert.Equal("CELOSIA_ANGULO_2_X_2_1_8", Item<SelectiveChoiceItem>(vm.PanelFields, "pProf").SelectedValue);
+            Item<SelectiveChoiceItem>(vm.Essentials, "post").SelectedValue = PostChannel;
+            Assert.Equal(Templates[0].HorizontalProfile, Item<SelectiveChoiceItem>(vm.HorizontalFields, "hProf").SelectedValue);
+            Assert.Equal(Templates[0].DiagonalProfile, Item<SelectiveChoiceItem>(vm.PanelFields, "pProf").SelectedValue);
         }
 
         [Fact]

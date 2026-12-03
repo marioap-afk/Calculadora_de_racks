@@ -636,6 +636,7 @@ namespace RackCad.Application.VentanaRackCad
             var id = (postId ?? string.Empty).Trim();
             if (id.Length == 0) return CabeceraEdit.Refuse("Elige un poste del catálogo.");
             if (IsStructural && !IsStructuralPost(id)) return CabeceraEdit.Refuse(StructuralPostText);
+            var hadFourInchPost = IsStructural && HasFourInchPost;
             var changed = false;
             foreach (var post in new[] { _config.LeftPost, _config.RightPost })
             {
@@ -647,8 +648,8 @@ namespace RackCad.Application.VentanaRackCad
                 if (Same(post.ReinforcementCatalogId, old)) post.ReinforcementCatalogId = id;
             }
 
-            if (IsStructural && changed && Same(id, StructuralCabeceraIds.FourInchPost))
-                SetFourInchBracing(_config);
+            if (IsStructural && changed)
+                UpdateBracingAfterPostChange(id, hadFourInchPost);
             return CabeceraEdit.Done();
         }
 
@@ -899,6 +900,7 @@ namespace RackCad.Application.VentanaRackCad
             var id = (postId ?? string.Empty).Trim();
             if (id.Length == 0) return CabeceraEdit.Refuse("Elige un poste del catálogo.");
             if (IsStructural && !IsStructuralPost(id)) return CabeceraEdit.Refuse(StructuralPostText);
+            var hadFourInchPost = IsStructural && HasFourInchPost;
 
             var changed = false;
             var edit = EditSides(sides, (post, plate) =>
@@ -907,17 +909,34 @@ namespace RackCad.Application.VentanaRackCad
                 post.PostCatalogId = id;
                 post.Description = DescriptionOf(id, post.Description);
             });
-            if (IsStructural && changed && Same(id, StructuralCabeceraIds.FourInchPost))
-                SetFourInchBracing(_config);
+            if (IsStructural && changed)
+                UpdateBracingAfterPostChange(id, hadFourInchPost);
             return edit;
         }
 
-        private static void SetFourInchBracing(RackFrameConfiguration configuration)
+        private bool HasFourInchPost
+            => Same(_config.LeftPost?.PostCatalogId, StructuralCabeceraIds.FourInchPost)
+                || Same(_config.RightPost?.PostCatalogId, StructuralCabeceraIds.FourInchPost);
+
+        private void UpdateBracingAfterPostChange(string postId, bool hadFourInchPost)
         {
-            foreach (var horizontal in configuration.Horizontals)
-                horizontal.ProfileId = StructuralCabeceraIds.TwoInchAngle;
-            foreach (var panel in configuration.BracingPanels)
-                panel.DiagonalProfileId = StructuralCabeceraIds.TwoInchAngle;
+            var fourInchAngle = StructuralCabeceraIds.TwoInchAngle;
+            if (Same(postId, StructuralCabeceraIds.FourInchPost))
+            {
+                SetBracingProfiles(fourInchAngle, fourInchAngle);
+            }
+            else if (hadFourInchPost && !HasFourInchPost && StructuralTemplate is { } template)
+            {
+                SetBracingProfiles(template.HorizontalProfile, template.DiagonalProfile, fourInchAngle);
+            }
+        }
+
+        private void SetBracingProfiles(string horizontalProfile, string diagonalProfile, string previousProfile = null)
+        {
+            foreach (var horizontal in _config.Horizontals.Where(item => previousProfile == null || Same(item.ProfileId, previousProfile)))
+                horizontal.ProfileId = horizontalProfile;
+            foreach (var panel in _config.BracingPanels.Where(item => previousProfile == null || Same(item.DiagonalProfileId, previousProfile)))
+                panel.DiagonalProfileId = diagonalProfile;
         }
 
         public CabeceraEdit SetSideDescription(IEnumerable<PostSide> sides, string description)
