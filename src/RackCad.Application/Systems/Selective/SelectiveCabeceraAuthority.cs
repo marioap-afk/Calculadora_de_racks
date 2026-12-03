@@ -37,8 +37,15 @@ namespace RackCad.Application.Systems.Selective
             RackFrameConfigurationFactory factory, RackFrameTemplate template, double height, double depth, int postIndex)
             => system.HeaderConstruction == FrameConstruction.StructuralBolted
                 ? SystemCabecera.BuildStructural(catalog,
-                    SystemCabecera.StructuralPost(catalog, SelectivePostGeometry.PostPeralteAt(system, postIndex)), height, depth)
+                    StructuralPostAt(system, catalog, postIndex), height, depth)
                 : factory.Build(template, system.PostId, height, depth);
+
+        internal static string StructuralPostAt(SelectiveRackSystem system, RackCatalog catalog, int postIndex)
+        {
+            var peralte = SelectivePostGeometry.PostPeralteAt(system, postIndex);
+            return SystemCabecera.StructuralPost(catalog, peralte,
+                peralte == system.PostPeralte ? system.StructuralPostId : null);
+        }
 
         internal static string SeparatorBlockReason(SelectiveRackSystem system, RackCatalog catalog)
         {
@@ -74,7 +81,7 @@ namespace RackCad.Application.Systems.Selective
         {
             var first = UsableCustomAt(system, gap.FrontFondo, postIndex);
             var second = UsableCustomAt(system, gap.BackFondo, postIndex);
-            var defaultPost = SystemCabecera.StructuralPost(catalog, SelectivePostGeometry.PostPeralteAt(system, postIndex));
+            var defaultPost = StructuralPostAt(system, catalog, postIndex);
             return StructuralSeparator.Resolve(catalog,
                 first?.Construction ?? system.HeaderConstruction, first?.RightPost?.PostCatalogId ?? defaultPost,
                 second?.Construction ?? system.HeaderConstruction, second?.LeftPost?.PostCatalogId ?? defaultPost);

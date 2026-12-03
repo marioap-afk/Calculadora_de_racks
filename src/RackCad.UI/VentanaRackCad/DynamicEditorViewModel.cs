@@ -425,7 +425,7 @@ namespace RackCad.UI.VentanaRackCad
             {
                 _safetyEditor = value;
                 OnPropertyChanged(nameof(CanEditSafety));
-            OnPropertyChanged(nameof(HeaderConstructionChoice));
+            OnPropertyChanged(nameof(HeaderChoices));
             OnPropertyChanged(nameof(HeaderLineChoices));
                 OnPropertyChanged(nameof(SafetyEditText));
             }
@@ -651,8 +651,14 @@ namespace RackCad.UI.VentanaRackCad
             OnPropertyChanged(nameof(DimensionsPlanta));
         }
 
-        public SelectiveChoiceItem HeaderConstructionChoice => SystemCabeceraChoices.Default(_editor.HeaderConstruction,
-            value => Apply(() => _editor.HeaderConstruction = value, null), !CanEdit);
+        public IReadOnlyList<SelectiveChoiceItem> HeaderChoices => SystemCabeceraChoices.Rack(
+            _editor.Catalog, _editor.HeaderConstruction, _editor.PostCatalogId, _editor.PostPeralte,
+            (construction, profile) => Apply(() =>
+            {
+                _editor.HeaderConstruction = construction;
+                _editor.PostCatalogId = profile.Id;
+                if (construction == FrameConstruction.StructuralBolted) _editor.PostPeralte = profile.Width;
+            }, null), !CanEdit);
 
         public IReadOnlyList<SelectiveChoiceItem> HeaderLineChoices => SystemCabeceraChoices.Lines(
             _editor.System, ApplyHeaderLineConstruction, !CanEdit);
@@ -1197,7 +1203,7 @@ namespace RackCad.UI.VentanaRackCad
             OnPropertyChanged(nameof(CanEditGuide));
             OnPropertyChanged(nameof(CanEditSelectionGuide));
             OnPropertyChanged(nameof(CanEditSafety));
-            OnPropertyChanged(nameof(HeaderConstructionChoice));
+            OnPropertyChanged(nameof(HeaderChoices));
             OnPropertyChanged(nameof(HeaderLineChoices));
             OnPropertyChanged(nameof(CanInsertView));
             OnPropertyChanged(nameof(InsertViewBlockedText));

@@ -8,6 +8,8 @@ using System.Windows;
 using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using RackCad.Application.Bom;
+using RackCad.Application.Catalogs;
+using RackCad.Domain.RackFrames;
 using RackCad.Application.Systems.Larguero;
 using RackCad.Application.Systems.Selective;
 using RackCad.Application.VentanaRackCad;
@@ -30,6 +32,49 @@ namespace RackCad.UI.Tests
     {
         private static string N(double value) => value.ToString("0.###", CultureInfo.InvariantCulture);
 
+        [Fact]
+        public void RackEditorsKeepThePostSelectorAndUseTheSelectedStructuralProfile()
+        {
+            const string fourInchChannel = "POSTE_CPS_4_X_6.7_TROQUEL_REDONDO";
+            var catalog = JsonRackCatalogProvider.FromBaseDirectory().Load();
+            var selective = SelectiveEditor();
+            var dynamicDraft = DynamicDraftEditor.CreateNew(catalog);
+            var dynamicEditor = new DynamicEditorViewModel(dynamicDraft, "DIN");
+            var pushBackDraft = PushBackDraftEditor.CreateNew(catalog);
+            var pushBack = new PushBackEditorViewModel(pushBackDraft, "PB");
+
+            Check(() => selective.EssentialGroups.Single(group => group.Title == "Estructura").Fields.OfType<SelectiveChoiceItem>(),
+                () => selective.Draft.Design?.PostId, () => selective.Draft.System?.StructuralPostId);
+            Check(() => dynamicEditor.HeaderChoices, () => dynamicDraft.Design?.HeaderPostCatalogId,
+                () => dynamicDraft.System?.Modules.First(module => module.IsHeader).AssociatedFrameConfiguration.LeftPost.PostCatalogId);
+            Check(() => pushBack.HeaderChoices, () => pushBackDraft.Design?.Structure.HeaderPostCatalogId,
+                () => pushBackDraft.System?.Structure.Modules.First(module => module.IsHeader).AssociatedFrameConfiguration.LeftPost.PostCatalogId);
+
+            void Check(Func<IEnumerable<SelectiveChoiceItem>> choices, Func<string?> savedPost, Func<string?> drawnPost)
+            {
+                SelectiveChoiceItem Of(string key) => choices().Single(item => item.Key == key);
+                Assert.Contains(Of("post").Options, option => option.Value == catalog.Defaults.Post);
+                Assert.DoesNotContain(Of("post").Options, option => option.Value == fourInchChannel);
+
+                var type = Of("headerConstruction");
+                type.SelectedValue = nameof(FrameConstruction.StructuralBolted);
+                Assert.True(string.IsNullOrEmpty(type.Error), type.Error);
+                var post = Of("post");
+                Assert.DoesNotContain(post.Options, option => option.Value == catalog.Defaults.Post);
+                Assert.Contains(post.Options, option => option.Value == fourInchChannel);
+                post.SelectedValue = fourInchChannel;
+                Assert.True(string.IsNullOrEmpty(post.Error), post.Error);
+                Assert.Equal(fourInchChannel, savedPost());
+                Assert.Equal(fourInchChannel, drawnPost());
+
+                type = Of("headerConstruction");
+                type.SelectedValue = nameof(FrameConstruction.Formed);
+                Assert.True(string.IsNullOrEmpty(type.Error), type.Error);
+                Assert.Equal(catalog.Defaults.Post, savedPost());
+                Assert.DoesNotContain(Of("post").Options, option => option.Value == fourInchChannel);
+            }
+        }
+
         // ------------------------------------------------------------------ «Rack» › «Lo esencial»
 
         [Fact]
@@ -41,7 +86,7 @@ namespace RackCad.UI.Tests
             // unfolding «Poste y anotaciones».
             Assert.Equal(new[] { "Estructura", "Tarima", "Larguero y holguras", "Peralte de poste" }, vm.EssentialGroups.Select(g => g.Title).ToArray());
             string Labels(int group) => string.Join("|", vm.EssentialGroups[group].Fields.Select(f => f is DynamicFieldItem d ? d.Label : ((SelectiveChoiceItem)f).Label));
-            Assert.Equal("Tipo de cabecera|Frentes (bahías)|Niveles|Fondos|Tarimas por nivel", Labels(0));
+            Assert.Equal("Tipo de cabecera|Poste|Frentes (bahías)|Niveles|Fondos|Tarimas por nivel", Labels(0));
             Assert.Equal("Ancho|Alto|Profundidad|Profundidad de cabecera", Labels(1)); // one fondo: the depth of the cabecera stays here
             Assert.Equal("Larguero|Peralte del larguero|Holgura horizontal|Holgura vertical", Labels(2));
             Assert.Equal("Peralte del poste", Labels(3)); // T5 pp
@@ -55,7 +100,7 @@ namespace RackCad.UI.Tests
             Assert.Equal("Varía", Field(vm.Essentials, "rWidth").Hint);
             Assert.Equal("2", Field(vm.Essentials, "rCount").Text);
 
-            Assert.Equal(new[] { "post", "scale", "dims", "dimStyle" }, // T5 pp: the peralte is in «Lo esencial» › «Peralte de poste»
+            Assert.Equal(new[] { "scale", "dims", "dimStyle" },
                 vm.AnnotationFields.Select(f => f is DynamicFieldItem d ? d.Key : ((SelectiveChoiceItem)f).Key).ToArray());
             Assert.Equal("Poste 3 in · cotas: Ninguna · sin tarimas", vm.AnnotationSummary);
             vm.DrawPallets = true;
@@ -774,7 +819,8 @@ namespace RackCad.UI.Tests
                     Assert.DoesNotContain("Fondo 2: separación al fondo siguiente", fondoBoxes);
                     Assert.Contains(Descendants<TextBlock>(view.FondoRowList), t => t.Text == "Último");
                     Assert.Contains(Descendants<TextBlock>(view.CalculatedList), t => t.Text == "Una por poste." || t.Text.StartsWith("En los 2 fondos", StringComparison.Ordinal));
-                    Assert.Contains(Descendants<ContentPresenter>(view.AnnotationList), c => c.Content is SelectiveChoiceItem choice && choice.Key == "post");
+                    Assert.Single(Descendants<ComboBox>(view.EssentialsList),
+                        combo => combo.DataContext is SelectiveChoiceItem choice && choice.Key == "post");
 
                     // Avanzado: the column of the heights, and the boxes named by post.
                     view.Tabs.SelectedItem = view.AdvancedTab;

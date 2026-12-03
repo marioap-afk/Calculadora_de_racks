@@ -206,13 +206,19 @@
                         <TextBlock Text="Lo esencial" Style="{StaticResource GroupTitle}" Margin="0,0,0,2" />
                         <TextBlock TextWrapping="Wrap" Margin="0,0,0,8" Foreground="{DynamicResource ShellTextSecondaryBrush}"
                                    Text="Escribe en todo el rack. Para un frente, un nivel o una celda, usa «Matriz»." />
-                        <StackPanel Width="240" HorizontalAlignment="Left" Margin="0,0,12,10" DataContext="{Binding HeaderConstructionChoice}">
-                            <TextBlock Text="{Binding Label}" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
-                            <ComboBox Margin="0,2,0,0" ItemsSource="{Binding Options}" DisplayMemberPath="Label"
-                                      SelectedValuePath="Value" SelectedValue="{Binding SelectedValue, Mode=TwoWay}" IsEnabled="{Binding IsEnabled}"
-                                      AutomationProperties.Name="{Binding Label}" />
-                            <TextBlock Text="{Binding Error}" Style="{StaticResource OptionalText}" Foreground="{DynamicResource ShellStatusErrorBrush}" />
-                        </StackPanel>
+                        <ItemsControl ItemsSource="{Binding HeaderChoices}" ItemsPanel="{StaticResource WrapItems}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Width="240" Margin="0,0,12,10">
+                                        <TextBlock Text="{Binding Label}" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
+                                        <ComboBox Margin="0,2,0,0" ItemsSource="{Binding Options}" DisplayMemberPath="Label"
+                                                  SelectedValuePath="Value" SelectedValue="{Binding SelectedValue, Mode=TwoWay}" IsEnabled="{Binding IsEnabled}"
+                                                  AutomationProperties.Name="{Binding Label}" />
+                                        <TextBlock Text="{Binding Error}" Style="{StaticResource OptionalText}" Foreground="{DynamicResource ShellStatusErrorBrush}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
                         <ItemsControl x:Name="EssentialsList" ItemsSource="{Binding Essentials}" ItemTemplate="{StaticResource FieldTemplate}"
                                       ItemsPanel="{StaticResource WrapItems}" />
                         <TextBlock Text="Calculado" Style="{StaticResource GroupTitle}" />

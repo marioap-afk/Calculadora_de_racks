@@ -32,7 +32,7 @@ namespace RackCad.Application.Systems.Selective
                 var header = SelectiveCabeceraAuthority.UsableCustomAt(system, 0, i);
                 if ((header?.Construction ?? system.HeaderConstruction) == FrameConstruction.StructuralBolted)
                 {
-                    var id = header?.LeftPost?.PostCatalogId ?? SystemCabecera.StructuralPost(catalog, peralte);
+                    var id = header?.LeftPost?.PostCatalogId ?? SelectiveCabeceraAuthority.StructuralPostAt(system, catalog, i);
                     var point = catalog.ConnectionLayout.FindConnectionLayout(id, StructuralCabeceraIds.PostTroquel, view)
                         ?? throw new global::System.InvalidOperationException("Falta el troquel frontal de " + id + ".");
                     troquelXs.Add(point.LocalX);

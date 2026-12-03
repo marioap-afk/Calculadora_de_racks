@@ -625,11 +625,11 @@ namespace RackCad.UI.Tests
                 box.RaiseEvent(new RoutedEventArgs(UIElement.LostFocusEvent, box));
                 Assert.Equal(3.5, vm.Draft.PostPeralte);
 
-                // «Poste y anotaciones» keeps the post, not a second box of the peralte.
+                // The post stays in Estructura, next to the type of cabecera.
                 view.PostExpander.IsExpanded = true;
                 Lay(view);
                 Assert.DoesNotContain(Descendants<TextBox>(view.AnnotationList), b => Name(b) == "Peralte del poste");
-                Assert.Contains(Descendants<ContentPresenter>(view.AnnotationList), c => c.Content is SelectiveChoiceItem choice && choice.Key == "post");
+                Assert.Contains(Descendants<ContentPresenter>(view.EssentialsList), c => c.Content is SelectiveChoiceItem choice && choice.Key == "post");
 
                 // Correction 5 of the review: the group of «Lo esencial» is not named «Poste», the name of the list of the expander.
                 var named = Descendants<FrameworkElement>(view.Tabs).Select(e => System.Windows.Automation.AutomationProperties.GetName(e)).ToList();

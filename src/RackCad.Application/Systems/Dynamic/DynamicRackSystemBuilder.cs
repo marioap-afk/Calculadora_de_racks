@@ -176,7 +176,7 @@ namespace RackCad.Application.Systems.Dynamic
         }
 
         internal static void ApplyHeaderConstruction(DynamicRackSystem system, RackCatalog catalog,
-            FrameConstruction construction, double height, double peralte)
+            FrameConstruction construction, double height, double peralte, string postId)
         {
             system.HeaderConstruction = construction;
             if (construction == FrameConstruction.Formed)
@@ -184,7 +184,7 @@ namespace RackCad.Application.Systems.Dynamic
                 return;
             }
 
-            var post = SystemCabecera.StructuralPost(catalog, peralte);
+            var post = SystemCabecera.StructuralPost(catalog, peralte, postId);
             foreach (var module in system.Modules.Where(item => item.IsHeader && item.UseCalculatedHeaderConfiguration))
             {
                 module.AssociatedFrameConfiguration = SystemCabecera.BuildStructural(catalog, post, height, module.Length);

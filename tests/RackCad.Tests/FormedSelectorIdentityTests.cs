@@ -59,12 +59,12 @@ namespace RackCad.Tests
         }
 
         [Fact]
-        public void TheDynamicEditorDoesNotKnowAStructuralPost()
+        public void TheDynamicEditorStartsWithTheFormedCatalogPost()
         {
             var catalog = Catalog;
             Assert.NotEmpty(catalog.StructuralPostProfiles);
 
-            // The editor accepts only posts in PostProfiles.
+            // The default formed rack gets its post from the formed catalog.
             Assert.All(catalog.StructuralPostProfiles, structural =>
                 Assert.DoesNotContain(catalog.PostProfiles, post => string.Equals(post.Id, structural.Id, StringComparison.OrdinalIgnoreCase)));
             Assert.Equal(TestCatalogIds.Profiles.Posts.Standard, new DynamicDraftEditor(catalog).PostCatalogId);
@@ -77,8 +77,6 @@ namespace RackCad.Tests
             yield return new object[] { "src/RackCad.UI/Systems/Selective/RackSelectiveWindow.xaml.cs", "PostBox.ItemsSource = UiSupport.ToOptions(catalog?.PostProfiles);" };
             yield return new object[] { "src/RackCad.UI/Systems/Dynamic/RackDynamicSystemWindow.xaml.cs", "BuildPostOptions() => UiSupport.ToOptions(catalog?.PostProfiles);" };
             yield return new object[] { "src/RackCad.UI/Systems/PushBack/RackPushBackSystemWindow.xaml.cs", "PostBox.SetCatalogEntries(catalog?.PostProfiles, catalog?.Defaults?.Post);" };
-            yield return new object[] { "src/RackCad.UI/VentanaRackCad/PushBackEditorViewModel.cs", "var posts = (_draft.Catalog.PostProfiles ??" };
-            yield return new object[] { "src/RackCad.Application/VentanaRackCad/SelectiveDraftEditor.cs", "PostChoices => Choices(Catalog.PostProfiles);" };
             yield return new object[] { "src/RackCad.UI/RackFrames/RackFrameConfiguratorViewModel.cs", "PostProfileOptions = ToCatalogOptions(this.catalog.PostProfiles);" };
             yield return new object[] { "src/RackCad.UI/RackFrames/RackFrameConfiguratorViewModel.cs", "HorizontalProfileOptions = ToCatalogOptions(this.catalog.TrussProfiles);" };
             yield return new object[] { "src/RackCad.UI/RackFrames/RackFrameConfiguratorViewModel.cs", "DiagonalProfileOptions = ToCatalogOptions(this.catalog.TrussProfiles);" };

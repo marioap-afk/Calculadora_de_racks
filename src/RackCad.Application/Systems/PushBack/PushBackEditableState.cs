@@ -139,9 +139,12 @@ namespace RackCad.Application.Systems.PushBack
                 pallet.Front, pallet.Depth, pallet.Height, pallet.Weight, ResolveWeightUnit(Pallet?.WeightUnit, pallet.WeightUnit));
             PalletsDeep = Math.Max(2, inputs.PalletsDeep);
             PalletTolerance = inputs.PalletTolerance > 0.0 ? inputs.PalletTolerance : DynamicRackDefaults.DefaultPalletTolerance;
-            PostCatalogId = ResolvePostCatalogId(catalog, inputs.PostCatalogId);
-            PostPeralte = inputs.PostPeralte;
             HeaderConstruction = inputs.HeaderConstruction;
+            var structuralPost = HeaderConstruction == FrameConstruction.StructuralBolted
+                ? RackHeaderPosts.Select(catalog, HeaderConstruction, inputs.PostCatalogId, inputs.PostPeralte)
+                : null;
+            PostCatalogId = structuralPost?.Id ?? ResolvePostCatalogId(catalog, inputs.PostCatalogId);
+            PostPeralte = structuralPost?.Width ?? inputs.PostPeralte;
             BeamDepth = inputs.BeamDepth > 0.0 ? inputs.BeamDepth : DynamicRackDefaults.DefaultBeamDepth;
 
             Advanced.ManualHeaderHeightOverride = inputs.ManualHeaderHeightOverride;

@@ -252,7 +252,7 @@ namespace RackCad.Application.VentanaRackCad
             => DimensionViewPolicy.EffectiveDetail(DimensionDetail.Minimal, views, kind) != DimensionDetail.None;
 
         /// <summary>The posts of the catalog, in the order of the classic list.</summary>
-        public IReadOnlyList<ProfileCatalogEntry> PostChoices => Choices(Catalog.PostProfiles);
+        public IReadOnlyList<ProfileCatalogEntry> PostChoices => Choices(RackHeaderPosts.For(Catalog, HeaderConstruction));
 
         /// <summary>The largueros of the catalog, in the order of the classic list.</summary>
         public IReadOnlyList<BeamProfileCatalogEntry> BeamChoices => Choices(Catalog.BeamProfiles);
@@ -856,6 +856,12 @@ namespace RackCad.Application.VentanaRackCad
 
             // The classic list only holds posts of the catalog: a post outside it cannot be chosen there.
             var posts = PostChoices;
+            if (HeaderConstruction == FrameConstruction.StructuralBolted)
+            {
+                var structural = RackHeaderPosts.Select(Catalog, HeaderConstruction, PostId, PostPeralte);
+                PostId = structural?.Id;
+                PostPeralte = structural?.Width ?? PostPeralte;
+            }
             if (string.IsNullOrWhiteSpace(PostId)
                 || (posts.Count > 0 && !posts.Any(p => string.Equals(p.Id.Trim(), PostId.Trim(), StringComparison.OrdinalIgnoreCase))))
             {
@@ -966,10 +972,19 @@ namespace RackCad.Application.VentanaRackCad
             var design = Copy(source);
             var notices = new List<string>();
 
-            PostId = ChoosePost(design.PostId, out var postNotice);
-            if (postNotice != null) notices.Add(postNotice);
-            PostPeralte = design.PostPeralte;
             HeaderConstruction = design.HeaderConstruction;
+            PostPeralte = design.PostPeralte;
+            if (HeaderConstruction == FrameConstruction.StructuralBolted)
+            {
+                var post = RackHeaderPosts.Select(Catalog, HeaderConstruction, design.PostId, PostPeralte);
+                PostId = post?.Id;
+                PostPeralte = post?.Width ?? PostPeralte;
+            }
+            else
+            {
+                PostId = ChoosePost(design.PostId, out var postNotice);
+                if (postNotice != null) notices.Add(postNotice);
+            }
             PalletTolerance = design.PalletTolerance;
             VerticalClearance = design.VerticalClearance;
             // 0 is a legitimate rise ("no elevation at all"), so only a NEGATIVE value falls back to the default.

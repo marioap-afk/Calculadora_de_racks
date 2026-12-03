@@ -64,7 +64,8 @@ namespace RackCad.Application.VentanaRackCad
                 var height = CabeceraHeightAt(fondo, post);
                 seed = HeaderConstruction == FrameConstruction.StructuralBolted
                     ? SystemCabecera.BuildStructural(Catalog,
-                        SystemCabecera.StructuralPost(Catalog, PostPeralteOverride(post) ?? PostPeralte),
+                        SystemCabecera.StructuralPost(Catalog, PostPeralteOverride(post) ?? PostPeralte,
+                            PostPeralteOverride(post).HasValue ? null : PostId),
                         height > 0.0 ? height : template.DefaultHeight, depth)
                     : new RackFrameConfigurationFactory(Catalog).Build(template, PostId, height > 0.0 ? height : template.DefaultHeight, depth);
             }

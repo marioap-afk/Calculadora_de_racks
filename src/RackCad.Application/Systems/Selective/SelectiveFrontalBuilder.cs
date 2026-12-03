@@ -105,7 +105,7 @@ namespace RackCad.Application.Systems.Selective
                 if ((cabecera?.Construction ?? system.HeaderConstruction) == FrameConstruction.StructuralBolted)
                 {
                     var header = SelectiveCabeceraAuthority.EffectiveCustomAt(system, 0, i)
-                        ?? SystemCabecera.BuildStructural(catalog, SystemCabecera.StructuralPost(catalog, postPeralte),
+                        ?? SystemCabecera.BuildStructural(catalog, SelectiveCabeceraAuthority.StructuralPostAt(system, catalog, i),
                             postHeight, SelectiveDepthLayout.CabeceraDepthOfFondo(system, 0));
                     plateId = SystemCabecera.AppendFrontal(instances, header, catalog, origin, PostSide.Left, system.DrawBasePlate);
                 }

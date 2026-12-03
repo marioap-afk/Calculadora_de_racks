@@ -299,7 +299,11 @@ namespace RackCad.Application.VentanaRackCad
             // catalog does not have gives way to the default post of the catalog, and the editor says so (the classic one does it silently).
             PostCatalogId = Catalog.Defaults?.Post;
             LoadNotice = null;
-            if (!string.IsNullOrWhiteSpace(postId))
+            if (HeaderConstruction == FrameConstruction.StructuralBolted)
+            {
+                PostCatalogId = DynamicFrontGeometry.PostId(System, Catalog);
+            }
+            else if (!string.IsNullOrWhiteSpace(postId))
             {
                 var posts = Catalog.PostProfiles ?? Array.Empty<ProfileCatalogEntry>();
                 var known = posts.FirstOrDefault(p => string.Equals(p?.Id, postId.Trim(), StringComparison.OrdinalIgnoreCase));
@@ -404,6 +408,7 @@ namespace RackCad.Application.VentanaRackCad
                 // The recomposition works on a copy of the last valid system (the system IS the resolution of the last valid design), so
                 // the system already published, or handed to AutoCAD, is never mutated, and a recomposition that fails leaves it whole.
                 var system = WorkingCopy();
+                var formedPostId = RackHeaderPosts.FormedId(Catalog, PostCatalogId);
                 var mustRebuild = restoreStandard || DynamicEditorDesignAssembler.MustRebuild(system, pallet, depthLayout);
                 string report = null;
                 if (mustRebuild)
@@ -415,7 +420,7 @@ namespace RackCad.Application.VentanaRackCad
                         {
                             Pallet = pallet,
                             DepthLayout = depthLayout,
-                            HeaderPostCatalogId = PostCatalogId,
+                            HeaderPostCatalogId = formedPostId,
                             HeaderHeight = headerHeight,
                             PostPeralte = PostPeralte,
                             LoadLevels = levels,
@@ -430,7 +435,7 @@ namespace RackCad.Application.VentanaRackCad
                 }
                 else
                 {
-                    _assembler.UpdateHeaderHeightInPlace(system, headerHeight, PostCatalogId);
+                    _assembler.UpdateHeaderHeightInPlace(system, headerHeight, formedPostId);
                 }
 
                 system.HeaderConstruction = HeaderConstruction;
@@ -458,6 +463,13 @@ namespace RackCad.Application.VentanaRackCad
                     SafetySelections);
                 var resolution = _resolver.Resolve(design);
                 System = resolution.System;
+                if (HeaderConstruction == FrameConstruction.StructuralBolted)
+                {
+                    PostCatalogId = DynamicFrontGeometry.PostId(System, Catalog);
+                    PostPeralte = System.PostPeralte;
+                    design.HeaderPostCatalogId = PostCatalogId;
+                    design.PostPeralte = PostPeralte;
+                }
                 System.Name = Name?.Trim();
                 OutputBlockReason = DynamicSeparatorGeometry.BlockReason(System, Catalog);
                 Design = design;

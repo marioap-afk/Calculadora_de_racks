@@ -19,6 +19,9 @@ namespace RackCad.Domain.Systems.Selective
         /// <summary>Catalog id of the post used for the cabeceras.</summary>
         public string PostId { get; set; }
 
+        /// <summary>The preferred structural profile when the rack uses structural cabeceras.</summary>
+        public string StructuralPostId { get; set; }
+
         /// <summary>Peralte of the post (drives the larguero troquel X via the parametric mate).</summary>
         public double PostPeralte { get; set; }
 

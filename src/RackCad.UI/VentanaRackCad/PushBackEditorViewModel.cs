@@ -423,6 +423,15 @@ namespace RackCad.UI.VentanaRackCad
             _draft.System?.Structure, (id, post, type) =>
                 Apply(() => _draft.SetLineHeaderConstruction(id, post, type), null, refusalOnThrow: true), !CanEdit);
 
+        public IReadOnlyList<SelectiveChoiceItem> HeaderChoices => SystemCabeceraChoices.Rack(
+            _draft.Catalog, _draft.State.HeaderConstruction, _draft.State.PostCatalogId, _draft.State.PostPeralte,
+            (construction, profile) => Apply(() =>
+            {
+                _draft.State.HeaderConstruction = construction;
+                _draft.State.PostCatalogId = profile.Id;
+                if (construction == FrameConstruction.StructuralBolted) _draft.State.PostPeralte = profile.Width;
+            }, null), !CanEdit);
+
         public IReadOnlyList<SelectiveChoiceItem> PostChoices => _postChoices;
 
         public IReadOnlyList<DynamicCalcItem> Calculated => _calculated;
@@ -988,6 +997,7 @@ namespace RackCad.UI.VentanaRackCad
             OnPropertyChanged(nameof(IsDirty));
             OnPropertyChanged(nameof(IsWriting));
             OnPropertyChanged(nameof(CanEdit));
+            OnPropertyChanged(nameof(HeaderChoices));
             OnPropertyChanged(nameof(IsNameReadOnly));
             OnPropertyChanged(nameof(CanDiscard));
             OnPropertyChanged(nameof(StatusText));
@@ -1008,6 +1018,7 @@ namespace RackCad.UI.VentanaRackCad
             Merge(ref _twoWayFields, BuildTwoWayFields(), nameof(TwoWayFields));
             Merge(ref _postFields, BuildPostFields(), nameof(PostFields));
             MergeChoices(ref _postChoices, BuildPostChoices(), nameof(PostChoices));
+            OnPropertyChanged(nameof(HeaderChoices));
             OnPropertyChanged(nameof(HeaderLineChoices));
             Merge(ref _advancedFields, BuildAdvancedFields(), nameof(AdvancedFields));
             Merge(ref _topeFields, BuildTopeFields(), nameof(TopeFields));
@@ -1220,41 +1231,28 @@ namespace RackCad.UI.VentanaRackCad
 
         private IReadOnlyList<DynamicFieldItem> BuildPostFields() => new[]
         {
-            Number("peralte", "Peralte de poste (0 = el de la cabecera)", "in", new[] { _draft.State.PostPeralte }, v => v >= 0.0,
-                "El peralte de poste debe ser un número mayor o igual que cero.", v => _draft.State.PostPeralte = v),
+            _draft.State.HeaderConstruction == FrameConstruction.StructuralBolted
+                ? new DynamicFieldItem("peralte", "Peralte de poste", "in", Num(_draft.State.PostPeralte), "Lo da el poste seleccionado.",
+                    null, isReadOnly: true)
+                : Number("peralte", "Peralte de poste (0 = el de la cabecera)", "in", new[] { _draft.State.PostPeralte }, v => v >= 0.0,
+                    "El peralte de poste debe ser un número mayor o igual que cero.", v => _draft.State.PostPeralte = v),
             Number("scale", "Escala de texto (1 = 6\")", string.Empty, new[] { _draft.State.AnnotationScale }, v => v > 0.0,
                 "La escala de texto debe ser mayor que cero.", v => _draft.State.AnnotationScale = v),
         };
 
         private IReadOnlyList<SelectiveChoiceItem> BuildPostChoices()
         {
-            var posts = (_draft.Catalog.PostProfiles ?? Array.Empty<RackCad.Application.Catalogs.ProfileCatalogEntry>())
-                .Where(p => p != null && !string.IsNullOrWhiteSpace(p.Id))
-                .GroupBy(p => p.Id.Trim(), StringComparer.OrdinalIgnoreCase)
-                .Select(g => new SelectiveChoiceOption(g.First().Id.Trim(), g.First().Label))
-                .ToList();
             var dims = new[] { "Ninguna", "Mínima", "Estándar", "Detallada" }
                 .Select((label, index) => new SelectiveChoiceOption(index.ToString(CultureInfo.InvariantCulture), label)).ToList();
             var units = new[] { new SelectiveChoiceOption("kg", "kg"), new SelectiveChoiceOption("lb", "lb") };
             var pallet = _draft.State.Pallet;
-            var choices = new List<SelectiveChoiceItem>
-            {
-                SystemCabeceraChoices.Default(_draft.State.HeaderConstruction,
-                    value => Apply(() => _draft.State.HeaderConstruction = value, null), !CanEdit)
-            };
-            if (_draft.State.HeaderConstruction == FrameConstruction.Formed)
-            {
-                choices.Add(new SelectiveChoiceItem("post", "Poste", posts, _draft.State.PostCatalogId, string.Empty,
-                    id => Apply(() => _draft.State.PostCatalogId = id, null), !CanEdit));
-            }
-            choices.AddRange(new[]
+            return new[]
             {
                 new SelectiveChoiceItem("dims", "Cotas", dims, ((int)_draft.State.Dimensions).ToString(CultureInfo.InvariantCulture), string.Empty,
                     value => Apply(() => _draft.State.Dimensions = (DimensionDetail)int.Parse(value, CultureInfo.InvariantCulture), null), !CanEdit),
                 new SelectiveChoiceItem("unit", "Unidad del peso", units, pallet.WeightUnit ?? "kg", string.Empty,
                     unit => Apply(() => _draft.State.Pallet = new PalletSpecification(pallet.Front, pallet.Depth, pallet.Height, pallet.Weight, unit), null), !CanEdit),
-            });
-            return choices;
+            };
         }
 
         private IReadOnlyList<DynamicCalcItem> BuildCalculated()

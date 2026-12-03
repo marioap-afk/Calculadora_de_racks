@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using RackCad.Domain.RackFrames;
 
 namespace RackCad.Application.VentanaRackCad
 {
@@ -118,6 +119,8 @@ namespace RackCad.Application.VentanaRackCad
         public SelectivePeralteForAllPosts SetPeralteForAllPosts(double peralte)
         {
             if (!(peralte > 0.0) || double.IsInfinity(peralte)) return SelectivePeralteForAllPosts.Refuse(InvalidAllPostsPeralteText);
+            if (HeaderConstruction == FrameConstruction.StructuralBolted && Math.Abs(PostPeralte - peralte) > 1e-9)
+                return SelectivePeralteForAllPosts.Refuse("Para cambiar el peralte estructural, elige el poste en «Rack».");
 
             var removed = OwnPostPeraltes();
             var plates = CabecerasWithOwnPlatePeralte();

@@ -292,7 +292,8 @@ namespace RackCad.Application.Systems.Dynamic
                 return current;
             }
             return construction == FrameConstruction.StructuralBolted
-                ? SystemCabecera.BuildStructural(catalog, SystemCabecera.StructuralPost(catalog, system.PostPeralte),
+                ? SystemCabecera.BuildStructural(catalog, SystemCabecera.StructuralPost(catalog, system.PostPeralte,
+                    system.HeaderConstruction == FrameConstruction.StructuralBolted ? PostId(system, catalog) : null),
                     current.Height, module.Length)
                 : new DynamicRackSystemBuilder(catalog).BuildHeaderConfiguration(RackFrameTemplateCatalog.Default,
                     catalog.Defaults?.Post, current.Height, module.Length, system.PostPeralte);

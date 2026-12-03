@@ -72,6 +72,7 @@ namespace RackCad.Application.Systems.Selective
             {
                 Height = system.Height,
                 PostId = system.PostId,
+                StructuralPostId = system.StructuralPostId,
                 HeaderConstruction = system.HeaderConstruction,
                 PostPeralte = system.PostPeralte,
                 PalletDepth = system.PalletDepth,

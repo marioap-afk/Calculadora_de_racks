@@ -5,6 +5,7 @@ using System.Linq;
 using RackCad.Domain.Systems.Dynamic;
 using RackCad.Application.Systems.Dynamic;
 using RackCad.Application.Persistence;
+using RackCad.Application.Catalogs;
 using RackCad.Application.ProjectVariables;
 using RackCad.Application.Systems.Selective;
 using RackCad.Application.Systems.Shared;
@@ -52,6 +53,27 @@ namespace RackCad.UI.VentanaRackCad
                 }
             }
             return choices;
+        }
+
+        public static IReadOnlyList<SelectiveChoiceItem> Rack(RackCatalog catalog, FrameConstruction construction,
+            string postId, double peralte, Func<FrameConstruction, ProfileCatalogEntry, string> apply, bool readOnly)
+        {
+            var profiles = RackHeaderPosts.For(catalog, construction)
+                .Where(profile => profile != null && !string.IsNullOrWhiteSpace(profile.Id))
+                .GroupBy(profile => profile.Id.Trim(), StringComparer.OrdinalIgnoreCase)
+                .Select(group => group.First()).OrderBy(profile => profile.Label, StringComparer.CurrentCultureIgnoreCase)
+                .ToList();
+            var selected = RackHeaderPosts.Select(catalog, construction, postId, peralte);
+            return new[]
+            {
+                Default(construction, type => Choose(type, RackHeaderPosts.Select(catalog, type, postId, peralte)), readOnly),
+                new SelectiveChoiceItem("post", "Poste", profiles.Select(profile =>
+                    new SelectiveChoiceOption(profile.Id.Trim(), profile.Label ?? profile.Id)).ToList(),
+                    selected?.Id.Trim(), string.Empty, value => Choose(construction, profiles.FindProfile(value)), readOnly)
+            };
+
+            string Choose(FrameConstruction type, ProfileCatalogEntry profile)
+                => profile == null ? "El catálogo no tiene un poste para ese tipo de cabecera." : apply(type, profile);
         }
 
         public static SelectiveChoiceItem Default(FrameConstruction value, Func<FrameConstruction, string> apply, bool readOnly)
@@ -562,7 +584,7 @@ namespace RackCad.UI.VentanaRackCad
         // The groups of «Lo esencial» of the approved draft, by the keys of their fields.
         private static readonly (string Title, string[] Keys)[] EssentialLayout =
         {
-            ("Estructura", new[] { "headerConstruction", "fronts", "rLevels", "fondos", "rCount" }),
+            ("Estructura", new[] { "headerConstruction", "post", "fronts", "rLevels", "fondos", "rCount" }),
             ("Tarima", new[] { "rWidth", "rHeight", "depth", "cabecera" }),
             ("Larguero y holguras", new[] { "rBeam", "rPeralte", "tolerance", "clearance" }),
             ("Peralte de poste", new[] { "peralte" }), // T5 pp: the peralte of every post, seen without unfolding «Poste y anotaciones»; not «Poste» (the list of the expander has that name)
@@ -2242,10 +2264,12 @@ namespace RackCad.UI.VentanaRackCad
             list.Add(peralte);
             list.Add(Holgura("tolerance", "Holgura horizontal", "A los lados de cada tarima.", Tolerance, _editor.PalletTolerance, v => _editor.PalletTolerance = v));
             list.Add(Holgura("clearance", "Holgura vertical", "Sobre cada tarima.", Clearance, _editor.VerticalClearance, v => _editor.VerticalClearance = v));
-            list.Add(SystemCabeceraChoices.Default(_editor.HeaderConstruction,
-                value => Apply(() =>
+            list.AddRange(SystemCabeceraChoices.Rack(_editor.Catalog, _editor.HeaderConstruction, _editor.PostId, _editor.PostPeralte,
+                (construction, profile) => Apply(() =>
                 {
-                    _editor.HeaderConstruction = value;
+                    _editor.HeaderConstruction = construction;
+                    _editor.PostId = profile.Id;
+                    if (construction == FrameConstruction.StructuralBolted) _editor.PostPeralte = profile.Width;
                     return Done;
                 }), !CanEdit));
             list.Add(RackPeralteEssential()); // T5 pp: «Poste» › «Peralte del poste», para todos los postes
@@ -2293,12 +2317,6 @@ namespace RackCad.UI.VentanaRackCad
 
         private IReadOnlyList<object> BuildAnnotationFields() => new object[]
         {
-            new SelectiveChoiceItem("post", "Poste", _editor.PostChoices.Select(p => new SelectiveChoiceOption(p.Id.Trim(), Label(p.Label, p.Id))).ToList(),
-                _editor.PostId?.Trim(), string.Empty, value => Apply(() =>
-                {
-                    _editor.PostId = value;
-                    return Done;
-                }), !CanEdit),
             // T5 pp: «Peralte del poste» is in «Lo esencial» › «Peralte de poste» now (RackPeralteEssential), seen without unfolding this expander.
             Number("scale", "Escala de texto", string.Empty, _editor.AnnotationScale, v => v > 0.0, "La escala de texto debe ser mayor que cero.", v =>
             {

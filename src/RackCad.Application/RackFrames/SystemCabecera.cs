@@ -72,9 +72,8 @@ namespace RackCad.Application.RackFrames
         public static double BasePlatePeralte(RackCatalog catalog, string postId, string plateId)
             => StructuralCabeceraResolver.BasePlatePeralte(postId, catalog.StructuralBasePlates.FindBasePlate(plateId)) ?? 0.0;
 
-        public static string StructuralPost(RackCatalog catalog, double peralte)
-            => catalog?.StructuralPostProfiles?.FirstOrDefault(post => Math.Abs(post.Width - peralte) < 1e-6)?.Id
-                ?? catalog?.Defaults?.StructuralPost;
+        public static string StructuralPost(RackCatalog catalog, double peralte, string preferred = null)
+            => RackHeaderPosts.Select(catalog, FrameConstruction.StructuralBolted, preferred, peralte)?.Id;
 
         public static RackFrameConfiguration BuildStructural(RackCatalog catalog, string postId, double height, double depth)
         {

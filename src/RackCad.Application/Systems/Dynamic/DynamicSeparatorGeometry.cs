@@ -64,7 +64,7 @@ namespace RackCad.Application.Systems.Dynamic
             var first = At(previous);
             var second = At(following);
 
-            var derivedPost = SystemCabecera.StructuralPost(catalog, system.PostPeralte);
+            var derivedPost = DynamicFrontGeometry.PostId(system, catalog);
             var firstType = first?.Construction ?? system.HeaderConstruction;
             var secondType = second?.Construction ?? system.HeaderConstruction;
             var firstId = first == null ? derivedPost

@@ -39,9 +39,16 @@ namespace RackCad.Application.Systems.Selective
                 return system;
             }
 
-            system.PostId = design.PostId;
-            system.PostPeralte = design.PostPeralte;
             system.HeaderConstruction = design.HeaderConstruction;
+            system.PostId = design.HeaderConstruction == FrameConstruction.StructuralBolted
+                ? RackHeaderPosts.FormedId(catalog, design.PostId) : design.PostId;
+            system.PostPeralte = design.PostPeralte;
+            if (design.HeaderConstruction == FrameConstruction.StructuralBolted)
+            {
+                var post = RackHeaderPosts.Select(catalog, design.HeaderConstruction, design.PostId, design.PostPeralte);
+                system.StructuralPostId = post?.Id;
+                system.PostPeralte = post?.Width ?? design.PostPeralte;
+            }
             system.PalletDepth = design.PalletDepth;
             system.DepthCount = Math.Max(1, design.DepthCount);
             foreach (var separator in design.SeparatorLengths)
@@ -91,7 +98,7 @@ namespace RackCad.Application.Systems.Selective
             for (var i = 0; i < postSlots; i++)
             {
                 var over = i < design.PostPeraltes.Count ? design.PostPeraltes[i] : 0.0;
-                system.PostPeraltes.Add(over > 0.0 ? over : design.PostPeralte);
+                system.PostPeraltes.Add(over > 0.0 ? over : system.PostPeralte);
             }
 
             var paso = SelectiveRackDefaults.TroquelPaso;
@@ -100,7 +107,7 @@ namespace RackCad.Application.Systems.Selective
 
             // Troquel grid base: the Y of the first larguero troquel on the post.
             var troquel = catalog?.ConnectionLayout.FindConnectionLayout(
-                design.PostId, SelectiveRackDefaults.PostBeamPoint, SelectiveRackDefaults.View);
+                system.PostId, SelectiveRackDefaults.PostBeamPoint, SelectiveRackDefaults.View);
             var gridBase = troquel?.LocalY ?? paso;
 
             // BeamProfileStartY is a linear catalog scan per bay and the run repeats 1-2 beam ids: memoize the
@@ -132,7 +139,7 @@ namespace RackCad.Application.Systems.Selective
 
                 return ResolveFondo(bays, paso, tolerance, clearance, gridBase, design.FloorBeamRise, catalog, CachedBeamStartY,
                     bay => HasStructuralPost(bay) || HasStructuralPost(bay + 1)
-                        ? catalog.ConnectionLayout.FindConnectionLayout(catalog.Defaults?.StructuralPost,
+                        ? catalog.ConnectionLayout.FindConnectionLayout(system.StructuralPostId ?? catalog.Defaults?.StructuralPost,
                             StructuralCabeceraIds.PostTroquel, SelectiveRackDefaults.View)?.LocalY
                         : null);
             }

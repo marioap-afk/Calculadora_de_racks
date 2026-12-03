@@ -62,12 +62,14 @@ namespace RackCad.Application.Systems.Dynamic
                     .Select(front => front.LoadLevels.Value)
                     .DefaultIfEmpty(design.LoadLevels)
                     .Max());
-            var postId = string.IsNullOrWhiteSpace(design.HeaderPostCatalogId)
-                ? catalog.Defaults?.Post
-                : design.HeaderPostCatalogId;
+            var postId = RackHeaderPosts.FormedId(catalog, design.HeaderPostCatalogId);
             var postPeralte = ResolvePostPeralte(design, postId);
             var structural = design.HeaderConstruction == FrameConstruction.StructuralBolted;
-            var gridPostId = structural ? SystemCabecera.StructuralPost(catalog, postPeralte) : postId;
+            var structuralPost = structural
+                ? RackHeaderPosts.Select(catalog, design.HeaderConstruction, design.HeaderPostCatalogId, postPeralte)
+                : null;
+            var gridPostId = structural ? structuralPost?.Id : postId;
+            postPeralte = structuralPost?.Width ?? postPeralte;
             var troquelEntry = catalog.ConnectionLayout.FindConnectionLayout(
                 gridPostId,
                 structural ? StructuralCabeceraIds.PostTroquel : SelectiveRackDefaults.PostBeamPoint,
@@ -204,7 +206,7 @@ namespace RackCad.Application.Systems.Dynamic
                 builder.Refresh(system);
             }
 
-            DynamicRackSystemBuilder.ApplyHeaderConstruction(system, catalog, design.HeaderConstruction, resolvedHeight, postPeralte);
+            DynamicRackSystemBuilder.ApplyHeaderConstruction(system, catalog, design.HeaderConstruction, resolvedHeight, postPeralte, structuralPost?.Id);
             builder.ApplyPostPeralte(system, postPeralte);
 
             system.SeparatorCountOverride = design.SeparatorCountOverride;
