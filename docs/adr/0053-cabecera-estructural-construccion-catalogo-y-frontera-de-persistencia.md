@@ -155,3 +155,11 @@ I-63 dejó además integradas dos decisiones que I-72 toca (ADR-0049, decisiones
   [Proposal V3 de I-63](../initiatives/I-63-proposal-v3.md) §10, con el texto de D-26 y D-27.
 - [ADR-0007](0007-catalogos-csv-excel-first.md): el medio CSV no cambia.
 - [ADR-0052](0052-editor-clasico-legacy-ventana-rackcad-soportada.md): la estructural solo se edita en la ventana RackCad.
+
+## Notas posteriores
+
+- **2026-12-03 — Extendido por [ADR-0054](0054-rack-con-cabeceras-estructurales-linea-de-esquema-y-entradas.md)** (I-72, enmiendas
+  A-7 y A-8), que el Owner aceptó ese mismo día. ADR-0053 permanece `aceptado` y no es reemplazado. ADR-0054 extiende las
+  decisiones 2, 4 y 6 para los racks de Selectivo, Dinámico y Push Back: un rack de cabeceras estructurales se escribe en la línea
+  de esquema `3.0`, el separador estructural tiene lista propia en el catálogo y la puerta de salida única cubre también a los
+  sistemas. Un rack usa un solo tipo de cabecera. Lo que este registro dice de la cabecera suelta no cambia.

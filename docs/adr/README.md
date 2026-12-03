@@ -89,7 +89,7 @@ en una sesión. Esas van en comentarios de código o en el cuerpo del commit.
 | [0049](0049-parametros-calculados-namespace-rack-y-resumen-de-proyecto.md) | Parámetros calculados de solo lectura, namespace built-in `rack` del motor de expresiones y resumen de proyecto (sucesor parcial de ADR-0043) | aceptado |
 | [0052](0052-editor-clasico-legacy-ventana-rackcad-soportada.md) | El editor clásico queda como legacy; la ventana RackCad es el editor soportado | aceptado |
 | [0053](0053-cabecera-estructural-construccion-catalogo-y-frontera-de-persistencia.md) | La cabecera declara su construcción; el catálogo legado reparte por `construccion` y una estructural se rechaza por defecto | aceptado |
-| [0054](0054-rack-con-cabeceras-estructurales-linea-de-esquema-y-entradas.md) | Un rack con cabeceras estructurales vive en una línea de esquema propia; las entradas que no lo conocen lo rechazan o avisan | propuesto |
+| [0054](0054-rack-con-cabeceras-estructurales-linea-de-esquema-y-entradas.md) | Un rack con cabeceras estructurales vive en una línea de esquema propia; las entradas que no lo conocen lo rechazan o avisan | aceptado |
 
 Iniciativa `docs/adr-retroactivos` (I-07): los ADR-0006…0018 retro-documentan las trece decisiones de la
 antigua tabla de HANDOFF §7, una por ADR, y fueron **aceptados por el dueño el 2026-07-22** («Sí,
@@ -281,8 +281,8 @@ nueva de miembros con bloque y una columna que cambia su reparto— y extiende l
 `cabecera`. ADR-0020 y ADR-0049 recibieron una nota posterior fechada. Registro en
 [`docs/automation/decisions/I-72.md`](../automation/decisions/I-72.md) §9.
 
-**ADR-0054 nació `propuesto` el 2026-12-03** con la enmienda A-7 de I-72. Amplía las decisiones 2, 4 y 6 de ADR-0053 para los racks
-de Selectivo, Dinámico y Push Back que llevan cabeceras estructurales: línea de esquema `3.0`, aviso de `RACKEDITAR`, frontera de la
-biblioteca de diseños y puerta de salida única. **No reemplaza a ADR-0053.** Espera la aceptación del Owner; al aceptarse, ADR-0053
-recibe una nota posterior fechada. Se revisó el mismo día, todavía `propuesto`, con la enmienda A-8: un rack usa un solo tipo de
-cabecera (decisión 7). Registro en [`docs/automation/decisions/I-72.md`](../automation/decisions/I-72.md) §§21–22.
+**ADR-0054 nació `propuesto` el 2026-12-03** con la enmienda A-7 de I-72 **y quedó `aceptado` ese mismo día** por el Owner («Sí, lo
+acepto»). Antes de aceptarse se revisó con la enmienda A-8: un rack usa un solo tipo de cabecera (decisión 7). Amplía las
+decisiones 2, 4 y 6 de ADR-0053 para los racks de Selectivo, Dinámico y Push Back que llevan cabeceras estructurales: línea de
+esquema `3.0`, aviso de `RACKEDITAR`, frontera de la biblioteca de diseños y puerta de salida única. **No reemplaza a ADR-0053**,
+que recibió una nota posterior fechada. Registro en [`docs/automation/decisions/I-72.md`](../automation/decisions/I-72.md) §§21–23.

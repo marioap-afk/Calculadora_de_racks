@@ -1276,3 +1276,20 @@ CI exact SHA:         GREEN (run 47200118512)
 Smoke en AutoCAD:     pendiente
 Owner validation:     pendiente (OV-12…OV-15 con los pasos de A-8)
 ```
+
+## 43. ADR-0054 aceptado (2026-12-03)
+
+El Owner aceptó [ADR-0054](../../adr/0054-rack-con-cabeceras-estructurales-linea-de-esquema-y-entradas.md) con la revisión de A-8
+([decisiones §23](../decisions/I-72.md)). El commit que lo registra solo toca documentos. El producto y las pruebas siguen siendo
+los de `7c043b431998e1c821d3984ac21932c68c0dba20`, y las corridas de §42 valen sin cambios.
+
+```text
+FINAL_CANDIDATE_SHA:  no declarado
+ADR-0054:             aceptado (2026-12-03)
+Core Full local:      PASS (§42)
+UI Full local:        PASS (§42)
+Debug Plugin build:   PASS (§42, salida temporal)
+CI exact SHA:         GREEN (run 47200118512)
+Smoke en AutoCAD:     pendiente
+Owner validation:     pendiente (OV-12…OV-15 con los pasos de A-8)
+```

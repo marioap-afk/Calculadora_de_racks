@@ -1,10 +1,11 @@
 # ADR-0054: Un rack con cabeceras estructurales vive en una línea de esquema propia; las entradas que no lo conocen lo rechazan o avisan
 
-- **Estado:** propuesto
-- **Fecha:** 2026-12-03 (redacción). Revisado el mismo día, todavía `propuesto`, con la enmienda A-8.
-- **Decisores:** Owner del repositorio (**pendiente de aceptar**). Redactado por la sesión de I-72 (Claude) por orden del Owner
-  («Aplícalas tú», [decisiones §21](../automation/decisions/I-72.md)) y revisado por la misma sesión tras su respuesta del
-  [§22](../automation/decisions/I-72.md).
+- **Estado:** aceptado
+- **Fecha:** 2026-12-03 (redacción y aceptación). Revisado ese mismo día con la enmienda A-8, antes de aceptarse.
+- **Decisores:** Owner del repositorio (**acepta**, 2026-12-03, en el chat: «Sí, lo acepto», a la pregunta «¿Aceptas ADR-0054 con
+  la revisión de "un solo tipo de cabecera por rack"?»; [decisiones §23](../automation/decisions/I-72.md)). Redactado por la sesión
+  de I-72 (Claude) por orden del Owner («Aplícalas tú», [decisiones §21](../automation/decisions/I-72.md)) y revisado por la misma
+  sesión tras su respuesta del [§22](../automation/decisions/I-72.md).
 - **Iniciativa relacionada:** I-72 — `feature/cabecera-estructural-atornillada`
   ([contrato](../initiatives/I-72-cabecera-estructural-atornillada.md), enmiendas [A-6](../initiatives/I-72-A-6.md),
   [A-7](../initiatives/I-72-A-7.md) y [A-8](../initiatives/I-72-A-8.md)).
