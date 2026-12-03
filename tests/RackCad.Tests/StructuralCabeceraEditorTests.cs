@@ -348,7 +348,8 @@ namespace RackCad.Tests
 
             // It says first what is lost: the pieces are replaced, always.
             var losses = editor.RegenerationLossesForConstruction(FrameConstruction.StructuralBolted);
-            Assert.Contains(losses, loss => loss.Text.Contains(Templates[0].Name));
+            Assert.Contains(losses, loss => loss.Text.Contains("se reemplazan por los predeterminados de la cabecera estructural"));
+            Assert.DoesNotContain(losses, loss => loss.Text.Contains(Templates[0].Name));
 
             var result = editor.SetConstruction(FrameConstruction.StructuralBolted);
 
