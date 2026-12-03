@@ -2,6 +2,10 @@
 
 Borrador para revisión. Decisiones del Owner en I-72 §17.
 
+> **Nota del 2026-12-03.** [A-8](I-72-A-8.md) retira la mezcla de tipos dentro de un rack. De este borrador ya no aplican las
+> excepciones por cabecera, el frente mixto ni la unión entre cabeceras de tipos distintos. El texto se conserva como registro del
+> pedido original ([decisiones §§17, 20 y 22](../automation/decisions/I-72.md)).
+
 ## Comportamiento pedido
 
 - Cada rack tiene un tipo de cabecera predeterminado. En Avanzadas, cada cabecera puede heredar ese tipo o elegir Formada o Estructural atornillada de forma explícita. Se usa la línea, el fondo y el poste que identifica actualmente cada editor.

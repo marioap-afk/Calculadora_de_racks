@@ -284,4 +284,5 @@ nueva de miembros con bloque y una columna que cambia su reparto— y extiende l
 **ADR-0054 nació `propuesto` el 2026-12-03** con la enmienda A-7 de I-72. Amplía las decisiones 2, 4 y 6 de ADR-0053 para los racks
 de Selectivo, Dinámico y Push Back que llevan cabeceras estructurales: línea de esquema `3.0`, aviso de `RACKEDITAR`, frontera de la
 biblioteca de diseños y puerta de salida única. **No reemplaza a ADR-0053.** Espera la aceptación del Owner; al aceptarse, ADR-0053
-recibe una nota posterior fechada. Registro en [`docs/automation/decisions/I-72.md`](../automation/decisions/I-72.md) §21.
+recibe una nota posterior fechada. Se revisó el mismo día, todavía `propuesto`, con la enmienda A-8: un rack usa un solo tipo de
+cabecera (decisión 7). Registro en [`docs/automation/decisions/I-72.md`](../automation/decisions/I-72.md) §§21–22.
