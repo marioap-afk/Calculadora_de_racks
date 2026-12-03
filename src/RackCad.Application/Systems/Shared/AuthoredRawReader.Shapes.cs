@@ -13,13 +13,9 @@ namespace RackCad.Application.Systems.Shared
     // Closed raw vocabulary. These checks run before deserialization or any authored exclusion.
     internal static partial class AuthoredRawReader
     {
-        private static void DynamicRackSystemDocument(JsonElement node, string path)
+        private static void DynamicRackSystemDocument(JsonElement node, string path, StructuralCabecera construction)
         {
-            var marker = Members(node, path).FirstOrDefault(member =>
-                member.Name.Equals("CabeceraVersion", StringComparison.OrdinalIgnoreCase));
-            var allowed = marker.Value.ValueKind == JsonValueKind.Number
-                && marker.Value.TryGetInt32(out var version) && version == SystemCabeceraDocument.Version;
-            var construction = allowed ? StructuralCabecera.Allowed : StructuralCabecera.Forbidden;
+            var allowed = construction == StructuralCabecera.Allowed;
             foreach (var member in Members(node, path))
             {
                 string p = path + "." + member.Name;
@@ -40,11 +36,8 @@ namespace RackCad.Application.Systems.Shared
                     case "PALLETTOLERANCE": Nullable(value, p, (v, p) => Number(v, p)); break;
                     case "INOUTBEAMCATALOGID": String(value, p); break;
                     case "HEADERPOSTCATALOGID": String(value, p); break;
-                    case "CABECERAVERSION":
-                        if (!allowed) throw Invalid(p, "unknown system header version");
-                        break;
                     case "HEADERCONSTRUCTION":
-                        if (!allowed) throw Invalid(p, "header construction without system header version");
+                        if (!allowed) throw Invalid(p, "header construction below the structural line");
                         EnumValue<FrameConstruction>(value, p);
                         break;
                     case "POSTPERALTE": Nullable(value, p, (v, p) => Number(v, p)); break;
@@ -421,7 +414,7 @@ namespace RackCad.Application.Systems.Shared
             }
         }
 
-        private static void PushBackDesignDocument(JsonElement node, string path)
+        private static void PushBackDesignDocument(JsonElement node, string path, StructuralCabecera construction)
         {
             foreach (var member in Members(node, path))
             {
@@ -430,7 +423,7 @@ namespace RackCad.Application.Systems.Shared
                 switch (member.Name.ToUpperInvariant())
                 {
                     case "SCHEMAVERSION": Schema(value, p, false); break;
-                    case "STRUCTURE": Nullable(value, p, (v, q) => DynamicRackSystemDocument(v, q)); break;
+                    case "STRUCTURE": Nullable(value, p, (v, q) => DynamicRackSystemDocument(v, q, construction)); break;
                     case "FRONTS": Array(value, p, (v, p) => PushBackFrontDocument(v, p)); break;
                     case "LEGACYHIGHENDBEAMPERALTE": Nullable(value, p, (v, p) => Number(v, p)); break;
                     case "REARTOPESAQUE": Nullable(value, p, (v, p) => Number(v, p)); break;

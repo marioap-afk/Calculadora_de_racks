@@ -364,14 +364,23 @@ namespace RackCad.UI.Tests
             vm.SelectFront(1);
             var post = vm.Draft.PostId;
 
-            // A post that the catalog does not have reaches the draft, which cannot recompose it.
-            Choice(vm.AnnotationFields, "post").SelectedValue = "POSTE_QUE_NO_EXISTE";
+            // I-72 A-6 moved «Poste» to «Lo esencial» › «Estructura», next to the type of cabecera, and that selector only takes the posts
+            // of its list: a post that the catalog does not have is refused in its field and never reaches the draft.
+            var selector = vm.EssentialGroups.Single(group => group.Title == "Estructura").Fields.OfType<SelectiveChoiceItem>()
+                .Single(item => item.Key == "post");
+            selector.SelectedValue = "POSTE_QUE_NO_EXISTE";
+            Assert.Equal("El catálogo no tiene un poste para ese tipo de cabecera.", selector.Error);
+            Assert.Equal(post, vm.Draft.PostId);
+            Assert.Equal(valid, Json(vm.Draft.Design));
 
-            Assert.Equal("Selecciona un poste.", Choice(vm.AnnotationFields, "post").Error);
+            // So that post is put in the draft itself, and the next change of the window is the one that cannot be recomposed (I-72 A-7).
+            vm.Draft.PostId = "POSTE_QUE_NO_EXISTE";
+            Write(Field(vm.CellFields, "cHeight"), "80");
+
+            Assert.Equal("Selecciona un poste.", Field(vm.CellFields, "cHeight").Error);
             Assert.Equal("Selecciona un poste.", vm.Message);
             Assert.True(vm.MessageIsError);
             Assert.Equal(post, vm.Draft.PostId);
-            Assert.Equal(post, Choice(vm.AnnotationFields, "post").SelectedValue);
             Assert.Null(vm.Draft.LastError);
             Assert.Equal(valid, Json(vm.Draft.Design));
             Assert.Equal(new[] { 1 }, vm.SelectedFronts);

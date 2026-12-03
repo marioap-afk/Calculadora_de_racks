@@ -301,6 +301,12 @@ namespace RackCad.Tests
             design.HeaderConstruction = FrameConstruction.StructuralBolted;
             design.PostId = StructuralHeaderFixtures.FourInchPost;
             design.DrawBasePlate = true;
+            // I-72 A-7: the larguero that bolts to a structural post is CHOSEN; the resolver no longer puts it in.
+            foreach (var level in design.Bays.Concat(design.ExtraFondoBays.SelectMany(fondo => fondo)).SelectMany(bay => bay.Levels))
+            {
+                level.BeamId = SelectiveStructuralBeams.DefaultBeamId;
+            }
+
             var system = new SelectiveGeometryResolver().Resolve(design, catalog);
             var frontal = new SelectiveFrontalBuilder().Build(system, catalog);
 

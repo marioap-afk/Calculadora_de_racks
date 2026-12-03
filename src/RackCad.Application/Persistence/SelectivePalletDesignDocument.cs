@@ -32,11 +32,18 @@ namespace RackCad.Application.Persistence
         public const string PromotedSchemaVersion = "2.0";
 
         /// <summary>
-        /// The highest MAJOR this build READS. It is 2 and not 1 on purpose: without it
+        /// The line a design moves to the first time it carries a structural bolted cabecera -- the rack default
+        /// or any single one (ADR-0054). An earlier build REFUSES it with the same <see cref="SchemaGuard"/>
+        /// message, instead of reading the cabeceras as formed.
+        /// </summary>
+        public const string StructuralSchemaVersion = StructuralSystemSchema.Version;
+
+        /// <summary>
+        /// The highest MAJOR this build READS. It is above the legacy line on purpose: without it
         /// <see cref="SchemaGuard"/> would reject the very documents this build just promoted. Reading and
         /// writing stop sharing a constant here, and that is deliberate rather than an oversight.
         /// </summary>
-        public const int SupportedReadMajor = 2;
+        public const int SupportedReadMajor = StructuralSystemSchema.Major;
 
         /// <summary>
         /// The stored version. It KEEPS its initializer, unlike
@@ -81,9 +88,10 @@ namespace RackCad.Application.Persistence
         /// carries only this, and it describes fondo 0 alone.</summary>
         public List<RackFrameProjectDocument> PostCabeceras { get; set; } = new List<RackFrameProjectDocument>();
 
-        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-        public int? CabeceraVersion { get; set; }
-
+        /// <summary>
+        /// The construction of every cabecera that has none of its own. ABSENT means formed, which is what every
+        /// document before I-72 says; present, the document is on the structural line (ADR-0054).
+        /// </summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public FrameConstruction? HeaderConstruction { get; set; }
 
@@ -256,14 +264,6 @@ namespace RackCad.Application.Persistence
                 document.ExtraFondoBays.Add(fondoDoc);
             }
 
-            if (document.HeaderConstruction.HasValue
-                || design.PostCabeceras.Any(cabecera => cabecera?.Construction == FrameConstruction.StructuralBolted)
-                || design.ExtraFondoPostCabeceras.Any(row => row != null
-                    && row.Any(cabecera => cabecera?.Construction == FrameConstruction.StructuralBolted)))
-            {
-                document.CabeceraVersion = SystemCabeceraDocument.Version;
-            }
-
             foreach (var cabecera in design.PostCabeceras)
             {
                 document.PostCabeceras.Add(cabecera == null ? null : RackFrameProjectDocument.FromConfiguration(cabecera));
@@ -297,8 +297,25 @@ namespace RackCad.Application.Persistence
                 .Select(SafetySelectionDocument.From)
                 .ToList();
 
+            // A document that carries a structural cabecera is BORN on its line, so reading it back in memory --
+            // without a store in between -- already admits what it holds (ADR-0054).
+            if (document.CarriesStructuralCabeceras())
+            {
+                document.SchemaVersion = StructuralSchemaVersion;
+            }
+
             return document;
         }
+
+        /// <summary>
+        /// True when the rack default, or any single cabecera, is structural bolted (ADR-0054). A method, not a
+        /// property: a property would be serialized.
+        /// </summary>
+        public bool CarriesStructuralCabeceras()
+            => HeaderConstruction.HasValue
+               || (PostCabeceras?.Any(cabecera => cabecera?.IsStructural() == true) ?? false)
+               || (ExtraFondoPostCabeceras?.Any(row => row != null
+                   && row.Any(cabecera => cabecera?.IsStructural() == true)) ?? false);
 
         /// <summary>
         /// The AUTHORED CARRIER: produces the document to persist after an edit, keeping everything the
@@ -342,7 +359,11 @@ namespace RackCad.Application.Persistence
         {
             var next = From(design, id ?? Id, name ?? Name);
 
-            next.SchemaVersion = SchemaVersion;
+            // The stored line is kept, and a design that now carries a structural cabecera moves up with it: the
+            // line is entered by content and never left (ADR-0054).
+            next.SchemaVersion = next.CarriesStructuralCabeceras() && !StructuralSystemSchema.Admits(SchemaVersion)
+                ? StructuralSchemaVersion
+                : SchemaVersion;
             next.PropertyValues = PropertyValues;
             next.ExtensionData = ExtensionData;
 
@@ -356,7 +377,8 @@ namespace RackCad.Application.Persistence
 
         public SelectivePalletDesign ToDomain()
         {
-            var allowStructural = SystemCabeceraDocument.AllowsStructural(CabeceraVersion, HeaderConstruction);
+            var allowStructural = StructuralSystemSchema.Admits(SchemaVersion);
+            StructuralSystemSchema.CheckConstruction(HeaderConstruction, allowStructural);
             var design = new SelectivePalletDesign
             {
                 PostId = PostId,
@@ -402,7 +424,7 @@ namespace RackCad.Application.Persistence
 
             foreach (var cabecera in PostCabeceras ?? Enumerable.Empty<RackFrameProjectDocument>())
             {
-                design.PostCabeceras.Add(SystemCabeceraDocument.Read(cabecera, allowStructural));
+                design.PostCabeceras.Add(StructuralSystemSchema.ReadCabecera(cabecera, allowStructural));
             }
 
             // Absent field (a legacy document) = no extra rows at all = every fondo after 0 is standard. There is no
@@ -411,7 +433,7 @@ namespace RackCad.Application.Persistence
             {
                 design.ExtraFondoPostCabeceras.Add(row == null
                     ? new List<RackFrameConfiguration>()
-                    : row.Select(cabecera => SystemCabeceraDocument.Read(cabecera, allowStructural)).ToList());
+                    : row.Select(cabecera => StructuralSystemSchema.ReadCabecera(cabecera, allowStructural)).ToList());
             }
 
             foreach (var peralte in PostPeraltes ?? Enumerable.Empty<double>())

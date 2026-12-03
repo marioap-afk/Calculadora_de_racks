@@ -5,6 +5,7 @@ using RackCad.Application.Catalogs;
 using RackCad.Application.ComputedParameters;
 using RackCad.Application.Persistence;
 using RackCad.Application.Systems.PushBack;
+using RackCad.Application.Systems.Shared;
 using RackCad.Domain.Systems.PushBack;
 
 namespace RackCad.Plugin.KindHandlers
@@ -21,7 +22,17 @@ namespace RackCad.Plugin.KindHandlers
         public string BomLabel => "Push Back";
 
         public void Edit(Document document, ObjectId blockId, RackEmbedDocument embed)
-            => RackPushBackCommands.EditPushBack(document, blockId, embed);
+        {
+            // I-72 A-7 (ADR-0054): el editor clasico no conoce la cabecera estructural y la guardaria como formada.
+            var notice = StructuralRack.ClassicEditNotice(Kind, embed?.Design);
+            if (notice != null)
+            {
+                document.Editor.WriteMessage("\nRackCad: " + notice);
+                return;
+            }
+
+            RackPushBackCommands.EditPushBack(document, blockId, embed);
+        }
 
         /// <summary>
         /// I-47 G13 — el contrato compartido lleva ahora el registro de variables del dibujo. Este kind no tiene

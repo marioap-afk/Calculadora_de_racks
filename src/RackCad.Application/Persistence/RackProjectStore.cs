@@ -40,7 +40,9 @@ namespace RackCad.Application.Persistence
             this.registry = registry ?? throw new ArgumentNullException(nameof(registry));
         }
 
-        public string Serialize(RackProject project)
+        public string Serialize(RackProject project) => JsonSerializer.Serialize(Write(project), SerializerOptions);
+
+        private RackProjectDocument Write(RackProject project)
         {
             if (project == null)
             {
@@ -68,7 +70,32 @@ namespace RackCad.Application.Persistence
             }
 
             PreserveUnknownMetadata(document, project.SourceDocument);
-            return JsonSerializer.Serialize(document, SerializerOptions);
+
+            // The wrapper answers for a Dinámico and a Push Back, which have no version that an earlier build checks:
+            // with structural cabeceras it moves to their line, and it never comes back (ADR-0054).
+            document.SchemaVersion = StructuralSystemSchema.ResolveWrapperWriteVersion(
+                project.SourceDocument?.SchemaVersion, CarriesStructuralCabeceras(document));
+            return document;
+        }
+
+        /// <summary>
+        /// The cabeceras the WRAPPER answers for. A Selectivo has its own version and moves it itself; the loose
+        /// structural cabecera keeps its slot and no version changes for it (ADR-0053, decision 4).
+        /// </summary>
+        private static bool CarriesStructuralCabeceras(RackProjectDocument document)
+            => document?.DynamicSystem?.CarriesStructuralCabeceras() == true
+               || document?.PushBack?.Structure?.CarriesStructuralCabeceras() == true;
+
+        /// <summary>
+        /// A design FILE is the design library, and the classic editors open it too. They know no structural
+        /// cabecera, so a rack that carries one is neither saved there nor loaded from there (ADR-0054).
+        /// </summary>
+        private static void RefuseStructuralInTheLibrary(RackProjectDocument document)
+        {
+            if (CarriesStructuralCabeceras(document) || document?.SelectiveRack?.CarriesStructuralCabeceras() == true)
+            {
+                throw new InvalidOperationException(StructuralSystemSchema.LibraryRejection);
+            }
         }
 
         /// <summary>
@@ -85,10 +112,9 @@ namespace RackCad.Application.Persistence
                 return;
             }
 
-            // Preserve the wrapper's unknown fields AND its schema version — never DOWNGRADE a newer same-major minor a
-            // future build wrote (I-11). The known payload slots are typed properties (never extension data), so this
-            // never resurrects an inactive known payload.
-            document.SchemaVersion = SchemaVersionPolicy.ResolveWriteVersion(source.SchemaVersion, RackProjectDocument.CurrentSchemaVersion);
+            // Preserve the wrapper's unknown fields. Its schema version is resolved by the caller, which never
+            // DOWNGRADES a newer same-major minor a future build wrote (I-11). The known payload slots are typed
+            // properties (never extension data), so this never resurrects an inactive known payload.
             document.ExtensionData = source.ExtensionData;
 
             if (document.FlowBed != null && source.FlowBed != null)
@@ -174,7 +200,7 @@ namespace RackCad.Application.Persistence
                 return DeserializeWrapper(json);
             }
 
-            SchemaGuard.CheckReadable(document.SchemaVersion, RackProjectDocument.CurrentSchemaVersion, "El proyecto");
+            SchemaGuard.CheckReadable(document.SchemaVersion, RackProjectDocument.StructuralSchemaVersion, "El proyecto");
             SchemaGuard.CheckReadable(document.StructuralHeader.SchemaVersion, RackFrameProjectDocument.CurrentSchemaVersion, "La cabecera");
 
             if (document.Header != null || document.Kind != RackSystemKind.Selective || !document.StructuralHeader.IsStructural())
@@ -284,7 +310,7 @@ namespace RackCad.Application.Persistence
                 }
 
                 var current = isWrapper
-                    ? RackProjectDocument.CurrentSchemaVersion
+                    ? RackProjectDocument.StructuralSchemaVersion
                     : RackFrameProjectDocument.CurrentSchemaVersion;
                 return SchemaVersionPolicy.IsReadable(version, current);
             }
@@ -352,7 +378,9 @@ namespace RackCad.Application.Persistence
         {
             // I-03 (D2): atomic write (temp + File.Replace) so an interrupted save cannot leave a half-written
             // project that destroys the previous good copy. Load already distinguishes missing from unreadable.
-            AtomicFile.WriteAllText(path, Serialize(project));
+            var document = Write(project);
+            RefuseStructuralInTheLibrary(document);
+            AtomicFile.WriteAllText(path, JsonSerializer.Serialize(document, SerializerOptions));
         }
 
         public RackProject Load(string path)
@@ -362,7 +390,9 @@ namespace RackCad.Application.Persistence
                 throw new FileNotFoundException("No se encontro el proyecto.", path);
             }
 
-            return Deserialize(File.ReadAllText(path));
+            var project = Deserialize(File.ReadAllText(path));
+            RefuseStructuralInTheLibrary(project.SourceDocument);
+            return project;
         }
 
         private RackProject DeserializeWrapper(string json)
@@ -383,7 +413,7 @@ namespace RackCad.Application.Persistence
                 throw new InvalidOperationException("El proyecto esta vacio o es invalido.");
             }
 
-            SchemaGuard.CheckReadable(document.SchemaVersion, RackProjectDocument.CurrentSchemaVersion, "El proyecto");
+            SchemaGuard.CheckReadable(document.SchemaVersion, RackProjectDocument.StructuralSchemaVersion, "El proyecto");
 
             if (document.StructuralHeader != null)
             {
@@ -399,7 +429,7 @@ namespace RackCad.Application.Persistence
                 // que la guarda mide el MAJOR y no la procedencia del archivo.
                 SchemaGuard.CheckReadable(
                     document.SelectiveRack.SchemaVersion,
-                    SelectivePalletDesignDocument.PromotedSchemaVersion,
+                    SelectivePalletDesignDocument.StructuralSchemaVersion,
                     "El diseno selectivo del archivo");
             }
 

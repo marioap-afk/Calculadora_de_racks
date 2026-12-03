@@ -38,7 +38,7 @@ namespace RackCad.Application.Systems.Dynamic
                 }
                 return null;
             }
-            catch (StructuralSeparatorException ex)
+            catch (RackOutputBlockedException ex)
             {
                 return ex.Message;
             }

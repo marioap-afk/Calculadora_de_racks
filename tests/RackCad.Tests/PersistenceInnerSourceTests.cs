@@ -56,7 +56,8 @@ namespace RackCad.Tests
         [Theory]
         [InlineData("{\"schemaVersion\":\"2.0\",\"kind\":\"Cama\"}", true)]   // wrapper, current major
         [InlineData("{\"schemaVersion\":\"2.9\",\"kind\":\"Cama\"}", true)]   // wrapper, same major newer minor
-        [InlineData("{\"schemaVersion\":\"3.0\",\"kind\":\"Cama\"}", false)]  // wrapper, higher major
+        [InlineData("{\"schemaVersion\":\"3.0\",\"kind\":\"Cama\"}", true)]   // wrapper, the structural line (ADR-0054)
+        [InlineData("{\"schemaVersion\":\"4.0\",\"kind\":\"Cama\"}", false)]  // wrapper, higher major
         [InlineData("{\"schemaVersion\":\"1.0\"}", true)]                     // bare header, current major (1.x)
         [InlineData("{\"schemaVersion\":\"2.0\"}", false)]                    // bare header, higher major than 1.x
         [InlineData("{\"kind\":\"Cama\"}", true)]                             // wrapper, no version = legacy
@@ -87,7 +88,7 @@ namespace RackCad.Tests
             // A sibling block whose inner design is a newer MAJOR: TryDeserialize fails AND flags it, so the caller does
             // NOT hide it behind the initiating project's (lower-major) metadata.
             var ok = new RackProjectStore().TryDeserialize(
-                "{\"schemaVersion\":\"3.0\",\"kind\":\"Cama\",\"FlowBed\":{\"LaneDepth\":96}}",
+                "{\"schemaVersion\":\"4.0\",\"kind\":\"Cama\",\"FlowBed\":{\"LaneDepth\":96}}",
                 out var project, out var incompatibleMajor);
 
             Assert.False(ok);

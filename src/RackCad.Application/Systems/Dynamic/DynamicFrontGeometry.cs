@@ -142,8 +142,7 @@ namespace RackCad.Application.Systems.Dynamic
             var parameters = new Dictionary<string, double> { [SelectiveRackDefaults.PeralteParam] = peralte };
             var troquelEntry = catalog?.ConnectionLayout.FindConnectionLayout(
                 postId,
-                system.HeaderConstruction == FrameConstruction.StructuralBolted
-                    ? StructuralCabeceraIds.PostTroquel : SelectiveRackDefaults.PostBeamPoint,
+                HeaderConstructionRules.For(system.HeaderConstruction).PostBeamPoint,
                 RackEmbedView.Frontal);
             var troquel = SelectivePostGeometry.Resolve(troquelEntry, parameters).X;
             var posts = new List<double> { 0.0 };
@@ -179,8 +178,7 @@ namespace RackCad.Application.Systems.Dynamic
                     && module.AssociatedFrameConfiguration?.Construction == system.HeaderConstruction
                     && module.AssociatedFrameConfiguration.LeftBasePlate != null)?
                 .AssociatedFrameConfiguration.LeftBasePlate.PlateCatalogId
-               ?? (system?.HeaderConstruction == FrameConstruction.StructuralBolted
-                   ? StructuralHeaderTemplateProvider.FromBaseDirectory().Load().FirstOrDefault()?.BasePlate : catalog?.Defaults?.BasePlate);
+               ?? HeaderConstructionRules.For(system?.HeaderConstruction ?? FrameConstruction.Formed).DefaultBasePlateId(catalog);
 
         public static double Height(DynamicRackSystem system)
             => system?.Modules.Where(module => module.IsHeader && module.AssociatedFrameConfiguration != null)

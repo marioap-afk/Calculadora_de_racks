@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using RackCad.Application.Catalogs;
 using RackCad.Application.Drawing;
 using RackCad.Application.Geometry;
+using RackCad.Application.Systems.Shared;
 using RackCad.Domain.Systems.Selective;
 using RackCad.Domain.RackFrames;
 
@@ -17,7 +18,7 @@ namespace RackCad.Application.RackFrames
             var resolved = LooseCabecera.Resolve(header, catalog);
             if (!resolved.IsResolved)
             {
-                throw new InvalidOperationException(LooseCabecera.Reason(resolved.Reasons));
+                throw new RackOutputBlockedException(LooseCabecera.Reason(resolved.Reasons));
             }
             return resolved.Model;
         }
@@ -38,7 +39,7 @@ namespace RackCad.Application.RackFrames
                 var mate = catalog.ConnectionLayout.FindConnectionLayout(definition.BasePlateId, StructuralCabeceraIds.BasePlateMount, view);
                 if (mate == null)
                 {
-                    throw new InvalidOperationException("Falta el montaje frontal de la placa base " + definition.BasePlateId + ".");
+                    throw new RackOutputBlockedException("Falta el montaje frontal de la placa base " + definition.BasePlateId + ".");
                 }
                 Add(HeaderBlockRole.BasePlate, definition.BasePlateId, 0.0,
                     new Point2D(origin.X - mate.LocalX, origin.Y - mate.LocalY), definition.BasePlatePeralte);
@@ -50,7 +51,7 @@ namespace RackCad.Application.RackFrames
                 var block = catalog.Blocks.FindBlock(id, view)?.BlockName;
                 if (string.IsNullOrWhiteSpace(block))
                 {
-                    throw new InvalidOperationException("Falta el bloque frontal de " + id + ".");
+                    throw new RackOutputBlockedException("Falta el bloque frontal de " + id + ".");
                 }
                 var instance = new HeaderBlockInstance
                 {
@@ -79,18 +80,25 @@ namespace RackCad.Application.RackFrames
         public static string StructuralPost(RackCatalog catalog, double peralte, string preferred = null)
             => RackHeaderPosts.Select(catalog, FrameConstruction.StructuralBolted, preferred, peralte)?.Id;
 
+        /// <summary>
+        /// The template a SYSTEM builds its standard structural cabecera from: the first one of the catalog it was
+        /// given, which is also the one the cabecera editor proposes. Null when the catalog has none.
+        /// </summary>
+        public static StructuralHeaderTemplate DefaultTemplate(RackCatalog catalog)
+            => catalog?.StructuralHeaderTemplates?.FirstOrDefault(template => template != null);
+
         public static RackFrameConfiguration BuildStructural(RackCatalog catalog, string postId, double height, double depth)
         {
-            var template = StructuralHeaderTemplateProvider.FromBaseDirectory().Load().FirstOrDefault();
+            var template = DefaultTemplate(catalog);
             if (template == null)
             {
-                throw new InvalidOperationException("Falta la plantilla de configuración de la cabecera estructural.");
+                throw new RackOutputBlockedException("Falta la plantilla de configuración de la cabecera estructural.");
             }
 
             var factory = new RackFrameConfigurationFactory(catalog);
             if (!factory.TryBuildStructural(template, height, depth, out var header, out var reason, leftPostId: postId))
             {
-                throw new InvalidOperationException(reason);
+                throw new RackOutputBlockedException(reason);
             }
             return header;
         }

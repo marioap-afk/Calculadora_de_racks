@@ -13,11 +13,13 @@ namespace RackCad.Application.Systems.Shared
     {
         public static IRackAuthoredComparatorPort<RackAuthoredInput, DynamicRackDesign> Dynamic()
             => new AuthoredComparator<DynamicRackSystemDocument, DynamicRackDesign>(RackEmbedDocument.KindDynamic,
-                AuthoredCanonical.Dynamic, AuthoredTypedValues.Same, d => d.ToDesign());
+                // The raw stage already refused structural cabeceras below their line (ADR-0054), so the
+                // materializer reads what passed the gate and cannot throw on it.
+                AuthoredCanonical.Dynamic, AuthoredTypedValues.Same, d => d.ToDesign(allowStructural: true));
 
         public static IRackAuthoredComparatorPort<RackAuthoredInput, PushBackDesign> PushBack()
             => new AuthoredComparator<PushBackDesignDocument, PushBackDesign>(RackEmbedDocument.KindPushBack,
-                AuthoredCanonical.PushBack, AuthoredTypedValues.Same, d => d.ToDomain());
+                AuthoredCanonical.PushBack, AuthoredTypedValues.Same, d => d.ToDomain(allowStructural: true));
 
         public static IRackAuthoredComparatorPort<RackAuthoredInput, CantileverLineDesign> Cantilever()
             => new AuthoredComparator<CantileverLineDocument, CantileverLineDesign>(RackEmbedDocument.KindCantilever,

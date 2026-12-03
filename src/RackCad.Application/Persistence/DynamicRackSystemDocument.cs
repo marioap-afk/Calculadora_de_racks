@@ -35,9 +35,11 @@ namespace RackCad.Application.Persistence
         public double? PalletTolerance { get; set; }
         public string InOutBeamCatalogId { get; set; }
         public string HeaderPostCatalogId { get; set; }
-        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-        public int? CabeceraVersion { get; set; }
-
+        /// <summary>
+        /// The construction of every cabecera that has none of its own. ABSENT means formed, which is what every
+        /// document before I-72 says; present, the wrapper that carries this document is on the structural line
+        /// (ADR-0054). This document has no version of its own: its wrapper answers for it.
+        /// </summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public FrameConstruction? HeaderConstruction { get; set; }
 
@@ -143,12 +145,6 @@ namespace RackCad.Application.Persistence
                 document.Modules.Add(DynamicRackModuleDocument.From(module));
             }
 
-            if (document.HeaderConstruction.HasValue
-                || document.Modules.Any(module => module?.Header?.IsStructural() == true)
-                || document.HeaderLineOverrides?.Any(line => line?.Header?.IsStructural() == true) == true)
-            {
-                document.CabeceraVersion = SystemCabeceraDocument.Version;
-            }
             return document;
         }
 
@@ -205,18 +201,25 @@ namespace RackCad.Application.Persistence
                 document.Modules.Add(DynamicRackModuleDocument.From(module));
             }
 
-            if (document.HeaderConstruction.HasValue
-                || document.Modules.Any(module => module?.Header?.IsStructural() == true)
-                || document.HeaderLineOverrides?.Any(line => line?.Header?.IsStructural() == true) == true)
-            {
-                document.CabeceraVersion = SystemCabeceraDocument.Version;
-            }
             return document;
         }
 
-        public DynamicRackDesign ToDesign()
+        /// <summary>
+        /// True when the rack default, or any single cabecera, is structural bolted (ADR-0054). A method, not a
+        /// property: a property would be serialized.
+        /// </summary>
+        public bool CarriesStructuralCabeceras()
+            => HeaderConstruction.HasValue
+               || (Modules?.Any(module => module?.Header?.IsStructural() == true) ?? false)
+               || (HeaderLineOverrides?.Any(line => line?.Header?.IsStructural() == true) ?? false);
+
+        /// <summary>
+        /// <paramref name="allowStructural"/> is what the WRAPPER says (<see cref="StructuralSystemSchema.Admits"/>).
+        /// The default refuses structural content with its reason, so a read that forgets to ask fails closed.
+        /// </summary>
+        public DynamicRackDesign ToDesign(bool allowStructural = false)
         {
-            var allowStructural = SystemCabeceraDocument.AllowsStructural(CabeceraVersion, HeaderConstruction);
+            StructuralSystemSchema.CheckConstruction(HeaderConstruction, allowStructural);
             var design = new DynamicRackDesign
             {
                 Pallet = new PalletSpecification(
@@ -314,9 +317,10 @@ namespace RackCad.Application.Persistence
             return design;
         }
 
-        public DynamicRackSystem ToDomain()
+        /// <summary>See <see cref="ToDesign"/> for <paramref name="allowStructural"/>.</summary>
+        public DynamicRackSystem ToDomain(bool allowStructural = false)
         {
-            var allowStructural = SystemCabeceraDocument.AllowsStructural(CabeceraVersion, HeaderConstruction);
+            StructuralSystemSchema.CheckConstruction(HeaderConstruction, allowStructural);
             var system = new DynamicRackSystem
             {
                 Kind = RackSystemKind.PalletFlow,
@@ -840,7 +844,7 @@ namespace RackCad.Application.Persistence
             {
                 PostIndex = PostIndex,
                 ModuleId = ModuleId,
-                Header = SystemCabeceraDocument.Read(Header, allowStructural)
+                Header = StructuralSystemSchema.ReadCabecera(Header, allowStructural)
             };
     }
 
@@ -906,7 +910,7 @@ namespace RackCad.Application.Persistence
                 // los datos predeterminados bajo la etiqueta «Personalizada»; se repara al leer, no en la UI.
                 UseCalculatedHeaderConfiguration = Header == null || (UseCalculatedHeaderConfiguration ?? false),
                 Notes = Notes,
-                AssociatedFrameConfiguration = SystemCabeceraDocument.Read(Header, allowStructural)
+                AssociatedFrameConfiguration = StructuralSystemSchema.ReadCabecera(Header, allowStructural)
             };
         }
 
@@ -922,7 +926,7 @@ namespace RackCad.Application.Persistence
                 // Misma reparacion que ToDomain (I-40, ronda 3): sin cabecera guardada, procedencia calculada.
                 UseCalculatedHeaderConfiguration = Header == null || (UseCalculatedHeaderConfiguration ?? false),
                 Notes = Notes,
-                HeaderConfiguration = SystemCabeceraDocument.Read(Header, allowStructural)
+                HeaderConfiguration = StructuralSystemSchema.ReadCabecera(Header, allowStructural)
             };
         }
     }

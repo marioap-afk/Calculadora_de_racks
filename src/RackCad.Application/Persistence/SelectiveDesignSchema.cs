@@ -33,14 +33,19 @@ namespace RackCad.Application.Persistence
         /// <para><paramref name="hasPropertyValues"/> is evaluated on the authored document ABOUT TO BE
         /// WRITTEN, not the one that was read: binding and saving in the same step must promote.</para>
         ///
+        /// <para><paramref name="carriesStructuralCabeceras"/> is the THIRD line (ADR-0054): a design whose rack
+        /// default or any cabecera is structural bolted. It is entered the same way and it is just as sticky.</para>
+        ///
         /// <list type="number">
         /// <item>stored MAJOR above what this build reads =&gt; ERROR. Not written, not downgraded, not opened.</item>
+        /// <item>structural cabeceras, or stored on the structural line =&gt; the structural line, keeping the higher minor.</item>
         /// <item>stored on the promoted line =&gt; stays there, keeping the higher minor, bound or not.</item>
         /// <item>legacy line WITH bindings =&gt; promotes.</item>
         /// <item>legacy line without bindings =&gt; stays on the legacy line, keeping the higher minor.</item>
         /// </list>
         /// </summary>
-        public static string ResolveWriteVersion(string storedVersion, bool hasPropertyValues)
+        public static string ResolveWriteVersion(
+            string storedVersion, bool hasPropertyValues, bool carriesStructuralCabeceras = false)
         {
             var storedMajor = SchemaVersionPolicy.MajorOf(storedVersion);
 
@@ -51,7 +56,14 @@ namespace RackCad.Application.Persistence
                     storedVersion + "); no se sobrescribe ni se degrada.");
             }
 
-            if (storedMajor == SelectivePalletDesignDocument.SupportedReadMajor)
+            if (carriesStructuralCabeceras || storedMajor == StructuralSystemSchema.Major)
+            {
+                return SchemaVersionPolicy.ResolveWriteVersion(
+                    storedVersion,
+                    SelectivePalletDesignDocument.StructuralSchemaVersion);
+            }
+
+            if (storedMajor == SchemaVersionPolicy.MajorOf(SelectivePalletDesignDocument.PromotedSchemaVersion))
             {
                 return SchemaVersionPolicy.ResolveWriteVersion(
                     storedVersion,

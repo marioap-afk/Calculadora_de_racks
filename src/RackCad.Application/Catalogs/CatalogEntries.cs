@@ -347,5 +347,14 @@ namespace RackCad.Application.Catalogs
 
         /// <summary>Lattice plates welded to a structural post (<c>lattice-plates.csv</c>).</summary>
         public IReadOnlyList<LatticePlateCatalogEntry> LatticePlates { get; set; } = new List<LatticePlateCatalogEntry>();
+
+        /// <summary>
+        /// Templates of the structural bolted cabecera (<c>structural-header-templates.json</c>), in the order of the
+        /// file. They travel WITH the catalog so that a system resolves a structural cabecera from the same snapshot it
+        /// was given, instead of reading the folder again on every calculation (I-72 A-7). Empty when the file is
+        /// missing or is not valid JSON; the catalog validator reports the latter.
+        /// </summary>
+        public IReadOnlyList<RackFrames.StructuralHeaderTemplate> StructuralHeaderTemplates { get; set; }
+            = new List<RackFrames.StructuralHeaderTemplate>();
     }
 }

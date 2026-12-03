@@ -140,7 +140,7 @@ namespace RackCad.Application.Systems.Selective
                 return ResolveFondo(bays, paso, tolerance, clearance, gridBase, design.FloorBeamRise, catalog, CachedBeamStartY,
                     bay => HasStructuralPost(bay) || HasStructuralPost(bay + 1)
                         ? catalog.ConnectionLayout.FindConnectionLayout(system.StructuralPostId ?? catalog.Defaults?.StructuralPost,
-                            StructuralCabeceraIds.PostTroquel, SelectiveRackDefaults.View)?.LocalY
+                            HeaderConstructionRules.StructuralBolted.PostBeamPoint, SelectiveRackDefaults.View)?.LocalY
                         : null);
             }
 
@@ -280,19 +280,17 @@ namespace RackCad.Application.Systems.Selective
             {
                 var grid = structuralGrid(bays.Count);
                 var gridBase = grid ?? formedGridBase;
-                var paso = grid.HasValue ? StructuralCabeceraIds.PostPitch : formedPitch;
+                var paso = grid.HasValue ? HeaderConstructionRules.StructuralBolted.PostPitch : formedPitch;
                 var bay = new SelectiveBay
                 {
                     BeamLength = BayBeamLength(bayDesign, tolerance, out var governingBeamId),
                     GoverningBeamId = BeamId(governingBeamId)
                 };
+                // A front with a structural end: a level that names NO larguero takes the default of that front; a level
+                // that names one keeps it, and SelectiveStructuralBeams says whether it connects (I-72 A-7). The resolver
+                // never replaces a larguero that was chosen.
                 string BeamId(string id)
-                {
-                    if (!grid.HasValue) return id;
-                    var profile = catalog.BeamProfiles.FirstOrDefault(beam => string.Equals(beam.Id, id, StringComparison.OrdinalIgnoreCase));
-                    return string.Equals(profile?.Mensula, StructuralCabeceraIds.RoundBeamBracket, StringComparison.OrdinalIgnoreCase)
-                        ? id : StructuralCabeceraIds.SelectiveBeam;
-                }
+                    => grid.HasValue && string.IsNullOrWhiteSpace(id) ? SelectiveStructuralBeams.DefaultBeamId : id;
                 // Copy the medio-frente tramos verbatim (free measures, not derived from pallets). Geometry validity
                 // (do the specified tramos + intermediate posts fit the bay?) is resolved later against the SHARED
                 // BeamLength in SelectiveMedioFrente — extra fondos adopt fondo 0's width, which isn't known here.

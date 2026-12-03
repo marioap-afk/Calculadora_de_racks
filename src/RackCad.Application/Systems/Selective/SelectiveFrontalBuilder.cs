@@ -48,6 +48,9 @@ namespace RackCad.Application.Systems.Selective
 
             var view = SelectiveRackDefaults.View;
 
+            // I-72 A-7: a larguero that does not bolt to a structural post is not drawn on it.
+            SelectiveStructuralBeams.RequireInView(system, catalog);
+
             // Post X positions + each post's larguero troquel X (per-post; slides with that post's peralte).
             var layout = SelectivePostGeometry.Compute(system, catalog);
             var postX = layout.PostXs;

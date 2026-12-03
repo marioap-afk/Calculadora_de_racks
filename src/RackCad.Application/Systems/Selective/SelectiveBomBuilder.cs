@@ -40,6 +40,9 @@ namespace RackCad.Application.Systems.Selective
                 return new BillOfMaterials(new List<BomComponent>());
             }
 
+            // I-72 A-7: the reason names the fondo and the front, so it is asked here for the whole rack.
+            SelectiveStructuralBeams.Require(system, catalog);
+
             var components = new List<BomComponent>();
             AddCabeceraComponents(components, system, catalog);
             AddLargueroComponents(components, system, catalog);

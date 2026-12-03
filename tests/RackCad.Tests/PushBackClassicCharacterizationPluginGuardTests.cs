@@ -382,9 +382,11 @@ namespace RackCad.Tests
             }
 
             // Ancla: el handler solo reenvia a la unica implementacion de la edicion (su archivo no es de los mutantes).
+            // I-72 A-7 (ADR-0054): antes de reenviar puede negarse con un aviso (rack con cabeceras estructurales);
+            // cuando edita, sigue reenviando a la misma y unica implementacion.
             Has(
                 Source("KindHandlers", "PushBackKindHandler.cs"),
-                "=> RackPushBackCommands.EditPushBack(document, blockId, embed);",
+                "RackPushBackCommands.EditPushBack(document, blockId, embed);",
                 "el reenvio del handler a EditPushBack");
         }
     }

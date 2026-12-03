@@ -884,6 +884,7 @@ namespace RackCad.Application.VentanaRackCad
 
             try
             {
+                var structuralFronts = ProposeBeams();
                 var built = _state.BuildDesign(Inputs());
                 if (built == null)
                 {
@@ -907,7 +908,9 @@ namespace RackCad.Application.VentanaRackCad
                 system.Name = Name?.Trim();
                 Design = design;
                 System = system;
-                OutputBlockReason = SelectiveCabeceraAuthority.SeparatorBlockReason(system, Catalog);
+                _structuralFronts = structuralFronts;
+                OutputBlockReason = SelectiveCabeceraAuthority.SeparatorBlockReason(system, Catalog)
+                    ?? SelectiveStructuralBeams.BlockReason(system, Catalog);
                 return true;
             }
             catch (Exception ex)
@@ -973,12 +976,20 @@ namespace RackCad.Application.VentanaRackCad
             var notices = new List<string>();
 
             HeaderConstruction = design.HeaderConstruction;
+            SyncDefaultBeam();
             PostPeralte = design.PostPeralte;
             if (HeaderConstruction == FrameConstruction.StructuralBolted)
             {
                 var post = RackHeaderPosts.Select(Catalog, HeaderConstruction, design.PostId, PostPeralte);
                 PostId = post?.Id;
                 PostPeralte = post?.Width ?? PostPeralte;
+
+                // As the formed post: a post that was written and is not in the catalog is said, not replaced in silence (I-72 A-7).
+                if (post != null && !string.IsNullOrWhiteSpace(design.PostId)
+                    && !string.Equals(post.Id?.Trim(), design.PostId.Trim(), StringComparison.OrdinalIgnoreCase))
+                {
+                    notices.Add("El poste «" + design.PostId.Trim() + "» no está entre los postes estructurales del catálogo: se usa «" + post.Id.Trim() + "».");
+                }
             }
             else
             {
@@ -1068,6 +1079,9 @@ namespace RackCad.Application.VentanaRackCad
             _state.SyncPostCabeceras();
             if (FondoScope is int f && f >= matrices.Count) FondoScope = null;
             AimAtScope();
+
+            // What is loaded is kept as it was written: the proposal of a larguero starts from the types of this state (I-72 A-7).
+            _structuralFronts = StructuralFronts();
 
             if (padded > 0)
             {

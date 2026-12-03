@@ -141,6 +141,7 @@ namespace RackCad.Application.Catalogs
                 StructuralTrussProfiles = structuralTruss,
                 StructuralBasePlates = structuralBasePlates,
                 LatticePlates = ReadArray<LatticePlateCatalogEntry>(LatticePlatesFile),
+                StructuralHeaderTemplates = ReadStructuralHeaderTemplates(),
                 FlowBedProfiles = ReadArray<FlowBedComponentCatalogEntry>(FlowBedProfilesFile),
                 BeamProfiles = beams,
                 SpacerProfiles = spacers,
@@ -153,6 +154,32 @@ namespace RackCad.Application.Catalogs
                 Blocks = ReadArray<BlockCatalogEntry>(BlocksFile),
                 Defaults = ReadObject(DefaultsFile, new RackDefaults())
             };
+        }
+
+        /// <summary>
+        /// The structural templates of this folder. A file that is not valid JSON leaves the list empty instead of
+        /// breaking the load of the whole catalog: a formed rack never needs it, a structural one says that the
+        /// template is missing, and the catalog validator reports the file.
+        /// </summary>
+        private IReadOnlyList<RackFrames.StructuralHeaderTemplate> ReadStructuralHeaderTemplates()
+        {
+            var templates = new List<RackFrames.StructuralHeaderTemplate>();
+            try
+            {
+                foreach (var template in new RackFrames.StructuralHeaderTemplateProvider(_directory).Load())
+                {
+                    if (template != null)
+                    {
+                        templates.Add(template);
+                    }
+                }
+            }
+            catch (Exception ex) when (ex is InvalidOperationException || ex is IOException || ex is UnauthorizedAccessException)
+            {
+                templates.Clear();
+            }
+
+            return templates;
         }
 
         /// <summary>Split the unified rows into the legacy typed lists by "rol", so every consumer of

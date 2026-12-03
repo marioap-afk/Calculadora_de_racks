@@ -77,12 +77,21 @@ namespace RackCad.Application.Systems.Shared
             };
             JsonElement payload = default;
             JsonElement structuralPayload = default;
+            // ADR-0054: the cabeceras nested in a Dinámico or a Push Back may be structural only when the WRAPPER
+            // is on the structural line. The wrapper's version is the one an earlier build validates.
+            var nested = StructuralCabecera.Forbidden;
             foreach (var member in Members(root, "project"))
             {
                 var v = member.Value;
                 string key = member.Name.ToUpperInvariant();
                 string path = "project." + member.Name;
-                if (key == "SCHEMAVERSION") { Schema(v, path, true); continue; }
+                if (key == "SCHEMAVERSION")
+                {
+                    Schema(v, path, true);
+                    if (v.ValueKind == JsonValueKind.String && StructuralSystemSchema.Admits(v.GetString()))
+                        nested = StructuralCabecera.Allowed;
+                    continue;
+                }
                 if (key == "KIND")
                 {
                     if (EnumValue<RackSystemKind>(v, path) != expected) throw Invalid(path, "wrong payload kind");
@@ -105,8 +114,8 @@ namespace RackCad.Application.Systems.Shared
             }
             switch (kind)
             {
-                case RackEmbedDocument.KindDynamic: DynamicRackSystemDocument(payload, slot); break;
-                case RackEmbedDocument.KindPushBack: PushBackDesignDocument(payload, slot); break;
+                case RackEmbedDocument.KindDynamic: DynamicRackSystemDocument(payload, slot, nested); break;
+                case RackEmbedDocument.KindPushBack: PushBackDesignDocument(payload, slot, nested); break;
                 case RackEmbedDocument.KindCantilever:
                     CantileverLineDocument(payload, slot);
                     var line = Property(payload, "Line");
@@ -155,7 +164,7 @@ namespace RackCad.Application.Systems.Shared
             if (value.ValueKind != JsonValueKind.String)
                 throw Invalid(path, "unrecognized schema");
             var version = value.GetString().Trim();
-            if (!(version == "1.0" || (wrapper && version == "2.0")))
+            if (!(version == "1.0" || (wrapper && (version == "2.0" || version == StructuralSystemSchema.Version))))
                 throw Invalid(path, "unrecognized schema");
         }
         private static void Nullable(JsonElement value, string path, Action<JsonElement, string> check)

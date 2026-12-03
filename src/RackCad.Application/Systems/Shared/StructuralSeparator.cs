@@ -11,7 +11,7 @@ using RackCad.Domain.Systems.Selective;
 
 namespace RackCad.Application.Systems.Shared
 {
-    internal sealed class StructuralSeparatorException : InvalidOperationException
+    internal sealed class StructuralSeparatorException : RackOutputBlockedException
     {
         public StructuralSeparatorException(string message) : base(message) { }
     }

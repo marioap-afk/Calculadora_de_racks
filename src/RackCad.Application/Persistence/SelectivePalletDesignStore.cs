@@ -29,7 +29,8 @@ namespace RackCad.Application.Persistence
 
             document.SchemaVersion = SelectiveDesignSchema.ResolveWriteVersion(
                 document.SchemaVersion,
-                document.HasPropertyValues);
+                document.HasPropertyValues,
+                document.CarriesStructuralCabeceras());
 
             return JsonSerializer.Serialize(document, SerializerOptions);
         }
@@ -51,9 +52,10 @@ namespace RackCad.Application.Persistence
                 throw new InvalidOperationException("El diseño del selectivo no es un JSON válido: " + ex.Message, ex);
             }
 
-            // The READ constant is the PROMOTED line, not the legacy one this build usually writes: otherwise
-            // the guard would reject the very documents the sticky promotion just produced (I-47 C4-9).
-            SchemaGuard.CheckReadable(document?.SchemaVersion, SelectivePalletDesignDocument.PromotedSchemaVersion, "El diseño del selectivo");
+            // The READ constant is the HIGHEST line this build writes, not the legacy one it usually writes:
+            // otherwise the guard would reject the very documents the sticky promotion just produced (I-47 C4-9,
+            // ADR-0054).
+            SchemaGuard.CheckReadable(document?.SchemaVersion, SelectivePalletDesignDocument.StructuralSchemaVersion, "El diseño del selectivo");
 
             if (!RackDesignValidation.IsUsableSelective(document))
             {
@@ -61,7 +63,7 @@ namespace RackCad.Application.Persistence
             }
 
             ValidatePropertyValues(document);
-            if (!SystemCabeceraDocument.AllowsStructural(document.CabeceraVersion, document.HeaderConstruction))
+            if (!StructuralSystemSchema.Admits(document.SchemaVersion))
             {
                 RejectStructuralCabeceras(document);
             }
@@ -70,12 +72,15 @@ namespace RackCad.Application.Persistence
         }
 
         /// <summary>
-        /// A Selectivo never carries a structural bolted cabecera (ADR-0053). This store does not turn the nested
-        /// cabeceras into models, so the default-deny of <see cref="RackFrameProjectDocument.ToConfiguration"/> would not
-        /// fire here: the check is explicit, and it is what makes such a sibling unreadable for the authored comparison.
+        /// BELOW the structural line a Selectivo carries no structural bolted cabecera (ADR-0053, ADR-0054). This store
+        /// does not turn the nested cabeceras into models, so the default-deny of
+        /// <see cref="RackFrameProjectDocument.ToConfiguration"/> would not fire here: the check is explicit, and it is
+        /// what makes such a sibling unreadable for the authored comparison.
         /// </summary>
         private static void RejectStructuralCabeceras(SelectivePalletDesignDocument document)
         {
+            StructuralSystemSchema.CheckConstruction(document.HeaderConstruction, admitsStructural: false);
+
             foreach (var cabecera in document.PostCabeceras ?? new System.Collections.Generic.List<RackFrameProjectDocument>())
             {
                 RejectStructural(cabecera);

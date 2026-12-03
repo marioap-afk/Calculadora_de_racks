@@ -15,6 +15,14 @@ namespace RackCad.Application.Persistence
         /// <summary>Schema version this build writes; a file with a higher MAJOR is rejected (see <see cref="SchemaGuard"/>).</summary>
         public const string CurrentSchemaVersion = "2.0";
 
+        /// <summary>
+        /// The line a wrapper moves to when its Dinámico or its Push Back carries structural bolted cabeceras
+        /// (ADR-0054), and the highest one this build READS. Reading and writing stop sharing a constant here, as they
+        /// already do in the Selectivo: a build that only knows <see cref="CurrentSchemaVersion"/> refuses the wrapper
+        /// instead of reading those cabeceras as formed.
+        /// </summary>
+        public const string StructuralSchemaVersion = StructuralSystemSchema.Version;
+
         public string SchemaVersion { get; set; } = CurrentSchemaVersion;
         public RackSystemKind Kind { get; set; } = RackSystemKind.Selective;
         public RackFrameProjectDocument Header { get; set; }

@@ -70,7 +70,7 @@ namespace RackCad.Application.Systems.Selective
                 }
                 return null;
             }
-            catch (StructuralSeparatorException ex)
+            catch (RackOutputBlockedException ex)
             {
                 return ex.Message;
             }

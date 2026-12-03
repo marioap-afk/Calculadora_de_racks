@@ -2,8 +2,10 @@ using Autodesk.AutoCAD.ApplicationServices;
 using Autodesk.AutoCAD.DatabaseServices;
 using RackCad.Application.Bom;
 using RackCad.Application.Catalogs;
+using RackCad.Application.ComputedParameters;
 using RackCad.Application.Persistence;
 using RackCad.Application.Systems.Dynamic;
+using RackCad.Application.Systems.Shared;
 
 namespace RackCad.Plugin.KindHandlers
 {
@@ -17,7 +19,17 @@ namespace RackCad.Plugin.KindHandlers
         public string BomLabel => "Dinámico";
 
         public void Edit(Document document, ObjectId blockId, RackEmbedDocument embed)
-            => RackDinamicoCommands.EditDynamic(document, blockId, embed);
+        {
+            // I-72 A-7 (ADR-0054): el editor clasico no conoce la cabecera estructural y la guardaria como formada.
+            var notice = StructuralRack.ClassicEditNotice(Kind, embed?.Design);
+            if (notice != null)
+            {
+                document.Editor.WriteMessage("\nRackCad: " + notice);
+                return;
+            }
+
+            RackDinamicoCommands.EditDynamic(document, blockId, embed);
+        }
 
         /// <summary>
         /// I-47 G13 — el contrato compartido lleva ahora el registro de variables del dibujo. Este kind no tiene
@@ -43,8 +55,12 @@ namespace RackCad.Plugin.KindHandlers
             return system == null ? null : SystemBomBuilder.Build(system, catalog);
         }
 
-        /// <summary>El rack dinamico no publica diagnosticos bloqueantes propios: su salida no se filtra aqui (I-42/H11).</summary>
-        public string OutputBlockedReason(RackEmbedDocument embed, RackCatalog catalog) => null;
+        /// <summary>
+        /// La puerta de salida es una sola y la compone <see cref="RackOutputVerdict"/> (I-72 A-7, ADR-0054). Por debajo de la
+        /// linea estructural un dinamico sigue sin diagnosticos bloqueantes propios (I-42/H11).
+        /// </summary>
+        public string OutputBlockedReason(RackEmbedDocument embed, RackCatalog catalog)
+            => RackOutputVerdict.HandlerBlockedReason(Kind, embed?.Design, catalog);
 
         public RestampResult RestampDesign(string designJson, string newId, string copyName) => RestampResult.Success(designJson);
     }

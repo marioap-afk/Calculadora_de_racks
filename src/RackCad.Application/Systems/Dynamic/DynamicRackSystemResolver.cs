@@ -72,7 +72,7 @@ namespace RackCad.Application.Systems.Dynamic
             postPeralte = structuralPost?.Width ?? postPeralte;
             var troquelEntry = catalog.ConnectionLayout.FindConnectionLayout(
                 gridPostId,
-                structural ? StructuralCabeceraIds.PostTroquel : SelectiveRackDefaults.PostBeamPoint,
+                HeaderConstructionRules.For(design.HeaderConstruction).PostBeamPoint,
                 "FRONTAL");
             var troquelGridBase = SelectivePostGeometry.Resolve(
                 troquelEntry,
@@ -111,7 +111,7 @@ namespace RackCad.Application.Systems.Dynamic
                     front.FirstLevelHeight,
                     DynamicHeaderHeightCalculator.CalculateSlope(frontDepth, front.SlopePerFoot),
                     troquelGridBase,
-                    structural ? StructuralCabeceraIds.PostPitch : SelectiveRackDefaults.TroquelPaso,
+                    HeaderConstructionRules.For(design.HeaderConstruction).PostPitch,
                     datum);
                 foreach (var level in levels)
                 {

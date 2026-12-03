@@ -50,6 +50,20 @@ namespace RackCad.Tests
             return design;
         }
 
+        /// <summary>
+        /// I-72 A-7: a front with a structural end NAMES a larguero of troquel redondo. The resolver no longer replaces
+        /// the one of the fixture, so the tests of a structural rack choose it (SelectiveStructuralBeamTests covers the rule).
+        /// </summary>
+        private static SelectivePalletDesign WithRoundBeams(SelectivePalletDesign design)
+        {
+            foreach (var level in design.Bays.Concat(design.ExtraFondoBays.SelectMany(bays => bays)).SelectMany(bay => bay.Levels))
+            {
+                level.BeamId = "LARGUERO_ESCALON_TROQUEL_REDONDO";
+            }
+
+            return design;
+        }
+
         [Fact]
         public void Lateral_DobleProfundidad_DrawsSeparadoresInTheGap()
         {
@@ -107,7 +121,7 @@ namespace RackCad.Tests
         {
             const string separator = "SEPARADOR_DE_CABECERA_ESTRUCTURAL_DE_CINTA_CALIBRE_14";
             var catalog = Catalog;
-            var design = PerFondoDesign();
+            var design = WithRoundBeams(PerFondoDesign());
             design.HeaderConstruction = FrameConstruction.StructuralBolted;
             var first = StructuralHeaderFixtures.Reference();
             var second = StructuralHeaderFixtures.Reference();
@@ -142,7 +156,7 @@ namespace RackCad.Tests
         [Fact]
         public void AnOmegaToCpsSeparatorBlocksPlantaLateralAndBom()
         {
-            var design = PerFondoDesign();
+            var design = WithRoundBeams(PerFondoDesign());
             design.PostCabeceras.Add(StructuralHeaderFixtures.Reference());
             var catalog = Catalog;
             var system = new SelectiveGeometryResolver().Resolve(design, catalog);
@@ -162,7 +176,7 @@ namespace RackCad.Tests
         public void StructuralBasePlateUsesTheSamePeralteInFrontalAndPlanta()
         {
             var catalog = Catalog;
-            var design = PerFondoDesign();
+            var design = WithRoundBeams(PerFondoDesign());
             design.DepthCount = 1;
             design.HeaderConstruction = FrameConstruction.StructuralBolted;
             design.DrawBasePlate = true;
@@ -189,6 +203,9 @@ namespace RackCad.Tests
             var design = PerFondoDesign();
             design.DepthCount = 1;
             design.PostCabeceras.Add(StructuralHeaderFixtures.Reference());
+            // I-72 A-7: the larguero of troquel redondo is CHOSEN on the front that has the structural end; the resolver
+            // replaces nothing (SelectiveStructuralBeamTests covers the larguero that does not connect).
+            foreach (var level in design.Bays[0].Levels) level.BeamId = "LARGUERO_ESCALON_TROQUEL_REDONDO";
             var catalog = Catalog;
             var system = new SelectiveGeometryResolver().Resolve(design, catalog);
             var beams = system.Bays[0].Levels;

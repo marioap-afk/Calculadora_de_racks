@@ -493,7 +493,7 @@ namespace RackCad.Application.Systems.PushBack
                 var planta = plantaBuilder.BuildPlan(system, catalog);
                 return PushBackEditorComputation.Success(design, system, bom, lateral, entradaSalida, posterior, planta, cortes);
             }
-            catch (StructuralSeparatorException ex) when (system != null)
+            catch (RackOutputBlockedException ex) when (system != null)
             {
                 return PushBackEditorComputation.Blocked(design, system, ex.Message);
             }

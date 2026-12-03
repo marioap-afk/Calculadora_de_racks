@@ -102,13 +102,14 @@ namespace RackCad.Application.Persistence
 
         public static RackProject ForDynamic(DynamicRackSystem system)
         {
-            var design = system == null ? null : DynamicRackSystemDocument.From(system).ToDesign();
+            // In memory, from a model this build produced: nothing is read from a file, so there is no line to ask.
+            var design = system == null ? null : DynamicRackSystemDocument.From(system).ToDesign(allowStructural: true);
             return new RackProject { Kind = RackSystemKind.PalletFlow, DynamicSystem = system, DynamicDesign = design };
         }
 
         public static RackProject ForDynamic(DynamicRackDesign design, DynamicRackSystem system = null)
         {
-            var resolved = system ?? (design == null ? null : DynamicRackSystemDocument.From(design).ToDomain());
+            var resolved = system ?? (design == null ? null : DynamicRackSystemDocument.From(design).ToDomain(allowStructural: true));
             return new RackProject { Kind = RackSystemKind.PalletFlow, DynamicSystem = resolved, DynamicDesign = design };
         }
 

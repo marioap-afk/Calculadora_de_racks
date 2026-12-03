@@ -86,7 +86,7 @@ namespace RackCad.Tests
             Assert.Contains("(Cantilever) es un proyecto de otro sistema (PushBack)", log.Text);
 
             var future = JsonNode.Parse(json)!.AsObject();
-            future["SchemaVersion"] = "3.0";
+            future["SchemaVersion"] = "4.0";
             Assert.Null(RackLibrarySourceDesign.Read(future.ToJsonString(), RackSystemKind.PushBack));
             Assert.Contains("(PushBack) lo escribió una versión más nueva", log.Text);
 
