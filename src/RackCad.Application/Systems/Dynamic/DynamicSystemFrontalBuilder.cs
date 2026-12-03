@@ -94,21 +94,11 @@ namespace RackCad.Application.Systems.Dynamic
                     SystemCabecera.AppendFrontal(instances, header, catalog, origin, side, drawPlate: true);
                     continue;
                 }
-                var ownFormed = system.HeaderConstruction == FrameConstruction.StructuralBolted && header != null;
-                var linePostId = ownFormed ? header.LeftPost?.PostCatalogId ?? catalog.Defaults?.Post : postId;
-                var linePlateId = ownFormed ? header.LeftBasePlate?.PlateCatalogId ?? catalog.Defaults?.BasePlate : plateId;
-                var linePeralte = ownFormed && header.PostPeralte > 0.0 ? header.PostPeralte : postPeralte;
-                var linePlatePeralte = ownFormed
-                    ? header.LeftBasePlate?.PeralteOverride ?? catalog.BasePlates.FindBasePlate(linePlateId)?.StandardPeralte(linePeralte) ?? 0.0
-                    : platePeralte;
-                var linePlateMate = ownFormed
-                    ? CatalogLookup.Local(catalog, linePlateId, SelectiveRackDefaults.PlateMatePoint, View)
-                    : plateMate;
                 var post = new HeaderBlockInstance
                 {
                     Role = HeaderBlockRole.Post,
-                    PieceId = linePostId,
-                    BlockName = ownFormed ? CatalogLookup.Block(catalog, linePostId, View) : postBlock,
+                    PieceId = postId,
+                    BlockName = postBlock,
                     View = View,
                     ConnectionAnchor = origin,
                     Insertion = origin
@@ -127,23 +117,23 @@ namespace RackCad.Application.Systems.Dynamic
                 post.DynamicParameters[SelectiveRackDefaults.LengthParam] = resolvedHeight > 0.0
                     ? resolvedHeight
                     : DynamicFrontGeometry.HeaderHeightAtPost(system, catalog, postIndex, end);
-                post.DynamicParameters[SelectiveRackDefaults.PeralteParam] = linePeralte;
+                post.DynamicParameters[SelectiveRackDefaults.PeralteParam] = postPeralte;
                 instances.Add(post);
 
-                if (!string.IsNullOrWhiteSpace(linePlateId))
+                if (!string.IsNullOrWhiteSpace(plateId))
                 {
                     var plate = new HeaderBlockInstance
                     {
                         Role = HeaderBlockRole.BasePlate,
-                        PieceId = linePlateId,
-                        BlockName = ownFormed ? CatalogLookup.Block(catalog, linePlateId, View) : plateBlock,
+                        PieceId = plateId,
+                        BlockName = plateBlock,
                         View = View,
                         ConnectionAnchor = origin,
-                        Insertion = new Point2D(origin.X - linePlateMate.X, origin.Y - linePlateMate.Y)
+                        Insertion = new Point2D(origin.X - plateMate.X, origin.Y - plateMate.Y)
                     };
-                    if (linePlatePeralte > 0.0)
+                    if (platePeralte > 0.0)
                     {
-                        plate.DynamicParameters[SelectiveRackDefaults.PeralteParam] = linePlatePeralte;
+                        plate.DynamicParameters[SelectiveRackDefaults.PeralteParam] = platePeralte;
                     }
 
                     instances.Add(plate);

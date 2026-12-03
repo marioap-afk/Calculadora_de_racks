@@ -4,6 +4,7 @@ using System.Linq;
 using RackCad.Application.Catalogs;
 using RackCad.Application.Drawing;
 using RackCad.Application.Persistence;
+using RackCad.Application.RackFrames;
 using RackCad.Application.VentanaRackCad;
 using RackCad.Domain.RackFrames;
 using RackCad.Application.Systems.Dynamic;
@@ -28,29 +29,57 @@ namespace RackCad.Tests
         }
 
         [Fact]
-        public void StructuralHeaderOnOneLineAppearsInPlantaLateralAndBom()
+        public void ADinamicoThatMixesTheTwoTypesIsNotResolved()
         {
+            // I-72 A-8: a rack has ONE cabecera type. A line or a custom module of the other type is refused with its reason.
             var catalog = Catalog;
-            var design = DynamicFrontGeometryTests.Design();
-            design.PalletsDeep = 2;
-            var system = new DynamicRackSystemResolver(catalog).Resolve(design).System;
-            var module = system.Modules.First(item => item.IsHeader);
-            var header = StructuralHeaderFixtures.Reference();
-            header.Depth = module.Length;
-            system.HeaderLineOverrides.Add(new DynamicHeaderLineOverride
+            var resolver = new DynamicRackSystemResolver(catalog);
+
+            DynamicRackDesign Snapshot(FrameConstruction construction)
             {
-                ModuleId = module.ModuleId,
-                PostIndex = 0,
-                Header = header
-            });
+                var design = DynamicFrontGeometryTests.Design();
+                design.PalletsDeep = 2;
+                design.HeaderConstruction = construction;
+                var system = resolver.Resolve(design).System;
+                return resolver.Snapshot(system, design.LoadLevels, design.FirstLevelHeight, design.BeamDepth, catalog.Defaults.Post);
+            }
 
-            var planta = new DynamicSystemPlantaBuilder().Build(system, catalog);
-            var lateral = new DynamicSystemLateralBuilder().Build(system, catalog, 0).Flatten().Instances;
-            var bom = SystemBomBuilder.Build(system, catalog);
+            RackFrameConfiguration OfTheOtherType(FrameConstruction rack, double depth)
+            {
+                var cabecera = rack == FrameConstruction.Formed
+                    ? StructuralHeaderFixtures.Reference()
+                    : new RackFrameConfigurationFactory(catalog).Build(
+                        RackFrameTemplateCatalog.FindStandardOrDefault(), catalog.Defaults.Post, 120.0, depth);
+                cabecera.Depth = depth;
+                return cabecera;
+            }
 
-            Assert.Contains(planta, instance => instance.PieceId == StructuralHeaderFixtures.Post);
-            Assert.Contains(lateral, instance => instance.PieceId == StructuralHeaderFixtures.PlateM);
-            Assert.Contains(bom.Components, component => component.Pieces.Any(piece => piece.ProfileId == StructuralHeaderFixtures.PlateM));
+            foreach (var construction in new[] { FrameConstruction.Formed, FrameConstruction.StructuralBolted })
+            {
+                var line = Snapshot(construction);
+                var first = line.Modules.First(module => module.IsHeader);
+                line.HeaderLineOverrides.Add(new DynamicHeaderLineOverride
+                {
+                    ModuleId = first.ModuleId,
+                    PostIndex = 0,
+                    Header = OfTheOtherType(construction, first.Length)
+                });
+                Assert.Equal(RackCad.Application.Systems.Shared.RackHeaderType.MixedReason,
+                    Assert.Throws<RackCad.Application.Systems.Shared.RackOutputBlockedException>(() => resolver.Resolve(line)).Message);
+
+                var custom = Snapshot(construction);
+                var module = custom.Modules.First(item => item.IsHeader);
+                module.HeaderConfiguration = OfTheOtherType(construction, module.Length);
+                module.UseCalculatedHeaderConfiguration = false;
+                Assert.Equal(RackCad.Application.Systems.Shared.RackHeaderType.MixedReason,
+                    Assert.Throws<RackCad.Application.Systems.Shared.RackOutputBlockedException>(() => resolver.Resolve(custom)).Message);
+
+                // The stored cabecera of a CALCULATED module is not an authority: the resolver builds it again.
+                module.UseCalculatedHeaderConfiguration = true;
+                var system = resolver.Resolve(custom).System;
+                Assert.All(system.Modules.Where(item => item.IsHeader),
+                    item => Assert.Equal(construction, item.AssociatedFrameConfiguration.Construction));
+            }
         }
 
         [Fact]
@@ -121,20 +150,28 @@ namespace RackCad.Tests
         }
 
         [Fact]
-        public void EditorChangesOneCabeceraAndCanReturnItToTheRackDefault()
+        public void TheEditorDoesNotChangeTheTypeOfARackThatHoldsACustomCabecera()
         {
-            var draft = DynamicDraftEditor.CreateNew(Catalog);
+            var catalog = Catalog;
+            var seed = DynamicDraftEditor.CreateNew(catalog).SnapshotForWrite().Design;
+            var custom = seed.Modules.First(module => module.IsHeader);
+            Assert.NotNull(custom.HeaderConfiguration);
+            custom.UseCalculatedHeaderConfiguration = false;
+            var draft = new DynamicDraftEditor(catalog);
+            draft.LoadFrom(seed, "Rack");
+            Assert.False(draft.System.Modules.First(module => module.IsHeader).UseCalculatedHeaderConfiguration);
+
             draft.HeaderConstruction = FrameConstruction.StructuralBolted;
-            Assert.True(draft.Recompose(), draft.LastError);
-            var module = draft.System.Modules.First(item => item.IsHeader);
-            Assert.Equal(FrameConstruction.StructuralBolted, module.AssociatedFrameConfiguration.Construction);
+            Assert.False(draft.Recompose());
+            Assert.Contains(RackCad.Application.Systems.Shared.RackHeaderType.MixedReason, draft.LastError);
+            Assert.Equal(FrameConstruction.Formed, draft.System.HeaderConstruction);
+            Assert.Equal(FrameConstruction.Formed, draft.Design.HeaderConstruction);
 
-            Assert.True(draft.SetLineHeaderConstruction(module.ModuleId, 0, FrameConstruction.Formed), draft.LastError);
-            var saved = draft.SnapshotForWrite();
-            Assert.Equal(FrameConstruction.StructuralBolted, saved.Design.HeaderConstruction);
-            Assert.Equal(FrameConstruction.Formed, Assert.Single(saved.Design.HeaderLineOverrides).Header.Construction);
-
-            Assert.True(draft.SetLineHeaderConstruction(module.ModuleId, 0, null), draft.LastError);
+            // «Restablecer estándar» returns every cabecera to the calculated one: then the type of the rack changes.
+            Assert.True(draft.Recompose(restoreStandard: true), draft.LastError);
+            Assert.Equal(FrameConstruction.StructuralBolted, draft.System.HeaderConstruction);
+            Assert.All(draft.System.Modules.Where(module => module.IsHeader),
+                module => Assert.Equal(FrameConstruction.StructuralBolted, module.AssociatedFrameConfiguration.Construction));
             Assert.Empty(draft.SnapshotForWrite().Design.HeaderLineOverrides);
         }
 

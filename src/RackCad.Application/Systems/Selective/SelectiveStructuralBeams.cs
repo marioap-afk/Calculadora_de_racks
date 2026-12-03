@@ -10,9 +10,10 @@ using RackCad.Domain.Systems.Selective;
 namespace RackCad.Application.Systems.Selective
 {
     /// <summary>
-    /// The larguero of a front that has a structural bolted cabecera at one end or at both (I-72 A-7).
+    /// The larguero of a rack of structural bolted cabeceras (I-72 A-7; per rack since A-8, which leaves a rack with
+    /// ONE cabecera type: every front of such a rack has its two ends on structural posts).
     /// <para>
-    /// The rule is the one the Owner agreed for the systems (decisions §20 and the scope of A-6): on such a front the
+    /// The rule is the one the Owner agreed for the systems (decisions §20 and the scope of A-6): in such a rack the
     /// DEFAULT larguero is the one of troquel redondo, the default applies to the levels that name none, and a
     /// larguero that was chosen is VALIDATED against the anchors of the front. It is never replaced: a chosen
     /// larguero whose ménsula is not the one of troquel redondo stops the output with its reason, in the drawing, in
@@ -21,7 +22,7 @@ namespace RackCad.Application.Systems.Selective
     /// </summary>
     public static class SelectiveStructuralBeams
     {
-        /// <summary>The larguero such a front proposes: the one the Owner named in the scope of A-6.</summary>
+        /// <summary>The larguero such a rack proposes: the one the Owner named in the scope of A-6.</summary>
         public static string DefaultBeamId => StructuralCabeceraIds.SelectiveBeam;
 
         /// <summary>True when the ménsula of that larguero is the one that bolts to a structural post.</summary>
@@ -40,7 +41,7 @@ namespace RackCad.Application.Systems.Selective
         /// <summary>Why the rack cannot be produced because of a larguero, with its fondo and its front; null when every larguero connects.</summary>
         public static string BlockReason(SelectiveRackSystem system, RackCatalog catalog)
         {
-            if (system == null)
+            if (system == null || system.HeaderConstruction != FrameConstruction.StructuralBolted)
             {
                 return null;
             }
@@ -48,11 +49,8 @@ namespace RackCad.Application.Systems.Selective
             var fondos = SelectiveDepthLayout.Count(system);
             for (var fondo = 0; fondo < fondos; fondo++)
             {
-                var index = fondo;
                 var reason = BlockReason(
                     SelectiveDepthLayout.BaysOfFondo(system, fondo),
-                    post => (SelectiveCabeceraAuthority.CustomAt(system, index, post)?.Construction ?? system.HeaderConstruction)
-                        == FrameConstruction.StructuralBolted,
                     catalog,
                     fondos > 1 ? "Fondo " + (fondo + 1) + ", frente " : "Frente ");
                 if (reason != null)
@@ -75,29 +73,24 @@ namespace RackCad.Application.Systems.Selective
         }
 
         /// <summary>
-        /// The same check on the view of ONE fondo, as the frontal builder receives it (its bays and its row of
-        /// cabeceras): the drawing of a front never puts a ménsula on a post it does not bolt to.
+        /// The same check on the view of ONE fondo, as the frontal builder receives it (its bays): the drawing of a
+        /// front never puts a ménsula on a post it does not bolt to.
         /// </summary>
         internal static void RequireInView(SelectiveRackSystem view, RackCatalog catalog)
         {
-            if (view == null)
+            if (view == null || view.HeaderConstruction != FrameConstruction.StructuralBolted)
             {
                 return;
             }
 
-            var reason = BlockReason(
-                view.Bays,
-                post => ((post < view.PostCabeceras.Count ? view.PostCabeceras[post] : null)?.Construction ?? view.HeaderConstruction)
-                    == FrameConstruction.StructuralBolted,
-                catalog,
-                "Frente ");
+            var reason = BlockReason(view.Bays, catalog, "Frente ");
             if (reason != null)
             {
                 throw new RackOutputBlockedException(reason);
             }
         }
 
-        private static string BlockReason(IList<SelectiveBay> bays, Func<int, bool> structuralPost, RackCatalog catalog, string where)
+        private static string BlockReason(IList<SelectiveBay> bays, RackCatalog catalog, string where)
         {
             if (bays == null)
             {
@@ -106,7 +99,7 @@ namespace RackCad.Application.Systems.Selective
 
             for (var bay = 0; bay < bays.Count; bay++)
             {
-                if (bays[bay] == null || !(structuralPost(bay) || structuralPost(bay + 1)))
+                if (bays[bay] == null)
                 {
                     continue;
                 }

@@ -269,7 +269,6 @@ namespace RackCad.UI.VentanaRackCad
         private IReadOnlyList<DynamicFieldItem> _essentials = Array.Empty<DynamicFieldItem>();
         private IReadOnlyList<DynamicFieldItem> _postFields = Array.Empty<DynamicFieldItem>();
         private IReadOnlyList<SelectiveChoiceItem> _headerChoices = Array.Empty<SelectiveChoiceItem>();
-        private IReadOnlyList<SelectiveChoiceItem> _headerLineChoices = Array.Empty<SelectiveChoiceItem>();
         private IReadOnlyList<DynamicFieldItem> _cellFields = Array.Empty<DynamicFieldItem>();
         private IReadOnlyList<DynamicFieldItem> _frontFields = Array.Empty<DynamicFieldItem>();
         private IReadOnlyList<DynamicFieldItem> _advancedFields = Array.Empty<DynamicFieldItem>();
@@ -652,7 +651,6 @@ namespace RackCad.UI.VentanaRackCad
         }
 
         public IReadOnlyList<SelectiveChoiceItem> HeaderChoices => _headerChoices;
-        public IReadOnlyList<SelectiveChoiceItem> HeaderLineChoices => _headerLineChoices;
 
         private IReadOnlyList<SelectiveChoiceItem> BuildHeaderChoices() => SystemCabeceraChoices.Rack(
             _editor.Catalog, _editor.HeaderConstruction, _editor.PostCatalogId, _editor.PostPeralte,
@@ -662,25 +660,6 @@ namespace RackCad.UI.VentanaRackCad
                 _editor.PostCatalogId = profile.Id;
                 if (construction == FrameConstruction.StructuralBolted) _editor.PostPeralte = profile.Width;
             }, null), !CanEdit);
-
-        private IReadOnlyList<SelectiveChoiceItem> BuildHeaderLineChoices() => SystemCabeceraChoices.Lines(
-            _editor.System, ApplyHeaderLineConstruction, !CanEdit);
-
-        private string ApplyHeaderLineConstruction(string moduleId, int postIndex, FrameConstruction? construction)
-        {
-            if (!CanEdit) return WritingText;
-            if (!_editor.SetLineHeaderConstruction(moduleId, postIndex, construction))
-            {
-                var error = _editor.LastError;
-                _editor.InputsRestoredToLastValid();
-                Say(error, error: true);
-                return error;
-            }
-            Say(_editor.OutputBlockReason ?? string.Empty, error: _editor.OutputBlockReason != null);
-            Rebuild();
-            UpdateDirty();
-            return null;
-        }
 
         private SelectiveChoiceItem BuildDimensionsChoice() =>
             new("dims", "Cotas", DimensionDetails.Select(d => new SelectiveChoiceOption(d.Detail.ToString(), d.Label)).ToList(),
@@ -1207,7 +1186,6 @@ namespace RackCad.UI.VentanaRackCad
             OnPropertyChanged(nameof(CanEditSelectionGuide));
             OnPropertyChanged(nameof(CanEditSafety));
             foreach (var choice in _headerChoices) choice.SetReadOnly(!CanEdit);
-            foreach (var choice in _headerLineChoices) choice.SetReadOnly(!CanEdit);
             OnPropertyChanged(nameof(CanInsertView));
             OnPropertyChanged(nameof(InsertViewBlockedText));
             RaiseStateIns(); // T4 ins: the button and the panel «Insertar vista…»
@@ -1222,7 +1200,6 @@ namespace RackCad.UI.VentanaRackCad
             Merge(ref _essentials, BuildEssentials(), nameof(Essentials));
             Merge(ref _postFields, BuildPostFields(), nameof(PostFields));
             if (SelectiveChoiceItem.RefreshList(ref _headerChoices, BuildHeaderChoices())) OnPropertyChanged(nameof(HeaderChoices));
-            if (SelectiveChoiceItem.RefreshList(ref _headerLineChoices, BuildHeaderLineChoices())) OnPropertyChanged(nameof(HeaderLineChoices));
             Merge(ref _advancedFields, BuildAdvancedFields(), nameof(AdvancedFields));
             _calculated = BuildCalculated();
             _modules = BuildModules();

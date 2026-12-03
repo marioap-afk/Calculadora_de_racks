@@ -699,9 +699,6 @@ namespace RackCad.Application.Systems.Shared
 
         /// <summary>Drop the per-line configurations of these modules, so they go back to the module's own. Applying
         /// to ALL cabeceras uses it: a rack made uniform again must not keep line exceptions alive.</summary>
-        public void ResetLineOverride(string moduleId, int postIndex)
-            => workingLines.Remove(new LineKey(postIndex, moduleId));
-
         public void ClearLineOverrides(IEnumerable<string> moduleIds)
         {
             var ids = new HashSet<string>(

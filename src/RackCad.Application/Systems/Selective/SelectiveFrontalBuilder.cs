@@ -105,7 +105,7 @@ namespace RackCad.Application.Systems.Selective
                 var plateEntry = catalog?.BasePlates.FindBasePlate(plateId);
                 var platePeralte = cabecera?.LeftBasePlate?.PeralteOverride ?? plateEntry?.StandardPeralte(postPeralte) ?? 0.0;
 
-                if ((cabecera?.Construction ?? system.HeaderConstruction) == FrameConstruction.StructuralBolted)
+                if (system.HeaderConstruction == FrameConstruction.StructuralBolted)
                 {
                     var header = SelectiveCabeceraAuthority.EffectiveCustomAt(system, 0, i)
                         ?? SystemCabecera.BuildStructural(catalog, SelectiveCabeceraAuthority.StructuralPostAt(system, catalog, i),

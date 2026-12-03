@@ -55,14 +55,10 @@ namespace RackCad.Application.Systems.Dynamic
                     // I-33 (Owner): la cabecera no se coloca en una frontera que no existe.
                     .Where(item => DynamicFrontActivation.BoundaryExists(system, item.PostIndex))
                     .Where(item => DynamicDepthGeometry.CoverageAtPost(system, item.PostIndex).Contains(module.Index + 1))
-                    .GroupBy(item =>
-                    {
-                        var header = DynamicFrontGeometry.LineOverride(system, module, item.PostIndex);
-                        return header?.Construction == FrameConstruction.StructuralBolted
-                            || module.AssociatedFrameConfiguration.Construction == FrameConstruction.StructuralBolted
-                            ? header ?? module.AssociatedFrameConfiguration
-                            : module.AssociatedFrameConfiguration;
-                    });
+                    // A structural rack draws the cabecera its LINE carries (I-72); a formed one, the one of the module, as always.
+                    .GroupBy(item => module.AssociatedFrameConfiguration.Construction == FrameConstruction.StructuralBolted
+                        ? DynamicFrontGeometry.LineOverride(system, module, item.PostIndex) ?? module.AssociatedFrameConfiguration
+                        : module.AssociatedFrameConfiguration);
                 foreach (var placementGroup in placements)
                 {
                     var local = headerBuilder.BuildForSystem(placementGroup.Key, catalog, postPeralte);

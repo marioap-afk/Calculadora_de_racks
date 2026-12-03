@@ -49,7 +49,8 @@ namespace RackCad.Application.VentanaRackCad
     /// <summary>
     /// Where the header editor works (CB-01, CB-08): a cabecera of its own (a rack «Cabecera N» of the list), or the cabecera of a post
     /// or a module inside the editor of its rack, where the rack imposes the depth (and, in Dinámico, the peralte) and the editor only
-    /// writes the draft of that rack. A locked value is shown read only with where it comes from.
+    /// writes the draft of that rack. A locked value is shown read only with where it comes from. Inside a rack the cabecera is of the
+    /// type of the rack (<c>RackConstruction</c>, I-72 A-8): a rack has one cabecera type, so the type is not chosen there.
     /// </summary>
     public sealed record CabeceraDraftContext(
         bool Embedded,
@@ -60,7 +61,7 @@ namespace RackCad.Application.VentanaRackCad
         string PostPeralteOrigin = null,
         Func<double, CabeceraHeightNote> HeightReview = null,
         string Where = null,
-        bool AllowsStructural = false)
+        FrameConstruction RackConstruction = FrameConstruction.Formed)
     {
         public static readonly CabeceraDraftContext Standalone = new CabeceraDraftContext(false);
     }
@@ -120,7 +121,7 @@ namespace RackCad.Application.VentanaRackCad
             Context = context ?? CabeceraDraftContext.Standalone;
 
             _config = Store.DeepCopy(opened);
-            RequireLooseForStructural(_config);
+            RequireTypeOfTheRack(_config);
             ImposeContext(_config);
             Normalize(_config, null);
             _templateId = TemplateIdOf(_config);
@@ -134,13 +135,16 @@ namespace RackCad.Application.VentanaRackCad
 
         // ------------------------------------------------------------------ the structural bolted cabecera (I-72, ADR-0053)
 
-        /// <summary>The construction of the working frame. Only a cabecera of its own can be structural bolted.</summary>
+        /// <summary>The construction of the working frame: the one chosen in a cabecera of its own, the one of the rack inside a rack.</summary>
         public FrameConstruction Construction => _config.Construction;
 
         public bool IsStructural => _config.Construction == FrameConstruction.StructuralBolted;
 
-        /// <summary>«Tipo de cabecera» exists only in a cabecera of its own: inside a rack the field is not there (Proposal I-72 §5).</summary>
-        public bool CanChangeConstruction => !Context.Embedded || Context.AllowsStructural;
+        /// <summary>
+        /// «Tipo de cabecera» exists only in a cabecera of its own: inside a rack the field is not there (Proposal I-72 §5), because
+        /// every cabecera of a rack is of the type of the rack (A-8).
+        /// </summary>
+        public bool CanChangeConstruction => !Context.Embedded;
 
         /// <summary>
         /// The templates of the structural bolted cabecera. They come from their own file and never mix with
@@ -395,7 +399,7 @@ namespace RackCad.Application.VentanaRackCad
         {
             if (edited == null) throw new ArgumentNullException(nameof(edited));
             var next = Store.DeepCopy(edited);
-            RequireLooseForStructural(next);
+            RequireTypeOfTheRack(next);
             ImposeContext(next);
             Normalize(next, null);
             _config = next;
@@ -1577,11 +1581,12 @@ namespace RackCad.Application.VentanaRackCad
 
         private bool IsStructuralTruss(string id) => _catalog.StructuralTrussProfiles.FindProfile((id ?? string.Empty).Trim()) != null;
 
-        // Inside a rack there is no structural cabecera: the systems refuse it at their reads (ADR-0053), and this editor too.
-        private void RequireLooseForStructural(RackFrameConfiguration config)
+        // Inside a rack the cabecera is of the type of the rack (I-72 A-8): this editor does not open one of another type there.
+        private void RequireTypeOfTheRack(RackFrameConfiguration config)
         {
-            if (!CanChangeConstruction && config.Construction == FrameConstruction.StructuralBolted)
-                throw new InvalidOperationException("Una cabecera estructural atornillada solo se edita como cabecera suelta, no dentro de un rack.");
+            if (Context.Embedded && config.Construction != Context.RackConstruction)
+                throw new InvalidOperationException("La cabecera de un rack es del tipo de su rack («" + ConstructionLabel(Context.RackConstruction)
+                    + "»): aquí no se abre una de otro tipo.");
         }
 
         private static IReadOnlyList<StructuralHeaderTemplate> LoadStructuralTemplates()

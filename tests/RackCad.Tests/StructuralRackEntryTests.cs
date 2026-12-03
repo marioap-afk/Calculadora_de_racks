@@ -19,6 +19,9 @@ namespace RackCad.Tests
     /// I-72 A-7 / ADR-0054 — las ENTRADAS de un rack guardado que lleva cabeceras estructurales: RACKEDITAR no lo abre
     /// en el editor clasico, la puerta de salida es una sola para los tres sistemas y solo muestra motivos que son
     /// motivos, y el lector AUTH-13 admite esas cabeceras unicamente en la linea estructural.
+    /// <para>
+    /// I-72 A-8 — un diseno guardado que mezcla los dos tipos de cabecera no se lee: ninguna entrada lo abre como formado.
+    /// </para>
     /// </summary>
     public class StructuralRackEntryTests
     {
@@ -28,13 +31,12 @@ namespace RackCad.Tests
 
         public static IEnumerable<object[]> Racks() => StructuralSystemSchemaTests.Racks();
 
-        public static IEnumerable<object[]> StructuralRacks() => StructuralSystemSchemaTests.StructuralRacks();
-
+        // The raw reader of AUTH-13 compares SHAPES: the rule of one cabecera type is of the store read (A-8), not its own.
         public static IEnumerable<object[]> WrapperRacks()
             => new[] { Rack.Dynamic, Rack.PushBack }.SelectMany(rack => new[]
             {
                 new object[] { rack, Structural.RackDefault },
-                new object[] { rack, Structural.OneCabecera }
+                new object[] { rack, Structural.Mixed }
             });
 
         private static string Kind(Rack rack)
@@ -47,14 +49,35 @@ namespace RackCad.Tests
         // ---- RACKEDITAR ------------------------------------------------------------------------------------------
 
         [Theory]
-        [MemberData(nameof(StructuralRacks))]
-        public void RackEditarGetsANoticeForARackWithStructuralCabeceras(Rack rack, Structural structural)
+        [MemberData(nameof(Racks))]
+        public void RackEditarGetsANoticeForARackWithStructuralCabeceras(Rack rack)
         {
-            var notice = StructuralRack.ClassicEditNotice(Kind(rack), Json(rack, structural));
+            var notice = StructuralRack.ClassicEditNotice(Kind(rack), Json(rack, Structural.RackDefault));
 
             Assert.Equal(StructuralRack.ClassicEditNoticeText, notice);
             Assert.Contains("estructurales atornilladas", notice);
             Assert.Contains("ventana RackCad", notice);
+        }
+
+        [Theory]
+        [MemberData(nameof(Racks))]
+        public void AStoredDesignThatMixesTheTwoTypesNeverOpensInTheClassicEditor(Rack rack)
+        {
+            // I-72 A-8: such a design is not read. The Selectivo is recognized by its document and gets the notice; the
+            // wrapper of a Dinámico or a Push Back does not read at all, so the classic path stops at its own «no se
+            // pudieron leer los datos» with this reason, as with any design it cannot read.
+            var json = Json(rack, Structural.Mixed);
+            var notice = StructuralRack.ClassicEditNotice(Kind(rack), json);
+
+            if (rack == Rack.Selective)
+            {
+                Assert.Equal(StructuralRack.ClassicEditNoticeText, notice);
+                return;
+            }
+
+            Assert.Null(notice);
+            var unreadable = Assert.Throws<InvalidOperationException>(() => new RackProjectStore().Deserialize(json));
+            Assert.Equal(StructuralSystemSchema.MixedRejection, unreadable.Message);
         }
 
         [Theory]
@@ -160,28 +183,31 @@ namespace RackCad.Tests
             Assert.Equal(RackOutputUndeterminedReason.CatalogUnavailable, decision.UndeterminedReason);
         }
 
-        [Fact]
-        public void AFormedCabeceraNextToAStructuralOneBlocksTheDinamicoWithItsReason()
+        [Theory]
+        [MemberData(nameof(Racks))]
+        public void AStoredDesignThatMixesTheTwoTypesIsUnreadableForTheGate(Rack rack)
         {
-            var json = Json(Rack.Dynamic, Structural.OneCabecera);
+            // I-72 A-8: the read is of the store, and what the store refuses is «ilegible» (D-26), never a Deny that
+            // shows the text of a read. The handler stays fail-open, as with any design it cannot read.
+            var json = Json(rack, Structural.Mixed);
 
-            var decision = RackOutputVerdict.Evaluate(RackEmbedDocument.KindDynamic, json, RackCatalogInput.Loaded(Catalog));
+            var decision = RackOutputVerdict.Evaluate(Kind(rack), json, RackCatalogInput.Loaded(Catalog));
 
-            Assert.Equal(RackOutputVerdictKind.Deny, decision.Kind);
-            Assert.Contains("montaje del separador", decision.DenyReason);
-            Assert.Equal(decision.DenyReason, RackOutputVerdict.HandlerBlockedReason(RackEmbedDocument.KindDynamic, json, Catalog));
+            Assert.Equal(RackOutputVerdictKind.Undetermined, decision.Kind);
+            Assert.Equal(RackOutputUndeterminedReason.DesignUnreadable, decision.UndeterminedReason);
+            Assert.Null(RackOutputVerdict.HandlerBlockedReason(Kind(rack), json, Catalog));
         }
 
         [Fact]
         public void OnlyABlockedOutputReasonIsADeny()
         {
-            BillOfMaterials Blocked() => throw new RackOutputBlockedException("La unión requiere definir el montaje del separador.");
+            BillOfMaterials Blocked() => throw new RackOutputBlockedException(RackHeaderType.MixedReason);
             BillOfMaterials Linq() => new List<BillOfMaterials>().Single();
             BillOfMaterials Other() => throw new InvalidOperationException("Sequence contains no elements");
 
             var deny = RackOutputVerdict.Produce(Blocked);
             Assert.Equal(RackOutputVerdictKind.Deny, deny.Kind);
-            Assert.Contains("montaje del separador", deny.DenyReason);
+            Assert.Equal(RackHeaderType.MixedReason, deny.DenyReason);
 
             foreach (var failure in new Func<BillOfMaterials>[] { Linq, Other })
             {

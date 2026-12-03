@@ -4,6 +4,7 @@ using RackCad.Application.Catalogs;
 using RackCad.Application.Drawing;
 using RackCad.Application.ComputedParameters;
 using RackCad.Application.Persistence;
+using RackCad.Application.RackFrames;
 using RackCad.Application.Systems.Selective;
 using RackCad.Application.Systems.Shared;
 using RackCad.Domain.RackFrames;
@@ -154,22 +155,30 @@ namespace RackCad.Tests
         }
 
         [Fact]
-        public void AnOmegaToCpsSeparatorBlocksPlantaLateralAndBom()
+        public void ASelectivoThatMixesTheTwoTypesIsNotResolved()
         {
-            var design = WithRoundBeams(PerFondoDesign());
-            design.PostCabeceras.Add(StructuralHeaderFixtures.Reference());
+            // I-72 A-8: a rack has ONE cabecera type. There is no Omega–CPS union to mount any more: the design that would
+            // need one is refused by the resolver with its reason, in both directions, and the store does not read it.
             var catalog = Catalog;
-            var system = new SelectiveGeometryResolver().Resolve(design, catalog);
-            Assert.Contains("montaje del separador", Assert.ThrowsAny<System.InvalidOperationException>(
-                () => new SelectivePlantaBuilder().Build(system, catalog)).Message);
-            Assert.Contains("montaje del separador", Assert.ThrowsAny<System.InvalidOperationException>(
-                () => new SelectiveLateralBuilder().Cortes(system, catalog)).Message);
-            Assert.Contains("montaje del separador", Assert.ThrowsAny<System.InvalidOperationException>(
-                () => SelectiveBomBuilder.Build(system, catalog)).Message);
-            var json = new SelectivePalletDesignStore().Serialize(SelectivePalletDesignDocument.From(design, "i72", "Prueba"));
-            var decision = RackOutputVerdict.Evaluate(RackEmbedDocument.KindSelective, json, RackCatalogInput.Loaded(catalog));
-            Assert.Equal(RackOutputVerdictKind.Deny, decision.Kind);
-            Assert.Contains("montaje del separador", decision.DenyReason);
+            var formedRack = WithRoundBeams(PerFondoDesign());
+            formedRack.PostCabeceras.Add(StructuralHeaderFixtures.Reference());
+            var structuralRack = WithRoundBeams(PerFondoDesign());
+            structuralRack.HeaderConstruction = FrameConstruction.StructuralBolted;
+            structuralRack.ExtraFondoPostCabeceras.Add(new List<RackFrameConfiguration>
+            {
+                new RackFrameConfigurationFactory(catalog).Build(RackFrameTemplateCatalog.FindStandardOrDefault(), PostId, 120.0, 42.0)
+            });
+
+            foreach (var design in new[] { formedRack, structuralRack })
+            {
+                var refused = Assert.Throws<RackOutputBlockedException>(() => new SelectiveGeometryResolver().Resolve(design, catalog));
+                Assert.Equal(RackHeaderType.MixedReason, refused.Message);
+
+                var store = new SelectivePalletDesignStore();
+                var json = store.Serialize(SelectivePalletDesignDocument.From(design, "i72", "Prueba"));
+                Assert.Equal(StructuralSystemSchema.MixedRejection,
+                    Assert.Throws<System.InvalidOperationException>(() => store.Deserialize(json).ToDomain()).Message);
+            }
         }
 
         [Fact]
@@ -198,22 +207,23 @@ namespace RackCad.Tests
         }
 
         [Fact]
-        public void MixedSelectiveFrontUsesTheRoundBracketAtTheStructuralPunchElevation()
+        public void AStructuralSelectiveFrontUsesTheRoundBracketAtTheStructuralPunchElevation()
         {
-            var design = PerFondoDesign();
+            // The larguero of troquel redondo is CHOSEN (I-72 A-7): the resolver replaces nothing
+            // (SelectiveStructuralBeamTests covers the larguero that does not connect).
+            var design = WithRoundBeams(PerFondoDesign());
             design.DepthCount = 1;
-            design.PostCabeceras.Add(StructuralHeaderFixtures.Reference());
-            // I-72 A-7: the larguero of troquel redondo is CHOSEN on the front that has the structural end; the resolver
-            // replaces nothing (SelectiveStructuralBeamTests covers the larguero that does not connect).
-            foreach (var level in design.Bays[0].Levels) level.BeamId = "LARGUERO_ESCALON_TROQUEL_REDONDO";
+            design.HeaderConstruction = FrameConstruction.StructuralBolted;
             var catalog = Catalog;
             var system = new SelectiveGeometryResolver().Resolve(design, catalog);
-            var beams = system.Bays[0].Levels;
-            Assert.NotEmpty(beams);
-            Assert.All(beams, beam =>
+            Assert.All(system.Bays, bay =>
             {
-                Assert.Equal("LARGUERO_ESCALON_TROQUEL_REDONDO", beam.BeamId);
-                Assert.Equal(0.875, beam.Y % 4.0, 6);
+                Assert.NotEmpty(bay.Levels);
+                Assert.All(bay.Levels, beam =>
+                {
+                    Assert.Equal("LARGUERO_ESCALON_TROQUEL_REDONDO", beam.BeamId);
+                    Assert.Equal(0.875, beam.Y % 4.0, 6);
+                });
             });
             var frontal = new SelectiveFrontalBuilder().Build(system, catalog);
             Assert.Contains(frontal, item => item.PieceId == StructuralHeaderFixtures.Post);

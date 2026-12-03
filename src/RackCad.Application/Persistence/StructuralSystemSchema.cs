@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using RackCad.Domain.RackFrames;
 
 namespace RackCad.Application.Persistence
@@ -33,6 +35,13 @@ namespace RackCad.Application.Persistence
         public const string LibraryRejection =
             "La biblioteca de diseños no admite un rack con cabeceras estructurales atornilladas: ese rack se guarda en el dibujo y se edita en la ventana RackCad.";
 
+        /// <summary>
+        /// A rack has ONE cabecera type (I-72 A-8): a stored design whose custom cabeceras are of another type than
+        /// its rack is refused. It is never read converting them.
+        /// </summary>
+        public const string MixedRejection =
+            "El diseño mezcla cabeceras formadas y estructurales atornilladas, y un rack usa un solo tipo de cabecera: no se lee.";
+
         /// <summary>True when a document stored at <paramref name="schemaVersion"/> may carry structural cabeceras.</summary>
         public static bool Admits(string schemaVersion) => SchemaVersionPolicy.MajorOf(schemaVersion) >= Major;
 
@@ -56,6 +65,25 @@ namespace RackCad.Application.Persistence
             if (!admitsStructural || !Enum.IsDefined(typeof(FrameConstruction), construction.Value))
             {
                 throw new InvalidOperationException(BelowLineRejection);
+            }
+        }
+
+        /// <summary>
+        /// The CUSTOM cabeceras nested in a system document against the type of its rack. It is asked on the structural
+        /// line only: below it a structural cabecera is already refused by its own read, with its own reason.
+        /// </summary>
+        internal static void CheckOneType(FrameConstruction? construction, bool admitsStructural,
+            IEnumerable<RackFrameProjectDocument> customCabeceras)
+        {
+            if (!admitsStructural || customCabeceras == null)
+            {
+                return;
+            }
+
+            var structural = construction == FrameConstruction.StructuralBolted;
+            if (customCabeceras.Any(cabecera => cabecera != null && cabecera.IsStructural() != structural))
+            {
+                throw new InvalidOperationException(MixedRejection);
             }
         }
 

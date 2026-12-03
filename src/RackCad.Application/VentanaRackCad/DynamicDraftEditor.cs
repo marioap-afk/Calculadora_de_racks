@@ -71,6 +71,10 @@ namespace RackCad.Application.VentanaRackCad
         /// <summary>«Peralte de poste», in inches; applied to every cabecera, also the custom ones (as the classic editor does).</summary>
         public double PostPeralte { get; set; }
 
+        /// <summary>
+        /// «Tipo de cabecera»: the ONE type of every cabecera of the rack (I-72 A-8). A rack that holds custom cabeceras of another
+        /// type is not recomposed with it; the reason says to give them back to the calculated one first.
+        /// </summary>
         public FrameConstruction HeaderConstruction { get; set; }
 
         /// <summary>Numbering, rack name, annotation scale and dimensions. <c>DimensionViews</c> stays null (legacy) until it is chosen.</summary>
@@ -322,37 +326,6 @@ namespace RackCad.Application.VentanaRackCad
         /// assembled and resolved again. False with <see cref="LastError"/> when it cannot run; the last valid system and design stay.
         /// </summary>
         public bool Recompose(bool restoreStandard = false)
-            => Recompose(restoreStandard, null);
-
-        public bool SetLineHeaderConstruction(string moduleId, int postIndex, FrameConstruction? construction)
-            => Recompose(false, system =>
-            {
-                var module = system.Modules.FirstOrDefault(candidate => candidate.IsHeader && candidate.ModuleId == moduleId);
-                if (module == null || !DynamicFrontActivation.BoundaryExists(system, postIndex)
-                    || !DynamicDepthGeometry.CoverageAtPost(system, postIndex).Contains(module.Index + 1))
-                {
-                    throw new InvalidOperationException("Esa cabecera ya no existe en la línea elegida.");
-                }
-                var edited = construction.HasValue
-                    ? DynamicFrontGeometry.ChangeHeaderConstruction(system, Catalog, module, postIndex, construction.Value)
-                    : null;
-                var prior = system.HeaderLineOverrides.FirstOrDefault(line => line.PostIndex == postIndex && line.ModuleId == moduleId);
-                if (prior != null)
-                {
-                    system.HeaderLineOverrides.Remove(prior);
-                }
-                if (edited != null)
-                {
-                    system.HeaderLineOverrides.Add(new DynamicHeaderLineOverride
-                    {
-                        ModuleId = moduleId,
-                        PostIndex = postIndex,
-                        Header = edited
-                    });
-                }
-            });
-
-        private bool Recompose(bool restoreStandard, Action<DynamicRackSystem> editLines)
         {
             LastError = null;
 
@@ -439,7 +412,6 @@ namespace RackCad.Application.VentanaRackCad
                 }
 
                 system.HeaderConstruction = HeaderConstruction;
-                editLines?.Invoke(system);
                 _builder.ApplyPostPeralte(system, PostPeralte);
                 system.SeparatorCountOverride = SeparatorCountOverride.HasValue && SeparatorCountOverride.Value >= 1 ? SeparatorCountOverride : null;
                 system.SeparatorSpacingOverride = SeparatorSpacingOverride.HasValue && SeparatorSpacingOverride.Value > 0.0 ? SeparatorSpacingOverride : null;

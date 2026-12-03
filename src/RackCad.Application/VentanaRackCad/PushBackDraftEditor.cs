@@ -521,33 +521,6 @@ namespace RackCad.Application.VentanaRackCad
         /// The length of a module goes to the draft at once: a value is an own length, an empty one gives back the calculated length (with a
         /// custom cabecera it keeps the cabecera). Null when it was taken; otherwise why not. The caller recomposes.
         /// </summary>
-        public void SetLineHeaderConstruction(string moduleId, int postIndex, FrameConstruction? construction)
-        {
-            var session = Composite.SideA.ModuleSession;
-            var structure = System?.Structure;
-            var module = structure?.Modules.FirstOrDefault(candidate => candidate.IsHeader && candidate.ModuleId == moduleId);
-            if (module == null || !DynamicFrontActivation.BoundaryExists(structure, postIndex)
-                || !DynamicDepthGeometry.CoverageAtPost(structure, postIndex).Contains(module.Index + 1))
-            {
-                throw new InvalidOperationException("Esa cabecera ya no existe en la línea elegida.");
-            }
-
-            if (construction.HasValue)
-            {
-                var header = DynamicFrontGeometry.ChangeHeaderConstruction(structure, Catalog, module, postIndex, construction.Value);
-                var applied = session.ApplyHeaderConfigurationToLine(header, postIndex, new[] { moduleId });
-                if (!applied.Applied)
-                {
-                    throw new InvalidOperationException(applied.RejectionReason);
-                }
-            }
-            else
-            {
-                session.ResetLineOverride(moduleId, postIndex);
-            }
-            Composite.SideA.CommitModuleEdits();
-        }
-
         public string SetModuleLength(string moduleId, double? length)
         {
             var session = Composite.SideA.ModuleSession;

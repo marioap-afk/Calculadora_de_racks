@@ -76,25 +76,33 @@ namespace RackCad.Tests
         }
 
         [Fact]
-        public void EditorPersistsAndClearsAConstructionExceptionOnOneLine()
+        public void TheEditorDoesNotChangeTheTypeOfARackThatHoldsACustomCabecera()
         {
+            // I-72 A-8: a rack has ONE cabecera type. Here the custom cabecera is the one of a LINE.
             var draft = PushBackDraftEditor.CreateNew(Catalog);
+            var session = draft.Composite.SideA.ModuleSession;
+            var moduleId = session.HeaderModuleIds.First();
+            Assert.True(session.ApplyHeaderConfigurationToLine(session.HeaderConfigurationCopy(moduleId), 0, new[] { moduleId }).Applied);
+            draft.Composite.SideA.CommitModuleEdits();
+            Assert.True(draft.Recompose(), draft.LastError);
+            Assert.Single(draft.System.Structure.HeaderLineOverrides);
+
+            var before = draft.Capture();
+            draft.State.HeaderConstruction = FrameConstruction.StructuralBolted;
+            Assert.False(draft.Recompose());
+            Assert.Contains(RackCad.Application.Systems.Shared.RackHeaderType.MixedReason, draft.LastError);
+            Assert.Equal(FrameConstruction.Formed, draft.System.Structure.HeaderConstruction);
+
+            // «Restaurar layout…» gives the cabecera of the line back to the calculated one: then the type of the rack changes.
+            draft.Restore(before);
+            draft.RestoreLayout(new PushBackLayoutRestore(ModuleLengths: false, CustomHeaders: true, RackParameters: false,
+                CellFondos: false, BeamLengths: false, SideStructure: false));
             draft.State.HeaderConstruction = FrameConstruction.StructuralBolted;
             Assert.True(draft.Recompose(), draft.LastError);
-            var module = draft.System.Structure.Modules.First(item => item.IsHeader);
-            Assert.Equal(FrameConstruction.StructuralBolted, module.AssociatedFrameConfiguration.Construction);
-
-            draft.SetLineHeaderConstruction(module.ModuleId, 0, FrameConstruction.Formed);
-            Assert.True(draft.Recompose(), draft.LastError);
-            Assert.True(draft.IsOutputBlocked);
-            Assert.Contains("montaje del separador", draft.OutputStatus);
-            var saved = draft.SnapshotForWrite();
-            Assert.Equal(FrameConstruction.StructuralBolted, saved.Design.Structure.HeaderConstruction);
-            Assert.Equal(FrameConstruction.Formed, Assert.Single(saved.Design.Structure.HeaderLineOverrides).Header.Construction);
-            draft.SetLineHeaderConstruction(module.ModuleId, 0, null);
-            Assert.True(draft.Recompose(), draft.LastError);
             Assert.False(draft.IsOutputBlocked);
-            Assert.Empty(draft.SnapshotForWrite().Design.Structure.HeaderLineOverrides);
+            Assert.Empty(draft.System.Structure.HeaderLineOverrides);
+            Assert.All(draft.System.Structure.Modules.Where(module => module.IsHeader),
+                module => Assert.Equal(FrameConstruction.StructuralBolted, module.AssociatedFrameConfiguration.Construction));
         }
 
         [Fact]

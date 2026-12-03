@@ -29,9 +29,9 @@ namespace RackCad.Application.Systems.Selective
             for (var i = 0; i <= system.Bays.Count; i++)
             {
                 var peralte = PostPeralteAt(system, i);
-                var header = SelectiveCabeceraAuthority.UsableCustomAt(system, 0, i);
-                if ((header?.Construction ?? system.HeaderConstruction) == FrameConstruction.StructuralBolted)
+                if (system.HeaderConstruction == FrameConstruction.StructuralBolted)
                 {
+                    var header = SelectiveCabeceraAuthority.UsableCustomAt(system, 0, i);
                     var id = header?.LeftPost?.PostCatalogId ?? SelectiveCabeceraAuthority.StructuralPostAt(system, catalog, i);
                     var point = catalog.ConnectionLayout.FindConnectionLayout(id, HeaderConstructionRules.StructuralBolted.PostBeamPoint, view)
                         ?? throw new RackCad.Application.Systems.Shared.RackOutputBlockedException("Falta el troquel frontal de " + id + ".");

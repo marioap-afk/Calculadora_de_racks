@@ -281,22 +281,6 @@ namespace RackCad.Application.Systems.Dynamic
         /// inherit the tallest adjacent front; manually edited headers remain authoritative. Lateral drawing and
         /// BOM consume this same rule so a tall front changes only its two adjacent header sections and quantities.
         /// </summary>
-        internal static RackFrameConfiguration ChangeHeaderConstruction(DynamicRackSystem system, RackCatalog catalog,
-            DynamicRackModule module, int postIndex, FrameConstruction construction)
-        {
-            var current = HeaderConfigurationAtPost(system, module, catalog, postIndex);
-            if (current.Construction == construction)
-            {
-                return current;
-            }
-            return construction == FrameConstruction.StructuralBolted
-                ? SystemCabecera.BuildStructural(catalog, SystemCabecera.StructuralPost(catalog, system.PostPeralte,
-                    system.HeaderConstruction == FrameConstruction.StructuralBolted ? PostId(system, catalog) : null),
-                    current.Height, module.Length)
-                : new DynamicRackSystemBuilder(catalog).BuildHeaderConfiguration(RackFrameTemplateCatalog.Default,
-                    catalog.Defaults?.Post, current.Height, module.Length, system.PostPeralte);
-        }
-
         public static RackFrameConfiguration HeaderConfigurationAtPost(
             DynamicRackSystem system,
             DynamicRackModule module,

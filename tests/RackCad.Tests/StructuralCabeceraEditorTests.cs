@@ -470,15 +470,26 @@ namespace RackCad.Tests
         }
 
         [Fact]
-        public void InsideARackTheTypeDoesNotExistAndAStructuralCabeceraIsNotOpened()
+        public void InsideARackTheTypeDoesNotExistAndTheCabeceraIsOfTheTypeOfTheRack()
         {
-            var inside = new CabeceraDraftContext(true, LockedDepth: 42.0, DepthOrigin: "El fondo del rack.");
-            var editor = Editor(Formed(), inside);
+            // I-72 A-8: a rack has ONE cabecera type, so the type is of the rack and never a field of the cabecera of a post.
+            var inFormed = new CabeceraDraftContext(true, LockedDepth: 42.0, DepthOrigin: "El fondo del rack.");
+            var editor = Editor(Formed(), inFormed);
 
             Assert.False(editor.CanChangeConstruction);
             Assert.False(editor.SetConstruction(FrameConstruction.StructuralBolted).Applied);
             Assert.Equal(FrameConstruction.Formed, editor.Configuration.Construction);
-            Assert.Throws<InvalidOperationException>(() => Editor(Structural(), inside));
+            var refused = Assert.Throws<InvalidOperationException>(() => Editor(Structural(), inFormed));
+            Assert.Contains("del tipo de su rack", refused.Message);
+
+            var inStructural = new CabeceraDraftContext(true, LockedDepth: 42.0, DepthOrigin: "El fondo del rack.",
+                RackConstruction: FrameConstruction.StructuralBolted);
+            var structural = Editor(Structural(), inStructural);
+
+            Assert.False(structural.CanChangeConstruction);
+            Assert.False(structural.SetConstruction(FrameConstruction.Formed).Applied);
+            Assert.Equal(FrameConstruction.StructuralBolted, structural.Configuration.Construction);
+            Assert.Throws<InvalidOperationException>(() => Editor(Formed(), inStructural));
         }
 
         [Fact]

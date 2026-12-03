@@ -669,9 +669,6 @@
                             <TextBlock Grid.Column="3" Text="Longitud (in)" FontWeight="SemiBold" />
                             <TextBlock Grid.Column="4" Text="Cabecera" FontWeight="SemiBold" />
                         </Grid>
-                        <Expander Header="Tipo de cabecera por línea" Margin="0,0,0,8">
-                            <ItemsControl ItemsSource="{Binding HeaderLineChoices}" ItemTemplate="{StaticResource ChoiceTemplate}" />
-                        </Expander>
                         <ItemsControl x:Name="ModuleList" ItemsSource="{Binding Modules}" AutomationProperties.Name="Módulos">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="{x:Type local:PushBackModuleItem}">

@@ -17,9 +17,7 @@ namespace RackCad.Application.Systems.Dynamic
     {
         internal static string BlockReason(DynamicRackSystem system, RackCatalog catalog)
         {
-            if (system.HeaderConstruction == FrameConstruction.Formed
-                && !system.Modules.Any(module => module.AssociatedFrameConfiguration?.Construction == FrameConstruction.StructuralBolted)
-                && !system.HeaderLineOverrides.Any(line => line?.Header?.Construction == FrameConstruction.StructuralBolted))
+            if (system.HeaderConstruction == FrameConstruction.Formed)
             {
                 return null;
             }
@@ -55,8 +53,8 @@ namespace RackCad.Application.Systems.Dynamic
             var modules = system.Modules;
             var previous = separator.Index > 0 ? modules[separator.Index - 1] : null;
             var following = separator.Index + 1 < modules.Count ? modules[separator.Index + 1] : null;
-            if (system.HeaderConstruction == FrameConstruction.Formed
-                && Type(previous) == FrameConstruction.Formed && Type(following) == FrameConstruction.Formed)
+            // A rack has ONE cabecera type (I-72 A-8): a formed rack keeps the separator it always had.
+            if (system.HeaderConstruction == FrameConstruction.Formed)
             {
                 return null;
             }
@@ -65,41 +63,32 @@ namespace RackCad.Application.Systems.Dynamic
             var second = At(following);
 
             var derivedPost = DynamicFrontGeometry.PostId(system, catalog);
-            var firstType = first?.Construction ?? system.HeaderConstruction;
-            var secondType = second?.Construction ?? system.HeaderConstruction;
             var firstId = first == null ? derivedPost
                 : (Mirrors(system, previous) ? first.LeftPost : first.RightPost)?.PostCatalogId;
             var secondId = second == null ? derivedPost
                 : (Mirrors(system, following) ? second.RightPost : second.LeftPost)?.PostCatalogId;
 
-            var result = StructuralSeparator.Resolve(catalog, firstType, firstId, secondType, secondId);
-            if (result != null)
+            var result = StructuralSeparator.Resolve(catalog, firstId, secondId);
+            var derivedPostHeight = DynamicFrontGeometry.DerivedPostHeightAtPost(system, postIndex, height);
+            height = Math.Min(first?.Height ?? derivedPostHeight, second?.Height ?? derivedPostHeight);
+            var range = DynamicDepthGeometry.CoverageAtPost(system, postIndex);
+            var end = separator.EndX;
+            if (previous?.Kind == DynamicRackModuleKind.Separator && (postIndex < 0 || range.Contains(previous.Index + 1)))
             {
-                var derivedPostHeight = DynamicFrontGeometry.DerivedPostHeightAtPost(system, postIndex, height);
-                height = Math.Min(first?.Height ?? derivedPostHeight, second?.Height ?? derivedPostHeight);
-                var range = DynamicDepthGeometry.CoverageAtPost(system, postIndex);
-                var end = separator.EndX;
-                if (previous?.Kind == DynamicRackModuleKind.Separator && (postIndex < 0 || range.Contains(previous.Index + 1)))
-                {
-                    origin = DynamicDerivedPostGeometry.ResolveStructural(catalog, derivedPost,
-                        origin, system.DerivedPostReinforced, view).ReinforcementOrigin.X;
-                }
-                if (following?.Kind == DynamicRackModuleKind.Separator && (postIndex < 0 || range.Contains(following.Index + 1)))
-                {
-                    end = DynamicDerivedPostGeometry.ResolveStructural(catalog, derivedPost,
-                        end, system.DerivedPostReinforced, view).PrimaryOrigin.X;
-                }
-                length = end - origin;
-                if (length <= 0.0)
-                {
-                    throw new StructuralSeparatorException("El claro del separador es menor que el espacio ocupado por los postes.");
-                }
+                origin = DynamicDerivedPostGeometry.ResolveStructural(catalog, derivedPost,
+                    origin, system.DerivedPostReinforced, view).ReinforcementOrigin.X;
+            }
+            if (following?.Kind == DynamicRackModuleKind.Separator && (postIndex < 0 || range.Contains(following.Index + 1)))
+            {
+                end = DynamicDerivedPostGeometry.ResolveStructural(catalog, derivedPost,
+                    end, system.DerivedPostReinforced, view).PrimaryOrigin.X;
+            }
+            length = end - origin;
+            if (length <= 0.0)
+            {
+                throw new StructuralSeparatorException("El claro del separador es menor que el espacio ocupado por los postes.");
             }
             return result;
-
-            FrameConstruction Type(DynamicRackModule module)
-                => (DynamicFrontGeometry.LineOverride(system, module, postIndex) ?? module?.AssociatedFrameConfiguration)?.Construction
-                    ?? system.HeaderConstruction;
 
             RackFrameConfiguration At(DynamicRackModule candidate)
                 => candidate?.IsHeader != true ? null

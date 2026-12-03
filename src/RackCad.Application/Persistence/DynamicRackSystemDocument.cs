@@ -205,13 +205,23 @@ namespace RackCad.Application.Persistence
         }
 
         /// <summary>
-        /// True when the rack default, or any single cabecera, is structural bolted (ADR-0054). A method, not a
-        /// property: a property would be serialized.
+        /// True when the rack is of structural bolted cabeceras (ADR-0054). The nested cabeceras are looked at too,
+        /// so a document that mixes types -- which the read refuses (I-72 A-8) -- is never taken for a formed rack.
+        /// A method, not a property: a property would be serialized.
         /// </summary>
         public bool CarriesStructuralCabeceras()
             => HeaderConstruction.HasValue
                || (Modules?.Any(module => module?.Header?.IsStructural() == true) ?? false)
                || (HeaderLineOverrides?.Any(line => line?.Header?.IsStructural() == true) ?? false);
+
+        // The cabeceras the USER owns: the one of a module that is not the calculated one, and the one of a line. The
+        // stored cabecera of a calculated module is not an authority: the resolver builds it again with the type of the rack.
+        private IEnumerable<RackFrameProjectDocument> CustomCabeceras()
+            => (Modules ?? Enumerable.Empty<DynamicRackModuleDocument>())
+                .Where(module => module?.Header != null && !(module.UseCalculatedHeaderConfiguration ?? false))
+                .Select(module => module.Header)
+                .Concat((HeaderLineOverrides ?? Enumerable.Empty<DynamicHeaderLineOverrideDocument>())
+                    .Where(line => line?.Header != null).Select(line => line.Header));
 
         /// <summary>
         /// <paramref name="allowStructural"/> is what the WRAPPER says (<see cref="StructuralSystemSchema.Admits"/>).
@@ -220,6 +230,7 @@ namespace RackCad.Application.Persistence
         public DynamicRackDesign ToDesign(bool allowStructural = false)
         {
             StructuralSystemSchema.CheckConstruction(HeaderConstruction, allowStructural);
+            StructuralSystemSchema.CheckOneType(HeaderConstruction, allowStructural, CustomCabeceras());
             var design = new DynamicRackDesign
             {
                 Pallet = new PalletSpecification(
@@ -321,6 +332,7 @@ namespace RackCad.Application.Persistence
         public DynamicRackSystem ToDomain(bool allowStructural = false)
         {
             StructuralSystemSchema.CheckConstruction(HeaderConstruction, allowStructural);
+            StructuralSystemSchema.CheckOneType(HeaderConstruction, allowStructural, CustomCabeceras());
             var system = new DynamicRackSystem
             {
                 Kind = RackSystemKind.PalletFlow,

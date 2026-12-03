@@ -6,7 +6,9 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using RackCad.Application.Catalogs;
 using RackCad.Application.Persistence;
+using RackCad.Application.RackFrames;
 using RackCad.Application.Systems.Dynamic;
+using RackCad.Application.VentanaRackCad;
 using RackCad.Domain.RackFrames;
 using RackCad.Domain.Systems.Dynamic;
 using RackCad.Domain.Systems.PushBack;
@@ -21,6 +23,10 @@ namespace RackCad.Tests
     /// sube de linea de esquema. La version que sube es la que una compilacion anterior YA valida (la del propio
     /// Selectivo y la del sobre de Dinamico y Push Back), asi que esa compilacion lo rechaza con su mensaje de
     /// «version mas nueva» en vez de leerlo como formado. Un rack formado no se mueve de su linea.
+    /// <para>
+    /// I-72 A-8 — un rack usa UN solo tipo de cabecera. Un diseno guardado que mezcla formadas y estructurales se
+    /// escribe en la linea estructural (nunca pasa por formado) y la lectura lo rechaza con su motivo.
+    /// </para>
     /// </summary>
     public class StructuralSystemSchemaTests
     {
@@ -51,8 +57,11 @@ namespace RackCad.Tests
             /// <summary>The whole rack is structural bolted.</summary>
             RackDefault,
 
-            /// <summary>The rack is formed and ONE cabecera is structural.</summary>
-            OneCabecera
+            /// <summary>
+            /// The rack is formed and ONE cabecera is structural: a design that MIXES the two types. A-6 and A-7 wrote
+            /// it; since A-8 a rack has one cabecera type and the read refuses it.
+            /// </summary>
+            Mixed
         }
 
         public static IEnumerable<object[]> Racks()
@@ -100,7 +109,7 @@ namespace RackCad.Tests
             {
                 design.HeaderConstruction = FrameConstruction.StructuralBolted;
             }
-            else if (structural == Structural.OneCabecera)
+            else if (structural == Structural.Mixed)
             {
                 design.PostCabeceras.Add(StructuralHeaderFixtures.Reference());
             }
@@ -124,7 +133,7 @@ namespace RackCad.Tests
             var system = resolver.Resolve(design).System;
             design = resolver.Snapshot(system, design.LoadLevels, design.FirstLevelHeight, design.BeamDepth, catalog.Defaults.Post);
 
-            if (structural == Structural.OneCabecera)
+            if (structural == Structural.Mixed)
             {
                 var module = system.Modules.First(item => item.IsHeader);
                 var header = StructuralHeaderFixtures.Reference();
@@ -158,7 +167,7 @@ namespace RackCad.Tests
             {
                 design.Structure.HeaderConstruction = FrameConstruction.StructuralBolted;
             }
-            else if (structural == Structural.OneCabecera)
+            else if (structural == Structural.Mixed)
             {
                 var header = StructuralHeaderFixtures.Reference();
                 design.Structure.HeaderLineOverrides.Add(new DynamicHeaderLineOverride
@@ -181,10 +190,35 @@ namespace RackCad.Tests
                     return new SelectivePalletDesignStore().Serialize(
                         SelectivePalletDesignDocument.From(Selective(structural), "i72", "Prueba"));
                 case Rack.Dynamic:
-                    return new RackProjectStore().Serialize(RackProject.ForDynamic(Dynamic(structural)));
+                    return structural == Structural.Mixed
+                        ? MixedDynamicJson()
+                        : new RackProjectStore().Serialize(RackProject.ForDynamic(Dynamic(structural)));
                 default:
                     return new RackProjectStore().Serialize(RackProject.ForPushBack(PushBack(structural)));
             }
+        }
+
+        /// <summary>
+        /// The stored design of a Dinámico that mixes the two types, as A-6 and A-7 wrote it. This build does not even
+        /// wrap such a design in a project (<see cref="ADesignThatMixesTheTwoTypesIsNeverWrittenAsAFormedRack"/>), so
+        /// the JSON is made by hand: a formed rack that takes the structural line of a structural one.
+        /// </summary>
+        private static string MixedDynamicJson()
+        {
+            var store = new RackProjectStore();
+            var structural = Dynamic(Structural.RackDefault);
+            var module = structural.Modules.First(item => item.IsHeader);
+            var header = StructuralHeaderFixtures.Reference();
+            header.Depth = module.Length;
+            structural.HeaderLineOverrides.Add(new DynamicHeaderLineOverride { PostIndex = 0, ModuleId = module.ModuleId, Header = header });
+            var line = JsonNode.Parse(store.Serialize(RackProject.ForDynamic(structural)))["DynamicSystem"]["HeaderLineOverrides"][0].DeepClone();
+
+            var formed = Dynamic(null);
+            line["ModuleId"] = formed.Modules.First(item => item.IsHeader).ModuleId;
+            var mixed = JsonNode.Parse(store.Serialize(RackProject.ForDynamic(formed)));
+            mixed["DynamicSystem"]["HeaderLineOverrides"] = new JsonArray(line);
+            mixed["SchemaVersion"] = StructuralLine;
+            return mixed.ToJsonString();
         }
 
         private static void Read(Rack rack, string json)
@@ -212,18 +246,18 @@ namespace RackCad.Tests
         }
 
         [Theory]
-        [MemberData(nameof(StructuralRacks))]
-        public void AStructuralRackIsWrittenOnTheStructuralLine(Rack rack, Structural structural)
+        [MemberData(nameof(Racks))]
+        public void AStructuralRackIsWrittenOnTheStructuralLine(Rack rack)
         {
-            Assert.Equal(StructuralLine, Version(Json(rack, structural)));
+            Assert.Equal(StructuralLine, Version(Json(rack, Structural.RackDefault)));
         }
 
         [Theory]
-        [MemberData(nameof(StructuralRacks))]
-        public void TheBuildOfMainRefusesAStructuralRack(Rack rack, Structural structural)
+        [MemberData(nameof(Racks))]
+        public void TheBuildOfMainRefusesAStructuralRack(Rack rack)
         {
             // The guard of main is SchemaGuard.CheckReadable(stored, ceiling): it throws exactly when this is false.
-            Assert.False(SchemaVersionPolicy.IsReadable(Version(Json(rack, structural)), CeilingOfMain));
+            Assert.False(SchemaVersionPolicy.IsReadable(Version(Json(rack, Structural.RackDefault)), CeilingOfMain));
         }
 
         [Theory]
@@ -240,17 +274,109 @@ namespace RackCad.Tests
         }
 
         [Theory]
-        [MemberData(nameof(StructuralRacks))]
-        public void NoRackWritesAnOptionalCabeceraMarker(Rack rack, Structural structural)
+        [MemberData(nameof(Racks))]
+        public void NoRackWritesAnOptionalCabeceraMarker(Rack rack)
         {
-            Assert.DoesNotContain("CabeceraVersion", Json(rack, structural));
+            Assert.DoesNotContain("CabeceraVersion", Json(rack, Structural.RackDefault));
         }
 
         [Theory]
-        [MemberData(nameof(StructuralRacks))]
-        public void AStructuralRackReadsBackOnItsLine(Rack rack, Structural structural)
+        [MemberData(nameof(Racks))]
+        public void AStructuralRackReadsBackOnItsLine(Rack rack)
         {
-            Read(rack, Json(rack, structural));
+            Read(rack, Json(rack, Structural.RackDefault));
+        }
+
+        // ---- I-72 A-8: un rack, un tipo de cabecera ----------------------------------------------------------------
+
+        [Theory]
+        [MemberData(nameof(Racks))]
+        public void AStoredDesignThatMixesTheTwoTypesIsRefusedWithItsReason(Rack rack)
+        {
+            var json = Json(rack, Structural.Mixed);
+            Assert.Equal(StructuralLine, Version(json));
+
+            var error = Assert.Throws<InvalidOperationException>(() => Read(rack, json));
+
+            Assert.Equal(StructuralSystemSchema.MixedRejection, error.Message);
+            Assert.Contains("un solo tipo de cabecera", error.Message);
+        }
+
+        [Fact]
+        public void ADesignThatMixesTheTwoTypesIsNeverWrittenAsAFormedRack()
+        {
+            // The window cannot produce such a design: its resolvers refuse it. Whatever does, no writer puts it below the
+            // structural line, where main would read it as a formed rack: the Selectivo and the Push Back write it on the
+            // structural line, and the Dinámico is not even wrapped in a project.
+            Assert.Equal(StructuralLine, Version(Json(Rack.Selective, Structural.Mixed)));
+            Assert.Equal(StructuralLine, Version(Json(Rack.PushBack, Structural.Mixed)));
+
+            var refused = Assert.Throws<InvalidOperationException>(() => RackProject.ForDynamic(Dynamic(Structural.Mixed)));
+            Assert.Equal(StructuralSystemSchema.MixedRejection, refused.Message);
+        }
+
+        [Fact]
+        public void AFormedCabeceraInAStructuralRackIsRefusedOnReadToo()
+        {
+            var design = Selective(Structural.RackDefault);
+            design.PostCabeceras.Add(new RackFrameConfigurationFactory(Catalog).Build(
+                RackFrameTemplateCatalog.FindStandardOrDefault(), PostId, 120.0, 42.0));
+            var store = new SelectivePalletDesignStore();
+            var json = store.Serialize(SelectivePalletDesignDocument.From(design, "i72", "Prueba"));
+
+            var error = Assert.Throws<InvalidOperationException>(() => store.Deserialize(json).ToDomain());
+
+            Assert.Equal(StructuralSystemSchema.MixedRejection, error.Message);
+        }
+
+        [Fact]
+        public void TheStoredCabeceraOfACalculatedModuleDoesNotMakeADinamicoAMixedDesign()
+        {
+            // The stored cabecera of a CALCULATED module is not an authority: the resolver builds it again with the type
+            // of the rack. Only the cabeceras the user owns (a custom module, a line) are asked for the type.
+            var catalog = Catalog;
+            var design = Dynamic(Structural.RackDefault);
+            var calculated = design.Modules.First(module => module.IsHeader);
+            Assert.True(calculated.UseCalculatedHeaderConfiguration);
+            calculated.HeaderConfiguration = new RackFrameConfigurationFactory(catalog).Build(
+                RackFrameTemplateCatalog.FindStandardOrDefault(), catalog.Defaults.Post, 120.0, calculated.Length);
+
+            var store = new RackProjectStore();
+            var read = store.Deserialize(store.Serialize(RackProject.ForDynamic(design))).DynamicDesign;
+            var system = new DynamicRackSystemResolver(catalog).Resolve(read).System;
+
+            Assert.All(system.Modules.Where(module => module.IsHeader),
+                module => Assert.Equal(FrameConstruction.StructuralBolted, module.AssociatedFrameConfiguration.Construction));
+        }
+
+        [Fact]
+        public void AStructuralRackMadeInTheWindowIsWrittenOnItsLineAndReadsBack()
+        {
+            // What the three drafts of the window write for a structural rack is a design this build reads.
+            var catalog = Catalog;
+
+            var selective = SelectiveDraftEditor.CreateNew(catalog);
+            selective.HeaderConstruction = FrameConstruction.StructuralBolted;
+            selective.PostId = StructuralHeaderFixtures.Post;
+            Assert.True(selective.Recompose(), selective.LastError);
+            var selectiveJson = selective.SnapshotForWrite().DesignJson;
+            Assert.Equal(StructuralLine, Version(selectiveJson));
+            Read(Rack.Selective, selectiveJson);
+
+            var dynamic = DynamicDraftEditor.CreateNew(catalog);
+            dynamic.HeaderConstruction = FrameConstruction.StructuralBolted;
+            Assert.True(dynamic.Recompose(), dynamic.LastError);
+            var dynamicJson = dynamic.SnapshotForWrite().DesignJson;
+            Assert.Equal(StructuralLine, Version(dynamicJson));
+            Assert.Equal(FrameConstruction.StructuralBolted, new RackProjectStore().Deserialize(dynamicJson).DynamicDesign.HeaderConstruction);
+
+            var pushBack = PushBackDraftEditor.CreateNew(catalog);
+            pushBack.State.HeaderConstruction = FrameConstruction.StructuralBolted;
+            Assert.True(pushBack.Recompose(), pushBack.LastError);
+            var pushBackJson = pushBack.SnapshotForWrite().DesignJson;
+            Assert.Equal(StructuralLine, Version(pushBackJson));
+            Assert.Equal(FrameConstruction.StructuralBolted,
+                new RackProjectStore().Deserialize(pushBackJson).PushBackDesign.Structure.HeaderConstruction);
         }
 
         [Theory]

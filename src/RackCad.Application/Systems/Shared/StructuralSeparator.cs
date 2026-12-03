@@ -34,18 +34,12 @@ namespace RackCad.Application.Systems.Shared
             this.lateralBlock = lateralBlock;
         }
 
-        public static StructuralSeparator Resolve(RackCatalog catalog, FrameConstruction first, string firstPost,
-            FrameConstruction second, string secondPost)
+        /// <summary>
+        /// The separator between two STRUCTURAL posts. A rack has one cabecera type (I-72 A-8), so the caller asks
+        /// only in a rack of structural cabeceras; a formed rack keeps the separator it always had.
+        /// </summary>
+        public static StructuralSeparator Resolve(RackCatalog catalog, string firstPost, string secondPost)
         {
-            if (first == FrameConstruction.Formed && second == FrameConstruction.Formed)
-            {
-                return null;
-            }
-            if (first != second)
-            {
-                throw new StructuralSeparatorException("La unión entre una cabecera formada y una estructural requiere definir el montaje del separador.");
-            }
-
             var firstProfile = catalog.StructuralPostProfiles.FindProfile(firstPost);
             var secondProfile = catalog.StructuralPostProfiles.FindProfile(secondPost);
             var firstPoint = catalog.ConnectionLayout.FindConnectionLayout(firstPost, StructuralCabeceraIds.PostTroquel, Lateral);

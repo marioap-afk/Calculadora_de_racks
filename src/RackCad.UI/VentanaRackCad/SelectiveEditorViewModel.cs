@@ -28,33 +28,6 @@ namespace RackCad.UI.VentanaRackCad
             new SelectiveChoiceOption(nameof(FrameConstruction.StructuralBolted), "Estructural atornillada")
         };
 
-        private static readonly IReadOnlyList<SelectiveChoiceOption> LineTypes =
-            new[] { new SelectiveChoiceOption("inherit", "Heredar") }.Concat(Types).ToList();
-
-        public static IReadOnlyList<SelectiveChoiceItem> Lines(DynamicRackSystem system,
-            Func<string, int, FrameConstruction?, string> apply, bool readOnly)
-        {
-            if (system == null) return Array.Empty<SelectiveChoiceItem>();
-
-            var choices = new List<SelectiveChoiceItem>();
-            for (var i = 0; i <= system.Fronts.Count; i++)
-            {
-                var postIndex = i;
-                if (!DynamicFrontActivation.BoundaryExists(system, postIndex)) continue;
-                var coverage = DynamicDepthGeometry.CoverageAtPost(system, postIndex);
-                foreach (var module in system.Modules.Where(item => item.IsHeader && coverage.Contains(item.Index + 1)))
-                {
-                    var own = DynamicFrontGeometry.LineOverride(system, module, postIndex);
-                    var label = "Línea " + (postIndex + 1) + " · cabecera " + (module.Index + 1);
-                    choices.Add(new SelectiveChoiceItem(module.ModuleId + "-" + postIndex, label, LineTypes,
-                        own?.Construction.ToString() ?? "inherit", string.Empty,
-                        selected => apply(module.ModuleId, postIndex,
-                            selected == "inherit" ? null : Enum.Parse<FrameConstruction>(selected)), readOnly));
-                }
-            }
-            return choices;
-        }
-
         public static IReadOnlyList<SelectiveChoiceItem> Rack(RackCatalog catalog, FrameConstruction construction,
             string postId, double peralte, Func<FrameConstruction, ProfileCatalogEntry, string> apply, bool readOnly)
         {
@@ -78,7 +51,7 @@ namespace RackCad.UI.VentanaRackCad
 
         public static SelectiveChoiceItem Default(FrameConstruction value, Func<FrameConstruction, string> apply, bool readOnly)
             => new SelectiveChoiceItem("headerConstruction", "Tipo de cabecera", Types, value.ToString(),
-                "Predeterminado del rack.", selected => apply(Enum.Parse<FrameConstruction>(selected)), readOnly);
+                "El de todas las cabeceras del rack.", selected => apply(Enum.Parse<FrameConstruction>(selected)), readOnly);
     }
 
     /// <summary>

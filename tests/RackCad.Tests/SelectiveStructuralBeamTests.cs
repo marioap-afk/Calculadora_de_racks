@@ -14,9 +14,13 @@ using Xunit;
 namespace RackCad.Tests
 {
     /// <summary>
-    /// I-72 A-7 — the larguero of a Selectivo front that has a structural bolted end (decisions §20 and the scope of A-6):
+    /// I-72 A-7 — the larguero of a Selectivo of structural bolted cabeceras (decisions §20 and the scope of A-6):
     /// the default is the one of troquel redondo, it applies to the levels that name none, and a larguero that was
     /// chosen is validated, never replaced.
+    /// <para>
+    /// I-72 A-8 — a rack has ONE cabecera type, so the rule is of the whole rack: there is no front with one
+    /// structural end and one formed end, and the cabecera of a post is of the type of its rack.
+    /// </para>
     /// </summary>
     public class SelectiveStructuralBeamTests
     {
@@ -113,38 +117,30 @@ namespace RackCad.Tests
         }
 
         [Fact]
-        public void ALevelThatNamesNoLargueroTakesTheDefaultOnlyOnAFrontWithAStructuralEnd()
+        public void ALevelThatNamesNoLargueroTakesTheDefaultOnlyInAStructuralRack()
         {
             var catalog = Catalog;
-            var mixed = Design(FrameConstruction.Formed, null, null, null);
-            mixed.PostCabeceras.Add(StructuralHeaderFixtures.Reference()); // post 1: only the first front has a structural end
 
-            var system = new SelectiveGeometryResolver().Resolve(mixed, catalog);
+            var structural = new SelectiveGeometryResolver().Resolve(Design(FrameConstruction.StructuralBolted, null, null), catalog);
+            Assert.All(structural.Bays.SelectMany(bay => bay.Levels), level => Assert.Equal(Round, level.BeamId));
 
-            Assert.All(system.Bays[0].Levels, level => Assert.Equal(Round, level.BeamId));
-            Assert.All(system.Bays[1].Levels, level => Assert.True(string.IsNullOrWhiteSpace(level.BeamId)));
-            Assert.All(system.Bays[2].Levels, level => Assert.True(string.IsNullOrWhiteSpace(level.BeamId)));
+            var formed = new SelectiveGeometryResolver().Resolve(Design(FrameConstruction.Formed, null, null), catalog);
+            Assert.All(formed.Bays.SelectMany(bay => bay.Levels), level => Assert.True(string.IsNullOrWhiteSpace(level.BeamId)));
         }
 
         [Fact]
-        public void AMixedFrontValidatesTheLargueroOfTheFrontsThatTouchTheStructuralPost()
+        public void EveryFrontOfAStructuralRackIsValidated()
         {
             var catalog = Catalog;
-            var mixed = Design(FrameConstruction.Formed, ThreeRivet, ThreeRivet, ThreeRivet);
-            mixed.PostCabeceras.Add(null);
-            mixed.PostCabeceras.Add(StructuralHeaderFixtures.Reference()); // post 2: fronts 1 and 2 touch it, front 3 does not
+            var design = Design(FrameConstruction.StructuralBolted, Round, Round, ThreeRivet);
 
-            var system = new SelectiveGeometryResolver().Resolve(mixed, catalog);
-            Assert.StartsWith("Frente 1: el larguero", SelectiveStructuralBeams.BlockReason(system, catalog));
+            var system = new SelectiveGeometryResolver().Resolve(design, catalog);
+            Assert.StartsWith("Frente 3: el larguero", SelectiveStructuralBeams.BlockReason(system, catalog));
 
-            foreach (var front in new[] { 0, 1 })
-            {
-                foreach (var level in mixed.Bays[front].Levels) level.BeamId = Round;
-            }
+            foreach (var level in design.Bays[2].Levels) level.BeamId = Round;
 
-            system = new SelectiveGeometryResolver().Resolve(mixed, catalog);
+            system = new SelectiveGeometryResolver().Resolve(design, catalog);
             Assert.Null(SelectiveStructuralBeams.BlockReason(system, catalog));
-            Assert.All(system.Bays[2].Levels, level => Assert.Equal(ThreeRivet, level.BeamId));
             Assert.NotEmpty(SelectiveBomBuilder.Build(system, catalog).Components);
         }
 
@@ -258,26 +254,45 @@ namespace RackCad.Tests
         }
 
         [Fact]
-        public void AStructuralCabeceraOnOnePostProposesTheRoundLargueroOnlyOnTheFrontsThatTouchIt()
+        public void TheCabeceraOfAPostIsOfTheTypeOfItsRack()
         {
             var catalog = Catalog;
-            var editor = SelectiveDraftEditor.CreateNew(catalog);
-            Assert.Null(editor.SetFrontCount(3).Error);
-            Assert.True(editor.Recompose(), editor.LastError);
-            var formedDefault = editor.Cell(0, 0, 0).BeamId;
 
-            var write = editor.WriteCabecera(0, 0, StructuralHeaderFixtures.Reference(), null, force: true);
-            Assert.Null(write.Edit.Error);
-            Assert.True(editor.Recompose(), editor.LastError);
+            // A formed rack takes no structural cabecera on a post: nothing is written, and its largueros stay.
+            var formed = SelectiveDraftEditor.CreateNew(catalog);
+            var formedDefault = formed.Cell(0, 0, 0).BeamId;
+            Assert.Equal(FrameConstruction.Formed, formed.CabeceraContext(0, 0, "Rack").RackConstruction);
+            var refused = formed.WriteCabecera(0, 0, StructuralHeaderFixtures.Reference(), null, force: true);
+            Assert.Contains("Un rack usa un solo tipo de cabecera", refused.Edit.Error);
+            Assert.False(formed.HasCustomCabecera(0, 0));
+            Assert.True(formed.Recompose(), formed.LastError);
+            Assert.All(BeamsOf(formed, 0), beam => Assert.Equal(formedDefault, beam));
 
-            Assert.All(BeamsOf(editor, 0), beam => Assert.Equal(Round, beam));
-            Assert.All(BeamsOf(editor, 1), beam => Assert.Equal(formedDefault, beam));
-            Assert.All(BeamsOf(editor, 2), beam => Assert.Equal(formedDefault, beam));
-            Assert.Null(editor.OutputBlockReason);
+            // A structural rack takes one of its type, and then its type does not change while that cabecera is custom.
+            var structural = StructuralDraft(catalog, out _);
+            Assert.Equal(FrameConstruction.StructuralBolted, structural.CabeceraContext(0, 0, "Rack").RackConstruction);
+            var seed = structural.CabeceraSeed(0, 0);
+            Assert.Equal(FrameConstruction.StructuralBolted, seed.Construction);
+            Assert.Null(structural.WriteCabecera(0, 0, seed, null, force: true).Edit.Error);
+            Assert.True(structural.Recompose(), structural.LastError);
+            Assert.True(structural.HasCustomCabecera(0, 0));
 
-            Assert.Null(editor.ResetCabeceraAt(0, 0).Error);
-            Assert.True(editor.Recompose(), editor.LastError);
-            Assert.All(BeamsOf(editor, 0), beam => Assert.Equal(formedDefault, beam));
+            structural.HeaderConstruction = FrameConstruction.Formed;
+            structural.PostId = PostId;
+            Assert.False(structural.Recompose());
+            Assert.Contains(RackHeaderType.MixedReason, structural.LastError);
+            Assert.Equal(FrameConstruction.StructuralBolted, structural.System.HeaderConstruction);
+
+            // The refused change goes back whole (the largueros too), and «Volver a la calculada» opens the way.
+            Assert.True(structural.RestoreLastValid());
+            Assert.Equal(FrameConstruction.StructuralBolted, structural.HeaderConstruction);
+            Assert.All(BeamsOf(structural, 0), beam => Assert.Equal(Round, beam));
+            Assert.Null(structural.ResetCabeceraAt(0, 0).Error);
+            structural.HeaderConstruction = FrameConstruction.Formed;
+            structural.PostId = PostId;
+            Assert.True(structural.Recompose(), structural.LastError);
+            Assert.Equal(FrameConstruction.Formed, structural.System.HeaderConstruction);
+            Assert.Null(structural.OutputBlockReason);
         }
 
         [Fact]

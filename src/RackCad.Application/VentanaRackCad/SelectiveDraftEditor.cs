@@ -884,13 +884,17 @@ namespace RackCad.Application.VentanaRackCad
 
             try
             {
-                var structuralFronts = ProposeBeams();
+                var proposedFor = ProposeBeams();
                 var built = _state.BuildDesign(Inputs());
                 if (built == null)
                 {
                     LastError = "Define frentes y niveles.";
                     return false;
                 }
+
+                // I-72 A-8: asked here, before the copy through the document, so the editor says what to do (the read of that copy
+                // refuses the same design, with the words of a stored design that is not read).
+                SelectiveGeometryResolver.RequireOneHeaderType(built);
 
                 // The published design is a copy through its document, never the objects of the state (the custom cabeceras are shared
                 // with the state, and a later depth change imposes itself on them). The system is resolved from ANOTHER copy: the resolver
@@ -908,7 +912,7 @@ namespace RackCad.Application.VentanaRackCad
                 system.Name = Name?.Trim();
                 Design = design;
                 System = system;
-                _structuralFronts = structuralFronts;
+                _proposedFor = proposedFor;
                 OutputBlockReason = SelectiveCabeceraAuthority.SeparatorBlockReason(system, Catalog)
                     ?? SelectiveStructuralBeams.BlockReason(system, Catalog);
                 return true;
@@ -1080,8 +1084,8 @@ namespace RackCad.Application.VentanaRackCad
             if (FondoScope is int f && f >= matrices.Count) FondoScope = null;
             AimAtScope();
 
-            // What is loaded is kept as it was written: the proposal of a larguero starts from the types of this state (I-72 A-7).
-            _structuralFronts = StructuralFronts();
+            // What is loaded is kept as it was written: the proposal of a larguero starts from the type of this state (I-72 A-7).
+            _proposedFor = HeaderConstruction;
 
             if (padded > 0)
             {

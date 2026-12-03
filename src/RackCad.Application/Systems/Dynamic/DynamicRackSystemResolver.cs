@@ -288,6 +288,12 @@ namespace RackCad.Application.Systems.Dynamic
                 }
             }
 
+            // I-72 A-8: a rack has ONE cabecera type. A custom cabecera of a module or of a line that is of another
+            // type is not resolved; the Push Back reaches this same check through its structure.
+            RackHeaderType.Require(system.HeaderConstruction,
+                system.Modules.Where(module => module.IsHeader).Select(module => module.AssociatedFrameConfiguration)
+                    .Concat(system.HeaderLineOverrides.Select(line => line?.Header)));
+
             return new DynamicRackResolution(system, height);
         }
 

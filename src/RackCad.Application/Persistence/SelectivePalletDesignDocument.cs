@@ -308,14 +308,19 @@ namespace RackCad.Application.Persistence
         }
 
         /// <summary>
-        /// True when the rack default, or any single cabecera, is structural bolted (ADR-0054). A method, not a
-        /// property: a property would be serialized.
+        /// True when the rack is of structural bolted cabeceras (ADR-0054). The nested cabeceras are looked at too,
+        /// so a document that mixes types -- which the read refuses (I-72 A-8) -- is never taken for a formed rack.
+        /// A method, not a property: a property would be serialized.
         /// </summary>
         public bool CarriesStructuralCabeceras()
-            => HeaderConstruction.HasValue
-               || (PostCabeceras?.Any(cabecera => cabecera?.IsStructural() == true) ?? false)
-               || (ExtraFondoPostCabeceras?.Any(row => row != null
-                   && row.Any(cabecera => cabecera?.IsStructural() == true)) ?? false);
+            => HeaderConstruction.HasValue || CustomCabeceras().Any(cabecera => cabecera.IsStructural());
+
+        // The custom cabeceras of every post of every fondo: the entries that are there.
+        private IEnumerable<RackFrameProjectDocument> CustomCabeceras()
+            => (PostCabeceras ?? Enumerable.Empty<RackFrameProjectDocument>())
+                .Concat((ExtraFondoPostCabeceras ?? Enumerable.Empty<List<RackFrameProjectDocument>>())
+                    .Where(row => row != null).SelectMany(row => row))
+                .Where(cabecera => cabecera != null);
 
         /// <summary>
         /// The AUTHORED CARRIER: produces the document to persist after an edit, keeping everything the
@@ -379,6 +384,7 @@ namespace RackCad.Application.Persistence
         {
             var allowStructural = StructuralSystemSchema.Admits(SchemaVersion);
             StructuralSystemSchema.CheckConstruction(HeaderConstruction, allowStructural);
+            StructuralSystemSchema.CheckOneType(HeaderConstruction, allowStructural, CustomCabeceras());
             var design = new SelectivePalletDesign
             {
                 PostId = PostId,

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using RackCad.Application.Catalogs;
 using RackCad.Application.RackFrames;
+using RackCad.Application.Systems.Shared;
 using RackCad.Domain.RackFrames;
 using RackCad.Domain.Systems.Selective;
 
@@ -31,6 +32,17 @@ namespace RackCad.Application.Systems.Selective
         /// <summary>Inches in a foot (post height rounds up to this).</summary>
         public const double FootInches = 12.0;
 
+        /// <summary>
+        /// I-72 A-8: a rack has ONE cabecera type. A design whose custom cabeceras (of a post, in any fondo) are of
+        /// another type is not resolved: <see cref="RackHeaderType.Require"/> says why.
+        /// </summary>
+        public static void RequireOneHeaderType(SelectivePalletDesign design)
+        {
+            if (design == null) return;
+            RackHeaderType.Require(design.HeaderConstruction,
+                design.PostCabeceras.Concat(design.ExtraFondoPostCabeceras.Where(row => row != null).SelectMany(row => row)));
+        }
+
         public SelectiveRackSystem Resolve(SelectivePalletDesign design, RackCatalog catalog)
         {
             var system = new SelectiveRackSystem();
@@ -38,6 +50,8 @@ namespace RackCad.Application.Systems.Selective
             {
                 return system;
             }
+
+            RequireOneHeaderType(design);
 
             system.HeaderConstruction = design.HeaderConstruction;
             system.PostId = design.HeaderConstruction == FrameConstruction.StructuralBolted
@@ -129,22 +143,15 @@ namespace RackCad.Application.Systems.Selective
 
             // Each fondo (doble profundidad) resolves its OWN vertical levels AND its OWN frente count — a corner
             // layout can have, say, 3 frentes on one line and 6 on the next. Fondo 0 is the primary/front face.
-            List<SelectiveBay> ResolveDepth(IList<SelectiveBayDesign> bays, int fondo)
-            {
-                bool HasStructuralPost(int index)
-                {
-                    var header = SelectiveCabeceraAuthority.CustomAt(design, fondo, index);
-                    return (header?.Construction ?? design.HeaderConstruction) == FrameConstruction.StructuralBolted;
-                }
+            // The largueros of a structural rack hang from the troquel of its post, in every front (one type per rack: I-72 A-8).
+            var structuralGrid = design.HeaderConstruction == FrameConstruction.StructuralBolted
+                ? catalog.ConnectionLayout.FindConnectionLayout(system.StructuralPostId ?? catalog.Defaults?.StructuralPost,
+                    HeaderConstructionRules.StructuralBolted.PostBeamPoint, SelectiveRackDefaults.View)?.LocalY
+                : null;
+            List<SelectiveBay> ResolveDepth(IList<SelectiveBayDesign> bays)
+                => ResolveFondo(bays, paso, tolerance, clearance, gridBase, design.FloorBeamRise, catalog, CachedBeamStartY, structuralGrid);
 
-                return ResolveFondo(bays, paso, tolerance, clearance, gridBase, design.FloorBeamRise, catalog, CachedBeamStartY,
-                    bay => HasStructuralPost(bay) || HasStructuralPost(bay + 1)
-                        ? catalog.ConnectionLayout.FindConnectionLayout(system.StructuralPostId ?? catalog.Defaults?.StructuralPost,
-                            HeaderConstructionRules.StructuralBolted.PostBeamPoint, SelectiveRackDefaults.View)?.LocalY
-                        : null);
-            }
-
-            var bays0 = ResolveDepth(design.Bays, 0);
+            var bays0 = ResolveDepth(design.Bays);
             foreach (var bay in bays0)
             {
                 system.Bays.Add(bay);
@@ -156,7 +163,7 @@ namespace RackCad.Application.Systems.Selective
             for (var k = 1; k < fondoCount; k++)
             {
                 // Keep each fondo's OWN frente count (no padding/truncation). Its overlapping frentes are aligned below.
-                system.FondoBays.Add(ResolveDepth(BaysForFondo(design, k), k));
+                system.FondoBays.Add(ResolveDepth(BaysForFondo(design, k)));
             }
 
             // The LONGEST fondo (most frentes) is the width master: every fondo adopts its per-bay width for the frentes
@@ -273,12 +280,12 @@ namespace RackCad.Application.Systems.Selective
         private static List<SelectiveBay> ResolveFondo(
             IList<SelectiveBayDesign> designBays, double formedPitch, double tolerance, double clearance,
             double formedGridBase, double floorBeamRise, RackCatalog catalog,
-            Func<string, double> cachedBeamStartY, Func<int, double?> structuralGrid)
+            Func<string, double> cachedBeamStartY, double? structuralGrid)
         {
             var bays = new List<SelectiveBay>();
             foreach (var bayDesign in designBays)
             {
-                var grid = structuralGrid(bays.Count);
+                var grid = structuralGrid;
                 var gridBase = grid ?? formedGridBase;
                 var paso = grid.HasValue ? HeaderConstructionRules.StructuralBolted.PostPitch : formedPitch;
                 var bay = new SelectiveBay
@@ -286,9 +293,9 @@ namespace RackCad.Application.Systems.Selective
                     BeamLength = BayBeamLength(bayDesign, tolerance, out var governingBeamId),
                     GoverningBeamId = BeamId(governingBeamId)
                 };
-                // A front with a structural end: a level that names NO larguero takes the default of that front; a level
-                // that names one keeps it, and SelectiveStructuralBeams says whether it connects (I-72 A-7). The resolver
-                // never replaces a larguero that was chosen.
+                // A structural rack: a level that names NO larguero takes the default of that rack; a level that names
+                // one keeps it, and SelectiveStructuralBeams says whether it connects (I-72 A-7, A-8). The resolver never
+                // replaces a larguero that was chosen.
                 string BeamId(string id)
                     => grid.HasValue && string.IsNullOrWhiteSpace(id) ? SelectiveStructuralBeams.DefaultBeamId : id;
                 // Copy the medio-frente tramos verbatim (free measures, not derived from pallets). Geometry validity

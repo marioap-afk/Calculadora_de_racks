@@ -141,6 +141,20 @@ namespace RackCad.UI.Tests
         }
 
         [Fact]
+        public void InsideAStructuralRackTheCabeceraIsStructuralAndTheTypeIsNotAField()
+        {
+            // I-72 A-8: a rack has ONE cabecera type, so the cabecera of a post is of the type of its rack.
+            var inside = new CabeceraDraftContext(true, LockedDepth: 42.0, DepthOrigin: "El fondo del rack.",
+                RackConstruction: FrameConstruction.StructuralBolted);
+            var vm = CabeceraEditorViewModel.Embedded(Draft(Structural(), inside), new Host(), wasCustom: false);
+            vm.SelectKind(panels: true, horizontals: true);
+
+            Assert.Equal(new[] { "tpl", "post", "alto", "depth", "peralte" }, Keys(vm.Essentials));
+            Assert.DoesNotContain("tipo", Keys(EveryField(vm)));
+            Assert.Equal(Templates[0].Id, Item<SelectiveChoiceItem>(vm.Essentials, "tpl").SelectedValue);
+        }
+
+        [Fact]
         public void AStructuralCabeceraShowsItsFieldsInEveryTab()
         {
             var catalog = Catalog;

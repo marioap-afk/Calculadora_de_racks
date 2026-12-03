@@ -47,13 +47,13 @@ namespace RackCad.Application.Systems.Selective
                 peralte == system.PostPeralte ? system.StructuralPostId : null);
         }
 
+        /// <summary>
+        /// Why the structural separators of the rack cannot be produced (a profile or a troquel that is missing or
+        /// does not match); null when they can, and always in a formed rack, whose separator is the one of always.
+        /// </summary>
         internal static string SeparatorBlockReason(SelectiveRackSystem system, RackCatalog catalog)
         {
-            if (SelectiveDepthLayout.Count(system) < 2
-                || (system.HeaderConstruction == FrameConstruction.Formed
-                    && !system.PostCabeceras.Any(header => header?.Construction == FrameConstruction.StructuralBolted)
-                    && !system.ExtraFondoPostCabeceras.Any(row => row != null
-                        && row.Any(header => header?.Construction == FrameConstruction.StructuralBolted))))
+            if (SelectiveDepthLayout.Count(system) < 2 || system.HeaderConstruction == FrameConstruction.Formed)
             {
                 return null;
             }
@@ -76,15 +76,23 @@ namespace RackCad.Application.Systems.Selective
             }
         }
 
+        /// <summary>
+        /// The structural separator of one gap between two fondos at one post; null in a formed rack. The two ends
+        /// are of the type of the rack (I-72 A-8); what varies by post is the channel.
+        /// </summary>
         internal static StructuralSeparator SeparatorAt(SelectiveRackSystem system, RackCatalog catalog,
             SelectiveSeparadorPlan.Gap gap, int postIndex)
         {
+            if (system.HeaderConstruction == FrameConstruction.Formed)
+            {
+                return null;
+            }
+
             var first = UsableCustomAt(system, gap.FrontFondo, postIndex);
             var second = UsableCustomAt(system, gap.BackFondo, postIndex);
             var defaultPost = StructuralPostAt(system, catalog, postIndex);
             return StructuralSeparator.Resolve(catalog,
-                first?.Construction ?? system.HeaderConstruction, first?.RightPost?.PostCatalogId ?? defaultPost,
-                second?.Construction ?? system.HeaderConstruction, second?.LeftPost?.PostCatalogId ?? defaultPost);
+                first?.RightPost?.PostCatalogId ?? defaultPost, second?.LeftPost?.PostCatalogId ?? defaultPost);
         }
 
         /// <summary>The same lookup on a DESIGN, for the resolver and the persistence boundary.</summary>
