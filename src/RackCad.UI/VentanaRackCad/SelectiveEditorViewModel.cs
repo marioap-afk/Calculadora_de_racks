@@ -96,6 +96,7 @@ namespace RackCad.UI.VentanaRackCad
         private string _error = string.Empty;
         private bool _isReadOnly;
         private bool _committing;
+        private bool _refreshing;
 
         public SelectiveChoiceItem(string key, string label, IReadOnlyList<SelectiveChoiceOption> options, string selectedValue, string hint,
             Func<string, string> commit, bool isReadOnly = false)
@@ -149,7 +150,7 @@ namespace RackCad.UI.VentanaRackCad
             get => _selectedValue;
             set
             {
-                if (string.IsNullOrEmpty(value) || string.Equals(value, _selectedValue, StringComparison.Ordinal)) return;
+                if (_refreshing || string.IsNullOrEmpty(value) || string.Equals(value, _selectedValue, StringComparison.Ordinal)) return;
                 _selectedValue = value;
                 OnPropertyChanged(nameof(SelectedValue));
                 Commit();
@@ -176,22 +177,46 @@ namespace RackCad.UI.VentanaRackCad
             }
         }
 
-        // A recomposition refreshed the choice: what it shows and writes, its options (replaced only when they change), and its state.
-        internal void Refresh(SelectiveChoiceItem next)
+        internal void SetReadOnly(bool readOnly) => IsReadOnly = readOnly;
+
+        // Keeping the choices in place avoids detaching a ComboBox while WPF is processing its selection.
+        internal static bool RefreshList(ref IReadOnlyList<SelectiveChoiceItem> current, IReadOnlyList<SelectiveChoiceItem> next)
         {
-            _commit = next._commit;
-            _shownValue = next._shownValue;
-            if (!_options.SequenceEqual(next._options))
+            if (!current.Select(item => item.Key).SequenceEqual(next.Select(item => item.Key), StringComparer.Ordinal))
             {
-                _options = next._options;
-                OnPropertyChanged(nameof(Options));
+                current = next;
+                return true;
             }
 
-            Hint = next._hint;
-            IsReadOnly = next._isReadOnly;
+            for (var i = 0; i < current.Count; i++) current[i].Refresh(next[i]);
+            return false;
+        }
+
+        internal void Refresh(SelectiveChoiceItem next)
+        {
+            var optionsChanged = !_options.SequenceEqual(next._options);
+            var selectionChanged = !string.Equals(_selectedValue, next._selectedValue, StringComparison.Ordinal);
+            _commit = next._commit;
+            _shownValue = next._shownValue;
             _selectedValue = next._selectedValue;
-            OnPropertyChanged(nameof(SelectedValue));
-            Error = string.Empty;
+            _refreshing = true;
+            try
+            {
+                if (optionsChanged)
+                {
+                    _options = next._options;
+                    OnPropertyChanged(nameof(Options));
+                }
+
+                if (optionsChanged || selectionChanged) OnPropertyChanged(nameof(SelectedValue));
+                Hint = next._hint;
+                IsReadOnly = next._isReadOnly;
+                Error = string.Empty;
+            }
+            finally
+            {
+                _refreshing = false;
+            }
         }
     }
 

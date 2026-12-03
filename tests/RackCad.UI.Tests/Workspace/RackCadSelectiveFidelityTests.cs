@@ -32,6 +32,65 @@ namespace RackCad.UI.Tests
     {
         private static string N(double value) => value.ToString("0.###", CultureInfo.InvariantCulture);
 
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void HeaderSelectorSurvivesChangingTheRackConstruction(bool pushBack)
+        {
+            StaTestRunner.Run(() =>
+            {
+                var catalog = JsonRackCatalogProvider.FromBaseDirectory().Load();
+                if (pushBack)
+                {
+                    var draft = PushBackDraftEditor.CreateNew(catalog);
+                    var view = new PushBackEditorView(new PushBackEditorViewModel(draft, "PB", isNewRack: true));
+                    view.Tabs.SelectedItem = view.RackTab;
+                    Check((FrameworkElement)view.RackTab.Content, () => draft.Design.Structure.HeaderConstruction,
+                        () => draft.Design.Structure.HeaderPostCatalogId);
+                }
+                else
+                {
+                    var draft = DynamicDraftEditor.CreateNew(catalog);
+                    var view = new DynamicEditorView(new DynamicEditorViewModel(draft, "DIN", isNewRack: true));
+                    view.Tabs.SelectedItem = view.RackTab;
+                    Check((FrameworkElement)view.RackTab.Content, () => draft.Design.HeaderConstruction,
+                        () => draft.Design.HeaderPostCatalogId);
+                }
+
+                void Check(FrameworkElement view, Func<FrameConstruction> construction, Func<string?> postId)
+                {
+                    const string fourInchChannel = "POSTE_CPS_4_X_6.7_TROQUEL_REDONDO";
+
+                    ComboBox Box(string key) => Assert.Single(Descendants<ComboBox>(view),
+                        combo => combo.DataContext is SelectiveChoiceItem choice && choice.Key == key);
+
+                    void Choose(ComboBox box, string value)
+                    {
+                        var option = Assert.Single(box.Items.Cast<SelectiveChoiceOption>(), candidate => candidate.Value == value);
+                        box.SetCurrentValue(ComboBox.SelectedItemProperty, option);
+                        Lay(view);
+                    }
+
+                    Lay(view);
+                    var type = Box("headerConstruction");
+                    var post = Box("post");
+
+                    Choose(type, nameof(FrameConstruction.StructuralBolted));
+                    Assert.Equal(FrameConstruction.StructuralBolted, construction());
+                    Assert.Same(type, Box("headerConstruction"));
+                    Assert.Same(post, Box("post"));
+
+                    Choose(post, fourInchChannel);
+                    Assert.Equal(fourInchChannel, postId());
+                    Assert.Same(post, Box("post"));
+
+                    Choose(type, nameof(FrameConstruction.Formed));
+                    Assert.Equal(FrameConstruction.Formed, construction());
+                    Assert.Equal(catalog.Defaults.Post, post.SelectedValue);
+                }
+            });
+        }
+
         [Fact]
         public void RackEditorsKeepThePostSelectorAndUseTheSelectedStructuralProfile()
         {

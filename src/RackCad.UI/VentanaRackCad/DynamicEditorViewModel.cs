@@ -268,6 +268,8 @@ namespace RackCad.UI.VentanaRackCad
 
         private IReadOnlyList<DynamicFieldItem> _essentials = Array.Empty<DynamicFieldItem>();
         private IReadOnlyList<DynamicFieldItem> _postFields = Array.Empty<DynamicFieldItem>();
+        private IReadOnlyList<SelectiveChoiceItem> _headerChoices = Array.Empty<SelectiveChoiceItem>();
+        private IReadOnlyList<SelectiveChoiceItem> _headerLineChoices = Array.Empty<SelectiveChoiceItem>();
         private IReadOnlyList<DynamicFieldItem> _cellFields = Array.Empty<DynamicFieldItem>();
         private IReadOnlyList<DynamicFieldItem> _frontFields = Array.Empty<DynamicFieldItem>();
         private IReadOnlyList<DynamicFieldItem> _advancedFields = Array.Empty<DynamicFieldItem>();
@@ -425,8 +427,6 @@ namespace RackCad.UI.VentanaRackCad
             {
                 _safetyEditor = value;
                 OnPropertyChanged(nameof(CanEditSafety));
-            OnPropertyChanged(nameof(HeaderChoices));
-            OnPropertyChanged(nameof(HeaderLineChoices));
                 OnPropertyChanged(nameof(SafetyEditText));
             }
         }
@@ -651,7 +651,10 @@ namespace RackCad.UI.VentanaRackCad
             OnPropertyChanged(nameof(DimensionsPlanta));
         }
 
-        public IReadOnlyList<SelectiveChoiceItem> HeaderChoices => SystemCabeceraChoices.Rack(
+        public IReadOnlyList<SelectiveChoiceItem> HeaderChoices => _headerChoices;
+        public IReadOnlyList<SelectiveChoiceItem> HeaderLineChoices => _headerLineChoices;
+
+        private IReadOnlyList<SelectiveChoiceItem> BuildHeaderChoices() => SystemCabeceraChoices.Rack(
             _editor.Catalog, _editor.HeaderConstruction, _editor.PostCatalogId, _editor.PostPeralte,
             (construction, profile) => Apply(() =>
             {
@@ -660,7 +663,7 @@ namespace RackCad.UI.VentanaRackCad
                 if (construction == FrameConstruction.StructuralBolted) _editor.PostPeralte = profile.Width;
             }, null), !CanEdit);
 
-        public IReadOnlyList<SelectiveChoiceItem> HeaderLineChoices => SystemCabeceraChoices.Lines(
+        private IReadOnlyList<SelectiveChoiceItem> BuildHeaderLineChoices() => SystemCabeceraChoices.Lines(
             _editor.System, ApplyHeaderLineConstruction, !CanEdit);
 
         private string ApplyHeaderLineConstruction(string moduleId, int postIndex, FrameConstruction? construction)
@@ -1203,8 +1206,8 @@ namespace RackCad.UI.VentanaRackCad
             OnPropertyChanged(nameof(CanEditGuide));
             OnPropertyChanged(nameof(CanEditSelectionGuide));
             OnPropertyChanged(nameof(CanEditSafety));
-            OnPropertyChanged(nameof(HeaderChoices));
-            OnPropertyChanged(nameof(HeaderLineChoices));
+            foreach (var choice in _headerChoices) choice.SetReadOnly(!CanEdit);
+            foreach (var choice in _headerLineChoices) choice.SetReadOnly(!CanEdit);
             OnPropertyChanged(nameof(CanInsertView));
             OnPropertyChanged(nameof(InsertViewBlockedText));
             RaiseStateIns(); // T4 ins: the button and the panel «Insertar vista…»
@@ -1218,6 +1221,8 @@ namespace RackCad.UI.VentanaRackCad
         {
             Merge(ref _essentials, BuildEssentials(), nameof(Essentials));
             Merge(ref _postFields, BuildPostFields(), nameof(PostFields));
+            if (SelectiveChoiceItem.RefreshList(ref _headerChoices, BuildHeaderChoices())) OnPropertyChanged(nameof(HeaderChoices));
+            if (SelectiveChoiceItem.RefreshList(ref _headerLineChoices, BuildHeaderLineChoices())) OnPropertyChanged(nameof(HeaderLineChoices));
             Merge(ref _advancedFields, BuildAdvancedFields(), nameof(AdvancedFields));
             _calculated = BuildCalculated();
             _modules = BuildModules();

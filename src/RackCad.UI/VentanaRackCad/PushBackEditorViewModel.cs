@@ -212,6 +212,8 @@ namespace RackCad.UI.VentanaRackCad
         private IReadOnlyList<DynamicFieldItem> _essentials = Array.Empty<DynamicFieldItem>();
         private IReadOnlyList<DynamicFieldItem> _twoWayFields = Array.Empty<DynamicFieldItem>();
         private IReadOnlyList<DynamicFieldItem> _postFields = Array.Empty<DynamicFieldItem>();
+        private IReadOnlyList<SelectiveChoiceItem> _headerChoices = Array.Empty<SelectiveChoiceItem>();
+        private IReadOnlyList<SelectiveChoiceItem> _headerLineChoices = Array.Empty<SelectiveChoiceItem>();
         private IReadOnlyList<SelectiveChoiceItem> _postChoices = Array.Empty<SelectiveChoiceItem>();
         private IReadOnlyList<DynamicFieldItem> _cellFields = Array.Empty<DynamicFieldItem>();
         private IReadOnlyList<DynamicFieldItem> _depthFields = Array.Empty<DynamicFieldItem>();
@@ -419,11 +421,14 @@ namespace RackCad.UI.VentanaRackCad
 
         public IReadOnlyList<DynamicFieldItem> PostFields => _postFields;
 
-        public IReadOnlyList<SelectiveChoiceItem> HeaderLineChoices => SystemCabeceraChoices.Lines(
+        private IReadOnlyList<SelectiveChoiceItem> BuildHeaderLineChoices() => SystemCabeceraChoices.Lines(
             _draft.System?.Structure, (id, post, type) =>
                 Apply(() => _draft.SetLineHeaderConstruction(id, post, type), null, refusalOnThrow: true), !CanEdit);
 
-        public IReadOnlyList<SelectiveChoiceItem> HeaderChoices => SystemCabeceraChoices.Rack(
+        public IReadOnlyList<SelectiveChoiceItem> HeaderChoices => _headerChoices;
+        public IReadOnlyList<SelectiveChoiceItem> HeaderLineChoices => _headerLineChoices;
+
+        private IReadOnlyList<SelectiveChoiceItem> BuildHeaderChoices() => SystemCabeceraChoices.Rack(
             _draft.Catalog, _draft.State.HeaderConstruction, _draft.State.PostCatalogId, _draft.State.PostPeralte,
             (construction, profile) => Apply(() =>
             {
@@ -997,7 +1002,8 @@ namespace RackCad.UI.VentanaRackCad
             OnPropertyChanged(nameof(IsDirty));
             OnPropertyChanged(nameof(IsWriting));
             OnPropertyChanged(nameof(CanEdit));
-            OnPropertyChanged(nameof(HeaderChoices));
+            foreach (var choice in _headerChoices) choice.SetReadOnly(!CanEdit);
+            foreach (var choice in _headerLineChoices) choice.SetReadOnly(!CanEdit);
             OnPropertyChanged(nameof(IsNameReadOnly));
             OnPropertyChanged(nameof(CanDiscard));
             OnPropertyChanged(nameof(StatusText));
@@ -1018,8 +1024,8 @@ namespace RackCad.UI.VentanaRackCad
             Merge(ref _twoWayFields, BuildTwoWayFields(), nameof(TwoWayFields));
             Merge(ref _postFields, BuildPostFields(), nameof(PostFields));
             MergeChoices(ref _postChoices, BuildPostChoices(), nameof(PostChoices));
-            OnPropertyChanged(nameof(HeaderChoices));
-            OnPropertyChanged(nameof(HeaderLineChoices));
+            MergeChoices(ref _headerChoices, BuildHeaderChoices(), nameof(HeaderChoices));
+            MergeChoices(ref _headerLineChoices, BuildHeaderLineChoices(), nameof(HeaderLineChoices));
             Merge(ref _advancedFields, BuildAdvancedFields(), nameof(AdvancedFields));
             Merge(ref _topeFields, BuildTopeFields(), nameof(TopeFields));
             MergeChoices(ref _topeChoices, BuildTopeChoices(), nameof(TopeChoices));
@@ -1064,14 +1070,7 @@ namespace RackCad.UI.VentanaRackCad
 
         private void MergeChoices(ref IReadOnlyList<SelectiveChoiceItem> current, IReadOnlyList<SelectiveChoiceItem> next, string propertyName)
         {
-            if (current.Count == next.Count && current.Select(f => f.Key).SequenceEqual(next.Select(f => f.Key), StringComparer.Ordinal))
-            {
-                for (var i = 0; i < current.Count; i++) current[i].Refresh(next[i]);
-                return;
-            }
-
-            current = next;
-            OnPropertyChanged(propertyName);
+            if (SelectiveChoiceItem.RefreshList(ref current, next)) OnPropertyChanged(propertyName);
         }
 
         private void RebuildSelection()
