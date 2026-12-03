@@ -891,3 +891,56 @@ En planta se identificaron parámetros separados `PERALTE` y `LONGITUD`. El valo
   filas, la exclusión de perfiles en la formada y el caso de placa de 5 in que el guardia del manifiesto debe observar con el
   resolvedor de producción. UI y build UI en verde. El job Plugin quedó omitido por la dependencia de Core. Se cancelaron
   las suites Full locales en curso de ese SHA y la evidencia del Candidato se ejecuta en el nuevo SHA.
+
+## 37. READY y Owner Validation de A-2
+
+**Architect y Coordinador — CONFORMING.** Revisión en modo SAME-SESSION ROLE de `5d4921d035525ece2fee342d82d7a99a3846b71c` contra Proposal V6,
+A-1 y A-2. El resolvedor y el editor comparten el predeterminado de la placa, y el manifiesto coteja el parámetro
+de planta con las salidas reales de ambos perfiles. Se verificó la separación de los catálogos formados y la
+conservación del arreglo de paneles. Los tres hallazgos del primer CI quedaron cerrados por las guardas corregidas.
+
+| READY | Evidencia |
+|---|---|
+| 01–03 | Alcance completo de V6, A-1 y A-2. G2 cerrado. Guía actualizada y cero hallazgos REQUIRED abiertos. |
+| 04–05 | Base `a0e12832f636eebf8787171d81db420641a67561` comprobada. El push del SHA exacto ejecutó los cuatro jobs requeridos en `refs/heads/feature/cabecera-estructural-atornillada`. [CI 46981172136](https://github.com/marioap-afk/Calculadora_de_racks/actions/runs/46981172136). |
+| 06–07 | Conformidad de este SHA, con evidencia local de las dos suites sin filtro y los dos builds Debug. |
+| 08–09 | OV-1…OV-11 preparados. Freeze inmutable y enmiendas A-1 y A-2 en secuencia. A-2 versionada en `f1434b9126f1e06f8e9c545bfb98fe5d86106bec` antes del commit de producto. |
+
+| Evidencia local | Resultado |
+|---|---|
+| Core Full | 20 088 superadas, 0 fallos, 403 omitidas, 20 491 total. Duración del runner 14 m 14 s. |
+| UI Full | 3 434 superadas, 0 fallos, 48 omitidas, 3 482 total. Duración del runner 37 m 49 s. |
+| Builds UI y Plugin Debug | 0 errores y 0 advertencias. Los cuatro ensamblados del Plugin identifican el SHA por `ProductVersion`. |
+
+Core Full se ejecutó en el worktree de I-72. UI Full y los builds se ejecutaron en `D:\i72-a2-5d4921d0`.
+Ambos árboles estaban limpios y el SDK resuelto fue 8.0.423. Los TRX son `A2-core-full-5d4921d0.trx` y
+`A2-ui-full-5d4921d0.trx`. La cobertura sigue la cadencia de WORKFLOW §11.5.
+
+```text
+FINAL_CANDIDATE_SHA:  5d4921d035525ece2fee342d82d7a99a3846b71c
+Arbol limpio:         SI
+SDK resuelto:         8.0.423
+Core Full local:      PASS
+UI Full local:        PASS
+Debug UI build:       PASS
+Debug Plugin build:   PASS
+CI exact SHA:         GREEN (run 46981172136, ui-tests success)
+Owner validation:     pending
+Biblioteca de bloques: D:\Base_de_datos_AutoCAD_V.0.dwg  SHA-256 AE684104001F1E424FA42AF2218E3506079E0DED9BC5E1067E29A6C1B8C8C296
+```
+
+| Identidad para NETLOAD | Valor |
+|---|---|
+| DLL Debug | `D:\i72-a2-5d4921d0\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll` |
+| InformationalVersion | `1.0.0+5d4921d035525ece2fee342d82d7a99a3846b71c` |
+| SHA-256 del DLL | `CE3772EB8EB060BCB8730DF2E2E862D045B73FDB9DACBCFACD4811AD20CCC168` |
+| AutoCAD | AutoCAD 2025 R25.0.171.0.0 |
+
+1. Abre una sesión limpia de AutoCAD 2025 y carga el DLL de esta tabla con `NETLOAD`. Usa la biblioteca cuya huella
+   se registra arriba y un dibujo de prueba en pulgadas.
+2. Ejecuta OV-1…OV-9 de §33 y OV-10 de §35 con este DLL. Para **OV-11**, parte de una cabecera estructural suelta de
+   132 in con el canal de 3 in y mide la longitud de la placa en planta. Selecciona el canal de 4 in. Comprueba el ángulo
+   de 2 in en travesaños y diagonales, el peralte de 5 in y la misma longitud de la placa. Comprueba el alto y las posiciones
+   de los paneles. Actualiza, guarda y reabre el dibujo, y verifica el BOM. Repite la selección en un solo lado
+   desde **Postes y placas** y comprueba la placa de 5 in en el lado del canal de 4 in.
+3. Registra PASS/FAIL por escenario, fecha, observaciones y el veredicto explícito del Owner.
