@@ -61,6 +61,12 @@ namespace RackCad.Tests
             Assert.All(separators, item => Assert.Equal(4.0, item.DynamicParameters["Distance1"]));
             Assert.Contains(planta, item => item.PieceId == StructuralHeaderFixtures.FourInchPost);
 
+            var frontal = new PushBackSystemFrontalBuilder().BuildPlan(system, catalog, PushBackFrontalEnd.EntradaSalida)
+                .Flatten().Instances;
+            var frontPlates = frontal.Where(item => item.PieceId == StructuralHeaderFixtures.WeldedBasePlate).ToList();
+            Assert.NotEmpty(frontPlates);
+            Assert.All(frontPlates, item => Assert.Equal(5.0, item.DynamicParameters["PERALTE"]));
+
             var lateral = new PushBackSystemLateralBuilder().Build(system, catalog, 0).Flatten().Instances;
             Assert.Contains(lateral, item => item.PieceId == separator && item.View == "FRONTAL");
             Assert.Contains(lateral, item => item.PieceId == StructuralHeaderFixtures.PlateM);

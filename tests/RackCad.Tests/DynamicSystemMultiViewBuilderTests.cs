@@ -87,7 +87,37 @@ namespace RackCad.Tests
             var frontal = new DynamicSystemFrontalBuilder().Build(system, catalog, DynamicRackEnd.Exit);
             Assert.Contains(frontal, item => item.PieceId == StructuralHeaderFixtures.Post);
             Assert.Contains(frontal, item => item.PieceId == StructuralHeaderFixtures.FourInchPost);
+            Assert.Contains(frontal, item => item.PieceId == StructuralHeaderFixtures.WeldedBasePlate
+                && item.ConnectionAnchor.X > 0.0 && item.DynamicParameters.TryGetValue("PERALTE", out var width) && width == 5.0);
+            Assert.DoesNotContain(frontal, item => item.PieceId == StructuralHeaderFixtures.WeldedBasePlate
+                && item.ConnectionAnchor.X == 0.0 && item.DynamicParameters.ContainsKey("PERALTE"));
             Assert.Contains(SystemBomBuilder.Build(system, catalog).Components, component => component.ProfileId == separator);
+        }
+
+        [Fact]
+        public void RearViewUsesThePlateOfThePostFacingOutOnAMirroredHeader()
+        {
+            var catalog = Catalog;
+            var design = DynamicFrontGeometryTests.Design();
+            design.PalletsDeep = 2;
+            design.HeaderConstruction = FrameConstruction.StructuralBolted;
+            var system = new DynamicRackSystemResolver(catalog).Resolve(design).System;
+            var last = system.Modules.Last(module => module.IsHeader);
+            var header = StructuralHeaderFixtures.Reference();
+            header.Depth = last.Length;
+            header.LeftPost.PostCatalogId = StructuralHeaderFixtures.FourInchPost;
+            last.AssociatedFrameConfiguration = header;
+            last.UseCalculatedHeaderConfiguration = false;
+
+            var rear = new DynamicSystemFrontalBuilder().Build(system, catalog, DynamicRackEnd.Entrance);
+            var rearPlate = Assert.Single(rear, item => item.PieceId == StructuralHeaderFixtures.WeldedBasePlate
+                && item.ConnectionAnchor.X == 0.0);
+            var planta = new DynamicSystemPlantaBuilder().Build(system, catalog);
+            var outerPlate = Assert.Single(planta, item => item.PieceId == StructuralHeaderFixtures.WeldedBasePlate
+                && item.ConnectionAnchor.X == last.EndX && item.ConnectionAnchor.Y == 0.0);
+
+            Assert.Equal(5.0, outerPlate.DynamicParameters["PERALTE"]);
+            Assert.Equal(outerPlate.DynamicParameters["PERALTE"], rearPlate.DynamicParameters["PERALTE"]);
         }
 
         [Fact]

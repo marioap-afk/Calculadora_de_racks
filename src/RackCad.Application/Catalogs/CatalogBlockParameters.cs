@@ -48,8 +48,8 @@ namespace RackCad.Application.Catalogs
             var piece = pieceId.Trim();
             var viewName = view.Trim();
 
-            // The structural plate can be widened in planta when paired with the 4 in channel.
-            if (IsPlanta(viewName) && catalog.StructuralBasePlates.FindBasePlate(piece)?.PeralteBase > 0.0)
+            // Both views expose the width of the plate paired with the 4 in channel.
+            if ((IsPlanta(viewName) || IsFrontal(viewName)) && catalog.StructuralBasePlates.FindBasePlate(piece)?.PeralteBase > 0.0)
                 result.Add(SelectiveRackDefaults.PeralteParam);
 
             // 1. Layout slide params for THIS exact piece+view only (never a different view of the same piece).

@@ -88,11 +88,10 @@ namespace RackCad.Application.Systems.Dynamic
 
                 var x = layout.PostPositions[postIndex];
                 var origin = new Point2D(x, 0.0);
-                var header = DynamicFrontGeometry.HeaderConfigurationAtCut(system, catalog, postIndex, end);
+                var (header, side) = DynamicFrontGeometry.HeaderAtCut(system, catalog, postIndex, end);
                 if (header?.Construction == FrameConstruction.StructuralBolted)
                 {
-                    SystemCabecera.AppendFrontal(instances, header, catalog, origin,
-                        end == DynamicRackEnd.Exit ? PostSide.Left : PostSide.Right, drawPlate: true);
+                    SystemCabecera.AppendFrontal(instances, header, catalog, origin, side, drawPlate: true);
                     continue;
                 }
                 var ownFormed = system.HeaderConstruction == FrameConstruction.StructuralBolted && header != null;

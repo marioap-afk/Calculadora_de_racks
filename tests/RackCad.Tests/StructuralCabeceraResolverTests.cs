@@ -727,7 +727,7 @@ namespace RackCad.Tests
             foreach (var view in new[] { Lateral, Planta, "FRONTAL" })
             {
                 Assert.Empty(CatalogBlockParameters.ExpectedParameters(catalog, PlateM, view));
-                if (view == Planta) Assert.Equal(new[] { "PERALTE" }, CatalogBlockParameters.ExpectedParameters(catalog, BasePlate, view));
+                if (view != Lateral) Assert.Equal(new[] { "PERALTE" }, CatalogBlockParameters.ExpectedParameters(catalog, BasePlate, view));
                 else Assert.Empty(CatalogBlockParameters.ExpectedParameters(catalog, BasePlate, view));
             }
         }

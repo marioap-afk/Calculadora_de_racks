@@ -175,6 +175,7 @@ namespace RackCad.Application.RackFrames
                 Side = PostSide,
                 PostId = PostId,
                 BasePlateId = BasePlateId,
+                BasePlatePeralte = BasePlatePeralte,
                 LatticePlateId = Plate.Id,
                 ReinforcementId = Reinforced ? ReinforcementId : null,
                 ReinforcementHeight = Reinforced ? ReinforcementHeight : 0.0

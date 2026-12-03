@@ -86,13 +86,16 @@ namespace RackCad.Tests
             (TestCatalogIds.Safety.Dynamic.ForkliftDefense, "LATERAL", new[] { LO }),
             (TestCatalogIds.Safety.Dynamic.ForkliftDefense, "PLANTA", new[] { LO }),
 
-            // I-72 (ADR-0053 and A-2) — both post sizes, with the optional base plate PERALTE observed in PLANTA.
+            // I-72 — both post sizes, with base plate PERALTE observed in planta and frontal.
             (StructuralHeaderFixtures.Post, "LATERAL", new[] { LO }),
+            (StructuralHeaderFixtures.FourInchPost, "FRONTAL", new[] { LO }),
             (StructuralHeaderFixtures.FourInchPost, "LATERAL", new[] { LO }),
+            ("LARGUERO_ESCALON_TROQUEL_REDONDO", "FRONTAL", new[] { LO, PE }),
             (StructuralHeaderFixtures.Angle, "LATERAL", new[] { LO }),
             (StructuralHeaderFixtures.Angle, "PLANTA", new[] { LO }),
             (StructuralHeaderFixtures.TwoInchAngle, "LATERAL", new[] { LO }),
             (StructuralHeaderFixtures.TwoInchAngle, "PLANTA", new[] { LO }),
+            (StructuralHeaderFixtures.WeldedBasePlate, "FRONTAL", new[] { PE }),
             (StructuralHeaderFixtures.WeldedBasePlate, "PLANTA", new[] { PE })
         };
 
@@ -294,8 +297,16 @@ namespace RackCad.Tests
             var fourInchResolution = new StructuralCabeceraResolver().Resolve(fourInch, catalog);
             Assert.True(fourInchResolution.IsResolved, string.Join(" | ", fourInchResolution.Reasons));
 
+            var design = BaseDesign();
+            design.HeaderConstruction = FrameConstruction.StructuralBolted;
+            design.PostId = StructuralHeaderFixtures.FourInchPost;
+            design.DrawBasePlate = true;
+            var system = new SelectiveGeometryResolver().Resolve(design, catalog);
+            var frontal = new SelectiveFrontalBuilder().Build(system, catalog);
+
             return resolution.Model.Lateral.Concat(resolution.Model.Planta)
-                .Concat(fourInchResolution.Model.Lateral).Concat(fourInchResolution.Model.Planta);
+                .Concat(fourInchResolution.Model.Lateral).Concat(fourInchResolution.Model.Planta)
+                .Concat(frontal);
         }
 
         private static IEnumerable<HeaderBlockInstance> SelectiveInstances(RackCatalog catalog, SelectivePalletDesign design)

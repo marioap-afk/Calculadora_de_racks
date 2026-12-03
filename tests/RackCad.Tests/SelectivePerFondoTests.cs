@@ -159,6 +159,31 @@ namespace RackCad.Tests
         }
 
         [Fact]
+        public void StructuralBasePlateUsesTheSamePeralteInFrontalAndPlanta()
+        {
+            var catalog = Catalog;
+            var design = PerFondoDesign();
+            design.DepthCount = 1;
+            design.HeaderConstruction = FrameConstruction.StructuralBolted;
+            design.DrawBasePlate = true;
+            design.PostPeraltes.Add(4.0);
+            design.PostPeraltes.Add(3.0);
+            var system = new SelectiveGeometryResolver().Resolve(design, catalog);
+            var frontal = new SelectiveFrontalBuilder().Build(system, catalog);
+            var planta = new SelectivePlantaBuilder().Build(system, catalog);
+
+            const string peralte = SelectiveRackDefaults.PeralteParam;
+            var frontPlate = Assert.Single(frontal, instance => instance.PieceId == StructuralHeaderFixtures.WeldedBasePlate
+                && instance.ConnectionAnchor.X == 0.0);
+            var plantaPlate = Assert.Single(planta, instance => instance.PieceId == StructuralHeaderFixtures.WeldedBasePlate
+                && instance.ConnectionAnchor.X == 0.0 && instance.ConnectionAnchor.Y == 0.0);
+            Assert.Equal(5.0, plantaPlate.DynamicParameters[peralte]);
+            Assert.Equal(plantaPlate.DynamicParameters[peralte], frontPlate.DynamicParameters[peralte]);
+            Assert.DoesNotContain(frontal, instance => instance.PieceId == StructuralHeaderFixtures.WeldedBasePlate
+                && instance.ConnectionAnchor.X > 0.0 && instance.DynamicParameters.ContainsKey(peralte));
+        }
+
+        [Fact]
         public void MixedSelectiveFrontUsesTheRoundBracketAtTheStructuralPunchElevation()
         {
             var design = PerFondoDesign();

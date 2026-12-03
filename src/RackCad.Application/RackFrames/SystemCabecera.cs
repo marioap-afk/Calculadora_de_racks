@@ -41,11 +41,11 @@ namespace RackCad.Application.RackFrames
                     throw new InvalidOperationException("Falta el montaje frontal de la placa base " + definition.BasePlateId + ".");
                 }
                 Add(HeaderBlockRole.BasePlate, definition.BasePlateId, 0.0,
-                    new Point2D(origin.X - mate.LocalX, origin.Y - mate.LocalY));
+                    new Point2D(origin.X - mate.LocalX, origin.Y - mate.LocalY), definition.BasePlatePeralte);
             }
             return definition.BasePlateId;
 
-            void Add(HeaderBlockRole role, string id, double length, Point2D insertion)
+            void Add(HeaderBlockRole role, string id, double length, Point2D insertion, double? peralte = null)
             {
                 var block = catalog.Blocks.FindBlock(id, view)?.BlockName;
                 if (string.IsNullOrWhiteSpace(block))
@@ -64,6 +64,10 @@ namespace RackCad.Application.RackFrames
                 if (length > 0.0)
                 {
                     instance.DynamicParameters[SelectiveRackDefaults.LengthParam] = length;
+                }
+                if (peralte.HasValue)
+                {
+                    instance.DynamicParameters[SelectiveRackDefaults.PeralteParam] = peralte.Value;
                 }
                 result.Add(instance);
             }

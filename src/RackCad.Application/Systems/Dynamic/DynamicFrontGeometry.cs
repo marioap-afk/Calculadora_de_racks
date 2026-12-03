@@ -522,10 +522,15 @@ namespace RackCad.Application.Systems.Dynamic
             DynamicRackEnd end,
             double minX,
             double maxX)
+            => HeaderAtCut(system, catalog, postIndex, end, minX, maxX).Header;
+
+        internal static (RackFrameConfiguration Header, PostSide Side) HeaderAtCut(
+            DynamicRackSystem system, RackCatalog catalog, int postIndex, DynamicRackEnd end,
+            double minX = double.NegativeInfinity, double maxX = double.PositiveInfinity)
         {
             if (system == null)
             {
-                return null;
+                return default;
             }
 
             var range = DynamicDepthGeometry.CoverageAtPost(system, postIndex);
@@ -541,13 +546,14 @@ namespace RackCad.Application.Systems.Dynamic
 
             if (headers.Count == 0)
             {
-                return null;
+                return default;
             }
 
-            // Exit = extremo BAJO (entrada/salida, el del pasillo) ⇒ la PRIMERA cabecera longitudinal.
-            // Entrance = extremo ALTO (posterior) ⇒ la ULTIMA.
-            var module = end == DynamicRackEnd.Entrance ? headers[headers.Count - 1] : headers[0];
-            return HeaderConfigurationAtPost(system, module, catalog, postIndex);
+            // Read the side that actually faces the cut after the same mirror placement planta uses.
+            var rear = end == DynamicRackEnd.Entrance;
+            var module = rear ? headers[headers.Count - 1] : headers[0];
+            var side = rear != DynamicSeparatorGeometry.Mirrors(system, module) ? PostSide.Right : PostSide.Left;
+            return (HeaderConfigurationAtPost(system, module, catalog, postIndex), side);
         }
 
         /// <summary>Number of load levels visible at one post section: the tallest adjacent front owns the cut.</summary>

@@ -20,6 +20,9 @@ namespace RackCad.Application.RackFrames
         public PostSide Side { get; set; }
         public string PostId { get; set; }
         public string BasePlateId { get; set; }
+
+        /// <summary>Explicit dynamic peralte for the plate in FRONTAL and PLANTA, or null to keep the block default.</summary>
+        public double? BasePlatePeralte { get; set; }
         public string LatticePlateId { get; set; }
 
         /// <summary>Null when the post is not reinforced.</summary>
