@@ -1000,3 +1000,61 @@ Ejecuta OV-1…OV-9 de §33, OV-10 de §35 y OV-11 de §37 con este DLL. Añade 
 y la selección de CPS de 4 in. Verifica que «Plantilla» y «Estructural CPS 3» quedan ocultos, que aparece el perfil de 4 in,
 y que «Restaurar estándar…» muestra el arreglo estándar. Cancela la restauración y continúa con las mediciones de OV-11.
 Registra PASS/FAIL por escenario, observaciones y veredicto explícito del Owner.
+
+## 39. Ronda A-4 y Candidato para Owner Validation
+
+[A-4](../../initiatives/I-72-A-4.md) restablece el selector y registra **Estructural estándar** como arreglo de
+catálogo. Al aplicar una plantilla se conservan los perfiles de ambos postes. El predeterminado estructural se
+lee de `defaults.json` al cambiar de construcción. La clave `EST-CPS3` recupera la referencia de los dibujos anteriores.
+
+RED WPF 1 de 1 por la ausencia del selector. GREEN de desarrollo con 153 pruebas focales de Core y 32 de WPF.
+El primer push de A-4 pasó su CI. La revisión acotó a la estructural el texto que promete conservar ambos perfiles.
+Este dictamen y la evidencia final corresponden únicamente a `fcf7675a3b52d77c752aba71d29243501922f584`.
+
+**Architect y Coordinador — CONFORMING** en SAME-SESSION ROLE. Se revisó el diff contra Proposal V6 y A-1…A-4.
+El modelo separa el perfil del arreglo y admite el archivo anterior. La prueba de cambio de plantilla conserva
+ambos perfiles y las dimensiones, y verifica el arreglo de celosía sobre el canal de 4 in. La entrada estructural
+rechaza una selección formada. Se conserva la regla de A-2 para la celosía y la placa asociadas al canal de 4 in.
+
+| READY | Evidencia |
+|---|---|
+| 01–03 | Alcance de cabecera suelta completo. G2 cerrado, guía y pruebas de A-4 listas. Cero REQUIRED abiertos. |
+| 04–05 | Base `a0e12832f636eebf8787171d81db420641a67561` verificada. [CI 47015835692](https://github.com/marioap-afk/Calculadora_de_racks/actions/runs/47015835692), `event=push`, `ref=refs/heads/feature/cabecera-estructural-atornillada`, SHA exacto y cuatro jobs requeridos verdes. |
+| 06–07 | Conformidad de este SHA. Core Full y UI Full locales, builds Debug y DLL identificado. |
+| 08–09 | OV-1…OV-11 preparados. Freeze inmutable y enmiendas en secuencia. A-4 versionada en `6a493b2a` antes del commit de producto. |
+
+| Evidencia local | Resultado |
+|---|---|
+| Core Full | 20 083 superadas, 0 fallos, 403 omitidas, 20 486 total. Duración del runner 9 min. |
+| UI Full | 3 434 superadas, 0 fallos, 48 omitidas, 3 482 total. Duración del runner 10.7979 min. |
+| Builds UI y Plugin Debug | 0 errores y 0 advertencias. El DLL de la ficha lleva el SHA exacto. |
+
+Core Full se ejecutó en el worktree de I-72. UI Full y ambos builds se ejecutaron en `D:\i72-a4-fcf7675a`.
+Árboles limpios y SDK 8.0.423. Los TRX son `A4-core-final.trx` y `A4-ui-final.trx`. La cobertura sigue
+la cadencia de WORKFLOW §11.5.
+
+```text
+FINAL_CANDIDATE_SHA:  fcf7675a3b52d77c752aba71d29243501922f584
+Arbol limpio:         SI
+SDK resuelto:         8.0.423
+Core Full local:      PASS
+UI Full local:        PASS
+Debug UI build:       PASS
+Debug Plugin build:   PASS
+CI exact SHA:         GREEN (run 47015835692, ui-tests success)
+Owner validation:     pending
+Biblioteca de bloques: D:\Base_de_datos_AutoCAD_V.0.dwg  SHA-256 AE684104001F1E424FA42AF2218E3506079E0DED9BC5E1067E29A6C1B8C8C296
+```
+
+| Identidad para NETLOAD | Valor |
+|---|---|
+| DLL Debug | `D:\i72-a4-fcf7675a\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll` |
+| InformationalVersion | `1.0.0+fcf7675a3b52d77c752aba71d29243501922f584` |
+| SHA-256 del DLL | `5506A715B18420674EBE1D6E299DF09DF493EE620A69892269A2695902EB6357` |
+| AutoCAD | AutoCAD 2025 R25.0.171.0.0 |
+
+Abre una sesión limpia de AutoCAD 2025 y carga el DLL de la tabla con `NETLOAD`. Usa la biblioteca registrada.
+Ejecuta OV-1…OV-9 de §33, OV-10 de §35 y OV-11 de §37 con este DLL. Para OV-11 verifica **Plantilla** y **Poste**
+en la estructural, y que **Estructural estándar** siga seleccionado al pasar del canal de 3 al de 4 in. Si el catálogo
+tiene otro arreglo, aplícalo y confirma que conserva los perfiles de ambos postes, el alto y el fondo. Verifica también
+**Restaurar estándar** y las medidas de A-2. Registra PASS/FAIL por escenario y el veredicto del Owner.
