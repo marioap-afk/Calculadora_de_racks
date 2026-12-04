@@ -101,6 +101,8 @@ namespace RackCad.UI.VentanaRackCad
             return (on, total, pieces);
         }
 
+        string IRackCadSafetyPanelHost.SafetyTopePendingNotice => SelectiveSafetyView.TopePendingNotice(_editor);
+
         string IRackCadSafetyPanelHost.SetCellFamilyEverywhere(string type, bool on) => SetFamilyEverywhere(type, on);
 
         void IRackCadSafetyPanelHost.ShowMatrix() => SelectedTab = 1;

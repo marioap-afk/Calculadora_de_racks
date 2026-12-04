@@ -44,6 +44,12 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>A family of the cells (tope, parrilla, guía): the cells with it, the cells it can be in, and the pieces the BOM counts.</summary>
         (int On, int Total, int Pieces) CellFamily(string type);
 
+        /// <summary>
+        /// I-72 A-11: what the inspector of the topes says while the rack has no tope to place (a Selectivo of structural cabeceras);
+        /// empty when it has one, and in the systems whose panel has no tope family (Dinámico and Push Back).
+        /// </summary>
+        string SafetyTopePendingNotice => string.Empty;
+
         /// <summary>«En todas las celdas» / «En ninguna» of a family of the cells.</summary>
         string SetCellFamilyEverywhere(string type, bool on);
 
@@ -624,6 +630,20 @@ namespace RackCad.UI.VentanaRackCad
                     notes.Add("Las celdas se eligen en «Matriz» (T). N1 en el piso, sin larguero, no lleva tope.");
                     notes.Add("«En ninguna» deja la variante y sus medidas, pero no se dibuja ni se cuenta.");
                     pieces = selection == null ? string.Empty : "En el dibujo: " + Plural(count, "tope", "topes") + ", en " + N(on) + " de " + Plural(total, "celda", "celdas") + " con larguero.";
+
+                    // A rack of structural cabeceras has no tope to place yet (I-72 A-11): the inspector says why nothing is drawn. The
+                    // variant, the cells and the measures stay, and can still be edited. With no variant the warning is not shown (it is
+                    // part of the measures), so the first note says it.
+                    var pending = _host.SafetyTopePendingNotice;
+                    if (!string.IsNullOrEmpty(pending))
+                    {
+                        if (selection == null) notes.Insert(0, pending);
+                        else
+                        {
+                            warning = pending + " La variante, las celdas y las medidas se conservan.";
+                            pieces = "En el dibujo: ningún tope (pendiente). Marcado en " + N(on) + " de " + Plural(total, "celda", "celdas") + " con larguero.";
+                        }
+                    }
                 }
                 else if (Is(type, SelectiveSafetyDefaults.ParrillaType))
                 {

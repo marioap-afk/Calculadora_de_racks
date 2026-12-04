@@ -63,8 +63,8 @@ namespace RackCad.Application.RackFrames
         public bool ReinforcementHasOwnBasePlate { get; }
 
         /// <summary>
-        /// Whether the catalog has the rear pallet stop («tope posterior») of a Push Back whose posts are of this
-        /// construction.
+        /// Whether the catalog has the rear pallet stop of a rack whose posts are of this construction: the «tope
+        /// posterior» of a Push Back and the «tope» of a Selectivo, which are the same family of <c>seguridad.csv</c>.
         /// <para>
         /// Formed: yes — the topes of <c>seguridad.csv</c>, on the TROQUEL_SEPARADOR / TROQUEL_TOPE of the omega post.
         /// Structural: NOT YET (I-72 A-10, Owner 2026-12-03): «El tope para cabecera estructural es uno especial, aún no
@@ -72,6 +72,10 @@ namespace RackCad.Application.RackFrames
         /// one has no block and no row, so a rack of structural cabeceras places NO rear stop: none drawn, none counted.
         /// When that piece exists it hooks on the <c>TROQUEL</c> of the post (<see cref="PostBeamPoint"/>) and this
         /// answer changes with it.
+        /// </para>
+        /// <para>
+        /// I-72 A-11 (Owner 2026-12-04, «Sí, aplica ya H-6»): the Selectivo asks the same question
+        /// (<c>SelectiveTopePlan.Available</c>), as the Push Back does since A-10 (<c>PushBackRearTopeBuilder.Available</c>).
         /// </para>
         /// </summary>
         public bool HasRearTope { get; }

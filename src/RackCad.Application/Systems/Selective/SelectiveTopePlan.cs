@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using RackCad.Application.Catalogs;
+using RackCad.Application.RackFrames;
 using RackCad.Domain.Systems.Selective;
 
 namespace RackCad.Application.Systems.Selective
@@ -84,14 +85,30 @@ namespace RackCad.Application.Systems.Selective
             public IReadOnlyList<Cell> Cells { get; }
         }
 
+        /// <summary>
+        /// I-72 A-11 — whether a rack of the cabecera type of <paramref name="system"/> has a tope to place at all. A rack
+        /// of STRUCTURAL cabeceras has none yet: its tope is a piece of its own that the catalog does not carry
+        /// (<see cref="HeaderConstructionRules.HasRearTope"/>), and the topes of the catalog are for the formed post.
+        /// <para>
+        /// THE question of both plans of this class, so the lateral, the planta, the BOM and the frontal cannot
+        /// disagree: an unavailable tope is an EMPTY plan, whatever the selection says. The selection itself — variant,
+        /// off cells, saque, side, fondo, «en la frontal» — is not touched: it is the intent of the user, and it draws
+        /// again when the rack goes back to formed cabeceras. A null system answers as a formed rack, as before I-72.
+        /// </para>
+        /// </summary>
+        public static bool Available(SelectiveRackSystem system)
+            => system == null || HeaderConstructionRules.For(system.HeaderConstruction).HasRearTope;
+
         /// <summary>Resolves the physical topes once. Empty when no tope family is selected (the views additionally gate
-        /// on the per-view drawable check + block via <c>EnabledOfType</c>).</summary>
+        /// on the per-view drawable check + block via <c>EnabledOfType</c>), and when the rack has no tope to place
+        /// (<see cref="Available"/>, I-72 A-11).</summary>
         public static IReadOnlyList<SpotTopes> Build(SelectiveRackSystem system, RackCatalog catalog)
         {
             var result = new List<SpotTopes>();
             var selection = SelectiveSafetyFamilies.SelectedOfType(
                 system?.SafetySelections, catalog?.SafetyElements, SelectiveSafetyDefaults.TopeType);
-            if (system == null || catalog == null || selection == null || string.IsNullOrWhiteSpace(selection.ElementId))
+            if (system == null || catalog == null || selection == null || string.IsNullOrWhiteSpace(selection.ElementId)
+                || !Available(system))
             {
                 return result;
             }
@@ -208,7 +225,8 @@ namespace RackCad.Application.Systems.Selective
         /// frente tramo (or the whole bay). Resolves the pure per-frente intent — active cells, levels, loaded tramos,
         /// start offsets, longitudes (+ allowance) and each tope's source larguero Y. It does NOT consult
         /// <see cref="SpotTopes"/>/<c>TopeShared</c>: the frontal is per-frente, so it never multiplies by the physical
-        /// spots (that would double a per-fondo pair). Empty when no tope family is selected; the builder additionally
+        /// spots (that would double a per-fondo pair). Empty when no tope family is selected, and when the rack has no
+        /// tope to place (<see cref="Available"/>, I-72 A-11); the builder additionally
         /// gates on the <c>TopeFrontal</c> toggle and the drawable block, resolves the catalogued troquel point and
         /// applies the rise-and-snap. Uses the drawn fondo's own troquel grid — the SAME
         /// <see cref="SelectivePostGeometry.Compute"/> the builder computes for its post Xs — so the tramos are resolved
@@ -219,7 +237,8 @@ namespace RackCad.Application.Systems.Selective
             var cells = new List<FrontalCell>();
             var selection = SelectiveSafetyFamilies.SelectedOfType(
                 system?.SafetySelections, catalog?.SafetyElements, SelectiveSafetyDefaults.TopeType);
-            if (system == null || catalog == null || selection == null || string.IsNullOrWhiteSpace(selection.ElementId))
+            if (system == null || catalog == null || selection == null || string.IsNullOrWhiteSpace(selection.ElementId)
+                || !Available(system))
             {
                 return cells;
             }
