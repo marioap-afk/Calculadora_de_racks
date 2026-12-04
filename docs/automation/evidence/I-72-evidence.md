@@ -1457,3 +1457,222 @@ CI exact SHA:         GREEN (run 47200118512)
 Smoke en AutoCAD:     FAIL (H-1 y H-4 fallan un paso; H-2, H-3 y H-5 abiertos)
 Owner validation:     pendiente
 ```
+
+## 45. Ronda A-9 — correcciones del smoke de A-8 y poste reforzado estructural, sin Candidato (2026-12-03)
+
+[A-9](../../initiatives/I-72-A-9.md) corrige los hallazgos H-1 a H-4 del smoke de §44 y cambia el poste reforzado de Dinámico y
+Push Back en un rack estructural. El Owner lo ordenó ([decisiones §24](../decisions/I-72.md)). H-5 no se corrige en esta ronda:
+falta un dato del Owner. La implementó la misma sesión que A-7 y A-8 (SAME-SESSION ROLE). La base es
+`82e7945dc4e427f2757879cb4634480701d0f4c3`, con el producto de A-8 en `7c043b43`. **Esta ronda no declara Candidato.**
+
+| Commit | Contenido |
+|---|---|
+| `ebff451158d983214334abe7bc48fe88a1bf2619` | A-9, decisiones §24 y contrato. Versionado antes del producto. |
+| `ca864843cbf12c57242ecf9c3104b4e3966c5e7c` | Producto y pruebas de A-9. |
+
+**Línea base.** La de §42 sobre `7c043b43`: Core Full 20 198 superadas de 20 601 y UI Full 3 441 de 3 489, sin fallos.
+
+**Qué cambió en el producto.**
+
+- **Poste reforzado estructural.** `HeaderConstructionRules` tiene una regla nueva, `ReinforcementHasOwnBasePlate`: sí en la
+  cabecera formada y no en la estructural. La consultan `DynamicSystemLateralBuilder`, `DynamicSystemPlantaBuilder` y
+  `SystemBomBuilder`. El refuerzo estructural ya no lleva placa propia en ninguna de las tres salidas. La tabla de ramas por tipo
+  en `Systems/` no cambia: 34 ramas en 18 archivos.
+- **H-4.** `LateralHeaderDrawService` tiene dos métodos nuevos, `RedrawCorteInPlace` y `PrepareCorteRedraw`. Planean el corte con
+  `LateralHeaderLayoutBuilder.BuildForSystem`, que despacha por tipo, y lo escriben con el escritor compartido de las vistas. Los
+  usan `RackSelectivoCommands`, `RackSelectivoInsertIntegration` y `ProjectVariableMutationExecutor`. `DrawAndPlace`,
+  `PrepareRedraw`, `RedrawInPlace` y `DrawAt` no cambian.
+- **Vista que no se redibuja.** `RackSelectivoCommands` escribe el motivo cuando no redibuja una frontal, un lateral o la planta.
+- **H-1 y H-2.** Un `ComboBox` de WPF ignora un cambio de `SelectedValue` que le llega dentro de su propio cambio de selección.
+  `SelectiveChoiceItem` vuelve a mostrar el valor cuando ese cambio termina, y `Refresh` vacía el valor antes de cambiar las
+  opciones. §44 daba la causa de H-1 como probable y la de H-2 como no determinada. Las pruebas de abajo la fijan.
+- **H-3.** Los dos textos de A-9.
+
+**RED y GREEN, con lo que se midió y lo que no.**
+
+- **Poste reforzado.** `StructuralReinforcedDerivedPostTests` tiene 14 casos, siete por sistema.
+  - La primera corrida contra el producto sin el cambio dio 8 fallos. **Dos no eran válidos.** Las dos filas de
+    `TheFormedReinforcedDerivedPostKeepsItsPlanta` fallaban con `NullReferenceException`: la prueba leía `FIN_POSTE` en la fila
+    FRONTAL, que el poste formado no publica. El constructor de la planta lo lee en la fila LATERAL.
+  - Se corrigió la prueba y se repitió el RED: 6 fallos por la causa real y 8 superadas. El lateral traía dos placas base, en
+    x = 100.59 y 103.41. La planta traía 4 placas donde se esperan 2. El BOM contaba 2 placas donde se espera 1. En Dinámico y
+    en Push Back.
+  - GREEN: 14 de 14. La corrida focal de las pruebas vecinas dio 403 de 403.
+- **H-1 y H-2.** `RackHeaderTypeSelectorUiTests` tiene 7 casos.
+  - La primera corrida RED de la teoría de Dinámico y Push Back **no era válida**. Fallaba con «Sequence contains no matching
+    element»: la prueba buscaba el selector en una raíz que no estaba en el árbol visual. Se corrigió para buscarlo en el
+    contenido de la pestaña «Rack».
+  - Se repitió el RED con la corrección de `SelectiveChoiceItem` apartada con `git stash`: 4 fallos por la causa real y 3
+    superadas. Fallaron `ARefusedTypeGoesBackOnTheSelectorOfTheSelectivoToo`,
+    `ThePostOfTheSelectivoIsShownAfterTheTypeChangesInBothDirections` y las dos filas de
+    `ThePostOfDinamicoAndPushBackIsShownAfterTheTypeChangesInBothDirections`.
+  - `APostPickedByHandInAStructuralRackStaysSelected` pasaba sin la corrección: caracteriza, no tiene RED.
+  - GREEN: 7 de 7.
+- **H-3.** Las dos pruebas de los textos **no tienen corrida RED**: se escribieron con el cambio.
+- **H-4.** Las tres guardas nuevas de `StructuralCabeceraDrawingGuardTests` y la prueba nueva de `SelectivePerFondoTests` **no
+  tienen corrida RED**. El Plugin no se ejecuta sin AutoCAD y las guardas leen el texto del código. El RED real de H-4 es el paso
+  de §44 y el GREEN real es el smoke de §46.
+
+**Pruebas que cambiaron.** Hay veinticinco pruebas nuevas, dieciocho de Core y siete de la ventana. Dos pruebas que ya existían
+ganan aserciones: `HeaderConstructionDispatchGuardTests.TheRulesOfEachConstructionAreTheOnesTheSystemsUsed`, con la regla nueva, y
+una de `StructuralCabeceraEditorUiTests`, con la nota de la cabecera suelta. No se retiró ni se reescribió ninguna.
+
+| Obligación | Pruebas |
+|---|---|
+| A9-INV-01 | `StructuralReinforcedDerivedPostTests`: `TheLateralOfAStructuralReinforcedDerivedPostHasTwoChannelsOnOneBasePlate`, `ThePlantaOfAStructuralReinforcedDerivedPostHasTwoChannelsOnOneBasePlatePerLine` y `TheBomOfAStructuralReinforcedDerivedPostCountsTwoChannelsAndOneBasePlate`. La del BOM comprueba además que las placas base que la planta dibuja son las que el BOM cuenta. Cada una en Dinámico y en Push Back. |
+| A9-INV-02 | `StructuralReinforcedDerivedPostTests`: `AStructuralDerivedPostWithoutReinforcementKeepsItsChannelAndItsBasePlate`, `TheFormedReinforcedDerivedPostKeepsItsLateral`, `TheFormedReinforcedDerivedPostKeepsItsPlanta` y `TheFormedReinforcedDerivedPostKeepsItsBom`. `HeaderConstructionDispatchGuardTests`: `TheRulesOfEachConstructionAreTheOnesTheSystemsUsed` y `TheBranchesOnTheConstructionInTheSystemFilesDoNotGrow`, con la tabla sin cambios. |
+| A9-INV-03 | `SelectivePerFondoTests.TheLateralCutOfARackIsBuiltByTheBuilderOfTheSystemsWhateverItsType`. `StructuralCabeceraDrawingGuardTests`: `TheCutOfARackIsPlannedByTheBuilderOfTheSystemsAndDrawnByTheSharedWriter` y `TheThreeRoutesThatRedrawALateralOfASelectivoRedrawTheCutOfTheRack`. Las guardas de ADR-0053 y de I-47 que ya existían siguen pasando. |
+| A9-INV-04 | `StructuralCabeceraDrawingGuardTests.AViewOfASelectivoThatIsNotRedrawnSaysSoWithItsReason`. |
+| A9-INV-05 | `RackHeaderTypeSelectorUiTests`: `ARefusedTypeGoesBackOnTheSelectorOfTheSelectivoToo`, `ThePostOfTheSelectivoIsShownAfterTheTypeChangesInBothDirections`, `APostPickedByHandInAStructuralRackStaysSelected` y `ThePostOfDinamicoAndPushBackIsShownAfterTheTypeChangesInBothDirections`. Preguntan la opción que el control tiene seleccionada. |
+| A9-INV-06 | `RackHeaderTypeSelectorUiTests`: `TheNoteOfTheCabeceraOfAStructuralRackDoesNotNameAFieldOfTypeItDoesNotHave` y `TheMessageOfAnAppliedCabeceraReadsDelRackWhenTheRackHasNoName`. |
+| A9-INV-07 | **Sin prueba y sin cambio.** Espera el dato del Owner. |
+
+**Límites de estas pruebas.**
+
+- A9-INV-03 y A9-INV-04 se fijan con guardas de texto sobre el código del Plugin. No prueban el comportamiento: eso lo hace el
+  smoke.
+- A9-INV-05 prueba el rechazo sobre el selector solo en el Selectivo. La ventana no personaliza cabeceras en Dinámico ni en Push
+  Back, así que ahí el rechazo solo llega con un diseño guardado por el editor clásico. En esos dos sistemas se prueba «Poste»
+  tras el cambio de tipo en los dos sentidos.
+
+| Evidencia local sobre `ca864843`, árbol limpio | Resultado |
+|---|---|
+| Core Full, sin filtro | 20 216 superadas, 0 fallos, 403 omitidas, 20 619 total. Tiempo total 7.2 min. |
+| UI Full, sin filtro | 3 448 superadas, 0 fallos, 48 omitidas, 3 496 total. Duración del runner 9 m 31 s. |
+| Build del Plugin Debug a una salida temporal | 0 errores y 0 advertencias. AutoCAD estaba abierto con el DLL de §44. |
+| CI de push | [CI 47264585347](https://github.com/marioap-afk/Calculadora_de_racks/actions/runs/47264585347), `event=push`, SHA exacto y cuatro jobs verdes. |
+
+SDK 8.0.423. El DLL de la salida temporal no se usó para ningún smoke.
+
+**Revisión.** A-9, su implementación y la lectura de conformidad son de la misma sesión que A-7 y A-8 (SAME-SESSION ROLE). **No
+hay revisión independiente de A-9.**
+
+**Abierto.**
+
+- H-5 y A9-INV-07. Falta el dato del Owner: dónde se une el tope posterior a un poste CPS, o si el Push Back estructural no lleva
+  tope. A-9 no cierra hasta que se corrija.
+- El Owner no ha confirmado la lectura de [decisiones §24](../decisions/I-72.md): que «corrige todo» alcanza los cinco hallazgos,
+  y que la placa única es la del canal que queda antes de la frontera.
+- En un rack formado, el poste reforzado dibuja una placa en el lateral y dos en planta, y el BOM cuenta dos. Así está en `main`
+  y A-9 no lo toca. Queda como observación para el Owner.
+- Las observaciones O-3 y O-4 de §44.
+- Sigue abierto lo de §42 y §44: los supuestos de decisiones §§21–22, los hallazgos 3 y 6, «Restaurar layout…» de Push Back y los
+  pasos no ejercitados de OV-13 y OV-14.
+
+```text
+FINAL_CANDIDATE_SHA:  no declarado
+ADR-0054:             aceptado (2026-12-03)
+Core Full local:      PASS
+UI Full local:        PASS
+Debug Plugin build:   PASS (salida temporal)
+CI exact SHA:         GREEN (run 47264585347)
+Smoke en AutoCAD:     §46
+Owner validation:     pendiente (OV-12…OV-15 con los pasos de A-8 y A-9)
+```
+
+## 46. Smoke técnico en AutoCAD sobre `ca864843` — lo corregido pasa; H-5 abierto, sin Candidato (2026-12-03)
+
+Se repitió en AutoCAD lo que falló en §44 y se añadió el poste reforzado estructural. Lo ejecutó la misma sesión que implementó
+A-9 (SAME-SESSION ROLE). **No es la Owner Validation.** Los pasos ejercitados pasan. H-5 sigue sin corregir, así que el smoke de
+la integración **no queda en PASS**. El commit que añade esta sección solo toca documentos. El producto y las pruebas son los de
+`ca864843cbf12c57242ecf9c3104b4e3966c5e7c`. **Esta ronda no declara Candidato.**
+
+**Identidad para NETLOAD.**
+
+| Dato | Valor |
+|---|---|
+| Worktree del build | `D:\i72-a9-ca864843`, en `ca864843cbf12c57242ecf9c3104b4e3966c5e7c` sin rama. Se creó para este smoke. |
+| Build | Plugin Debug, 0 errores y 0 advertencias. |
+| DLL | `D:\i72-a9-ca864843\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll` |
+| InformationalVersion | `1.0.0+ca864843cbf12c57242ecf9c3104b4e3966c5e7c` |
+| SHA-256 del DLL | `9B99F8670FB73964BFFF2DE14109121D2EEDEB0A1934238CC8E3F48EFF3B991F` |
+| AutoCAD | 2025, `V.171.0.0`, ACADVER `25.0s (LMS Tech)`. Proceso nuevo: el de §44 se cerró con sus tres dibujos guardados. |
+| Carga | `NETLOAD` con «Load Once». Los cuatro módulos de RackCad del proceso salen de esa carpeta. |
+| Biblioteca de bloques | `D:\Base_de_datos_AutoCAD_V.0.dwg`, SHA-256 `C3A9AD29443923BD11888EC8E13FB3059EBC77A44B81DC4A13E1109A586F516A`, el mismo de §44. |
+
+**Método.**
+
+- Tres dibujos nuevos, uno por sistema, con `INSUNITS = 4`.
+- La ventana `RACKCAD` se manejó con UI Automation. El paso de H-1 se hizo con el ratón real. Los puntos de inserción se dieron
+  con clic en el dibujo.
+- El dibujo se leyó por COM: referencias del espacio modelo, contenido de cada definición de vista, y posición, espejo y
+  parámetros de las piezas. El texto de la línea de órdenes se leyó de `LASTPROMPT`. El BOM se leyó de la página «BOM».
+- Cada paso se ejecutó una vez.
+- Incidencia del probador. Un clic repetido dejó el lateral del Selectivo sobre el punto de la frontal. El probador movió esa
+  referencia 700 in en X por COM antes de seguir. Una zona de la derecha de la pantalla no recibía el ratón, y las vistas se
+  colocaron en la zona que sí respondía.
+
+**Resultado por paso.**
+
+| Paso | Resultado |
+|---|---|
+| H-1 · OV-12 · Selectivo formado con P2 personalizada; con el ratón, elegir «Estructural atornillada» | PASS: el motivo se escribe, «Tipo de cabecera» vuelve a «Formada» y «Poste» sigue en el omega. |
+| H-2 · Selectivo · «Poste» tras cambiar el tipo | PASS en los dos sentidos: CPS de 3 in al pasar a estructural y omega al volver. También al abrir desde la lista el rack insertado. |
+| H-2 · Dinámico · «Poste» tras cambiar el tipo | PASS en los dos sentidos y al abrir desde la lista el rack insertado. |
+| H-2 · Push Back · «Poste» tras cambiar el tipo | PASS en los dos sentidos y al abrir desde la lista el rack insertado. |
+| H-3 · nota de «Editar cabecera…» en un rack estructural | PASS: «Cambiar la plantilla o el alto regenera la cabecera. La plantilla conserva los perfiles de poste y la profundidad. El peralte lo da el canal. El tipo de cabecera es el del rack y se elige en el rack.» |
+| H-3 · mensaje de una cabecera aplicada a un rack sin nombre | PASS: «Cabecera de P2 aplicada al borrador del rack, que queda «Modificado». El dibujo cambia con «Actualizar».» |
+| H-4 · OV-12 · Selectivo estructural con tres vistas: cambiar «Niveles» y «Actualizar», dos veces | PASS: `frontal x1, lateral x1, planta x1` las dos veces, y la ventana dice «AutoCAD redibujó 3 vistas». El lateral pasa de 36 entidades a 26 y vuelve a 36. Sin rechazo. |
+| H-4 · con el lateral en el dibujo, estructural → formada y «Actualizar» | PASS: `lateral x1`. El lateral queda con postes omega y placa atornillable. |
+| H-4 · con el lateral en el dibujo, formada → estructural y «Actualizar» | PASS: `lateral x1`. El lateral queda con postes CPS y placa soldada. Es el paso 1 de H-4 en §44. |
+| H-4 · «Insertar vista…» de un segundo lateral, con cambios sin escribir | PASS: la ventana dice «AutoCAD redibujó 3 vistas del rack con el borrador e insertó 1 vista nueva.» El dibujo queda con cuatro referencias y los dos laterales con 26 entidades. No se leyó la línea de órdenes de este paso. |
+| H-4 · «Actualizar» con dos laterales en el dibujo | PASS: `frontal x1, lateral x2, planta x1`. |
+| Poste reforzado · Dinámico estructural · lateral | PASS: dos `POSTE_CPS_3_X_5.21_TROQUEL_REDONDO_LATERAL` en x = 196.59 y 199.41, el segundo espejado, y una sola placa base, en x = 196.59. |
+| Poste reforzado · Dinámico estructural · planta | PASS: en cada una de las dos líneas de postes, un canal en x = 196.59, otro en x = 199.41 y una placa en x = 196.59. |
+| Poste reforzado · Dinámico estructural · BOM | PASS: «Poste reforzado» con Poste 1, Poste 1 y Placa base 1 por componente, y 2 de cada uno por copia. El rack tiene 297 piezas por copia; en §44 eran 299. |
+| Poste reforzado · Push Back estructural · lateral | PASS: lo mismo que en Dinámico, con las mismas posiciones. |
+| Poste reforzado · Push Back estructural · planta | PASS: 20 canales y 18 placas. En x = 196.59 hay canal y placa en las dos líneas de postes. En x = 199.41 hay canal y no hay placa. |
+| Poste reforzado · Push Back estructural · BOM | PASS: «Poste reforzado» con Poste 1, Poste 1 y Placa base 1 por componente. El rack tiene 286 piezas por copia; en §44 eran 288. |
+| OV-13 · Dinámico estructural: «Actualizar» dos veces | PASS: `lateral x1, frontal x1, planta x1` las dos veces. El poste reforzado conserva dos canales y una placa. |
+| OV-14 · Push Back estructural: «Actualizar» dos veces | PASS: `lateral x1, frontal entrada/salida x1, frontal posterior x0, planta x1; cortes obsoletos eliminados x0` las dos veces. |
+| H-5 · tope posterior del Push Back estructural | **Sigue abierto, sin cambio.** El BOM trae «Tope posterior · Larguero tope de 3 · 50.25 in», 3 piezas. El lateral y la planta no tienen ninguna pieza `LARGUERO_ESCALON_TOPE_DE_3`. |
+
+**Observaciones para el Owner.**
+
+- La placa del poste reforzado no queda centrada bajo el par. Es la placa del poste sencillo, montada en el origen del primer
+  canal. En el lateral mide 6.13 in desde x = 196.59, y el par de canales ocupa 2.82 in desde ese mismo punto. Es lo que da la
+  regla de [decisiones §7](../decisions/I-72.md) con la lectura de §24, que el Owner no ha confirmado.
+- O-3 sigue igual: en Push Back, pasar de «Formada» a «Estructural atornillada» y volver deja el borrador «Modificado».
+
+**No ejercitado.**
+
+- La propagación de variables de proyecto a un Selectivo estructural. Es la tercera ruta de A9-INV-03.
+- `RACKEDITAR` con el editor clásico sobre un Selectivo formado con vista lateral. Usa el mismo método de redibujo que
+  «Actualizar».
+- A9-INV-04 en AutoCAD. Ningún redibujo falló, así que el mensaje «no se pudo redibujar…» no se vio.
+- La reparación de un rack cuyas vistas ya divergieron por H-4. `smoke-a8.dwg` de §44 no se reabrió.
+- El poste reforzado de un rack formado. Las pruebas lo fijan sin cambio; no se miró en AutoCAD.
+- Lo que §44 ya ejercitó y A-9 no toca no se repitió: doble profundidad, OV-15, `RACKEDITAR` sobre un rack estructural, el
+  larguero formado rechazado, y guardar, cerrar y reabrir.
+- Sigue sin ejercitarse lo que §44 dejó fuera: el rechazo con cabecera personalizada y «Restaurar layout…» en Dinámico y Push
+  Back, los elementos de seguridad de un Selectivo estructural, el frontal posterior de Push Back, el poste CPS de 4 in en
+  Dinámico y Push Back, y `RACKDUPLICAR`.
+
+**Evidencia local, sin versionar.** Está en `D:\i72-smoke\a9-20261203\`: los tres dibujos, `com-log.txt`, `uia-log.txt`, el BOM
+de Dinámico y de Push Back, las definiciones de vista de cada paso y cinco capturas (T1 a T5). Las capturas muestran la pantalla
+del equipo y el repositorio es público, por eso no se versionan.
+
+**Límites.**
+
+- SAME-SESSION ROLE. No hay revisión independiente de este smoke.
+- UI Automation invoca los controles por su patrón. Solo el paso de H-1 y los puntos de inserción fueron clics reales.
+- Este smoke vale solo para `ca864843`. Cualquier corrección, incluida la de H-5, cambia el SHA sellado en el DLL y obliga a
+  repetir Core Full, UI Full, CI y smoke.
+
+**Abierto.**
+
+- H-5, sin corregir. Necesita el dato del Owner.
+- La confirmación del Owner sobre la lectura de decisiones §24 y sobre la placa del poste reforzado.
+- La Owner Validation, con los pasos de A-8 y A-9.
+- Lo que §45 deja abierto.
+
+```text
+FINAL_CANDIDATE_SHA:  no declarado
+ADR-0054:             aceptado (2026-12-03)
+Core Full local:      PASS (§45)
+UI Full local:        PASS (§45)
+Debug Plugin build:   PASS (worktree D:\i72-a9-ca864843)
+CI exact SHA:         GREEN (run 47264585347)
+Smoke en AutoCAD:     H-1 a H-4 y poste reforzado PASS sobre ca864843; H-5 abierto, sin corregir
+Owner validation:     pendiente
+```

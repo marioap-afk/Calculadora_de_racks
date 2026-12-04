@@ -45,7 +45,7 @@ automation:
 **G1 y G2 cerrados.** La [Proposal V6](I-72-proposal-v6.md) quedó congelada el 2026-11-29 y el Owner aceptó
 [ADR-0053](../adr/0053-cabecera-estructural-construccion-catalogo-y-frontera-de-persistencia.md).
 El [registro de decisiones](../automation/decisions/I-72.md) §§12–13 documenta la autorización de cierre y la conformidad.
-**A-6, A-7, A-8 y A-9 en implementación.** La [integración en sistemas](I-72-A-6.md) sigue la validación de la cabecera suelta de A-5. [A-7](I-72-A-7.md) la corrige tras la revisión del 2026-12-03. [A-8](I-72-A-8.md) la simplifica: un rack usa un solo tipo de cabecera. El Owner aceptó [ADR-0054](../adr/0054-rack-con-cabeceras-estructurales-linea-de-esquema-y-entradas.md) el 2026-12-03. El smoke técnico de A-8 terminó en FAIL (evidencia §44). [A-9](I-72-A-9.md) corrige sus hallazgos y el poste reforzado estructural; el hallazgo H-5, el tope posterior del Push Back estructural, espera un dato del Owner. Faltan repetir el smoke en AutoCAD y la Owner Validation; no hay Candidato declarado. [A-1](I-72-A-1.md) añade las dos operaciones de claro en la cabecera suelta y
+**A-6, A-7, A-8 y A-9 en implementación.** La [integración en sistemas](I-72-A-6.md) sigue la validación de la cabecera suelta de A-5. [A-7](I-72-A-7.md) la corrige tras la revisión del 2026-12-03. [A-8](I-72-A-8.md) la simplifica: un rack usa un solo tipo de cabecera. El Owner aceptó [ADR-0054](../adr/0054-rack-con-cabeceras-estructurales-linea-de-esquema-y-entradas.md) el 2026-12-03. El smoke técnico de A-8 terminó en FAIL (evidencia §44). [A-9](I-72-A-9.md) corrige sus hallazgos y el poste reforzado estructural; el hallazgo H-5, el tope posterior del Push Back estructural, espera un dato del Owner. El smoke se repitió sobre `ca864843` y lo corregido pasa (evidencia §46); H-5 sigue abierto. Falta la Owner Validation; no hay Candidato declarado. [A-1](I-72-A-1.md) añade las dos operaciones de claro en la cabecera suelta y
 [A-2](I-72-A-2.md) incorpora el canal de 4 in. [A-4](I-72-A-4.md) separa las plantillas de los perfiles de poste. [A-5](I-72-A-5.md) recupera la celosía de plantilla al volver a 3 in. La identidad del Candidato y las instrucciones OV-1…OV-11 están en la [ficha de A-5](../automation/evidence/I-72-evidence.md#40-ronda-a-5-y-candidato-para-owner-validation).
 
 ## 1. Identidad y agrupación
@@ -135,7 +135,7 @@ La Proposal V6 §11 fija ambos gates.
 - Asignación OV: Proposal V6 §9, OV-1…OV-9, enmienda A-1, OV-10, enmiendas A-2…A-5, OV-11, y A-6, OV-12…OV-15. A-7 añade pasos a OV-12…OV-14. A-8 retira los pasos de mezcla de OV-12…OV-15 y pone los suyos. A-9 añade pasos a OV-12…OV-14.
 - Requiere AutoCAD: sí; es una categoría nueva de dibujo.
 - Requiere Owner Validation: sí; procedimiento en [validacion-manual-autocad.md](../guias/validacion-manual-autocad.md).
-- Smoke técnico en evidencia §§25 y 29. Ficha del Candidato y aceptación del Owner pendiente en evidencia §33.
+- Smoke técnico en evidencia §§25 y 29. Ficha del Candidato y aceptación del Owner pendiente en evidencia §33. El smoke de la integración en sistemas está en evidencia §44 y §46.
 
 ## 10. Evidencia y entrega
 
