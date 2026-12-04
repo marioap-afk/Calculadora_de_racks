@@ -570,14 +570,20 @@ namespace RackCad.UI.VentanaRackCad
 
         public string RemoveName => "Quitar el tramo " + Number;
 
-        /// <summary>The last tramo is calculated: what is left of the front.</summary>
+        /// <summary>«Tramo 2 se calcula»: the mark of the calculated tramo (I-72 A-12).</summary>
+        public string CalculatedName => Title + " se calcula";
+
+        /// <summary>
+        /// The calculated tramo: what is left of the front. I-72 A-12: the one the user marks («Se calcula»), one per front; the last one in
+        /// every drawing before it.
+        /// </summary>
         public bool IsRest { get; }
 
         public bool HasLength => !IsRest;
 
         public string LengthText { get => _lengthText; set => SetProperty(ref _lengthText, value ?? string.Empty); }
 
-        /// <summary>«(resto) ≈ n in» of the last tramo: the width of the front less the tramos written above it.</summary>
+        /// <summary>«(resto) ≈ n in» of the calculated tramo: the width of the front less the tramos written and the intermediate posts.</summary>
         public string RestText { get => _restText; internal set => SetProperty(ref _restText, value ?? "(resto)"); }
 
         /// <summary>«con largueros».</summary>
@@ -1308,11 +1314,15 @@ namespace RackCad.UI.VentanaRackCad
                 if (_segmentRows.Count == 0) return "F" + (front + 1) + " es un frente de un solo tramo" + widthText + ".";
                 if (_segmentRows.Count == 1) return "Con un solo tramo, F" + (front + 1) + " es un frente completo: agrega otro tramo o usa «Sin medio frente»."; // T4 ins
                 return "F" + (front + 1) + widthText + " en " + _segmentRows.Count.ToString(CultureInfo.InvariantCulture)
-                       + " tramos. El último se calcula: lo que sobra del frente. Se escribe con «Aplicar tramos».";
+                       + " tramos. Se calcula el tramo " + (CalculatedRow + 1).ToString(CultureInfo.InvariantCulture)
+                       + ": lo que sobra del frente. Se escribe con «Aplicar tramos»."; // I-72 A-12: the marked one, not always the last
             }
         }
 
-        /// <summary>«Partir en tramos»: the classic seed, a loaded tramo with its length to write and the calculated rest.</summary>
+        /// <summary>
+        /// «Partir en tramos»: the classic seed, a loaded tramo with its length to write and the calculated rest, which is the empty one
+        /// (I-72 A-12: what is written is the measure of the larguero).
+        /// </summary>
         public void StartSegments()
         {
             if (!CanStartSegments) return;
@@ -1327,28 +1337,73 @@ namespace RackCad.UI.VentanaRackCad
             RaiseSegments();
         }
 
-        /// <summary>«+ Agregar tramo»: one more loaded tramo at the end, as the classic dialog adds it.</summary>
+        /// <summary>
+        /// «+ Agregar tramo»: one more loaded tramo at the end, with its length to write. I-72 A-12: the calculated tramo stays the one it
+        /// was (before, the new last tramo took its place and the one that was the rest asked for a length).
+        /// </summary>
         public void AddSegment()
         {
             if (!CanChangeSegments) return;
+            var calculated = CalculatedRow;
             var rows = PendingSegments();
             rows.Add(new SelectiveSegment { Length = 0.0, Loaded = true });
-            ReplaceSegmentRows(RowsOf(rows));
-            SegmentGesture("El tramo " + (rows.Count - 1).ToString(CultureInfo.InvariantCulture) + " deja de ser el resto: escribe su longitud."); // T4 ins
+            ReplaceSegmentRows(RowsOf(rows, calculated));
+            SegmentGesture("Tramo " + rows.Count.ToString(CultureInfo.InvariantCulture) + " agregado, con largueros: escribe su longitud. El tramo "
+                           + (CalculatedRow + 1).ToString(CultureInfo.InvariantCulture) + " sigue siendo el que se calcula."); // T4 ins
             RefreshDirty();
             RaiseSegments();
         }
 
-        /// <summary>«Quitar» of a tramo of the inspector (it is written with «Aplicar tramos»).</summary>
+        /// <summary>
+        /// «Quitar» of a tramo of the inspector (it is written with «Aplicar tramos»). I-72 A-12: the calculated tramo stays; when it is the
+        /// one removed, the last tramo with no largueros takes its place, or the last one when every tramo has them.
+        /// </summary>
         public void RemoveSegment(int index)
         {
             if (!CanChangeSegments || index < 0 || index >= _segmentRows.Count) return;
             var countBefore = _segmentRows.Count; // T4 ins: what the gesture says (dolor 15)
-            var previousLength = index > 0 ? _segmentRows[index - 1].LengthText : null;
+            var calculated = CalculatedRow;
             var rows = PendingSegments();
             rows.RemoveAt(index);
-            ReplaceSegmentRows(RowsOf(rows));
-            SegmentRemovedGesture(index, countBefore, previousLength);
+            var next = index < calculated ? calculated - 1 : calculated;
+            string lostLength = null;
+            if (index == calculated)
+            {
+                next = rows.FindLastIndex(s => !s.Loaded);
+                if (next < 0) next = rows.Count - 1;
+                if (next >= 0) lostLength = _segmentRows[next < index ? next : next + 1].LengthText;
+            }
+
+            ReplaceSegmentRows(RowsOf(rows, next));
+            SegmentRemovedGesture(index == calculated ? next : -1, countBefore, lostLength);
+            RefreshDirty();
+            RaiseSegments();
+        }
+
+        /// <summary>
+        /// «Se calcula» of a tramo (I-72 A-12, the Owner: «Elegir el tramo calculado»): that tramo becomes the calculated one, and the one
+        /// that was is written with the measure it had, so no tramo changes its measure. With nothing to keep yet (the tramo marked had no
+        /// length, or the split does not fit) the one that stops being calculated asks for its length. Written with «Aplicar tramos».
+        /// </summary>
+        public void SetCalculatedSegment(int index)
+        {
+            if (!CanChangeSegments || index < 0 || index >= _segmentRows.Count) return;
+            var current = CalculatedRow;
+            if (current == index || current < 0) return;
+            var fit = SegmentFit;
+            var keeps = WrittenLength(_segmentRows[index]) > 0.0 && fit.HasWidth && fit.Remainder > 0.0;
+            var kept = keeps ? Math.Round(fit.Remainder, 4).ToString("0.####", CultureInfo.InvariantCulture) : string.Empty;
+            var segments = PendingSegments();
+            segments[index].Length = 0.0;
+            var rows = RowsOf(segments, index);
+            rows[current].LengthText = kept; // before the rows listen: up to four decimals, so the tramo marked keeps the length it had
+            ReplaceSegmentRows(rows);
+            _segmentError = string.Empty;
+            var marked = "Ahora se calcula el tramo " + (index + 1).ToString(CultureInfo.InvariantCulture) + ". ";
+            var other = (current + 1).ToString(CultureInfo.InvariantCulture);
+            SegmentGesture(keeps
+                ? marked + "El tramo " + other + " queda escrito con la medida que tenía: " + kept + " in."
+                : marked + "Escribe la longitud del tramo " + other + ".");
             RefreshDirty();
             RaiseSegments();
         }
@@ -1385,7 +1440,9 @@ namespace RackCad.UI.VentanaRackCad
                 segments.Add(new SelectiveSegment { Length = row.IsRest ? 0.0 : length, Loaded = row.Loaded });
             }
 
-            var error = Apply(() => _editor.SetSegments(front, segments));
+            // I-72 A-12: the tramo marked «Se calcula» goes with the tramos (one tramo is a whole front: there is nothing to mark).
+            var calculated = segments.Count >= 2 && CalculatedRow >= 0 ? CalculatedRow : (int?)null;
+            var error = Apply(() => _editor.SetSegments(front, segments, calculated));
             if (error != null)
             {
                 SetSegmentError(error);
@@ -2123,7 +2180,7 @@ namespace RackCad.UI.VentanaRackCad
             RaiseSegmentsIns();
         }
 
-        // «(resto) ≈ n in» of the last tramo (the approved draft): the width of the front less the lengths written above it; T4 ins (DG-10):
+        // «(resto) ≈ n in» of the calculated tramo (the approved draft): the width of the front less the lengths written; T4 ins (DG-10):
         // and less what the intermediate posts take, as the resolver draws it (RestTextOf).
         private void UpdateRestText()
         {
@@ -2181,12 +2238,23 @@ namespace RackCad.UI.VentanaRackCad
             return list;
         }
 
+        // The row marked «Se calcula» (I-72 A-12); -1 with no rows.
+        private int CalculatedRow => _segmentRows.FindIndex(r => r.IsRest);
+
+        // The rows of the tramos as they are stored: the calculated one is the one the resolver reads (I-72 A-12: the only one with no
+        // written length, or the last one).
         private static List<SelectiveSegmentRow> RowsOf(IReadOnlyList<SelectiveSegment> segments)
+            => RowsOf(segments, SelectiveMedioFrente.CalculatedIndex(segments));
+
+        // The rows of the tramos with the calculated one of the inspector, which is kept while they are written (the last one when it is
+        // not known).
+        private static List<SelectiveSegmentRow> RowsOf(IReadOnlyList<SelectiveSegment> segments, int calculated)
         {
+            if (calculated < 0 || calculated >= segments.Count) calculated = segments.Count - 1;
             var rows = new List<SelectiveSegmentRow>();
             for (var i = 0; i < segments.Count; i++)
             {
-                var rest = i == segments.Count - 1;
+                var rest = i == calculated;
                 rows.Add(new SelectiveSegmentRow(i, rest, rest || !(segments[i].Length > 0.0) ? string.Empty : Num(segments[i].Length), segments[i].Loaded));
             }
 

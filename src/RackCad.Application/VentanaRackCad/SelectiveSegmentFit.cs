@@ -11,7 +11,7 @@ namespace RackCad.Application.VentanaRackCad
     /// <summary>
     /// Whether the tramos of a «medio frente» fit their front, in one fondo, as the resolver draws them (DG-10 of the prototype «dialogos»).
     /// <see cref="Width"/> is the larguero length of the whole front; <see cref="PostOverhead"/> what each intermediate post takes of it;
-    /// <see cref="Remainder"/> what is left for the last tramo, the calculated one (≤ 0 = it does not fit). Not known (<see cref="IsKnown"/>
+    /// <see cref="Remainder"/> what is left for the calculated tramo (≤ 0 = it does not fit). Not known (<see cref="IsKnown"/>
     /// false) only when there is no system yet or no fondo of the scope has the front: then nothing is checked, as the classic dialog does
     /// with 0. A front that exists with no width (≤ 0) IS known and does not fit: the resolver would draw it whole (correction 3 of the
     /// review).
@@ -27,8 +27,14 @@ namespace RackCad.Application.VentanaRackCad
         /// <summary>The front has a width to be split (the strip and the «(resto)» can be drawn).</summary>
         public bool HasWidth => IsKnown && Width > 0.0;
 
-        /// <summary>The last tramo is longer than 0 on a front with width: the resolver draws the split, and does not fall back to the whole front.</summary>
+        /// <summary>The calculated tramo is longer than 0 on a front with width: the resolver draws the split, and does not fall back to the whole front.</summary>
         public bool Fits => !IsKnown || IntermediatePosts < 1 || (Width > 0.0 && Remainder > 0.0);
+
+        /// <summary>
+        /// The calculated tramo is the last one, as in every drawing before I-72 A-12. False when another one is marked: the refusal then
+        /// names «el tramo que se calcula», not «el último tramo».
+        /// </summary>
+        public bool CalculatedIsLast { get; init; } = true;
     }
 
     /// <summary>
@@ -54,9 +60,10 @@ namespace RackCad.Application.VentanaRackCad
         }
 
         /// <summary>
-        /// The split of <paramref name="front"/> into <paramref name="count"/> tramos, the first ones with <paramref name="specified"/> lengths
-        /// (the last one is calculated), in every fondo of <paramref name="fondos"/> that has the front: the tightest of them (the least left
-        /// for the last tramo, the first fondo when they tie). With no system, or no fondo with that front, it is not known.
+        /// The split of <paramref name="front"/> into <paramref name="count"/> tramos, all but the calculated one with the
+        /// <paramref name="specified"/> lengths (which one is calculated does not change the sums), in every fondo of
+        /// <paramref name="fondos"/> that has the front: the tightest of them (the least left for the calculated tramo, the first fondo
+        /// when they tie). With no system, or no fondo with that front, it is not known.
         /// </summary>
         public static SelectiveSegmentFitResult Of(SelectiveRackSystem system, RackCatalog catalog, IEnumerable<int> fondos, int front,
             IReadOnlyList<double> specified, int count)
@@ -82,6 +89,28 @@ namespace RackCad.Application.VentanaRackCad
         }
 
         /// <summary>
+        /// The same for the tramos as they are stored (I-72 A-12): the lengths that count are those of every tramo but the calculated one
+        /// (<see cref="SelectiveMedioFrente.CalculatedIndex"/>: the only one with no written length, or the last one). With more than one
+        /// tramo with no written length the last one is taken as the calculated one, as before A-12.
+        /// </summary>
+        public static SelectiveSegmentFitResult OfSegments(SelectiveRackSystem system, RackCatalog catalog, IEnumerable<int> fondos, int front,
+            IReadOnlyList<SelectiveSegment> segments)
+        {
+            var list = segments ?? Array.Empty<SelectiveSegment>();
+            var calculated = SelectiveMedioFrente.CalculatedIndex(list);
+            return Of(system, catalog, fondos, front, WrittenLengths(list), list.Count) with { CalculatedIsLast = calculated < 0 || calculated == list.Count - 1 };
+        }
+
+        /// <summary>The lengths of every tramo but the calculated one, in their order (I-72 A-12).</summary>
+        public static IReadOnlyList<double> WrittenLengths(IReadOnlyList<SelectiveSegment> segments)
+        {
+            var list = segments ?? Array.Empty<SelectiveSegment>();
+            var calculated = SelectiveMedioFrente.CalculatedIndex(list);
+            if (calculated < 0) calculated = list.Count - 1;
+            return list.Where((segment, index) => index != calculated).Select(segment => segment?.Length ?? 0.0).ToList();
+        }
+
+        /// <summary>
         /// Why the split cannot be applied, or null when it fits (or it is not known). <paramref name="severalFondos"/>: the rack has more
         /// than one fondo, so the text names the one where it does not fit.
         /// </summary>
@@ -93,7 +122,8 @@ namespace RackCad.Application.VentanaRackCad
                 return "No cabe" + where + ": el frente no tiene ancho (≈ " + Num(Math.Max(0.0, fit.Width)) + " in), así que no se puede partir en tramos.";
             return "No cabe" + where + ": los tramos suman " + Num(fit.Specified) + " in y "
                    + (fit.IntermediatePosts == 1 ? "el poste intermedio ocupa" : "los " + fit.IntermediatePosts.ToString(CultureInfo.InvariantCulture) + " postes intermedios ocupan")
-                   + " ≈ " + Num(fit.PostsTotal) + " in; el frente mide ≈ " + Num(fit.Width) + " in y no queda resto para el último tramo.";
+                   + " ≈ " + Num(fit.PostsTotal) + " in; el frente mide ≈ " + Num(fit.Width) + " in y no queda resto para "
+                   + (fit.CalculatedIsLast ? "el último tramo" : "el tramo que se calcula") + ".";
         }
 
         /// <summary>
@@ -113,7 +143,7 @@ namespace RackCad.Application.VentanaRackCad
                 {
                     var segments = bays[front].Segments;
                     if (segments == null || segments.Count < 2) continue;
-                    var fit = Of(system, catalog, new[] { fondo }, front, segments.Take(segments.Count - 1).Select(s => s.Length).ToList(), segments.Count);
+                    var fit = OfSegments(system, catalog, new[] { fondo }, front, segments.ToList());
                     if (fit.Fits) continue;
                     names.Add("F" + (front + 1).ToString(CultureInfo.InvariantCulture)
                               + (fondos > 1 ? " del fondo " + (fondo + 1).ToString(CultureInfo.InvariantCulture) : string.Empty));
@@ -127,9 +157,10 @@ namespace RackCad.Application.VentanaRackCad
                   + " no caben con sus postes intermedios: se dibujan como frentes enteros.";
         }
 
-        // The last tramo as the resolver computes it. With every length written (> 0), the resolver itself decides: when it draws the split,
-        // the remainder is the length it gives to the last tramo; when it does not, its same expression, ≤ 0, says how much is missing. While a
-        // length is not written yet (blank or not a number) it counts 0, as the live estimate of the classic dialog did.
+        // The calculated tramo as the resolver computes it (the probe puts it last: its place does not change the sums). With every length
+        // written (> 0), the resolver itself decides: when it draws the split, the remainder is the length it gives to that tramo; when it
+        // does not, its same expression, ≤ 0, says how much is missing. While a length is not written yet (blank or not a number) it counts 0,
+        // as the live estimate of the classic dialog did.
         private static double Remainder(SelectiveBay bay, double troquelX, double inicioX, double overhead, IReadOnlyList<double> specified, int count)
         {
             if (count < 2) return bay.BeamLength;

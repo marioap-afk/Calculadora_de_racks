@@ -102,12 +102,15 @@ namespace RackCad.UI.Tests
             editor.SegmentRows[0].LengthText = "20";
             Assert.Equal(string.Empty, editor.SegmentHint);
 
+            // I-72 A-12: «Agregar tramo» adds a tramo with largueros and its length to write, and the calculated tramo stays the one it was
+            // (before A-12 the new last tramo became the rest, and the hint was «El tramo 2 deja de ser el resto: escribe su longitud.»).
             editor.AddSegment();
-            Assert.Equal("El tramo 2 deja de ser el resto: escribe su longitud.", editor.SegmentHint);
-            editor.SegmentRows[1].LengthText = "30";
+            Assert.Equal("Tramo 3 agregado, con largueros: escribe su longitud. El tramo 2 sigue siendo el que se calcula.", editor.SegmentHint);
+            editor.SegmentRows[2].LengthText = "30";
 
-            // Dolor 15: removing the last tramo makes the one before it the rest, and the length it had stops counting.
-            editor.RemoveSegment(2);
+            // Dolor 15: removing the calculated tramo makes another one the rest, and the length it had stops counting. With no empty tramo
+            // left it is the last one (I-72 A-12; before, the calculated one was always the last and the one before it took its place).
+            editor.RemoveSegment(1);
             Assert.Equal("El tramo 2 pasa a ser el resto: su longitud (30 in) ya no cuenta.", editor.SegmentHint);
             Assert.Equal("(resto) ≈ 76.5 in", editor.SegmentRows[1].RestText);
 

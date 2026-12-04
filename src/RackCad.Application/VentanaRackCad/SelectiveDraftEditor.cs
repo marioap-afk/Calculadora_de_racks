@@ -689,9 +689,14 @@ namespace RackCad.Application.VentanaRackCad
 
         /// <summary>
         /// The tramos of «medio frente» of one front, in every fondo of the scope (decision 7; the checks of the classic dialog): fewer than
-        /// two tramos is a whole front; every tramo but the last needs a length, and they cannot reach the whole front.
+        /// two tramos is a whole front; every tramo but the calculated one needs a length, and they cannot reach the whole front.
+        /// <para>
+        /// I-72 A-12 (the Owner: «Elegir el tramo calculado»): <paramref name="calculated"/> is the tramo whose length is the rest of the
+        /// front. With no value it is read from the tramos as the resolver reads them (<see cref="SelectiveMedioFrente.CalculatedIndex"/>:
+        /// the only one with no written length, or the last one). The calculated tramo is stored with no length, which is what says it.
+        /// </para>
         /// </summary>
-        public SelectiveDraftEdit SetSegments(int front, IEnumerable<SelectiveSegment> segments)
+        public SelectiveDraftEdit SetSegments(int front, IEnumerable<SelectiveSegment> segments, int? calculated = null)
         {
             var working = (segments ?? Enumerable.Empty<SelectiveSegment>()).Where(s => s != null)
                 .Select(s => new SelectiveSegment { Length = s.Length, Loaded = s.Loaded }).ToList();
@@ -701,14 +706,23 @@ namespace RackCad.Application.VentanaRackCad
             }
             else
             {
-                for (var i = 0; i < working.Count - 1; i++)
+                var rest = calculated ?? SelectiveMedioFrente.CalculatedIndex(working);
+                if (calculated.HasValue && (rest < 0 || rest >= working.Count)) return SelectiveDraftEdit.Refuse("Ese tramo no existe.");
+                if (rest < 0) rest = working.Count - 1; // several with no length: the last one is the calculated one, and the others are asked for
+                for (var i = 0; i < working.Count; i++)
                 {
-                    if (!(working[i].Length > 0.0))
-                        return SelectiveDraftEdit.Refuse("El tramo " + (i + 1).ToString(CultureInfo.InvariantCulture) + " necesita una longitud mayor que 0 (el último se calcula solo).");
+                    if (i == rest || working[i].Length > 0.0) continue;
+                    return SelectiveDraftEdit.Refuse("El tramo " + (i + 1).ToString(CultureInfo.InvariantCulture) + " necesita una longitud mayor que 0 ("
+                                                     + (rest == working.Count - 1 ? "el último se calcula solo" : "solo el tramo calculado va sin longitud") + ").");
                 }
 
+                // The calculated tramo carries no length: that is what says which one it is. The last one needs no mark (it is the
+                // calculated one when every tramo has a length), so what it carried is kept as it came, as before A-12.
+                if (rest != working.Count - 1) working[rest].Length = 0.0;
+                var written = working.Where((s, i) => i != rest).Select(s => s.Length).ToList();
+
                 var full = FrontWidth(front);
-                var specified = working.Take(working.Count - 1).Sum(s => s.Length);
+                var specified = written.Sum();
                 if (full > 0.0 && specified >= full)
                 {
                     return SelectiveDraftEdit.Refuse(string.Format(CultureInfo.InvariantCulture,
@@ -717,7 +731,7 @@ namespace RackCad.Application.VentanaRackCad
 
                 // T4 ins (DG-10): the intermediate posts take their part of the front too; a split the resolver would draw as the whole front,
                 // with no notice, is not applied (the classic dialog accepted it).
-                var fit = SelectiveSegmentFit.Of(System, Catalog, ScopeFondos, front, working.Take(working.Count - 1).Select(s => s.Length).ToList(), working.Count);
+                var fit = SelectiveSegmentFit.Of(System, Catalog, ScopeFondos, front, written, working.Count) with { CalculatedIsLast = rest == working.Count - 1 };
                 var refusal = SelectiveSegmentFit.RefusalOf(fit, FondoCount > 1);
                 if (refusal != null) return SelectiveDraftEdit.Refuse(refusal);
             }

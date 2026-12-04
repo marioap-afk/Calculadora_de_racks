@@ -100,7 +100,7 @@ namespace RackCad.Application.VentanaRackCad
                + " Ajusta antes sus tramos en «Matriz» (inspector del frente).";
 
         private SelectiveSegmentFitResult SplitFit(int fondo, int front, IReadOnlyList<SelectiveSegment> segments)
-            => SelectiveSegmentFit.Of(System, Catalog, new[] { fondo }, front, segments.Take(segments.Count - 1).Select(s => s.Length).ToList(), segments.Count);
+            => SelectiveSegmentFit.OfSegments(System, Catalog, new[] { fondo }, front, segments);
 
         private static bool SameTramos(IReadOnlyList<SelectiveSegment> now, IReadOnlyList<SelectiveSegment> before)
             => now.Count == before.Count

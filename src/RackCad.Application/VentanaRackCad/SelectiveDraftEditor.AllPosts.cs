@@ -186,7 +186,7 @@ namespace RackCad.Application.VentanaRackCad
                     var data = Front(fondo, front);
                     if (data == null || !data.IsSplit) continue;
                     var segments = data.Segments;
-                    var fit = SelectiveSegmentFit.Of(System, Catalog, new[] { fondo }, front, segments.Take(segments.Count - 1).Select(s => s.Length).ToList(), segments.Count);
+                    var fit = SelectiveSegmentFit.OfSegments(System, Catalog, new[] { fondo }, front, segments);
                     if (!fit.Fits) list[(fondo, front)] = fit;
                 }
             }
