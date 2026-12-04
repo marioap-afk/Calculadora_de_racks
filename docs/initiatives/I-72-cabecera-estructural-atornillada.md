@@ -24,7 +24,7 @@ introduces: []
 discovery_ref: docs/initiatives/I-72-discovery.md
 freeze_ref: docs/initiatives/I-72-proposal-v6.md
 freeze_delta_ref:
-amendment_refs: [docs/initiatives/I-72-A-1.md, docs/initiatives/I-72-A-2.md, docs/initiatives/I-72-A-3.md, docs/initiatives/I-72-A-4.md, docs/initiatives/I-72-A-5.md, docs/initiatives/I-72-A-6.md, docs/initiatives/I-72-A-7.md, docs/initiatives/I-72-A-8.md]
+amendment_refs: [docs/initiatives/I-72-A-1.md, docs/initiatives/I-72-A-2.md, docs/initiatives/I-72-A-3.md, docs/initiatives/I-72-A-4.md, docs/initiatives/I-72-A-5.md, docs/initiatives/I-72-A-6.md, docs/initiatives/I-72-A-7.md, docs/initiatives/I-72-A-8.md, docs/initiatives/I-72-A-9.md]
 ov_assignment_ref: docs/initiatives/I-72-proposal-v6.md
 decision_refs: [docs/automation/decisions/I-72.md]
 evidence_ref: docs/automation/evidence/I-72-evidence.md
@@ -45,7 +45,7 @@ automation:
 **G1 y G2 cerrados.** La [Proposal V6](I-72-proposal-v6.md) quedó congelada el 2026-11-29 y el Owner aceptó
 [ADR-0053](../adr/0053-cabecera-estructural-construccion-catalogo-y-frontera-de-persistencia.md).
 El [registro de decisiones](../automation/decisions/I-72.md) §§12–13 documenta la autorización de cierre y la conformidad.
-**A-6, A-7 y A-8 en implementación.** La [integración en sistemas](I-72-A-6.md) sigue la validación de la cabecera suelta de A-5. [A-7](I-72-A-7.md) la corrige tras la revisión del 2026-12-03. [A-8](I-72-A-8.md) la simplifica: un rack usa un solo tipo de cabecera. El Owner aceptó [ADR-0054](../adr/0054-rack-con-cabeceras-estructurales-linea-de-esquema-y-entradas.md) el 2026-12-03. Faltan el smoke en AutoCAD y la Owner Validation; no hay Candidato declarado. [A-1](I-72-A-1.md) añade las dos operaciones de claro en la cabecera suelta y
+**A-6, A-7, A-8 y A-9 en implementación.** La [integración en sistemas](I-72-A-6.md) sigue la validación de la cabecera suelta de A-5. [A-7](I-72-A-7.md) la corrige tras la revisión del 2026-12-03. [A-8](I-72-A-8.md) la simplifica: un rack usa un solo tipo de cabecera. El Owner aceptó [ADR-0054](../adr/0054-rack-con-cabeceras-estructurales-linea-de-esquema-y-entradas.md) el 2026-12-03. El smoke técnico de A-8 terminó en FAIL (evidencia §44). [A-9](I-72-A-9.md) corrige sus hallazgos y el poste reforzado estructural; el hallazgo H-5, el tope posterior del Push Back estructural, espera un dato del Owner. Faltan repetir el smoke en AutoCAD y la Owner Validation; no hay Candidato declarado. [A-1](I-72-A-1.md) añade las dos operaciones de claro en la cabecera suelta y
 [A-2](I-72-A-2.md) incorpora el canal de 4 in. [A-4](I-72-A-4.md) separa las plantillas de los perfiles de poste. [A-5](I-72-A-5.md) recupera la celosía de plantilla al volver a 3 in. La identidad del Candidato y las instrucciones OV-1…OV-11 están en la [ficha de A-5](../automation/evidence/I-72-evidence.md#40-ronda-a-5-y-candidato-para-owner-validation).
 
 ## 1. Identidad y agrupación
@@ -104,10 +104,10 @@ diferido (decisión D-08 del Coordinador). La fila de ROADMAP conserva «I-36A»
 - Freeze: [I-72-proposal-v6.md](I-72-proposal-v6.md), inmutable desde su commit de Freeze. Sustituye a [V1](I-72-proposal-v1.md),
   [V2](I-72-proposal-v2.md), [V3](I-72-proposal-v3.md), [V4](I-72-proposal-v4.md) y [V5](I-72-proposal-v5.md), que quedan como
   historia.
-- A-n: [A-1, claro general y recálculo de paneles](I-72-A-1.md), [A-2, canal de 4 in](I-72-A-2.md) y [A-3, selector de plantilla](I-72-A-3.md), [A-4, plantillas independientes del poste](I-72-A-4.md) y [A-5, celosía al volver a 3 in](I-72-A-5.md). [A-6, integración en sistemas](I-72-A-6.md), [A-7, correcciones tras la revisión](I-72-A-7.md) y [A-8, un solo tipo de cabecera por rack](I-72-A-8.md).
+- A-n: [A-1, claro general y recálculo de paneles](I-72-A-1.md), [A-2, canal de 4 in](I-72-A-2.md) y [A-3, selector de plantilla](I-72-A-3.md), [A-4, plantillas independientes del poste](I-72-A-4.md) y [A-5, celosía al volver a 3 in](I-72-A-5.md). [A-6, integración en sistemas](I-72-A-6.md), [A-7, correcciones tras la revisión](I-72-A-7.md), [A-8, un solo tipo de cabecera por rack](I-72-A-8.md) y [A-9, correcciones del smoke de A-8 y poste reforzado estructural](I-72-A-9.md).
 - Decisiones: [decisions/I-72.md](../automation/decisions/I-72.md). §3, datos del Owner; §4, orden de Discovery con D-01…D-08; §5,
   cierre de arriba; §6, largo del ángulo; §7, poste reforzado; §8, las cuatro rondas del Architect y el Freeze; §9, apertura de G1;
-  §11, cierre de G1 y apertura de G2; §21, revisión de A-6 y orden de corregirla; §22, un solo tipo de cabecera por rack; §23, aceptación de ADR-0054.
+  §11, cierre de G1 y apertura de G2; §21, revisión de A-6 y orden de corregirla; §22, un solo tipo de cabecera por rack; §23, aceptación de ADR-0054; §24, orden de corregir el smoke de A-8 y regla del poste reforzado estructural.
 - ADR: [ADR-0053](../adr/0053-cabecera-estructural-construccion-catalogo-y-frontera-de-persistencia.md), `aceptado` el 2026-11-29.
   [ADR-0054](../adr/0054-rack-con-cabeceras-estructurales-linea-de-esquema-y-entradas.md), `aceptado` el 2026-12-03, ya revisado con A-8: amplía ADR-0053 para los sistemas.
 - Datos del caso inicial dictados por el Owner: decisiones §10.
@@ -132,7 +132,7 @@ La Proposal V6 §11 fija ambos gates.
 
 ## 9. Owner Validation
 
-- Asignación OV: Proposal V6 §9, OV-1…OV-9, enmienda A-1, OV-10, enmiendas A-2…A-5, OV-11, y A-6, OV-12…OV-15. A-7 añade pasos a OV-12…OV-14. A-8 retira los pasos de mezcla de OV-12…OV-15 y pone los suyos.
+- Asignación OV: Proposal V6 §9, OV-1…OV-9, enmienda A-1, OV-10, enmiendas A-2…A-5, OV-11, y A-6, OV-12…OV-15. A-7 añade pasos a OV-12…OV-14. A-8 retira los pasos de mezcla de OV-12…OV-15 y pone los suyos. A-9 añade pasos a OV-12…OV-14.
 - Requiere AutoCAD: sí; es una categoría nueva de dibujo.
 - Requiere Owner Validation: sí; procedimiento en [validacion-manual-autocad.md](../guias/validacion-manual-autocad.md).
 - Smoke técnico en evidencia §§25 y 29. Ficha del Candidato y aceptación del Owner pendiente en evidencia §33.
