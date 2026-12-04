@@ -1892,3 +1892,127 @@ CI exact SHA:         intento 1 FAIL (modo repetido de binding, devuelto al Owne
 Smoke en AutoCAD:     enfocado en A-10, PASS sobre 4c98b49e; el completo es de ca864843 (§46) y no se repitió
 Owner validation:     pendiente
 ```
+
+## 49. Ronda A-11 — un Selectivo estructural no coloca topes (H-6), sin Candidato (2026-12-04)
+
+[A-11](../../initiatives/I-72-A-11.md) cierra H-6. El Owner ordenó «Sí, aplica ya H-6»
+([decisiones §26](../decisions/I-72.md)): la regla que A-10 dio al Push Back vale también para el Selectivo. Mientras el tope
+estructural no exista, un Selectivo de cabeceras estructurales no dibuja ni cuenta topes. **El tope estructural no se dibuja en
+esta ronda**: A10-INV-05 y A11-INV-05 quedan pendientes. La implementó la misma sesión que A-7…A-10 (SAME-SESSION ROLE). La base
+es `695a75d01bdbb747ac692b8ce39d72fea0a44e77`, con el producto de A-10 en `4c98b49e`. **Esta ronda no declara Candidato.**
+
+| Commit | Contenido |
+|---|---|
+| `d139d6426c2a9ece1fecf5e5ae72306857d821a0` | A-11, decisiones §26 y contrato. Versionado antes del producto. |
+| `2afe0fbc3549abe57285b651638ea297201dd9a8` | Producto y pruebas de A-11. |
+
+**Línea base.** La de §47 sobre `4c98b49e`: Core Full 20 225 superadas de 20 628 y UI Full 3 449 de 3 497, sin fallos.
+
+**Qué cambió en el producto.**
+
+- `SelectiveTopePlan.Available(system)` pregunta a `HeaderConstructionRules` (`HasRearTope`) si el rack tiene tope que colocar.
+  Los dos planes de la clase, `Build` y `BuildFrontal`, salen vacíos cuando no lo tiene. El lateral, la planta y el BOM consumen
+  el primero y la frontal el segundo, así que las cuatro salidas no pueden discrepar.
+- No hay rama por tipo nueva en `Systems/`: la tabla de `HeaderConstructionDispatchGuardTests` no cambia, 34 ramas en 18
+  archivos, y `SelectiveTopePlan.cs` sigue fuera de ella.
+- La ventana lo dice:
+  - la tarjeta «Topes»: «Pendiente. El tope de la cabecera estructural es una pieza propia que aún no está en el catálogo: este
+    rack no dibuja ni cuenta topes. Marcado en N de M celdas con larguero.»;
+  - la nota de «Seguridad de la celda» antepone el mismo aviso y «Las marcas de tope se conservan.»;
+  - «Variante y medidas» lo avisa y escribe «En el dibujo: ningún tope (pendiente). Marcado en N de M celdas con larguero.». Sin
+    variante elegida, el aviso es la primera nota;
+  - «Matriz» no pinta la «T».
+- No se borra nada del diseño. La variante, las celdas, el saque, el lado, el fondo y «Dibujar también en la frontal» siguen ahí
+  y se pueden editar. «Modificada en el borrador» sigue comparando la marca elegida.
+- El inspector compartido recibe el aviso por un miembro nuevo de su host, con valor por defecto vacío. Los hosts del Dinámico y
+  del Push Back no cambian.
+- A-11 no toca ningún XAML, ningún archivo del editor clásico ni ningún archivo STOP. En `Systems/Selective` solo cambia
+  `SelectiveTopePlan.cs`. El Selectivo formado conserva sus topes.
+
+**RED y GREEN, con lo que se midió y lo que no.**
+
+- El RED se obtuvo por sabotaje: con todo el cambio puesto, `SelectiveTopePlan.Available` respondiendo siempre que sí. **No es
+  una corrida contra el producto anterior al cambio**: las pruebas nuevas usan API nueva y no compilan contra él. El sabotaje
+  reproduce H-6.
+  - Core, `StructuralSelectiveTopeTests`: 8 fallos y 5 superadas de 13. El rack estructural colocó, en lateral, frontal, planta
+    y BOM: 12, 4, 4 y 8 con un fondo; 6, 8, 2 y 4 con dos fondos y tope compartido; 12, 8, 4 y 8 con dos fondos y uno por fondo;
+    12, 12, 4 y 8 con tres fondos. Son las mismas cuentas que el rack formado. Fallaron también la prueba de la regla y la del
+    borrador.
+  - Las 5 que pasaron con el sabotaje son las tres que fijan el rack formado, la del borrador sin recomposición y la guarda de
+    texto.
+  - Ventana, `StructuralSelectiveTopeUiTests`: 2 fallos de 2.
+- La guarda de texto `OnlyThePlanOfTheTopesResolvesWhereATopeGoesAndWhetherTheRackHasOne` **no tiene corrida RED**.
+- GREEN focal de Core, con las pruebas nuevas, las de A-10, la guarda de ramas, las de topes y seguridad del Selectivo y las del
+  larguero estructural: 248 superadas y 0 fallos de 248.
+- GREEN focal de la ventana, con las pruebas nuevas, la de A-10, `SelectiveSafetyTabTests`, `RackCadSafetyPanelTests` y
+  `SelectiveStructuralBeamUiTests`: 53 superadas y 0 fallos de 53.
+
+**Pruebas que cambiaron.** Hay quince pruebas nuevas: trece casos de Core en `StructuralSelectiveTopeTests` y dos de la ventana
+en `StructuralSelectiveTopeUiTests`. No se retiró ni se reescribió ninguna prueba que ya existía.
+
+| Obligación | Pruebas |
+|---|---|
+| A11-INV-01 | `StructuralSelectiveTopeTests.AStructuralSelectivoDrawsNoTopeAndItsBomCountsNone`, seis casos: uno, dos y tres fondos, tope compartido y uno por fondo, tope de larguero y tope de poste, siempre con «en la frontal» marcado. Cero topes en los cortes laterales, la frontal de cada fondo, la planta y el BOM, y los dos planes vacíos. |
+| A11-INV-02 | `TheFormedSelectivoKeepsItsTopes`, tres casos con la cuenta fija de las cuatro salidas, y el BOM igual a las piezas del plan. |
+| A11-INV-03 | `TheAnswerIsTheOneOfTheRulesAndTheSelectionIsNotTouched` y la guarda de texto `OnlyThePlanOfTheTopesResolvesWhereATopeGoesAndWhetherTheRackHasOne`. `HeaderConstructionDispatchGuardTests` sigue pasando con la tabla sin cambios. |
+| A11-INV-04 | `TheDraftOfAStructuralSelectivoSaysItsTopeIsPendingAndKeepsWhatWasChosen`, con la vuelta a formada, `BeforeAValidRecompositionTheWindowHasNothingToSayAboutTheTope` y las dos de `StructuralSelectiveTopeUiTests`: la tarjeta, la nota, el inspector, «Matriz» y el caso sin variante elegida. |
+| A11-INV-05 | **Sin prueba y sin cambio.** Espera el bloque y los datos del Owner (decisiones §25). |
+
+**Límites de estas pruebas.**
+
+- La guarda de A11-INV-03 lee el texto del código de `Systems/Selective`. No prueba el comportamiento.
+- Las pruebas de la ventana trabajan sobre el modelo de la vista. No construyen el XAML. Eso lo miraría el smoke, que no se ejecutó.
+- Las pruebas de Core usan racks de dos frentes iguales. No hay un caso estructural con frentes de distinto número de niveles
+  ni con fondos de distinto número de frentes.
+- No hay prueba de `RACKEDITAR` ni del diálogo de seguridad clásico sobre un Selectivo estructural: no cambian.
+
+| Evidencia sobre `2afe0fbc`, árbol limpio | Resultado |
+|---|---|
+| Core Full local, sin filtro | 20 238 superadas, 0 fallos, 403 omitidas, 20 641 total. 6 m 59 s. |
+| UI Full local, sin filtro | 3 451 superadas, 0 fallos, 48 omitidas, 3 499 total. 9 m 43 s. |
+| Build del Plugin Debug a una salida temporal | 0 errores y 0 advertencias. `1.0.0+2afe0fbc3549abe57285b651638ea297201dd9a8`. AutoCAD estaba abierto con el DLL de §48. |
+| CI de push, intento 1 | [CI 47325964096](https://github.com/marioap-afk/Calculadora_de_racks/actions/runs/47325964096), `event=push`, SHA exacto. Verde en el primer intento, los cuatro jobs. Core: 20 238 superadas y 0 fallos de 20 641. «UI Tests»: 3 451 superadas y 0 fallos de 3 499. |
+
+SDK 8.0.423.
+
+**El modo de fallo repetido de las pruebas de binding no apareció en esta ronda.** Las seis pruebas de §47 pasaron en UI Full
+local y en el primer intento del CI. Eso no dice que esté corregido: el fallo es intermitente, A-11 no toca ningún XAML y la
+causa sigue sin investigar. La pregunta que §47 dejó al Owner sigue abierta.
+
+**Smoke en AutoCAD: no ejecutado.** Quedó preparado y no se corrió.
+
+- Worktree `D:\i72-a11-2afe0fbc`, en `2afe0fbc3549abe57285b651638ea297201dd9a8`, sin rama y sin cambios. El Plugin Debug se
+  compiló ahí: `1.0.0+2afe0fbc3549abe57285b651638ea297201dd9a8`, SHA-256 del DLL
+  `8061A0EB9820C3CBD32E4F9EAFA7864CEECE6C95F337998878FAA363BF08A016`.
+- El smoke necesita que el Owner apruebe en su equipo que la sesión controle AutoCAD: `NETLOAD` pide un clic en «Load Once»,
+  los puntos de inserción se dan con clic y las capturas se toman de la pantalla. La tarjeta de aprobación se mostró el 2026-12-04 y venció sin respuesta. La sesión no la
+  sustituyó con clics hechos por script.
+- AutoCAD sigue abierto con el DLL de `4c98b49e` y el dibujo de §48, guardado.
+- Mientras el smoke no se ejecute, lo que A-11 cambia en el dibujo solo está probado en Core, y lo que cambia en la ventana solo
+  en el modelo de la vista. Nadie ha visto el XAML de «Extremos y seguridad» ni «Matriz» con un Selectivo estructural y esta
+  regla.
+
+**Revisión.** A-11, su implementación y la lectura de conformidad son de la misma sesión que A-7…A-10 (SAME-SESSION ROLE).
+**No hay revisión independiente de A-11.**
+
+**Abierto.**
+
+- **El smoke en AutoCAD de A-11.** Espera el permiso del Owner para controlar AutoCAD.
+- A10-INV-05 y A11-INV-05, el tope estructural. Faltan el bloque y los siete datos que lista decisiones §25, y saber si el
+  Selectivo usa la misma pieza que el Push Back.
+- El fallo repetido del CI. El Owner no ha respondido si un segundo intento basta o si antes hay que corregir la causa.
+- El Owner no ha confirmado las lecturas de decisiones §24, §25 y §26 ni las decisiones de la sesión sobre el cómo.
+- Los demás elementos de seguridad de un rack estructural no se revisaron: botas, protectores, desviadores, defensas, guías y
+  parrillas.
+- Lo que §45, §46 y §47 dejan abierto.
+
+```text
+FINAL_CANDIDATE_SHA:  no declarado
+ADR-0054:             aceptado (2026-12-03)
+Core Full local:      PASS
+UI Full local:        PASS
+Debug Plugin build:   PASS (salida temporal)
+CI exact SHA:         GREEN en el intento 1 (run 47325964096)
+Smoke en AutoCAD:     NO EJECUTADO (espera el permiso del Owner para controlar AutoCAD)
+Owner validation:     pendiente (OV-12…OV-15 con los pasos de A-8, A-9, A-10 y A-11)
+```
