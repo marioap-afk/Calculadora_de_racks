@@ -146,8 +146,7 @@ namespace RackCad.Application.Systems.PushBack
                 return false;
             }
 
-            var tope = run.Source?.RearTope ?? new PushBackRearTopeConfig();
-            return tope.Draws(run.SourceFrontIndex, run.SourceLevel - 1);
+            return PushBackRearTopeBuilder.Places(run.Source, run.SourceFrontIndex, run.SourceLevel - 1);
         }
     }
 }

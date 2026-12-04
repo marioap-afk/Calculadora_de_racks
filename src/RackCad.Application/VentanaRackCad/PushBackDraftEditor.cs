@@ -419,9 +419,24 @@ namespace RackCad.Application.VentanaRackCad
                 Composite.SetCell(front, level, topology, direction);
         }
 
+        /// <summary>
+        /// I-72 A-10 — whether a rack of the cabecera type of the draft has a rear tope to place. A rack of structural cabeceras has
+        /// none yet (<see cref="RackFrames.HeaderConstructionRules.HasRearTope"/>): the marks of the cells, the type and the saque are
+        /// kept, and nothing is drawn nor counted.
+        /// </summary>
+        public bool TopeAvailable => RackFrames.HeaderConstructionRules.For(State.HeaderConstruction).HasRearTope;
+
+        /// <summary>What the window says while the rack has no rear tope to place; empty when it has one.</summary>
+        public string TopePendingNotice => TopeAvailable ? string.Empty : TopePendingText;
+
+        /// <summary>The words of <see cref="TopePendingNotice"/>.</summary>
+        public const string TopePendingText =
+            "El tope de la cabecera estructural es una pieza propia que aún no está en el catálogo: este rack no dibuja ni cuenta tope posterior.";
+
         /// <summary>The rear tope that a cell carries in a side: its intent, where the beds of the cell admit it (what the drawing places).</summary>
         public bool TopeDrawnAt(PushBackSide side, int front, int level)
         {
+            if (!TopeAvailable) return false;   // the rack has no tope to place (I-72 A-10), as the drawing and the BOM answer
             if (!CellExists(side, front, level) || !Composite.RearTopeAt(side, front, level)) return false;
 
             // A side whose tope is of type «Ninguno» places none (PushBackRearTopeConfig.Draws), as «Extremos» counts it (review of 24adfee7, point 4).

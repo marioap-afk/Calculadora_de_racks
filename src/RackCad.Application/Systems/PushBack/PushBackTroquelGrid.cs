@@ -57,7 +57,8 @@ namespace RackCad.Application.Systems.PushBack
         public static double Pitch(DynamicRackSystem structure) => Rules(structure).PostPitch;
 
         // The construction of the structure decides the hook of the larguero and the pitch (I-72 A-7: one authority).
-        private static HeaderConstructionRules Rules(DynamicRackSystem structure)
+        // The rear tope asks here too (A-10), so that Push Back reads the construction of its structure in one place.
+        internal static HeaderConstructionRules Rules(DynamicRackSystem structure)
             => HeaderConstructionRules.For(structure?.HeaderConstruction ?? FrameConstruction.Formed);
 
         public static double Snap(double value, double gridBase, double pitch = SelectiveRackDefaults.TroquelPaso)

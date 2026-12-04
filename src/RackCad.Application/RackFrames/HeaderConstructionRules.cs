@@ -20,20 +20,22 @@ namespace RackCad.Application.RackFrames
         /// <summary>The formed cabecera: omega post, larguero on <c>TROQUEL_LARGUERO</c>, the grid of the Selectivo.</summary>
         public static HeaderConstructionRules Formed { get; } = new HeaderConstructionRules(
             FrameConstruction.Formed, SelectiveRackDefaults.PostBeamPoint, SelectiveRackDefaults.TroquelPaso,
-            reinforcementHasOwnBasePlate: true);
+            reinforcementHasOwnBasePlate: true, hasRearTope: true);
 
         /// <summary>The structural bolted cabecera (ADR-0053): CPS channel, larguero on <c>TROQUEL</c>, holes every 4 in.</summary>
         public static HeaderConstructionRules StructuralBolted { get; } = new HeaderConstructionRules(
             FrameConstruction.StructuralBolted, StructuralCabeceraIds.PostTroquel, StructuralCabeceraIds.PostPitch,
-            reinforcementHasOwnBasePlate: false);
+            reinforcementHasOwnBasePlate: false, hasRearTope: false);
 
         private HeaderConstructionRules(
-            FrameConstruction construction, string postBeamPoint, double postPitch, bool reinforcementHasOwnBasePlate)
+            FrameConstruction construction, string postBeamPoint, double postPitch, bool reinforcementHasOwnBasePlate,
+            bool hasRearTope)
         {
             Construction = construction;
             PostBeamPoint = postBeamPoint;
             PostPitch = postPitch;
             ReinforcementHasOwnBasePlate = reinforcementHasOwnBasePlate;
+            HasRearTope = hasRearTope;
         }
 
         public static HeaderConstructionRules For(FrameConstruction construction)
@@ -59,6 +61,20 @@ namespace RackCad.Application.RackFrames
         /// </para>
         /// </summary>
         public bool ReinforcementHasOwnBasePlate { get; }
+
+        /// <summary>
+        /// Whether the catalog has the rear pallet stop («tope posterior») of a Push Back whose posts are of this
+        /// construction.
+        /// <para>
+        /// Formed: yes — the topes of <c>seguridad.csv</c>, on the TROQUEL_SEPARADOR / TROQUEL_TOPE of the omega post.
+        /// Structural: NOT YET (I-72 A-10, Owner 2026-12-03): «El tope para cabecera estructural es uno especial, aún no
+        /// añado ese bloque pero va en el troquel». The topes of the catalog are not for a CPS post and the structural
+        /// one has no block and no row, so a rack of structural cabeceras places NO rear stop: none drawn, none counted.
+        /// When that piece exists it hooks on the <c>TROQUEL</c> of the post (<see cref="PostBeamPoint"/>) and this
+        /// answer changes with it.
+        /// </para>
+        /// </summary>
+        public bool HasRearTope { get; }
 
         /// <summary>The posts of the catalog a cabecera of this construction may name.</summary>
         public IReadOnlyList<ProfileCatalogEntry> Posts(RackCatalog catalog) => RackHeaderPosts.For(catalog, Construction);

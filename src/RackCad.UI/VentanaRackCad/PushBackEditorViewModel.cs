@@ -549,7 +549,8 @@ namespace RackCad.UI.VentanaRackCad
 
         public string SelectionTopeLabel => SelectionTope.HasValue ? "Tope posterior" : "Tope posterior (varía; marcar lo pone en todas)";
 
-        public string TopeNote => "En el extremo alto" + (IsTwoSided ? " de cada lado" : string.Empty)
+        public string TopeNote => (_draft.TopeAvailable ? string.Empty : _draft.TopePendingNotice + " La marca se conserva. ")
+                                  + "En el extremo alto" + (IsTwoSided ? " de cada lado" : string.Empty)
                                   + ". El tipo y el saque están en «Extremos y seguridad». No se dibuja en un frente en blanco"
                                   + (IsTwoSided ? " ni en el lado que las camas de la celda no tienen." : ".");
 
@@ -558,6 +559,8 @@ namespace RackCad.UI.VentanaRackCad
         {
             get
             {
+                // A rack of structural cabeceras has no tope to place yet (I-72 A-10): say why, not «en ninguna celda».
+                if (!_draft.TopeAvailable) return "Tope posterior: pendiente. " + _draft.TopePendingNotice;
                 var cells = _draft.AllCells().ToList();
                 var drawn = cells.Count(c => _draft.TopeDrawnAt(c.Side, c.Front, c.Level));
                 if (cells.Count == 0) return "Tope posterior: el rack no tiene celdas.";
@@ -1520,7 +1523,7 @@ namespace RackCad.UI.VentanaRackCad
                 Line("Protectores laterales", Count(SelectiveSafetyDefaults.LateralType)),
                 Line("Desviadores", Count(SelectiveSafetyDefaults.DesviadorType)),
                 Line("Defensa de montacargas", Count(SelectiveSafetyDefaults.DefensaType)),
-                Line("Topes posteriores", topes),
+                _draft.TopeAvailable ? Line("Topes posteriores", topes) : "Topes posteriores: pendientes (el tope estructural aún no está en el catálogo)",
             };
         }
 

@@ -49,6 +49,24 @@ namespace RackCad.Application.Systems.PushBack
         }
 
         /// <summary>
+        /// I-72 A-10 — whether a rack of this structure has a rear stop to place at all. A rack of STRUCTURAL cabeceras
+        /// has none yet: its stop is a piece of its own that the catalog does not carry
+        /// (<see cref="RackFrames.HeaderConstructionRules.HasRearTope"/>), and the stops of the catalog are for the
+        /// formed post.
+        /// </summary>
+        public static bool Available(DynamicRackSystem structure) => PushBackTroquelGrid.Rules(structure).HasRearTope;
+
+        /// <summary>
+        /// THE physical question of the rear stop: is one placed at (<paramref name="front"/>, <paramref name="level"/>)
+        /// of this side? It is <see cref="Available"/> plus the intent of the user
+        /// (<see cref="PushBackRearTopeConfig.Draws"/>), and it is what the three views, the BOM, the supports of a run
+        /// and the draft of the window consume — all of them, so that they cannot disagree. The smoke of I-72 A-8 found
+        /// them disagreeing (H-5): the BOM asked the configuration alone and counted a stop no view drew.
+        /// </summary>
+        public static bool Places(PushBackSystem system, int front, int level)
+            => Available(system?.Structure) && (system?.RearTope ?? new PushBackRearTopeConfig()).Draws(front, level);
+
+        /// <summary>
         /// Extra rise of the rear tope ABOVE the canonical Selective rise-and-snap (PB-VAL-03: the Owner measured the tope
         /// sitting exactly 4" too low in AutoCAD). It is exactly TWO <see cref="SelectiveRackDefaults.TroquelPaso"/> steps,
         /// so the tope stays on the very same TROQUEL grid the Selective snap lands on — the snap rule is preserved by
@@ -270,9 +288,9 @@ namespace RackCad.Application.Systems.PushBack
                          .Where(placement => levels == null || levels.Contains(placement.LevelNumber)))
             {
                 var levelIndex = placement.LevelNumber - 1;
-                if (!rearTope.Draws(frontIndex, levelIndex))
+                if (!Places(system, frontIndex, levelIndex))
                 {
-                    continue; // this cell's rear tope is deactivated
+                    continue; // this cell's rear tope is deactivated, or the rack has no stop to place (I-72 A-10)
                 }
 
                 if (!separator.HasValue)
