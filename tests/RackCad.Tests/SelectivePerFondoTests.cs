@@ -155,6 +155,57 @@ namespace RackCad.Tests
         }
 
         [Fact]
+        public void TheLateralCutOfARackIsBuiltByTheBuilderOfTheSystemsWhateverItsType()
+        {
+            // I-72 A-9 (H-4 of the smoke of A-8). «Actualizar» redrew the lateral cut of a Selectivo with the builder of the
+            // loose FORMED cabecera: given the cut of a structural rack it refuses it, and the view kept its old drawing while
+            // the frontal and the planta changed. The cut of a RACK is built by the builder of the systems, for both types.
+            var catalog = Catalog;
+            var structuralDesign = WithRoundBeams(PerFondoDesign());
+            structuralDesign.HeaderConstruction = FrameConstruction.StructuralBolted;
+            var structural = new SelectiveLateralBuilder().Cortes(new SelectiveGeometryResolver().Resolve(structuralDesign, catalog), catalog);
+
+            Assert.NotEmpty(structural);
+            Assert.All(structural, cut =>
+            {
+                Assert.Equal(FrameConstruction.StructuralBolted, cut.Cabecera.Construction);
+                var parameters = LateralHeaderParametersFactory.FromConfiguration(cut.Cabecera);
+
+                // What the redraw of the smoke answered, word for word.
+                var refused = Assert.Throws<System.InvalidOperationException>(
+                    () => new LateralHeaderLayoutBuilder().Build(cut.Cabecera, parameters, catalog));
+                Assert.Equal("Esta operación es de la cabecera formada y recibió una cabecera estructural atornillada.", refused.Message);
+
+                var layout = new LateralHeaderLayoutBuilder().BuildForSystem(cut.Cabecera, parameters, catalog);
+                Assert.Equal(2, layout.Instances.Count(item => item.PieceId == StructuralHeaderFixtures.Post));
+                Assert.DoesNotContain(layout.Instances, item => item.PieceId == PostId);
+            });
+
+            // A formed rack: the builder of the systems draws exactly what the one of the formed cabecera drew, so its
+            // lateral views do not change with the route.
+            var formed = new SelectiveLateralBuilder().Cortes(new SelectiveGeometryResolver().Resolve(PerFondoDesign(), catalog), catalog);
+
+            Assert.NotEmpty(formed);
+            Assert.All(formed, cut =>
+            {
+                var parameters = LateralHeaderParametersFactory.FromConfiguration(cut.Cabecera);
+                var before = new LateralHeaderLayoutBuilder().Build(cut.Cabecera, parameters, catalog);
+                var now = new LateralHeaderLayoutBuilder().BuildForSystem(cut.Cabecera, parameters, catalog);
+
+                Assert.Equal(CutSignature(before.Instances), CutSignature(now.Instances));
+                Assert.NotEmpty(now.Instances);
+            });
+        }
+
+        private static string CutSignature(IEnumerable<HeaderBlockInstance> instances)
+            => string.Join("\n", instances.Select(item => string.Join("|", item.PieceId, item.BlockName,
+                item.Insertion.X.ToString("R", System.Globalization.CultureInfo.InvariantCulture),
+                item.Insertion.Y.ToString("R", System.Globalization.CultureInfo.InvariantCulture),
+                item.RotationRadians.ToString("R", System.Globalization.CultureInfo.InvariantCulture), item.MirroredX, item.MirroredY,
+                string.Join(",", item.DynamicParameters.OrderBy(pair => pair.Key, System.StringComparer.Ordinal)
+                    .Select(pair => pair.Key + "=" + pair.Value.ToString("R", System.Globalization.CultureInfo.InvariantCulture))))));
+
+        [Fact]
         public void ASelectivoThatMixesTheTwoTypesIsNotResolved()
         {
             // I-72 A-8: a rack has ONE cabecera type. There is no Omega–CPS union to mount any more: the design that would

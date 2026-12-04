@@ -11,8 +11,9 @@ namespace RackCad.Tests;
 /// here, so what is fixed is the source: the three drawing routes of the loose cabecera («Actualizar» through the door
 /// of the window, the insertion of views and the projection) resolve the cabecera ONCE, before any block is touched,
 /// through one authority; a cabecera that does not resolve stops the route with its reason; the structural views are
-/// drawn AROUND the calls of the formed cabecera; and the methods of the draw services that Selectivo calls, and the
-/// classic editor, do not dispatch by construction. What the resolver decides is proved with behaviour in
+/// drawn AROUND the calls of the formed cabecera; and the methods of the draw services of the FORMED cabecera, and the
+/// classic editor, do not dispatch by construction. The lateral cut of a RACK has its own methods (A-9, H-4), built by
+/// the builder of the systems. What the resolver decides is proved with behaviour in
 /// <c>StructuralCabeceraResolverTests</c> and <c>StructuralLooseCabeceraTests</c>.
 /// </summary>
 public class StructuralCabeceraDrawingGuardTests
@@ -172,6 +173,77 @@ public class StructuralCabeceraDrawingGuardTests
         Assert.Contains("outputBlocking: system => StructuralCabeceraDraw.BlockedReason(system, catalog),", session);
         Assert.DoesNotContain("outputBlocking: system => null", session);
         Assert.Contains("RackViewBatchProducts.HeaderPlan(system, address, catalog)", session);
+    }
+
+    // ---- I-72 A-9 (H-4 of the smoke of A-8): the lateral cut of a RACK ------------------------------------------------
+    // A rack has ONE type of cabecera (ADR-0054) and the cut of its lateral view is built by the builder of the SYSTEMS.
+    // The three routes that redraw a lateral of a Selectivo that already exists went through the redraw of the loose
+    // FORMED cabecera, which refuses the cut of a structural rack: «Actualizar» left that view with its old drawing and
+    // said nothing. They now go through the methods of the cut of a rack; the methods of the formed one stay as they were.
+
+    private const string SelectivoEdit = "src/RackCad.Plugin/RackSelectivoCommands.cs";
+    private const string SelectivoInsert = "src/RackCad.Plugin/RackSelectivoInsertIntegration.cs";
+    private const string Variables = "src/RackCad.Plugin/ProjectVariableMutationExecutor.cs";
+
+    [Fact]
+    public void TheCutOfARackIsPlannedByTheBuilderOfTheSystemsAndDrawnByTheSharedWriter()
+    {
+        var lateral = Code(Lateral);
+        var plan = Body(lateral, "private HeaderRunPlan CortePlan(");
+
+        InOrder(plan,
+            "LateralHeaderParametersFactory.FromConfiguration(cabecera)",
+            "Merge(builder.BuildForSystem(cabecera, parameters, catalog), largueros)",
+            "HeaderInstanceGrouper.Group(layout.Instances, blockName)");
+        Assert.DoesNotContain("builder.Build(", plan);
+        // The one place of the service that builds with the builder of the systems.
+        Assert.Single(Regex.Matches(lateral, Regex.Escape("BuildForSystem(")));
+
+        var redraw = Body(lateral, "public HeaderPlacementResult RedrawCorteInPlace(");
+        Assert.Contains("ViewBlockDraw.RedrawInPlace(", redraw);
+        Assert.Contains("catalog => CortePlan(cabecera, largueros, catalog, ReadBlockName(document.Database, blockId))", redraw);
+
+        // PREPARE for a transaction the caller owns (I-47 G9.1): it plans and imports, it opens nothing.
+        var prepare = Body(lateral, "internal PreparedViewRedraw PrepareCorteRedraw(");
+        Assert.Contains("ViewBlockDraw.PrepareRedraw(", prepare);
+        Assert.Contains("catalog => CortePlan(cabecera, largueros, catalog, ReadBlockName(database, blockId))", prepare);
+        Assert.DoesNotContain("StartTransaction", prepare);
+        Assert.DoesNotContain("LockDocument", prepare);
+    }
+
+    [Fact]
+    public void TheThreeRoutesThatRedrawALateralOfASelectivoRedrawTheCutOfTheRack()
+    {
+        // «Actualizar» (RACKEDITAR, the door of the window and «Actualizar todo» share this half).
+        var edit = Body(Code(SelectivoEdit), "internal static (int Redrawn, int Erased) ApplySelectiveEdit(");
+        Assert.Contains("lateralService.RedrawCorteInPlace(document, lat.BlockId, corte.Cabecera, payload, corte.Largueros, regen: false)", edit);
+        Assert.DoesNotContain("lateralService.RedrawInPlace(", edit);
+
+        // The redraw of the sibling views when a new view is inserted.
+        var insert = Code(SelectivoInsert);
+        Assert.Contains("new LateralHeaderDrawService().PrepareCorteRedraw(document.Database, id, cut.Cabecera, payload, cut.Largueros)", insert);
+        Assert.DoesNotContain("LateralHeaderDrawService().PrepareRedraw(", insert);
+
+        // The propagation of a project variable.
+        var variables = Code(Variables);
+        Assert.Contains("lateral.PrepareCorteRedraw( database, view.BlockId, corte.Cabecera, payload, corte.Largueros)", variables);
+        Assert.DoesNotContain("lateral.PrepareRedraw(", variables);
+    }
+
+    [Fact]
+    public void AViewOfASelectivoThatIsNotRedrawnSaysSoWithItsReason()
+    {
+        var edit = Body(Code(SelectivoEdit), "internal static (int Redrawn, int Erased) ApplySelectiveEdit(");
+
+        Assert.Contains(
+            "void NotRedrawn(string view, HeaderPlacementResult result) => editor.WriteMessage(\"\\nRackCad: no se pudo redibujar \" + view + \"; conserva su dibujo anterior. \" + (result?.ErrorMessage ?? string.Empty));",
+            edit);
+        // One line per kind of view, each in the branch of the redraw that failed.
+        InOrder(edit,
+            "new SelectiveFrontalDrawService().RedrawInPlace(", "NotRedrawn(\"la vista frontal del fondo \"",
+            "lateralService.RedrawCorteInPlace(", "NotRedrawn(\"la vista lateral del poste \"",
+            "new SelectivePlantaDrawService().RedrawInPlace(", "NotRedrawn(\"la vista en planta\", r);");
+        Assert.Equal(4, Regex.Matches(edit, Regex.Escape("NotRedrawn(")).Count);
     }
 
     // ---- What does NOT dispatch ---------------------------------------------------------------------------------------

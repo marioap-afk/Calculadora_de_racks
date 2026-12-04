@@ -907,10 +907,15 @@ namespace RackCad.UI.VentanaRackCad
 
         public bool IsFormed => !_editor.IsStructural;
 
-        /// <summary>The note under «Lo esencial». A formed cabecera reads the text of always.</summary>
-        public string EssentialsNote => _editor.IsStructural
-            ? "Cambiar el tipo, la plantilla o el alto regenera la cabecera. La plantilla conserva los perfiles de poste y la profundidad. El peralte lo da el canal."
-            : "Cambiar la plantilla o el alto regenera la cabecera; el poste, la profundidad y el peralte se escriben sin regenerar.";
+        /// <summary>
+        /// The note under «Lo esencial». A formed cabecera reads the text of always. The cabecera of a rack has no field of
+        /// type — the type is the one of its rack (ADR-0054) — so its note does not name one (I-72 A-9, H-3).
+        /// </summary>
+        public string EssentialsNote => !_editor.IsStructural
+            ? "Cambiar la plantilla o el alto regenera la cabecera; el poste, la profundidad y el peralte se escriben sin regenerar."
+            : _editor.CanChangeConstruction
+                ? "Cambiar el tipo, la plantilla o el alto regenera la cabecera. La plantilla conserva los perfiles de poste y la profundidad. El peralte lo da el canal."
+                : "Cambiar la plantilla o el alto regenera la cabecera. La plantilla conserva los perfiles de poste y la profundidad. El peralte lo da el canal. El tipo de cabecera es el del rack y se elige en el rack.";
 
         /// <summary>The note under «Comprobación»: in a structural cabecera its lines are what blocks the drawing (Proposal I-72 §6).</summary>
         public string NoticesNote => _editor.IsStructural

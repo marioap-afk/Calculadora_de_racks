@@ -165,6 +165,12 @@ namespace RackCad.Application.Systems.Dynamic
                 : catalog?.BasePlates.FindBasePlate(plateId)?.StandardPeralte(postPeralte) ?? 0.0;
             if (structural) postPeralte = 0.0;
 
+            // I-72 A-9 (Owner): the reinforcement of a structural derived post is a second CPS channel on the base plate
+            // of its post, «como una cabecera reforzada»: it gets no plate of its own. The formed one keeps its plate.
+            var reinforcementPlateId = HeaderConstructionRules.For(system.HeaderConstruction).ReinforcementHasOwnBasePlate
+                ? plateId
+                : null;
+
             foreach (var boundary in system.GetDerivedPostOffsets())
             {
                 var placement = structural
@@ -199,7 +205,7 @@ namespace RackCad.Application.Systems.Dynamic
                         // A reinforced derived post continues along the flow axis: both profiles belong to the same
                         // transverse front line. FIN_POSTE defines the primary origin before the module boundary;
                         // the reinforcement starts at that boundary and keeps the same block orientation.
-                        AddPost(result, postId, postBlock, plateId, plateBlock, plateMate,
+                        AddPost(result, postId, postBlock, reinforcementPlateId, plateBlock, plateMate,
                             new Point2D(placement.ReinforcementOrigin.X, postY), postPeralte, platePeralte,
                             mirroredX: structural, mirroredY: false);
                     }

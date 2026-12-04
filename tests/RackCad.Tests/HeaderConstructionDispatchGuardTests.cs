@@ -37,6 +37,10 @@ namespace RackCad.Tests
             Assert.Equal(2.0, formed.PostPitch);
             Assert.Equal("TROQUEL", structural.PostBeamPoint);
             Assert.Equal(4.0, structural.PostPitch);
+
+            // I-72 A-9 (Owner): the reinforcement of a structural post is a second channel on the plate of its post.
+            Assert.True(formed.ReinforcementHasOwnBasePlate);
+            Assert.False(structural.ReinforcementHasOwnBasePlate);
         }
 
         [Fact]

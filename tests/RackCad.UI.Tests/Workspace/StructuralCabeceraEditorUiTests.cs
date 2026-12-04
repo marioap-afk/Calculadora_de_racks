@@ -170,6 +170,8 @@ namespace RackCad.UI.Tests
             Assert.DoesNotContain("CPS 3", vm.SubLine);
             Assert.DoesNotContain("CPS 3", vm.RestoreIntro);
             Assert.Contains("plantilla", vm.EssentialsNote);
+            // The loose cabecera has the field of type, and its note names it (the cabecera of a rack: RackHeaderTypeSelectorUiTests).
+            Assert.StartsWith("Cambiar el tipo, la plantilla o el alto regenera la cabecera.", vm.EssentialsNote);
             Assert.Contains(vm.Calculated, row => row.Label == "Lo que da la plantilla");
             Assert.Equal(catalog.StructuralPostProfiles.Select(p => p.Id), Item<SelectiveChoiceItem>(vm.Essentials, "post").Options.Select(o => o.Value));
             var peralte = Item<DynamicFieldItem>(vm.Essentials, "peralte");

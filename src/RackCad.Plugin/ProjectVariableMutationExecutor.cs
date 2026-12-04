@@ -236,7 +236,7 @@ namespace RackCad.Plugin
                             {
                                 var lateral = new LateralHeaderDrawService();
                                 prepared.Add(new PreparedDestination(
-                                    lateral.PrepareRedraw(
+                                    lateral.PrepareCorteRedraw(
                                         database, view.BlockId, corte.Cabecera, payload, corte.Largueros),
                                     lateral.RedrawInTransaction));
                             }

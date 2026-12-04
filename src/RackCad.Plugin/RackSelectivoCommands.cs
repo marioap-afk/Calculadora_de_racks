@@ -308,6 +308,11 @@ namespace RackCad.Plugin
             // RACKEDITAR scan. A later re-grow re-inserts that fondo's frontal / that post's corte via the jig.)
             var staleViewBlocks = new System.Collections.Generic.List<ObjectId>();
 
+            // I-72 A-9 (H-4): a view that is not redrawn says so on the command line, with its reason. The count by kind of view at
+            // the end was all there was, and a lateral that kept its old drawing read there as «lateral x0» and nothing else.
+            void NotRedrawn(string view, HeaderPlacementResult result)
+                => editor.WriteMessage("\nRackCad: no se pudo redibujar " + view + "; conserva su dibujo anterior. " + (result?.ErrorMessage ?? string.Empty));
+
             var updatedFrontal = 0;
             foreach (var fb in frontalBlocks)
             {
@@ -336,6 +341,10 @@ namespace RackCad.Plugin
                         RackViewBaseName.LinkedSelectiveFrontal(baseName, fondo, fondoCount));
                     updatedFrontal++;
                 }
+                else
+                {
+                    NotRedrawn("la vista frontal del fondo " + (fondo + 1).ToString(CultureInfo.InvariantCulture), r);
+                }
             }
 
             // Redraw each existing lateral section in place with the section's new geometry (matched by section index).
@@ -363,7 +372,9 @@ namespace RackCad.Plugin
                     }
 
                     var payload = WrapSelectivePayload(updateDesignJson, id, name, RackEmbedDocument.ViewLateral, corte.PostIndex, lat.Embed);
-                    var r = lateralService.RedrawInPlace(document, lat.BlockId, corte.Cabecera, payload, corte.Largueros, regen: false);
+                    // The corte of the RACK, of the type of cabecera the rack has (I-72 A-9, H-4): not the redraw of the loose formed
+                    // cabecera, which refuses the cut of a structural rack.
+                    var r = lateralService.RedrawCorteInPlace(document, lat.BlockId, corte.Cabecera, payload, corte.Largueros, regen: false);
                     if (r != null && r.Success)
                     {
                         RackBlockRenamer.SyncName(
@@ -371,6 +382,10 @@ namespace RackCad.Plugin
                             lat.BlockId,
                             RackViewBaseName.LinkedLateral(baseName, corte.PostIndex));
                         updatedLateral++;
+                    }
+                    else
+                    {
+                        NotRedrawn("la vista lateral del poste " + (corte.PostIndex + 1).ToString(CultureInfo.InvariantCulture), r);
                     }
                 }
             }
@@ -385,6 +400,10 @@ namespace RackCad.Plugin
                 {
                     RackBlockRenamer.SyncName(document, pb.BlockId, RackViewBaseName.LinkedPlanta(baseName));
                     updatedPlanta++;
+                }
+                else
+                {
+                    NotRedrawn("la vista en planta", r);
                 }
             }
 

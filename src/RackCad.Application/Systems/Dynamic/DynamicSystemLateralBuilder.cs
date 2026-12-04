@@ -470,7 +470,11 @@ namespace RackCad.Application.Systems.Dynamic
             post.DynamicParameters[SelectiveRackDefaults.LengthParam] = context.DerivedPostHeight;
             instances.Add(post);
 
-            // Optional reinforcement: a second post mated at FIN_POSTE (reinforced by default, full height).
+            // Optional reinforcement: a second post mated at FIN_POSTE (reinforced by default, full height). In a
+            // structural rack it is a second CPS channel, mirrored against its post so that the flanges meet.
+            //
+            // I-72 A-9 (Owner): the pair stands on ONE base plate, the one of the post added above, «como una cabecera
+            // reforzada». The reinforcement gets no plate of its own in this view, structural or formed.
             if (placement.HasReinforcement)
             {
                 var reinforcementOrigin = placement.ReinforcementOrigin;
@@ -486,19 +490,6 @@ namespace RackCad.Application.Systems.Dynamic
                 };
                 reinforcement.DynamicParameters[SelectiveRackDefaults.LengthParam] = context.DerivedReinforcementHeight;
                 instances.Add(reinforcement);
-                if (context.Structural)
-                {
-                    instances.Add(new HeaderBlockInstance
-                    {
-                        Role = HeaderBlockRole.BasePlate,
-                        PieceId = context.PlateId,
-                        BlockName = context.PlateBlock,
-                        View = "LATERAL",
-                        MirroredX = true,
-                        ConnectionAnchor = reinforcementOrigin,
-                        Insertion = new Point2D(reinforcementOrigin.X + context.Montaje.X, reinforcementOrigin.Y - context.Montaje.Y)
-                    });
-                }
             }
         }
 

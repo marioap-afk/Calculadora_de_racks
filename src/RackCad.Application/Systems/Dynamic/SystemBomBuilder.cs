@@ -204,6 +204,9 @@ namespace RackCad.Application.Systems.Dynamic
             var plateId = DynamicFrontGeometry.PlateId(system, catalog);
             var postDescription = catalog?.DescribeId(postId) ?? postId;
             var plateDescription = catalog?.DescribeId(plateId) ?? plateId ?? string.Empty;
+            // I-72 A-9 (Owner): a structural reinforced post is two CPS channels on ONE base plate, «como una cabecera
+            // reforzada». The formed one keeps a plate under each profile. The rule lives with the construction.
+            var reinforcedPlates = HeaderConstructionRules.For(system.HeaderConstruction).ReinforcementHasOwnBasePlate ? 2 : 1;
             var grouped = new Dictionary<(double Primary, double Reinforcement), int>();
             for (var postIndex = 0; postIndex < postLineCount; postIndex++)
             {
@@ -282,7 +285,7 @@ namespace RackCad.Application.Systems.Dynamic
                         plateId,
                         plateDescription,
                         0.0,
-                        reinforced ? 2 : 1));
+                        reinforced ? reinforcedPlates : 1));
                 }
 
                 components.Add(new BomComponent

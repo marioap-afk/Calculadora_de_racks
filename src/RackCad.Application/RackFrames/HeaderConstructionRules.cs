@@ -19,17 +19,21 @@ namespace RackCad.Application.RackFrames
     {
         /// <summary>The formed cabecera: omega post, larguero on <c>TROQUEL_LARGUERO</c>, the grid of the Selectivo.</summary>
         public static HeaderConstructionRules Formed { get; } = new HeaderConstructionRules(
-            FrameConstruction.Formed, SelectiveRackDefaults.PostBeamPoint, SelectiveRackDefaults.TroquelPaso);
+            FrameConstruction.Formed, SelectiveRackDefaults.PostBeamPoint, SelectiveRackDefaults.TroquelPaso,
+            reinforcementHasOwnBasePlate: true);
 
         /// <summary>The structural bolted cabecera (ADR-0053): CPS channel, larguero on <c>TROQUEL</c>, holes every 4 in.</summary>
         public static HeaderConstructionRules StructuralBolted { get; } = new HeaderConstructionRules(
-            FrameConstruction.StructuralBolted, StructuralCabeceraIds.PostTroquel, StructuralCabeceraIds.PostPitch);
+            FrameConstruction.StructuralBolted, StructuralCabeceraIds.PostTroquel, StructuralCabeceraIds.PostPitch,
+            reinforcementHasOwnBasePlate: false);
 
-        private HeaderConstructionRules(FrameConstruction construction, string postBeamPoint, double postPitch)
+        private HeaderConstructionRules(
+            FrameConstruction construction, string postBeamPoint, double postPitch, bool reinforcementHasOwnBasePlate)
         {
             Construction = construction;
             PostBeamPoint = postBeamPoint;
             PostPitch = postPitch;
+            ReinforcementHasOwnBasePlate = reinforcementHasOwnBasePlate;
         }
 
         public static HeaderConstructionRules For(FrameConstruction construction)
@@ -44,6 +48,17 @@ namespace RackCad.Application.RackFrames
 
         /// <summary>The vertical pitch (in) of the punch grid of the post.</summary>
         public double PostPitch { get; }
+
+        /// <summary>
+        /// Whether the reinforcement of a post a SYSTEM derives (the post between two consecutive separators of Dinámico
+        /// and Push Back) stands on a base plate of its own, in the planta and in the BOM.
+        /// <para>
+        /// Formed: yes, as it always did — a plate under each of the two profiles. Structural: NO (I-72 A-9, Owner):
+        /// the reinforcement is a second CPS channel on the base plate of its post, «como una cabecera reforzada», so
+        /// the pair has ONE plate, the one of the post.
+        /// </para>
+        /// </summary>
+        public bool ReinforcementHasOwnBasePlate { get; }
 
         /// <summary>The posts of the catalog a cabecera of this construction may name.</summary>
         public IReadOnlyList<ProfileCatalogEntry> Posts(RackCatalog catalog) => RackHeaderPosts.For(catalog, Construction);

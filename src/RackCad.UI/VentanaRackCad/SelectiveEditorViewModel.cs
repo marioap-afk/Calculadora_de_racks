@@ -70,6 +70,8 @@ namespace RackCad.UI.VentanaRackCad
         private bool _isReadOnly;
         private bool _committing;
         private bool _refreshing;
+        private bool _showAgain;
+        private bool _showAgainQueued;
 
         public SelectiveChoiceItem(string key, string label, IReadOnlyList<SelectiveChoiceOption> options, string selectedValue, string hint,
             Func<string, string> commit, bool isReadOnly = false)
@@ -139,6 +141,7 @@ namespace RackCad.UI.VentanaRackCad
                 return;
             }
 
+            var pushed = _selectedValue;
             _committing = true;
             try
             {
@@ -147,6 +150,41 @@ namespace RackCad.UI.VentanaRackCad
             finally
             {
                 _committing = false;
+            }
+
+            // I-72 A-9 (H-1): the control that pushed the value is still inside its own selection change, and what it is told
+            // there it does not select. A value the draft refused, or changed, is shown again once the control is done.
+            var showAgain = _showAgain || !string.Equals(_selectedValue, pushed, StringComparison.Ordinal);
+            _showAgain = false;
+            if (showAgain) ShowAgainLater();
+        }
+
+        private void ShowAgainLater()
+        {
+            if (_showAgainQueued) return;
+            var dispatcher = System.Windows.Threading.Dispatcher.FromThread(System.Threading.Thread.CurrentThread);
+            if (dispatcher == null) return; // no control listens on a thread that has no dispatcher
+            _showAgainQueued = true;
+            dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Normal, new Action(ShowAgain));
+        }
+
+        /// <summary>Tells the control its value from nothing: a ComboBox that already holds the value, with another option selected, selects it.</summary>
+        private void ShowAgain()
+        {
+            _showAgainQueued = false;
+            var value = _selectedValue;
+            if (value == null) return;
+            _refreshing = true;
+            try
+            {
+                _selectedValue = null;
+                OnPropertyChanged(nameof(SelectedValue));
+                _selectedValue = value;
+                OnPropertyChanged(nameof(SelectedValue));
+            }
+            finally
+            {
+                _refreshing = false;
             }
         }
 
@@ -171,17 +209,32 @@ namespace RackCad.UI.VentanaRackCad
             var selectionChanged = !string.Equals(_selectedValue, next._selectedValue, StringComparison.Ordinal);
             _commit = next._commit;
             _shownValue = next._shownValue;
-            _selectedValue = next._selectedValue;
             _refreshing = true;
             try
             {
                 if (optionsChanged)
                 {
+                    // I-72 A-9 (H-2): a ComboBox that loses its selected option with its list reads the value back while it
+                    // is still changing its selection, and then holds the new value with nothing selected. With no value
+                    // while the list changes, the value arrives after the list and is selected. Not inside the change of
+                    // this very control: there it is shown again afterwards.
+                    if (!_committing && _selectedValue != null)
+                    {
+                        _selectedValue = null;
+                        OnPropertyChanged(nameof(SelectedValue));
+                    }
+
                     _options = next._options;
                     OnPropertyChanged(nameof(Options));
                 }
 
-                if (optionsChanged || selectionChanged) OnPropertyChanged(nameof(SelectedValue));
+                _selectedValue = next._selectedValue;
+                if (optionsChanged || selectionChanged)
+                {
+                    OnPropertyChanged(nameof(SelectedValue));
+                    if (_committing) _showAgain = true;
+                }
+
                 Hint = next._hint;
                 IsReadOnly = next._isReadOnly;
                 Error = string.Empty;

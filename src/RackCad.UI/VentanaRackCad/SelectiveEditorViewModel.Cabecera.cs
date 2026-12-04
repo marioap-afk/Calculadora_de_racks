@@ -221,9 +221,9 @@ namespace RackCad.UI.VentanaRackCad
             if (error != null) return CabeceraHostAnswer.Refuse(error);
 
             var text = copies == null || copies.Count == 0
-                ? "Cabecera de " + where + " aplicada al borrador de " + RackLabel() + ", que queda «Modificado». El dibujo cambia con «Actualizar»."
+                ? "Cabecera de " + where + " aplicada al borrador " + OfRack() + ", que queda «Modificado». El dibujo cambia con «Actualizar»."
                 : "La cabecera de " + where + " se aplicó y se copió a " + string.Join(", ", copies.Select(c => _editor.CabeceraWhere(c.FondoIndex, c.PostIndex)))
-                  + ", cada una con su profundidad y su peralte. " + RackLabel() + " queda «Modificado».";
+                  + ", cada una con su profundidad y su peralte. " + (string.IsNullOrWhiteSpace(Name) ? "El rack" : Name.Trim()) + " queda «Modificado».";
             if (!string.IsNullOrWhiteSpace(write.Notice)) text += " " + write.Notice;
             CloseCabecera();
             Say(text, error: false);
@@ -231,6 +231,9 @@ namespace RackCad.UI.VentanaRackCad
         }
 
         private string RackLabel() => string.IsNullOrWhiteSpace(Name) ? "el rack" : Name.Trim();
+
+        /// <summary>«del rack», or «de» and its name: a rack with no name read «de el rack» (I-72 A-9, H-3).</summary>
+        private string OfRack() => string.IsNullOrWhiteSpace(Name) ? "del rack" : "de " + Name.Trim();
 
         /// <summary>The rack that holds the embedded cabecera of one post in one fondo.</summary>
         private sealed class SelectiveCabeceraHost : ICabeceraEditorHost

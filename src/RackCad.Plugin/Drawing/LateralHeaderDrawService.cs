@@ -174,6 +174,47 @@ namespace RackCad.Plugin.Drawing
                 regen);
 
         /// <summary>
+        /// I-72 A-9 (H-4) — redraws in place the lateral CORTE of a RACK: the cabecera of the cut, of the type the rack
+        /// has, with the largueros of the cut. A rack has one type of cabecera (ADR-0054) and its cut is built by the
+        /// builder of the SYSTEMS, which is the one that knows both types; <see cref="RedrawInPlace"/> is the redraw of
+        /// the loose formed cabecera and refuses the cut of a rack that is not formed, so the lateral view of such a
+        /// rack kept its old drawing while its other views changed.
+        /// </summary>
+        public HeaderPlacementResult RedrawCorteInPlace(Document document, ObjectId blockId, RackFrameConfiguration cabecera, string payloadJson, IReadOnlyList<HeaderBlockInstance> largueros, bool regen = true)
+            => ViewBlockDraw.RedrawInPlace(
+                document,
+                blockId,
+                cabecera != null && !blockId.IsNull,
+                "No hay cabecera para actualizar.",
+                drawer,
+                catalog => CortePlan(cabecera, largueros, catalog, ReadBlockName(document.Database, blockId)),
+                payloadJson,
+                regen);
+
+        /// <summary>
+        /// I-72 A-9 (H-4) — PREPARE of the lateral corte of a rack, for a transaction the caller owns: the same plan
+        /// <see cref="RedrawCorteInPlace"/> draws, imported before that transaction opens. The MUTATE step is
+        /// <see cref="RedrawInTransaction"/>, the one of every view.
+        /// </summary>
+        internal PreparedViewRedraw PrepareCorteRedraw(Database database, ObjectId blockId, RackFrameConfiguration cabecera, string payloadJson, IReadOnlyList<HeaderBlockInstance> largueros)
+            => ViewBlockDraw.PrepareRedraw(
+                database,
+                blockId,
+                cabecera != null && !blockId.IsNull,
+                "No hay cabecera para actualizar.",
+                drawer,
+                catalog => CortePlan(cabecera, largueros, catalog, ReadBlockName(database, blockId)),
+                payloadJson);
+
+        /// <summary>The plan of the corte of a rack: its cabecera, by the builder of the systems, and its largueros, grouped as every view is.</summary>
+        private HeaderRunPlan CortePlan(RackFrameConfiguration cabecera, IReadOnlyList<HeaderBlockInstance> largueros, RackCatalog catalog, string blockName)
+        {
+            var parameters = LateralHeaderParametersFactory.FromConfiguration(cabecera);
+            var layout = Merge(builder.BuildForSystem(cabecera, parameters, catalog), largueros);
+            return HeaderInstanceGrouper.Group(layout.Instances, blockName);
+        }
+
+        /// <summary>
         /// Draw one cabecera as its own block at a GIVEN point (no jig), embedding its payload on the definition.
         /// Used to lay out a selective run's lateral "cortes" (one cabecera block per post) in a single action.
         /// </summary>
