@@ -1676,3 +1676,219 @@ CI exact SHA:         GREEN (run 47264585347)
 Smoke en AutoCAD:     H-1 a H-4 y poste reforzado PASS sobre ca864843; H-5 abierto, sin corregir
 Owner validation:     pendiente
 ```
+
+## 47. Ronda A-10 — el Push Back estructural no coloca tope posterior, sin Candidato (2026-12-04)
+
+[A-10](../../initiatives/I-72-A-10.md) cierra la parte de H-5 que no depende de un bloque nuevo. El Owner dijo que el tope de la
+cabecera estructural es una pieza propia, aún sin bloque, que va en el troquel ([decisiones §25](../decisions/I-72.md)). Mientras
+esa pieza no exista, un Push Back de cabeceras estructurales no dibuja ni cuenta tope posterior. **El tope estructural no se
+dibuja en esta ronda**: A10-INV-05 queda pendiente. La implementó la misma sesión que A-7, A-8 y A-9 (SAME-SESSION ROLE). La base
+es `29ea4b93980224da2850d10a4705fff9defb26ea`, con el producto de A-9 en `ca864843`. **Esta ronda no declara Candidato.**
+
+| Commit | Contenido |
+|---|---|
+| `7cf8c4572dbe6a7e1c3d98c029b6d3466a0e40b5` | A-10, decisiones §25 y contrato. Versionado antes del producto. |
+| `4c98b49edfd73f71807ed742ff9a9ab022e38863` | Producto y pruebas de A-10. |
+
+**Línea base.** La de §45 sobre `ca864843`: Core Full 20 216 superadas de 20 619 y UI Full 3 448 de 3 496, sin fallos.
+
+**Qué cambió en el producto.**
+
+- `HeaderConstructionRules` tiene una regla nueva, `HasRearTope`: sí en la cabecera formada y no en la estructural.
+- `PushBackRearTopeBuilder.Places(system, front, level)` es la única pregunta de si una celda coloca tope. Junta la regla con la
+  marca de la celda. La consumen el lateral, el frontal posterior, la planta, el BOM de un lado, el BOM por cama y
+  `PushBackRunSupports.TopeAt`. Antes cada uno preguntaba a la configuración por su cuenta. El borrador de la ventana pregunta
+  la misma regla.
+- `PushBackTroquelGrid.Rules` pasa de privado a interno para que el constructor del tope lo reutilice. La tabla de ramas por tipo
+  en `Systems/` no cambia: 34 ramas en 18 archivos.
+- La ventana lo dice. «Extremos y seguridad» escribe «Tope posterior: pendiente. …» y «Topes posteriores: pendientes (el tope
+  estructural aún no está en el catálogo)». La nota de la celda en «Matriz» antepone el mismo aviso y «La marca se conserva.».
+- No se borra nada del diseño: las marcas por celda, el tipo de tope y el saque siguen ahí.
+- A-10 no toca ningún XAML, ningún archivo del editor clásico ni ningún archivo del Selectivo o del Dinámico. El Push Back
+  formado conserva sus topes.
+
+**RED y GREEN, con lo que se midió y lo que no.**
+
+- El RED se obtuvo por sabotaje de la regla: con todo el cambio puesto, `StructuralBolted` con `hasRearTope: true`. **No es una
+  corrida contra el producto anterior al cambio.** Reproduce H-5: las vistas sin tope y el BOM contándolo.
+  - Core, `StructuralRearTopeTests`: 6 fallos y 3 superadas de 9. El BOM contó 3 topes en el rack de un lado y 12 en el de dos
+    lados, con cero en las tres vistas. Fallaron también las pruebas de la regla, de `Places` y del borrador.
+  - Las 3 que pasaron con el sabotaje son las dos que fijan el rack formado y la guarda de texto.
+  - Ventana, `StructuralRearTopeUiTests`: 1 fallo de 1. El resumen decía «Tope posterior: en todas las celdas (3).».
+- La guarda de texto `OnlyTheBuilderOfTheRearTopeAsksItsConfigurationWhetherACellHasOne` **no tiene corrida RED**. Que antes del
+  cambio seis sitios de `Systems/PushBack` preguntaban `Draws` por su cuenta se leyó en el código; no se midió con la prueba.
+- GREEN focal de Core, con las pruebas nuevas, las de Push Back, la guarda de ramas y el poste reforzado: 2 319 superadas, 0
+  fallos y 7 omitidas de 2 326.
+- El GREEN de la prueba de la ventana es el de UI Full.
+
+**Pruebas que cambiaron.** Hay diez pruebas nuevas: nueve casos de Core en `StructuralRearTopeTests` y uno de la ventana en
+`StructuralRearTopeUiTests`. No se retiró ni se reescribió ninguna prueba que ya existía.
+
+| Obligación | Pruebas |
+|---|---|
+| A10-INV-01 | `StructuralRearTopeTests.AStructuralPushBackDrawsNoRearTopeAndItsBomCountsNone`, de un lado y de dos lados: cero topes en el lateral, el frontal posterior, la planta y el BOM. |
+| A10-INV-02 | `TheFormedPushBackOfOneSideKeepsItsThreeRearTopes`: 3 en el lateral, 3 en el frontal posterior, 1 en la planta y 3 en el BOM. `TheFormedPushBackOfTwoSidesKeepsItsRearTopes`: más de cero en las cuatro salidas. |
+| A10-INV-03 | `TheRulesSayWhichConstructionHasARearTopeInTheCatalog`, `TheAnswerIsTheOneOfTheRulesAndTheIntentOfTheCellsIsNotTouched`, de un lado y de dos lados, y la guarda de texto `OnlyTheBuilderOfTheRearTopeAsksItsConfigurationWhetherACellHasOne`. `HeaderConstructionDispatchGuardTests` sigue pasando con la tabla sin cambios. |
+| A10-INV-04 | `TheDraftOfAStructuralPushBackSaysItsTopeIsPendingAndKeepsTheMarks`, con la vuelta a formada, y `StructuralRearTopeUiTests.TheEditorOfAStructuralPushBackSaysItsRearTopeIsPending`. |
+| A10-INV-05 | **Sin prueba y sin cambio.** Espera el bloque y los datos del Owner (decisiones §25). |
+
+**Límites de estas pruebas.**
+
+- La prueba del rack formado de dos lados solo exige más de cero topes en cada salida. No fija la cuenta.
+- La guarda de A10-INV-03 lee el texto del código de `Systems/PushBack` y de `VentanaRackCad/PushBack*.cs`. No prueba el
+  comportamiento.
+- A-10 no añade una prueba de `PushBackRunSupports.TopeAt` con un rack estructural. Sus pruebas de antes, en
+  `PushBackCutSupportTests`, siguen pasando.
+- La prueba de la ventana trabaja sobre el modelo de la vista. No construye el XAML de «Extremos y seguridad»; eso lo mira el
+  smoke de §48.
+- El Push Back estructural de dos lados solo se probó en Core. El smoke de §48 es de un lado.
+
+| Evidencia sobre `4c98b49e`, árbol limpio | Resultado |
+|---|---|
+| Core Full local, sin filtro | 20 225 superadas, 0 fallos, 403 omitidas, 20 628 total. 7 m 5 s. |
+| UI Full local, sin filtro | 3 449 superadas, 0 fallos, 48 omitidas, 3 497 total. 11 m 38 s. |
+| Build del Plugin Debug a una salida temporal | 0 errores y 0 advertencias. AutoCAD estaba abierto con el DLL de §46. |
+| CI de push, intento 1 | [CI 47281484432](https://github.com/marioap-afk/Calculadora_de_racks/actions/runs/47281484432), `event=push`, SHA exacto. **FAIL**: el job «UI Tests» dio 6 fallos, 3 443 superadas y 48 omitidas de 3 497. Los otros tres jobs, verdes. |
+| CI de push, intento 2 | El mismo run, con el job fallido relanzado y sin cambiar nada. Verde: «UI Tests» con 3 449 superadas y 0 fallos de 3 497. Los cuatro jobs quedan verdes. |
+
+SDK 8.0.423. El DLL de la salida temporal no se usó para ningún smoke.
+
+**El fallo del intento 1 es el modo de fallo repetido de las pruebas de binding. No se acepta por analogía: se devuelve al
+Owner.**
+
+- Fallaron las seis pruebas de las otras veces. Tres son de `RackCadPushBackEditorTests`:
+  `TheEditorViewHasItsFiveTabsUniqueNamesNoTypeNameAndNoBindingError`, `TheSafetyTabOfATwoSidedPushBackShowsTheBotasOfSideB` y
+  `TheSafetyTabOfPushBackShowsItsColumnsWithUniqueNamesAndWritesFromItsCells`. Una es
+  `SelectiveSafetyTabTests.The_safety_tab_is_built_with_no_binding_error_with_the_texts_and_the_columns_of_the_draft`. Dos son de
+  `RackCadSafetyPanelTests`: la del Selectivo y la del Dinámico que construyen la pestaña sin error de binding.
+- El mensaje es el mismo: «BindingExpression path error: 'Error' property not found…».
+- El mismo fallo se registró en I-70 y en I-71, antes de I-72. La prueba nueva de A-10 no está entre las seis.
+- A-10 no toca ningún XAML ni añade propiedades enlazadas: cambia el texto de tres propiedades del editor de Push Back que ya
+  existían. Tres de las seis pruebas son de ese editor. **No se midió más que esto**: UI Full local pasó una vez y el CI pasó en
+  el segundo intento. La causa no se investigó en esta ronda.
+
+**Sonda de H-6, sin versionar.** Una prueba temporal sobre `29ea4b93`, que no se dejó en el repositorio, midió lo que
+[decisiones §25](../decisions/I-72.md) registra: un Selectivo estructural de 2 fondos y 2 frentes con el tope
+`LARGUERO_ESCALON_TOPE_DE_3` activado dibuja 9 topes en el lateral, 0 en el frontal y 2 en la planta, y su BOM cuenta 6, en las
+mismas posiciones que el rack formado. A-10 no lo corrige.
+
+**Revisión.** A-10, su implementación y la lectura de conformidad son de la misma sesión que A-7, A-8 y A-9 (SAME-SESSION ROLE).
+**No hay revisión independiente de A-10.**
+
+**Abierto.**
+
+- A10-INV-05, el tope estructural. Faltan el bloque y los siete datos que lista decisiones §25.
+- H-6, los topes de un Selectivo estructural. Espera al Owner.
+- El fallo repetido del CI. El Owner decide si el intento 2 basta o si antes hay que corregir la causa.
+- El Owner no ha confirmado la lectura de decisiones §25 ni la regla provisional de A-10. Tampoco la lectura de decisiones §24.
+- Los demás elementos de seguridad de un rack estructural no se revisaron: botas, protectores, desviadores, defensas, guías y
+  parrillas. El Push Back estructural por defecto dibuja y cuenta defensa, protector lateral y desviadores (§48).
+- Lo que §45 y §46 dejan abierto.
+
+```text
+FINAL_CANDIDATE_SHA:  no declarado
+ADR-0054:             aceptado (2026-12-03)
+Core Full local:      PASS
+UI Full local:        PASS
+Debug Plugin build:   PASS (salida temporal)
+CI exact SHA:         intento 1 FAIL (6 pruebas de binding, modo repetido); intento 2 GREEN (run 47281484432)
+Smoke en AutoCAD:     §48
+Owner validation:     pendiente (OV-12…OV-15 con los pasos de A-8, A-9 y A-10)
+```
+
+## 48. Smoke técnico en AutoCAD sobre `4c98b49e` — el tope de A-10 pasa; smoke enfocado, sin Candidato (2026-12-04)
+
+Smoke enfocado en A-10: un Push Back de un lado, con el tipo de cabecera en los dos sentidos. Lo ejecutó la misma sesión que
+implementó A-10 (SAME-SESSION ROLE). **No es la Owner Validation y no repite el smoke completo de §46.** El commit que añade esta
+sección solo toca documentos. El producto y las pruebas son los de `4c98b49edfd73f71807ed742ff9a9ab022e38863`. **Esta ronda no
+declara Candidato.**
+
+**Identidad para NETLOAD.**
+
+| Dato | Valor |
+|---|---|
+| Worktree del build | `D:\i72-a10-4c98b49e`, en `4c98b49edfd73f71807ed742ff9a9ab022e38863` sin rama y sin cambios. Se creó para este smoke. |
+| Build | Plugin Debug de ese worktree. |
+| DLL | `D:\i72-a10-4c98b49e\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll` |
+| InformationalVersion | `1.0.0+4c98b49edfd73f71807ed742ff9a9ab022e38863` |
+| SHA-256 del DLL | `7F22A1380FA291AC653AD49F18790589391D20F2FD6F44A9E7CD1D0FD2B728A7` |
+| AutoCAD | 2025, `V.171.0.0`, ACADVER `25.0s (LMS Tech)`. Proceso nuevo: el de §46 se cerró con sus tres dibujos guardados. |
+| Carga | `NETLOAD` con «Load Once». Tras la carga, el proceso lista `RackCad.Plugin`, `RackCad.Application` y `RackCad.UI` desde esa carpeta, los tres con esa versión. |
+| Biblioteca de bloques | `D:\Base_de_datos_AutoCAD_V.0.dwg`. Su SHA-256 se volvió a calcular y es el de §44 y §46: `C3A9AD29443923BD11888EC8E13FB3059EBC77A44B81DC4A13E1109A586F516A`. |
+
+**Método.**
+
+- Un dibujo nuevo, `smoke-a10-pushback.dwg`, con `INSUNITS = 4`.
+- La ventana `RACKCAD` se manejó con UI Automation. Los cuatro puntos de inserción se dieron con clic en el dibujo.
+- El dibujo se leyó por COM: referencias del espacio modelo, contenido de cada definición de vista, y posición y parámetros de
+  los topes. El texto de la línea de órdenes se leyó de `LASTPROMPT`. El BOM se leyó de la página «BOM».
+- Cada paso se ejecutó una vez.
+- Incidencias del probador.
+  - Las cuatro vistas se colocaron en puntos cercanos y se enciman en el dibujo. Las cuentas no dependen de eso: se leen por
+    definición de vista.
+  - La primera lectura del BOM tras «Actualizar» mostró el BOM anterior. La página lo decía: «Puede no estar al día», y solo
+    vuelve a leer cuando se le pide. Se pulsó «Calcular de nuevo» y se leyó otra vez. Los BOM de la tabla son los recalculados.
+
+**Resultado por paso.**
+
+| Paso | Resultado |
+|---|---|
+| Push Back nuevo, formado · «Extremos y seguridad» | PASS: «Tope posterior: en todas las celdas (3).» y «· Topes posteriores: 3 piezas». |
+| Tipo = «Estructural atornillada» en el rack nuevo | PASS: «Poste» pasa al CPS de 3 in. «Extremos y seguridad» dice «Tope posterior: pendiente. El tope de la cabecera estructural es una pieza propia que aún no está en el catálogo: este rack no dibuja ni cuenta tope posterior.» y «· Topes posteriores: pendientes (el tope estructural aún no está en el catálogo)». «Tipo de tope» sigue en «Larguero tope de 3» y «Saque del tope» en 3. |
+| A10-INV-01 · insertar el rack estructural con cuatro vistas | PASS: `RackCad ID18: COMPLETED (4/4)` y cuatro referencias: frontal de entrada/salida, lateral, planta y frontal posterior. Ninguna de las cuatro definiciones tiene una pieza `LARGUERO_ESCALON_TOPE_DE_3`. Tienen 17, 58, 93 y 7 entidades. El frontal posterior trae 2 postes, 2 placas base y 3 largueros. |
+| El lateral y la planta frente a §46 | Iguales en la cuenta de piezas por nombre. En §46 tampoco traían tope: lo que estaba mal era el BOM. |
+| A10-INV-01 · BOM del rack estructural | PASS: 82 componentes y 283 piezas por copia, sin «Tope posterior». En §46 eran 85 y 286, con «Tope posterior · Larguero tope de 3», 3 piezas. |
+| A10-INV-02 · el mismo rack: Tipo = «Formada» y «Actualizar» | PASS: `lateral x1, frontal entrada/salida x1, frontal posterior x1, planta x1; cortes obsoletos eliminados x0`. El lateral trae 3 `LARGUERO_ESCALON_TOPE_DE_3_LATERAL` en x = 395.125 y en y = 24.16, 96.16 y 168.16, con `SAQUE = 3`. El frontal posterior trae 3 topes a esas mismas alturas. La planta trae 1, con `LONGITUD = 50.25`. El frontal de entrada/salida, ninguno. |
+| A10-INV-02 · BOM del rack formado, recalculado | PASS: 85 componentes y 192 piezas por copia. «Tope posterior · Larguero tope de 3 · 50.25 in», 1 por componente y 3 por copia. |
+| A10-INV-04 · el mismo rack: Tipo = «Estructural atornillada» y «Actualizar» | PASS: las cuatro vistas se redibujan y quedan iguales, en la cuenta de piezas por nombre, a las del rack recién insertado. Ninguna tiene tope. «Extremos y seguridad» vuelve a decir «pendiente», con el tipo de tope y el saque sin cambio. |
+| BOM tras volver a estructural, recalculado | PASS: 82 componentes y 283 piezas, sin «Tope posterior». El volcado es igual al del rack recién insertado. |
+| A10-INV-04 · «Matriz» del rack estructural | PASS: la casilla «Tope posterior en las celdas de la selección» sigue marcada. La nota dice «El tope de la cabecera estructural es una pieza propia que aún no está en el catálogo: este rack no dibuja ni cuenta tope posterior. La marca se conserva. En el extremo alto. El tipo y el saque están en «Extremos y seguridad». No se dibuja en un frente en blanco.» Las celdas no llevan la T. |
+
+**Observaciones para el Owner.**
+
+- El único «tope» que queda en el dibujo del rack estructural es `TOPE_DE_CAMA_DE_RODILLOS_DE_PLACA_CALIBRE_3_16_LATERAL`,
+  dentro de la cama. Es una pieza de la cama, no el tope posterior, y ya estaba en §46.
+- El Push Back estructural por defecto dibuja y cuenta otros elementos de seguridad. El lateral trae 1
+  `DEFENSA_MONTACARGAS_LATERAL`, 3 `DESVIADOR_A_3_LATERAL` y 1 `PROTECTOR_LATERAL_BOTA_H_3_16_18_LATERAL`. El BOM los lista como
+  «Defensa de montacargas», «Desviador A para poste de 3"» y «Protector lateral bota tipo H». **No se revisó si esas piezas y
+  su punto de unión valen para un poste CPS.** Es la misma pregunta que H-5 y H-6 para el resto de la seguridad.
+
+**No ejercitado.**
+
+- El Push Back estructural de dos lados. Solo está en las pruebas de Core.
+- Una marca de tope distinta de la de por defecto: apagar una celda, «En ninguna» o el tipo «Ninguno», y su ida y vuelta.
+- El segundo tope del catálogo, `POSTE_3_1_5_8_TOPE`, y el poste CPS de 4 in.
+- Guardar, cerrar y reabrir el dibujo. `RACKEDITAR` con el editor clásico. `RACKDUPLICAR`.
+- H-6 en AutoCAD. Se conoce por la sonda de §47, no por el dibujo.
+- **Nada de lo demás de §46 se repitió**: el Selectivo, el Dinámico, H-1 a H-4 y el poste reforzado. La diferencia de producto
+  entre `ca864843` y `4c98b49e` son nueve archivos: la regla, seis de `Systems/PushBack` y dos de la ventana de Push Back.
+
+**Evidencia local, sin versionar.** Está en `D:\i72-smoke\a10-20261204\`: el dibujo, `com-log.txt`, `uia-log.txt`, tres volcados
+del BOM, tres de las definiciones de vista y dos capturas (T1 y T2). Las capturas muestran la pantalla del equipo y el
+repositorio es público, por eso no se versionan.
+
+**Límites.**
+
+- SAME-SESSION ROLE. No hay revisión independiente de este smoke.
+- UI Automation invoca los controles por su patrón. Solo los cuatro puntos de inserción fueron clics reales.
+- Para `4c98b49e` solo existe este smoke enfocado. El smoke completo de la integración es de `ca864843` (§46) y **no se repitió
+  sobre este SHA**.
+- Cualquier corrección nueva cambia el SHA sellado en el DLL y obliga a repetir Core Full, UI Full, CI y smoke.
+
+**Abierto.**
+
+- Lo que §47 deja abierto: el tope estructural (A10-INV-05), H-6, el fallo repetido del CI, las lecturas sin confirmar y los
+  demás elementos de seguridad.
+- El smoke completo sobre el SHA que vaya a ser Candidato.
+- La Owner Validation, con los pasos de A-8, A-9 y A-10.
+
+```text
+FINAL_CANDIDATE_SHA:  no declarado
+ADR-0054:             aceptado (2026-12-03)
+Core Full local:      PASS (§47)
+UI Full local:        PASS (§47)
+Debug Plugin build:   PASS (worktree D:\i72-a10-4c98b49e)
+CI exact SHA:         intento 1 FAIL (modo repetido de binding, devuelto al Owner); intento 2 GREEN (run 47281484432)
+Smoke en AutoCAD:     enfocado en A-10, PASS sobre 4c98b49e; el completo es de ca864843 (§46) y no se repitió
+Owner validation:     pendiente
+```
