@@ -83,6 +83,25 @@ namespace RackCad.Application.Systems.Selective
                 return block;
             }
 
+            // The post of one cabecera with its base plate: structural or formed, as the rack is. ONE branch (ADR-0053) for the posts of
+            // the frames and — I-72 A-12 — for the intermediate posts of a «medio frente», which the planta draws and the BOM counts as
+            // cabeceras of the rack too (a structural rack drew them here as formed posts). A post of a frame reads its own cabecera
+            // (ownCabecera); an intermediate post has none. Returns the plate the safety elements of the post sit on.
+            string AddCabeceraPost(int postIndex, bool ownCabecera, Point2D origin, double height, double peralte, string plateId, double platePeralte)
+            {
+                if (system.HeaderConstruction == FrameConstruction.StructuralBolted)
+                {
+                    var header = (ownCabecera ? SelectiveCabeceraAuthority.EffectiveCustomAt(system, 0, postIndex) : null)
+                        ?? SystemCabecera.BuildStructural(catalog, SelectiveCabeceraAuthority.StructuralPostAt(system, catalog, postIndex),
+                            height, SelectiveDepthLayout.CabeceraDepthOfFondo(system, 0));
+                    return SystemCabecera.AppendFrontal(instances, header, catalog, origin, PostSide.Left, system.DrawBasePlate);
+                }
+
+                AddPostWithPlate(instances, catalog, view, system.PostId, postBlock, CachedBlock, origin,
+                    height, peralte, plateId, platePeralte, system.DrawBasePlate);
+                return plateId;
+            }
+
             // Cabeceras (posts) + their base plates. Each post is as tall as the tallest bay it touches.
             for (var i = 0; i < postX.Count; i++)
             {
@@ -105,18 +124,7 @@ namespace RackCad.Application.Systems.Selective
                 var plateEntry = catalog?.BasePlates.FindBasePlate(plateId);
                 var platePeralte = cabecera?.LeftBasePlate?.PeralteOverride ?? plateEntry?.StandardPeralte(postPeralte) ?? 0.0;
 
-                if (system.HeaderConstruction == FrameConstruction.StructuralBolted)
-                {
-                    var header = SelectiveCabeceraAuthority.EffectiveCustomAt(system, 0, i)
-                        ?? SystemCabecera.BuildStructural(catalog, SelectiveCabeceraAuthority.StructuralPostAt(system, catalog, i),
-                            postHeight, SelectiveDepthLayout.CabeceraDepthOfFondo(system, 0));
-                    plateId = SystemCabecera.AppendFrontal(instances, header, catalog, origin, PostSide.Left, system.DrawBasePlate);
-                }
-                else
-                {
-                    AddPostWithPlate(instances, catalog, view, system.PostId, postBlock, CachedBlock, origin,
-                        postHeight, postPeralte, plateId, platePeralte, system.DrawBasePlate);
-                }
+                plateId = AddCabeceraPost(i, ownCabecera: true, origin, postHeight, postPeralte, plateId, platePeralte);
 
                 // A LATERAL at this frente replaces the botas; otherwise the botas draw.
                 if (SelectiveSafetyPlacement.DrawsAt(laterales, i))
@@ -163,7 +171,7 @@ namespace RackCad.Application.Systems.Selective
                 for (var k = 1; k < tramos.Count; k++)
                 {
                     var origin = new Point2D(postX[i] + tramos[k].StartOffset, 0.0);
-                    AddPostWithPlate(instances, catalog, view, system.PostId, postBlock, CachedBlock, origin, intermediateHeight, postPeralte, defaultPlateId, platePeralte, system.DrawBasePlate);
+                    AddCabeceraPost(i, ownCabecera: false, origin, intermediateHeight, postPeralte, defaultPlateId, platePeralte);
                 }
             }
 
