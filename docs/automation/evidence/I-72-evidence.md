@@ -1293,3 +1293,167 @@ CI exact SHA:         GREEN (run 47200118512)
 Smoke en AutoCAD:     pendiente
 Owner validation:     pendiente (OV-12…OV-15 con los pasos de A-8)
 ```
+
+## 44. Smoke técnico en AutoCAD sobre `7c043b43` — FAIL, sin Candidato (2026-12-03)
+
+El Owner pidió el smoke técnico de la integración en sistemas, con los pasos de Owner Validation de
+[A-8](../../initiatives/I-72-A-8.md) (OV-12…OV-15) y los de A-7 que siguen vigentes. Lo ejecutó la misma sesión que implementó
+A-8 (SAME-SESSION ROLE). **No es la Owner Validation.** El resultado es **FAIL**: hay cinco hallazgos y dos de ellos fallan un
+paso. Este commit solo añade esta sección. El producto y las pruebas siguen siendo los de
+`7c043b431998e1c821d3984ac21932c68c0dba20`. **Esta ronda no declara Candidato.**
+
+**Identidad para NETLOAD.**
+
+| Dato | Valor |
+|---|---|
+| Worktree del build | `D:\i72-a8-7c043b43`, en `7c043b431998e1c821d3984ac21932c68c0dba20` sin rama. Se creó para este smoke. |
+| Build | Plugin Debug, 0 errores y 0 advertencias. |
+| DLL | `D:\i72-a8-7c043b43\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll` |
+| InformationalVersion | `1.0.0+7c043b431998e1c821d3984ac21932c68c0dba20` |
+| SHA-256 del DLL | `AB5D2A57268EB2F2CF771DA72DF0295AD8698235B5402A8153AB588F62B77DE4` |
+| AutoCAD | 2025, `V.171.0.0`, ACADVER `25.0s (LMS Tech)` |
+| Carga | `NETLOAD` con «Load Once». Los módulos de RackCad del proceso salían todos de esa carpeta. |
+| Biblioteca de bloques | `D:\Base_de_datos_AutoCAD_V.0.dwg`, SHA-256 `C3A9AD29443923BD11888EC8E13FB3059EBC77A44B81DC4A13E1109A586F516A`. No es el de las rondas anteriores (`AE684104…`): el archivo cambió después de la última ronda que lo registró. |
+
+**Método.**
+
+- Tres dibujos nuevos, uno por sistema, con `INSUNITS = 4`. RackCad avisa de las unidades en cada inserción y no bloquea.
+- La ventana `RACKCAD` se manejó con UI Automation y con ratón y teclado reales. Los puntos de inserción se dieron con clic en el
+  dibujo.
+- El dibujo se leyó por COM: referencias del espacio modelo, contenido de cada definición de vista y parámetros dinámicos de las
+  piezas. El BOM se leyó de la página «BOM» de la ventana.
+- Cada paso se ejecutó una vez.
+- Para seguir después de H-4, el probador borró una vista lateral del dibujo de prueba y purgó su definición.
+
+**Resultado por paso.**
+
+| Paso | Resultado |
+|---|---|
+| OV-12 · un solo «Tipo de cabecera» en «Rack»; «Avanzado» sin tipo por poste; «Editar cabecera…» sin campo de tipo y con la cabecera del tipo del rack | PASS |
+| OV-12 · con un poste personalizado, elegir «Estructural atornillada» escribe «Un rack usa un solo tipo de cabecera… Devuélvelas a la calculada…» | PASS |
+| OV-12 · «y el tipo vuelve a «Formada»» | **FAIL** (H-1) |
+| OV-12 · tras «Volver a la calculada» el tipo cambia | PASS |
+| OV-12 · rack estructural nuevo con tres vistas y larguero de troquel redondo por defecto | PASS |
+| OV-12 · «Actualizar» un Selectivo estructural que tiene vista lateral | **FAIL** (H-4) |
+| OV-12 · doble profundidad, formada con formada | PASS: tres separadores formados en planta y en el corte lateral. |
+| OV-12 · doble profundidad, CPS con CPS | PASS en planta y en un corte lateral insertado nuevo. El corte que ya estaba en el dibujo no se redibuja (H-4). |
+| A-7 · un larguero formado elegido a mano se rechaza en un rack estructural | PASS: «Frente 1: el larguero … no conecta con el poste estructural…», con «Actualizar» e «Insertar» deshabilitados. Al volver a «Formada» se conserva el elegido. |
+| A-7 · `RACKEDITAR` sobre un rack estructural | PASS en los tres sistemas: «RackCad: Este rack tiene cabeceras estructurales atornilladas: se edita en la ventana RackCad (comando RACKCAD), no en el editor clásico.» Sobre un Selectivo formado abre el editor clásico. |
+| A-7 · guardar, cerrar y reabrir el dibujo | Selectivo: PASS, el rack se lee completo (tipo, poste CPS de 4 in, 2 frentes, 4 niveles, 2 fondos, larguero de troquel redondo, un peralte propio y dos cabeceras personalizadas). No se compararon sus vistas ni su BOM con los de antes de cerrar. Dinámico y Push Back: PASS, con las tres definiciones de vista y el BOM idénticos antes y después. |
+| OV-13 · un solo «Tipo de cabecera»; «Avanzado» sin «Tipo de cabecera por línea» | PASS: «Avanzado» no tiene ningún selector. |
+| OV-13 · rack estructural nuevo con tres vistas y «Actualizar» dos veces | PASS: `lateral x1, frontal x1, planta x1` las dos veces, sin rechazo. |
+| OV-13 · rechazo con una cabecera personalizada y «Restaurar layout…» | **No ejercitado** |
+| OV-14 · un solo «Tipo de cabecera»; «Avanzado» sin «Tipo de cabecera por línea» | PASS: «Avanzado» no tiene ningún selector. |
+| OV-14 · rack estructural nuevo con tres vistas y «Actualizar» dos veces | PASS: `lateral x1, frontal entrada/salida x1, frontal posterior x0, planta x1` las dos veces, sin rechazo. El tope posterior no se dibuja (H-5). |
+| OV-14 · rechazo con la cabecera de una línea personalizada y «Restaurar layout…» | **No ejercitado** |
+| OV-15 · separador 3/3, 4/4, 3/4 y 4/3 in | PASS en el Selectivo. En Dinámico y Push Back solo se midió 3/3. |
+
+**OV-15 medido.** Selectivo de doble profundidad con 12 in entre fondos y tres postes. La planta lleva tres
+`SEPARADOR_DE_CABECERA_ESTRUCTURAL_DE_CINTA_CALIBRE_14_PLANTA` con `LONGITUD = 12`.
+
+| Caso | `Distance1` del separador |
+|---|---|
+| 3/3, poste CPS de 3 in en todo el rack | 3 en los tres |
+| 4/4, poste CPS de 4 in en todo el rack | 4 en los tres |
+| 3/3, poste 1 con peralte propio 3 en un rack de 4 in | 3 |
+| 3/4, poste 2 con cabecera personalizada CPS de 3 in en el fondo 1 | 3 |
+| 4/3, poste 3 con cabecera personalizada CPS de 3 in en el fondo 2 | 3 |
+
+- El corte lateral del poste 2, insertado con «Insertar vista…», trae postes CPS de 3 in en x = 0 y 42 y de 4 in en x = 54 y 96.
+  Lleva tres `SEPARADOR_DE_CABECERA_ESTRUCTURAL_DE_CINTA_CALIBRE_14_FRONTAL` con `LONGITUD = 12` en (42, 40.875), (42, 120.875) y
+  (42, 200.875). El troquel del poste CPS está en Y = 0.875 en esa vista.
+- BOM de ese rack: 39 componentes y 261 piezas. Separador estructural calibre 14 de 12 in, 9. Larguero de troquel redondo de
+  96 in, 24. Ménsula de troquel redondo, 48. Postes: 8 de CPS de 3 in y 4 de CPS de 4 in.
+- Dinámico y Push Back estructurales, con los valores por defecto: 16 separadores estructurales en el lateral y 8 en planta, con
+  `Distance1 = 3`.
+
+**Hallazgos.**
+
+- **H-1. Tras el rechazo, el selector no vuelve a «Formada».** Selectivo formado con un poste personalizado. Al elegir
+  «Estructural atornillada» el motivo se escribe y el borrador sigue formado, con su poste omega. El selector se queda mostrando
+  «Estructural atornillada». Es el paso literal de OV-12. La prueba de ventana de A8-INV-04 pasa porque comprueba la
+  vista-modelo, no lo que muestra el control. Causa probable, leída en el código y no comprobada:
+  `SelectiveChoiceItem.Refresh` corre mientras el enlace del selector todavía está escribiendo en su origen.
+- **H-2. El selector «Poste» queda en blanco tras cambiar el tipo.** Ocurre en los tres sistemas y en los dos sentidos. El
+  borrador sí tiene poste: el rack se inserta con el CPS de 3 in. En Dinámico y Push Back también sale en blanco al abrir desde
+  la lista el rack recién insertado. Después de cerrar y reabrir el dibujo, el selector muestra el poste. Causa no determinada.
+- **H-3. Textos.** La cabecera embebida de un poste estructural conserva la nota «Cambiar el tipo, la plantilla o el alto
+  regenera la cabecera…», y ya no tiene campo de tipo. El aviso «Cabecera de P2 aplicada al borrador de el rack…» dice «de el».
+- **H-4. «Actualizar» no redibuja la vista lateral de un Selectivo estructural.** Solo ocurre en el Selectivo.
+  1. Con una vista lateral en el dibujo, se pasa de «Formada» a «Estructural atornillada» y se pulsa «Actualizar». AutoCAD
+     escribe `RackCad: sistema actualizado; sus vistas se redibujaron (frontal x1, lateral x0, planta x1).` La ventana dice que
+     redibujó 2 vistas y deja el borrador «Limpio». El lateral conserva el contenido formado. Nada avisa del fallo.
+  2. El siguiente «Actualizar» se rechaza: «Las vistas de este rack no tienen el mismo diseño: ábrelo con RACKEDITAR desde la
+     vista que quieras conservar; «Actualizar» las iguala.»
+  3. `RACKEDITAR` sobre ese lateral abre el editor clásico con el diseño formado de un rack cuyo frontal y planta ya son
+     estructurales. Se cerró sin aplicar.
+  4. Con un lateral estructural ya en el dibujo, «Insertar vista…» de otro lateral no inserta nada. AutoCAD escribe
+     `RackCad: REDRAW_ROLLED_BACK — lateral [36CE]: Esta operación es de la cabecera formada y recibió una cabecera estructural atornillada.`
+  5. Pasa igual sin tocar «Formada». En un rack estructural recién reabierto, un cambio y «Actualizar» dan `lateral x0`. El
+     siguiente «Actualizar» se rechaza por vistas distintas, y `RACKEDITAR` sobre el lateral responde que el rack se edita en la
+     ventana. RackCad no ofrece salida. El probador salió borrando la referencia del lateral y purgando su definición.
+
+  Causa leída en el código. `RackSelectivoCommands` y `RackSelectivoInsertIntegration.PrepareMember` redibujan un lateral que ya
+  existe con `LateralHeaderDrawService.RedrawInPlace` y `PrepareRedraw`. Los dos llaman a `LateralHeaderLayoutBuilder.Build`,
+  que empieza con `FormedCabecera.Require` y lanza con una cabecera estructural. `RedrawInPlace` atrapa la excepción y el
+  comando no informa del fallo. La inserción de un lateral nuevo usa `BuildForSystem`, que sí despacha por tipo.
+  `ProjectVariableMutationExecutor` usa la misma ruta de `PrepareRedraw` y no se ejercitó. Core Full y UI Full pasan sobre este
+  commit porque el Plugin no se ejecuta sin AutoCAD.
+- **H-5. El Push Back estructural cuenta el tope posterior en el BOM y no lo dibuja.** El BOM de «PushBack E1» trae «Tope
+  posterior · Larguero tope de 3 · 50.25 in», 3 piezas. Su lateral y su planta no tienen ninguna pieza
+  `LARGUERO_ESCALON_TOPE_DE_3`. Un Push Back formado con los mismos valores por defecto dibuja 3 en el lateral y 1 en planta.
+  Causa leída en el código: `PushBackRearTopeBuilder` ancla el tope en `TROQUEL_SEPARADOR` o `TROQUEL_TOPE` del poste y omite la
+  pieza cuando el catálogo no trae esa fila. `connection-layout.csv` solo publica `TROQUEL`, `FIN_ALMA` y `FIN_PATIN` para los
+  dos postes CPS. `PushBackBomBuilder` no consulta el ancla. El punto donde el tope se une a un poste CPS no lo ha dado el Owner.
+
+**Observaciones para el Owner.** No son fallos de un paso.
+
+- O-1. En el Dinámico y el Push Back estructurales el larguero intermedio sigue siendo el «Larguero escalón de ajuste infinito»,
+  el mismo que en un Push Back formado. Las enmiendas fijan el larguero de troquel redondo solo para el Selectivo.
+- O-2. El BOM de Dinámico y Push Back estructurales lista «Poste reforzado», y el lateral trae dos postes CPS fuera de las
+  cabeceras. En el Push Back están en x = 196.59 y 199.41.
+- O-3. En Push Back, pasar de «Formada» a «Estructural atornillada» y volver deja el borrador «Modificado». En el Dinámico
+  vuelve a «Limpio».
+- O-4. Una vista borrada sigue contando como vista del rack mientras su definición no se purgue. Es anterior a I-72.
+
+**No ejercitado.**
+
+- OV-13 y OV-14: el rechazo del cambio de tipo con una cabecera personalizada y «Restaurar layout…». La ventana no personaliza
+  cabeceras en Dinámico ni en Push Back, así que el caso solo llega con un diseño guardado por el editor clásico. El hallazgo de
+  «Restaurar layout…» de [decisiones §22](../decisions/I-72.md) sigue sin verse en AutoCAD.
+- La propagación de variables de proyecto a un Selectivo estructural.
+- Los elementos de seguridad del Selectivo en un rack estructural. H-5 muestra que una pieza anclada en un punto que el poste CPS
+  no publica se omite sin aviso. No se comprobó si pasa ahí.
+- El frontal posterior de Push Back, el poste CPS de 4 in en Dinámico y Push Back, y `RACKDUPLICAR`.
+- La comparación de las vistas y el BOM del Selectivo antes y después de reabrir.
+
+**Evidencia local, sin versionar.** Está en `D:\i72-smoke\a8-20261203\`: los tres dibujos, `com-log.txt`, `uia-log.txt`, el BOM
+y las vistas de Dinámico y Push Back antes y después de reabrir, y catorce capturas (S3 a S6 y S9 a S18). Las capturas muestran
+la pantalla del equipo y el repositorio es público, por eso no se versionan. `smoke-a8.dwg` conserva el Selectivo en el estado
+de H-4.
+
+**Límites.**
+
+- SAME-SESSION ROLE. No hay revisión independiente de este smoke.
+- UI Automation invoca los controles por su patrón. No todo fue un clic real. H-1 se repitió con el ratón y dio lo mismo.
+- Las causas se leyeron en el código. No hay prueba roja que las fije ni depuración.
+- Este smoke vale solo para `7c043b43`. Cualquier corrección cambia el SHA sellado en el DLL y obliga a repetir Core Full,
+  UI Full, CI y smoke.
+
+**Abierto.**
+
+- H-1, H-2, H-4 y H-5 sin corregir. H-5 necesita un dato del Owner.
+- O-1 y O-2 esperan respuesta del Owner.
+- Los pasos no ejercitados de OV-13 y OV-14.
+- Sigue abierto lo de §42: los supuestos de decisiones §§21–22, los hallazgos 3 y 6 y «Restaurar layout…» de Push Back.
+
+```text
+FINAL_CANDIDATE_SHA:  no declarado
+ADR-0054:             aceptado (2026-12-03)
+Core Full local:      PASS (§42)
+UI Full local:        PASS (§42)
+Debug Plugin build:   PASS (worktree D:\i72-a8-7c043b43)
+CI exact SHA:         GREEN (run 47200118512)
+Smoke en AutoCAD:     FAIL (H-1 y H-4 fallan un paso; H-2, H-3 y H-5 abiertos)
+Owner validation:     pendiente
+```
