@@ -293,8 +293,12 @@ namespace RackCad.UI.Tests
             {
                 ("dos fondos", SelectiveEditor(TwoFondos()), new SelectiveBomCounts(7, 22, 6)),
                 ("personalizada fuera de su regla", SelectiveEditor(TwoFondosWithACustomCabeceraOutOfItsRule()), new SelectiveBomCounts(7, 22, 6)),
-                ("medio frente", half, new SelectiveBomCounts(9, 22, 6)),
+                // I-72 A-12: the split leaves the last tramo of F2 empty in the two fondos. In fondo 1, F2 is the last front, so no
+                // larguero reaches its end frame: it is not placed, nor its separadores with fondo 2 (it was 9 cabeceras and 6).
+                ("medio frente", half, new SelectiveBomCounts(8, 22, 4)),
             };
+            Assert.Equal("En los 2 fondos, más las de medio frente. Una no se coloca: no le llega ningún larguero.",
+                half.Calculated.Single(c => c.Label == "Cabeceras").Hint);
             var bota = half.Draft.Catalog.SafetyElements?.FirstOrDefault(s => SelectiveSafetyDefaults.IsType(s.Type, SelectiveSafetyDefaults.BotaType));
             Assert.NotNull(bota);
             var safe = SelectiveEditor(TwoFondos());

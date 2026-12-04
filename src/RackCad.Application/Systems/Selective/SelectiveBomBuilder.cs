@@ -437,6 +437,7 @@ namespace RackCad.Application.Systems.Selective
             var template = RackFrameTemplateCatalog.FindStandardOrDefault();
             var fondoCount = SelectiveDepthLayout.Count(system);
             var troquelXs = SelectiveDepthLayout.MasterGrid(system, catalog).TroquelXs; // for the medio-frente tramo layout
+            var presence = SelectiveCabeceraPresence.Of(system, catalog, troquelXs); // I-72 A-12: only the cabeceras that are placed
 
             for (var k = 0; k < fondoCount; k++)
             {
@@ -447,6 +448,11 @@ namespace RackCad.Application.Systems.Selective
                 // Shared posts (frame positions): a fondo with C bays has C+1 posts.
                 for (var i = 0; i < bays.Count + 1; i++)
                 {
+                    if (!presence.Frame(k, i))
+                    {
+                        continue; // no larguero of this fondo reaches this frame: it is not drawn, so it is not counted
+                    }
+
                     // The custom cabecera of THIS (fondo, post) — I-43: the BOM counts the recipe each fondo really has.
                     var custom = SelectiveCabeceraAuthority.EffectiveCustomAt(system, k, i);
                     if (custom != null)
@@ -485,6 +491,11 @@ namespace RackCad.Application.Systems.Selective
                     var height = bays[i].Height > 0.0 ? bays[i].Height : system.Height;
                     for (var t = 1; t < tramos.Count; t++)
                     {
+                        if (!presence.Intermediate(k, i, t))
+                        {
+                            continue; // between two empty tramos: not drawn, not counted
+                        }
+
                         yield return StandardCabecera(system, catalog, factory, memberBuilder, template, height, depthK, i);
                     }
                 }

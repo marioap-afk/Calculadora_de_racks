@@ -41,7 +41,9 @@ namespace RackCad.Application.Systems.Selective
             // Built from the catalog the caller already loaded (a field initializer would trigger its own load).
             var factory = new RackFrameConfigurationFactory(catalog);
 
-            var postXs = SelectiveDepthLayout.MasterGrid(system, catalog).PostXs; // longest fondo defines the frente grid
+            var grid = SelectiveDepthLayout.MasterGrid(system, catalog); // longest fondo defines the frente grid
+            var postXs = grid.PostXs;
+            var presence = SelectiveCabeceraPresence.Of(system, catalog, grid.TroquelXs); // I-72 A-12: which cabeceras are placed
             var offsets = SelectiveDepthLayout.Offsets(system); // one X per fondo (doble profundidad), per-fondo depth
             var template = RackFrameTemplateCatalog.FindStandardOrDefault();
 
@@ -76,29 +78,36 @@ namespace RackCad.Application.Systems.Selective
             for (var i = 0; i < postXs.Count; i++)
             {
                 // A fondo with C bays has posts 0..C, so it "reaches" post i when i <= its bay count. In a corner layout
-                // a shorter fondo drops out of the far cortes. The FIRST reaching fondo anchors this corte's depth (its
+                // a shorter fondo drops out of the far cortes. I-72 A-12: of the fondos that reach the post, only those a
+                // larguero reaches have their cabecera PLACED here. The FIRST placed one anchors this corte's depth (its
                 // cabecera is the primary, drawn at the block origin by the AutoCAD side); the rest translate relative to
-                // it, so a corte where fondo 0 doesn't reach still has a valid primary.
-                var firstReaching = -1;
+                // it, so a corte where fondo 0 has no cabecera still has a valid primary. With none placed, the post has no
+                // corte: there is nothing to cut.
+                var placed = new bool[offsets.Count];
+                var firstReaching = -1; // the fondo whose front post is the front of this post line
+                var first = -1;         // the fondo this corte is drawn from
                 for (var k = 0; k < offsets.Count; k++)
                 {
-                    if (i <= fondoBays[k].Count)
+                    if (i > fondoBays[k].Count)
                     {
-                        firstReaching = k;
-                        break;
+                        continue;
                     }
+
+                    if (firstReaching < 0) firstReaching = k;
+                    placed[k] = presence.Frame(k, i);
+                    if (placed[k] && first < 0) first = k;
                 }
 
-                if (firstReaching < 0)
+                if (first < 0)
                 {
-                    continue; // no fondo reaches this post (shouldn't happen within the master grid)
+                    continue; // no cabecera on this post line
                 }
 
-                var anchorOffset = offsets[firstReaching];
+                var anchorOffset = offsets[first];
 
-                // Primary cabecera = the first reaching fondo, with ITS OWN custom cabecera if that (fondo, post) has
+                // Primary cabecera = the first placed fondo, with ITS OWN custom cabecera if that (fondo, post) has
                 // one (I-43: the custom axis is per fondo, no longer fondo 0 only).
-                var custom = SelectiveCabeceraAuthority.EffectiveCustomAt(system, firstReaching, i);
+                var custom = SelectiveCabeceraAuthority.EffectiveCustomAt(system, first, i);
                 RackFrameConfiguration cabecera;
                 if (custom != null)
                 {
@@ -106,22 +115,22 @@ namespace RackCad.Application.Systems.Selective
                 }
                 else
                 {
-                    var heightP = SelectivePostGeometry.PostHeight(fondoBays[firstReaching], i, fondoFallback[firstReaching]);
+                    var heightP = SelectivePostGeometry.PostHeight(fondoBays[first], i, fondoFallback[first]);
                     if (heightP <= 0.0)
                     {
                         continue;
                     }
 
-                    cabecera = SelectiveCabeceraAuthority.BuildStandard(system, catalog, factory, template, heightP, SelectiveDepthLayout.CabeceraDepthOfFondo(system, firstReaching), i);
+                    cabecera = SelectiveCabeceraAuthority.BuildStandard(system, catalog, factory, template, heightP, SelectiveDepthLayout.CabeceraDepthOfFondo(system, first), i);
                 }
 
                 var extras = new List<HeaderBlockInstance>();
 
-                // The OTHER reaching fondos: each its OWN cabecera at its OWN height AND its own fondo (depth) — a side
+                // The OTHER placed fondos: each its OWN cabecera at its OWN height AND its own fondo (depth) — a side
                 // can be taller/shorter and deeper/shallower — translated to its X offset relative to the anchor.
                 for (var k = 0; k < offsets.Count; k++)
                 {
-                    if (k == firstReaching || i > fondoBays[k].Count)
+                    if (k == first || !placed[k])
                     {
                         continue;
                     }
@@ -143,10 +152,11 @@ namespace RackCad.Application.Systems.Selective
                     AddCabeceraAtOffset(extras, SelectiveCabeceraAuthority.BuildStandard(system, catalog, factory, template, heightK, SelectiveDepthLayout.CabeceraDepthOfFondo(system, k), i), offsets[k] - anchorOffset, catalog);
                 }
 
-                // Largueros: every REACHING fondo contributes its OWN levels at its own X offset + depth (anchor-relative).
+                // Largueros: every fondo with a cabecera here contributes its OWN levels at its own X offset + depth
+                // (anchor-relative).
                 for (var k = 0; k < offsets.Count; k++)
                 {
-                    if (i > fondoBays[k].Count)
+                    if (!placed[k])
                     {
                         continue;
                     }
@@ -156,24 +166,29 @@ namespace RackCad.Application.Systems.Selective
 
                 // Separadores (doble profundidad): spacer beams stacked vertically every ~100" of height that span the
                 // GAP between adjacent reaching fondos — same logic as the dynamic's separadores, but 100" instead of 60".
-                AddSeparadores(extras, system, catalog, fondoBays, fondoFallback, anchorOffset, i);
+                AddSeparadores(extras, system, catalog, fondoBays, fondoFallback, anchorOffset, i, presence);
 
                 // Larguero topes (rear pallet stops): at the central fondo's back post, one per larguero level.
-                AddTopes(extras, system, catalog, topePlan, fondoBays, offsets, anchorOffset, i);
+                AddTopes(extras, system, catalog, topePlan, fondoBays, offsets, anchorOffset, i, placed);
 
                 // Desviadores: one physical piece on each exterior aisle face for every selected load level.
                 SelectiveDesviadorDrawing.AppendLateral(extras, system, catalog, i, postXs[i], anchorOffset);
 
                 // Tarimas (visual reference): one per reaching fondo per level, spanning the fondo along the depth axis.
-                AddTarimas(extras, system, catalog, fondoBays, offsets, anchorOffset, i);
+                AddTarimas(extras, system, catalog, fondoBays, offsets, anchorOffset, i, placed);
 
                 // Parrillas (decks): one per reaching fondo per grid-ON level, spanning the fondo (FONDO param), seen edge-on.
-                AddParrillas(extras, system, catalog, fondoBays, offsets, anchorOffset, i, parrillaDeckCells);
+                AddParrillas(extras, system, catalog, fondoBays, offsets, anchorOffset, i, parrillaDeckCells, placed);
 
-                // Botas belong to the SYSTEM, not each cabecera: ONE at the corte's frontmost post (anchor-relative
-                // X=0) for Left, reflected to the backmost post for Right, about the center of THIS corte's total fondo
-                // span (the backmost reaching fondo). Never one per fondo.
-                var backmostDepth = 0.0;
+                // Botas belong to the SYSTEM, not each cabecera: ONE at the frontmost post of the post line for Left,
+                // reflected to its backmost post for Right, about the center of the line's total fondo span. Never one per
+                // fondo. I-72 A-12: the line runs from the front post of its frontmost fondo to the back post of its backmost
+                // one whether their cabeceras are placed or not, and a bota is placed only where ITS cabecera is — it does
+                // not move to another fondo. The front of the line is X=0 unless the frontmost cabecera is not placed.
+                var lineFront = offsets[firstReaching] - anchorOffset;
+                var lineBack = 0.0;
+                var backFondo = firstReaching;
+                var placedBack = 0.0; // the back post of the backmost cabecera that IS placed
                 for (var k = 0; k < offsets.Count; k++)
                 {
                     if (i > fondoBays[k].Count)
@@ -182,34 +197,40 @@ namespace RackCad.Application.Systems.Selective
                     }
 
                     var back = (offsets[k] - anchorOffset) + SelectiveDepthLayout.CabeceraDepthOfFondo(system, k);
-                    if (back > backmostDepth) backmostDepth = back;
+                    if (back > lineBack)
+                    {
+                        lineBack = back;
+                        backFondo = k;
+                    }
+
+                    if (placed[k] && back > placedBack) placedBack = back;
                 }
 
-                var corteFront = new Point2D(0.0, 0.0);
                 if (SelectiveSafetyPlacement.DrawsAt(laterales, i))
                 {
-                    SelectiveSafetyPlacement.AppendAtPost(extras, catalog, LateralView, laterales, corteFront, defaultPlateId, i, backmostDepth / 2.0, longitud: backmostDepth);
+                    // The guard spans the cabeceras that are placed: from the one this corte is drawn from (X=0) to the backmost.
+                    SelectiveSafetyPlacement.AppendAtPost(extras, catalog, LateralView, laterales, new Point2D(0.0, 0.0), defaultPlateId, i, placedBack / 2.0, longitud: placedBack);
                 }
                 else
                 {
                     SelectiveSafetyPlacement.AppendAtPost(
-                        extras, catalog, LateralView, botas, corteFront, defaultPlateId, i, backmostDepth / 2.0,
-                        physicalFaces: true);
+                        extras, catalog, LateralView, botas, new Point2D(lineFront, 0.0), defaultPlateId, i, (lineFront + lineBack) / 2.0,
+                        physicalFaces: true, lowEnd: placed[firstReaching], highEnd: placed[backFondo]);
                 }
 
                 // Annotations once, from the primary (anchor) fondo's levels + its height.
-                AddCorteAnnotations(extras, system, i, CollectLevels(fondoBays[firstReaching], i), fondoBays[firstReaching], fondoFallback[firstReaching]);
+                AddCorteAnnotations(extras, system, i, CollectLevels(fondoBays[first], i), fondoBays[first], fondoFallback[first]);
 
-                // Cotas for this corte: the reaching fondos' anchor-relative depths (X = depth axis), the anchor
-                // fondo's larguero rows, and the corte's total height (the tallest reaching fondo).
+                // Cotas for this corte: the anchor-relative depths (X = depth axis) of the fondos with a cabecera here, the
+                // anchor fondo's larguero rows, and the corte's total height (the tallest of those fondos).
                 var reachingFrontXs = new List<double>();
                 var reachingDepths = new List<double>();
                 var corteHeight = 0.0;
                 for (var k = 0; k < offsets.Count; k++)
                 {
-                    if (i > fondoBays[k].Count)
+                    if (!placed[k])
                     {
-                        continue; // this fondo doesn't reach the corte
+                        continue; // this fondo has no cabecera on the corte
                     }
 
                     reachingFrontXs.Add(offsets[k] - anchorOffset);
@@ -219,7 +240,7 @@ namespace RackCad.Application.Systems.Selective
                 }
 
                 var corteLevelYs = new List<double>();
-                foreach (var level in CollectLevels(fondoBays[firstReaching], i))
+                foreach (var level in CollectLevels(fondoBays[first], i))
                 {
                     var y = Math.Round(level.Y, 4);
                     if (y > 1e-6 && !corteLevelYs.Contains(y)) corteLevelYs.Add(y);
@@ -274,11 +295,12 @@ namespace RackCad.Application.Systems.Selective
         /// </summary>
         private void AddSeparadores(
             ICollection<HeaderBlockInstance> result, SelectiveRackSystem system, RackCatalog catalog,
-            IList<SelectiveBay>[] fondoBays, double[] fondoFallback, double anchorOffset, int postIndex)
+            IList<SelectiveBay>[] fondoBays, double[] fondoFallback, double anchorOffset, int postIndex,
+            SelectiveCabeceraPresence presence)
         {
             // Reaching fondos, adjacent pairs and gaps: the shared physical topology, resolved once (I-22, E6). The
             // lateral projects each gap as a vertical stack of separadors at this corte.
-            var gaps = SelectiveSeparadorPlan.GapsAt(system, postIndex);
+            var gaps = SelectiveSeparadorPlan.GapsAt(system, postIndex, presence);
             if (gaps.Count == 0)
             {
                 return;
@@ -338,7 +360,8 @@ namespace RackCad.Application.Systems.Selective
         /// </summary>
         private void AddTopes(
             ICollection<HeaderBlockInstance> result, SelectiveRackSystem system, RackCatalog catalog,
-            IReadOnlyList<SelectiveTopePlan.SpotTopes> topePlan, IList<SelectiveBay>[] fondoBays, IReadOnlyList<double> offsets, double anchorOffset, int postIndex)
+            IReadOnlyList<SelectiveTopePlan.SpotTopes> topePlan, IList<SelectiveBay>[] fondoBays, IReadOnlyList<double> offsets, double anchorOffset, int postIndex,
+            bool[] placed)
         {
             if (topePlan.Count == 0)
             {
@@ -360,9 +383,9 @@ namespace RackCad.Application.Systems.Selective
             foreach (var spot in topePlan)
             {
                 var f = spot.Fondo;
-                if (f < 0 || f >= fondoBays.Length || postIndex > fondoBays[f].Count)
+                if (f < 0 || f >= fondoBays.Length || !placed[f])
                 {
-                    continue; // fondo f doesn't reach this corte
+                    continue; // fondo f has no cabecera on this corte (it does not reach it, or no larguero reaches it there)
                 }
 
                 // Both spots of a per-fondo pair flank the CENTRAL GAP: fondo c's back post, and fondo c+1's FRONT post.
@@ -397,7 +420,7 @@ namespace RackCad.Application.Systems.Selective
         /// </summary>
         private static void AddTarimas(
             ICollection<HeaderBlockInstance> result, SelectiveRackSystem system, RackCatalog catalog,
-            IList<SelectiveBay>[] fondoBays, IReadOnlyList<double> offsets, double anchorOffset, int postIndex)
+            IList<SelectiveBay>[] fondoBays, IReadOnlyList<double> offsets, double anchorOffset, int postIndex, bool[] placed)
         {
             if (!system.DrawPallets)
             {
@@ -412,9 +435,9 @@ namespace RackCad.Application.Systems.Selective
 
             for (var k = 0; k < offsets.Count; k++)
             {
-                if (postIndex > fondoBays[k].Count)
+                if (!placed[k])
                 {
-                    continue; // this fondo doesn't reach this corte
+                    continue; // this fondo has no cabecera on this corte
                 }
 
                 var palletFondo = SelectiveDepthLayout.DepthOfFondo(system, k); // the pallet's depth = LONGITUD in lateral
@@ -480,7 +503,7 @@ namespace RackCad.Application.Systems.Selective
         private static void AddParrillas(
             ICollection<HeaderBlockInstance> result, SelectiveRackSystem system, RackCatalog catalog,
             IList<SelectiveBay>[] fondoBays, IReadOnlyList<double> offsets, double anchorOffset, int postIndex,
-            HashSet<(int, int, int)> parrillaDeckCells)
+            HashSet<(int, int, int)> parrillaDeckCells, bool[] placed)
         {
             var parrillas = SelectiveSafetyPlacement.EnabledOfType(system, catalog, LateralView, SelectiveSafetyPlacement.ParrillaType);
             if (parrillas.Count == 0)
@@ -498,9 +521,9 @@ namespace RackCad.Application.Systems.Selective
 
             for (var k = 0; k < offsets.Count; k++)
             {
-                if (postIndex > fondoBays[k].Count)
+                if (!placed[k])
                 {
-                    continue;
+                    continue; // this fondo has no cabecera on this corte
                 }
 
                 var fondo = SelectiveDepthLayout.CabeceraDepthOfFondo(system, k); // the deck spans post-to-post

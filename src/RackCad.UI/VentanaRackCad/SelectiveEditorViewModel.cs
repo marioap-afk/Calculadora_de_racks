@@ -2751,8 +2751,13 @@ namespace RackCad.UI.VentanaRackCad
                 // reads; the system of the draft no longer shares them with its design (I-1 of the review of the entrega 2), and stays as it is.
                 var counts = _editor.BomCounts();
                 var split = Enumerable.Range(0, _editor.FondoCount).Any(k => Enumerable.Range(0, _editor.FrontCount(k)).Any(f => _editor.Front(k, f)?.IsSplit == true));
+                // I-72 A-12: a cabecera no larguero of its fondo reaches is not placed, and the count says how many and why.
+                var notPlaced = split ? SelectiveCabeceraPresence.Of(system, _editor.Catalog).NotPlaced : 0;
                 items.Add(new SelectiveCalcItem("Cabeceras", counts.Cabeceras.ToString(CultureInfo.InvariantCulture),
-                    (several ? "En los " + fondos.ToString(CultureInfo.InvariantCulture) + " fondos" : "Una por poste") + (split ? ", más las de medio frente." : ".")));
+                    (several ? "En los " + fondos.ToString(CultureInfo.InvariantCulture) + " fondos" : "Una por poste") + (split ? ", más las de medio frente." : ".")
+                    + (notPlaced == 1 ? " Una no se coloca: no le llega ningún larguero."
+                        : notPlaced > 1 ? " " + notPlaced.ToString(CultureInfo.InvariantCulture) + " no se colocan: no les llega ningún larguero."
+                        : string.Empty)));
                 items.Add(new SelectiveCalcItem("Largueros", counts.Largueros.ToString(CultureInfo.InvariantCulture), "Dos por nivel con larguero; N1 va en el piso."));
                 var positions = 0;
                 for (var k = 0; k < _editor.FondoCount; k++)

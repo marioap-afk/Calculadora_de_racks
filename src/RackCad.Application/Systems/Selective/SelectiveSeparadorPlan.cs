@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using RackCad.Domain.Systems.Selective;
 
@@ -58,9 +59,16 @@ namespace RackCad.Application.Systems.Selective
         }
 
         /// <summary>The separador gaps at frente/corte <paramref name="index"/>: one per adjacent pair of reaching
-        /// fondos whose gap is positive.</summary>
-        public static IReadOnlyList<Gap> GapsAt(SelectiveRackSystem system, int index)
+        /// fondos whose gap is positive and whose two cabeceras are placed there. I-72 A-12: a separador joins two
+        /// cabeceras, so where one of the two is not placed (<paramref name="presence"/>) there is none — and it is never
+        /// stretched over the missing one to the next fondo.</summary>
+        public static IReadOnlyList<Gap> GapsAt(SelectiveRackSystem system, int index, SelectiveCabeceraPresence presence)
         {
+            if (presence == null)
+            {
+                throw new ArgumentNullException(nameof(presence));
+            }
+
             var reaching = ReachingFondos(system, index);
             var gaps = new List<Gap>();
             if (reaching.Count < 2)
@@ -73,6 +81,11 @@ namespace RackCad.Application.Systems.Selective
             {
                 var k = reaching[r];
                 var kNext = reaching[r + 1];
+                if (!presence.Frame(k, index) || !presence.Frame(kNext, index))
+                {
+                    continue;
+                }
+
                 var backOffset = offsets[k] + SelectiveDepthLayout.CabeceraDepthOfFondo(system, k); // fondo k's back post
                 var length = offsets[kNext] - backOffset;                                           // to fondo k+1's front post
                 if (length > 0.0)

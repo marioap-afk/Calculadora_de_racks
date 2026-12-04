@@ -12,6 +12,12 @@ namespace RackCad.Application.Systems.Selective
     /// mirrored backmost aisle face (Right), or both. The first load row always sits above the post's first
     /// TROQUEL_LARGUERO, even when the pallet rests on the floor without a beam; every upper row sits 6" below its
     /// beam. Intermediate medio-frente posts are real columns in this grid.
+    /// <para>
+    /// I-72 A-12: a desviador is bolted to a post, so a post whose cabecera is not placed
+    /// (<see cref="SelectiveCabeceraPresence"/>) carries none. Its COLUMN keeps its place in the grid — the cells of the other
+    /// posts, and what a drawing of before switched off in them, stay on the same posts — and the face does not move to
+    /// another fondo.
+    /// </para>
     /// </summary>
     public static class SelectiveDesviadorPlan
     {
@@ -153,6 +159,11 @@ namespace RackCad.Application.Systems.Selective
                 var ys = new List<double> { post.FirstY };
                 ys.AddRange(post.UpperYs.OrderBy(y => y));
                 levelCounts[index] = Math.Max(levelCounts[index], ys.Count);
+                if (!post.Placed)
+                {
+                    continue; // I-72 A-12: no cabecera on that face of the line, so no post to bolt a desviador to
+                }
+
                 for (var level = 0; level < ys.Count; level++)
                 {
                     spots.Add(new Spot
@@ -209,12 +220,14 @@ namespace RackCad.Application.Systems.Selective
 
             var fondoView = SelectiveDepthLayout.FondoSystemView(system, fondo);
             var layout = SelectivePostGeometry.Compute(fondoView, catalog);
+            var presence = SelectiveCabeceraPresence.OfFace(bays, catalog, layout.TroquelXs); // I-72 A-12: the posts that stand
             var byX = new Dictionary<double, RawPost>();
 
             for (var i = 0; i < layout.PostXs.Count; i++)
             {
                 var peralte = SelectivePostGeometry.PostPeralteAt(system, i);
                 var post = GetPost(byX, layout.PostXs[i], depthPostX, peralte, face, FirstTroquelY(system, catalog, peralte) + firstHeight);
+                post.Placed = presence.Frame(0, i);
                 AddBayRows(post, i > 0 ? bays[i - 1] : null);
                 AddBayRows(post, i < bays.Count ? bays[i] : null);
             }
@@ -231,6 +244,7 @@ namespace RackCad.Application.Systems.Selective
                 {
                     var x = layout.PostXs[bayIndex] + tramos[t].StartOffset;
                     var post = GetPost(byX, x, depthPostX, peralte, face, FirstTroquelY(system, catalog, peralte) + firstHeight);
+                    post.Placed = presence.Intermediate(0, bayIndex, t);
                     AddBayRows(post, bay);
                 }
             }
@@ -308,6 +322,7 @@ namespace RackCad.Application.Systems.Selective
             public AisleFace Face;
             public double FirstY;
             public bool HasLoad;
+            public bool Placed = true; // its cabecera is placed (I-72 A-12)
             public HashSet<double> UpperYs { get; } = new HashSet<double>();
         }
     }

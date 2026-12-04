@@ -61,9 +61,10 @@ namespace RackCad.Application.Systems.Selective
             try
             {
                 var posts = SelectiveDepthLayout.BaysOfFondo(system, SelectiveDepthLayout.MasterFondoIndex(system)).Count + 1;
+                var presence = SelectiveCabeceraPresence.Of(system, catalog); // I-72 A-12: only the separadores that are placed
                 for (var post = 0; post < posts; post++)
                 {
-                    foreach (var gap in SelectiveSeparadorPlan.GapsAt(system, post))
+                    foreach (var gap in SelectiveSeparadorPlan.GapsAt(system, post, presence))
                     {
                         SeparatorAt(system, catalog, gap, post);
                     }

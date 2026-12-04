@@ -201,12 +201,17 @@ namespace RackCad.Application.Systems.Selective
         /// un rack compuesto) y no por el lado historico. La resolucion ya viene hecha del dominio: esta vista no
         /// vuelve a decidir quien lleva pieza, solo donde se ancla y como se orienta.
         /// </param>
+        /// <param name="lowEnd">
+        /// I-72 A-12 — false when the LOW end of the post line (the front post of its frontmost fondo) has no cabecera placed: the
+        /// copies of that end are not placed. A bota stands on its cabecera and does not move to another fondo.
+        /// </param>
+        /// <param name="highEnd">The same for the HIGH end of the line (the back post of its backmost fondo).</param>
         public static void AppendAtPost(
             ICollection<HeaderBlockInstance> target, RackCatalog catalog, string view,
             IReadOnlyList<SafetyElement> elements,
             Point2D postOrigin, string plateId, int postIndex, double? mirrorAxisX = null, double? longitud = null,
             bool mirrorYInPlace = false, SafetySide? sideOverride = null,
-            bool physicalFaces = false)
+            bool physicalFaces = false, bool lowEnd = true, bool highEnd = true)
         {
             if (elements == null || elements.Count == 0)
             {
@@ -240,6 +245,11 @@ namespace RackCad.Application.Systems.Selective
                 foreach (var copy in Copies(
                     element.Selection, postIndex, sideOverride, mirrorYInPlace, physicalFaces))
                 {
+                    if (copy.AtHighEnd ? !highEnd : !lowEnd)
+                    {
+                        continue; // I-72 A-12: no cabecera at that end of the line
+                    }
+
                     target.Add(Piece(
                         element.PieceId, element.Block, view,
                         copy.AtHighEnd ? mirroredAt : at,

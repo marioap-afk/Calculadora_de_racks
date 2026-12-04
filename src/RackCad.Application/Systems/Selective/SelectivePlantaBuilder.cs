@@ -49,6 +49,9 @@ namespace RackCad.Application.Systems.Selective
             var offsets = SelectiveDepthLayout.Offsets(system); // one X per fondo (doble profundidad), per-fondo depth
             var template = RackFrameTemplateCatalog.FindStandardOrDefault();
 
+            // I-72 A-12: a cabecera no larguero of its fondo reaches is not placed. ONE authority says which.
+            var presence = SelectiveCabeceraPresence.Of(system, catalog, layout.TroquelXs);
+
             var groups = new List<PlantaGroupBuilder>();
             var shared = new Dictionary<string, PlantaGroupBuilder>(StringComparer.Ordinal);
 
@@ -79,12 +82,29 @@ namespace RackCad.Application.Systems.Selective
                 // fondos at far frentes); the frontmost front post and the backmost back post bound it, center between.
                 var frenteFront = double.MaxValue;
                 var frenteBack = 0.0;
+                var frontFondo = -1; // the fondo whose front post is the front of this line, and the one whose back post is its back
+                var backFondo = -1;
+                var placedFront = double.MaxValue; // the same span over the cabeceras that ARE placed on this line (I-72 A-12)
+                var placedBack = 0.0;
                 for (var k = 0; k < offsets.Count; k++)
                 {
                     if (i >= SelectiveDepthLayout.BaysOfFondo(system, k).Count + 1) continue; // fondo k doesn't reach this frente
-                    if (offsets[k] < frenteFront) frenteFront = offsets[k];
                     var back = offsets[k] + SelectiveDepthLayout.CabeceraDepthOfFondo(system, k);
-                    if (back > frenteBack) frenteBack = back;
+                    if (offsets[k] < frenteFront)
+                    {
+                        frenteFront = offsets[k];
+                        frontFondo = k;
+                    }
+
+                    if (back > frenteBack)
+                    {
+                        frenteBack = back;
+                        backFondo = k;
+                    }
+
+                    if (!presence.Frame(k, i)) continue;
+                    if (offsets[k] < placedFront) placedFront = offsets[k];
+                    if (back > placedBack) placedBack = back;
                 }
 
                 if (frenteFront <= frenteBack)
@@ -96,14 +116,21 @@ namespace RackCad.Application.Systems.Selective
                     if (SelectiveSafetyPlacement.DrawsAt(laterales, i))
                     {
                         // The lateral block already spans the fondo; it stays at the front post and only its GUIDE flips
-                        // side (a Y-flip in place), not the bota's X-reflection to the back.
-                        SelectiveSafetyPlacement.AppendAtPost(loose, catalog, PlantaView, laterales, at, defaultPlateId, i, longitud: frenteBack - frenteFront, mirrorYInPlace: true);
+                        // side (a Y-flip in place), not the bota's X-reflection to the back. I-72 A-12: it spans the cabeceras
+                        // that are placed on this line, from the frontmost to the backmost; with none there is no guard.
+                        if (placedFront <= placedBack)
+                        {
+                            SelectiveSafetyPlacement.AppendAtPost(loose, catalog, PlantaView, laterales, new Point2D(placedFront, frenteYs[i]), defaultPlateId, i, longitud: placedBack - placedFront, mirrorYInPlace: true);
+                        }
                     }
                     else
                     {
+                        // I-72 A-12: each bota stands on a cabecera — the front one on the frontmost fondo of the line, the back
+                        // one on the backmost. Where that cabecera is not placed, neither is its bota: it does not move to
+                        // another fondo.
                         SelectiveSafetyPlacement.AppendAtPost(
                             loose, catalog, PlantaView, botas, at, defaultPlateId, i, frenteCenterX,
-                            physicalFaces: true);
+                            physicalFaces: true, lowEnd: presence.Frame(frontFondo, i), highEnd: presence.Frame(backFondo, i));
                     }
                 }
 
@@ -113,6 +140,11 @@ namespace RackCad.Application.Systems.Selective
                     if (i >= baysK.Count + 1)
                     {
                         continue; // fondo k doesn't reach this frente post (it has fewer frentes)
+                    }
+
+                    if (!presence.Frame(k, i))
+                    {
+                        continue; // I-72 A-12: no larguero of fondo k reaches this frame
                     }
 
                     var depthK = SelectiveDepthLayout.CabeceraDepthOfFondo(system, k);
@@ -161,23 +193,31 @@ namespace RackCad.Application.Systems.Selective
                     var framePeralte = SelectivePostGeometry.PostPeralteAt(system, i);
                     var h = bays[i].Height > 0.0 ? bays[i].Height : system.Height;
                     var key = GroupKey(h, framePeralte, depthK);
-                    if (!shared.TryGetValue(key, out var group))
-                    {
-                        var cabecera = SelectiveCabeceraAuthority.BuildStandard(system, catalog, factory, template, h, depthK, i);
-                        group = NewGroup(groups, cabecera, catalog, framePeralte, system.DrawBasePlate);
-                        shared[key] = group;
-                    }
+                    PlantaGroupBuilder group = null;
 
-                    // One intermediate cabecera per tramo boundary = the left post of every tramo except the first.
+                    // One intermediate cabecera per tramo boundary = the left post of every tramo except the first. I-72 A-12:
+                    // not between two empty tramos. Its group is built at the first one that is placed.
                     for (var t = 1; t < tramos.Count; t++)
                     {
+                        if (!presence.Intermediate(k, i, t))
+                        {
+                            continue;
+                        }
+
+                        if (group == null && !shared.TryGetValue(key, out group))
+                        {
+                            var cabecera = SelectiveCabeceraAuthority.BuildStandard(system, catalog, factory, template, h, depthK, i);
+                            group = NewGroup(groups, cabecera, catalog, framePeralte, system.DrawBasePlate);
+                            shared[key] = group;
+                        }
+
                         group.Placements.Add(new HeaderPlacement(offsets[k], mirrored: false, insertionY: frenteYs[i] + tramos[t].StartOffset));
                     }
                 }
             }
 
             AddLargueros(loose, system, catalog, frenteYs, offsets, layout.TroquelXs);
-            AddSeparadores(loose, system, catalog, frenteYs, offsets);
+            AddSeparadores(loose, system, catalog, frenteYs, offsets, presence);
             AddTopes(loose, system, catalog, frenteYs, offsets);
             SelectiveDesviadorDrawing.AppendPlanta(loose, system, catalog, PlantaView);
             AddAnnotations(loose, system, frenteYs);
@@ -413,7 +453,7 @@ namespace RackCad.Application.Systems.Selective
         /// stack that the lateral shows collapses to one line in top view. Anchored on the back post's PLANTA
         /// <c>TROQUEL_SEPARADOR</c> (its Y slides with the post peralte), mated by the separador's <c>TROQUEL_CABECERA</c>.
         /// </summary>
-        private static void AddSeparadores(ICollection<HeaderBlockInstance> instances, SelectiveRackSystem system, RackCatalog catalog, IReadOnlyList<double> frenteYs, IReadOnlyList<double> offsets)
+        private static void AddSeparadores(ICollection<HeaderBlockInstance> instances, SelectiveRackSystem system, RackCatalog catalog, IReadOnlyList<double> frenteYs, IReadOnlyList<double> offsets, SelectiveCabeceraPresence presence)
         {
             if (offsets.Count < 2)
             {
@@ -428,7 +468,7 @@ namespace RackCad.Application.Systems.Selective
             {
                 // Reaching fondos, adjacent pairs and gaps: the shared physical topology (I-22, E6). The planta
                 // collapses each gap to a single line at this frente.
-                var gaps = SelectiveSeparadorPlan.GapsAt(system, i);
+                var gaps = SelectiveSeparadorPlan.GapsAt(system, i, presence);
                 if (gaps.Count == 0)
                 {
                     continue;

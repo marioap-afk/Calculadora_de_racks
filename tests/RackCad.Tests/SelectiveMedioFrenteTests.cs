@@ -55,8 +55,10 @@ namespace RackCad.Tests
             Assert.All(BeamLengths(instances), l => Assert.Equal(system.Bays[0].BeamLength, l, 4));
         }
 
+        // I-72 A-12 (the Owner: a cabecera no larguero reaches is not placed, «también en los extremos del rack»): this test and
+        // the next two counted the end post next to the empty tramo, which no larguero reaches. It is not placed any more.
         [Fact]
-        public void LeftTramoLoaded_ShortLarguerosPlusOneIntermediatePost()
+        public void LeftTramoLoaded_ShortLarguerosPlusOneIntermediatePost_AndNoPostAtTheEmptyEnd()
         {
             var system = Resolve(SegmentsDesign((30.0, true), (0.0, false))); // classic ½frente: load left, empty right
 
@@ -64,13 +66,15 @@ namespace RackCad.Tests
             var posts = instances.Where(i => i.Role == HeaderBlockRole.Post).ToList();
             var beams = BeamLengths(instances);
 
-            Assert.Equal(3, posts.Count); // 2 shared + 1 intermediate
+            Assert.Equal(2, posts.Count); // the shared post the larguero hooks on + 1 intermediate (it was 3, with the far end)
             Assert.Equal(2, beams.Length); // only the left tramo is loaded → one larguero per level
             Assert.All(beams, l => Assert.Equal(30.0, l, 4));
             Assert.True(30.0 < system.Bays[0].BeamLength);
 
+            var ends = SelectiveDepthLayout.MasterGrid(system, Catalog).PostXs;
             var xs = posts.Select(p => p.Insertion.X).OrderBy(x => x).ToList();
-            Assert.True(xs[1] > xs[0] + 1e-6 && xs[1] < xs[2] - 1e-6, $"intermediate {xs[1]} not between {xs[0]} and {xs[2]}");
+            Assert.Equal(ends[0], xs[0], 4);
+            Assert.True(xs[1] > ends[0] + 1e-6 && xs[1] < ends[1] - 1e-6, $"intermediate {xs[1]} not between {ends[0]} and {ends[1]}");
         }
 
         [Fact]
@@ -81,7 +85,7 @@ namespace RackCad.Tests
             var instances = new SelectiveFrontalBuilder().Build(system, Catalog);
             var beams = BeamLengths(instances);
 
-            Assert.Equal(3, instances.Count(i => i.Role == HeaderBlockRole.Post)); // still 2 shared + 1 intermediate
+            Assert.Equal(2, instances.Count(i => i.Role == HeaderBlockRole.Post)); // 1 intermediate + the shared post of the loaded end (it was 3)
             Assert.Equal(2, beams.Length); // only the right tramo is loaded
             Assert.All(beams, l => Assert.NotEqual(30.0, l, 4)); // it's the remainder, not the 30" tramo
             Assert.All(beams, l => Assert.True(l > 0.0 && l < system.Bays[0].BeamLength));
@@ -137,8 +141,9 @@ namespace RackCad.Tests
 
             var instances = new SelectivePlantaBuilder().Build(system, Catalog);
 
-            // A 1-bay planta has 2 frames × 2 posts (front/back) = 4; the medio frente adds ONE intermediate frame (2 posts) = 6.
-            Assert.Equal(6, instances.Count(i => i.Role == HeaderBlockRole.Post));
+            // A 1-bay planta has 2 frames × 2 posts (front/back) = 4, and the medio frente adds ONE intermediate frame (2 posts).
+            // I-72 A-12: the frame at the end of the empty tramo is not placed, so 4 again (it was 6).
+            Assert.Equal(4, instances.Count(i => i.Role == HeaderBlockRole.Post));
             var beams = BeamLengths(instances);
             Assert.NotEmpty(beams);
             Assert.All(beams, l => Assert.Equal(30.0, l, 4)); // only the loaded tramo draws largueros (front + back)

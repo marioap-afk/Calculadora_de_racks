@@ -55,6 +55,10 @@ namespace RackCad.Application.Systems.Selective
             var layout = SelectivePostGeometry.Compute(system, catalog);
             var postX = layout.PostXs;
 
+            // I-72 A-12: a cabecera no larguero of this fondo reaches is not placed, nor what stands on it. ONE authority says
+            // which, for this frontal, the planta, the lateral and the BOM.
+            var presence = SelectiveCabeceraPresence.OfFace(system.Bays, catalog, layout.TroquelXs);
+
             var postBlock = Block(catalog, system.PostId, view);
             var defaultPlateId = catalog?.Defaults?.BasePlate;
 
@@ -105,6 +109,11 @@ namespace RackCad.Application.Systems.Selective
             // Cabeceras (posts) + their base plates. Each post is as tall as the tallest bay it touches.
             for (var i = 0; i < postX.Count; i++)
             {
+                if (!presence.Frame(0, i))
+                {
+                    continue; // no larguero reaches this frame: no post, no plate and no bota or protector lateral here
+                }
+
                 var origin = new Point2D(postX[i], 0.0);
 
                 // A per-post cabecera (if the user customized it) owns this post's height + base plate, so the frontal
@@ -170,6 +179,11 @@ namespace RackCad.Application.Systems.Selective
                 var platePeralte = plateEntry?.StandardPeralte(postPeralte) ?? 0.0;
                 for (var k = 1; k < tramos.Count; k++)
                 {
+                    if (!presence.Intermediate(0, i, k))
+                    {
+                        continue; // between two empty tramos: no post
+                    }
+
                     var origin = new Point2D(postX[i] + tramos[k].StartOffset, 0.0);
                     AddCabeceraPost(i, ownCabecera: false, origin, intermediateHeight, postPeralte, defaultPlateId, platePeralte);
                 }
