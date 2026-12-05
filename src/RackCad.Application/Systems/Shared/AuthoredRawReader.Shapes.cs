@@ -267,6 +267,8 @@ namespace RackCad.Application.Systems.Shared
                     case "PARRILLAOFFCELLS": Array(value, p, (v, p) => GridCellDocument(v, p)); break;
                     case "BOTAPLACEMENT": Nullable(value, p, (v, p) => Integer(v, p)); break;
                     case "BOTAPOSTS": Array(value, p, (v, p) => BootPostDocument(v, p)); break;
+                    // I-72 A-12: the botas of the intermediate posts of a medio frente of a Selectivo. Written only when there is one.
+                    case "BOTAINTERMEDIATEPOSTS": Array(value, p, (v, p) => BootIntermediateDocument(v, p)); break;
                     case "BOTABPLACEMENT": Nullable(value, p, (v, p) => Integer(v, p)); break;
                     case "BOTABPOSTS": Array(value, p, (v, p) => BootPostDocument(v, p)); break;
                     case "BOTASIDESDECLARED": Nullable(value, p, (v, p) => Boolean(v, p)); break;
@@ -338,6 +340,23 @@ namespace RackCad.Application.Systems.Shared
                 switch (member.Name.ToUpperInvariant())
                 {
                     case "POSTINDEX": Integer(value, p); break;
+                    case "PLACEMENT": Integer(value, p); break;
+                    default: throw Invalid(p, "unknown member");
+                }
+            }
+        }
+
+        private static void BootIntermediateDocument(JsonElement node, string path)
+        {
+            foreach (var member in Members(node, path))
+            {
+                string p = path + "." + member.Name;
+                var value = member.Value;
+                switch (member.Name.ToUpperInvariant())
+                {
+                    case "FONDO": Integer(value, p); break;
+                    case "FRONT": Integer(value, p); break;
+                    case "BOUNDARY": Integer(value, p); break;
                     case "PLACEMENT": Integer(value, p); break;
                     default: throw Invalid(p, "unknown member");
                 }

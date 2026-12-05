@@ -133,6 +133,11 @@ namespace RackCad.Application.Systems.Shared
             {
                 Require(p != null && p.PostIndex >= 0, "Safety.BotaPosts"); Placement(p.Placement, "Safety.BotaPosts.Placement");
             }
+            foreach (var p in Items(s.BotaIntermediatePosts)) // I-72 A-12
+            {
+                Require(p != null && p.Fondo >= 0 && p.Front >= 0 && p.Boundary >= 1, "Safety.BotaIntermediatePosts");
+                Placement(p.Placement, "Safety.BotaIntermediatePosts.Placement");
+            }
             Positive(s.TopeSaque, "Safety.TopeSaque"); Positive(s.DesviadorLongitud, "Safety.DesviadorLongitud");
             Positive(s.DesviadorPrimerNivelAltura, "Safety.DesviadorPrimerNivelAltura");
             s.TopeShared ??= true; s.TopeSaque ??= SelectiveSafetyDefaults.TopeSaque;

@@ -118,6 +118,31 @@ namespace RackCad.Domain.Systems.Selective
     }
 
     /// <summary>
+    /// I-72 A-12 — la colocacion elegida para UN poste intermedio de un «medio frente» del Selectivo: el poste que un
+    /// frente partido planta entre dos de sus tramos. Su ausencia en la lista significa «por defecto»: la regla general.
+    ///
+    /// <para>
+    /// El poste se nombra por lo que es y no por donde cae: su FONDO, su FRENTE y su ORDEN dentro del frente
+    /// (<see cref="Boundary"/>: 1 es el poste entre el primer tramo y el segundo). Si cambian las medidas de los tramos
+    /// la decision sigue al poste, no a la posicion. El fondo forma parte del nombre porque dos fondos pueden partir el
+    /// mismo frente de forma distinta, y entonces sus postes intermedios no estan en el mismo sitio.
+    /// </para>
+    /// </summary>
+    public sealed class BootIntermediatePlacement
+    {
+        /// <summary>El fondo del poste (0 es el fondo 1).</summary>
+        public int Fondo { get; set; }
+
+        /// <summary>El frente que lo planta (0 es F1).</summary>
+        public int Front { get; set; }
+
+        /// <summary>Su orden dentro del frente, desde 1: el poste entre el tramo <c>Boundary - 1</c> y el <c>Boundary</c>.</summary>
+        public int Boundary { get; set; }
+
+        public BootPlacement Placement { get; set; }
+    }
+
+    /// <summary>
     /// I-42 (S1B) — la configuracion de la familia BOTA, con el mismo patron por familia que el resto (I-22, E7).
     ///
     /// <para>
@@ -150,6 +175,21 @@ namespace RackCad.Domain.Systems.Selective
 
         /// <summary>Los postes con decision propia. Un poste ausente hereda la general.</summary>
         public IList<BootPostPlacement> Posts { get; } = new List<BootPostPlacement>();
+
+        /// <summary>
+        /// I-72 A-12 — los postes INTERMEDIOS de un medio frente con decision propia. Uno ausente lleva la regla general,
+        /// la que hereda un poste de marco sin decision. Aditivo: un dibujo anterior no trae ninguno.
+        /// </summary>
+        public IList<BootIntermediatePlacement> IntermediatePosts { get; } = new List<BootIntermediatePlacement>();
+
+        /// <summary>
+        /// I-72 A-12 — las caras de los postes intermedios de cada frente que dan a un pasillo, cuando este objeto es
+        /// la copia de la VISTA de un solo fondo (indice = frente; «Entrada/Salida» es la cara cercana, «Posterior» la
+        /// lejana). Es DERIVADA y no se persiste, como <see cref="Automatic"/>: la vista de un fondo ya no sabe que
+        /// tiene otro fondo delante o detras, y quien la arma se lo deja dicho. VACIA fuera de una vista: lo resuelve
+        /// quien tiene el rack entero.
+        /// </summary>
+        public IList<BootPlacement> IntermediateAisles { get; } = new List<BootPlacement>();
 
         /// <summary>
         /// I-42 (S1E) — la colocacion que el SISTEMA resuelve para ESTE LADO cuando nadie ha elegido: su pasillo.
@@ -230,7 +270,30 @@ namespace RackCad.Domain.Systems.Selective
                 }
             }
 
+            // I-72 A-12: un poste intermedio con decision propia pide igual que uno de marco.
+            foreach (var post in IntermediatePosts)
+            {
+                if (post != null && post.Placement != BootPlacement.None)
+                {
+                    return true;
+                }
+            }
+
             return false;
+        }
+
+        /// <summary>I-72 A-12 — la decision propia de un poste intermedio, o NULL si lleva la regla general.</summary>
+        public BootPlacement? AtIntermediate(int fondo, int front, int boundary)
+        {
+            foreach (var post in IntermediatePosts)
+            {
+                if (post != null && post.Fondo == fondo && post.Front == front && post.Boundary == boundary)
+                {
+                    return post.Placement;
+                }
+            }
+
+            return null;
         }
 
         /// <summary>La decision propia de un poste, o NULL si hereda.</summary>
@@ -266,6 +329,22 @@ namespace RackCad.Domain.Systems.Selective
             foreach (var post in BlankPosts)
             {
                 copy.BlankPosts.Add(post);
+            }
+
+            foreach (var post in IntermediatePosts)
+            {
+                if (post != null)
+                {
+                    copy.IntermediatePosts.Add(new BootIntermediatePlacement
+                    {
+                        Fondo = post.Fondo, Front = post.Front, Boundary = post.Boundary, Placement = post.Placement,
+                    });
+                }
+            }
+
+            foreach (var aisles in IntermediateAisles)
+            {
+                copy.IntermediateAisles.Add(aisles);
             }
 
             return copy;

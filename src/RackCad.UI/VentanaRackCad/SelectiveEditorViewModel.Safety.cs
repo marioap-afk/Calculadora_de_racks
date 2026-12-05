@@ -585,8 +585,10 @@ namespace RackCad.UI.VentanaRackCad
             if (Chosen(SelectiveSafetyDefaults.BotaType) == null) lines.Add("Botas: sin variante elegida.");
             else
             {
-                var booted = frames.Count(r => r.Boots > 0);
-                lines.Add("Botas: en " + N(booted) + " de " + Plural(frames.Count, "poste", "postes")
+                // I-72 A-12: the intermediate posts of a medio frente carry botas too.
+                var posts = rows.Where(r => !r.IsIntermediate || r.IntermediatePosts.Count > 0).ToList();
+                var booted = posts.Count(r => r.Boots > 0);
+                lines.Add("Botas: en " + N(booted) + " de " + Plural(posts.Count, "poste", "postes")
                           + ", el lado de cada uno en «Seguridad por poste»; un poste puede tener la suya.");
             }
 

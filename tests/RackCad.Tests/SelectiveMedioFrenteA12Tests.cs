@@ -7,6 +7,7 @@ using System.Text.RegularExpressions;
 using RackCad.Application.Bom;
 using RackCad.Application.Catalogs;
 using RackCad.Application.Drawing;
+using RackCad.Application.Persistence;
 using RackCad.Application.Systems.Selective;
 using RackCad.Domain.RackFrames;
 using RackCad.Domain.Systems.Selective;
@@ -376,6 +377,415 @@ namespace RackCad.Tests
                 .Select(Path.GetFileName)
                 .ToArray();
             Assert.Equal(new[] { "SelectiveCabeceraPresence.cs" }, readers);
+        }
+
+        // ------------------------------------------------------------------ A12-INV-05: the bota of the intermediate post
+
+        private static SelectiveSafetySelection Botas(SafetySide general) => new SelectiveSafetySelection { ElementId = Boot, Quantity = 1, Side = general };
+
+        /// <summary>A rack with the fronts given for EACH fondo, and botas with that general side (null: no botas).</summary>
+        private static SelectiveRackSystem RackOf(RackCatalog catalog, FrameConstruction construction, SafetySide? botas, params SelectiveBayDesign[][] fondos)
+            => Resolve(DesignOf(construction, botas.HasValue ? Botas(botas.Value) : null, fondos), catalog);
+
+        private static SelectiveRackSystem Resolve(SelectivePalletDesign design, RackCatalog catalog)
+        {
+            var system = new SelectiveGeometryResolver().Resolve(design, catalog);
+            Assert.Null(SelectiveStructuralBeams.BlockReason(system, catalog));
+            return system;
+        }
+
+        private static SelectivePalletDesign DesignOf(FrameConstruction construction, SelectiveSafetySelection botas, params SelectiveBayDesign[][] fondos)
+        {
+            var design = new SelectivePalletDesign
+            {
+                PostId = construction == FrameConstruction.StructuralBolted ? StructuralHeaderFixtures.Post : FormedPost,
+                PostPeralte = 3.0, PalletTolerance = 4.0, VerticalClearance = 6.0, PalletDepth = 48.0, DepthCount = fondos.Length,
+                HeaderConstruction = construction
+            };
+            foreach (var bay in fondos[0]) design.Bays.Add(bay);
+            for (var fondo = 1; fondo < fondos.Length; fondo++)
+            {
+                design.SeparatorLengths.Add(8.0);
+                design.ExtraFondoBays.Add(fondos[fondo].ToList());
+            }
+
+            if (botas != null)
+            {
+                design.SafetySelections.Add(botas);
+            }
+
+            return design;
+        }
+
+        // Where the intermediate post of a boundary of a front of a fondo stands along the run.
+        private static double IntermediateLine(SelectiveRackSystem system, RackCatalog catalog, int fondo, int front, int boundary)
+            => SelectiveDepthLayout.MasterGrid(system, catalog).PostXs[front] + TramosOf(system, catalog, fondo, front)[boundary].StartOffset;
+
+        private static List<HeaderBlockInstance> BotasAt(IEnumerable<HeaderBlockInstance> planta, double line)
+            => planta.Where(i => i.Role == HeaderBlockRole.Safety && At(i.Insertion.Y, line)).OrderBy(i => i.Insertion.X).ToList();
+
+        // A bota of the planta as seen from its line of posts: its block, where it sits along the depth and how it faces.
+        private static string[] AlongTheDepth(IEnumerable<HeaderBlockInstance> botas)
+            => botas.Select(b => b.PieceId + "|" + b.BlockName + "|" + N(b.Insertion.X) + "|" + b.MirroredX + "|" + b.MirroredY).ToArray();
+
+        // The botas the frontal draws at a post, relative to it.
+        private static string[] FrontalBotas(IEnumerable<HeaderBlockInstance> frontal, double x)
+            => frontal.Where(i => i.Role == HeaderBlockRole.Safety && At(i.Insertion.X, x))
+                .Select(b => b.PieceId + "|" + b.BlockName + "|" + N(b.Insertion.X - x) + "|" + N(b.Insertion.Y) + "|" + b.MirroredX + "|" + b.MirroredY)
+                .OrderBy(s => s, StringComparer.Ordinal).ToArray();
+
+        [Theory]
+        [InlineData(FrameConstruction.Formed)]
+        [InlineData(FrameConstruction.StructuralBolted)]
+        public void InTheCaseOfTheImageEachIntermediatePostCarriesTheBotaOfTheFaceThatGivesToTheAisle(FrameConstruction construction)
+        {
+            var catalog = Catalog;
+            var system = Rack(catalog, construction, 2, true, TheTwoFrontsOfTheImage());
+            var planta = new SelectivePlantaBuilder().Build(system, catalog);
+            var frontal1 = Frontal(system, catalog, 0);
+            var frontal2 = Frontal(system, catalog, 1);
+            var middleOfFondo1 = SelectiveDepthLayout.CabeceraDepthOfFondo(system, 0) / 2.0;
+
+            for (var front = 0; front < 2; front++)
+            {
+                // The post stands in fondo 1 only: its front gives to the aisle, its back to the 8 in between the two fondos.
+                var line = IntermediateLine(system, catalog, 0, front, 1);
+                var bota = Assert.Single(BotasAt(planta, line));
+                Assert.True(bota.Insertion.X < middleOfFondo1, "front " + front + ": the bota of the intermediate post is at X = " + N(bota.Insertion.X));
+                Assert.False(bota.MirroredX);
+                Assert.Equal(Boot, bota.PieceId);
+
+                // The frontal of fondo 1 draws it at the post; the one of fondo 2 has no post there.
+                Assert.NotEmpty(PostBlocks(frontal1, line));
+                var drawn = Assert.Single(frontal1.Where(i => i.Role == HeaderBlockRole.Safety && At(i.Insertion.X, line)));
+                Assert.False(drawn.MirroredX);
+                Assert.Empty(frontal2.Where(i => StandsOnALine(i) && At(i.Insertion.X, line)));
+            }
+
+            // Five botas at the frames (two, one —the cabecera between the two gaps is not placed— and two) and one at each
+            // intermediate post. The BOM counts the ones the planta draws.
+            Assert.Equal(7, Count(planta, HeaderBlockRole.Safety));
+            Assert.Equal(7, BomCount(system, catalog, SelectiveBomBuilder.Safety));
+
+            // A rack with no botas gets none.
+            var without = Rack(catalog, construction, 2, false, TheTwoFrontsOfTheImage());
+            Assert.Equal(0, Count(new SelectivePlantaBuilder().Build(without, catalog), HeaderBlockRole.Safety));
+            Assert.Equal(0, Count(Frontal(without, catalog, 0), HeaderBlockRole.Safety));
+        }
+
+        [Theory]
+        [InlineData(FrameConstruction.Formed)]
+        [InlineData(FrameConstruction.StructuralBolted)]
+        public void WithOneFondoTheIntermediatePostCarriesTheTwoBotasOfAFramePost(FrameConstruction construction)
+        {
+            var catalog = Catalog;
+            var system = Rack(catalog, construction, 1, true, TheTwoFrontsOfTheImage());
+            var postXs = SelectiveDepthLayout.MasterGrid(system, catalog).PostXs;
+            var planta = new SelectivePlantaBuilder().Build(system, catalog);
+            var frontal = Frontal(system, catalog, 0);
+            var ofAFrame = AlongTheDepth(BotasAt(planta, postXs[0]));
+            Assert.Equal(2, ofAFrame.Length);
+
+            for (var front = 0; front < 2; front++)
+            {
+                // Its two faces give to an aisle: the same two botas, at the same two posts of its cabecera, as a frame post.
+                var line = IntermediateLine(system, catalog, 0, front, 1);
+                Assert.Equal(ofAFrame, AlongTheDepth(BotasAt(planta, line)));
+                Assert.Equal(FrontalBotas(frontal, postXs[0]), FrontalBotas(frontal, line));
+                Assert.Equal(2, FrontalBotas(frontal, line).Length);
+            }
+
+            // Two at each end and two at each intermediate post; the post between the two gaps has neither cabecera nor bota.
+            Assert.Equal(8, Count(planta, HeaderBlockRole.Safety));
+            Assert.Equal(8, BomCount(system, catalog, SelectiveBomBuilder.Safety));
+        }
+
+        [Theory]
+        [InlineData(SafetySide.Left, 1, false)]  // «Izquierda»: the face of the entrance
+        [InlineData(SafetySide.Right, 1, true)]  // «Derecha»: the one of the back
+        [InlineData(SafetySide.Both, 2, false)]
+        public void TheBotaOfTheIntermediatePostIsTheOneOfTheGeneralRuleOfTheRack(SafetySide general, int expected, bool mirrored)
+        {
+            var catalog = Catalog;
+            var system = RackOf(catalog, FrameConstruction.Formed, general, new[] { Bay((60.0, true), (0.0, false)), Bay() });
+            var postXs = SelectiveDepthLayout.MasterGrid(system, catalog).PostXs;
+            var planta = new SelectivePlantaBuilder().Build(system, catalog);
+            var line = IntermediateLine(system, catalog, 0, 0, 1);
+
+            // What a frame post of this rack takes from the general rule, the intermediate post takes too.
+            var botas = BotasAt(planta, line);
+            Assert.Equal(expected, botas.Count);
+            Assert.Equal(mirrored, botas[0].MirroredX);
+            Assert.Equal(AlongTheDepth(BotasAt(planta, postXs[0])), AlongTheDepth(botas));
+            Assert.Equal(FrontalBotas(Frontal(system, catalog, 0), postXs[0]), FrontalBotas(Frontal(system, catalog, 0), line));
+            Assert.Equal(Count(planta, HeaderBlockRole.Safety), BomCount(system, catalog, SelectiveBomBuilder.Safety));
+        }
+
+        [Fact]
+        public void WithTheSameMedioFrenteInTheTwoFondosTheIntermediateLineCarriesTheBotasOfAFrameLine()
+        {
+            var catalog = Catalog;
+            SelectiveBayDesign[] Fronts() => new[] { Bay((60.0, true), (0.0, false)), Bay() };
+            var system = RackOf(catalog, FrameConstruction.Formed, SafetySide.Both, Fronts(), Fronts());
+            var postXs = SelectiveDepthLayout.MasterGrid(system, catalog).PostXs;
+            var planta = new SelectivePlantaBuilder().Build(system, catalog);
+            var line = IntermediateLine(system, catalog, 0, 0, 1);
+            Assert.Equal(N(line), N(IntermediateLine(system, catalog, 1, 0, 1)));
+
+            // One at the front post of fondo 1 and one at the back post of fondo 2: the two aisles. None between the fondos.
+            Assert.Equal(2, BotasAt(planta, line).Count);
+            Assert.Equal(AlongTheDepth(BotasAt(planta, postXs[0])), AlongTheDepth(BotasAt(planta, line)));
+
+            // Each frontal draws the bota that stands on the post of ITS fondo.
+            var front = Assert.Single(Frontal(system, catalog, 0).Where(i => i.Role == HeaderBlockRole.Safety && At(i.Insertion.X, line)));
+            var back = Assert.Single(Frontal(system, catalog, 1).Where(i => i.Role == HeaderBlockRole.Safety && At(i.Insertion.X, line)));
+            Assert.False(front.MirroredX);
+            Assert.True(back.MirroredX);
+            Assert.Equal(Count(planta, HeaderBlockRole.Safety), BomCount(system, catalog, SelectiveBomBuilder.Safety));
+        }
+
+        [Fact]
+        public void AnIntermediatePostOfAFondoBetweenTwoOthersGivesToNoAisleAndCarriesNoBota()
+        {
+            var catalog = Catalog;
+            SelectiveBayDesign[] Whole() => new[] { Bay(), Bay() };
+            var system = RackOf(catalog, FrameConstruction.Formed, SafetySide.Both, Whole(), new[] { Bay((60.0, true), (0.0, false)), Bay() }, Whole());
+            var planta = new SelectivePlantaBuilder().Build(system, catalog);
+            var line = IntermediateLine(system, catalog, 1, 0, 1);
+
+            Assert.True(Count(planta, HeaderBlockRole.Post, i => At(i.Insertion.Y, line)) > 0, "the intermediate cabecera of fondo 2 is in the planta");
+            Assert.Empty(BotasAt(planta, line));
+            Assert.Empty(Frontal(system, catalog, 1).Where(i => i.Role == HeaderBlockRole.Safety && At(i.Insertion.X, line)));
+            Assert.Equal(6, Count(planta, HeaderBlockRole.Safety)); // the three frame lines, front and back
+        }
+
+        // ------------------------------------------------------------------ A12-INV-06: the bota of an intermediate post is chosen
+
+        private static BootIntermediatePlacement Own(int fondo, int front, int boundary, BootPlacement placement)
+            => new BootIntermediatePlacement { Fondo = fondo, Front = front, Boundary = boundary, Placement = placement };
+
+        private static SelectiveSafetySelection Botas(SafetySide general, params BootIntermediatePlacement[] own)
+        {
+            var botas = Botas(general);
+            foreach (var post in own) botas.Bota.IntermediatePosts.Add(post);
+            return botas;
+        }
+
+        private static string[] Decisions(SelectiveSafetySelection botas)
+            => botas.Bota.IntermediatePosts.Select(p => p.Fondo + "/" + p.Front + "/" + p.Boundary + "=" + p.Placement).ToArray();
+
+        [Fact]
+        public void AnIntermediatePostTakesABotaOfItsOwnOrNoneAndTheOthersKeepTheGeneralRule()
+        {
+            var catalog = Catalog;
+            SelectiveRackSystem With(SafetySide general, params BootIntermediatePlacement[] own)
+                => Resolve(DesignOf(FrameConstruction.Formed, Botas(general, own), TheTwoFrontsOfTheImage()), catalog);
+
+            var asTheRule = With(SafetySide.Both);
+            var first = IntermediateLine(asTheRule, catalog, 0, 0, 1);
+            var second = IntermediateLine(asTheRule, catalog, 0, 1, 1);
+            Assert.Equal(8, BomCount(asTheRule, catalog, SelectiveBomBuilder.Safety));
+
+            // Without a bota: the post of F1 has none in the planta nor in the frontal; the one of F2 keeps the two of the rule.
+            var none = With(SafetySide.Both, Own(0, 0, 1, BootPlacement.None));
+            var planta = new SelectivePlantaBuilder().Build(none, catalog);
+            Assert.Empty(BotasAt(planta, first));
+            Assert.Equal(2, BotasAt(planta, second).Count);
+            Assert.Empty(FrontalBotas(Frontal(none, catalog, 0), first));
+            Assert.Equal(2, FrontalBotas(Frontal(none, catalog, 0), second).Length);
+            Assert.Equal(6, BomCount(none, catalog, SelectiveBomBuilder.Safety));
+
+            // Only the face of the back: one, mirrored, at the back post of its cabecera.
+            var back = With(SafetySide.Both, Own(0, 0, 1, BootPlacement.Rear));
+            var only = Assert.Single(BotasAt(new SelectivePlantaBuilder().Build(back, catalog), first));
+            Assert.True(only.MirroredX);
+            Assert.True(only.Insertion.X > SelectiveDepthLayout.CabeceraDepthOfFondo(back, 0) / 2.0);
+            Assert.True(Assert.Single(Frontal(back, catalog, 0).Where(i => i.Role == HeaderBlockRole.Safety && At(i.Insertion.X, first))).MirroredX);
+            Assert.Equal(7, BomCount(back, catalog, SelectiveBomBuilder.Safety));
+
+            // The general rule is a default, not a switch: with «Ninguno» in general, a post with its own decision carries it, alone.
+            var alone = With(SafetySide.None, Own(0, 1, 1, BootPlacement.Both));
+            planta = new SelectivePlantaBuilder().Build(alone, catalog);
+            Assert.Equal(2, BotasAt(planta, second).Count);
+            Assert.Equal(2, Count(planta, HeaderBlockRole.Safety));
+            Assert.Equal(2, BomCount(alone, catalog, SelectiveBomBuilder.Safety));
+
+            // A decision that names no post of the rack changes nothing.
+            var stray = With(SafetySide.Both, Own(1, 0, 1, BootPlacement.None), Own(0, 0, 2, BootPlacement.None), Own(0, 5, 1, BootPlacement.None));
+            Assert.Equal(Bom(asTheRule, catalog), Bom(stray, catalog));
+        }
+
+        [Fact]
+        public void TheDecisionOfAnIntermediatePostIsOfItsFondo()
+        {
+            var catalog = Catalog;
+            SelectiveBayDesign[] Fronts() => new[] { Bay((60.0, true), (0.0, false)), Bay() };
+            SelectiveRackSystem With(params BootIntermediatePlacement[] own)
+                => Resolve(DesignOf(FrameConstruction.Formed, Botas(SafetySide.Both, own), Fronts(), Fronts()), catalog);
+
+            // The post of fondo 1 without a bota: the line keeps the one of the back, which stands on the post of fondo 2.
+            var system = With(Own(0, 0, 1, BootPlacement.None));
+            var line = IntermediateLine(system, catalog, 0, 0, 1);
+            var left = Assert.Single(BotasAt(new SelectivePlantaBuilder().Build(system, catalog), line));
+            Assert.True(left.MirroredX);
+            Assert.True(left.Insertion.X > SelectiveDepthLayout.Offsets(system)[1]);
+            Assert.Empty(Frontal(system, catalog, 0).Where(i => i.Role == HeaderBlockRole.Safety && At(i.Insertion.X, line)));
+            Assert.Single(Frontal(system, catalog, 1).Where(i => i.Role == HeaderBlockRole.Safety && At(i.Insertion.X, line)));
+
+            // And the other way round. The view of a fondo —what its frontal is built from— takes the decisions of ITS posts only,
+            // and a view of that view still knows which of its faces give to an aisle.
+            system = With(Own(1, 0, 1, BootPlacement.None));
+            Assert.False(Assert.Single(BotasAt(new SelectivePlantaBuilder().Build(system, catalog), line)).MirroredX);
+            Assert.Single(Frontal(system, catalog, 0).Where(i => i.Role == HeaderBlockRole.Safety && At(i.Insertion.X, line)));
+            Assert.Empty(Frontal(system, catalog, 1).Where(i => i.Role == HeaderBlockRole.Safety && At(i.Insertion.X, line)));
+
+            var whole = With();
+            var view = SelectiveDepthLayout.FondoSystemView(whole, 1);
+            var again = SelectiveDepthLayout.FondoSystemView(view, 0);
+            Assert.Equal(
+                FrontalBotas(new SelectiveFrontalBuilder().Build(view, catalog), line),
+                FrontalBotas(new SelectiveFrontalBuilder().Build(again, catalog), line));
+            Assert.Single(FrontalBotas(new SelectiveFrontalBuilder().Build(again, catalog), line));
+            Assert.Empty(BotaOf(whole, catalog).Bota.IntermediateAisles); // the rack itself is not marked: only its views
+            Assert.Equal(new[] { BootPlacement.Rear, BootPlacement.Rear }, BotaOf(view, catalog).Bota.IntermediateAisles);
+        }
+
+        private static SelectiveSafetySelection BotaOf(SelectiveRackSystem system, RackCatalog catalog)
+            => SelectiveSafetyFamilies.SelectedOfType(system.SafetySelections, catalog.SafetyElements, SelectiveSafetyDefaults.BotaType);
+
+        [Fact]
+        public void TheDecisionOfAnIntermediatePostIsSavedInTheDrawingAndADrawingOfBeforeOpensWithNone()
+        {
+            var catalog = Catalog;
+            var store = new SelectivePalletDesignStore();
+            SelectiveBayDesign[] Fronts() => new[] { Bay((60.0, true), (0.0, false)), Bay() };
+            var design = DesignOf(FrameConstruction.Formed,
+                Botas(SafetySide.Both, Own(0, 0, 1, BootPlacement.None), Own(1, 0, 1, BootPlacement.Rear)), Fronts(), Fronts());
+
+            // Saved and opened: the same decisions, of the same posts, and the same drawing.
+            var json = store.Serialize(SelectivePalletDesignDocument.From(design, "I72-A12", "Selectivo 1"));
+            Assert.Contains("BotaIntermediatePosts", json);
+            var opened = store.Deserialize(json).ToDomain();
+            Assert.Equal(new[] { "0/0/1=None", "1/0/1=Rear" }, Decisions(opened.SafetySelections.Single()));
+            Assert.Equal(Bom(Resolve(design, catalog), catalog), Bom(Resolve(opened, catalog), catalog));
+            Assert.Equal(json, store.Serialize(SelectivePalletDesignDocument.From(opened, "I72-A12", "Selectivo 1")));
+
+            // The resolved rack and every copy of the selection carry them.
+            Assert.Equal(new[] { "0/0/1=None", "1/0/1=Rear" }, Decisions(BotaOf(Resolve(design, catalog), catalog)));
+            Assert.Equal(new[] { "0/0/1=None", "1/0/1=Rear" }, Decisions(design.SafetySelections.Single().DeepCopy()));
+
+            // A rack with no decision writes nothing new: a drawing of before and one of now are the same document.
+            var plain = DesignOf(FrameConstruction.Formed, Botas(SafetySide.Both), Fronts(), Fronts());
+            var plainJson = store.Serialize(SelectivePalletDesignDocument.From(plain, "I72-A12", "Selectivo 1"));
+            Assert.DoesNotContain("BotaIntermediatePosts", plainJson);
+            Assert.Empty(store.Deserialize(plainJson).ToDomain().SafetySelections.Single().Bota.IntermediatePosts);
+
+            // What does not name a post, or is not a placement, is not read; of two entries for one post, the first.
+            var document = store.Deserialize(json);
+            document.SafetySelections.Single().BotaIntermediatePosts = new List<BootIntermediateDocument>
+            {
+                new BootIntermediateDocument { Fondo = 0, Front = 0, Boundary = 1, Placement = (int)BootPlacement.Rear },
+                new BootIntermediateDocument { Fondo = 0, Front = 0, Boundary = 1, Placement = (int)BootPlacement.None },
+                new BootIntermediateDocument { Fondo = -1, Front = 0, Boundary = 1, Placement = 1 },
+                new BootIntermediateDocument { Fondo = 0, Front = -1, Boundary = 1, Placement = 1 },
+                new BootIntermediateDocument { Fondo = 0, Front = 0, Boundary = 0, Placement = 1 },
+                new BootIntermediateDocument { Fondo = 0, Front = 1, Boundary = 1, Placement = 9 },
+                null,
+            };
+            Assert.Equal(new[] { "0/0/1=Rear" }, Decisions(document.ToDomain().SafetySelections.Single()));
+        }
+
+        [Fact]
+        public void TheTableByPostListsEachIntermediatePostWithItsBotaAndItIsChangedThere()
+        {
+            var catalog = Catalog;
+            var design = DesignOf(FrameConstruction.Formed, Botas(SafetySide.Both), TheTwoFrontsOfTheImage(), new[] { Bay(), Bay() });
+            var system = Resolve(design, catalog);
+
+            // The summary the BOM is read from: a row for each intermediate post, with the bota the planta places there.
+            var summary = SelectivePostSafetySummary.Build(system, catalog);
+            Assert.Equal(new[] { "P1", "F1/1", "P2", "F2/1", "P3" },
+                summary.Select(r => r.IsIntermediate ? "F" + (r.IntermediateOfFront + 1) + "/" + r.IntermediateOrdinal : "P" + (r.PostIndex + 1)));
+            Assert.Equal(new[] { 2, 1, 1, 1, 2 }, summary.Select(r => r.Boots));
+            Assert.Equal(7, BomCount(system, catalog, SelectiveBomBuilder.Safety));
+            foreach (var inner in summary.Where(r => r.IsIntermediate))
+            {
+                Assert.True(inner.BootNear);
+                Assert.False(inner.BootFar);
+                Assert.Equal(new[] { new SelectiveIntermediatePost(0, inner.IntermediateOfFront.Value, 1) }, inner.IntermediatePosts);
+            }
+
+            // The rows of the table of «Seguridad» of the window.
+            var rows = RackCad.Application.VentanaRackCad.SelectiveSafetyRows.Build(system, catalog);
+            Assert.Equal(new[] { "P1", "F1 · intermedio 1", "P2", "F2 · intermedio 1", "P3" }, rows.Select(r => r.Post));
+            var row = rows[1];
+            Assert.Null(row.FramePost);
+            Assert.Equal("de medio frente", row.Kind);
+            Assert.Equal(1, row.Boots);
+            Assert.Equal(rows.Sum(r => r.Boots), BomCount(system, catalog, SelectiveBomBuilder.Safety));
+
+            // Changed there: without a bota, and back to the general rule.
+            var botas = design.SafetySelections.Single();
+            Assert.Null(RackCad.Application.VentanaRackCad.RackCadSafetyEdit.BootOwnIntermediate(botas, row.IntermediatePosts));
+            RackCad.Application.VentanaRackCad.RackCadSafetyEdit.SetBootIntermediate(botas, row.IntermediatePosts, SafetySide.None);
+            Assert.Equal(SafetySide.None, RackCad.Application.VentanaRackCad.RackCadSafetyEdit.BootOwnIntermediate(botas, row.IntermediatePosts));
+            Assert.Equal(new[] { "0/0/1=None" }, Decisions(botas));
+            var without = Resolve(design, catalog);
+            Assert.Equal(new[] { 2, 0, 1, 1, 2 }, RackCad.Application.VentanaRackCad.SelectiveSafetyRows.Build(without, catalog).Select(r => r.Boots));
+            Assert.Equal(6, BomCount(without, catalog, SelectiveBomBuilder.Safety));
+
+            RackCad.Application.VentanaRackCad.RackCadSafetyEdit.SetBootIntermediate(botas, row.IntermediatePosts, SafetySide.Left);
+            Assert.Equal(new[] { "0/0/1=EntryExit" }, Decisions(botas)); // written once: it replaces the one it had
+            RackCad.Application.VentanaRackCad.RackCadSafetyEdit.SetBootIntermediate(botas, row.IntermediatePosts, null);
+            Assert.Empty(botas.Bota.IntermediatePosts);
+            Assert.Equal(Bom(system, catalog), Bom(Resolve(design, catalog), catalog));
+
+            // «Todos los postes al general» takes the decisions of the intermediate posts too.
+            RackCad.Application.VentanaRackCad.RackCadSafetyEdit.SetBootIntermediate(botas, row.IntermediatePosts, SafetySide.None);
+            RackCad.Application.VentanaRackCad.RackCadSafetyEdit.BootPostsToGeneral(botas);
+            Assert.Empty(botas.Bota.IntermediatePosts);
+        }
+
+        [Fact]
+        public void TheRowOfAnIntermediateLineOfTwoFondosIsOneAndItsDecisionGoesToTheTwoPosts()
+        {
+            var catalog = Catalog;
+            SelectiveBayDesign[] Fronts() => new[] { Bay((60.0, true), (0.0, false)), Bay() };
+            var design = DesignOf(FrameConstruction.Formed, Botas(SafetySide.Both), Fronts(), Fronts());
+            var rows = RackCad.Application.VentanaRackCad.SelectiveSafetyRows.Build(Resolve(design, catalog), catalog);
+            Assert.Equal(new[] { "P1", "F1 · intermedio 1", "P2", "P3" }, rows.Select(r => r.Post));
+            var row = rows[1];
+            Assert.Equal(new[] { new SelectiveIntermediatePost(0, 0, 1), new SelectiveIntermediatePost(1, 0, 1) }, row.IntermediatePosts);
+            Assert.Equal(2, row.Boots);
+            Assert.True(row.BootNear && row.BootFar);
+
+            var botas = design.SafetySelections.Single();
+            RackCad.Application.VentanaRackCad.RackCadSafetyEdit.SetBootIntermediate(botas, row.IntermediatePosts, SafetySide.Right);
+            Assert.Equal(new[] { "0/0/1=Rear", "1/0/1=Rear" }, Decisions(botas));
+            row = RackCad.Application.VentanaRackCad.SelectiveSafetyRows.Build(Resolve(design, catalog), catalog)[1];
+            Assert.Equal(1, row.Boots); // the face of the back, on the post of fondo 2
+            Assert.True(row.BootFar && !row.BootNear);
+        }
+
+        [Fact]
+        public void TheBotaOfAnIntermediatePostIsResolvedInOnePlace()
+        {
+            var selective = Path.Combine(RepositoryRoot(), "src", "RackCad.Application", "Systems", "Selective");
+
+            // The frontal and the planta place it through the same call, and the summary by post asks the same resolution.
+            foreach (var consumer in new[] { "SelectiveFrontalBuilder.cs", "SelectivePlantaBuilder.cs" })
+            {
+                Assert.Contains("AppendAtIntermediatePost", File.ReadAllText(Path.Combine(selective, consumer)));
+            }
+
+            Assert.Contains("SelectiveIntermediateBoots.Faces", File.ReadAllText(Path.Combine(selective, "SelectivePostSafetySummary.cs")));
+
+            // Which faces give to an aisle, and what a post with no decision takes, are read in that file only.
+            var readers = Directory.EnumerateFiles(selective, "*.cs")
+                .Where(file => Regex.IsMatch(File.ReadAllText(file), @"\.IntermediateAisles\b|\.AtIntermediate\("))
+                .Select(Path.GetFileName)
+                .ToArray();
+            Assert.Equal(new[] { "SelectiveIntermediateBoots.cs" }, readers);
         }
 
         private static string RepositoryRoot()

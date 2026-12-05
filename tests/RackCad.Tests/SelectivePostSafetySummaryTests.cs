@@ -226,7 +226,7 @@ namespace RackCad.Tests
             Assert.Equal(1, intermediate.IntermediateOrdinal);
             Assert.Equal(1, intermediate.PostIndex);
             Assert.Equal(3, intermediate.Deflectors);
-            Assert.Equal(0, intermediate.Boots); // the planta puts botas on the frame posts only
+            Assert.Equal(2, intermediate.Boots); // I-72 A-12: the intermediate post carries the botas of the general rule, on its two aisles
             Assert.Equal(new[] { 3, 3, 3 }, rows.Where(r => !r.IsIntermediate).Select(r => r.Deflectors));
             AddsUpToTheBom(system, rows);
         }

@@ -162,6 +162,7 @@ namespace RackCad.Application.Systems.Shared
                 && Sequence(a.ParrillaOffCells, b.ParrillaOffCells, Same)
                 && a.BotaPlacement == b.BotaPlacement
                 && Sequence(a.BotaPosts, b.BotaPosts, Same)
+                && Sequence(a.BotaIntermediatePosts, b.BotaIntermediatePosts, Same)
                 && a.BotaBPlacement == b.BotaBPlacement
                 && Sequence(a.BotaBPosts, b.BotaBPosts, Same)
                 && a.BotaSidesDeclared == b.BotaSidesDeclared
@@ -195,6 +196,14 @@ namespace RackCad.Application.Systems.Shared
         internal static bool Same(BootPostDocument a, BootPostDocument b)
             => a is null ? b is null : b is not null
                 && a.PostIndex == b.PostIndex
+                && a.Placement == b.Placement
+                ;
+
+        internal static bool Same(BootIntermediateDocument a, BootIntermediateDocument b)
+            => a is null ? b is null : b is not null
+                && a.Fondo == b.Fondo
+                && a.Front == b.Front
+                && a.Boundary == b.Boundary
                 && a.Placement == b.Placement
                 ;
 

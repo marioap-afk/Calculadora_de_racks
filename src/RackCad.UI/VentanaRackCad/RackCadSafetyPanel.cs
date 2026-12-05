@@ -336,7 +336,9 @@ namespace RackCad.UI.VentanaRackCad
 
         private void SetBoots(RackCadSafetyRowItem item, RackCadSafetyRow row, SelectiveSafetySelection bota, RackCadSafetySystem system, bool edit)
         {
-            if (bota == null || !row.FramePost.HasValue)
+            // I-72 A-12: an intermediate post of a medio frente carries a bota too, and it is chosen as the one of any other post.
+            var intermediate = row.IntermediatePosts;
+            if (bota == null || (!row.FramePost.HasValue && intermediate.Count == 0))
             {
                 item.Boots.Set(null, "—", string.Empty, false);
                 return;
@@ -348,15 +350,21 @@ namespace RackCad.UI.VentanaRackCad
                 return;
             }
 
-            var post = row.FramePost.Value;
-            var own = RackCadSafetyEdit.BootOwn(bota, post);
+            var post = row.FramePost;
+            var own = post.HasValue ? RackCadSafetyEdit.BootOwn(bota, post.Value) : RackCadSafetyEdit.BootOwnIntermediate(bota, intermediate);
             var options = new[] { new SelectiveChoiceOption(General, "General (" + RackCadSafetyWords.Side(system, RackCadSafetyEdit.BootGeneral(bota)) + ")") }
                 .Concat(new[] { SafetySide.None, SafetySide.Left, SafetySide.Right, SafetySide.Both }.Select(s => new SelectiveChoiceOption(Code(s), RackCadSafetyWords.Side(system, s))))
                 .ToList();
-            var choice = new SelectiveChoiceItem("boot" + N(post), "Botas en " + row.Post, options, own.HasValue ? Code(own.Value) : General, string.Empty,
+            var key = post.HasValue
+                ? "boot" + N(post.Value)
+                : "bootI" + string.Join("_", intermediate.Select(p => N(p.Fondo) + "." + N(p.Front) + "." + N(p.Boundary)));
+            var choice = new SelectiveChoiceItem(key, "Botas en " + row.Post, options, own.HasValue ? Code(own.Value) : General, string.Empty,
                 value => _host.WriteSafety(copy =>
                 {
-                    RackCadSafetyEdit.SetBootPost(Find(copy, SelectiveSafetyDefaults.BotaType), post, value == General ? (SafetySide?)null : Side(value));
+                    var side = value == General ? (SafetySide?)null : Side(value);
+                    var selection = Find(copy, SelectiveSafetyDefaults.BotaType);
+                    if (post.HasValue) RackCadSafetyEdit.SetBootPost(selection, post.Value, side);
+                    else RackCadSafetyEdit.SetBootIntermediate(selection, intermediate, side);
                     return null;
                 }, null), !edit);
             item.Boots.Set(choice, string.Empty, (own.HasValue ? "Propia · " : string.Empty) + Plural(row.Boots, "pieza", "piezas"), own.HasValue);
@@ -504,8 +512,11 @@ namespace RackCad.UI.VentanaRackCad
                         new[] { SafetySide.Both, SafetySide.Left, SafetySide.Right, SafetySide.None }.Select(s => new SelectiveChoiceOption(Code(s), RackCadSafetyWords.Side(system, s))).ToList(),
                         Code(general), "Lo toma cada poste que no tenga la suya.",
                         value => _host.WriteSafety(copy => { RackCadSafetyEdit.SetBootGeneral(Find(copy, type), Side(value)); return null; }, null), !edit));
-                    var owns = RackCadSafetyEdit.BootOwnCount(selection, posts);
-                    pieces = "En el dibujo: " + Plural(frames.Sum(r => r.Boots), "bota", "botas") + ", en " + N(frames.Count(r => r.Boots > 0)) + " de " + Plural(frames.Count, "poste", "postes") + ".";
+                    // I-72 A-12: the intermediate posts of a medio frente carry botas and may have their own, as the frame posts.
+                    var booted = rows.Where(r => r.FramePost.HasValue || r.IntermediatePosts.Count > 0).ToList();
+                    var owns = RackCadSafetyEdit.BootOwnCount(selection, posts)
+                               + booted.Count(r => !r.FramePost.HasValue && RackCadSafetyEdit.BootOwnIntermediate(selection, r.IntermediatePosts).HasValue);
+                    pieces = "En el dibujo: " + Plural(booted.Sum(r => r.Boots), "bota", "botas") + ", en " + N(booted.Count(r => r.Boots > 0)) + " de " + Plural(booted.Count, "poste", "postes") + ".";
                     actions.Add(new RackCadSafetyAction("general", "Todos los postes al general", edit && owns > 0, "Botas: todos los postes al general",
                         () => WriteOrSay(copy => { RackCadSafetyEdit.BootPostsToGeneral(Find(copy, type)); return null; }, null)));
                     loss.Add("Lado general «" + RackCadSafetyWords.Side(system, general) + "»");

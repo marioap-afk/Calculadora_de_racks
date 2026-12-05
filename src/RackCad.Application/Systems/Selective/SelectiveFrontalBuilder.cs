@@ -185,7 +185,11 @@ namespace RackCad.Application.Systems.Selective
                     }
 
                     var origin = new Point2D(postX[i] + tramos[k].StartOffset, 0.0);
-                    AddCabeceraPost(i, ownCabecera: false, origin, intermediateHeight, postPeralte, defaultPlateId, platePeralte);
+                    var plateId = AddCabeceraPost(i, ownCabecera: false, origin, intermediateHeight, postPeralte, defaultPlateId, platePeralte);
+
+                    // I-72 A-12: the intermediate post carries its bota, as a frame post does: its own decision or the general
+                    // rule of the rack, on the faces of THIS fondo that give to an aisle (SelectiveIntermediateBoots).
+                    SelectiveSafetyPlacement.AppendAtIntermediatePost(instances, catalog, view, botas, origin, plateId, system, 0, i, k);
                 }
             }
 

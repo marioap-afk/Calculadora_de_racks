@@ -142,7 +142,16 @@ namespace RackCad.Application.Systems.Selective
             // I-42 (S1E) — la PERTENENCIA la resuelve el dominio, UNA vez y para los dos lados: aqui solo se
             // convierte en copias. Dos intenciones que nombran la misma cara fisica —la posterior de A y la entrada
             // de B— son UNA pieza, y por eso se pregunta por caras y no por lados.
-            var faces = selection.BootFacesAt(postIndex);
+            return BootCopiesForFaces(selection.BootFacesAt(postIndex));
+        }
+
+        /// <summary>
+        /// I-72 A-12 — las copias de unas CARAS ya resueltas: la cercana en su sitio, la lejana en la otra punta y
+        /// espejada. Es la segunda mitad de <see cref="BootCopiesForPost"/>, para quien resuelve las caras por su cuenta
+        /// (el poste intermedio de un medio frente, <see cref="SelectiveIntermediateBoots"/>).
+        /// </summary>
+        public static IReadOnlyList<SafetyEndCopy> BootCopiesForFaces(BootFaces faces)
+        {
             var copies = new List<SafetyEndCopy>(2);
             if (faces.Near)
             {

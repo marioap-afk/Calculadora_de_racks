@@ -186,6 +186,10 @@ namespace RackCad.Tests
             selection.Bota.Automatic = BootPlacement.Both;
             selection.Bota.Posts.Add(new BootPostPlacement { PostIndex = 1, Placement = BootPlacement.EntryExit });
             selection.Bota.BlankPosts.Add(3);
+            // I-72 A-12: the botas of the intermediate posts of a medio frente of a Selectivo live in the shared config. Push Back
+            // never writes them; they are here so the copy and the equality of the state are exercised on them too.
+            selection.Bota.IntermediatePosts.Add(new BootIntermediatePlacement { Fondo = 0, Front = 1, Boundary = 1, Placement = BootPlacement.Rear });
+            selection.Bota.IntermediateAisles.Add(BootPlacement.EntryExit);
             selection.BotaB.PieceId = "BOTA-B-" + tag;
             selection.BotaB.Placement = BootPlacement.EntryExit;
             selection.BotaB.Automatic = BootPlacement.Rear;
@@ -406,6 +410,9 @@ namespace RackCad.Tests
                 "SelectiveSafetySelection.desviador", "SelectiveSafetySelection.defensa", "SelectiveSafetySelection.guia",
                 "SelectiveSafetySelection.parrilla", "SelectiveSafetySelection.bota");
             Add(Class.E, "SelectiveBotaConfig.PieceId", "SelectiveBotaConfig.Placement", "SelectiveBotaConfig.Posts", "SelectiveBotaConfig.Automatic",
+                // I-72 A-12: the botas of the intermediate posts of a medio frente of a Selectivo (shared config; Push Back has none).
+                "SelectiveBotaConfig.IntermediatePosts", "SelectiveBotaConfig.IntermediateAisles", "BootIntermediatePlacement.Fondo",
+                "BootIntermediatePlacement.Front", "BootIntermediatePlacement.Boundary", "BootIntermediatePlacement.Placement",
                 "SelectiveBotaConfig.BlankPosts", "BootPostPlacement.PostIndex", "BootPostPlacement.Placement", "DerivedAisleEntry.PostIndex",
                 "DerivedAisleEntry.Authored", "SafetyFacePiece.IsNone", "SafetyFacePiece.ElementId", "SafetyPostSide.PostIndex", "SafetyPostSide.Side",
                 "SelectiveTopeConfig.Shared", "SelectiveTopeConfig.Fondo", "SelectiveTopeConfig.Saque", "SelectiveTopeConfig.Frontal",

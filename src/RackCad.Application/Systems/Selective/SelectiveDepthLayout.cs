@@ -90,7 +90,13 @@ namespace RackCad.Application.Systems.Selective
 
             foreach (var safety in system.SafetySelections)
             {
-                if (safety != null) view.SafetySelections.Add(safety.DeepCopy());
+                if (safety == null) continue;
+                var copy = safety.DeepCopy();
+
+                // I-72 A-12: the botas of the intermediate posts of a medio frente are of ONE fondo and give to an aisle or not
+                // depending on the others. The view has one fondo only, so it takes them already resolved for fondo k.
+                SelectiveIntermediateBoots.ToFondoView(system, k, copy);
+                view.SafetySelections.Add(copy);
             }
 
             foreach (var bay in BaysOfFondo(system, k)) view.Bays.Add(bay);

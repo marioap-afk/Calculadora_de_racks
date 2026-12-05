@@ -206,12 +206,17 @@ namespace RackCad.Application.Systems.Selective
         /// copies of that end are not placed. A bota stands on its cabecera and does not move to another fondo.
         /// </param>
         /// <param name="highEnd">The same for the HIGH end of the line (the back post of its backmost fondo).</param>
+        /// <param name="facesOf">
+        /// I-72 A-12 — the faces ALREADY resolved for each element, by a caller whose post is not a frame post of the run (the
+        /// intermediate post of a medio frente, <see cref="AppendAtIntermediatePost"/>): no post index is asked then.
+        /// </param>
         public static void AppendAtPost(
             ICollection<HeaderBlockInstance> target, RackCatalog catalog, string view,
             IReadOnlyList<SafetyElement> elements,
             Point2D postOrigin, string plateId, int postIndex, double? mirrorAxisX = null, double? longitud = null,
             bool mirrorYInPlace = false, SafetySide? sideOverride = null,
-            bool physicalFaces = false, bool lowEnd = true, bool highEnd = true)
+            bool physicalFaces = false, bool lowEnd = true, bool highEnd = true,
+            Func<SelectiveSafetySelection, BootFaces> facesOf = null)
         {
             if (elements == null || elements.Count == 0)
             {
@@ -242,8 +247,10 @@ namespace RackCad.Application.Systems.Selective
                 //
                 // La versión anterior colapsaba los dos ejes en un solo SafetySide, y al imponer el extremo bajo
                 // perdía la orientación: un Right acababa dibujado como un Left, o desaparecía del corte.
-                foreach (var copy in Copies(
-                    element.Selection, postIndex, sideOverride, mirrorYInPlace, physicalFaces))
+                var copies = facesOf != null
+                    ? SelectiveSafetyEnds.BootCopiesForFaces(facesOf(element.Selection))
+                    : Copies(element.Selection, postIndex, sideOverride, mirrorYInPlace, physicalFaces);
+                foreach (var copy in copies)
                 {
                     if (copy.AtHighEnd ? !highEnd : !lowEnd)
                     {
@@ -258,6 +265,25 @@ namespace RackCad.Application.Systems.Selective
                         longitud));
                 }
             }
+        }
+
+        /// <summary>
+        /// I-72 A-12 — the botas of ONE intermediate post of a medio frente (<paramref name="fondo"/>, <paramref name="front"/>,
+        /// <paramref name="boundary"/>), at <paramref name="postOrigin"/> (the front post of its cabecera): the faces
+        /// <see cref="SelectiveIntermediateBoots"/> resolves for it — its own decision or the general rule of the rack, and only
+        /// those that give to an aisle. The near one sits at the post; the far one is reflected about
+        /// <paramref name="mirrorAxisX"/> (the middle of ITS cabecera, so it lands on its back post) or, in the frontal, flips in
+        /// place (null), exactly as the botas of a frame post.
+        /// </summary>
+        public static void AppendAtIntermediatePost(
+            ICollection<HeaderBlockInstance> target, RackCatalog catalog, string view,
+            IReadOnlyList<SafetyElement> botas, Point2D postOrigin, string plateId,
+            SelectiveRackSystem system, int fondo, int front, int boundary, double? mirrorAxisX = null)
+        {
+            AppendAtPost(
+                target, catalog, view, botas, postOrigin, plateId, SelectiveIntermediateBoots.NoPost, mirrorAxisX,
+                physicalFaces: true,
+                facesOf: selection => SelectiveIntermediateBoots.Faces(system, selection, fondo, front, boundary));
         }
 
         /// <summary>

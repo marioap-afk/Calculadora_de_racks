@@ -253,6 +253,66 @@ namespace RackCad.UI.Tests
             Assert.False(Action(panel.Inspector, "general").IsEnabled);
         }
 
+        // I-72 A-12 (the Owner, decisions §27: «no se le coloca bota a ese poste intermedio y no estoy seguro si hay forma de elegirlo»;
+        // «Regla general y elegible»): the intermediate post of a medio frente carries the bota of the general rule, and its row of
+        // the table changes it or takes it off, as the one of any other post.
+        [Fact]
+        public void Selectivo_the_intermediate_post_of_a_medio_frente_carries_its_bota_and_its_row_changes_it_or_takes_it_off()
+        {
+            var design = With(Structure(), Bota);
+            design.Bays[0].Segments.Add(new SelectiveSegment { Length = 30.0, Loaded = true });
+            design.Bays[0].Segments.Add(new SelectiveSegment { Length = 0.0, Loaded = true });
+            var vm = SelectiveEditor(design);
+            var panel = Shown(vm);
+            const string post = "F1 · intermedio 1";
+
+            // The general rule: its two faces give to an aisle (one fondo), so two botas, as a frame post.
+            Assert.Equal(new[] { "P1", post, "P2", "P3", "Total" }, panel.Table.Select(r => r.Post));
+            var inner = Row(panel, post);
+            Assert.True(inner.Boots.HasChoice);
+            Assert.Equal("Botas en " + post, inner.Boots.Choice!.Label);
+            Assert.Equal("g", inner.Boots.Choice!.SelectedValue);
+            Assert.Equal(Row(panel, "P2").Boots.Choice!.Options.Select(o => o.Label), inner.Boots.Choice!.Options.Select(o => o.Label));
+            Assert.Equal("2 piezas", inner.Boots.Sub);
+            Assert.False(inner.Boots.IsOwn);
+            var before = Bom(vm, Bota);
+            Assert.Equal(8, before);
+            Assert.Equal("8", panel.Table.Last().Boots.Text);
+            Assert.Equal("En el dibujo: 8 botas, en 4 de 4 postes.", Inspect(panel, Bota).Pieces);
+            Assert.False(Action(panel.Inspector, "general").IsEnabled);
+            Assert.False(vm.IsDirty);
+
+            // Taken off: the decision is of that post, and the draft is no longer the drawing.
+            Row(panel, post).Boots.Choice!.SelectedValue = "N";
+            Assert.True(vm.IsDirty);
+            Assert.Equal("Propia · 0 piezas", Row(panel, post).Boots.Sub);
+            Assert.True(Row(panel, post).Boots.IsOwn);
+            Assert.Equal("2 piezas", Row(panel, "P2").Boots.Sub);
+            Assert.Equal(before - 2, Bom(vm, Bota));
+            Assert.Equal("6", panel.Table.Last().Boots.Text);
+            Assert.Equal(new[] { (0, 0, 1, BootPlacement.None) }, Selected(vm, Bota)!.Bota.IntermediatePosts.Select(p => (p.Fondo, p.Front, p.Boundary, p.Placement)));
+            Assert.Equal("En el dibujo: 6 botas, en 3 de 4 postes.", Inspect(panel, Bota).Pieces);
+            Assert.True(Action(panel.Inspector, "general").IsEnabled);
+            Assert.Contains("1 poste con la suya", panel.Inspector.AskLoss);
+
+            // One face only; the general side does not move a post with its own.
+            Row(panel, post).Boots.Choice!.SelectedValue = "L";
+            Assert.Equal("Propia · 1 pieza", Row(panel, post).Boots.Sub);
+            Assert.Equal(before - 1, Bom(vm, Bota));
+            List(Inspect(panel, Bota), "side").SelectedValue = "R";
+            Assert.Equal("L", Row(panel, post).Boots.Choice!.SelectedValue);
+            Assert.Equal("General (Derecha)", Row(panel, post).Boots.Choice!.Options[0].Label);
+            List(Inspect(panel, Bota), "side").SelectedValue = "B";
+
+            // «Todos los postes al general» takes it back too: the drawing again.
+            Action(Inspect(panel, Bota), "general").Run();
+            Assert.Empty(Selected(vm, Bota)!.Bota.IntermediatePosts);
+            Assert.Equal("g", Row(panel, post).Boots.Choice!.SelectedValue);
+            Assert.Equal("2 piezas", Row(panel, post).Boots.Sub);
+            Assert.Equal(before, Bom(vm, Bota));
+            Assert.False(vm.IsDirty);
+        }
+
         [Fact]
         public void Selectivo_a_protector_lateral_in_no_post_keeps_its_variant_and_Solo_en_los_extremos_brings_the_ends_back()
         {

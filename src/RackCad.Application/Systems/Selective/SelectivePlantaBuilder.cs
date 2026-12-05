@@ -212,6 +212,12 @@ namespace RackCad.Application.Systems.Selective
                         }
 
                         group.Placements.Add(new HeaderPlacement(offsets[k], mirrored: false, insertionY: frenteYs[i] + tramos[t].StartOffset));
+
+                        // I-72 A-12: and its botas, on the faces of this fondo that give to an aisle — the near one at the front
+                        // post of this cabecera, the far one reflected to its back post. The BOM counts them from here.
+                        SelectiveSafetyPlacement.AppendAtIntermediatePost(
+                            loose, catalog, PlantaView, botas, new Point2D(offsets[k], frenteYs[i] + tramos[t].StartOffset), defaultPlateId,
+                            system, k, i, t, mirrorAxisX: offsets[k] + depthK / 2.0);
                     }
                 }
             }
