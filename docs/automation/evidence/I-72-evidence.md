@@ -2335,3 +2335,124 @@ Smoke en AutoCAD:     enfocado en A-11 y A-12 sobre b11a01d6: A-11 PASS; A-12 PA
                       frontal del otro fondo); el completo es de ca864843 (§46) y no se repitio
 Owner validation:     pendiente (OV-12…OV-15 con los pasos de A-8 a A-12)
 ```
+
+## 52. Ronda H-7 — la frontal de un fondo no dibuja la bota de una cabecera que no se coloca, sin smoke y sin Candidato (2026-12-06)
+
+El smoke de §51 dejó abierto el hallazgo H-7. El Owner respondió «Sí, corrige H-7» el 2026-12-06
+([decisiones §30](../decisions/I-72.md)). Lo corrigió la misma sesión que A-7…A-12 (SAME-SESSION ROLE). La base es
+`3287b90135b6d8bcff909e3b71fb33aa2c004241`. **Esta ronda no declara Candidato y no tiene smoke.**
+
+| Commit | Contenido |
+|---|---|
+| `9d2b4a202f4617b1b9881403226e1a7e6d482353` | Decisiones §30 y contrato. Versionado antes del producto. |
+| `77eddd667b77ebfaa0381ce609a5c82afe8d613f` | La corrección y sus pruebas. **SHA de la ronda.** |
+
+**Línea base.** La de §50 sobre `b11a01d6`: Core Full 20 275 superadas de 20 678 y UI Full 3 457 de 3 505, sin fallos.
+
+**Qué cambió en el producto.** 4 archivos de `src` y 1 de pruebas.
+
+- **Causa.** La frontal de un fondo se arma con una copia del rack que solo tiene ese fondo. En un poste de marco dibujaba
+  siempre las dos botas de la línea del poste. La planta y el corte lateral ya preguntaban si la cabecera de cada extremo de la
+  línea está colocada; la frontal no podía, porque su copia no sabía nada de los otros fondos.
+- **La copia dice de qué rack sale.** `SelectiveRackSystem` gana `ViewOf` y `ViewFondo`: el rack del que la copia es vista y el
+  fondo que muestra. Son derivados y no se guardan. Los escribe `SelectiveDepthLayout.FondoSystemView`; la copia de una copia
+  conserva los de la primera.
+- **Los extremos de la línea.** `SelectiveCabeceraPresence.LineEnds` dice si están colocadas las cabeceras de los dos extremos
+  de la línea de un poste: la del primer fondo que llega al poste y la del último.
+- **La frontal pregunta.** `SelectiveFrontalBuilder` le pregunta al rack entero y pasa los dos extremos a la colocación de la
+  bota, con los mismos parámetros que ya usaban la planta y el corte. Un rack de un solo fondo no pregunta nada.
+- No cambian la planta, el corte lateral, el BOM, las botas de los postes intermedios, el protector lateral ni el documento
+  guardado. No hay campo nuevo en la configuración compartida de seguridad, así que los dos censos de Push Back no se tocan.
+- No se escribe en ningún archivo STOP ni en el editor clásico. La vista previa y los dibujos del editor clásico usan el mismo
+  constructor y la misma copia; eso se leyó en el código y no se ejecutó.
+
+**RED y GREEN, con lo que se midió y lo que no.** Todo en `SelectiveMedioFrenteA12Tests`.
+
+| Paso | Resultado | Cómo se obtuvo |
+|---|---|---|
+| RED | 3 fallos y 27 superadas de 30. | Corrida contra el producto anterior al cambio, con dos pruebas nuevas escritas antes de corregir: una teoría de dos casos y un hecho. |
+| GREEN focal | 32 de 32. | Con el cambio puesto y dos pruebas más. |
+
+- Los dos casos de `InTheCaseOfTheImageTheFrontalOfTheOtherFondoDoesNotDrawTheBotaOfTheCabeceraThatIsNotPlaced`, formado y
+  estructural, fallaron igual: se esperaba `[True]`, solo la bota lejana, y salió `[False, True]`.
+- `TheFrontalOfEveryFondoDrawsAtAFramePostTheBotasThePlantaDrawsOnThatLine` falló con «the image in fondo 1 of two, frontal of
+  fondo 2, post 2: the planta has [far] and the frontal draws [near,far]». Es H-7 tal como se vio en §51.
+- Esa prueba recorre nueve racks y se detiene en el primer fallo. En RED solo se vio fallar el segundo rack; el primero, sin
+  medio frente, pasó. **Los otros siete no tienen corrida RED propia.**
+- `TheLineOfAPostEndsInItsFirstAndItsLastFondoAndThePresenceSaysWhichOfTheTwoCabecerasArePlaced` y
+  `TheViewOfAFondoSaysWhichRackItShowsAndAViewOfAViewKeepsIt` usan API nueva y no compilan contra el producto anterior. **No
+  tienen corrida RED**, y no se hizo sabotaje.
+
+| Obligación | Pruebas |
+|---|---|
+| A12-INV-04, «ni su bota», en la frontal de otro fondo (H-7) | `InTheCaseOfTheImageTheFrontalOfTheOtherFondoDoesNotDrawTheBotaOfTheCabeceraThatIsNotPlaced`: en el caso de la imagen, la frontal del fondo 2 dibuja en el poste central solo la bota lejana, y en los dos extremos del rack las dos. |
+| La frontal y la planta dicen lo mismo en cada línea | `TheFrontalOfEveryFondoDrawsAtAFramePostTheBotasThePlantaDrawsOnThatLine`. Nueve racks formados: sin medio frente; el caso de la imagen en el fondo 1 de dos, en el fondo 2 de dos, en el fondo 1 de tres, en el fondo de en medio de tres y en los dos fondos de los extremos de tres; con botas solo en la entrada; con botas solo atrás; y un fondo más corto que el otro. En cada uno, la cuenta de botas de la planta es la del BOM. |
+| Los extremos de la línea | `TheLineOfAPostEndsInItsFirstAndItsLastFondoAndThePresenceSaysWhichOfTheTwoCabecerasArePlaced`. |
+| La copia de un fondo | `TheViewOfAFondoSaysWhichRackItShowsAndAViewOfAViewKeepsIt`: el rack no es vista de nadie y no cambia; la copia de una copia sigue siendo ese fondo de ese rack; un rack dado entero a la frontal se pregunta a sí mismo. |
+
+Ninguna prueba anterior cambió.
+
+**Límites de estas pruebas.**
+
+- La prueba de concordancia compara la frontal con la planta. Si las dos se equivocaran igual, no lo vería. La planta del caso
+  de la imagen sí se vio en AutoCAD (§51).
+- Los nueve racks de esa prueba son formados. El rack estructural solo está en la prueba del caso de la imagen.
+- El protector lateral en la frontal no cambió y no tiene prueba nueva. Se leyó el código: la frontal lo dibuja en el poste de
+  un fondo cuya cabecera está colocada, y la planta lo pone siempre que alguna cabecera de la línea esté colocada.
+- No hay prueba del editor clásico.
+- Dinámico y Push Back no usan la copia de un fondo. No tienen prueba nueva; Core Full pasa.
+- Nada de esto se ha visto en AutoCAD.
+
+| Evidencia sobre `77eddd66`, árbol limpio | Resultado |
+|---|---|
+| Core Full local, sin filtro | 20 280 superadas, 0 fallos, 403 omitidas, 20 683 total. 6 m 16 s. Cinco más que en §50: las pruebas nuevas. |
+| UI Full local, sin filtro | 3 457 superadas, 0 fallos, 48 omitidas, 3 505 total. 11 m 3 s. |
+| Build del Plugin Debug en un worktree aparte del mismo SHA | 0 errores y 0 advertencias. `1.0.0+77eddd667b77ebfaa0381ce609a5c82afe8d613f`. |
+| CI de push | [CI 47665073366](https://github.com/marioap-afk/Calculadora_de_racks/actions/runs/47665073366), `event=push`, SHA exacto. Verde en el primer intento, los cuatro jobs. Core: 20 280 superadas y 0 fallos de 20 683. «UI Tests»: 3 457 superadas y 0 fallos de 3 505. |
+
+SDK 8.0.423. El commit de decisiones `9d2b4a20` se subió junto con `77eddd66` y no tiene corrida de CI propia.
+
+**El modo de fallo repetido de las pruebas de binding no apareció en esta ronda.** UI Full local no tuvo fallos y el job de la
+ventana pasó al primer intento. Eso no dice que esté corregido. La pregunta que §47 dejó al Owner sigue abierta.
+
+**Smoke en AutoCAD: no ejecutado.**
+
+- El permiso de §51 para controlar AutoCAD ya no estaba vigente. La tarjeta de aprobación se mostró el 2026-12-06, después de
+  las suites, y venció sin respuesta. La sesión no la sustituyó con clics hechos por script.
+- Quedó preparado. Worktree `D:\i72-h7-77eddd66`, en `77eddd667b77ebfaa0381ce609a5c82afe8d613f`, sin rama y sin cambios. El
+  Plugin Debug se compiló ahí. SHA-256 de `RackCad.Plugin.dll`:
+  `F44D22E0DC360EEC5F3A01701B359E1D0A603F20B12A617974BF450E094CFDC1`. La corrección vive en `RackCad.Application.dll`,
+  `8381CC75F2A660989DF102F22218B01587F32B11A1E7DD4992E551C139CE974A`, y en `RackCad.Domain.dll`,
+  `C9CDAF079E2D053C61F568C82FA60D676ECE93D45400F3F6979B5CA80BD38880`.
+- El plan es abrir una copia del dibujo de §51 con el Plugin nuevo, pulsar «Actualizar» y leer la frontal del fondo 2. En ese
+  dibujo tiene seis símbolos de bota, tres de cada orientación (volcado `S6` de §51); debe quedar con cinco. La copia está en
+  `D:\i72-smoke\h7-20261206\smoke-h7.dwg`, con el mismo SHA-256 que el dibujo de §51. Es local y no se versiona.
+- La biblioteca `D:\Base_de_datos_AutoCAD_V.0.dwg` conserva el SHA-256 de §51.
+- El AutoCAD del Owner de §51 sigue abierto. La sesión no lo tocó.
+- Mientras el smoke no se ejecute, la corrección de H-7 solo está probada en Core. Nadie ha visto en AutoCAD la frontal del
+  fondo 2 corregida.
+
+**Revisión.** La corrección, sus pruebas y la lectura de conformidad son de la misma sesión (SAME-SESSION ROLE). **No hay
+revisión independiente.**
+
+**Abierto.**
+
+- **El smoke de la corrección de H-7.** Espera el permiso del Owner para controlar AutoCAD. Hasta entonces A12-INV-04 no queda
+  en PASS en AutoCAD.
+- El Owner no ha confirmado las lecturas ni las decisiones de la sesión de decisiones §27 a §30.
+- Las observaciones que §51 dejó para el Owner.
+- A10-INV-05 y A11-INV-05, el tope estructural. Faltan el bloque y los datos que lista decisiones §25.
+- El fallo repetido del CI. El Owner no ha respondido si un segundo intento basta o si antes hay que corregir la causa.
+- Lo que §45 a §51 dejan abierto.
+
+```text
+FINAL_CANDIDATE_SHA:  no declarado
+ADR-0054:             aceptado (2026-12-03)
+Core Full local:      PASS
+UI Full local:        PASS
+Debug Plugin build:   PASS (worktree aparte del mismo SHA)
+CI exact SHA:         GREEN en el intento 1 (run 47665073366)
+Smoke en AutoCAD:     NO EJECUTADO sobre 77eddd66 (espera el permiso del Owner para controlar AutoCAD); el de b11a01d6 (§51)
+                      paso salvo H-7, que esta ronda corrige
+Owner validation:     pendiente (OV-12…OV-15 con los pasos de A-8 a A-12)
+```
