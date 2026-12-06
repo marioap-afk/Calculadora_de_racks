@@ -2456,3 +2456,102 @@ Smoke en AutoCAD:     NO EJECUTADO sobre 77eddd66 (espera el permiso del Owner p
                       paso salvo H-7, que esta ronda corrige
 Owner validation:     pendiente (OV-12…OV-15 con los pasos de A-8 a A-12)
 ```
+
+## 53. Smoke enfocado de H-7 en AutoCAD sobre `77eddd66` — pasa en formada y en estructural, sin capturas y sin Candidato (2026-12-06)
+
+§52 dejó sin ejecutar el smoke de la corrección de H-7. El 2026-12-06 la sesión preguntó «¿Pido ahora el permiso de AutoCAD
+para repetir el smoke de H-7?» y el Owner respondió «Sí, pide el permiso». La tarjeta de acceso a «AutoCAD 2025 - English» se
+aprobó y el smoke se ejecutó en seguida. Lo hizo la misma sesión que la corrección (SAME-SESSION ROLE). **Es un smoke enfocado
+en H-7. No es el smoke completo, no declara Candidato y no es la Owner Validation.**
+
+| Dato | Valor |
+|---|---|
+| SHA del producto | `77eddd667b77ebfaa0381ce609a5c82afe8d613f`, el de §52. No hay commit de producto nuevo. |
+| Plugin cargado | `D:\i72-h7-77eddd66\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll`, SHA-256 `F44D22E0DC360EEC5F3A01701B359E1D0A603F20B12A617974BF450E094CFDC1` (el de §52). |
+| Módulos del proceso | Leídos una vez, justo después del `NETLOAD`: `RackCad.Plugin.dll`, `RackCad.Application.dll` y `RackCad.UI.dll`, los tres de esa carpeta. `RackCad.Domain.dll` todavía no estaba cargado y la lista no se volvió a leer. |
+| AutoCAD | Un segundo AutoCAD 2025 creado por COM solo para el smoke. El del Owner, con la biblioteca abierta, siguió abierto y la sesión no le envió nada. |
+| Dibujo | `D:\i72-smoke\h7-20261206\smoke-h7.dwg`, copia del dibujo de §51. Antes: SHA-256 `811BFF8FD1B099037D2CF416BA57E8D7DB2AECF0B2BE43EE27B9F24B4DE57A9F`. |
+| Biblioteca | `D:\Base_de_datos_AutoCAD_V.0.dwg`, SHA-256 `C3A9AD29443923BD11888EC8E13FB3059EBC77A44B81DC4A13E1109A586F516A` antes y después, con la misma fecha de modificación. |
+
+**Cómo se operó, y una desviación que el Owner debe conocer.**
+
+- El dibujo se leyó por COM y la ventana RackCad se operó por UI Automation, las dos cosas ligadas al proceso del smoke. Es la
+  técnica de §51.
+- **La herramienta de control de pantalla no funcionó en esta sesión.** La primera captura venció a los 300 s y todas las
+  llamadas posteriores fueron rechazadas porque esa seguía en curso. No hay ninguna captura de este smoke y no se hizo ningún
+  clic con esa herramienta.
+- **El aviso de seguridad de AutoCAD se contestó por script, no con un clic de pantalla como en los smokes anteriores.** La
+  sesión leyó el aviso por UI Automation: nombraba `RackCad.Plugin.dll` en la carpeta de la tabla y ofrecía «Always Load»,
+  «Load Once» y «Do Not Load». Comprobó que el aviso era del proceso del smoke y envió a ese diálogo el mensaje documentado de
+  Windows que pulsa el botón con id 1002, «Load Once». No se tocaron `SECURELOAD`, las rutas de confianza ni el registro.
+- Este smoke no necesitó ningún punto de inserción: «Actualizar» redibuja las vistas en su sitio.
+
+**Pasos y resultados.** Las cuentas salen de las definiciones de bloque de cada vista, leídas por COM. `Safety_2` y `Safety_3`
+son los dos símbolos de bota de la frontal. Por lo que muestran los volcados, `Safety_2` es la bota del extremo cercano de la
+línea y `Safety_3` la del lejano: el poste intermedio del fondo 1, que solo lleva bota hacia la entrada, tiene solo `Safety_2`.
+
+| Paso | Qué se hizo | Frontal del fondo 2 | Resto |
+|---|---|---|---|
+| S1 | Abrir la copia con el Plugin nuevo, sin redibujar. Es el dibujo que dejó el Plugin de `b11a01d6`. | 18 entidades. `Safety_2` × 3 en X 0, 99.5 y 199. `Safety_3` × 3 en X 0, 99.5 y 199. **El defecto: dos símbolos en X 99.5.** | Frontal del fondo 1: 3 + 2. Planta: 6 botas. Laterales: 2 y 1. |
+| S3 | «Botas en F1 · intermedio 1» de «Ninguna» a «General» y «Actualizar». | 17 entidades. `Safety_2` × 2 en X 0 y 199. `Safety_3` × 3 en X 0, 99.5 y 199. **En X 99.5 queda solo la lejana.** | Frontal del fondo 1: 4 + 2, con la bota nueva en X 63.5. Planta: 7 botas. La ventana dice «7 botas». |
+| S4 | La misma bota de vuelta a «Ninguna» y «Actualizar». | 17 entidades, 2 + 3, igual que en S3. | Frontal del fondo 1: 3 + 2. Planta: 6 botas. La ventana dice «6 botas». |
+| S5 | «Tipo de cabecera» a «Estructural atornillada» y «Actualizar». | 17 entidades. `Safety_2` × 2 en X 0 y 198.988. `Safety_3` × 3 en X 0, 99.494 y 198.988. En §51 el estructural tenía 3 + 3. | Frontal del fondo 1: 3 + 2. Planta: 6 botas. Laterales: 2 y 1. |
+| S6 | De vuelta a «Formada» y «Actualizar». Leer el BOM en la ventana después de «Calcular de nuevo». | 17 entidades, 2 + 3. | El volcado es igual al de S4. BOM abajo. |
+| S7 | Guardar la copia, cerrar el rack, cerrar el dibujo y salir del AutoCAD del smoke. | — | `DBMOD` 0 al cerrar. El proceso del smoke terminó. |
+
+- En cada «Actualizar» la ventana dijo «AutoCAD redibujó 5 vistas del rack con el borrador» y la línea de órdenes
+  «RackCad: sistema actualizado; sus vistas se redibujaron (frontal x2, lateral x2, planta x1).».
+- **S1 contra S4 y contra S6, línea por línea.** Los volcados se compararon quitando el sufijo numérico que AutoCAD pone a las
+  definiciones anidadas al redibujar. Solo cambian tres líneas, las tres de la frontal del fondo 2: las entidades pasan de 18
+  a 17, `Safety_2` de 3 a 2, y desaparece el símbolo de X 99.5. Las cinco referencias conservan su identificador y su punto de
+  inserción. Las otras cuatro vistas, los postes y las botas de la planta y de los laterales no cambian.
+- **La planta y la frontal dicen lo mismo en la línea del poste central.** La planta tiene ahí una sola bota, la del lado
+  lejano, y la frontal del fondo 2 una sola, la lejana. En los dos extremos del rack las dos vistas tienen las dos.
+- **BOM de la ventana en S6.** «Al día», 49 componentes y 202 piezas. Cabecera × 7; largueros de 60 in × 6, de 72.5 in × 6 y
+  de 96 in × 12; «Protector bota tipo H» × 6; separador × 6; topes de 60.25 in × 3 y de 72.75 in × 3. Es igual, línea por
+  línea, al BOM de §51.
+
+**Por qué hicieron falta S3 y S4.** Con el borrador sin cambios, «Actualizar» está deshabilitado y la ventana dice «Sin
+cambios que escribir.». Un dibujo hecho con el Plugin anterior conserva el símbolo de más hasta que el rack se vuelve a
+escribir por algún cambio. La sesión no buscó otra forma de redibujar sin cambios.
+
+**Lo que este smoke no cubre.**
+
+- No hay capturas. El resultado se leyó de las definiciones de bloque; nadie lo miró en pantalla. En §51 los dos símbolos
+  estaban encimados y eran simétricos, así que la diferencia tampoco se distinguiría a simple vista.
+- Un solo rack: el caso de la imagen, de dos fondos, con el medio frente en el fondo 1. No se probaron racks de un fondo, de
+  tres o más, con el medio frente en el otro fondo, ni con un fondo más corto. Esos casos están solo en las pruebas de §52.
+- No se insertó un rack nuevo ni una copia enlazada. No se reabrió el dibujo guardado en un proceso nuevo.
+- No se ejecutó el editor clásico ni `RACKEDITAR`. Tampoco Dinámico ni Push Back.
+- Protector lateral y desviador: sin ejercitar.
+- El smoke completo sigue siendo el de `b11a01d6` (§51). No se repitió sobre `77eddd66`.
+
+**Evidencia local, sin versionar.** `D:\i72-smoke\h7-20261206\`: `com-log.txt`, `uia-log.txt`, los volcados
+`S1-antes-dibujo.txt`, `S3-despues-bota-general-dibujo.txt`, `S4-despues-bota-ninguna-dibujo.txt`,
+`S5-estructural-dibujo.txt` y `S6-formada-de-vuelta-dibujo.txt`, el BOM `S6-bom-formada.txt` y el dibujo guardado, con
+SHA-256 `B11059838899A71ED879E40F77181A673CE9516844CCF2B9FB36A1BEB79339ED`.
+
+**CI de la punta documental de §52.** `84a89a6f52d94ea74230dc5297a71b5a67807010`:
+[CI 47666108866](https://github.com/marioap-afk/Calculadora_de_racks/actions/runs/47666108866), `event=push`, verde en el
+primer intento, los cuatro jobs.
+
+**Abierto.**
+
+- El Owner no ha dicho si acepta que el aviso de seguridad se haya contestado por script en este smoke.
+- El Owner no ha confirmado las lecturas ni las decisiones de la sesión de decisiones §27 a §30.
+- Las observaciones que §51 dejó para el Owner.
+- A10-INV-05 y A11-INV-05, el tope estructural. Faltan el bloque y los datos que lista decisiones §25.
+- El fallo repetido del CI. El Owner no ha respondido si un segundo intento basta o si antes hay que corregir la causa.
+- El smoke completo sobre el SHA que se declare Candidato, y lo que §45 a §52 dejan abierto.
+
+```text
+FINAL_CANDIDATE_SHA:  no declarado
+ADR-0054:             aceptado (2026-12-03)
+Core Full local:      PASS (§52)
+UI Full local:        PASS (§52)
+Debug Plugin build:   PASS (§52)
+CI exact SHA:         GREEN en el intento 1 (run 47665073366)
+Smoke en AutoCAD:     PASS enfocado en H-7 sobre 77eddd66, en formada y en estructural, sin capturas; el smoke completo sigue
+                      siendo el de b11a01d6 (§51)
+Owner validation:     pendiente (OV-12…OV-15 con los pasos de A-8 a A-12)
+```
