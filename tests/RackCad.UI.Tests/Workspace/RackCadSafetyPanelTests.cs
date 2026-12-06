@@ -253,6 +253,38 @@ namespace RackCad.UI.Tests
             Assert.False(Action(panel.Inspector, "general").IsEnabled);
         }
 
+        // I-72, decisions §35: the intermediate posts of one line (one per fondo) that do not hold the same decision are not shown as the
+        // first of them. The row says that it varies, and a choice made there goes to every post of the line.
+        [Fact]
+        public void Selectivo_an_intermediate_line_whose_posts_do_not_hold_the_same_bota_says_that_it_varies()
+        {
+            var design = With(TwoFondos(), Bota);
+            foreach (var bays in new IList<SelectiveBayDesign>[] { design.Bays, design.ExtraFondoBays[0] })
+            {
+                bays[0].Segments.Add(new SelectiveSegment { Length = 30.0, Loaded = true });
+                bays[0].Segments.Add(new SelectiveSegment { Length = 0.0, Loaded = true });
+            }
+
+            // Only the post of fondo 1 has a decision of its own: without a bota. The one of fondo 2 takes the general rule.
+            design.SafetySelections.Single().Bota.IntermediatePosts.Add(new BootIntermediatePlacement { Fondo = 0, Front = 0, Boundary = 1, Placement = BootPlacement.None });
+            var vm = SelectiveEditor(design);
+            var panel = Shown(vm);
+            const string post = "F1 · intermedio 1";
+
+            var inner = Row(panel, post);
+            Assert.True(inner.Boots.HasChoice);
+            Assert.Null(inner.Boots.Choice!.SelectedValue); // no option says what the two posts have
+            Assert.Equal("Varía · 1 pieza", inner.Boots.Sub);
+            Assert.True(inner.Boots.IsOwn);
+
+            // A choice made there is of the line: the two posts take the general rule again.
+            inner.Boots.Choice!.SelectedValue = "g";
+            Assert.Empty(Selected(vm, Bota)!.Bota.IntermediatePosts);
+            Assert.Equal("g", Row(panel, post).Boots.Choice!.SelectedValue);
+            Assert.Equal("2 piezas", Row(panel, post).Boots.Sub);
+            Assert.False(Row(panel, post).Boots.IsOwn);
+        }
+
         // I-72 A-12 (the Owner, decisions §27: «no se le coloca bota a ese poste intermedio y no estoy seguro si hay forma de elegirlo»;
         // «Regla general y elegible»): the intermediate post of a medio frente carries the bota of the general rule, and its row of
         // the table changes it or takes it off, as the one of any other post.

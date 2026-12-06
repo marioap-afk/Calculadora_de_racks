@@ -211,6 +211,18 @@ namespace RackCad.Application.VentanaRackCad
         }
 
         /// <summary>
+        /// Whether the intermediate posts of one line do NOT hold the same decision: one has a side of its own and another takes the
+        /// general rule, or their sides differ. The row of the line then shows none as the chosen one (I-72, decisions §35):
+        /// <see cref="BootOwnIntermediate"/> answers with the first decision it finds, which is the one of the line only when they agree.
+        /// </summary>
+        public static bool BootIntermediateVaries(SelectiveSafetySelection bota, IReadOnlyList<SelectiveIntermediatePost> posts)
+        {
+            if (bota == null || posts == null || posts.Count < 2) return false;
+            var first = SelectiveIntermediateBoots.Own(bota, posts[0]);
+            return posts.Skip(1).Any(post => SelectiveIntermediateBoots.Own(bota, post) != first);
+        }
+
+        /// <summary>
         /// The bota of the intermediate posts of one line: a side of their own, or null to take the general rule again. It is written
         /// to every post of the line, so its two aisles stay one decision. Which faces end up with a bota is the drawing's:
         /// only those that give to an aisle (<see cref="SelectiveIntermediateBoots"/>).

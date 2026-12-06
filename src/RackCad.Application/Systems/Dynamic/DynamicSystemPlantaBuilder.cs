@@ -291,9 +291,11 @@ namespace RackCad.Application.Systems.Dynamic
             string postId,
             double postPeralte)
         {
+            // The hook of the post of the rack's construction, as the frontal asks it (I-72 A-7, decisions §35): a structural
+            // post has no TROQUEL_LARGUERO row, and naming the formed hook here left its largueros on the origin of the post.
             var troquelEntry = catalog?.ConnectionLayout.FindConnectionLayout(
                 postId,
-                SelectiveRackDefaults.PostBeamPoint,
+                HeaderConstructionRules.For(system.HeaderConstruction).PostBeamPoint,
                 View);
             var troquel = SelectivePostGeometry.Resolve(troquelEntry, new Dictionary<string, double>
             {

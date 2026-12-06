@@ -214,6 +214,9 @@
                                         <ComboBox Margin="0,2,0,0" ItemsSource="{Binding Options}" DisplayMemberPath="Label"
                                                   SelectedValuePath="Value" SelectedValue="{Binding SelectedValue, Mode=TwoWay}" IsEnabled="{Binding IsEnabled}"
                                                   AutomationProperties.Name="{Binding Label}" />
+                                        <!-- The hint of the choice («El de todas las cabeceras del rack.»), as Selectivo and Push Back show it. -->
+                                        <TextBlock Text="{Binding Hint}" Style="{StaticResource OptionalText}" FontStyle="Italic"
+                                                   Foreground="{DynamicResource ShellTextSecondaryBrush}" />
                                         <TextBlock Text="{Binding Error}" Style="{StaticResource OptionalText}" Foreground="{DynamicResource ShellStatusErrorBrush}" />
                                     </StackPanel>
                                 </DataTemplate>

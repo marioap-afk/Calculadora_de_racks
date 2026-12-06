@@ -352,13 +352,17 @@ namespace RackCad.UI.VentanaRackCad
 
             var post = row.FramePost;
             var own = post.HasValue ? RackCadSafetyEdit.BootOwn(bota, post.Value) : RackCadSafetyEdit.BootOwnIntermediate(bota, intermediate);
+
+            // The intermediate posts of a line of several fondos can hold different decisions (a document, or the row of another view):
+            // the row then shows no option as the chosen one and says «Varía»; choosing one writes it to all of them (decisions §35).
+            var varies = !post.HasValue && RackCadSafetyEdit.BootIntermediateVaries(bota, intermediate);
             var options = new[] { new SelectiveChoiceOption(General, "General (" + RackCadSafetyWords.Side(system, RackCadSafetyEdit.BootGeneral(bota)) + ")") }
                 .Concat(new[] { SafetySide.None, SafetySide.Left, SafetySide.Right, SafetySide.Both }.Select(s => new SelectiveChoiceOption(Code(s), RackCadSafetyWords.Side(system, s))))
                 .ToList();
             var key = post.HasValue
                 ? "boot" + N(post.Value)
                 : "bootI" + string.Join("_", intermediate.Select(p => N(p.Fondo) + "." + N(p.Front) + "." + N(p.Boundary)));
-            var choice = new SelectiveChoiceItem(key, "Botas en " + row.Post, options, own.HasValue ? Code(own.Value) : General, string.Empty,
+            var choice = new SelectiveChoiceItem(key, "Botas en " + row.Post, options, varies ? null : own.HasValue ? Code(own.Value) : General, string.Empty,
                 value => _host.WriteSafety(copy =>
                 {
                     var side = value == General ? (SafetySide?)null : Side(value);
@@ -367,7 +371,8 @@ namespace RackCad.UI.VentanaRackCad
                     else RackCadSafetyEdit.SetBootIntermediate(selection, intermediate, side);
                     return null;
                 }, null), !edit);
-            item.Boots.Set(choice, string.Empty, (own.HasValue ? "Propia · " : string.Empty) + Plural(row.Boots, "pieza", "piezas"), own.HasValue);
+            item.Boots.Set(choice, string.Empty, (varies ? "Varía · " : own.HasValue ? "Propia · " : string.Empty) + Plural(row.Boots, "pieza", "piezas"),
+                varies || own.HasValue);
         }
 
         private void SetSideGuard(RackCadSafetyRowItem item, RackCadSafetyRow row, SelectiveSafetySelection lateral, RackCadSafetySystem system, int posts, bool edit)

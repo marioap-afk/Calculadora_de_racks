@@ -113,7 +113,10 @@ namespace RackCad.Application.Systems.Selective
             // SYSTEM-level element (front + back of the whole depth, not per fondo), so count them from the PLANTA, which
             // carries that placement. An element that draws nothing yet (no block/rule) falls back to its manual quantity.
             var drawn = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-            var drawnLongitud = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+
+            // The LONGITUD each protector lateral was drawn with (the span of its line of posts) and how many of each: a rack
+            // whose fondos do not have the same fronts has laterales of more than one length (I-72, decisions §35).
+            var drawnLongitudes = new Dictionary<string, SortedDictionary<double, (double Longitud, int Count)>>(StringComparer.OrdinalIgnoreCase);
             foreach (var instance in CountingPlanta(system, catalog))
             {
                 if (instance.Role != HeaderBlockRole.Safety || string.IsNullOrWhiteSpace(instance.PieceId))
@@ -124,7 +127,13 @@ namespace RackCad.Application.Systems.Selective
                 drawn[instance.PieceId] = drawn.TryGetValue(instance.PieceId, out var count) ? count + 1 : 1;
                 if (instance.DynamicParameters.TryGetValue(SelectiveRackDefaults.LengthParam, out var lp) && lp > 0.0)
                 {
-                    drawnLongitud[instance.PieceId] = lp; // the LONGITUD the lateral was drawn with (= the fondo)
+                    if (!drawnLongitudes.TryGetValue(instance.PieceId, out var byLength))
+                    {
+                        drawnLongitudes[instance.PieceId] = byLength = new SortedDictionary<double, (double Longitud, int Count)>();
+                    }
+
+                    var key = Math.Round(lp, 4);
+                    byLength[key] = byLength.TryGetValue(key, out var same) ? (same.Longitud, same.Count + 1) : (lp, 1);
                 }
             }
 
@@ -162,26 +171,44 @@ namespace RackCad.Application.Systems.Selective
 
                 var label = element?.Label ?? selection.ElementId;
 
-                // A protector lateral reports a LENGTH = its drawn LONGITUD (the fondo) + the guide overhang; a bota has none.
-                var length = 0.0;
+                // A protector lateral reports a LENGTH = its drawn LONGITUD (the span of its line of posts) + the guide overhang,
+                // one component per length it is drawn with, the shortest first; a bota has none.
                 var isLateral = element != null && SelectiveSafetyDefaults.IsType(element.Type, SelectiveSafetyPlacement.LateralType);
-                if (isLateral && drawnLongitud.TryGetValue(selection.ElementId, out var longitud))
+                if (isLateral && drawnLongitudes.TryGetValue(selection.ElementId, out var lengths))
                 {
-                    length = longitud + SelectiveSafetyPlacement.LateralLengthAllowance;
+                    foreach (var sameLength in lengths.Values)
+                    {
+                        Add(sameLength.Longitud + SelectiveSafetyPlacement.LateralLengthAllowance, Math.Min(sameLength.Count, quantity));
+                        quantity -= Math.Min(sameLength.Count, quantity);
+                    }
                 }
 
-                components.Add(new BomComponent
+                // What is left has no drawn length: a bota, an element with no draw rule yet, or a lateral drawn without LONGITUD.
+                if (quantity > 0)
                 {
-                    Category = Safety,
-                    ProfileId = selection.ElementId,
-                    Description = label,
-                    Length = length,
-                    Quantity = quantity,
-                    Pieces = new List<BomLine>
+                    Add(0.0, quantity);
+                }
+
+                void Add(double length, int count)
+                {
+                    if (count <= 0)
                     {
-                        new BomLine { Category = Safety, ProfileId = selection.ElementId, Description = label, Length = length, Quantity = 1 }
+                        return;
                     }
-                });
+
+                    components.Add(new BomComponent
+                    {
+                        Category = Safety,
+                        ProfileId = selection.ElementId,
+                        Description = label,
+                        Length = length,
+                        Quantity = count,
+                        Pieces = new List<BomLine>
+                        {
+                            new BomLine { Category = Safety, ProfileId = selection.ElementId, Description = label, Length = length, Quantity = 1 }
+                        }
+                    });
+                }
             }
         }
 

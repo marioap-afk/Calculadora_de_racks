@@ -854,7 +854,7 @@ namespace RackCad.Application.VentanaRackCad
 
             // T6 bom (P-2 of the Owner): a «medio frente» that does not fit is said when the rack opens (the editor shows the load notice).
             var recomposed = Recompose();
-            var splits = recomposed ? SelectiveSegmentFit.OpeningNotice(System, Catalog) : null;
+            var splits = recomposed ? SelectiveSegmentFit.OpeningNotice(System, Catalog, severalCalculated: true) : null; // decisions §35
             if (splits != null) LoadNotice = string.IsNullOrWhiteSpace(LoadNotice) ? splits : LoadNotice + " " + splits;
             return recomposed;
         }

@@ -39,7 +39,8 @@ namespace RackCad.UI.Tests
 
                 Assert.Equal(FrameConstruction.StructuralBolted, draft.State.HeaderConstruction);
                 Assert.Equal("Tope posterior: pendiente. " + PushBackDraftEditor.TopePendingText, vm.TopeSummary);
-                Assert.StartsWith(PushBackDraftEditor.TopePendingText + " La marca se conserva. En el extremo alto", vm.TopeNote);
+                // The note says that only: where a tope goes and where it is not drawn is of a rack that has one (decisions §35).
+                Assert.Equal(PushBackDraftEditor.TopePendingText + " La marca se conserva.", vm.TopeNote);
                 Assert.Contains(Pending, vm.ExtremeLines);
                 Assert.DoesNotContain(vm.ExtremeLines, line => line.StartsWith("Topes posteriores: ") && line != Pending);
                 Assert.True(vm.SelectionTope);   // the mark of the cell is the intent of the user: it stays

@@ -161,7 +161,7 @@ namespace RackCad.Application.Systems.Selective
                         continue;
                     }
 
-                    BuildLargueros(extras, fondoBays[k], i, SelectiveDepthLayout.CabeceraDepthOfFondo(system, k), offsets[k] - anchorOffset, catalog);
+                    BuildLargueros(extras, fondoBays[k], i, SelectiveDepthLayout.CabeceraDepthOfFondo(system, k), offsets[k] - anchorOffset, catalog, presence, k);
                 }
 
                 // Separadores (doble profundidad): spacer beams stacked vertically every ~100" of height that span the
@@ -169,16 +169,16 @@ namespace RackCad.Application.Systems.Selective
                 AddSeparadores(extras, system, catalog, fondoBays, fondoFallback, anchorOffset, i, presence);
 
                 // Larguero topes (rear pallet stops): at the central fondo's back post, one per larguero level.
-                AddTopes(extras, system, catalog, topePlan, fondoBays, offsets, anchorOffset, i, placed);
+                AddTopes(extras, system, catalog, topePlan, fondoBays, offsets, anchorOffset, i, placed, presence);
 
                 // Desviadores: one physical piece on each exterior aisle face for every selected load level.
                 SelectiveDesviadorDrawing.AppendLateral(extras, system, catalog, i, postXs[i], anchorOffset);
 
                 // Tarimas (visual reference): one per reaching fondo per level, spanning the fondo along the depth axis.
-                AddTarimas(extras, system, catalog, fondoBays, offsets, anchorOffset, i, placed);
+                AddTarimas(extras, system, catalog, fondoBays, offsets, anchorOffset, i, placed, presence);
 
                 // Parrillas (decks): one per reaching fondo per grid-ON level, spanning the fondo (FONDO param), seen edge-on.
-                AddParrillas(extras, system, catalog, fondoBays, offsets, anchorOffset, i, parrillaDeckCells, placed);
+                AddParrillas(extras, system, catalog, fondoBays, offsets, anchorOffset, i, parrillaDeckCells, placed, presence);
 
                 // Botas belong to the SYSTEM, not each cabecera: ONE at the frontmost post of the post line for Left,
                 // reflected to its backmost post for Right, about the center of the line's total fondo span. Never one per
@@ -219,7 +219,7 @@ namespace RackCad.Application.Systems.Selective
                 }
 
                 // Annotations once, from the primary (anchor) fondo's levels + its height.
-                AddCorteAnnotations(extras, system, i, CollectLevels(fondoBays[first], i), fondoBays[first], fondoFallback[first]);
+                AddCorteAnnotations(extras, system, i, CollectLevels(fondoBays[first], i, presence, first), fondoBays[first], fondoFallback[first]);
 
                 // Cotas for this corte: the anchor-relative depths (X = depth axis) of the fondos with a cabecera here, the
                 // anchor fondo's larguero rows, and the corte's total height (the tallest of those fondos).
@@ -240,7 +240,7 @@ namespace RackCad.Application.Systems.Selective
                 }
 
                 var corteLevelYs = new List<double>();
-                foreach (var level in CollectLevels(fondoBays[first], i))
+                foreach (var level in CollectLevels(fondoBays[first], i, presence, first))
                 {
                     var y = Math.Round(level.Y, 4);
                     if (y > 1e-6 && !corteLevelYs.Contains(y)) corteLevelYs.Add(y);
@@ -277,9 +277,11 @@ namespace RackCad.Application.Systems.Selective
         /// post (X=<paramref name="offset"/>) and a BACK section at its back post (X=offset+fondo), at the level's Y.
         /// The beam PERALTE carries over. In a lateral view the beam is seen end-on, so LONGITUD is irrelevant.
         /// </summary>
-        private static void BuildLargueros(ICollection<HeaderBlockInstance> result, IList<SelectiveBay> bays, int postIndex, double depth, double offset, RackCatalog catalog)
+        private static void BuildLargueros(
+            ICollection<HeaderBlockInstance> result, IList<SelectiveBay> bays, int postIndex, double depth, double offset, RackCatalog catalog,
+            SelectiveCabeceraPresence presence, int fondo)
         {
-            foreach (var level in CollectLevels(bays, postIndex))
+            foreach (var level in CollectLevels(bays, postIndex, presence, fondo))
             {
                 var block = catalog?.Blocks.FindBlock(level.BeamId, LateralView)?.BlockName;
                 result.Add(MakeLarguero(level, block, x: offset, mirrored: false));          // front post of this fondo
@@ -361,7 +363,7 @@ namespace RackCad.Application.Systems.Selective
         private void AddTopes(
             ICollection<HeaderBlockInstance> result, SelectiveRackSystem system, RackCatalog catalog,
             IReadOnlyList<SelectiveTopePlan.SpotTopes> topePlan, IList<SelectiveBay>[] fondoBays, IReadOnlyList<double> offsets, double anchorOffset, int postIndex,
-            bool[] placed)
+            bool[] placed, SelectiveCabeceraPresence presence)
         {
             if (topePlan.Count == 0)
             {
@@ -398,6 +400,7 @@ namespace RackCad.Application.Systems.Selective
                 foreach (var cell in spot.Cells)
                 {
                     if (cell.Frente != postIndex - 1 && cell.Frente != postIndex) continue;
+                    if (!presence.FrontArrives(f, cell.Frente, postIndex)) continue; // its tramo next to this post is empty (decisions §35)
                     foreach (var y in cell.LargueroYs) ys.Add(Math.Round(y, 4));
                 }
 
@@ -420,7 +423,8 @@ namespace RackCad.Application.Systems.Selective
         /// </summary>
         private static void AddTarimas(
             ICollection<HeaderBlockInstance> result, SelectiveRackSystem system, RackCatalog catalog,
-            IList<SelectiveBay>[] fondoBays, IReadOnlyList<double> offsets, double anchorOffset, int postIndex, bool[] placed)
+            IList<SelectiveBay>[] fondoBays, IReadOnlyList<double> offsets, double anchorOffset, int postIndex, bool[] placed,
+            SelectiveCabeceraPresence presence)
         {
             if (!system.DrawPallets)
             {
@@ -454,7 +458,7 @@ namespace RackCad.Application.Systems.Selective
                 // Dedup by Y ALONE: CollectLevels keeps distinct beams at the same height (each larguero needs its own
                 // end-section), but a tarima is one visual reference per load height — two beams at one Y = one pallet.
                 var seenY = new HashSet<double>();
-                foreach (var level in CollectLevels(fondoBays[k], postIndex))
+                foreach (var level in CollectLevels(fondoBays[k], postIndex, presence, k))
                 {
                     if (level.PalletAlto <= 0.0 || !seenY.Add(Math.Round(level.Y, 4)))
                     {
@@ -466,7 +470,7 @@ namespace RackCad.Application.Systems.Selective
                     result.Add(SelectiveTarimaPlacement.Pallet(block, LateralView,startX, surfaceY, palletFondo, level.PalletAlto));
                 }
 
-                var floorAlto = FloorPalletAltoOf(fondoBays[k], postIndex);
+                var floorAlto = FloorPalletAltoOf(fondoBays[k], postIndex, presence, k);
                 if (floorAlto > 0.0)
                 {
                     result.Add(SelectiveTarimaPlacement.Pallet(block, LateralView,startX, 0.0, palletFondo, floorAlto)); // the ground pallet rests on the floor
@@ -475,12 +479,13 @@ namespace RackCad.Application.Systems.Selective
         }
 
         /// <summary>The floor pallet ALTURA of the (up to two) bays post <paramref name="postIndex"/> bounds — the ground
-        /// pallet that rests on the floor with no larguero — or 0 if neither has one.</summary>
-        private static double FloorPalletAltoOf(IList<SelectiveBay> bays, int postIndex)
+        /// pallet that rests on the floor with no larguero — or 0 if neither has one. A bay whose tramo next to the post is
+        /// empty has no pallet there (decisions §35).</summary>
+        private static double FloorPalletAltoOf(IList<SelectiveBay> bays, int postIndex, SelectiveCabeceraPresence presence, int fondo)
         {
             for (var b = postIndex - 1; b <= postIndex; b++)
             {
-                if (b < 0 || b >= bays.Count)
+                if (b < 0 || b >= bays.Count || !presence.FrontArrives(fondo, b, postIndex))
                 {
                     continue;
                 }
@@ -503,7 +508,7 @@ namespace RackCad.Application.Systems.Selective
         private static void AddParrillas(
             ICollection<HeaderBlockInstance> result, SelectiveRackSystem system, RackCatalog catalog,
             IList<SelectiveBay>[] fondoBays, IReadOnlyList<double> offsets, double anchorOffset, int postIndex,
-            HashSet<(int, int, int)> parrillaDeckCells, bool[] placed)
+            HashSet<(int, int, int)> parrillaDeckCells, bool[] placed, SelectiveCabeceraPresence presence)
         {
             var parrillas = SelectiveSafetyPlacement.EnabledOfType(system, catalog, LateralView, SelectiveSafetyPlacement.ParrillaType);
             if (parrillas.Count == 0)
@@ -537,9 +542,9 @@ namespace RackCad.Application.Systems.Selective
                 var seenY = new HashSet<double>();
                 for (var b = postIndex - 1; b <= postIndex; b++)
                 {
-                    if (b < 0 || b >= bays.Count)
+                    if (b < 0 || b >= bays.Count || !presence.FrontArrives(k, b, postIndex))
                     {
-                        continue;
+                        continue; // not a bay of this fondo, or its tramo next to this post is empty (decisions §35)
                     }
 
                     for (var lvl = 0; lvl < bays[b].Levels.Count; lvl++)
@@ -572,13 +577,16 @@ namespace RackCad.Application.Systems.Selective
 
         /// <summary>The distinct levels attaching at post <paramref name="postIndex"/> from the (up to two) bays it
         /// bounds, deduped by (Y, beam, peralte) — NOT by Y alone: adjacent bays can carry DIFFERENT beams at the same
-        /// height, and each distinct one deserves its lateral section.</summary>
-        private static IReadOnlyList<SelectiveLevel> CollectLevels(IList<SelectiveBay> bays, int postIndex)
+        /// height, and each distinct one deserves its lateral section. A bay attaches at the post only when a larguero of
+        /// it reaches the post: a «medio frente» whose tramo next to the post is empty gives none of its levels to this
+        /// corte, as the frontal draws none of them there (<see cref="SelectiveCabeceraPresence.FrontArrives"/>;
+        /// decisions §35).</summary>
+        private static IReadOnlyList<SelectiveLevel> CollectLevels(IList<SelectiveBay> bays, int postIndex, SelectiveCabeceraPresence presence, int fondo)
         {
             var byKey = new Dictionary<(double Y, string BeamId, double Peralte), SelectiveLevel>();
             void Collect(int bayIndex)
             {
-                if (bayIndex < 0 || bayIndex >= bays.Count)
+                if (bayIndex < 0 || bayIndex >= bays.Count || !presence.FrontArrives(fondo, bayIndex, postIndex))
                 {
                     return;
                 }

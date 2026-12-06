@@ -109,6 +109,24 @@ namespace RackCad.Application.Systems.Selective
         }
 
         /// <summary>
+        /// Whether a larguero of the front <paramref name="front"/> of the fondo reaches the frame at post <paramref name="post"/>,
+        /// one of its two (its left post is <paramref name="front"/>, its right one <paramref name="front"/> + 1): always in a whole
+        /// front; in a split one, when the tramo next to that post is loaded. False for a front the fondo does not have and for a
+        /// post that is not one of its two. <see cref="Frame"/> is this for either of the two fronts of the post; the lateral corte
+        /// of a post asks it for EACH of them, so it shows the levels, the tarimas, the topes and the parrillas of the front that
+        /// reaches the post and not those of a neighbour whose tramo next to it is empty (decisions §35).
+        /// </summary>
+        public bool FrontArrives(int fondo, int front, int post)
+        {
+            if (fondo < 0 || fondo >= tramos.Length || front < 0 || front >= tramos[fondo].Length)
+            {
+                return false;
+            }
+
+            return (post == front || post == front + 1) && Arrives(tramos[fondo][front], atItsEnd: post == front + 1);
+        }
+
+        /// <summary>
         /// The two ENDS of the line of post <paramref name="post"/>, and whether the cabecera of each is placed. The fondos are ordered
         /// along the depth: the LOW end is the first fondo that reaches the post —its front post is the front of the line— and the HIGH
         /// end the last one —its back post is the back—. A bota of the line stands on one of those two cabeceras and does not move to

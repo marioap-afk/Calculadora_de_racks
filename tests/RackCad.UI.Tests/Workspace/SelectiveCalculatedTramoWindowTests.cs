@@ -194,6 +194,36 @@ namespace RackCad.UI.Tests
             }
         }
 
+        // I-72, decisions §35: a document can bring a split with more than one tramo with no length (the window never writes one). The
+        // resolver draws the whole front; the window says it when the rack opens and in the inspector of that front, where it is mended.
+        [Fact]
+        public void ARackWithMoreThanOneTramoWithNoLengthSaysItWhenItOpensAndInTheInspectorOfItsFront()
+        {
+            var design = Structure();
+            design.Bays[1].Segments.Add(new SelectiveSegment { Length = 0.0, Loaded = true });
+            design.Bays[1].Segments.Add(new SelectiveSegment { Length = 0.0, Loaded = false });
+            design.Bays[1].Segments.Add(new SelectiveSegment { Length = 30.0, Loaded = true });
+
+            var editor = SelectiveEditor(design);
+            Assert.Equal("El medio frente de F2 tiene más de un tramo sin longitud: se dibuja como frente entero.", editor.Message);
+            Assert.False(editor.IsDirty);
+            Assert.Equal(new[] { 0.0, 0.0, 30.0 }, Stored(editor)); // the tramos stay as they came
+
+            editor.SelectFront(1);
+            Assert.Equal("F2 tiene más de un tramo sin longitud: hoy se dibuja como frente entero. Escribe la longitud de todos menos la del que se "
+                         + "calcula y pulsa «Aplicar tramos».", editor.SegmentNote);
+            Assert.Equal(new[] { false, false, true }, editor.SegmentRows.Select(r => r.IsRest).ToArray());
+
+            // The lengths that were missing, written and applied: the split is drawn, with its one calculated tramo.
+            editor.SegmentRows[0].LengthText = "20";
+            editor.SegmentRows[1].LengthText = "25";
+            Assert.StartsWith("F2 de ≈ 100 in en 3 tramos. Se calcula el tramo 3", editor.SegmentNote); // the note of the rows, once one is touched
+            editor.ApplySegments();
+            Assert.Equal(string.Empty, editor.SegmentError);
+            Assert.Equal(3, Drawn(editor).Count);
+            Assert.StartsWith("F2 de ≈ 100 in en 3 tramos. Se calcula el tramo 3", editor.SegmentNote);
+        }
+
         private static IEnumerable<T> Descendants<T>(DependencyObject root) where T : DependencyObject
         {
             var count = VisualTreeHelper.GetChildrenCount(root);

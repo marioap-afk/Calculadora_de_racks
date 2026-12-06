@@ -263,6 +263,9 @@ namespace RackCad.UI.VentanaRackCad
         private string _baselineName = string.Empty;
         private string _message = string.Empty;
         private bool _messageIsError;
+
+        // What each type of cabecera had while the rack is open: going back to a type takes its post and its peralte again (decisions §35).
+        private readonly RackHeaderTypeMemory _headerTypes = new RackHeaderTypeMemory();
         private int _anchorFront;
         private int _anchorLevel;
 
@@ -654,12 +657,17 @@ namespace RackCad.UI.VentanaRackCad
 
         private IReadOnlyList<SelectiveChoiceItem> BuildHeaderChoices() => SystemCabeceraChoices.Rack(
             _editor.Catalog, _editor.HeaderConstruction, _editor.PostCatalogId, _editor.PostPeralte,
-            (construction, profile) => Apply(() =>
+            (construction, profile) =>
             {
-                _editor.HeaderConstruction = construction;
-                _editor.PostCatalogId = profile.Id;
-                if (construction == FrameConstruction.StructuralBolted) _editor.PostPeralte = profile.Width;
-            }, null), !CanEdit);
+                RackHeaderTypeChange change = null;
+                return SayHeaderType(Apply(() =>
+                {
+                    change = _headerTypes.Choose(_editor.Catalog, _editor.HeaderConstruction, _editor.PostCatalogId, _editor.PostPeralte, construction, profile);
+                    _editor.HeaderConstruction = construction;
+                    _editor.PostCatalogId = change.PostId;
+                    _editor.PostPeralte = change.Peralte;
+                }, null), change);
+            }, !CanEdit);
 
         private SelectiveChoiceItem BuildDimensionsChoice() =>
             new("dims", "Cotas", DimensionDetails.Select(d => new SelectiveChoiceOption(d.Detail.ToString(), d.Label)).ToList(),
@@ -810,6 +818,8 @@ namespace RackCad.UI.VentanaRackCad
                 Say("No se pudo volver a lo leído del dibujo: " + ex.Message + " El borrador sigue como está.", error: true);
                 return;
             }
+
+            _headerTypes.Clear(); // what each type of cabecera had was of the draft that is discarded
 
             if (baseline != null) _editor.LoadFrom(baseline, _baselineName);
             TakeBaseline();
@@ -1020,6 +1030,17 @@ namespace RackCad.UI.VentanaRackCad
             Say(message, error: false);
             UpdateDirty();
             RaiseState();
+        }
+
+        // What a change of the type of cabecera did (the post and the peralte the rack took), before what the change itself said.
+        private string SayHeaderType(string error, RackHeaderTypeChange change)
+        {
+            if (error == null && !string.IsNullOrEmpty(change?.Notice))
+            {
+                Say(string.IsNullOrWhiteSpace(Message) ? change.Notice : change.Notice + " " + Message, MessageIsError);
+            }
+
+            return error;
         }
 
         /// <summary>What the host or the view needs to say.</summary>

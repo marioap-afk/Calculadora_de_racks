@@ -209,6 +209,10 @@ namespace RackCad.UI.VentanaRackCad
         private string _message = string.Empty;
         private bool _messageIsError;
 
+        // What each type of cabecera had while the rack is open: going back to a type takes its post and its peralte again (decisions §35).
+        // A formed Push Back holds 0 as the peralte of its posts for «el de la cabecera» (the label of the field says so).
+        private readonly RackHeaderTypeMemory _headerTypes = new RackHeaderTypeMemory("el de la cabecera");
+
         private IReadOnlyList<DynamicFieldItem> _essentials = Array.Empty<DynamicFieldItem>();
         private IReadOnlyList<DynamicFieldItem> _twoWayFields = Array.Empty<DynamicFieldItem>();
         private IReadOnlyList<DynamicFieldItem> _postFields = Array.Empty<DynamicFieldItem>();
@@ -424,12 +428,18 @@ namespace RackCad.UI.VentanaRackCad
 
         private IReadOnlyList<SelectiveChoiceItem> BuildHeaderChoices() => SystemCabeceraChoices.Rack(
             _draft.Catalog, _draft.State.HeaderConstruction, _draft.State.PostCatalogId, _draft.State.PostPeralte,
-            (construction, profile) => Apply(() =>
+            (construction, profile) =>
             {
-                _draft.State.HeaderConstruction = construction;
-                _draft.State.PostCatalogId = profile.Id;
-                if (construction == FrameConstruction.StructuralBolted) _draft.State.PostPeralte = profile.Width;
-            }, null), !CanEdit);
+                RackHeaderTypeChange change = null;
+                return SayHeaderType(Apply(() =>
+                {
+                    change = _headerTypes.Choose(
+                        _draft.Catalog, _draft.State.HeaderConstruction, _draft.State.PostCatalogId, _draft.State.PostPeralte, construction, profile);
+                    _draft.State.HeaderConstruction = construction;
+                    _draft.State.PostCatalogId = change.PostId;
+                    _draft.State.PostPeralte = change.Peralte;
+                }, null), change);
+            }, !CanEdit);
 
         public IReadOnlyList<SelectiveChoiceItem> PostChoices => _postChoices;
 
@@ -549,10 +559,13 @@ namespace RackCad.UI.VentanaRackCad
 
         public string SelectionTopeLabel => SelectionTope.HasValue ? "Tope posterior" : "Tope posterior (varía; marcar lo pone en todas)";
 
-        public string TopeNote => (_draft.TopeAvailable ? string.Empty : _draft.TopePendingNotice + " La marca se conserva. ")
-                                  + "En el extremo alto" + (IsTwoSided ? " de cada lado" : string.Empty)
-                                  + ". El tipo y el saque están en «Extremos y seguridad». No se dibuja en un frente en blanco"
-                                  + (IsTwoSided ? " ni en el lado que las camas de la celda no tienen." : ".");
+        // While the rack has no rear tope to draw (the structural piece is pending), the note says that and nothing else: where a tope
+        // goes and where it is not drawn is of a rack that draws one (I-72, decisions §35).
+        public string TopeNote => !_draft.TopeAvailable
+            ? _draft.TopePendingNotice + " La marca se conserva."
+            : "En el extremo alto" + (IsTwoSided ? " de cada lado" : string.Empty)
+              + ". El tipo y el saque están en «Extremos y seguridad». No se dibuja en un frente en blanco"
+              + (IsTwoSided ? " ni en el lado que las camas de la celda no tienen." : ".");
 
         /// <summary>«Tope posterior» of «Extremos y seguridad»: in how many cells it is drawn.</summary>
         public string TopeSummary
@@ -793,6 +806,8 @@ namespace RackCad.UI.VentanaRackCad
                 return;
             }
 
+            _headerTypes.Clear(); // what each type of cabecera had was of the draft that is discarded
+
             // Loaded again even when it does not recompose (a rack opened that way goes back to how it was read, review point 3).
             if (baseline != null && !_draft.LoadFrom(baseline, _baselineName)) _readJson = _baselineJson;
             TakeBaseline();
@@ -906,6 +921,17 @@ namespace RackCad.UI.VentanaRackCad
             OnPropertyChanged(nameof(IsNewRack));
             OnPropertyChanged(nameof(InsertViewLabel));
             RaiseState();
+        }
+
+        // What a change of the type of cabecera did (the post and the peralte the rack took), before what the change itself said.
+        private string SayHeaderType(string error, RackHeaderTypeChange change)
+        {
+            if (error == null && !string.IsNullOrEmpty(change?.Notice))
+            {
+                Say(string.IsNullOrWhiteSpace(Message) ? change.Notice : change.Notice + " " + Message, MessageIsError);
+            }
+
+            return error;
         }
 
         /// <summary>What the host or the view needs to say.</summary>

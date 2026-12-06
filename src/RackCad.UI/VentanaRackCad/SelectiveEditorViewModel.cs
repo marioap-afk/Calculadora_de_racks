@@ -684,6 +684,9 @@ namespace RackCad.UI.VentanaRackCad
         private string _message = string.Empty;
         private bool _messageIsError;
 
+        // What each type of cabecera had while the rack is open: going back to a type takes its post and its peralte again (decisions §35).
+        private readonly RackHeaderTypeMemory _headerTypes = new RackHeaderTypeMemory();
+
         private IReadOnlyList<object> _essentials = Array.Empty<object>();
         private IReadOnlyList<SelectiveFieldGroup> _essentialGroups = Array.Empty<SelectiveFieldGroup>();
         private IReadOnlyList<SelectiveFondoRow> _fondoRows = Array.Empty<SelectiveFondoRow>();
@@ -1313,6 +1316,16 @@ namespace RackCad.UI.VentanaRackCad
                 if (segments.Count > 1) return "Los fondos de la vista no tienen los mismos tramos en F" + (front + 1) + ": aplicar aquí los iguala.";
                 if (_segmentRows.Count == 0) return "F" + (front + 1) + " es un frente de un solo tramo" + widthText + ".";
                 if (_segmentRows.Count == 1) return "Con un solo tramo, F" + (front + 1) + " es un frente completo: agrega otro tramo o usa «Sin medio frente»."; // T4 ins
+
+                // I-72, decisions §35: the tramos the front has in the draft cannot be drawn (more than one with no length), and here is
+                // where they are written. Once a row is touched the note is the one of the rows again.
+                if (!_segmentsPending
+                    && _editor.ScopeFondos.Select(k => _editor.Front(k, front)).Any(f => f?.Segments != null && f.Segments.Count >= 2 && SelectiveMedioFrente.CalculatedIndex(f.Segments) < 0))
+                {
+                    return "F" + (front + 1) + " tiene más de un tramo sin longitud: hoy se dibuja como frente entero. Escribe la longitud de todos menos la del "
+                           + "que se calcula y pulsa «Aplicar tramos».";
+                }
+
                 return "F" + (front + 1) + widthText + " en " + _segmentRows.Count.ToString(CultureInfo.InvariantCulture)
                        + " tramos. Se calcula el tramo " + (CalculatedRow + 1).ToString(CultureInfo.InvariantCulture)
                        + ": lo que sobra del frente. Se escribe con «Aplicar tramos»."; // I-72 A-12: the marked one, not always the last
@@ -1585,6 +1598,8 @@ namespace RackCad.UI.VentanaRackCad
                 return;
             }
 
+            _headerTypes.Clear(); // what each type of cabecera had was of the draft that is discarded
+
             // «Descartar» also discards the tramos written and not applied (S-21): the rows are read again from the draft, with no notice of a drop.
             _segmentKey = null;
             _segmentsPending = false;
@@ -1700,6 +1715,17 @@ namespace RackCad.UI.VentanaRackCad
             if (!_designDirty) TakeBaselineCells();
             RebuildSelection();
             RaiseState();
+        }
+
+        // What a change of the type of cabecera did (the post and the peralte the rack took), before what the change itself said.
+        private string SayHeaderType(string error, RackHeaderTypeChange change)
+        {
+            if (error == null && !string.IsNullOrEmpty(change?.Notice))
+            {
+                Say(string.IsNullOrWhiteSpace(Message) ? change.Notice : change.Notice + " " + Message, MessageIsError);
+            }
+
+            return error;
         }
 
         /// <summary>What the host or the view needs to say.</summary>
@@ -2384,13 +2410,18 @@ namespace RackCad.UI.VentanaRackCad
             list.Add(Holgura("tolerance", "Holgura horizontal", "A los lados de cada tarima.", Tolerance, _editor.PalletTolerance, v => _editor.PalletTolerance = v));
             list.Add(Holgura("clearance", "Holgura vertical", "Sobre cada tarima.", Clearance, _editor.VerticalClearance, v => _editor.VerticalClearance = v));
             list.AddRange(SystemCabeceraChoices.Rack(_editor.Catalog, _editor.HeaderConstruction, _editor.PostId, _editor.PostPeralte,
-                (construction, profile) => Apply(() =>
+                (construction, profile) =>
                 {
-                    _editor.HeaderConstruction = construction;
-                    _editor.PostId = profile.Id;
-                    if (construction == FrameConstruction.StructuralBolted) _editor.PostPeralte = profile.Width;
-                    return Done;
-                }), !CanEdit));
+                    RackHeaderTypeChange change = null;
+                    return SayHeaderType(Apply(() =>
+                    {
+                        change = _headerTypes.Choose(_editor.Catalog, _editor.HeaderConstruction, _editor.PostId, _editor.PostPeralte, construction, profile);
+                        _editor.HeaderConstruction = construction;
+                        _editor.PostId = change.PostId;
+                        _editor.PostPeralte = change.Peralte;
+                        return Done;
+                    }), change);
+                }, !CanEdit));
             list.Add(RackPeralteEssential()); // T5 pp: «Poste» › «Peralte del poste», para todos los postes
             return list;
         }
