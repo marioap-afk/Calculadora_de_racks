@@ -85,7 +85,12 @@ namespace RackCad.Application.Systems.Selective
                 Dimensions = system.Dimensions,
                 DimensionViews = system.DimensionViews, // I-50 C-05: la frontal de cada fondo sigue la política exacta
                 DimensionStyle = system.DimensionStyle,
-                Name = system.Name
+                Name = system.Name,
+
+                // I-72 (H-7): the view says which rack it shows and which fondo of it, so the frontal can ask the WHOLE rack what
+                // stands on a line of posts. A view of a view keeps what the first one said: it is still that fondo of that rack.
+                ViewOf = system.ViewOf ?? system,
+                ViewFondo = system.ViewOf != null ? system.ViewFondo : k
             };
 
             foreach (var safety in system.SafetySelections)

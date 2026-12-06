@@ -69,6 +69,13 @@ namespace RackCad.Application.Systems.Selective
             var laterales = SelectiveSafetyPlacement.EnabledOfType(system, catalog, view, SelectiveSafetyPlacement.LateralType);
             var systemDepth = SelectiveDepthLayout.TotalFondoDepth(system);
 
+            // I-72 (H-7, decisions §30): at a frame post this frontal shows the botas of its LINE, whatever its fondo — the near one
+            // stands on the cabecera of the first fondo of the line, the far one on the last. This system is the view of ONE fondo, so
+            // the rack it is a view of says which of those two cabeceras are placed, as the planta and the corte ask it. A rack of one
+            // fondo has both on the post this frontal already draws: nothing to ask.
+            var rack = system.ViewOf ?? system;
+            var lines = botas.Count > 0 && SelectiveDepthLayout.Count(rack) > 1 ? SelectiveCabeceraPresence.Of(rack, catalog) : null;
+
             // Blocks.FindBlock is a linear scan and the run repeats the same 1-2 beam/plate ids across ~100
             // levels + 21 plates, so memoize the RESULT of the existing lookup per piece id, scoped to this Build
             // (view is constant here; caching the FirstOrDefault result keeps first-match-wins on duplicate rows,
@@ -142,8 +149,11 @@ namespace RackCad.Application.Systems.Selective
                 }
                 else
                 {
+                    // A bota stands on its cabecera and does not move to another fondo: the one of an end of the line whose cabecera
+                    // is not placed is not drawn here either (A12-INV-04).
+                    var ends = lines?.LineEnds(i) ?? (Low: true, High: true);
                     SelectiveSafetyPlacement.AppendAtPost(
-                        instances, catalog, view, botas, origin, plateId, i, physicalFaces: true);
+                        instances, catalog, view, botas, origin, plateId, i, physicalFaces: true, lowEnd: ends.Low, highEnd: ends.High);
                 }
             }
 

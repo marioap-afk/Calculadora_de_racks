@@ -379,6 +379,154 @@ namespace RackCad.Tests
             Assert.Equal(new[] { "SelectiveCabeceraPresence.cs" }, readers);
         }
 
+        // ------------------------------------------------------------------ H-7 (decisions §30): the botas of a line in the frontal of ANOTHER fondo
+
+        // The botas a view draws on a line of posts, by how each faces: false is the near one, which stands on the cabecera of the first
+        // fondo of the line; true the far one, on the last. The frontal draws the two at the post; the planta, at the two ends of the line.
+        private static bool[] Faces(IEnumerable<HeaderBlockInstance> botas) => botas.Select(b => b.MirroredX).OrderBy(m => m).ToArray();
+
+        private static bool[] FrontalFaces(IEnumerable<HeaderBlockInstance> frontal, double x)
+            => Faces(frontal.Where(i => i.Role == HeaderBlockRole.Safety && At(i.Insertion.X, x)));
+
+        private static string Said(IEnumerable<bool> faces) => "[" + string.Join(",", faces.Select(f => f ? "far" : "near")) + "]";
+
+        [Theory]
+        [InlineData(FrameConstruction.Formed)]
+        [InlineData(FrameConstruction.StructuralBolted)]
+        public void InTheCaseOfTheImageTheFrontalOfTheOtherFondoDoesNotDrawTheBotaOfTheCabeceraThatIsNotPlaced(FrameConstruction construction)
+        {
+            var catalog = Catalog;
+            var whole = Rack(catalog, construction, 2, true, Bay(), Bay());
+            var system = Rack(catalog, construction, 2, true, TheTwoFrontsOfTheImage());
+            var postXs = SelectiveDepthLayout.MasterGrid(system, catalog).PostXs;
+            var frontal2 = Frontal(system, catalog, 1);
+
+            // The smoke of evidence §51: the frontal of fondo 2 drew at the central post the two botas of the line, one over the other.
+            // The near one stands on the cabecera of fondo 1, which is not placed; the planta, the corte and the BOM had one bota there.
+            Assert.Equal(new[] { false, true }, FrontalFaces(Frontal(whole, catalog, 1), postXs[1]));
+            Assert.NotEmpty(PostBlocks(frontal2, postXs[1]));
+            Assert.Equal(new[] { true }, FrontalFaces(frontal2, postXs[1]));
+
+            // The two ends of the rack keep their two: there the cabecera of fondo 1 is placed.
+            Assert.Equal(new[] { false, true }, FrontalFaces(frontal2, postXs[0]));
+            Assert.Equal(new[] { false, true }, FrontalFaces(frontal2, postXs[2]));
+            Assert.Equal(new[] { false, true }, FrontalFaces(Frontal(system, catalog, 0), postXs[0]));
+            Assert.Equal(new[] { false, true }, FrontalFaces(Frontal(system, catalog, 0), postXs[2]));
+        }
+
+        [Fact]
+        public void TheFrontalOfEveryFondoDrawsAtAFramePostTheBotasThePlantaDrawsOnThatLine()
+        {
+            var catalog = Catalog;
+            SelectiveBayDesign[] Whole(int fronts = 2) => Enumerable.Range(0, fronts).Select(_ => Bay()).ToArray();
+            var racks = new (string Name, SafetySide Botas, SelectiveBayDesign[][] Fondos)[]
+            {
+                ("no medio frente", SafetySide.Both, new[] { Whole(), Whole() }),
+                ("the image in fondo 1 of two", SafetySide.Both, new[] { TheTwoFrontsOfTheImage(), Whole() }),
+                ("the image in fondo 2 of two", SafetySide.Both, new[] { Whole(), TheTwoFrontsOfTheImage() }),
+                ("the image in fondo 1 of three", SafetySide.Both, new[] { TheTwoFrontsOfTheImage(), Whole(), Whole() }),
+                ("the image in the fondo between two others", SafetySide.Both, new[] { Whole(), TheTwoFrontsOfTheImage(), Whole() }),
+                ("the image in the two end fondos of three", SafetySide.Both, new[] { TheTwoFrontsOfTheImage(), Whole(), TheTwoFrontsOfTheImage() }),
+                ("the image in fondo 1, botas at the entrance only", SafetySide.Left, new[] { TheTwoFrontsOfTheImage(), Whole() }),
+                ("the image in fondo 2, botas at the back only", SafetySide.Right, new[] { Whole(), TheTwoFrontsOfTheImage() }),
+                ("a fondo shorter than the other", SafetySide.Both, new[] { Whole(3), Whole(2) }),
+            };
+
+            foreach (var (name, botas, fondos) in racks)
+            {
+                var system = RackOf(catalog, FrameConstruction.Formed, botas, fondos);
+                var postXs = SelectiveDepthLayout.MasterGrid(system, catalog).PostXs;
+                var planta = new SelectivePlantaBuilder().Build(system, catalog);
+                var presence = SelectiveCabeceraPresence.Of(system, catalog);
+
+                for (var fondo = 0; fondo < fondos.Length; fondo++)
+                {
+                    var frontal = Frontal(system, catalog, fondo);
+                    for (var post = 0; post < postXs.Count; post++)
+                    {
+                        var where = name + ", frontal of fondo " + (fondo + 1) + ", post " + (post + 1);
+                        var line = postXs[post];
+                        if (!presence.Frame(fondo, post))
+                        {
+                            // The cabecera of this fondo is not placed there: this frontal has no post, no plate and no bota.
+                            Assert.False(frontal.Any(i => StandsOnALine(i) && At(i.Insertion.X, line)), where + ": something stands there");
+                            continue;
+                        }
+
+                        // A bota stands on a cabecera: the frontal shows the ones of its line that exist, no other.
+                        var onTheLine = Faces(planta.Where(i => i.Role == HeaderBlockRole.Safety && At(i.Insertion.Y, line)));
+                        var drawn = FrontalFaces(frontal, line);
+                        Assert.True(PostBlocks(frontal, line).Length > 0, where + ": the post is not drawn");
+                        Assert.True(onTheLine.SequenceEqual(drawn), where + ": the planta has " + Said(onTheLine) + " and the frontal draws " + Said(drawn));
+                    }
+                }
+
+                Assert.Equal(Count(planta, HeaderBlockRole.Safety), BomCount(system, catalog, SelectiveBomBuilder.Safety));
+            }
+        }
+
+        [Fact]
+        public void TheLineOfAPostEndsInItsFirstAndItsLastFondoAndThePresenceSaysWhichOfTheTwoCabecerasArePlaced()
+        {
+            var catalog = Catalog;
+            SelectiveBayDesign[] Whole(int fronts = 2) => Enumerable.Range(0, fronts).Select(_ => Bay()).ToArray();
+            (bool, bool)[] Ends(params SelectiveBayDesign[][] fondos)
+            {
+                var system = RackOf(catalog, FrameConstruction.Formed, null, fondos);
+                var presence = SelectiveCabeceraPresence.Of(system, catalog);
+                return Enumerable.Range(0, SelectiveDepthLayout.MasterGrid(system, catalog).PostXs.Count).Select(post => presence.LineEnds(post)).ToArray();
+            }
+
+            var both = (true, true);
+            Assert.Equal(new[] { both, both, both }, Ends(Whole(), Whole()));
+            Assert.Equal(new[] { both, (false, true), both }, Ends(TheTwoFrontsOfTheImage(), Whole()));
+            Assert.Equal(new[] { both, (true, false), both }, Ends(Whole(), TheTwoFrontsOfTheImage()));
+            Assert.Equal(new[] { both, (false, true), both }, Ends(TheTwoFrontsOfTheImage(), Whole(), Whole()));
+            Assert.Equal(new[] { both, both, both }, Ends(Whole(), TheTwoFrontsOfTheImage(), Whole())); // the fondo between two others ends no line
+            Assert.Equal(new[] { both, (false, false), both }, Ends(TheTwoFrontsOfTheImage(), Whole(), TheTwoFrontsOfTheImage()));
+            Assert.Equal(new[] { both, (false, false), both }, Ends(TheTwoFrontsOfTheImage())); // one fondo: the two ends are its own cabecera
+            Assert.Equal(new[] { both, both, both, both }, Ends(Whole(3), Whole(2))); // the last post is of fondo 1 alone: its line ends there
+
+            // Where the rack has no post, no cabecera is placed.
+            var presenceOfTwo = SelectiveCabeceraPresence.Of(RackOf(catalog, FrameConstruction.Formed, null, Whole(), Whole()), catalog);
+            Assert.Equal((false, false), presenceOfTwo.LineEnds(3));
+            Assert.Equal((false, false), presenceOfTwo.LineEnds(-1));
+        }
+
+        [Fact]
+        public void TheViewOfAFondoSaysWhichRackItShowsAndAViewOfAViewKeepsIt()
+        {
+            var catalog = Catalog;
+            var system = Rack(catalog, FrameConstruction.Formed, 2, true, TheTwoFrontsOfTheImage());
+            var postXs = SelectiveDepthLayout.MasterGrid(system, catalog).PostXs;
+
+            // The rack is not a view. Each view says its rack and its fondo; that is derived, and the rack is left as it was.
+            Assert.Null(system.ViewOf);
+            Assert.Equal(0, system.ViewFondo);
+            var view = SelectiveDepthLayout.FondoSystemView(system, 1);
+            Assert.Same(system, view.ViewOf);
+            Assert.Equal(1, view.ViewFondo);
+            Assert.Same(system, SelectiveDepthLayout.FondoSystemView(system, 0).ViewOf);
+            Assert.Equal(0, SelectiveDepthLayout.FondoSystemView(system, 0).ViewFondo);
+            Assert.Null(system.ViewOf);
+
+            // A view of a view —what the plans of the desviador and of the parrilla take from the frontal— is still that fondo of that
+            // rack, and its frontal draws the same botas.
+            var again = SelectiveDepthLayout.FondoSystemView(view, 0);
+            Assert.Same(system, again.ViewOf);
+            Assert.Equal(1, again.ViewFondo);
+            Assert.Equal(new[] { true }, FrontalFaces(new SelectiveFrontalBuilder().Build(again, catalog), postXs[1]));
+            Assert.Equal(new[] { false, true }, FrontalFaces(new SelectiveFrontalBuilder().Build(again, catalog), postXs[0]));
+
+            // A rack given whole to the frontal —it draws its fondo 1— asks itself: the far bota of the central post stands on the
+            // cabecera of fondo 2, which here is the one that is not placed.
+            var other = RackOf(catalog, FrameConstruction.Formed, SafetySide.Both, new[] { Bay(), Bay() }, TheTwoFrontsOfTheImage());
+            var otherXs = SelectiveDepthLayout.MasterGrid(other, catalog).PostXs;
+            var whole = new SelectiveFrontalBuilder().Build(other, catalog);
+            Assert.Equal(new[] { false }, FrontalFaces(whole, otherXs[1]));
+            Assert.Equal(new[] { false, true }, FrontalFaces(whole, otherXs[0]));
+        }
+
         // ------------------------------------------------------------------ A12-INV-05: the bota of the intermediate post
 
         private static SelectiveSafetySelection Botas(SafetySide general) => new SelectiveSafetySelection { ElementId = Boot, Quantity = 1, Side = general };

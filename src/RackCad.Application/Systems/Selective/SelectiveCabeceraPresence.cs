@@ -108,6 +108,31 @@ namespace RackCad.Application.Systems.Selective
                    || (post < fronts && Arrives(tramos[fondo][post], atItsEnd: false));
         }
 
+        /// <summary>
+        /// The two ENDS of the line of post <paramref name="post"/>, and whether the cabecera of each is placed. The fondos are ordered
+        /// along the depth: the LOW end is the first fondo that reaches the post —its front post is the front of the line— and the HIGH
+        /// end the last one —its back post is the back—. A bota of the line stands on one of those two cabeceras and does not move to
+        /// another fondo: where the cabecera is not placed, neither is its bota (A12-INV-04), in the planta, in the lateral corte and
+        /// in the frontal of EVERY fondo, which shows the botas of the line (H-7, decisions §30). No fondo reaches the post: neither.
+        /// </summary>
+        public (bool Low, bool High) LineEnds(int post)
+        {
+            var first = -1;
+            var last = -1;
+            for (var k = 0; k < tramos.Length; k++)
+            {
+                if (!Reaches(k, post))
+                {
+                    continue;
+                }
+
+                if (first < 0) first = k;
+                last = k;
+            }
+
+            return first < 0 ? (false, false) : (Frame(first, post), Frame(last, post));
+        }
+
         /// <summary>Whether the intermediate cabecera of a split front is placed: the one at the boundary between the tramos
         /// <paramref name="boundary"/> − 1 and <paramref name="boundary"/> (1..N−1), when one of the two is loaded.</summary>
         public bool Intermediate(int fondo, int front, int boundary)

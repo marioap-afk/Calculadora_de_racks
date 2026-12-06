@@ -99,6 +99,17 @@ namespace RackCad.Domain.Systems.Selective
 
         /// <summary>Client-facing rack name (used by the DrawRackName annotation); set at draw time.</summary>
         public string Name { get; set; }
+
+        /// <summary>
+        /// I-72 (H-7, decisions §30) — when this object is the VIEW of one fondo (<c>SelectiveDepthLayout.FondoSystemView</c>), the rack
+        /// it is a view of; null in the rack itself. DERIVED, never saved. The view has one fondo only, and what stands on a line of
+        /// posts depends on the others — a bota of the line stands on the cabecera of its first or of its last fondo —, so the
+        /// frontal of a fondo asks the rack. A view of a view keeps the rack of the first one.
+        /// </summary>
+        public SelectiveRackSystem ViewOf { get; set; }
+
+        /// <summary>The fondo of <see cref="ViewOf"/> this view shows (0 is fondo 1). 0 in the rack itself.</summary>
+        public int ViewFondo { get; set; }
     }
 
     /// <summary>One resolved bay: its beam length (which governs post spacing), its height, and its placed levels.</summary>
