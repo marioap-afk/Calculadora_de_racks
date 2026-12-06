@@ -2171,3 +2171,167 @@ CI exact SHA:         GREEN en el intento 1 (run 47462452804); el de 9a916a93 fu
 Smoke en AutoCAD:     NO EJECUTADO (espera el permiso del Owner para controlar AutoCAD)
 Owner validation:     pendiente (OV-12…OV-15 con los pasos de A-8 a A-12)
 ```
+
+## 51. Smoke técnico en AutoCAD sobre `b11a01d6` — A-11 pasa; A-12 pasa salvo H-7, sin Candidato (2026-12-06)
+
+Smoke enfocado en A-11 y A-12: un Selectivo de dos fondos con el caso de la imagen del Owner, de cabeceras formadas y
+estructurales. El Owner lo ordenó el 2026-12-06 («Ejecuta el smoke») y aprobó en su equipo que la sesión controlara AutoCAD.
+Lo ejecutó la misma sesión que implementó A-11 y A-12 (SAME-SESSION ROLE). **No es la Owner Validation y no repite el smoke
+completo de §46.** Los pasos ejercitados pasan, con un hallazgo nuevo, **H-7**: la frontal de un fondo dibuja la bota de una
+cabecera del otro fondo que no se coloca. Por H-7, **A12-INV-04 no queda en PASS**. El commit que añade esta sección solo toca
+documentos. El producto y las pruebas son los de `b11a01d60d3eb37cbdfa37d48cf6bc7e53f855af`. **Esta ronda no declara
+Candidato.**
+
+**Identidad para NETLOAD.**
+
+| Dato | Valor |
+|---|---|
+| Worktree del build | `D:\i72-a12-b11a01d6`, en `b11a01d60d3eb37cbdfa37d48cf6bc7e53f855af` sin rama y sin cambios. Es el que §50 dejó preparado. |
+| Build | Plugin Debug de ese worktree, el de §50. |
+| DLL | `D:\i72-a12-b11a01d6\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll` |
+| InformationalVersion | `1.0.0+b11a01d60d3eb37cbdfa37d48cf6bc7e53f855af` |
+| SHA-256 del DLL | `098B94081667C054B9E5CF8BEB1CDBA4E6921A6F3F5F8D443D2BF1C1FEA7A7AF`, el de §50. Se volvió a calcular al terminar. |
+| AutoCAD | 2025, ACADVER `25.0s (LMS Tech)`. Proceso nuevo, creado para este smoke. En el equipo había otro AutoCAD abierto, del Owner, con la biblioteca de bloques. La sesión no le envió nada y sigue abierto con su dibujo. |
+| Carga | `NETLOAD` con «Load Once», en el proceso nuevo. **Esta vez no se listaron los módulos cargados del proceso.** |
+| Biblioteca de bloques | `D:\Base_de_datos_AutoCAD_V.0.dwg`, SHA-256 `C3A9AD29443923BD11888EC8E13FB3059EBC77A44B81DC4A13E1109A586F516A`, el de §44, §46 y §48. Estuvo abierta en el AutoCAD del Owner durante todo el smoke. Se calculó antes y después y no cambió. |
+
+**Método.**
+
+- Un dibujo nuevo, `smoke-a12-formado.dwg`, con `INSUNITS = 4`. Un solo rack, «A12-formado», que se fue cambiando con
+  «Actualizar».
+- El proceso de AutoCAD del smoke lo creó la sesión por COM, aparte del que ya estaba abierto. Todas las lecturas y las órdenes
+  por COM fueron a ese proceso, identificado por su PID.
+- La ventana `RACKCAD` se manejó con UI Automation. Los cinco puntos de inserción se dieron con clic en el dibujo.
+- El dibujo se leyó por COM: referencias del espacio modelo, contenido de cada definición de vista, y posición, espejo y
+  parámetros de las piezas. El texto de la línea de órdenes se leyó de `LASTPROMPT`. El BOM se leyó de la página «BOM»,
+  siempre después de «Calcular de nuevo».
+- Cada paso se ejecutó una vez.
+- Capturas que la sesión abrió y miró: la tabla de tramos de F1 y de F2, la frontal del fondo 1, la planta, el lateral del
+  poste 2, la base del poste central en la frontal del fondo 2 y «Seguridad» tras reabrir el dibujo. Lo demás se leyó por UI
+  Automation y por COM, no en la pantalla.
+- Incidencias del probador.
+  - La ventana flota sobre el dibujo y dejaba libre una franja estrecha. Las cinco vistas se colocaron en esa franja y quedan
+    cerca unas de otras. Las cuentas no dependen de eso: se leen por definición de vista.
+  - Un paso de UI Automation falló al invocar «Topes en todas las celdas». El botón estaba deshabilitado: elegir la variante ya
+    marca todas las celdas. Se leyó el estado y se siguió.
+
+**El rack.** Selectivo de dos fondos de 42 in, separados 12 in, con dos frentes de 96 in y cuatro niveles. N1 va en el piso,
+así que son tres niveles con larguero. Cabeceras de 240 in. Botas «Protector bota tipo H», con el lado general «Izquierda y
+Derecha». En el fondo 1, F1 se partió en un tramo de 60 in con largueros y un hueco, y F2 en un hueco y un tramo de 72.5 in con
+largueros. El fondo 2 quedó entero. Es el caso de la imagen del Owner: dos medios frentes contrarios en el fondo 1. P1, P2 y P3
+son los postes de marco; P2 es el central, entre los dos huecos.
+
+**Resultado por paso, rack formado.**
+
+| Paso | Resultado |
+|---|---|
+| A12-INV-03 · «Partir el frente» en F1 del fondo 1 | PASS: la tabla trae las columnas «Tramo», «Longitud (in)», «Con largueros», «Se calcula» y «Acciones». El tramo 1 nace con largueros y el 2 vacío, y el calculado es el 2: «F1 de ≈ 96 in en 2 tramos. Se calcula el tramo 2: lo que sobra del frente.» Con 60 escrito en el tramo 1, el 2 dice «(resto) ≈ 32.5 in». |
+| A12-INV-03 · elegir el tramo calculado en F2 | PASS: con el larguero pasado al tramo 2, se marcó «Se calcula» en el tramo 1. La ventana dice «Ahora se calcula el tramo 1. Escribe la longitud del tramo 2.» Con 72.5 escrito, el tramo 1 dice «(resto) ≈ 20 in». |
+| A12-INV-04 · «Rack» y «Seguridad», antes de insertar | PASS: «Cabeceras: 7», con «En los 2 fondos, más las de medio frente. Una no se coloca: no le llega ningún larguero.» «Seguridad» dice «7 botas · 0 protectores · 0 desviadores · 6 separadores, en 5 postes.» |
+| Insertar cinco vistas: frontal de cada fondo, lateral de los postes 1 y 2, y planta | PASS: `RackCad ID18: COMPLETED (5/5). BATCH_COMPLETED` y cinco referencias en el espacio modelo. |
+| A12-INV-04 · frontal del fondo 1 | PASS: 4 postes, en X = 0, 63.5, 123 y 199. Ninguno en 99.5, el del poste central. 3 largueros arrancan en X = 0.75 y 3 en X = 123.75. |
+| A12-INV-04 · planta | PASS: 7 cabeceras. Las del fondo 1, en Y = 0, 63.5, 123 y 199. Las del fondo 2, en Y = 0, 99.5 y 199. El fondo 1 no tiene cabecera en Y = 99.5. 2 separadores, uno en cada extremo; ninguno en el poste central. Largueros: 2 de 60 in, 2 de 72.5 in y 4 de 96 in. |
+| A12-INV-04 · lateral del poste 2 | PASS en la cuenta: una sola cabecera (2 postes y 2 placas base), sin separador y con 1 bota. El lateral del poste 1 trae dos cabeceras, 3 separadores y 2 botas. Ver la observación sobre dónde se dibuja. |
+| A12-INV-04 · BOM | PASS: 44 componentes y 197 piezas por copia. Cabecera × 7. Larguero de 60 in × 6, de 72.5 in × 6 y de 96 in × 12. Bota × 7. Separador × 6. |
+| A12-INV-04 · la bota de la cabecera que no se coloca | **FAIL en la frontal del fondo 2 (H-7).** En la planta, el lateral, la tabla y el BOM esa bota no sale. |
+| A12-INV-05 · bota de los postes intermedios | PASS: la planta trae 7 botas. Cuatro en la cara del pasillo del fondo 1, en Y = 0, 63.5, 123 y 199: las dos de 63.5 y 123 son las de los postes intermedios. Tres en la cara del pasillo del fondo 2, en Y = 0, 99.5 y 199. La frontal del fondo 1 dibuja bota en los dos postes intermedios. El BOM cuenta las 7. |
+| A12-INV-06 · tabla por poste de «Seguridad» | PASS: lista «F1 · intermedio 1» y «F2 · intermedio 1», marcadas «de medio frente», con «1 pieza» cada una. P1 y P3 dicen «2 piezas» y P2, «1 pieza». |
+| A12-INV-02 y A12-INV-03 · cambiar el tramo calculado de un rack ya dibujado | PASS: abierto desde la lista del dibujo, F2 conserva «Se calcula el tramo 1» y 72.5 en el tramo 2. Al marcar el tramo 2, la ventana dice «Ahora se calcula el tramo 2. El tramo 1 queda escrito con la medida que tenía: 20 in.»; el tramo 1 queda con «20» y el 2 con «(resto) ≈ 72.5 in». Tras «Aplicar tramos» y «Actualizar», la planta trae los mismos largueros (60, 72.5 y 96 in) y los postes no se mueven. |
+| A12-INV-06 · quitar la bota de un poste intermedio | PASS: «Botas en F1 · intermedio 1» = «Ninguna». La fila dice «Propia · 0 piezas» y el panel, «En el dibujo: 6 botas, en 4 de 5 postes.» Tras «Actualizar», la planta trae 6 botas y ninguna en Y = 63.5; la frontal del fondo 1 dibuja bota en 0, 123 y 199 y no en 63.5. El BOM siguiente cuenta bota × 6. |
+| A-11 · rack formado con topes | PASS: con la variante «Larguero tope de 3», la ventana dice «En el dibujo: 6 topes, en 6 de 6 celdas con larguero.» Tras «Actualizar», el lateral del poste 1 trae 3 topes y la planta 2, con `LONGITUD` 60.25 y 72.75. BOM: 49 componentes y 202 piezas, con Tope de 60.25 in × 3 y de 72.75 in × 3. |
+
+**Resultado por paso, rack estructural y vuelta a formado.**
+
+| Paso | Resultado |
+|---|---|
+| El mismo rack: Tipo = «Estructural atornillada» y «Actualizar» | PASS: «Poste» pasa a `POSTE_CPS_3_X_5.21_TROQUEL_REDONDO` y «Larguero» a `LARGUERO_ESCALON_TROQUEL_REDONDO`. Las cinco vistas se redibujan: `frontal x2, lateral x2, planta x1`. |
+| A12-INV-01 · frontal del fondo 1 del rack estructural | PASS: 4 postes, en X = 0, 63.494, 122.988 y 198.988. Los cuatro son la misma definición, con `POSTE_CPS_3_X_5.21_TROQUEL_REDONDO_FRONTAL` y `PLACA_BASE_DE_CABECERA_SOLDADA_DE_PLACA_CALIBRE_3_8_FRONTAL`: los dos intermedios son iguales a los de marco. La planta trae 7 cabeceras con poste CPS, `PLACA_CELOSIA_M` y celosía de ángulo. |
+| A-11 · el rack estructural no dibuja topes | PASS: ninguna de las cinco definiciones de vista trae una pieza de tope. Tienen 19, 77, 23, 18 y 37 entidades. |
+| A-11 · BOM del rack estructural | PASS: 43 componentes y 294 piezas, sin «Tope». Cabecera × 7. Larguero de 60 in × 6, de 72.51 in × 6 y de 96 in × 12. Bota × 6. «Separador de cabecera estructural calibre 14» × 6. |
+| A-11 · la ventana del rack estructural | PASS: «Pendiente. El tope de la cabecera estructural es una pieza propia que aún no está en el catálogo: este rack no dibuja ni cuenta topes. Marcado en 6 de 6 celdas con larguero.» y «En el dibujo: ningún tope (pendiente).» En «Matriz», «Tope (T)» sigue marcado y las celdas no llevan la marca de tope. |
+| A-11 · el mismo rack: Tipo = «Formada» y «Actualizar» | PASS: «Poste» vuelve al omega y «Larguero» al de calibre 14. El lateral del poste 1 trae otra vez 3 topes, en Y = 74.16, 144.16 y 214.16, y la planta 2, de 60.25 y 72.75. Los postes de la frontal del fondo 1 vuelven a 0, 63.5, 123 y 199. BOM: 49 componentes y 202 piezas, línea por línea el de antes de pasar a estructural. |
+| A12-INV-06 y A12-INV-02 · guardar, cerrar y reabrir el dibujo | PASS: el dibujo se guardó, se cerró y se volvió a abrir en el mismo proceso de AutoCAD. La ventana lo lista de nuevo y el editor abre en «Limpio». «Botas en F1 · intermedio 1» sigue en «Ninguna», con «Propia · 0 piezas», y el resumen sigue en «6 botas · 0 protectores · 0 desviadores · 6 separadores, en 5 postes.» F2 conserva el tramo 1 escrito, «20», y el tramo 2 calculado, «(resto) ≈ 72.5 in». F1 conserva «60» y «(resto) ≈ 32.5 in». Topes: «En 6 de 6 celdas con larguero · 6 piezas.» «Cabeceras» sigue diciendo que una no se coloca. |
+| Cierre | El editor se cerró sin cambios pendientes y el proceso del smoke se cerró con `DBMOD = 0`, sin preguntas. |
+
+**H-7 — la frontal del fondo 2 dibuja una bota que no existe.**
+
+- La frontal del fondo 2 trae 6 símbolos de bota: dos en cada uno de sus tres postes, en X = 0, 99.5 y 199. Uno es el de la
+  cara del pasillo del fondo 1 y el otro, espejado, el de la cara del pasillo del fondo 2.
+- En P2 (X = 99.5) solo existe una bota, la del fondo 2. La otra sería la de la cabecera del fondo 1 que no se coloca. La
+  planta trae ahí una sola, el lateral del poste 2 trae una, la tabla dice «1 pieza» y el BOM cuenta la de la planta.
+- Los dos símbolos se enciman y son simétricos. En la captura de la base del poste no se distingue uno de dos: el defecto se ve
+  al leer la definición de la vista, no en la pantalla. El BOM no cambia.
+- Causa leída en el código, sin prueba que la fije: `SelectiveFrontalBuilder` pide la seguridad de los postes de marco sin
+  decir qué fondos tienen cabecera en esa línea. `SelectivePlantaBuilder` sí lo dice, con `presence.Frame(...)` del primer y
+  del último fondo.
+- Contradice A12-INV-04: la bota de una cabecera que no se coloca no debe salir. Ninguna prueba de §50 lo detectó.
+- **No se corrigió.** Corregirlo es un cambio de producto: SHA nuevo, y con él Core Full, UI Full, CI y smoke otra vez. Queda
+  a la orden del Owner.
+
+**Observaciones para el Owner.**
+
+- **Dónde dibuja el lateral del poste 2 su única cabecera.** La dibuja en el origen del corte, de 0 a 42 in, que es donde el
+  lateral del poste 1 dibuja la del fondo 1. La cabecera que existe ahí es la del fondo 2. El código lo hace a propósito: la
+  primera cabecera colocada ancla el corte. Quien compare los dos laterales puede leerla como la del fondo 1.
+- **«Se calcula» no sigue al hueco por sí sola.** Al partir, el tramo calculado es el vacío. Si después se cambia qué tramo
+  lleva largueros, la marca se queda donde estaba y hay que moverla a mano.
+- **Por qué importa cuál se calcula.** En este rack el tramo con largueros de F2 quedó como el calculado. Al pasar a
+  estructural, el poste CPS cambió el reparto y ese larguero pasó de 72.5 a 72.51 in en el BOM. Al volver a formada volvió a
+  72.5. Con el hueco como calculado, el larguero conserva la medida escrita. La planta estructural no se leyó para esa medida.
+- **La nota de la tabla de tramos** termina siempre en «Se escribe con «Aplicar tramos».», también cuando ya se aplicaron.
+- **Los topes siguen los tramos del fondo 1.** El tope central, compartido entre fondos, mide 60.25 y 72.75 in, lo de los
+  tramos con largueros del fondo 1. El fondo 2 tiene largueros de 96 in en los dos frentes. El lateral del poste 2 no trae
+  tope: ninguno llega a esa línea. Es la regla de topes anterior a A-11 y a A-12. **No se revisó si es lo que el Owner quiere
+  para un medio frente que solo está en un fondo.**
+
+**No ejercitado.**
+
+- Un rack de un fondo (el caso de 4 cabeceras), uno de tres fondos o más (el poste intermedio del fondo de en medio, sin bota),
+  una cabecera del extremo del rack junto a un tramo vacío y una intermedia entre dos tramos vacíos.
+- El desviador y el protector lateral frente a una cabecera que no se coloca.
+- Una bota propia de un poste intermedio distinta de «Ninguna»: solo una cara, o las dos. «Todos los postes al general».
+- «Aplicar tramos» negándose: un tramo no calculado sin longitud y un reparto que no cabe. Más de dos tramos y «Agregar
+  tramo».
+- Un dibujo anterior a A-12, abierto y actualizado: la lectura del tramo calculado como el último y la falta de decisiones
+  propias.
+- Abrir el dibujo guardado en un proceso nuevo de AutoCAD. Se reabrió en el mismo proceso, con el Plugin ya cargado.
+- El editor clásico: `RACKEDITAR`, su diálogo de seguridad y su diálogo de tramos. `RACKDUPLICAR` e «Insertar» como copia.
+- En el rack estructural, las botas y los separadores solo se contaron. No se miró en pantalla la frontal estructural.
+- De A-11: una marca de tope que no sea la de todas las celdas, y la variante `POSTE_3_1_5_8_TOPE`.
+- Las cotas y las defensas frente a una cabecera que no se coloca.
+- **Nada de Dinámico ni de Push Back.** El smoke completo de la integración es de `ca864843` (§46) y no se repitió sobre este
+  SHA.
+
+**Evidencia local, sin versionar.** Está en `D:\i72-smoke\a12-20261206\`: el dibujo, `com-log.txt`, `uia-log.txt`, los volcados
+de las definiciones de vista y del BOM de cada paso, y siete capturas. Las capturas muestran la pantalla del
+equipo y el repositorio es público, por eso no se versionan. SHA-256 del dibujo guardado:
+`811BFF8FD1B099037D2CF416BA57E8D7DB2AECF0B2BE43EE27B9F24B4DE57A9F`.
+
+**Límites.**
+
+- SAME-SESSION ROLE. No hay revisión independiente de este smoke.
+- UI Automation invoca los controles por su patrón. Solo los cinco puntos de inserción fueron clics reales.
+- Un solo rack y un solo dibujo. Cada paso, una vez.
+- La identidad del Plugin se apoya en la ruta dada a `NETLOAD`, en que el proceso era nuevo y en que la ventana mostró lo que
+  solo trae A-12. No se listaron los módulos del proceso, como sí se hizo en §46 y §48.
+- Cualquier corrección nueva cambia el SHA sellado en el DLL y obliga a repetir Core Full, UI Full, CI y smoke.
+
+**Abierto.**
+
+- **H-7.** Espera la orden del Owner.
+- Lo que §50 deja abierto, salvo el smoke: las lecturas y decisiones de decisiones §27, §28 y §29 sin confirmar, los dos
+  diálogos del editor clásico, el tope estructural (A10-INV-05 y A11-INV-05) y el fallo repetido del CI.
+- El smoke completo sobre el SHA que vaya a ser Candidato.
+- La Owner Validation, con los pasos de A-8 a A-12.
+
+```text
+FINAL_CANDIDATE_SHA:  no declarado
+ADR-0054:             aceptado (2026-12-03)
+Core Full local:      PASS (§50)
+UI Full local:        PASS (§50)
+Debug Plugin build:   PASS (worktree D:\i72-a12-b11a01d6)
+CI exact SHA:         GREEN en el intento 1 (run 47462452804)
+Smoke en AutoCAD:     enfocado en A-11 y A-12 sobre b11a01d6: A-11 PASS; A-12 PASS salvo H-7 (A12-INV-04, bota de mas en la
+                      frontal del otro fondo); el completo es de ca864843 (§46) y no se repitio
+Owner validation:     pendiente (OV-12…OV-15 con los pasos de A-8 a A-12)
+```

@@ -135,7 +135,7 @@ La Proposal V6 §11 fija ambos gates.
 - Asignación OV: Proposal V6 §9, OV-1…OV-9, enmienda A-1, OV-10, enmiendas A-2…A-5, OV-11, y A-6, OV-12…OV-15. A-7 añade pasos a OV-12…OV-14. A-8 retira los pasos de mezcla de OV-12…OV-15 y pone los suyos. A-9 añade pasos a OV-12…OV-14. A-10 añade un paso a OV-14. A-11 añade un paso a OV-12. A-12 añade tres pasos a OV-12.
 - Requiere AutoCAD: sí; es una categoría nueva de dibujo.
 - Requiere Owner Validation: sí; procedimiento en [validacion-manual-autocad.md](../guias/validacion-manual-autocad.md).
-- Smoke técnico en evidencia §§25 y 29. Ficha del Candidato y aceptación del Owner pendiente en evidencia §33. El smoke de la integración en sistemas está en evidencia §44 y §46; el enfocado de A-10, en §48. La ronda de A-11 está en §49, sin smoke. La de A-12, en §50, sin smoke.
+- Smoke técnico en evidencia §§25 y 29. Ficha del Candidato y aceptación del Owner pendiente en evidencia §33. El smoke de la integración en sistemas está en evidencia §44 y §46; el enfocado de A-10, en §48. La ronda de A-11 está en §49, sin smoke. La de A-12, en §50, sin smoke. El smoke enfocado de A-11 y A-12 está en §51, con H-7 abierto.
 
 ## 10. Evidencia y entrega
 
