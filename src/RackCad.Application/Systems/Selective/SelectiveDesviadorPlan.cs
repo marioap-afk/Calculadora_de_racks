@@ -13,6 +13,13 @@ namespace RackCad.Application.Systems.Selective
     /// TROQUEL_LARGUERO, even when the pallet rests on the floor without a beam; every upper row sits 6" below its
     /// beam. Intermediate medio-frente posts are real columns in this grid.
     /// <para>
+    /// I-72 (decisions §36; the Owner: «mismo troquel»): that troquel is the one of the larguero — in a rack of structural
+    /// cabeceras, the hook of the channel of each frame post, not the one of the formed post such a rack keeps to go back to.
+    /// X and Y are read from <see cref="SelectivePostGeometry.Compute"/>, where the frontal reads the hook of its largueros. An
+    /// intermediate post takes the hook of the LEFT post of its front: the larguero of its tramo hangs from that one, whatever
+    /// post is planted there.
+    /// </para>
+    /// <para>
     /// I-72 A-12: a desviador is bolted to a post, so a post whose cabecera is not placed
     /// (<see cref="SelectiveCabeceraPresence"/>) carries none. Its COLUMN keeps its place in the grid — the cells of the other
     /// posts, and what a drawing of before switched off in them, stay on the same posts — and the face does not move to
@@ -54,7 +61,9 @@ namespace RackCad.Application.Systems.Selective
             public double RunPostX { get; internal set; }
             public double DepthPostX { get; internal set; }
             public double Y { get; internal set; }
-            public double PostPeralte { get; internal set; }
+
+            /// <summary>The X of the larguero troquel of its post, from the origin of the post: where the frontal draws it.</summary>
+            public double TroquelX { get; internal set; }
             public AisleFace Face { get; internal set; }
             public bool Mirrored => Face == AisleFace.Back;
             public bool Enabled { get; internal set; }
@@ -191,7 +200,7 @@ namespace RackCad.Application.Systems.Selective
                         RunPostX = post.RunPostX,
                         DepthPostX = post.DepthPostX,
                         Y = ys[level],
-                        PostPeralte = post.PostPeralte,
+                        TroquelX = post.TroquelX,
                         Face = post.Face,
                         Enabled = !off.Contains((index, level))
                     });
@@ -243,8 +252,7 @@ namespace RackCad.Application.Systems.Selective
 
             for (var i = 0; i < layout.PostXs.Count; i++)
             {
-                var peralte = SelectivePostGeometry.PostPeralteAt(system, i);
-                var post = GetPost(byX, layout.PostXs[i], depthPostX, peralte, face, FirstTroquelY(system, catalog, peralte) + firstHeight);
+                var post = GetPost(byX, layout.PostXs[i], depthPostX, face, layout.TroquelXs[i], layout.TroquelYs[i] + firstHeight);
                 post.Placed = presence.Frame(0, i);
                 AddBayRows(post, i > 0 ? bays[i - 1] : null);
                 AddBayRows(post, i < bays.Count ? bays[i] : null);
@@ -257,11 +265,10 @@ namespace RackCad.Application.Systems.Selective
                 var tramos = SelectiveMedioFrente.Resolve(bay, layout.TroquelXs[bayIndex], inicioX);
                 if (tramos == null) continue;
 
-                var peralte = SelectivePostGeometry.PostPeralteAt(system, bayIndex);
                 for (var t = 1; t < tramos.Count; t++)
                 {
                     var x = layout.PostXs[bayIndex] + tramos[t].StartOffset;
-                    var post = GetPost(byX, x, depthPostX, peralte, face, FirstTroquelY(system, catalog, peralte) + firstHeight);
+                    var post = GetPost(byX, x, depthPostX, face, layout.TroquelXs[bayIndex], layout.TroquelYs[bayIndex] + firstHeight);
                     post.Placed = presence.Intermediate(0, bayIndex, t);
                     AddBayRows(post, bay);
                 }
@@ -277,8 +284,8 @@ namespace RackCad.Application.Systems.Selective
             IDictionary<double, RawPost> posts,
             double runPostX,
             double depthPostX,
-            double peralte,
             AisleFace face,
+            double troquelX,
             double firstY)
         {
             var key = Round(runPostX);
@@ -288,8 +295,8 @@ namespace RackCad.Application.Systems.Selective
                 {
                     RunPostX = runPostX,
                     DepthPostX = depthPostX,
-                    PostPeralte = peralte,
                     Face = face,
+                    TroquelX = troquelX,
                     FirstY = firstY
                 };
                 posts[key] = post;
@@ -315,18 +322,6 @@ namespace RackCad.Application.Systems.Selective
             }
         }
 
-        private static double FirstTroquelY(SelectiveRackSystem system, RackCatalog catalog, double peralte)
-        {
-            var entry = catalog.ConnectionLayout.FindConnectionLayout(
-                system.PostId,
-                SelectiveRackDefaults.PostBeamPoint,
-                SelectiveRackDefaults.View);
-            return SelectivePostGeometry.Resolve(entry, new Dictionary<string, double>
-            {
-                [SelectiveRackDefaults.PeralteParam] = peralte
-            }).Y;
-        }
-
         private static double Effective(double? value, double fallback)
             => value.HasValue && IsValidEvenAbove8(value.Value) ? value.Value : fallback;
 
@@ -336,8 +331,8 @@ namespace RackCad.Application.Systems.Selective
         {
             public double RunPostX;
             public double DepthPostX;
-            public double PostPeralte;
             public AisleFace Face;
+            public double TroquelX;
             public double FirstY;
             public bool HasLoad;
             public bool Placed = true; // its cabecera is placed (I-72 A-12)

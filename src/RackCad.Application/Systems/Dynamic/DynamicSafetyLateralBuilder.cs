@@ -4,6 +4,7 @@ using System.Linq;
 using RackCad.Application.Catalogs;
 using RackCad.Application.Drawing;
 using RackCad.Application.Geometry;
+using RackCad.Application.RackFrames;
 using RackCad.Application.Systems.Selective;
 using RackCad.Application.Systems.Shared;
 using RackCad.Domain.Systems.Dynamic;
@@ -15,7 +16,8 @@ namespace RackCad.Application.Systems.Dynamic
     /// Projects the shared safety selection model onto the current pallet-flow lateral cut. Left and Right are the
     /// physical exit/entrance ends. BOTA and LATERAL sit at the real endpoint plate origins; a selected LATERAL replaces
     /// the boots for this cut and receives LONGITUD = the complete system length. DESVIADOR keeps the selective vertical
-    /// contract: level one is measured from TROQUEL_LARGUERO and upper levels sit 6&quot; below their endpoint IN/OUT beam.
+    /// contract: level one is measured from the troquel of the larguero of its post (TROQUEL_LARGUERO on a formed post, the
+    /// hook the authority names on a structural one) and upper levels sit 6&quot; below their endpoint IN/OUT beam.
     /// </summary>
     public sealed class DynamicSafetyLateralBuilder
     {
@@ -254,8 +256,8 @@ namespace RackCad.Application.Systems.Dynamic
             var firstHeight = SelectiveDesviadorPlan.IsValidEvenAbove8(selection.DesviadorPrimerNivelAltura)
                 ? selection.DesviadorPrimerNivelAltura
                 : SelectiveSafetyDefaults.DesviadorPrimerNivelAltura;
-            var firstLeftY = FirstTroquelY(catalog, left.PostId, left.PostPeralte) + firstHeight;
-            var firstRightY = FirstTroquelY(catalog, right.PostId, right.PostPeralte) + firstHeight;
+            var firstLeftY = FirstTroquelY(system, catalog, left.PostId, left.PostPeralte) + firstHeight;
+            var firstRightY = FirstTroquelY(system, catalog, right.PostId, right.PostPeralte) + firstHeight;
             var off = SelectiveSafetyGrid.OffCellKeys(selection.DesviadorOffCells);
 
             var fronts = adjacentFronts ?? Array.Empty<DynamicRackFront>();
@@ -318,11 +320,13 @@ namespace RackCad.Application.Systems.Dynamic
             }
         }
 
-        private static double FirstTroquelY(RackCatalog catalog, string postId, double peralte)
+        // The first troquel of the larguero on that post: the hook of the rack's construction (I-72 A-7, decisions §36). A
+        // structural post has no TROQUEL_LARGUERO row; naming it here measured the first row from the origin of the post.
+        private static double FirstTroquelY(DynamicRackSystem system, RackCatalog catalog, string postId, double peralte)
         {
             var entry = catalog?.ConnectionLayout.FindConnectionLayout(
                 postId,
-                SelectiveRackDefaults.PostBeamPoint,
+                HeaderConstructionRules.For(system.HeaderConstruction).PostBeamPoint,
                 SelectiveRackDefaults.View);
             return SelectivePostGeometry.Resolve(entry, new Dictionary<string, double>
             {

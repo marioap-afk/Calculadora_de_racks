@@ -264,9 +264,10 @@ namespace RackCad.Application.Systems.PushBack
 
             // El primer nivel conserva su contrato SELECTIVO: mide desde el primer troquel del poste, no desde el
             // larguero. Es la regla aprobada y no la toca esta corrección.
-            var postId = DynamicFrontGeometry.PostId(structure, catalog);
-            var firstY = FirstTroquelY(catalog, postId, DynamicFrontGeometry.PostPeralte(structure, catalog, postId))
-                + firstHeight;
+            // I-72 (decisiones §36): ese troquel es el del poste que el rack lleva. Lo dice la retícula de Push Back, que
+            // pregunta el enganche a la autoridad del tipo de cabecera (A-7). Un canal no tiene TROQUEL_LARGUERO: nombrarlo
+            // aquí dejaba la primera fila midiendo desde el origen del poste.
+            var firstY = PushBackTroquelGrid.Base(structure, catalog) + firstHeight;
 
             // LA AUTORIDAD: la elevación del larguero de ENTRADA de cada cama de este frente.
             var low = PushBackElevations.LowInsertions(system, catalog, front);
@@ -328,17 +329,6 @@ namespace RackCad.Application.Systems.PushBack
             return SelectiveSafetyFamilies
                 .VariantsOfType(catalog?.SafetyElements, SelectiveSafetyDefaults.DesviadorType)
                 .Any(entry => string.Equals(entry?.Id, instance.PieceId, StringComparison.OrdinalIgnoreCase));
-        }
-
-        /// <summary>El primer troquel del poste, que es desde donde mide el primer nivel (contrato Selectivo).</summary>
-        private static double FirstTroquelY(RackCatalog catalog, string postId, double peralte)
-        {
-            var entry = catalog?.ConnectionLayout.FindConnectionLayout(
-                postId, SelectiveRackDefaults.PostBeamPoint, SelectiveRackDefaults.View);
-            return SelectivePostGeometry.Resolve(entry, new Dictionary<string, double>
-            {
-                [SelectiveRackDefaults.PeralteParam] = peralte
-            }).Y;
         }
     }
 }

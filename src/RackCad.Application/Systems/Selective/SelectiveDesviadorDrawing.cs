@@ -32,8 +32,10 @@ namespace RackCad.Application.Systems.Selective
             var seen = new HashSet<(double X, double Y)>();
             foreach (var spot in plan.Spots.Where(Draws).OrderBy(s => s.RunPostX).ThenBy(s => s.Y).ThenBy(s => s.Face))
             {
-                var troquel = Troquel(catalog, system.PostId, view, spot.PostPeralte);
-                var at = new Point2D(spot.RunPostX + troquel.X, spot.Y);
+                // On the troquel of the larguero of its post (decisions §36): the X the plan read where the frontal reads the
+                // hook of its largueros. This frontal is given the view of ONE fondo, so the plan and the largueros are of the
+                // same posts.
+                var at = new Point2D(spot.RunPostX + spot.TroquelX, spot.Y);
                 if (seen.Add((Round(at.X), Round(at.Y))))
                 {
                     target.Add(Piece(pieceId, block, view, at, mirrored: false, plan.Longitud));
@@ -102,15 +104,6 @@ namespace RackCad.Application.Systems.Selective
             pieceId = selection.ElementId;
             block = CatalogLookup.Block(catalog, pieceId, view);
             return !string.IsNullOrWhiteSpace(block);
-        }
-
-        private static Point2D Troquel(RackCatalog catalog, string postId, string view, double peralte)
-        {
-            var entry = catalog?.ConnectionLayout.FindConnectionLayout(postId, SelectiveRackDefaults.PostBeamPoint, view);
-            return SelectivePostGeometry.Resolve(entry, new Dictionary<string, double>
-            {
-                [SelectiveRackDefaults.PeralteParam] = peralte
-            });
         }
 
         private static HeaderBlockInstance Piece(
