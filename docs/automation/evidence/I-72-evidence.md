@@ -2763,3 +2763,218 @@ Smoke en AutoCAD:     PASS enfocado en R-2 y en los controles de R-1 sobre cf123
                       smoke completo sigue siendo el de b11a01d6 (§51)
 Owner validation:     pendiente (OV-12…OV-15 con los pasos de A-8 a A-12)
 ```
+
+## 55. Segunda ronda de la revisión — R-3, R-5, R-6, R-8 y cuatro detalles menores sobre `526682e2`: suites y CI pasan; el smoke espera el permiso de pantalla, sin Candidato (2026-12-06)
+
+Decisiones §35 registra la orden del Owner, «Continúa con la siguiente ronda», y la lectura de la sesión sobre su alcance. Esta
+sección es la evidencia de esa ronda. La hizo la misma sesión que la revisión (SAME-SESSION ROLE), con una lectura
+independiente del diff antes de confirmar. No cambia ninguna regla: no hay enmienda. **No declara Candidato y no es la Owner
+Validation. El smoke en AutoCAD no se ha hecho.**
+
+| Dato | Valor |
+|---|---|
+| SHA del producto | `526682e2fd3a49583d4c8ef08893a0776a526b34` |
+| Commits de la ronda | `24e48e6d`, decisiones §35 y contrato, solo documentos. `526682e2`, producto y pruebas. |
+| Base | `3b242ad8`, la punta de decisiones §34. |
+| Plugin compilado | Worktree aparte `D:\i72-r2-526682e2`. `RackCad.Plugin.dll`, versión `1.0.0+526682e2…`, SHA-256 `B2254FB22628B14AD41F42D8FFD7FB576D65628D4E1CCA9DA11A6EE43D07383E`. |
+
+### R-3 — la planta de Dinámico y Push Back estructurales
+
+**Qué estaba mal.** `DynamicSystemPlantaBuilder` buscaba en el catálogo el punto de enganche del poste formado con el id del
+canal CPS. El catálogo no tiene esa fila para un canal, así que el punto salía en (0, 0) y cada larguero de la planta
+quedaba sobre la línea del poste. La frontal ya le pedía el punto a `HeaderConstructionRules`.
+
+**Rojo, contra `3b242ad8`.** Cuatro casos: Dinámico y Push Back, con el canal de 3 in y con el de 4 in. En los cinco
+largueros de cada planta: «Expected: 0.75, Actual: 0» con el canal de 3 in y «Expected: 1.25, Actual: 0» con el de 4 in. Los
+dos casos formados pasaban.
+
+**Corrección.** La planta pide el punto `HeaderConstructionRules.For(tipo).PostBeamPoint`, como la frontal. La planta de
+Push Back usa el mismo constructor.
+
+**Lo que no cambia.** Un rack formado. La planta del Selectivo. La guarda `HeaderConstructionDispatchGuardTests` pasa sin
+tocar su tabla: 10 de 10.
+
+**Lo que queda distinto dentro de la planta, y es R-4.** La lectura independiente señaló que las guías de entrada y los
+desviadores siguen buscando el enganche del poste formado. La sesión lo midió con una sonda temporal, que no está en el
+commit: un Dinámico de un frente con guía de entrada.
+
+| Rack | Postes | Largueros de la planta | Guías de entrada de la planta |
+|---|---|---|---|
+| Formado | 0 y 53.494 | A 0.75 in del poste | A 0.75 in del poste, en 0.75 y 52.744 |
+| Estructural, canal de 3 in | 0 y 53.494 | A 0.75 in del poste | En la línea del poste, en 0 y 53.494 |
+| Estructural, canal de 4 in | 0 y 54.494 | A 1.25 in del poste | En la línea del poste, en 0 y 54.494 |
+
+- Antes de esta ronda, en la planta estructural los largueros y las guías estaban los dos en la línea del poste. Ahora los
+  largueros están en el troquel y las guías no.
+- Los sitios que lo deciden: `DynamicSafetyMultiViewBuilder`, en la planta y en la frontal; `DynamicSafetyLateralBuilder`; y
+  `PushBackDiverterPlan`. Son los que la revisión listó en R-4.
+- Dónde van las guías y los desviadores en un canal CPS es el dato que R-4 espera del Owner. No se tocó.
+
+### R-5 — la longitud de los protectores laterales en el BOM
+
+**Qué estaba mal.** `SelectiveBomBuilder` guardaba una sola longitud por pieza de seguridad: la del último protector que
+leía.
+
+**Rojo.** Dos fondos, el fondo 2 con un frente menos, protector lateral en las dos caras: «Expected: ["46 x 2", "96 x 4"],
+Actual: ["46 x 6"]».
+
+**Corrección.** El BOM agrupa los protectores laterales por la longitud con la que se dibujan. Sale una línea por longitud,
+de la más corta a la más larga, cada una con el margen de 4 in de siempre.
+
+**Lo que no cambia.** Un rack cuyos protectores miden lo mismo sigue con una línea y la misma cantidad: la prueba de control
+pasaba antes y pasa después. Las demás piezas de seguridad.
+
+### R-6 — el corte lateral de un poste junto a un tramo vacío
+
+**Qué estaba mal.** `SelectiveLateralBuilder` tomaba los niveles de los dos frentes vecinos de un poste sin mirar si el tramo
+de cada frente junto a ese poste lleva carga.
+
+**Rojo.** Un frente partido con el tramo junto al poste P2 vacío. Alturas de los largueros en el corte de P2: «Expected:
+[4.6053, 44.6053, 84.6053], Actual: [4.6053, 44.6053, 60.6053, 84.6053]». El nivel de 60.6 in era del frente partido, que no
+llega a ese poste.
+
+**Corrección.** `SelectiveCabeceraPresence.FrontArrives(fondo, frente, poste)` dice si un frente llega a un poste. Es la
+misma autoridad que decide qué cabeceras se colocan. El corte le pregunta para los largueros, los topes, las tarimas, las
+parrillas y las cotas.
+
+**Lo que no cambia.** Un frente sin partir. Un frente partido cuyo tramo junto al poste lleva carga: la prueba de control
+pasaba antes y pasa después. La altura del poste en el corte.
+
+### R-8 — cambiar el tipo de cabecera y volver
+
+**Qué estaba mal.** Un rack guarda un solo poste y un solo peralte para sus dos tipos de cabecera. Cambiar de tipo los
+sobrescribía y la ventana no decía nada.
+
+**Rojo.** Cuatro pruebas de ventana, en Selectivo, Dinámico y Push Back.
+
+- La barra de estado quedaba vacía después del cambio: no se encontró «Tipo de cabecera: Estructural atornillada».
+- Un Selectivo estructural con el canal de 4 in que pasa a formada: «Expected: 3, Actual: 4». El rack formado se quedaba con
+  el peralte del canal.
+
+**Corrección.** `RackHeaderTypeMemory`, en Application, sin AutoCAD ni ventana. Al cambiar de tipo guarda el poste y el
+peralte del tipo que se deja. Al volver a ese tipo los devuelve, si el catálogo sigue teniendo ese poste entre los del tipo.
+Los tres modelos de vista la usan y «Descartar» la vacía. No se guarda nada en el dibujo.
+
+**Lo que la ventana dice ahora.**
+
+- Al cambiar: «Tipo de cabecera: Estructural atornillada. Poste: … ; peralte: 3 in.».
+- Al volver: el mismo texto con el tipo, el poste y el peralte recuperados, y al final «Son los que el rack tenía con este
+  tipo.».
+- Elegir otro poste del mismo tipo no dice nada, como hasta ahora.
+
+**Lo que no cambia.** Sin nada recordado, el cambio es el de siempre. La regla de los largueros al cambiar de tipo
+(A7-INV-06). Los peraltes propios de un poste.
+
+**Defecto que encontró la lectura independiente, corregido antes del commit.**
+
+- Un Push Back formado guarda 0 como peralte de poste. Su campo lo dice: «Peralte de poste (0 = el de la cabecera)». Es el
+  valor de todo rack nuevo.
+- La primera versión de la corrección no devolvía un peralte de 0: dejaba el del canal, y el aviso decía «Son los que el rack
+  tenía con este tipo.».
+- Rojo: en el núcleo, «Expected: (…, 0), Actual: (…, 3)». En la ventana de Push Back, «Expected: 0, Actual: 3».
+- Corrección: lo guardado se devuelve tal cual, el 0 incluido. En Push Back el aviso dice «peralte: el de la cabecera».
+- El peralte que resultaba era el mismo que antes de la ronda: no era una regresión. El aviso falso sí era nuevo.
+
+### m1, m2, m4 y m5 — los detalles menores
+
+| Id | Qué cambia | Rojo |
+|---|---|---|
+| m1 | La nota del tope posterior de un Push Back estructural dice solo que el rack no dibuja ni cuenta tope y que la marca se conserva. En formada no cambia. | La prueba que fijaba el texto contradictorio, cambiada: el texto seguía con «En el extremo alto…». |
+| m2 | El selector «Tipo de cabecera» del Dinámico muestra «El de todas las cabeceras del rack.». | El caso del Dinámico fallaba. Los de Selectivo y Push Back pasaban. |
+| m4 | La ventana RackCad dice, al abrir, que un frente partido con más de un tramo sin longitud se dibuja entero. En «Tramos», una nota lo dice para el frente elegido. `SelectiveSegmentFit` ya no lo da por bueno. | En el núcleo, se esperaba que no «cabe» y decía que sí. |
+| m5 | La fila de una línea de postes intermedios cuyas botas no coinciden no muestra ninguna opción como elegida y dice «Varía» con la cuenta de piezas. | Se esperaba ninguna opción elegida y mostraba «N», la del primer poste. |
+
+- **m4 y el editor clásico.** El aviso que el clásico da al abrir no cambia: `SelectiveSegmentFit.OpeningNotice` conserva su
+  forma de dos parámetros con el mismo resultado, y la ventana nueva usa una forma de tres. Las pruebas del clásico que fijan
+  ese texto pasan sin tocarlas. Ningún archivo del clásico está en el commit.
+- **m4, una precisión sobre decisiones §35.** La §35 dice que en «Tramos» el motivo dice «más de un tramo sin longitud». Lo
+  dice una nota del frente elegido, que lee los tramos del borrador. El texto de ajuste que acompaña a las filas mientras se
+  escribe no cambia.
+- La prueba de ventana de m4 se escribió junto con la corrección. No se corrió en rojo; el rojo de m4 es el del núcleo.
+
+### m3 — el foco del teclado en «Tramos»
+
+No se corrigió, como dice decisiones §35. Quedó para mirarlo en el smoke con la ventana real, que no se ha hecho.
+
+### Lectura independiente del diff
+
+Un subagente de contexto limpio leyó el diff del producto antes del commit. Solo lectura: no escribió ni compiló.
+
+- **Dos hallazgos.** El del peralte 0 de Push Back, corregido en esta ronda. Y los sitios de R-4 descritos arriba, que no se
+  tocan.
+- **Sin defecto** en R-3, R-5, R-6, m1, m2, m4 y m5, ni en el resto de R-8. Comprobó que la guarda de `Application/Systems`
+  no cambia y que los archivos del clásico no están en el diff.
+- **Lo que dijo no haber comprobado.** La compilación y las pruebas: las cubren las suites de abajo. Cómo se ve la ayuda del
+  selector y cómo se comporta una lista sin opción elegida: lo cubren las pruebas de ventana de m2 y m5. Si hay documentos
+  guardados de Push Back con peralte 0: no se comprobó.
+
+### Pruebas
+
+| Archivo | Pruebas nuevas | Qué cubren |
+|---|---|---|
+| `ReviewSecondRoundTests`, núcleo | 15 | R-3, seis casos. R-5, dos. R-6, dos. m4, una. R-8, tres. m5, una. |
+| `HeaderTypeRoundTripUiTests`, ventana | 8 | R-8 en los tres editores, cinco. m2, tres. |
+| `RackCadSafetyPanelTests`, ventana | 1 | m5. |
+| `SelectiveCalculatedTramoWindowTests`, ventana | 1 | m4. |
+| `StructuralRearTopeUiTests`, ventana | 0 | Una prueba existente cambia el texto que espera: m1. |
+
+- Rojo enfocado, antes de corregir: núcleo 7 fallos y 4 superadas de 11; ventana 7 fallos y 2 superadas de 9.
+- Rojo del peralte 0, antes de su corrección: núcleo 1 fallo de 15; ventana 1 fallo de 8.
+- Verde enfocado: núcleo 28 de 28, que son las 15 de la ronda, las 10 de la guarda y los 3 casos de la sonda temporal;
+  ventana 16 de 16.
+
+### Suites, build y CI sobre `526682e2`
+
+| Comprobación | Resultado |
+|---|---|
+| Core Full local, árbol limpio | 20 301 superadas, 0 fallos, 403 omitidas, 20 704 en total. 5 m 57 s. |
+| UI Full local, árbol limpio | 3 471 superadas, 0 fallos, 48 omitidas, 3 519 en total. 12 m 9 s. |
+| Build Debug del Plugin | 0 advertencias, 0 errores. |
+| CI del SHA exacto | [CI 47702826909](https://github.com/marioap-afk/Calculadora_de_racks/actions/runs/47702826909), `event=push`, verde en el primer intento, los cuatro jobs. |
+
+Antes del commit, las dos suites se corrieron sobre el árbol de trabajo como comprobación temprana. Pasaron. No cuentan.
+
+### Smoke enfocado en AutoCAD — no hecho
+
+- Decisiones §31 pide contestar el aviso de seguridad de `NETLOAD` con un clic de pantalla en «Load Once». La sesión pidió al
+  Owner el permiso de control de pantalla. La tarjeta se cerró sin respuesta.
+- La sesión no contestó el aviso por script y no arrancó ningún AutoCAD. No había ningún AutoCAD abierto.
+- La biblioteca `D:\Base_de_datos_AutoCAD_V.0.dwg` sigue con el SHA-256 de decisiones §33, `027F8A27…7AAF`, y la fecha
+  2026-12-06 12:57:27.
+- Queda preparado, sin versionar, en `D:\i72-smoke\r2-20261206\`: copias de un dibujo de Selectivo, uno de Dinámico y uno de
+  Push Back de los smokes anteriores.
+
+**Lo que el smoke debe mirar.**
+
+- R-3: la planta de un Dinámico y de un Push Back estructurales, con los largueros en el troquel del canal.
+- R-5: el BOM de un Selectivo con protectores laterales de dos longitudes.
+- R-6: el corte de un poste junto a un tramo vacío.
+- R-8: cambiar el tipo de cabecera y volver, con el texto de la barra de estado, en los tres editores.
+- m1 y m2: la nota del tope de un Push Back estructural y la ayuda del selector del Dinámico.
+- m3: adónde va el foco del teclado en «Tramos».
+- m4 y m5, si el dibujo permite llegar a esos estados. Si no, quedan cubiertos solo por las pruebas.
+
+El smoke tendrá su propia sección cuando se haga.
+
+**Abierto.**
+
+- El permiso de control de pantalla, para el smoke enfocado de esta ronda.
+- R-4: dónde van las guías de entrada, los desviadores y las botas en un poste CPS. Con R-3 hecho, en la planta estructural
+  las guías ya no coinciden con los largueros.
+- El Owner no ha confirmado las lecturas ni las decisiones de la sesión de decisiones §27 a §35.
+- m3 y las propuestas P-1 a P-5, P-7 y P-8 de la revisión.
+- Las observaciones que decisiones §32 y §35 dejaron sin decidir, y las que §51 dejó para el Owner.
+- A10-INV-05 y A11-INV-05, el tope estructural. Faltan el bloque y los datos que lista decisiones §25.
+- El smoke completo sobre el SHA que se declare Candidato.
+
+```text
+FINAL_CANDIDATE_SHA:  no declarado
+ADR-0054:             aceptado (2026-12-03)
+Core Full local:      PASS sobre 526682e2 (20 301 / 0)
+UI Full local:        PASS sobre 526682e2 (3 471 / 0)
+Debug Plugin build:   PASS (0 / 0)
+CI exact SHA:         GREEN en el intento 1 (run 47702826909)
+Smoke en AutoCAD:     NO HECHO sobre 526682e2: espera el permiso de control de pantalla; el smoke enfocado anterior es el
+                      de cf123fe0 (§54) y el completo sigue siendo el de b11a01d6 (§51)
+Owner validation:     pendiente (OV-12…OV-15 con los pasos de A-8 a A-12)
+```
