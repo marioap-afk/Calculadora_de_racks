@@ -2978,3 +2978,153 @@ Smoke en AutoCAD:     NO HECHO sobre 526682e2: espera el permiso de control de p
                       de cf123fe0 (§54) y el completo sigue siendo el de b11a01d6 (§51)
 Owner validation:     pendiente (OV-12…OV-15 con los pasos de A-8 a A-12)
 ```
+
+## 56. Smoke enfocado de la segunda ronda en AutoCAD sobre `526682e2` — pasa en R-3, R-5, R-6, R-8, m1 y m2; m3 observado; m4 y m5 sin alcanzar, sin Candidato (2026-12-06)
+
+§55 dejó sin hacer el smoke enfocado de la segunda ronda: la tarjeta del permiso de control de pantalla se había cerrado sin
+respuesta. La sesión preguntó al Owner si lo pedía de nuevo y el Owner respondió «Sí, pídelo». El permiso se concedió para
+AutoCAD 2025. Esta sección es ese smoke. Lo hizo la misma sesión que la ronda (SAME-SESSION ROLE). No cambia el producto ni
+ninguna regla: no hay commit de producto ni enmienda. **No declara Candidato y no es la Owner Validation.**
+
+| Dato | Valor |
+|---|---|
+| SHA del producto | `526682e2fd3a49583d4c8ef08893a0776a526b34`, el de §55. |
+| Plugin cargado | El compilado en §55, en el worktree aparte `D:\i72-r2-526682e2`. `RackCad.Plugin.dll`, versión `1.0.0+526682e2…`, SHA-256 `B2254FB22628B14AD41F42D8FFD7FB576D65628D4E1CCA9DA11A6EE43D07383E`, medido otra vez después del smoke. |
+| AutoCAD | 2025, `25.0s (LMS Tech)`. Un segundo proceso creado por COM solo para el smoke. |
+| Dibujos | Las tres copias que §55 dejó preparadas en `D:\i72-smoke\r2-20261206\`. La de Selectivo es el dibujo guardado en §54. |
+
+- **El aviso de seguridad de `NETLOAD` se contestó con un clic de pantalla en «Load Once»**, como pide decisiones §31.
+  `SECURELOAD` valía 1 antes y después. No se tocaron las rutas de confianza ni el registro.
+- Módulos del proceso tras el `NETLOAD`: `RackCad.Plugin.dll`, `RackCad.Application.dll` y `RackCad.UI.dll`, de
+  `D:\i72-r2-526682e2`.
+- El dibujo se leyó por COM y la ventana RackCad se operó por UI Automation, como en §51, §53 y §54. Para m3 se pulsaron dos
+  teclas reales.
+- Los volcados de antes y de después se compararon línea por línea.
+
+### Dinámico — R-3, R-8 y m2
+
+«Dinámico 1»: ya era estructural, con poste CPS de 3", dibujado por un Plugin anterior a esta ronda. En ese dibujo de partida
+los largueros de la planta estaban en Y 0, el origen del poste: es el defecto de R-3.
+
+| Paso | Qué se hizo | Resultado |
+|---|---|---|
+| D2 | Abrir el rack en la ventana. | **m2.** Bajo «Tipo de cabecera» se lee «El de todas las cabeceras del rack.». |
+| D3 | Tipo de cabecera a «Formada». | Aviso: «Tipo de cabecera: Formada. Poste: Poste omega atornillable con troquel gota de agua de cinta calibre 14; peralte: 3 in.». |
+| D4, D5 | «Peralte de poste» a 5 y tipo a «Estructural atornillada». | **R-8.** «Tipo de cabecera: Estructural atornillada. Poste: Poste de canal CPS  de 3" x 5.21 kg/m; peralte: 3 in. Son los que el rack tenía con este tipo.». Estado «Limpio» y «Sin cambios que escribir.»: el borrador vuelve a ser el del dibujo. |
+| D6 | Tipo a «Formada». | **R-8.** «…peralte: 5 in. Son los que el rack tenía con este tipo.». El campo vuelve a 5. |
+| D7 | «Actualizar», formada con peralte 5. | 3 vistas redibujadas. Planta: cabeceras en Y 0 y 55.494. Largueros en Y 1.75. Guías de entrada en Y 1.75 y 53.744. |
+| D8 | Tipo a «Estructural atornillada» y «Actualizar». | **R-3.** Planta: cabeceras en Y 0 y 53.494 y los 9 largueros en Y 0.75, el troquel del CPS de 3". Frente al dibujo de partida, 44 líneas de volcado: cambian solo esas 9, de Y 0 a Y 0.75. |
+
+### Push Back — R-3, R-8 con peralte 0 y m1
+
+«Push Back 1»: estructural, con poste CPS de 3", dibujado por un Plugin anterior a esta ronda.
+
+| Paso | Qué se hizo | Resultado |
+|---|---|---|
+| P3 | Abrir el rack. En «Matriz», el inspector de una celda con la marca de tope. | **m1.** Una sola nota: «El tope de la cabecera estructural es una pieza propia que aún no está en el catálogo: este rack no dibuja ni cuenta tope posterior. La marca se conserva.». En «Extremos y seguridad» el resumen empieza por «Tope posterior: pendiente.». |
+| P5 | Tipo a «Formada». | «Tipo de cabecera: Formada. Poste: Poste omega atornillable con troquel gota de agua de cinta calibre 14; peralte: 3 in.». |
+| P6, P7 | «Peralte de poste» a 0 y tipo a «Estructural atornillada». | «…Poste: Poste de canal CPS  de 3" x 5.21 kg/m; peralte: 3 in. Son los que el rack tenía con este tipo.». Estado «Limpio». |
+| P8 | Tipo a «Formada». | **R-8, el peralte 0.** «…peralte: el de la cabecera. Son los que el rack tenía con este tipo.». El campo vuelve a 0. Es el defecto que encontró la lectura independiente de §55. |
+| P9 | «Actualizar», formada. | 4 vistas redibujadas. Planta: largueros en Y 0.75 y el tope posterior dibujado, `LARGUERO_ESCALON_TOPE_DE_3_PLANTA`. |
+| P10 | Tipo a «Estructural atornillada» y «Actualizar». | **R-3.** Frente al dibujo de partida, 143 líneas de volcado: cambian solo los 9 largueros, de Y 0 a Y 0.75. Sin tope posterior, como dice la nota de m1. |
+
+### Selectivo — R-5, R-6 y R-8
+
+«A12-formado», el dibujo guardado en §54: formado, dos fondos, cuatro niveles y medio frente en el fondo 1. En el fondo 1, F1
+tiene un tramo de 60 in con largueros y el resto sin ellos. F2 tiene un tramo de 20 in sin largueros y el resto con ellos. Por
+eso el poste 2, en la línea 99.5, no se coloca en el fondo 1.
+
+| Paso | Qué se hizo | Resultado |
+|---|---|---|
+| S2 | En «Extremos y seguridad», la variante «Protector lateral bota tipo C4»: por defecto va en P1 y P3. Poner «Protector lateral en P2» en «Izquierda» y «Actualizar». | **R-5.** La ventana cuenta 3 protectores. Planta: `LONGITUD` 96 en las líneas 0 y 199, y 42 en la línea 99.5, donde solo está la cabecera del fondo 2. Cortes: 96 en el del poste 1 y 42 en el del poste 2. BOM de la ventana, «Al día»: «Protector lateral bota tipo C4» de 46 in × 1 y de 100 in × 2. Son los largos dibujados más 4 in. |
+| S3 | En «Matriz», con solo el fondo 1 a la vista: en F2, «Tramo 1 con largueros» y «Aplicar tramos»; en F1 · Nivel 2, «Alto de tarima» a 40. «Actualizar». | **R-6.** El poste 2 ya se coloca en el fondo 1. En su corte, el fondo 1 tiene largueros en Y 66.6053, 136.6053 y 206.6053, los niveles de F2, y topes en Y 74.1563, 144.1563 y 214.1563. **Ninguno en Y 116.6053 ni en 186.6053**, los niveles de F1, cuyo tramo junto a ese poste no lleva largueros. Control: el corte del poste 1 da en el fondo 1 los niveles de F1, Y 66.6053, 116.6053 y 186.6053. |
+| S4 | En «Rack»: «Peralte del poste» a 5, tipo a «Estructural atornillada», tipo a «Formada» y «Descartar el borrador». | **R-8.** Al ir: «Tipo de cabecera: Estructural atornillada. Poste: Poste de canal CPS  de 3" x 5.21 kg/m; peralte: 3 in.»; el campo muestra 3 con la pista «Lo da el poste seleccionado.» y el larguero pasa a «Larguero escalon troquel redondo». Al volver: «Tipo de cabecera: Formada. Poste: Poste omega atornillable con troquel gota de agua de cinta calibre 14; peralte: 5 in. Son los que el rack tenía con este tipo.»; el campo vuelve a 5 y el larguero, al de 3 remaches. Solo el borrador: el dibujo no cambió. |
+| S6 | BOM de la ventana al terminar. | «Protector lateral bota tipo C4» de 100 in × 3: con el poste 2 colocado en los dos fondos, los tres protectores miden 96 en la planta. Cabeceras de 216 in × 2 y de 240 in × 6, las ocho de la planta. |
+
+- Cada «Actualizar» respondió «AutoCAD redibujó 5 vistas del rack con el borrador; la línea de órdenes da el recuento por
+  tipo de vista.». Tras S2 la línea de órdenes decía «RackCad: sistema actualizado; sus vistas se redibujaron (frontal x2,
+  lateral x2, planta x1).».
+- Al bajar la altura del nivel, los dos postes del tramo de 60 in de F1 en el fondo 1 pasan a 216 in. Los demás siguen en
+  240.
+
+### m3 — el foco del teclado en «Tramos», solo observado
+
+En «Matriz», con F1 del fondo 1 elegido. Paso S5.
+
+- Con el foco del teclado en «Tramo 1 se calcula», la barra espaciadora lo marca. La nota pasa a «F1 de ≈ 96 in en 2 tramos.
+  Se calcula el tramo 1…» y aparece «Ahora se calcula el tramo 1. El tramo 2 queda escrito con la medida que tenía: 32.5
+  in.».
+- Después el foco no está en la fila. Está en la raíz de la ventana, `RackCadWindowView`.
+- Lo mismo tras la barra espaciadora sobre «Quitar el tramo 2»: el tramo se quita y el foco queda en la raíz.
+- Para seguir con el teclado hay que volver a tabular desde el principio.
+- No se corrigió: decisiones §35 lo dejó solo para mirar. Los tramos de la prueba se descartaron con «Descartar tramos» y el
+  borrador volvió a «Limpio».
+
+### m4 y m5 — sin alcanzar
+
+- **m4.** Hace falta un dibujo que traiga un frente con más de un tramo sin longitud. La ventana nunca escribe ese estado y
+  ninguno de los tres dibujos lo tiene.
+- **m5.** Hace falta una línea de postes intermedios presente en dos fondos con botas distintas. En este dibujo solo el fondo
+  1 tiene postes intermedios.
+- Los dos quedan cubiertos solo por las pruebas de §55.
+
+### Visto en el smoke y no cambiado
+
+- **R-4, ahora visto en AutoCAD.** En la planta del Dinámico estructural, paso D8, las guías de entrada siguen en la línea
+  del poste, Y 0 y 53.494, y los largueros están en el troquel, Y 0.75. En formada, paso D7, coinciden: Y 1.75. Es lo que §55
+  midió con la sonda.
+- **Push Back: el nombre del campo del peralte.** Tras pasar de estructural a formada, paso P8, el campo sigue llamándose
+  «Peralte de poste», sin «(0 = el de la cabecera)». El nombre no se refresca al cambiar el tipo. El aviso sí dice «el de la
+  cabecera». Por lectura del código, no lo introduce esta ronda.
+- **El nombre del poste CPS lleva dos espacios en el aviso**, «CPS  de 3"». Así está la etiqueta en
+  `assets/catalogs/secciones.csv`, en los postes de 3" y de 4".
+
+### Cierre
+
+- La biblioteca `D:\Base_de_datos_AutoCAD_V.0.dwg` tiene antes y después del smoke el SHA-256 de decisiones §33,
+  `027F8A27E8E1E8B32BA61CED46B1F8BB9635C9AC8E2735A9EAF8C63AF9DA7AAF`, y la fecha 2026-12-06 12:57:27.
+- Las tres copias se guardaron con `DBMOD` 0. SHA-256: Dinámico
+  `0EC1220F6BC043DC06868F60508C0B8F164351E08BB2D0E2CCA3EC615823DF0A`, Push Back
+  `62C06BCAE80A5A5D181D93F35AF0C6E9F53F59AEF8DED8A4C5EC2F1D77BF7CA4`, Selectivo
+  `8CC13CFAD741348E51A8378B3731501A9A4CE854023DA09DDF0EB966DAD718F6`.
+- La sesión cerró solo el AutoCAD que ella creó. Al terminar no hay ningún proceso `acad.exe`.
+- Un paso del guion de UI Automation dio error al poner el foco en una pestaña que no estaba elegida, y cambió de pestaña. El
+  valor ya estaba escrito: se comprobó leyendo la matriz. Es del guion, no del producto.
+
+**Lo que este smoke no cubre.**
+
+- R-3 se vio solo con el poste CPS de 3". No con el de 4".
+- R-5 y R-6, en un solo Selectivo, formado. R-6 no se reprodujo con el Plugin anterior: el rojo está solo en las pruebas.
+- R-8 en el Selectivo, solo el borrador.
+- m4 y m5.
+- No se insertó un rack nuevo ni una copia enlazada. No se reabrió ningún dibujo guardado en un proceso nuevo.
+- No se ejecutó el editor clásico ni `RACKEDITAR`.
+- El smoke completo sigue siendo el de `b11a01d6` (§51).
+
+**Evidencia local, sin versionar.** `D:\i72-smoke\r2-20261206\`: `com-log.txt`, `uia-log.txt`, los volcados
+`D0-antes-planta.txt`, `D7-formada-planta.txt`, `D8-estructural-planta.txt`, `P0-antes-planta.txt`, `P9-formada-planta.txt`,
+`P10-estructural-planta.txt`, `S0-antes-laterales.txt`, `S2-protector-dibujo.txt` y `S3-tras-r6.txt`, los BOM `S2-bom.txt` y
+`S6-bom-final.txt`, dos capturas del aviso de `NETLOAD`, una de la planta del Dinámico y los tres dibujos.
+
+**Abierto.**
+
+- R-4: dónde van las guías de entrada, los desviadores y las botas en un poste CPS. Ya se ve en AutoCAD.
+- m3: si se corrige el foco del teclado en «Tramos».
+- El nombre del campo del peralte de Push Back al cambiar de tipo.
+- El Owner no ha confirmado las lecturas ni las decisiones de la sesión de decisiones §27 a §35.
+- Las propuestas P-1 a P-5, P-7 y P-8 de la revisión.
+- Las observaciones que decisiones §32 y §35 dejaron sin decidir, y las que §51 dejó para el Owner.
+- A10-INV-05 y A11-INV-05, el tope estructural. Faltan el bloque y los datos que lista decisiones §25.
+- El smoke completo sobre el SHA que se declare Candidato.
+
+```text
+FINAL_CANDIDATE_SHA:  no declarado
+ADR-0054:             aceptado (2026-12-03)
+Core Full local:      PASS sobre 526682e2 (20 301 / 0)
+UI Full local:        PASS sobre 526682e2 (3 471 / 0)
+Debug Plugin build:   PASS (0 / 0)
+CI exact SHA:         GREEN en el intento 1 (run 47702826909)
+Smoke en AutoCAD:     PASS enfocado sobre 526682e2 en R-3, R-5, R-6, R-8, m1 y m2; m3 observado, sin corregir; m4 y m5 sin
+                      alcanzar (solo pruebas); el smoke completo sigue siendo el de b11a01d6 (§51)
+Owner validation:     pendiente (OV-12…OV-15 con los pasos de A-8 a A-12)
+```
