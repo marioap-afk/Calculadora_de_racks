@@ -1208,5 +1208,79 @@ namespace RackCad.UI.Tests
                 Assert.DoesNotContain(Descendants<Button>(view.SafetyTab.Content as DependencyObject ?? view), b => b.Content as string == "Editar seguridad…");
             });
         }
+
+        // I-72 (R-1, decisions §32): the box of the length and the list of a cell take their context from an element of their own. What
+        // they did through the view is kept: the box is the field of the draft, and the list is the choice of its post.
+        [Fact]
+        public void Dinamico_the_length_of_a_defense_is_written_from_its_box_of_the_table_and_a_refused_one_says_why_under_it()
+        {
+            StaTestRunner.Run(() =>
+            {
+                var vm = DynamicEditor();
+                var view = new DynamicEditorView(vm);
+                Lay(view, 1500);
+                view.Tabs.SelectedItem = view.SafetyTab;
+                Lay(view, 1500);
+
+                TextBox Box() => Descendants<TextBox>(view.SafetyTable.RowList).Single(b =>
+                    System.Windows.Automation.AutomationProperties.GetName(b).StartsWith("Longitud de la defensa en salida en P3,", StringComparison.Ordinal));
+
+                // What is typed goes to the draft when the box is left.
+                var box = Box();
+                Assert.IsType<DynamicFieldItem>(box.DataContext);
+                Assert.False(box.IsReadOnly);
+                box.Text = "12";
+                box.RaiseEvent(new RoutedEventArgs(UIElement.LostFocusEvent, box));
+                Lay(view, 1500);
+                var record = Selected(vm, Defensa)!.DefensaPosts.Single(p => p.PostIndex == 2);
+                Assert.Equal((false, 12.0), (record.ExitAuto, record.ExitLength));
+                Assert.Equal("12", Box().Text);
+
+                // A length that is refused stays in its box and its reason is said under it, in the cell.
+                const string reason = "Debe ser un número mayor que cero, o vacía (automática).";
+                Assert.DoesNotContain(Descendants<TextBlock>(view.SafetyTable.RowList), t => t.Text == reason);
+                box = Box();
+                box.Text = "-3";
+                box.RaiseEvent(new RoutedEventArgs(UIElement.LostFocusEvent, box));
+                Lay(view, 1500);
+                Assert.Equal("-3", Box().Text);
+                Assert.Single(Descendants<TextBlock>(view.SafetyTable.RowList), t => t.Text == reason && IsShown(t));
+
+                // The box of an end without a defense cannot be written.
+                var entrance = Descendants<CheckBox>(view.SafetyTable.RowList).First(c => System.Windows.Automation.AutomationProperties.GetName(c) == "Defensa en entrada en P1");
+                entrance.IsChecked = false;
+                Lay(view, 1500);
+                Assert.True(Descendants<TextBox>(view.SafetyTable.RowList).Single(b =>
+                    System.Windows.Automation.AutomationProperties.GetName(b).StartsWith("Longitud de la defensa en entrada en P1,", StringComparison.Ordinal)).IsReadOnly);
+            });
+        }
+
+        [Fact]
+        public void Selectivo_the_list_of_a_post_is_the_choice_of_its_cell_and_a_cell_without_a_list_shows_none()
+        {
+            StaTestRunner.Run(() =>
+            {
+                var vm = SelectiveEditor(With(With(TwoFondos(), Bota, Desviador, Tope, Parrilla), EndsLateral(4)));
+                var view = new SelectiveEditorView(vm);
+                Lay(view, 1500);
+                view.Tabs.SelectedItem = view.SafetyTab;
+                Lay(view, 1500);
+
+                // The list of the botas of P2 is the choice of that cell: its options, its value and its name are the ones of the choice.
+                var cell = vm.SafetyPanel.Table.First(r => r.Post == "P2").Boots;
+                Assert.True(cell.HasChoice);
+                var combo = Descendants<ComboBox>(view.SafetyTable.RowList).First(c => System.Windows.Automation.AutomationProperties.GetName(c) == "Botas en P2");
+                Assert.Same(cell.Choice, combo.DataContext);
+                Assert.Same(cell.Choice.Options, combo.ItemsSource);
+                Assert.Equal(cell.Choice.SelectedValue, combo.SelectedValue);
+                Assert.True(IsShown(combo));
+
+                // A cell that has no list (a protector lateral replaces the botas of an end post) shows its text, and its list is hidden.
+                var replaced = vm.SafetyPanel.Table.First(r => !r.IsTotal && !r.Boots.HasChoice);
+                Assert.NotEqual(string.Empty, replaced.Boots.Text);
+                Assert.DoesNotContain(Descendants<ComboBox>(view.SafetyTable.RowList),
+                    c => IsShown(c) && System.Windows.Automation.AutomationProperties.GetName(c) == "Botas en " + replaced.Post);
+            });
+        }
     }
 }

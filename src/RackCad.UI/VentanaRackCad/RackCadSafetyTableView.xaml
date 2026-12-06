@@ -60,18 +60,23 @@
                 </Style.Triggers>
             </Style>
             <!-- One end of the defense of a post (Dinámico, SG-03): the box and the length (empty = automatic), what it is, and its error. -->
+            <!-- I-72 (R-1, decisions §32): in a template, WPF applies the bindings of ONE element in the order its properties were registered in
+                 the process, not as written. An element that binds its DataContext must not also bind, on itself, a property that reads that
+                 context: the context goes on an element of its own (the Border around a box or a list), or the binding names the whole path. -->
             <DataTemplate x:Key="DefenseCellTemplate">
                 <StackPanel Margin="0,0,8,0">
                     <StackPanel Orientation="Horizontal" Visibility="{Binding HasDefense, Converter={StaticResource FlagToVisibility}}">
                         <CheckBox IsChecked="{Binding IsOn, Mode=TwoWay}" IsEnabled="{Binding IsEnabled}" VerticalAlignment="Center" Margin="0,0,6,0"
                                   AutomationProperties.Name="{Binding CheckName}" />
-                        <TextBox DataContext="{Binding Length}" Width="60" Padding="4,2" Text="{Binding Text, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                 IsReadOnly="{Binding IsReadOnly}" AutomationProperties.Name="{Binding Label}"
-                                 KeyDown="OnFieldKeyDown" LostFocus="OnFieldLostFocus" />
+                        <Border DataContext="{Binding Length}">
+                            <TextBox Width="60" Padding="4,2" Text="{Binding Text, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                     IsReadOnly="{Binding IsReadOnly}" AutomationProperties.Name="{Binding Label}"
+                                     KeyDown="OnFieldKeyDown" LostFocus="OnFieldLostFocus" />
+                        </Border>
                     </StackPanel>
                     <TextBlock Text="{Binding Text}" Style="{StaticResource OptionalText}" Foreground="{DynamicResource ShellTextPrimaryBrush}" />
                     <TextBlock Text="{Binding Sub}" Style="{StaticResource CellSub}" />
-                    <TextBlock DataContext="{Binding Length}" Text="{Binding Error}" Style="{StaticResource OptionalText}" FontSize="11"
+                    <TextBlock Text="{Binding Length.Error}" Style="{StaticResource OptionalText}" FontSize="11"
                                Foreground="{DynamicResource ShellStatusErrorBrush}" />
                 </StackPanel>
             </DataTemplate>
@@ -224,29 +229,35 @@
                                     </StackPanel>
                                     <!-- Botas -->
                                     <StackPanel Width="190" Margin="0,0,8,0" DataContext="{Binding Boots}">
-                                        <ComboBox DataContext="{Binding Choice}" ItemsSource="{Binding Options}" DisplayMemberPath="Label" SelectedValuePath="Value"
-                                                  SelectedValue="{Binding SelectedValue, Mode=TwoWay}" IsEnabled="{Binding IsEnabled}"
-                                                  AutomationProperties.Name="{Binding Label}"
-                                                  Visibility="{Binding DataContext.HasChoice, RelativeSource={RelativeSource AncestorType=StackPanel}, Converter={StaticResource FlagToVisibility}}" />
+                                        <Border DataContext="{Binding Choice}">
+                                            <ComboBox ItemsSource="{Binding Options}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                                                      SelectedValue="{Binding SelectedValue, Mode=TwoWay}" IsEnabled="{Binding IsEnabled}"
+                                                      AutomationProperties.Name="{Binding Label}"
+                                                      Visibility="{Binding DataContext.HasChoice, RelativeSource={RelativeSource AncestorType=StackPanel}, Converter={StaticResource FlagToVisibility}}" />
+                                        </Border>
                                         <TextBlock Text="{Binding Text}" Style="{StaticResource OptionalText}" Foreground="{DynamicResource ShellTextPrimaryBrush}" />
                                         <TextBlock Text="{Binding Sub}" Style="{StaticResource CellSub}" />
                                     </StackPanel>
                                     <!-- T5 pb: Botas del lado B (a Push Back of two sides) -->
                                     <StackPanel Width="190" Margin="0,0,8,0" DataContext="{Binding BootsB}"
                                                 Visibility="{Binding DataContext.ShowsBootsB, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource FlagToVisibility}}">
-                                        <ComboBox DataContext="{Binding Choice}" ItemsSource="{Binding Options}" DisplayMemberPath="Label" SelectedValuePath="Value"
-                                                  SelectedValue="{Binding SelectedValue, Mode=TwoWay}" IsEnabled="{Binding IsEnabled}"
-                                                  AutomationProperties.Name="{Binding Label}"
-                                                  Visibility="{Binding DataContext.HasChoice, RelativeSource={RelativeSource AncestorType=StackPanel}, Converter={StaticResource FlagToVisibility}}" />
+                                        <Border DataContext="{Binding Choice}">
+                                            <ComboBox ItemsSource="{Binding Options}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                                                      SelectedValue="{Binding SelectedValue, Mode=TwoWay}" IsEnabled="{Binding IsEnabled}"
+                                                      AutomationProperties.Name="{Binding Label}"
+                                                      Visibility="{Binding DataContext.HasChoice, RelativeSource={RelativeSource AncestorType=StackPanel}, Converter={StaticResource FlagToVisibility}}" />
+                                        </Border>
                                         <TextBlock Text="{Binding Text}" Style="{StaticResource OptionalText}" Foreground="{DynamicResource ShellTextPrimaryBrush}" />
                                         <TextBlock Text="{Binding Sub}" Style="{StaticResource CellSub}" />
                                     </StackPanel>
                                     <!-- Protector lateral -->
                                     <StackPanel Width="180" Margin="0,0,8,0" DataContext="{Binding SideGuard}">
-                                        <ComboBox DataContext="{Binding Choice}" ItemsSource="{Binding Options}" DisplayMemberPath="Label" SelectedValuePath="Value"
-                                                  SelectedValue="{Binding SelectedValue, Mode=TwoWay}" IsEnabled="{Binding IsEnabled}"
-                                                  AutomationProperties.Name="{Binding Label}"
-                                                  Visibility="{Binding DataContext.HasChoice, RelativeSource={RelativeSource AncestorType=StackPanel}, Converter={StaticResource FlagToVisibility}}" />
+                                        <Border DataContext="{Binding Choice}">
+                                            <ComboBox ItemsSource="{Binding Options}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                                                      SelectedValue="{Binding SelectedValue, Mode=TwoWay}" IsEnabled="{Binding IsEnabled}"
+                                                      AutomationProperties.Name="{Binding Label}"
+                                                      Visibility="{Binding DataContext.HasChoice, RelativeSource={RelativeSource AncestorType=StackPanel}, Converter={StaticResource FlagToVisibility}}" />
+                                        </Border>
                                         <TextBlock Text="{Binding Text}" Style="{StaticResource OptionalText}" Foreground="{DynamicResource ShellTextPrimaryBrush}" />
                                         <TextBlock Text="{Binding Sub}" Style="{StaticResource CellSub}" />
                                     </StackPanel>

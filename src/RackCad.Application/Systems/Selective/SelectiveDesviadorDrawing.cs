@@ -19,10 +19,18 @@ namespace RackCad.Application.Systems.Selective
         {
             if (!TryResolve(system, catalog, view, out var pieceId, out var block, out var plan)) return;
 
+            // I-72 (R-2, decisions §32): the frontal is given the view of ONE fondo, and this plan is of that view — its own posts, at
+            // the heights of its own levels. WHETHER a desviador goes on one of them is said by the plan of the whole rack, the one
+            // the planta, the corte, the table by post and the BOM read: a line whose cabecera is not placed on a face with
+            // desviadores has none (A12-INV-04), and a cell that is off is counted in the columns of the rack, which a fondo may not
+            // have all of. A rack given whole is its own plan.
+            var ofRack = system.ViewOf == null ? null : SelectiveDesviadorPlan.Build(system.ViewOf, catalog);
+            bool Draws(SelectiveDesviadorPlan.Spot spot) => ofRack == null ? spot.Enabled : ofRack.PlacesAt(spot.RunPostX, spot.Level);
+
             // The two aisle faces project onto the same frontal post. Keep one visible reference when their Y agrees;
             // the physical plan (and therefore the BOM) still owns both pieces.
             var seen = new HashSet<(double X, double Y)>();
-            foreach (var spot in plan.Spots.Where(s => s.Enabled).OrderBy(s => s.RunPostX).ThenBy(s => s.Y).ThenBy(s => s.Face))
+            foreach (var spot in plan.Spots.Where(Draws).OrderBy(s => s.RunPostX).ThenBy(s => s.Y).ThenBy(s => s.Face))
             {
                 var troquel = Troquel(catalog, system.PostId, view, spot.PostPeralte);
                 var at = new Point2D(spot.RunPostX + troquel.X, spot.Y);

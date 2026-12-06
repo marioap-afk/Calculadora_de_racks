@@ -527,6 +527,258 @@ namespace RackCad.Tests
             Assert.Equal(new[] { false, true }, FrontalFaces(whole, otherXs[0]));
         }
 
+        // ------------------------------------------------------------------ R-2 (decisions §32): the desviadores of a line in the frontal of ANOTHER fondo
+
+        private static string DesviadorOf(RackCatalog catalog)
+            => catalog.SafetyElements.First(e => SelectiveSafetyDefaults.IsType(e.Type, SelectiveSafetyDefaults.DesviadorType)).Id;
+
+        /// <summary>A formed rack with the fronts given for EACH fondo and desviadores on those faces, with those cells of the grid off.</summary>
+        private static SelectiveRackSystem WithDesviadores(RackCatalog catalog, SafetySide faces, SelectiveBayDesign[][] fondos, params (int Column, int Level)[] off)
+        {
+            var selection = new SelectiveSafetySelection { ElementId = DesviadorOf(catalog), Quantity = 1, Side = faces };
+            foreach (var (column, level) in off) selection.DesviadorOffCells.Add(new SelectiveGridCell { Frente = column, Level = level });
+            return Resolve(DesignOf(FrameConstruction.Formed, selection, fondos), catalog);
+        }
+
+        // The heights of the desviadores a frontal draws on a line of posts (the two faces of a line fall on the same place there)…
+        private static string[] DesviadoresDrawn(IEnumerable<HeaderBlockInstance> frontal, string desviador, double line)
+            => frontal.Where(i => i.Role == HeaderBlockRole.Safety && i.PieceId == desviador && At(i.Insertion.X, line))
+                .Select(i => N(i.Insertion.Y)).OrderBy(s => s, StringComparer.Ordinal).ToArray();
+
+        // …and the heights at which the plan of the rack places one there: what the planta, the corte, the table by post and the BOM read.
+        private static string[] DesviadoresPlaced(SelectiveDesviadorPlan.Result plan, double line)
+            => plan.Spots.Where(s => s.Enabled && At(s.RunPostX, line)).Select(s => N(s.Y)).Distinct().OrderBy(s => s, StringComparer.Ordinal).ToArray();
+
+        // Every line of posts of the rack: the frames of the master run and the intermediate posts of every fondo, placed or not.
+        private static double[] LinesOf(SelectiveRackSystem system, RackCatalog catalog)
+        {
+            var postXs = SelectiveDepthLayout.MasterGrid(system, catalog).PostXs;
+            var presence = SelectiveCabeceraPresence.Of(system, catalog);
+            var lines = new List<double>(postXs);
+            for (var fondo = 0; fondo < SelectiveDepthLayout.Count(system); fondo++)
+            {
+                for (var front = 0; front < SelectiveDepthLayout.BaysOfFondo(system, fondo).Count; front++)
+                {
+                    var tramos = presence.Tramos(fondo, front);
+                    for (var t = 1; tramos != null && t < tramos.Count; t++)
+                    {
+                        var line = postXs[front] + tramos[t].StartOffset;
+                        if (!lines.Any(x => At(x, line))) lines.Add(line);
+                    }
+                }
+            }
+
+            return lines.OrderBy(x => x).ToArray();
+        }
+
+        [Fact]
+        public void InTheCaseOfTheImageTheFrontalOfTheOtherFondoDoesNotDrawTheDesviadoresOfTheCabeceraThatIsNotPlaced()
+        {
+            var catalog = Catalog;
+            var desviador = DesviadorOf(catalog);
+            SelectiveBayDesign[] Whole() => new[] { Bay(), Bay() };
+
+            // Desviadores at the entrance only: they are bolted to the front post of the cabeceras of fondo 1. The one between the two
+            // gaps is not placed, so that line has none: the plan, the planta and the BOM said so, and the frontal of fondo 2 drew them.
+            var system = WithDesviadores(catalog, SafetySide.Left, new[] { TheTwoFrontsOfTheImage(), Whole() });
+            var postXs = SelectiveDepthLayout.MasterGrid(system, catalog).PostXs;
+            var plan = SelectiveDesviadorPlan.Build(system, catalog);
+            var frontal2 = Frontal(system, catalog, 1);
+            Assert.Empty(DesviadoresPlaced(plan, postXs[1]));
+            Assert.NotEmpty(PostBlocks(frontal2, postXs[1]));
+            Assert.Empty(DesviadoresDrawn(frontal2, desviador, postXs[1]));
+
+            // At the two ends of the rack the cabecera of fondo 1 is placed: the frontal of fondo 2 keeps showing the ones of the line.
+            Assert.NotEmpty(DesviadoresPlaced(plan, postXs[0]));
+            Assert.Equal(DesviadoresPlaced(plan, postXs[0]), DesviadoresDrawn(frontal2, desviador, postXs[0]));
+            Assert.Equal(DesviadoresPlaced(plan, postXs[2]), DesviadoresDrawn(frontal2, desviador, postXs[2]));
+
+            // From the other side: desviadores at the back only, and the image in fondo 2. The frontal of fondo 1 drew them.
+            var mirrored = WithDesviadores(catalog, SafetySide.Right, new[] { Whole(), TheTwoFrontsOfTheImage() });
+            var mirroredXs = SelectiveDepthLayout.MasterGrid(mirrored, catalog).PostXs;
+            var frontal1 = Frontal(mirrored, catalog, 0);
+            Assert.Empty(DesviadoresPlaced(SelectiveDesviadorPlan.Build(mirrored, catalog), mirroredXs[1]));
+            Assert.NotEmpty(PostBlocks(frontal1, mirroredXs[1]));
+            Assert.Empty(DesviadoresDrawn(frontal1, desviador, mirroredXs[1]));
+            Assert.NotEmpty(DesviadoresDrawn(frontal1, desviador, mirroredXs[0]));
+        }
+
+        [Fact]
+        public void ADesviadorSwitchedOffIsOffAtTheSamePostInThePlanOfTheRackAndInTheFrontalOfEveryFondo()
+        {
+            var catalog = Catalog;
+            var desviador = DesviadorOf(catalog);
+
+            // The rack has five lines of posts —the three frames and the two intermediate posts of fondo 1—; fondo 2 has three. The cell
+            // that is off is the first level of the THIRD line of the rack, the frame between the two gaps. Counted in the three columns
+            // of fondo 2, the third was the last post of the rack: the frontal of fondo 2 switched that one off.
+            var system = WithDesviadores(catalog, SafetySide.Both, new[] { TheTwoFrontsOfTheImage(), new[] { Bay(), Bay() } }, (2, 0));
+            var postXs = SelectiveDepthLayout.MasterGrid(system, catalog).PostXs;
+            var plan = SelectiveDesviadorPlan.Build(system, catalog);
+            Assert.Equal(5, plan.LevelCounts.Count);
+            Assert.Single(DesviadoresPlaced(plan, postXs[1]));
+            Assert.Equal(2, DesviadoresPlaced(plan, postXs[2]).Length);
+
+            var frontal2 = Frontal(system, catalog, 1);
+            Assert.Equal(DesviadoresPlaced(plan, postXs[1]), DesviadoresDrawn(frontal2, desviador, postXs[1]));
+            Assert.Equal(DesviadoresPlaced(plan, postXs[2]), DesviadoresDrawn(frontal2, desviador, postXs[2]));
+            Assert.Equal(DesviadoresPlaced(plan, postXs[2]), DesviadoresDrawn(Frontal(system, catalog, 0), desviador, postXs[2]));
+        }
+
+        [Fact]
+        public void TheFrontalOfEveryFondoDrawsOnTheLinesOfItsPostsTheDesviadoresThePlanOfTheRackPlacesThere()
+        {
+            var catalog = Catalog;
+            var desviador = DesviadorOf(catalog);
+            SelectiveBayDesign[] Whole(int fronts = 2) => Enumerable.Range(0, fronts).Select(_ => Bay()).ToArray();
+            var none = Array.Empty<(int, int)>();
+            var racks = new (string Name, SafetySide Faces, SelectiveBayDesign[][] Fondos, (int, int)[] Off)[]
+            {
+                ("no medio frente", SafetySide.Both, new[] { Whole(), Whole() }, none),
+                ("no medio frente, a cell off", SafetySide.Left, new[] { Whole(), Whole() }, new[] { (1, 1) }),
+                ("the image in fondo 1 of two, desviadores at the entrance", SafetySide.Left, new[] { TheTwoFrontsOfTheImage(), Whole() }, none),
+                ("the image in fondo 1 of two, at the two faces", SafetySide.Both, new[] { TheTwoFrontsOfTheImage(), Whole() }, none),
+                ("the image in fondo 1 of two, at the back", SafetySide.Right, new[] { TheTwoFrontsOfTheImage(), Whole() }, none),
+                ("the image in fondo 2 of two, at the back", SafetySide.Right, new[] { Whole(), TheTwoFrontsOfTheImage() }, none),
+                ("the image in fondo 2 of two, at the two faces", SafetySide.Both, new[] { Whole(), TheTwoFrontsOfTheImage() }, none),
+                ("the image in fondo 1 of three", SafetySide.Both, new[] { TheTwoFrontsOfTheImage(), Whole(), Whole() }, none),
+                ("the image in the fondo between two others", SafetySide.Both, new[] { Whole(), TheTwoFrontsOfTheImage(), Whole() }, none),
+                ("the image in the two end fondos of three", SafetySide.Both, new[] { TheTwoFrontsOfTheImage(), Whole(), TheTwoFrontsOfTheImage() }, none),
+                ("a fondo shorter than the other", SafetySide.Both, new[] { Whole(3), Whole(2) }, none),
+                ("the image in fondo 1, off at the frame between the gaps", SafetySide.Both, new[] { TheTwoFrontsOfTheImage(), Whole() }, new[] { (2, 0) }),
+                ("the image in fondo 1, off at an intermediate post and at the last one", SafetySide.Both, new[] { TheTwoFrontsOfTheImage(), Whole() }, new[] { (1, 0), (4, 1) }),
+            };
+
+            foreach (var (name, faces, fondos, off) in racks)
+            {
+                var system = WithDesviadores(catalog, faces, fondos, off);
+                var plan = SelectiveDesviadorPlan.Build(system, catalog);
+                var lines = LinesOf(system, catalog);
+                Assert.True(plan.PhysicalQuantity > 0, name + ": no desviador at all");
+
+                for (var fondo = 0; fondo < fondos.Length; fondo++)
+                {
+                    var frontal = Frontal(system, catalog, fondo);
+                    foreach (var line in lines)
+                    {
+                        // Every fondo of these racks has the same levels, so a desviador of the line is at the same height whatever the
+                        // fondo it is bolted to: the frontal shows, where it draws a post, the ones the plan places on that line.
+                        var where = name + ", frontal of fondo " + (fondo + 1) + ", line at " + N(line);
+                        var placed = PostBlocks(frontal, line).Length > 0 ? DesviadoresPlaced(plan, line) : Array.Empty<string>();
+                        var drawn = DesviadoresDrawn(frontal, desviador, line);
+                        Assert.True(placed.SequenceEqual(drawn),
+                            where + ": the plan places [" + string.Join(",", placed) + "] and the frontal draws [" + string.Join(",", drawn) + "]");
+                    }
+                }
+
+                // The planta and the BOM read that plan: a line has desviadores in the planta when the plan places one there.
+                var planta = new SelectivePlantaBuilder().Build(system, catalog).Where(i => i.Role == HeaderBlockRole.Safety && i.PieceId == desviador).ToList();
+                foreach (var line in lines)
+                {
+                    Assert.True(DesviadoresPlaced(plan, line).Length > 0 == planta.Any(i => At(i.Insertion.Y, line)), name + ", planta, line at " + N(line));
+                }
+
+                Assert.Equal(plan.PhysicalQuantity, SelectiveBomBuilder.Build(system, catalog).Components.Where(c => c.ProfileId == desviador).Sum(c => c.Quantity));
+            }
+        }
+
+        [Fact]
+        public void WithOtherLevelsInEachFondoTheFrontalOfAFondoKeepsItsDesviadoresAtTheHeightsOfItsOwnLevels()
+        {
+            var catalog = Catalog;
+            var desviador = DesviadorOf(catalog);
+            SelectiveBayDesign Tall()
+            {
+                var bay = Bay();
+                bay.Levels.Add(new SelectiveCell { Pallet = new Tarima { Frente = 40.0, Alto = 45.0 }, PalletCount = 2, BeamId = Round, BeamPeralte = 4.0 });
+                return bay;
+            }
+
+            // Fondo 1 has two levels and fondo 2 three. What this round does NOT decide (decisions §32): each frontal goes on drawing
+            // the desviadores of the lines of its posts at the heights of ITS levels, as before, whatever the fondo they are bolted to.
+            var system = WithDesviadores(catalog, SafetySide.Both, new[] { new[] { Bay(), Bay() }, new[] { Tall(), Tall() } });
+            var alone1 = WithDesviadores(catalog, SafetySide.Both, new[] { new[] { Bay(), Bay() } });
+            var alone2 = WithDesviadores(catalog, SafetySide.Both, new[] { new[] { Tall(), Tall() } });
+            foreach (var line in SelectiveDepthLayout.MasterGrid(system, catalog).PostXs)
+            {
+                var own1 = DesviadoresDrawn(Frontal(alone1, catalog, 0), desviador, line);
+                var own2 = DesviadoresDrawn(Frontal(alone2, catalog, 0), desviador, line);
+                Assert.Equal(2, own1.Length);
+                Assert.Equal(3, own2.Length);
+                Assert.Equal(own1, DesviadoresDrawn(Frontal(system, catalog, 0), desviador, line));
+                Assert.Equal(own2, DesviadoresDrawn(Frontal(system, catalog, 1), desviador, line));
+            }
+        }
+
+        // ------------------------------------------------------------------ R-7 (decisions §32): the faces the table by post says
+
+        [Fact]
+        public void TheTableByPostSaysOfAFramePostTheFacesOfTheBotasThatArePlacedOnItsLine()
+        {
+            var catalog = Catalog;
+            SelectiveBayDesign[] Whole() => new[] { Bay(), Bay() };
+            SelectivePostSafetyRow Central(SelectiveRackSystem rack) => SelectivePostSafetySummary.Build(rack, catalog).Single(r => !r.IsIntermediate && r.PostIndex == 1);
+
+            // The case of the image: the cabecera of fondo 1 between the two gaps is not placed, so of the two botas asked for that line
+            // the one of the back is left. The table counted one bota there and said «Izquierda y Derecha».
+            var central = Central(RackOf(catalog, FrameConstruction.Formed, SafetySide.Both, TheTwoFrontsOfTheImage(), Whole()));
+            Assert.Equal(1, central.Boots);
+            Assert.False(central.BootNear);
+            Assert.True(central.BootFar);
+            Assert.Equal(RackCad.Application.VentanaRackCad.SelectiveSafetyView.Right, RackCad.Application.VentanaRackCad.SelectiveSafetyView.BootSide(central));
+
+            // From the other side: the image in fondo 2 leaves the bota of the entrance.
+            central = Central(RackOf(catalog, FrameConstruction.Formed, SafetySide.Both, Whole(), TheTwoFrontsOfTheImage()));
+            Assert.Equal(1, central.Boots);
+            Assert.True(central.BootNear);
+            Assert.False(central.BootFar);
+            Assert.Equal(RackCad.Application.VentanaRackCad.SelectiveSafetyView.Left, RackCad.Application.VentanaRackCad.SelectiveSafetyView.BootSide(central));
+
+            // Where the two cabeceras of the ends of the line are placed, the two faces, as always.
+            central = Central(RackOf(catalog, FrameConstruction.Formed, SafetySide.Both, Whole(), Whole()));
+            Assert.Equal(2, central.Boots);
+            Assert.True(central.BootNear && central.BootFar);
+        }
+
+        [Fact]
+        public void TheTableByPostSaysOfEveryFramePostTheFacesOfTheBotasThePlantaDrawsOnItsLine()
+        {
+            var catalog = Catalog;
+            SelectiveBayDesign[] Whole(int fronts = 2) => Enumerable.Range(0, fronts).Select(_ => Bay()).ToArray();
+            var racks = new (string Name, SafetySide Botas, SelectiveBayDesign[][] Fondos)[]
+            {
+                ("no medio frente", SafetySide.Both, new[] { Whole(), Whole() }),
+                ("one fondo with the image", SafetySide.Both, new[] { TheTwoFrontsOfTheImage() }),
+                ("the image in fondo 1 of two", SafetySide.Both, new[] { TheTwoFrontsOfTheImage(), Whole() }),
+                ("the image in fondo 2 of two", SafetySide.Both, new[] { Whole(), TheTwoFrontsOfTheImage() }),
+                ("the image in fondo 1 of three", SafetySide.Both, new[] { TheTwoFrontsOfTheImage(), Whole(), Whole() }),
+                ("the image in the fondo between two others", SafetySide.Both, new[] { Whole(), TheTwoFrontsOfTheImage(), Whole() }),
+                ("the image in the two end fondos of three", SafetySide.Both, new[] { TheTwoFrontsOfTheImage(), Whole(), TheTwoFrontsOfTheImage() }),
+                ("the image in fondo 1, botas at the entrance only", SafetySide.Left, new[] { TheTwoFrontsOfTheImage(), Whole() }),
+                ("the image in fondo 2, botas at the back only", SafetySide.Right, new[] { Whole(), TheTwoFrontsOfTheImage() }),
+                ("a fondo shorter than the other", SafetySide.Both, new[] { Whole(3), Whole(2) }),
+            };
+
+            foreach (var (name, botas, fondos) in racks)
+            {
+                var system = RackOf(catalog, FrameConstruction.Formed, botas, fondos);
+                var postXs = SelectiveDepthLayout.MasterGrid(system, catalog).PostXs;
+                var planta = new SelectivePlantaBuilder().Build(system, catalog);
+                var rows = SelectivePostSafetySummary.Build(system, catalog).Where(r => !r.IsIntermediate).ToList();
+                Assert.Equal(postXs.Count, rows.Count);
+
+                foreach (var row in rows)
+                {
+                    // The near bota is the one that is not mirrored, on the first fondo of the line; the far one, mirrored, on the last.
+                    var onTheLine = Faces(planta.Where(i => i.Role == HeaderBlockRole.Safety && At(i.Insertion.Y, postXs[row.PostIndex])));
+                    var where = name + ", post " + (row.PostIndex + 1) + ": the planta has " + Said(onTheLine);
+                    Assert.True(onTheLine.Length == row.Boots, where + " and the table counts " + row.Boots);
+                    Assert.True(onTheLine.Contains(false) == row.BootNear, where + " and the table says near = " + row.BootNear);
+                    Assert.True(onTheLine.Contains(true) == row.BootFar, where + " and the table says far = " + row.BootFar);
+                }
+            }
+        }
+
         // ------------------------------------------------------------------ A12-INV-05: the bota of the intermediate post
 
         private static SelectiveSafetySelection Botas(SafetySide general) => new SelectiveSafetySelection { ElementId = Boot, Quantity = 1, Side = general };

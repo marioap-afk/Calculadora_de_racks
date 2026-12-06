@@ -81,7 +81,8 @@ namespace RackCad.Application.Systems.Selective
     /// The face of a bota is read from the one resolution of faces the planta itself consumes
     /// (<see cref="SelectiveSafetySelection.BootFacesAt"/>, through <see cref="SelectiveSafetyEnds.BootCopiesForPost"/>), and only where the
     /// planta does place botas. Near is the low end of the rack's OWN depth axis (the front post of fondo 1), far the high end: never a
-    /// world coordinate, so mirroring the drawing in AutoCAD does not change which face is which.
+    /// world coordinate, so mirroring the drawing in AutoCAD does not change which face is which. A face is said only when the cabecera
+    /// of that end of the line is placed (<see cref="SelectiveCabeceraPresence.LineEnds"/>): where it is not, its bota is not there.
     /// </para>
     /// <para>
     /// I-72 A-12: every intermediate post of a medio frente whose cabecera is placed has its row, with or without desviadores, and
@@ -151,9 +152,12 @@ namespace RackCad.Application.Systems.Selective
             var bota = SelectiveSafetyFamilies.SelectedOfType(system.SafetySelections, catalog.SafetyElements, SelectiveSafetyDefaults.BotaType);
             foreach (var row in frames.Where(r => r.Boots > 0 && bota != null))
             {
+                // I-72 (R-7, decisions §32): what was asked for the post, on the ends of its line whose cabecera is placed. The bota of
+                // the other end is not there (A12-INV-04): the planta, the corte and the frontal ask the same two ends.
                 var faces = bota.BootFacesAt(row.PostIndex);
-                row.BootNear = faces.Near;
-                row.BootFar = faces.Far;
+                var ends = presence.LineEnds(row.PostIndex);
+                row.BootNear = faces.Near && ends.Low;
+                row.BootFar = faces.Far && ends.High;
             }
 
             // Separadores entre fondos: the lateral cortes the BOM counts, one corte per frame post.

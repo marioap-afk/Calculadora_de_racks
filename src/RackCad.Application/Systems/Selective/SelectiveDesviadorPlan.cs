@@ -70,18 +70,24 @@ namespace RackCad.Application.Systems.Selective
 
         public sealed class Result
         {
+            private const double SameLine = 1e-3;
+
+            private readonly HashSet<(int Frente, int Level)> offCells; // the cells that are off, in the columns of THIS plan
+
             internal Result(
                 IReadOnlyList<Spot> spots,
                 IReadOnlyList<int> levelCounts,
                 IReadOnlyList<ClearanceIssue> clearanceIssues,
                 double longitud,
-                double firstLevelHeight)
+                double firstLevelHeight,
+                HashSet<(int Frente, int Level)> offCells = null)
             {
                 Spots = spots;
                 LevelCounts = levelCounts;
                 ClearanceIssues = clearanceIssues;
                 Longitud = longitud;
                 FirstLevelHeight = firstLevelHeight;
+                this.offCells = offCells;
             }
 
             public IReadOnlyList<Spot> Spots { get; }
@@ -90,6 +96,18 @@ namespace RackCad.Application.Systems.Selective
             public double Longitud { get; }
             public double FirstLevelHeight { get; }
             public int PhysicalQuantity => Spots.Count(s => s.Enabled);
+
+            /// <summary>
+            /// I-72 (R-2, decisions §32) — what the view of ONE fondo asks the plan of the WHOLE rack before it draws a desviador on
+            /// one of its own posts: whether the line of posts at <paramref name="runPostX"/> carries desviadores —a cabecera of
+            /// that line is placed on a face that has them— and the cell of <paramref name="level"/> of that line is on. The cell is
+            /// read in the columns of THIS plan, the ones the grid of the window switches off; a fondo may not have all of them.
+            /// </summary>
+            public bool PlacesAt(double runPostX, int level)
+            {
+                var onTheLine = Spots.FirstOrDefault(spot => Math.Abs(spot.RunPostX - runPostX) <= SameLine);
+                return onTheLine != null && (offCells == null || !offCells.Contains((onTheLine.PostIndex, level)));
+            }
         }
 
         /// <summary>Only even integral inches strictly above 8 are accepted by both configurable dimensions.</summary>
@@ -200,7 +218,7 @@ namespace RackCad.Application.Systems.Selective
                 }
             }
 
-            return new Result(spots, levelCounts, issues, longitud, firstHeight);
+            return new Result(spots, levelCounts, issues, longitud, firstHeight, off);
         }
 
         private static void AddFace(
