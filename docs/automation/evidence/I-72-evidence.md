@@ -2016,3 +2016,158 @@ CI exact SHA:         GREEN en el intento 1 (run 47325964096)
 Smoke en AutoCAD:     NO EJECUTADO (espera el permiso del Owner para controlar AutoCAD)
 Owner validation:     pendiente (OV-12…OV-15 con los pasos de A-8, A-9, A-10 y A-11)
 ```
+
+## 50. Ronda A-12 — medio frente del Selectivo: poste intermedio, cabecera sin larguero, bota y tramo calculado, sin Candidato (2026-12-05)
+
+[A-12](../../initiatives/I-72-A-12.md) aplica las cuatro correcciones que el Owner ordenó el 2026-12-04
+([decisiones §27](../decisions/I-72.md)). Valen para todo Selectivo, de cabeceras formadas o estructurales. La implementó la
+misma sesión que A-7…A-11 (SAME-SESSION ROLE). La base es `5ab558f0d2e089a5f1b7fe2983eb0006411b636e`. **Esta ronda no declara
+Candidato.**
+
+| Commit | Contenido |
+|---|---|
+| `41ffde2d7545a4db9ea5139b76ea3a30894a94f5` | A-12, decisiones §27 y contrato. Versionado antes del producto. |
+| `849f3557fbd3971385468a977461b946bfa97383` | El tramo calculado se elige (A12-INV-02 y A12-INV-03). |
+| `fdb59e25c6ec6474cc7af7e5fc26a079c20f5ac5` | El poste intermedio de un rack estructural es estructural en la frontal (A12-INV-01). |
+| `8bca47c38c5b74b77b41fd9ea42d7919a8772482` | Decisiones §28. Versionado antes del commit siguiente. |
+| `2b2f55b4f5192941e7384105688e8d359b91ad44` | Una cabecera sin largueros de su fondo no se coloca (A12-INV-04 y A12-INV-07). |
+| `8e4e3e6ba2372b65127087fbd7dc54dd3b3ef4ee` | Decisiones §29. Versionado antes del commit siguiente. |
+| `9a916a93a88f3fc8c44562c5e174e7c235e2d9cd` | El poste intermedio lleva bota y se elige (A12-INV-05 y A12-INV-06). Último cambio del producto. |
+| `b11a01d60d3eb37cbdfa37d48cf6bc7e53f855af` | Corrige una prueba que el commit anterior dejó en rojo. Solo pruebas. **SHA de la ronda.** |
+
+**Un fallo propio en esta ronda, corregido.** El CI de `9a916a93`
+([CI 47458918599](https://github.com/marioap-afk/Calculadora_de_racks/actions/runs/47458918599)) falló en Core: 1 fallo, 20 274
+superadas y 403 omitidas de 20 678. El job de la ventana pasó y el build del Plugin se omitió por el fallo.
+
+- Falló `WorkspaceDraftPilotStateTests.EveryInstanceFieldOfTheGraphIsClassifiedInExactlyOneOfTheFourClasses`. Es el censo de
+  campos del estado piloto de Push Back. La configuración de la bota es compartida entre Selectivo y Push Back, y el censo no
+  tenía clase para los seis campos nuevos.
+- La sesión había subido `9a916a93` con la corrida focal amplia en verde y **sin Core Full local**. Esa corrida focal no incluía
+  las pruebas de `Workspace`. La corrida local de Core Full sobre `9a916a93` registró el mismo fallo y se detuvo antes de
+  terminar: no cuenta como evidencia.
+- `b11a01d6` clasifica los seis campos como editables, igual que el otro censo. No cambia el producto.
+
+**Línea base.** La de §49 sobre `2afe0fbc`: Core Full 20 238 superadas de 20 641 y UI Full 3 451 de 3 499, sin fallos.
+
+**Qué cambió en el producto.** 31 archivos de `src` y 11 de pruebas.
+
+- **Tramo calculado.** `SelectiveMedioFrente.CalculatedIndex`: el tramo calculado es el único sin longitud escrita y, si todos
+  la tienen, el último. No hay campo nuevo en el diseño. La ventana gana la columna «Se calcula» en la tabla de tramos; es el
+  único XAML que A-12 toca, `SelectiveEditorView.xaml`.
+- **Poste intermedio estructural.** La frontal lo dibuja por la misma rama que los postes de marco. La tabla de
+  `HeaderConstructionDispatchGuardTests` no cambia.
+- **Cabecera sin largueros.** `SelectiveCabeceraPresence` dice qué cabeceras se colocan. La frontal, la planta, el lateral, el
+  BOM, el separador, la bota, el protector lateral y el desviador le preguntan. Lo que se va con la cabecera está en
+  [decisiones §28](../decisions/I-72.md).
+- **Bota del poste intermedio.** `SelectiveIntermediateBoots` resuelve qué bota lleva cada poste intermedio. La decisión propia
+  se guarda por fondo, frente y orden, en una lista nueva del documento del diseño que solo se escribe cuando hay alguna. La
+  tabla por poste de «Seguridad» lista esos postes. Cómo quedó está en [decisiones §29](../decisions/I-72.md).
+- A-12 no escribe en ningún archivo STOP ni en el editor clásico. Dinámico y Push Back no cambian: sus documentos guardados son
+  iguales byte a byte, y las pruebas que los fijan pasan.
+
+**RED y GREEN, con lo que se midió y lo que no.**
+
+| Corrección | RED | Cómo se obtuvo | GREEN focal |
+|---|---|---|---|
+| Tramo calculado | 7 fallos y 24 superadas de 31, los siete en `SelectiveCalculatedTramoTests`. | **Sabotaje**: con el cambio puesto, el resolver devuelto a la regla vieja (siempre el último). Las pruebas usan API nueva y no compilan contra el producto anterior. | Core `Selective`: 1 283 de 1 283. Ventana: 587 de 587. |
+| Poste intermedio estructural | 1 fallo y 1 superada de 2: falló el rack estructural y pasó el formado. | Corrida contra el producto anterior al cambio. | Core: 4 028 de 4 028. |
+| Cabecera sin largueros | 5 fallos y 3 superadas de 8. Con desviadores, 2 fallos y 10 superadas de 12. | Corridas contra el producto anterior al cambio. | Core: 4 634 de 4 634. Ventana: 723 superadas y 1 omitida de 724. |
+| Bota del poste intermedio, regla general | 8 fallos y 13 superadas de 21. | Corrida contra el producto anterior al cambio. | Core `SelectiveMedioFrenteA12Tests`: 27 de 27. |
+| Bota del poste intermedio, decisión propia | Core: 8 fallos y 19 superadas de 27. Ventana, `RackCadSafetyPanelTests`: 1 fallo y 25 superadas de 26. | **Sabotaje** en cuatro puntos, con el cambio puesto: la decisión no se escribe en el documento, la vista de un fondo toma las decisiones de todos, toda cara da a un pasillo, y el cambio de la tabla no escribe nada. Se deshizo y se comprobó que no quedó ninguna marca. | Core amplio: 10 238 superadas, 0 fallos y 8 omitidas de 10 246. Ventana, `Selective` y `Safety`: 724 superadas y 1 omitida de 725. |
+
+- El sabotaje de la decisión propia no hizo fallar `AnIntermediatePostTakesABotaOfItsOwnOrNoneAndTheOthersKeepTheGeneralRule`:
+  usa un rack de un fondo y no pasa por ninguno de los cuatro puntos. Un segundo sabotaje, el poste ignorando su decisión propia, sí la hizo fallar: 4 fallos y 23 superadas de 27. También se deshizo, y el archivo quedó idéntico por hash.
+- Las guardas de texto `WhichCabecerasArePlacedIsDecidedInOnePlaceAndTheOutputsAskIt` y
+  `TheBotaOfAnIntermediatePostIsResolvedInOnePlace` **no tienen corrida RED**.
+- Las pruebas de la ventana del tramo calculado, `SelectiveCalculatedTramoWindowTests`, **no tienen corrida RED**: el sabotaje
+  del tramo calculado solo se corrió en Core.
+
+**Pruebas que cambiaron.** Son nuevas `SelectiveCalculatedTramoTests`, `SelectiveCalculatedTramoWindowTests`,
+`SelectiveMedioFrenteA12Tests` y, en `RackCadSafetyPanelTests`,
+`Selectivo_the_intermediate_post_of_a_medio_frente_carries_its_bota_and_its_row_changes_it_or_takes_it_off`. Nueve pruebas que
+ya existían se cambiaron. Siete fijaban la regla anterior y dos son censos de campos:
+
+| Prueba | Qué fijaba | Qué fija ahora |
+|---|---|---|
+| `SelectiveHalfFrontInsTests.TheGesturesOfTheTramosSayWhatTheyDid` | «Agregar tramo» movía el resto al tramo nuevo y lo decía: «El tramo 2 deja de ser el resto: escribe su longitud.» | «Tramo 3 agregado, con largueros: escribe su longitud. El tramo 2 sigue siendo el que se calcula.» |
+| `RackCadSelectiveWindowGapTests.AddingAndRemovingTramosKeepsTheOthersAndTheRestIsTheLast` | Agregar un tramo movía el resto al último. | Se llama `…AndTheCalculatedOne`: agregar no mueve el tramo calculado. |
+| `SelectiveMedioFrenteTests.LeftTramoLoaded_ShortLarguerosPlusOneIntermediatePost` | Contaba el poste del extremo junto al tramo vacío. | Lleva el sufijo `_AndNoPostAtTheEmptyEnd`: ese poste no se coloca. |
+| `SelectiveMedioFrenteTests.RightTramoLoaded_LargueroIsTheCalculatedRemainder` | Lo mismo, en el otro extremo. | Sin la cabecera del extremo vacío. |
+| `SelectiveMedioFrenteTests.Planta_TwoTramos_IntermediateCabecera_ShortLargueros` | Lo mismo, en la planta. | Sin la cabecera del extremo vacío. |
+| `RackCadSelectiveFidelityTests.TheCalculatedValuesAreThoseOfTheDraftAndTheCountsAreTheBom`, caso medio frente | 9 cabeceras y 6 separadores. | 8 cabeceras y 4 separadores. |
+| `SelectivePostSafetySummaryTests.An_intermediate_post_of_a_medio_frente_has_its_own_row_with_its_desviadores` | 0 botas en el poste intermedio: «la planta pone botas solo en los postes de marco». | 2 botas. |
+| `PushBackEditableStateCopyTests`, censo CT-PBT1B-06 | La lista cerrada de campos del estado de Push Back. | Clasifica los seis campos nuevos de la configuración de la bota, que es compartida, y el estado rico de la prueba los lleva. |
+| `WorkspaceDraftPilotStateTests`, censo del estado piloto | La lista cerrada de campos del estado piloto de Push Back. | Clasifica los mismos seis campos. Es la prueba que falló en el CI de `9a916a93`. |
+
+| Obligación | Pruebas |
+|---|---|
+| A12-INV-01 | `SelectiveMedioFrenteA12Tests.TheIntermediatePostIsDrawnInTheFrontalAsThePostsOfTheFramesOfItsRack`, estructural y formado. `HeaderConstructionDispatchGuardTests` pasa con la tabla sin cambios. |
+| A12-INV-02 | `SelectiveCalculatedTramoTests`: el índice calculado, los mismos largueros con el calculado en cualquier posición, el ajuste de los tramos guardados y el frente entero con más de un tramo sin longitud. |
+| A12-INV-03 | `SelectiveCalculatedTramoWindowTests` y las dos de `RackCadSelectiveWindowGapTests` de la tabla anterior. |
+| A12-INV-04 | `InTheCaseOfTheImageTheCabeceraBetweenTheTwoGapsIsNotPlacedNorItsSeparadorNorItsBota` (7 cabeceras), `WithOneFondoThePostBetweenTheTwoGapsHasNoCabeceraNoBotaAndNoCorte` (4), `ACabeceraAtAnEndOfTheRackAndAnIntermediateOneBetweenTwoEmptyTramosAreNotPlacedEither`, `AWholeFrontAndASplitThatDoesNotFitKeepEveryCabecera` y `ADesviadorIsNotPlacedOnACabeceraThatIsNotPlacedAndTheGridOfTheOthersDoesNotMove`. |
+| A12-INV-05 | `InTheCaseOfTheImageEachIntermediatePostCarriesTheBotaOfTheFaceThatGivesToTheAisle` (7 botas en la planta y 7 en el BOM), `WithOneFondoTheIntermediatePostCarriesTheTwoBotasOfAFramePost` (8), `TheBotaOfTheIntermediatePostIsTheOneOfTheGeneralRuleOfTheRack`, `WithTheSameMedioFrenteInTheTwoFondosTheIntermediateLineCarriesTheBotasOfAFrameLine` y `AnIntermediatePostOfAFondoBetweenTwoOthersGivesToNoAisleAndCarriesNoBota`. **La última fija que un poste intermedio de un fondo de en medio no lleva bota**: es la lectura de [decisiones §29](../decisions/I-72.md), no una palabra del Owner. |
+| A12-INV-06 | `AnIntermediatePostTakesABotaOfItsOwnOrNoneAndTheOthersKeepTheGeneralRule`, `TheDecisionOfAnIntermediatePostIsOfItsFondo`, `TheDecisionOfAnIntermediatePostIsSavedInTheDrawingAndADrawingOfBeforeOpensWithNone`, `TheTableByPostListsEachIntermediatePostWithItsBotaAndItIsChangedThere`, `TheRowOfAnIntermediateLineOfTwoFondosIsOneAndItsDecisionGoesToTheTwoPosts` y la prueba nueva de `RackCadSafetyPanelTests`. |
+| A12-INV-07 | `ThePresenceSaysWhichCabecerasOfTheImageArePlaced` y la guarda de texto `WhichCabecerasArePlacedIsDecidedInOnePlaceAndTheOutputsAskIt`. |
+
+**Límites de estas pruebas.**
+
+- Las dos guardas de texto leen el código de `Systems/Selective`. No prueban el comportamiento.
+- Las pruebas de la ventana trabajan sobre el modelo de la vista, salvo una:
+  `SelectiveCalculatedTramoWindowTests.TheTableMarksTheCalculatedTramoAndUiAutomationMarksAnother` construye la vista del editor
+  y mira la marca «se calcula» sin errores de binding. La fila del poste intermedio en «Seguridad» solo se ha visto en el modelo
+  de la vista. Lo demás lo miraría el smoke, que no se ejecutó.
+- «Guardar y abrir» se prueba sobre el documento del diseño, no sobre un `.dwg`.
+- No hay prueba del editor clásico. Decisiones §29 dice lo que se leyó en su código sobre la pérdida de las decisiones de los
+  postes intermedios.
+- No hay prueba de `RACKEDITAR` sobre un rack ya dibujado que deja de tener una cabecera o un corte lateral.
+- Las cotas y las defensas no se revisaron frente a una cabecera que no se coloca.
+
+| Evidencia sobre `b11a01d6`, árbol limpio | Resultado |
+|---|---|
+| Core Full local, sin filtro | 20 275 superadas, 0 fallos, 403 omitidas, 20 678 total. 20 m 15 s. |
+| UI Full local, sin filtro | 3 457 superadas, 0 fallos, 48 omitidas, 3 505 total. 14 m 55 s. |
+| Build del Plugin Debug en un worktree aparte del mismo SHA | 0 errores y 0 advertencias. `1.0.0+b11a01d60d3eb37cbdfa37d48cf6bc7e53f855af`. |
+| CI de push | [CI 47462452804](https://github.com/marioap-afk/Calculadora_de_racks/actions/runs/47462452804), `event=push`, SHA exacto. Verde en el primer intento, los cuatro jobs. Core: 20 275 superadas y 0 fallos de 20 678. «UI Tests»: 3 457 superadas y 0 fallos de 3 505. |
+
+SDK 8.0.423.
+
+**El modo de fallo repetido de las pruebas de binding no apareció en esta ronda.** UI Full local no tuvo fallos, y el job de la ventana pasó al primer intento en los dos CI de la ronda. Eso no dice que esté corregido: el fallo es intermitente y la causa sigue sin investigar. La pregunta que §47 dejó al Owner sigue abierta.
+
+Las corridas locales tardaron más que en §49: Core Full, 20 m 15 s contra 6 m 59 s; UI Full, 14 m 55 s contra 9 m 43 s. No se investigó por qué.
+
+**Smoke en AutoCAD: no ejecutado.** Ni el de A-11 ni el de A-12.
+
+- El smoke necesita que el Owner apruebe en su equipo que la sesión controle AutoCAD. La tarjeta de aprobación se mostró el
+  2026-12-04 y venció sin respuesta. La sesión no la sustituyó con clics hechos por script.
+- Quedó preparado. Worktree `D:\i72-a12-b11a01d6`, en `b11a01d60d3eb37cbdfa37d48cf6bc7e53f855af`, sin rama y sin cambios. El Plugin Debug se compiló ahí: `1.0.0+b11a01d60d3eb37cbdfa37d48cf6bc7e53f855af`, SHA-256 del DLL `098B94081667C054B9E5CF8BEB1CDBA4E6921A6F3F5F8D443D2BF1C1FEA7A7AF`. El worktree de §49, `D:\i72-a11-2afe0fbc`, está en el producto de A-11 y ya no sirve: el smoke pendiente se
+  hará sobre el producto de A-12 y cubrirá las dos enmiendas.
+- En el equipo hay un AutoCAD abierto que no es el proceso de §48. La sesión no lo miró ni lo tocó: no sabe qué DLL tiene
+  cargado.
+- Mientras el smoke no se ejecute, lo que A-12 cambia en el dibujo solo está probado en Core, y lo que cambia en la ventana solo
+  en el modelo de la vista. Nadie ha visto en AutoCAD el caso de la imagen del Owner con estas reglas.
+
+**Revisión.** A-12, su implementación y la lectura de conformidad son de la misma sesión que A-7…A-11 (SAME-SESSION ROLE).
+**No hay revisión independiente de A-12.**
+
+**Abierto.**
+
+- **El smoke en AutoCAD de A-11 y A-12.** Espera el permiso del Owner para controlar AutoCAD.
+- El Owner no ha confirmado las lecturas ni las decisiones de la sesión de decisiones §27, §28 y §29. En particular: la
+  identidad del poste intermedio por fondo, el poste intermedio de un fondo de en medio sin bota y el desviador de una cabecera
+  que no se coloca.
+- El diálogo clásico de seguridad pierde las decisiones de los postes intermedios al aceptarlo, y el diálogo clásico de tramos
+  no sabe mostrar un frente cuyo tramo calculado no es el último. El editor clásico no se modifica.
+- A10-INV-05 y A11-INV-05, el tope estructural. Faltan el bloque y los datos que lista decisiones §25.
+- El fallo repetido del CI. El Owner no ha respondido si un segundo intento basta o si antes hay que corregir la causa.
+- Lo que §45 a §49 dejan abierto.
+
+```text
+FINAL_CANDIDATE_SHA:  no declarado
+ADR-0054:             aceptado (2026-12-03)
+Core Full local:      PASS
+UI Full local:        PASS
+Debug Plugin build:   PASS (worktree aparte del mismo SHA)
+CI exact SHA:         GREEN en el intento 1 (run 47462452804); el de 9a916a93 fue ROJO por una prueba propia (run 47458918599)
+Smoke en AutoCAD:     NO EJECUTADO (espera el permiso del Owner para controlar AutoCAD)
+Owner validation:     pendiente (OV-12…OV-15 con los pasos de A-8 a A-12)
+```
