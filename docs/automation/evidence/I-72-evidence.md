@@ -2555,3 +2555,211 @@ Smoke en AutoCAD:     PASS enfocado en H-7 sobre 77eddd66, en formada y en estru
                       siendo el de b11a01d6 (§51)
 Owner validation:     pendiente (OV-12…OV-15 con los pasos de A-8 a A-12)
 ```
+
+## 54. Ronda R-1, R-2 y R-7 de la revisión independiente sobre `cf123fe0` — pasa, con smoke enfocado y sin Candidato (2026-12-06)
+
+Decisiones §32 registra la revisión independiente de la rama y la orden del Owner: «Sí, corrige r1, 2 y 7, los demás lo dejamos
+para la siguiente ronda». Esta sección es la evidencia de esa ronda. La hizo la misma sesión que la revisión (SAME-SESSION ROLE).
+No cambia ninguna regla: no hay enmienda. **No declara Candidato y no es la Owner Validation.**
+
+| Dato | Valor |
+|---|---|
+| SHA del producto | `cf123fe02232ae8026b016083146dffc9e6e77d3` |
+| Commits de la ronda | `130466e2`, decisiones §32 y contrato, solo documentos. `cf123fe0`, producto y pruebas. |
+| Base | `52599b63`, la punta de §53. |
+| Plugin compilado | Worktree aparte `D:\i72-r127-cf123fe0`. `RackCad.Plugin.dll`, versión `1.0.0+cf123fe0…`, SHA-256 `50CA6D7532CC84333DD410836C4DD6780185B9F71B7636791ADAAEEAAA9D7851`. |
+
+### R-2 — el desviador en la frontal de otro fondo
+
+**Qué estaba mal.** La frontal de cada fondo armaba el plan de desviadores con la vista de ese fondo solo. Dos consecuencias:
+
+- Dibujaba desviadores de una cabecera que no se coloca. En el caso de la imagen, con desviadores en la cara del fondo 1, la
+  frontal del fondo 2 los ponía en su poste central. La planta, el corte, la tabla y el BOM no tenían ninguno en esa línea.
+- Una celda apagada se cuenta en las columnas del rack, y la vista de un fondo puede tener menos columnas. La frontal seguía
+  dibujando el nivel apagado.
+
+**Rojo, contra el producto anterior.**
+
+- «the image in fondo 1 of two, desviadores at the entrance, frontal of fondo 2, line at 95.494: the plan places [] and the
+  frontal draws [18.6053,54.6053]».
+- Celda apagada: se esperaba `["54.6053"]` y la frontal dibujaba `["18.6053", "54.6053"]`.
+
+**Corrección.** `SelectiveDesviadorPlan.Result.PlacesAt(runPostX, level)` dice si el plan del rack coloca desviadores en la
+línea de un poste y si la celda de ese nivel está encendida. `SelectiveDesviadorDrawing.AppendFrontal` se lo pregunta al plan
+del rack completo cuando recibe la vista de un fondo. La frontal sigue dibujando en sus propios postes y a las alturas de sus
+propios niveles.
+
+**Lo que no cambia.** Un rack de un fondo. Un rack de varios fondos sin medio frente y sin celdas apagadas. La planta, el
+corte, la tabla, el BOM y el documento guardado.
+
+### R-7 — las caras de la bota de un poste de marco
+
+**Qué estaba mal.** `SelectivePostSafetySummary` daba las dos caras de la bota en un poste de marco aunque uno de los dos
+extremos de su línea no se colocara. La cuenta de piezas sí era correcta.
+
+**Rojo.** «the image in fondo 1 of two, post 2: the planta has [far] and the table says near = True».
+
+**Corrección.** Las caras son lo pedido para el poste cruzado con `SelectiveCabeceraPresence.LineEnds(post)`, la misma
+autoridad que usan la planta, el corte y la frontal. La cuenta no cambia.
+
+**Precisión que sale del smoke, y que corrige la redacción de la revisión.** La revisión dijo que «la tabla por poste dice dos
+caras». Hoy la ventana no muestra ese dato:
+
+- La fila de un poste muestra una lista con lo que se pidió, por ejemplo «General (Izquierda y Derecha)», y la cuenta, «1
+  pieza». Las dos cosas eran correctas antes y lo son ahora.
+- El texto de caras solo lo lleva `PostSafetyTable`, del modelo de vista del Selectivo. Ningún XAML de `src` lo enlaza hoy. El
+  historial de `SelectiveEditorView.xaml` lo nombra en dos commits de I-64: `03a8cacd` y `7223d558`.
+- R-7 corrige por tanto un dato que hoy solo leen las pruebas. No tiene efecto visible en la ventana ni en el dibujo.
+
+### R-1 — la causa del fallo repetido de seis pruebas de binding
+
+**Qué estaba mal.** En una plantilla, WPF aplica los enlaces de un mismo elemento en el orden en que el proceso registró las
+propiedades, no en el orden del XAML. `RackCadSafetyTableView.xaml` tenía cinco elementos que enlazaban su `DataContext` y
+otra propiedad que lo lee. Si la otra se resolvía primero, lo hacía contra el contexto heredado y dejaba una traza de error
+de binding. El valor final era correcto: el usuario no veía nada. Las pruebas que cuentan errores de binding sí.
+
+**Sonda de once órdenes de arranque.** Cada orden es un proceso de prueba aparte que toca primero un tipo de WPF y después
+corre las tres pruebas de la pestaña de seguridad. El archivo de la sonda fue temporal y no está en el commit.
+
+| Lo primero que toca el proceso | Antes | Propiedad del error | Después |
+|---|---|---|---|
+| `new TextBlock()` | rojo | `Error` | verde |
+| `new TextBox()` | rojo | `Error` | verde |
+| `new ComboBox()` | rojo | `IsReadOnly` | verde |
+| `new ItemsControl()` | rojo | `Options` | verde |
+| `new CheckBox()` | verde | — | verde |
+| `new Border()` | verde | — | verde |
+| `AutomationProperties.NameProperty` | rojo | `Label` | verde |
+| `UIElement.IsEnabledProperty` | rojo | `IsEnabled` | verde |
+| `Selector.SelectedValueProperty` | rojo | `SelectedValue` | verde |
+| `TextBox.TextProperty` | rojo | `Error` | verde |
+| `ItemsControl.ItemsSourceProperty` | rojo | `Options` | verde |
+
+Nueve de once órdenes fallaban, y no solo por la línea 74 que señaló la revisión. Por eso se corrigieron los cinco elementos.
+
+**Corrección.** El campo de longitud de la defensa y las tres listas llevan su contexto en un `Border` propio. El texto de
+error enlaza el camino completo, `Length.Error`. No hay cambio visible ni de comportamiento.
+
+**Guarda.** `TemplateDataContextBindingGuardTests` recorre los XAML de `src/RackCad.UI` y falla si un elemento de una plantilla
+enlaza su `DataContext` y otra propiedad que lo lee. Contra el producto anterior falló con las cinco líneas: 68, 74, 227, 237
+y 246.
+
+**Alcance del arreglo.** El patrón venía de I-64 y ya está en `main`. Mientras I-72 no se integre, `main` conserva el fallo.
+
+### Pruebas
+
+| Archivo | Pruebas nuevas | Antes de la corrección |
+|---|---|---|
+| `SelectiveMedioFrenteA12Tests` | 6 | 5 rojas. La sexta es de caracterización: con niveles distintos por fondo, la frontal conserva sus alturas. |
+| `TemplateDataContextBindingGuardTests` | 2 | La guarda, roja. Su autoprueba, verde. |
+| `RackCadSafetyPanelTests` | 2 | Verdes. Caracterizan el campo de longitud y la lista de un poste antes de tocar el XAML. |
+
+- Rojo enfocado: núcleo 5 fallos y 33 superadas de 38; ventana 1 fallo y 3 superadas de 4.
+- Verde enfocado: núcleo 153 de 153; ventana 96 de 96.
+
+### Suites, build y CI sobre `cf123fe0`
+
+| Comprobación | Resultado |
+|---|---|
+| Core Full local, árbol limpio | 20 286 superadas, 0 fallos, 403 omitidas, 20 689 en total. 7 m 50 s. |
+| UI Full local, árbol limpio | 3 461 superadas, 0 fallos, 48 omitidas, 3 509 en total. 12 m 3 s. |
+| Build Debug del Plugin | 0 advertencias, 0 errores. |
+| CI del SHA exacto | [CI 47687878382](https://github.com/marioap-afk/Calculadora_de_racks/actions/runs/47687878382), `event=push`, verde en el primer intento, los cuatro jobs. |
+
+Un solo intento verde del CI no prueba por sí solo que el fallo repetido haya desaparecido: antes también pasaba a veces. Lo
+que lo sostiene es la sonda de once órdenes y la guarda.
+
+### Smoke enfocado en AutoCAD
+
+Un segundo AutoCAD 2025 creado por COM solo para el smoke. El dibujo se leyó por COM y la ventana RackCad se operó por UI
+Automation, como en §51 y §53.
+
+- **El aviso de seguridad se contestó con un clic de pantalla en «Load Once»**, como pide decisiones §31. El aviso nombraba
+  `RackCad.Plugin.dll` en la carpeta de la tabla. No se tocaron `SECURELOAD`, las rutas de confianza ni el registro.
+- La herramienta de capturas mostró primero el otro monitor. Antes de cambiarla de monitor, la sesión copió por script solo
+  el rectángulo del aviso para leerlo. El clic se hizo después, sobre una captura completa de la herramienta.
+- Módulos del proceso tras el `NETLOAD`: `RackCad.Plugin.dll`, `RackCad.Application.dll` y `RackCad.UI.dll`, de
+  `D:\i72-r127-cf123fe0`. Al cerrar estaba también `RackCad.Domain.dll`, de la misma carpeta.
+
+**Selectivo.** Copia del dibujo guardado en §53: el caso de la imagen, formado, dos fondos, medio frente en el fondo 1. Los
+postes del fondo 1 están en X 0, 63.5, 123 y 199. Los del fondo 2, en X 0, 99.5 y 199. El troquel desplaza 0.75 in los
+desviadores en la frontal.
+
+| Paso | Qué se hizo | Frontal del fondo 2 | Resto |
+|---|---|---|---|
+| S1 | Abrir la copia, sin cambios. | Sin desviadores. Botas 2 + 3, como dejó §53. | Planta: 6 botas. |
+| S2 | «Desviador A para poste de 3"», lado «Izquierda (cara del fondo 1)», y «Actualizar». | 8 desviadores, en X 0.75 y 199.75. **Ninguno en X 100.25, el poste central.** | La ventana cuenta 16 y la fila de P2 no ofrece niveles. Planta: 4, en las líneas 0, 63.5, 123 y 199. Frontal del fondo 1: 16. Corte del poste central: ninguno. |
+| S3 | Lado «Izquierda y Derecha», apagar «P2 · N1» y «Actualizar». | 11 desviadores: 4 en X 0.75, **3 en X 100.25, sin el de 18.6 in**, y 4 en X 199.75. | La ventana cuenta 35. Planta: 9. Corte del poste central: 3, sin el de 18.6 in. BOM: «Desviador A para poste de 3"» × 35. |
+| S4 | Desde la lista de la tabla, «Botas en P3» a «Izquierda», y «Actualizar». | Bota cercana en X 0 y 199. Lejana en X 0 y 99.5. | La ventana cuenta 5 botas y P3 dice «Propia · 1 pieza». Planta: 5 botas; en la línea 199, solo la cercana. |
+| S5 | «Botas en P3» a «General», quitar los desviadores y «Actualizar». | Igual que en S1. | El volcado es igual al de S1: 91 líneas, ninguna distinta. |
+
+- Cada «Actualizar» respondió «RackCad: sistema actualizado; sus vistas se redibujaron (frontal x2, lateral x2, planta x1).».
+- En S3 el BOM de la ventana dijo «Al día», 84 componentes y 237 piezas: las 202 de §53 más los 35 desviadores.
+- Al quitar la variante, la ventana preguntó «¿Quitar desviadores?» y listó lo que se pierde. Se contestó «Quitar
+  desviadores».
+- Los volcados se compararon quitando el sufijo numérico que AutoCAD pone a las definiciones anidadas.
+- Hay dos capturas de la frontal del fondo 2 en S3. En el detalle, los postes de los extremos tienen el desviador de 18.6 in
+  y el central no.
+- La copia se guardó con `DBMOD` 0. SHA-256 `6B04E04DF99FBFC4D5F540A1F746EFB1E7AC9ACD7A4DE88B626EEEF3EAA610B2`.
+
+**Dinámico, solo el borrador.** Copia del dibujo de Dinámico del smoke de §46. Sirve para el campo de longitud que tocó R-1.
+El dibujo no se actualizó y se cerró sin guardar.
+
+| Paso | Qué se hizo | Resultado |
+|---|---|---|
+| D5 | Escribir «14» en «Longitud de la defensa en salida en P1». | El campo conserva 14 y «Actualizar» se habilita. |
+| D6 | Escribir «-3» en el mismo campo. | Debajo aparece «Debe ser un número mayor que cero, o vacía (automática).». |
+| D7 | Dejar el campo vacío. | Vuelve a automática y «Actualizar» se deshabilita. |
+| D8 | Desmarcar «Defensa en entrada en P1» y volver a marcarla. | Su campo de longitud pasa a solo lectura y vuelve a ser editable. «Actualizar» termina deshabilitado. |
+
+**La biblioteca cambió durante la ronda, y no por la sesión.**
+
+- Antes del smoke, la biblioteca `D:\Base_de_datos_AutoCAD_V.0.dwg` tenía el SHA-256 de §53, `C3A9AD29…516A`, y fecha
+  2026-12-03 08:19:05. El AutoCAD del Owner la tenía abierta.
+- A las 12:57:27 del 2026-12-06 el archivo se guardó. SHA-256 nuevo:
+  `027F8A27E8E1E8B32BA61CED46B1F8BB9635C9AC8E2735A9EAF8C63AF9DA7AAF`, 525 620 bytes, antes 527 160. El `.bak` de al lado
+  tiene el contenido anterior.
+- El AutoCAD del smoke arrancó a las 12:57:37. Cuando la sesión volvió a listar los procesos, el del Owner ya no estaba. La
+  sesión no le envió nada.
+- La sesión no sabe qué cambió en la biblioteca. El smoke usó la nueva: los bloques del desviador no estaban en el dibujo.
+- Después del smoke la biblioteca tiene el mismo SHA-256 nuevo y la misma fecha.
+
+**Visto en el smoke y no cambiado.** Con «Izquierda y Derecha», los postes intermedios del fondo 1, en las líneas 63.5 y
+123, llevan desviador también en su cara interior: la planta lo pone en la profundidad 42. Son 8 de los 35. Es el segundo
+punto que decisiones §32 dejó sin decidir.
+
+**Lo que este smoke no cubre.**
+
+- R-2 no se reprodujo en AutoCAD con el Plugin anterior. El rojo está solo en las pruebas.
+- R-7 no tiene nada que mirar en la ventana ni en el dibujo.
+- Un solo rack de Selectivo, formado. No se probó estructural, tres o más fondos, ni niveles distintos por fondo.
+- No se insertó un rack nuevo ni una copia enlazada. No se reabrió el dibujo guardado en un proceso nuevo.
+- La tabla de Push Back, con sus dos listas de botas, sin ejercitar. En Dinámico, solo el borrador.
+- No se ejecutó el editor clásico ni `RACKEDITAR`.
+- El smoke completo sigue siendo el de `b11a01d6` (§51).
+
+**Evidencia local, sin versionar.** `D:\i72-smoke\r127-20261206\`: `com-log.txt`, `uia-log.txt`, los volcados
+`S1-antes-dibujo.txt`, `S2-desviador-cara-fondo1-dibujo.txt`, `S3-ambas-caras-P2-N1-apagado-dibujo.txt`,
+`S4-bota-P3-izquierda-dibujo.txt` y `S5-de-vuelta-dibujo.txt`, el BOM `S3-bom.txt`, cinco capturas y los dos dibujos.
+
+**Abierto.**
+
+- El Owner no ha dicho qué cambió en la biblioteca.
+- El Owner no ha confirmado las lecturas ni las decisiones de la sesión de decisiones §27 a §32.
+- Los dos puntos que decisiones §32 dejó sin decidir.
+- R-3 a R-6, R-8, los hallazgos menores y las propuestas P-1 a P-8 de la revisión, para la siguiente ronda.
+- Las observaciones que §51 dejó para el Owner.
+- A10-INV-05 y A11-INV-05, el tope estructural. Faltan el bloque y los datos que lista decisiones §25.
+- El smoke completo sobre el SHA que se declare Candidato.
+
+```text
+FINAL_CANDIDATE_SHA:  no declarado
+ADR-0054:             aceptado (2026-12-03)
+Core Full local:      PASS sobre cf123fe0 (20 286 / 0)
+UI Full local:        PASS sobre cf123fe0 (3 461 / 0)
+Debug Plugin build:   PASS (0 / 0)
+CI exact SHA:         GREEN en el intento 1 (run 47687878382)
+Smoke en AutoCAD:     PASS enfocado en R-2 y en los controles de R-1 sobre cf123fe0; R-7 no tiene superficie visible; el
+                      smoke completo sigue siendo el de b11a01d6 (§51)
+Owner validation:     pendiente (OV-12…OV-15 con los pasos de A-8 a A-12)
+```
