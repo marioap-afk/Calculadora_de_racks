@@ -3520,3 +3520,175 @@ Smoke en AutoCAD:     PARCIAL sobre 5b44125b (§58). Smoke rápido del Owner: do
                       intermedio del poste derivado reforzado y el suelo de la bota y la defensa sobre la placa soldada
 Owner validation:     pendiente (OV-12…OV-15 con los pasos de A-8 a A-12)
 ```
+
+## 60. El larguero intermedio del poste derivado reforzado, al origen del poste, sobre `c88a5964`: suites y CI pasan; sin smoke, sin Candidato (2026-12-07)
+
+Decisiones §38 registra la orden del Owner, «En el intermedio, se debe de corregir llevándolo al inicio del poste, el
+orígen», y la lectura de la sesión. Decisiones §39 la precisa tras la lectura independiente del cambio. Esta sección es la
+evidencia de esa corrección. La hizo la misma sesión que el diagnóstico de §59 (SAME-SESSION ROLE). No cambia ninguna regla:
+no hay enmienda. **No declara Candidato y no es la Owner Validation. El smoke en AutoCAD no se ha hecho.**
+
+| Dato | Valor |
+|---|---|
+| SHA del producto | `c88a5964fcf9023794ad84da181a22673af776ae` |
+| Commits de la ronda | `e1ca3614`, decisiones §38 y contrato, solo documentos. `382ee548`, decisiones §39, solo documentos. `c88a5964`, producto y pruebas. |
+| Base | `ccc895d0`, la punta de la evidencia §59. Su producto es el de `5b44125b`. |
+| Plugin compilado | Worktree aparte `D:\i72-li-c88a5964`. `RackCad.Plugin.dll`, versión `1.0.0+c88a5964…`, SHA-256 `9432AF86210EA6450FC88638C36D0985ED6A78A9729819AFF254C877F6826EB7`. |
+
+### Qué estaba mal
+
+Es el hallazgo 1 de §59. Los apoyos del larguero intermedio nombraban por su cuenta `FIN_POSTE`, el punto del poste formado
+donde acaba el perfil y empieza el refuerzo. Un canal CPS no tiene esa fila en el catálogo: tiene `FIN_PATIN`. La búsqueda
+daba (0, 0) y el larguero se quedaba en el límite entre los dos separadores, donde se juntan los dos patines. El canal
+primario estaba un patín antes.
+
+Lo pedían así cuatro sitios: el corte lateral del Dinámico, la planta, el corte lateral del Push Back y el BOM, que solo
+cuenta los apoyos.
+
+### Rojo, contra el producto de `5b44125b`
+
+Rack de un frente y 4 fondos, con el límite del poste derivado en X 102. Push Back de dos lados con los límites en X 102 y
+X 306.
+
+| Sistema y vista | Esperado | Medido |
+|---|---|---|
+| Dinámico y Push Back, corte lateral y planta, canal de 3 in | «Expected: 100.59» | «Actual: 102» |
+| Dinámico y Push Back, corte lateral y planta, canal de 4 in | «Expected: 100.416» | «Actual: 102» |
+| Push Back de dos lados, cama dibujada como es | «Expected: 100.59» | «Actual: 102» |
+| Push Back de dos lados, corrida de B a A | «Expected: 103.41» | «Actual: 102» |
+
+- Primera medición, antes de corregir: 26 casos, 13 fallos y 13 superados.
+- Segunda medición, con las pruebas reforzadas tras la lectura independiente: 51 casos, 26 fallos y 25 superados. Se midió
+  apartando la corrección y volviéndola a poner; los siete archivos quedaron con el mismo SHA-256 que antes de apartarla.
+  Otros 4 casos piden a la corrección el nombre del punto y no compilan sin ella.
+- Todos los casos de rack formado pasaban.
+
+### Corrección
+
+- `HeaderConstructionRules` nombra el punto del poste de cada tipo de cabecera: `ReinforcedPostMatePoint`, `FIN_POSTE` en
+  formada y `FIN_PATIN` en estructural.
+- `DynamicDerivedPostGeometry.PrimaryMate` lee ese punto en el catálogo. Lo piden los cuatro sitios en vez de nombrar
+  `FIN_POSTE`.
+- El parámetro `finPoste` de `DynamicIntermediateBeamGeometry.Supports` pasa a `primaryMate`.
+- No hay ramas nuevas por tipo de cabecera en `Systems/`. La guarda `HeaderConstructionDispatchGuardTests` pasa sin tocar
+  su tabla.
+
+### Resultado, en un rack estructural con el poste derivado reforzado
+
+| Rack | Límite | Canal primario | Larguero intermedio, antes | Ahora |
+|---|---|---|---|---|
+| 4 fondos, canal de 3 in | X 102 | X 100.59 | X 102 | X 100.59 |
+| 4 fondos, canal de 4 in | X 102 | X 100.416 | X 102 | X 100.416 |
+| 8 fondos, canal de 3 in, como el del smoke de §58 | X 198 | X 196.59 | X 198 | X 196.59 |
+
+- Igual en el corte lateral y en la planta, en el Dinámico y en el Push Back, y en el corte de cada poste.
+- La altura sigue a la cama: los largueros de una misma mano de un nivel quedan sobre una recta inclinada.
+- En un Push Back de dos lados, la cama dibujada en espejo queda como su espejo: un patín después del límite, sobre el otro
+  canal del par. La tabla está en decisiones §39, punto 1.
+
+### Lo que no cambia
+
+- Un rack formado: sus casos pasaban antes y pasan después.
+- Un poste derivado estructural sin refuerzo: el canal y su larguero siguen en el límite.
+- Los largueros intermedios de los postes de cabecera, en el origen de su canal.
+- La cuenta del BOM, en Dinámico y en Push Back: los mismos largueros que dibuja el corte lateral.
+- Ningún archivo del editor clásico, de Largueros ni de la lista de archivos protegidos de la propuesta está en el commit:
+  son uno de `Application/RackFrames`, seis de `Application/Systems` y uno de pruebas.
+
+### Lo que queda como observación, y no se tocó
+
+- El larguero alto de una cama corta de Push Back que termina en un poste derivado reforzado sigue en el límite (decisiones
+  §39, punto 2). Leído en el código; no medido.
+- La vista previa del editor clásico del Dinámico nombra `FIN_POSTE` por su cuenta (decisiones §38).
+- El hallazgo 2 de §59, el suelo de la bota y la defensa: espera el cambio del bloque de la placa soldada.
+
+### Lectura independiente del diff
+
+Un subagente de contexto limpio leyó el cambio antes del commit. Solo lectura: no escribió ni compiló.
+
+- **Ningún defecto que bloquee** en lo que decisiones §38 nombra.
+- **Lo que pidió, hecho antes del commit:** medir y fijar el Push Back de dos lados, pruebas más firmes y el renombre del
+  parámetro. Está en decisiones §39.
+- **Lo que señaló y no se toca:** las tres observaciones de decisiones §39, punto 2.
+- Lo que se cambió después de esa lectura no tuvo otra lectura independiente. Lo cubren las suites de abajo.
+
+### Pruebas
+
+`StructuralIntermediateBeamAtDerivedPostTests`, núcleo, 55 casos nuevos.
+
+| Qué fija | Casos | Rojos contra `5b44125b` |
+|---|---|---|
+| El larguero en el origen del poste, corte lateral, uno por nivel | 6 | 4 |
+| El larguero en el origen del poste, planta | 6 | 4 |
+| El corte lateral y la planta coinciden | 2 | 2 |
+| El corte de cada poste | 4 | 2 |
+| Una cama de Push Back pedida por su frente | 3 | 2 |
+| Un refuerzo que no llega hasta arriba | 2 | 2 |
+| La altura del larguero sobre la cama del Dinámico, en su contacto | 3 | 2 |
+| Los largueros de una mano de un nivel, sobre una recta inclinada | 6 | 4 |
+| Push Back de dos lados: encontradas, corrida de A a B y corrida de B a A | 6 | 3 |
+| El poste derivado estructural sin refuerzo: no cambia | 2 | 0 |
+| Los largueros de los postes de cabecera: no cambian | 4 | 0 |
+| El BOM compra los largueros que el corte lateral dibuja | 4 | 0 |
+| El catálogo da el mismo patín en LATERAL y en PLANTA | 2 | 0 |
+| Solo el poste formado nombra `FIN_POSTE` en `Systems/` | 1 | 1 |
+| La autoridad nombra el punto de cada tipo de cabecera | 1 | No compila sin la corrección |
+| Los apoyos reciben el arranque del perfil primario de su rack | 3 | No compila sin la corrección |
+
+- Verde enfocado: 286 de 286. Son los 55 casos, la guarda y las pruebas que ya había de largueros intermedios, de postes
+  derivados, del BOM y de las rondas anteriores de la revisión.
+- No cubren: un rack de varios frentes, y un rack de dos lados con canales distintos en cada lado.
+
+### Suites, build y CI sobre `c88a5964`
+
+| Comprobación | Resultado |
+|---|---|
+| Core Full local, árbol limpio | 20 408 superadas, 0 fallos, 403 omitidas, 20 811 en total. 9 m 37 s. |
+| UI Full local, árbol limpio | 3 471 superadas, 0 fallos, 48 omitidas, 3 519 en total. 17 m 23 s. |
+| Build Debug del Plugin | 0 advertencias, 0 errores. |
+| CI del SHA exacto | [CI 47851307897](https://github.com/marioap-afk/Calculadora_de_racks/actions/runs/47851307897), `event=push`, verde en el primer intento, los cuatro jobs. |
+
+Antes de la lectura independiente, Core Full se corrió sobre el árbol de trabajo como comprobación temprana. Pasó. No cuenta.
+
+### Smoke en AutoCAD — no hecho
+
+- El Owner pidió el control de la computadora (§58). La sesión no usa la pantalla ni arranca AutoCAD sin su orden.
+- Hay un proceso `acad.exe` abierto que no es de la sesión. No se tocó.
+- La biblioteca `D:\Base_de_datos_AutoCAD_V.0.dwg` sigue con el SHA-256 de decisiones §33, `027F8A27…7AAF`, y la fecha
+  2026-12-06 12:57:27.
+
+**Lo que el smoke debe mirar.**
+
+- Dinámico estructural con el poste derivado reforzado, corte lateral y planta: el larguero intermedio en el origen del canal
+  primario. En el rack de §58, en X 196.59 y no en X 198.
+- Push Back estructural: lo mismo. En uno de dos lados, el lado B en espejo.
+- Los mismos racks en formada: nada se mueve.
+
+El smoke tendrá su propia sección cuando se haga.
+
+**Abierto.**
+
+- El smoke de esta corrección: del Owner con el DLL nuevo, o de la sesión cuando el Owner lo diga.
+- La confirmación de decisiones §38 y de la lectura de la cama en espejo de decisiones §39.
+- La observación del larguero alto de una cama corta de Push Back.
+- Hallazgo 2 de §59: si el Owner cambia el bloque de la placa soldada, y el valor de `MONTAJE_POSTE` que le corresponda.
+- Qué vio el Owner de la guía de entrada y del desviador en su smoke de `5b44125b`.
+- El resto del smoke enfocado de R-4: Push Back y Selectivo.
+- De R-4: dónde va la bota en un poste CPS y qué alturas valen para el desviador en un canal.
+- El Owner no ha confirmado las lecturas ni las decisiones de la sesión de decisiones §27 a §37.
+- m3 y las propuestas P-1 a P-5, P-7 y P-8 de la revisión.
+- Las observaciones que decisiones §32, §35, §36 y §37 dejaron sin decidir, y las que §51 y §56 dejaron para el Owner.
+- A10-INV-05 y A11-INV-05, el tope estructural. Faltan el bloque y los datos que lista decisiones §25.
+- El smoke completo sobre el SHA que se declare Candidato.
+
+```text
+FINAL_CANDIDATE_SHA:  no declarado
+ADR-0054:             aceptado (2026-12-03)
+Core Full local:      PASS sobre c88a5964 (20 408 / 0)
+UI Full local:        PASS sobre c88a5964 (3 471 / 0)
+Debug Plugin build:   PASS (0 / 0)
+CI exact SHA:         GREEN en el intento 1 (run 47851307897)
+Smoke en AutoCAD:     NO HECHO sobre c88a5964: la sesión no usa la pantalla sin orden del Owner; el smoke enfocado anterior
+                      es el parcial de 5b44125b (§58) y el completo sigue siendo el de b11a01d6 (§51)
+Owner validation:     pendiente (OV-12…OV-15 con los pasos de A-8 a A-12)
+```
