@@ -301,7 +301,8 @@ namespace RackCad.Application.Systems.Dynamic
             {
                 [SelectiveRackDefaults.PeralteParam] = postPeralte
             });
-            var finPoste = CatalogLookup.Local(catalog, postId, "FIN_POSTE", DynamicRackDefaults.IntermediateBeamView);
+            // Where the primary profile of a reinforced derived post starts, as the lateral asks it (I-72, decisions §38).
+            var primaryMate = DynamicDerivedPostGeometry.PrimaryMate(system, catalog, postId);
 
             for (var index = 0; index < system.Fronts.Count; index++)
             {
@@ -325,7 +326,7 @@ namespace RackCad.Application.Systems.Dynamic
                     .OrderByDescending(level => level.IntermediateBeamDepth)
                     .FirstOrDefault() ?? DynamicRackLevelGeometry.At(system, front, 1);
                 var intermediateBlock = CatalogLookup.Block(catalog, intermediate.IntermediateBeamCatalogId, View);
-                foreach (var support in DynamicIntermediateBeamGeometry.Supports(system, finPoste, front))
+                foreach (var support in DynamicIntermediateBeamGeometry.Supports(system, primaryMate, front))
                 {
                     AddBeam(result, intermediate.IntermediateBeamCatalogId, intermediateBlock,
                         new Point2D(support.PostAxisX, beamY), front.BeamLength,

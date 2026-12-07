@@ -311,15 +311,12 @@ namespace RackCad.Application.Systems.Dynamic
             }
 
             var postId = DynamicFrontGeometry.PostId(system, catalog);
-            var finPoste = CatalogLookup.Local(
-                catalog,
-                postId,
-                "FIN_POSTE",
-                DynamicRackDefaults.IntermediateBeamView);
+            // Only the COUNT of the supports is asked here; the point is the one their drawing uses (I-72, decisions §38).
+            var primaryMate = DynamicDerivedPostGeometry.PrimaryMate(system, catalog, postId);
             var grouped = new Dictionary<(string ProfileId, double Length, double Peralte), int>();
             foreach (var front in system.Fronts.Where(front => front != null))
             {
-                var supportCount = DynamicIntermediateBeamGeometry.Supports(system, finPoste, front).Count;
+                var supportCount = DynamicIntermediateBeamGeometry.Supports(system, primaryMate, front).Count;
                 for (var level = 1; level <= DynamicFrontActivation.EffectiveLoadLevels(front); level++)
                 {
                     var configuration = DynamicRackLevelGeometry.At(system, front, level);

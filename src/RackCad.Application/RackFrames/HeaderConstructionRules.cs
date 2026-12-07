@@ -17,25 +17,29 @@ namespace RackCad.Application.RackFrames
     /// </summary>
     public sealed class HeaderConstructionRules
     {
+        /// <summary>The point of the formed omega post where its profile ends and its reinforcement begins.</summary>
+        private const string FormedReinforcementMate = "FIN_POSTE";
+
         /// <summary>The formed cabecera: omega post, larguero on <c>TROQUEL_LARGUERO</c>, the grid of the Selectivo.</summary>
         public static HeaderConstructionRules Formed { get; } = new HeaderConstructionRules(
             FrameConstruction.Formed, SelectiveRackDefaults.PostBeamPoint, SelectiveRackDefaults.TroquelPaso,
-            reinforcementHasOwnBasePlate: true, hasRearTope: true);
+            reinforcementHasOwnBasePlate: true, hasRearTope: true, reinforcedPostMatePoint: FormedReinforcementMate);
 
         /// <summary>The structural bolted cabecera (ADR-0053): CPS channel, larguero on <c>TROQUEL</c>, holes every 4 in.</summary>
         public static HeaderConstructionRules StructuralBolted { get; } = new HeaderConstructionRules(
             FrameConstruction.StructuralBolted, StructuralCabeceraIds.PostTroquel, StructuralCabeceraIds.PostPitch,
-            reinforcementHasOwnBasePlate: false, hasRearTope: false);
+            reinforcementHasOwnBasePlate: false, hasRearTope: false, reinforcedPostMatePoint: StructuralCabeceraIds.FlangeEndPoint);
 
         private HeaderConstructionRules(
             FrameConstruction construction, string postBeamPoint, double postPitch, bool reinforcementHasOwnBasePlate,
-            bool hasRearTope)
+            bool hasRearTope, string reinforcedPostMatePoint)
         {
             Construction = construction;
             PostBeamPoint = postBeamPoint;
             PostPitch = postPitch;
             ReinforcementHasOwnBasePlate = reinforcementHasOwnBasePlate;
             HasRearTope = hasRearTope;
+            ReinforcedPostMatePoint = reinforcedPostMatePoint;
         }
 
         public static HeaderConstructionRules For(FrameConstruction construction)
@@ -79,6 +83,22 @@ namespace RackCad.Application.RackFrames
         /// </para>
         /// </summary>
         public bool HasRearTope { get; }
+
+        /// <summary>
+        /// The connection point of the post that tells where the primary profile of a REINFORCED post a system derives starts:
+        /// that far before the boundary between its two separators.
+        /// <para>
+        /// Formed: <c>FIN_POSTE</c>, where the omega post ends and its reinforcement begins. Structural: <c>FIN_PATIN</c>, the
+        /// end of the flange of the channel — the two channels meet flange to flange on that boundary (I-72 A-9).
+        /// </para>
+        /// <para>
+        /// I-72, decisions §38 (Owner 2026-12-07: «En el intermedio, se debe de corregir llevándolo al inicio del poste, el
+        /// orígen»): the intermediate larguero of that post goes on the origin of the post, so its supports ask HERE for the
+        /// point. They named <c>FIN_POSTE</c> themselves, which a channel does not have, and the larguero of a structural
+        /// reinforced post stayed on the boundary.
+        /// </para>
+        /// </summary>
+        public string ReinforcedPostMatePoint { get; }
 
         /// <summary>The posts of the catalog a cabecera of this construction may name.</summary>
         public IReadOnlyList<ProfileCatalogEntry> Posts(RackCatalog catalog) => RackHeaderPosts.For(catalog, Construction);
