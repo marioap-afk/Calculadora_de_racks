@@ -3692,3 +3692,204 @@ Smoke en AutoCAD:     NO HECHO sobre c88a5964: la sesión no usa la pantalla sin
                       es el parcial de 5b44125b (§58) y el completo sigue siendo el de b11a01d6 (§51)
 Owner validation:     pendiente (OV-12…OV-15 con los pasos de A-8 a A-12)
 ```
+
+## 61. A-13, travesaños en el troquel de arriba de la placa M, sobre `e0839ccb`: suites y CI pasan; sin smoke, sin Candidato (2026-12-07)
+
+Decisiones §40 registra la orden del Owner, «…puede usarse el troquel de arriba también para otro travesaño o otros dos», y
+sus tres respuestas. La regla está en la enmienda [A-13](../../initiatives/I-72-A-13.md). Esta sección es la evidencia de su
+implementación. La hizo la misma sesión que escribió la enmienda (SAME-SESSION ROLE). **No declara Candidato y no es la Owner
+Validation. El smoke en AutoCAD no se ha hecho.**
+
+| Dato | Valor |
+|---|---|
+| SHA del producto | `e0839ccb42fb73a7ec91facacc010696a1ad2296` |
+| Commits de la ronda | `bb26d361`, decisiones §40, enmienda A-13 y contrato, solo documentos. `e0839ccb`, producto y pruebas. |
+| Base | `d258b386`, la punta de la evidencia §60. Su producto es el de `c88a5964`. |
+| Plugin compilado | Worktree aparte `D:\i72-a13-e0839ccb`. `RackCad.Plugin.dll`, versión `1.0.0+e0839ccb…`, SHA-256 `2C6D653109C2B6C8D814618EA66ECD1BD197802111ABCC5AF828B9A659F9C5BB`. |
+
+### Qué hace
+
+- **Dato.** `FrameHorizontal.UpperMountingFace`, opcional: el lado del travesaño del troquel de arriba. Sin valor es «Ninguno».
+  «Lado» sigue siendo el del travesaño del troquel de abajo, que toda horizontal lleva.
+- **Resolvedor.** Con el dato, un segundo miembro travesaño por horizontal: del segundo troquel de la placa M izquierda al
+  segundo de la derecha, con el perfil de la horizontal y su propio lado. Va justo después del travesaño de abajo de su
+  horizontal; las diagonales siguen al final.
+- **Corte lateral, planta y BOM.** Leen la misma lista de miembros y no cambian. El resumen del corte lateral de un sistema
+  sigue contando horizontales, no travesaños.
+- **Guardado.** El dato solo se escribe en una cabecera estructural y solo cuando hay travesaño arriba. Una formada no lo
+  escribe ni lo lee. Sin versión de esquema nueva.
+- **Comparador entre vistas.** El lector de vocabulario cerrado admite el miembro como un lado o nulo, y la comparación tipada
+  lo compara.
+- **Editor de la ventana RackCad.** Campo «Troquel de arriba» debajo de «Lado», con «Ninguno», «Lado A», «Lado B» y «Ambos
+  lados». La fila del alzado dice qué lleva arriba. «Cantidad» sigue fija en 1 y su texto remite a los dos campos.
+- No cambia ningún XAML: la vista ya dibuja los campos de la horizontal desde su lista.
+
+### Resultado, en la cabecera de referencia
+
+Cinco horizontales a 8, 52, 96, 110 y 126 in, travesaños en el lado A y dos diagonales en el lado B. Ángulo de 34.13 in de
+corte: 32.632 in entre barrenos, igual arriba que abajo.
+
+| «Lado» en las cinco | «Troquel de arriba» en las cinco | Travesaños en el BOM | Instancias en el corte lateral |
+|---|---|---|---|
+| Lado A | Ninguno | 5, como hoy | 5 |
+| Ambos lados | Ninguno | 10, como hoy | 5 |
+| Lado A | Lado A | 10 | 10 |
+| Lado A | Lado B | 10 | 10 |
+| Lado B | Ambos lados | 15 | 10 |
+| Ambos lados | Lado B | 15 | 10 |
+| Ambos lados | Ambos lados | 20 | 10 |
+
+- El resto del BOM no cambia: 2 postes, 2 placas base, 10 placas M y 2 diagonales.
+- Una sola horizontal con los dos campos en «Ambos lados»: 4 travesaños suyos, 8 en la cabecera, y el corte lateral dibuja
+  dos en esa placa, uno por troquel.
+- **Planta.** Rige la §3.7 de la propuesta: por cada lado, una instancia por pieza y por tramo.
+  - En la cabecera de referencia los dos lados ya tienen ese tramo: el A por los travesaños y el B por las diagonales. Un
+    travesaño arriba no añade instancia en ninguno. En el lado B el tramo pasa a dibujarse como travesaño.
+  - En una cabecera sin diagonales, con travesaños solo en el lado A, un travesaño arriba en el lado B añade una instancia.
+  - A13-INV-02 lo dice más corto: «solo gana una instancia en el lado que no tenía travesaño con ese tramo». Lo exacto es
+    «que no tenía ninguna pieza igual con ese tramo».
+- **Rack estructural.** Con «Troquel de arriba» en una horizontal de la cabecera de un poste de un Selectivo, el corte lateral
+  del sistema dibuja una instancia más y el BOM del rack cuenta un travesaño más, o dos con «Ambos lados».
+
+### Rojo
+
+Las pruebas no compilan sin el dato nuevo, así que el rojo se midió quitando una pieza del producto cada vez. En cada
+medición se corrieron las pruebas enfocadas, se devolvió el archivo y se comprobó su SHA-256.
+
+| Pieza quitada | Casos que fallan |
+|---|---|
+| El resolvedor no crea el miembro de arriba | 30 |
+| Lo crea entre los troqueles de abajo | 9 |
+| Lo crea sin marcarlo como de arriba | 10 |
+| El documento nunca escribe el dato | 15 |
+| Lo escribe también en una cabecera formada | 1 |
+| Lo lee también en una cabecera formada | 1 |
+| Lo escribe aunque no haya travesaño arriba | 9 |
+| El lector de vocabulario cerrado no conoce el miembro | 8 |
+| El lector admite cualquier valor | 1 |
+| La comparación tipada no lo compara | 4 |
+| El editor lo escribe en una cabecera formada | 1 |
+| La copia de una horizontal lo pierde | 1 |
+| «Duplicar arriba» lo pierde | 1 |
+| No cuenta como diferencia respecto al estándar | 1 |
+| No sale entre los cambios | 5 |
+| El resumen del corte lateral cuenta travesaños | 1 |
+| El campo no se ofrece, pruebas de interfaz | 5 |
+| La fila del alzado no lo dice, pruebas de interfaz | 3 |
+
+- Las 18 mediciones dieron fallos y ningún error de compilación. Se hicieron con 61 casos de núcleo y 21 de interfaz.
+- Tras la lectura independiente se añadieron 6 casos de núcleo y 1 de interfaz. Su medición aparte:
+
+| Pieza quitada | Casos que fallan |
+|---|---|
+| El documento nunca escribe el dato | 2 de los nuevos, Dinámico y Push Back; 17 con los de antes |
+| Una horizontal nueva nace con travesaño arriba | 2, «Dividir en dos» y «Agregar panel arriba» |
+| El campo nunca queda en solo lectura, prueba de interfaz | 1 |
+| Otro texto de «Horizontales» en lo calculado, prueba de interfaz | 1 |
+
+- Los casos de «Eliminar» y «Combinar» con el dato presente son guardas: fijan lo que el editor ya hace y ninguna pieza de
+  A-13, quitada sola, los pone en rojo.
+- El producto no cambió entre las mediciones y el commit.
+
+### Lectura independiente del diff
+
+Un subagente de contexto limpio leyó el cambio antes del commit. Solo lectura: no escribió ni compiló.
+
+- **Ningún defecto que bloquee.**
+- **Un punto menor, que no se toca.** El comparador entre vistas admite y compara el dato también en una cabecera formada.
+  - Un documento hecho a mano con el dato en una horizontal formada, en una sola de dos vistas, las da por divergentes, aunque
+    las dos se lean igual: la lectura normal de una formada lo ignora.
+  - Falla hacia el lado seguro: nunca da por iguales dos vistas distintas. El producto no escribe el dato en una formada.
+  - Es lo mismo que ya pasa con la placa M de un poste (`LatticePlateCatalogId`). Cambiarlo es cambiar la forma canónica del
+    comparador, que no es de A-13.
+- **Huecos de pruebas que señaló, cubiertos antes del commit.**
+  - El dato dentro de un Dinámico y de un Push Back estructurales: sobrevive a guardar y abrir el rack.
+  - «Eliminar», «Combinar», «Dividir en dos» y «Agregar panel arriba» con el dato presente.
+  - El campo en solo lectura mientras se escribe el dibujo, y el texto de «Horizontales» en lo calculado.
+- **Lo que señaló y queda como observación.**
+  - Una horizontal nueva de «Dividir en dos», de «Agregar panel arriba» o del recálculo de paneles nace sin travesaño arriba.
+  - «Combinar», «Eliminar» y la vista previa del recálculo quitan una horizontal sin decir que su travesaño de arriba se va
+    con ella. Con «Lado» pasa lo mismo.
+  - El recálculo de paneles conserva el dato por posición: la horizontal i lo lleva a su nueva elevación.
+  - «Cambiar de plantilla» no se puede probar con datos reales: hay una sola plantilla estructural. Pasa por la misma
+    regeneración que «Alto», que sí se prueba.
+  - `I58F1DomainOracle`, el oráculo escrito a mano de I-58, no compara el dato. Tampoco compara el tipo de cabecera ni la
+    placa M del poste, que también son de I-72.
+  - «Byte a byte» de una cabecera sin el dato se fija por el orden de los miembros escritos y por ida y vuelta, no contra un
+    archivo dorado anterior a A-13. Los pins de JSON que ya había en Core Full siguen pasando.
+- Lo que se cambió después de esa lectura son solo pruebas. No tuvo otra lectura independiente.
+
+### Pruebas
+
+`StructuralUpperTravesanoTests`, núcleo, 67 casos nuevos.
+
+| Obligación | Qué fija | Casos |
+|---|---|---|
+| A13-INV-01 | El miembro: de segundo troquel a segundo troquel, su lado, su perfil, su orden, de una a cuatro piezas, poste con refuerzo, y el modelo de antes sin el dato | 15 |
+| A13-INV-02 | Corte lateral: una instancia más, con el bloque y la regla de inserción del de abajo. Planta: los dos casos de la §3.7 | 9 |
+| A13-INV-03 | El BOM, con la línea completa de la cabecera de referencia | 8 |
+| A13-INV-04 | No se escribe sin travesaño arriba; sobrevive como cabecera suelta, en la copia en memoria y dentro de un Selectivo, un Dinámico y un Push Back; una formada no lo lee | 8 |
+| A13-INV-05 | Lector de vocabulario cerrado y comparación: cabecera suelta y rack Selectivo | 9 |
+| A13-INV-06 | El editor sobre el borrador: escribir, quitar, cambios, restaurar, formada, «Duplicar arriba», recálculo, regenerar, «Cantidad», dentro de un rack, y las cuatro operaciones del alzado | 15 |
+| A13-INV-07 | Mismo lado del mismo troquel que una diagonal: sin motivos y sin aviso | 1 |
+| Paso de OV-12 | El corte lateral de un sistema y el BOM de un rack Selectivo | 2 |
+
+`StructuralCabeceraEditorUiTests`, interfaz: 5 pruebas nuevas y los pins de campos de una existente. 22 en total.
+
+- El campo debajo de «Lado», con sus cuatro opciones, y lo que escribe; «Ninguno» lo quita.
+- Varias horizontales: «Varía» hasta elegir uno para todas.
+- Solo lectura mientras se escribe el dibujo.
+- La cabecera de un poste dentro de un rack estructural.
+- La vista: una lista con ese nombre en una cabecera estructural y ninguna en una formada.
+
+- Verde enfocado: 67 de 67 en núcleo y 22 de 22 en interfaz.
+- No cubren: el dibujo en AutoCAD; un rack Dinámico o Push Back resuelto con el dato, más allá de su guardado; y la
+  orientación del ángulo de arriba, que es un dato abierto.
+
+### Suites, build y CI sobre `e0839ccb`
+
+| Comprobación | Resultado |
+|---|---|
+| Core Full local, árbol limpio | 20 475 superadas, 0 fallos, 403 omitidas, 20 878 en total. 13 m 45 s. |
+| UI Full local, árbol limpio | 3 476 superadas, 0 fallos, 48 omitidas, 3 524 en total. 38 m 31 s; corrió a la vez que la creación del worktree del build. |
+| Build Debug del Plugin | 0 advertencias, 0 errores. |
+| CI del SHA exacto | [CI 47889805832](https://github.com/marioap-afk/Calculadora_de_racks/actions/runs/47889805832), `event=push`, verde en el primer intento, los cuatro jobs. |
+
+### Smoke en AutoCAD — no hecho
+
+- El Owner pidió el control de la computadora (§58). La sesión no usa la pantalla ni arranca AutoCAD sin su orden.
+- Hay un proceso `acad.exe` abierto que no es de la sesión. No se tocó.
+- La biblioteca `D:\Base_de_datos_AutoCAD_V.0.dwg` sigue con el SHA-256 de decisiones §33, `027F8A27…7AAF`, y la fecha
+  2026-12-06 12:57:27.
+- La captura que el Owner mandó con «Así se ve» es local y no se versiona.
+
+**Lo que el smoke debe mirar.**
+
+- Paso nuevo de OV-3: cabecera estructural suelta, una horizontal con «Lado» y «Troquel de arriba» en «Ambos lados». El corte
+  lateral dibuja dos travesaños en esa placa M, uno en cada troquel, y el BOM cuenta cuatro para esa horizontal.
+- Paso nuevo de OV-12: en la cabecera de un poste de un rack estructural, «Troquel de arriba» en «Lado A» en una horizontal.
+  El corte lateral del rack dibuja el travesaño de arriba y el BOM cuenta uno más.
+- Hacia dónde mira el ángulo del travesaño de arriba. Hoy se dibuja como el de abajo.
+- Una cabecera sin travesaños arriba y una formada: nada se mueve.
+
+El smoke tendrá su propia sección cuando se haga.
+
+**Abierto.**
+
+- El acuerdo del Owner sobre el resto de A-13, más allá de sus tres respuestas de decisiones §40.
+- La orientación del ángulo del travesaño de arriba.
+- El smoke de A-13 y el de la corrección de §60: del Owner con el DLL nuevo, o de la sesión cuando el Owner lo diga.
+- Si el comparador debe ignorar el dato en una cabecera formada.
+- Todo lo que la evidencia §60 deja abierto.
+
+```text
+FINAL_CANDIDATE_SHA:  no declarado
+ADR-0054:             aceptado (2026-12-03)
+Core Full local:      PASS sobre e0839ccb (20 475 / 0)
+UI Full local:        PASS sobre e0839ccb (3 476 / 0)
+Debug Plugin build:   PASS (0 / 0)
+CI exact SHA:         GREEN en el intento 1 (run 47889805832)
+Smoke en AutoCAD:     NO HECHO sobre e0839ccb: la sesión no usa la pantalla sin orden del Owner; el smoke enfocado anterior
+                      es el parcial de 5b44125b (§58) y el completo sigue siendo el de b11a01d6 (§51)
+Owner validation:     pendiente (OV-12…OV-15 con los pasos de A-8 a A-13)
+```
