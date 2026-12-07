@@ -4184,3 +4184,107 @@ Smoke en AutoCAD:     NO HECHO sobre 98a8b2dc: la sesión no usa la pantalla sin
                       es el parcial de 5b44125b (§58) y el completo sigue siendo el de b11a01d6 (§51)
 Owner validation:     pendiente (OV-12…OV-15 con los pasos de A-8 a A-14)
 ```
+
+## 64. Smoke de A-14 en AutoCAD sobre `98a8b2dc`, hecho por la sesión: el larguero de salida pasa en el lateral y en la planta; sin Candidato (2026-12-07)
+
+A la pregunta «¿Quién hace el smoke del larguero de salida con el DLL nuevo?» el Owner respondió «Hazlo tú». Esta sección es
+ese smoke. Lo hizo la sesión que implementó A-14 (SAME-SESSION ROLE), con Claude Opus 5.5. Cubre el paso que A-14 añade a
+OV-14. **No declara Candidato y no es la Owner Validation.**
+
+| Dato | Valor |
+|---|---|
+| SHA del producto | `98a8b2dcc01022b3ba3828171a5d8bada58435e7` |
+| Plugin | `D:\i72-a14-98a8b2dc\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll`, versión `1.0.0+98a8b2dc…`, SHA-256 `88A7CA29…0159`, el mismo antes y después. |
+| AutoCAD | Uno aparte, AutoCAD 2025 (25.0s), creado por COM desde un proceso de fondo de la sesión. Era un proceso nuevo: al empezar no había otro `acad.exe` abierto. |
+| Carga | `NETLOAD` por COM. Al aviso de seguridad, «Load Once» con un clic. Los tres módulos `RackCad.*` cargados salen de `D:\i72-a14-98a8b2dc`. |
+| Dibujo | Copia del dibujo de Push Back de los smokes anteriores, en `D:\i72-smoke\a14-20261207\`. Se cerró sin guardar y su SHA-256 no cambió. |
+| Biblioteca | `D:\Base_de_datos_AutoCAD_V.0.dwg`, SHA-256 `027F8A27…7AAF`, fecha 2026-12-06 12:57:27, la misma antes y después. |
+
+**Método.**
+
+- Cada cambio se hizo en la ventana RackCad del AutoCAD de prueba, por UI Automation, y se escribió con «Actualizar».
+- Las posiciones se leyeron por COM. Son las referencias de bloque de las definiciones `Push Back 1 - lateral 1` y
+  `Push Back 1 - planta`, con dos niveles de anidación, en coordenadas de la vista.
+- La pantalla se usó para el clic de «Load Once», para abrir la lista «Camas de la celda» y para desplazar el inspector.
+  Todo en el AutoCAD de prueba. No se escribió nada en la línea de órdenes con el teclado.
+- Las imágenes salen de la exportación BMP del propio AutoCAD (`Document.Export`), porque la ventana RackCad tapa el área
+  de dibujo. Se abrieron las cuatro. Son locales y no se versionan.
+- Algunas lecturas por COM durante un redibujo volvieron rechazadas (`RPC_E_CALL_REJECTED`) o vacías. Se repitieron al
+  terminar el redibujo y no cuentan como resultado.
+
+**El dibujo de partida.** Push Back estructural con poste CPS de 3": un frente, tres niveles, ocho fondos y 396 in de largo.
+Tiene un poste derivado reforzado en X 198, con canales en 196.59 y 199.41. La copia se había dibujado con un DLL anterior
+a §60: los largueros intermedios del poste derivado estaban en X 198. El primer «Actualizar» redibujó el rack entero con
+`98a8b2dc`, y quedaron en 196.59.
+
+### Resultados
+
+| Paso | Cambio en la ventana | Corte lateral: larguero de salida | Planta: larguero de salida | Resultado |
+|---|---|---|---|---|
+| 1 | Celda F1 · N2 a 4 fondos | N2 en X 196.59, sin espejar, troquel en Y 76.875. N1 y N3 siguen en 396, espejados. | 396, espejado, sin cambio | PASS en el lateral |
+| 2 | Las tres celdas a 4 fondos | Los tres en 196.59, sin espejar (Y 4.875, 76.875 y 148.875) | 396, sin cambio | PASS en el lateral |
+| 3 | Control: cabecera formada, mismas celdas | Los tres en X 198, sin espejar; tope en 198.875, espejado | 396 | PASS: nada se mueve |
+| 4 | Estructural, dos sentidos, estructura de 4 posiciones por lado, camas encontradas de 4 fondos | Lados A y B en X 204, una cabecera, sin desplazamiento | 204 | PASS: A-14 no actúa en una cabecera |
+| 5 | Camas encontradas de 2 fondos por lado | Lado A en 100.59, sin espejar. Lado B en 307.41, espejado. | 204, sin cambio | PASS en el lateral |
+| 6 | Corrida A → B de 6 fondos | 304.59, sin espejar (Y 8.875, 80.875 y 152.875) | 304.59, sin espejar | PASS en el lateral y en la planta |
+
+- Pasos 1 y 2: el larguero de salida queda en la X de los largueros intermedios del mismo poste derivado.
+- Paso 3: al cambiar a formada, la ventana pone el poste por defecto de la formada, el omega con troquel gota de agua. Su
+  poste derivado tiene postes en X 195 y 198. El larguero de salida en 198 es lo que §62 midió en formada.
+- Paso 4: el rack pasa a 408 in. El lado A va de 0 a 204 y el lado B de 204 a 408, con dos cabeceras espalda con espalda en
+  X 204. Los postes derivados reforzados están en X 102 (canales en 100.59 y 103.41) y en X 306 (304.59 y 307.41).
+- Paso 5: coincide con la tabla de §63, 102 → 100.59 y 306 → 307.41 espejado.
+- Paso 6: la cama termina en la frontera X 306, sobre el poste derivado del lado B. Queda 1.41 in antes de la frontera, como
+  en §63.
+
+**Lo que se ve en las imágenes.** En los acercamientos del paso 1 y del paso 6, el perfil del larguero de salida arranca en
+la cara del primer canal del par y queda dentro de la caja de los dos canales. La cama llega al larguero.
+
+### Observación: la planta no dibuja una cama más corta que su frente
+
+- En los pasos 1, 2 y 5 la planta no cambió. Con las tres celdas a 4 fondos, la planta sigue dibujando las ocho posiciones
+  del frente: largueros intermedios en 246, 294 y 342 y el de salida en 396. El lateral dibuja cuatro.
+- Con camas encontradas de 2 fondos, la planta dibuja la estructura de 4 posiciones de cada lado.
+- `PushBackSystemPlantaBuilder` lo dice en su comentario de clase: la planta junta los niveles en una línea y toma el
+  larguero alto del final del frente. A-14 no cambia eso: solo mueve ese larguero cuando ese final cae en un poste derivado.
+  Eso pasa en la corrida del paso 6.
+- Queda como observación para el Owner. No se corrigió y no se mide como defecto de A-14.
+
+### Otras observaciones
+
+- «Encontradas» no se quedaba mientras el frente del lado B estaba en blanco. Es una guarda de la ventana: «Un frente sin uno
+  de los lados solo admite el otro». Al activar ese frente, las celdas pasaron solas a «Encontradas».
+- Con la estructura del lado A en 4 posiciones y el frente en 8, la ventana avisa: «Lado A: la estructura manual (4 fondos)
+  es menor que la propuesta derivada (8)». El aviso no bloqueó «Actualizar».
+
+### Lo que este smoke no cubre
+
+- El poste CPS de 4" y la corrida de B a A. Solo están en las pruebas (§63).
+- La longitud comercial de la cama y el BOM.
+- Los cortes frontales.
+- El caso sin regla de decisiones §42: ranuras de 4 y 8 fondos en el mismo lado.
+- La cama espejada sobre un refuerzo de altura parcial.
+
+**Limpieza.** El dibujo se cerró sin guardar y el AutoCAD de prueba se cerró por COM. Al final no quedaba ningún `acad.exe`.
+No se tocaron ajustes del Owner, el registro, SECURELOAD ni rutas de confianza.
+
+**Abierto.**
+
+- La cama corta de un rack de dos lados con postes distintos en sus dos líneas: se queda como está por ahora (decisiones §42).
+- La confirmación del Owner de decisiones §38 a §41, en particular que la longitud comercial de la cama no cambia.
+- La planta que no dibuja una cama más corta que su frente, observada arriba.
+- La cama espejada sobre un refuerzo de altura parcial.
+- Dónde iría un tope posterior estructural (H-5).
+- Todo lo que la evidencia §62 deja abierto.
+
+```text
+FINAL_CANDIDATE_SHA:  no declarado
+ADR-0054:             aceptado (2026-12-03)
+Core Full local:      PASS sobre 98a8b2dc (20 494 / 0)
+UI Full local:        PASS sobre 98a8b2dc (3 476 / 0)
+Debug Plugin build:   PASS (0 / 0)
+CI exact SHA:         GREEN en el intento 1 (run 47920333488)
+Smoke en AutoCAD:     PASS sobre 98a8b2dc, hecho por la sesión por orden del Owner («Hazlo tú»): larguero de salida en el
+                      lateral (un lado, dos lados y corrida) y en la planta (corrida); control formado sin cambio
+Owner validation:     pendiente (OV-12…OV-15 con los pasos de A-8 a A-14)
+```
