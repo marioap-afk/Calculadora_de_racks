@@ -3291,3 +3291,105 @@ Smoke en AutoCAD:     NO HECHO sobre 5b44125b: espera el permiso de control de p
                       de 526682e2 (§56) y el completo sigue siendo el de b11a01d6 (§51)
 Owner validation:     pendiente (OV-12…OV-15 con los pasos de A-8 a A-12)
 ```
+
+## 58. Smoke enfocado de R-4 en AutoCAD sobre `5b44125b` — parcial: pasa en el Dinámico; Push Back y Selectivo sin hacer, sin Candidato (2026-12-07)
+
+§57 dejó sin hacer el smoke enfocado de R-4: la tarjeta del permiso de control de pantalla se había cerrado sin respuesta. La
+sesión preguntó al Owner si lo pedía de nuevo y el Owner respondió «Sí, pídelo». El permiso se concedió para AutoCAD 2025.
+Esta sección es lo que el smoke alcanzó a ver. Lo hizo la misma sesión que la corrección (SAME-SESSION ROLE). No cambia el
+producto ni ninguna regla: no hay commit de producto ni enmienda. **No declara Candidato y no es la Owner Validation.**
+
+**El smoke quedó a medias.** Con el Dinámico terminado, el Owner escribió «Necesito el control de la computadora». La sesión
+dejó de usar la pantalla y cerró su AutoCAD. Push Back y Selectivo no se miraron.
+
+| Dato | Valor |
+|---|---|
+| SHA del producto | `5b44125b326a9a1f1df2a72a43d8f81a0d9a8085`, el de §57. |
+| Plugin cargado | El compilado en §57, en el worktree aparte `D:\i72-r4-5b44125b`. `RackCad.Plugin.dll`, versión `1.0.0+5b44125b…`, SHA-256 `3B8F7468B4EDCE97A3D317E07271685D92F87B3CA72578CB465D5A14EB1A4672`, medido otra vez después del smoke. |
+| AutoCAD | 2025, `25.0s (LMS Tech)`. Un segundo proceso creado por COM solo para el smoke. No había otro AutoCAD abierto al empezar. |
+| Dibujo | Una copia del Dinámico de §56, en `D:\i72-smoke\r4-20261206\`. |
+
+- **El aviso de seguridad de `NETLOAD` se contestó con un clic de pantalla en «Load Once»**, como pide decisiones §31.
+  `SECURELOAD` valía 1 antes y después. No se tocaron las rutas de confianza ni el registro.
+- Módulos del proceso tras el `NETLOAD`: `RackCad.Plugin.dll`, `RackCad.Application.dll` y `RackCad.UI.dll`, de
+  `D:\i72-r4-5b44125b`.
+- El dibujo se leyó por COM y la ventana RackCad se operó por UI Automation, como en §56.
+- Los volcados de antes y de después se compararon línea por línea.
+
+### Dinámico — la guía de entrada y el desviador
+
+«Dinámico 1»: estructural, con poste CPS de 3", dibujado en §56 por el Plugin de `526682e2`. Tiene tres vistas: frontal de
+salida, corte lateral y planta. Desviador con «altura del primer nivel» de 18 in.
+
+| Paso | Qué se hizo | Planta: guías de entrada | Frontal: desviadores | Corte lateral: desviadores |
+|---|---|---|---|---|
+| D0 | Dibujo de partida, sin tocar. | Y 0 y 53.494, sobre la línea del poste. Largueros en Y 0.75. | X 0 y 53.494, el origen de cada poste. Filas en Y 18, 70.875 y 142.875. | Primera fila en Y 18, en los dos extremos. |
+| D4 | Tipo de cabecera a «Formada», peralte 3, y «Actualizar». | Y 0.75 y 52.744. Largueros en Y 0.75. | X 0.75 y 54.244. Filas en Y 18.6053, 72.6053 y 144.6053. | Primera fila en Y 18.6053. |
+| D5 | Tipo a «Estructural atornillada» y «Actualizar». | **Y 0.75 y 52.744**, la línea de los largueros. | **X 0.75 y 54.244**, el troquel del canal. Filas en **Y 18.875**, 70.875 y 142.875. | Primera fila en **Y 18.875**. |
+| D6 | Tipo a «Formada», «Peralte de poste» a 5, y «Actualizar». | Y 1.75 y 53.744. Largueros en Y 1.75. | No se volcó. | No se volcó. |
+
+- **D5 frente a D0**, el mismo rack estructural con el Plugin anterior y con el nuevo: 169 líneas de volcado y cambian 10. Son
+  las 2 guías de la planta, los 6 desviadores de la frontal y los 2 desviadores de la primera fila del corte lateral.
+- Lo que no cambia en D5: las filas superiores del desviador, en Y 70.875 y 142.875 en la frontal y en el extremo de salida
+  del corte, y en Y 86.875 y 158.875 en el extremo de entrada. Las guías del corte lateral, en Y 28.875, 100.875 y 172.875.
+  Las demás piezas de seguridad de la planta, en Y 0 y 53.494, la línea de cada poste.
+- **D6 frente al volcado D7 de §56**, el mismo rack en formada con peralte 5 y el Plugin anterior: 46 líneas de planta y
+  ninguna diferencia.
+- Cada «Actualizar» respondió «AutoCAD redibujó 3 vistas del rack con el borrador; la línea de órdenes da el recuento por
+  tipo de vista.». La línea de órdenes decía «RackCad: sistema actualizado; vistas redibujadas (lateral x1, frontal x1,
+  planta x1).».
+- Al volver a estructural, paso D5, el aviso fue «Tipo de cabecera: Estructural atornillada. Poste: Poste de canal CPS  de
+  3" x 5.21 kg/m; peralte: 3 in. Son los que el rack tenía con este tipo.».
+
+En D5 el rack estructural queda como el formado de D4, con el troquel de su poste: la misma posición a lo largo del frente y
+todo 0.2697 in más arriba, que es la diferencia entre el primer troquel del canal (0.875 in) y el del poste formado
+(0.6053 in).
+
+### Cierre
+
+- Al escribir el Owner «Necesito el control de la computadora», el paso D6 estaba en curso y terminó solo. La sesión no hizo
+  ningún otro paso de pantalla.
+- La copia del Dinámico se cerró por COM **sin guardar**. En disco sigue igual que en §56, SHA-256
+  `0EC1220F6BC043DC…`. No queda guardado ningún dibujo con el resultado de R-4.
+- La sesión cerró por COM solo el AutoCAD que ella creó. Justo después no había ningún proceso `acad.exe`. Minutos más
+  tarde había uno, que no es de la sesión. No se tocó.
+- La biblioteca `D:\Base_de_datos_AutoCAD_V.0.dwg` tiene antes y después el SHA-256 de decisiones §33,
+  `027F8A27E8E1E8B32BA61CED46B1F8BB9635C9AC8E2735A9EAF8C63AF9DA7AAF`, y la fecha 2026-12-06 12:57:27.
+- Después el Owner pidió el DLL para hacer un smoke rápido por su cuenta. La sesión le dio la ruta del compilado de §57. El
+  resultado de ese smoke no está en esta sección.
+
+**Lo que este smoke no cubre.**
+
+- Push Back: ni la frontal ni el corte lateral.
+- Selectivo: la primera fila del desviador en un rack estructural.
+- La guía de entrada en la frontal: el dibujo solo tiene la frontal de salida.
+- El poste CPS de 4".
+- No hay captura del dibujo: solo dos del aviso de `NETLOAD`. La evidencia son los volcados.
+- No se insertó un rack nuevo, no se guardó ni se reabrió ningún dibujo, y no se ejecutó el editor clásico.
+- El smoke completo sigue siendo el de `b11a01d6` (§51).
+
+**Evidencia local, sin versionar.** `D:\i72-smoke\r4-20261206\`: `com-log.txt`, `uia-log.txt`, los volcados `D0-antes.txt`,
+`D4-formada.txt`, `D5-estructural.txt` y `D6-formada-peralte5-planta.txt`, dos capturas del aviso de `NETLOAD` y las tres
+copias de los dibujos, sin cambios.
+
+**Abierto.**
+
+- El resto del smoke enfocado de R-4: Push Back y Selectivo.
+- De R-4: dónde va la bota en un poste CPS y qué alturas valen para el desviador en un canal.
+- El Owner no ha confirmado las lecturas ni las decisiones de la sesión de decisiones §27 a §37.
+- m3 y las propuestas P-1 a P-5, P-7 y P-8 de la revisión.
+- Las observaciones que decisiones §32, §35, §36 y §37 dejaron sin decidir, y las que §51 y §56 dejaron para el Owner.
+- A10-INV-05 y A11-INV-05, el tope estructural. Faltan el bloque y los datos que lista decisiones §25.
+- El smoke completo sobre el SHA que se declare Candidato.
+
+```text
+FINAL_CANDIDATE_SHA:  no declarado
+ADR-0054:             aceptado (2026-12-03)
+Core Full local:      PASS sobre 5b44125b (20 353 / 0)
+UI Full local:        PASS sobre 5b44125b (3 471 / 0)
+Debug Plugin build:   PASS (0 / 0)
+CI exact SHA:         GREEN en el intento 1 (run 47721310684)
+Smoke en AutoCAD:     PARCIAL sobre 5b44125b: PASS en el Dinámico (guía de entrada y desviador); Push Back y Selectivo
+                      sin hacer; el smoke completo sigue siendo el de b11a01d6 (§51)
+Owner validation:     pendiente (OV-12…OV-15 con los pasos de A-8 a A-12)
+```
