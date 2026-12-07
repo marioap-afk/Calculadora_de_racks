@@ -190,6 +190,7 @@ namespace RackCad.Application.Systems.Shared
                     case "PROFILEID": String(value, p); break;
                     case "QUANTITY": Integer(value, p); break;
                     case "MOUNTINGFACE": EnumValue<RackCad.Domain.RackFrames.FrameSide>(value, p); break;
+                    case "UPPERMOUNTINGFACE": Nullable(value, p, (v, p) => EnumValue<RackCad.Domain.RackFrames.FrameSide>(v, p)); break;
                     case "STATE": EnumValue<RackCad.Domain.RackFrames.FrameComponentState>(value, p); break;
                     case "NOTES": String(value, p); break;
                     case "ISSTANDARD": Boolean(value, p); break;

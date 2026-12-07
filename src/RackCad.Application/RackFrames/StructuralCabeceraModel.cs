@@ -7,7 +7,10 @@ namespace RackCad.Application.RackFrames
 {
     public enum StructuralMemberKind
     {
-        /// <summary>Horizontal member: first hole of the left plate to first hole of the right plate of one level.</summary>
+        /// <summary>
+        /// Horizontal member between the two plates of one level: first hole to first hole, or — when
+        /// <see cref="StructuralMember.AtUpperHole"/> — second hole to second hole (I-72 A-13).
+        /// </summary>
         Travesano = 0,
 
         /// <summary>Second hole of the start post's plate at a level to the first hole of the opposite plate one level up.</summary>
@@ -84,6 +87,12 @@ namespace RackCad.Application.RackFrames
 
         /// <summary>Thickness of the plate it bolts on; a member sits half of it away from the plate's mid-plane in PLANTA.</summary>
         public double PlateThickness { get; set; }
+
+        /// <summary>
+        /// True for the travesaño that bolts on the UPPER holes of its two plates (I-72 A-13). False for the travesaño
+        /// of the lower holes, which every horizontal has, and for a diagonal.
+        /// </summary>
+        public bool AtUpperHole { get; set; }
 
         /// <summary>Physical pieces this member stands for: two when it goes on both sides of the plate.</summary>
         public int PhysicalCount => Face == FrameSide.Both ? 2 : 1;

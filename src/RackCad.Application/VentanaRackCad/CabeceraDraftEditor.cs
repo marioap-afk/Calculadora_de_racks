@@ -298,6 +298,13 @@ namespace RackCad.Application.VentanaRackCad
         public CabeceraEdit SetHorizontalFace(IEnumerable<int> horizontals, FrameSide face)
             => IsStructural ? EditHorizontals(horizontals, h => h.MountingFace = face) : CabeceraEdit.Refuse(FaceOnlyStructuralText);
 
+        /// <summary>
+        /// «Troquel de arriba» of the chosen horizontals (I-72 A-13): ANOTHER travesaño between the upper holes of the two lattice
+        /// plates, on side A, B or both; null takes it away. It is free of «Lado», the side of the travesaño of the lower holes.
+        /// </summary>
+        public CabeceraEdit SetHorizontalUpperFace(IEnumerable<int> horizontals, FrameSide? face)
+            => IsStructural ? EditHorizontals(horizontals, h => h.UpperMountingFace = face) : CabeceraEdit.Refuse(UpperOnlyStructuralText);
+
         /// <summary>«Placa de celosía» of the chosen posts: the plate welded to the post at every horizontal.</summary>
         public CabeceraEdit SetSideLatticePlate(IEnumerable<PostSide> sides, string plateId)
         {
@@ -310,12 +317,17 @@ namespace RackCad.Application.VentanaRackCad
 
         private const string FaceOnlyStructuralText = "El lado es de la cabecera estructural; en la formada la celosía va siempre al centro.";
 
+        private const string UpperOnlyStructuralText = "El troquel de arriba es de la placa M de la cabecera estructural; la formada no la lleva.";
+
         public static string ConstructionLabel(FrameConstruction construction)
             => construction == FrameConstruction.StructuralBolted ? "Estructural atornillada" : "Formada";
 
         /// <summary>«Lado» of the lattice plate a piece bolts on: A (front), B (back) or both.</summary>
         public static string SideLabel(FrameSide face)
             => face == FrameSide.Back ? "Lado B" : face == FrameSide.Both ? "Ambos lados" : "Lado A";
+
+        /// <summary>«Troquel de arriba» of a horizontal (I-72 A-13): «Ninguno», or the side its other travesaño bolts on.</summary>
+        public static string UpperLabel(FrameSide? face) => face.HasValue ? SideLabel(face.Value) : "Ninguno";
 
         public RackCatalog Catalog => _catalog;
 
@@ -439,7 +451,7 @@ namespace RackCad.Application.VentanaRackCad
                 ? standard.Horizontals[index]
                 : standard.Horizontals.FirstOrDefault(h => Near(h.Elevation, own.Elevation));
             return std == null || !Near(std.Elevation, own.Elevation) || !Same(std.ProfileId, own.ProfileId) || std.Quantity != own.Quantity
-                   || (IsStructural && std.MountingFace != own.MountingFace);
+                   || (IsStructural && (std.MountingFace != own.MountingFace || std.UpperMountingFace != own.UpperMountingFace));
         }
 
         /// <summary>
@@ -857,7 +869,7 @@ namespace RackCad.Application.VentanaRackCad
         /// <summary>«Cantidad»: 2 = a double horizontal (another travesaño one troquel higher).</summary>
         public CabeceraEdit SetHorizontalQuantity(IEnumerable<int> horizontals, int quantity)
             => quantity < 1 ? CabeceraEdit.Refuse("La cantidad debe ser un entero de 1 o más.")
-                : IsStructural && quantity != 1 ? CabeceraEdit.Refuse("En una cabecera estructural la cantidad de una horizontal es 1; para poner piezas en los dos lados de la placa usa «Lado».")
+                : IsStructural && quantity != 1 ? CabeceraEdit.Refuse("En una cabecera estructural la cantidad de una horizontal es 1; para más travesaños usa «Lado» y «Troquel de arriba».")
                 : EditHorizontals(horizontals, h => h.Quantity = quantity);
 
         /// <summary>«Notas»: informative only (they change neither the drawing nor the BOM).</summary>
@@ -881,6 +893,7 @@ namespace RackCad.Application.VentanaRackCad
             var copy = NewHorizontal(elevation, source.ProfileId);
             copy.Quantity = source.Quantity;
             copy.MountingFace = source.MountingFace;
+            copy.UpperMountingFace = source.UpperMountingFace;
             copy.Notes = source.Notes;
             _config.Horizontals.Add(copy);
             Normalize(_config, inherited == null ? null : new Dictionary<FrameHorizontal, BracingPanel> { [copy] = CopyPanel(inherited) });
@@ -1343,6 +1356,7 @@ namespace RackCad.Application.VentanaRackCad
             ProfileId = source.ProfileId,
             Quantity = source.Quantity,
             MountingFace = source.MountingFace,
+            UpperMountingFace = source.UpperMountingFace,
             State = source.State,
             Notes = source.Notes,
             IsStandard = source.IsStandard,
@@ -1476,6 +1490,9 @@ namespace RackCad.Application.VentanaRackCad
                 if (h.Quantity != o.Quantity) list.Add(new CabeceraChange(CabeceraChangeCategory.Horizontals, piece, "cantidad " + o.Quantity + " → " + h.Quantity));
                 if (structural && h.MountingFace != o.MountingFace)
                     list.Add(new CabeceraChange(CabeceraChangeCategory.Horizontals, piece, Lower(SideLabel(o.MountingFace)) + " → " + Lower(SideLabel(h.MountingFace))));
+                if (structural && h.UpperMountingFace != o.UpperMountingFace)
+                    list.Add(new CabeceraChange(CabeceraChangeCategory.Horizontals, piece,
+                        "troquel de arriba " + Lower(UpperLabel(o.UpperMountingFace)) + " → " + Lower(UpperLabel(h.UpperMountingFace))));
             }
 
             if (hs.Count == shs.Count)

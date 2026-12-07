@@ -65,7 +65,7 @@ namespace RackCad.UI.Tests
             => vm.Essentials.Concat(vm.PanelFields).Concat(vm.ConnectionFields).Concat(vm.HorizontalFields)
                 .Concat(vm.SideColumns.SelectMany(column => column.Fields)).Concat(vm.CelosiaFields);
 
-        private static readonly string[] StructuralOnlyKeys = { "pFace", "hFace", "bothLPlate", "leftLPlate", "rightLPlate", "celStartIn" };
+        private static readonly string[] StructuralOnlyKeys = { "pFace", "hFace", "hUpper", "bothLPlate", "leftLPlate", "rightLPlate", "celStartIn" };
 
         private static RackCatalog WithoutRow(string piece, string point, string view)
         {
@@ -186,7 +186,9 @@ namespace RackCad.UI.Tests
             Assert.Equal(catalog.StructuralTrussProfiles.Select(p => p.Id), Item<SelectiveChoiceItem>(vm.PanelFields, "pProf").Options.Select(o => o.Value));
             Assert.Equal(new[] { "Lado A", "Lado B", "Ambos lados" }, Item<SelectiveChoiceItem>(vm.PanelFields, "pFace").Options.Select(o => o.Label));
             Assert.All(vm.ConnectionFields, field => Assert.True(Assert.IsType<SelectiveChoiceItem>(field).IsReadOnly));
-            Assert.Equal(new[] { "hShift", "hProf", "hFace", "hQty", "hNotes" }, Keys(vm.HorizontalFields));
+            Assert.Equal(new[] { "hShift", "hProf", "hFace", "hUpper", "hQty", "hNotes" }, Keys(vm.HorizontalFields));
+            Assert.Equal(new[] { "Ninguno", "Lado A", "Lado B", "Ambos lados" },
+                Item<SelectiveChoiceItem>(vm.HorizontalFields, "hUpper").Options.Select(o => o.Label));
             var quantity = Item<DynamicFieldItem>(vm.HorizontalFields, "hQty");
             Assert.True(quantity.IsReadOnly);
             Assert.Equal("1", quantity.Text);
@@ -404,6 +406,133 @@ namespace RackCad.UI.Tests
             Assert.Equal(new[] { 10.0, 54.0, 98.0, 112.0, 126.0 }, vm.Editor.Horizontals.Select(h => h.Elevation).ToArray());
             Assert.Equal("10", Item<DynamicFieldItem>(vm.CelosiaFields, "celStartIn").Text);
         }
+
+        // ---- A-13: «Troquel de arriba» --------------------------------------------------------------------------
+
+        [Fact]
+        public void TroquelDeArribaIsOfferedUnderLadoAndWritesTheUpperTravesano()
+        {
+            var vm = Vm(Structural());
+            vm.ClickRow(isPanel: false, index: 1, ctrl: false, shift: false);
+
+            Assert.Equal(new[] { "hElev", "hProf", "hFace", "hUpper", "hQty", "hNotes" }, Keys(vm.HorizontalFields));
+            var upper = Item<SelectiveChoiceItem>(vm.HorizontalFields, "hUpper");
+            Assert.Equal("Troquel de arriba", upper.Label);
+            Assert.False(upper.IsReadOnly);
+            Assert.Equal(new[] { "Ninguno", "Lado A", "Lado B", "Ambos lados" }, upper.Options.Select(o => o.Label));
+            Assert.Equal("Ninguno", upper.Options.Single(o => o.Value == upper.SelectedValue).Label);
+            Assert.Contains("troqueles de arriba", upper.Hint);
+            Assert.DoesNotContain("arriba", vm.Rows.Single(r => r.IsHorizontal && r.Index == 1).Text);
+
+            upper.SelectedValue = nameof(FrameSide.Both);
+
+            Assert.Equal(FrameSide.Both, vm.Editor.Horizontals[1].UpperMountingFace);
+            // It is free of «Lado»: the travesaño of the lower holes stays on its side.
+            Assert.Equal(FrameSide.Front, vm.Editor.Horizontals[1].MountingFace);
+            Assert.Contains("H2: troquel de arriba ninguno → ambos lados", vm.Changes);
+            var row = vm.Rows.Single(r => r.IsHorizontal && r.Index == 1);
+            Assert.Contains("2 placas M · lado A · arriba ambos lados", row.Text);
+            Assert.Contains("otro travesaño en el troquel de arriba, ambos lados", row.AccessibleText);
+            Assert.All(vm.Rows.Where(r => r.IsHorizontal && r.Index != 1), r => Assert.DoesNotContain("arriba", r.Text));
+            Assert.Equal(nameof(FrameSide.Both), Item<SelectiveChoiceItem>(vm.HorizontalFields, "hUpper").SelectedValue);
+            // «Cantidad» stays fixed at 1 and says where the other travesaños are written.
+            var quantity = Item<DynamicFieldItem>(vm.HorizontalFields, "hQty");
+            Assert.True(quantity.IsReadOnly);
+            Assert.Equal("1", quantity.Text);
+            Assert.Contains("«Troquel de arriba»", quantity.Hint);
+
+            // «Ninguno» takes it away.
+            var again = Item<SelectiveChoiceItem>(vm.HorizontalFields, "hUpper");
+            again.SelectedValue = again.Options[0].Value;
+            Assert.Null(vm.Editor.Horizontals[1].UpperMountingFace);
+            Assert.DoesNotContain(vm.Changes, line => line.Contains("troquel de arriba"));
+            Assert.DoesNotContain("arriba", vm.Rows.Single(r => r.IsHorizontal && r.Index == 1).Text);
+        }
+
+        [Fact]
+        public void WhileTheDrawingIsBeingWrittenTroquelDeArribaIsReadOnlyLikeLado()
+        {
+            var vm = Vm(Structural());
+            vm.ClickRow(isPanel: false, index: 1, ctrl: false, shift: false);
+            Assert.False(Item<SelectiveChoiceItem>(vm.HorizontalFields, "hUpper").IsReadOnly);
+            Assert.Equal("Un travesaño por lado y por troquel usado de la placa M.", vm.Calculated.Single(row => row.Label == "Horizontales").Hint);
+
+            vm.SetWriting(true);
+
+            Assert.False(vm.CanEdit);
+            Assert.True(Item<SelectiveChoiceItem>(vm.HorizontalFields, "hUpper").IsReadOnly);
+            Assert.True(Item<SelectiveChoiceItem>(vm.HorizontalFields, "hFace").IsReadOnly);
+
+            vm.SetWriting(false);
+
+            Assert.False(Item<SelectiveChoiceItem>(vm.HorizontalFields, "hUpper").IsReadOnly);
+        }
+
+        [Fact]
+        public void TroquelDeArribaOfSeveralHorizontalsVariesUntilOneIsChosenForAll()
+        {
+            var opened = Structural();
+            opened.Horizontals[1].UpperMountingFace = FrameSide.Back;
+            var vm = Vm(opened);
+            // As it was opened: its row says it and it is a change against the standard.
+            Assert.Contains("arriba lado B", vm.Rows.Single(r => r.IsHorizontal && r.Index == 1).Text);
+            Assert.Contains("H2: troquel de arriba ninguno → lado B", vm.Changes);
+
+            vm.ClickRow(isPanel: false, index: 1, ctrl: false, shift: false);
+            vm.ClickRow(isPanel: false, index: 2, ctrl: true, shift: false);
+            var upper = Item<SelectiveChoiceItem>(vm.HorizontalFields, "hUpper");
+            Assert.Null(upper.SelectedValue);
+            Assert.StartsWith("Varía", upper.Hint);
+
+            upper.SelectedValue = nameof(FrameSide.Front);
+
+            Assert.Equal(FrameSide.Front, vm.Editor.Horizontals[1].UpperMountingFace);
+            Assert.Equal(FrameSide.Front, vm.Editor.Horizontals[2].UpperMountingFace);
+            Assert.Null(vm.Editor.Horizontals[0].UpperMountingFace);
+            Assert.Equal(nameof(FrameSide.Front), Item<SelectiveChoiceItem>(vm.HorizontalFields, "hUpper").SelectedValue);
+        }
+
+        [Fact]
+        public void InsideAStructuralRackTheCabeceraOfAPostOffersTroquelDeArribaToo()
+        {
+            var inside = new CabeceraDraftContext(true, LockedDepth: 42.0, DepthOrigin: "El fondo del rack.",
+                RackConstruction: FrameConstruction.StructuralBolted);
+            var vm = CabeceraEditorViewModel.Embedded(Draft(Structural(), inside), new Host(), wasCustom: false);
+            vm.ClickRow(isPanel: false, index: 0, ctrl: false, shift: false);
+
+            Item<SelectiveChoiceItem>(vm.HorizontalFields, "hUpper").SelectedValue = nameof(FrameSide.Front);
+
+            Assert.Equal(FrameSide.Front, vm.Editor.Horizontals[0].UpperMountingFace);
+            Assert.Contains("arriba lado A", vm.Rows.Single(r => r.IsHorizontal && r.Index == 0).Text);
+        }
+
+        [Fact]
+        public void TheViewShowsTroquelDeArribaAsAListOnlyInAStructuralCabecera() => StaTestRunner.Run(() =>
+        {
+            static System.Windows.Controls.ComboBox? UpperList(CabeceraEditorViewModel vm)
+            {
+                vm.ClickRow(isPanel: false, index: 1, ctrl: false, shift: false);
+                var view = new CabeceraEditorView(vm);
+                Lay(view);
+                System.Windows.Controls.ComboBox? found = null;
+                foreach (System.Windows.Controls.TabItem tab in view.Tabs.Items)
+                {
+                    view.Tabs.SelectedItem = tab;
+                    Lay(view);
+                    found ??= Descendants<System.Windows.Controls.ComboBox>(view)
+                        .FirstOrDefault(combo => System.Windows.Automation.AutomationProperties.GetName(combo) == "Troquel de arriba");
+                }
+
+                return found;
+            }
+
+            var list = UpperList(Vm(Structural()));
+
+            Assert.NotNull(list);
+            Assert.True(list!.IsEnabled);
+            Assert.Equal(new[] { "Ninguno", "Lado A", "Lado B", "Ambos lados" }, list.Items.Cast<SelectiveChoiceOption>().Select(option => option.Label));
+            Assert.Null(UpperList(Vm(Formed())));
+        });
 
         [Fact]
         public void ACabeceraThatDoesNotResolveBlocksActualizarAndInsertarWithItsReason()

@@ -111,6 +111,7 @@ namespace RackCad.Application.Systems.Shared
                 && a.ProfileId == b.ProfileId
                 && a.Quantity == b.Quantity
                 && a.MountingFace == b.MountingFace
+                && a.UpperMountingFace == b.UpperMountingFace
                 && a.State == b.State
                 && a.Notes == b.Notes
                 && a.IsStandard == b.IsStandard

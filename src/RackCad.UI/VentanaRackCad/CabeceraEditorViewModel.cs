@@ -1315,7 +1315,7 @@ namespace RackCad.UI.VentanaRackCad
                     _editor.IsStructural ? "El largo del poste: un dato que se escribe en «Alto»." : "La última horizontal + 4 in de remate."),
                 new SelectiveCalcItem("Paneles", panels.Count.ToString(CultureInfo.InvariantCulture), braced + " con celosía · " + (panels.Count - braced) + " sin celosía"),
                 new SelectiveCalcItem("Horizontales", _editor.HorizontalCount.ToString(CultureInfo.InvariantCulture), 
-                    _editor.IsStructural ? "Un travesaño por horizontal y por lado." : _editor.Horizontals.Count(h => h.Quantity > 1) + " dobles"),
+                    _editor.IsStructural ? "Un travesaño por lado y por troquel usado de la placa M." : _editor.Horizontals.Count(h => h.Quantity > 1) + " dobles"),
                 new SelectiveCalcItem("Profundidad", CabeceraDraftEditor.Inches(_editor.Configuration.Depth), _editor.Context.LockedDepth.HasValue ? "La del rack." : "La de esta cabecera."),
             };
             if (_editor.IsStructural)
@@ -1358,10 +1358,14 @@ namespace RackCad.UI.VentanaRackCad
                     // I-72: every horizontal of a structural cabecera carries a lattice plate on each post, and its travesaño has a side.
                     var plates = _editor.IsStructural;
                     var side = plates ? Lower(CabeceraDraftEditor.SideLabel(h.MountingFace)) : string.Empty;
+                    // I-72 A-13: the upper holes of its two plates may take another travesaño, with a side of its own.
+                    var upper = plates && h.UpperMountingFace.HasValue ? Lower(CabeceraDraftEditor.SideLabel(h.UpperMountingFace.Value)) : null;
                     var text = "horizontal" + (isDouble ? " doble" : string.Empty) + (plates ? " · 2 placas M · " + side : string.Empty)
+                               + (upper == null ? string.Empty : " · arriba " + upper)
                                + (string.IsNullOrWhiteSpace(h.Notes) ? string.Empty : " · nota");
                     row.Set(value, text, selected, primary, _editor.HorizontalDiffers(row.Index), isDouble, null, string.Empty, 22.0,
                         row.Label + ", horizontal a " + value + (isDouble ? ", doble" : string.Empty) + (plates ? ", con una placa M en cada poste, " + side : string.Empty)
+                        + (upper == null ? string.Empty : ", y otro travesaño en el troquel de arriba, " + upper)
                         + (selected ? ", elegida" : string.Empty), plates);
                 }
                 else
@@ -1522,11 +1526,15 @@ namespace RackCad.UI.VentanaRackCad
                 list.Add(Choice("hFace", "Lado", Faces(), chosen.Select(h => h.MountingFace.ToString()),
                     "El lado de la placa M en el que va el travesaño; «Ambos lados» son dos piezas.",
                     value => Apply(() => _editor.SetHorizontalFace(SelectedHorizontals, ParseFace(value))), readOnly));
+                // I-72 A-13: the upper holes of the two plates M take another travesaño, free of «Lado».
+                list.Add(Choice("hUpper", "Troquel de arriba", UpperFaces(), chosen.Select(h => UpperValue(h.UpperMountingFace)),
+                    "Otro travesaño entre los troqueles de arriba de las dos placas M; «Ambos lados» son dos piezas más.",
+                    value => Apply(() => _editor.SetHorizontalUpperFace(SelectedHorizontals, ParseUpperFace(value))), readOnly));
             }
 
             var quantities = chosen.Select(h => h.Quantity.ToString(CultureInfo.InvariantCulture)).Distinct().ToList();
             list.Add(new DynamicFieldItem("hQty", "Cantidad", string.Empty, quantities.Count == 1 ? quantities[0] : string.Empty,
-                structural ? "Fija en 1: para piezas en los dos lados de la placa usa «Lado»."
+                structural ? "Fija en 1: para más travesaños usa «Lado» y «Troquel de arriba»."
                     : quantities.Count == 1 ? "2 = horizontal doble: otro travesaño un troquel más arriba." : Varies + "; escribir aquí lo iguala.",
                 text =>
                 {
@@ -1838,6 +1846,17 @@ namespace RackCad.UI.VentanaRackCad
             => new[] { FrameSide.Front, FrameSide.Back, FrameSide.Both }.Select(f => new SelectiveChoiceOption(f.ToString(), CabeceraDraftEditor.SideLabel(f))).ToList();
 
         private static FrameSide ParseFace(string value) => Enum.TryParse<FrameSide>(value, out var face) ? face : FrameSide.Front;
+
+        // I-72 A-13: «Troquel de arriba» is «Lado» with one choice more, «Ninguno», which is the absence of the datum.
+        private const string NoUpperValue = "None";
+
+        private static IReadOnlyList<SelectiveChoiceOption> UpperFaces()
+            => new[] { new SelectiveChoiceOption(NoUpperValue, CabeceraDraftEditor.UpperLabel(null)) }.Concat(Faces()).ToList();
+
+        private static string UpperValue(FrameSide? face) => face.HasValue ? face.Value.ToString() : NoUpperValue;
+
+        private static FrameSide? ParseUpperFace(string value)
+            => Enum.TryParse<FrameSide>(value, out var face) && Enum.IsDefined(typeof(FrameSide), face) ? face : (FrameSide?)null;
 
         private static string TemplateLabel(RackFrameTemplate template)
         {

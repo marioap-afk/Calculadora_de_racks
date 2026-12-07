@@ -107,6 +107,17 @@ namespace RackCad.Application.RackFrames
                 members.Add(MakeMember(
                     StructuralMemberKind.Travesano, profiles[level.ProfileId], level.Id, level.Face,
                     pair[0], pair[0].FirstHole, pair[1], pair[1].FirstHole, left.Plate.Thickness));
+
+                // I-72 A-13: the upper holes of the same two plates take ANOTHER travesaño, with a side of its own.
+                // Same profile, same hole-to-hole rule; it may share its side with a diagonal that starts there.
+                if (level.UpperFace.HasValue)
+                {
+                    var upper = MakeMember(
+                        StructuralMemberKind.Travesano, profiles[level.ProfileId], level.Id, level.UpperFace.Value,
+                        pair[0], pair[0].SecondHole, pair[1], pair[1].SecondHole, left.Plate.Thickness);
+                    upper.AtUpperHole = true;
+                    members.Add(upper);
+                }
             }
 
             foreach (var panel in panels)
@@ -198,6 +209,7 @@ namespace RackCad.Application.RackFrames
             public double Elevation;
             public string ProfileId;
             public FrameSide Face;
+            public FrameSide? UpperFace;   // I-72 A-13: null = no travesaño on the upper holes
         }
 
         private sealed class Panel
@@ -390,7 +402,8 @@ namespace RackCad.Application.RackFrames
                     Id = id,
                     Elevation = horizontal.Elevation,
                     ProfileId = Trim(horizontal.ProfileId),
-                    Face = horizontal.MountingFace
+                    Face = horizontal.MountingFace,
+                    UpperFace = horizontal.UpperMountingFace
                 });
             }
 

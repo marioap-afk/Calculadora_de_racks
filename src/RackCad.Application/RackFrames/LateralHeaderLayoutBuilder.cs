@@ -33,7 +33,9 @@ namespace RackCad.Application.RackFrames
             }
 
             var model = SystemCabecera.ResolveStructural(configuration, catalog);
-            var horizontals = model.Members.Where(member => member.Kind == StructuralMemberKind.Travesano).ToList();
+            // One per horizontal: a travesaño on the upper holes (I-72 A-13) is another piece of a horizontal already counted.
+            var horizontals = model.Members
+                .Where(member => member.Kind == StructuralMemberKind.Travesano && !member.AtUpperHole).ToList();
             return new LateralHeaderLayout(model.Lateral, horizontals.FirstOrDefault()?.HoleDistance ?? 0.0,
                 horizontals.Count, model.Members.Count(member => member.Kind == StructuralMemberKind.Diagonal), 0.0);
         }

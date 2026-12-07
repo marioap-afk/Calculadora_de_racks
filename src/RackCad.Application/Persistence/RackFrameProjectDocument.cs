@@ -114,7 +114,7 @@ namespace RackCad.Application.Persistence
 
             foreach (var horizontal in configuration.Horizontals)
             {
-                document.Horizontals.Add(HorizontalDocument.From(horizontal));
+                document.Horizontals.Add(HorizontalDocument.From(horizontal, structural));
             }
 
             foreach (var panel in configuration.BracingPanels)
@@ -172,7 +172,7 @@ namespace RackCad.Application.Persistence
 
             foreach (var horizontal in Horizontals ?? new List<HorizontalDocument>())
             {
-                configuration.Horizontals.Add(horizontal.ToDomain());
+                configuration.Horizontals.Add(horizontal.ToDomain(structural));
             }
 
             foreach (var panel in Panels ?? new List<PanelDocument>())
@@ -267,11 +267,20 @@ namespace RackCad.Application.Persistence
         public string ProfileId { get; set; }
         public int Quantity { get; set; }
         public FrameSide MountingFace { get; set; }
+
+        /// <summary>
+        /// Structural bolted only (I-72 A-13): the side of the travesaño of the UPPER holes. Never written for a
+        /// formed cabecera, nor when the upper holes carry no travesaño (see the cabecera document): every document
+        /// written before A-13 keeps its exact bytes.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public FrameSide? UpperMountingFace { get; set; }
+
         public FrameComponentState State { get; set; }
         public string Notes { get; set; }
         public bool IsStandard { get; set; }
 
-        public static HorizontalDocument From(FrameHorizontal horizontal)
+        public static HorizontalDocument From(FrameHorizontal horizontal, bool structural = false)
         {
             return new HorizontalDocument
             {
@@ -281,13 +290,14 @@ namespace RackCad.Application.Persistence
                 ProfileId = horizontal.ProfileId,
                 Quantity = horizontal.Quantity,
                 MountingFace = horizontal.MountingFace,
+                UpperMountingFace = structural ? horizontal.UpperMountingFace : null,
                 State = horizontal.State,
                 Notes = horizontal.Notes,
                 IsStandard = horizontal.IsStandard
             };
         }
 
-        public FrameHorizontal ToDomain()
+        public FrameHorizontal ToDomain(bool structural = false)
         {
             return new FrameHorizontal
             {
@@ -297,6 +307,7 @@ namespace RackCad.Application.Persistence
                 ProfileId = ProfileId,
                 Quantity = Quantity,
                 MountingFace = MountingFace,
+                UpperMountingFace = structural ? UpperMountingFace : null,
                 State = State,
                 Notes = Notes,
                 IsStandard = IsStandard
