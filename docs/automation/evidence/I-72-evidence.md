@@ -3128,3 +3128,166 @@ Smoke en AutoCAD:     PASS enfocado sobre 526682e2 en R-3, R-5, R-6, R-8, m1 y m
                       alcanzar (solo pruebas); el smoke completo sigue siendo el de b11a01d6 (§51)
 Owner validation:     pendiente (OV-12…OV-15 con los pasos de A-8 a A-12)
 ```
+
+## 57. R-4 — la guía de entrada y el desviador, al troquel del larguero, sobre `5b44125b`: suites y CI pasan; el smoke espera el permiso de pantalla, sin Candidato (2026-12-06)
+
+Decisiones §36 registra el dato del Owner, «Sí, mismo troquel», y la lectura de la sesión sobre su alcance. Decisiones §37
+la precisa tras la lectura independiente del cambio. Esta sección es la evidencia de esa corrección. La hizo la misma sesión
+que la revisión (SAME-SESSION ROLE). No cambia ninguna regla: no hay enmienda. **No declara Candidato y no es la Owner
+Validation. El smoke en AutoCAD no se ha hecho.**
+
+| Dato | Valor |
+|---|---|
+| SHA del producto | `5b44125b326a9a1f1df2a72a43d8f81a0d9a8085` |
+| Commits de la ronda | `47205252`, decisiones §36 y contrato, solo documentos. `c70f72c5`, decisiones §37 y contrato, solo documentos. `5b44125b`, producto y pruebas. |
+| Base | `993b81b3`, la punta de la evidencia §56. Su producto es el de `526682e2`. |
+| Plugin compilado | Worktree aparte `D:\i72-r4-5b44125b`. `RackCad.Plugin.dll`, versión `1.0.0+5b44125b…`, SHA-256 `3B8F7468B4EDCE97A3D317E07271685D92F87B3CA72578CB465D5A14EB1A4672`. |
+
+### Qué estaba mal
+
+Cuatro sitios nombraban por su cuenta el enganche del poste formado, `TROQUEL_LARGUERO`, y lo buscaban con el id del canal
+CPS. El catálogo no tiene esa fila para un canal: el punto salía en (0, 0) y la pieza se quedaba en el origen del poste.
+
+- `DynamicSafetyMultiViewBuilder`: la guía de entrada en la planta y el desviador en la frontal. Lo usan el Dinámico y el
+  Push Back.
+- `DynamicSafetyLateralBuilder`: la primera fila del desviador en el corte lateral.
+- `PushBackDiverterPlan`: la primera fila del desviador de una cama de Push Back.
+- `SelectiveDesviadorPlan` y `SelectiveDesviadorDrawing`: el Selectivo preguntaba por el poste formado que el rack guarda
+  para volver de tipo. Sí encontraba una fila, la del poste formado, y medía desde 0.6053 in.
+
+### Rojo, contra el producto de `526682e2`
+
+Poste CPS de 3 in y de 4 in. Desviador con «altura del primer nivel» de 18 in.
+
+| Sistema y vista | Pieza | Esperado | Medido |
+|---|---|---|---|
+| Dinámico, planta | Guía de entrada | A 0.75 o 1.25 in de la línea del poste, hacia dentro del frente | A 0 in |
+| Dinámico y Push Back, frontal | Desviador, a lo largo del frente | A 0.75 o 1.25 in del origen del poste | A 0 in |
+| Dinámico y Push Back, frontal | Desviador, primera fila | 18.875 in | 18 in |
+| Dinámico y Push Back, corte lateral | Desviador, primera fila | 18.875 in | 18 in |
+| Push Back de dos lados, corte lateral | Desviador, primera fila | 18.875 in | 18 in |
+| Selectivo, frontal y corte | Desviador, primera fila | 18.875 in | 18.6053 in |
+| Selectivo de canal de 3 in con una cabecera personalizada de canal de 4 in | Desviador de ese poste | Con el larguero: «Expected: 97.244» | «Actual: 96.744», 0.5 in aparte |
+| Selectivo de canal de 3 in con un poste de peralte 3.5 in | Desviador de ese poste | Con el larguero: «Expected: 96.244» | «Actual: 96.494», 0.25 in aparte |
+
+- Primera medición, antes de escribir decisiones §36: 38 casos, 17 fallos y 21 superados.
+- Segunda medición, con las pruebas reforzadas tras la lectura independiente: 52 casos, 23 fallos y 29 superados. Son 22 de
+  51 en una corrida y el caso del peralte de 3.5 in en otra.
+- Todos los casos de rack formado pasaban.
+
+### Corrección
+
+- Los sitios del Dinámico y del Push Back piden el punto a `HeaderConstructionRules.For(tipo).PostBeamPoint`, como ya hacían
+  los largueros desde R-3. La cama de Push Back usa `PushBackTroquelGrid.Base`, que ya lo pedía así.
+- `SelectivePostGeometry.Compute` da, además de la X del troquel de cada poste, su Y. El plan del desviador del Selectivo lee
+  las dos de ahí, de donde la frontal toma el enganche de sus largueros. El dibujo usa la X del plan.
+- El plan deja de guardar el peralte de cada poste: ya nadie lo leía.
+
+### Lo que no cambia
+
+- Un rack formado: sus casos pasaban antes y pasan después.
+- Las filas superiores del desviador, 6 in debajo de su larguero. La altura de la guía, 8 in encima del larguero de entrada.
+- La planta de los desviadores, origen con origen con el poste. Las cuentas del BOM.
+- La guarda `HeaderConstructionDispatchGuardTests` pasa sin tocar su tabla.
+- Ningún archivo del editor clásico, de Largueros ni de la lista de archivos protegidos de la propuesta está en el commit:
+  son seis archivos de `Application/Systems` y uno de pruebas.
+
+### Lo que queda sin dato, y no se tocó
+
+- La bota en un poste CPS.
+- Las alturas del desviador contra el paso de 4 in del canal (decisiones §36): con 18 in, la primera fila queda a 18.875 in,
+  entre los troqueles de 16.875 y 20.875 in; las filas superiores quedan siempre a 2 in de un troquel.
+- Si el desviador y la guía del catálogo sirven para un canal (propuesta P-5).
+
+### Lectura independiente del diff
+
+Un subagente de contexto limpio leyó el diff del producto antes del commit. Solo lectura: no escribió ni compiló.
+
+- **Ningún defecto que bloquee.** Leyó que un rack formado da el mismo resultado, que no hay camino nuevo de excepción, que
+  las cuentas del BOM no cambian, que la guarda no cambia y que no quedó otro sitio de guías o desviadores nombrando el
+  enganche por su cuenta.
+- **Lo que pidió, hecho antes del commit:** las pruebas de los casos a los que el primer juego era ciego, valores esperados
+  escritos en vez de pedidos al producto, quitar el dato sin lector y corregir tres comentarios. Está en decisiones §37.
+- **Lo que señaló y no se toca:** las dos observaciones de decisiones §37, punto 7.
+- Lo que se cambió después de esa lectura no tuvo otra lectura independiente. Lo cubren las suites de abajo.
+
+### Pruebas
+
+`StructuralSafetyAnchorTests`, núcleo, 52 casos nuevos.
+
+| Qué fija | Casos | Rojos contra `526682e2` |
+|---|---|---|
+| La guía de entrada en la planta del Dinámico, y su lado | 3 | 2 |
+| La guía de entrada en la frontal: ya estaba bien | 3 | 0 |
+| El desviador en el troquel del larguero, frontal de Dinámico y Push Back | 6 | 4 |
+| La primera fila en la frontal de Dinámico y Push Back | 6 | 4 |
+| Las filas superiores, 6 in debajo de su larguero: no cambia | 6 | 0 |
+| La primera fila en el corte lateral de Dinámico y Push Back | 6 | 4 |
+| La primera fila en el corte de un Push Back de dos lados | 2 | 1 |
+| La planta de los desviadores de Dinámico y Push Back: no cambia | 6 | 0 |
+| Selectivo: la primera fila, en la frontal y en el corte | 3 | 2 |
+| Selectivo: el desviador donde cuelga el larguero, y la primera fila de cada poste | 3 | 2 |
+| Selectivo: cabecera personalizada de otro canal | 1 | 1 |
+| Selectivo: poste con un peralte que ningún canal tiene | 1 | 1 |
+| Selectivo formado con postes de 3, 4 y 3 in: no cambia | 1 | 0 |
+| Selectivo estructural de dos fondos, fondo por fondo | 2 | 2 |
+| Selectivo: la planta de los desviadores: no cambia | 3 | 0 |
+
+- Verde enfocado: 221 de 221. Son los 52 casos, la guarda y las pruebas que ya había de desviadores, guías y de las dos
+  rondas de la revisión.
+- En las dos filas del Selectivo que ya coincidían a lo largo del frente, el rojo es por la primera fila.
+
+### Suites, build y CI sobre `5b44125b`
+
+| Comprobación | Resultado |
+|---|---|
+| Core Full local, árbol limpio | 20 353 superadas, 0 fallos, 403 omitidas, 20 756 en total. 6 m 18 s. |
+| UI Full local, árbol limpio | 3 471 superadas, 0 fallos, 48 omitidas, 3 519 en total. 11 m 54 s. |
+| Build Debug del Plugin | 0 advertencias, 0 errores. |
+| CI del SHA exacto | [CI 47721310684](https://github.com/marioap-afk/Calculadora_de_racks/actions/runs/47721310684), `event=push`, verde en el primer intento, los cuatro jobs. |
+
+Antes del commit, Core Full se corrió sobre el árbol de trabajo como comprobación temprana. Pasó. No cuenta.
+
+### Smoke enfocado en AutoCAD — no hecho
+
+- Decisiones §31 pide contestar el aviso de seguridad de `NETLOAD` con un clic de pantalla en «Load Once». El permiso de
+  control de pantalla que el Owner dio para el smoke de §56 ya no estaba activo. La sesión lo pidió de nuevo. La tarjeta se
+  cerró sin respuesta.
+- La sesión no contestó el aviso por script y no arrancó ningún AutoCAD. No había ningún AutoCAD abierto.
+- La biblioteca `D:\Base_de_datos_AutoCAD_V.0.dwg` sigue con el SHA-256 de decisiones §33, `027F8A27…7AAF`, y la fecha
+  2026-12-06 12:57:27.
+- Queda preparado, sin versionar, en `D:\i72-smoke\r4-20261206\`: copias de los tres dibujos de §56. El Dinámico y el Push
+  Back ya son estructurales con poste CPS de 3".
+
+**Lo que el smoke debe mirar.**
+
+- Dinámico estructural, planta: las guías de entrada sobre la línea de los largueros. En §56 estaban en Y 0 y 53.494, con
+  los largueros en Y 0.75.
+- Dinámico y Push Back estructurales, frontal y corte lateral: el desviador en el troquel del larguero y la primera fila
+  0.875 in más arriba que en los dibujos de §56.
+- Los mismos racks en formada: nada se mueve frente a los volcados de §56.
+- Un Selectivo estructural con desviador, si el dibujo permite llegar a ese estado: la primera fila.
+
+El smoke tendrá su propia sección cuando se haga.
+
+**Abierto.**
+
+- El permiso de control de pantalla, para el smoke enfocado de esta corrección.
+- De R-4: dónde va la bota en un poste CPS y qué alturas valen para el desviador en un canal.
+- El Owner no ha confirmado las lecturas ni las decisiones de la sesión de decisiones §27 a §37.
+- m3 y las propuestas P-1 a P-5, P-7 y P-8 de la revisión.
+- Las observaciones que decisiones §32, §35, §36 y §37 dejaron sin decidir, y las que §51 y §56 dejaron para el Owner.
+- A10-INV-05 y A11-INV-05, el tope estructural. Faltan el bloque y los datos que lista decisiones §25.
+- El smoke completo sobre el SHA que se declare Candidato.
+
+```text
+FINAL_CANDIDATE_SHA:  no declarado
+ADR-0054:             aceptado (2026-12-03)
+Core Full local:      PASS sobre 5b44125b (20 353 / 0)
+UI Full local:        PASS sobre 5b44125b (3 471 / 0)
+Debug Plugin build:   PASS (0 / 0)
+CI exact SHA:         GREEN en el intento 1 (run 47721310684)
+Smoke en AutoCAD:     NO HECHO sobre 5b44125b: espera el permiso de control de pantalla; el smoke enfocado anterior es el
+                      de 526682e2 (§56) y el completo sigue siendo el de b11a01d6 (§51)
+Owner validation:     pendiente (OV-12…OV-15 con los pasos de A-8 a A-12)
+```
