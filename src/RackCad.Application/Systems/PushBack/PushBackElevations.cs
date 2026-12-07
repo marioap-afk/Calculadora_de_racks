@@ -137,7 +137,7 @@ namespace RackCad.Application.Systems.PushBack
             // I-41 (PB-015): las colocaciones ya llegan con la X del larguero posterior resuelta POR CELDA, así que
             // todo lo que sigue —la subida nominal, el contacto posterior y la elección del troquel bajo— se calcula
             // sobre el fondo efectivo de cada nivel sin que ninguna fórmula cambie.
-            var placements = PushBackPlacements.Resolve(system, front);
+            var placements = PushBackPlacements.Resolve(system, front, catalog);
 
             foreach (var level in placements.Select(p => p.LevelNumber).Distinct())
             {

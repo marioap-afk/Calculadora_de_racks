@@ -283,7 +283,7 @@ namespace RackCad.Application.Systems.PushBack
             // derivada. Sin entrada para el nivel se conserva la colocacion, que es lo que hace un rack sin camas.
             var highInsertions = PushBackElevations.HighInsertions(system, catalog, front);
 
-            foreach (var placement in PushBackPlacements.Resolve(system, front)
+            foreach (var placement in PushBackPlacements.Resolve(system, front, catalog)
                          .Where(placement => placement.IsEntrance)
                          .Where(placement => levels == null || levels.Contains(placement.LevelNumber)))
             {
@@ -303,7 +303,9 @@ namespace RackCad.Application.Systems.PushBack
                 // I-42 (correccion aislada 5D) — el signo del desplazamiento lo pone el espejo DEL TOPE, que es el
                 // contrato del Selectivo (ver AnchorX). Antes lo ponia el de la COLOCACION —una constante en el marco
                 // de una cama—, asi que un tope espejado quedaba 1.75" del lado contrario.
-                var beamMirrored = DynamicIntermediateBeamGeometry.HandAtDepthX(structure, placement.X)
+                // I-72 A-14 — la mano se pregunta por la FRONTERA de la cama, como en su larguero.
+                var beamMirrored = DynamicIntermediateBeamGeometry.HandAtDepthX(
+                                       structure, PushBackPlacements.RearBoundaryX(system, front, placement))
                                    ?? placement.MirroredX;
                 var mirrored = Mirrored(view, beamMirrored);
                 var x = AnchorX(placement.X, separator.Value.X, mirrored);

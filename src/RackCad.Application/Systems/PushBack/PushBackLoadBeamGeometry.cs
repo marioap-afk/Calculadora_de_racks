@@ -129,7 +129,7 @@ namespace RackCad.Application.Systems.PushBack
             }
 
             var elevations = LowBeamElevations(system, catalog, front);
-            foreach (var placement in PushBackPlacements.Resolve(system, front)
+            foreach (var placement in PushBackPlacements.Resolve(system, front, catalog)
                          .Where(placement => !placement.IsEntrance)
                          .Where(placement => levels == null || levels.Contains(placement.LevelNumber)))
             {
@@ -196,7 +196,7 @@ namespace RackCad.Application.Systems.PushBack
             // troqueles distintos.
             var highInsertions = PushBackElevations.HighInsertions(system, catalog, front);
 
-            foreach (var placement in PushBackPlacements.Resolve(system, front)
+            foreach (var placement in PushBackPlacements.Resolve(system, front, catalog)
                          .Where(placement => placement.IsEntrance)
                          .Where(placement => levels == null || levels.Contains(placement.LevelNumber)))
             {
@@ -223,7 +223,11 @@ namespace RackCad.Application.Systems.PushBack
                     // Se aplica AQUI, al crear la pieza, y no en la colocacion: la POSICION del tope se deriva de la
                     // mano que la colocacion trae, y esa quedo cerrada en la ronda 4B. Mano y posicion son dos
                     // autoridades separadas.
-                    MirroredX = DynamicIntermediateBeamGeometry.HandAtDepthX(structure, placement.X)
+                    //
+                    // I-72 A-14 — se pregunta por la FRONTERA donde acaba la cama, no por la X dibujada: sobre un
+                    // poste derivado y reforzado de un rack estructural el larguero va un patin antes.
+                    MirroredX = DynamicIntermediateBeamGeometry.HandAtDepthX(
+                                    structure, PushBackPlacements.RearBoundaryX(system, front, placement))
                                 ?? placement.MirroredX
                 };
                 instance.DynamicParameters[SelectiveRackDefaults.PeralteParam] =

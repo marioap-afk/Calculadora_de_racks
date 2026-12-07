@@ -23,16 +23,18 @@ namespace RackCad.Application.RackFrames
         /// <summary>The formed cabecera: omega post, larguero on <c>TROQUEL_LARGUERO</c>, the grid of the Selectivo.</summary>
         public static HeaderConstructionRules Formed { get; } = new HeaderConstructionRules(
             FrameConstruction.Formed, SelectiveRackDefaults.PostBeamPoint, SelectiveRackDefaults.TroquelPaso,
-            reinforcementHasOwnBasePlate: true, hasRearTope: true, reinforcedPostMatePoint: FormedReinforcementMate);
+            reinforcementHasOwnBasePlate: true, hasRearTope: true, reinforcedPostMatePoint: FormedReinforcementMate,
+            highEndBeamOnDerivedPostOrigin: false);
 
         /// <summary>The structural bolted cabecera (ADR-0053): CPS channel, larguero on <c>TROQUEL</c>, holes every 4 in.</summary>
         public static HeaderConstructionRules StructuralBolted { get; } = new HeaderConstructionRules(
             FrameConstruction.StructuralBolted, StructuralCabeceraIds.PostTroquel, StructuralCabeceraIds.PostPitch,
-            reinforcementHasOwnBasePlate: false, hasRearTope: false, reinforcedPostMatePoint: StructuralCabeceraIds.FlangeEndPoint);
+            reinforcementHasOwnBasePlate: false, hasRearTope: false, reinforcedPostMatePoint: StructuralCabeceraIds.FlangeEndPoint,
+            highEndBeamOnDerivedPostOrigin: true);
 
         private HeaderConstructionRules(
             FrameConstruction construction, string postBeamPoint, double postPitch, bool reinforcementHasOwnBasePlate,
-            bool hasRearTope, string reinforcedPostMatePoint)
+            bool hasRearTope, string reinforcedPostMatePoint, bool highEndBeamOnDerivedPostOrigin)
         {
             Construction = construction;
             PostBeamPoint = postBeamPoint;
@@ -40,6 +42,7 @@ namespace RackCad.Application.RackFrames
             ReinforcementHasOwnBasePlate = reinforcementHasOwnBasePlate;
             HasRearTope = hasRearTope;
             ReinforcedPostMatePoint = reinforcedPostMatePoint;
+            HighEndBeamOnDerivedPostOrigin = highEndBeamOnDerivedPostOrigin;
         }
 
         public static HeaderConstructionRules For(FrameConstruction construction)
@@ -99,6 +102,18 @@ namespace RackCad.Application.RackFrames
         /// </para>
         /// </summary>
         public string ReinforcedPostMatePoint { get; }
+
+        /// <summary>
+        /// Whether the high-end larguero of a Push Back bed («el de salida», the one of round holes) that ends on a REINFORCED
+        /// post the system derives goes on the ORIGIN of that post, as the intermediate larguero of that post does, instead of
+        /// on the boundary between its two separators.
+        /// <para>
+        /// Formed: NO, as it always did — on the boundary the reinforcement of the omega post begins, and the larguero stands
+        /// on it. Structural: YES (I-72 A-14, Owner 2026-12-07: «Sí, al origen»): on that boundary the two channels meet flange
+        /// to flange, so a larguero there covered the reinforcement channel and stuck out of the pair.
+        /// </para>
+        /// </summary>
+        public bool HighEndBeamOnDerivedPostOrigin { get; }
 
         /// <summary>The posts of the catalog a cabecera of this construction may name.</summary>
         public IReadOnlyList<ProfileCatalogEntry> Posts(RackCatalog catalog) => RackHeaderPosts.For(catalog, Construction);

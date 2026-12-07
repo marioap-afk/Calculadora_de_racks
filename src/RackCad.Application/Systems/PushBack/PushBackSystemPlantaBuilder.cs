@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using RackCad.Application.Catalogs;
 using RackCad.Application.Drawing;
+using RackCad.Application.Geometry;
 using RackCad.Application.Systems.Dynamic;
 using RackCad.Application.Systems.Selective;
 using RackCad.Domain.Systems.Dynamic;
@@ -108,6 +109,13 @@ namespace RackCad.Application.Systems.PushBack
                 // planta lo ponia espejado.
                 redondo.MirroredX = DynamicIntermediateBeamGeometry.HandAtDepthX(structure, instance.Insertion.X)
                                     ?? instance.MirroredX;
+                // I-72 A-14 — el builder dinamico lo deja en la FRONTERA donde acaba el frente; la mano se acaba de
+                // preguntar por ella. Donde se DIBUJA lo dice la misma autoridad que en el corte lateral: sobre un poste
+                // derivado y reforzado de un rack estructural, en el origen del poste.
+                var shift = PushBackHighEndBeamGeometry.OriginX(structure, catalog, instance.Insertion.X)
+                            - instance.Insertion.X;
+                redondo.Insertion = new Point2D(redondo.Insertion.X + shift, redondo.Insertion.Y);
+                redondo.ConnectionAnchor = new Point2D(redondo.ConnectionAnchor.X + shift, redondo.ConnectionAnchor.Y);
                 redondo.DynamicParameters[SelectiveRackDefaults.PeralteParam] = PushBackHighEndBeamGeometry.PlantaPeralte(system, frontIndex);
                 result.Add(redondo);
 
@@ -145,7 +153,7 @@ namespace RackCad.Application.Systems.PushBack
                         // el SIGNO del desplazamiento lo pone el espejo DEL TOPE, igual que en el lateral y que en el
                         // Selectivo. Con el signo de la otra pieza, un tope espejado quedaba 1.75" del lado contrario.
                         var depth = PushBackRearTopeBuilder.AnchorX(
-                            instance.Insertion.X, anchor.Value.X, topeMirrored);
+                            redondo.Insertion.X, anchor.Value.X, topeMirrored);
                         result.Add(SelectiveTopePlacement.Tope(
                             topePieceId, topeBlock, View,
                             depth, mate.Value.Y, saque, longitud,
