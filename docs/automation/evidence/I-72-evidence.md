@@ -3997,3 +3997,190 @@ Smoke en AutoCAD:     NO HECHO por la sesión sobre e0839ccb. El Owner informó 
                       pasa y el larguero de salida tiene el hallazgo de esta sección
 Owner validation:     pendiente (OV-12…OV-15 con los pasos de A-8 a A-13)
 ```
+
+## 63. A-14, el larguero de salida de Push Back en el origen del poste derivado, sobre `98a8b2dc`: suites y CI pasan; sin smoke, sin Candidato (2026-12-07)
+
+A la pregunta de la evidencia §62 el Owner respondió «Sí, al origen». Decisiones §41 registra la respuesta y la lectura de la
+sesión. La regla está en la enmienda [A-14](../../initiatives/I-72-A-14.md). Esta sección es la evidencia de su
+implementación. La hizo la misma sesión que escribió la enmienda (SAME-SESSION ROLE). El producto se hizo con Claude Fable
+5.2; el Owner cambió después el modelo de la sesión a Claude Opus 5.5, que escribió esta sección. **No declara Candidato y no
+es la Owner Validation. El smoke en AutoCAD no se ha hecho.**
+
+| Dato | Valor |
+|---|---|
+| SHA del producto | `98a8b2dcc01022b3ba3828171a5d8bada58435e7` |
+| Commits de la ronda | `5322d84a`, decisiones §41, enmienda A-14 y contrato, solo documentos. `98a8b2dc`, producto y pruebas. |
+| Base | `60fe064c`, la punta de la evidencia §62. Su producto es el de `e0839ccb`. |
+| Plugin compilado | Worktree aparte `D:\i72-a14-98a8b2dc`. `RackCad.Plugin.dll`, versión `1.0.0+98a8b2dc…`, SHA-256 `88A7CA2921AA5E047CC4F2F5241CBA0BFC381A403D7ED8D31CDA245F092C0159`. |
+
+### Qué hace
+
+- **Regla por tipo de cabecera.** `HeaderConstructionRules.HighEndBeamOnDerivedPostOrigin`: no en formada, sí en estructural.
+  No se añadió ninguna rama por tipo en `Systems/`.
+- **Dónde se dibuja.** `PushBackHighEndBeamGeometry.OriginX`. Es la frontera donde acaba la cama, como siempre, salvo sobre un
+  poste derivado y reforzado de un rack estructural. Ahí es el origen del canal primario del par. Lo da
+  `DynamicDerivedPostGeometry`, la misma autoridad que coloca el larguero intermedio (decisiones §38).
+- **Corte lateral.** `PushBackPlacements.Resolve` aplica esa X a la colocación alta. Las elevaciones, el larguero y el tope ya
+  leían la colocación y se mueven con ella.
+- **Planta.** `PushBackSystemPlantaBuilder` mueve su larguero de salida con la misma función.
+- **Mano.** Se pregunta por la frontera (`PushBackPlacements.RearBoundaryX`), no por la X dibujada. No cambia.
+- **Identidad del extremo alto.** Sigue siendo la frontera de módulos (`PushBackCellDepth.RearX`). La longitud comercial de
+  la cama, sus apoyos, el BOM y el corte donde aparece cada extremo no leen la X dibujada.
+
+### Medido después del cambio
+
+Los racks de la evidencia §62 y los dos casos que §62 dejó sin medir: la cama espejada y el poste CPS de 4".
+
+| Rack estructural | Cama | Antes | Ahora |
+|---|---|---|---|
+| Escalera de un lado, CPS 3 | 4 fondos, límite en X 198 | X 198 | X 196.59, sin espejar |
+| Escalera de un lado, CPS 4 | 4 fondos, límite en X 198 | X 198 | X 196.416, sin espejar |
+| Dos lados encontradas, CPS 3 | 2 fondos del lado A, límite en X 102 | X 102 | X 100.59, sin espejar |
+| Dos lados encontradas, CPS 3 | 2 fondos del lado B, límite en X 306 | X 306 | X 307.41, espejado |
+| Corrida de A a B, CPS 3 | 4 fondos, límite en X 198 | X 198 | X 196.59, sin espejar, en el lateral y en la planta |
+| Corrida de B a A, CPS 3 | 4 fondos, límite en X 594 | X 594 | X 595.41, espejado, en el lateral y en la planta |
+
+- En los seis, la X nueva es el origen de un canal del par, con la misma mano que el larguero. Es también la X de los
+  largueros intermedios de ese poste.
+- Los mismos racks con cabeceras formadas: el larguero sigue en el límite. Sin cambio.
+- La mano es en todos la de un rack formado.
+
+Lo que sigue al larguero, en la cama de 4 fondos de la escalera:
+
+| Poste | Contacto alto de la cama, X | Elevación del larguero | Ángulo de la cama |
+|---|---|---|---|
+| CPS 3 | 197.8451 → 196.4351 | 76.875, sin cambio | 1.4563° → 1.4669° |
+| CPS 4 | 197.8451 → 196.2611 | 76.875, sin cambio | 1.4563° → 1.4682° |
+
+El larguero se queda en el mismo troquel. Los otros cinco niveles de la escalera no cambian: mismas X, mismas elevaciones y
+mismos ángulos antes y después. El «antes» se midió devolviendo la colocación a la frontera, con una prueba temporal que se
+borró.
+
+### Lo que no cambia, con prueba
+
+- Un rack formado, en los tres racks de arriba.
+- Un poste derivado estructural sin refuerzo: el larguero sigue en el límite, con su único canal.
+- Las camas de 3, 5, 6, 7 y 8 fondos de la escalera, que terminan en un poste de cabecera: siguen en el origen de ese poste,
+  con su mano. En formada y en estructural.
+- La mano de los seis largueros de salida de la escalera: la de un rack formado y la del larguero intermedio de esa frontera.
+- La cama de 4 fondos: longitud comercial 198, frontera 198, apoyos en X 54, 102 y 150. En formada y en estructural.
+- El BOM de la escalera: seis camas, de 150, 198, 246, 294, 342 y 396, una de cada una, y seis largueros de salida.
+
+### Pruebas
+
+`StructuralHighEndBeamAtDerivedPostTests`, 19 pruebas: las obligaciones A14-INV-01 a A14-INV-07 de la enmienda.
+
+- **Rojo antes del producto.** Sobre `5322d84a`, 17 pruebas: 10 pasan y 7 fallan. Las 7 son los casos estructurales: el
+  larguero en el límite en vez de en el origen, con CPS 3 y con CPS 4; el contacto alto de la cama, con los dos; la cama
+  espejada del rack de dos lados; y la corrida, en los dos sentidos. Los controles pasan. Las otras 2 nombran la función nueva
+  y se añadieron con el producto.
+- **Verde con el producto.** 19 de 19.
+- **Rojo por sabotaje.** Se quitó una pieza cada vez, se corrieron 50 pruebas enfocadas y se devolvió el archivo comprobando
+  su SHA-256. Al final, 50 de 50.
+
+| Sabotaje | Pruebas que caen, de 50 |
+|---|---|
+| La función devuelve siempre la frontera | 8 |
+| La regla también vale en formada | 7, una de ellas de `PushBackHighEndHandTests` |
+| La regla tampoco vale en estructural | 9 |
+| También el poste derivado sin refuerzo | 2 |
+| Toda frontera, no solo la del poste derivado | 2 |
+| La colocación vuelve a la frontera | 7 |
+| La mano del larguero, preguntada por la X dibujada | 6 |
+| `RearBoundaryX` devuelve la X dibujada | 6 |
+| La planta no se mueve | 2 |
+| La planta mueve solo la inserción, o solo el ancla | 2 y 2 |
+| La mano de la planta, preguntada por la X dibujada | 2 |
+| La mano del tope lateral, preguntada por la X dibujada | 0 |
+| El fondo del tope de la planta, medido desde la frontera | 0 |
+
+**Dos líneas sin prueba posible hoy.** Son las dos últimas filas, las del tope. Un rack estructural no lleva tope posterior
+(A-10) y en uno formado la X dibujada es la frontera: hoy las dos lecturas dan lo mismo. Se dejaron iguales a las del larguero
+para no tener dos lecturas distintas de la misma X. Dónde iría un tope estructural sigue sin regla del Owner (H-5).
+
+### Suites y CI
+
+| Comprobación | Resultado |
+|---|---|
+| Push Back, Dinámico y reglas de construcción, enfocadas | 2 792 superadas, 0 fallos, 7 omitidas. |
+| Core Full local, árbol limpio | 20 494 superadas, 0 fallos, 403 omitidas, 20 897 en total. 9 m 9 s. |
+| UI Full local, árbol limpio | 3 476 superadas, 0 fallos, 48 omitidas, 3 524 en total. 20 m 43 s; corrió a la vez que la creación del worktree del build. |
+| Build Debug del Plugin | 0 advertencias, 0 errores. |
+| CI del SHA exacto | [CI 47920333488](https://github.com/marioap-afk/Calculadora_de_racks/actions/runs/47920333488), `event=push`, verde en el primer intento, los cuatro jobs. |
+
+### Revisión independiente
+
+Un subagente de solo lectura revisó `98a8b2dc` contra A-14, sin correr nada. No encontró ningún defecto contra la regla
+escrita ni ninguna caída. Señaló un caso que A-14 no define, y la sesión lo midió.
+
+**El caso que A-14 no define.** Un Push Back estructural de dos lados, con poste derivado reforzado y dos ranuras en cada
+lado: una de 4 fondos y otra de 8. Los módulos de un lado siguen a su ranura más honda. Por eso la cama de 4 fondos termina
+en el poste derivado, en X 198. Su larguero de salida es una sola pieza entre dos líneas de postes, y esas dos líneas no
+tienen el mismo poste en X 198:
+
+| Línea de postes, en la planta | Poste en X 198 | Larguero antes | Larguero ahora |
+|---|---|---|---|
+| La compartida con la ranura de 8 fondos | Par reforzado: canales en 196.59 y 199.41 | 198, en la junta de los patines | 196.59, en el origen del canal primario |
+| La exterior de la ranura de 4 fondos | Un solo canal, con origen en 198 | 198, en el origen del canal | 196.59, 1.41 in antes del canal |
+
+- Ninguna X sirve a las dos líneas. Antes fallaba la línea compartida, que es el hallazgo de §62. Ahora falla la exterior.
+- El corte lateral de la línea exterior depende del lado B. Sin lado B en esa ranura, dibuja solo el canal en 198, y el
+  larguero queda 1.41 in antes. Con lado B, dibuja el par y además un canal en 198: tres perfiles. Los postes no cambiaron en
+  esta ronda; esos tres perfiles ya se dibujaban antes.
+- En un rack de un lado el caso no aparece. Con frentes de 4 y 8 fondos, la estructura pone una cabecera donde acaba el
+  frente corto, en X 150 a 204. Su larguero sigue en el origen de esa cabecera.
+- Las mediciones se hicieron con dos pruebas temporales en el worktree aparte del build. Se borraron y el árbol quedó limpio.
+
+Hace falta una regla del Owner. La sesión no la da por decidida y no cambió el código para este caso.
+
+**Lo demás que señaló, sin corregir.**
+
+- Una cama espejada que termina en el poste derivado, por encima de un refuerzo de altura parcial. Su larguero queda en el
+  origen del canal de refuerzo, que a esa altura no existe. Es lo que el larguero intermedio ya hace desde §39. Es una
+  lectura del código, no una medición.
+- La planta toma la inserción del larguero dinámico como la frontera. Vale porque la fila `TROQUEL,PLANTA` de los dos CPS
+  tiene X 0. El desplazamiento de la planta sale de la fila `FIN_PATIN` lateral; hoy la lateral y la de planta coinciden.
+- La elevación de un apoyo intermedio en el corte frontal de un rack de dos lados interpola desde la frontera. Si el
+  desplazamiento cambiara el troquel del larguero, el error sería de unas 0.05 in. En los racks medidos el troquel no cambió.
+- Sin la fila `FIN_PATIN` lateral del poste, el larguero no se movería y no habría aviso. Los postes, en cambio, fallan con
+  error.
+
+### Smoke en AutoCAD — no hecho
+
+- El Owner pidió el control de la computadora (§58). La sesión no usa la pantalla ni arranca AutoCAD sin su orden.
+- Hay un proceso `acad.exe` abierto que no es de la sesión. No se tocó.
+- La biblioteca `D:\Base_de_datos_AutoCAD_V.0.dwg` sigue con el SHA-256 de decisiones §33, `027F8A27…7AAF`, y la fecha
+  2026-12-06 12:57:27.
+
+**Lo que el smoke debe mirar.** Es el paso que A-14 añade a OV-14.
+
+- El rack de la captura del Owner: Push Back estructural, poste derivado reforzado, una cama que termina en él. El larguero
+  de salida queda dentro de la caja de los dos canales, sobre el canal primario, alineado con los largueros intermedios de
+  los otros niveles.
+- Lo mismo en la planta.
+- La cama sobresale del larguero de salida un patín más que antes. Su longitud no cambió.
+- El mismo rack con cabeceras formadas: nada se mueve.
+
+El smoke tendrá su propia sección cuando se haga.
+
+**Abierto.**
+
+- La regla del Owner para una cama corta de un rack de dos lados que termina en el poste derivado con postes distintos en
+  sus dos líneas.
+- La confirmación del Owner de la lectura de decisiones §41, en particular que la longitud comercial de la cama no cambia.
+- El smoke de A-14: del Owner con el DLL nuevo, o de la sesión cuando el Owner lo diga.
+- La cama espejada sobre un refuerzo de altura parcial.
+- Dónde iría un tope posterior estructural (H-5).
+- Todo lo que la evidencia §62 deja abierto.
+
+```text
+FINAL_CANDIDATE_SHA:  no declarado
+ADR-0054:             aceptado (2026-12-03)
+Core Full local:      PASS sobre 98a8b2dc (20 494 / 0)
+UI Full local:        PASS sobre 98a8b2dc (3 476 / 0)
+Debug Plugin build:   PASS (0 / 0)
+CI exact SHA:         GREEN en el intento 1 (run 47920333488)
+Smoke en AutoCAD:     NO HECHO sobre 98a8b2dc: la sesión no usa la pantalla sin orden del Owner; el smoke enfocado anterior
+                      es el parcial de 5b44125b (§58) y el completo sigue siendo el de b11a01d6 (§51)
+Owner validation:     pendiente (OV-12…OV-15 con los pasos de A-8 a A-14)
+```
