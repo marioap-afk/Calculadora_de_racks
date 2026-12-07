@@ -3393,3 +3393,130 @@ Smoke en AutoCAD:     PARCIAL sobre 5b44125b: PASS en el Dinámico (guía de ent
                       sin hacer; el smoke completo sigue siendo el de b11a01d6 (§51)
 Owner validation:     pendiente (OV-12…OV-15 con los pasos de A-8 a A-12)
 ```
+
+## 59. Smoke rápido del Owner sobre `5b44125b` — dos hallazgos, con la causa localizada; sin corregir, sin Candidato (2026-12-07)
+
+§58 termina con el Owner pidiendo el DLL para un smoke rápido por su cuenta. Esta sección registra lo que el Owner informó y
+lo que la sesión encontró al buscar la causa. La sesión no usó la pantalla ni AutoCAD: leyó el código, el catálogo y los
+volcados de §58. No cambia el producto ni ninguna regla. **No declara Candidato y no es la Owner Validation.**
+
+**Lo que el Owner escribió**, con dos capturas de su AutoCAD:
+
+> «Tanto en dinámico como estructural se tiene un error en los largueros intermedios que van en el poste derivado, se están
+> colocando en el inicio del poste refuerzo en lugar de la cara correcta, el suelo de las defensa y botas coincide con el
+> inicio del poste, no con el inicio de la placa base, creo que eso es error de como está diseñado el bloque en comparación
+> de la placa base formada no? Es eso o es otro error?»
+
+- El Owner no dijo nada de la guía de entrada ni del desviador, que es lo que corrige `5b44125b`.
+- Lectura de la sesión, a confirmar: «tanto en dinámico como estructural» es el Dinámico con cabecera estructural.
+- La sesión no comprobó qué DLL cargó el AutoCAD del Owner: no lo toca. Las dos cosas que el Owner describe coinciden con lo
+  que `5b44125b` dibuja, medido en los volcados de §58.
+
+### Hallazgo 1 — el larguero intermedio en el poste derivado reforzado
+
+Medido en los volcados de §58. Es el mismo rack, en formada (D4) y en estructural con poste CPS de 3" (D5). El límite entre
+los dos separadores está en X 198 del corte lateral.
+
+| Pieza | Formada (D4) | Estructural (D5) |
+|---|---|---|
+| Poste primario | X 195 | X 196.59 |
+| Refuerzo | X 198 | X 199.41, espejado |
+| Larguero intermedio, corte lateral | X 195, el origen del poste primario | X 198, el límite, donde se juntan los dos patines |
+| Larguero intermedio, planta | X 195 | X 198 |
+
+**Causa.**
+
+- El poste derivado de un rack estructural se coloca con `DynamicDerivedPostGeometry.ResolveStructural`, que lee el punto
+  `FIN_PATIN` del canal: el primario queda 1.41 in antes del límite y el refuerzo 1.41 in después, espejado. Con el canal de
+  4 in son 1.584 in.
+- El larguero intermedio no pasa por ahí. `DynamicIntermediateBeamGeometry.Supports` recibe de quien la llama el punto
+  `FIN_POSTE` del poste. El catálogo solo tiene `FIN_POSTE` para el poste formado. Para un canal la búsqueda devuelve (0, 0)
+  y el apoyo se queda en el límite.
+- Lo piden así tres sitios de dibujo: `DynamicIntermediateBeamLateralBuilder`, los largueros de `DynamicSystemPlantaBuilder`
+  y `PushBackIntermediateBeamLateralBuilder`. El BOM solo pide la cuenta de apoyos: no cambia.
+- Es la misma familia de fallo que R-3 y R-4: un sitio que nombra por su cuenta un punto del poste formado.
+
+**Ya estaba anotado.** Decisiones §35, en «Lo que esta ronda no decide», lo dejó como observación para el Owner: «Dónde debe
+ir es un dato del Owner. No se toca.» Ahora el Owner lo señala como error.
+
+**Lo que falta para corregir.** Que el Owner confirme la cara. Con la regla del rack formado, el origen del larguero va en el
+origen del poste primario: en este rack, X 196.59, sobre el alma del canal primario. La sesión no lo da por decidido.
+
+No visto en AutoCAD por la sesión: el Push Back estructural. Solo leído en el código.
+
+### Hallazgo 2 — el suelo de la bota y de la defensa
+
+**La regla del código.** La bota, el protector lateral y la defensa van en el origen del bloque de la placa base: el origen
+del poste menos el punto `MONTAJE_POSTE` de la placa en esa vista. Es la misma para formada y estructural
+(`SelectiveSafetyPlacement.AppendAtPost` y las defensas de Dinámico y Push Back).
+
+**El catálogo.** `MONTAJE_POSTE` de cada placa base, en pulgadas:
+
+| Placa base | FRONTAL | LATERAL | PLANTA |
+|---|---|---|---|
+| Formada, atornillable de 3/16" | (0, 0.2798) | (0, 0.1875) | (0.3897, 0) |
+| Estructural, soldada de 3/8" | (0, 0) | (0, 0) | (0, 0) |
+
+**Medido en los volcados de §58.**
+
+| Pieza y vista | Formada (D4) | Estructural (D5) |
+|---|---|---|
+| Placa base, corte lateral | Y -0.1875 | Y 0 |
+| Bota, frontal | Y -0.2798 | Y 0 |
+| Protector lateral, frontal | Y -0.2798 | Y 0 |
+| Protector lateral, corte lateral | Y -0.1875 | Y 0 |
+| Defensa, corte lateral | Y -0.1875 | Y 0 |
+
+**Lectura de la sesión.** Es lo que el Owner supone.
+
+- En la placa formada, el origen del bloque queda debajo del arranque del poste: 0.1875 in en el corte lateral y 0.2798 in en
+  la frontal. La bota y la defensa se apoyan ahí.
+- En la placa soldada, el catálogo dice que el origen del bloque es el arranque del poste. La captura del Owner muestra la
+  placa dibujada debajo de esa línea. El origen del bloque está entonces en la cara donde apoya el poste, no en el suelo, y
+  la bota y la defensa quedan sobre la cara de arriba de la placa.
+- No es un error de cálculo: el código hace lo mismo en los dos tipos. La diferencia es dónde tiene su origen cada bloque,
+  y la fila del catálogo que lo acompaña.
+
+La sesión no abrió el bloque. Que la placa está dibujada debajo de su origen sale de la captura del Owner.
+
+**Lo que haría falta para corregir.** Dos cambios que van juntos: el punto base del bloque de la placa soldada, al suelo, en
+FRONTAL y LATERAL (biblioteca del Owner); y `MONTAJE_POSTE` con la altura a la que queda el arranque del poste sobre ese
+origen, en esas dos vistas (catálogo del repositorio). Uno solo de los dos deja la placa fuera de sitio.
+
+En PLANTA la fila de la placa soldada también es (0, 0): la bota queda en el origen del canal. En formada queda 0.3897 in
+antes. El Owner no lo señaló.
+
+**Lo que esta sección no cubre.**
+
+- Ninguna corrección: no hay commit de producto ni de catálogo.
+- El resultado del smoke del Owner sobre la guía de entrada y el desviador: no lo dijo.
+- El resto del smoke enfocado de la sesión: Push Back y Selectivo siguen sin mirar.
+
+**Evidencia local, sin versionar.** `D:\i72-smoke\r4-20261206\`: las dos capturas del Owner,
+`O1-owner-larguero-intermedio-poste-derivado.png` y `O2-owner-bota-y-placa-base.png`, y los volcados de §58.
+
+**Abierto.**
+
+- Hallazgo 1: la cara donde va el larguero intermedio en el poste derivado reforzado estructural.
+- Hallazgo 2: si el Owner cambia el bloque de la placa soldada, y el valor de `MONTAJE_POSTE` que le corresponda.
+- Qué vio el Owner de la guía de entrada y del desviador.
+- El resto del smoke enfocado de R-4: Push Back y Selectivo.
+- De R-4: dónde va la bota en un poste CPS a lo largo del frente y del fondo, y qué alturas valen para el desviador en un
+  canal.
+- El Owner no ha confirmado las lecturas ni las decisiones de la sesión de decisiones §27 a §37.
+- m3 y las propuestas P-1 a P-5, P-7 y P-8 de la revisión.
+- Las observaciones que decisiones §32, §35, §36 y §37 dejaron sin decidir, y las que §51 y §56 dejaron para el Owner.
+- A10-INV-05 y A11-INV-05, el tope estructural. Faltan el bloque y los datos que lista decisiones §25.
+- El smoke completo sobre el SHA que se declare Candidato.
+
+```text
+FINAL_CANDIDATE_SHA:  no declarado
+ADR-0054:             aceptado (2026-12-03)
+Core Full local:      PASS sobre 5b44125b (20 353 / 0)
+UI Full local:        PASS sobre 5b44125b (3 471 / 0)
+Debug Plugin build:   PASS (0 / 0)
+CI exact SHA:         GREEN en el intento 1 (run 47721310684)
+Smoke en AutoCAD:     PARCIAL sobre 5b44125b (§58). Smoke rápido del Owner: dos hallazgos sin corregir, el larguero
+                      intermedio del poste derivado reforzado y el suelo de la bota y la defensa sobre la placa soldada
+Owner validation:     pendiente (OV-12…OV-15 con los pasos de A-8 a A-12)
+```
