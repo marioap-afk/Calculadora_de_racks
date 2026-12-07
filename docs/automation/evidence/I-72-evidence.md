@@ -3893,3 +3893,107 @@ Smoke en AutoCAD:     NO HECHO sobre e0839ccb: la sesión no usa la pantalla sin
                       es el parcial de 5b44125b (§58) y el completo sigue siendo el de b11a01d6 (§51)
 Owner validation:     pendiente (OV-12…OV-15 con los pasos de A-8 a A-13)
 ```
+
+## 62. Smoke del Owner sobre los largueros: el intermedio pasa; hallazgo en el larguero de salida de una cama corta de Push Back, con la causa localizada; sin corregir, sin Candidato (2026-12-07)
+
+§60 y §61 terminan sin smoke. Esta sección registra lo que el Owner informó de su propio smoke y lo que la sesión midió al
+buscar la causa. La sesión no usó la pantalla ni AutoCAD: leyó el código y midió con una prueba temporal, que no se
+versiona. No cambia el producto ni ninguna regla. **No declara Candidato y no es la Owner Validation.**
+
+**Lo que el Owner escribió**, con dos capturas de su AutoCAD:
+
+> «Funciona bien para intermedios, pero para el de salida no creo»
+
+- Las capturas son locales y no se versionan.
+- Primera captura: un poste derivado reforzado de un rack estructural, donde una cama termina por su extremo alto. El
+  larguero de ese extremo arranca en la línea media de la caja de los dos canales y sobresale de la caja.
+- Segunda captura: tres postes con sus largueros intermedios. El del poste derivado arranca con la caja.
+- La sesión no comprobó qué DLL cargó el AutoCAD del Owner: no lo toca. Lo que las capturas muestran coincide con lo que
+  `e0839ccb` dibuja, medido abajo.
+
+### Lo que pasa — el larguero intermedio
+
+El Owner lo da por bueno: «Funciona bien para intermedios». Es la corrección de `c88a5964` (§60), que seguía sin smoke.
+Queda como lo dicho por el Owner sobre su propio smoke. No es un smoke de la sesión ni cubre los pasos de OV.
+
+### Hallazgo — el larguero de salida de una cama que termina en un poste derivado reforzado
+
+Lectura de la sesión, a confirmar: «el de salida» es el larguero del extremo alto de una cama de Push Back, el de troquel
+redondo (`LARGUERO_ESCALON_TROQUEL_REDONDO`). El código lo llama así en `PushBackLoadBeamGeometry.HighBeams`.
+
+**Medido.** Push Back de un frente y ocho fondos, con una cama por nivel de 3 a 8 fondos: el rack de
+`PushBackHighEndHandTests`. En formada y en estructural con poste CPS de 3". El límite entre los dos separadores está en
+X 198 del corte lateral. Solo la cama de 4 fondos termina ahí.
+
+| Pieza, corte lateral | Formada | Estructural |
+|---|---|---|
+| Poste primario | X 195 | X 196.59 |
+| Refuerzo | X 198 | X 199.41, espejado |
+| Largueros intermedios de los otros niveles | X 195 | X 196.59 |
+| Larguero de salida de la cama de 4 fondos | X 198, sin espejar | X 198, sin espejar |
+| Tope posterior de esa cama | X 198.875, espejado | no se dibuja (H-5) |
+
+- Formada: el larguero de salida arranca donde arranca el refuerzo. Queda sobre el poste de refuerzo.
+- Estructural: arranca donde se juntan los dos patines. La caja va de X 196.59 a X 199.41. El larguero queda sobre el canal
+  de refuerzo y sobresale de la caja. Es lo que muestra la primera captura.
+- Las camas de 3, 5, 6, 7 y 8 fondos terminan en un poste de cabecera. Su larguero de salida va en el origen de ese poste,
+  con su mano, en formada y en estructural. Ahí no hay diferencia.
+
+**Causa.**
+
+- `PushBackPlacements.Resolve` pone el larguero de salida en `PushBackCellDepth.RearX`: el final del módulo que cierra la
+  última posición de la cama. En un poste derivado eso es el límite entre los dos separadores.
+- La mano sí sigue al intermedio: `HighBeams` toma la que tendría un larguero intermedio en esa posición (I-42, corrección
+  5B). La posición no: es el límite, sin pasar por `DynamicDerivedPostGeometry`.
+- La corrección de §60 movió el apoyo del larguero intermedio (`DynamicIntermediateBeamGeometry.Supports`). El larguero de
+  salida no pasa por ahí.
+- No es una regresión. La rama no ha tocado `PushBackPlacements`, `PushBackLoadBeamGeometry`, `PushBackCellDepth` ni
+  `DynamicLoadBeamGeometry`: la posición es la de `main`.
+- De esa X dependen más piezas: el final de la cama, que es su contacto con ese larguero; las elevaciones
+  (`PushBackElevations`); el tope posterior (`PushBackRearTopeBuilder`); y el contenido de la celda
+  (`PushBackCompositeContent`). La longitud comercial de la cama (`PushBackCellDepth.BedLength`) sale del mismo límite.
+
+**Ya estaba anotado.** Decisiones §39, en lo que quedó sin tocar: «El larguero alto de una cama corta de Push Back […] queda
+como observación para el Owner». Entonces estaba leído en el código, sin medir. Ahora está medido y el Owner lo señala.
+
+**El Dinámico, medido en un caso.** Dinámico de dos frentes, de 8 y de 4 fondos, en formada y en estructural. El frente corto
+termina en X 204, donde la estructura pone una cabecera. Su larguero va en el origen del poste de esa cabecera. En ese caso
+el hallazgo no aparece. No se midieron otros repartos de frentes.
+
+**No medido.**
+
+- Una cama dibujada espejada que termine en un poste derivado reforzado: el lado B de un Push Back de dos lados, o una
+  corrida de B hacia A. Por lectura del código arranca igual en el límite, espejada.
+- El poste CPS de 4".
+
+**Lo que falta para corregir.** Una regla del Owner: dónde va el larguero de salida cuando su cama termina en un poste
+derivado reforzado de un rack estructural. La sesión no la da por decidida.
+
+- Con la regla del larguero intermedio (decisiones §38) iría en el origen del poste: X 196.59 en este rack.
+- La formada lo pone hoy sobre el refuerzo, no sobre el poste primario. Falta saber si la formada se queda como está.
+- Mover ese larguero mueve el final de la cama y lo demás que depende de esa X. Falta saber si cambia la longitud comercial
+  de la cama.
+
+Una regla nueva es una enmienda, A-14, y va antes que el código.
+
+**Método.** Una prueba temporal en `tests/RackCad.Tests`, corrida una vez (1 / 0) y borrada. El árbol quedó limpio en
+`d6d4943e`. No se corrieron las suites: no hay cambio de producto.
+
+**Abierto.**
+
+- La regla del larguero de salida.
+- Lo que el Owner vio del resto: A-13, la guía de entrada y el desviador. Su mensaje solo habla de los largueros.
+- La orientación del ángulo del travesaño de arriba y el acuerdo del Owner sobre el resto de A-13.
+- Todo lo que la evidencia §61 deja abierto.
+
+```text
+FINAL_CANDIDATE_SHA:  no declarado
+ADR-0054:             aceptado (2026-12-03)
+Core Full local:      PASS sobre e0839ccb (20 475 / 0)
+UI Full local:        PASS sobre e0839ccb (3 476 / 0)
+Debug Plugin build:   PASS (0 / 0)
+CI exact SHA:         GREEN en el intento 1 (run 47889805832)
+Smoke en AutoCAD:     NO HECHO por la sesión sobre e0839ccb. El Owner informó de su propio smoke: el larguero intermedio
+                      pasa y el larguero de salida tiene el hallazgo de esta sección
+Owner validation:     pendiente (OV-12…OV-15 con los pasos de A-8 a A-13)
+```
