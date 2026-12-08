@@ -75,3 +75,14 @@ Clasificación T4: `MEASURED` (veredictos tal como los emitió el revisor; ident
   V3 es el que la V4 §13 describe, cada hallazgo tiene su disposición en §14 de la V2, la V3 y la V4, y ninguna EXP-01 clase A está
   abierta. La orden de decisiones §6 autoriza el Freeze de la versión acordada y la implementación de G1; no autoriza integrar, usar
   AutoCAD ni la Owner Validation.
+
+## 5. Freeze (2026-12-07)
+
+Clasificación T4: `MEASURED` (`git rev-parse`).
+
+- **Versión acordada:** commit `51e243b464e6867ce230e1b7179ad2da1082f553`, ruta `docs/initiatives/I-73-proposal-v4.md`, blob
+  `d51d567d33ab88a4d4916f08bd3aa88ed67c11ae` (§4). El blob de esa ruta era el mismo en el padre del commit de Freeze.
+- **Commit de Freeze:** `0fbc9234ada47010eee4fbcc1779fee0d19c9d67`, «I-73: Freeze (Frozen: YES)». Solo cambia la línea `Frozen`
+  (`NO` → `YES`). Blob congelado: `3bcc9f85315b2b71745967da6204292561fc6e29`. Trailers: `Freeze: I-73
+  docs/initiatives/I-73-proposal-v4.md`, `Initiative-Id: I-73`, `Unit: I-73`, `Claim-Id` de la unidad y `Co-Authored-By`.
+- **Desde aquí** la Proposal V4 es inmutable; un cambio posterior a algo congelado es una enmienda A-n.

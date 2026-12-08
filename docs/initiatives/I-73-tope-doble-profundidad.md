@@ -3,7 +3,7 @@ schema: rackcad-initiative/v2
 id: I-73
 title: Tope en la cara exterior del Selectivo de doble profundidad
 type: feature
-status: claimed
+status: frozen
 workflow: V2
 conceptual_initiative: I-73
 delivery_unit: I-73
@@ -22,10 +22,10 @@ consumes: []
 extends: []
 introduces: []
 discovery_ref: docs/initiatives/I-73-discovery.md
-freeze_ref:
+freeze_ref: docs/initiatives/I-73-proposal-v4.md
 freeze_delta_ref:
 amendment_refs: []
-ov_assignment_ref:
+ov_assignment_ref: docs/initiatives/I-73-proposal-v4.md
 decision_refs: [docs/automation/decisions/I-73.md]
 evidence_ref: docs/automation/evidence/I-73-evidence.md
 automation_state_path:
@@ -42,9 +42,9 @@ automation:
 
 # I-73 — Tope en la cara exterior del Selectivo de doble profundidad
 
-Estado: **Proposal V4 acordada por el Architect (`AGREED`, ronda 4) y por el Coordinator (`SAME-SESSION ROLE`)**. **IMPLEMENTATION
-AUTHORIZATION = NO** hasta el commit de Freeze. La orden del Owner de [decisiones](../automation/decisions/I-73.md) §6 autoriza el
-Freeze de esa versión exacta y la implementación de G1.
+Estado: **Freeze hecho (2026-12-07)** sobre la [Proposal V4](I-73-proposal-v4.md): `AGREED` del Architect en la ronda 4 y acuerdo
+del Coordinator (`SAME-SESSION ROLE`). **IMPLEMENTATION AUTHORIZATION = SÍ, solo para G1**, por la orden del Owner de
+[decisiones](../automation/decisions/I-73.md) §6. No autoriza integrar en `main`, usar AutoCAD ni la Owner Validation.
 
 ## 1. Identidad y agrupación
 
@@ -140,8 +140,9 @@ la regla consume: el tope por lado del Selectivo (I-46, ID12) y la ventana RackC
   `AGREED` (rondas en la [evidencia](../automation/evidence/I-73-evidence.md) §4).
 - Prototipo de la interfaz: aprobado por el Owner ([decisiones](../automation/decisions/I-73.md) §5). Es un lienzo privado del
   Owner, fuera del repositorio, y no es un Freeze.
-- Freeze: no existe.
-- Freeze delta: no aplica todavía.
+- Freeze: [Proposal V4](I-73-proposal-v4.md), congelada en `0fbc9234` (blob `3bcc9f85`); identidad en la
+  [evidencia](../automation/evidence/I-73-evidence.md) §5.
+- Freeze delta: no aplica.
 - A-n: ninguna.
 - Decisiones: [decisions/I-73.md](../automation/decisions/I-73.md).
 
@@ -165,11 +166,12 @@ Las ramas observadas en el reclamo y sus intersecciones viven en la [evidencia](
 
 ## 8. Gates funcionales
 
-Reclamo y bootstrap, lo único autorizado. Los gates funcionales se definen después del Discovery y del Freeze.
+G1 — modelo, dibujo, persistencia, cambio de fondos y panel: INV-01…INV-15 del Freeze (§8 y §11). Es el único gate que autoriza la
+orden de decisiones §6.
 
 ## 9. Owner Validation
 
-- Asignación OV: por definir en el Freeze.
+- Asignación OV: OV-1…OV-10 del Freeze (§9).
 - Requiere AutoCAD: sí; cambia dónde se dibuja el tope.
 - Requiere Owner Validation: sí; procedimiento en [validacion-manual-autocad.md](../guias/validacion-manual-autocad.md).
 
@@ -180,7 +182,8 @@ Reclamo y bootstrap, lo único autorizado. Los gates funcionales se definen desp
 
 ## 11. Criterios de aceptación
 
-Por definir en el Freeze.
+G1 en verde según el Freeze §11 (RED por sabotaje registrado, Core Full y UI Full sobre el commit con el árbol limpio, build del
+Plugin y CI) y, después, la Owner Validation del Freeze §9.
 
 ## 12. Condiciones para detenerse
 
