@@ -16,15 +16,21 @@ namespace RackCad.UI.Tests
     /// of that cabecera is a piece of its own that the catalog does not carry yet, so the rack draws none and counts none, and
     /// the card «Topes», the note of the cell, the inspector and the matrix say it instead of «0 piezas». The variant, the cells
     /// and the measures the user chose are kept and can still be edited. Generic sample racks, no data of a client.
+    /// <para>
+    /// I-72 A-15: the poste tope goes on a CPS post now, so all of that holds for the larguero tope alone, and the window says it
+    /// does not go on a structural cabecera and which one does. «Variante» offers only the poste tope there.
+    /// </para>
     /// </summary>
     public class StructuralSelectiveTopeUiTests
     {
         private const string Formed = nameof(FrameConstruction.Formed);
         private const string Structural = nameof(FrameConstruction.StructuralBolted);
-        private const string Pending = SelectiveSafetyView.TopePendingText;
+        private const string Pending =
+            "La variante «Larguero tope de 3» no va en una cabecera estructural: este rack no dibuja ni cuenta topes. Elige «Poste tope de 3 x 1 5/8».";
         private static readonly string TopeType = SelectiveSafetyDefaults.TopeType;
 
-        private static string TopeId => SelectiveSafetyFamilies.VariantsOfType(UiSupport.LoadCatalogSafe().SafetyElements, TopeType).First().Id;
+        private const string TopeId = "LARGUERO_ESCALON_TOPE_DE_3";
+        private const string PosteTope = "POSTE_3_1_5_8_TOPE";
 
         private static SelectiveEditorViewModel Editor(bool withTope)
         {
@@ -108,6 +114,7 @@ namespace RackCad.UI.Tests
                 var inspector = Inspector(vm);
                 Assert.True(inspector.HasVariant);
                 Assert.Equal(TopeId, inspector.Variant.SelectedValue);
+                Assert.Equal(new[] { "-", PosteTope }, inspector.Variant.Options.Select(option => option.Value)); // I-72 A-15
                 Assert.Equal(Pending + " La variante, las celdas y las medidas se conservan.", inspector.Warning);
                 Assert.Equal("En el dibujo: ningún tope (pendiente). Marcado en 4 de 4 celdas con larguero.", inspector.Pieces);
                 Assert.Contains(inspector.Fields.OfType<DynamicFieldItem>(), field => field.Key == "saque");
@@ -147,7 +154,7 @@ namespace RackCad.UI.Tests
         }
 
         [Fact]
-        public void WithNoVariantTheInspectorOfAStructuralSelectivoSaysBeforeChoosingThatNoTopeWillBeDrawn()
+        public void WithNoVariantAStructuralSelectivoOffersOnlyThePosteTopeAndDrawsIt()
         {
             StaTestRunner.Run(() =>
             {
@@ -155,26 +162,26 @@ namespace RackCad.UI.Tests
 
                 var formed = Inspector(vm);
                 Assert.False(formed.HasVariant);
-                Assert.DoesNotContain(Pending, formed.Notes);
+                Assert.Equal(new[] { "-", TopeId, PosteTope }, formed.Variant.Options.Select(option => option.Value));
 
                 PickType(vm, Structural);
 
-                // The card has nothing to count; the inspector says it first, where the variant is chosen.
+                // I-72 A-15: nothing to say before a variant is chosen, and only the poste tope is offered.
                 Assert.Equal("Sin variante elegida: no se dibujan.", Card(vm).Summary);
                 var inspector = Inspector(vm);
                 Assert.False(inspector.HasVariant);
-                Assert.Equal(Pending, inspector.Notes.First());
-                Assert.Equal(string.Empty, inspector.Pieces);
+                Assert.DoesNotContain(inspector.Notes, note => note.Contains("cabecera estructural"));
+                Assert.Equal(new[] { "-", PosteTope }, inspector.Variant.Options.Select(option => option.Value));
 
-                // Choosing one is allowed: it is kept for when the piece exists, and nothing is drawn nor counted meanwhile.
-                inspector.Variant.SelectedValue = TopeId;
+                // The poste tope is drawn and counted, and the window says what it says of a formed rack.
+                inspector.Variant.SelectedValue = PosteTope;
                 Assert.False(vm.MessageIsError, vm.Message);
-                Assert.Equal(TopeId, SelectiveSafetyView.Selected(vm.Draft, TopeType)!.ElementId);
-                Assert.Equal(0, BomTopes(vm));
-                Assert.Equal(Pending + " La variante, las celdas y las medidas se conservan.", vm.SafetyPanel.Inspector.Warning);
-                Assert.DoesNotContain(Pending, vm.SafetyPanel.Inspector.Notes);
-                Assert.Equal("Pendiente. " + Pending + " Marcado en 4 de 4 celdas con larguero.", Card(vm).Summary);
-                Assert.DoesNotContain(Cells(vm), cell => cell.ShowsTope);
+                Assert.Equal(PosteTope, SelectiveSafetyView.Selected(vm.Draft, TopeType)!.ElementId);
+                var topes = BomTopes(vm);
+                Assert.True(topes > 0);
+                Assert.Equal(string.Empty, vm.SafetyPanel.Inspector.Warning);
+                Assert.Equal("En 4 de 4 celdas con larguero · " + topes + " piezas.", Card(vm).Summary);
+                Assert.All(Largueros, at => Assert.True(CellAt(vm, at.Front, at.Level).ShowsTope));
             });
         }
     }

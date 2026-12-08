@@ -252,9 +252,11 @@ namespace RackCad.Application.Systems.Selective
                 return;
             }
 
-            var troquelEntry = catalog?.ConnectionLayout.FindConnectionLayout(system.PostId, SelectiveSafetyPlacement.TopePostPoint, view);
+            // I-72 A-15: the point of the post and its pitch are the ones of the cabecera type, and on a CPS the tope lands by a
+            // point of its own. The frontal of a fondo looks at the front post of its cabeceras, as its post geometry does.
+            var rules = SelectiveTopePlan.Rules(system);
             var saque = SelectiveTopePlacement.Saque(tope.Selection);
-            const double paso = SelectiveRackDefaults.TroquelPaso; // single source for the troquel pitch (I-22)
+            var paso = rules.PostPitch; // single source for the troquel pitch (I-22)
 
             foreach (var cell in frontal)
             {
@@ -263,15 +265,19 @@ namespace RackCad.Application.Systems.Selective
                     continue; // beyond the drawn posts
                 }
 
+                var troquelEntry = catalog?.ConnectionLayout.FindConnectionLayout(
+                    SelectiveTopePlan.AnchorPostId(system, catalog, 0, cell.Frente, atFront: true), rules.SelectiveTopePostPoint, view);
                 var postParams = new Dictionary<string, double> { [SelectiveRackDefaults.PeralteParam] = SelectivePostGeometry.PostPeralteAt(system, cell.Frente) };
                 var troquel = SelectivePostGeometry.Resolve(troquelEntry, postParams);
 
                 foreach (var t in cell.Topes)
                 {
                     var y = SelectiveTopePlacement.SnapY(troquel.Y, t.SourceY, paso);
+                    var mate = new Point2D(postX[cell.Frente] + t.StartOffset + troquel.X, y);
+                    var at = SelectiveTopePlan.Insertion(system, catalog, tope.PieceId, view, mate, mirroredX: false);
                     instances.Add(SelectiveTopePlacement.Tope(
                         tope.PieceId, tope.Block, view,
-                        postX[cell.Frente] + t.StartOffset + troquel.X, y, saque, longitud: t.Longitud));
+                        at.X, at.Y, saque, longitud: t.Longitud, anchor: mate));
                 }
             }
         }

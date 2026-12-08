@@ -36,6 +36,12 @@ namespace RackCad.Application.RackFrames
         /// <summary>The hole a celosía member is inserted by.</summary>
         public const string MemberHole = "CELOSIA";
 
+        /// <summary>
+        /// The point of a TOPE that goes into the <see cref="PostTroquel"/> of a structural post (I-72 A-15, decisions §45). A
+        /// tope variant goes on a structural cabecera only when the catalog gives it this point in its three views.
+        /// </summary>
+        public const string TopeTroquel = "TROQUEL_ESTRUCTURAL";
+
         /// <summary>The base plate's mate onto the post origin.</summary>
         public const string BasePlateMount = "MONTAJE_POSTE";
 

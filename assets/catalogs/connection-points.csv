@@ -19,3 +19,4 @@ TROQUEL_CELOSIA_1,Troquel de celosia,Primer troquel de la placa de celosia,Placa
 TROQUEL_CELOSIA_2,Troquel de celosia,Segundo troquel de la placa de celosia,Placa de celosia
 FIN_ALMA,Fin del alma,Punto donde termina el espesor del alma del canal; ahi se suelda la placa de celosia,Poste
 FIN_PATIN,Fin del patin,Punto donde termina el patin del canal,Poste
+TROQUEL_ESTRUCTURAL,Troquel estructural del tope,Punto del tope que entra en el TROQUEL del poste estructural,Seguridad

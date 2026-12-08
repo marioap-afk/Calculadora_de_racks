@@ -51,6 +51,12 @@ namespace RackCad.UI.VentanaRackCad
         /// </summary>
         string SafetyTopePendingNotice => string.Empty;
 
+        /// <summary>
+        /// I-72 A-15: whether «Variante» offers <paramref name="elementId"/> for the family <paramref name="type"/>. A Selectivo of structural
+        /// cabeceras offers only the topes that go on a CPS post; every other family, and the other systems, offer the whole catalog.
+        /// </summary>
+        bool SafetyVariantOffered(string type, string elementId) => true;
+
         /// <summary>«En todas las celdas» / «En ninguna» of a family of the cells.</summary>
         string SetCellFamilyEverywhere(string type, bool on);
 
@@ -522,7 +528,7 @@ namespace RackCad.UI.VentanaRackCad
             if (selection == null) _asking = null;
 
             var options = new[] { new SelectiveChoiceOption(NoVariant, "Sin variante (no se dibuja)") }
-                .Concat(RackCadSafetyEdit.Variants(catalog, type).Select(v => new SelectiveChoiceOption(v.Id, v.Label)))
+                .Concat(RackCadSafetyEdit.Variants(catalog, type).Where(v => _host.SafetyVariantOffered(type, v.Id)).Select(v => new SelectiveChoiceOption(v.Id, v.Label)))
                 .ToList();
             var shownVariant = selection == null ? NoVariant
                 : options.FirstOrDefault(o => string.Equals(o.Value, selection.ElementId, StringComparison.OrdinalIgnoreCase))?.Value ?? selection.ElementId;
@@ -682,9 +688,9 @@ namespace RackCad.UI.VentanaRackCad
                     pieces = selection == null ? string.Empty : "En el dibujo: " + Plural(count, "tope", "topes") + ", en " + N(on) + " de " + Plural(total, "celda", "celdas") + " con larguero."
                                                                 + (perCell.Length > 0 ? " " + perCell : string.Empty);
 
-                    // A rack of structural cabeceras has no tope to place yet (I-72 A-11): the inspector says why nothing is drawn. The
-                    // variant, the cells and the measures stay, and can still be edited. With no variant the warning is not shown (it is
-                    // part of the measures), so the first note says it.
+                    // A rack of structural cabeceras whose variant does not go on a CPS post has no tope to place (I-72 A-11 and A-15):
+                    // the inspector says why nothing is drawn and which variant does. The variant, the cells and the measures stay, and
+                    // can still be edited.
                     var pending = _host.SafetyTopePendingNotice;
                     if (!string.IsNullOrEmpty(pending))
                     {

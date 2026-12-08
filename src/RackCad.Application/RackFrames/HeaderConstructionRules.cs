@@ -20,21 +20,26 @@ namespace RackCad.Application.RackFrames
         /// <summary>The point of the formed omega post where its profile ends and its reinforcement begins.</summary>
         private const string FormedReinforcementMate = "FIN_POSTE";
 
+        /// <summary>The stop hole of the formed omega post, where the origin of a Selectivo tope goes.</summary>
+        private const string FormedTopePostPoint = "TROQUEL_TOPE";
+
         /// <summary>The formed cabecera: omega post, larguero on <c>TROQUEL_LARGUERO</c>, the grid of the Selectivo.</summary>
         public static HeaderConstructionRules Formed { get; } = new HeaderConstructionRules(
             FrameConstruction.Formed, SelectiveRackDefaults.PostBeamPoint, SelectiveRackDefaults.TroquelPaso,
             reinforcementHasOwnBasePlate: true, hasRearTope: true, reinforcedPostMatePoint: FormedReinforcementMate,
-            highEndBeamOnDerivedPostOrigin: false);
+            highEndBeamOnDerivedPostOrigin: false, selectiveTopePostPoint: FormedTopePostPoint, selectiveTopePieceMatePoint: null);
 
         /// <summary>The structural bolted cabecera (ADR-0053): CPS channel, larguero on <c>TROQUEL</c>, holes every 4 in.</summary>
         public static HeaderConstructionRules StructuralBolted { get; } = new HeaderConstructionRules(
             FrameConstruction.StructuralBolted, StructuralCabeceraIds.PostTroquel, StructuralCabeceraIds.PostPitch,
             reinforcementHasOwnBasePlate: false, hasRearTope: false, reinforcedPostMatePoint: StructuralCabeceraIds.FlangeEndPoint,
-            highEndBeamOnDerivedPostOrigin: true);
+            highEndBeamOnDerivedPostOrigin: true, selectiveTopePostPoint: StructuralCabeceraIds.PostTroquel,
+            selectiveTopePieceMatePoint: StructuralCabeceraIds.TopeTroquel);
 
         private HeaderConstructionRules(
             FrameConstruction construction, string postBeamPoint, double postPitch, bool reinforcementHasOwnBasePlate,
-            bool hasRearTope, string reinforcedPostMatePoint, bool highEndBeamOnDerivedPostOrigin)
+            bool hasRearTope, string reinforcedPostMatePoint, bool highEndBeamOnDerivedPostOrigin,
+            string selectiveTopePostPoint, string selectiveTopePieceMatePoint)
         {
             Construction = construction;
             PostBeamPoint = postBeamPoint;
@@ -43,6 +48,8 @@ namespace RackCad.Application.RackFrames
             HasRearTope = hasRearTope;
             ReinforcedPostMatePoint = reinforcedPostMatePoint;
             HighEndBeamOnDerivedPostOrigin = highEndBeamOnDerivedPostOrigin;
+            SelectiveTopePostPoint = selectiveTopePostPoint;
+            SelectiveTopePieceMatePoint = selectiveTopePieceMatePoint;
         }
 
         public static HeaderConstructionRules For(FrameConstruction construction)
@@ -81,8 +88,10 @@ namespace RackCad.Application.RackFrames
         /// answer changes with it.
         /// </para>
         /// <para>
-        /// I-72 A-11 (Owner 2026-12-04, «Sí, aplica ya H-6»): the Selectivo asks the same question
+        /// I-72 A-11 (Owner 2026-12-04, «Sí, aplica ya H-6»): the Selectivo asked the same question
         /// (<c>SelectiveTopePlan.Available</c>), as the Push Back does since A-10 (<c>PushBackRearTopeBuilder.Available</c>).
+        /// I-72 A-15 (Owner 2026-12-08): the poste tope goes on a CPS post by a point of its own, so the Selectivo asks
+        /// <see cref="SelectiveTopePieceMatePoint"/> instead; this answer is the Push Back's alone and does not change.
         /// </para>
         /// </summary>
         public bool HasRearTope { get; }
@@ -114,6 +123,26 @@ namespace RackCad.Application.RackFrames
         /// </para>
         /// </summary>
         public bool HighEndBeamOnDerivedPostOrigin { get; }
+
+        /// <summary>
+        /// The point of the post a Selectivo tope is anchored on, and the base of its grid (<see cref="PostPitch"/>).
+        /// <para>
+        /// Formed: <c>TROQUEL_TOPE</c>, the stop hole of the omega post. Structural (I-72 A-15, Owner 2026-12-08, decisions §45): the
+        /// <c>TROQUEL</c> of the CPS post, the one the larguero hangs from.
+        /// </para>
+        /// </summary>
+        public string SelectiveTopePostPoint { get; }
+
+        /// <summary>
+        /// The point of the TOPE PIECE that goes on <see cref="SelectiveTopePostPoint"/>; null when the tope goes by its origin.
+        /// <para>
+        /// Formed: null — the topes of the catalog have their origin on the stop hole of the omega post. Structural (I-72 A-15,
+        /// Owner 2026-12-08: «De acuerdo, te paso el X,Y de cada vista y los agregas en los csv»): <c>TROQUEL_ESTRUCTURAL</c>.
+        /// The block of the poste tope keeps its origin for the formed post, and the catalog gives this point of its own for a CPS
+        /// post. A tope variant without it in its three views does not go on a structural cabecera.
+        /// </para>
+        /// </summary>
+        public string SelectiveTopePieceMatePoint { get; }
 
         /// <summary>The posts of the catalog a cabecera of this construction may name.</summary>
         public IReadOnlyList<ProfileCatalogEntry> Posts(RackCatalog catalog) => RackHeaderPosts.For(catalog, Construction);

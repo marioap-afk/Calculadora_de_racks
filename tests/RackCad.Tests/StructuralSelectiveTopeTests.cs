@@ -95,11 +95,10 @@ namespace RackCad.Tests
 
         [Theory]
         [InlineData(1, true, BeamTope)]
-        [InlineData(1, true, PostTope)]
         [InlineData(2, true, BeamTope)]
         [InlineData(2, false, BeamTope)]
-        [InlineData(2, false, PostTope)]
         [InlineData(3, false, BeamTope)]
+        // I-72 A-15: the poste tope goes on a CPS post now (StructuralSelectivePosteTopeTests); the larguero tope still does not.
         public void AStructuralSelectivoDrawsNoTopeAndItsBomCountsNone(int fondos, bool shared, string topeId)
         {
             var catalog = Catalog;
@@ -125,17 +124,19 @@ namespace RackCad.Tests
             var structural = Rack(catalog, FrameConstruction.StructuralBolted, fondos: 2, shared: false);
             var formed = Rack(catalog, FrameConstruction.Formed, fondos: 2, shared: false);
 
-            Assert.False(SelectiveTopePlan.Available(structural));
-            Assert.True(SelectiveTopePlan.Available(formed));
-            Assert.Equal(HeaderConstructionRules.StructuralBolted.HasRearTope, SelectiveTopePlan.Available(structural));
-            Assert.Equal(HeaderConstructionRules.Formed.HasRearTope, SelectiveTopePlan.Available(formed));
+            // I-72 A-15: the answer is whether the chosen variant goes on the posts of the rack. The larguero tope of this rack does not
+            // go on a CPS post; on a formed post every variant goes.
+            Assert.False(SelectiveTopePlan.Available(structural, catalog));
+            Assert.True(SelectiveTopePlan.Available(formed, catalog));
+            Assert.False(SelectiveTopePlan.Fits(structural, catalog, BeamTope));
+            Assert.True(SelectiveTopePlan.Fits(formed, catalog, BeamTope));
 
             // No system at all answers as a formed rack: what every caller before I-72 got.
-            Assert.True(SelectiveTopePlan.Available(null));
+            Assert.True(SelectiveTopePlan.Available(null, catalog));
 
             // The view of one fondo, which is what the frontal draws, answers as its rack.
-            Assert.False(SelectiveTopePlan.Available(SelectiveDepthLayout.FondoSystemView(structural, 1)));
-            Assert.True(SelectiveTopePlan.Available(SelectiveDepthLayout.FondoSystemView(formed, 1)));
+            Assert.False(SelectiveTopePlan.Available(SelectiveDepthLayout.FondoSystemView(structural, 1), catalog));
+            Assert.True(SelectiveTopePlan.Available(SelectiveDepthLayout.FondoSystemView(formed, 1), catalog));
 
             // The selection still says «a tope here»: what changed is that the rack has none to place.
             var selection = SelectiveSafetyFamilies.SelectedOfType(structural.SafetySelections, catalog.SafetyElements, TopeType);
@@ -222,7 +223,9 @@ namespace RackCad.Tests
             Assert.Equal(FrameConstruction.StructuralBolted, editor.System.HeaderConstruction);
             Assert.Null(editor.OutputBlockReason);
             Assert.False(SelectiveSafetyView.TopeAvailable(editor));
-            Assert.Equal(SelectiveSafetyView.TopePendingText, SelectiveSafetyView.TopePendingNotice(editor));
+            Assert.Equal(
+                "La variante «Larguero tope de 3» no va en una cabecera estructural: este rack no dibuja ni cuenta topes. Elige «Poste tope de 3 x 1 5/8».",
+                SelectiveSafetyView.TopePendingNotice(editor)); // I-72 A-15
 
             // Nothing is placed: the BOM counts none and no cell of the matrix shows the mark.
             Assert.Equal(0, SelectiveSafetyView.Count(editor).Topes);
@@ -265,8 +268,8 @@ namespace RackCad.Tests
         {
             Assert.True(SelectiveSafetyView.TopeAvailable(null));
             Assert.Equal(string.Empty, SelectiveSafetyView.TopePendingNotice(null));
-            Assert.Contains("cabecera estructural", SelectiveSafetyView.TopePendingText);
-            Assert.Contains("no dibuja ni cuenta topes", SelectiveSafetyView.TopePendingText);
+            Assert.Contains("cabecera estructural", SelectiveSafetyView.TopeNotFitText("V", new[] { "W" }));
+            Assert.Contains("no dibuja ni cuenta topes", SelectiveSafetyView.TopeNotFitText("V", new[] { "W" }));
         }
 
         // ---- one authority ------------------------------------------------------------------------------------------------
@@ -284,10 +287,12 @@ namespace RackCad.Tests
                 new[] { "SelectiveSafetyPlacement.cs", "SelectiveTopePlan.cs" },
                 files.Where(file => file.Code.Contains("TopeSpots(", StringComparison.Ordinal)).Select(file => file.Name).OrderBy(name => name, StringComparer.Ordinal));
 
-            // Whether the rack has a tope to place is asked by the plan alone.
+            // Whether the rack has a tope to place, and by which point of the piece it lands, is asked by the plan alone (I-72 A-15:
+            // the point of the tope on a CPS post; the rear tope of the Push Back is no longer the Selectivo's question).
             Assert.Equal(
                 new[] { "SelectiveTopePlan.cs" },
-                files.Where(file => file.Code.Contains("HasRearTope", StringComparison.Ordinal)).Select(file => file.Name));
+                files.Where(file => file.Code.Contains("SelectiveTopePieceMatePoint", StringComparison.Ordinal)).Select(file => file.Name));
+            Assert.Empty(files.Where(file => file.Code.Contains("HasRearTope", StringComparison.Ordinal)).Select(file => file.Name));
 
             // Whoever places a tope or counts one does it from a plan of SelectiveTopePlan.
             var plan = new Regex(@"SelectiveTopePlan\.(Build|BuildFrontal)\(", RegexOptions.Compiled);

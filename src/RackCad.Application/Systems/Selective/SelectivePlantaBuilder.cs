@@ -515,7 +515,7 @@ namespace RackCad.Application.Systems.Selective
                 return;
             }
 
-            var troquelEntry = catalog?.ConnectionLayout.FindConnectionLayout(system.PostId, SelectiveSafetyPlacement.TopePostPoint, PlantaView);
+            var rules = SelectiveTopePlan.Rules(system); // I-72 A-15: the point of the post of the cabecera type, and the tope's own on a CPS
             var tope = topes[0];
             var selection = tope.Selection;
             var saque = SelectiveTopePlacement.Saque(selection);
@@ -538,14 +538,18 @@ namespace RackCad.Application.Systems.Selective
                         continue;
                     }
 
+                    var troquelEntry = catalog?.ConnectionLayout.FindConnectionLayout(
+                        SelectiveTopePlan.AnchorPostId(system, catalog, f, i, spot.AtFront), rules.SelectiveTopePostPoint, PlantaView);
                     var postParams = new Dictionary<string, double> { [SelectiveRackDefaults.PeralteParam] = SelectivePostGeometry.PostPeralteAt(system, i) };
                     var troquel = SelectivePostGeometry.Resolve(troquelEntry, postParams);
-                    var mateX = spot.AtFront ? postX + troquel.X : postX - troquel.X; // the TROQUEL_TOPE, facing the gap
+                    var mateX = spot.AtFront ? postX + troquel.X : postX - troquel.X; // the troquel of the tope, facing the gap
 
                     // The vertical stack collapses to one planta line per LOADED tramo (the plan already dropped off-cells).
                     foreach (var segment in cell.Segments)
                     {
-                        instances.Add(SelectiveTopePlacement.Tope(tope.PieceId, tope.Block, PlantaView, mateX, frenteYs[i] + segment.StartOffset + troquel.Y, saque, longitud: segment.Longitud, mirroredX: spot.Mirror));
+                        var mate = new Point2D(mateX, frenteYs[i] + segment.StartOffset + troquel.Y);
+                        var at = SelectiveTopePlan.Insertion(system, catalog, tope.PieceId, PlantaView, mate, spot.Mirror);
+                        instances.Add(SelectiveTopePlacement.Tope(tope.PieceId, tope.Block, PlantaView, at.X, at.Y, saque, longitud: segment.Longitud, mirroredX: spot.Mirror, anchor: mate));
                     }
                 }
             }

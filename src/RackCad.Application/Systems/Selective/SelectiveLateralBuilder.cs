@@ -379,8 +379,10 @@ namespace RackCad.Application.Systems.Selective
 
             var tope = topes[0];
             var saque = SelectiveTopePlacement.Saque(tope.Selection);
-            var troquel = CatalogLookup.Local(catalog, system.PostId, SelectiveSafetyPlacement.TopePostPoint, LateralView);
-            const double paso = SelectiveRackDefaults.TroquelPaso; // the tope must land on a tope troquel: mate.Y + a whole number of pasos (single source, I-22)
+            // I-72 A-15: the point of the post and its pitch are the ones of the cabecera type —TROQUEL_TOPE every 2 in on the formed
+            // post, TROQUEL every 4 in on a CPS— and on a CPS the tope lands by a point of its own (SelectiveTopePlan.Insertion).
+            var rules = SelectiveTopePlan.Rules(system);
+            var paso = rules.PostPitch; // the tope must land on a tope troquel: mate.Y + a whole number of pasos (single source, I-22)
 
             foreach (var spot in topePlan)
             {
@@ -393,7 +395,9 @@ namespace RackCad.Application.Systems.Selective
                 // Both spots of a per-fondo pair flank the CENTRAL GAP: fondo c's back post, and fondo c+1's FRONT post.
                 var frontX = offsets[f] - anchorOffset;
                 var postX = spot.AtFront ? frontX : frontX + SelectiveDepthLayout.CabeceraDepthOfFondo(system, f);
-                var mateX = spot.AtFront ? postX + troquel.X : postX - troquel.X; // the TROQUEL_TOPE, facing the gap
+                var troquel = CatalogLookup.Local(
+                    catalog, SelectiveTopePlan.AnchorPostId(system, catalog, f, postIndex, spot.AtFront), rules.SelectiveTopePostPoint, LateralView);
+                var mateX = spot.AtFront ? postX + troquel.X : postX - troquel.X; // the troquel of the tope, facing the gap
 
                 // Grid-filtered distinct larguero heights of the (up to two) bays this corte bounds (from the plan).
                 var ys = new HashSet<double>();
@@ -408,7 +412,9 @@ namespace RackCad.Application.Systems.Selective
                 {
                     // Rise ~8" above the larguero, then snap to the TROQUEL_TOPE grid (a whole number of pasos from the mate).
                     var y = SelectiveTopePlacement.SnapY(troquel.Y, y0, paso);
-                    result.Add(SelectiveTopePlacement.Tope(tope.PieceId, tope.Block, LateralView, mateX, y, saque, mirroredX: spot.Mirror));
+                    var mate = new Point2D(mateX, y);
+                    var at = SelectiveTopePlan.Insertion(system, catalog, tope.PieceId, LateralView, mate, spot.Mirror);
+                    result.Add(SelectiveTopePlacement.Tope(tope.PieceId, tope.Block, LateralView, at.X, at.Y, saque, mirroredX: spot.Mirror, anchor: mate));
                 }
             }
         }
