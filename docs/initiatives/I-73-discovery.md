@@ -144,14 +144,14 @@ segunda en integrarse reconcilia. I-73 no necesita tocar `SelectiveTopePlan.cs` 
 |---|---|---|
 | M-01 | no | `TopeSpots` sigue siendo el único dueño de la posición; el panel solo traduce |
 | M-02 | **activado** | campo nuevo en `SafetySelectionDocument` y en `SelectiveTopeConfig`, con respaldo legacy |
-| M-03 | no | lo observable que cambia es lo pedido (campos y textos del tope); lo guardado se dibuja igual |
+| M-03 | no | lo observable que cambia es lo pedido (campos y textos del tope); lo guardado se dibuja igual; el cambio del número de fondos en la ventana conserva las caras que el panel muestra, como pidió el Owner (decisiones §7; adenda §14) |
 | M-04 | **activado** | un valor nuevo que AUTH-13 rechaza fuera de rango y un respaldo nuevo al leer |
 | M-05 | **activado** | el DTO es compartido con Dinámico y Push Back |
 | M-06 | no | sin punto de extensión |
 | M-07 | no | sin mecanismo transversal |
-| M-08 | no | ADR-0014 se cumple; ADR-0052 se cumple (decisiones §7) |
+| M-08 | **activado** (adenda §14) | el «Aceptar» del clásico pierde el campo nuevo, y ADR-0014 dice que eso «rompe en silencio y no está permitido»: excepción acotada aceptada por el Owner (decisiones §7 y §8). ADR-0052 se cumple |
 
-Arquetipo propuesto: **FOUNDATION EVOLUTION** (M-02, M-04, M-05). Una revisión adversarial del Architect.
+Arquetipo propuesto: **FOUNDATION EVOLUTION** (M-02, M-04, M-05 y, tras la adenda §14, M-08). Una revisión adversarial del Architect.
 
 ## 11. Expansiones
 
@@ -194,3 +194,31 @@ La hace esta sesión, como declaran las decisiones §6.
   instancias en Core). Ninguna debió activarse.
 - EXP-01 clase A cerrada por decisión del Owner (decisiones §7), no por analogía.
 - Agrupación: una unidad. Materialidad y arquetipo confirmados: FOUNDATION EVOLUTION.
+
+## 14. Adenda tras la revisión del Architect sobre la Proposal V1 (2026-12-07)
+
+El Architect revisó la Proposal V1 y devolvió `BLOCKED — OWNER DECISION` (decisiones §8). Esta adenda recoge lo que cambia del
+Discovery; el resto sigue vigente.
+
+- **M-08 activado (AR-07).** EXP-01 (§11) registra que el «Aceptar» del diálogo de seguridad clásico rehace las selecciones y omite el
+  campo nuevo. ADR-0014 dice que omitir un campo en la copia «rompe en silencio y no está permitido». Aceptarlo por decisión del Owner
+  reinterpreta un ADR aceptado: M-08. El arquetipo no cambia. La excepción se registra como nota posterior en ADR-0014 durante G1.
+- **Alcance exacto de la limitación (AR-02).** Lo decidió el Owner en decisiones §8, sobre la V2: «Cara izquierda» con 2 o más fondos
+  tras el «Aceptar» del clásico, y «Cara derecha» solo si además se cambió el número de fondos en el clásico. Sustituye la frase «solo
+  cambia de lugar un caso» de la lectura de decisiones §7 y la frase equivalente de §11 de este Discovery, que eran inexactas.
+- **Cambio del número de fondos en la ventana (AR-02, AR-03). MEASURED, código leído en la base.**
+  - `SelectiveDraftEditor.SetFondoCount` (`SelectiveDraftEditor.cs:537-559`) es la única edición que cambia el número de fondos en la
+    ventana: las demás escrituras de `FondoMatrices` son el constructor (`:177-178`, un fondo) y la carga de un diseño (`:974-986`), y el
+    diseño toma `DepthCount` de `FondoMatrices.Count` (`:1074`). La llama «Número de fondos» (`SelectiveEditorViewModel.cs:2173`).
+  - `SetFondoCount` no toca la seguridad. Si la recomposición falla, `RestoreLastValid` (`:914`) recarga el último diseño válido con
+    `LoadState`, que rehace la seguridad (`ReplaceSafety`, `:1042`).
+  - La selección de tope se identifica con `SelectiveSafetyFamilies.SelectedOfType(…, SelectiveSafetyDefaults.TopeType)`, como
+    `SelectiveTopePlan.Build`.
+  - El panel muestra como cara estados de antes de I-73 sin el campo nuevo (1 fondo con «Izquierda» o «Derecha»; «Fondo n» + «Derecha»
+    con n ≥ 2), que hoy pasan a un hueco al cambiar el número de fondos. La V2 los fija como cara en ese cambio, que es lo que el panel
+    muestra y lo que pidió el Owner (decisiones §7); por eso M-03 sigue en «no».
+- **Intersección (DC-07). MEASURED tras `git fetch`, rama de I-72 en `bf2df7e3`.** Entre las ramas remotas no integradas, solo I-72
+  toca `SelectiveDraftEditor.cs`, en otras regiones (sus bloques empiezan en las líneas 205, 253, 690-734 y de la 785 en adelante,
+  ninguno en `SetFondoCount`), y `RackCadSafetyPanelTests.cs`. Ninguna toca ADR-0014.
+- **Build anterior (AR-14).** Que un build anterior pierda la cara al volver a guardar es RECONSTRUCTED: el DTO anidado de la selección
+  no tiene `[JsonExtensionData]` (§4). La V2 mide el mecanismo con este build.
