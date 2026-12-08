@@ -322,3 +322,86 @@ El parche, las pruebas y las salidas completas de las dos UI Full están en la c
 
 Estado: el smoke de `3098b580` queda en **FAIL**. Ese Candidato no pasa a la Owner Validation. Después de la medición, el worktree de la
 rama volvió a quedar limpio en `030641bf`; el arreglo y las pruebas se guardaron fuera del repositorio.
+
+## 9. Ronda del Candidato con A-1 y READY sobre `c30c503d` (2026-12-08)
+
+Clasificación T4: `MEASURED`. La ronda la autorizó el Owner ([decisiones](../decisions/I-73.md) §13). Usa el SDK 8.0.423 de
+`%LOCALAPPDATA%\Microsoft\dotnet\dotnet.exe` y toma las identidades por `git rev-parse`. Las salidas completas están en el scratchpad
+de la sesión y no se versionan.
+
+**Commits**, los dos subidos sin force:
+
+- `06972974c0e593d2735c459b55941226ae8a69c7`: A-1 vigente ([I-73-A-1.md](../../initiatives/I-73-A-1.md), blob `7ccd6327`), decisiones §13 y
+  el contrato. Solo documentos, antes de cualquier evidencia de esta ronda.
+- `c30c503d952f33256fd775bd096f5ef6f0e57e95`: producto y pruebas.
+
+**Diff `a0e12832..c30c503d` sobre `src` y `tests`:** 23 archivos, con 1804 inserciones y 74 borrados. Frente a `3098b580` cambian 8:
+
+- `RackCadSafetyPanel.cs`: el inspector (`Set`, `MergeFields` y los ayudantes nuevos `Merges` y `Refresh`) y la llamada a
+  `Inspector.Set` de `RefreshInspector`, como dice A-1;
+- las dos pruebas nuevas de A-1, `SelectiveTopeWhereMouseTests` y `RackCadPushBackEditorTests.I73.cs`;
+- AR-26 (solo el comentario XML de `SelectiveSafetyConfig.cs`);
+- AR-28 (las cabeceras de las cuatro pruebas de I-73).
+
+No se tocan los STOP, `SelectiveTopePlan.cs`, `SelectivePalletDesign.cs` ni el Plugin.
+
+**Respecto de la prueba propuesta en §8**, `SelectiveTopeWhereMouseTests` lleva dos cambios ([decisiones](../decisions/I-73.md) §13):
+
+- **AR-34:** con 2 y 3 fondos, las secuencias del ratón son «L,R,g1» y «L,R,g2», es decir, hueco → cara, cara → cara y cara → hueco;
+- **AR-36:** con el teclado, el foco también se comprueba entre Arriba e Intro con la lista abierta.
+
+**RED por sabotaje**, sobre `c30c503d` con el árbol limpio antes y después de cada uno, por el mismo método que en §6. El resumen se
+escribió con `HEAD` = `c30c503d` y terminó en `DONE`, sin ningún `ABORT`.
+
+| ID | Sabotaje | Obligación | Filtro (total) | Fallan |
+|---|---|---|---|---|
+| S12 | el sabotaje de INV-16 de A-1, aplicado en el argumento `byParts` de la llamada a `Inspector.Set` de `RefreshInspector`, que pasa a `false`: la lista del tope se vuelve a reemplazar entera en `MergeFields`, el camino exacto de `3098b580` (AR-39) | INV-16 | `SelectiveTopeWhereMouseTests` (7) | 6: los 4 casos con ratón que cambian de claves (2 fondos, 3 fondos, «gR» → hueco y «Ninguno» → hueco) con la misma `InvalidOperationException` del smoke; el teclado y el cambio de fondos 2 → 1 → 2 por `Assert.Same` (el combo se rehace). Pasa el control de 1 fondo |
+| S13 | `byParts` verdadero por omisión y en la llamada: fusión por partes en todas las familias | guarda de AR-29 | `RackCadPushBackEditorTests` (32) | 1: la guarda (esperado «Ubicación general · lado A», real «Ubicación general») |
+| S10 | «Contra qué fondo» también en una cara | INV-12 | `RackCadSafetyPanelTests` (29) | 4: n = 1…4, como en §6 |
+| S11 | «Cara derecha» guarda solo la cara | INV-11 | `ClassicSafetyAcceptTests` (38) | 2: los dos casos «R», como en §6 |
+
+Los sabotajes S1 a S9 son de Core, sobre archivos que no cambian desde `3098b580`. No se repiten: sus pruebas pasan en la Core Full de
+abajo.
+
+**GREEN.** Las focales de UI (`SelectiveTopeWhereMouseTests`, `RackCadPushBackEditorTests`, `RackCadSafetyPanelTests` y
+`SelectiveSafetyTabTests`) dieron 90 de 90 antes del commit, con el mismo contenido; esa corrida no cuenta como evidencia. Lo que
+cuenta son las suites completas sobre el commit, de abajo, con 0 fallos.
+
+```text
+Candidate SHA:         c30c503d952f33256fd775bd096f5ef6f0e57e95
+Arbol limpio:          SI (status-lines 0 antes de los sabotajes, de Core Full y despues de los builds)
+SDK resuelto:          8.0.423 (%LOCALAPPDATA%\Microsoft\dotnet\dotnet.exe)
+Core Full local:       PASS  19747 superadas, 0 fallos, 403 omitidas, 20150 total (empieza 06:45:02 UTC-6, 5 m 43 s de pruebas)
+UI Full local:         PASS  3438 superadas, 0 fallos, 48 omitidas, 3486 total (empieza 06:51:20 UTC-6, 29 m 50 s de pruebas)
+Debug UI build:        PASS  0 errores, 0 avisos
+Debug Plugin build:    PASS  0 errores, 0 avisos (termina 07:21:56 UTC-6)
+CI exact SHA:          run 48062372032, event=push, ref=refs/heads/feature/tope-doble-profundidad, head_sha=c30c503d,
+                       4 jobs success (Tests, Build UI, UI Tests, Build Plugin)
+Owner validation:      required; pending
+Biblioteca de bloques: la de §7, sin cambios (525620 bytes, 2026-12-06 12:57:27, SHA-256 027F8A27...9AF8C63AF9DA7AAF)
+```
+
+La UI Full tiene 8 pruebas más que en §7 (3486 frente a 3478): las 7 de INV-16 y la guarda.
+
+**READY-01..READY-09**, en orden; fetch de `origin` a las 07:25 UTC-6 (13:25Z):
+
+| ID | Estado |
+|---|---|
+| READY-01 | cumplido: Freeze completo ([Proposal V4](../../initiatives/I-73-proposal-v4.md), `0fbc9234`) con [A-1](../../initiatives/I-73-A-1.md), versionada en `06972974` antes de esta evidencia; sin diferimientos |
+| READY-02 | cumplido: G1 cerrado de nuevo con `GATE PASS` del Coordinator sobre `c30c503d`, con INV-01..INV-16 ([decisiones](../decisions/I-73.md) §14); A-1, decisiones y documentos versionados |
+| READY-03 | cumplido: sin REQUIRED abierto (Architect `CONFORMING`; AR-38 y AR-39 `NON-MATERIAL`, aceptados; AR-34 y AR-36 cerrados en la prueba; AR-35 y AR-37 registrados), sin discrepancia A y sin decisión del Owner pendiente (A-1 autorizada, decisiones §13) |
+| READY-04 | cumplido: `origin/main` = `a0e12832`, ancestro del Candidato y sin commits nuevos (`HEAD..origin/main` = 0): no hace falta rebase. Las ramas que se cruzan siguen donde estaban: I-72 `bf2df7e3`, I-69 `b8ee58fa`, Largueros `e05c21cf` |
+| READY-05 | cumplido: los sabotajes y las suites completas sobre `c30c503d` en verde (arriba) y el CI propio del SHA, run `48062372032`, con los 4 jobs en `success` |
+| READY-06 | cumplido: Architect `CONFORMING` y Coordinator `CONFORMING` sobre `c30c503d` contra V4 + A-1 ([decisiones](../decisions/I-73.md) §14) |
+| READY-07 | cumplido: producto en `c30c503d`, árbol limpio, sin cambio ni commit de producto pendiente |
+| READY-08 | cumplido: OV-1..OV-10 de la V4 §9, que A-1 no cambia, asignados a I-73 y todos para este SHA; ningún escenario retirado |
+| READY-09 | cumplido: blob acordado `d51d567d` = blob de la V4 en `51e243b4` y en el padre de `0fbc9234`; `0fbc9234` solo cambia la línea `Frozen` (blob `3bcc9f85`), que sigue igual en `c30c503d`; una sola A-n, A-1, primera de la secuencia, con `Applies-to: I-73`, Freeze identificado y las tres autoridades versionadas antes de esta evidencia; unidad V2 sin fuente V1; decisiones y evidencia solo con secciones añadidas al final |
+
+```text
+FINAL_CANDIDATE_SHA:   c30c503d952f33256fd775bd096f5ef6f0e57e95
+Owner validation:      pending
+```
+
+`3098b580` deja de ser el Candidato: su smoke quedó en FAIL (§8). Como en §7, `FINAL_CANDIDATE_SHA` es el SHA de **producto**, y los
+commits posteriores de la rama que solo tocan documentos no son el Candidato. Esta evidencia se reutiliza para el smoke y la Owner
+Validation solo mientras sigan iguales el SDK, el árbol limpio, la versión de AutoCAD y la biblioteca de bloques.

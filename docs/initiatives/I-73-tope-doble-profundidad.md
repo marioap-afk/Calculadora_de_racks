@@ -42,12 +42,11 @@ automation:
 
 # I-73 — Tope en la cara exterior del Selectivo de doble profundidad
 
-Estado: **ronda nueva del Candidato con la enmienda [A-1](I-73-A-1.md) (2026-12-08).** El smoke técnico sobre `3098b580` dio FAIL:
-AutoCAD abortó al elegir «Cara izquierda» con el ratón en el panel ([evidencia](../automation/evidence/I-73-evidence.md) §8). El
-Owner autorizó A-1 y rehacer el Candidato con el smoke completo ([decisiones](../automation/decisions/I-73.md) §13); A-1 tiene
-`AGREED` del Architect y del Coordinator y está vigente. Hasta que se declare el Candidato nuevo, `FINAL_CANDIDATE_SHA` sigue siendo
-`3098b580`, con el smoke en FAIL, sin Owner Validation y sin integrar en `main`. Freeze: [Proposal V4](I-73-proposal-v4.md)
-(2026-12-07) con A-1.
+Estado: **Candidato `c30c503d` declarado con la enmienda [A-1](I-73-A-1.md) (2026-12-08); smoke técnico de la sesión en curso.** El
+smoke sobre el Candidato anterior, `3098b580`, dio FAIL ([evidencia](../automation/evidence/I-73-evidence.md) §8). El Owner autorizó
+A-1 y la ronda nueva ([decisiones](../automation/decisions/I-73.md) §13). G1 se cerró de nuevo con INV-01..INV-16 y READY-01..READY-09
+se cumplen sobre `c30c503d` (evidencia §9, decisiones §14). Owner Validation pendiente; sin integrar en `main`. Freeze:
+[Proposal V4](I-73-proposal-v4.md) (2026-12-07) con A-1.
 
 ## 1. Identidad y agrupación
 
