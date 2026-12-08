@@ -4288,3 +4288,112 @@ Smoke en AutoCAD:     PASS sobre 98a8b2dc, hecho por la sesión por orden del Ow
                       lateral (un lado, dos lados y corrida) y en la planta (corrida); control formado sin cambio
 Owner validation:     pendiente (OV-12…OV-15 con los pasos de A-8 a A-14)
 ```
+
+## 65. Smoke de A-13 y del resto de R-4 en AutoCAD sobre `98a8b2dc`, hecho por la sesión: pasan; el ángulo del travesaño de arriba espera al Owner; sin Candidato (2026-12-07)
+
+A la pregunta «¿Hago ya las pruebas en AutoCAD de A-13 y del resto de R-4?» el Owner respondió «Sí, hazlas». Esta sección es
+ese smoke. Lo hizo la sesión que implementó A-13 y R-4 (SAME-SESSION ROLE), con Claude Opus 5.5. Cubre el paso que A-13
+añade a OV-3 y a OV-12, y la parte de R-4 que §58 dejó sin hacer: el desviador en Push Back y en Selectivo. **No declara
+Candidato y no es la Owner Validation.**
+
+| Dato | Valor |
+|---|---|
+| SHA del producto | `98a8b2dcc01022b3ba3828171a5d8bada58435e7`. Contiene A-13 (`e0839ccb`) y R-4 (`5b44125b`). |
+| Plugin | `D:\i72-a14-98a8b2dc\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll`, el de §64, SHA-256 `88A7CA29…0159`, el mismo antes y después. |
+| AutoCAD | Uno aparte, AutoCAD 2025 (25.0s), creado por COM desde un proceso de fondo de la sesión. El proceso de fondo comparó la lista de procesos antes y después de crearlo: era un proceso nuevo, y durante el smoke no había otro `acad.exe`. |
+| Carga | `NETLOAD` por COM. Al aviso de seguridad, «Load Once» con un clic. Los módulos `RackCad.*` cargados salen de `D:\i72-a14-98a8b2dc`. |
+| Dibujos | Copias de los dibujos de Push Back y de Selectivo de smokes anteriores, en `D:\i72-smoke\a13r4-20261207\`, más una segunda copia del Selectivo para la cabecera suelta. Se cerraron sin guardar y su SHA-256 no cambió. |
+| Biblioteca | `D:\Base_de_datos_AutoCAD_V.0.dwg`, SHA-256 `027F8A27…7AAF`, fecha 2026-12-06 12:57:27, la misma antes y después. |
+
+**Método.**
+
+- Cada cambio se hizo en la ventana RackCad del AutoCAD de prueba, por UI Automation, y se escribió con «Actualizar».
+- Las posiciones se leyeron por COM. Son las referencias de bloque dentro de la definición de cada vista, con dos niveles de
+  anidación, en coordenadas de la vista.
+- El BOM se leyó en la misma ventana: «Ver el BOM de este rack», «Calcular de nuevo» y los componentes desplegados.
+- Las imágenes salen de la exportación BMP del propio AutoCAD (`Document.Export`), porque la ventana RackCad tapa el área
+  de dibujo. Se abrieron las tres. Son locales y no se versionan.
+- Algunas lecturas por COM durante un redibujo volvieron rechazadas (`RPC_E_CALL_REJECTED`). Se repitieron al terminar el
+  redibujo y no cuentan como resultado.
+
+**El punto de inserción de la cabecera suelta.** «Insertar vistas de la cabecera» pide en AutoCAD un punto por vista, y
+mientras lo pide AutoCAD rechaza las llamadas COM. La ventana RackCad tapa la línea de órdenes, así que no se pudo clicar en
+ella. Se insertaron dos vistas, lateral y planta: el intento de dejar solo el lateral marcó otro elemento de la ventana.
+
+- Primero se mandó el punto, con `\n` al final, en un mensaje `WM_COPYDATA` a la ventana principal del AutoCAD de prueba.
+  Antes se comprobó que esa ventana era de su proceso.
+- Después, con esa ventana al frente, se tecleó el punto con la herramienta de pantalla y se pulsó Intro.
+- Ninguno de los dos envió el punto. La línea de órdenes acumuló `-3000,0-3000,-400` sin enviarlo. No se sabe cuál de los
+  dos canales escribió ese texto. Los campos de la ventana RackCad seguían igual.
+- Un `\r` solo, por `WM_COPYDATA`, envió esa entrada; AutoCAD no la tomó como punto y volvió a pedirlo. Después cada punto
+  entró con su texto y un `\r` en otro mensaje: el lateral en (-3000, 0) y la planta en (-3000, -400). La orden terminó con
+  «COMPLETED (2/2)».
+- Es un canal nuevo en estos smokes. Solo lleva texto a la línea de órdenes del AutoCAD de prueba; no contesta diálogos ni
+  toca seguridad ni ajustes.
+
+### R-4: el desviador en Push Back y en Selectivo
+
+| Paso | Rack y cambio | Medido | Resultado |
+|---|---|---|---|
+| 1 | Push Back estructural, poste CPS de 3". La copia tenía los desviadores como antes de R-4. Un cambio de ida y vuelta en «Defensa en Posterior en P1» y «Actualizar» redibujaron el rack. | Frontal de entrada-salida: desviadores en X 0.75 y 54.244, antes 0 y 53.494; el larguero está en 0.75. Primera fila en 18.875, antes 18. Las de arriba en 70.875 y 142.875, 6 in bajo sus largueros (76.875 y 148.875). Corte lateral: primera fila en 18.875. Planta: en el origen del poste, sin cambio. | PASS |
+| 2 | Control: Selectivo formado de dos fondos, poste omega. Variante «Desviador A para poste de 3"», con sus valores por defecto: «Izquierda y Derecha», primer nivel a 18 in y desviadores en todos los niveles (42). | Frontal F1: primera fila en 18.6053. Las de arriba, 6 in bajo su larguero. X en el troquel de cada poste, con el larguero: 0.75, 64.25, 100.25, 123.75 y 199.75. Corte lateral: primera fila en 18.6053. Planta: en el origen del poste. | PASS: lo formado no se mueve |
+| 3 | El mismo rack con «Tipo de cabecera» en «Estructural atornillada». La ventana pone el poste CPS de 3" y el larguero de troquel redondo. | Frontal F1: primera fila en 18.875. Las de arriba, 6 in bajo su larguero (62.875, 114.875, 134.875, 186.875 y 206.875). X en el troquel de cada poste, con el larguero: 0.75, 64.244, 100.244, 123.738 y 199.738. Corte lateral: primera fila en 18.875. Planta: en el origen de cada poste. | PASS |
+
+- Los valores de los pasos 1 y 3 son los «Esperado» de la tabla roja de §57.
+- La guía de entrada solo existe en el Dinámico; su smoke pasó en §58.
+
+### A-13: los travesaños en el troquel de arriba
+
+| Paso | Escenario y cambio | Corte lateral | BOM | Resultado |
+|---|---|---|---|---|
+| 4 | OV-12. El Selectivo estructural del paso 3, «Editar cabecera…» de P1 en el fondo 1. En H3, a 96 in, «Troquel de arriba» en «Lado A». «Aplicar la cabecera al borrador del rack» y «Actualizar». | Un travesaño más en H3, en X 4.684 y Y 100.5, 4 in sobre el de abajo (96.5). Mismo bloque y misma escala que el de abajo. La cabecera de P1 en el fondo 2 no cambia. | 383 → 384 piezas. La cabecera personalizada cuenta 8 horizontales; la otra cabecera de 228" sigue en 7. | PASS |
+| 5 | OV-3. Cabecera suelta nueva, «Estructural atornillada», plantilla «Estructural estándar», 132 in, cinco horizontales. En H4, a 110 in, «Lado» y «Troquel de arriba» en «Ambos lados». «Actualizar». | Dos travesaños en la placa M de H4, uno en cada troquel: Y 110.5 y 114.5. | Horizontales 5 → 8: H4 cuenta cuatro. Piezas 21 → 24. | PASS |
+
+- En la fila de la horizontal, el alzado dice qué lleva arriba: «… lado A, y otro travesaño en el troquel de arriba, lado A».
+- En el paso 5 se eligió H4 porque los paneles de arriba y de abajo son de cierre, sin diagonal.
+
+**Lo que se ve en las imágenes.** En los acercamientos del paso 4 y del paso 5 los dos travesaños de una placa M se ven
+iguales: el de arriba es el mismo perfil, con la misma orientación, desplazado 4 in. En el paso 4, la diagonal del panel de
+arriba llega al troquel de arriba de la placa del otro poste, el mismo que usa el travesaño nuevo. En el corte lateral se
+superponen; A13-INV-07 lo admite.
+
+### Observaciones
+
+- **El ángulo del travesaño de arriba se dibuja como el de abajo.** Es lo que A-13 deja abierto. Las imágenes van al Owner
+  para que diga si el de arriba va girado.
+- El cambio a «Estructural atornillada» de una cabecera suelta pide confirmar la regeneración y lista lo que se pierde. Con
+  «Regenerar y perder estos cambios» la ventana pone la plantilla «Estructural estándar» y el poste CPS de 3".
+
+### Lo que este smoke no cubre
+
+- La planta de A-13 (A13-INV-02, §3.7) y guardar y volver a abrir el dato (A13-INV-04). Solo están en las pruebas.
+- OV-12 con «Ambos lados» y varias horizontales a la vez.
+- El desviador con una cabecera personalizada de canal de 4 in o con un peralte propio, los dos casos de §57. Solo están en
+  las pruebas.
+- El poste CPS de 4" y el Push Back de dos lados.
+- La bota de R-4 en un poste CPS: espera un dato del Owner.
+
+**Limpieza.** Los tres dibujos se cerraron sin guardar y el AutoCAD de prueba se cerró por COM. El proceso de fondo se
+detuvo. Al final no quedaba ningún `acad.exe`. No se tocaron ajustes del Owner, el registro, SECURELOAD ni rutas de
+confianza.
+
+**Abierto.**
+
+- Hacia dónde mira el ángulo del travesaño de arriba (A-13).
+- La bota de R-4 en un poste CPS.
+- La confirmación del Owner de decisiones §38 a §41.
+- El suelo de la bota y la defensa sobre la placa soldada, que espera el cambio de su bloque (§59).
+- Dónde iría un tope posterior estructural (H-5).
+- Todo lo que la evidencia §64 deja abierto.
+
+```text
+FINAL_CANDIDATE_SHA:  no declarado
+ADR-0054:             aceptado (2026-12-03)
+Core Full local:      PASS sobre 98a8b2dc (20 494 / 0)
+UI Full local:        PASS sobre 98a8b2dc (3 476 / 0)
+Debug Plugin build:   PASS (0 / 0)
+CI exact SHA:         GREEN en el intento 1 (run 47920333488)
+Smoke en AutoCAD:     PASS sobre 98a8b2dc, hecho por la sesión por orden del Owner: A-14 en §64 («Hazlo tú»); A-13
+                      (OV-3 y OV-12) y el desviador de R-4 en Push Back y Selectivo en §65 («Sí, hazlas»)
+Owner validation:     pendiente (OV-12…OV-15 con los pasos de A-8 a A-14)
+```
