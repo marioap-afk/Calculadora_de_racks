@@ -95,6 +95,20 @@ namespace RackCad.Application.Systems.Selective
                 yield break; // "Ninguno" is zero spots, in both modes and at any fondo
             }
 
+            // I-73: a face of the rack, with any number of fondos — the left one at the front post of the first fondo (mirrored, the
+            // spot «Izquierda» draws with one fondo), the right one at the back post of the last. «Las dos caras» only counts with one
+            // fondo; with more, and without a face, the rule of before below decides (decisiones §4 and §7 of I-73).
+            var face = selection.Tope.Face;
+            var faces = Math.Max(1, fondoCount);
+            var left = face == SelectiveTopeFace.Left || (face == SelectiveTopeFace.Both && faces == 1);
+            var right = face == SelectiveTopeFace.Right || (face == SelectiveTopeFace.Both && faces == 1);
+            if (left || right)
+            {
+                if (left) yield return new TopeSpot { Fondo = 0, AtFront = true, Mirror = true };
+                if (right) yield return new TopeSpot { Fondo = faces - 1, AtFront = false, Mirror = false };
+                yield break;
+            }
+
             // The user's chosen fondo (0-based) if valid, else the automatic central one.
             var c = selection.TopeFondo >= 0 && selection.TopeFondo < fondoCount
                 ? selection.TopeFondo

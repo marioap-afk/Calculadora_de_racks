@@ -79,7 +79,7 @@ namespace RackCad.UI.Tests
                 var formedInspector = Inspector(vm);
                 Assert.True(formedInspector.HasVariant);
                 Assert.Equal(string.Empty, formedInspector.Warning);
-                Assert.Equal("En el dibujo: " + formedTopes + " topes, en 4 de 4 celdas con larguero.", formedInspector.Pieces);
+                Assert.Equal("En el dibujo: " + formedTopes + " topes, en 4 de 4 celdas con larguero. 2 topes por celda con larguero; en un medio frente, por tramo cargado.", formedInspector.Pieces); // I-73 adds the per-cell line
                 Assert.DoesNotContain(Pending, formedInspector.Notes);
                 var config = Card(vm).Config;
 
@@ -141,7 +141,7 @@ namespace RackCad.UI.Tests
                 Assert.Equal("Van por frente y nivel en todo el rack, como hoy. Su variante y sus medidas, en «Extremos y seguridad».", vm.SafetyNote);
                 var back = Inspector(vm);
                 Assert.Equal(string.Empty, back.Warning);
-                Assert.Equal("En el dibujo: " + backTopes + " topes, en 3 de 4 celdas con larguero.", back.Pieces);
+                Assert.Equal("En el dibujo: " + backTopes + " topes, en 3 de 4 celdas con larguero. 2 topes por celda con larguero; en un medio frente, por tramo cargado.", back.Pieces); // I-73 adds the per-cell line
                 Assert.Equal(5.0, SelectiveSafetyView.Selected(vm.Draft, TopeType)!.TopeSaque);
             });
         }

@@ -479,6 +479,7 @@ internal static class I58F1DomainOracle
         Assert.Equal(e.Fondo, a.Fondo);
         Assert.Equal(e.Saque, a.Saque);
         Assert.Equal(e.Frontal, a.Frontal);
+        Assert.Equal(e.Face, a.Face); // I-73
         Items(e.OffCells, a.OffCells, Values);
     }
     public static void Separate(SelectiveTopeConfig e, SelectiveTopeConfig a)
@@ -496,6 +497,7 @@ internal static class I58F1DomainOracle
         a.Fondo=a.Fondo + 123;
         a.Saque=a.Saque + 123;
         a.Frontal=!a.Frontal;
+        a.Face=a.Face==SelectiveTopeFace.Right?SelectiveTopeFace.Left:SelectiveTopeFace.Right; // I-73
         foreach(var item in a.OffCells)Mutate(item);
         a.OffCells.Clear();
     }

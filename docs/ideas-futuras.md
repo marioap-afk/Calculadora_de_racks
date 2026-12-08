@@ -2355,3 +2355,44 @@ Lo que el cierre de I-71 (cotas por vista de Dinámico en la ventana RackCad) de
 - En el smoke de I-71 las definiciones anidadas de las vistas alternan sufijo entre redibujos (`DIN_…_Post_0` / `…_0_1`, `Cabecera F54 A204` / `…_1`,
   `Cama dinamica F1` / `…_1`) con geometría idéntica. Es anterior a I-71 y no tiene efecto visible; conviene saberlo antes de comparar dibujos por
   nombre de bloque (evidencia §9, notas de diagnóstico).
+
+## I-73 — después del cierre (2026-12-08)
+
+Lo que el cierre de I-73 (tope del Selectivo en cualquier número de fondos) deja fuera de su alcance. Los hechos están en
+`docs/automation/evidence/I-73-evidence.md` y `docs/automation/decisions/I-73.md`.
+
+### Una excepción no manejada en la ventana tumba AutoCAD
+
+- **Lo observado:** en el smoke FAIL de I-73 (evidencia §8), una `InvalidOperationException` de WPF dentro de
+  `Selector.OnSelectedItemsCollectionChanged` llegó sin manejar al dispatcher y AutoCAD abortó con «FATAL ERROR: Unhandled e0434352h». A-1 corrigió la
+  causa (el inspector de los topes reemplazaba la lista que se estaba eligiendo), no el efecto: cualquier otra excepción no manejada en un manejador de la
+  ventana RackCad sigue tumbando AutoCAD y el dibujo sin guardar.
+- **Qué haría falta:** decidir si la ventana instala un manejador de `Dispatcher.UnhandledException` que registre el error y lo muestre sin abortar, y en
+  qué casos no conviene seguir. Es una decisión de la ventana, no de I-73.
+
+### La fusión por partes del inspector, solo en los topes del Selectivo
+
+- A-1 limita la fusión por partes de `RackCadSafetyInspector.MergeFields` a los topes del Selectivo (decisiones §12 y §13, AR-29). Una versión general,
+  descartada, dejaba con la etiqueta vieja un campo que se queda pero cambia de nombre: en las botas de Push Back, «Ubicación general» no pasaba a
+  «Ubicación general · lado A» al encender «Rack de dos sentidos». Extenderla a otras familias exige refrescar también la etiqueta.
+
+### La aserción de foco con la lista abierta, en el CI
+
+- `SelectiveTopeWhereMouseTests.Choosing_where_the_tope_goes_with_the_keyboard_keeps_the_list_and_the_draft_takes_it` falló una vez en el CI del
+  Candidato `48ed5f01`, en `IsKeyboardFocusWithin` entre Arriba e Intro con la lista abierta (AR-36). El reintento del mismo run, el CI de `d44b2207` (el
+  mismo producto) y la UI Full local pasaron (evidencia §11). Si vuelve a pasar, conviene mirar el foco de la ventana de la prueba en el runner antes de
+  tocar el producto.
+
+### Pendientes menores de la revisión
+
+- **AR-49:** la prueba de INV-17 (`A_shared_tope_in_a_gap_reads_as_the_left_one_and_stays_shared`) deja fuera los estados compartidos con
+  `Face = Both` y 2 o más fondos. INV-08 ya cubre su lectura y su dibujo, y el código los trata bien; falta la escritura directa con `WriteAgainst`.
+  Se dejó para no cambiar el SHA de la Owner Validation (decisiones §16).
+- **AR-27:** el comentario de `SelectiveEditorViewModel.Safety.cs` (líneas 543-545 en `a0e12832`) conserva el ejemplo viejo «uno central, compartido
+  entre fondos». El archivo estaba fuera de la escritura prevista de I-73.
+
+### Poste tope del Selectivo estructural
+
+- No es un pendiente de I-73: es alcance de I-72, donde están las cabeceras estructurales. El Owner dijo que el poste tope del formado también sirve para
+  estructural (el larguero tope no) y que puede usarse mientras tanto (decisiones de I-73, §16). Necesita una enmienda de I-72 y la regla de anclaje en el
+  poste que dé el Owner.

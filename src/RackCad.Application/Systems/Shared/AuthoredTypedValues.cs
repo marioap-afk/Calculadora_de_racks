@@ -149,6 +149,7 @@ namespace RackCad.Application.Systems.Shared
                 && a.TopeSaque == b.TopeSaque
                 && a.TopeFrontal == b.TopeFrontal
                 && a.TopeFondo == b.TopeFondo
+                && a.TopeFace == b.TopeFace
                 && Sequence(a.TopeOffCells, b.TopeOffCells, Same)
                 && a.DesviadorLongitud == b.DesviadorLongitud
                 && a.DesviadorPrimerNivelAltura == b.DesviadorPrimerNivelAltura

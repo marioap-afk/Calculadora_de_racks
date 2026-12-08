@@ -181,7 +181,11 @@ namespace RackCad.UI.Tests
                 Write(Number(Inspect(panel, Desviador), "length"), "24");
                 List(panel.Inspector, "side").SelectedValue = "L";
                 Write(Number(Inspect(panel, Tope), "saque"), "4");
-                List(panel.Inspector, "shared").SelectedValue = "f";
+                // I-73: a gap with «Los dos», what «Uno por fondo» wrote before (a tope without a face, INV-11).
+                Assert.Equal(SelectiveTopePosition.Gap(1), List(panel.Inspector, "donde").SelectedValue);
+                List(panel.Inspector, "contra").SelectedValue = SelectiveTopePosition.AgainstBoth;
+                Assert.Equal((SelectiveTopeFace.None, false, -1, SafetySide.Both),
+                    (Selected(vm, Tope)!.Tope.Face, Selected(vm, Tope)!.TopeShared, Selected(vm, Tope)!.TopeFondo, Selected(vm, Tope)!.Side));
                 Box(panel.Inspector, "frontal").IsChecked = true;
                 Box(Inspect(panel, Parrilla), "lateral").IsChecked = false;
                 Assert.False(vm.MessageIsError, vm.Message);
@@ -484,31 +488,152 @@ namespace RackCad.UI.Tests
             Assert.False(vm.IsDirty);
         }
 
-        [Fact]
-        public void Selectivo_the_side_of_a_central_tope_shared_between_fondos_does_not_count_and_Ninguno_is_only_offered_when_read()
+        // I-73 (INV-12): a rack of n fondos, each as fondo 1 of Structure (posts P1..P3).
+        private static SelectivePalletDesign Fondos(int n)
         {
-            var vm = SelectiveEditor(With(TwoFondos(), Tope));
+            var design = Structure();
+            design.DepthCount = n;
+            for (var fondo = 1; fondo < n; fondo++)
+            {
+                design.SeparatorLengths.Add(10.0);
+                design.ExtraFondoBays.Add(new List<SelectiveBayDesign> { Bay(3, floor: true, frente: 40.0), Bay(2, frente: 44.0, alto: 55.0) });
+                design.ExtraFondoDepths.Add(48.0);
+                design.CabeceraFondoOverrides.Add(0.0);
+            }
+
+            return design;
+        }
+
+        private static string Key(object field) => field switch
+        {
+            DynamicFieldItem number => number.Key,
+            SelectiveChoiceItem list => list.Key,
+            RackCadSafetyCheckField box => box.Key,
+            _ => "?"
+        };
+
+        private static (string, string)[] Options(SelectiveChoiceItem list) => list.Options.Select(o => (o.Value, o.Label)).ToArray();
+
+        private const string PerCellTail = " por celda con larguero; en un medio frente, por tramo cargado.";
+
+        // I-73 (INV-12): «Dónde va el tope», left to right, with 1 to 4 fondos, the central gap by default; «Contra qué fondo» only between two
+        // fondos; the note only on a face; the line per cell with its caveat; nothing editable while AutoCAD writes. «Cuántos», «Fondo» and
+        // «Lado» are gone.
+        [Theory]
+        [InlineData(1, "LR")]
+        [InlineData(2, "g1")]
+        [InlineData(3, "g2")]
+        [InlineData(4, "g2")]
+        public void Selectivo_the_tope_says_where_it_goes_left_to_right_and_against_which_fondo_only_between_two(int n, string central)
+        {
+            var vm = SelectiveEditor(With(Fondos(n), Tope));
             var panel = Shown(vm);
+            Assert.Equal(n, vm.Draft.FondoCount);
             var inspector = Inspect(panel, Tope);
-            var side = List(inspector, "side");
-            Assert.False(side.IsEnabled);
-            Assert.Equal("Con uno central, compartido, el lado no cuenta.", side.Hint);
-            Assert.Equal(new[] { "B", "L", "R" }, side.Options.Select(o => o.Value));
-            Assert.Equal(new[] { "-1", "0", "1" }, List(inspector, "fondo").Options.Select(o => o.Value));
+            Assert.Equal(n == 1 ? new[] { "saque", "donde", "frontal" } : new[] { "saque", "donde", "contra", "frontal" }, inspector.Fields.Select(Key));
 
-            List(inspector, "shared").SelectedValue = "f";
-            side = List(panel.Inspector, "side");
-            Assert.True(side.IsEnabled);
-            Assert.Equal("Izquierda = el extremo bajo del hueco entre fondos; Derecha = el alto.", side.Hint);
-            Assert.False(Selected(vm, Tope)!.TopeShared);
+            var where = List(inspector, "donde");
+            Assert.Equal("Dónde va el tope", where.Label);
+            var expected = new List<(string, string)> { ("L", "Cara izquierda") };
+            for (var k = 1; k < n; k++) expected.Add(("g" + k, "Entre fondo " + k + " y fondo " + (k + 1)));
+            expected.Add(("R", "Cara derecha"));
+            if (n == 1) expected.Add(("LR", "Las dos caras"));
+            Assert.Equal(expected.ToArray(), Options(where));
+            Assert.Equal(central, where.SelectedValue);
+            var gap = n == 1 ? 0 : int.Parse(central.Substring(1));
+            Assert.Equal("De izquierda a derecha, como en la lateral y la planta."
+                         + (n == 1 ? " Con 1 fondo solo hay las dos caras." : " Por omisión, el hueco del centro: entre fondo " + gap + " y fondo " + (gap + 1) + "."), where.Hint);
+            Assert.True(where.IsEnabled);
 
-            // A rack read with «Ninguno»: the option is there, so the list can show it.
+            if (n == 1)
+            {
+                // One fondo: the two faces by default — a face, so the note and two topes per cell.
+                Assert.Contains(SelectiveTopePosition.FaceNote, inspector.Notes);
+                Assert.EndsWith(". 2 topes" + PerCellTail, inspector.Pieces);
+                where.SelectedValue = "L";
+                Assert.Equal((SelectiveTopeFace.Left, SafetySide.Left, 0, false),
+                    (Selected(vm, Tope)!.Tope.Face, Selected(vm, Tope)!.Side, Selected(vm, Tope)!.TopeFondo, Selected(vm, Tope)!.TopeShared));
+                Assert.EndsWith(". 1 tope" + PerCellTail, panel.Inspector.Pieces);
+                List(panel.Inspector, "donde").SelectedValue = "LR";
+                Assert.Equal((SelectiveTopeFace.Both, SafetySide.Both, -1), (Selected(vm, Tope)!.Tope.Face, Selected(vm, Tope)!.Side, Selected(vm, Tope)!.TopeFondo));
+            }
+            else
+            {
+                // Between two fondos: «Contra qué fondo» with three options (A-2, INV-17: no «Uno compartido»); the default tope, stored
+                // shared, reads «Fondo k (el de la izquierda)» (one tope per cell) and stays shared; no note.
+                var against = List(inspector, "contra");
+                Assert.Equal("Contra qué fondo", against.Label);
+                Assert.Equal(new[] { ("left", "Fondo " + gap + " (el de la izquierda)"), ("right", "Fondo " + (gap + 1) + " (el de la derecha)"), ("both", "Los dos") },
+                    Options(against));
+                Assert.Equal("left", against.SelectedValue);
+                Assert.True(Selected(vm, Tope)!.TopeShared);
+                Assert.Equal("Entre dos fondos hay dos postes: elige a cuál se pega el tope.", against.Hint);
+                Assert.DoesNotContain(SelectiveTopePosition.FaceNote, inspector.Notes);
+                Assert.EndsWith(". 1 tope" + PerCellTail, inspector.Pieces);
+
+                against.SelectedValue = "both";
+                Assert.Equal("both", List(panel.Inspector, "contra").SelectedValue);
+                Assert.Equal("Entre dos fondos hay dos postes: elige a cuál se pega el tope.", List(panel.Inspector, "contra").Hint);
+                Assert.Equal((SelectiveTopeFace.None, false, SafetySide.Both), (Selected(vm, Tope)!.Tope.Face, Selected(vm, Tope)!.TopeShared, Selected(vm, Tope)!.Side));
+                Assert.EndsWith(". 2 topes" + PerCellTail, panel.Inspector.Pieces);
+
+                // A face: «Contra qué fondo» goes and the note says why; one tope per cell.
+                List(panel.Inspector, "donde").SelectedValue = "R";
+                Assert.Equal(new[] { "saque", "donde", "frontal" }, panel.Inspector.Fields.Select(Key));
+                Assert.Contains(SelectiveTopePosition.FaceNote, panel.Inspector.Notes);
+                Assert.Equal((SelectiveTopeFace.Right, SafetySide.Right, n - 1, false),
+                    (Selected(vm, Tope)!.Tope.Face, Selected(vm, Tope)!.Side, Selected(vm, Tope)!.TopeFondo, Selected(vm, Tope)!.TopeShared));
+                Assert.EndsWith(". 1 tope" + PerCellTail, panel.Inspector.Pieces);
+                Assert.DoesNotContain(Options(List(panel.Inspector, "donde")), o => o.Item1 == "LR"); // «Las dos caras» only with one fondo
+
+                // Back to a gap: «Contra qué fondo» comes back with what the face kept beside it (its side).
+                List(panel.Inspector, "donde").SelectedValue = "g1";
+                Assert.Equal(("g1", "right"), (List(panel.Inspector, "donde").SelectedValue, List(panel.Inspector, "contra").SelectedValue));
+            }
+
+            // While AutoCAD writes, nothing of it can be edited.
+            vm.BeginWriting();
+            Inspect(panel, Tope);
+            Assert.All(panel.Inspector.Fields.OfType<SelectiveChoiceItem>(), f => Assert.False(f.IsEnabled));
+        }
+
+        // I-73 (INV-12, SG-07): «Ninguno (no se dibuja)» and the combination of before are offered only when the rack read has them, without
+        // «Contra qué fondo» and without the note; choosing another option takes them out of the list.
+        [Fact]
+        public void Selectivo_Ninguno_and_the_combination_of_before_are_only_offered_when_read()
+        {
             var none = Variant(Tope);
             none.Side = SafetySide.None;
-            var read = SelectiveEditor(With(Structure(), none));
-            var options = List(Inspect(Shown(read), Tope), "side").Options;
-            Assert.Equal("Ninguno (no se dibuja)", options.Single(o => o.Value == "N").Label);
-            Assert.Null(read.SafetyPanel.Inspector.Fields.OfType<SelectiveChoiceItem>().SingleOrDefault(f => f.Key == "shared")); // one fondo: no «Cuántos»
+            foreach (var design in new[] { With(Structure(), none), With(TwoFondos(), none.DeepCopy()) })
+            {
+                var inspector = Inspect(Shown(SelectiveEditor(design)), Tope);
+                var where = List(inspector, "donde");
+                Assert.Equal(("N", "Ninguno (no se dibuja)"), Options(where).Last());
+                Assert.Equal("N", where.SelectedValue);
+                Assert.Equal(new[] { "saque", "donde", "frontal" }, inspector.Fields.Select(Key));
+                Assert.DoesNotContain(SelectiveTopePosition.FaceNote, inspector.Notes);
+                Assert.DoesNotContain("por celda", inspector.Pieces);
+            }
+
+            Assert.DoesNotContain(Options(List(Inspect(Shown(SelectiveEditor(With(TwoFondos(), Tope))), Tope), "donde")), o => o.Item1 == "N" || o.Item1 == "gR");
+
+            // «Fondo 2» + «Ambos», one per fondo, as it was stored before I-73.
+            var legacy = Variant(Tope);
+            legacy.TopeShared = false;
+            legacy.TopeFondo = 1;
+            legacy.Side = SafetySide.Both;
+            var vm = SelectiveEditor(With(TwoFondos(), legacy));
+            var panel = Shown(vm);
+            var read = List(Inspect(panel, Tope), "donde");
+            Assert.Equal("gR", read.SelectedValue);
+            Assert.Equal(new[] { ("L", "Cara izquierda"), ("g1", "Entre fondo 1 y fondo 2"), ("R", "Cara derecha"), ("gR", "Entre fondo 1 y fondo 2 y cara derecha") }, Options(read));
+            Assert.Equal(new[] { "saque", "donde", "frontal" }, panel.Inspector.Fields.Select(Key));
+            Assert.DoesNotContain(SelectiveTopePosition.FaceNote, panel.Inspector.Notes);
+            Assert.EndsWith(". 2 topes" + PerCellTail, panel.Inspector.Pieces);
+
+            read.SelectedValue = "g1";
+            Assert.DoesNotContain(Options(List(panel.Inspector, "donde")), o => o.Item1 == "gR");
+            Assert.Equal((SelectiveTopeFace.None, -1), (Selected(vm, Tope)!.Tope.Face, Selected(vm, Tope)!.TopeFondo));
         }
 
         [Fact]

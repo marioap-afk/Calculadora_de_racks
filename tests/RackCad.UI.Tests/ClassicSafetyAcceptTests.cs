@@ -276,6 +276,87 @@ namespace RackCad.UI.Tests
             });
         }
 
+        // ================================================================== I-73: the face of the tope through the classic «Aceptar»
+
+        private static SelectiveChoiceItem Choice(RackCadSafetyInspector inspector, string key) => inspector.Fields.OfType<SelectiveChoiceItem>().Single(f => f.Key == key);
+
+        // I-73 (INV-11; decisiones §7 and §8): the classic dialog does not know the face and loses it, but keeps the side and the fondo the
+        // window wrote beside it. With 2 fondos «Cara derecha» stays «Cara derecha», on the same post; «Cara izquierda» becomes «Entre fondo 1
+        // y fondo 2, contra el fondo 1» — the limitation the Owner accepted.
+        [Theory]
+        [InlineData("R", "R", null)]
+        [InlineData("L", "g1", "left")]
+        public void Selectivo_a_face_of_two_fondos_through_the_classic_Aceptar(string chosen, string where, string? against)
+        {
+            StaTestRunner.Run(() =>
+            {
+                var vm = SelectiveEditor(TwoFondos());
+                var panel = Panel(vm);
+                WindowChooses(panel, Tope);
+                Choice(Inspect(panel, Tope), "donde").SelectedValue = chosen;
+                Assert.False(vm.MessageIsError, vm.Message);
+                var window = Selected(vm, Tope)!.DeepCopy();
+                Assert.Equal(chosen == "R" ? SelectiveTopeFace.Right : SelectiveTopeFace.Left, window.Tope.Face);
+
+                var classic = Family(Accept(RackCadSelectiveSafetyDialog.Build(vm.Draft)), Tope)!;
+                Assert.Equal(SelectiveTopeFace.None, classic.Tope.Face); // the classic does not know it (M-08, ADR-0014 note of I-73)
+                Assert.Equal((window.Side, window.TopeFondo, window.TopeShared), (classic.Side, classic.TopeFondo, classic.TopeShared));
+                var read = SelectiveTopePosition.Read(classic, 2);
+                Assert.Equal((where, against), (read.Where, read.Against));
+                Assert.Equal(SelectiveTopePosition.PerCell(window, 2), SelectiveTopePosition.PerCell(classic, 2)); // one tope per cell, both
+            });
+        }
+
+        // I-73 (INV-11): a tope without a face is what the classic «Aceptar» leaves, byte for byte — the gap of 2 fondos with every «Contra qué
+        // fondo» («Los dos» is what «Uno por fondo» wrote before). A-2: «Fondo 1 (el de la izquierda)» on the default tope keeps it shared,
+        // and chosen after «Fondo 2 (el de la derecha)» it is not shared.
+        [Theory]
+        [InlineData("left", false)]
+        [InlineData("left", true)]
+        [InlineData("right", false)]
+        [InlineData("both", false)]
+        public void Selectivo_a_tope_without_a_face_is_what_the_classic_Aceptar_leaves(string against, bool afterTheRight)
+        {
+            StaTestRunner.Run(() =>
+            {
+                var vm = SelectiveEditor(TwoFondos());
+                var panel = Panel(vm);
+                WindowChooses(panel, Tope);
+                if (afterTheRight) Choice(Inspect(panel, Tope), "contra").SelectedValue = "right";
+                Choice(Inspect(panel, Tope), "contra").SelectedValue = against;
+                Assert.False(vm.MessageIsError, vm.Message);
+                Assert.Equal((SelectiveTopeFace.None, against), (Selected(vm, Tope)!.Tope.Face, SelectiveTopePosition.Read(Selected(vm, Tope)!, 2).Against));
+                Assert.Equal(against == "left" && !afterTheRight, Selected(vm, Tope)!.TopeShared);
+
+                var classic = Accept(RackCadSelectiveSafetyDialog.Build(vm.Draft));
+                Assert.Equal(Json(vm.Draft.Design), WithClassic(vm.Draft.Design, classic));
+            });
+        }
+
+        // I-73 (INV-11): with 1 fondo the three options read and draw the same after the classic «Aceptar», which loses the face.
+        [Theory]
+        [InlineData("L")]
+        [InlineData("R")]
+        [InlineData("LR")]
+        public void Selectivo_the_options_of_one_fondo_read_and_draw_the_same_after_the_classic_Aceptar(string chosen)
+        {
+            StaTestRunner.Run(() =>
+            {
+                var vm = SelectiveEditor(Structure());
+                var panel = Panel(vm);
+                WindowChooses(panel, Tope);
+                Choice(Inspect(panel, Tope), "donde").SelectedValue = chosen == "L" ? "R" : "L"; // a change, so the choice below is written
+                Choice(panel.Inspector, "donde").SelectedValue = chosen;
+                Assert.False(vm.MessageIsError, vm.Message);
+                var window = Selected(vm, Tope)!.DeepCopy();
+                Assert.Equal(chosen == "L" ? SelectiveTopeFace.Left : chosen == "R" ? SelectiveTopeFace.Right : SelectiveTopeFace.Both, window.Tope.Face);
+
+                var classic = Family(Accept(RackCadSelectiveSafetyDialog.Build(vm.Draft)), Tope)!;
+                Assert.Equal(chosen, SelectiveTopePosition.Read(classic, 1).Where);
+                Assert.Equal(SelectiveTopePosition.PerCell(window, 1), SelectiveTopePosition.PerCell(classic, 1));
+            });
+        }
+
         // ================================================================== Dinámico
 
         // Two fronts (3 and 2 levels; posts P1..P3), with or without the default safety of a new rack.

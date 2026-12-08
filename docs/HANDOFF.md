@@ -12,6 +12,21 @@ RackCad es un plugin de AutoCAD 2025 (.NET 8, C#/WPF) para diseñar y dibujar ra
 con BOM. El trunk único es `main`; Domain y Application son puros, UI usa WPF sin AutoCAD y Plugin
 es el único adaptador de la API de AutoCAD.
 
+**I-73 — Tope en la cara exterior del Selectivo de doble profundidad — INTEGRADA** el **2026-12-08** (`feature/tope-doble-profundidad`,
+Workflow V2, por orden directa del Owner). En la ventana RackCad, el tope del Selectivo con cualquier número de fondos se elige con un solo modelo:
+- **«Dónde va el tope»:** «Cara izquierda», «Entre fondo k y fondo k+1» o «Cara derecha», leídos como RackCad dibuja la lateral y la planta; con 1
+  fondo, también «Las dos caras». Por omisión, el hueco del centro, como antes. Origen: un rack de 2 fondos pegado a una pared lleva el tope en la cara
+  de la pared.
+- **«Contra qué fondo»**, solo entre dos fondos: «Fondo k (el de la izquierda)», «Fondo k+1 (el de la derecha)» o «Los dos». La enmienda
+  [A-2](initiatives/I-73-A-2.md) quitó «Uno compartido»: un tope guardado compartido se muestra como el de la izquierda y dibuja lo mismo.
+- La lateral, la planta, el BOM, la frontal y las celdas apagadas siguen la elección, sin espejar el dibujo; los racks ya dibujados no cambian;
+  «Número de fondos» conserva una cara elegida y deja lo demás como estaba. El editor clásico no cambia (ADR-0052).
+- La enmienda [A-1](initiatives/I-73-A-1.md) corrigió el aborto de AutoCAD al elegir una cara con el ratón: el inspector de los topes del Selectivo
+  funde sus campos por partes en vez de reemplazar la lista que se está eligiendo.
+
+[Contrato](initiatives/I-73-tope-doble-profundidad.md), [Proposal V4](initiatives/I-73-proposal-v4.md), [decisiones](automation/decisions/I-73.md),
+[evidencia](automation/evidence/I-73-evidence.md) y tag `integration/I-73`.
+
 **I-71 — Cotas por vista de Dinámico en la ventana RackCad — INTEGRADA** el **2026-11-28** (`fix/dinamico-cotas-por-vista-ventana`, Workflow V2,
 EXTENSION, por orden del Coordinador transmitida por el Owner). El editor Dinámico de la ventana ofrece lo que ya tenían Selectivo y Push Back:
 - **Dónde:** pestaña Rack › «Poste y anotaciones» (sigue plegado al abrir): la lista «Cotas» (Ninguna, Mínimo, Estándar, Detallado) y «Mostrar cotas en:»
@@ -1579,6 +1594,12 @@ parámetro sin default**: los tres heredados siguen siendo entradas obligatorias
 
 ## 2. Última validación real
 
+**I-73 (2026-12-08) — OWNER VALIDATION APROBADA sobre el Candidato final `48ed5f01`.** Por orden del Owner («Directo a owner validation») no hubo
+smoke de la sesión en la última ronda: el Owner validó en AutoCAD el DLL Debug de `48ed5f01` (OV-1..OV-10 de la V4 §9, OV-3 según A-2) y declaró
+«OV aprobada». En la ronda anterior, el smoke técnico de la sesión pasó OV-1..OV-10 sobre `c30c503d`, con el ratón y con el teclado (evidencia §10).
+Identidad del DLL, biblioteca y mediciones, en las [decisiones](automation/decisions/I-73.md) §16-§17 y la [evidencia](automation/evidence/I-73-evidence.md)
+§11.
+
 **I-71 (2026-11-28) — OWNER VALIDATION APROBADA sobre el Candidato final.** El Ejecutor ejecutó en AutoCAD la ronda única OV-1..OV-4 con el DLL exacto
 del Candidato y el acceso que le concedió el Owner, y el Owner la aceptó en el chat («Sí, la acepto»):
 - **OV-1:** un Dinámico nuevo abre con «Ninguna» y las tres casillas; con Estándar y solo Frontal, solo la salida y la entrada tienen cotas.
@@ -2172,6 +2193,15 @@ veredicto.
   catálogos sigue decorativa. `RACKDUPLICAR` no avisa por diseño (clona geometría ya dibujada a la misma escala).
 
 ## 4. Siguiente acción
+
+### Sin trabajo activo de I-73 (integrada el 2026-12-08)
+
+El tope del Selectivo ya se elige por cara o por hueco con cualquier número de fondos. Seguimientos, en [ideas-futuras](ideas-futuras.md) («I-73 —
+después del cierre (2026-12-08)»):
+- **Poste tope del Selectivo estructural:** es alcance de I-72. El Owner dijo que el poste tope del formado sirve también para estructural (el larguero
+  tope no); hace falta una enmienda de I-72 y la regla de anclaje en el poste que dé el Owner.
+- **Una excepción no manejada en la ventana tumba AutoCAD:** A-1 quitó la causa del aborto de I-73, no el efecto general.
+- La fusión por partes del inspector solo cubre los topes del Selectivo; AR-49 y AR-27, menores.
 
 ### Sin trabajo activo de I-71 (integrada el 2026-11-28)
 
@@ -4095,6 +4125,12 @@ visualmente** y no debe presentarse como tal.
 la Fase 5, depende de todas).
 
 ## 5. Última verificación vigente
+
+**Cierre de I-73 — 2026-12-08:** Candidato final `48ed5f01` con las dos suites Full en local sobre ese SHA exacto y con el árbol limpio, builds Debug
+de UI y Plugin, CI de push exacta (el primer intento rojo por la prueba de foco de I-73 con la lista abierta; el Coordinador aceptó el segundo, verde, sobre el mismo SHA y la misma rama), conformidad del Architect y del Coordinador, y Owner Validation aprobada sobre el DLL exacto (sin smoke de la sesión en esa
+ronda, por orden del Owner; G1, READY y el Candidato después de la OV, según A-2). El commit de cierre, solo documental, lleva su propio CI. El merge
+`--no-ff`, la CI posterior al merge con cobertura, la cobertura diferida del Candidato y la limpieza se registran en `integration/I-73`. SHAs y conteos,
+en la [evidencia](automation/evidence/I-73-evidence.md) §11.
 
 **Cierre de I-71 — 2026-11-28:** Candidato final con las dos suites Full en local sobre ese SHA exacto y con el árbol limpio, builds Debug de UI y Plugin,
 CI de push exacta (el primer intento rojo por las seis pruebas de binding de I-70; el Coordinador aceptó el segundo, verde, sobre el mismo SHA y la misma
