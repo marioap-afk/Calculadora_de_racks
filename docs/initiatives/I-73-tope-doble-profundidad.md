@@ -24,7 +24,7 @@ introduces: []
 discovery_ref: docs/initiatives/I-73-discovery.md
 freeze_ref: docs/initiatives/I-73-proposal-v4.md
 freeze_delta_ref:
-amendment_refs: []
+amendment_refs: [docs/initiatives/I-73-A-1.md]
 ov_assignment_ref: docs/initiatives/I-73-proposal-v4.md
 decision_refs: [docs/automation/decisions/I-73.md]
 evidence_ref: docs/automation/evidence/I-73-evidence.md
@@ -42,13 +42,12 @@ automation:
 
 # I-73 — Tope en la cara exterior del Selectivo de doble profundidad
 
-Estado: **smoke técnico FAIL sobre el Candidato `3098b580` (2026-12-08); espera al Owner.** AutoCAD abortó al elegir «Cara
-izquierda» con el ratón en el panel ([evidencia](../automation/evidence/I-73-evidence.md) §8). Es un defecto de implementación, pero
-su corrección escribe fuera de la escritura prevista de la V4 §10, así que pide la enmienda A-1 y, por la orden de
-[decisiones](../automation/decisions/I-73.md) §10, vuelve al Owner (decisiones §12). Hasta su respuesta, `FINAL_CANDIDATE_SHA` sigue
-siendo `3098b580`, sin Owner Validation y sin integrar en `main`. Sus READY-01..READY-09 están en la evidencia §7, aunque el
-Architect dejó sin efecto su READY-06 (decisiones §12). G1 sigue en `GATE PASS` (decisiones §11). Freeze:
-[Proposal V4](I-73-proposal-v4.md) (2026-12-07).
+Estado: **ronda nueva del Candidato con la enmienda [A-1](I-73-A-1.md) (2026-12-08).** El smoke técnico sobre `3098b580` dio FAIL:
+AutoCAD abortó al elegir «Cara izquierda» con el ratón en el panel ([evidencia](../automation/evidence/I-73-evidence.md) §8). El
+Owner autorizó A-1 y rehacer el Candidato con el smoke completo ([decisiones](../automation/decisions/I-73.md) §13); A-1 tiene
+`AGREED` del Architect y del Coordinator y está vigente. Hasta que se declare el Candidato nuevo, `FINAL_CANDIDATE_SHA` sigue siendo
+`3098b580`, con el smoke en FAIL, sin Owner Validation y sin integrar en `main`. Freeze: [Proposal V4](I-73-proposal-v4.md)
+(2026-12-07) con A-1.
 
 ## 1. Identidad y agrupación
 
