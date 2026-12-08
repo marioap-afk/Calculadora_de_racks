@@ -351,8 +351,9 @@ namespace RackCad.Tests
         {
             var catalog = Catalog;
 
-            // The shipped rows of the base plate mount and of the member hole ARE (0, 0), and the frame resolves.
-            Assert.Equal(new Point2D(0.0, 0.0), Row(catalog, BasePlate, "MONTAJE_POSTE", Lateral));
+            // The shipped rows of the base plate mount in the planta and of the member hole ARE (0, 0), and the frame resolves.
+            // I-72 A-17: the lateral row of the welded plate is (0, 0.375) now (decisions §47); its planta row still is (0, 0).
+            Assert.Equal(new Point2D(0.0, 0.0), Row(catalog, BasePlate, "MONTAJE_POSTE", Planta));
             Assert.Equal(new Point2D(0.0, 0.0), Row(catalog, Angle, "CELOSIA", Planta));
             Assert.NotNull(Model(StructuralHeaderFixtures.Reference(), catalog));
         }
