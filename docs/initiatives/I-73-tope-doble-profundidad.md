@@ -42,9 +42,11 @@ automation:
 
 # I-73 — Tope en la cara exterior del Selectivo de doble profundidad
 
-Estado: **Freeze hecho (2026-12-07)** sobre la [Proposal V4](I-73-proposal-v4.md): `AGREED` del Architect en la ronda 4 y acuerdo
-del Coordinator (`SAME-SESSION ROLE`). **IMPLEMENTATION AUTHORIZATION = SÍ, solo para G1**, por la orden del Owner de
-[decisiones](../automation/decisions/I-73.md) §6. No autoriza integrar en `main`, usar AutoCAD ni la Owner Validation. G1 en curso.
+Estado: **Candidato declarado (2026-12-08)**: `FINAL_CANDIDATE_SHA` = `3098b580`, con READY-01..READY-09 en la
+[evidencia](../automation/evidence/I-73-evidence.md) §7. G1 está en `GATE PASS` y el Architect y el Coordinator dieron
+`CONFORMING` ([decisiones](../automation/decisions/I-73.md) §11). Freeze: [Proposal V4](I-73-proposal-v4.md) (2026-12-07). Por la
+orden del Owner de [decisiones](../automation/decisions/I-73.md) §10, la sesión hace el smoke técnico en un AutoCAD aparte; la Owner
+Validation sigue pendiente y es del Owner. No se integra en `main` sin su orden.
 
 ## 1. Identidad y agrupación
 
@@ -168,6 +170,8 @@ Las ramas observadas en el reclamo y sus intersecciones viven en la [evidencia](
 
 G1 — modelo, dibujo, persistencia, cambio de fondos y panel: INV-01…INV-15 del Freeze (§8 y §11). Es el único gate que autoriza la
 orden de decisiones §6.
+
+G1: **`GATE PASS`** sobre `3098b580` ([decisiones](../automation/decisions/I-73.md) §11; evidencia §6 y §7).
 
 ## 9. Owner Validation
 

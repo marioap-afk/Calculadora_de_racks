@@ -86,3 +86,104 @@ Clasificación T4: `MEASURED` (`git rev-parse`).
   (`NO` → `YES`). Blob congelado: `3bcc9f85315b2b71745967da6204292561fc6e29`. Trailers: `Freeze: I-73
   docs/initiatives/I-73-proposal-v4.md`, `Initiative-Id: I-73`, `Unit: I-73`, `Claim-Id` de la unidad y `Co-Authored-By`.
 - **Desde aquí** la Proposal V4 es inmutable; un cambio posterior a algo congelado es una enmienda A-n.
+
+## 6. G1: implementación, RED por sabotaje y GREEN (2026-12-08)
+
+Clasificación T4: `MEASURED` (SDK 8.0.423 de `%LOCALAPPDATA%\Microsoft\dotnet\dotnet.exe`; identidades por `git rev-parse`; salidas
+completas en el scratchpad de la sesión, no versionadas).
+
+- **Commits.** `7534c9be3d96b2b85311221d06c076b929dd2e11`: nota posterior de ADR-0014 (M-08), antes del producto, como pide la V4 §4;
+  solo documentos. `3098b5806b681a1a5dc288c94d9a37c141bac23a`: producto y pruebas, subido sin force.
+- **Diff `a0e12832..3098b580` sobre `src` y `tests`:** 21 archivos, 1484 inserciones y 62 borrados, todos dentro de la escritura
+  prevista de la V4 §10. Producto: `SelectiveSafetyConfig.cs` (Domain); `SafetySelectionDocuments.cs`,
+  `SelectivePalletDesignDocument.cs` (solo la propiedad `TopeFace`), `AuthoredRawReader.Shapes.cs`, `AuthoredCanonical.cs`,
+  `AuthoredTypedValues.cs`, `SelectiveSafetyPlacement.cs` (solo `TopeSpots`), `SelectiveDraftEditor.cs` (solo `SetFondoCount`) y el
+  nuevo `SelectiveTopePosition.cs` (Application); `RackCadSafetyPanel.cs` (UI). Pruebas nuevas: `SelectiveTopeFaceRuleTests`,
+  `SelectiveTopeFaceDrawingTests`, `SelectiveTopeFondoCountTests` y `SelectiveTopeFaceAuthorityTests`. Pruebas existentes que la V4
+  nombra: los cuatro censos (`I58F1DomainOracle.cs`, `PushBackEditableStateCopyTests.cs`, `PushBackFullDraftLoadTests.cs`,
+  `WorkspaceDraftPilotStateTests.cs`, INV-07), `ClassicSafetyAcceptTests.cs` (INV-11), `RackCadSafetyPanelTests.cs` y
+  `SelectiveSafetyTabTests.cs` (INV-12). No se tocan los STOP, `SelectiveTopePlan.cs`, `SelectivePalletDesign.cs` ni el Plugin.
+
+**RED natural (INV-07).** La primera Core Full con el producto y sin tocar los censos dio 2 fallos: los censos de la selección de
+seguridad no clasificaban el campo nuevo `SelectiveTopeConfig.Face`. Se clasificó en los cuatro censos.
+
+**RED por sabotaje**, sobre `3098b580` con el árbol limpio antes y después de cada uno. Cada sabotaje es un reemplazo exacto en un solo
+archivo, se corre el filtro de su prueba y se revierte con `git checkout`; el resumen se escribió con `HEAD` = `3098b580` y terminó en
+`DONE` sin ningún `ABORT`:
+
+| ID | Sabotaje | Obligación | Filtro (total) | Fallan |
+|---|---|---|---|---|
+| S1 | «Las dos caras» activa con 2 o más fondos (`TopeSpots`) | INV-01, INV-02 | `SelectiveTopeFaceRuleTests` (16) | 9: entre ellas `Each_face_draws_its_post_with_any_number_of_fondos` (n = 2…5) y `Without_a_face_the_spots_are_exactly_those_of_before` |
+| S2 | la frontal deja de dibujarse si hay cara (`SelectiveTopePlan`, solo el sabotaje) | INV-04 | `SelectiveTopeFaceDrawingTests` (21) | 3: `The_frontal_does_not_change` (2 Left, 2 Right, 3 Left) |
+| S3 | sin `WhenWritingNull` en `TopeFace` | INV-05, INV-14 | Drawing + Authority (24) | 2: `Dynamic_and_push_back_do_not_write_the_face`, `The_face_is_copied_and_round_trips_and_none_is_not_written` |
+| S4 | `k−1` literal en un hueco, en vez de `idx(k−1)` | INV-09 | `SelectiveTopeFaceRuleTests` (16) | 3: `The_central_gap_is_stored_automatic`, `The_central_gap_on_the_default_tope_leaves_the_default_tope`, `What_the_panel_writes_is_drawn_and_reads_back_the_same` |
+| S5 | «Número de fondos» no conserva la cara (sin `KeepFace`) | INV-15 | `SelectiveTopeFondoCountTests` (13) | 5: n0 = 1…5 |
+| S6 | la comparación tipada de AUTH-13 no compara la cara | INV-06 | `SelectiveTopeFaceAuthorityTests` (3) | 1: `Auth13_reads_the_face_and_its_absence_is_no_face` |
+| S7 | el canónico de AUTH-13 acepta un valor fuera del enum | INV-06 | Authority (3) | 1: la misma |
+| S8 | el lector crudo de AUTH-13 no conoce el miembro | INV-06, INV-07 | Authority + censo del lector crudo (6) | 2: la misma y `EveryMemberThatTheSafetyDocumentsWriteIsKnownToTheRawReader` |
+| S9 | el resumen dice «en la cara posterior» | INV-13 | `SelectiveTopeFaceRuleTests` (16) | 1: `The_summary_says_the_words_of_the_choice` |
+| S10 | «Contra qué fondo» también en una cara (UI) | INV-12 | `RackCadSafetyPanelTests` (29) | 4: n = 1…4 |
+| S11 | «Cara derecha» guarda solo la cara | INV-11 | `ClassicSafetyAcceptTests` (38) | 2: los dos casos «R» del Aceptar del clásico |
+
+**GREEN.** Sin sabotaje, las cuatro clases nuevas de Core (53 pruebas: 16 + 21 + 13 + 3, según los totales de las corridas de
+arriba), los censos y las clases de UI de INV-11 e INV-12 pasan. Lo que cuenta son las suites completas sobre el commit (§7), con 0
+fallos.
+
+**Suites.**
+
+| Corrida | Árbol | Resultado | ¿Cuenta? |
+|---|---|---|---|
+| Core Full, antes del commit | con el producto sin commitear | 19747 superadas, 0 fallos, 403 omitidas (9 m 1 s) | no: exploratoria |
+| UI Full, antes del commit | igual | 3430 superadas, 0 fallos, 48 omitidas (18 m 40 s) | no: exploratoria |
+| Build del Plugin, antes del commit | igual | 0 errores, 0 avisos | no: exploratoria |
+| Core Full, UI Full y builds Debug sobre `3098b580` | limpio | §7 | sí |
+
+**CI.** Run `48002740128`, `event=push`, `ref=refs/heads/feature/tope-doble-profundidad`, `head_sha=3098b580`, conclusión
+`success`, con los 4 jobs en `success`: «Tests (Domain + Application)», «Build UI (WPF, valida API de Application)», «UI Tests (WPF
+controls, net8.0-windows)» y «Build Plugin without AutoCAD».
+
+**Residuales**, sin efecto en el comportamiento: AR-25 (ronda 4, §4); AR-26, AR-27 y AR-28 de la conformidad
+([decisiones](../decisions/I-73.md) §11), solo comentarios, que pasan a `docs/ideas-futuras.md` en el cierre.
+
+## 7. Ronda del Candidato y READY sobre `3098b580` (2026-12-08)
+
+Clasificación T4: `MEASURED`. Las corridas de esta sección se hicieron **después** del commit, en el worktree de la rama, con
+`git status --porcelain` vacío al empezar y al terminar.
+
+```text
+Candidate SHA:         3098b5806b681a1a5dc288c94d9a37c141bac23a
+Arbol limpio:          SI (status-lines 0 antes de Core Full y despues de los builds)
+SDK resuelto:          8.0.423 (%LOCALAPPDATA%\Microsoft\dotnet\dotnet.exe)
+Core Full local:       PASS  19747 superadas, 0 fallos, 403 omitidas, 20150 total (00:37:12-00:44:03 UTC-6, 6 m 30 s)
+UI Full local:         PASS  3430 superadas, 0 fallos, 48 omitidas, 3478 total (empieza 00:44:03 UTC-6, 11 m 19 s de pruebas)
+Debug UI build:        PASS  0 errores, 0 avisos
+Debug Plugin build:    PASS  0 errores, 0 avisos (termina 00:55:54 UTC-6)
+CI exact SHA:          run 48002740128, event=push, ref=refs/heads/feature/tope-doble-profundidad, head_sha=3098b580,
+                       4 jobs success (Tests, Build UI, UI Tests, Build Plugin)
+Owner validation:      required; pending
+Biblioteca de bloques: D:\Base_de_datos_AutoCAD_V.0.dwg (override de settings.json), 525620 bytes, 2026-12-06 12:57:27,
+                       SHA-256 027F8A27E8E1E8B32BA61CED46B1F8BB9635C9AC8E2735A9EAF8C63AF9DA7AAF
+```
+
+**READY-01..READY-09**, en orden; fetch de `origin` a las 00:56 UTC-6 (06:56Z):
+
+| ID | Estado |
+|---|---|
+| READY-01 | cumplido: Freeze completo ([Proposal V4](../../initiatives/I-73-proposal-v4.md), `0fbc9234`); sin diferimientos ni A-n |
+| READY-02 | cumplido: G1 con `GATE PASS` del Coordinator ([decisiones](../decisions/I-73.md) §11); decisiones y documentos versionados; la nota posterior de ADR-0014 está en `7534c9be` |
+| READY-03 | cumplido: sin REQUIRED abierto (el Architect dio `CONFORMING` sin REQUIRED), sin discrepancia A y sin decisión del Owner pendiente |
+| READY-04 | cumplido: `origin/main` = `a0e12832`, ancestro del Candidato y sin commits nuevos (`HEAD..origin/main` = 0): no hace falta rebase. Las ramas que se cruzan siguen donde estaban: I-72 `bf2df7e3`, I-69 `b8ee58fa`, Largueros `e05c21cf` |
+| READY-05 | cumplido: las focales y las suites completas sobre `3098b580` en verde (§6 y arriba) y el CI propio del SHA, run `48002740128`, con los 4 jobs en `success` |
+| READY-06 | cumplido: Architect `CONFORMING` y Coordinator `CONFORMING` sobre `3098b580` ([decisiones](../decisions/I-73.md) §11) |
+| READY-07 | cumplido: producto en `3098b580`, árbol limpio, sin cambio ni commit de producto pendiente |
+| READY-08 | cumplido: OV-1..OV-10 de la V4 §9 asignados a I-73, todos para este SHA; ningún escenario retirado |
+| READY-09 | cumplido: blob acordado `d51d567d` = blob de la V4 en `51e243b4` y en el padre de `0fbc9234`; `0fbc9234` solo cambia la línea `Frozen` (blob `3bcc9f85`), que sigue igual en `3098b580`; sin A-n; unidad V2 sin fuente V1; decisiones y evidencia solo con secciones añadidas al final |
+
+```text
+FINAL_CANDIDATE_SHA:   3098b5806b681a1a5dc288c94d9a37c141bac23a
+Owner validation:      pending
+```
+
+`FINAL_CANDIDATE_SHA` es el SHA de **producto**. Los commits posteriores de la rama solo tocan documentos y no son el Candidato (mismo
+criterio que I-71). Esta evidencia se reutiliza para el smoke y la Owner Validation solo mientras sigan iguales el SDK, el árbol
+limpio, la versión de AutoCAD y la biblioteca de bloques.
