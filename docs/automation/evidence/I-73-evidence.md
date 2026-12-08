@@ -405,3 +405,85 @@ Owner validation:      pending
 `3098b580` deja de ser el Candidato: su smoke quedó en FAIL (§8). Como en §7, `FINAL_CANDIDATE_SHA` es el SHA de **producto**, y los
 commits posteriores de la rama que solo tocan documentos no son el Candidato. Esta evidencia se reutiliza para el smoke y la Owner
 Validation solo mientras sigan iguales el SDK, el árbol limpio, la versión de AutoCAD y la biblioteca de bloques.
+
+## 10. Smoke técnico sobre `c30c503d`: PASS (2026-12-08)
+
+Clasificación T4: `MEASURED`, salvo lo marcado `INFERENCE`. Orden del Owner: [decisiones](../decisions/I-73.md) §10 y §13. Lo hizo la
+sesión, desde el principio, con el ratón y con el teclado; no sustituye la Owner Validation, que sigue pendiente. La decisión que sigue
+está en [decisiones](../decisions/I-73.md) §15.
+
+```text
+Candidato:          c30c503d952f33256fd775bd096f5ef6f0e57e95, DLL Debug del worktree de la rama (los builds de §9)
+AutoCAD:            2025, ACADVER 25.0s; un proceso creado por COM desde un anfitrión en segundo plano que comprobó que era nuevo
+                    (pid 39264, ver «Interrupción»); ningún AutoCAD del Owner abierto
+Carga:              NETLOAD por la línea de órdenes, con SECURELOAD = 1; no apareció el aviso de seguridad (abajo)
+Biblioteca:         la de §7 y §9, sin cambios
+Evidencia local:    D:\i73-smoke\20261208-r2\ (dibujos, volcados de COM y de UI Automation, 11 capturas en capturas\). No se versiona.
+```
+
+DLL leídos de los archivos, sin cargarlos (versión de producto, tamaño, hora de escritura y SHA-256):
+
+| DLL | Versión | Bytes | Escrito | SHA-256 |
+|---|---|---|---|---|
+| `RackCad.Plugin.dll` | `1.0.0+c30c503d…` | 495616 | 2026-12-08 07:21:54 | `0003DF418A22331BF4295C1C3E098142A5BAB6DA71D9AC3BC41DFD34392063F9` |
+| `RackCad.UI.dll` | `1.0.0+c30c503d…` | 2948608 | 2026-12-08 06:51:33 | `EB0D65CA036DE04A6EEA968BE68BD5189146A9D9EF30E5FC06D15AAA45184B53` |
+| `RackCad.Application.dll` | `1.0.0+c30c503d…` | 3488256 | 2026-12-08 06:45:11 | `D1193B150F3B29582D98EC241B4561F2A06BDB521D4F7CA3130D86F44B68BBEB` |
+| `RackCad.Domain.dll` | `1.0.0+c30c503d…` | 127488 | 2026-12-08 06:42:58 | `80257782179B1A2091463136C5CD407A6F14977D0404BA74DB5CD3DFF8A14616` |
+
+**Interrupción.** El smoke empezó a las 07:31 (UTC-6) con el proceso 32840. Tras el NETLOAD, el Owner pidió la computadora y la sesión se
+detuvo sin hacer ningún OV. Al reanudar, por orden del Owner, a las 09:03, el proceso 32840 ya no existía y el registro de Aplicación de
+Windows no tenía ningún evento de fallo de AutoCAD. La sesión no lo cerró; por qué terminó no se sabe. Se cerró el anfitrión viejo, se
+archivó su cola y otro anfitrión creó el proceso 39264, comprobado como nuevo. Se reabrió la copia del dibujo y se cargó otra vez el DLL
+del Candidato. Todo lo de abajo es de ese proceso.
+
+**Aviso de seguridad.** Con SECURELOAD = 1 y la carpeta del DLL fuera de TRUSTEDPATHS, el NETLOAD no mostró el aviso de carga. El DLL
+quedó cargado: los módulos del proceso lo listan y las órdenes de RackCad responden. No se pulsó nada en ningún aviso ni se cambió ningún
+ajuste. La causa no se investigó.
+
+**Cómo se operó.**
+
+- La ventana RackCad estaba en un monitor secundario y se manejó con el ratón y el teclado de la pantalla. Antes de cada tanda de clics se
+  comprobó que el punto pertenecía al proceso del smoke.
+- El monitor principal, con la ventana de AutoCAD y los diálogos del editor clásico, lo cubría la ventana de la aplicación de la sesión,
+  que no sale en las capturas. Los primeros clics sobre el diálogo clásico, y un texto tecleado, cayeron en esa ventana y no llegaron a
+  AutoCAD. Desde entonces los diálogos del editor clásico se operaron por UI Automation (pulsar botones y elegir en una lista), y las
+  órdenes `RACKEDITAR`, `RACKDUPLICAR`, abrir y guardar se mandaron por COM.
+- Todo lo que la V4 y A-1 piden con el ratón, que es elegir en «Dónde va el tope» y en «Contra qué fondo», se hizo con el ratón en la
+  ventana RackCad.
+- Las posiciones se midieron por COM en las definiciones de bloque de cada vista (X del punto de inserción de cada tope; «en espejo» =
+  escala X −1).
+
+**Dibujo de antes (OV-6, OV-7).** Copia `ov67-legacy-r2.dwg` del dibujo de la fase A de §8, hecho con el build base `a0e12832`: A1 con
+«Fondo 2» + «Ambos» y A2 con «Fondo 2» + «Derecha», los dos de 2 fondos.
+
+**Dibujo nuevo** (`ov-nuevos-r2.dwg`, creado para el smoke). Racks nuevos en la ventana, con la variante de tope `Poste tope de 3 x 1 5/8`,
+fondos de 42" y 3 niveles con larguero por frente.
+
+| OV | Resultado | Medido |
+|---|---|---|
+| OV-6 | PASS | El panel mostró A1 como «Entre fondo 1 y fondo 2 y cara derecha». Renombrado a «A1 Fondo2 Ambos R» para poder actualizar, como en §8, «Actualizar» dibujó lo mismo que antes: lateral X = 54.875 (3) y 95.125 (3); planta 54.875 (2, en espejo) y 95.125 (2); las mismas piezas por definición. |
+| A1, «gR» → hueco, ratón | PASS | De «Entre fondo 1 y fondo 2 y cara derecha» a «Entre fondo 1 y fondo 2», que trae «Contra qué fondo» = «Los dos» (V4 §3.5, por «Ambos»); después hueco → «Cara izquierda» → «Cara derecha» → hueco. Sin aborto. Borrador descartado. |
+| OV-7, rack de antes | PASS | A2 se mostró como «Cara derecha». Con 3 fondos siguió en la cara derecha: lateral X = 149.125 (3), planta 149.125 (2). |
+| OV-1 | PASS | «B1 Cara izquierda», 2 fondos: por omisión «Entre fondo 1 y fondo 2» + «Uno compartido». Lista abierta con el ratón y un clic en «Cara izquierda», el caso exacto del aborto de §8: cambió al primer clic, sin aborto. Insertado: lateral X = 0.875 (3), planta 0.875 (2, en espejo). BOM del rack: Tope × 6. |
+| Teclado | PASS | «B2 Teclado derecha», 2 fondos: con la lista cerrada, flechas; con la lista abierta, Alt+Abajo, flechas e Intro. El valor siguió a cada tecla y el foco se quedó en la lista. Quedó en «Cara derecha». |
+| OV-2 | PASS | B2 insertado: lateral X = 95.125 (3), planta 95.125 (2). |
+| OV-7, rack nuevo | PASS | En B2, con Topes en el inspector, «Fondos» 2 → 1 → 3: siguió en «Cara derecha». Actualizado: lateral X = 149.125 (3), planta 149.125 (2). |
+| OV-3 | PASS | «B3 Tres fondos»: por omisión «Entre fondo 2 y fondo 3» + «Uno compartido». Con el ratón: «Cara izquierda», «Cara derecha», «Entre fondo 2 y fondo 3» y «Contra qué fondo» = «Los dos». Insertado: lateral X = 95.125 (3) y 108.875 (3, en espejo); planta 95.125 (2) y 108.875 (2, en espejo). |
+| OV-4 | PASS | «B4 Cuatro fondos»: por omisión «Entre fondo 2 y fondo 3» + «Uno compartido»; la lista tiene 5 opciones, las dos caras y los tres huecos. Con el ratón, a «Entre fondo 3 y fondo 4», sin aborto. No se insertó: el borrador se descartó. |
+| OV-5 | PASS | «B5 Un fondo»: por omisión «Las dos caras», sin «Contra qué fondo». Con el ratón: «Cara izquierda», «Cara derecha» y «Las dos caras». Insertado con las dos: lateral X = 0.875 (3) y 41.125 (3); planta 0.875 (2, en espejo) y 41.125 (2). |
+| OV-9 | PASS | En B1, «Dibujar también en la frontal» y la vista frontal del fondo 2: las frontales F1 y F2 dibujan 6 topes cada una (X = 1.5 y 101, 3 de cada); lateral y planta siguen en 0.875. |
+| OV-8 | PASS | Guardar, cerrar y reabrir: B1 sigue en «Cara izquierda» con la frontal. «Insertar vista» lateral 2: X = 0.875 (3). `RACKDUPLICAR` de las 5 vistas de B1: la copia «B1 Cara izquierda - copia» se lee como «Cara izquierda» y dibuja lo mismo: laterales 0.875 (3 + 3), planta 0.875 (2, en espejo), frontales 6 + 6. |
+| OV-10 | PASS | `RACKEDITAR` sobre la copia, «Aceptar» en su diálogo de seguridad y «Actualizar» del clásico: laterales X = 41.125 (3 + 3), planta 41.125 (2), frontales 6 + 6. El panel, tras «Volver a leer el dibujo»: «Entre fondo 1 y fondo 2» con «Contra qué fondo» = «Fondo 1 (el de la izquierda)»; la tarjeta dice «entre fondo 1 y fondo 2, contra el fondo 1 · en la frontal: sí». Es la limitación aceptada. |
+| B2, «Ninguno» → hueco, ratón | PASS | `RACKEDITAR` sobre B2 (3 fondos) y, en la rejilla de topes del clásico, «Lado: Ninguno»: el dibujo quedó sin topes. El panel lo leyó como «Ninguno (no se dibuja)», 0 topes. Con el ratón, a «Entre fondo 1 y fondo 2», que trae «Contra qué fondo» = «Los dos» (12 topes en el resumen), y la opción «Ninguno» sale de la lista; después a «Cara derecha». Sin aborto. Actualizado: lateral X = 149.125 (3), planta 149.125 (2), como antes del caso. |
+
+Con 42" de fondo y 12" entre fondos, las X medidas caen en el poste que nombra cada opción: 0.875 y 41.125 con 1 fondo, 95.125 en la
+cara derecha con 2 fondos, 149.125 con 3, y 95.125 y 108.875 en el hueco entre los fondos 2 y 3.
+
+En ningún paso AutoCAD abortó ni mostró un error. Al terminar, el proceso 39264 respondía y los dos dibujos quedaron guardados.
+
+Una observación sin relación con I-73: tras «Actualizar», las definiciones internas de las piezas llevan en su nombre el de la vista
+(«A1 Fondo2 Ambos R - lateral 1_Tope_9» en vez de «A1 Fondo2 Ambos_Tope_9»), con el mismo contenido. Ese nombre lo pone el Plugin, que
+I-73 no toca (`INFERENCE`).
+
+Estado: el smoke técnico de `c30c503d` queda en **PASS**: OV-1..OV-10 y los dos casos de INV-16 que solo salen al leer un rack. La Owner
+Validation sigue pendiente.

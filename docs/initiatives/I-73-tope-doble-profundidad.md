@@ -42,11 +42,11 @@ automation:
 
 # I-73 — Tope en la cara exterior del Selectivo de doble profundidad
 
-Estado: **Candidato `c30c503d` declarado con la enmienda [A-1](I-73-A-1.md) (2026-12-08); smoke técnico de la sesión en curso.** El
-smoke sobre el Candidato anterior, `3098b580`, dio FAIL ([evidencia](../automation/evidence/I-73-evidence.md) §8). El Owner autorizó
-A-1 y la ronda nueva ([decisiones](../automation/decisions/I-73.md) §13). G1 se cerró de nuevo con INV-01..INV-16 y READY-01..READY-09
-se cumplen sobre `c30c503d` (evidencia §9, decisiones §14). Owner Validation pendiente; sin integrar en `main`. Freeze:
-[Proposal V4](I-73-proposal-v4.md) (2026-12-07) con A-1.
+Estado: **Candidato `c30c503d` con la enmienda [A-1](I-73-A-1.md); smoke técnico de la sesión PASS (2026-12-08); Owner Validation
+pendiente.** El smoke sobre el Candidato anterior, `3098b580`, dio FAIL ([evidencia](../automation/evidence/I-73-evidence.md) §8). El
+Owner autorizó A-1 y la ronda nueva ([decisiones](../automation/decisions/I-73.md) §13). G1 se cerró de nuevo con INV-01..INV-16 y
+READY-01..READY-09 se cumplen sobre `c30c503d` (evidencia §9, decisiones §14). El smoke OV-1..OV-10 sobre `c30c503d` pasó (evidencia §10,
+decisiones §15). Sin integrar en `main`. Freeze: [Proposal V4](I-73-proposal-v4.md) (2026-12-07) con A-1.
 
 ## 1. Identidad y agrupación
 
@@ -171,7 +171,8 @@ Las ramas observadas en el reclamo y sus intersecciones viven en la [evidencia](
 G1 — modelo, dibujo, persistencia, cambio de fondos y panel: INV-01…INV-15 del Freeze (§8 y §11). Es el único gate que autoriza la
 orden de decisiones §6.
 
-G1: **`GATE PASS`** sobre `3098b580` ([decisiones](../automation/decisions/I-73.md) §11; evidencia §6 y §7).
+G1: **`GATE PASS`** sobre `3098b580` ([decisiones](../automation/decisions/I-73.md) §11; evidencia §6 y §7) y, de nuevo con A-1,
+sobre `c30c503d` (decisiones §14; evidencia §9).
 
 ## 9. Owner Validation
 
