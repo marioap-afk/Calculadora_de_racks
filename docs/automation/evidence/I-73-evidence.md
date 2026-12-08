@@ -48,3 +48,30 @@ Soporta el [Discovery](../../initiatives/I-73-discovery.md). Clasificación T4: 
   solo `origin/feature/cabecera-estructural-atornillada` (I-72) aparece, con ocho de los diez. Sus hunks en `SelectiveSafetyPlacement.cs`
   son de la bota (A-12) y en `SelectiveTopePlan.cs` añaden `Available` (A-11); ninguno toca `TopeSpots` ni los campos del tope.
 - **Preguntas al Owner** durante el Discovery y sus respuestas: [decisiones](../decisions/I-73.md) §7.
+
+## 4. Revisión del Architect y acuerdo de la Proposal V4 (2026-12-07)
+
+Clasificación T4: `MEASURED` (veredictos tal como los emitió el revisor; identidades por `git rev-parse`).
+
+- **Revisor.** Subagente Architect de solo lectura, con el mismo modelo que la sesión autora (decisiones §6). En la ronda 1 tuvo
+  contexto limpio; en las rondas 2 a 4 fue el mismo subagente, con el contexto resumido de las anteriores, y así lo declaró en cada
+  veredicto. No redactó ninguna propuesta y no escribió en el worktree.
+
+| Ronda | Versión revisada | Veredicto | REQUIRED que cerró | REQUIRED que abrió |
+|---|---|---|---|---|
+| 1 | V1, `fa610bae95165d779ddce8dba3aaa66f1e91545f` | `BLOCKED — OWNER DECISION` | — | AR-01..AR-10 (AR-02 del Owner) |
+| 2 | V2, `403f8d807818026ebd2c52f3cac35b4cdcba5cc1` | `CHANGES REQUIRED` | AR-01..AR-10 | AR-17 |
+| 3 | V3, `c03275393a1f658ff60baf786d8d9de219f24e55` | `CHANGES REQUIRED` | AR-17 | AR-22 |
+| 4 | V4, `51e243b464e6867ce230e1b7179ad2da1082f553` | **`AGREED`** | AR-22 | ninguno |
+
+- **Decisiones del Owner durante la revisión:** AR-02, en [decisiones](../decisions/I-73.md) §8; precisión de su lectura en §9. No
+  queda ninguna decisión del Owner pendiente.
+- **OPTIONAL.** AR-11..AR-16, AR-18..AR-21, AR-23 y AR-24 están incorporados. AR-25 (ronda 4) pide escribir en INV-09 lo que guarda
+  «Las dos caras»; no se aplica al texto para no invalidar el acuerdo, que está ligado al blob. La prueba de INV-09 sigue §3.5, que ya lo
+  dice: «Las dos caras» guarda `TopeFondo = −1` y deja compartido sin cambio.
+- **Versión acordada:** commit `51e243b464e6867ce230e1b7179ad2da1082f553`, ruta `docs/initiatives/I-73-proposal-v4.md`, blob
+  `d51d567d33ab88a4d4916f08bd3aa88ed67c11ae`.
+- **Acuerdo del Coordinator.** Lo da esta misma sesión (`SAME-SESSION ROLE`, decisiones §6) sobre esa versión exacta: el diff contra la
+  V3 es el que la V4 §13 describe, cada hallazgo tiene su disposición en §14 de la V2, la V3 y la V4, y ninguna EXP-01 clase A está
+  abierta. La orden de decisiones §6 autoriza el Freeze de la versión acordada y la implementación de G1; no autoriza integrar, usar
+  AutoCAD ni la Owner Validation.

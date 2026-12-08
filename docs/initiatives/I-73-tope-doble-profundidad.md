@@ -42,8 +42,9 @@ automation:
 
 # I-73 — Tope en la cara exterior del Selectivo de doble profundidad
 
-Estado: **RECLAMADA (bootstrap)**. **IMPLEMENTATION AUTHORIZATION = NO.** La orden del Owner abre la iniciativa: reclamo y bootstrap.
-Discovery, Freeze y código esperan una orden nueva del Owner.
+Estado: **Proposal V4 acordada por el Architect (`AGREED`, ronda 4) y por el Coordinator (`SAME-SESSION ROLE`)**. **IMPLEMENTATION
+AUTHORIZATION = NO** hasta el commit de Freeze. La orden del Owner de [decisiones](../automation/decisions/I-73.md) §6 autoriza el
+Freeze de esa versión exacta y la implementación de G1.
 
 ## 1. Identidad y agrupación
 
@@ -135,8 +136,8 @@ la regla consume: el tope por lado del Selectivo (I-46, ID12) y la ventana RackC
   revisión del Coordinator en la misma sesión (`SAME-SESSION ROLE`). Su EXP-01 clase A la cerró el Owner (decisiones §7 y, con el
   alcance exacto, §8). Adenda §14 tras la revisión del Architect.
 - Proposal: [V1](I-73-proposal-v1.md), `BLOCKED — OWNER DECISION` del Architect (decisiones §8); [V2](I-73-proposal-v2.md),
-  `CHANGES REQUIRED` (solo AR-17); [V3](I-73-proposal-v3.md), `CHANGES REQUIRED` (solo AR-22); [V4](I-73-proposal-v4.md), sin
-  Freeze, espera la revisión del Architect.
+  `CHANGES REQUIRED` (solo AR-17); [V3](I-73-proposal-v3.md), `CHANGES REQUIRED` (solo AR-22); [V4](I-73-proposal-v4.md),
+  `AGREED` (rondas en la [evidencia](../automation/evidence/I-73-evidence.md) §4).
 - Prototipo de la interfaz: aprobado por el Owner ([decisiones](../automation/decisions/I-73.md) §5). Es un lienzo privado del
   Owner, fuera del repositorio, y no es un Freeze.
 - Freeze: no existe.
