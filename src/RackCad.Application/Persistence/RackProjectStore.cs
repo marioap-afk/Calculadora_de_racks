@@ -40,7 +40,9 @@ namespace RackCad.Application.Persistence
             this.registry = registry ?? throw new ArgumentNullException(nameof(registry));
         }
 
-        public string Serialize(RackProject project)
+        public string Serialize(RackProject project) => JsonSerializer.Serialize(Write(project), SerializerOptions);
+
+        private RackProjectDocument Write(RackProject project)
         {
             if (project == null)
             {
@@ -54,11 +56,46 @@ namespace RackCad.Application.Persistence
             if (!(registry.TryGet(project.Kind, out var descriptor) && descriptor.TryWritePayload(project, document)))
             {
                 document.Kind = RackSystemKind.Selective;
-                document.Header = project.Header == null ? null : RackFrameProjectDocument.FromConfiguration(project.Header);
+                var header = project.Header == null ? null : RackFrameProjectDocument.FromConfiguration(project.Header);
+
+                // A structural bolted cabecera travels in its OWN slot and leaves Header out (ADR-0053).
+                if (header != null && header.IsStructural())
+                {
+                    document.StructuralHeader = header;
+                }
+                else
+                {
+                    document.Header = header;
+                }
             }
 
             PreserveUnknownMetadata(document, project.SourceDocument);
-            return JsonSerializer.Serialize(document, SerializerOptions);
+
+            // The wrapper answers for a Dinámico and a Push Back, which have no version that an earlier build checks:
+            // with structural cabeceras it moves to their line, and it never comes back (ADR-0054).
+            document.SchemaVersion = StructuralSystemSchema.ResolveWrapperWriteVersion(
+                project.SourceDocument?.SchemaVersion, CarriesStructuralCabeceras(document));
+            return document;
+        }
+
+        /// <summary>
+        /// The cabeceras the WRAPPER answers for. A Selectivo has its own version and moves it itself; the loose
+        /// structural cabecera keeps its slot and no version changes for it (ADR-0053, decision 4).
+        /// </summary>
+        private static bool CarriesStructuralCabeceras(RackProjectDocument document)
+            => document?.DynamicSystem?.CarriesStructuralCabeceras() == true
+               || document?.PushBack?.Structure?.CarriesStructuralCabeceras() == true;
+
+        /// <summary>
+        /// A design FILE is the design library, and the classic editors open it too. They know no structural
+        /// cabecera, so a rack that carries one is neither saved there nor loaded from there (ADR-0054).
+        /// </summary>
+        private static void RefuseStructuralInTheLibrary(RackProjectDocument document)
+        {
+            if (CarriesStructuralCabeceras(document) || document?.SelectiveRack?.CarriesStructuralCabeceras() == true)
+            {
+                throw new InvalidOperationException(StructuralSystemSchema.LibraryRejection);
+            }
         }
 
         /// <summary>
@@ -75,10 +112,9 @@ namespace RackCad.Application.Persistence
                 return;
             }
 
-            // Preserve the wrapper's unknown fields AND its schema version — never DOWNGRADE a newer same-major minor a
-            // future build wrote (I-11). The known payload slots are typed properties (never extension data), so this
-            // never resurrects an inactive known payload.
-            document.SchemaVersion = SchemaVersionPolicy.ResolveWriteVersion(source.SchemaVersion, RackProjectDocument.CurrentSchemaVersion);
+            // Preserve the wrapper's unknown fields. Its schema version is resolved by the caller, which never
+            // DOWNGRADES a newer same-major minor a future build wrote (I-11). The known payload slots are typed
+            // properties (never extension data), so this never resurrects an inactive known payload.
             document.ExtensionData = source.ExtensionData;
 
             if (document.FlowBed != null && source.FlowBed != null)
@@ -114,6 +150,97 @@ namespace RackCad.Application.Persistence
             }
 
             return isWrapper ? DeserializeWrapper(json) : DeserializeLegacyHeader(json);
+        }
+
+        /// <summary>
+        /// The LOOSE-CABECERA read (ADR-0053, decision 4): everything <see cref="Deserialize"/> reads, plus a structural
+        /// bolted cabecera. Only what works on a standalone cabecera calls it — the RackCad window, the cabecera kind
+        /// (BOM and re-stamp), its drawing, the preflight of its inner sources and the project population reader.
+        /// Slot and field must agree: a <c>StructuralHeader</c> that is not structural, a <c>Header</c> that is, or a
+        /// wrapper carrying both, are refused.
+        /// </summary>
+        public RackProject DeserializeLooseCabecera(string json)
+        {
+            if (string.IsNullOrWhiteSpace(json))
+            {
+                throw new InvalidOperationException("El proyecto esta vacio.");
+            }
+
+            bool isWrapper;
+
+            try
+            {
+                using var probe = JsonDocument.Parse(json);
+                isWrapper = LooksLikeWrapper(probe.RootElement);
+            }
+            catch (JsonException ex)
+            {
+                throw new InvalidOperationException("El proyecto no es un JSON valido: " + ex.Message, ex);
+            }
+
+            if (!isWrapper)
+            {
+                return RackProject.ForSelective(new RackFrameProjectStore().DeserializeLoose(json));
+            }
+
+            RackProjectDocument document;
+
+            try
+            {
+                document = JsonSerializer.Deserialize<RackProjectDocument>(json, SerializerOptions);
+            }
+            catch (JsonException ex)
+            {
+                throw new InvalidOperationException("El proyecto no es un JSON valido: " + ex.Message, ex);
+            }
+
+            if (document?.StructuralHeader == null)
+            {
+                // No structural slot: exactly the default read, which also refuses a Header that says it is structural.
+                return DeserializeWrapper(json);
+            }
+
+            SchemaGuard.CheckReadable(document.SchemaVersion, RackProjectDocument.StructuralSchemaVersion, "El proyecto");
+            SchemaGuard.CheckReadable(document.StructuralHeader.SchemaVersion, RackFrameProjectDocument.CurrentSchemaVersion, "La cabecera");
+
+            if (document.Header != null || document.Kind != RackSystemKind.Selective || !document.StructuralHeader.IsStructural())
+            {
+                throw new InvalidOperationException(
+                    "El proyecto mezcla una cabecera estructural con otro contenido, o su ranura y su construcción no coinciden.");
+            }
+
+            var header = document.StructuralHeader.ToLooseCabeceraConfiguration();
+            if (!RackDesignValidation.IsUsableHeader(header))
+            {
+                throw Degenerate("la cabecera");
+            }
+
+            builder.RefreshPhysicalModel(header);
+            var project = RackProject.ForSelective(header);
+            project.SourceDocument = document;
+            return project;
+        }
+
+        /// <summary>True only for a design that the default read refuses BECAUSE it is a loose structural cabecera.</summary>
+        private bool TryDeserializeStructuralCabecera(string json, out RackProject project)
+        {
+            project = null;
+
+            try
+            {
+                var loose = DeserializeLooseCabecera(json);
+                if (loose?.Header == null || loose.Header.Construction != RackCad.Domain.RackFrames.FrameConstruction.StructuralBolted)
+                {
+                    return false;
+                }
+
+                project = loose;
+                return true;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
         }
 
         /// <summary>
@@ -183,7 +310,7 @@ namespace RackCad.Application.Persistence
                 }
 
                 var current = isWrapper
-                    ? RackProjectDocument.CurrentSchemaVersion
+                    ? RackProjectDocument.StructuralSchemaVersion
                     : RackFrameProjectDocument.CurrentSchemaVersion;
                 return SchemaVersionPolicy.IsReadable(version, current);
             }
@@ -207,7 +334,11 @@ namespace RackCad.Application.Persistence
         /// </summary>
         public InnerSourceResolution ResolveInnerSource(string designJson, RackSystemKind expectedKind, RackProject initiating)
         {
-            if (TryDeserialize(designJson, out var source, out var incompatibleMajor))
+            // A loose structural cabecera is refused by the default read, but it IS a readable design of the cabecera
+            // kind: for a cabecera it is the source, and for any other kind it blocks as a wrong kind instead of
+            // slipping into the benign fallback (ADR-0053).
+            if (TryDeserialize(designJson, out var source, out var incompatibleMajor)
+                || TryDeserializeStructuralCabecera(designJson, out source))
             {
                 return source.Kind == expectedKind
                     ? InnerSourceResolution.Success(source)
@@ -247,7 +378,9 @@ namespace RackCad.Application.Persistence
         {
             // I-03 (D2): atomic write (temp + File.Replace) so an interrupted save cannot leave a half-written
             // project that destroys the previous good copy. Load already distinguishes missing from unreadable.
-            AtomicFile.WriteAllText(path, Serialize(project));
+            var document = Write(project);
+            RefuseStructuralInTheLibrary(document);
+            AtomicFile.WriteAllText(path, JsonSerializer.Serialize(document, SerializerOptions));
         }
 
         public RackProject Load(string path)
@@ -257,7 +390,9 @@ namespace RackCad.Application.Persistence
                 throw new FileNotFoundException("No se encontro el proyecto.", path);
             }
 
-            return Deserialize(File.ReadAllText(path));
+            var project = Deserialize(File.ReadAllText(path));
+            RefuseStructuralInTheLibrary(project.SourceDocument);
+            return project;
         }
 
         private RackProject DeserializeWrapper(string json)
@@ -278,7 +413,13 @@ namespace RackCad.Application.Persistence
                 throw new InvalidOperationException("El proyecto esta vacio o es invalido.");
             }
 
-            SchemaGuard.CheckReadable(document.SchemaVersion, RackProjectDocument.CurrentSchemaVersion, "El proyecto");
+            SchemaGuard.CheckReadable(document.SchemaVersion, RackProjectDocument.StructuralSchemaVersion, "El proyecto");
+
+            if (document.StructuralHeader != null)
+            {
+                // Default deny (ADR-0053): only DeserializeLooseCabecera reads a structural bolted cabecera.
+                throw new InvalidOperationException(RackFrameProjectDocument.StructuralRejection);
+            }
 
             if (document.SelectiveRack != null)
             {
@@ -288,7 +429,7 @@ namespace RackCad.Application.Persistence
                 // que la guarda mide el MAJOR y no la procedencia del archivo.
                 SchemaGuard.CheckReadable(
                     document.SelectiveRack.SchemaVersion,
-                    SelectivePalletDesignDocument.PromotedSchemaVersion,
+                    SelectivePalletDesignDocument.StructuralSchemaVersion,
                     "El diseno selectivo del archivo");
             }
 
@@ -399,6 +540,27 @@ namespace RackCad.Application.Persistence
             }
         }
 
+        /// <summary>
+        /// A project that carries a structural bolted cabecera writes NO <c>Header</c> member at all — not even a null.
+        /// Every other project keeps writing it exactly as before, so their bytes do not move (ADR-0053).
+        /// </summary>
+        private static void OmitHeaderNextToAStructuralCabecera(JsonTypeInfo type)
+        {
+            if (type.Type != typeof(RackProjectDocument))
+            {
+                return;
+            }
+
+            foreach (var property in type.Properties)
+            {
+                if (property.Name == nameof(RackProjectDocument.Header))
+                {
+                    property.ShouldSerialize = (document, value) =>
+                        value != null || ((RackProjectDocument)document).StructuralHeader == null;
+                }
+            }
+        }
+
         private static JsonSerializerOptions CreateOptions()
         {
             var options = new JsonSerializerOptions
@@ -419,7 +581,7 @@ namespace RackCad.Application.Persistence
             // Domain free of persistence attributes, which is the layering this repository holds.
             options.TypeInfoResolver = new DefaultJsonTypeInfoResolver
             {
-                Modifiers = { DropRetiredCantileverPunchMargins }
+                Modifiers = { DropRetiredCantileverPunchMargins, OmitHeaderNextToAStructuralCabecera }
             };
 
             return options;

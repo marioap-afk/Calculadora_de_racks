@@ -48,6 +48,10 @@ namespace RackCad.Application.Catalogs
             var piece = pieceId.Trim();
             var viewName = view.Trim();
 
+            // Both views expose the width of the plate paired with the 4 in channel.
+            if ((IsPlanta(viewName) || IsFrontal(viewName)) && catalog.StructuralBasePlates.FindBasePlate(piece)?.PeralteBase > 0.0)
+                result.Add(SelectiveRackDefaults.PeralteParam);
+
             // 1. Layout slide params for THIS exact piece+view only (never a different view of the same piece).
             foreach (var row in catalog.ConnectionLayout ?? Enumerable.Empty<ConnectionLayoutEntry>())
             {
@@ -86,13 +90,21 @@ namespace RackCad.Application.Catalogs
             InOutBeam,
             Truss,
             Separator,
+            StructuralSeparator,
             Rail,
             Pallet,
             Tope,
             Parrilla,
 
             /// <summary>Desviador / guía / defensa: a single stretched LONGITUD in every view drawn.</summary>
-            StretchLongitud
+            StretchLongitud,
+
+            /// <summary>Structural bolted cabecera post (ADR-0053): LONGITUD in LATERAL only — its planta block has no
+            /// PERALTE and is drawn as it is.</summary>
+            StructuralPost,
+
+            /// <summary>Structural bolted celosía: LONGITUD (hole to hole) in LATERAL and in PLANTA, and nothing else.</summary>
+            StructuralTruss
         }
 
         private static void AddRoleGrips(ISet<string> result, ParamRole role, string view)
@@ -136,6 +148,9 @@ namespace RackCad.Application.Catalogs
                     if (IsLateral(view) || IsPlanta(view)) result.Add(length);
                     if (IsPlanta(view)) result.Add(peralte);
                     break;
+                case ParamRole.StructuralSeparator:
+                    if (IsPlanta(view)) result.Add(StructuralCabeceraIds.SeparatorPlatePeralte);
+                    goto case ParamRole.Separator;
                 case ParamRole.Separator:
                     // The separator block is drawn in the FRONTAL elevation (DynamicRackDefaults.SeparatorView,
                     // used by both DynamicSystemLateralBuilder and SelectiveLateralBuilder) and in PLANTA. No
@@ -164,6 +179,12 @@ namespace RackCad.Application.Catalogs
                 case ParamRole.StretchLongitud:
                     result.Add(length);
                     break;
+                case ParamRole.StructuralPost:
+                    if (IsLateral(view) || IsFrontal(view)) result.Add(length);
+                    break;
+                case ParamRole.StructuralTruss:
+                    if (IsLateral(view) || IsPlanta(view)) result.Add(length);
+                    break;
             }
         }
 
@@ -175,8 +196,12 @@ namespace RackCad.Application.Catalogs
             }
 
             if (IsRailPiece(catalog, pieceId)) return ParamRole.Rail;
+            // Structural bolted cabecera (ADR-0053). The optional base-plate grip is handled in ExpectedParameters.
+            if (ContainsId(catalog.StructuralPostProfiles, pieceId)) return ParamRole.StructuralPost;
+            if (ContainsId(catalog.StructuralTrussProfiles, pieceId)) return ParamRole.StructuralTruss;
             if (ContainsId(catalog.PostProfiles, pieceId)) return ParamRole.Post;
             if (ContainsId(catalog.TrussProfiles, pieceId)) return ParamRole.Truss;
+            if (ContainsId(catalog.StructuralSpacerProfiles, pieceId)) return ParamRole.StructuralSeparator;
             if (ContainsId(catalog.SpacerProfiles, pieceId)) return ParamRole.Separator;
 
             // The dynamic in/out beam is a larguero (BeamProfiles) with a distinct LATERAL contract, so it is

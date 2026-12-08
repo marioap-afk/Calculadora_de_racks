@@ -14,3 +14,9 @@ TROQUEL_CAMA,Mate de la cama,Mate de la cama,Larguero
 INICIO_IZQUIERDO,Inicio izquierdo,Mate del larguero intermedio en el primer poste,Larguero
 INICIO_DERECHO,Inicio derecho,Mate del larguero intermedio en el segundo poste,Larguero
 ORIGEN_POSTE,Origen del poste,Desplazamiento de insercion respecto al origen fisico del poste,Seguridad
+TROQUEL,Troquel de perfiles estructurales,Punto de mate de postes estructurales a sus componentes,Poste
+TROQUEL_CELOSIA_1,Troquel de celosia,Primer troquel de la placa de celosia,Placa de celosia
+TROQUEL_CELOSIA_2,Troquel de celosia,Segundo troquel de la placa de celosia,Placa de celosia
+FIN_ALMA,Fin del alma,Punto donde termina el espesor del alma del canal; ahi se suelda la placa de celosia,Poste
+FIN_PATIN,Fin del patin,Punto donde termina el patin del canal,Poste
+TROQUEL_ESTRUCTURAL,Troquel estructural del tope,Punto del tope que entra en el TROQUEL del poste estructural,Seguridad

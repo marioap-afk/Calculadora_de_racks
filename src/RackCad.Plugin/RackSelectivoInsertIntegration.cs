@@ -225,7 +225,7 @@ namespace RackCad.Plugin
                     var cut = new SelectiveLateralBuilder().Cortes(system, LateralHeaderDrawService.LoadCatalog())
                         .FirstOrDefault(item => item.PostIndex == decoded.Address.Variant.Index);
                     if (cut == null) return RackSiblingUnitPreparation<SiblingRedrawUnit>.Failed("VIEW_VARIANT_NOT_PRESENT");
-                    redraw = new LateralHeaderDrawService().PrepareRedraw(document.Database, id, cut.Cabecera, payload, cut.Largueros);
+                    redraw = new LateralHeaderDrawService().PrepareCorteRedraw(document.Database, id, cut.Cabecera, payload, cut.Largueros);
                     targetName = RackViewBaseName.LinkedLateral(baseName, cut.PostIndex);
                 }
                 else
@@ -265,7 +265,7 @@ namespace RackCad.Plugin
                 var cut = new SelectiveLateralBuilder().Cortes(resolved, catalog)
                     .First(item => item.PostIndex == address.Variant.Index);
                 var parameters = LateralHeaderParametersFactory.FromConfiguration(cut.Cabecera);
-                var layout = new LateralHeaderLayoutBuilder().Build(cut.Cabecera, parameters, catalog);
+                var layout = new LateralHeaderLayoutBuilder().BuildForSystem(cut.Cabecera, parameters, catalog);
                 return HeaderInstanceGrouper.Group(layout.Instances.Concat(cut.Largueros).ToList(), ViewName(resolved, address));
             }
 

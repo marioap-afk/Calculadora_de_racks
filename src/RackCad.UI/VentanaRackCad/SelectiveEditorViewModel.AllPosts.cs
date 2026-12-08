@@ -26,7 +26,8 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>The peralte of the row «Todos los postes»: the one of the rack until the user writes another one.</summary>
         public string AllPostsPeralteText
         {
-            get => _allPostsText ?? Num(_editor.PostPeralte);
+            get => _editor.HeaderConstruction == RackCad.Domain.RackFrames.FrameConstruction.StructuralBolted
+                ? Num(_editor.PostPeralte) : _allPostsText ?? Num(_editor.PostPeralte);
             set
             {
                 if (!SetProperty(ref _allPostsText, value ?? string.Empty)) return;
@@ -44,7 +45,8 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>«Aplicar a todos» is offered while the draft can be edited.</summary>
         public bool CanApplyPeralteToAllPosts => CanEdit;
 
-        public bool IsAllPostsReadOnly => !CanEdit;
+        public bool IsAllPostsReadOnly => !CanEdit
+            || _editor.HeaderConstruction == RackCad.Domain.RackFrames.FrameConstruction.StructuralBolted;
 
         /// <summary>What «Aplicar a todos» will do, with the own peraltes it will take away and the base plates that keep theirs.</summary>
         public string AllPostsHint
@@ -52,6 +54,8 @@ namespace RackCad.UI.VentanaRackCad
             get
             {
                 var own = _editor.OwnPostPeraltes();
+                if (_editor.HeaderConstruction == RackCad.Domain.RackFrames.FrameConstruction.StructuralBolted)
+                    return WithPlates("Aplica el peralte del poste seleccionado y quita los peraltes propios.");
                 var hint = own.Count == 0
                     ? "Pone este peralte como el del rack, para todos los postes. Ningún poste tiene peralte propio."
                     : "Pone este peralte como el del rack y quita " + (own.Count == 1 ? "el peralte propio de " : "los " + own.Count.ToString(CultureInfo.InvariantCulture) + " peraltes propios: ")
@@ -74,7 +78,8 @@ namespace RackCad.UI.VentanaRackCad
                 return;
             }
 
-            var shown = _allPostsText == null || string.Equals(_allPostsText.Trim(), Num(_editor.PostPeralte), System.StringComparison.Ordinal);
+            var shown = IsAllPostsReadOnly || _allPostsText == null
+                || string.Equals(_allPostsText.Trim(), Num(_editor.PostPeralte), System.StringComparison.Ordinal);
             var peralte = _editor.PostPeralte;
             if (!shown && (!UiSupport.TryNum(_allPostsText, out peralte) || !(peralte > 0.0) || double.IsInfinity(peralte)))
             {
@@ -105,7 +110,10 @@ namespace RackCad.UI.VentanaRackCad
         // «Lo esencial» › «Peralte de poste»: the peralte of the rack, the same write as the box of «Poste y anotaciones» had (the own peraltes
         // stay), and refused when a «medio frente» would no longer fit (correction 1 of the review).
         private DynamicFieldItem RackPeralteEssential() =>
-            Number("peralte", "Peralte del poste", "in", _editor.PostPeralte, v => v > 0.0, SelectiveDraftEditor.InvalidAllPostsPeralteText,
+            _editor.HeaderConstruction == RackCad.Domain.RackFrames.FrameConstruction.StructuralBolted
+                ? new DynamicFieldItem("peralte", "Peralte del poste", "in", Num(_editor.PostPeralte), "Lo da el poste seleccionado.",
+                    null, isReadOnly: true)
+                : Number("peralte", "Peralte del poste", "in", _editor.PostPeralte, v => v > 0.0, SelectiveDraftEditor.InvalidAllPostsPeralteText,
                 v => _editor.SetRackPostPeralte(v), RackPeralteHint());
 
         private string RackPeralteHint()

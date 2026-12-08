@@ -23,6 +23,8 @@ namespace RackCad.Domain.Systems.Selective
         /// <summary>Peralte of the post (drives the larguero troquel X via the parametric mate).</summary>
         public double PostPeralte { get; set; }
 
+        public FrameConstruction HeaderConstruction { get; set; }
+
         /// <summary>Horizontal tolerance per gap between/around pallets (in). Editable; default 4".</summary>
         public double PalletTolerance { get; set; } = 4.0;
 

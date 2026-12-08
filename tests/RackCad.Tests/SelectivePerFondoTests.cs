@@ -2,9 +2,12 @@ using System.Collections.Generic;
 using System.Linq;
 using RackCad.Application.Catalogs;
 using RackCad.Application.Drawing;
+using RackCad.Application.ComputedParameters;
 using RackCad.Application.Persistence;
+using RackCad.Application.RackFrames;
 using RackCad.Application.Systems.Selective;
 using RackCad.Application.Systems.Shared;
+using RackCad.Domain.RackFrames;
 using RackCad.Domain.Systems.Selective;
 using Xunit;
 
@@ -45,6 +48,20 @@ namespace RackCad.Tests
             design.Bays.Add(Bay(3));
             design.Bays.Add(Bay(3));
             design.ExtraFondoBays.Add(new List<SelectiveBayDesign> { Bay(2), Bay(2) });
+            return design;
+        }
+
+        /// <summary>
+        /// I-72 A-7: a front with a structural end NAMES a larguero of troquel redondo. The resolver no longer replaces
+        /// the one of the fixture, so the tests of a structural rack choose it (SelectiveStructuralBeamTests covers the rule).
+        /// </summary>
+        private static SelectivePalletDesign WithRoundBeams(SelectivePalletDesign design)
+        {
+            foreach (var level in design.Bays.Concat(design.ExtraFondoBays.SelectMany(bays => bays)).SelectMany(bay => bay.Levels))
+            {
+                level.BeamId = "LARGUERO_ESCALON_TROQUEL_REDONDO";
+            }
+
             return design;
         }
 
@@ -94,6 +111,175 @@ namespace RackCad.Tests
             var lateralStack = new SelectiveLateralBuilder().Cortes(system, Catalog)
                 .Sum(c => c.Largueros.Count(x => x.Role == HeaderBlockRole.Separator));
             Assert.Equal(lateralStack, separadores.Sum(c => c.Quantity));
+        }
+
+        [Theory]
+        [InlineData(3, 3, 3)]
+        [InlineData(3, 4, 3)]
+        [InlineData(4, 3, 3)]
+        [InlineData(4, 4, 4)]
+        public void StructuralSeparatorUsesBothPostOriginsAndCountsTheLateralStack(int firstWidth, int secondWidth, double expected)
+        {
+            const string separator = "SEPARADOR_DE_CABECERA_ESTRUCTURAL_DE_CINTA_CALIBRE_14";
+            var catalog = Catalog;
+            var design = WithRoundBeams(PerFondoDesign());
+            design.HeaderConstruction = FrameConstruction.StructuralBolted;
+            var first = StructuralHeaderFixtures.Reference();
+            var second = StructuralHeaderFixtures.Reference();
+            first.RightPost.PostCatalogId = firstWidth == 4 ? StructuralHeaderFixtures.FourInchPost : StructuralHeaderFixtures.Post;
+            second.LeftPost.PostCatalogId = secondWidth == 4 ? StructuralHeaderFixtures.FourInchPost : StructuralHeaderFixtures.Post;
+            design.PostCabeceras.Add(first);
+            design.ExtraFondoPostCabeceras.Add(new List<RackFrameConfiguration> { second });
+            var store = new SelectivePalletDesignStore();
+            var copy = store.Deserialize(store.Serialize(SelectivePalletDesignDocument.From(design, "i72", "Prueba"))).ToDomain();
+            var system = new SelectiveGeometryResolver().Resolve(copy, catalog);
+
+            var planta = new SelectivePlantaBuilder().Build(system, catalog);
+            var atFirstPost = Assert.Single(planta, item => item.PieceId == separator && item.Insertion.Y == 0);
+            Assert.Equal(42.0, atFirstPost.Insertion.X);
+            Assert.Equal(expected, atFirstPost.DynamicParameters["Distance1"]);
+            Assert.Equal(8.0, atFirstPost.DynamicParameters["LONGITUD"]);
+
+            var lateral = new SelectiveLateralBuilder().Cortes(system, catalog);
+            var stack = lateral[0].Largueros.Where(item => item.PieceId == separator).ToList();
+            Assert.NotEmpty(stack);
+            Assert.All(stack, item =>
+            {
+                Assert.Equal(42.0, item.Insertion.X);
+                Assert.Equal(0.875, item.Insertion.Y % 4.0, 6);
+                Assert.DoesNotContain("Distance1", item.DynamicParameters.Keys);
+            });
+            var bom = SelectiveBomBuilder.Build(system, catalog);
+            var total = Assert.Single(bom.Components, component => component.ProfileId == separator);
+            Assert.Equal(lateral.Sum(cut => cut.Largueros.Count(item => item.PieceId == separator)), total.Quantity);
+        }
+
+        [Fact]
+        public void TheLateralCutOfARackIsBuiltByTheBuilderOfTheSystemsWhateverItsType()
+        {
+            // I-72 A-9 (H-4 of the smoke of A-8). «Actualizar» redrew the lateral cut of a Selectivo with the builder of the
+            // loose FORMED cabecera: given the cut of a structural rack it refuses it, and the view kept its old drawing while
+            // the frontal and the planta changed. The cut of a RACK is built by the builder of the systems, for both types.
+            var catalog = Catalog;
+            var structuralDesign = WithRoundBeams(PerFondoDesign());
+            structuralDesign.HeaderConstruction = FrameConstruction.StructuralBolted;
+            var structural = new SelectiveLateralBuilder().Cortes(new SelectiveGeometryResolver().Resolve(structuralDesign, catalog), catalog);
+
+            Assert.NotEmpty(structural);
+            Assert.All(structural, cut =>
+            {
+                Assert.Equal(FrameConstruction.StructuralBolted, cut.Cabecera.Construction);
+                var parameters = LateralHeaderParametersFactory.FromConfiguration(cut.Cabecera);
+
+                // What the redraw of the smoke answered, word for word.
+                var refused = Assert.Throws<System.InvalidOperationException>(
+                    () => new LateralHeaderLayoutBuilder().Build(cut.Cabecera, parameters, catalog));
+                Assert.Equal("Esta operación es de la cabecera formada y recibió una cabecera estructural atornillada.", refused.Message);
+
+                var layout = new LateralHeaderLayoutBuilder().BuildForSystem(cut.Cabecera, parameters, catalog);
+                Assert.Equal(2, layout.Instances.Count(item => item.PieceId == StructuralHeaderFixtures.Post));
+                Assert.DoesNotContain(layout.Instances, item => item.PieceId == PostId);
+            });
+
+            // A formed rack: the builder of the systems draws exactly what the one of the formed cabecera drew, so its
+            // lateral views do not change with the route.
+            var formed = new SelectiveLateralBuilder().Cortes(new SelectiveGeometryResolver().Resolve(PerFondoDesign(), catalog), catalog);
+
+            Assert.NotEmpty(formed);
+            Assert.All(formed, cut =>
+            {
+                var parameters = LateralHeaderParametersFactory.FromConfiguration(cut.Cabecera);
+                var before = new LateralHeaderLayoutBuilder().Build(cut.Cabecera, parameters, catalog);
+                var now = new LateralHeaderLayoutBuilder().BuildForSystem(cut.Cabecera, parameters, catalog);
+
+                Assert.Equal(CutSignature(before.Instances), CutSignature(now.Instances));
+                Assert.NotEmpty(now.Instances);
+            });
+        }
+
+        private static string CutSignature(IEnumerable<HeaderBlockInstance> instances)
+            => string.Join("\n", instances.Select(item => string.Join("|", item.PieceId, item.BlockName,
+                item.Insertion.X.ToString("R", System.Globalization.CultureInfo.InvariantCulture),
+                item.Insertion.Y.ToString("R", System.Globalization.CultureInfo.InvariantCulture),
+                item.RotationRadians.ToString("R", System.Globalization.CultureInfo.InvariantCulture), item.MirroredX, item.MirroredY,
+                string.Join(",", item.DynamicParameters.OrderBy(pair => pair.Key, System.StringComparer.Ordinal)
+                    .Select(pair => pair.Key + "=" + pair.Value.ToString("R", System.Globalization.CultureInfo.InvariantCulture))))));
+
+        [Fact]
+        public void ASelectivoThatMixesTheTwoTypesIsNotResolved()
+        {
+            // I-72 A-8: a rack has ONE cabecera type. There is no Omega–CPS union to mount any more: the design that would
+            // need one is refused by the resolver with its reason, in both directions, and the store does not read it.
+            var catalog = Catalog;
+            var formedRack = WithRoundBeams(PerFondoDesign());
+            formedRack.PostCabeceras.Add(StructuralHeaderFixtures.Reference());
+            var structuralRack = WithRoundBeams(PerFondoDesign());
+            structuralRack.HeaderConstruction = FrameConstruction.StructuralBolted;
+            structuralRack.ExtraFondoPostCabeceras.Add(new List<RackFrameConfiguration>
+            {
+                new RackFrameConfigurationFactory(catalog).Build(RackFrameTemplateCatalog.FindStandardOrDefault(), PostId, 120.0, 42.0)
+            });
+
+            foreach (var design in new[] { formedRack, structuralRack })
+            {
+                var refused = Assert.Throws<RackOutputBlockedException>(() => new SelectiveGeometryResolver().Resolve(design, catalog));
+                Assert.Equal(RackHeaderType.MixedReason, refused.Message);
+
+                var store = new SelectivePalletDesignStore();
+                var json = store.Serialize(SelectivePalletDesignDocument.From(design, "i72", "Prueba"));
+                Assert.Equal(StructuralSystemSchema.MixedRejection,
+                    Assert.Throws<System.InvalidOperationException>(() => store.Deserialize(json).ToDomain()).Message);
+            }
+        }
+
+        [Fact]
+        public void StructuralBasePlateUsesTheSamePeralteInFrontalAndPlanta()
+        {
+            var catalog = Catalog;
+            var design = WithRoundBeams(PerFondoDesign());
+            design.DepthCount = 1;
+            design.HeaderConstruction = FrameConstruction.StructuralBolted;
+            design.DrawBasePlate = true;
+            design.PostPeraltes.Add(4.0);
+            design.PostPeraltes.Add(3.0);
+            var system = new SelectiveGeometryResolver().Resolve(design, catalog);
+            var frontal = new SelectiveFrontalBuilder().Build(system, catalog);
+            var planta = new SelectivePlantaBuilder().Build(system, catalog);
+
+            const string peralte = SelectiveRackDefaults.PeralteParam;
+            var frontPlate = Assert.Single(frontal, instance => instance.PieceId == StructuralHeaderFixtures.WeldedBasePlate
+                && instance.ConnectionAnchor.X == 0.0);
+            var plantaPlate = Assert.Single(planta, instance => instance.PieceId == StructuralHeaderFixtures.WeldedBasePlate
+                && instance.ConnectionAnchor.X == 0.0 && instance.ConnectionAnchor.Y == 0.0);
+            Assert.Equal(5.0, plantaPlate.DynamicParameters[peralte]);
+            Assert.Equal(plantaPlate.DynamicParameters[peralte], frontPlate.DynamicParameters[peralte]);
+            Assert.DoesNotContain(frontal, instance => instance.PieceId == StructuralHeaderFixtures.WeldedBasePlate
+                && instance.ConnectionAnchor.X > 0.0 && instance.DynamicParameters.ContainsKey(peralte));
+        }
+
+        [Fact]
+        public void AStructuralSelectiveFrontUsesTheRoundBracketAtTheStructuralPunchElevation()
+        {
+            // The larguero of troquel redondo is CHOSEN (I-72 A-7): the resolver replaces nothing
+            // (SelectiveStructuralBeamTests covers the larguero that does not connect).
+            var design = WithRoundBeams(PerFondoDesign());
+            design.DepthCount = 1;
+            design.HeaderConstruction = FrameConstruction.StructuralBolted;
+            var catalog = Catalog;
+            var system = new SelectiveGeometryResolver().Resolve(design, catalog);
+            Assert.All(system.Bays, bay =>
+            {
+                Assert.NotEmpty(bay.Levels);
+                Assert.All(bay.Levels, beam =>
+                {
+                    Assert.Equal("LARGUERO_ESCALON_TROQUEL_REDONDO", beam.BeamId);
+                    Assert.Equal(0.875, beam.Y % 4.0, 6);
+                });
+            });
+            var frontal = new SelectiveFrontalBuilder().Build(system, catalog);
+            Assert.Contains(frontal, item => item.PieceId == StructuralHeaderFixtures.Post);
+            Assert.Contains(frontal, item => item.Role == HeaderBlockRole.Beam
+                && item.PieceId == "LARGUERO_ESCALON_TROQUEL_REDONDO");
         }
 
         private const string TopeId = TestCatalogIds.Safety.Stops.Beam;

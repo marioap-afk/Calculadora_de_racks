@@ -41,6 +41,7 @@ namespace RackCad.Application.Systems.Shared
             d.BeamDepth ??= DynamicRackDefaults.LegacyDefaultBeamDepth;
             d.PalletTolerance ??= DynamicRackDefaults.DefaultPalletTolerance;
             d.PostPeralte ??= 0;
+            if (d.HeaderConstruction == FrameConstruction.Formed) d.HeaderConstruction = null;
             d.AnnotationScale ??= 1;
             d.NumberFronts ??= false;
             d.NumberLevels ??= false;
@@ -89,6 +90,10 @@ namespace RackCad.Application.Systems.Shared
         internal static RackFrameProjectDocument Header(RackFrameProjectDocument h)
         {
             Require(h != null, "Header");
+            // ADR-0053: an explicit Formed is the same authored value as an absent one. A structural cabecera must say
+            // where its celosía starts: without it the materializer, which runs after the gate, could not build it.
+            if (h.Construction == FrameConstruction.Formed) h.Construction = null;
+            Require(h.Construction == null || h.CelosiaStartElevation.HasValue, "Header.CelosiaStartElevation");
             var defaults = new RackFrameConfiguration();
             // No physical model is created. Header presence is not collapsed into a default header.
             NonblankString(h.Units, "Header.Units");
@@ -127,6 +132,11 @@ namespace RackCad.Application.Systems.Shared
             foreach (var p in Items(s.BotaPosts).Concat(Items(s.BotaBPosts)))
             {
                 Require(p != null && p.PostIndex >= 0, "Safety.BotaPosts"); Placement(p.Placement, "Safety.BotaPosts.Placement");
+            }
+            foreach (var p in Items(s.BotaIntermediatePosts)) // I-72 A-12
+            {
+                Require(p != null && p.Fondo >= 0 && p.Front >= 0 && p.Boundary >= 1, "Safety.BotaIntermediatePosts");
+                Placement(p.Placement, "Safety.BotaIntermediatePosts.Placement");
             }
             Require(!s.TopeFace.HasValue || Enum.IsDefined((SelectiveTopeFace)s.TopeFace.Value), "Safety.TopeFace"); // I-73
             Positive(s.TopeSaque, "Safety.TopeSaque"); Positive(s.DesviadorLongitud, "Safety.DesviadorLongitud");

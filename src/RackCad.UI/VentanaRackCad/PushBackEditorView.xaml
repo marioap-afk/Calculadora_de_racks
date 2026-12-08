@@ -276,6 +276,8 @@
                         <TextBlock Text="Lo esencial" Style="{StaticResource GroupTitle}" Margin="0,0,0,2" />
                         <TextBlock TextWrapping="Wrap" Margin="0,0,0,8" Foreground="{DynamicResource ShellTextSecondaryBrush}"
                                    Text="Escribe en todo el rack, en los dos lados. Para un frente, un nivel o una celda, usa «Matriz»." />
+                        <ItemsControl ItemsSource="{Binding HeaderChoices}" ItemTemplate="{StaticResource ChoiceTemplate}"
+                                      ItemsPanel="{StaticResource WrapItems}" />
                         <ItemsControl x:Name="EssentialsList" ItemsSource="{Binding Essentials}" ItemTemplate="{StaticResource FieldTemplate}"
                                       ItemsPanel="{StaticResource WrapItems}" />
                         <TextBlock Text="Dos sentidos (lado B)" Style="{StaticResource GroupTitle}" />

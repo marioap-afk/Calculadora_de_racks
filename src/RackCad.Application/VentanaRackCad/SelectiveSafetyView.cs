@@ -63,23 +63,30 @@ namespace RackCad.Application.VentanaRackCad
     /// </summary>
     public sealed class SelectiveSafetyMarks
     {
-        internal static readonly SelectiveSafetyMarks Empty = new SelectiveSafetyMarks(Array.Empty<IList<SelectiveBay>>(), Array.Empty<int>(), null, null);
+        internal static readonly SelectiveSafetyMarks Empty = new SelectiveSafetyMarks(Array.Empty<IList<SelectiveBay>>(), Array.Empty<int>(), null, null, true);
 
         private readonly IReadOnlyList<IList<SelectiveBay>> _bays;
         private readonly IReadOnlyList<int> _scope;
         private readonly HashSet<(int Frente, int Level)> _topeOff;
         private readonly HashSet<(int Frente, int Level)> _parrillaOff;
+        private readonly bool _topePlaced;
 
-        internal SelectiveSafetyMarks(IReadOnlyList<IList<SelectiveBay>> bays, IReadOnlyList<int> scope, HashSet<(int, int)> topeOff, HashSet<(int, int)> parrillaOff)
+        internal SelectiveSafetyMarks(IReadOnlyList<IList<SelectiveBay>> bays, IReadOnlyList<int> scope, HashSet<(int, int)> topeOff, HashSet<(int, int)> parrillaOff,
+            bool topePlaced)
         {
             _bays = bays;
             _scope = scope;
             _topeOff = topeOff;
             _parrillaOff = parrillaOff;
+            _topePlaced = topePlaced;
         }
 
-        /// <summary>T at a cell of the matrix over the fondos of the scope.</summary>
-        public SelectiveSafetyMark Tope(int front, int matrixLevel) => Mark(_topeOff, front, matrixLevel);
+        /// <summary>
+        /// T at a cell of the matrix over the fondos of the scope: what the rack CARRIES there. A rack that has no tope to place (I-72 A-11 and
+        /// A-15: structural cabeceras with a variant that does not go on a CPS post, <see cref="SelectiveSafetyView.TopeAvailable"/>) carries none, so no cell shows the mark; what the user
+        /// chose is kept and is still what <see cref="StateOf"/> compares.
+        /// </summary>
+        public SelectiveSafetyMark Tope(int front, int matrixLevel) => _topePlaced ? Mark(_topeOff, front, matrixLevel) : SelectiveSafetyMark.None;
 
         /// <summary>P at a cell of the matrix over the fondos of the scope.</summary>
         public SelectiveSafetyMark Parrilla(int front, int matrixLevel) => Mark(_parrillaOff, front, matrixLevel);
@@ -201,7 +208,40 @@ namespace RackCad.Application.VentanaRackCad
             var bays = Enumerable.Range(0, SelectiveDepthLayout.Count(editor.System)).Select(fondo => SelectiveDepthLayout.BaysOfFondo(editor.System, fondo)).ToList();
             return new SelectiveSafetyMarks(bays, Fondos(editor),
                 tope == null ? null : SelectiveSafetyGrid.OffCellKeys(tope.TopeOffCells),
-                parrilla == null ? null : SelectiveSafetyGrid.OffCellKeys(parrilla.ParrillaOffCells));
+                parrilla == null ? null : SelectiveSafetyGrid.OffCellKeys(parrilla.ParrillaOffCells),
+                TopeAvailable(editor));
+        }
+
+        // ------------------------------------------------------------------ the tope of a rack of structural cabeceras (I-72 A-11, A-15)
+
+        /// <summary>
+        /// I-72 A-11 and A-15 — whether the rack of the last valid recomposition has a tope to place with the variant it chose: the question
+        /// the views and the BOM ask (<see cref="SelectiveTopePlan.Available"/>). A rack of structural cabeceras has one with the poste tope,
+        /// and none with a variant that does not go on a CPS post; then the variant, the cells and the measures of the draft are kept, and
+        /// nothing is drawn nor counted. Before a valid recomposition there is nothing to say.
+        /// </summary>
+        public static bool TopeAvailable(SelectiveDraftEditor editor) => SelectiveTopePlan.Available(editor?.System, editor?.Catalog);
+
+        /// <summary>
+        /// What the window says while the rack has no tope to place: the chosen variant does not go on a structural cabecera, and which one
+        /// does (I-72 A-15). Empty when it has one.
+        /// </summary>
+        public static string TopePendingNotice(SelectiveDraftEditor editor)
+        {
+            if (TopeAvailable(editor)) return string.Empty;
+            var catalog = editor.Catalog;
+            var selection = SelectiveSafetyFamilies.SelectedOfType(editor.CopySafety(), catalog?.SafetyElements, SelectiveSafetyDefaults.TopeType);
+            var variant = SelectiveSafetyFamilies.VariantsOfType(catalog?.SafetyElements, SelectiveSafetyDefaults.TopeType)
+                .FirstOrDefault(v => string.Equals(v.Id, selection?.ElementId, StringComparison.OrdinalIgnoreCase))?.Label ?? selection?.ElementId;
+            return TopeNotFitText(variant, SelectiveTopePlan.Variants(editor.System, catalog).Select(v => v.Label));
+        }
+
+        /// <summary>The words of <see cref="TopePendingNotice"/> for <paramref name="variant"/>, naming the variants that do fit.</summary>
+        public static string TopeNotFitText(string variant, IEnumerable<string> fitting)
+        {
+            var names = (fitting ?? Enumerable.Empty<string>()).Where(name => !string.IsNullOrWhiteSpace(name)).Select(name => "«" + name + "»").ToList();
+            return "La variante «" + variant + "» no va en una cabecera estructural: este rack no dibuja ni cuenta topes. "
+                   + (names.Count == 0 ? "El catálogo no tiene un tope para el poste estructural." : "Elige " + string.Join(" o ", names) + ".");
         }
 
         /// <summary>True when the cell of the matrix carries a larguero in some fondo of the scope.</summary>

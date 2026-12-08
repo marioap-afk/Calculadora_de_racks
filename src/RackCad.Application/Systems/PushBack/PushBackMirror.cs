@@ -145,6 +145,7 @@ namespace RackCad.Application.Systems.PushBack
                 PalletTolerance = source.PalletTolerance,
                 InOutBeamCatalogId = source.InOutBeamCatalogId,
                 PostPeralte = source.PostPeralte,
+                HeaderConstruction = source.HeaderConstruction,
                 InOutBeamDepth = source.InOutBeamDepth,
                 SeparatorCountOverride = source.SeparatorCountOverride,
                 SeparatorSpacingOverride = source.SeparatorSpacingOverride,

@@ -215,9 +215,10 @@ namespace RackCad.Application.ProjectVariables
                     ? SelectivePropertyValueDocument.ToProjectVariable(state.Source.VariableId.Value)
                     : SelectivePropertyValueDocument.FromExpression(state.Source.Expression);
 
-            // A document that carries a binding is on the promoted line: an older build must refuse it rather
-            // than read it as an unbound rack (I-47 G10).
-            authored.SchemaVersion = SelectivePalletDesignDocument.PromotedSchemaVersion;
+            // A document that carries a binding is on the promoted line AT LEAST: an older build must refuse it
+            // rather than read it as an unbound rack (I-47 G10). The rule is the sticky one, so a design that is
+            // already on a higher line -- the structural one of ADR-0054 -- is not brought down by binding it.
+            authored.SchemaVersion = SelectiveDesignSchema.ResolveWriteVersion(authored.SchemaVersion, true);
             return true;
         }
     }

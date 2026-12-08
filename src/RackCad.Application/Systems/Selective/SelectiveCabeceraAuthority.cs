@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using RackCad.Application.Catalogs;
 using RackCad.Application.RackFrames;
+using RackCad.Application.Systems.Shared;
 using RackCad.Domain.RackFrames;
 using RackCad.Domain.Systems.Selective;
 
@@ -29,6 +32,69 @@ namespace RackCad.Application.Systems.Selective
         /// </summary>
         public static RackFrameConfiguration CustomAt(SelectiveRackSystem system, int fondoIndex, int postIndex)
             => system == null ? null : At(system.PostCabeceras, system.ExtraFondoPostCabeceras, fondoIndex, postIndex);
+
+        internal static RackFrameConfiguration BuildStandard(SelectiveRackSystem system, RackCatalog catalog,
+            RackFrameConfigurationFactory factory, RackFrameTemplate template, double height, double depth, int postIndex)
+            => system.HeaderConstruction == FrameConstruction.StructuralBolted
+                ? SystemCabecera.BuildStructural(catalog,
+                    StructuralPostAt(system, catalog, postIndex), height, depth)
+                : factory.Build(template, system.PostId, height, depth);
+
+        internal static string StructuralPostAt(SelectiveRackSystem system, RackCatalog catalog, int postIndex)
+        {
+            var peralte = SelectivePostGeometry.PostPeralteAt(system, postIndex);
+            return SystemCabecera.StructuralPost(catalog, peralte,
+                peralte == system.PostPeralte ? system.StructuralPostId : null);
+        }
+
+        /// <summary>
+        /// Why the structural separators of the rack cannot be produced (a profile or a troquel that is missing or
+        /// does not match); null when they can, and always in a formed rack, whose separator is the one of always.
+        /// </summary>
+        internal static string SeparatorBlockReason(SelectiveRackSystem system, RackCatalog catalog)
+        {
+            if (SelectiveDepthLayout.Count(system) < 2 || system.HeaderConstruction == FrameConstruction.Formed)
+            {
+                return null;
+            }
+
+            try
+            {
+                var posts = SelectiveDepthLayout.BaysOfFondo(system, SelectiveDepthLayout.MasterFondoIndex(system)).Count + 1;
+                var presence = SelectiveCabeceraPresence.Of(system, catalog); // I-72 A-12: only the separadores that are placed
+                for (var post = 0; post < posts; post++)
+                {
+                    foreach (var gap in SelectiveSeparadorPlan.GapsAt(system, post, presence))
+                    {
+                        SeparatorAt(system, catalog, gap, post);
+                    }
+                }
+                return null;
+            }
+            catch (RackOutputBlockedException ex)
+            {
+                return ex.Message;
+            }
+        }
+
+        /// <summary>
+        /// The structural separator of one gap between two fondos at one post; null in a formed rack. The two ends
+        /// are of the type of the rack (I-72 A-8); what varies by post is the channel.
+        /// </summary>
+        internal static StructuralSeparator SeparatorAt(SelectiveRackSystem system, RackCatalog catalog,
+            SelectiveSeparadorPlan.Gap gap, int postIndex)
+        {
+            if (system.HeaderConstruction == FrameConstruction.Formed)
+            {
+                return null;
+            }
+
+            var first = UsableCustomAt(system, gap.FrontFondo, postIndex);
+            var second = UsableCustomAt(system, gap.BackFondo, postIndex);
+            var defaultPost = StructuralPostAt(system, catalog, postIndex);
+            return StructuralSeparator.Resolve(catalog,
+                first?.RightPost?.PostCatalogId ?? defaultPost, second?.LeftPost?.PostCatalogId ?? defaultPost);
+        }
 
         /// <summary>The same lookup on a DESIGN, for the resolver and the persistence boundary.</summary>
         public static RackFrameConfiguration CustomAt(SelectivePalletDesign design, int fondoIndex, int postIndex)
@@ -103,7 +169,10 @@ namespace RackCad.Application.Systems.Selective
             if (custom == null || depth <= 0.0 || Math.Abs(custom.Depth - depth) <= DepthTolerance) return;
 
             custom.Depth = depth;
-            new BracingPanelMemberBuilder().RefreshPhysicalModel(custom);
+            if (custom.Construction != FrameConstruction.StructuralBolted)
+            {
+                new BracingPanelMemberBuilder().RefreshPhysicalModel(custom);
+            }
         }
 
         /// <summary>Inches below which two depths are the same value (they come from the same arithmetic).</summary>

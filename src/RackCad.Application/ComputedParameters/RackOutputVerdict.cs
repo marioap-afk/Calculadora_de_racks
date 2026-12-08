@@ -2,7 +2,13 @@ using System;
 using RackCad.Application.Bom;
 using RackCad.Application.Catalogs;
 using RackCad.Application.Persistence;
+using RackCad.Application.RackFrames;
+using RackCad.Application.Systems.Dynamic;
 using RackCad.Application.Systems.PushBack;
+using RackCad.Application.Systems.Selective;
+using RackCad.Application.Systems.Shared;
+using RackCad.Domain.RackFrames;
+using RackCad.Domain.Systems.Selective;
 
 namespace RackCad.Application.ComputedParameters
 {
@@ -63,16 +69,19 @@ namespace RackCad.Application.ComputedParameters
     }
 
     /// <summary>
-    /// La autoridad UNICA de la puerta de salida (I-63 D-27, E6): es la unica composicion de
-    /// <c>PushBackResolver</c> y <see cref="RackBomOutputGate"/> para decidir si un rack puede cotizarse. La consumen
-    /// la poblacion de I-63 (<see cref="Evaluate"/>) y el handler de Push Back (<see cref="HandlerBlockedReason"/>).
+    /// La autoridad UNICA de la puerta de salida (I-63 D-27, E6; ADR-0053 decision 6; ADR-0054 decision 4): es la
+    /// unica composicion de <c>PushBackResolver</c> y <see cref="RackBomOutputGate"/>, y de la lectura de los demas
+    /// kinds, para decidir si un rack puede cotizarse. La consumen la poblacion de I-63 (<see cref="Evaluate"/>) y
+    /// los handlers de los cuatro kinds (<see cref="HandlerBlockedReason"/>).
     /// </summary>
     public static class RackOutputVerdict
     {
         /// <summary>
-        /// <c>RackOutputVerdict(kindToken, designJson, CatalogInput)</c>. Solo Push Back lee el diseno; los demas kinds
-        /// son <c>Allow</c> sin leer nada. Una excepcion del <i>store</i> es «ilegible» (D-26); una del resolver o de
-        /// la puerta es <c>ResolveFailed</c>.
+        /// <c>RackOutputVerdict(kindToken, designJson, CatalogInput)</c>. Push Back y la cabecera suelta leen el diseno.
+        /// Un Selectivo o un Dinamico solo se leen en la linea estructural (ADR-0054); por debajo son <c>Allow</c> sin
+        /// leer nada, y cualquier otro kind tambien. Una excepcion del <i>store</i> es «ilegible» (D-26); una del
+        /// resolver o de la puerta es <c>ResolveFailed</c>. Al producir el rack, solo un
+        /// <see cref="RackOutputBlockedException"/> es un <c>Deny</c>.
         /// </summary>
         public static RackOutputDecision Evaluate(string kindToken, string designJson, RackCatalogInput catalog)
         {
@@ -81,9 +90,24 @@ namespace RackCad.Application.ComputedParameters
                 throw new ArgumentNullException(nameof(catalog));
             }
 
-            if (!string.Equals(kindToken, RackEmbedDocument.KindPushBack, StringComparison.Ordinal))
+            if (string.Equals(kindToken, RackEmbedDocument.KindCabecera, StringComparison.Ordinal))
+            {
+                return EvaluateCabecera(designJson, catalog);
+            }
+
+            var selective = string.Equals(kindToken, RackEmbedDocument.KindSelective, StringComparison.Ordinal);
+            var dynamic = string.Equals(kindToken, RackEmbedDocument.KindDynamic, StringComparison.Ordinal);
+            if (!selective && !dynamic && !string.Equals(kindToken, RackEmbedDocument.KindPushBack, StringComparison.Ordinal))
             {
                 return RackOutputDecision.Allow;
+            }
+
+            // ADR-0054: a rack carries structural cabeceras only on its structural LINE, and the line is one field of
+            // the stored design. Below it the answer of D-27 stands: a Selectivo and a Dinámico are Allow, read or not.
+            var structural = StructuralRack.IsOnStructuralLine(designJson);
+            if (selective || dynamic)
+            {
+                return structural ? EvaluateStructural(selective, designJson, catalog) : RackOutputDecision.Allow;
             }
 
             RackProject project;
@@ -110,7 +134,106 @@ namespace RackCad.Application.ComputedParameters
             {
                 var system = new PushBackResolver(catalog.Catalog).Resolve(project.PushBackDesign);
                 var reason = RackBomOutputGate.For(system).Reason;
-                return reason == null ? RackOutputDecision.Allow : RackOutputDecision.Deny(reason);
+                if (reason != null) return RackOutputDecision.Deny(reason);
+                return structural ? Produce(() => PushBackBomBuilder.Build(system, catalog.Catalog))
+                    : RackOutputDecision.Allow;
+            }
+            catch (Exception)
+            {
+                return RackOutputDecision.Undetermined(RackOutputUndeterminedReason.ResolveFailed);
+            }
+        }
+
+        /// <summary>A Selectivo or a Dinámico on the structural line: it is produced, and what blocks it is its reason.</summary>
+        private static RackOutputDecision EvaluateStructural(bool selective, string json, RackCatalogInput catalog)
+        {
+            if (!catalog.IsLoaded)
+            {
+                return RackOutputDecision.Undetermined(RackOutputUndeterminedReason.CatalogUnavailable);
+            }
+
+            if (selective)
+            {
+                SelectivePalletDesign design;
+                try
+                {
+                    design = new SelectivePalletDesignStore().Deserialize(json).ToDomain();
+                }
+                catch (Exception)
+                {
+                    return RackOutputDecision.Undetermined(RackOutputUndeterminedReason.DesignUnreadable);
+                }
+
+                return Produce(() => SelectiveBomBuilder.Build(
+                    new SelectiveGeometryResolver().Resolve(design, catalog.Catalog), catalog.Catalog));
+            }
+
+            RackProject project;
+            try
+            {
+                project = new RackProjectStore().Deserialize(json);
+            }
+            catch (Exception)
+            {
+                return RackOutputDecision.Undetermined(RackOutputUndeterminedReason.DesignUnreadable);
+            }
+
+            if (project?.DynamicDesign == null)
+            {
+                return RackOutputDecision.Undetermined(RackOutputUndeterminedReason.DesignUnreadable);
+            }
+
+            return Produce(() => SystemBomBuilder.Build(
+                new DynamicRackSystemResolver(catalog.Catalog).Resolve(project.DynamicDesign).System, catalog.Catalog));
+        }
+
+        /// <summary>
+        /// Produces the bill of the rack, which is what this gate guards. Only a
+        /// <see cref="RackOutputBlockedException"/> is a reason: any other failure is Undetermined, never a Deny that
+        /// shows the text of an unrelated exception as if it were a rule.
+        /// </summary>
+        internal static RackOutputDecision Produce(Func<BillOfMaterials> build)
+        {
+            try
+            {
+                build();
+                return RackOutputDecision.Allow;
+            }
+            catch (RackOutputBlockedException ex)
+            {
+                return RackOutputDecision.Deny(ex.Message);
+            }
+            catch (Exception)
+            {
+                return RackOutputDecision.Undetermined(RackOutputUndeterminedReason.ResolveFailed);
+            }
+        }
+
+        /// <summary>
+        /// La rama de <c>cabecera</c> (I-72, ADR-0053, que extiende D-27). Sigue siendo ESTA la unica composicion de la
+        /// puerta: el handler de cabecera delega aqui y no compone nada. Solo cambia el resultado de un diseno que se
+        /// lee como cabecera ESTRUCTURAL: se resuelve, y sin motivos es <c>Allow</c>, con motivos <c>Deny</c> con el
+        /// motivo, y sin catalogo o con una excepcion <c>Undetermined</c>. Cualquier otro diseno de cabecera —formada
+        /// o ilegible— sigue en <c>Allow</c> sin leer mas, como antes.
+        /// </summary>
+        private static RackOutputDecision EvaluateCabecera(string designJson, RackCatalogInput catalog)
+        {
+            if (!LooseCabecera.TryRead(designJson, out var header) || header.Construction != FrameConstruction.StructuralBolted)
+            {
+                return RackOutputDecision.Allow;
+            }
+
+            if (!catalog.IsLoaded)
+            {
+                return RackOutputDecision.Undetermined(RackOutputUndeterminedReason.CatalogUnavailable);
+            }
+
+            try
+            {
+                var resolution = LooseCabecera.Resolve(header, catalog.Catalog);
+                return resolution.IsResolved
+                    ? RackOutputDecision.Allow
+                    : RackOutputDecision.Deny(LooseCabecera.Reason(resolution.Reasons));
             }
             catch (Exception)
             {

@@ -2,7 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using RackCad.Domain.Systems.Dynamic;
+using RackCad.Application.Systems.Dynamic;
 using RackCad.Application.Persistence;
+using RackCad.Application.Catalogs;
 using RackCad.Application.ProjectVariables;
 using RackCad.Application.Systems.Selective;
 using RackCad.Application.Systems.Shared;
@@ -10,10 +13,46 @@ using RackCad.Application.VentanaRackCad;
 using RackCad.Domain.Systems.Selective;
 using RackCad.Domain.Systems.Shared;
 
+using RackCad.Domain.RackFrames;
+
 namespace RackCad.UI.VentanaRackCad
 {
     /// <summary>One option of a list of the Selectivo editor: the value it writes and what it shows.</summary>
     public sealed record SelectiveChoiceOption(string Value, string Label);
+
+    internal static class SystemCabeceraChoices
+    {
+        public static readonly IReadOnlyList<SelectiveChoiceOption> Types = new[]
+        {
+            new SelectiveChoiceOption(nameof(FrameConstruction.Formed), "Formada"),
+            new SelectiveChoiceOption(nameof(FrameConstruction.StructuralBolted), "Estructural atornillada")
+        };
+
+        public static IReadOnlyList<SelectiveChoiceItem> Rack(RackCatalog catalog, FrameConstruction construction,
+            string postId, double peralte, Func<FrameConstruction, ProfileCatalogEntry, string> apply, bool readOnly)
+        {
+            var profiles = RackHeaderPosts.For(catalog, construction)
+                .Where(profile => profile != null && !string.IsNullOrWhiteSpace(profile.Id))
+                .GroupBy(profile => profile.Id.Trim(), StringComparer.OrdinalIgnoreCase)
+                .Select(group => group.First()).OrderBy(profile => profile.Label, StringComparer.CurrentCultureIgnoreCase)
+                .ToList();
+            var selected = RackHeaderPosts.Select(catalog, construction, postId, peralte);
+            return new[]
+            {
+                Default(construction, type => Choose(type, RackHeaderPosts.Select(catalog, type, postId, peralte)), readOnly),
+                new SelectiveChoiceItem("post", "Poste", profiles.Select(profile =>
+                    new SelectiveChoiceOption(profile.Id.Trim(), profile.Label ?? profile.Id)).ToList(),
+                    selected?.Id.Trim(), string.Empty, value => Choose(construction, profiles.FindProfile(value)), readOnly)
+            };
+
+            string Choose(FrameConstruction type, ProfileCatalogEntry profile)
+                => profile == null ? "El catálogo no tiene un poste para ese tipo de cabecera." : apply(type, profile);
+        }
+
+        public static SelectiveChoiceItem Default(FrameConstruction value, Func<FrameConstruction, string> apply, bool readOnly)
+            => new SelectiveChoiceItem("headerConstruction", "Tipo de cabecera", Types, value.ToString(),
+                "El de todas las cabeceras del rack.", selected => apply(Enum.Parse<FrameConstruction>(selected)), readOnly);
+    }
 
     /// <summary>
     /// One value of the Selectivo editor chosen from a list (a post or a larguero of the catalog, a peralte the catalog allows, the detail of
@@ -30,6 +69,9 @@ namespace RackCad.UI.VentanaRackCad
         private string _error = string.Empty;
         private bool _isReadOnly;
         private bool _committing;
+        private bool _refreshing;
+        private bool _showAgain;
+        private bool _showAgainQueued;
 
         public SelectiveChoiceItem(string key, string label, IReadOnlyList<SelectiveChoiceOption> options, string selectedValue, string hint,
             Func<string, string> commit, bool isReadOnly = false)
@@ -83,7 +125,7 @@ namespace RackCad.UI.VentanaRackCad
             get => _selectedValue;
             set
             {
-                if (string.IsNullOrEmpty(value) || string.Equals(value, _selectedValue, StringComparison.Ordinal)) return;
+                if (_refreshing || string.IsNullOrEmpty(value) || string.Equals(value, _selectedValue, StringComparison.Ordinal)) return;
                 _selectedValue = value;
                 OnPropertyChanged(nameof(SelectedValue));
                 Commit();
@@ -99,6 +141,7 @@ namespace RackCad.UI.VentanaRackCad
                 return;
             }
 
+            var pushed = _selectedValue;
             _committing = true;
             try
             {
@@ -108,24 +151,98 @@ namespace RackCad.UI.VentanaRackCad
             {
                 _committing = false;
             }
+
+            // I-72 A-9 (H-1): the control that pushed the value is still inside its own selection change, and what it is told
+            // there it does not select. A value the draft refused, or changed, is shown again once the control is done.
+            var showAgain = _showAgain || !string.Equals(_selectedValue, pushed, StringComparison.Ordinal);
+            _showAgain = false;
+            if (showAgain) ShowAgainLater();
         }
 
-        // A recomposition refreshed the choice: what it shows and writes, its options (replaced only when they change), and its state.
-        internal void Refresh(SelectiveChoiceItem next)
+        private void ShowAgainLater()
         {
-            _commit = next._commit;
-            _shownValue = next._shownValue;
-            if (!_options.SequenceEqual(next._options))
+            if (_showAgainQueued) return;
+            var dispatcher = System.Windows.Threading.Dispatcher.FromThread(System.Threading.Thread.CurrentThread);
+            if (dispatcher == null) return; // no control listens on a thread that has no dispatcher
+            _showAgainQueued = true;
+            dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Normal, new Action(ShowAgain));
+        }
+
+        /// <summary>Tells the control its value from nothing: a ComboBox that already holds the value, with another option selected, selects it.</summary>
+        private void ShowAgain()
+        {
+            _showAgainQueued = false;
+            var value = _selectedValue;
+            if (value == null) return;
+            _refreshing = true;
+            try
             {
-                _options = next._options;
-                OnPropertyChanged(nameof(Options));
+                _selectedValue = null;
+                OnPropertyChanged(nameof(SelectedValue));
+                _selectedValue = value;
+                OnPropertyChanged(nameof(SelectedValue));
+            }
+            finally
+            {
+                _refreshing = false;
+            }
+        }
+
+        internal void SetReadOnly(bool readOnly) => IsReadOnly = readOnly;
+
+        // Keeping the choices in place avoids detaching a ComboBox while WPF is processing its selection.
+        internal static bool RefreshList(ref IReadOnlyList<SelectiveChoiceItem> current, IReadOnlyList<SelectiveChoiceItem> next)
+        {
+            if (!current.Select(item => item.Key).SequenceEqual(next.Select(item => item.Key), StringComparer.Ordinal))
+            {
+                current = next;
+                return true;
             }
 
-            Hint = next._hint;
-            IsReadOnly = next._isReadOnly;
-            _selectedValue = next._selectedValue;
-            OnPropertyChanged(nameof(SelectedValue));
-            Error = string.Empty;
+            for (var i = 0; i < current.Count; i++) current[i].Refresh(next[i]);
+            return false;
+        }
+
+        internal void Refresh(SelectiveChoiceItem next)
+        {
+            var optionsChanged = !_options.SequenceEqual(next._options);
+            var selectionChanged = !string.Equals(_selectedValue, next._selectedValue, StringComparison.Ordinal);
+            _commit = next._commit;
+            _shownValue = next._shownValue;
+            _refreshing = true;
+            try
+            {
+                if (optionsChanged)
+                {
+                    // I-72 A-9 (H-2): a ComboBox that loses its selected option with its list reads the value back while it
+                    // is still changing its selection, and then holds the new value with nothing selected. With no value
+                    // while the list changes, the value arrives after the list and is selected. Not inside the change of
+                    // this very control: there it is shown again afterwards.
+                    if (!_committing && _selectedValue != null)
+                    {
+                        _selectedValue = null;
+                        OnPropertyChanged(nameof(SelectedValue));
+                    }
+
+                    _options = next._options;
+                    OnPropertyChanged(nameof(Options));
+                }
+
+                _selectedValue = next._selectedValue;
+                if (optionsChanged || selectionChanged)
+                {
+                    OnPropertyChanged(nameof(SelectedValue));
+                    if (_committing) _showAgain = true;
+                }
+
+                Hint = next._hint;
+                IsReadOnly = next._isReadOnly;
+                Error = string.Empty;
+            }
+            finally
+            {
+                _refreshing = false;
+            }
         }
     }
 
@@ -453,14 +570,20 @@ namespace RackCad.UI.VentanaRackCad
 
         public string RemoveName => "Quitar el tramo " + Number;
 
-        /// <summary>The last tramo is calculated: what is left of the front.</summary>
+        /// <summary>«Tramo 2 se calcula»: the mark of the calculated tramo (I-72 A-12).</summary>
+        public string CalculatedName => Title + " se calcula";
+
+        /// <summary>
+        /// The calculated tramo: what is left of the front. I-72 A-12: the one the user marks («Se calcula»), one per front; the last one in
+        /// every drawing before it.
+        /// </summary>
         public bool IsRest { get; }
 
         public bool HasLength => !IsRest;
 
         public string LengthText { get => _lengthText; set => SetProperty(ref _lengthText, value ?? string.Empty); }
 
-        /// <summary>«(resto) ≈ n in» of the last tramo: the width of the front less the tramos written above it.</summary>
+        /// <summary>«(resto) ≈ n in» of the calculated tramo: the width of the front less the tramos written and the intermediate posts.</summary>
         public string RestText { get => _restText; internal set => SetProperty(ref _restText, value ?? "(resto)"); }
 
         /// <summary>«con largueros».</summary>
@@ -518,7 +641,7 @@ namespace RackCad.UI.VentanaRackCad
         // The groups of «Lo esencial» of the approved draft, by the keys of their fields.
         private static readonly (string Title, string[] Keys)[] EssentialLayout =
         {
-            ("Estructura", new[] { "fronts", "rLevels", "fondos", "rCount" }),
+            ("Estructura", new[] { "headerConstruction", "post", "fronts", "rLevels", "fondos", "rCount" }),
             ("Tarima", new[] { "rWidth", "rHeight", "depth", "cabecera" }),
             ("Larguero y holguras", new[] { "rBeam", "rPeralte", "tolerance", "clearance" }),
             ("Peralte de poste", new[] { "peralte" }), // T5 pp: the peralte of every post, seen without unfolding «Poste y anotaciones»; not «Poste» (the list of the expander has that name)
@@ -560,6 +683,9 @@ namespace RackCad.UI.VentanaRackCad
         private string _baselineName = string.Empty;
         private string _message = string.Empty;
         private bool _messageIsError;
+
+        // What each type of cabecera had while the rack is open: going back to a type takes its post and its peralte again (decisions §35).
+        private readonly RackHeaderTypeMemory _headerTypes = new RackHeaderTypeMemory();
 
         private IReadOnlyList<object> _essentials = Array.Empty<object>();
         private IReadOnlyList<SelectiveFieldGroup> _essentialGroups = Array.Empty<SelectiveFieldGroup>();
@@ -707,7 +833,7 @@ namespace RackCad.UI.VentanaRackCad
 
         // E2 P3: a new Selectivo of the window is written with «Insertar en el dibujo…», never with «Actualizar».
         public bool CanUpdate => _update != null && !_isNewRack && _loadError == null && _dirty && !_writing && !_segmentsPending && !PropertiesBlockUpdate && _editor.Design != null
-                                 && string.IsNullOrEmpty(_editor.LastError);
+                                 && string.IsNullOrEmpty(_editor.LastError) && _editor.OutputBlockReason == null;
 
         public string UpdateBlockedText
         {
@@ -720,6 +846,7 @@ namespace RackCad.UI.VentanaRackCad
                 if (_segmentsPending) return PendingSegmentsText;
                 if (!_dirty) return "Sin cambios que escribir.";
                 if (!string.IsNullOrEmpty(_editor.LastError)) return _editor.LastError;
+                if (_editor.OutputBlockReason != null) return _editor.OutputBlockReason;
                 if (PropertiesBlockUpdate) return PropertiesTab.BlockedText; // T4 va (VA-07)
                 return string.Empty;
             }
@@ -1189,12 +1316,26 @@ namespace RackCad.UI.VentanaRackCad
                 if (segments.Count > 1) return "Los fondos de la vista no tienen los mismos tramos en F" + (front + 1) + ": aplicar aquí los iguala.";
                 if (_segmentRows.Count == 0) return "F" + (front + 1) + " es un frente de un solo tramo" + widthText + ".";
                 if (_segmentRows.Count == 1) return "Con un solo tramo, F" + (front + 1) + " es un frente completo: agrega otro tramo o usa «Sin medio frente»."; // T4 ins
+
+                // I-72, decisions §35: the tramos the front has in the draft cannot be drawn (more than one with no length), and here is
+                // where they are written. Once a row is touched the note is the one of the rows again.
+                if (!_segmentsPending
+                    && _editor.ScopeFondos.Select(k => _editor.Front(k, front)).Any(f => f?.Segments != null && f.Segments.Count >= 2 && SelectiveMedioFrente.CalculatedIndex(f.Segments) < 0))
+                {
+                    return "F" + (front + 1) + " tiene más de un tramo sin longitud: hoy se dibuja como frente entero. Escribe la longitud de todos menos la del "
+                           + "que se calcula y pulsa «Aplicar tramos».";
+                }
+
                 return "F" + (front + 1) + widthText + " en " + _segmentRows.Count.ToString(CultureInfo.InvariantCulture)
-                       + " tramos. El último se calcula: lo que sobra del frente. Se escribe con «Aplicar tramos».";
+                       + " tramos. Se calcula el tramo " + (CalculatedRow + 1).ToString(CultureInfo.InvariantCulture)
+                       + ": lo que sobra del frente. Se escribe con «Aplicar tramos»."; // I-72 A-12: the marked one, not always the last
             }
         }
 
-        /// <summary>«Partir en tramos»: the classic seed, a loaded tramo with its length to write and the calculated rest.</summary>
+        /// <summary>
+        /// «Partir en tramos»: the classic seed, a loaded tramo with its length to write and the calculated rest, which is the empty one
+        /// (I-72 A-12: what is written is the measure of the larguero).
+        /// </summary>
         public void StartSegments()
         {
             if (!CanStartSegments) return;
@@ -1209,28 +1350,73 @@ namespace RackCad.UI.VentanaRackCad
             RaiseSegments();
         }
 
-        /// <summary>«+ Agregar tramo»: one more loaded tramo at the end, as the classic dialog adds it.</summary>
+        /// <summary>
+        /// «+ Agregar tramo»: one more loaded tramo at the end, with its length to write. I-72 A-12: the calculated tramo stays the one it
+        /// was (before, the new last tramo took its place and the one that was the rest asked for a length).
+        /// </summary>
         public void AddSegment()
         {
             if (!CanChangeSegments) return;
+            var calculated = CalculatedRow;
             var rows = PendingSegments();
             rows.Add(new SelectiveSegment { Length = 0.0, Loaded = true });
-            ReplaceSegmentRows(RowsOf(rows));
-            SegmentGesture("El tramo " + (rows.Count - 1).ToString(CultureInfo.InvariantCulture) + " deja de ser el resto: escribe su longitud."); // T4 ins
+            ReplaceSegmentRows(RowsOf(rows, calculated));
+            SegmentGesture("Tramo " + rows.Count.ToString(CultureInfo.InvariantCulture) + " agregado, con largueros: escribe su longitud. El tramo "
+                           + (CalculatedRow + 1).ToString(CultureInfo.InvariantCulture) + " sigue siendo el que se calcula."); // T4 ins
             RefreshDirty();
             RaiseSegments();
         }
 
-        /// <summary>«Quitar» of a tramo of the inspector (it is written with «Aplicar tramos»).</summary>
+        /// <summary>
+        /// «Quitar» of a tramo of the inspector (it is written with «Aplicar tramos»). I-72 A-12: the calculated tramo stays; when it is the
+        /// one removed, the last tramo with no largueros takes its place, or the last one when every tramo has them.
+        /// </summary>
         public void RemoveSegment(int index)
         {
             if (!CanChangeSegments || index < 0 || index >= _segmentRows.Count) return;
             var countBefore = _segmentRows.Count; // T4 ins: what the gesture says (dolor 15)
-            var previousLength = index > 0 ? _segmentRows[index - 1].LengthText : null;
+            var calculated = CalculatedRow;
             var rows = PendingSegments();
             rows.RemoveAt(index);
-            ReplaceSegmentRows(RowsOf(rows));
-            SegmentRemovedGesture(index, countBefore, previousLength);
+            var next = index < calculated ? calculated - 1 : calculated;
+            string lostLength = null;
+            if (index == calculated)
+            {
+                next = rows.FindLastIndex(s => !s.Loaded);
+                if (next < 0) next = rows.Count - 1;
+                if (next >= 0) lostLength = _segmentRows[next < index ? next : next + 1].LengthText;
+            }
+
+            ReplaceSegmentRows(RowsOf(rows, next));
+            SegmentRemovedGesture(index == calculated ? next : -1, countBefore, lostLength);
+            RefreshDirty();
+            RaiseSegments();
+        }
+
+        /// <summary>
+        /// «Se calcula» of a tramo (I-72 A-12, the Owner: «Elegir el tramo calculado»): that tramo becomes the calculated one, and the one
+        /// that was is written with the measure it had, so no tramo changes its measure. With nothing to keep yet (the tramo marked had no
+        /// length, or the split does not fit) the one that stops being calculated asks for its length. Written with «Aplicar tramos».
+        /// </summary>
+        public void SetCalculatedSegment(int index)
+        {
+            if (!CanChangeSegments || index < 0 || index >= _segmentRows.Count) return;
+            var current = CalculatedRow;
+            if (current == index || current < 0) return;
+            var fit = SegmentFit;
+            var keeps = WrittenLength(_segmentRows[index]) > 0.0 && fit.HasWidth && fit.Remainder > 0.0;
+            var kept = keeps ? Math.Round(fit.Remainder, 4).ToString("0.####", CultureInfo.InvariantCulture) : string.Empty;
+            var segments = PendingSegments();
+            segments[index].Length = 0.0;
+            var rows = RowsOf(segments, index);
+            rows[current].LengthText = kept; // before the rows listen: up to four decimals, so the tramo marked keeps the length it had
+            ReplaceSegmentRows(rows);
+            _segmentError = string.Empty;
+            var marked = "Ahora se calcula el tramo " + (index + 1).ToString(CultureInfo.InvariantCulture) + ". ";
+            var other = (current + 1).ToString(CultureInfo.InvariantCulture);
+            SegmentGesture(keeps
+                ? marked + "El tramo " + other + " queda escrito con la medida que tenía: " + kept + " in."
+                : marked + "Escribe la longitud del tramo " + other + ".");
             RefreshDirty();
             RaiseSegments();
         }
@@ -1267,7 +1453,9 @@ namespace RackCad.UI.VentanaRackCad
                 segments.Add(new SelectiveSegment { Length = row.IsRest ? 0.0 : length, Loaded = row.Loaded });
             }
 
-            var error = Apply(() => _editor.SetSegments(front, segments));
+            // I-72 A-12: the tramo marked «Se calcula» goes with the tramos (one tramo is a whole front: there is nothing to mark).
+            var calculated = segments.Count >= 2 && CalculatedRow >= 0 ? CalculatedRow : (int?)null;
+            var error = Apply(() => _editor.SetSegments(front, segments, calculated));
             if (error != null)
             {
                 SetSegmentError(error);
@@ -1410,6 +1598,8 @@ namespace RackCad.UI.VentanaRackCad
                 return;
             }
 
+            _headerTypes.Clear(); // what each type of cabecera had was of the draft that is discarded
+
             // «Descartar» also discards the tramos written and not applied (S-21): the rows are read again from the draft, with no notice of a drop.
             _segmentKey = null;
             _segmentsPending = false;
@@ -1525,6 +1715,17 @@ namespace RackCad.UI.VentanaRackCad
             if (!_designDirty) TakeBaselineCells();
             RebuildSelection();
             RaiseState();
+        }
+
+        // What a change of the type of cabecera did (the post and the peralte the rack took), before what the change itself said.
+        private string SayHeaderType(string error, RackHeaderTypeChange change)
+        {
+            if (error == null && !string.IsNullOrEmpty(change?.Notice))
+            {
+                Say(string.IsNullOrWhiteSpace(Message) ? change.Notice : change.Notice + " " + Message, MessageIsError);
+            }
+
+            return error;
         }
 
         /// <summary>What the host or the view needs to say.</summary>
@@ -2005,7 +2206,7 @@ namespace RackCad.UI.VentanaRackCad
             RaiseSegmentsIns();
         }
 
-        // «(resto) ≈ n in» of the last tramo (the approved draft): the width of the front less the lengths written above it; T4 ins (DG-10):
+        // «(resto) ≈ n in» of the calculated tramo (the approved draft): the width of the front less the lengths written; T4 ins (DG-10):
         // and less what the intermediate posts take, as the resolver draws it (RestTextOf).
         private void UpdateRestText()
         {
@@ -2063,12 +2264,23 @@ namespace RackCad.UI.VentanaRackCad
             return list;
         }
 
+        // The row marked «Se calcula» (I-72 A-12); -1 with no rows.
+        private int CalculatedRow => _segmentRows.FindIndex(r => r.IsRest);
+
+        // The rows of the tramos as they are stored: the calculated one is the one the resolver reads (I-72 A-12: the only one with no
+        // written length, or the last one).
         private static List<SelectiveSegmentRow> RowsOf(IReadOnlyList<SelectiveSegment> segments)
+            => RowsOf(segments, SelectiveMedioFrente.CalculatedIndex(segments));
+
+        // The rows of the tramos with the calculated one of the inspector, which is kept while they are written (the last one when it is
+        // not known).
+        private static List<SelectiveSegmentRow> RowsOf(IReadOnlyList<SelectiveSegment> segments, int calculated)
         {
+            if (calculated < 0 || calculated >= segments.Count) calculated = segments.Count - 1;
             var rows = new List<SelectiveSegmentRow>();
             for (var i = 0; i < segments.Count; i++)
             {
-                var rest = i == segments.Count - 1;
+                var rest = i == calculated;
                 rows.Add(new SelectiveSegmentRow(i, rest, rest || !(segments[i].Length > 0.0) ? string.Empty : Num(segments[i].Length), segments[i].Loaded));
             }
 
@@ -2197,6 +2409,19 @@ namespace RackCad.UI.VentanaRackCad
             list.Add(peralte);
             list.Add(Holgura("tolerance", "Holgura horizontal", "A los lados de cada tarima.", Tolerance, _editor.PalletTolerance, v => _editor.PalletTolerance = v));
             list.Add(Holgura("clearance", "Holgura vertical", "Sobre cada tarima.", Clearance, _editor.VerticalClearance, v => _editor.VerticalClearance = v));
+            list.AddRange(SystemCabeceraChoices.Rack(_editor.Catalog, _editor.HeaderConstruction, _editor.PostId, _editor.PostPeralte,
+                (construction, profile) =>
+                {
+                    RackHeaderTypeChange change = null;
+                    return SayHeaderType(Apply(() =>
+                    {
+                        change = _headerTypes.Choose(_editor.Catalog, _editor.HeaderConstruction, _editor.PostId, _editor.PostPeralte, construction, profile);
+                        _editor.HeaderConstruction = construction;
+                        _editor.PostId = change.PostId;
+                        _editor.PostPeralte = change.Peralte;
+                        return Done;
+                    }), change);
+                }, !CanEdit));
             list.Add(RackPeralteEssential()); // T5 pp: «Poste» › «Peralte del poste», para todos los postes
             return list;
         }
@@ -2242,12 +2467,6 @@ namespace RackCad.UI.VentanaRackCad
 
         private IReadOnlyList<object> BuildAnnotationFields() => new object[]
         {
-            new SelectiveChoiceItem("post", "Poste", _editor.PostChoices.Select(p => new SelectiveChoiceOption(p.Id.Trim(), Label(p.Label, p.Id))).ToList(),
-                _editor.PostId?.Trim(), string.Empty, value => Apply(() =>
-                {
-                    _editor.PostId = value;
-                    return Done;
-                }), !CanEdit),
             // T5 pp: «Peralte del poste» is in «Lo esencial» › «Peralte de poste» now (RackPeralteEssential), seen without unfolding this expander.
             Number("scale", "Escala de texto", string.Empty, _editor.AnnotationScale, v => v > 0.0, "La escala de texto debe ser mayor que cero.", v =>
             {
@@ -2563,8 +2782,13 @@ namespace RackCad.UI.VentanaRackCad
                 // reads; the system of the draft no longer shares them with its design (I-1 of the review of the entrega 2), and stays as it is.
                 var counts = _editor.BomCounts();
                 var split = Enumerable.Range(0, _editor.FondoCount).Any(k => Enumerable.Range(0, _editor.FrontCount(k)).Any(f => _editor.Front(k, f)?.IsSplit == true));
+                // I-72 A-12: a cabecera no larguero of its fondo reaches is not placed, and the count says how many and why.
+                var notPlaced = split ? SelectiveCabeceraPresence.Of(system, _editor.Catalog).NotPlaced : 0;
                 items.Add(new SelectiveCalcItem("Cabeceras", counts.Cabeceras.ToString(CultureInfo.InvariantCulture),
-                    (several ? "En los " + fondos.ToString(CultureInfo.InvariantCulture) + " fondos" : "Una por poste") + (split ? ", más las de medio frente." : ".")));
+                    (several ? "En los " + fondos.ToString(CultureInfo.InvariantCulture) + " fondos" : "Una por poste") + (split ? ", más las de medio frente." : ".")
+                    + (notPlaced == 1 ? " Una no se coloca: no le llega ningún larguero."
+                        : notPlaced > 1 ? " " + notPlaced.ToString(CultureInfo.InvariantCulture) + " no se colocan: no les llega ningún larguero."
+                        : string.Empty)));
                 items.Add(new SelectiveCalcItem("Largueros", counts.Largueros.ToString(CultureInfo.InvariantCulture), "Dos por nivel con larguero; N1 va en el piso."));
                 var positions = 0;
                 for (var k = 0; k < _editor.FondoCount; k++)

@@ -92,32 +92,47 @@ namespace RackCad.Tests
         public void Prueba10_Rama4_MajorSuperiorAlSOPORTADO_ES_ERROR_Y_NO_DEGRADA()
         {
             var ex = Assert.Throws<System.InvalidOperationException>(
-                () => SelectiveDesignSchema.ResolveWriteVersion("3.0", hasPropertyValues: false));
+                () => SelectiveDesignSchema.ResolveWriteVersion("4.0", hasPropertyValues: false));
 
-            Assert.Contains("3.0", ex.Message);
+            Assert.Contains("4.0", ex.Message);
         }
 
         [Fact]
         public void Prueba10_LaInvarianteEsQueElResultadoNUNCA_BAJA_DE_MAJOR()
         {
-            foreach (var stored in new[] { "1.0", "1.9", "2.0", "2.7" })
+            // I-72 A-7 (ADR-0054): la linea estructural es la tercera, y la invariante es la misma.
+            foreach (var stored in new[] { "1.0", "1.9", "2.0", "2.7", "3.0", "3.4" })
             {
                 foreach (var bound in new[] { true, false })
                 {
-                    var escrito = SelectiveDesignSchema.ResolveWriteVersion(stored, bound);
-                    Assert.True(
-                        SchemaVersionPolicy.MajorOf(escrito) >= SchemaVersionPolicy.MajorOf(stored),
-                        stored + " + " + bound + " -> " + escrito);
+                    foreach (var structural in new[] { true, false })
+                    {
+                        var escrito = SelectiveDesignSchema.ResolveWriteVersion(stored, bound, structural);
+                        Assert.True(
+                            SchemaVersionPolicy.MajorOf(escrito) >= SchemaVersionPolicy.MajorOf(stored),
+                            stored + " + " + bound + " + " + structural + " -> " + escrito);
+                    }
                 }
             }
         }
 
         [Fact]
+        public void LaLineaEstructuralSeAlcanzaPorContenidoYNoSeAbandona()
+        {
+            Assert.Equal("3.0", SelectiveDesignSchema.ResolveWriteVersion("1.0", hasPropertyValues: false, carriesStructuralCabeceras: true));
+            Assert.Equal("3.0", SelectiveDesignSchema.ResolveWriteVersion("2.0", hasPropertyValues: true, carriesStructuralCabeceras: true));
+            Assert.Equal("3.0", SelectiveDesignSchema.ResolveWriteVersion("3.0", hasPropertyValues: false, carriesStructuralCabeceras: false));
+            Assert.Equal("3.4", SelectiveDesignSchema.ResolveWriteVersion("3.4", hasPropertyValues: true, carriesStructuralCabeceras: false));
+        }
+
+        [Fact]
         public void ElBuildLEE_la_linea_2x_QueElMismoPromueve()
         {
-            Assert.Equal(2, SelectivePalletDesignDocument.SupportedReadMajor);
+            // I-72 A-7 (ADR-0054): el techo de lectura sube a la linea estructural, la tercera.
+            Assert.Equal(3, SelectivePalletDesignDocument.SupportedReadMajor);
             Assert.Equal("1.0", SelectivePalletDesignDocument.CurrentSchemaVersion);
             Assert.Equal("2.0", SelectivePalletDesignDocument.PromotedSchemaVersion);
+            Assert.Equal("3.0", SelectivePalletDesignDocument.StructuralSchemaVersion);
         }
 
         // ================================================================ prueba 11 — el portador
@@ -263,7 +278,7 @@ namespace RackCad.Tests
         public void UnDocumentoDeMajorSUPERIOR_SE_RECHAZA_AlLeer()
         {
             var doc = Documento();
-            doc.SchemaVersion = "3.0";
+            doc.SchemaVersion = "4.0";
             var json = JsonSerializer.Serialize(doc);
 
             Assert.Throws<System.InvalidOperationException>(

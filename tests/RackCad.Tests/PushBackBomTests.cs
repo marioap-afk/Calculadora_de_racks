@@ -1,6 +1,10 @@
 using System;
 using System.Linq;
 using RackCad.Application.Catalogs;
+using RackCad.Application.Drawing;
+using RackCad.Application.Persistence;
+using RackCad.Application.VentanaRackCad;
+using RackCad.Domain.RackFrames;
 using RackCad.Application.Systems.Dynamic;
 using RackCad.Application.Systems.PushBack;
 using RackCad.Domain.Systems.Dynamic;
@@ -36,6 +40,102 @@ namespace RackCad.Tests
         private static PushBackSystem System(RackCatalog catalog) => new PushBackResolver(catalog).Resolve(Design());
 
         private static int Cells(PushBackSystem system) => system.Structure.Fronts.Sum(front => Math.Max(1, front.LoadLevels));
+
+        [Fact]
+        public void StructuralConstructionSurvivesPushBackSaveAndBuildsCabecerasAndSeparators()
+        {
+            const string separator = "SEPARADOR_DE_CABECERA_ESTRUCTURAL_DE_CINTA_CALIBRE_14";
+            var catalog = Catalog;
+            var design = Design();
+            design.Structure.HeaderConstruction = FrameConstruction.StructuralBolted;
+            design.Structure.PostPeralte = 4.0;
+
+            var store = new RackProjectStore();
+            var loaded = store.Deserialize(store.Serialize(RackProject.ForPushBack(design))).PushBackDesign;
+            Assert.Equal(FrameConstruction.StructuralBolted, loaded.Structure.HeaderConstruction);
+            var system = new PushBackResolver(catalog).Resolve(loaded);
+
+            var planta = new PushBackSystemPlantaBuilder().Build(system, catalog);
+            var separators = planta.Where(item => item.PieceId == separator).ToList();
+            Assert.NotEmpty(separators);
+            Assert.All(separators, item => Assert.Equal(4.0, item.DynamicParameters["Distance1"]));
+            Assert.Contains(planta, item => item.PieceId == StructuralHeaderFixtures.FourInchPost);
+
+            var frontal = new PushBackSystemFrontalBuilder().BuildPlan(system, catalog, PushBackFrontalEnd.EntradaSalida)
+                .Flatten().Instances;
+            var frontPlates = frontal.Where(item => item.PieceId == StructuralHeaderFixtures.WeldedBasePlate).ToList();
+            Assert.NotEmpty(frontPlates);
+            Assert.All(frontPlates, item => Assert.Equal(5.0, item.DynamicParameters["PERALTE"]));
+
+            var lateral = new PushBackSystemLateralBuilder().Build(system, catalog, 0).Flatten().Instances;
+            Assert.Contains(lateral, item => item.PieceId == separator && item.View == "FRONTAL");
+            Assert.Contains(lateral, item => item.PieceId == StructuralHeaderFixtures.PlateM);
+            var bom = PushBackBomBuilder.Build(system, catalog);
+            Assert.Contains(bom.Components, component => component.ProfileId == separator && component.Quantity > 0);
+            Assert.Contains(bom.Lines, piece => piece.ProfileId == StructuralHeaderFixtures.FourInchPost);
+        }
+
+        [Fact]
+        public void APushBackThatMixesTheTwoTypesIsNotResolved()
+        {
+            // I-72 A-8: a rack has ONE cabecera type. The Push Back asks the rule through its structure, in both directions.
+            var catalog = Catalog;
+            var resolver = new PushBackResolver(catalog);
+
+            foreach (var construction in new[] { FrameConstruction.Formed, FrameConstruction.StructuralBolted })
+            {
+                // A design that names its modules, as a stored one does.
+                var design = Design();
+                design.Structure.HeaderConstruction = construction;
+                var structure = resolver.Resolve(design).Structure;
+                design.Structure = new DynamicRackSystemResolver(catalog).Snapshot(structure, design.Structure.LoadLevels,
+                    design.Structure.FirstLevelHeight, design.Structure.BeamDepth, catalog.Defaults.Post);
+                Assert.Equal(construction, design.Structure.HeaderConstruction);
+                Assert.All(resolver.Resolve(design).Structure.Modules.Where(item => item.IsHeader),
+                    item => Assert.Equal(construction, item.AssociatedFrameConfiguration.Construction));
+
+                var module = design.Structure.Modules.First(item => item.IsHeader);
+                var other = construction == FrameConstruction.Formed
+                    ? StructuralHeaderFixtures.Reference()
+                    : new RackCad.Application.RackFrames.RackFrameConfigurationFactory(catalog).Build(
+                        RackCad.Application.RackFrames.RackFrameTemplateCatalog.FindStandardOrDefault(), catalog.Defaults.Post, 120.0, module.Length);
+                other.Depth = module.Length;
+                design.Structure.HeaderLineOverrides.Add(new DynamicHeaderLineOverride { ModuleId = module.ModuleId, PostIndex = 0, Header = other });
+
+                Assert.Equal(RackCad.Application.Systems.Shared.RackHeaderType.MixedReason,
+                    Assert.Throws<RackCad.Application.Systems.Shared.RackOutputBlockedException>(() => resolver.Resolve(design)).Message);
+            }
+        }
+
+        [Fact]
+        public void TheEditorDoesNotChangeTheTypeOfARackThatHoldsACustomCabecera()
+        {
+            // I-72 A-8: a rack has ONE cabecera type. Here the custom cabecera is the one of a LINE.
+            var draft = PushBackDraftEditor.CreateNew(Catalog);
+            var session = draft.Composite.SideA.ModuleSession;
+            var moduleId = session.HeaderModuleIds.First();
+            Assert.True(session.ApplyHeaderConfigurationToLine(session.HeaderConfigurationCopy(moduleId), 0, new[] { moduleId }).Applied);
+            draft.Composite.SideA.CommitModuleEdits();
+            Assert.True(draft.Recompose(), draft.LastError);
+            Assert.Single(draft.System.Structure.HeaderLineOverrides);
+
+            var before = draft.Capture();
+            draft.State.HeaderConstruction = FrameConstruction.StructuralBolted;
+            Assert.False(draft.Recompose());
+            Assert.Contains(RackCad.Application.Systems.Shared.RackHeaderType.MixedReason, draft.LastError);
+            Assert.Equal(FrameConstruction.Formed, draft.System.Structure.HeaderConstruction);
+
+            // «Restaurar layout…» gives the cabecera of the line back to the calculated one: then the type of the rack changes.
+            draft.Restore(before);
+            draft.RestoreLayout(new PushBackLayoutRestore(ModuleLengths: false, CustomHeaders: true, RackParameters: false,
+                CellFondos: false, BeamLengths: false, SideStructure: false));
+            draft.State.HeaderConstruction = FrameConstruction.StructuralBolted;
+            Assert.True(draft.Recompose(), draft.LastError);
+            Assert.False(draft.IsOutputBlocked);
+            Assert.Empty(draft.System.Structure.HeaderLineOverrides);
+            Assert.All(draft.System.Structure.Modules.Where(module => module.IsHeader),
+                module => Assert.Equal(FrameConstruction.StructuralBolted, module.AssociatedFrameConfiguration.Construction));
+        }
 
         [Fact]
         public void Bom_OneInOutAndOneRedondoPerCell_NoSecondInOut()

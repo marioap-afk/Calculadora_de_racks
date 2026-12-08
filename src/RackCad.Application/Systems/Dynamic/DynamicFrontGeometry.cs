@@ -142,7 +142,7 @@ namespace RackCad.Application.Systems.Dynamic
             var parameters = new Dictionary<string, double> { [SelectiveRackDefaults.PeralteParam] = peralte };
             var troquelEntry = catalog?.ConnectionLayout.FindConnectionLayout(
                 postId,
-                SelectiveRackDefaults.PostBeamPoint,
+                HeaderConstructionRules.For(system.HeaderConstruction).PostBeamPoint,
                 RackEmbedView.Frontal);
             var troquel = SelectivePostGeometry.Resolve(troquelEntry, parameters).X;
             var posts = new List<double> { 0.0 };
@@ -167,15 +167,18 @@ namespace RackCad.Application.Systems.Dynamic
 
         public static string PostId(DynamicRackSystem system, RackCatalog catalog)
             => system?.Modules.FirstOrDefault(module => module.IsHeader
-                    && module.AssociatedFrameConfiguration?.LeftPost != null)?
+                    && module.AssociatedFrameConfiguration?.Construction == system.HeaderConstruction
+                    && module.AssociatedFrameConfiguration.LeftPost != null)?
                 .AssociatedFrameConfiguration.LeftPost.PostCatalogId
-               ?? catalog?.Defaults?.Post;
+               ?? (system?.HeaderConstruction == FrameConstruction.StructuralBolted
+                   ? SystemCabecera.StructuralPost(catalog, system.PostPeralte) : catalog?.Defaults?.Post);
 
         public static string PlateId(DynamicRackSystem system, RackCatalog catalog)
             => system?.Modules.FirstOrDefault(module => module.IsHeader
-                    && module.AssociatedFrameConfiguration?.LeftBasePlate != null)?
+                    && module.AssociatedFrameConfiguration?.Construction == system.HeaderConstruction
+                    && module.AssociatedFrameConfiguration.LeftBasePlate != null)?
                 .AssociatedFrameConfiguration.LeftBasePlate.PlateCatalogId
-               ?? catalog?.Defaults?.BasePlate;
+               ?? HeaderConstructionRules.For(system?.HeaderConstruction ?? FrameConstruction.Formed).DefaultBasePlateId(catalog);
 
         public static double Height(DynamicRackSystem system)
             => system?.Modules.Where(module => module.IsHeader && module.AssociatedFrameConfiguration != null)
@@ -363,6 +366,10 @@ namespace RackCad.Application.Systems.Dynamic
             }
 
             var postId = configuration.LeftPost?.PostCatalogId ?? PostId(system, catalog);
+            if (configuration.Construction == FrameConstruction.StructuralBolted)
+            {
+                return SystemCabecera.BuildStructural(catalog, postId, height, module.Length);
+            }
             return new DynamicRackSystemBuilder(catalog).BuildHeaderConfiguration(
                 RackFrameTemplateCatalog.Default,
                 postId,
@@ -497,10 +504,15 @@ namespace RackCad.Application.Systems.Dynamic
             DynamicRackEnd end,
             double minX,
             double maxX)
+            => HeaderAtCut(system, catalog, postIndex, end, minX, maxX).Header;
+
+        internal static (RackFrameConfiguration Header, PostSide Side) HeaderAtCut(
+            DynamicRackSystem system, RackCatalog catalog, int postIndex, DynamicRackEnd end,
+            double minX = double.NegativeInfinity, double maxX = double.PositiveInfinity)
         {
             if (system == null)
             {
-                return null;
+                return default;
             }
 
             var range = DynamicDepthGeometry.CoverageAtPost(system, postIndex);
@@ -516,13 +528,14 @@ namespace RackCad.Application.Systems.Dynamic
 
             if (headers.Count == 0)
             {
-                return null;
+                return default;
             }
 
-            // Exit = extremo BAJO (entrada/salida, el del pasillo) ⇒ la PRIMERA cabecera longitudinal.
-            // Entrance = extremo ALTO (posterior) ⇒ la ULTIMA.
-            var module = end == DynamicRackEnd.Entrance ? headers[headers.Count - 1] : headers[0];
-            return HeaderConfigurationAtPost(system, module, catalog, postIndex);
+            // Read the side that actually faces the cut after the same mirror placement planta uses.
+            var rear = end == DynamicRackEnd.Entrance;
+            var module = rear ? headers[headers.Count - 1] : headers[0];
+            var side = rear != DynamicSeparatorGeometry.Mirrors(system, module) ? PostSide.Right : PostSide.Left;
+            return (HeaderConfigurationAtPost(system, module, catalog, postIndex), side);
         }
 
         /// <summary>Number of load levels visible at one post section: the tallest adjacent front owns the cut.</summary>

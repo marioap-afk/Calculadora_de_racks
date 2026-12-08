@@ -132,11 +132,12 @@ namespace RackCad.Application.Systems.PushBack
             var railLocalMate = CatalogLookup.Local(
                 catalog, FlowBedDefaults.RailId, FlowBedDefaults.RailInOutMatePoint, FlowBedDefaults.View);
             var gridBase = PushBackTroquelGrid.Base(structure, catalog);
+            var pitch = PushBackTroquelGrid.Pitch(structure);
 
             // I-41 (PB-015): las colocaciones ya llegan con la X del larguero posterior resuelta POR CELDA, así que
             // todo lo que sigue —la subida nominal, el contacto posterior y la elección del troquel bajo— se calcula
             // sobre el fondo efectivo de cada nivel sin que ninguna fórmula cambie.
-            var placements = PushBackPlacements.Resolve(system, front);
+            var placements = PushBackPlacements.Resolve(system, front, catalog);
 
             foreach (var level in placements.Select(p => p.LevelNumber).Distinct())
             {
@@ -174,7 +175,7 @@ namespace RackCad.Application.Systems.PushBack
                 // elige el troquel fisicamente valido con el criterio del dueño.
                 var chosen = ChooseHighTroquel(
                     catalog, rearBeamId, exitMate, lowContact.Y + nominalRise,
-                    rear.X, rear.MirroredX, railLocalMate, gridBase);
+                    rear.X, rear.MirroredX, railLocalMate, gridBase, pitch);
                 if (!chosen.HasValue)
                 {
                     continue;
@@ -215,9 +216,9 @@ namespace RackCad.Application.Systems.PushBack
             double rearX,
             bool rearMirroredX,
             Point2D railLocalMate,
-            double gridBase)
+            double gridBase,
+            double pitch)
         {
-            var pitch = SelectiveRackDefaults.TroquelPaso;
             if (pitch <= 0.0)
             {
                 return null;
@@ -240,7 +241,7 @@ namespace RackCad.Application.Systems.PushBack
             }
 
             var contactOffset = probe.Value.Y - gridBase;
-            var first = PushBackTroquelGrid.Snap(exitMate.Y - contactOffset, gridBase) - pitch;
+            var first = PushBackTroquelGrid.Snap(exitMate.Y - contactOffset, gridBase, pitch) - pitch;
             var ceiling = theoreticalHighY - contactOffset
                 + Math.Max(4.0 * pitch, Math.Abs(theoreticalHighY - exitMate.Y));
 

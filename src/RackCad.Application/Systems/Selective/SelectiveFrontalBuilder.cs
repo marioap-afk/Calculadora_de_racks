@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using RackCad.Application.Catalogs;
 using RackCad.Application.Drawing;
 using RackCad.Application.Geometry;
+using RackCad.Application.RackFrames;
+using RackCad.Domain.RackFrames;
 using RackCad.Domain.Systems.Selective;
 
 namespace RackCad.Application.Systems.Selective
@@ -46,9 +48,16 @@ namespace RackCad.Application.Systems.Selective
 
             var view = SelectiveRackDefaults.View;
 
+            // I-72 A-7: a larguero that does not bolt to a structural post is not drawn on it.
+            SelectiveStructuralBeams.RequireInView(system, catalog);
+
             // Post X positions + each post's larguero troquel X (per-post; slides with that post's peralte).
             var layout = SelectivePostGeometry.Compute(system, catalog);
             var postX = layout.PostXs;
+
+            // I-72 A-12: a cabecera no larguero of this fondo reaches is not placed, nor what stands on it. ONE authority says
+            // which, for this frontal, the planta, the lateral and the BOM.
+            var presence = SelectiveCabeceraPresence.OfFace(system.Bays, catalog, layout.TroquelXs);
 
             var postBlock = Block(catalog, system.PostId, view);
             var defaultPlateId = catalog?.Defaults?.BasePlate;
@@ -59,6 +68,13 @@ namespace RackCad.Application.Systems.Selective
             var botas = SelectiveSafetyPlacement.EnabledOfType(system, catalog, view, SelectiveSafetyPlacement.BotaType);
             var laterales = SelectiveSafetyPlacement.EnabledOfType(system, catalog, view, SelectiveSafetyPlacement.LateralType);
             var systemDepth = SelectiveDepthLayout.TotalFondoDepth(system);
+
+            // I-72 (H-7, decisions §30): at a frame post this frontal shows the botas of its LINE, whatever its fondo — the near one
+            // stands on the cabecera of the first fondo of the line, the far one on the last. This system is the view of ONE fondo, so
+            // the rack it is a view of says which of those two cabeceras are placed, as the planta and the corte ask it. A rack of one
+            // fondo has both on the post this frontal already draws: nothing to ask.
+            var rack = system.ViewOf ?? system;
+            var lines = botas.Count > 0 && SelectiveDepthLayout.Count(rack) > 1 ? SelectiveCabeceraPresence.Of(rack, catalog) : null;
 
             // Blocks.FindBlock is a linear scan and the run repeats the same 1-2 beam/plate ids across ~100
             // levels + 21 plates, so memoize the RESULT of the existing lookup per piece id, scoped to this Build
@@ -78,9 +94,33 @@ namespace RackCad.Application.Systems.Selective
                 return block;
             }
 
+            // The post of one cabecera with its base plate: structural or formed, as the rack is. ONE branch (ADR-0053) for the posts of
+            // the frames and — I-72 A-12 — for the intermediate posts of a «medio frente», which the planta draws and the BOM counts as
+            // cabeceras of the rack too (a structural rack drew them here as formed posts). A post of a frame reads its own cabecera
+            // (ownCabecera); an intermediate post has none. Returns the plate the safety elements of the post sit on.
+            string AddCabeceraPost(int postIndex, bool ownCabecera, Point2D origin, double height, double peralte, string plateId, double platePeralte)
+            {
+                if (system.HeaderConstruction == FrameConstruction.StructuralBolted)
+                {
+                    var header = (ownCabecera ? SelectiveCabeceraAuthority.EffectiveCustomAt(system, 0, postIndex) : null)
+                        ?? SystemCabecera.BuildStructural(catalog, SelectiveCabeceraAuthority.StructuralPostAt(system, catalog, postIndex),
+                            height, SelectiveDepthLayout.CabeceraDepthOfFondo(system, 0));
+                    return SystemCabecera.AppendFrontal(instances, header, catalog, origin, PostSide.Left, system.DrawBasePlate);
+                }
+
+                AddPostWithPlate(instances, catalog, view, system.PostId, postBlock, CachedBlock, origin,
+                    height, peralte, plateId, platePeralte, system.DrawBasePlate);
+                return plateId;
+            }
+
             // Cabeceras (posts) + their base plates. Each post is as tall as the tallest bay it touches.
             for (var i = 0; i < postX.Count; i++)
             {
+                if (!presence.Frame(0, i))
+                {
+                    continue; // no larguero reaches this frame: no post, no plate and no bota or protector lateral here
+                }
+
                 var origin = new Point2D(postX[i], 0.0);
 
                 // A per-post cabecera (if the user customized it) owns this post's height + base plate, so the frontal
@@ -100,7 +140,7 @@ namespace RackCad.Application.Systems.Selective
                 var plateEntry = catalog?.BasePlates.FindBasePlate(plateId);
                 var platePeralte = cabecera?.LeftBasePlate?.PeralteOverride ?? plateEntry?.StandardPeralte(postPeralte) ?? 0.0;
 
-                AddPostWithPlate(instances, catalog, view, system.PostId, postBlock, CachedBlock, origin, postHeight, postPeralte, plateId, platePeralte, system.DrawBasePlate);
+                plateId = AddCabeceraPost(i, ownCabecera: true, origin, postHeight, postPeralte, plateId, platePeralte);
 
                 // A LATERAL at this frente replaces the botas; otherwise the botas draw.
                 if (SelectiveSafetyPlacement.DrawsAt(laterales, i))
@@ -109,8 +149,11 @@ namespace RackCad.Application.Systems.Selective
                 }
                 else
                 {
+                    // A bota stands on its cabecera and does not move to another fondo: the one of an end of the line whose cabecera
+                    // is not placed is not drawn here either (A12-INV-04).
+                    var ends = lines?.LineEnds(i) ?? (Low: true, High: true);
                     SelectiveSafetyPlacement.AppendAtPost(
-                        instances, catalog, view, botas, origin, plateId, i, physicalFaces: true);
+                        instances, catalog, view, botas, origin, plateId, i, physicalFaces: true, lowEnd: ends.Low, highEnd: ends.High);
                 }
             }
 
@@ -146,8 +189,17 @@ namespace RackCad.Application.Systems.Selective
                 var platePeralte = plateEntry?.StandardPeralte(postPeralte) ?? 0.0;
                 for (var k = 1; k < tramos.Count; k++)
                 {
+                    if (!presence.Intermediate(0, i, k))
+                    {
+                        continue; // between two empty tramos: no post
+                    }
+
                     var origin = new Point2D(postX[i] + tramos[k].StartOffset, 0.0);
-                    AddPostWithPlate(instances, catalog, view, system.PostId, postBlock, CachedBlock, origin, intermediateHeight, postPeralte, defaultPlateId, platePeralte, system.DrawBasePlate);
+                    var plateId = AddCabeceraPost(i, ownCabecera: false, origin, intermediateHeight, postPeralte, defaultPlateId, platePeralte);
+
+                    // I-72 A-12: the intermediate post carries its bota, as a frame post does: its own decision or the general
+                    // rule of the rack, on the faces of THIS fondo that give to an aisle (SelectiveIntermediateBoots).
+                    SelectiveSafetyPlacement.AppendAtIntermediatePost(instances, catalog, view, botas, origin, plateId, system, 0, i, k);
                 }
             }
 
@@ -200,9 +252,11 @@ namespace RackCad.Application.Systems.Selective
                 return;
             }
 
-            var troquelEntry = catalog?.ConnectionLayout.FindConnectionLayout(system.PostId, SelectiveSafetyPlacement.TopePostPoint, view);
+            // I-72 A-15: the point of the post and its pitch are the ones of the cabecera type, and on a CPS the tope lands by a
+            // point of its own. The frontal of a fondo looks at the front post of its cabeceras, as its post geometry does.
+            var rules = SelectiveTopePlan.Rules(system);
             var saque = SelectiveTopePlacement.Saque(tope.Selection);
-            const double paso = SelectiveRackDefaults.TroquelPaso; // single source for the troquel pitch (I-22)
+            var paso = rules.PostPitch; // single source for the troquel pitch (I-22)
 
             foreach (var cell in frontal)
             {
@@ -211,15 +265,19 @@ namespace RackCad.Application.Systems.Selective
                     continue; // beyond the drawn posts
                 }
 
+                var troquelEntry = catalog?.ConnectionLayout.FindConnectionLayout(
+                    SelectiveTopePlan.AnchorPostId(system, catalog, 0, cell.Frente, atFront: true), rules.TopePostPoint, view);
                 var postParams = new Dictionary<string, double> { [SelectiveRackDefaults.PeralteParam] = SelectivePostGeometry.PostPeralteAt(system, cell.Frente) };
                 var troquel = SelectivePostGeometry.Resolve(troquelEntry, postParams);
 
                 foreach (var t in cell.Topes)
                 {
                     var y = SelectiveTopePlacement.SnapY(troquel.Y, t.SourceY, paso);
+                    var mate = new Point2D(postX[cell.Frente] + t.StartOffset + troquel.X, y);
+                    var at = SelectiveTopePlan.Insertion(system, catalog, tope.PieceId, view, mate, mirroredX: false);
                     instances.Add(SelectiveTopePlacement.Tope(
                         tope.PieceId, tope.Block, view,
-                        postX[cell.Frente] + t.StartOffset + troquel.X, y, saque, longitud: t.Longitud));
+                        at.X, at.Y, saque, longitud: t.Longitud, anchor: mate));
                 }
             }
         }

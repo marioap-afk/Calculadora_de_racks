@@ -30,7 +30,9 @@ namespace RackCad.Application.Systems.Dynamic
             var postId = system.Modules
                 .FirstOrDefault(module => module.IsHeader && module.AssociatedFrameConfiguration?.LeftPost != null)?
                 .AssociatedFrameConfiguration.LeftPost.PostCatalogId;
-            var finPoste = CatalogLookup.Local(catalog, postId, "FIN_POSTE", DynamicRackDefaults.IntermediateBeamView);
+            // The primary profile of a reinforced derived post starts this far before its boundary, in a formed rack and in
+            // a structural one (I-72, decisions §38): the larguero goes on the origin of the post.
+            var primaryMate = DynamicDerivedPostGeometry.PrimaryMate(system, catalog, postId);
 
             var fronts = postIndex >= 0
                 ? DynamicFrontGeometry.AdjacentFronts(system, postIndex)
@@ -44,7 +46,7 @@ namespace RackCad.Application.Systems.Dynamic
                     .Where(axis => axis.LevelNumber <= levelCount)
                     .ToList();
 
-                foreach (var support in DynamicIntermediateBeamGeometry.Supports(system, finPoste, front))
+                foreach (var support in DynamicIntermediateBeamGeometry.Supports(system, primaryMate, front))
                 {
                     foreach (var axis in axes)
                     {

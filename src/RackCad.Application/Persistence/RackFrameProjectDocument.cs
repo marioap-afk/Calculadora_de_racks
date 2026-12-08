@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Text.Json.Serialization;
 using RackCad.Domain.RackFrames;
 
 namespace RackCad.Application.Persistence
@@ -19,6 +21,48 @@ namespace RackCad.Application.Persistence
         public string Units { get; set; }
         public double Height { get; set; }
         public double Depth { get; set; }
+
+        // ---- Structural bolted cabecera (ADR-0053, decision 4) ----
+        // Both members are WRITTEN ONLY for a structural cabecera. A formed one must keep its exact bytes: an older
+        // build reads these documents with a closed vocabulary (AUTH-13), so a stray member — even a null — would
+        // make every existing rack unreadable to it.
+
+        /// <summary>Null = formed (every document before I-72).</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public FrameConstruction? Construction { get; set; }
+
+        /// <summary>Elevation (in) of the lower edge of the first lattice plate. Null on a formed cabecera; on a
+        /// structural one a missing value makes the document invalid.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public double? CelosiaStartElevation { get; set; }
+
+        /// <summary>Why a default read refuses a structural bolted cabecera (ADR-0053).</summary>
+        public const string StructuralRejection =
+            "La cabecera es estructural atornillada: solo se abre como cabecera suelta en la ventana RackCad.";
+
+        /// <summary>True when this document declares a structural bolted cabecera. A method, not a property: a
+        /// property would be serialized.</summary>
+        public bool IsStructural() => Construction == FrameConstruction.StructuralBolted;
+
+        /// <summary>
+        /// The LOOSE-CABECERA read: the only one that accepts a structural bolted cabecera. Everything that receives a
+        /// cabecera as part of a system — and every read that existed before I-72 — goes through
+        /// <see cref="ToConfiguration"/>, which refuses it.
+        /// </summary>
+        public RackFrameConfiguration ToLooseCabeceraConfiguration()
+        {
+            if (!IsStructural())
+            {
+                return ToModel(structural: false);
+            }
+
+            if (!CelosiaStartElevation.HasValue)
+            {
+                throw new InvalidOperationException("La cabecera estructural no dice dónde empieza su celosía.");
+            }
+
+            return ToModel(structural: true);
+        }
 
         /// <summary>Post peralte (in); nullable so legacy projects fall back to 0 = inherit the profile width.</summary>
         public double? PostPeralte { get; set; }
@@ -43,12 +87,15 @@ namespace RackCad.Application.Persistence
 
         public static RackFrameProjectDocument FromConfiguration(RackFrameConfiguration configuration)
         {
+            var structural = configuration.Construction == FrameConstruction.StructuralBolted;
             var document = new RackFrameProjectDocument
             {
                 Name = configuration.Name,
                 Units = configuration.Units,
                 Height = configuration.Height,
                 Depth = configuration.Depth,
+                Construction = structural ? FrameConstruction.StructuralBolted : (FrameConstruction?)null,
+                CelosiaStartElevation = structural ? configuration.CelosiaStartElevation : null,
                 PostPeralte = configuration.PostPeralte,
                 CelosiaStartTroquel = configuration.CelosiaStartTroquel,
                 DiagonalStartOffsetTroqueles = configuration.DiagonalStartOffsetTroqueles,
@@ -59,15 +106,15 @@ namespace RackCad.Application.Persistence
                 PanelClear = configuration.PanelClear,
                 StandardBaselineId = configuration.StandardBaselineId,
                 StandardBaselineVersion = configuration.StandardBaselineVersion,
-                LeftPost = PostDocument.From(configuration.LeftPost),
-                RightPost = PostDocument.From(configuration.RightPost),
+                LeftPost = PostDocument.From(configuration.LeftPost, structural),
+                RightPost = PostDocument.From(configuration.RightPost, structural),
                 LeftBasePlate = PlateDocument.From(configuration.LeftBasePlate),
                 RightBasePlate = PlateDocument.From(configuration.RightBasePlate)
             };
 
             foreach (var horizontal in configuration.Horizontals)
             {
-                document.Horizontals.Add(HorizontalDocument.From(horizontal));
+                document.Horizontals.Add(HorizontalDocument.From(horizontal, structural));
             }
 
             foreach (var panel in configuration.BracingPanels)
@@ -78,7 +125,22 @@ namespace RackCad.Application.Persistence
             return document;
         }
 
+        /// <summary>
+        /// The DEFAULT read. It refuses a structural bolted cabecera with its reason (ADR-0053): the standalone
+        /// stores, the nested cabeceras of a Selectivo, a Dinámico or a Push Back, and anything written later all land
+        /// here, so a forgotten entry fails closed instead of drawing a structural cabecera as a formed one.
+        /// </summary>
         public RackFrameConfiguration ToConfiguration()
+        {
+            if (IsStructural())
+            {
+                throw new InvalidOperationException(StructuralRejection);
+            }
+
+            return ToModel(structural: false);
+        }
+
+        private RackFrameConfiguration ToModel(bool structural)
         {
             // Legacy fallbacks come from the DOMAIN defaults (a fresh configuration), not re-declared
             // literals: if the standard changes there, loaded legacy projects follow it.
@@ -90,6 +152,8 @@ namespace RackCad.Application.Persistence
                 Units = string.IsNullOrWhiteSpace(Units) ? "in" : Units,
                 Height = Height,
                 Depth = Depth,
+                Construction = structural ? FrameConstruction.StructuralBolted : FrameConstruction.Formed,
+                CelosiaStartElevation = structural ? CelosiaStartElevation : null,
                 PostPeralte = PostPeralte ?? 0.0, // legacy: 0 = inherit the profile width
                 CelosiaStartTroquel = CelosiaStartTroquel ?? domainDefaults.CelosiaStartTroquel,
                 DiagonalStartOffsetTroqueles = DiagonalStartOffsetTroqueles ?? domainDefaults.DiagonalStartOffsetTroqueles,
@@ -100,15 +164,15 @@ namespace RackCad.Application.Persistence
                 PanelClear = PanelClear ?? domainDefaults.PanelClear,
                 StandardBaselineId = StandardBaselineId,
                 StandardBaselineVersion = StandardBaselineVersion,
-                LeftPost = LeftPost?.ToDomain(PostSide.Left),
-                RightPost = RightPost?.ToDomain(PostSide.Right),
+                LeftPost = LeftPost?.ToDomain(PostSide.Left, structural),
+                RightPost = RightPost?.ToDomain(PostSide.Right, structural),
                 LeftBasePlate = LeftBasePlate?.ToDomain(PostSide.Left),
                 RightBasePlate = RightBasePlate?.ToDomain(PostSide.Right)
             };
 
             foreach (var horizontal in Horizontals ?? new List<HorizontalDocument>())
             {
-                configuration.Horizontals.Add(horizontal.ToDomain());
+                configuration.Horizontals.Add(horizontal.ToDomain(structural));
             }
 
             foreach (var panel in Panels ?? new List<PanelDocument>())
@@ -128,7 +192,11 @@ namespace RackCad.Application.Persistence
         public string ReinforcementCatalogId { get; set; }
         public double ReinforcementHeight { get; set; }
 
-        public static PostDocument From(PostAssembly post)
+        /// <summary>Structural bolted only; never written for a formed cabecera (see the cabecera document).</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string LatticePlateCatalogId { get; set; }
+
+        public static PostDocument From(PostAssembly post, bool structural = false)
         {
             return post == null ? null : new PostDocument
             {
@@ -136,11 +204,14 @@ namespace RackCad.Application.Persistence
                 Description = post.Description,
                 HasReinforcement = post.HasReinforcement,
                 ReinforcementCatalogId = post.ReinforcementCatalogId,
-                ReinforcementHeight = post.ReinforcementHeight
+                ReinforcementHeight = post.ReinforcementHeight,
+                LatticePlateCatalogId = structural && !string.IsNullOrWhiteSpace(post.LatticePlateCatalogId)
+                    ? post.LatticePlateCatalogId
+                    : null
             };
         }
 
-        public PostAssembly ToDomain(PostSide side)
+        public PostAssembly ToDomain(PostSide side, bool structural = false)
         {
             return new PostAssembly
             {
@@ -149,7 +220,8 @@ namespace RackCad.Application.Persistence
                 Description = Description,
                 HasReinforcement = HasReinforcement,
                 ReinforcementCatalogId = ReinforcementCatalogId,
-                ReinforcementHeight = ReinforcementHeight
+                ReinforcementHeight = ReinforcementHeight,
+                LatticePlateCatalogId = structural ? LatticePlateCatalogId : null
             };
         }
     }
@@ -195,11 +267,20 @@ namespace RackCad.Application.Persistence
         public string ProfileId { get; set; }
         public int Quantity { get; set; }
         public FrameSide MountingFace { get; set; }
+
+        /// <summary>
+        /// Structural bolted only (I-72 A-13): the side of the travesaño of the UPPER holes. Never written for a
+        /// formed cabecera, nor when the upper holes carry no travesaño (see the cabecera document): every document
+        /// written before A-13 keeps its exact bytes.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public FrameSide? UpperMountingFace { get; set; }
+
         public FrameComponentState State { get; set; }
         public string Notes { get; set; }
         public bool IsStandard { get; set; }
 
-        public static HorizontalDocument From(FrameHorizontal horizontal)
+        public static HorizontalDocument From(FrameHorizontal horizontal, bool structural = false)
         {
             return new HorizontalDocument
             {
@@ -209,13 +290,14 @@ namespace RackCad.Application.Persistence
                 ProfileId = horizontal.ProfileId,
                 Quantity = horizontal.Quantity,
                 MountingFace = horizontal.MountingFace,
+                UpperMountingFace = structural ? horizontal.UpperMountingFace : null,
                 State = horizontal.State,
                 Notes = horizontal.Notes,
                 IsStandard = horizontal.IsStandard
             };
         }
 
-        public FrameHorizontal ToDomain()
+        public FrameHorizontal ToDomain(bool structural = false)
         {
             return new FrameHorizontal
             {
@@ -225,6 +307,7 @@ namespace RackCad.Application.Persistence
                 ProfileId = ProfileId,
                 Quantity = Quantity,
                 MountingFace = MountingFace,
+                UpperMountingFace = structural ? UpperMountingFace : null,
                 State = State,
                 Notes = Notes,
                 IsStandard = IsStandard

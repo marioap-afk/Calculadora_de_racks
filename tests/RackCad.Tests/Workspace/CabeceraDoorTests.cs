@@ -308,6 +308,8 @@ public class CabeceraDoorTests
             "{ editor.WriteMessage(\"\\nRackCad: \" + preflight.ErrorMessage); }")));
         Assert.NotEmpty(StopViolations(half.Replace("+ batchDiagnostic); return (0, 0); }", "+ batchDiagnostic); }")));
         Assert.NotEmpty(StopViolations(half.Replace("out var authorized)) return (0, 0);", "out var authorized)) { }")));
+        // I-72: and when a structural bolted cabecera does not resolve (the fourth stop).
+        Assert.NotEmpty(StopViolations(half.Replace("out var structural)) return (0, 0);", "out var structural)) { }")));
         Assert.NotEmpty(StopViolations(half.Replace("RackUnitsGuard.WarnIfNotInches(document);", string.Empty)));
     }
 
@@ -319,8 +321,14 @@ public class CabeceraDoorTests
             "if (!RackUnsupportedSiblingInsert.TryAuthorize(document, blockId, embed, id, out var authorized)) return (0, 0);",
             "if (preflight.Aborted) { editor.WriteMessage(\"\\nRackCad: \" + preflight.ErrorMessage); return (0, 0); }",
             "if (!batchProducts.PrepareAll(batchRequest, out var batchDiagnostic)) { editor.WriteMessage(\"\\nRackCad: no se preparo la cola ID18; no se modifico ningun bloque. \" + batchDiagnostic); return (0, 0); }",
+            // I-72 (Proposal §6): a structural bolted cabecera is resolved once, before any block is touched; if it does not resolve the
+            // half stops here with its reason on the command line.
+            "if (!StructuralCabeceraDraw.TryResolve(config, editor, out var structural)) return (0, 0);",
         };
-        var firstRedraw = half.IndexOf("RedrawInPlace(", StringComparison.Ordinal);
+        // I-72: the first redraw is the first of EITHER construction (the structural one is written before the formed one).
+        var firstFormed = half.IndexOf("RedrawInPlace(", StringComparison.Ordinal);
+        var firstStructural = half.IndexOf("RedrawStructuralInPlace(", StringComparison.Ordinal);
+        var firstRedraw = firstFormed < 0 ? firstStructural : firstStructural < 0 ? firstFormed : Math.Min(firstFormed, firstStructural);
         foreach (var stop in stops)
         {
             var at = half.IndexOf(stop, StringComparison.Ordinal);
@@ -337,6 +345,7 @@ public class CabeceraDoorTests
             "if (lateralBlocks.Count == 0 && plantaBlocks.All(b => b.BlockId != blockId) && !RackCommandSupport.IsPlantaView(embed))",
             "lateralBlocks.Add((blockId, embed));",
             "RackCommandSupport.PreflightInnerSources(",
+            "StructuralCabeceraDraw.TryResolve(config, editor, out var structural)", // I-72: before the queue and before any redraw
             "RackUnitsGuard.WarnIfNotInches(document);",
             "RackViewBatchProducts.Header( document, config, id, name, embed, project, authorized.AuthoredInput);",
             "RackCad.Application.Views.Preparation.RackProductSourceKind.ExistingRack, RackSystemKind.Selective, id, insertViews);",
@@ -365,8 +374,9 @@ public class CabeceraDoorTests
             position = next;
         }
 
-        // Three refusals and the end: no other return; nothing writes the name of the cabecera and nothing is modal.
-        if (Regex.Matches(half, @"\breturn\b").Count != 4) violations.Add("otro return");
+        // Four refusals (the fourth is I-72: a structural cabecera that does not resolve) and the end: no other return; nothing writes
+        // the name of the cabecera and nothing is modal.
+        if (Regex.Matches(half, @"\breturn\b").Count != 5) violations.Add("otro return");
         if (Regex.IsMatch(half, @"config\.Name\s*=[^=]")) violations.Add("escribe el nombre");
         if (half.Contains("ShowModalWindow", StringComparison.Ordinal)) violations.Add("una ventana modal");
         return violations;

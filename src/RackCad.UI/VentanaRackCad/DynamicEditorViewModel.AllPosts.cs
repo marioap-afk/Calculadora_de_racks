@@ -20,7 +20,10 @@ namespace RackCad.UI.VentanaRackCad
         internal const string PostPeralteHint = "Para todos los postes, también los de las cabeceras personalizadas.";
 
         private DynamicFieldItem PostPeralteEssential() =>
-            new DynamicFieldItem("peralte", "Peralte de poste", "in", Num(_editor.PostPeralte), PostPeralteHintNow(), text =>
+            _editor.HeaderConstruction == RackCad.Domain.RackFrames.FrameConstruction.StructuralBolted
+                ? new DynamicFieldItem("peralte", "Peralte de poste", "in", Num(_editor.PostPeralte), "Lo da el poste seleccionado.",
+                    null, isReadOnly: true)
+                : new DynamicFieldItem("peralte", "Peralte de poste", "in", Num(_editor.PostPeralte), PostPeralteHintNow(), text =>
             {
                 if (!UiSupport.TryNum(text, out var value) || !(value > 0.0)) return "El peralte de poste debe ser un número mayor que cero.";
                 return Apply(() => _editor.PostPeralte = value, null);

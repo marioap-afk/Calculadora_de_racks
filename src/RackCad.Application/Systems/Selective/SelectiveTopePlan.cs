@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using System.Linq;
 using RackCad.Application.Catalogs;
+using RackCad.Application.Geometry;
+using RackCad.Application.RackFrames;
 using RackCad.Domain.Systems.Selective;
 
 namespace RackCad.Application.Systems.Selective
@@ -84,14 +86,85 @@ namespace RackCad.Application.Systems.Selective
             public IReadOnlyList<Cell> Cells { get; }
         }
 
+        /// <summary>
+        /// I-72 A-11 and A-15 — whether the rack has a tope to place with the variant it chose. A formed rack always has: its
+        /// topes go by their origin on the stop hole of the omega post. A rack of STRUCTURAL cabeceras has one when the chosen
+        /// variant goes on a CPS post (<see cref="Fits"/>): today the poste tope, whose point <c>TROQUEL_ESTRUCTURAL</c> the
+        /// Owner gave (decisions §45). The larguero tope does not, and with it the rack places no tope, as A-11 said for all.
+        /// <para>
+        /// THE question of both plans of this class, so the lateral, the planta, the BOM and the frontal cannot
+        /// disagree: an unavailable tope is an EMPTY plan, whatever the selection says. The selection itself — variant,
+        /// off cells, saque, side, fondo, «en la frontal» — is not touched: it is the intent of the user, and it draws
+        /// again with a variant that fits or when the rack goes back to formed cabeceras. With no variant chosen there is
+        /// nothing that does not fit. A null system answers as a formed rack, as before I-72.
+        /// </para>
+        /// </summary>
+        public static bool Available(SelectiveRackSystem system, RackCatalog catalog)
+        {
+            if (system == null)
+            {
+                return true;
+            }
+
+            var selection = SelectiveSafetyFamilies.SelectedOfType(
+                system.SafetySelections, catalog?.SafetyElements, SelectiveSafetyDefaults.TopeType);
+            return selection == null || string.IsNullOrWhiteSpace(selection.ElementId) || Fits(system, catalog, selection.ElementId);
+        }
+
+        /// <summary>
+        /// I-72 A-15 — whether the tope variant <paramref name="elementId"/> goes on the posts of <paramref name="system"/>.
+        /// Every variant goes on a formed post (by its origin). On a structural one only a variant the catalog gives the point
+        /// <see cref="HeaderConstructionRules.TopePieceMatePoint"/> in the three views: the rule comes from the
+        /// catalog, not from an id written here.
+        /// </summary>
+        public static bool Fits(SelectiveRackSystem system, RackCatalog catalog, string elementId)
+            => Rules(system).TopeFits(catalog, elementId);
+
+        /// <summary>I-72 A-15 — the tope variants of the catalog that go on the posts of <paramref name="system"/> (<see cref="Fits"/>).</summary>
+        public static IReadOnlyList<SafetyElementCatalogEntry> Variants(SelectiveRackSystem system, RackCatalog catalog)
+            => SelectiveSafetyFamilies.VariantsOfType(catalog?.SafetyElements, SelectiveSafetyDefaults.TopeType)
+                .Where(variant => Fits(system, catalog, variant.Id)).ToList();
+
+        /// <summary>
+        /// I-72 A-15 — the post a tope of <paramref name="system"/> is anchored on, at post <paramref name="postIndex"/> of fondo
+        /// <paramref name="fondo"/>, on the front side of its cabecera or the back one. Formed: the post of the run, as always.
+        /// Structural: the CPS of that cabecera post (its own profile when the cabecera is custom), the one its larguero hangs from.
+        /// </summary>
+        public static string AnchorPostId(SelectiveRackSystem system, RackCatalog catalog, int fondo, int postIndex, bool atFront)
+        {
+            if (Rules(system).TopePieceMatePoint == null)
+            {
+                return system?.PostId;
+            }
+
+            var header = SelectiveCabeceraAuthority.UsableCustomAt(system, fondo, postIndex);
+            var post = atFront ? header?.LeftPost : header?.RightPost;
+            return post?.PostCatalogId ?? SelectiveCabeceraAuthority.StructuralPostAt(system, catalog, postIndex);
+        }
+
+        /// <summary>
+        /// I-72 A-15 — where a tope instance goes so that its point lands on <paramref name="mate"/>, the point of the post in
+        /// <paramref name="view"/>. Formed: the mate itself (the tope goes by its origin). Structural: the mate less the
+        /// <c>TROQUEL_ESTRUCTURAL</c> of the piece, mirrored with the instance: the point stays on the troquel.
+        /// </summary>
+        public static Point2D Insertion(
+            SelectiveRackSystem system, RackCatalog catalog, string pieceId, string view, Point2D mate, bool mirroredX)
+            => Rules(system).TopeInsertion(catalog, pieceId, view, mate, mirroredX);
+
+        /// <summary>The rules of the cabecera type of <paramref name="system"/>; a null system answers as a formed rack.</summary>
+        public static HeaderConstructionRules Rules(SelectiveRackSystem system)
+            => system == null ? HeaderConstructionRules.Formed : HeaderConstructionRules.For(system.HeaderConstruction);
+
         /// <summary>Resolves the physical topes once. Empty when no tope family is selected (the views additionally gate
-        /// on the per-view drawable check + block via <c>EnabledOfType</c>).</summary>
+        /// on the per-view drawable check + block via <c>EnabledOfType</c>), and when the rack has no tope to place
+        /// (<see cref="Available"/>, I-72 A-11 and A-15).</summary>
         public static IReadOnlyList<SpotTopes> Build(SelectiveRackSystem system, RackCatalog catalog)
         {
             var result = new List<SpotTopes>();
             var selection = SelectiveSafetyFamilies.SelectedOfType(
                 system?.SafetySelections, catalog?.SafetyElements, SelectiveSafetyDefaults.TopeType);
-            if (system == null || catalog == null || selection == null || string.IsNullOrWhiteSpace(selection.ElementId))
+            if (system == null || catalog == null || selection == null || string.IsNullOrWhiteSpace(selection.ElementId)
+                || !Available(system, catalog))
             {
                 return result;
             }
@@ -208,7 +281,8 @@ namespace RackCad.Application.Systems.Selective
         /// frente tramo (or the whole bay). Resolves the pure per-frente intent — active cells, levels, loaded tramos,
         /// start offsets, longitudes (+ allowance) and each tope's source larguero Y. It does NOT consult
         /// <see cref="SpotTopes"/>/<c>TopeShared</c>: the frontal is per-frente, so it never multiplies by the physical
-        /// spots (that would double a per-fondo pair). Empty when no tope family is selected; the builder additionally
+        /// spots (that would double a per-fondo pair). Empty when no tope family is selected, and when the rack has no
+        /// tope to place (<see cref="Available"/>, I-72 A-11 and A-15); the builder additionally
         /// gates on the <c>TopeFrontal</c> toggle and the drawable block, resolves the catalogued troquel point and
         /// applies the rise-and-snap. Uses the drawn fondo's own troquel grid — the SAME
         /// <see cref="SelectivePostGeometry.Compute"/> the builder computes for its post Xs — so the tramos are resolved
@@ -219,7 +293,8 @@ namespace RackCad.Application.Systems.Selective
             var cells = new List<FrontalCell>();
             var selection = SelectiveSafetyFamilies.SelectedOfType(
                 system?.SafetySelections, catalog?.SafetyElements, SelectiveSafetyDefaults.TopeType);
-            if (system == null || catalog == null || selection == null || string.IsNullOrWhiteSpace(selection.ElementId))
+            if (system == null || catalog == null || selection == null || string.IsNullOrWhiteSpace(selection.ElementId)
+                || !Available(system, catalog))
             {
                 return cells;
             }

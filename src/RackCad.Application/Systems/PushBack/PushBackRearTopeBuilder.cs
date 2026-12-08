@@ -4,6 +4,7 @@ using System.Linq;
 using RackCad.Application.Catalogs;
 using RackCad.Application.Drawing;
 using RackCad.Application.Geometry;
+using RackCad.Application.RackFrames;
 using RackCad.Application.Systems.Dynamic;
 using RackCad.Application.Systems.Selective;
 using RackCad.Domain.Systems.Dynamic;
@@ -35,24 +36,87 @@ namespace RackCad.Application.Systems.PushBack
         /// the rack would silently lose every stop in the drawing AND an empty ProfileId in the BOM.
         /// </summary>
         public static string ResolvePieceId(RackCatalog catalog, PushBackRearTopeConfig config)
+            => ResolvePieceId(catalog, config, HeaderConstructionRules.Formed);
+
+        /// <summary>
+        /// PB-005 with the cabecera type of the rack (I-72 A-16): the configured id wins as above; anything else falls back to
+        /// <see cref="DefaultPieceId"/> of <paramref name="rules"/>, which is <see cref="TopePieceId"/> on a formed rack.
+        /// </summary>
+        public static string ResolvePieceId(RackCatalog catalog, PushBackRearTopeConfig config, HeaderConstructionRules rules)
         {
             var requested = config?.PieceId;
-            if (string.IsNullOrWhiteSpace(requested))
+            if (!string.IsNullOrWhiteSpace(requested))
+            {
+                var known = catalog?.SafetyElements?.Any(entry => entry != null
+                    && string.Equals(entry.Id, requested, StringComparison.OrdinalIgnoreCase)
+                    && SelectiveSafetyDefaults.IsType(entry.Type, SelectiveSafetyDefaults.TopeType)) ?? false;
+                if (known)
+                {
+                    return requested.Trim();
+                }
+            }
+
+            return DefaultPieceId(catalog, rules);
+        }
+
+        /// <summary>
+        /// I-72 A-16 — the rear-stop piece of a side with no type of its own (every new rack, every document without one). Formed:
+        /// <see cref="TopePieceId"/>, as always. Structural: the first TOPE variant of the catalog that goes on a CPS post
+        /// (<see cref="HeaderConstructionRules.TopeFits"/>) — the poste tope today, the piece the Owner tested on the Selectivo
+        /// (decisions §46) —, so that a new structural Push Back draws its stop without a choice, as the Selectivo of A-15 does.
+        /// <see cref="TopePieceId"/> when the catalog has none: then no stop is placed (<see cref="Available"/>).
+        /// </summary>
+        public static string DefaultPieceId(RackCatalog catalog, HeaderConstructionRules rules)
+        {
+            var construction = rules ?? HeaderConstructionRules.Formed;
+            if (construction.TopeFits(catalog, TopePieceId))
             {
                 return TopePieceId;
             }
 
-            var known = catalog?.SafetyElements?.Any(entry => entry != null
-                && string.Equals(entry.Id, requested, StringComparison.OrdinalIgnoreCase)
-                && SelectiveSafetyDefaults.IsType(entry.Type, SelectiveSafetyDefaults.TopeType)) ?? false;
-            return known ? requested.Trim() : TopePieceId;
+            return SelectiveSafetyFamilies.VariantsOfType(catalog?.SafetyElements, SelectiveSafetyDefaults.TopeType)
+                       .FirstOrDefault(variant => construction.TopeFits(catalog, variant.Id))?.Id
+                   ?? TopePieceId;
         }
+
+        /// <summary>
+        /// Whether the rear stop of this side goes on the posts of its rack: «Ninguno» has nothing to place, and any piece goes on
+        /// a formed post.
+        /// <para>
+        /// I-72 A-10 answered NO for every rack of structural cabeceras: the stops of the catalog were for the formed post. A-16
+        /// (Owner 2026-12-08: «Funciona bien, falta agregarlo al pushback», decisions §46): the piece of the side is placed when it
+        /// goes on a CPS post (<see cref="HeaderConstructionRules.TopeFits"/>), the same question the Selectivo asks since A-15. A
+        /// piece that does not, such as the larguero tope chosen by hand, is kept and not placed.
+        /// </para>
+        /// </summary>
+        public static bool Available(PushBackSystem system, RackCatalog catalog)
+        {
+            var config = system?.RearTope ?? new PushBackRearTopeConfig();
+            if (system?.Structure == null || config.IsNone)
+            {
+                return true;
+            }
+
+            var rules = PushBackTroquelGrid.Rules(system.Structure);
+            return rules.TopeFits(catalog, ResolvePieceId(catalog, config, rules));
+        }
+
+        /// <summary>
+        /// THE physical question of the rear stop: is one placed at (<paramref name="front"/>, <paramref name="level"/>)
+        /// of this side? It is <see cref="Available"/> plus the intent of the user
+        /// (<see cref="PushBackRearTopeConfig.Draws"/>), and it is what the three views, the BOM, the supports of a run
+        /// and the draft of the window consume — all of them, so that they cannot disagree. The smoke of I-72 A-8 found
+        /// them disagreeing (H-5): the BOM asked the configuration alone and counted a stop no view drew.
+        /// </summary>
+        public static bool Places(PushBackSystem system, RackCatalog catalog, int front, int level)
+            => Available(system, catalog) && (system?.RearTope ?? new PushBackRearTopeConfig()).Draws(front, level);
 
         /// <summary>
         /// Extra rise of the rear tope ABOVE the canonical Selective rise-and-snap (PB-VAL-03: the Owner measured the tope
         /// sitting exactly 4" too low in AutoCAD). It is exactly TWO <see cref="SelectiveRackDefaults.TroquelPaso"/> steps,
         /// so the tope stays on the very same TROQUEL grid the Selective snap lands on — the snap rule is preserved by
-        /// construction, not bypassed. Elevation views only; PLANTA has no elevation.
+        /// construction, not bypassed. Elevation views only; PLANTA has no elevation. On a CPS post (I-72 A-16) the grid goes every
+        /// 4 in, so these 4 in are ONE step of it and the stop stays on a troquel too.
         /// </summary>
         public const double ExtraRise = 2.0 * SelectiveRackDefaults.TroquelPaso;
 
@@ -138,9 +202,11 @@ namespace RackCad.Application.Systems.PushBack
         /// Null when the catalog has no such row: a missing mate is a missing physical contract and never degrades to
         /// the insertion point.
         /// </summary>
-        public static Point2D? PostAnchorLocal(RackCatalog catalog, string postId, double postPeralte, string view)
+        /// <param name="rules">I-72 A-16 — the rules of the cabecera type of the rack; null answers as a formed rack.</param>
+        public static Point2D? PostAnchorLocal(
+            RackCatalog catalog, string postId, double postPeralte, string view, HeaderConstructionRules rules = null)
         {
-            var entry = catalog?.ConnectionLayout.FindConnectionLayout(postId, AnchorPoint(view), view);
+            var entry = catalog?.ConnectionLayout.FindConnectionLayout(postId, AnchorPoint(view, rules), view);
             return entry == null
                 ? (Point2D?)null
                 : SelectivePostGeometry.Resolve(
@@ -148,11 +214,25 @@ namespace RackCad.Application.Systems.PushBack
                     new Dictionary<string, double> { [SelectiveRackDefaults.PeralteParam] = postPeralte });
         }
 
-        /// <summary>The post connection point that anchors the tope in <paramref name="view"/>.</summary>
-        public static string AnchorPoint(string view)
-            => string.Equals(view, "LATERAL", StringComparison.OrdinalIgnoreCase)
+        /// <summary>The post connection point that anchors the tope in <paramref name="view"/>, on a formed post.</summary>
+        public static string AnchorPoint(string view) => AnchorPoint(view, HeaderConstructionRules.Formed);
+
+        /// <summary>
+        /// The post connection point that anchors the tope in <paramref name="view"/>. Formed: the points above. A piece that goes
+        /// by a point of its own (I-72 A-16, a CPS post): <see cref="HeaderConstructionRules.TopePostPoint"/>, the <c>TROQUEL</c>
+        /// the larguero hangs from, in every view — the CPS publishes no other.
+        /// </summary>
+        public static string AnchorPoint(string view, HeaderConstructionRules rules)
+        {
+            if (rules?.TopePieceMatePoint != null)
+            {
+                return rules.TopePostPoint;
+            }
+
+            return string.Equals(view, "LATERAL", StringComparison.OrdinalIgnoreCase)
                 ? DynamicRackDefaults.SeparatorPostPoint
                 : TopePostPoint;
+        }
 
         /// <summary>The post's own stop hole. Never <c>TROQUEL_LARGUERO</c>: that one places a BEAM, not a stop.</summary>
         public const string TopePostPoint = "TROQUEL_TOPE";
@@ -171,9 +251,9 @@ namespace RackCad.Application.Systems.PushBack
         /// </summary>
         public static Point2D? PostMateWorld(
             RackCatalog catalog, string postId, double postPeralte, string view,
-            IEnumerable<HeaderBlockInstance> planInstances, Point2D near)
+            IEnumerable<HeaderBlockInstance> planInstances, Point2D near, HeaderConstructionRules rules = null)
         {
-            var local = PostAnchorLocal(catalog, postId, postPeralte, view);
+            var local = PostAnchorLocal(catalog, postId, postPeralte, view, rules);
             if (!local.HasValue || planInstances == null)
             {
                 return null;
@@ -208,9 +288,12 @@ namespace RackCad.Application.Systems.PushBack
                 post.Insertion.Y + local.Value.Y);
         }
 
-        /// <summary>The rear tope Y in an ELEVATION view: the canonical Selective rise-and-snap plus <see cref="ExtraRise"/>.</summary>
-        public static double ElevationY(double troquelMateY, double largueroY)
-            => SelectiveTopePlacement.SnapY(troquelMateY, largueroY, SelectiveRackDefaults.TroquelPaso) + ExtraRise;
+        /// <summary>
+        /// The rear tope Y in an ELEVATION view: the canonical Selective rise-and-snap plus <see cref="ExtraRise"/>, on the grid of
+        /// <paramref name="pitch"/> — the 2 in of the formed post by default, the 4 in of the CPS (I-72 A-16).
+        /// </summary>
+        public static double ElevationY(double troquelMateY, double largueroY, double pitch = SelectiveRackDefaults.TroquelPaso)
+            => SelectiveTopePlacement.SnapY(troquelMateY, largueroY, pitch) + ExtraRise;
 
         /// <summary>Rear topes in the LATERAL view (rise-and-snap above the rear beam of each active cell of the front).</summary>
         /// <param name="levels">
@@ -240,8 +323,9 @@ namespace RackCad.Application.Systems.PushBack
                 return result;
             }
 
+            var rules = PushBackTroquelGrid.Rules(structure);
             var rearTope = system.RearTope ?? new PushBackRearTopeConfig();
-            var pieceId = ResolvePieceId(catalog, rearTope);   // PB-005: one rule for the piece, shared by every view
+            var pieceId = ResolvePieceId(catalog, rearTope, rules);   // PB-005: one rule for the piece, shared by every view
             var block = CatalogLookup.Block(catalog, pieceId, view);
             if (string.IsNullOrWhiteSpace(block))
             {
@@ -255,8 +339,9 @@ namespace RackCad.Application.Systems.PushBack
             // point (PLANTA has its own row, whose Y runs with the depth and depends on the peralte). Never the rear
             // beam's points, never the bare placement.
             var postId = DynamicFrontGeometry.PostId(structure, catalog);
+            // I-72 A-16: on a CPS post, its TROQUEL (the rules of the cabecera type say which point).
             var separator = PostAnchorLocal(
-                catalog, postId, DynamicFrontGeometry.PostPeralte(structure, catalog, postId), view);
+                catalog, postId, DynamicFrontGeometry.PostPeralte(structure, catalog, postId), view, rules);
 
             // El tope cuelga de SU larguero alto, asi que su referencia es la elevacion DERIVADA de ese larguero —
             // la que publica PushBackElevations— y no la que el resolver compartido le dio al nivel. Desde la
@@ -265,14 +350,14 @@ namespace RackCad.Application.Systems.PushBack
             // derivada. Sin entrada para el nivel se conserva la colocacion, que es lo que hace un rack sin camas.
             var highInsertions = PushBackElevations.HighInsertions(system, catalog, front);
 
-            foreach (var placement in PushBackPlacements.Resolve(system, front)
+            foreach (var placement in PushBackPlacements.Resolve(system, front, catalog)
                          .Where(placement => placement.IsEntrance)
                          .Where(placement => levels == null || levels.Contains(placement.LevelNumber)))
             {
                 var levelIndex = placement.LevelNumber - 1;
-                if (!rearTope.Draws(frontIndex, levelIndex))
+                if (!Places(system, catalog, frontIndex, levelIndex))
                 {
-                    continue; // this cell's rear tope is deactivated
+                    continue; // this cell's rear tope is deactivated, or the rack has no stop to place (I-72 A-10)
                 }
 
                 if (!separator.HasValue)
@@ -285,7 +370,9 @@ namespace RackCad.Application.Systems.PushBack
                 // I-42 (correccion aislada 5D) — el signo del desplazamiento lo pone el espejo DEL TOPE, que es el
                 // contrato del Selectivo (ver AnchorX). Antes lo ponia el de la COLOCACION —una constante en el marco
                 // de una cama—, asi que un tope espejado quedaba 1.75" del lado contrario.
-                var beamMirrored = DynamicIntermediateBeamGeometry.HandAtDepthX(structure, placement.X)
+                // I-72 A-14 — la mano se pregunta por la FRONTERA de la cama, como en su larguero.
+                var beamMirrored = DynamicIntermediateBeamGeometry.HandAtDepthX(
+                                       structure, PushBackPlacements.RearBoundaryX(system, front, placement))
                                    ?? placement.MirroredX;
                 var mirrored = Mirrored(view, beamMirrored);
                 var x = AnchorX(placement.X, separator.Value.X, mirrored);
@@ -294,7 +381,7 @@ namespace RackCad.Application.Systems.PushBack
                     : placement.Y;
                 var y = keepFrenteY
                     ? placement.Y + separator.Value.Y
-                    : ElevationY(troquelMateY, beamY);
+                    : ElevationY(troquelMateY, beamY, rules.PostPitch);
                 // Commercial LONGITUD = the corresponding transverse beam length (per front x level) + the allowance.
                 var baseLength = front != null
                     ? PushBackLoadBeamGeometry.CellBeamLength(structure, front, placement.LevelNumber)
@@ -302,8 +389,12 @@ namespace RackCad.Application.Systems.PushBack
                 double? longitud = baseLength > 0.0
                     ? baseLength + SelectiveTopePlacement.LengthAllowance
                     : (double?)null;
+                // I-72 A-16 — (x, y) is the point of the POST. A formed stop goes there by its origin; a stop on a CPS post goes
+                // there by its own point, reflected with it (the rules of the cabecera type, as the Selectivo of A-15).
+                var mate = new Point2D(x, y);
+                var at = rules.TopeInsertion(catalog, pieceId, view, mate, mirrored);
                 result.Add(SelectiveTopePlacement.Tope(
-                    pieceId, block, view, x, y, saque, longitud, mirroredX: mirrored));
+                    pieceId, block, view, at.X, at.Y, saque, longitud, mirroredX: mirrored, anchor: mate));
             }
 
             return result;
@@ -323,7 +414,7 @@ namespace RackCad.Application.Systems.PushBack
         {
             var postId = DynamicFrontGeometry.PostId(structure, catalog);
             var postPeralte = DynamicFrontGeometry.PostPeralte(structure, catalog, postId);
-            return PostAnchorLocal(catalog, postId, postPeralte, view)?.Y ?? 0.0;
+            return PostAnchorLocal(catalog, postId, postPeralte, view, PushBackTroquelGrid.Rules(structure))?.Y ?? 0.0;
         }
     }
 }

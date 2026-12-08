@@ -15,6 +15,8 @@ using RackCad.Domain.Systems.Selective;
 using RackCad.Domain.Systems.Shared;
 using RackCad.UI.Views;
 
+using RackCad.Domain.RackFrames;
+
 namespace RackCad.UI.VentanaRackCad
 {
     /// <summary>
@@ -207,9 +209,14 @@ namespace RackCad.UI.VentanaRackCad
         private string _message = string.Empty;
         private bool _messageIsError;
 
+        // What each type of cabecera had while the rack is open: going back to a type takes its post and its peralte again (decisions §35).
+        // A formed Push Back holds 0 as the peralte of its posts for «el de la cabecera» (the label of the field says so).
+        private readonly RackHeaderTypeMemory _headerTypes = new RackHeaderTypeMemory("el de la cabecera");
+
         private IReadOnlyList<DynamicFieldItem> _essentials = Array.Empty<DynamicFieldItem>();
         private IReadOnlyList<DynamicFieldItem> _twoWayFields = Array.Empty<DynamicFieldItem>();
         private IReadOnlyList<DynamicFieldItem> _postFields = Array.Empty<DynamicFieldItem>();
+        private IReadOnlyList<SelectiveChoiceItem> _headerChoices = Array.Empty<SelectiveChoiceItem>();
         private IReadOnlyList<SelectiveChoiceItem> _postChoices = Array.Empty<SelectiveChoiceItem>();
         private IReadOnlyList<DynamicFieldItem> _cellFields = Array.Empty<DynamicFieldItem>();
         private IReadOnlyList<DynamicFieldItem> _depthFields = Array.Empty<DynamicFieldItem>();
@@ -417,6 +424,23 @@ namespace RackCad.UI.VentanaRackCad
 
         public IReadOnlyList<DynamicFieldItem> PostFields => _postFields;
 
+        public IReadOnlyList<SelectiveChoiceItem> HeaderChoices => _headerChoices;
+
+        private IReadOnlyList<SelectiveChoiceItem> BuildHeaderChoices() => SystemCabeceraChoices.Rack(
+            _draft.Catalog, _draft.State.HeaderConstruction, _draft.State.PostCatalogId, _draft.State.PostPeralte,
+            (construction, profile) =>
+            {
+                RackHeaderTypeChange change = null;
+                return SayHeaderType(Apply(() =>
+                {
+                    change = _headerTypes.Choose(
+                        _draft.Catalog, _draft.State.HeaderConstruction, _draft.State.PostCatalogId, _draft.State.PostPeralte, construction, profile);
+                    _draft.State.HeaderConstruction = construction;
+                    _draft.State.PostCatalogId = change.PostId;
+                    _draft.State.PostPeralte = change.Peralte;
+                }, null), change);
+            }, !CanEdit);
+
         public IReadOnlyList<SelectiveChoiceItem> PostChoices => _postChoices;
 
         public IReadOnlyList<DynamicCalcItem> Calculated => _calculated;
@@ -535,9 +559,13 @@ namespace RackCad.UI.VentanaRackCad
 
         public string SelectionTopeLabel => SelectionTope.HasValue ? "Tope posterior" : "Tope posterior (varía; marcar lo pone en todas)";
 
-        public string TopeNote => "En el extremo alto" + (IsTwoSided ? " de cada lado" : string.Empty)
-                                  + ". El tipo y el saque están en «Extremos y seguridad». No se dibuja en un frente en blanco"
-                                  + (IsTwoSided ? " ni en el lado que las camas de la celda no tienen." : ".");
+        // While a side has a tope that does not go on the posts of the rack (the larguero tope on structural cabeceras, I-72 A-16), the
+        // note says that and nothing else: where a tope goes and where it is not drawn is of a rack that draws one (decisions §35).
+        public string TopeNote => !_draft.TopeAvailable
+            ? _draft.TopePendingNotice + " La marca se conserva."
+            : "En el extremo alto" + (IsTwoSided ? " de cada lado" : string.Empty)
+              + ". El tipo y el saque están en «Extremos y seguridad». No se dibuja en un frente en blanco"
+              + (IsTwoSided ? " ni en el lado que las camas de la celda no tienen." : ".");
 
         /// <summary>«Tope posterior» of «Extremos y seguridad»: in how many cells it is drawn.</summary>
         public string TopeSummary
@@ -547,9 +575,14 @@ namespace RackCad.UI.VentanaRackCad
                 var cells = _draft.AllCells().ToList();
                 var drawn = cells.Count(c => _draft.TopeDrawnAt(c.Side, c.Front, c.Level));
                 if (cells.Count == 0) return "Tope posterior: el rack no tiene celdas.";
-                if (drawn == 0) return "Tope posterior: en ninguna celda.";
-                if (drawn == cells.Count) return "Tope posterior: en todas las celdas (" + drawn.ToString(CultureInfo.InvariantCulture) + ").";
-                return "Tope posterior: en " + drawn.ToString(CultureInfo.InvariantCulture) + " de " + cells.Count.ToString(CultureInfo.InvariantCulture) + " celdas.";
+                string line;
+                if (drawn == 0) line = "Tope posterior: en ninguna celda.";
+                else if (drawn == cells.Count) line = "Tope posterior: en todas las celdas (" + drawn.ToString(CultureInfo.InvariantCulture) + ").";
+                else line = "Tope posterior: en " + drawn.ToString(CultureInfo.InvariantCulture) + " de " + cells.Count.ToString(CultureInfo.InvariantCulture) + " celdas.";
+
+                // A side whose tope does not go on the posts of the rack (I-72 A-16): say why it draws none.
+                var notice = _draft.TopePendingNotice;
+                return notice.Length == 0 ? line : line + " " + notice;
             }
         }
 
@@ -776,6 +809,8 @@ namespace RackCad.UI.VentanaRackCad
                 return;
             }
 
+            _headerTypes.Clear(); // what each type of cabecera had was of the draft that is discarded
+
             // Loaded again even when it does not recompose (a rack opened that way goes back to how it was read, review point 3).
             if (baseline != null && !_draft.LoadFrom(baseline, _baselineName)) _readJson = _baselineJson;
             TakeBaseline();
@@ -891,6 +926,17 @@ namespace RackCad.UI.VentanaRackCad
             RaiseState();
         }
 
+        // What a change of the type of cabecera did (the post and the peralte the rack took), before what the change itself said.
+        private string SayHeaderType(string error, RackHeaderTypeChange change)
+        {
+            if (error == null && !string.IsNullOrEmpty(change?.Notice))
+            {
+                Say(string.IsNullOrWhiteSpace(Message) ? change.Notice : change.Notice + " " + Message, MessageIsError);
+            }
+
+            return error;
+        }
+
         /// <summary>What the host or the view needs to say.</summary>
         public void Say(string text, bool error)
         {
@@ -982,6 +1028,7 @@ namespace RackCad.UI.VentanaRackCad
             OnPropertyChanged(nameof(IsDirty));
             OnPropertyChanged(nameof(IsWriting));
             OnPropertyChanged(nameof(CanEdit));
+            foreach (var choice in _headerChoices) choice.SetReadOnly(!CanEdit);
             OnPropertyChanged(nameof(IsNameReadOnly));
             OnPropertyChanged(nameof(CanDiscard));
             OnPropertyChanged(nameof(StatusText));
@@ -1002,6 +1049,7 @@ namespace RackCad.UI.VentanaRackCad
             Merge(ref _twoWayFields, BuildTwoWayFields(), nameof(TwoWayFields));
             Merge(ref _postFields, BuildPostFields(), nameof(PostFields));
             MergeChoices(ref _postChoices, BuildPostChoices(), nameof(PostChoices));
+            MergeChoices(ref _headerChoices, BuildHeaderChoices(), nameof(HeaderChoices));
             Merge(ref _advancedFields, BuildAdvancedFields(), nameof(AdvancedFields));
             Merge(ref _topeFields, BuildTopeFields(), nameof(TopeFields));
             MergeChoices(ref _topeChoices, BuildTopeChoices(), nameof(TopeChoices));
@@ -1046,14 +1094,7 @@ namespace RackCad.UI.VentanaRackCad
 
         private void MergeChoices(ref IReadOnlyList<SelectiveChoiceItem> current, IReadOnlyList<SelectiveChoiceItem> next, string propertyName)
         {
-            if (current.Count == next.Count && current.Select(f => f.Key).SequenceEqual(next.Select(f => f.Key), StringComparer.Ordinal))
-            {
-                for (var i = 0; i < current.Count; i++) current[i].Refresh(next[i]);
-                return;
-            }
-
-            current = next;
-            OnPropertyChanged(propertyName);
+            if (SelectiveChoiceItem.RefreshList(ref current, next)) OnPropertyChanged(propertyName);
         }
 
         private void RebuildSelection()
@@ -1213,27 +1254,23 @@ namespace RackCad.UI.VentanaRackCad
 
         private IReadOnlyList<DynamicFieldItem> BuildPostFields() => new[]
         {
-            Number("peralte", "Peralte de poste (0 = el de la cabecera)", "in", new[] { _draft.State.PostPeralte }, v => v >= 0.0,
-                "El peralte de poste debe ser un número mayor o igual que cero.", v => _draft.State.PostPeralte = v),
+            _draft.State.HeaderConstruction == FrameConstruction.StructuralBolted
+                ? new DynamicFieldItem("peralte", "Peralte de poste", "in", Num(_draft.State.PostPeralte), "Lo da el poste seleccionado.",
+                    null, isReadOnly: true)
+                : Number("peralte", "Peralte de poste (0 = el de la cabecera)", "in", new[] { _draft.State.PostPeralte }, v => v >= 0.0,
+                    "El peralte de poste debe ser un número mayor o igual que cero.", v => _draft.State.PostPeralte = v),
             Number("scale", "Escala de texto (1 = 6\")", string.Empty, new[] { _draft.State.AnnotationScale }, v => v > 0.0,
                 "La escala de texto debe ser mayor que cero.", v => _draft.State.AnnotationScale = v),
         };
 
         private IReadOnlyList<SelectiveChoiceItem> BuildPostChoices()
         {
-            var posts = (_draft.Catalog.PostProfiles ?? Array.Empty<RackCad.Application.Catalogs.ProfileCatalogEntry>())
-                .Where(p => p != null && !string.IsNullOrWhiteSpace(p.Id))
-                .GroupBy(p => p.Id.Trim(), StringComparer.OrdinalIgnoreCase)
-                .Select(g => new SelectiveChoiceOption(g.First().Id.Trim(), g.First().Label))
-                .ToList();
             var dims = new[] { "Ninguna", "Mínima", "Estándar", "Detallada" }
                 .Select((label, index) => new SelectiveChoiceOption(index.ToString(CultureInfo.InvariantCulture), label)).ToList();
             var units = new[] { new SelectiveChoiceOption("kg", "kg"), new SelectiveChoiceOption("lb", "lb") };
             var pallet = _draft.State.Pallet;
             return new[]
             {
-                new SelectiveChoiceItem("post", "Poste", posts, _draft.State.PostCatalogId, string.Empty,
-                    id => Apply(() => _draft.State.PostCatalogId = id, null), !CanEdit),
                 new SelectiveChoiceItem("dims", "Cotas", dims, ((int)_draft.State.Dimensions).ToString(CultureInfo.InvariantCulture), string.Empty,
                     value => Apply(() => _draft.State.Dimensions = (DimensionDetail)int.Parse(value, CultureInfo.InvariantCulture), null), !CanEdit),
                 new SelectiveChoiceItem("unit", "Unidad del peso", units, pallet.WeightUnit ?? "kg", string.Empty,
@@ -1476,14 +1513,15 @@ namespace RackCad.UI.VentanaRackCad
         // The type and the stick-out of the rear tope, by side (the dialog of the classic editor had a section by side).
         private IReadOnlyList<SelectiveChoiceItem> BuildTopeChoices()
         {
+            // I-72 A-16: on structural cabeceras, only the variants that go on a CPS post.
             var variants = SelectiveSafetyFamilies.VariantsOfType(_draft.Catalog.SafetyElements, SelectiveSafetyDefaults.TopeType)
+                .Where(v => _draft.TopeVariantOffered(v.Id))
                 .Select(v => new SelectiveChoiceOption(v.Id, v.Label)).ToList();
             variants.Add(new SelectiveChoiceOption(PushBackRearTopeConfig.NonePieceId, "Ninguno (no se dibuja)"));
             return _draft.Sides().Select(side =>
             {
                 var state = _draft.Side(side);
-                var config = state.RearTopeConfig();
-                var current = config.IsNone ? PushBackRearTopeConfig.NonePieceId : PushBackRearTopeBuilder.ResolvePieceId(_draft.Catalog, config);
+                var current = _draft.TopePieceIdAt(side);
                 var label = IsTwoSided ? "Tipo de tope · lado " + SideLetter(side) : "Tipo de tope";
                 return new SelectiveChoiceItem("topeType" + SideLetter(side), label, variants, current, string.Empty,
                     id => Apply(() => state.RearTopePieceId = id, null), !CanEdit);

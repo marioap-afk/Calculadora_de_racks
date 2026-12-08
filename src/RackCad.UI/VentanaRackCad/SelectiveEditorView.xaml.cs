@@ -122,6 +122,13 @@ namespace RackCad.UI.VentanaRackCad
             if ((sender as FrameworkElement)?.DataContext is SelectiveSegmentRow row) _viewModel.RemoveSegment(row.Index);
         });
 
+        // I-72 A-12: «Se calcula» of a tramo. The rows are replaced by the gesture, so the mark is read again from them. The row that is
+        // already the calculated one raises this when it is drawn: the view model does nothing then.
+        private void OnCalculatedSegmentChecked(object sender, RoutedEventArgs e) => Contained(() =>
+        {
+            if ((sender as FrameworkElement)?.DataContext is SelectiveSegmentRow row) _viewModel.SetCalculatedSegment(row.Index);
+        });
+
         // E2 seguridad: «En todas las celdas» / «En ninguna» of a card of «Extremos y seguridad». T4 seg: the head of a card shows its family
         // in «Variante y medidas», and «Editar seguridad…» is not offered any more (SG-01; the classic dialog stays in RACKEDITAR).
         private void OnFamilyPickClick(object sender, RoutedEventArgs e) => Contained(() =>

@@ -15,9 +15,26 @@ namespace RackCad.Application.Persistence
         /// <summary>Schema version this build writes; a file with a higher MAJOR is rejected (see <see cref="SchemaGuard"/>).</summary>
         public const string CurrentSchemaVersion = "2.0";
 
+        /// <summary>
+        /// The line a wrapper moves to when its Dinámico or its Push Back carries structural bolted cabeceras
+        /// (ADR-0054), and the highest one this build READS. Reading and writing stop sharing a constant here, as they
+        /// already do in the Selectivo: a build that only knows <see cref="CurrentSchemaVersion"/> refuses the wrapper
+        /// instead of reading those cabeceras as formed.
+        /// </summary>
+        public const string StructuralSchemaVersion = StructuralSystemSchema.Version;
+
         public string SchemaVersion { get; set; } = CurrentSchemaVersion;
         public RackSystemKind Kind { get; set; } = RackSystemKind.Selective;
         public RackFrameProjectDocument Header { get; set; }
+
+        /// <summary>
+        /// A LOOSE structural bolted cabecera (ADR-0053, decision 4); <see cref="Header"/> is then absent. It has its
+        /// own slot so a build without I-72 finds no <c>Header</c> and refuses the project as unusable, instead of
+        /// drawing, editing or duplicating it with the rules of the formed cabecera. The wrapper major does NOT move.
+        /// Never written when null: a stray member would change the bytes of every other project.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public RackFrameProjectDocument StructuralHeader { get; set; }
         public DynamicRackSystemDocument DynamicSystem { get; set; }
 
         /// <summary>Selective pallet-rack design (schema-versioned DTO); set when Kind is SelectiveRack.</summary>

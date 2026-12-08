@@ -154,11 +154,15 @@ namespace RackCad.Application.Persistence
             return document;
         }
 
-        public PushBackDesign ToDomain()
+        /// <summary>
+        /// <paramref name="allowStructural"/> is what the WRAPPER says (<see cref="StructuralSystemSchema.Admits"/>):
+        /// the shared structure has no version of its own (ADR-0054). The default refuses structural content.
+        /// </summary>
+        public PushBackDesign ToDomain(bool allowStructural = false)
         {
             var design = new PushBackDesign
             {
-                Structure = Structure?.ToDesign() ?? new DynamicRackDesign(),
+                Structure = Structure?.ToDesign(allowStructural) ?? new DynamicRackDesign(),
                 LegacyHighEndBeamPeralte = LegacyHighEndBeamPeralte ?? PushBackDefaults.HighEndBeamDefaultPeralte
             };
 

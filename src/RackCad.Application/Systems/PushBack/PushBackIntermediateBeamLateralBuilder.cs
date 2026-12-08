@@ -122,14 +122,15 @@ namespace RackCad.Application.Systems.PushBack
             var postId = structure.Modules
                 .FirstOrDefault(module => module.IsHeader && module.AssociatedFrameConfiguration?.LeftPost != null)?
                 .AssociatedFrameConfiguration.LeftPost.PostCatalogId;
-            var finPoste = CatalogLookup.Local(catalog, postId, "FIN_POSTE", DynamicRackDefaults.IntermediateBeamView);
+            // Where the primary profile of a reinforced derived post starts, as the Dinámico asks it (I-72, decisions §38).
+            var primaryMate = DynamicDerivedPostGeometry.PrimaryMate(structure, catalog, postId);
 
             var axes = PushBackFlowBedGeometry.Resolve(system, catalog, front)
                 .Where(axis => axis.LevelNumber <= levelCount)
                 .Where(axis => levels == null || levels.Contains(axis.LevelNumber))
                 .ToList();
 
-            foreach (var support in DynamicIntermediateBeamGeometry.Supports(structure, finPoste, front))
+            foreach (var support in DynamicIntermediateBeamGeometry.Supports(structure, primaryMate, front))
             {
                 foreach (var axis in axes)
                 {
@@ -139,10 +140,10 @@ namespace RackCad.Application.Systems.PushBack
                     // hasta el extremo exterior del lado bajo.
                     //
                     // I-42 (correccion aislada 5D) — la pregunta se hace sobre la FRONTERA del apoyo, no sobre donde
-                    // se dibuja. En un poste derivado y REFORZADO el eje dibujado cae una FIN_POSTE antes de su
-                    // frontera, asi que el apoyo de la frontera donde ACABA la cama se colaba por delante del
-                    // larguero alto: dos largueros dibujados para un solo apoyo fisico. Un refuerzo cambia el
-                    // POSTE; no anade un segundo apoyo funcional a la cama.
+                    // se dibuja. En un poste derivado y REFORZADO el eje dibujado cae antes de su frontera (una
+                    // FIN_POSTE en un poste formado, un patin en un canal), asi que el apoyo de la frontera donde
+                    // ACABA la cama se colaba por delante del larguero alto: dos largueros dibujados para un solo
+                    // apoyo fisico. Un refuerzo cambia el POSTE; no anade un segundo apoyo funcional a la cama.
                     if (front != null)
                     {
                         var rearX = PushBackCellDepth.RearX(system, front, axis.LevelNumber);

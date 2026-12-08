@@ -19,13 +19,23 @@ namespace RackCad.Application.Systems.Selective
         {
             if (!TryResolve(system, catalog, view, out var pieceId, out var block, out var plan)) return;
 
+            // I-72 (R-2, decisions §32): the frontal is given the view of ONE fondo, and this plan is of that view — its own posts, at
+            // the heights of its own levels. WHETHER a desviador goes on one of them is said by the plan of the whole rack, the one
+            // the planta, the corte, the table by post and the BOM read: a line whose cabecera is not placed on a face with
+            // desviadores has none (A12-INV-04), and a cell that is off is counted in the columns of the rack, which a fondo may not
+            // have all of. A rack given whole is its own plan.
+            var ofRack = system.ViewOf == null ? null : SelectiveDesviadorPlan.Build(system.ViewOf, catalog);
+            bool Draws(SelectiveDesviadorPlan.Spot spot) => ofRack == null ? spot.Enabled : ofRack.PlacesAt(spot.RunPostX, spot.Level);
+
             // The two aisle faces project onto the same frontal post. Keep one visible reference when their Y agrees;
             // the physical plan (and therefore the BOM) still owns both pieces.
             var seen = new HashSet<(double X, double Y)>();
-            foreach (var spot in plan.Spots.Where(s => s.Enabled).OrderBy(s => s.RunPostX).ThenBy(s => s.Y).ThenBy(s => s.Face))
+            foreach (var spot in plan.Spots.Where(Draws).OrderBy(s => s.RunPostX).ThenBy(s => s.Y).ThenBy(s => s.Face))
             {
-                var troquel = Troquel(catalog, system.PostId, view, spot.PostPeralte);
-                var at = new Point2D(spot.RunPostX + troquel.X, spot.Y);
+                // On the troquel of the larguero of its post (decisions §36): the X the plan read where the frontal reads the
+                // hook of its largueros. This frontal is given the view of ONE fondo, so the plan and the largueros are of the
+                // same posts.
+                var at = new Point2D(spot.RunPostX + spot.TroquelX, spot.Y);
                 if (seen.Add((Round(at.X), Round(at.Y))))
                 {
                     target.Add(Piece(pieceId, block, view, at, mirrored: false, plan.Longitud));
@@ -94,15 +104,6 @@ namespace RackCad.Application.Systems.Selective
             pieceId = selection.ElementId;
             block = CatalogLookup.Block(catalog, pieceId, view);
             return !string.IsNullOrWhiteSpace(block);
-        }
-
-        private static Point2D Troquel(RackCatalog catalog, string postId, string view, double peralte)
-        {
-            var entry = catalog?.ConnectionLayout.FindConnectionLayout(postId, SelectiveRackDefaults.PostBeamPoint, view);
-            return SelectivePostGeometry.Resolve(entry, new Dictionary<string, double>
-            {
-                [SelectiveRackDefaults.PeralteParam] = peralte
-            });
         }
 
         private static HeaderBlockInstance Piece(

@@ -187,6 +187,7 @@ namespace RackCad.UI.VentanaRackCad
                 if (!string.IsNullOrEmpty(other)) return other;
                 if (_drawingChange?.IsChanged == true) return _drawingChange.InsertBlockedText; // T6 st: it would write the cabecera over the drawing
                 if (_isNewRack && PropertiesBlockUpdate) return PropertiesTab.BlockedText; // VA-S9: «Insertar en el dibujo…» writes them
+                if (_outputBlocked != null) return _outputBlocked; // I-72: a structural cabecera that does not resolve is drawn in no view
                 return string.Empty;
             }
         }

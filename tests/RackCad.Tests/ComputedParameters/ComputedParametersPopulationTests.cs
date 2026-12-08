@@ -969,6 +969,20 @@ namespace RackCad.Tests
             Assert.Equal(RackOutputUndeterminedReason.ResolveFailed, resolveFailed.UndeterminedReason);
         }
 
+        [Fact]
+        public void I72_INV27_CabeceraEstructuralConExcepcionDelResolverEsUndetermined()
+        {
+            var design = new RackProjectStore().Serialize(RackProject.ForSelective(StructuralHeaderFixtures.Reference()));
+            var catalog = new RackCatalog { StructuralPostProfiles = new ThrowingList<ProfileCatalogEntry>() };
+
+            var decision = RackOutputVerdict.Evaluate(
+                RackEmbedDocument.KindCabecera, design, RackCatalogInput.Loaded(catalog));
+
+            Assert.Equal(RackOutputVerdictKind.Undetermined, decision.Kind);
+            Assert.Equal(RackOutputUndeterminedReason.ResolveFailed, decision.UndeterminedReason);
+            Assert.Null(RackOutputVerdict.HandlerBlockedReason(RackEmbedDocument.KindCabecera, design, catalog));
+        }
+
         // ---------------------------------------------------------------- INV-13
 
         [Fact]

@@ -13,8 +13,9 @@ namespace RackCad.Application.Systems.Shared
     // Closed raw vocabulary. These checks run before deserialization or any authored exclusion.
     internal static partial class AuthoredRawReader
     {
-        private static void DynamicRackSystemDocument(JsonElement node, string path)
+        private static void DynamicRackSystemDocument(JsonElement node, string path, StructuralCabecera construction)
         {
+            var allowed = construction == StructuralCabecera.Allowed;
             foreach (var member in Members(node, path))
             {
                 string p = path + "." + member.Name;
@@ -35,13 +36,17 @@ namespace RackCad.Application.Systems.Shared
                     case "PALLETTOLERANCE": Nullable(value, p, (v, p) => Number(v, p)); break;
                     case "INOUTBEAMCATALOGID": String(value, p); break;
                     case "HEADERPOSTCATALOGID": String(value, p); break;
+                    case "HEADERCONSTRUCTION":
+                        if (!allowed) throw Invalid(p, "header construction below the structural line");
+                        EnumValue<FrameConstruction>(value, p);
+                        break;
                     case "POSTPERALTE": Nullable(value, p, (v, p) => Number(v, p)); break;
                     case "SEPARATORCOUNTOVERRIDE": Nullable(value, p, (v, p) => Integer(v, p)); break;
                     case "SEPARATORSPACINGOVERRIDE": Nullable(value, p, (v, p) => Number(v, p)); break;
                     case "DERIVEDPOSTREINFORCED": Boolean(value, p); break;
                     case "DERIVEDPOSTREINFORCEMENTHEIGHT": Nullable(value, p, (v, p) => Number(v, p)); break;
                     case "DERIVEDPOSTHEIGHT": Nullable(value, p, (v, p) => Number(v, p)); break;
-                    case "HEADERLINEOVERRIDES": Array(value, p, (v, p) => DynamicHeaderLineOverrideDocument(v, p)); break;
+                    case "HEADERLINEOVERRIDES": Array(value, p, (v, p) => DynamicHeaderLineOverrideDocument(v, p, construction)); break;
                     case "DERIVEDPOSTLINEOVERRIDES": Array(value, p, (v, p) => DynamicDerivedPostLineOverrideDocument(v, p)); break;
                     case "MANUALHEADERHEIGHTOVERRIDE": Nullable(value, p, (v, p) => Number(v, p)); break;
                     case "NUMBERFRONTS": Nullable(value, p, (v, p) => Boolean(v, p)); break;
@@ -53,13 +58,13 @@ namespace RackCad.Application.Systems.Shared
                     case "DIMENSIONSTYLE": String(value, p); break;
                     case "SAFETYSELECTIONS": Array(value, p, (v, p) => SafetySelectionDocument(v, p)); break;
                     case "FRONTS": Array(value, p, (v, p) => DynamicRackFrontDocument(v, p)); break;
-                    case "MODULES": Array(value, p, (v, p) => DynamicRackModuleDocument(v, p)); break;
+                    case "MODULES": Array(value, p, (v, p) => DynamicRackModuleDocument(v, p, construction)); break;
                     default: throw Invalid(p, "unknown member");
                 }
             }
         }
 
-        private static void DynamicHeaderLineOverrideDocument(JsonElement node, string path)
+        private static void DynamicHeaderLineOverrideDocument(JsonElement node, string path, StructuralCabecera construction)
         {
             foreach (var member in Members(node, path))
             {
@@ -69,14 +74,26 @@ namespace RackCad.Application.Systems.Shared
                 {
                     case "POSTINDEX": Integer(value, p); break;
                     case "MODULEID": String(value, p); break;
-                    case "HEADER": Nullable(value, p, (v, q) => RackFrameProjectDocument(v, q)); break;
+                    case "HEADER": Nullable(value, p, (v, q) => RackFrameProjectDocument(v, q, construction)); break;
                     default: throw Invalid(p, "unknown member");
                 }
             }
         }
 
-        private static void RackFrameProjectDocument(JsonElement node, string path)
+        /// <summary>Whether the cabecera being read may, must or must not be structural bolted (ADR-0053).</summary>
+        private enum StructuralCabecera
         {
+            /// <summary>A cabecera nested in a system, or the Header slot of a loose one: a structural one is unreadable.</summary>
+            Forbidden = 0,
+            /// <summary>A bare header, which has no slot to agree with.</summary>
+            Allowed,
+            /// <summary>The StructuralHeader slot: anything else is unreadable.</summary>
+            Required
+        }
+
+        private static void RackFrameProjectDocument(JsonElement node, string path, StructuralCabecera structural = StructuralCabecera.Forbidden)
+        {
+            bool isStructural = false;
             foreach (var member in Members(node, path))
             {
                 string p = path + "." + member.Name;
@@ -84,6 +101,12 @@ namespace RackCad.Application.Systems.Shared
                 switch (member.Name.ToUpperInvariant())
                 {
                     case "SCHEMAVERSION": Schema(value, p, false); break;
+                    case "CONSTRUCTION":
+                        if (value.ValueKind != JsonValueKind.Null &&
+                            EnumValue<RackCad.Domain.RackFrames.FrameConstruction>(value, p) == RackCad.Domain.RackFrames.FrameConstruction.StructuralBolted)
+                            isStructural = true;
+                        break;
+                    case "CELOSIASTARTELEVATION": Nullable(value, p, (v, p) => Number(v, p)); break;
                     case "NAME": String(value, p); break;
                     case "UNITS": String(value, p); break;
                     case "HEIGHT": Number(value, p); break;
@@ -107,6 +130,14 @@ namespace RackCad.Application.Systems.Shared
                     default: throw Invalid(p, "unknown member");
                 }
             }
+
+            // ADR-0053: a structural bolted cabecera is authored ONLY as a loose cabecera, in its own slot. Rejecting
+            // it here — in the raw stage — keeps a nested one of a Dinámico or a Push Back from ever reaching the
+            // materializer, which runs outside the gate and would throw instead of answering Unreadable.
+            if (structural == StructuralCabecera.Forbidden && isStructural)
+                throw Invalid(path, "structural cabecera outside the loose cabecera slot");
+            if (structural == StructuralCabecera.Required && !isStructural)
+                throw Invalid(path, "structural slot without a structural construction");
         }
 
         private static void PostDocument(JsonElement node, string path)
@@ -122,6 +153,7 @@ namespace RackCad.Application.Systems.Shared
                     case "HASREINFORCEMENT": Boolean(value, p); break;
                     case "REINFORCEMENTCATALOGID": String(value, p); break;
                     case "REINFORCEMENTHEIGHT": Number(value, p); break;
+                    case "LATTICEPLATECATALOGID": String(value, p); break;
                     default: throw Invalid(p, "unknown member");
                 }
             }
@@ -158,6 +190,7 @@ namespace RackCad.Application.Systems.Shared
                     case "PROFILEID": String(value, p); break;
                     case "QUANTITY": Integer(value, p); break;
                     case "MOUNTINGFACE": EnumValue<RackCad.Domain.RackFrames.FrameSide>(value, p); break;
+                    case "UPPERMOUNTINGFACE": Nullable(value, p, (v, p) => EnumValue<RackCad.Domain.RackFrames.FrameSide>(v, p)); break;
                     case "STATE": EnumValue<RackCad.Domain.RackFrames.FrameComponentState>(value, p); break;
                     case "NOTES": String(value, p); break;
                     case "ISSTANDARD": Boolean(value, p); break;
@@ -235,6 +268,8 @@ namespace RackCad.Application.Systems.Shared
                     case "PARRILLAOFFCELLS": Array(value, p, (v, p) => GridCellDocument(v, p)); break;
                     case "BOTAPLACEMENT": Nullable(value, p, (v, p) => Integer(v, p)); break;
                     case "BOTAPOSTS": Array(value, p, (v, p) => BootPostDocument(v, p)); break;
+                    // I-72 A-12: the botas of the intermediate posts of a medio frente of a Selectivo. Written only when there is one.
+                    case "BOTAINTERMEDIATEPOSTS": Array(value, p, (v, p) => BootIntermediateDocument(v, p)); break;
                     case "BOTABPLACEMENT": Nullable(value, p, (v, p) => Integer(v, p)); break;
                     case "BOTABPOSTS": Array(value, p, (v, p) => BootPostDocument(v, p)); break;
                     case "BOTASIDESDECLARED": Nullable(value, p, (v, p) => Boolean(v, p)); break;
@@ -314,6 +349,23 @@ namespace RackCad.Application.Systems.Shared
             }
         }
 
+        private static void BootIntermediateDocument(JsonElement node, string path)
+        {
+            foreach (var member in Members(node, path))
+            {
+                string p = path + "." + member.Name;
+                var value = member.Value;
+                switch (member.Name.ToUpperInvariant())
+                {
+                    case "FONDO": Integer(value, p); break;
+                    case "FRONT": Integer(value, p); break;
+                    case "BOUNDARY": Integer(value, p); break;
+                    case "PLACEMENT": Integer(value, p); break;
+                    default: throw Invalid(p, "unknown member");
+                }
+            }
+        }
+
         private static void DynamicRackFrontDocument(JsonElement node, string path)
         {
             foreach (var member in Members(node, path))
@@ -363,7 +415,7 @@ namespace RackCad.Application.Systems.Shared
             }
         }
 
-        private static void DynamicRackModuleDocument(JsonElement node, string path)
+        private static void DynamicRackModuleDocument(JsonElement node, string path, StructuralCabecera construction)
         {
             foreach (var member in Members(node, path))
             {
@@ -378,13 +430,13 @@ namespace RackCad.Application.Systems.Shared
                     case "ISMANUALOVERRIDE": Boolean(value, p); break;
                     case "USECALCULATEDHEADERCONFIGURATION": Nullable(value, p, (v, p) => Boolean(v, p)); break;
                     case "NOTES": String(value, p); break;
-                    case "HEADER": Nullable(value, p, (v, q) => RackFrameProjectDocument(v, q)); break;
+                    case "HEADER": Nullable(value, p, (v, q) => RackFrameProjectDocument(v, q, construction)); break;
                     default: throw Invalid(p, "unknown member");
                 }
             }
         }
 
-        private static void PushBackDesignDocument(JsonElement node, string path)
+        private static void PushBackDesignDocument(JsonElement node, string path, StructuralCabecera construction)
         {
             foreach (var member in Members(node, path))
             {
@@ -393,7 +445,7 @@ namespace RackCad.Application.Systems.Shared
                 switch (member.Name.ToUpperInvariant())
                 {
                     case "SCHEMAVERSION": Schema(value, p, false); break;
-                    case "STRUCTURE": Nullable(value, p, (v, q) => DynamicRackSystemDocument(v, q)); break;
+                    case "STRUCTURE": Nullable(value, p, (v, q) => DynamicRackSystemDocument(v, q, construction)); break;
                     case "FRONTS": Array(value, p, (v, p) => PushBackFrontDocument(v, p)); break;
                     case "LEGACYHIGHENDBEAMPERALTE": Nullable(value, p, (v, p) => Number(v, p)); break;
                     case "REARTOPESAQUE": Nullable(value, p, (v, p) => Number(v, p)); break;

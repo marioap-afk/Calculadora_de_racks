@@ -46,7 +46,11 @@ namespace RackCad.Application.Drawing
 
         /// <summary>A pallet (tarima) drawn as a VISUAL reference on a load level or the floor. Never in the BOM
         /// (SelectiveBomBuilder counts only Beam/Safety/Separator/Tope + cabecera frames).</summary>
-        Pallet
+        Pallet,
+
+        /// <summary>A lattice plate («placa M») welded to a structural post, which carries the holes the bolted celosía
+        /// mates on (ADR-0053). A physical piece of its own, counted in the BOM; it takes no dynamic parameter.</summary>
+        LatticePlate
     }
 
     /// <summary>

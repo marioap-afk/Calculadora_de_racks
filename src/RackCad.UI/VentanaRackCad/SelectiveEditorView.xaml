@@ -843,15 +843,18 @@
                                 </StackPanel>
                                 <Grid Visibility="{Binding HasSegmentRows, Converter={StaticResource FlagToVisibility}}">
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="56" />
+                                        <ColumnDefinition Width="44" />
                                         <ColumnDefinition Width="96" />
-                                        <ColumnDefinition Width="110" />
+                                        <ColumnDefinition Width="92" />
+                                        <ColumnDefinition Width="76" />
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
                                     <TextBlock Grid.Column="0" Text="Tramo" Style="{StaticResource ColumnHead}" />
                                     <TextBlock Grid.Column="1" Text="Longitud (in)" Style="{StaticResource ColumnHead}" />
                                     <TextBlock Grid.Column="2" Text="Con largueros" Style="{StaticResource ColumnHead}" />
-                                    <TextBlock Grid.Column="3" Text="Acciones" Style="{StaticResource ColumnHead}" />
+                                    <!-- I-72 A-12: the tramo whose length is what is left of the front; one per front. -->
+                                    <TextBlock Grid.Column="3" Text="Se calcula" Style="{StaticResource ColumnHead}" />
+                                    <TextBlock Grid.Column="4" Text="Acciones" Style="{StaticResource ColumnHead}" />
                                 </Grid>
                                 <ItemsControl x:Name="SegmentList" ItemsSource="{Binding SegmentRows}" IsEnabled="{Binding CanChangeSegments}"
                                               AutomationProperties.Name="Tramos del frente">
@@ -859,9 +862,10 @@
                                         <DataTemplate>
                                             <Grid Margin="0,2">
                                                 <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="56" />
+                                                    <ColumnDefinition Width="44" />
                                                     <ColumnDefinition Width="96" />
-                                                    <ColumnDefinition Width="110" />
+                                                    <ColumnDefinition Width="92" />
+                                                    <ColumnDefinition Width="76" />
                                                     <ColumnDefinition Width="*" />
                                                 </Grid.ColumnDefinitions>
                                                 <TextBlock Grid.Column="0" Text="{Binding Number}" VerticalAlignment="Center"
@@ -871,12 +875,18 @@
                                                          AutomationProperties.Name="{Binding LengthName}"
                                                          Visibility="{Binding HasLength, Converter={StaticResource FlagToVisibility}}" />
                                                 <TextBlock Grid.Column="1" Text="{Binding RestText}" VerticalAlignment="Center" TextWrapping="Wrap"
-                                                           ToolTip="El último tramo se calcula: lo que sobra del frente."
+                                                           ToolTip="Este tramo se calcula: lo que sobra del frente."
                                                            Foreground="{DynamicResource ShellTextSecondaryBrush}"
                                                            Visibility="{Binding IsRest, Converter={StaticResource FlagToVisibility}}" />
                                                 <CheckBox Grid.Column="2" VerticalAlignment="Center" IsChecked="{Binding Loaded, Mode=TwoWay}"
                                                           AutomationProperties.Name="{Binding LoadedName}" />
-                                                <Button Grid.Column="3" Content="Quitar" HorizontalAlignment="Left" Padding="8,1" Style="{StaticResource SecondaryButtonStyle}"
+                                                <!-- I-72 A-12: «Se calcula», one per front. The rows are replaced when another one is marked. «Checked», not
+                                                     «Click»: UI Automation selects a radio button with no click. -->
+                                                <RadioButton Grid.Column="3" VerticalAlignment="Center" IsChecked="{Binding IsRest, Mode=OneWay}"
+                                                             AutomationProperties.Name="{Binding CalculatedName}"
+                                                             ToolTip="El tramo marcado se calcula: lo que sobra del frente. Los demás llevan su longitud escrita."
+                                                             Checked="OnCalculatedSegmentChecked" />
+                                                <Button Grid.Column="4" Content="Quitar" HorizontalAlignment="Left" Padding="8,1" Style="{StaticResource SecondaryButtonStyle}"
                                                         AutomationProperties.Name="{Binding RemoveName}" Click="OnRemoveSegmentClick" />
                                             </Grid>
                                         </DataTemplate>

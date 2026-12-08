@@ -10,6 +10,8 @@ using RackCad.Domain.Systems.Dynamic;
 using RackCad.Domain.Systems.Selective;
 using RackCad.Domain.Systems.Shared;
 
+using RackCad.Domain.RackFrames;
+
 namespace RackCad.Application.VentanaRackCad
 {
     /// <summary>What «Actualizar» hands to AutoCAD: copies of the design (and its JSON) and of the system, and the trimmed name.</summary>
@@ -68,6 +70,12 @@ namespace RackCad.Application.VentanaRackCad
 
         /// <summary>«Peralte de poste», in inches; applied to every cabecera, also the custom ones (as the classic editor does).</summary>
         public double PostPeralte { get; set; }
+
+        /// <summary>
+        /// «Tipo de cabecera»: the ONE type of every cabecera of the rack (I-72 A-8). A rack that holds custom cabeceras of another
+        /// type is not recomposed with it; the reason says to give them back to the calculated one first.
+        /// </summary>
+        public FrameConstruction HeaderConstruction { get; set; }
 
         /// <summary>Numbering, rack name, annotation scale and dimensions. <c>DimensionViews</c> stays null (legacy) until it is chosen.</summary>
         public DynamicAnnotationOptions Annotations { get; set; } = new DynamicAnnotationOptions();
@@ -222,6 +230,8 @@ namespace RackCad.Application.VentanaRackCad
         /// <summary>Why the last recomposition did not run; null when it ran.</summary>
         public string LastError { get; private set; }
 
+        public string OutputBlockReason { get; private set; }
+
         /// <summary>What the last rebuild of the module sequence reported (kept or lost customizations); null when there was none.</summary>
         public string LastRebuildReport { get; private set; }
 
@@ -249,6 +259,7 @@ namespace RackCad.Application.VentanaRackCad
             var resolution = _resolver.Resolve(loaded);
             Design = loaded;
             System = resolution.System;
+            OutputBlockReason = DynamicSeparatorGeometry.BlockReason(System, Catalog);
             Name = name;
             System.Name = Name?.Trim();
             _headerBatch.ForgetSource();
@@ -259,6 +270,7 @@ namespace RackCad.Application.VentanaRackCad
             PalletDepth = System.Pallet.Depth;
             _palletsDeepTotal = System.PalletsDeep;
             PostPeralte = System.PostPeralte > 0.0 ? System.PostPeralte : DynamicFrontGeometry.PostPeralte(System, Catalog);
+            HeaderConstruction = System.HeaderConstruction;
             Matrix.RestoreFromResolved(System.Fronts);
             Annotations = new DynamicAnnotationOptions
             {
@@ -291,7 +303,11 @@ namespace RackCad.Application.VentanaRackCad
             // catalog does not have gives way to the default post of the catalog, and the editor says so (the classic one does it silently).
             PostCatalogId = Catalog.Defaults?.Post;
             LoadNotice = null;
-            if (!string.IsNullOrWhiteSpace(postId))
+            if (HeaderConstruction == FrameConstruction.StructuralBolted)
+            {
+                PostCatalogId = DynamicFrontGeometry.PostId(System, Catalog);
+            }
+            else if (!string.IsNullOrWhiteSpace(postId))
             {
                 var posts = Catalog.PostProfiles ?? Array.Empty<ProfileCatalogEntry>();
                 var known = posts.FirstOrDefault(p => string.Equals(p?.Id, postId.Trim(), StringComparison.OrdinalIgnoreCase));
@@ -365,6 +381,7 @@ namespace RackCad.Application.VentanaRackCad
                 // The recomposition works on a copy of the last valid system (the system IS the resolution of the last valid design), so
                 // the system already published, or handed to AutoCAD, is never mutated, and a recomposition that fails leaves it whole.
                 var system = WorkingCopy();
+                var formedPostId = RackHeaderPosts.FormedId(Catalog, PostCatalogId);
                 var mustRebuild = restoreStandard || DynamicEditorDesignAssembler.MustRebuild(system, pallet, depthLayout);
                 string report = null;
                 if (mustRebuild)
@@ -376,7 +393,7 @@ namespace RackCad.Application.VentanaRackCad
                         {
                             Pallet = pallet,
                             DepthLayout = depthLayout,
-                            HeaderPostCatalogId = PostCatalogId,
+                            HeaderPostCatalogId = formedPostId,
                             HeaderHeight = headerHeight,
                             PostPeralte = PostPeralte,
                             LoadLevels = levels,
@@ -391,9 +408,10 @@ namespace RackCad.Application.VentanaRackCad
                 }
                 else
                 {
-                    _assembler.UpdateHeaderHeightInPlace(system, headerHeight, PostCatalogId);
+                    _assembler.UpdateHeaderHeightInPlace(system, headerHeight, formedPostId);
                 }
 
+                system.HeaderConstruction = HeaderConstruction;
                 _builder.ApplyPostPeralte(system, PostPeralte);
                 system.SeparatorCountOverride = SeparatorCountOverride.HasValue && SeparatorCountOverride.Value >= 1 ? SeparatorCountOverride : null;
                 system.SeparatorSpacingOverride = SeparatorSpacingOverride.HasValue && SeparatorSpacingOverride.Value > 0.0 ? SeparatorSpacingOverride : null;
@@ -417,7 +435,15 @@ namespace RackCad.Application.VentanaRackCad
                     SafetySelections);
                 var resolution = _resolver.Resolve(design);
                 System = resolution.System;
+                if (HeaderConstruction == FrameConstruction.StructuralBolted)
+                {
+                    PostCatalogId = DynamicFrontGeometry.PostId(System, Catalog);
+                    PostPeralte = System.PostPeralte;
+                    design.HeaderPostCatalogId = PostCatalogId;
+                    design.PostPeralte = PostPeralte;
+                }
                 System.Name = Name?.Trim();
+                OutputBlockReason = DynamicSeparatorGeometry.BlockReason(System, Catalog);
                 Design = design;
                 Matrix.RefreshFromResolved(System.Fronts);
                 _palletsDeepTotal = palletsDeep;

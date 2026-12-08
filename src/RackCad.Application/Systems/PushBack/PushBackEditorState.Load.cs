@@ -100,7 +100,7 @@ namespace RackCad.Application.Systems.PushBack
             }
 
             var gridBase = PushBackTroquelGrid.Base(system.Structure, catalog);
-            var pitch = SelectiveRackDefaults.TroquelPaso;
+            var pitch = PushBackTroquelGrid.Pitch(system.Structure);
             if (pitch <= 0.0)
             {
                 return;   // sin retícula medida no hay a que re-expresar: se conserva la lectura historica
@@ -196,6 +196,7 @@ namespace RackCad.Application.Systems.PushBack
                 PalletsDeep = Math.Max(2, s.PalletsDeep),
                 PostCatalogId = s.HeaderPostCatalogId,
                 PostPeralte = s.PostPeralte,
+                HeaderConstruction = s.HeaderConstruction,
                 PalletTolerance = s.PalletTolerance > 0.0 ? s.PalletTolerance : DynamicRackDefaults.DefaultPalletTolerance,
                 BeamDepth = s.BeamDepth > 0.0 ? s.BeamDepth : DynamicRackDefaults.DefaultBeamDepth,
                 Annotations = new DynamicAnnotationOptions

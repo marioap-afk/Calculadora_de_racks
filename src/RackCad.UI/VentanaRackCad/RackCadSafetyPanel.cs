@@ -45,6 +45,18 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>A family of the cells (tope, parrilla, guía): the cells with it, the cells it can be in, and the pieces the BOM counts.</summary>
         (int On, int Total, int Pieces) CellFamily(string type);
 
+        /// <summary>
+        /// I-72 A-11: what the inspector of the topes says while the rack has no tope to place (a Selectivo of structural cabeceras);
+        /// empty when it has one, and in the systems whose panel has no tope family (Dinámico and Push Back).
+        /// </summary>
+        string SafetyTopePendingNotice => string.Empty;
+
+        /// <summary>
+        /// I-72 A-15: whether «Variante» offers <paramref name="elementId"/> for the family <paramref name="type"/>. A Selectivo of structural
+        /// cabeceras offers only the topes that go on a CPS post; every other family, and the other systems, offer the whole catalog.
+        /// </summary>
+        bool SafetyVariantOffered(string type, string elementId) => true;
+
         /// <summary>«En todas las celdas» / «En ninguna» of a family of the cells.</summary>
         string SetCellFamilyEverywhere(string type, bool on);
 
@@ -362,7 +374,9 @@ namespace RackCad.UI.VentanaRackCad
 
         private void SetBoots(RackCadSafetyRowItem item, RackCadSafetyRow row, SelectiveSafetySelection bota, RackCadSafetySystem system, bool edit)
         {
-            if (bota == null || !row.FramePost.HasValue)
+            // I-72 A-12: an intermediate post of a medio frente carries a bota too, and it is chosen as the one of any other post.
+            var intermediate = row.IntermediatePosts;
+            if (bota == null || (!row.FramePost.HasValue && intermediate.Count == 0))
             {
                 item.Boots.Set(null, "—", string.Empty, false);
                 return;
@@ -374,18 +388,29 @@ namespace RackCad.UI.VentanaRackCad
                 return;
             }
 
-            var post = row.FramePost.Value;
-            var own = RackCadSafetyEdit.BootOwn(bota, post);
+            var post = row.FramePost;
+            var own = post.HasValue ? RackCadSafetyEdit.BootOwn(bota, post.Value) : RackCadSafetyEdit.BootOwnIntermediate(bota, intermediate);
+
+            // The intermediate posts of a line of several fondos can hold different decisions (a document, or the row of another view):
+            // the row then shows no option as the chosen one and says «Varía»; choosing one writes it to all of them (decisions §35).
+            var varies = !post.HasValue && RackCadSafetyEdit.BootIntermediateVaries(bota, intermediate);
             var options = new[] { new SelectiveChoiceOption(General, "General (" + RackCadSafetyWords.Side(system, RackCadSafetyEdit.BootGeneral(bota)) + ")") }
                 .Concat(new[] { SafetySide.None, SafetySide.Left, SafetySide.Right, SafetySide.Both }.Select(s => new SelectiveChoiceOption(Code(s), RackCadSafetyWords.Side(system, s))))
                 .ToList();
-            var choice = new SelectiveChoiceItem("boot" + N(post), "Botas en " + row.Post, options, own.HasValue ? Code(own.Value) : General, string.Empty,
+            var key = post.HasValue
+                ? "boot" + N(post.Value)
+                : "bootI" + string.Join("_", intermediate.Select(p => N(p.Fondo) + "." + N(p.Front) + "." + N(p.Boundary)));
+            var choice = new SelectiveChoiceItem(key, "Botas en " + row.Post, options, varies ? null : own.HasValue ? Code(own.Value) : General, string.Empty,
                 value => _host.WriteSafety(copy =>
                 {
-                    RackCadSafetyEdit.SetBootPost(Find(copy, SelectiveSafetyDefaults.BotaType), post, value == General ? (SafetySide?)null : Side(value));
+                    var side = value == General ? (SafetySide?)null : Side(value);
+                    var selection = Find(copy, SelectiveSafetyDefaults.BotaType);
+                    if (post.HasValue) RackCadSafetyEdit.SetBootPost(selection, post.Value, side);
+                    else RackCadSafetyEdit.SetBootIntermediate(selection, intermediate, side);
                     return null;
                 }, null), !edit);
-            item.Boots.Set(choice, string.Empty, (own.HasValue ? "Propia · " : string.Empty) + Plural(row.Boots, "pieza", "piezas"), own.HasValue);
+            item.Boots.Set(choice, string.Empty, (varies ? "Varía · " : own.HasValue ? "Propia · " : string.Empty) + Plural(row.Boots, "pieza", "piezas"),
+                varies || own.HasValue);
         }
 
         private void SetSideGuard(RackCadSafetyRowItem item, RackCadSafetyRow row, SelectiveSafetySelection lateral, RackCadSafetySystem system, int posts, bool edit)
@@ -503,7 +528,7 @@ namespace RackCad.UI.VentanaRackCad
             if (selection == null) _asking = null;
 
             var options = new[] { new SelectiveChoiceOption(NoVariant, "Sin variante (no se dibuja)") }
-                .Concat(RackCadSafetyEdit.Variants(catalog, type).Select(v => new SelectiveChoiceOption(v.Id, v.Label)))
+                .Concat(RackCadSafetyEdit.Variants(catalog, type).Where(v => _host.SafetyVariantOffered(type, v.Id)).Select(v => new SelectiveChoiceOption(v.Id, v.Label)))
                 .ToList();
             var shownVariant = selection == null ? NoVariant
                 : options.FirstOrDefault(o => string.Equals(o.Value, selection.ElementId, StringComparison.OrdinalIgnoreCase))?.Value ?? selection.ElementId;
@@ -530,8 +555,11 @@ namespace RackCad.UI.VentanaRackCad
                         new[] { SafetySide.Both, SafetySide.Left, SafetySide.Right, SafetySide.None }.Select(s => new SelectiveChoiceOption(Code(s), RackCadSafetyWords.Side(system, s))).ToList(),
                         Code(general), "Lo toma cada poste que no tenga la suya.",
                         value => _host.WriteSafety(copy => { RackCadSafetyEdit.SetBootGeneral(Find(copy, type), Side(value)); return null; }, null), !edit));
-                    var owns = RackCadSafetyEdit.BootOwnCount(selection, posts);
-                    pieces = "En el dibujo: " + Plural(frames.Sum(r => r.Boots), "bota", "botas") + ", en " + N(frames.Count(r => r.Boots > 0)) + " de " + Plural(frames.Count, "poste", "postes") + ".";
+                    // I-72 A-12: the intermediate posts of a medio frente carry botas and may have their own, as the frame posts.
+                    var booted = rows.Where(r => r.FramePost.HasValue || r.IntermediatePosts.Count > 0).ToList();
+                    var owns = RackCadSafetyEdit.BootOwnCount(selection, posts)
+                               + booted.Count(r => !r.FramePost.HasValue && RackCadSafetyEdit.BootOwnIntermediate(selection, r.IntermediatePosts).HasValue);
+                    pieces = "En el dibujo: " + Plural(booted.Sum(r => r.Boots), "bota", "botas") + ", en " + N(booted.Count(r => r.Boots > 0)) + " de " + Plural(booted.Count, "poste", "postes") + ".";
                     actions.Add(new RackCadSafetyAction("general", "Todos los postes al general", edit && owns > 0, "Botas: todos los postes al general",
                         () => WriteOrSay(copy => { RackCadSafetyEdit.BootPostsToGeneral(Find(copy, type)); return null; }, null)));
                     loss.Add("Lado general «" + RackCadSafetyWords.Side(system, general) + "»");
@@ -659,6 +687,20 @@ namespace RackCad.UI.VentanaRackCad
                     var perCell = selection == null ? string.Empty : SelectiveTopePosition.PerCellLine(selection, _host.SafetyFondoCount); // I-73: the line of the prototype
                     pieces = selection == null ? string.Empty : "En el dibujo: " + Plural(count, "tope", "topes") + ", en " + N(on) + " de " + Plural(total, "celda", "celdas") + " con larguero."
                                                                 + (perCell.Length > 0 ? " " + perCell : string.Empty);
+
+                    // A rack of structural cabeceras whose variant does not go on a CPS post has no tope to place (I-72 A-11 and A-15):
+                    // the inspector says why nothing is drawn and which variant does. The variant, the cells and the measures stay, and
+                    // can still be edited.
+                    var pending = _host.SafetyTopePendingNotice;
+                    if (!string.IsNullOrEmpty(pending))
+                    {
+                        if (selection == null) notes.Insert(0, pending);
+                        else
+                        {
+                            warning = pending + " La variante, las celdas y las medidas se conservan.";
+                            pieces = "En el dibujo: ningún tope (pendiente). Marcado en " + N(on) + " de " + Plural(total, "celda", "celdas") + " con larguero.";
+                        }
+                    }
                 }
                 else if (Is(type, SelectiveSafetyDefaults.ParrillaType))
                 {

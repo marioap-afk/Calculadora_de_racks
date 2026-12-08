@@ -257,6 +257,98 @@ namespace RackCad.UI.Tests
             Assert.False(Action(panel.Inspector, "general").IsEnabled);
         }
 
+        // I-72, decisions §35: the intermediate posts of one line (one per fondo) that do not hold the same decision are not shown as the
+        // first of them. The row says that it varies, and a choice made there goes to every post of the line.
+        [Fact]
+        public void Selectivo_an_intermediate_line_whose_posts_do_not_hold_the_same_bota_says_that_it_varies()
+        {
+            var design = With(TwoFondos(), Bota);
+            foreach (var bays in new IList<SelectiveBayDesign>[] { design.Bays, design.ExtraFondoBays[0] })
+            {
+                bays[0].Segments.Add(new SelectiveSegment { Length = 30.0, Loaded = true });
+                bays[0].Segments.Add(new SelectiveSegment { Length = 0.0, Loaded = true });
+            }
+
+            // Only the post of fondo 1 has a decision of its own: without a bota. The one of fondo 2 takes the general rule.
+            design.SafetySelections.Single().Bota.IntermediatePosts.Add(new BootIntermediatePlacement { Fondo = 0, Front = 0, Boundary = 1, Placement = BootPlacement.None });
+            var vm = SelectiveEditor(design);
+            var panel = Shown(vm);
+            const string post = "F1 · intermedio 1";
+
+            var inner = Row(panel, post);
+            Assert.True(inner.Boots.HasChoice);
+            Assert.Null(inner.Boots.Choice!.SelectedValue); // no option says what the two posts have
+            Assert.Equal("Varía · 1 pieza", inner.Boots.Sub);
+            Assert.True(inner.Boots.IsOwn);
+
+            // A choice made there is of the line: the two posts take the general rule again.
+            inner.Boots.Choice!.SelectedValue = "g";
+            Assert.Empty(Selected(vm, Bota)!.Bota.IntermediatePosts);
+            Assert.Equal("g", Row(panel, post).Boots.Choice!.SelectedValue);
+            Assert.Equal("2 piezas", Row(panel, post).Boots.Sub);
+            Assert.False(Row(panel, post).Boots.IsOwn);
+        }
+
+        // I-72 A-12 (the Owner, decisions §27: «no se le coloca bota a ese poste intermedio y no estoy seguro si hay forma de elegirlo»;
+        // «Regla general y elegible»): the intermediate post of a medio frente carries the bota of the general rule, and its row of
+        // the table changes it or takes it off, as the one of any other post.
+        [Fact]
+        public void Selectivo_the_intermediate_post_of_a_medio_frente_carries_its_bota_and_its_row_changes_it_or_takes_it_off()
+        {
+            var design = With(Structure(), Bota);
+            design.Bays[0].Segments.Add(new SelectiveSegment { Length = 30.0, Loaded = true });
+            design.Bays[0].Segments.Add(new SelectiveSegment { Length = 0.0, Loaded = true });
+            var vm = SelectiveEditor(design);
+            var panel = Shown(vm);
+            const string post = "F1 · intermedio 1";
+
+            // The general rule: its two faces give to an aisle (one fondo), so two botas, as a frame post.
+            Assert.Equal(new[] { "P1", post, "P2", "P3", "Total" }, panel.Table.Select(r => r.Post));
+            var inner = Row(panel, post);
+            Assert.True(inner.Boots.HasChoice);
+            Assert.Equal("Botas en " + post, inner.Boots.Choice!.Label);
+            Assert.Equal("g", inner.Boots.Choice!.SelectedValue);
+            Assert.Equal(Row(panel, "P2").Boots.Choice!.Options.Select(o => o.Label), inner.Boots.Choice!.Options.Select(o => o.Label));
+            Assert.Equal("2 piezas", inner.Boots.Sub);
+            Assert.False(inner.Boots.IsOwn);
+            var before = Bom(vm, Bota);
+            Assert.Equal(8, before);
+            Assert.Equal("8", panel.Table.Last().Boots.Text);
+            Assert.Equal("En el dibujo: 8 botas, en 4 de 4 postes.", Inspect(panel, Bota).Pieces);
+            Assert.False(Action(panel.Inspector, "general").IsEnabled);
+            Assert.False(vm.IsDirty);
+
+            // Taken off: the decision is of that post, and the draft is no longer the drawing.
+            Row(panel, post).Boots.Choice!.SelectedValue = "N";
+            Assert.True(vm.IsDirty);
+            Assert.Equal("Propia · 0 piezas", Row(panel, post).Boots.Sub);
+            Assert.True(Row(panel, post).Boots.IsOwn);
+            Assert.Equal("2 piezas", Row(panel, "P2").Boots.Sub);
+            Assert.Equal(before - 2, Bom(vm, Bota));
+            Assert.Equal("6", panel.Table.Last().Boots.Text);
+            Assert.Equal(new[] { (0, 0, 1, BootPlacement.None) }, Selected(vm, Bota)!.Bota.IntermediatePosts.Select(p => (p.Fondo, p.Front, p.Boundary, p.Placement)));
+            Assert.Equal("En el dibujo: 6 botas, en 3 de 4 postes.", Inspect(panel, Bota).Pieces);
+            Assert.True(Action(panel.Inspector, "general").IsEnabled);
+            Assert.Contains("1 poste con la suya", panel.Inspector.AskLoss);
+
+            // One face only; the general side does not move a post with its own.
+            Row(panel, post).Boots.Choice!.SelectedValue = "L";
+            Assert.Equal("Propia · 1 pieza", Row(panel, post).Boots.Sub);
+            Assert.Equal(before - 1, Bom(vm, Bota));
+            List(Inspect(panel, Bota), "side").SelectedValue = "R";
+            Assert.Equal("L", Row(panel, post).Boots.Choice!.SelectedValue);
+            Assert.Equal("General (Derecha)", Row(panel, post).Boots.Choice!.Options[0].Label);
+            List(Inspect(panel, Bota), "side").SelectedValue = "B";
+
+            // «Todos los postes al general» takes it back too: the drawing again.
+            Action(Inspect(panel, Bota), "general").Run();
+            Assert.Empty(Selected(vm, Bota)!.Bota.IntermediatePosts);
+            Assert.Equal("g", Row(panel, post).Boots.Choice!.SelectedValue);
+            Assert.Equal("2 piezas", Row(panel, post).Boots.Sub);
+            Assert.Equal(before, Bom(vm, Bota));
+            Assert.False(vm.IsDirty);
+        }
+
         [Fact]
         public void Selectivo_a_protector_lateral_in_no_post_keeps_its_variant_and_Solo_en_los_extremos_brings_the_ends_back()
         {
@@ -1271,6 +1363,80 @@ namespace RackCad.UI.Tests
                 Click(view.GuidePickButton);
                 Assert.Equal("Guía de entrada", view.SafetyInspector.FamilyTitle.Text);
                 Assert.DoesNotContain(Descendants<Button>(view.SafetyTab.Content as DependencyObject ?? view), b => b.Content as string == "Editar seguridad…");
+            });
+        }
+
+        // I-72 (R-1, decisions §32): the box of the length and the list of a cell take their context from an element of their own. What
+        // they did through the view is kept: the box is the field of the draft, and the list is the choice of its post.
+        [Fact]
+        public void Dinamico_the_length_of_a_defense_is_written_from_its_box_of_the_table_and_a_refused_one_says_why_under_it()
+        {
+            StaTestRunner.Run(() =>
+            {
+                var vm = DynamicEditor();
+                var view = new DynamicEditorView(vm);
+                Lay(view, 1500);
+                view.Tabs.SelectedItem = view.SafetyTab;
+                Lay(view, 1500);
+
+                TextBox Box() => Descendants<TextBox>(view.SafetyTable.RowList).Single(b =>
+                    System.Windows.Automation.AutomationProperties.GetName(b).StartsWith("Longitud de la defensa en salida en P3,", StringComparison.Ordinal));
+
+                // What is typed goes to the draft when the box is left.
+                var box = Box();
+                Assert.IsType<DynamicFieldItem>(box.DataContext);
+                Assert.False(box.IsReadOnly);
+                box.Text = "12";
+                box.RaiseEvent(new RoutedEventArgs(UIElement.LostFocusEvent, box));
+                Lay(view, 1500);
+                var record = Selected(vm, Defensa)!.DefensaPosts.Single(p => p.PostIndex == 2);
+                Assert.Equal((false, 12.0), (record.ExitAuto, record.ExitLength));
+                Assert.Equal("12", Box().Text);
+
+                // A length that is refused stays in its box and its reason is said under it, in the cell.
+                const string reason = "Debe ser un número mayor que cero, o vacía (automática).";
+                Assert.DoesNotContain(Descendants<TextBlock>(view.SafetyTable.RowList), t => t.Text == reason);
+                box = Box();
+                box.Text = "-3";
+                box.RaiseEvent(new RoutedEventArgs(UIElement.LostFocusEvent, box));
+                Lay(view, 1500);
+                Assert.Equal("-3", Box().Text);
+                Assert.Single(Descendants<TextBlock>(view.SafetyTable.RowList), t => t.Text == reason && IsShown(t));
+
+                // The box of an end without a defense cannot be written.
+                var entrance = Descendants<CheckBox>(view.SafetyTable.RowList).First(c => System.Windows.Automation.AutomationProperties.GetName(c) == "Defensa en entrada en P1");
+                entrance.IsChecked = false;
+                Lay(view, 1500);
+                Assert.True(Descendants<TextBox>(view.SafetyTable.RowList).Single(b =>
+                    System.Windows.Automation.AutomationProperties.GetName(b).StartsWith("Longitud de la defensa en entrada en P1,", StringComparison.Ordinal)).IsReadOnly);
+            });
+        }
+
+        [Fact]
+        public void Selectivo_the_list_of_a_post_is_the_choice_of_its_cell_and_a_cell_without_a_list_shows_none()
+        {
+            StaTestRunner.Run(() =>
+            {
+                var vm = SelectiveEditor(With(With(TwoFondos(), Bota, Desviador, Tope, Parrilla), EndsLateral(4)));
+                var view = new SelectiveEditorView(vm);
+                Lay(view, 1500);
+                view.Tabs.SelectedItem = view.SafetyTab;
+                Lay(view, 1500);
+
+                // The list of the botas of P2 is the choice of that cell: its options, its value and its name are the ones of the choice.
+                var cell = vm.SafetyPanel.Table.First(r => r.Post == "P2").Boots;
+                Assert.True(cell.HasChoice);
+                var combo = Descendants<ComboBox>(view.SafetyTable.RowList).First(c => System.Windows.Automation.AutomationProperties.GetName(c) == "Botas en P2");
+                Assert.Same(cell.Choice, combo.DataContext);
+                Assert.Same(cell.Choice.Options, combo.ItemsSource);
+                Assert.Equal(cell.Choice.SelectedValue, combo.SelectedValue);
+                Assert.True(IsShown(combo));
+
+                // A cell that has no list (a protector lateral replaces the botas of an end post) shows its text, and its list is hidden.
+                var replaced = vm.SafetyPanel.Table.First(r => !r.IsTotal && !r.Boots.HasChoice);
+                Assert.NotEqual(string.Empty, replaced.Boots.Text);
+                Assert.DoesNotContain(Descendants<ComboBox>(view.SafetyTable.RowList),
+                    c => IsShown(c) && System.Windows.Automation.AutomationProperties.GetName(c) == "Botas en " + replaced.Post);
             });
         }
     }

@@ -106,6 +106,7 @@ namespace RackCad.Application.Systems.PushBack
             copy.PalletsDeep = state.PalletsDeep;
             copy.PostCatalogId = state.PostCatalogId;
             copy.PostPeralte = state.PostPeralte;
+            copy.HeaderConstruction = state.HeaderConstruction;
             copy.PalletTolerance = state.PalletTolerance;
             copy.BeamDepth = state.BeamDepth;
             copy.AnnotationScale = state.AnnotationScale;
@@ -411,6 +412,7 @@ namespace RackCad.Application.Systems.PushBack
                 || x.PalletsDeep != y.PalletsDeep
                 || !string.Equals(x.PostCatalogId, y.PostCatalogId, StringComparison.Ordinal)
                 || !x.PostPeralte.Equals(y.PostPeralte)
+                || x.HeaderConstruction != y.HeaderConstruction
                 || !x.PalletTolerance.Equals(y.PalletTolerance)
                 || !x.BeamDepth.Equals(y.BeamDepth)
                 || !x.AnnotationScale.Equals(y.AnnotationScale)

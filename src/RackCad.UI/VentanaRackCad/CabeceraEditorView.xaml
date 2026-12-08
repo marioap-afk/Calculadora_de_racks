@@ -245,12 +245,12 @@
 
                 <Border x:Name="RegenPanel" Style="{StaticResource QuestionPanel}" Visibility="{Binding IsRegenOpen, Converter={StaticResource FlagToVisibility}}">
                     <StackPanel>
-                        <TextBlock Text="¿Regenerar desde la plantilla?" FontWeight="SemiBold" Foreground="{DynamicResource ShellTextPrimaryBrush}" />
+                        <TextBlock Text="{Binding RegenTitle}" FontWeight="SemiBold" Foreground="{DynamicResource ShellTextPrimaryBrush}" />
                         <TextBlock x:Name="RegenText" Text="{Binding RegenText}" TextWrapping="Wrap" Margin="0,4,0,4" Foreground="{DynamicResource ShellTextPrimaryBrush}" />
                         <ItemsControl x:Name="RegenLossList" ItemsSource="{Binding RegenLosses}" ItemTemplate="{StaticResource LineTemplate}" Margin="12,0,0,0"
-                                      AutomationProperties.Name="Lo que se pierde al regenerar" />
+                                      AutomationProperties.Name="Cambios al regenerar" />
                         <WrapPanel Margin="0,6,0,0">
-                            <Button x:Name="RegenYesButton" Content="Regenerar y perder estos cambios" Style="{StaticResource DangerButton}" Click="OnRegenYesClick" />
+                            <Button x:Name="RegenYesButton" Content="{Binding RegenApplyText}" Style="{StaticResource DangerButton}" Click="OnRegenYesClick" />
                             <Button x:Name="RegenNoButton" Content="Cancelar" Style="{StaticResource SmallButton}"
                                     AutomationProperties.Name="Cancelar la regeneración" Click="OnRegenNoClick" />
                         </WrapPanel>
@@ -325,8 +325,9 @@
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel Margin="10">
                         <TextBlock Text="Lo esencial" Style="{StaticResource GroupTitle}" Margin="0,0,0,2" />
-                        <TextBlock TextWrapping="Wrap" Margin="0,0,0,8" Foreground="{DynamicResource ShellTextSecondaryBrush}"
-                                   Text="Cambiar la plantilla o el alto regenera la cabecera; el poste, la profundidad y el peralte se escriben sin regenerar." />
+                        <!-- I-72: the notes that explain a rule follow the construction of the cabecera; a formed one reads the texts of always. -->
+                        <TextBlock x:Name="EssentialsNoteText" TextWrapping="Wrap" Margin="0,0,0,8" Foreground="{DynamicResource ShellTextSecondaryBrush}"
+                                   Text="{Binding EssentialsNote}" />
                         <ItemsControl x:Name="EssentialsList" ItemsSource="{Binding Essentials}" ItemsPanel="{StaticResource WrapItems}" AutomationProperties.Name="Lo esencial" />
                         <TextBlock Text="Calculado" Style="{StaticResource GroupTitle}" />
                         <ItemsControl x:Name="CalculatedList" ItemsSource="{Binding Calculated}" ItemTemplate="{StaticResource CalcTemplate}" AutomationProperties.Name="Calculado" />
@@ -342,8 +343,8 @@
                         <TextBlock Text="Comprobación" Style="{StaticResource GroupTitle}" />
                         <ItemsControl x:Name="NoticeList" ItemsSource="{Binding Notices}" ItemTemplate="{StaticResource LineTemplate}" AutomationProperties.Name="Comprobación" />
                         <TextBlock x:Name="NoNoticesText" Text="{Binding NoNoticesText}" Style="{StaticResource OptionalText}" Foreground="{DynamicResource ShellStatusSuccessBrush}" />
-                        <TextBlock TextWrapping="Wrap" Margin="0,4,0,0" FontStyle="Italic" Foreground="{DynamicResource ShellTextSecondaryBrush}"
-                                   Text="Todos los avisos a la vez. Un aviso no impide escribir; un valor no válido no llega al borrador y se queda en su campo con el motivo." />
+                        <TextBlock x:Name="NoticesNoteText" TextWrapping="Wrap" Margin="0,4,0,0" FontStyle="Italic" Foreground="{DynamicResource ShellTextSecondaryBrush}"
+                                   Text="{Binding NoticesNote}" />
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
@@ -407,6 +408,13 @@
                                                     <Border x:Name="DoubleBar" Height="4" VerticalAlignment="Center" Margin="3,10,3,0"
                                                             Background="{DynamicResource ShellTextPrimaryBrush}"
                                                             Visibility="{Binding IsDouble, Converter={StaticResource FlagToVisibility}}" />
+                                                    <!-- I-72: the two lattice plates («placas M») of a horizontal of a structural bolted cabecera, one welded to each post. -->
+                                                    <Border x:Name="LeftPlate" Width="8" Height="14" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="3,0,0,0"
+                                                            BorderThickness="1" BorderBrush="{DynamicResource ShellTextPrimaryBrush}" Background="{DynamicResource ShellSelectionPrimaryBrush}"
+                                                            Visibility="{Binding HasPlates, Converter={StaticResource FlagToVisibility}}" />
+                                                    <Border x:Name="RightPlate" Width="8" Height="14" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,3,0"
+                                                            BorderThickness="1" BorderBrush="{DynamicResource ShellTextPrimaryBrush}" Background="{DynamicResource ShellSelectionPrimaryBrush}"
+                                                            Visibility="{Binding HasPlates, Converter={StaticResource FlagToVisibility}}" />
                                                     <Path x:Name="BracingPath" Data="{Binding Bracing}" Stretch="Fill" Margin="5,3" StrokeThickness="1.5"
                                                           Stroke="{DynamicResource ShellSelectionPrimaryBrush}"
                                                           Visibility="{Binding HasBracing, Converter={StaticResource FlagToVisibility}}" />
@@ -428,9 +436,23 @@
                             <TextBlock x:Name="BaseText" Text="{Binding BaseText}" Margin="40,4,0,0" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
                             <WrapPanel x:Name="ElevationLegend" Margin="0,6,0,0" AutomationProperties.Name="Leyenda del alzado">
                                 <TextBlock Text="▬ Horizontal" Margin="0,0,14,0" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
-                                <TextBlock Text="═ Horizontal doble" Margin="0,0,14,0" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
+                                <TextBlock Text="═ Horizontal doble" Margin="0,0,14,0" Foreground="{DynamicResource ShellTextSecondaryBrush}"
+                                           Visibility="{Binding IsFormed, Converter={StaticResource FlagToVisibility}}" />
+                                <TextBlock x:Name="PlateLegend" Text="▮ Placa M (una en cada poste)" Margin="0,0,14,0" Foreground="{DynamicResource ShellTextSecondaryBrush}"
+                                           Visibility="{Binding IsStructural, Converter={StaticResource FlagToVisibility}}" />
                                 <Ellipse Width="8" Height="8" Fill="{DynamicResource ShellStatusWarningBrush}" Margin="0,0,4,0" VerticalAlignment="Center" />
                                 <TextBlock Text="Distinta del estándar" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
+                            </WrapPanel>
+                            <WrapPanel x:Name="GeneralClearControls" Margin="0,10,0,0"
+                                       Visibility="{Binding IsStandalone, Converter={StaticResource FlagToVisibility}}">
+                                <StackPanel Margin="0,0,12,0">
+                                    <TextBlock Text="Claro general (in)" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
+                                    <TextBox x:Name="GeneralClearBox" Width="80" Padding="4,3" HorizontalAlignment="Left"
+                                             AutomationProperties.Name="Claro general en pulgadas"
+                                             Text="{Binding GeneralClearInput, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                </StackPanel>
+                                <Button x:Name="GeneralClearButton" Content="Aplicar claro general" Style="{StaticResource SmallButton}"
+                                        VerticalAlignment="Bottom" IsEnabled="{Binding CanEdit}" Click="OnGeneralClearClick" />
                             </WrapPanel>
                             <WrapPanel Margin="0,10,0,0">
                                 <StackPanel Margin="0,0,12,0">
@@ -458,6 +480,17 @@
                                 <StackPanel x:Name="PanelGroup" Visibility="{Binding HasPanelSelection, Converter={StaticResource FlagToVisibility}}">
                                     <TextBlock Text="{Binding PanelGroupTitle}" FontWeight="SemiBold" Margin="0,4,0,4" Foreground="{DynamicResource ShellTextPrimaryBrush}" />
                                     <ItemsControl x:Name="PanelFieldList" ItemsSource="{Binding PanelFields}" ItemsPanel="{StaticResource WrapItems}" AutomationProperties.Name="Panel" />
+                                    <WrapPanel x:Name="PanelClearControls" Margin="0,0,0,8"
+                                               Visibility="{Binding HasPanelLayoutSelection, Converter={StaticResource FlagToVisibility}}">
+                                        <StackPanel Margin="0,0,8,0">
+                                            <TextBlock Text="Nuevo claro (in)" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
+                                            <TextBox x:Name="PanelClearBox" Width="80" Padding="4,3" HorizontalAlignment="Left"
+                                                     AutomationProperties.Name="Nuevo claro del panel en pulgadas"
+                                                     Text="{Binding PanelLayoutClearInput, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                        </StackPanel>
+                                        <Button x:Name="PanelClearReflowButton" Content="Cambiar y recalcular arriba" Style="{StaticResource SmallButton}"
+                                                VerticalAlignment="Bottom" IsEnabled="{Binding CanEdit}" Click="OnPanelClearReflowClick" />
+                                    </WrapPanel>
                                     <Expander x:Name="ConnectionsExpander" IsExpanded="{Binding IsConnectionsExpanded, Mode=TwoWay}" Margin="0,0,0,6"
                                               AutomationProperties.Name="Conexiones de la diagonal">
                                         <Expander.Header>
@@ -530,12 +563,12 @@
                     <StackPanel Margin="10">
                         <TextBlock Text="Celosía" Style="{StaticResource GroupTitle}" Margin="0,0,0,6" />
                         <ItemsControl x:Name="CelosiaFieldList" ItemsSource="{Binding CelosiaFields}" ItemsPanel="{StaticResource WrapItems}" AutomationProperties.Name="Celosía" />
-                        <TextBlock TextWrapping="Wrap" FontStyle="Italic" Foreground="{DynamicResource ShellTextSecondaryBrush}"
-                                   Text="En troqueles, no en pulgadas. Cambiar el inicio no mueve las horizontales: si no coinciden, «Comprobación» lo dice." />
+                        <TextBlock x:Name="CelosiaNoteText" TextWrapping="Wrap" FontStyle="Italic" Foreground="{DynamicResource ShellTextSecondaryBrush}"
+                                   Text="{Binding CelosiaNote}" />
                         <TextBlock Text="Del modelo, sin control" Style="{StaticResource GroupTitle}" />
                         <ItemsControl x:Name="FixedList" ItemsSource="{Binding FixedValues}" ItemTemplate="{StaticResource CalcTemplate}" AutomationProperties.Name="Del modelo, sin control" />
-                        <TextBlock TextWrapping="Wrap" Margin="0,4,0,0" FontStyle="Italic" Foreground="{DynamicResource ShellTextSecondaryBrush}"
-                                   Text="Existen en el modelo y hoy no tienen control. «Estado físico» de la horizontal y «Cara de montaje» no se ofrecen: no cambian el dibujo ni el BOM, y la celosía va siempre en el centro." />
+                        <TextBlock x:Name="FixedNoteText" TextWrapping="Wrap" Margin="0,4,0,0" FontStyle="Italic" Foreground="{DynamicResource ShellTextSecondaryBrush}"
+                                   Text="{Binding FixedNote}" />
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>

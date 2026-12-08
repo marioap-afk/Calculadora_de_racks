@@ -5,10 +5,13 @@ using System.Linq;
 using RackCad.Application.Catalogs;
 using RackCad.Application.Persistence;
 using RackCad.Application.Systems.Dynamic;
+using RackCad.Domain.RackFrames;
 using RackCad.Application.Systems.PushBack;
 using RackCad.Application.Systems.PushBack.Draft;
+using RackCad.Application.Systems.Selective;
 using RackCad.Application.Systems.Shared;
 using RackCad.Domain.Systems.PushBack;
+using RackCad.Domain.Systems.Selective;
 
 namespace RackCad.Application.VentanaRackCad
 {
@@ -107,10 +110,12 @@ namespace RackCad.Application.VentanaRackCad
         public bool IsTwoSided => Composite.SideBPresent;
 
         /// <summary>The output is blocked by a diagnostic of the composite (the gate of the classic editor: no insert, no update, no library).</summary>
-        public bool IsOutputBlocked => System != null && PushBackEditorOutputGate.IsBlocked(Composite, System);
+        public bool IsOutputBlocked => System != null
+            && (Computation.OutputBlockReason != null || PushBackEditorOutputGate.IsBlocked(Composite, System));
 
         /// <summary>The first diagnostic that blocks, else the first warning; null when there is none.</summary>
-        public string OutputStatus => System == null ? null : PushBackEditorOutputGate.StatusOr(Composite, System, null);
+        public string OutputStatus => Computation?.OutputBlockReason
+            ?? (System == null ? null : PushBackEditorOutputGate.StatusOr(Composite, System, null));
 
         /// <summary>The rear peraltes the catalog admits for the rear beam (the list of the classic editor when the catalog has none).</summary>
         public IReadOnlyList<double> AllowedRearPeraltes()
@@ -416,9 +421,70 @@ namespace RackCad.Application.VentanaRackCad
                 Composite.SetCell(front, level, topology, direction);
         }
 
+        /// <summary>The rules of the cabecera type of the draft: which tope piece goes on its posts (I-72 A-16).</summary>
+        private RackFrames.HeaderConstructionRules ConstructionRules => RackFrames.HeaderConstructionRules.For(State.HeaderConstruction);
+
+        /// <summary>
+        /// I-72 A-16 — the tope piece of a side, as the drawing and the BOM resolve it: its type, or the default of the cabecera type
+        /// when it has none (the poste tope on structural cabeceras); <see cref="PushBackRearTopeConfig.NonePieceId"/> for «Ninguno».
+        /// </summary>
+        public string TopePieceIdAt(PushBackSide side)
+        {
+            var config = Side(side).RearTopeConfig();
+            return config.IsNone
+                ? PushBackRearTopeConfig.NonePieceId
+                : PushBackRearTopeBuilder.ResolvePieceId(Catalog, config, ConstructionRules);
+        }
+
+        /// <summary>
+        /// I-72 A-16 — whether the tope of a side goes on the posts of the rack: «Ninguno», or a piece the rules of the cabecera type
+        /// accept (<see cref="RackFrames.HeaderConstructionRules.TopeFits"/>). A piece that does not (the larguero tope on structural
+        /// cabeceras) is kept with the marks of the cells and the saque, and nothing is drawn nor counted for that side.
+        /// </summary>
+        public bool TopeAvailableAt(PushBackSide side)
+        {
+            var piece = TopePieceIdAt(side);
+            return string.Equals(piece, PushBackRearTopeConfig.NonePieceId, StringComparison.Ordinal) || ConstructionRules.TopeFits(Catalog, piece);
+        }
+
+        /// <summary>Whether the tope of every side of the rack goes on its posts (<see cref="TopeAvailableAt"/>).</summary>
+        public bool TopeAvailable => Sides().All(TopeAvailableAt);
+
+        /// <summary>I-72 A-16 — whether «Tipo de tope» offers the variant: on structural cabeceras, only the ones that go on a CPS post.</summary>
+        public bool TopeVariantOffered(string pieceId) => ConstructionRules.TopeFits(Catalog, pieceId);
+
+        /// <summary>What the window says about a side whose tope piece does not go on the posts of the rack; empty when every side's does.</summary>
+        public string TopePendingNotice
+        {
+            get
+            {
+                var fitting = SelectiveSafetyFamilies.VariantsOfType(Catalog?.SafetyElements, SelectiveSafetyDefaults.TopeType)
+                    .Where(variant => TopeVariantOffered(variant.Id)).Select(variant => variant.Label).ToList();
+                return string.Join(" ", Sides().Where(side => !TopeAvailableAt(side)).Select(side => TopeNotFitText(
+                    TopeLabel(TopePieceIdAt(side)), fitting, IsTwoSided ? (side == PushBackSide.B ? "B" : "A") : null)));
+            }
+        }
+
+        /// <summary>
+        /// The words of <see cref="TopePendingNotice"/> for the variant <paramref name="variant"/> of a side (<paramref name="side"/>,
+        /// its letter in a rack of two sides; null in a rack of one), naming the variants that do fit.
+        /// </summary>
+        public static string TopeNotFitText(string variant, IEnumerable<string> fitting, string side = null)
+        {
+            var names = (fitting ?? Enumerable.Empty<string>()).Where(name => !string.IsNullOrWhiteSpace(name)).Select(name => "«" + name + "»").ToList();
+            var what = "la variante «" + variant + "» no va en una cabecera estructural: "
+                       + (side == null ? "este rack" : "ese lado") + " no dibuja ni cuenta tope posterior. "
+                       + (names.Count == 0 ? "El catálogo no tiene un tope para el poste estructural." : "Elige " + string.Join(" o ", names) + ".");
+            return side == null ? char.ToUpperInvariant(what[0]) + what.Substring(1) : "Lado " + side + ": " + what;
+        }
+
+        private string TopeLabel(string pieceId)
+            => Catalog?.SafetyElements?.FirstOrDefault(entry => string.Equals(entry?.Id, pieceId, StringComparison.OrdinalIgnoreCase))?.Label ?? pieceId;
+
         /// <summary>The rear tope that a cell carries in a side: its intent, where the beds of the cell admit it (what the drawing places).</summary>
         public bool TopeDrawnAt(PushBackSide side, int front, int level)
         {
+            if (!TopeAvailableAt(side)) return false;   // its piece does not go on the posts of the rack (I-72 A-16), as the drawing and the BOM answer
             if (!CellExists(side, front, level) || !Composite.RearTopeAt(side, front, level)) return false;
 
             // A side whose tope is of type «Ninguno» places none (PushBackRearTopeConfig.Draws), as «Extremos» counts it (review of 24adfee7, point 4).

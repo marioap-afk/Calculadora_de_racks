@@ -185,7 +185,7 @@ namespace RackCad.Application.Systems.PushBack
                 }
 
                 var tope = run.Source.RearTope ?? new PushBackRearTopeConfig();
-                if (!tope.Draws(run.SourceFrontIndex, run.SourceLevel - 1))
+                if (!PushBackRearTopeBuilder.Places(run.Source, catalog, run.SourceFrontIndex, run.SourceLevel - 1))
                 {
                     continue;
                 }
@@ -193,7 +193,7 @@ namespace RackCad.Application.Systems.PushBack
                 var length = Round(
                     PushBackLoadBeamGeometry.CellBeamLength(source, front, run.SourceLevel)
                     + SelectiveTopePlacement.LengthAllowance);
-                var key = (PushBackRearTopeBuilder.ResolvePieceId(catalog, tope), length);
+                var key = (PushBackRearTopeBuilder.ResolvePieceId(catalog, tope, PushBackTroquelGrid.Rules(source)), length);
                 grouped[key] = grouped.TryGetValue(key, out var current) ? current + 1 : 1;
             }
 
@@ -384,7 +384,8 @@ namespace RackCad.Application.Systems.PushBack
         {
             var structure = system.Structure;
             var rearTope = system.RearTope ?? new PushBackRearTopeConfig();
-            var topeId = PushBackRearTopeBuilder.ResolvePieceId(catalog, rearTope);   // PB-005: one rule, drawing == BOM
+            var topeId = PushBackRearTopeBuilder.ResolvePieceId(
+                catalog, rearTope, PushBackTroquelGrid.Rules(structure));   // PB-005: one rule, drawing == BOM (I-72 A-16)
             var label = catalog?.SafetyElements?.FirstOrDefault(entry => string.Equals(entry?.Id, topeId, StringComparison.OrdinalIgnoreCase))?.Label ?? topeId;
 
             var grouped = new Dictionary<double, int>();
@@ -393,7 +394,7 @@ namespace RackCad.Application.Systems.PushBack
                 var front = structure.Fronts[frontIndex];
                 for (var level = 0; level < DynamicFrontActivation.EffectiveLoadLevels(front); level++)
                 {
-                    if (!rearTope.Draws(frontIndex, level))
+                    if (!PushBackRearTopeBuilder.Places(system, catalog, frontIndex, level))
                     {
                         continue;
                     }

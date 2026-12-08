@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using RackCad.Domain.RackFrames;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
@@ -185,6 +186,10 @@ namespace RackCad.Tests
             selection.Bota.Automatic = BootPlacement.Both;
             selection.Bota.Posts.Add(new BootPostPlacement { PostIndex = 1, Placement = BootPlacement.EntryExit });
             selection.Bota.BlankPosts.Add(3);
+            // I-72 A-12: the botas of the intermediate posts of a medio frente of a Selectivo live in the shared config. Push Back
+            // never writes them; they are here so the copy and the equality of the state are exercised on them too.
+            selection.Bota.IntermediatePosts.Add(new BootIntermediatePlacement { Fondo = 0, Front = 1, Boundary = 1, Placement = BootPlacement.Rear });
+            selection.Bota.IntermediateAisles.Add(BootPlacement.EntryExit);
             selection.BotaB.PieceId = "BOTA-B-" + tag;
             selection.BotaB.Placement = BootPlacement.EntryExit;
             selection.BotaB.Automatic = BootPlacement.Rear;
@@ -212,6 +217,7 @@ namespace RackCad.Tests
             state.PalletsDeep = 5;
             state.PostCatalogId = "POSTE-X";
             state.PostPeralte = 3.25;
+            state.HeaderConstruction = FrameConstruction.StructuralBolted;
             state.PalletTolerance = 3.5;
             state.BeamDepth = 5.5;
             state.AnnotationScale = 1.75;
@@ -345,7 +351,7 @@ namespace RackCad.Tests
             void Add(Class kind, params string[] keys) { foreach (var key in keys) table[key] = kind; }
 
             Add(Class.E, "PushBackEditableState.Editor", "PushBackEditableState.Pallet", "PushBackEditableState.PalletsDeep",
-                "PushBackEditableState.PostCatalogId", "PushBackEditableState.PostPeralte", "PushBackEditableState.PalletTolerance",
+                "PushBackEditableState.PostCatalogId", "PushBackEditableState.PostPeralte", "PushBackEditableState.HeaderConstruction", "PushBackEditableState.PalletTolerance",
                 "PushBackEditableState.BeamDepth", "PushBackEditableState.AnnotationScale", "PushBackEditableState.FirstLevelDatum",
                 "PushBackEditableState.NumberFronts", "PushBackEditableState.NumberLevels", "PushBackEditableState.DrawRackName",
                 "PushBackEditableState.Dimensions", "PushBackEditableState.DimensionStyle", "PushBackEditableState.LoadedDimensionViews",
@@ -385,7 +391,7 @@ namespace RackCad.Tests
                 "PushBackEditorCell.PalletsDeepOverride", "PushBackEditorCell.DrawPallet");
 
             Add(Class.E, "PushBackEditorInputs.Pallet", "PushBackEditorInputs.PalletsDeep", "PushBackEditorInputs.PostCatalogId",
-                "PushBackEditorInputs.PostPeralte", "PushBackEditorInputs.PalletTolerance", "PushBackEditorInputs.FirstLevelDatum",
+                "PushBackEditorInputs.PostPeralte", "PushBackEditorInputs.HeaderConstruction", "PushBackEditorInputs.PalletTolerance", "PushBackEditorInputs.FirstLevelDatum",
                 "PushBackEditorInputs.BeamDepth", "PushBackEditorInputs.Annotations", "PushBackEditorInputs.ManualHeaderHeightOverride",
                 "PushBackEditorInputs.DerivedPostReinforced", "PushBackEditorInputs.DerivedPostReinforcementHeight",
                 "PushBackEditorInputs.DerivedPostHeight", "PushBackEditorInputs.SeparatorCountOverride",
@@ -404,6 +410,9 @@ namespace RackCad.Tests
                 "SelectiveSafetySelection.desviador", "SelectiveSafetySelection.defensa", "SelectiveSafetySelection.guia",
                 "SelectiveSafetySelection.parrilla", "SelectiveSafetySelection.bota");
             Add(Class.E, "SelectiveBotaConfig.PieceId", "SelectiveBotaConfig.Placement", "SelectiveBotaConfig.Posts", "SelectiveBotaConfig.Automatic",
+                // I-72 A-12: the botas of the intermediate posts of a medio frente of a Selectivo (shared config; Push Back has none).
+                "SelectiveBotaConfig.IntermediatePosts", "SelectiveBotaConfig.IntermediateAisles", "BootIntermediatePlacement.Fondo",
+                "BootIntermediatePlacement.Front", "BootIntermediatePlacement.Boundary", "BootIntermediatePlacement.Placement",
                 "SelectiveBotaConfig.BlankPosts", "BootPostPlacement.PostIndex", "BootPostPlacement.Placement", "DerivedAisleEntry.PostIndex",
                 "DerivedAisleEntry.Authored", "SafetyFacePiece.IsNone", "SafetyFacePiece.ElementId", "SafetyPostSide.PostIndex", "SafetyPostSide.Side",
                 "SelectiveTopeConfig.Shared", "SelectiveTopeConfig.Fondo", "SelectiveTopeConfig.Saque", "SelectiveTopeConfig.Frontal",
@@ -656,7 +665,7 @@ namespace RackCad.Tests
             // of the six advanced scopes (and the annotation options it holds) is not part of the state.
             var outside = new HashSet<string>(StringComparer.Ordinal)
             {
-                "PushBackEditorInputs.Pallet", "PushBackEditorInputs.PalletsDeep", "PushBackEditorInputs.PostCatalogId", "PushBackEditorInputs.PostPeralte",
+                "PushBackEditorInputs.Pallet", "PushBackEditorInputs.PalletsDeep", "PushBackEditorInputs.PostCatalogId", "PushBackEditorInputs.PostPeralte", "PushBackEditorInputs.HeaderConstruction",
                 "PushBackEditorInputs.PalletTolerance", "PushBackEditorInputs.FirstLevelDatum", "PushBackEditorInputs.BeamDepth",
                 "PushBackEditorInputs.Annotations", "PushBackEditorInputs.SafetySelections",
             };

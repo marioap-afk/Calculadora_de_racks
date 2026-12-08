@@ -1,0 +1,84 @@
+using System;
+using System.Linq;
+using RackCad.Application.Systems.Selective;
+using RackCad.Domain.RackFrames;
+
+namespace RackCad.Application.VentanaRackCad
+{
+    /// <summary>
+    /// The larguero the rack PROPOSES when its type of cabecera changes (I-72 A-7; decisions §20 and the scope of A-6: «el
+    /// predeterminado se aplica a niveles que heredan el perfil; una elección manual se valida»). Since A-8 a rack has ONE cabecera
+    /// type, so the proposal is of the whole rack: there is no front with one structural end and one formed end.
+    /// <para>
+    /// The cells of this editor always name their larguero, so «inherits» is read here as «still holds the default of the type the rack
+    /// had»: when the rack becomes structural those cells take the larguero of troquel redondo, and when it goes back to formed the cells
+    /// that still hold that larguero go back to the default of the formed rack. A larguero chosen by hand is never touched:
+    /// <see cref="SelectiveStructuralBeams"/> says whether it connects, and the output waits with its reason. The change is a change of
+    /// the draft, seen in the matrix like any other; nothing is replaced when the rack is resolved or written.
+    /// </para>
+    /// </summary>
+    public sealed partial class SelectiveDraftEditor
+    {
+        // The type of cabecera the last proposal looked at (the load, or the last recomposition that ran).
+        private FrameConstruction _proposedFor = FrameConstruction.Formed;
+
+        /// <summary>The larguero of a fresh cell of a formed rack: the first of the list, as the classic editor.</summary>
+        private string FormedDefaultBeamId => BeamChoices.FirstOrDefault()?.Id?.Trim();
+
+        /// <summary>The larguero a structural rack proposes; null when the catalog does not have it, or it does not bolt there.</summary>
+        private string StructuralDefaultBeamId
+        {
+            get
+            {
+                var id = SelectiveStructuralBeams.DefaultBeamId;
+                var beam = BeamChoices.FirstOrDefault(b => string.Equals(b.Id?.Trim(), id, StringComparison.OrdinalIgnoreCase));
+                return beam != null && SelectiveStructuralBeams.Connects(Catalog, id) ? beam.Id.Trim() : null;
+            }
+        }
+
+        // A fresh cell takes the default of the type of the RACK: a level added to a structural rack is born with the larguero that bolts.
+        private void SyncDefaultBeam()
+            => _state.DefaultBeamId = HeaderConstruction == FrameConstruction.StructuralBolted
+                ? StructuralDefaultBeamId ?? FormedDefaultBeamId
+                : FormedDefaultBeamId;
+
+        /// <summary>
+        /// Applies the proposal when the type of the rack changed since the last look, and returns the type it looked at now. The caller
+        /// keeps it only when the recomposition runs, so a refused change proposes again the next time.
+        /// </summary>
+        private FrameConstruction ProposeBeams()
+        {
+            Commit();
+            SyncDefaultBeam();
+            var now = HeaderConstruction;
+            var formed = FormedDefaultBeamId;
+            var structural = StructuralDefaultBeamId;
+            if (now == _proposedFor || formed == null || structural == null || SelectiveStructuralBeams.Connects(Catalog, formed)) return now;
+
+            var from = now == FrameConstruction.StructuralBolted ? formed : structural;
+            var to = now == FrameConstruction.StructuralBolted ? structural : formed;
+            var allowed = BeamPeraltes(to);
+            var changed = false;
+            for (var fondo = 0; fondo < FondoCount; fondo++)
+            {
+                var count = FrontCount(fondo);
+                for (var front = 0; front < count; front++)
+                {
+                    for (var level = 0; ; level++)
+                    {
+                        var cell = _state.CellAt(new SelectiveCellAddress(fondo, front, level));
+                        if (cell == null) break;
+                        if (!string.Equals(cell.BeamId?.Trim(), from, StringComparison.OrdinalIgnoreCase)) continue;
+
+                        cell.BeamId = to;
+                        if (allowed.Count > 0 && !allowed.Any(p => Shown(p) == Shown(cell.BeamPeralte))) cell.BeamPeralte = allowed[0];
+                        changed = true;
+                    }
+                }
+            }
+
+            if (changed) Commit();
+            return now;
+        }
+    }
+}

@@ -3,6 +3,7 @@ using System.Linq;
 using RackCad.Application.Catalogs;
 using RackCad.Application.Persistence;
 using RackCad.Application.RackFrames;
+using RackCad.Domain.RackFrames;
 using RackCad.Application.Systems.Selective;
 using RackCad.Application.Systems.Shared;
 using RackCad.Domain.Systems.Dynamic;
@@ -61,13 +62,17 @@ namespace RackCad.Application.Systems.Dynamic
                     .Select(front => front.LoadLevels.Value)
                     .DefaultIfEmpty(design.LoadLevels)
                     .Max());
-            var postId = string.IsNullOrWhiteSpace(design.HeaderPostCatalogId)
-                ? catalog.Defaults?.Post
-                : design.HeaderPostCatalogId;
+            var postId = RackHeaderPosts.FormedId(catalog, design.HeaderPostCatalogId);
             var postPeralte = ResolvePostPeralte(design, postId);
+            var structural = design.HeaderConstruction == FrameConstruction.StructuralBolted;
+            var structuralPost = structural
+                ? RackHeaderPosts.Select(catalog, design.HeaderConstruction, design.HeaderPostCatalogId, postPeralte)
+                : null;
+            var gridPostId = structural ? structuralPost?.Id : postId;
+            postPeralte = structuralPost?.Width ?? postPeralte;
             var troquelEntry = catalog.ConnectionLayout.FindConnectionLayout(
-                postId,
-                SelectiveRackDefaults.PostBeamPoint,
+                gridPostId,
+                HeaderConstructionRules.For(design.HeaderConstruction).PostBeamPoint,
                 "FRONTAL");
             var troquelGridBase = SelectivePostGeometry.Resolve(
                 troquelEntry,
@@ -106,7 +111,7 @@ namespace RackCad.Application.Systems.Dynamic
                     front.FirstLevelHeight,
                     DynamicHeaderHeightCalculator.CalculateSlope(frontDepth, front.SlopePerFoot),
                     troquelGridBase,
-                    SelectiveRackDefaults.TroquelPaso,
+                    HeaderConstructionRules.For(design.HeaderConstruction).PostPitch,
                     datum);
                 foreach (var level in levels)
                 {
@@ -201,6 +206,7 @@ namespace RackCad.Application.Systems.Dynamic
                 builder.Refresh(system);
             }
 
+            DynamicRackSystemBuilder.ApplyHeaderConstruction(system, catalog, design.HeaderConstruction, resolvedHeight, postPeralte, structuralPost?.Id);
             builder.ApplyPostPeralte(system, postPeralte);
 
             system.SeparatorCountOverride = design.SeparatorCountOverride;
@@ -282,6 +288,12 @@ namespace RackCad.Application.Systems.Dynamic
                 }
             }
 
+            // I-72 A-8: a rack has ONE cabecera type. A custom cabecera of a module or of a line that is of another
+            // type is not resolved; the Push Back reaches this same check through its structure.
+            RackHeaderType.Require(system.HeaderConstruction,
+                system.Modules.Where(module => module.IsHeader).Select(module => module.AssociatedFrameConfiguration)
+                    .Concat(system.HeaderLineOverrides.Select(line => line?.Header)));
+
             return new DynamicRackResolution(system, height);
         }
 
@@ -313,6 +325,7 @@ namespace RackCad.Application.Systems.Dynamic
                     ? DynamicRackDefaults.InOutBeamCatalogId
                     : system.InOutBeamCatalogId,
                 HeaderPostCatalogId = headerPostCatalogId,
+                HeaderConstruction = system.HeaderConstruction,
                 PostPeralte = system.PostPeralte > 0.0
                     ? system.PostPeralte
                     : DynamicFrontGeometry.PostPeralte(system, catalog, headerPostCatalogId),
@@ -519,6 +532,8 @@ namespace RackCad.Application.Systems.Dynamic
             RackCad.Domain.RackFrames.RackFrameConfiguration configuration)
             => configuration == null
                 ? null
-                : RackFrameProjectDocument.FromConfiguration(configuration).ToConfiguration();
+                : configuration.Construction == FrameConstruction.StructuralBolted
+                    ? new RackFrameProjectStore().DeepCopy(configuration)
+                    : RackFrameProjectDocument.FromConfiguration(configuration).ToConfiguration();
     }
 }

@@ -12,8 +12,9 @@ namespace RackCad.Application.VentanaRackCad
     /// <summary>
     /// One row of the editable «Seguridad por poste» of the RackCad window (I-64, cuarta tanda, part «seg»; SG-01, SG-05 and SG-08 of the
     /// Owner): what the drawing places at the post, counted as the BOM counts it, and what the table needs to edit it: the post of the bota,
-    /// the protector lateral and the defense (null for an intermediate post of a medio frente, which only carries desviadores, SG-08), and the
-    /// column of the desviador grid the drawing reads for it with its levels.
+    /// the protector lateral and the defense (null for an intermediate post of a medio frente, SG-08), the intermediate posts of the row
+    /// (I-72 A-12: they carry a bota that is edited as the one of any other post), and the column of the desviador grid the drawing
+    /// reads for it with its levels.
     /// </summary>
     public sealed record RackCadSafetyRow
     {
@@ -25,6 +26,12 @@ namespace RackCad.Application.VentanaRackCad
 
         /// <summary>The post (zero-based) of the bota, the protector lateral and the defense; null for an intermediate post.</summary>
         public int? FramePost { get; init; }
+
+        /// <summary>
+        /// I-72 A-12 — the intermediate posts of a medio frente that stand on the line of this row (one for each fondo that plants one
+        /// there): what an edit of its bota writes. Empty for a frame post, and for a system with no medio frente.
+        /// </summary>
+        public IReadOnlyList<SelectiveIntermediatePost> IntermediatePosts { get; init; } = Array.Empty<SelectiveIntermediatePost>();
 
         public bool IsEndPost { get; init; }
 
@@ -69,9 +76,9 @@ namespace RackCad.Application.VentanaRackCad
 
     /// <summary>
     /// The rows of the editable table of a Selectivo, on a resolved system of its own (the planta and the cuts it reads impose on the custom
-    /// cabeceras, ARQ-43-10): the frame posts of <see cref="SelectivePostSafetySummary"/> (botas, protector lateral, separadores, desviadores,
-    /// counted as the BOM) and EVERY post of the desviador plan, also an intermediate post whose levels are all off (the summary only lists
-    /// the posts with a piece; the table must let the user turn them on again).
+    /// cabeceras, ARQ-43-10): the posts of <see cref="SelectivePostSafetySummary"/> (botas, protector lateral, separadores, desviadores,
+    /// counted as the BOM) — the frame posts and, since I-72 A-12, every intermediate post of a medio frente whose cabecera is placed —
+    /// and EVERY post of the desviador plan, also one whose levels are all off (the table must let the user turn them on again).
     /// </summary>
     public static class SelectiveSafetyRows
     {
@@ -114,21 +121,37 @@ namespace RackCad.Application.VentanaRackCad
                     Deflectors = frame.Deflectors,
                 });
 
-                // The intermediate posts of the medio frente of the front that starts at this post, in their order (C2-04).
-                var ordinal = 0;
+                // The intermediate posts of the medio frente of the front that starts at this post, in their order (C2-04): the lines
+                // of the summary (I-72 A-12: every one whose cabecera is placed, with its botas) and any column of the desviador plan
+                // that is on none of them.
                 var next = frame.PostIndex + 1 < postXs.Count ? postXs[frame.PostIndex + 1] : double.PositiveInfinity;
-                foreach (var inner in columns.Where(c => c.X > x + SamePost && c.X < next - SamePost && !postXs.Any(px => Math.Abs(px - c.X) <= SamePost)))
+                var inner = summary.Where(r => r.IsIntermediate && r.IntermediateOfFront == frame.PostIndex)
+                    .Select(r => (X: r.RunX, Line: r))
+                    .ToList();
+                foreach (var loose in columns.Where(c => c.X > x + SamePost && c.X < next - SamePost && !postXs.Any(px => Math.Abs(px - c.X) <= SamePost)))
+                {
+                    if (!inner.Any(i => Math.Abs(i.X - loose.X) <= SamePost)) inner.Add((loose.X, null));
+                }
+
+                var ordinal = 0;
+                foreach (var (lineX, line) in inner.OrderBy(i => i.X))
                 {
                     ordinal++;
+                    var lineColumn = columns.FirstOrDefault(c => Math.Abs(c.X - lineX) <= SamePost);
+                    var lineHas = columns.Any(c => Math.Abs(c.X - lineX) <= SamePost);
                     rows.Add(new RackCadSafetyRow
                     {
                         Post = "F" + (frame.PostIndex + 1) + " · intermedio " + ordinal,
                         Kind = "de medio frente",
                         FramePost = null,
-                        DeflectorKey = inner.Key,
-                        DeflectorWriteKey = inner.Key,
-                        DeflectorLevels = inner.Levels,
-                        Deflectors = inner.Pieces,
+                        IntermediatePosts = line?.IntermediatePosts ?? Array.Empty<SelectiveIntermediatePost>(),
+                        Boots = line?.Boots ?? 0,
+                        BootNear = line?.BootNear ?? false,
+                        BootFar = line?.BootFar ?? false,
+                        DeflectorKey = lineHas ? lineColumn.Key : (int?)null,
+                        DeflectorWriteKey = lineHas ? lineColumn.Key : (int?)null,
+                        DeflectorLevels = lineHas ? lineColumn.Levels : 0,
+                        Deflectors = lineHas ? lineColumn.Pieces : 0,
                     });
                 }
             }

@@ -40,6 +40,9 @@ namespace RackCad.Application.Systems.Selective
                 return new BillOfMaterials(new List<BomComponent>());
             }
 
+            // I-72 A-7: the reason names the fondo and the front, so it is asked here for the whole rack.
+            SelectiveStructuralBeams.Require(system, catalog);
+
             var components = new List<BomComponent>();
             AddCabeceraComponents(components, system, catalog);
             AddLargueroComponents(components, system, catalog);
@@ -110,7 +113,10 @@ namespace RackCad.Application.Systems.Selective
             // SYSTEM-level element (front + back of the whole depth, not per fondo), so count them from the PLANTA, which
             // carries that placement. An element that draws nothing yet (no block/rule) falls back to its manual quantity.
             var drawn = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-            var drawnLongitud = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+
+            // The LONGITUD each protector lateral was drawn with (the span of its line of posts) and how many of each: a rack
+            // whose fondos do not have the same fronts has laterales of more than one length (I-72, decisions §35).
+            var drawnLongitudes = new Dictionary<string, SortedDictionary<double, (double Longitud, int Count)>>(StringComparer.OrdinalIgnoreCase);
             foreach (var instance in CountingPlanta(system, catalog))
             {
                 if (instance.Role != HeaderBlockRole.Safety || string.IsNullOrWhiteSpace(instance.PieceId))
@@ -121,7 +127,13 @@ namespace RackCad.Application.Systems.Selective
                 drawn[instance.PieceId] = drawn.TryGetValue(instance.PieceId, out var count) ? count + 1 : 1;
                 if (instance.DynamicParameters.TryGetValue(SelectiveRackDefaults.LengthParam, out var lp) && lp > 0.0)
                 {
-                    drawnLongitud[instance.PieceId] = lp; // the LONGITUD the lateral was drawn with (= the fondo)
+                    if (!drawnLongitudes.TryGetValue(instance.PieceId, out var byLength))
+                    {
+                        drawnLongitudes[instance.PieceId] = byLength = new SortedDictionary<double, (double Longitud, int Count)>();
+                    }
+
+                    var key = Math.Round(lp, 4);
+                    byLength[key] = byLength.TryGetValue(key, out var same) ? (same.Longitud, same.Count + 1) : (lp, 1);
                 }
             }
 
@@ -159,26 +171,44 @@ namespace RackCad.Application.Systems.Selective
 
                 var label = element?.Label ?? selection.ElementId;
 
-                // A protector lateral reports a LENGTH = its drawn LONGITUD (the fondo) + the guide overhang; a bota has none.
-                var length = 0.0;
+                // A protector lateral reports a LENGTH = its drawn LONGITUD (the span of its line of posts) + the guide overhang,
+                // one component per length it is drawn with, the shortest first; a bota has none.
                 var isLateral = element != null && SelectiveSafetyDefaults.IsType(element.Type, SelectiveSafetyPlacement.LateralType);
-                if (isLateral && drawnLongitud.TryGetValue(selection.ElementId, out var longitud))
+                if (isLateral && drawnLongitudes.TryGetValue(selection.ElementId, out var lengths))
                 {
-                    length = longitud + SelectiveSafetyPlacement.LateralLengthAllowance;
+                    foreach (var sameLength in lengths.Values)
+                    {
+                        Add(sameLength.Longitud + SelectiveSafetyPlacement.LateralLengthAllowance, Math.Min(sameLength.Count, quantity));
+                        quantity -= Math.Min(sameLength.Count, quantity);
+                    }
                 }
 
-                components.Add(new BomComponent
+                // What is left has no drawn length: a bota, an element with no draw rule yet, or a lateral drawn without LONGITUD.
+                if (quantity > 0)
                 {
-                    Category = Safety,
-                    ProfileId = selection.ElementId,
-                    Description = label,
-                    Length = length,
-                    Quantity = quantity,
-                    Pieces = new List<BomLine>
+                    Add(0.0, quantity);
+                }
+
+                void Add(double length, int count)
+                {
+                    if (count <= 0)
                     {
-                        new BomLine { Category = Safety, ProfileId = selection.ElementId, Description = label, Length = length, Quantity = 1 }
+                        return;
                     }
-                });
+
+                    components.Add(new BomComponent
+                    {
+                        Category = Safety,
+                        ProfileId = selection.ElementId,
+                        Description = label,
+                        Length = length,
+                        Quantity = count,
+                        Pieces = new List<BomLine>
+                        {
+                            new BomLine { Category = Safety, ProfileId = selection.ElementId, Description = label, Length = length, Quantity = 1 }
+                        }
+                    });
+                }
             }
         }
 
@@ -228,8 +258,7 @@ namespace RackCad.Application.Systems.Selective
         {
             // Count from the LATERAL cortes — that view carries the full vertical stack (the planta collapses it to one
             // line per frente). Group by LONGITUD (the fondo gap): different gaps are different cut lengths.
-            var byLength = new Dictionary<double, int>();
-            var order = new List<double>();
+            var byPiece = new Dictionary<(string Id, double Length), int>();
             foreach (var corte in CountingCortes(system, catalog))
             {
                 foreach (var instance in corte.Largueros)
@@ -239,23 +268,16 @@ namespace RackCad.Application.Systems.Selective
                         continue;
                     }
 
-                    var length = Round(Param(instance, SelectiveRackDefaults.LengthParam));
-                    if (!byLength.ContainsKey(length))
-                    {
-                        byLength[length] = 0;
-                        order.Add(length);
-                    }
-
-                    byLength[length]++;
+                    var key = (instance.PieceId, Round(Param(instance, SelectiveRackDefaults.LengthParam)));
+                    byPiece[key] = byPiece.TryGetValue(key, out var quantity) ? quantity + 1 : 1;
                 }
             }
 
-            var id = DynamicRackDefaults.SeparatorCatalogId;
-            var profile = catalog?.SpacerProfiles?.FirstOrDefault(s => string.Equals(s?.Id, id, StringComparison.OrdinalIgnoreCase));
-            var label = profile?.Label ?? id;
-            foreach (var length in order.OrderBy(l => l))
+            foreach (var entry in byPiece.OrderBy(piece => piece.Key.Length).ThenBy(piece => piece.Key.Id, StringComparer.Ordinal))
             {
-                var quantity = byLength[length];
+                var (id, length) = entry.Key;
+                var label = catalog?.DescribeId(id) ?? id;
+                var quantity = entry.Value;
                 components.Add(new BomComponent
                 {
                     Category = Separador,
@@ -430,7 +452,7 @@ namespace RackCad.Application.Systems.Selective
         private static void AddCabeceraComponents(List<BomComponent> components, SelectiveRackSystem system, RackCatalog catalog)
         {
             // Each selective frame IS a cabecera; reuse the same component grouping the standalone/dynamic cabecera BOM uses.
-            components.AddRange(BomBuilder.Components(EnumerateCabeceras(system, catalog), catalog));
+            components.AddRange(BomBuilder.SystemComponents(EnumerateCabeceras(system, catalog), catalog));
         }
 
         /// <summary>Every cabecera (frame) in the system: per fondo, one per frame position (custom on fondo 0, else a
@@ -442,6 +464,7 @@ namespace RackCad.Application.Systems.Selective
             var template = RackFrameTemplateCatalog.FindStandardOrDefault();
             var fondoCount = SelectiveDepthLayout.Count(system);
             var troquelXs = SelectiveDepthLayout.MasterGrid(system, catalog).TroquelXs; // for the medio-frente tramo layout
+            var presence = SelectiveCabeceraPresence.Of(system, catalog, troquelXs); // I-72 A-12: only the cabeceras that are placed
 
             for (var k = 0; k < fondoCount; k++)
             {
@@ -452,6 +475,11 @@ namespace RackCad.Application.Systems.Selective
                 // Shared posts (frame positions): a fondo with C bays has C+1 posts.
                 for (var i = 0; i < bays.Count + 1; i++)
                 {
+                    if (!presence.Frame(k, i))
+                    {
+                        continue; // no larguero of this fondo reaches this frame: it is not drawn, so it is not counted
+                    }
+
                     // The custom cabecera of THIS (fondo, post) — I-43: the BOM counts the recipe each fondo really has.
                     var custom = SelectiveCabeceraAuthority.EffectiveCustomAt(system, k, i);
                     if (custom != null)
@@ -459,7 +487,8 @@ namespace RackCad.Application.Systems.Selective
                         // A custom cabecera restored from persistence carries Horizontals + BracingPanels but an EMPTY
                         // Members list (derived data is regenerated on load), so materialize its celosía too — otherwise
                         // its travesaños/diagonales are silently dropped from the BOM (unlike a standard cabecera).
-                        if (custom.Members == null || custom.Members.Count == 0)
+                        if (custom.Construction != FrameConstruction.StructuralBolted
+                            && (custom.Members == null || custom.Members.Count == 0))
                         {
                             memberBuilder.RefreshPhysicalModel(custom);
                         }
@@ -471,7 +500,7 @@ namespace RackCad.Application.Systems.Selective
                         var height = SelectivePostGeometry.PostHeight(bays, i, fallbackK);
                         if (height > 0.0)
                         {
-                            yield return StandardCabecera(factory, memberBuilder, template, system.PostId, height, depthK);
+                            yield return StandardCabecera(system, catalog, factory, memberBuilder, template, height, depthK, i);
                         }
                     }
                 }
@@ -489,7 +518,12 @@ namespace RackCad.Application.Systems.Selective
                     var height = bays[i].Height > 0.0 ? bays[i].Height : system.Height;
                     for (var t = 1; t < tramos.Count; t++)
                     {
-                        yield return StandardCabecera(factory, memberBuilder, template, system.PostId, height, depthK);
+                        if (!presence.Intermediate(k, i, t))
+                        {
+                            continue; // between two empty tramos: not drawn, not counted
+                        }
+
+                        yield return StandardCabecera(system, catalog, factory, memberBuilder, template, height, depthK, i);
                     }
                 }
             }
@@ -498,11 +532,14 @@ namespace RackCad.Application.Systems.Selective
         /// <summary>A standard frame with its celosía materialized into Members (a fresh config, so it's safe to mutate),
         /// so <see cref="BomBuilder"/> counts the horizontals + diagonals — not just the posts + plates.</summary>
         private static RackFrameConfiguration StandardCabecera(
-            RackFrameConfigurationFactory factory, BracingPanelMemberBuilder memberBuilder,
-            RackFrameTemplate template, string postId, double height, double depth)
+            SelectiveRackSystem system, RackCatalog catalog, RackFrameConfigurationFactory factory,
+            BracingPanelMemberBuilder memberBuilder, RackFrameTemplate template, double height, double depth, int post)
         {
-            var cabecera = factory.Build(template, postId, height, depth);
-            memberBuilder.RefreshPhysicalModel(cabecera);
+            var cabecera = SelectiveCabeceraAuthority.BuildStandard(system, catalog, factory, template, height, depth, post);
+            if (cabecera.Construction == FrameConstruction.Formed)
+            {
+                memberBuilder.RefreshPhysicalModel(cabecera);
+            }
             return cabecera;
         }
 

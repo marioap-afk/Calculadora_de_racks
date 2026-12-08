@@ -56,7 +56,8 @@ namespace RackCad.Application.Systems.Shared
             if (!wrapper)
             {
                 if (kind != RackEmbedDocument.KindCabecera) throw Invalid("project.Kind", "missing wrapper");
-                RackFrameProjectDocument(root, "Header");
+                // A bare header has no slot to agree with: its own construction decides (ADR-0053).
+                RackFrameProjectDocument(root, "Header", StructuralCabecera.Allowed);
                 return (name, root.Clone());
             }
             var expected = kind switch
@@ -75,15 +76,32 @@ namespace RackCad.Application.Systems.Shared
                 _ => "HEADER"
             };
             JsonElement payload = default;
+            JsonElement structuralPayload = default;
+            // ADR-0054: the cabeceras nested in a Dinámico or a Push Back may be structural only when the WRAPPER
+            // is on the structural line. The wrapper's version is the one an earlier build validates.
+            var nested = StructuralCabecera.Forbidden;
             foreach (var member in Members(root, "project"))
             {
                 var v = member.Value;
                 string key = member.Name.ToUpperInvariant();
                 string path = "project." + member.Name;
-                if (key == "SCHEMAVERSION") { Schema(v, path, true); continue; }
+                if (key == "SCHEMAVERSION")
+                {
+                    Schema(v, path, true);
+                    if (v.ValueKind == JsonValueKind.String && StructuralSystemSchema.Admits(v.GetString()))
+                        nested = StructuralCabecera.Allowed;
+                    continue;
+                }
                 if (key == "KIND")
                 {
                     if (EnumValue<RackSystemKind>(v, path) != expected) throw Invalid(path, "wrong payload kind");
+                    continue;
+                }
+                if (key == "STRUCTURALHEADER")
+                {
+                    // ADR-0053: the slot of a LOOSE structural bolted cabecera. Any other kind may only carry it null.
+                    if (kind == RackEmbedDocument.KindCabecera) { structuralPayload = v; continue; }
+                    if (v.ValueKind != JsonValueKind.Null) throw Invalid(path, "ambiguous inactive payload");
                     continue;
                 }
                 if (key == slot) { payload = v; continue; }
@@ -96,14 +114,24 @@ namespace RackCad.Application.Systems.Shared
             }
             switch (kind)
             {
-                case RackEmbedDocument.KindDynamic: DynamicRackSystemDocument(payload, slot); break;
-                case RackEmbedDocument.KindPushBack: PushBackDesignDocument(payload, slot); break;
+                case RackEmbedDocument.KindDynamic: DynamicRackSystemDocument(payload, slot, nested); break;
+                case RackEmbedDocument.KindPushBack: PushBackDesignDocument(payload, slot, nested); break;
                 case RackEmbedDocument.KindCantilever:
                     CantileverLineDocument(payload, slot);
                     var line = Property(payload, "Line");
                     Identity(Property(line, "Id"), "Cantilever.Line.Id");
                     break;
-                case RackEmbedDocument.KindCabecera: RackFrameProjectDocument(payload, slot); break;
+                case RackEmbedDocument.KindCabecera:
+                    if (structuralPayload.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null)
+                    {
+                        // Slot and field must agree: the Header slot never carries a structural cabecera.
+                        RackFrameProjectDocument(payload, slot, StructuralCabecera.Forbidden);
+                        break;
+                    }
+                    if (payload.ValueKind is not (JsonValueKind.Undefined or JsonValueKind.Null))
+                        throw Invalid("project", "header and structural header together");
+                    RackFrameProjectDocument(structuralPayload, "StructuralHeader", StructuralCabecera.Required);
+                    return (name, structuralPayload.Clone());
             }
             return (name, payload.Clone());
         }
@@ -136,7 +164,7 @@ namespace RackCad.Application.Systems.Shared
             if (value.ValueKind != JsonValueKind.String)
                 throw Invalid(path, "unrecognized schema");
             var version = value.GetString().Trim();
-            if (!(version == "1.0" || (wrapper && version == "2.0")))
+            if (!(version == "1.0" || (wrapper && (version == "2.0" || version == StructuralSystemSchema.Version))))
                 throw Invalid(path, "unrecognized schema");
         }
         private static void Nullable(JsonElement value, string path, Action<JsonElement, string> check)

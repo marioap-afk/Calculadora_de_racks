@@ -27,6 +27,14 @@ namespace RackCad.Application.Bom
         /// shows as one component (not loose posts/plates). Ordered by height.
         /// </summary>
         public static IReadOnlyList<BomComponent> Components(IEnumerable<RackFrameConfiguration> cabeceras, RackCatalog catalog)
+            => Components(cabeceras, catalog, allowStructural: false);
+
+        internal static IReadOnlyList<BomComponent> SystemComponents(
+            IEnumerable<RackFrameConfiguration> cabeceras, RackCatalog catalog)
+            => Components(cabeceras, catalog, allowStructural: true);
+
+        private static IReadOnlyList<BomComponent> Components(
+            IEnumerable<RackFrameConfiguration> cabeceras, RackCatalog catalog, bool allowStructural)
         {
             var bySignature = new Dictionary<string, BomComponent>(StringComparer.Ordinal);
             var order = new List<string>();
@@ -38,7 +46,9 @@ namespace RackCad.Application.Bom
                     continue;
                 }
 
-                var pieces = Build(cabecera, catalog).Lines;
+                var pieces = allowStructural && cabecera.Construction == FrameConstruction.StructuralBolted
+                    ? StructuralCabeceraBom.Build(RackFrames.SystemCabecera.ResolveStructural(cabecera, catalog), catalog).Lines
+                    : Build(cabecera, catalog).Lines;
                 var signature = Signature(pieces);
                 if (!bySignature.TryGetValue(signature, out var component))
                 {
@@ -73,6 +83,8 @@ namespace RackCad.Application.Bom
 
         public static BillOfMaterials Build(RackFrameConfiguration configuration, RackCatalog catalog)
         {
+            RackFrames.FormedCabecera.Require(configuration);
+
             var raw = new List<RawItem>();
 
             if (configuration != null)

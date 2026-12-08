@@ -158,6 +158,93 @@ cotas y tarimas. Para dinámico, cubre fondos/niveles variables, IN/OUT, interme
 y sus cuatro clases de vista. Para cama standalone, comprueba riel, rodillos, frenos, tope y el tipo
 seleccionado.
 
+Para la **cabecera estructural atornillada** (I-72; ver
+[cabecera-estructural-atornillada.md](cabecera-estructural-atornillada.md)), en la ventana RackCad:
+
+- crea una con «Nuevo» › «Cabecera en esta ventana» y «Tipo de cabecera»: Estructural atornillada, e inserta la **lateral**:
+  postes, placas base, una placa M por poste en cada horizontal, travesaños en el troquel 1 y diagonales en zigzag que
+  arrancan en el poste **derecho**;
+- inserta la **planta**: placas M y miembros por lado;
+- cambia «Lado» (travesaños en ambos lados, diagonales en A) y «Actualizar»: el dibujo y el BOM siguen de acuerdo;
+- BOM de la cabecera y `RACKBOMTOTAL`: piezas, cantidades y largos de corte (largo entre barrenos + dos sobrantes);
+- guarda, cierra y reabre el DWG; `RACKDUPLICAR`; «Insertar vista…»: nada se pierde y la copia sigue siendo estructural;
+- el selector de la cabecera formada y las plantillas del clásico **no** listan nada estructural; una cabecera formada que ya
+  estaba se dibuja igual. Selectivo, Dinámico y Push Back sí ofrecen «Estructural atornillada» como tipo del rack (OV-12…OV-15,
+  abajo);
+- `RACKEDITAR` sobre la estructural: aviso en la línea de comandos, sin ventana clásica;
+- poste reforzado con altura parcial: caja en la zona, placa M en la cara plana abajo y en el alma arriba, línea «Refuerzo» en
+  el BOM; una altura que deja una placa a caballo se rechaza con su texto;
+- quita una fila de conexión del poste en el CSV y «Actualizar»: el motivo sale en «Comprobación» y ningún bloque cambia.
+
+Para **OV-10 de I-72 A-1**, repite en una cabecera suelta formada y otra estructural de 132 in de alto:
+
+- En **Alzado**, escribe 50 in en **Claro general** y elige **Aplicar claro general**. Cancela una vez y comprueba
+  que se conservó el borrador. Repite y confirma. La altura sigue en 132 in y los paneles regulares quedan a 50 in.
+- Selecciona P1, escribe 70 in en **Nuevo claro** y elige **Cambiar y recalcular arriba**. Revisa las nuevas elevaciones
+  y aplica. P1 queda en 70 in, el claro general sigue en 50 in y cada construcción conserva su remate.
+- Prueba un claro que exceda la altura y comprueba el motivo. Actualiza o inserta la cabecera, cierra y reabre el
+  dibujo y verifica el alto, el claro general y las elevaciones.
+
+Para **OV-11 de I-72**, cambia una cabecera suelta de 132 in a estructural. En **Lo esencial** comprueba los
+campos **Plantilla** y **Poste**, y el nombre **Estructural estándar**. Elige el canal de 4 in y confirma
+el perfil y peralte mostrados. Abre **Restaurar estándar…**, comprueba el nombre del arreglo y cancela.
+Si tienes otra plantilla de configuración en el catálogo, aplícala y comprueba que el perfil de cada poste se conserva.
+Comprueba el perfil de 2 in en travesaños y diagonales, y en planta mide el peralte de 5 in de la placa base.
+Compara su longitud con la placa del canal de 3 in en la misma vista. Comprueba que la altura y los paneles se
+conservan. Actualiza, guarda y reabre el dibujo. Verifica las piezas y largos de corte en el BOM.
+Comprueba también la selección de un solo poste en **Postes y placas**. En la cabecera mixta, la placa de 5 in
+corresponde al poste de 4 in. Conserva un solo canal de 4 in y comprueba que la celosía sigue en 2 in.
+Cambia el último a 3 in. En **Estructural estándar**, travesaños y diagonales recuperan el perfil de 1½ in,
+con el mismo alto y las mismas elevaciones. Repite cambiando ambos canales a 3 in desde **Poste**.
+
+Para **OV-12…OV-15 de I-72** (cabeceras estructurales en Selectivo, Dinámico y Push Back; enmiendas A-6…A-17; ver
+[cabecera-estructural-atornillada.md](cabecera-estructural-atornillada.md) §8), usa un dibujo **sin** el bloque viejo de la placa
+soldada y la biblioteca que tiene el bloque nuevo. Los pasos vigentes, ya con lo que cada enmienda cambió:
+
+- **En los tres sistemas (OV-12, OV-13 y OV-14).**
+  - En «Rack → Lo esencial» elige «Estructural atornillada» y un canal CPS, y vuelve a «Formada»: el editor sigue abierto, «Poste»
+    ofrece los perfiles del tipo y la barra de estado dice qué poste y qué peralte toma el rack.
+  - Con una cabecera personalizada, cambia el tipo: se rechaza con su motivo y «Tipo de cabecera» sigue en «Formada». Devuélvela a la
+    calculada («Volver a la calculada» en el Selectivo, «Restaurar layout…» en Dinámico y Push Back) y cambia el tipo: ahora cambia.
+    Ningún «Avanzado» ofrece un tipo por línea.
+  - `RACKEDITAR` sobre el rack estructural dibujado escribe el aviso y no abre el editor clásico; sobre uno formado abre como siempre.
+  - Guarda, cierra y vuelve a abrir el dibujo: el rack se lee completo y las vistas y el BOM coinciden con los de antes.
+  - La placa soldada queda debajo del arranque del poste en la frontal y en el corte lateral. La bota, el protector lateral y la
+    defensa apoyan en su cara de abajo, como en un rack formado. La planta no cambia.
+- **OV-12, Selectivo.**
+  - La matriz muestra el larguero de troquel redondo en los niveles que tenían el predeterminado. Elige a mano otro larguero en un
+    nivel: el editor dice «Frente n: el larguero … no conecta con el poste estructural» y no deja actualizar ni insertar. Vuelve a
+    «Formada»: los niveles recuperan el predeterminado y el elegido a mano se conserva.
+  - «Editar cabecera…» de un poste no muestra «Tipo de cabecera». En doble profundidad, comprueba formada con formada y CPS con CPS.
+  - Con las tres vistas dibujadas, cambia un valor y usa «Actualizar» dos veces: AutoCAD responde `frontal x1, lateral x1, planta
+    x1` las dos veces y el lateral cambia.
+  - Medio frente, en dos fondos: parte en el fondo 1 dos frentes seguidos, el primero con el larguero al principio y el segundo al
+    final. Entre los dos huecos no queda cabecera ni separador, y el BOM cuenta una menos. Los postes intermedios llevan bota, y la
+    tabla por poste de «Seguridad» los lista y deja quitársela. En el segundo frente, el tramo calculado es el hueco; al marcar el
+    otro, las medidas no cambian. La frontal dibuja el poste intermedio estructural.
+  - En la cabecera de un poste, pon «Troquel de arriba» en «Lado A» en una horizontal: el corte lateral dibuja el travesaño de
+    arriba y el BOM cuenta uno más.
+  - Elige la variante «Poste tope de 3 x 1 5/8» y marca topes: «Variante» no ofrece el larguero tope y la ventana no dice
+    «pendiente». Tras «Actualizar», en el corte lateral, en la planta y, con «Dibujar también en la frontal», en la frontal, el poste
+    tope entra en el troquel del CPS. El BOM cuenta los topes.
+- **OV-13, Dinámico.** Con el poste reforzado, el lateral y la planta muestran dos canales CPS en caja sobre una placa base, y el
+  BOM lista «Poste reforzado» con dos postes y una placa. En el poste derivado, el larguero intermedio va en el origen del canal
+  primario.
+- **OV-14, Push Back.**
+  - Lo mismo que en OV-13, y «Restaurar layout…» con «Cabeceras personalizadas» para poder cambiar el tipo.
+  - Rack de ocho fondos con el poste derivado reforzado y una cama de cuatro: en el corte lateral, el larguero de salida de esa cama
+    arranca con la caja de los dos canales, como los intermedios.
+  - «Tipo de tope» ofrece el poste tope y «Ninguno», no el larguero tope, y la ventana no dice «pendiente». Marca topes y
+    «Actualizar»: en el corte lateral, la frontal posterior y la planta, el poste tope entra en el troquel del CPS, a la altura del
+    tope de un Push Back formado. El BOM cuenta un tope posterior por celda marcada. Un Push Back formado sigue igual.
+  - Si el dibujo de validación lo tiene, un rack de dos sentidos.
+- **OV-15, separador.** En planta, 3/3, 4/4, 3/4 y 4/3 in: el origen de cada separador coincide con el del poste y toma 3, 4, 3 y
+  3 in. En el corte lateral, su origen queda sobre el troquel. El BOM los cuenta. Una unión de omega con CPS no se puede construir.
+
+Además, en la cabecera suelta: **OV-3** (A-13), en una horizontal pon «Lado» y «Troquel de arriba» en «Ambos lados» y «Actualizar»:
+el corte lateral dibuja dos travesaños en esa placa M y el BOM cuenta cuatro para esa horizontal. **OV-11** (A-17), la placa
+soldada queda debajo del arranque del poste en el corte lateral.
+
 En **dinámico y Push Back** (I-67), cada intervalo entre niveles queda en el primer troquel real que cumple o supera su
 separación requerida (peralte + tarima + holgura), medido desde la elevación real del nivel anterior: un requisito de
 45" sobre troqueles de 2" da 46" en todos los intervalos, nunca 44". En dinámico, todos los niveles conservan la subida

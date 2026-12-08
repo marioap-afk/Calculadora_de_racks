@@ -4,6 +4,7 @@ using System.Linq;
 using RackCad.Application.Catalogs;
 using RackCad.Application.Drawing;
 using RackCad.Application.Geometry;
+using RackCad.Application.RackFrames;
 using RackCad.Application.Systems.Selective;
 using RackCad.Application.Systems.Shared;
 using RackCad.Domain.Systems.Dynamic;
@@ -299,10 +300,13 @@ namespace RackCad.Application.Systems.Dynamic
                 return;
             }
 
+            // The hook of the post of the rack's construction, as the largueros of this planta ask it (I-72 A-7, decisions §36;
+            // the Owner: the guia goes on the troquel of the larguero). A structural post has no TROQUEL_LARGUERO row, and
+            // naming the formed hook here left its guias on the line of the post.
             var postId = DynamicFrontGeometry.PostId(system, catalog);
             var postPeralte = DynamicFrontGeometry.PostPeralte(system, catalog, postId);
             var troquelEntry = catalog.ConnectionLayout.FindConnectionLayout(
-                postId, SelectiveRackDefaults.PostBeamPoint, view);
+                postId, HeaderConstructionRules.For(system.HeaderConstruction).PostBeamPoint, view);
             var troquel = SelectivePostGeometry.Resolve(troquelEntry, new Dictionary<string, double>
             {
                 [SelectiveRackDefaults.PeralteParam] = postPeralte
@@ -438,10 +442,12 @@ namespace RackCad.Application.Systems.Dynamic
                 return;
             }
 
+            // The desviador goes on the troquel of the larguero (decisions §36): its X is that troquel and its first row
+            // measures from it, whatever the construction of the rack. The authority names the hook of each one (I-72 A-7).
             var postId = DynamicFrontGeometry.PostId(system, catalog);
             var peralte = DynamicFrontGeometry.PostPeralte(system, catalog, postId);
             var troquelEntry = catalog.ConnectionLayout.FindConnectionLayout(
-                postId, SelectiveRackDefaults.PostBeamPoint, view);
+                postId, HeaderConstructionRules.For(system.HeaderConstruction).PostBeamPoint, view);
             var troquel = SelectivePostGeometry.Resolve(troquelEntry, new Dictionary<string, double>
             {
                 [SelectiveRackDefaults.PeralteParam] = peralte

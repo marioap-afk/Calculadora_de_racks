@@ -156,6 +156,65 @@ namespace RackCad.Plugin.Drawing
         }
 
         /// <summary>
+        /// I-72 (ADR-0053) — redraws the LATERAL view of a STRUCTURAL BOLTED cabecera in place, from a model that is
+        /// ALREADY resolved. It is a method of its own on purpose: <see cref="RedrawInPlace"/> and the other methods
+        /// of this service are the ones Selectivo calls and they do not dispatch by construction — given a structural
+        /// cabecera their builder refuses it. The caller resolved the cabecera once, whole, before touching any block
+        /// (<see cref="StructuralCabeceraDraw"/>); nothing is resolved or built here.
+        /// </summary>
+        public HeaderPlacementResult RedrawStructuralInPlace(Document document, ObjectId blockId, StructuralCabeceraModel model, string payloadJson, bool regen = true)
+            => ViewBlockDraw.RedrawInPlace(
+                document,
+                blockId,
+                model != null && !blockId.IsNull,
+                "No hay cabecera para actualizar.",
+                drawer,
+                catalog => StructuralCabeceraDraw.LateralPlan(model, ReadBlockName(document.Database, blockId)),
+                payloadJson,
+                regen);
+
+        /// <summary>
+        /// I-72 A-9 (H-4) — redraws in place the lateral CORTE of a RACK: the cabecera of the cut, of the type the rack
+        /// has, with the largueros of the cut. A rack has one type of cabecera (ADR-0054) and its cut is built by the
+        /// builder of the SYSTEMS, which is the one that knows both types; <see cref="RedrawInPlace"/> is the redraw of
+        /// the loose formed cabecera and refuses the cut of a rack that is not formed, so the lateral view of such a
+        /// rack kept its old drawing while its other views changed.
+        /// </summary>
+        public HeaderPlacementResult RedrawCorteInPlace(Document document, ObjectId blockId, RackFrameConfiguration cabecera, string payloadJson, IReadOnlyList<HeaderBlockInstance> largueros, bool regen = true)
+            => ViewBlockDraw.RedrawInPlace(
+                document,
+                blockId,
+                cabecera != null && !blockId.IsNull,
+                "No hay cabecera para actualizar.",
+                drawer,
+                catalog => CortePlan(cabecera, largueros, catalog, ReadBlockName(document.Database, blockId)),
+                payloadJson,
+                regen);
+
+        /// <summary>
+        /// I-72 A-9 (H-4) — PREPARE of the lateral corte of a rack, for a transaction the caller owns: the same plan
+        /// <see cref="RedrawCorteInPlace"/> draws, imported before that transaction opens. The MUTATE step is
+        /// <see cref="RedrawInTransaction"/>, the one of every view.
+        /// </summary>
+        internal PreparedViewRedraw PrepareCorteRedraw(Database database, ObjectId blockId, RackFrameConfiguration cabecera, string payloadJson, IReadOnlyList<HeaderBlockInstance> largueros)
+            => ViewBlockDraw.PrepareRedraw(
+                database,
+                blockId,
+                cabecera != null && !blockId.IsNull,
+                "No hay cabecera para actualizar.",
+                drawer,
+                catalog => CortePlan(cabecera, largueros, catalog, ReadBlockName(database, blockId)),
+                payloadJson);
+
+        /// <summary>The plan of the corte of a rack: its cabecera, by the builder of the systems, and its largueros, grouped as every view is.</summary>
+        private HeaderRunPlan CortePlan(RackFrameConfiguration cabecera, IReadOnlyList<HeaderBlockInstance> largueros, RackCatalog catalog, string blockName)
+        {
+            var parameters = LateralHeaderParametersFactory.FromConfiguration(cabecera);
+            var layout = Merge(builder.BuildForSystem(cabecera, parameters, catalog), largueros);
+            return HeaderInstanceGrouper.Group(layout.Instances, blockName);
+        }
+
+        /// <summary>
         /// Draw one cabecera as its own block at a GIVEN point (no jig), embedding its payload on the definition.
         /// Used to lay out a selective run's lateral "cortes" (one cabecera block per post) in a single action.
         /// </summary>
@@ -298,6 +357,81 @@ namespace RackCad.Plugin.Drawing
         /// facade so the existing command call-sites (cabecera, dinamico, cama, selectivo, BOM) do not change.</summary>
         public static RackCatalog LoadCatalog() => RackCatalogLoader.Load();
 
+    }
+
+    /// <summary>
+    /// I-72 (ADR-0053; Proposal §6) — the ONE place the Plugin resolves a STRUCTURAL BOLTED cabecera in order to draw
+    /// it, for the three drawing routes of the loose cabecera («Actualizar» through the door of the window, the
+    /// insertion of views, and the projection).
+    /// <para>
+    /// A cabecera is resolved ONCE and WHOLE — lateral and planta — before any block is touched: the routes ask here
+    /// first, and every view they then draw comes out of that same resolved model. With reasons instead of a model
+    /// there is nothing to draw in ANY view, so a route cannot redefine one view and skip the other.
+    /// </para>
+    /// <para>
+    /// "Once" is kept per cabecera INSTANCE: the instance a route draws is its own copy (the door copies the one of
+    /// the window; a projection session materializes its own), it is not written to after it is handed over, and it
+    /// does not outlive the command. So the gate of a route, the queue of its new views and the redraw of its views
+    /// all read one resolution, even if the catalog files change in between.
+    /// </para>
+    /// A formed cabecera is never resolved here: it goes on to its own builders, exactly as before.
+    /// </summary>
+    internal static class StructuralCabeceraDraw
+    {
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<RackFrameConfiguration, StructuralCabeceraResolution> Resolved
+            = new System.Runtime.CompilerServices.ConditionalWeakTable<RackFrameConfiguration, StructuralCabeceraResolution>();
+
+        internal static bool IsStructural(RackFrameConfiguration configuration)
+            => configuration != null && configuration.Construction == FrameConstruction.StructuralBolted;
+
+        /// <summary>The resolution of a structural cabecera: the one made the first time this instance was asked about.</summary>
+        internal static StructuralCabeceraResolution Resolve(RackFrameConfiguration configuration, RackCatalog catalog)
+            => Resolved.GetValue(configuration, cabecera => LooseCabecera.Resolve(cabecera, catalog));
+
+        /// <summary>
+        /// Why the cabecera cannot be drawn: the reasons of the resolver, as one message. Null when it can — always,
+        /// for a formed cabecera, which is not filtered here.
+        /// </summary>
+        internal static string BlockedReason(RackFrameConfiguration configuration, RackCatalog catalog)
+        {
+            if (!IsStructural(configuration)) return null;
+            var resolution = Resolve(configuration, catalog);
+            return resolution.IsResolved ? null : LooseCabecera.Reason(resolution.Reasons);
+        }
+
+        /// <summary>
+        /// The gate of a drawing route. True with a null <paramref name="model"/> for a formed cabecera (the route
+        /// runs its formed steps); true with the model for a structural one that resolves; false, with the reason
+        /// written on the command line, for one that does not — the route then touches no block.
+        /// </summary>
+        internal static bool TryResolve(RackFrameConfiguration configuration, Editor editor, out StructuralCabeceraModel model)
+        {
+            model = null;
+            if (!IsStructural(configuration)) return true;
+            var resolution = Resolve(configuration, LateralHeaderDrawService.LoadCatalog());
+            if (resolution.IsResolved)
+            {
+                model = resolution.Model;
+                return true;
+            }
+
+            editor?.WriteMessage("\nRackCad: " + LooseCabecera.Reason(resolution.Reasons) + " No se modificó ningún bloque.");
+            return false;
+        }
+
+        /// <summary>The plan of a view, for the routes that prepare a view from the cabecera. Throws with the reasons when it does not resolve.</summary>
+        internal static HeaderRunPlan Plan(RackFrameConfiguration configuration, RackCatalog catalog, bool planta, string blockName)
+        {
+            var resolution = Resolve(configuration, catalog);
+            if (!resolution.IsResolved) throw new InvalidOperationException(LooseCabecera.Reason(resolution.Reasons));
+            return planta ? PlantaPlan(resolution.Model, blockName) : LateralPlan(resolution.Model, blockName);
+        }
+
+        internal static HeaderRunPlan LateralPlan(StructuralCabeceraModel model, string blockName)
+            => HeaderInstanceGrouper.Group(model.Lateral, blockName);
+
+        internal static HeaderRunPlan PlantaPlan(StructuralCabeceraModel model, string blockName)
+            => HeaderInstanceGrouper.Group(model.Planta, blockName);
     }
 
     /// <summary>Plain-data result the command uses to report what happened to the user.</summary>

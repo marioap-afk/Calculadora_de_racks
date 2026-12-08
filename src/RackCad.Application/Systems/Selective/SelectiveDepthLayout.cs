@@ -72,6 +72,8 @@ namespace RackCad.Application.Systems.Selective
             {
                 Height = system.Height,
                 PostId = system.PostId,
+                StructuralPostId = system.StructuralPostId,
+                HeaderConstruction = system.HeaderConstruction,
                 PostPeralte = system.PostPeralte,
                 PalletDepth = system.PalletDepth,
                 DrawBasePlate = system.DrawBasePlate,
@@ -83,12 +85,23 @@ namespace RackCad.Application.Systems.Selective
                 Dimensions = system.Dimensions,
                 DimensionViews = system.DimensionViews, // I-50 C-05: la frontal de cada fondo sigue la política exacta
                 DimensionStyle = system.DimensionStyle,
-                Name = system.Name
+                Name = system.Name,
+
+                // I-72 (H-7): the view says which rack it shows and which fondo of it, so the frontal can ask the WHOLE rack what
+                // stands on a line of posts. A view of a view keeps what the first one said: it is still that fondo of that rack.
+                ViewOf = system.ViewOf ?? system,
+                ViewFondo = system.ViewOf != null ? system.ViewFondo : k
             };
 
             foreach (var safety in system.SafetySelections)
             {
-                if (safety != null) view.SafetySelections.Add(safety.DeepCopy());
+                if (safety == null) continue;
+                var copy = safety.DeepCopy();
+
+                // I-72 A-12: the botas of the intermediate posts of a medio frente are of ONE fondo and give to an aisle or not
+                // depending on the others. The view has one fondo only, so it takes them already resolved for fondo k.
+                SelectiveIntermediateBoots.ToFondoView(system, k, copy);
+                view.SafetySelections.Add(copy);
             }
 
             foreach (var bay in BaysOfFondo(system, k)) view.Bays.Add(bay);

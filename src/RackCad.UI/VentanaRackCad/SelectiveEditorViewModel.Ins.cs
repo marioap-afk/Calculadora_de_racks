@@ -244,7 +244,7 @@ namespace RackCad.UI.VentanaRackCad
 
         /// <summary>
         /// The split written in the inspector, as the resolver would draw it in the fondos of the view (DG-10): the width of the front, what
-        /// each intermediate post takes, and what is left for the last tramo. Unknown with no single front or no recomposition yet.
+        /// each intermediate post takes, and what is left for the calculated tramo. Unknown with no single front or no recomposition yet.
         /// </summary>
         public SelectiveSegmentFitResult SegmentFit
         {
@@ -252,7 +252,8 @@ namespace RackCad.UI.VentanaRackCad
             {
                 if (!SegmentFront.HasValue || _segmentRows.Count == 0) return new SelectiveSegmentFitResult(-1, 0.0, 0.0, 0, 0.0, 0.0);
                 var lengths = _segmentRows.Where(r => !r.IsRest).Select(WrittenLength).ToList();
-                return SelectiveSegmentFit.Of(_editor.System, _editor.Catalog, _editor.ScopeFondos, SegmentFront.Value, lengths, _segmentRows.Count);
+                return SelectiveSegmentFit.Of(_editor.System, _editor.Catalog, _editor.ScopeFondos, SegmentFront.Value, lengths, _segmentRows.Count)
+                    with { CalculatedIsLast = _segmentRows[_segmentRows.Count - 1].IsRest }; // I-72 A-12: what the refusal names
             }
         }
 
@@ -361,13 +362,16 @@ namespace RackCad.UI.VentanaRackCad
             OnPropertyChanged(nameof(SegmentHint));
         }
 
-        private void SegmentRemovedGesture(int index, int countBefore, string removedPreviousLength)
+        // newRest: the row that becomes the calculated tramo because the calculated one was removed (I-72 A-12), or -1; lostLength: the
+        // length it had written, which stops counting.
+        private void SegmentRemovedGesture(int newRest, int countBefore, string lostLength)
         {
             var hint = string.Empty;
-            var wasLast = index == countBefore - 1;
-            if (wasLast && index > 0 && !string.IsNullOrWhiteSpace(removedPreviousLength))
-                hint = "El tramo " + index.ToString(CultureInfo.InvariantCulture) + " pasa a ser el resto: su longitud (" + removedPreviousLength.Trim() + " in) ya no cuenta.";
             var left = countBefore - 1;
+            if (newRest >= 0 && !string.IsNullOrWhiteSpace(lostLength))
+                hint = "El tramo " + (newRest + 1).ToString(CultureInfo.InvariantCulture) + " pasa a ser el resto: su longitud (" + lostLength.Trim() + " in) ya no cuenta.";
+            else if (newRest >= 0 && left >= 2)
+                hint = "El tramo " + (newRest + 1).ToString(CultureInfo.InvariantCulture) + " pasa a ser el resto.";
             if (left == 1) hint = (hint.Length > 0 ? hint + " " : string.Empty) + "Con un solo tramo el frente es completo: agrega otro tramo, o usa «Sin medio frente».";
             if (left == 0) hint = "Sin tramos: para dejar el frente completo, «Sin medio frente»; para volver a lo de antes, «Descartar tramos».";
             SegmentGesture(hint);
@@ -389,7 +393,7 @@ namespace RackCad.UI.VentanaRackCad
             OnPropertyChanged(nameof(SegmentStripDoesNotFit));
         }
 
-        // «(resto) ≈ n in» of the last tramo (DG-10): the width of the front less the tramos written above it AND what the intermediate posts
+        // «(resto) ≈ n in» of the calculated tramo (DG-10): the width of the front less the tramos written AND what the intermediate posts
         // take, as the resolver draws it; 0 when nothing is left (the split does not fit and the line in red says so).
         private string RestTextOf()
         {

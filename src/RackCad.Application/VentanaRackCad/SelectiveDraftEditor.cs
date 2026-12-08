@@ -202,6 +202,8 @@ namespace RackCad.Application.VentanaRackCad
         /// <summary>«Peralte poste», in inches.</summary>
         public double PostPeralte { get; set; } = 3.0;
 
+        public FrameConstruction HeaderConstruction { get; set; }
+
         /// <summary>The horizontal tolerance, in inches. Read only while a project variable or a formula governs it (<see cref="IsLinked"/>).</summary>
         public double PalletTolerance { get; set; }
 
@@ -250,7 +252,7 @@ namespace RackCad.Application.VentanaRackCad
             => DimensionViewPolicy.EffectiveDetail(DimensionDetail.Minimal, views, kind) != DimensionDetail.None;
 
         /// <summary>The posts of the catalog, in the order of the classic list.</summary>
-        public IReadOnlyList<ProfileCatalogEntry> PostChoices => Choices(Catalog.PostProfiles);
+        public IReadOnlyList<ProfileCatalogEntry> PostChoices => Choices(RackHeaderPosts.For(Catalog, HeaderConstruction));
 
         /// <summary>The largueros of the catalog, in the order of the classic list.</summary>
         public IReadOnlyList<BeamProfileCatalogEntry> BeamChoices => Choices(Catalog.BeamProfiles);
@@ -692,9 +694,14 @@ namespace RackCad.Application.VentanaRackCad
 
         /// <summary>
         /// The tramos of «medio frente» of one front, in every fondo of the scope (decision 7; the checks of the classic dialog): fewer than
-        /// two tramos is a whole front; every tramo but the last needs a length, and they cannot reach the whole front.
+        /// two tramos is a whole front; every tramo but the calculated one needs a length, and they cannot reach the whole front.
+        /// <para>
+        /// I-72 A-12 (the Owner: «Elegir el tramo calculado»): <paramref name="calculated"/> is the tramo whose length is the rest of the
+        /// front. With no value it is read from the tramos as the resolver reads them (<see cref="SelectiveMedioFrente.CalculatedIndex"/>:
+        /// the only one with no written length, or the last one). The calculated tramo is stored with no length, which is what says it.
+        /// </para>
         /// </summary>
-        public SelectiveDraftEdit SetSegments(int front, IEnumerable<SelectiveSegment> segments)
+        public SelectiveDraftEdit SetSegments(int front, IEnumerable<SelectiveSegment> segments, int? calculated = null)
         {
             var working = (segments ?? Enumerable.Empty<SelectiveSegment>()).Where(s => s != null)
                 .Select(s => new SelectiveSegment { Length = s.Length, Loaded = s.Loaded }).ToList();
@@ -704,14 +711,23 @@ namespace RackCad.Application.VentanaRackCad
             }
             else
             {
-                for (var i = 0; i < working.Count - 1; i++)
+                var rest = calculated ?? SelectiveMedioFrente.CalculatedIndex(working);
+                if (calculated.HasValue && (rest < 0 || rest >= working.Count)) return SelectiveDraftEdit.Refuse("Ese tramo no existe.");
+                if (rest < 0) rest = working.Count - 1; // several with no length: the last one is the calculated one, and the others are asked for
+                for (var i = 0; i < working.Count; i++)
                 {
-                    if (!(working[i].Length > 0.0))
-                        return SelectiveDraftEdit.Refuse("El tramo " + (i + 1).ToString(CultureInfo.InvariantCulture) + " necesita una longitud mayor que 0 (el último se calcula solo).");
+                    if (i == rest || working[i].Length > 0.0) continue;
+                    return SelectiveDraftEdit.Refuse("El tramo " + (i + 1).ToString(CultureInfo.InvariantCulture) + " necesita una longitud mayor que 0 ("
+                                                     + (rest == working.Count - 1 ? "el último se calcula solo" : "solo el tramo calculado va sin longitud") + ").");
                 }
 
+                // The calculated tramo carries no length: that is what says which one it is. The last one needs no mark (it is the
+                // calculated one when every tramo has a length), so what it carried is kept as it came, as before A-12.
+                if (rest != working.Count - 1) working[rest].Length = 0.0;
+                var written = working.Where((s, i) => i != rest).Select(s => s.Length).ToList();
+
                 var full = FrontWidth(front);
-                var specified = working.Take(working.Count - 1).Sum(s => s.Length);
+                var specified = written.Sum();
                 if (full > 0.0 && specified >= full)
                 {
                     return SelectiveDraftEdit.Refuse(string.Format(CultureInfo.InvariantCulture,
@@ -720,7 +736,7 @@ namespace RackCad.Application.VentanaRackCad
 
                 // T4 ins (DG-10): the intermediate posts take their part of the front too; a split the resolver would draw as the whole front,
                 // with no notice, is not applied (the classic dialog accepted it).
-                var fit = SelectiveSegmentFit.Of(System, Catalog, ScopeFondos, front, working.Take(working.Count - 1).Select(s => s.Length).ToList(), working.Count);
+                var fit = SelectiveSegmentFit.Of(System, Catalog, ScopeFondos, front, written, working.Count) with { CalculatedIsLast = rest == working.Count - 1 };
                 var refusal = SelectiveSegmentFit.RefusalOf(fit, FondoCount > 1);
                 if (refusal != null) return SelectiveDraftEdit.Refuse(refusal);
             }
@@ -788,6 +804,8 @@ namespace RackCad.Application.VentanaRackCad
         /// <summary>Why the last recomposition did not run; null when it ran.</summary>
         public string LastError { get; private set; }
 
+        public string OutputBlockReason { get; private set; }
+
         /// <summary>What the last load had to change to open the design (a post the catalog does not have, an empty front); null when nothing.</summary>
         public string LoadNotice { get; private set; }
 
@@ -841,7 +859,7 @@ namespace RackCad.Application.VentanaRackCad
 
             // T6 bom (P-2 of the Owner): a «medio frente» that does not fit is said when the rack opens (the editor shows the load notice).
             var recomposed = Recompose();
-            var splits = recomposed ? SelectiveSegmentFit.OpeningNotice(System, Catalog) : null;
+            var splits = recomposed ? SelectiveSegmentFit.OpeningNotice(System, Catalog, severalCalculated: true) : null; // decisions §35
             if (splits != null) LoadNotice = string.IsNullOrWhiteSpace(LoadNotice) ? splits : LoadNotice + " " + splits;
             return recomposed;
         }
@@ -857,6 +875,12 @@ namespace RackCad.Application.VentanaRackCad
 
             // The classic list only holds posts of the catalog: a post outside it cannot be chosen there.
             var posts = PostChoices;
+            if (HeaderConstruction == FrameConstruction.StructuralBolted)
+            {
+                var structural = RackHeaderPosts.Select(Catalog, HeaderConstruction, PostId, PostPeralte);
+                PostId = structural?.Id;
+                PostPeralte = structural?.Width ?? PostPeralte;
+            }
             if (string.IsNullOrWhiteSpace(PostId)
                 || (posts.Count > 0 && !posts.Any(p => string.Equals(p.Id.Trim(), PostId.Trim(), StringComparison.OrdinalIgnoreCase))))
             {
@@ -879,12 +903,17 @@ namespace RackCad.Application.VentanaRackCad
 
             try
             {
+                var proposedFor = ProposeBeams();
                 var built = _state.BuildDesign(Inputs());
                 if (built == null)
                 {
                     LastError = "Define frentes y niveles.";
                     return false;
                 }
+
+                // I-72 A-8: asked here, before the copy through the document, so the editor says what to do (the read of that copy
+                // refuses the same design, with the words of a stored design that is not read).
+                SelectiveGeometryResolver.RequireOneHeaderType(built);
 
                 // The published design is a copy through its document, never the objects of the state (the custom cabeceras are shared
                 // with the state, and a later depth change imposes itself on them). The system is resolved from ANOTHER copy: the resolver
@@ -902,6 +931,9 @@ namespace RackCad.Application.VentanaRackCad
                 system.Name = Name?.Trim();
                 Design = design;
                 System = system;
+                _proposedFor = proposedFor;
+                OutputBlockReason = SelectiveCabeceraAuthority.SeparatorBlockReason(system, Catalog)
+                    ?? SelectiveStructuralBeams.BlockReason(system, Catalog);
                 return true;
             }
             catch (Exception ex)
@@ -966,9 +998,27 @@ namespace RackCad.Application.VentanaRackCad
             var design = Copy(source);
             var notices = new List<string>();
 
-            PostId = ChoosePost(design.PostId, out var postNotice);
-            if (postNotice != null) notices.Add(postNotice);
+            HeaderConstruction = design.HeaderConstruction;
+            SyncDefaultBeam();
             PostPeralte = design.PostPeralte;
+            if (HeaderConstruction == FrameConstruction.StructuralBolted)
+            {
+                var post = RackHeaderPosts.Select(Catalog, HeaderConstruction, design.PostId, PostPeralte);
+                PostId = post?.Id;
+                PostPeralte = post?.Width ?? PostPeralte;
+
+                // As the formed post: a post that was written and is not in the catalog is said, not replaced in silence (I-72 A-7).
+                if (post != null && !string.IsNullOrWhiteSpace(design.PostId)
+                    && !string.Equals(post.Id?.Trim(), design.PostId.Trim(), StringComparison.OrdinalIgnoreCase))
+                {
+                    notices.Add("El poste «" + design.PostId.Trim() + "» no está entre los postes estructurales del catálogo: se usa «" + post.Id.Trim() + "».");
+                }
+            }
+            else
+            {
+                PostId = ChoosePost(design.PostId, out var postNotice);
+                if (postNotice != null) notices.Add(postNotice);
+            }
             PalletTolerance = design.PalletTolerance;
             VerticalClearance = design.VerticalClearance;
             // 0 is a legitimate rise ("no elevation at all"), so only a NEGATIVE value falls back to the default.
@@ -1053,6 +1103,9 @@ namespace RackCad.Application.VentanaRackCad
             if (FondoScope is int f && f >= matrices.Count) FondoScope = null;
             AimAtScope();
 
+            // What is loaded is kept as it was written: the proposal of a larguero starts from the type of this state (I-72 A-7).
+            _proposedFor = HeaderConstruction;
+
             if (padded > 0)
             {
                 notices.Add(padded.ToString(CultureInfo.InvariantCulture)
@@ -1072,6 +1125,7 @@ namespace RackCad.Application.VentanaRackCad
             {
                 PostId = PostId.Trim(),
                 PostPeralte = PostPeralte,
+                HeaderConstruction = HeaderConstruction,
                 PalletTolerance = PalletTolerance,
                 VerticalClearance = VerticalClearance,
                 FloorBeamRise = _legacyFloorBeamRise, // legacy field only: every front carries its own value

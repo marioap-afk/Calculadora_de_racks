@@ -1,4 +1,8 @@
+using RackCad.Application.Catalogs;
 using RackCad.Application.Geometry;
+using RackCad.Application.RackFrames;
+using RackCad.Application.Systems.Shared;
+using RackCad.Domain.Systems.Dynamic;
 
 namespace RackCad.Application.Systems.Dynamic
 {
@@ -27,6 +31,47 @@ namespace RackCad.Application.Systems.Dynamic
     /// </summary>
     public static class DynamicDerivedPostGeometry
     {
+        /// <summary>
+        /// What a support of an intermediate larguero subtracts from its boundary to land on the ORIGIN of the primary profile
+        /// of a reinforced derived post (I-72, decisions §38): the point of the post its construction names, on the row of the
+        /// view of the intermediate larguero, where the formed rack always read it.
+        /// <para>
+        /// Formed: FIN_POSTE, the one <see cref="Resolve"/> places the post with. Structural: FIN_PATIN, the one
+        /// <see cref="ResolveStructural"/> places the two channels with (the catalog gives its planta the value of its lateral).
+        /// So the larguero and its post start on the same line.
+        /// </para>
+        /// <para>
+        /// A bed of a two-sided Push Back that is drawn mirrored (side B, or a corrida from B to A) is the mirror image: its
+        /// larguero lands as far AFTER the boundary, mirrored. In a structural rack that is the origin of the other channel of
+        /// the pair, the one drawn mirrored (decisions §39).
+        /// </para>
+        /// </summary>
+        public static Point2D PrimaryMate(DynamicRackSystem system, RackCatalog catalog, string postId)
+            => system == null
+                ? new Point2D(0.0, 0.0)
+                : CatalogLookup.Local(
+                    catalog,
+                    postId,
+                    HeaderConstructionRules.For(system.HeaderConstruction).ReinforcedPostMatePoint,
+                    DynamicRackDefaults.IntermediateBeamView);
+
+        internal static DynamicDerivedPostPlacement ResolveStructural(RackCatalog catalog, string postId,
+            double boundaryX, bool reinforced, string view)
+        {
+            if (!reinforced)
+            {
+                return Resolve(boundaryX, false, default);
+            }
+
+            var flange = catalog.ConnectionLayout.FindConnectionLayout(postId, StructuralCabeceraIds.FlangeEndPoint, view);
+            if (flange?.LocalX is not > 0.0)
+            {
+                throw new StructuralSeparatorException("Falta el fin de patín del poste derivado " + postId + " en " + view + ".");
+            }
+            return new DynamicDerivedPostPlacement(new Point2D(boundaryX - flange.LocalX, 0.0), true,
+                new Point2D(boundaryX + flange.LocalX, 0.0));
+        }
+
         public static DynamicDerivedPostPlacement Resolve(
             double boundaryX,
             bool reinforced,

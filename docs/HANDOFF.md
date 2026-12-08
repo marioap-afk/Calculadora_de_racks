@@ -12,6 +12,22 @@ RackCad es un plugin de AutoCAD 2025 (.NET 8, C#/WPF) para diseñar y dibujar ra
 con BOM. El trunk único es `main`; Domain y Application son puros, UI usa WPF sin AutoCAD y Plugin
 es el único adaptador de la API de AutoCAD.
 
+**I-72 — Cabecera estructural atornillada — INTEGRADA** el **2026-12-08** (`feature/cabecera-estructural-atornillada`, Workflow V2,
+FOUNDATION EVOLUTION, por orden del Coordinador transmitida por el Owner). Una cabecera nueva, de poste de canal CPS con placas M soldadas y celosía
+de ángulo atornillada, que convive con la formada de poste omega. Se edita solo en la ventana RackCad; el editor clásico no la abre (ADR-0052):
+- **Cabecera suelta** («Cabecera N»): canal de 3 o 4 in, plantillas propias, alto escrito, claro general, poste reforzado con altura parcial, BOM
+  con largos de corte ([ADR-0053](adr/0053-cabecera-estructural-construccion-catalogo-y-frontera-de-persistencia.md), A-1…A-5).
+- **En Selectivo, Dinámico y Push Back** ([ADR-0054](adr/0054-rack-con-cabeceras-estructurales-linea-de-esquema-y-entradas.md), A-6…A-17): «Tipo
+  de cabecera» junto a «Poste» en «Rack → Lo esencial», un solo tipo por rack, línea de esquema `3.0`. Larguero de troquel redondo, separador
+  estructural, poste reforzado y derivado, medio frente, travesaños en el troquel de arriba, poste tope, guía y desviador en el troquel del larguero, y
+  placa base soldada con su origen en el suelo.
+- Lo que el Owner dejó para después (la X de la bota en un CPS, las alturas del desviador en un canal, P-2…P-8 de la revisión independiente y
+  observaciones de los smokes) está en [ideas-futuras](ideas-futuras.md), sección de I-72. A-18 registra tres ediciones de A-6 hechas después de
+  versionarla.
+
+[Contrato](initiatives/I-72-cabecera-estructural-atornillada.md), [Proposal V6](initiatives/I-72-proposal-v6.md), [decisiones](automation/decisions/I-72.md),
+[evidencia](automation/evidence/I-72-evidence.md), [guía](guias/cabecera-estructural-atornillada.md) y tag `integration/I-72`.
+
 **I-73 — Tope en la cara exterior del Selectivo de doble profundidad — INTEGRADA** el **2026-12-08** (`feature/tope-doble-profundidad`,
 Workflow V2, por orden directa del Owner). En la ventana RackCad, el tope del Selectivo con cualquier número de fondos se elige con un solo modelo:
 - **«Dónde va el tope»:** «Cara izquierda», «Entre fondo k y fondo k+1» o «Cara derecha», leídos como RackCad dibuja la lateral y la planta; con 1
@@ -1594,6 +1610,12 @@ parámetro sin default**: los tres heredados siguen siendo entradas obligatorias
 
 ## 2. Última validación real
 
+**I-72 (2026-12-08) — OWNER VALIDATION APROBADA sobre el Candidato final `8be9134d`.** El Owner declaró en el chat que ya había hecho la validación
+y que está bien, y ordenó integrar. La sesión no hizo smoke sobre ese SHA y no vio qué DLL cargó el Owner; su última prueba documentada fue con el
+DLL de `d30623cb`, cuyo `src` y `assets` son iguales a los del Candidato. Los smokes técnicos de la sesión de las rondas anteriores, en la evidencia
+§§44–65. Identidad del DLL, biblioteca y mediciones, en las [decisiones](automation/decisions/I-72.md) §50 y la
+[evidencia](automation/evidence/I-72-evidence.md) §§69–70.
+
 **I-73 (2026-12-08) — OWNER VALIDATION APROBADA sobre el Candidato final `48ed5f01`.** Por orden del Owner («Directo a owner validation») no hubo
 smoke de la sesión en la última ronda: el Owner validó en AutoCAD el DLL Debug de `48ed5f01` (OV-1..OV-10 de la V4 §9, OV-3 según A-2) y declaró
 «OV aprobada». En la ronda anterior, el smoke técnico de la sesión pasó OV-1..OV-10 sobre `c30c503d`, con el ratón y con el teclado (evidencia §10).
@@ -2193,6 +2215,17 @@ veredicto.
   catálogos sigue decorativa. `RACKDUPLICAR` no avisa por diseño (clona geometría ya dibujada a la misma escala).
 
 ## 4. Siguiente acción
+
+### Sin trabajo activo de I-72 (integrada el 2026-12-08)
+
+Las cabeceras estructurales atornilladas ya se dibujan sueltas y en Selectivo, Dinámico y Push Back. El poste tope del Selectivo estructural que
+dejó pendiente I-73 entró con A-15, y el del Push Back con A-16. Seguimientos en [ideas-futuras](ideas-futuras.md), en la sección «I-72 — pendientes
+que el Owner pasó a ideas futuras (2026-12-08)»:
+- R-4 sin terminar: la posición de la bota a lo largo de un poste CPS, las alturas del desviador en un canal y si esas piezas sirven en un canal.
+- m3, y las propuestas P-2…P-5, P-7 y P-8 de la revisión independiente.
+- Las observaciones de los smokes que quedaron sin corregir: cama corta del Push Back, desviador con niveles por fondo, planta del Selectivo
+  estructural y otras.
+- Los worktrees `D:\i72-*` con los DLL de cada ronda y `D:\i72-respaldo` se quedan hasta que el Owner diga.
 
 ### Sin trabajo activo de I-73 (integrada el 2026-12-08)
 
@@ -4125,6 +4158,12 @@ visualmente** y no debe presentarse como tal.
 la Fase 5, depende de todas).
 
 ## 5. Última verificación vigente
+
+**Cierre de I-72 — 2026-12-08:** Candidato final `8be9134d` con las dos suites Full en local sobre ese SHA exacto y con el árbol limpio, builds
+Debug de UI y Plugin, CI de push exacta en verde al primer intento, conformidad del Architect y del Coordinador (SAME-SESSION ROLE) y Owner Validation
+aprobada. READY-09 pidió A-18, por tres ediciones de A-6 posteriores a su versión, y movió el Candidato de `2dff8f8e` a `8be9134d`. El commit de
+cierre, solo documental, lleva su propio CI. El merge `--no-ff`, la CI posterior al merge con cobertura, la cobertura diferida del Candidato y la
+limpieza se registran en `integration/I-72`. SHAs y conteos, en la [evidencia](automation/evidence/I-72-evidence.md) §§69–70.
 
 **Cierre de I-73 — 2026-12-08:** Candidato final `48ed5f01` con las dos suites Full en local sobre ese SHA exacto y con el árbol limpio, builds Debug
 de UI y Plugin, CI de push exacta (el primer intento rojo por la prueba de foco de I-73 con la lista abierta; el Coordinador aceptó el segundo, verde, sobre el mismo SHA y la misma rama), conformidad del Architect y del Coordinador, y Owner Validation aprobada sobre el DLL exacto (sin smoke de la sesión en esa

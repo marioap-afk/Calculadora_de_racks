@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using RackCad.Application.Catalogs;
 using RackCad.Domain.RackFrames;
 
@@ -40,6 +41,9 @@ namespace RackCad.Application.RackFrames
         }
 
         public RackFrameConfiguration Build(RackFrameTemplate template, string postCatalogId, double height, double depth)
+            => Build(template, postCatalogId, height, depth, null);
+
+        internal RackFrameConfiguration Build(RackFrameTemplate template, string postCatalogId, double height, double depth, double? panelClear)
         {
             if (template == null)
             {
@@ -90,6 +94,8 @@ namespace RackCad.Application.RackFrames
                 RightBasePlate = CreateBasePlate(PostSide.Right, plateId, basePlate, plateConnectionId)
             };
 
+            if (panelClear.HasValue) configuration.PanelClear = panelClear.Value;
+
             // Parametric standard model: the first travesaño sits at the celosía troquel, then panels of
             // PanelClear, then 0/1/2 closing travesaños that absorb the leftover while clearing the post top.
             // Closing panels carry no diagonal. The shape no longer comes from the template's elevations (it
@@ -130,7 +136,13 @@ namespace RackCad.Application.RackFrames
             if (troquelStart < 1) troquelStart = 1;
             if (remate < 0.0) remate = 0.0;
 
-            var yFirst = (troquelStart - 1) * paso;
+            return ComputeFormedElevations(height, (troquelStart - 1) * paso, paso, claro, remate, out standardCount);
+        }
+
+        internal static IReadOnlyList<double> ComputeFormedElevations(
+            double height, double yFirst, double paso, double claro, double remate, out int standardCount)
+        {
+            if (paso <= 0.0) paso = 2.0;
             // The top horizontal sits `remate` below the post top, so target it there; then the built height = the
             // requested height (top + remate) instead of drifting a troquel above it.
             var topTarget = height - remate;
@@ -175,6 +187,253 @@ namespace RackCad.Application.RackFrames
             }
 
             return elevations;
+        }
+
+        // ---- Structural bolted cabecera (ADR-0053; Proposal I-72 §3.6, A-5) --------------------------------------
+
+        /// <summary>The closing lattice plate keeps its upper edge this far (in) below the post top.</summary>
+        public const double StructuralClosingClearance = 1.0;
+
+        /// <summary>An intermediate lattice plate lands on a multiple of this (in).</summary>
+        private const double StructuralIntermediateStep = 2.0;
+
+        /// <summary>
+        /// Standard elevations of the lattice plates of a STRUCTURAL BOLTED cabecera. An elevation is the LOWER edge of
+        /// its plate. It is NOT <see cref="ComputeStandardElevations"/> with other numbers — it has two targets (fit
+        /// entirely, and close one inch below the top) and a no-overlap rule:
+        /// <list type="number">
+        ///   <item>no plate rises above the post; flush with the top is allowed;</item>
+        ///   <item>the array: the first plate at <paramref name="startElevation"/>, then one every
+        ///   <paramref name="panelClear"/> while it fits entirely;</item>
+        ///   <item>the closing: one more plate with its upper edge <see cref="StructuralClosingClearance"/> below the
+        ///   top, only if it lands above the last of the array;</item>
+        ///   <item>no overlap: with less than a plate height between the last of the array and the closing, there is
+        ///   no closing;</item>
+        ///   <item>the intermediate: with more than <see cref="SingleClosingMaxGap"/> between them, one plate at half
+        ///   that span, rounded DOWN to a multiple of two inches.</item>
+        /// </list>
+        /// Returns false, with its reason, when not even the first plate fits. <paramref name="arrayCount"/> is how many
+        /// of the leading elevations belong to the array: the panels among them carry the diagonal, the closing panels
+        /// above them do not.
+        /// </summary>
+        public static bool TryComputeStructuralElevations(
+            double postHeight, double plateHeight, double startElevation, double panelClear,
+            out IReadOnlyList<double> elevations, out int arrayCount, out string reason)
+        {
+            var result = new List<double>();
+            elevations = result;
+            arrayCount = 0;
+            reason = null;
+
+            if (postHeight <= 0.0 || plateHeight <= 0.0 || panelClear <= 0.0 || startElevation < 0.0)
+            {
+                reason = "El alto del poste, el alto de la placa de celosía y el claro entre placas deben ser mayores que cero.";
+                return false;
+            }
+
+            const double tolerance = 1e-6;
+
+            if (startElevation + plateHeight > postHeight + tolerance)
+            {
+                reason = string.Format(
+                    CultureInfo.InvariantCulture,
+                    "La primera placa de celosía no cabe en el poste: empieza en {0:0.###} in, mide {1:0.###} in y el poste mide {2:0.###} in.",
+                    startElevation, plateHeight, postHeight);
+                return false;
+            }
+
+            for (var elevation = startElevation; elevation + plateHeight <= postHeight + tolerance; elevation += panelClear)
+            {
+                result.Add(Math.Round(elevation, 4));
+            }
+
+            arrayCount = result.Count;
+            var last = result[result.Count - 1];
+            var closing = postHeight - plateHeight - StructuralClosingClearance;
+            var gap = closing - last;
+
+            if (gap < plateHeight - tolerance)
+            {
+                // The closing would not clear the last plate of the array (or would not even be above it).
+                return true;
+            }
+
+            if (gap > SingleClosingMaxGap + tolerance)
+            {
+                var half = Math.Floor(gap / 2.0 / StructuralIntermediateStep + tolerance) * StructuralIntermediateStep;
+                result.Add(Math.Round(last + half, 4));
+            }
+
+            result.Add(Math.Round(closing, 4));
+            return true;
+        }
+
+        /// <summary>
+        /// Builds a structural cabecera using the default post profile.
+        /// </summary>
+        public bool TryBuildStructural(
+            StructuralHeaderTemplate template, double height, double depth,
+            out RackFrameConfiguration configuration, out string reason)
+            => TryBuildStructural(template, height, depth, out configuration, out reason, leftPostId: null);
+
+        /// <summary>
+        /// Builds a structural cabecera from the template, dimensions and selected posts.
+        /// The structural default is used when no left post is supplied. The right post inherits the left
+        /// when omitted. Explicit selections and the pieces of the template must resolve in the structural catalog.
+        /// </summary>
+        public bool TryBuildStructural(
+            StructuralHeaderTemplate template, double height, double depth,
+            out RackFrameConfiguration configuration, out string reason,
+            string leftPostId, string rightPostId = null, double? panelClear = null)
+        {
+            configuration = null;
+            reason = null;
+
+            if (template == null)
+            {
+                reason = "No hay plantilla de cabecera estructural.";
+                return false;
+            }
+
+            if (height <= 0.0 || depth <= 0.0)
+            {
+                reason = "El alto y el fondo deben ser mayores que cero.";
+                return false;
+            }
+
+            var defaults = catalog.Defaults ?? new RackDefaults();
+            var leftId = FirstNonEmpty(leftPostId, defaults.StructuralPost);
+            var rightId = FirstNonEmpty(rightPostId, leftId);
+            var leftPost = catalog.StructuralPostProfiles.FindProfile(leftId);
+            var rightPost = catalog.StructuralPostProfiles.FindProfile(rightId);
+            if (leftPost == null || rightPost == null)
+            {
+                reason = "El poste '" + (leftPost == null ? leftId : rightId) + "' no está en el catálogo estructural.";
+                return false;
+            }
+
+            var plate = catalog.StructuralBasePlates.FindBasePlate(template.BasePlate);
+            var latticePlate = catalog.LatticePlates.FindLatticePlate(template.LatticePlate);
+            var horizontal = catalog.StructuralTrussProfiles.FindProfile(template.HorizontalProfile);
+            var diagonal = catalog.StructuralTrussProfiles.FindProfile(template.DiagonalProfile);
+
+            if (plate == null || latticePlate == null || horizontal == null || diagonal == null)
+            {
+                reason = "La plantilla estructural '" + (template.Name ?? template.Id) + "' nombra una pieza que no está en el catálogo estructural: "
+                    + string.Join(", ", new[]
+                    {
+                        plate == null ? "placa base" : null,
+                        latticePlate == null ? "placa de celosía" : null,
+                        horizontal == null ? "travesaño" : null,
+                        diagonal == null ? "diagonal" : null
+                    }.Where(piece => piece != null)) + ".";
+                return false;
+            }
+
+            if (!template.CelosiaStartElevation.HasValue)
+            {
+                reason = "La plantilla estructural '" + (template.Name ?? template.Id) + "' no dice dónde empieza la celosía.";
+                return false;
+            }
+
+            if (template.DefaultArrangement != BracingPattern.NoBracing && template.DefaultArrangement != BracingPattern.SingleDiagonal)
+            {
+                reason = "La cabecera estructural solo admite «Sin celosía» o «Diagonal simple».";
+                return false;
+            }
+
+            if (string.Equals(leftPost.Id, StructuralCabeceraIds.FourInchPost, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(rightPost.Id, StructuralCabeceraIds.FourInchPost, StringComparison.OrdinalIgnoreCase))
+            {
+                var angle = catalog.StructuralTrussProfiles.FindProfile(StructuralCabeceraIds.TwoInchAngle);
+                if (angle == null)
+                {
+                    reason = "La celosía de 2 in del poste de 4 in no está en el catálogo estructural.";
+                    return false;
+                }
+
+                horizontal = angle;
+                diagonal = angle;
+            }
+
+            var frame = new RackFrameConfiguration
+            {
+                Name = template.Name,
+                Units = "in",
+                Height = height,
+                Depth = depth,
+                Construction = FrameConstruction.StructuralBolted,
+                CelosiaStartElevation = template.CelosiaStartElevation,
+                StandardBaselineId = "TEMPLATE-" + (template.Id ?? "CUSTOM"),
+                StandardBaselineVersion = "0.1"
+            };
+
+            if (panelClear.HasValue)
+            {
+                if (!double.IsFinite(panelClear.Value) || panelClear.Value < latticePlate.Height)
+                {
+                    reason = "El claro general debe ser al menos el alto de la placa de celosía.";
+                    return false;
+                }
+
+                frame.PanelClear = panelClear.Value;
+            }
+
+            if (!TryComputeStructuralElevations(
+                    height, latticePlate.Height, template.CelosiaStartElevation.Value, frame.PanelClear,
+                    out var elevations, out var arrayCount, out reason))
+            {
+                return false;
+            }
+
+            var mount = FirstNonEmpty(catalog.MountConnectionPointId(plate.Id), StructuralCabeceraIds.BasePlateMount);
+            frame.LeftPost = CreateStructuralPost(PostSide.Left, leftPost, latticePlate.Id);
+            frame.RightPost = CreateStructuralPost(PostSide.Right, rightPost, latticePlate.Id);
+            frame.LeftBasePlate = CreateStructuralBasePlate(PostSide.Left, plate, mount);
+            frame.RightBasePlate = CreateStructuralBasePlate(PostSide.Right, plate, mount);
+
+            for (var index = 0; index < elevations.Count; index++)
+            {
+                AddHorizontal(frame, index + 1, elevations[index], horizontal.Id, quantity: 1);
+            }
+
+            for (var index = 0; index < elevations.Count - 1; index++)
+            {
+                var lowerId = "H" + (index + 1).ToString(CultureInfo.InvariantCulture);
+                var upperId = "H" + (index + 2).ToString(CultureInfo.InvariantCulture);
+                var arrangement = index < arrayCount - 1 ? template.DefaultArrangement : BracingPattern.NoBracing;
+                AddPanel(frame, index + 1, lowerId, upperId, arrangement, diagonal.Id,
+                    StructuralCabeceraIds.DiagonalStartPoint, StructuralCabeceraIds.DiagonalEndPoint);
+                // Standard of the Owner: travesaños on side A (AddHorizontal's Front), diagonals on side B.
+                frame.BracingPanels[frame.BracingPanels.Count - 1].MountingFace = FrameSide.Back;
+            }
+
+            configuration = frame;
+            return true;
+        }
+
+        /// <summary>The description comes from the plate's own row; the formed fallback text names a bolted plate.</summary>
+        private static BasePlatePlacement CreateStructuralBasePlate(PostSide side, BasePlateCatalogEntry plate, string connectionPointId)
+        {
+            return new BasePlatePlacement
+            {
+                PostSide = side,
+                PlateCatalogId = plate.Id,
+                Description = NormalizeOrFallback(plate.Description, plate.Label),
+                ConnectionPointId = connectionPointId
+            };
+        }
+
+        private static PostAssembly CreateStructuralPost(PostSide side, ProfileCatalogEntry profile, string latticePlateId)
+        {
+            return new PostAssembly
+            {
+                Side = side,
+                PostCatalogId = profile.Id,
+                Description = NormalizeOrFallback(profile.Description, profile.Id),
+                HasReinforcement = false,
+                LatticePlateCatalogId = latticePlateId
+            };
         }
 
         private PostAssembly CreatePost(PostSide side, string postCatalogId)

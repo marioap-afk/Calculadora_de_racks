@@ -14,5 +14,11 @@ namespace RackCad.Domain.RackFrames
         /// Celosía connections within this zone on this side attach to the reinforcement's (inner) troquel.
         /// </summary>
         public double ReinforcementHeight { get; set; }
+
+        /// <summary>
+        /// Structural bolted only: the lattice plate welded to this post at every horizontal (catalog id). Null on a
+        /// formed cabecera, whose celosía mates on the post's own troqueles.
+        /// </summary>
+        public string LatticePlateCatalogId { get; set; }
     }
 }

@@ -38,6 +38,12 @@ namespace RackCad.Application.RackFrames
         /// <summary>Business rule: the celosía peralte is one inch less than the post peralte.</summary>
         private const double CelosiaPeralteReduction = 1.0;
 
+        public IReadOnlyList<HeaderBlockInstance> BuildForSystem(
+            RackFrameConfiguration configuration, RackCatalog catalog, double postPeralteOverride)
+            => configuration?.Construction == FrameConstruction.StructuralBolted
+                ? SystemCabecera.ResolveStructural(configuration, catalog).Planta
+                : Build(configuration, catalog, postPeralteOverride: postPeralteOverride);
+
         /// <summary>
         /// The cabecera's planta instances. <paramref name="origin"/> shifts the whole frame (used by the selective
         /// planta to stack one frame per frente along Y); default is the frame's own origin.
@@ -54,6 +60,8 @@ namespace RackCad.Application.RackFrames
             {
                 return instances;
             }
+
+            FormedCabecera.Require(config);
 
             var depth = config.Depth > 0.0 ? config.Depth : FallbackDepth;
 

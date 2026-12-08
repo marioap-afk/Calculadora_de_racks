@@ -9,9 +9,9 @@ namespace RackCad.Application.Systems.Selective
 {
     /// <summary>
     /// What the drawing places at one post of a Selectivo, counted as the BOM counts it (<see cref="SelectivePostSafetySummary"/>). A
-    /// post is a frame post of the master run (P1 is 0) or an intermediate post that a medio frente plants inside a front: only the
-    /// desviador reaches those (<see cref="SelectiveDesviadorPlan"/> treats them as real columns), so they get their own row and the
-    /// column still adds up to the BOM.
+    /// post is a frame post of the master run (P1 is 0) or an intermediate post that a medio frente plants inside a front: the
+    /// desviador reaches those (<see cref="SelectiveDesviadorPlan"/> treats them as real columns) and, since I-72 A-12, the bota
+    /// (<see cref="SelectiveIntermediateBoots"/>), so they get their own row and every column still adds up to the BOM.
     /// </summary>
     public sealed class SelectivePostSafetyRow
     {
@@ -36,6 +36,16 @@ namespace RackCad.Application.Systems.Selective
 
         /// <summary>The first or the last frame post of the master run.</summary>
         public bool IsEndPost { get; }
+
+        /// <summary>Where the line of this post stands along the run (the X of the master grid).</summary>
+        public double RunX { get; internal set; }
+
+        /// <summary>
+        /// I-72 A-12 — the intermediate posts that stand on this line, one for each fondo that plants one there with its cabecera
+        /// placed (<see cref="SelectiveCabeceraPresence.Intermediate"/>). Empty for a frame post. They are what an edit of the bota of
+        /// this row writes (<see cref="SelectiveBotaConfig.IntermediatePosts"/>).
+        /// </summary>
+        public IReadOnlyList<SelectiveIntermediatePost> IntermediatePosts { get; internal set; } = Array.Empty<SelectiveIntermediatePost>();
 
         /// <summary>Botas the planta places at this post (the BOM counts the botas from the planta).</summary>
         public int Boots { get; internal set; }
@@ -71,7 +81,13 @@ namespace RackCad.Application.Systems.Selective
     /// The face of a bota is read from the one resolution of faces the planta itself consumes
     /// (<see cref="SelectiveSafetySelection.BootFacesAt"/>, through <see cref="SelectiveSafetyEnds.BootCopiesForPost"/>), and only where the
     /// planta does place botas. Near is the low end of the rack's OWN depth axis (the front post of fondo 1), far the high end: never a
-    /// world coordinate, so mirroring the drawing in AutoCAD does not change which face is which.
+    /// world coordinate, so mirroring the drawing in AutoCAD does not change which face is which. A face is said only when the cabecera
+    /// of that end of the line is placed (<see cref="SelectiveCabeceraPresence.LineEnds"/>): where it is not, its bota is not there.
+    /// </para>
+    /// <para>
+    /// I-72 A-12: every intermediate post of a medio frente whose cabecera is placed has its row, with or without desviadores, and
+    /// the botas the planta places on its line are counted there and not at the nearest frame post. A row is a LINE: the posts that
+    /// two fondos plant at the same place are one row, as the posts of a frame line are.
     /// </para>
     /// </summary>
     public static class SelectivePostSafetySummary
@@ -85,22 +101,47 @@ namespace RackCad.Application.Systems.Selective
                 return Array.Empty<SelectivePostSafetyRow>();
             }
 
-            var postXs = SelectiveDepthLayout.MasterGrid(system, catalog).PostXs;
+            var grid = SelectiveDepthLayout.MasterGrid(system, catalog);
+            var postXs = grid.PostXs;
             if (postXs == null || postXs.Count == 0)
             {
                 return Array.Empty<SelectivePostSafetyRow>();
             }
 
             var frames = Enumerable.Range(0, postXs.Count)
-                .Select(post => new SelectivePostSafetyRow(post, null, 0, post == 0 || post == postXs.Count - 1))
+                .Select(post => new SelectivePostSafetyRow(post, null, 0, post == 0 || post == postXs.Count - 1) { RunX = postXs[post] })
                 .ToList();
 
-            // Botas and protectores laterales: the planta the BOM counts. The post lines run along Y there.
+            // I-72 A-12: the lines of intermediate posts, from the cabeceras that are placed (the one authority of the drawing).
+            var lines = new List<Line>();
+            var presence = SelectiveCabeceraPresence.Of(system, catalog, grid.TroquelXs);
+            var fondos = SelectiveDepthLayout.Count(system);
+            for (var k = 0; k < fondos; k++)
+            {
+                var bays = SelectiveDepthLayout.BaysOfFondo(system, k);
+                for (var front = 0; bays != null && front < bays.Count && front < postXs.Count; front++)
+                {
+                    var tramos = presence.Tramos(k, front);
+                    for (var t = 1; tramos != null && t < tramos.Count; t++)
+                    {
+                        if (presence.Intermediate(k, front, t))
+                        {
+                            LineAt(lines, front, postXs[front] + tramos[t].StartOffset).Posts.Add(new SelectiveIntermediatePost(k, front, t));
+                        }
+                    }
+                }
+            }
+
+            // Botas and protectores laterales: the planta the BOM counts. The post lines run along Y there. A bota belongs to the
+            // nearest line, of a frame or of an intermediate post; a protector lateral is of a frame.
             foreach (var instance in SelectiveBomBuilder.CountingPlanta(system, catalog))
             {
                 if (IsType(instance, catalog, SelectiveSafetyDefaults.BotaType))
                 {
-                    frames[Nearest(postXs, instance.Insertion.Y)].Boots++;
+                    var frame = Nearest(postXs, instance.Insertion.Y);
+                    var line = lines.OrderBy(l => Math.Abs(l.X - instance.Insertion.Y)).FirstOrDefault();
+                    if (line != null && Math.Abs(line.X - instance.Insertion.Y) < Math.Abs(postXs[frame] - instance.Insertion.Y)) line.Boots++;
+                    else frames[frame].Boots++;
                 }
                 else if (IsType(instance, catalog, SelectiveSafetyDefaults.LateralType))
                 {
@@ -111,9 +152,12 @@ namespace RackCad.Application.Systems.Selective
             var bota = SelectiveSafetyFamilies.SelectedOfType(system.SafetySelections, catalog.SafetyElements, SelectiveSafetyDefaults.BotaType);
             foreach (var row in frames.Where(r => r.Boots > 0 && bota != null))
             {
+                // I-72 (R-7, decisions §32): what was asked for the post, on the ends of its line whose cabecera is placed. The bota of
+                // the other end is not there (A12-INV-04): the planta, the corte and the frontal ask the same two ends.
                 var faces = bota.BootFacesAt(row.PostIndex);
-                row.BootNear = faces.Near;
-                row.BootFar = faces.Far;
+                var ends = presence.LineEnds(row.PostIndex);
+                row.BootNear = faces.Near && ends.Low;
+                row.BootFar = faces.Far && ends.High;
             }
 
             // Separadores entre fondos: the lateral cortes the BOM counts, one corte per frame post.
@@ -130,7 +174,6 @@ namespace RackCad.Application.Systems.Selective
             // Desviadores: the enabled spots of the plan, which is what the BOM counts. A spot on a frame post goes to its row; a spot on
             // an intermediate post of a medio frente goes to the row of that post.
             var spots = SelectiveDesviadorPlan.Build(system, catalog).Spots.Where(spot => spot.Enabled).ToList();
-            var intermediates = new Dictionary<(int Front, double X), List<SelectiveDesviadorPlan.Spot>>();
             var byFrame = new Dictionary<int, List<SelectiveDesviadorPlan.Spot>>();
             foreach (var spot in spots)
             {
@@ -141,7 +184,7 @@ namespace RackCad.Application.Systems.Selective
                 }
                 else
                 {
-                    Add(intermediates, (FrontAt(postXs, spot.RunPostX), Math.Round(spot.RunPostX, 4)), spot);
+                    LineAt(lines, FrontAt(postXs, spot.RunPostX), spot.RunPostX).Spots.Add(spot);
                 }
             }
 
@@ -150,20 +193,52 @@ namespace RackCad.Application.Systems.Selective
                 SetDeflectors(frames[pair.Key], pair.Value);
             }
 
-            var rows = new List<SelectivePostSafetyRow>(frames.Count + intermediates.Count);
+            var rows = new List<SelectivePostSafetyRow>(frames.Count + lines.Count);
             for (var post = 0; post < frames.Count; post++)
             {
                 rows.Add(frames[post]);
                 var ordinal = 0;
-                foreach (var pair in intermediates.Where(p => p.Key.Front == post).OrderBy(p => p.Key.X))
+                foreach (var line in lines.Where(l => l.Front == post).OrderBy(l => l.X))
                 {
-                    var row = new SelectivePostSafetyRow(post, post, ++ordinal, false);
-                    SetDeflectors(row, pair.Value);
+                    var row = new SelectivePostSafetyRow(post, post, ++ordinal, false)
+                    {
+                        RunX = line.X, IntermediatePosts = line.Posts.ToList(), Boots = line.Boots,
+                    };
+                    if (line.Boots > 0 && bota != null)
+                    {
+                        var faces = line.Posts.Select(p => SelectiveIntermediateBoots.Faces(system, bota, p.Fondo, p.Front, p.Boundary)).ToList();
+                        row.BootNear = faces.Any(f => f.Near);
+                        row.BootFar = faces.Any(f => f.Far);
+                    }
+
+                    SetDeflectors(row, line.Spots);
                     rows.Add(row);
                 }
             }
 
             return rows;
+        }
+
+        // One line of intermediate posts of a front: the posts the fondos plant at the same place along the run.
+        private sealed class Line
+        {
+            public int Front;
+            public double X;
+            public int Boots;
+            public List<SelectiveIntermediatePost> Posts { get; } = new List<SelectiveIntermediatePost>();
+            public List<SelectiveDesviadorPlan.Spot> Spots { get; } = new List<SelectiveDesviadorPlan.Spot>();
+        }
+
+        private static Line LineAt(List<Line> lines, int front, double x)
+        {
+            var line = lines.FirstOrDefault(l => l.Front == front && Math.Abs(l.X - x) <= SamePost);
+            if (line == null)
+            {
+                line = new Line { Front = front, X = x };
+                lines.Add(line);
+            }
+
+            return line;
         }
 
         private static void SetDeflectors(SelectivePostSafetyRow row, IReadOnlyCollection<SelectiveDesviadorPlan.Spot> spots)

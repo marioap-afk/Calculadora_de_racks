@@ -169,7 +169,7 @@ namespace RackCad.Tests
 
             Assert.Equal(1, Piece(Cut(system, PushBackSide.B, PushBackFrontalEnd.EntradaSalida), TopePiece));
             Assert.True(PushBackRunSupports.TopeAt(
-                system, Runs(system), Corrida(system), PushBackSide.B, PushBackFrontalEnd.EntradaSalida));
+                system, Runs(system), Corrida(system), PushBackSide.B, PushBackFrontalEnd.EntradaSalida, Catalog));
         }
 
         [Fact]
@@ -251,9 +251,9 @@ namespace RackCad.Tests
             var system = WithCorrida(PushBackRunDirection.AToB);
 
             Assert.False(PushBackRunSupports.TopeAt(
-                system, Runs(system), Corrida(system), PushBackSide.A, PushBackFrontalEnd.Posterior));
+                system, Runs(system), Corrida(system), PushBackSide.A, PushBackFrontalEnd.Posterior, Catalog));
             Assert.False(PushBackRunSupports.TopeAt(
-                system, Runs(system), Corrida(system), PushBackSide.B, PushBackFrontalEnd.Posterior));
+                system, Runs(system), Corrida(system), PushBackSide.B, PushBackFrontalEnd.Posterior, Catalog));
         }
 
         [Fact]

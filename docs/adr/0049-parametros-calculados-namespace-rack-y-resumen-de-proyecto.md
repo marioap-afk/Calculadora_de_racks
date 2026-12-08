@@ -226,3 +226,11 @@
 - Enmiendas A-1..A-4 (ver «Base exacta»).
 - [Registro de decisiones de I-63](../automation/decisions/I-63.md) y [evidencia](../automation/evidence/I-63-evidence.md).
 - Revisiones del Arquitecto: R1-R3 (Proposal V1-V3) y la revisión de arquitectura de G3 (CONFORMING sobre `eb58a476`).
+
+## Notas posteriores
+
+- **2026-11-29 — Extendido por [ADR-0053](0053-cabecera-estructural-construccion-catalogo-y-frontera-de-persistencia.md)** (I-72),
+  que el Owner aceptó ese mismo día. ADR-0049 permanece `aceptado` y no es reemplazado. ADR-0053 extiende las decisiones 4 y 5
+  solo para el kind `cabecera`: su lector de diseño acepta una cabecera estructural por la entrada de cabecera suelta, y
+  `RackOutputVerdict`, que sigue siendo la única composición de la puerta de salida, recibe la rama de `cabecera`. Para los demás
+  kinds nada cambia.

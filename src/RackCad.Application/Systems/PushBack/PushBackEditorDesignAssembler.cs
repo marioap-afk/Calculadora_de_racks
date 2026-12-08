@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using RackCad.Application.Catalogs;
+using RackCad.Domain.RackFrames;
 using RackCad.Application.Persistence;
 using RackCad.Application.RackFrames;
 using RackCad.Application.Systems.Dynamic;
@@ -166,13 +167,14 @@ namespace RackCad.Application.Systems.PushBack
                 catalog,
                 DynamicRackDefaults.InOutBeamCatalogId,
                 editorInputs.BeamDepth > 0.0 ? editorInputs.BeamDepth : DynamicRackDefaults.DefaultBeamDepth);
-            var postId = string.IsNullOrWhiteSpace(editorInputs.PostCatalogId)
-                ? catalog.Defaults?.Post
-                : editorInputs.PostCatalogId;
+            var postId = RackHeaderPosts.FormedId(catalog, editorInputs.PostCatalogId);
+            var structuralPost = editorInputs.HeaderConstruction == FrameConstruction.StructuralBolted
+                ? RackHeaderPosts.Select(catalog, editorInputs.HeaderConstruction, editorInputs.PostCatalogId, editorInputs.PostPeralte)
+                : null;
             var palletTolerance = editorInputs.PalletTolerance > 0.0
                 ? editorInputs.PalletTolerance
                 : DynamicRackDefaults.DefaultPalletTolerance;
-            var postPeralte = editorInputs.PostPeralte;
+            var postPeralte = structuralPost?.Width ?? editorInputs.PostPeralte;
             var pallet = ClonePallet(editorInputs.Pallet);
 
             // I-41 (PB-015): la estructura se dimensiona por la ENVOLVENTE de cada frente —el mayor fondo efectivo de
@@ -323,6 +325,7 @@ namespace RackCad.Application.Systems.PushBack
                     .ToList();
             }
             state.LastModuleReconciliation = reconciliation.Reconcile(intents, system, restoredIds);
+            DynamicRackSystemBuilder.ApplyHeaderConstruction(system, catalog, editorInputs.HeaderConstruction, headerHeight, postPeralte, structuralPost?.Id);
 
             // I-40 — las configuraciones por LINEA. Se llevan igual que las de modulo: la ACEPTADA cuando la hay, y
             // si no la que el baseline ya tenia, de modo que un recalculo disparado por cualquier otro control las
@@ -371,7 +374,7 @@ namespace RackCad.Application.Systems.PushBack
                 levels,
                 firstLevel,
                 beamDepth,
-                postId,
+                structuralPost?.Id ?? postId,
                 palletsDeep,
                 postPeralte,
                 palletTolerance,
@@ -466,9 +469,10 @@ namespace RackCad.Application.Systems.PushBack
         public PushBackEditorComputation BuildFrom(
             PushBackDesign design, PushBackSide frontalSide = PushBackSide.A)
         {
+            PushBackSystem system = null;
             try
             {
-                var system = pushResolver.Resolve(design);
+                system = pushResolver.Resolve(design);
                 var bom = PushBackBomBuilder.Build(system, catalog);
                 var lateral = lateralBuilder.Build(system, catalog);
                 var cortes = lateralBuilder.Cortes(system, catalog); // the per-post lateral sections, computed once here
@@ -488,6 +492,10 @@ namespace RackCad.Application.Systems.PushBack
                     system, catalog, PushBackFrontalEnd.Posterior, frontalSide);
                 var planta = plantaBuilder.BuildPlan(system, catalog);
                 return PushBackEditorComputation.Success(design, system, bom, lateral, entradaSalida, posterior, planta, cortes);
+            }
+            catch (RackOutputBlockedException ex) when (system != null)
+            {
+                return PushBackEditorComputation.Blocked(design, system, ex.Message);
             }
             catch (Exception ex)
             {

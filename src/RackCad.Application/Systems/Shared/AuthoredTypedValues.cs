@@ -29,6 +29,7 @@ namespace RackCad.Application.Systems.Shared
                 && a.PalletTolerance == b.PalletTolerance
                 && a.InOutBeamCatalogId == b.InOutBeamCatalogId
                 && a.HeaderPostCatalogId == b.HeaderPostCatalogId
+                && a.HeaderConstruction == b.HeaderConstruction
                 && a.PostPeralte == b.PostPeralte
                 && a.SeparatorCountOverride == b.SeparatorCountOverride
                 && a.SeparatorSpacingOverride == b.SeparatorSpacingOverride
@@ -65,6 +66,8 @@ namespace RackCad.Application.Systems.Shared
                 && a.Height == b.Height
                 && a.Depth == b.Depth
                 && a.PostPeralte == b.PostPeralte
+                && a.Construction == b.Construction
+                && a.CelosiaStartElevation == b.CelosiaStartElevation
                 && a.CelosiaStartTroquel == b.CelosiaStartTroquel
                 && a.DiagonalStartOffsetTroqueles == b.DiagonalStartOffsetTroqueles
                 && a.DiagonalEndOffsetTroqueles == b.DiagonalEndOffsetTroqueles
@@ -89,6 +92,7 @@ namespace RackCad.Application.Systems.Shared
                 && a.HasReinforcement == b.HasReinforcement
                 && a.ReinforcementCatalogId == b.ReinforcementCatalogId
                 && a.ReinforcementHeight == b.ReinforcementHeight
+                && a.LatticePlateCatalogId == b.LatticePlateCatalogId
                 ;
 
         internal static bool Same(PlateDocument a, PlateDocument b)
@@ -107,6 +111,7 @@ namespace RackCad.Application.Systems.Shared
                 && a.ProfileId == b.ProfileId
                 && a.Quantity == b.Quantity
                 && a.MountingFace == b.MountingFace
+                && a.UpperMountingFace == b.UpperMountingFace
                 && a.State == b.State
                 && a.Notes == b.Notes
                 && a.IsStandard == b.IsStandard
@@ -159,6 +164,7 @@ namespace RackCad.Application.Systems.Shared
                 && Sequence(a.ParrillaOffCells, b.ParrillaOffCells, Same)
                 && a.BotaPlacement == b.BotaPlacement
                 && Sequence(a.BotaPosts, b.BotaPosts, Same)
+                && Sequence(a.BotaIntermediatePosts, b.BotaIntermediatePosts, Same)
                 && a.BotaBPlacement == b.BotaBPlacement
                 && Sequence(a.BotaBPosts, b.BotaBPosts, Same)
                 && a.BotaSidesDeclared == b.BotaSidesDeclared
@@ -192,6 +198,14 @@ namespace RackCad.Application.Systems.Shared
         internal static bool Same(BootPostDocument a, BootPostDocument b)
             => a is null ? b is null : b is not null
                 && a.PostIndex == b.PostIndex
+                && a.Placement == b.Placement
+                ;
+
+        internal static bool Same(BootIntermediateDocument a, BootIntermediateDocument b)
+            => a is null ? b is null : b is not null
+                && a.Fondo == b.Fondo
+                && a.Front == b.Front
+                && a.Boundary == b.Boundary
                 && a.Placement == b.Placement
                 ;
 

@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using RackCad.Application.Catalogs;
+using RackCad.Application.RackFrames;
+using RackCad.Domain.RackFrames;
 using RackCad.Application.Systems.Dynamic;
 using RackCad.Application.Systems.Selective;
 using RackCad.Domain.Systems.Dynamic;
@@ -34,7 +36,7 @@ namespace RackCad.Application.Systems.PushBack
         {
             var postId = DynamicFrontGeometry.PostId(structure, catalog);
             var entry = catalog?.ConnectionLayout.FindConnectionLayout(
-                postId, SelectiveRackDefaults.PostBeamPoint, "FRONTAL");
+                postId, Rules(structure).PostBeamPoint, "FRONTAL");
             if (entry == null)
             {
                 return 0.0;
@@ -52,14 +54,20 @@ namespace RackCad.Application.Systems.PushBack
         /// de camino entre dos troqueles caiga siempre del mismo lado. Los niveles superiores no se ajustan al más
         /// cercano (I-67).
         /// </summary>
-        public static double Snap(double value, double gridBase)
+        public static double Pitch(DynamicRackSystem structure) => Rules(structure).PostPitch;
+
+        // The construction of the structure decides the hook of the larguero and the pitch (I-72 A-7: one authority).
+        // The rear tope asks here too (A-10), so that Push Back reads the construction of its structure in one place.
+        internal static HeaderConstructionRules Rules(DynamicRackSystem structure)
+            => HeaderConstructionRules.For(structure?.HeaderConstruction ?? FrameConstruction.Formed);
+
+        public static double Snap(double value, double gridBase, double pitch = SelectiveRackDefaults.TroquelPaso)
         {
             if (double.IsNaN(gridBase) || double.IsInfinity(gridBase))
             {
                 return value;
             }
 
-            var pitch = SelectiveRackDefaults.TroquelPaso;
             if (pitch <= 0.0)
             {
                 return value;

@@ -10,6 +10,8 @@ using RackCad.Domain.Systems.Dynamic;
 using RackCad.Domain.Systems.Shared;
 using RackCad.UI.Views;
 
+using RackCad.Domain.RackFrames;
+
 namespace RackCad.UI.VentanaRackCad
 {
     /// <summary>
@@ -261,11 +263,15 @@ namespace RackCad.UI.VentanaRackCad
         private string _baselineName = string.Empty;
         private string _message = string.Empty;
         private bool _messageIsError;
+
+        // What each type of cabecera had while the rack is open: going back to a type takes its post and its peralte again (decisions §35).
+        private readonly RackHeaderTypeMemory _headerTypes = new RackHeaderTypeMemory();
         private int _anchorFront;
         private int _anchorLevel;
 
         private IReadOnlyList<DynamicFieldItem> _essentials = Array.Empty<DynamicFieldItem>();
         private IReadOnlyList<DynamicFieldItem> _postFields = Array.Empty<DynamicFieldItem>();
+        private IReadOnlyList<SelectiveChoiceItem> _headerChoices = Array.Empty<SelectiveChoiceItem>();
         private IReadOnlyList<DynamicFieldItem> _cellFields = Array.Empty<DynamicFieldItem>();
         private IReadOnlyList<DynamicFieldItem> _frontFields = Array.Empty<DynamicFieldItem>();
         private IReadOnlyList<DynamicFieldItem> _advancedFields = Array.Empty<DynamicFieldItem>();
@@ -351,7 +357,7 @@ namespace RackCad.UI.VentanaRackCad
 
         public bool MessageIsError => _messageIsError;
 
-        public bool CanUpdate => _update != null && !_isNewRack && _dirty && CanEdit && !PropertiesBlockUpdate && _editor.Design != null && string.IsNullOrEmpty(_editor.LastError);
+        public bool CanUpdate => _update != null && !_isNewRack && _dirty && CanEdit && !PropertiesBlockUpdate && _editor.Design != null && string.IsNullOrEmpty(_editor.LastError) && _editor.OutputBlockReason == null;
 
         /// <summary>A new rack of the window that is not in the drawing yet («Insertar en el dibujo…» places it).</summary>
         public bool IsNewRack => _isNewRack;
@@ -365,6 +371,7 @@ namespace RackCad.UI.VentanaRackCad
                 if (_writing) return WritingText;
                 if (!_dirty) return "Sin cambios que escribir.";
                 if (!string.IsNullOrEmpty(_editor.LastError)) return _editor.LastError;
+                if (_editor.OutputBlockReason != null) return _editor.OutputBlockReason;
                 if (PropertiesBlockUpdate) return PropertiesTab.BlockedText; // T4 va (VA-07)
                 return string.Empty;
             }
@@ -646,6 +653,22 @@ namespace RackCad.UI.VentanaRackCad
             OnPropertyChanged(nameof(DimensionsPlanta));
         }
 
+        public IReadOnlyList<SelectiveChoiceItem> HeaderChoices => _headerChoices;
+
+        private IReadOnlyList<SelectiveChoiceItem> BuildHeaderChoices() => SystemCabeceraChoices.Rack(
+            _editor.Catalog, _editor.HeaderConstruction, _editor.PostCatalogId, _editor.PostPeralte,
+            (construction, profile) =>
+            {
+                RackHeaderTypeChange change = null;
+                return SayHeaderType(Apply(() =>
+                {
+                    change = _headerTypes.Choose(_editor.Catalog, _editor.HeaderConstruction, _editor.PostCatalogId, _editor.PostPeralte, construction, profile);
+                    _editor.HeaderConstruction = construction;
+                    _editor.PostCatalogId = change.PostId;
+                    _editor.PostPeralte = change.Peralte;
+                }, null), change);
+            }, !CanEdit);
+
         private SelectiveChoiceItem BuildDimensionsChoice() =>
             new("dims", "Cotas", DimensionDetails.Select(d => new SelectiveChoiceOption(d.Detail.ToString(), d.Label)).ToList(),
                 _editor.Annotations.Dimensions.ToString(), string.Empty, value =>
@@ -796,6 +819,8 @@ namespace RackCad.UI.VentanaRackCad
                 return;
             }
 
+            _headerTypes.Clear(); // what each type of cabecera had was of the draft that is discarded
+
             if (baseline != null) _editor.LoadFrom(baseline, _baselineName);
             TakeBaseline();
             _propertiesTab?.Reset(); // T4 va: «Descartar» drops the properties written in the tab too (VA-07)
@@ -884,6 +909,7 @@ namespace RackCad.UI.VentanaRackCad
                 if (_drawingChange?.IsChanged == true) return _drawingChange.InsertBlockedText; // T6 st: it would write the draft over the drawing
                 if (_editor.Design == null) return "No hay un borrador válido que escribir.";
                 if (!string.IsNullOrEmpty(_editor.LastError)) return _editor.LastError;
+                if (_editor.OutputBlockReason != null) return _editor.OutputBlockReason;
                 if (_isNewRack && PropertiesBlockUpdate) return PropertiesTab.BlockedText; // T6 pr: «Insertar en el dibujo…» writes them (VA-S9)
                 return string.Empty;
             }
@@ -1004,6 +1030,17 @@ namespace RackCad.UI.VentanaRackCad
             Say(message, error: false);
             UpdateDirty();
             RaiseState();
+        }
+
+        // What a change of the type of cabecera did (the post and the peralte the rack took), before what the change itself said.
+        private string SayHeaderType(string error, RackHeaderTypeChange change)
+        {
+            if (error == null && !string.IsNullOrEmpty(change?.Notice))
+            {
+                Say(string.IsNullOrWhiteSpace(Message) ? change.Notice : change.Notice + " " + Message, MessageIsError);
+            }
+
+            return error;
         }
 
         /// <summary>What the host or the view needs to say.</summary>
@@ -1129,19 +1166,20 @@ namespace RackCad.UI.VentanaRackCad
         }
 
         // I-71: the policy of «Mostrar cotas en» (Views) is a scalar of the rack too, so a refused recomposition gives it back as well.
-        private (double Depth, double Peralte, string Post, double? Manual, int? SepCount, double? SepSpacing, bool Reinforced, double? Reinforcement, bool NumF, bool NumL, bool RackName, double Scale, DimensionDetail Dims, DimensionViewVisibility? Views) CaptureScalars()
+        private (double Depth, double Peralte, string Post, double? Manual, int? SepCount, double? SepSpacing, bool Reinforced, double? Reinforcement, bool NumF, bool NumL, bool RackName, double Scale, DimensionDetail Dims, DimensionViewVisibility? Views, FrameConstruction Construction) CaptureScalars()
         {
             var a = _editor.Annotations;
             return (_editor.PalletDepth, _editor.PostPeralte, _editor.PostCatalogId, _editor.ManualHeaderHeight, _editor.SeparatorCountOverride,
                 _editor.SeparatorSpacingOverride, _editor.DerivedPostReinforced, _editor.DerivedPostReinforcementHeight,
-                a.NumberFronts, a.NumberLevels, a.DrawRackName, a.AnnotationScale, a.Dimensions, a.DimensionViews);
+                a.NumberFronts, a.NumberLevels, a.DrawRackName, a.AnnotationScale, a.Dimensions, a.DimensionViews, _editor.HeaderConstruction);
         }
 
-        private void RestoreScalars((double Depth, double Peralte, string Post, double? Manual, int? SepCount, double? SepSpacing, bool Reinforced, double? Reinforcement, bool NumF, bool NumL, bool RackName, double Scale, DimensionDetail Dims, DimensionViewVisibility? Views) s)
+        private void RestoreScalars((double Depth, double Peralte, string Post, double? Manual, int? SepCount, double? SepSpacing, bool Reinforced, double? Reinforcement, bool NumF, bool NumL, bool RackName, double Scale, DimensionDetail Dims, DimensionViewVisibility? Views, FrameConstruction Construction) s)
         {
             _editor.PalletDepth = s.Depth;
             _editor.PostPeralte = s.Peralte;
             _editor.PostCatalogId = s.Post;
+            _editor.HeaderConstruction = s.Construction;
             _editor.ManualHeaderHeight = s.Manual;
             _editor.SeparatorCountOverride = s.SepCount;
             _editor.SeparatorSpacingOverride = s.SepSpacing;
@@ -1168,6 +1206,7 @@ namespace RackCad.UI.VentanaRackCad
             OnPropertyChanged(nameof(CanEditGuide));
             OnPropertyChanged(nameof(CanEditSelectionGuide));
             OnPropertyChanged(nameof(CanEditSafety));
+            foreach (var choice in _headerChoices) choice.SetReadOnly(!CanEdit);
             OnPropertyChanged(nameof(CanInsertView));
             OnPropertyChanged(nameof(InsertViewBlockedText));
             RaiseStateIns(); // T4 ins: the button and the panel «Insertar vista…»
@@ -1181,6 +1220,7 @@ namespace RackCad.UI.VentanaRackCad
         {
             Merge(ref _essentials, BuildEssentials(), nameof(Essentials));
             Merge(ref _postFields, BuildPostFields(), nameof(PostFields));
+            if (SelectiveChoiceItem.RefreshList(ref _headerChoices, BuildHeaderChoices())) OnPropertyChanged(nameof(HeaderChoices));
             Merge(ref _advancedFields, BuildAdvancedFields(), nameof(AdvancedFields));
             _calculated = BuildCalculated();
             _modules = BuildModules();

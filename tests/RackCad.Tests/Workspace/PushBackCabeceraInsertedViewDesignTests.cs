@@ -444,8 +444,12 @@ public class PushBackCabeceraInsertedViewDesignTests
         Assert.DoesNotContain("TryAuthorize", update, StringComparison.Ordinal);
         var insert = WorkspaceHostSource.BodyOf(halves, @"internal\s+static\s+\(int\s+Redrawn,\s*int\s+Erased\)\s+ApplyCabeceraInsert\s*\(");
         Assert.Matches(@"RackViewBatchProducts\.Header\(\s*document,\s*config,\s*id,\s*name,\s*embed,\s*project,\s*authorized\.AuthoredInput\)", insert);
-        Assert.True(Regex.Matches(insert, @"BuildCabeceraPayload\(config,\s*id,\s*name,").Count == 2,
-            "ApplyCabeceraInsert redraws the lateral and the planta with the cabecera, the identity and the name it hands the queue, as EditCabecera.");
+        // I-72 (ADR-0053): each view has TWO redraws now, of which exactly one runs — the one of a structural bolted cabecera, from its
+        // resolved model, written AROUND the one of the formed cabecera. All four take the cabecera, the identity and the name.
+        Assert.True(Regex.Matches(insert, @"BuildCabeceraPayload\(config,\s*id,\s*name,").Count == 4,
+            "ApplyCabeceraInsert redraws the lateral and the planta with the cabecera, the identity and the name it hands the queue, as EditCabecera: "
+            + "one redraw per view and per construction (formed, structural).");
+        Assert.Equal(2, Regex.Matches(insert, @"structural\s*!=\s*null\s*\?\s*new\s+\w+HeaderDrawService\(\)\.RedrawStructuralInPlace\(").Count);
         Assert.Contains("RackInsertRedrawOutcome.Of(lateralBlocks.Count + plantaBlocks.Count, 0, updated, 0)", insert, StringComparison.Ordinal);
         Assert.Equal(2, Regex.Matches(halves, @"internal\s+static\s+\(int\s+Redrawn,\s*int\s+Erased\)").Count); // the two halves, nothing else
     }

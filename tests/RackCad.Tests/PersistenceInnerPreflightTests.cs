@@ -62,7 +62,7 @@ namespace RackCad.Tests
         public void Resolve_FutureMajor_ReturnsIncompatibleMajor_WithNoProject()
         {
             var resolution = new RackProjectStore().ResolveInnerSource(
-                DynamicWrapperJson("3.0"), RackSystemKind.PalletFlow, DynamicProject());
+                DynamicWrapperJson("4.0"), RackSystemKind.PalletFlow, DynamicProject());
 
             Assert.Equal(InnerSourceOutcome.IncompatibleMajor, resolution.Outcome);
             Assert.Null(resolution.Project); // an incompatible inner design can NEVER become a fresh payload
@@ -97,7 +97,7 @@ namespace RackCad.Tests
         [Fact]
         public void Preflight_OneIncompatibleAmongCompatible_AbortsWithNoResolvedSources()
         {
-            var designs = new[] { DynamicWrapperJson("2.2", "u"), DynamicWrapperJson("3.0") };
+            var designs = new[] { DynamicWrapperJson("2.2", "u"), DynamicWrapperJson("4.0") };
 
             var result = new RackProjectStore().PreflightInnerSources(designs, RackSystemKind.PalletFlow, DynamicProject());
 

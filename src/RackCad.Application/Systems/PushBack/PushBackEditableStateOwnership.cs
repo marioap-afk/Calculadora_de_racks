@@ -148,6 +148,9 @@ namespace RackCad.Application.Systems.PushBack
                      {
                          "$.SchemaVersion", "$.Kind", "$.Header", "$.DynamicSystem", "$.SelectiveRack", "$.FlowBed",
                          "$.Larguero", "$.Cantilever",
+                         // ADR-0053: the wrapper slot of a loose structural cabecera. In a Push Back project it is an
+                         // inactive payload like the others — and never present: the default read refuses it.
+                         "$.StructuralHeader",
                      })
             {
                 rows.Add(new PushBackOwnershipRow(

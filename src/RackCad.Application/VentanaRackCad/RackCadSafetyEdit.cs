@@ -183,12 +183,67 @@ namespace RackCad.Application.VentanaRackCad
             bota.Bota.Posts.Add(new BootPostPlacement { PostIndex = post, Placement = BootPlacements.From(side.Value) });
         }
 
-        /// <summary>«Todos los postes al general».</summary>
+        /// <summary>«Todos los postes al general»: los de marco y, I-72 A-12, los intermedios de un medio frente.</summary>
         public static void BootPostsToGeneral(SelectiveSafetySelection bota)
         {
             if (bota == null) return;
             bota.PostSides.Clear();
             bota.Bota.Posts.Clear();
+            bota.Bota.IntermediatePosts.Clear();
+        }
+
+        // ------------------------------------------------------------------ the bota of an intermediate post of a medio frente (I-72 A-12)
+
+        /// <summary>
+        /// The side the intermediate posts of one line have of their own; null when they take the general rule. A line is what a row
+        /// of the table shows: the posts the fondos plant at the same place (<see cref="RackCadSafetyRow.IntermediatePosts"/>).
+        /// </summary>
+        public static SafetySide? BootOwnIntermediate(SelectiveSafetySelection bota, IReadOnlyList<SelectiveIntermediatePost> posts)
+        {
+            if (bota == null || posts == null) return null;
+            foreach (var post in posts)
+            {
+                var own = SelectiveIntermediateBoots.Own(bota, post);
+                if (own.HasValue) return BootPlacements.To(own.Value);
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// Whether the intermediate posts of one line do NOT hold the same decision: one has a side of its own and another takes the
+        /// general rule, or their sides differ. The row of the line then shows none as the chosen one (I-72, decisions §35):
+        /// <see cref="BootOwnIntermediate"/> answers with the first decision it finds, which is the one of the line only when they agree.
+        /// </summary>
+        public static bool BootIntermediateVaries(SelectiveSafetySelection bota, IReadOnlyList<SelectiveIntermediatePost> posts)
+        {
+            if (bota == null || posts == null || posts.Count < 2) return false;
+            var first = SelectiveIntermediateBoots.Own(bota, posts[0]);
+            return posts.Skip(1).Any(post => SelectiveIntermediateBoots.Own(bota, post) != first);
+        }
+
+        /// <summary>
+        /// The bota of the intermediate posts of one line: a side of their own, or null to take the general rule again. It is written
+        /// to every post of the line, so its two aisles stay one decision. Which faces end up with a bota is the drawing's:
+        /// only those that give to an aisle (<see cref="SelectiveIntermediateBoots"/>).
+        /// </summary>
+        public static void SetBootIntermediate(SelectiveSafetySelection bota, IReadOnlyList<SelectiveIntermediatePost> posts, SafetySide? side)
+        {
+            if (bota == null || posts == null) return;
+            foreach (var post in posts)
+            {
+                foreach (var entry in bota.Bota.IntermediatePosts
+                             .Where(p => p != null && p.Fondo == post.Fondo && p.Front == post.Front && p.Boundary == post.Boundary).ToList())
+                {
+                    bota.Bota.IntermediatePosts.Remove(entry);
+                }
+
+                if (!side.HasValue) continue;
+                bota.Bota.IntermediatePosts.Add(new BootIntermediatePlacement
+                {
+                    Fondo = post.Fondo, Front = post.Front, Boundary = post.Boundary, Placement = BootPlacements.From(side.Value),
+                });
+            }
         }
 
         // ------------------------------------------------------------------ the protector lateral of each post

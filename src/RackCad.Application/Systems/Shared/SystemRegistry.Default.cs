@@ -74,8 +74,10 @@ namespace RackCad.Application.Systems.Shared
         private static RackProject BuildDynamic(RackProjectDocument document, BracingPanelMemberBuilder builder)
         {
             RequirePayload(document.DynamicSystem, "sistema dinámico");
-            var design = document.DynamicSystem.ToDesign();
-            var system = document.DynamicSystem.ToDomain();
+            // Structural cabeceras are read only from a wrapper on their line (ADR-0054); below it they are refused.
+            var allowStructural = StructuralSystemSchema.Admits(document.SchemaVersion);
+            var design = document.DynamicSystem.ToDesign(allowStructural);
+            var system = document.DynamicSystem.ToDomain(allowStructural);
             foreach (var module in system.Modules)
             {
                 if (module.AssociatedFrameConfiguration != null)
@@ -173,7 +175,7 @@ namespace RackCad.Application.Systems.Shared
         {
             RequirePayload(document.PushBack, "sistema Push Back");
             SchemaGuard.CheckReadable(document.PushBack.SchemaVersion, PushBackDesignDocument.CurrentSchemaVersion, "El sistema Push Back");
-            var design = document.PushBack.ToDomain();
+            var design = document.PushBack.ToDomain(StructuralSystemSchema.Admits(document.SchemaVersion));
 
             // Reconstruct the derived physical model of each header configuration (never persisted), as BuildDynamic does.
             // No geometry is resolved here: a library load carries only the editable design.

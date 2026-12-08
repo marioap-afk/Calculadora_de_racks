@@ -40,6 +40,8 @@ namespace RackCad.Domain.Systems.Dynamic
         /// <summary>Rack-wide post PERALTE (in). Zero inherits the selected post profile's catalog width.</summary>
         public double PostPeralte { get; set; }
 
+        public FrameConstruction HeaderConstruction { get; set; }
+
         public int? SeparatorCountOverride { get; set; }
         public double? SeparatorSpacingOverride { get; set; }
         public bool DerivedPostReinforced { get; set; } = true;

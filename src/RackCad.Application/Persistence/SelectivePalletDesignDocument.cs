@@ -32,11 +32,18 @@ namespace RackCad.Application.Persistence
         public const string PromotedSchemaVersion = "2.0";
 
         /// <summary>
-        /// The highest MAJOR this build READS. It is 2 and not 1 on purpose: without it
+        /// The line a design moves to the first time it carries a structural bolted cabecera -- the rack default
+        /// or any single one (ADR-0054). An earlier build REFUSES it with the same <see cref="SchemaGuard"/>
+        /// message, instead of reading the cabeceras as formed.
+        /// </summary>
+        public const string StructuralSchemaVersion = StructuralSystemSchema.Version;
+
+        /// <summary>
+        /// The highest MAJOR this build READS. It is above the legacy line on purpose: without it
         /// <see cref="SchemaGuard"/> would reject the very documents this build just promoted. Reading and
         /// writing stop sharing a constant here, and that is deliberate rather than an oversight.
         /// </summary>
-        public const int SupportedReadMajor = 2;
+        public const int SupportedReadMajor = StructuralSystemSchema.Major;
 
         /// <summary>
         /// The stored version. It KEEPS its initializer, unlike
@@ -80,6 +87,13 @@ namespace RackCad.Application.Persistence
         /// document. This is the legacy field and keeps its legacy meaning exactly: a document written before I-43
         /// carries only this, and it describes fondo 0 alone.</summary>
         public List<RackFrameProjectDocument> PostCabeceras { get; set; } = new List<RackFrameProjectDocument>();
+
+        /// <summary>
+        /// The construction of every cabecera that has none of its own. ABSENT means formed, which is what every
+        /// document before I-72 says; present, the document is on the structural line (ADR-0054).
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public FrameConstruction? HeaderConstruction { get; set; }
 
         /// <summary>
         /// Per-post cabeceras of the fondos AFTER fondo 0 (I-43): entry <c>k-1</c> is fondo <c>k</c>. NULLABLE and
@@ -220,6 +234,7 @@ namespace RackCad.Application.Persistence
                 Name = name,
                 PostId = design.PostId,
                 PostPeralte = design.PostPeralte,
+                HeaderConstruction = design.HeaderConstruction == FrameConstruction.Formed ? null : design.HeaderConstruction,
                 PalletTolerance = design.PalletTolerance,
                 VerticalClearance = design.VerticalClearance,
                 FloorBeamRise = design.FloorBeamRise,
@@ -282,8 +297,30 @@ namespace RackCad.Application.Persistence
                 .Select(SafetySelectionDocument.From)
                 .ToList();
 
+            // A document that carries a structural cabecera is BORN on its line, so reading it back in memory --
+            // without a store in between -- already admits what it holds (ADR-0054).
+            if (document.CarriesStructuralCabeceras())
+            {
+                document.SchemaVersion = StructuralSchemaVersion;
+            }
+
             return document;
         }
+
+        /// <summary>
+        /// True when the rack is of structural bolted cabeceras (ADR-0054). The nested cabeceras are looked at too,
+        /// so a document that mixes types -- which the read refuses (I-72 A-8) -- is never taken for a formed rack.
+        /// A method, not a property: a property would be serialized.
+        /// </summary>
+        public bool CarriesStructuralCabeceras()
+            => HeaderConstruction.HasValue || CustomCabeceras().Any(cabecera => cabecera.IsStructural());
+
+        // The custom cabeceras of every post of every fondo: the entries that are there.
+        private IEnumerable<RackFrameProjectDocument> CustomCabeceras()
+            => (PostCabeceras ?? Enumerable.Empty<RackFrameProjectDocument>())
+                .Concat((ExtraFondoPostCabeceras ?? Enumerable.Empty<List<RackFrameProjectDocument>>())
+                    .Where(row => row != null).SelectMany(row => row))
+                .Where(cabecera => cabecera != null);
 
         /// <summary>
         /// The AUTHORED CARRIER: produces the document to persist after an edit, keeping everything the
@@ -327,7 +364,11 @@ namespace RackCad.Application.Persistence
         {
             var next = From(design, id ?? Id, name ?? Name);
 
-            next.SchemaVersion = SchemaVersion;
+            // The stored line is kept, and a design that now carries a structural cabecera moves up with it: the
+            // line is entered by content and never left (ADR-0054).
+            next.SchemaVersion = next.CarriesStructuralCabeceras() && !StructuralSystemSchema.Admits(SchemaVersion)
+                ? StructuralSchemaVersion
+                : SchemaVersion;
             next.PropertyValues = PropertyValues;
             next.ExtensionData = ExtensionData;
 
@@ -341,10 +382,14 @@ namespace RackCad.Application.Persistence
 
         public SelectivePalletDesign ToDomain()
         {
+            var allowStructural = StructuralSystemSchema.Admits(SchemaVersion);
+            StructuralSystemSchema.CheckConstruction(HeaderConstruction, allowStructural);
+            StructuralSystemSchema.CheckOneType(HeaderConstruction, allowStructural, CustomCabeceras());
             var design = new SelectivePalletDesign
             {
                 PostId = PostId,
                 PostPeralte = PostPeralte,
+                HeaderConstruction = HeaderConstruction ?? FrameConstruction.Formed,
                 PalletTolerance = PalletTolerance,
                 VerticalClearance = VerticalClearance,
                 FloorBeamRise = FloorBeamRise,
@@ -385,7 +430,7 @@ namespace RackCad.Application.Persistence
 
             foreach (var cabecera in PostCabeceras ?? Enumerable.Empty<RackFrameProjectDocument>())
             {
-                design.PostCabeceras.Add(cabecera?.ToConfiguration());
+                design.PostCabeceras.Add(StructuralSystemSchema.ReadCabecera(cabecera, allowStructural));
             }
 
             // Absent field (a legacy document) = no extra rows at all = every fondo after 0 is standard. There is no
@@ -394,7 +439,7 @@ namespace RackCad.Application.Persistence
             {
                 design.ExtraFondoPostCabeceras.Add(row == null
                     ? new List<RackFrameConfiguration>()
-                    : row.Select(cabecera => cabecera?.ToConfiguration()).ToList());
+                    : row.Select(cabecera => StructuralSystemSchema.ReadCabecera(cabecera, allowStructural)).ToList());
             }
 
             foreach (var peralte in PostPeraltes ?? Enumerable.Empty<double>())
@@ -554,6 +599,16 @@ namespace RackCad.Application.Persistence
         public List<BootPostDocument> BotaPosts { get; set; }
 
         /// <summary>
+        /// I-72 A-12 — BOTA de los postes INTERMEDIOS de un medio frente del Selectivo: los que tienen decision propia,
+        /// por fondo, frente y orden dentro del frente. Aditivo y nulo por omision: un documento anterior no lo trae, y
+        /// entonces cada poste intermedio lleva la regla general del rack. Solo se escribe cuando hay alguno, asi que el
+        /// documento de un rack sin ninguno —y el de todo Dinamico y Push Back, que comparten esta forma— es el de antes
+        /// byte a byte.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public List<BootIntermediateDocument> BotaIntermediatePosts { get; set; }
+
+        /// <summary>
         /// I-42 (S1E) — BOTA del LADO B de un rack compuesto: su propia colocacion general y sus propios postes.
         /// Aditivo y nulo por omision: un documento anterior no los trae, y entonces su unica configuracion se lee
         /// como la del lado A —que es como se dibujaba— y el lado B no pide nada.
@@ -634,6 +689,7 @@ namespace RackCad.Application.Persistence
             ParrillaSelectionDocument.From(selection.Parrilla).WriteInto(document);
             document.BotaPlacement = selection.Bota.Placement.HasValue ? (int)selection.Bota.Placement.Value : (int?)null;
             document.BotaPosts = BootPosts(selection.Bota);
+            document.BotaIntermediatePosts = BootIntermediatePosts(selection.Bota);
             document.BotaBPlacement = selection.BotaB.Placement.HasValue
                 ? (int)selection.BotaB.Placement.Value
                 : (int?)null;
@@ -682,6 +738,17 @@ namespace RackCad.Application.Persistence
                     .Select(post => new BootPostDocument { PostIndex = post.PostIndex, Placement = (int)post.Placement })
                     .ToList();
 
+        /// <summary>I-72 A-12 — los postes intermedios con decision propia, o NULL cuando no hay ninguno.</summary>
+        private static List<BootIntermediateDocument> BootIntermediatePosts(SelectiveBotaConfig config)
+            => config == null || config.IntermediatePosts.Count == 0
+                ? null
+                : config.IntermediatePosts.Where(post => post != null)
+                    .Select(post => new BootIntermediateDocument
+                    {
+                        Fondo = post.Fondo, Front = post.Front, Boundary = post.Boundary, Placement = (int)post.Placement,
+                    })
+                    .ToList();
+
         /// <summary>Version-tolerant domain mapping. Each family reconstructs its own config subtype from its DTO, with
         /// the exact legacy fallback for a missing field (I-22, E7).</summary>
         public SelectiveSafetySelection ToDomain()
@@ -716,6 +783,7 @@ namespace RackCad.Application.Persistence
             }
 
             BootPostDocumentMapping.Read(BotaPosts, selection.Bota);
+            BootPostDocumentMapping.ReadIntermediate(BotaIntermediatePosts, selection.Bota); // I-72 A-12; ausente = ninguno
 
             // I-42 (S1E): y la del lado B, si el documento la trae. Ausente = documento anterior a S1E.
             if (BotaBPlacement.HasValue && Enum.IsDefined(typeof(BootPlacement), BotaBPlacement.Value))
@@ -751,11 +819,47 @@ namespace RackCad.Application.Persistence
                 }
             }
         }
+
+        /// <summary>
+        /// I-72 A-12 — vuelca los postes intermedios con decision propia, ignorando lo que no nombre un poste (un fondo o
+        /// un frente negativos, un orden menor que 1) o no sea una colocacion valida. De dos entradas para el mismo poste
+        /// vale la primera, que es la que lee <see cref="SelectiveBotaConfig.AtIntermediate"/>.
+        /// </summary>
+        public static void ReadIntermediate(IEnumerable<BootIntermediateDocument> posts, SelectiveBotaConfig config)
+        {
+            foreach (var post in posts ?? Enumerable.Empty<BootIntermediateDocument>())
+            {
+                if (post == null || post.Fondo < 0 || post.Front < 0 || post.Boundary < 1
+                    || !Enum.IsDefined(typeof(BootPlacement), post.Placement)
+                    || config.AtIntermediate(post.Fondo, post.Front, post.Boundary).HasValue)
+                {
+                    continue;
+                }
+
+                config.IntermediatePosts.Add(new BootIntermediatePlacement
+                {
+                    Fondo = post.Fondo, Front = post.Front, Boundary = post.Boundary, Placement = (BootPlacement)post.Placement,
+                });
+            }
+        }
     }
 
     public sealed class BootPostDocument
     {
         public int PostIndex { get; set; }
+
+        public int Placement { get; set; }
+    }
+
+    /// <summary>I-72 A-12 — la colocacion de bota que UN poste intermedio de un medio frente declara por su cuenta.</summary>
+    public sealed class BootIntermediateDocument
+    {
+        public int Fondo { get; set; }
+
+        public int Front { get; set; }
+
+        /// <summary>El orden del poste dentro de su frente, desde 1.</summary>
+        public int Boundary { get; set; }
 
         public int Placement { get; set; }
     }

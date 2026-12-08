@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using RackCad.Application.Catalogs;
+using RackCad.Application.RackFrames;
+using RackCad.Application.Systems.Shared;
 using RackCad.Domain.RackFrames;
 using RackCad.Domain.Systems.Selective;
 
@@ -30,6 +32,17 @@ namespace RackCad.Application.Systems.Selective
         /// <summary>Inches in a foot (post height rounds up to this).</summary>
         public const double FootInches = 12.0;
 
+        /// <summary>
+        /// I-72 A-8: a rack has ONE cabecera type. A design whose custom cabeceras (of a post, in any fondo) are of
+        /// another type is not resolved: <see cref="RackHeaderType.Require"/> says why.
+        /// </summary>
+        public static void RequireOneHeaderType(SelectivePalletDesign design)
+        {
+            if (design == null) return;
+            RackHeaderType.Require(design.HeaderConstruction,
+                design.PostCabeceras.Concat(design.ExtraFondoPostCabeceras.Where(row => row != null).SelectMany(row => row)));
+        }
+
         public SelectiveRackSystem Resolve(SelectivePalletDesign design, RackCatalog catalog)
         {
             var system = new SelectiveRackSystem();
@@ -38,8 +51,18 @@ namespace RackCad.Application.Systems.Selective
                 return system;
             }
 
-            system.PostId = design.PostId;
+            RequireOneHeaderType(design);
+
+            system.HeaderConstruction = design.HeaderConstruction;
+            system.PostId = design.HeaderConstruction == FrameConstruction.StructuralBolted
+                ? RackHeaderPosts.FormedId(catalog, design.PostId) : design.PostId;
             system.PostPeralte = design.PostPeralte;
+            if (design.HeaderConstruction == FrameConstruction.StructuralBolted)
+            {
+                var post = RackHeaderPosts.Select(catalog, design.HeaderConstruction, design.PostId, design.PostPeralte);
+                system.StructuralPostId = post?.Id;
+                system.PostPeralte = post?.Width ?? design.PostPeralte;
+            }
             system.PalletDepth = design.PalletDepth;
             system.DepthCount = Math.Max(1, design.DepthCount);
             foreach (var separator in design.SeparatorLengths)
@@ -89,7 +112,7 @@ namespace RackCad.Application.Systems.Selective
             for (var i = 0; i < postSlots; i++)
             {
                 var over = i < design.PostPeraltes.Count ? design.PostPeraltes[i] : 0.0;
-                system.PostPeraltes.Add(over > 0.0 ? over : design.PostPeralte);
+                system.PostPeraltes.Add(over > 0.0 ? over : system.PostPeralte);
             }
 
             var paso = SelectiveRackDefaults.TroquelPaso;
@@ -98,7 +121,7 @@ namespace RackCad.Application.Systems.Selective
 
             // Troquel grid base: the Y of the first larguero troquel on the post.
             var troquel = catalog?.ConnectionLayout.FindConnectionLayout(
-                design.PostId, SelectiveRackDefaults.PostBeamPoint, SelectiveRackDefaults.View);
+                system.PostId, SelectiveRackDefaults.PostBeamPoint, SelectiveRackDefaults.View);
             var gridBase = troquel?.LocalY ?? paso;
 
             // BeamProfileStartY is a linear catalog scan per bay and the run repeats 1-2 beam ids: memoize the
@@ -120,7 +143,15 @@ namespace RackCad.Application.Systems.Selective
 
             // Each fondo (doble profundidad) resolves its OWN vertical levels AND its OWN frente count — a corner
             // layout can have, say, 3 frentes on one line and 6 on the next. Fondo 0 is the primary/front face.
-            var bays0 = ResolveFondo(design.Bays, paso, tolerance, clearance, gridBase, design.FloorBeamRise, CachedBeamStartY);
+            // The largueros of a structural rack hang from the troquel of its post, in every front (one type per rack: I-72 A-8).
+            var structuralGrid = design.HeaderConstruction == FrameConstruction.StructuralBolted
+                ? catalog.ConnectionLayout.FindConnectionLayout(system.StructuralPostId ?? catalog.Defaults?.StructuralPost,
+                    HeaderConstructionRules.StructuralBolted.PostBeamPoint, SelectiveRackDefaults.View)?.LocalY
+                : null;
+            List<SelectiveBay> ResolveDepth(IList<SelectiveBayDesign> bays)
+                => ResolveFondo(bays, paso, tolerance, clearance, gridBase, design.FloorBeamRise, catalog, CachedBeamStartY, structuralGrid);
+
+            var bays0 = ResolveDepth(design.Bays);
             foreach (var bay in bays0)
             {
                 system.Bays.Add(bay);
@@ -132,7 +163,7 @@ namespace RackCad.Application.Systems.Selective
             for (var k = 1; k < fondoCount; k++)
             {
                 // Keep each fondo's OWN frente count (no padding/truncation). Its overlapping frentes are aligned below.
-                system.FondoBays.Add(ResolveFondo(BaysForFondo(design, k), paso, tolerance, clearance, gridBase, design.FloorBeamRise, CachedBeamStartY));
+                system.FondoBays.Add(ResolveDepth(BaysForFondo(design, k)));
             }
 
             // The LONGEST fondo (most frentes) is the width master: every fondo adopts its per-bay width for the frentes
@@ -247,17 +278,26 @@ namespace RackCad.Application.Systems.Selective
         /// posts of every fondo align. A bay with no levels stays an empty frente (Height from its override, else 0).
         /// </summary>
         private static List<SelectiveBay> ResolveFondo(
-            IList<SelectiveBayDesign> designBays, double paso, double tolerance, double clearance,
-            double gridBase, double floorBeamRise, Func<string, double> cachedBeamStartY)
+            IList<SelectiveBayDesign> designBays, double formedPitch, double tolerance, double clearance,
+            double formedGridBase, double floorBeamRise, RackCatalog catalog,
+            Func<string, double> cachedBeamStartY, double? structuralGrid)
         {
             var bays = new List<SelectiveBay>();
             foreach (var bayDesign in designBays)
             {
+                var grid = structuralGrid;
+                var gridBase = grid ?? formedGridBase;
+                var paso = grid.HasValue ? HeaderConstructionRules.StructuralBolted.PostPitch : formedPitch;
                 var bay = new SelectiveBay
                 {
                     BeamLength = BayBeamLength(bayDesign, tolerance, out var governingBeamId),
-                    GoverningBeamId = governingBeamId
+                    GoverningBeamId = BeamId(governingBeamId)
                 };
+                // A structural rack: a level that names NO larguero takes the default of that rack; a level that names
+                // one keeps it, and SelectiveStructuralBeams says whether it connects (I-72 A-7, A-8). The resolver never
+                // replaces a larguero that was chosen.
+                string BeamId(string id)
+                    => grid.HasValue && string.IsNullOrWhiteSpace(id) ? SelectiveStructuralBeams.DefaultBeamId : id;
                 // Copy the medio-frente tramos verbatim (free measures, not derived from pallets). Geometry validity
                 // (do the specified tramos + intermediate posts fit the bay?) is resolved later against the SHARED
                 // BeamLength in SelectiveMedioFrente — extra fondos adopt fondo 0's width, which isn't known here.
@@ -288,7 +328,7 @@ namespace RackCad.Application.Systems.Selective
                     // A 0.0 override is a real value, so the coalesce must be on null, never on "is it zero".
                     var effectiveRise = bayDesign.FloorBeamRiseOverride ?? floorBeamRise;
                     y = gridBase + RoundUpToMultiple(effectiveRise, paso);
-                    AddBeam(bay, y, levels[0]);
+                    AddBeam(bay, y, levels[0], BeamId(levels[0].BeamId));
                     start = 1;
                 }
                 else if (levels.Count == 1)
@@ -309,21 +349,21 @@ namespace RackCad.Application.Systems.Selective
                         ? levels[1].ClearOverride.Value
                         : RoundUpToMultiple(PalletAlto(levels[0]) + clearance, SelectiveRackDefaults.TroquelPaso);
                     y = SnapUp(firstClear, gridBase, paso);
-                    AddBeam(bay, y, levels[1]);
+                    AddBeam(bay, y, levels[1], BeamId(levels[1].BeamId));
                     start = 2;
                 }
 
                 for (var j = start; j < levels.Count; j++)
                 {
                     y += SeparationFor(levels[j], PalletAlto(levels[j - 1]), clearance, paso);
-                    AddBeam(bay, y, levels[j]);
+                    AddBeam(bay, y, levels[j], BeamId(levels[j].BeamId));
                 }
 
                 // Height this bay needs. The top pallet rests on the beam's escalón (INICIO_PERFIL's Y above the
                 // troquel), so the third-of-the-pallet coverage is measured from THAT surface, not the troquel.
                 // A manual per-bay override replaces the computed height.
                 var top = levels[levels.Count - 1];
-                var loadSurface = y + cachedBeamStartY(top.BeamId);
+                var loadSurface = y + cachedBeamStartY(BeamId(top.BeamId));
                 bay.Height = WithOverride(RoundUpToFoot(loadSurface + PalletAlto(top) / 3.0), bayDesign.HeightOverride);
                 bays.Add(bay);
             }
@@ -335,11 +375,11 @@ namespace RackCad.Application.Systems.Selective
         private static double WithOverride(double auto, double? over)
             => over.HasValue && over.Value > 0.0 ? over.Value : auto;
 
-        private static void AddBeam(SelectiveBay bay, double y, SelectiveCell cell)
+        private static void AddBeam(SelectiveBay bay, double y, SelectiveCell cell, string beamId)
             => bay.Levels.Add(new SelectiveLevel
             {
                 Y = y,
-                BeamId = cell.BeamId,
+                BeamId = beamId,
                 BeamPeralte = cell.BeamPeralte,
                 PalletFrente = cell.Pallet?.Frente ?? 0.0,
                 PalletAlto = cell.Pallet?.Alto ?? 0.0,

@@ -19,6 +19,9 @@ namespace RackCad.Application.Catalogs
         public const string PostProfilesFile = "post-profiles.json";
         public const string TrussProfilesFile = "truss-profiles.json";
         public const string BasePlatesFile = "base-plates.json";
+
+        /// <summary>Lattice plates of the structural bolted cabecera (ADR-0053).</summary>
+        public const string LatticePlatesFile = "lattice-plates.json";
         public const string FlowBedProfilesFile = "flow-bed-profiles.json";
         public const string BeamProfilesFile = "beam-profiles.json";
         public const string MensulasFile = "mensulas.json";
@@ -97,10 +100,13 @@ namespace RackCad.Application.Catalogs
             var truss = new List<ProfileCatalogEntry>();
             var beams = new List<BeamProfileCatalogEntry>();
             var spacers = new List<ProfileCatalogEntry>();
+            var structuralPosts = new List<ProfileCatalogEntry>();
+            var structuralTruss = new List<ProfileCatalogEntry>();
+            var structuralSpacers = new List<ProfileCatalogEntry>();
 
             if (secciones.Count > 0)
             {
-                SplitSecciones(secciones, posts, truss, beams, spacers);
+                SplitSecciones(secciones, posts, truss, beams, spacers, structuralPosts, structuralTruss, structuralSpacers);
             }
             else
             {
@@ -109,14 +115,37 @@ namespace RackCad.Application.Catalogs
                 beams = ReadArray<BeamProfileCatalogEntry>(BeamProfilesFile);
             }
 
+            // Base plates split by "construccion" (ADR-0053): BasePlates feeds every existing base-plate selector,
+            // so a structural plate must never enter it. A plate with an unknown construccion is not loaded.
+            var basePlates = new List<BasePlateCatalogEntry>();
+            var structuralBasePlates = new List<BasePlateCatalogEntry>();
+            foreach (var plate in ReadArray<BasePlateCatalogEntry>(BasePlatesFile))
+            {
+                var structural = CatalogConstructions.RouteBasePlate(plate, out _);
+                if (structural == true)
+                {
+                    structuralBasePlates.Add(plate);
+                }
+                else if (structural == false)
+                {
+                    basePlates.Add(plate);
+                }
+            }
+
             return new RackCatalog
             {
                 PostProfiles = posts,
                 TrussProfiles = truss,
-                BasePlates = ReadArray<BasePlateCatalogEntry>(BasePlatesFile),
+                BasePlates = basePlates,
+                StructuralPostProfiles = structuralPosts,
+                StructuralTrussProfiles = structuralTruss,
+                StructuralBasePlates = structuralBasePlates,
+                LatticePlates = ReadArray<LatticePlateCatalogEntry>(LatticePlatesFile),
+                StructuralHeaderTemplates = ReadStructuralHeaderTemplates(),
                 FlowBedProfiles = ReadArray<FlowBedComponentCatalogEntry>(FlowBedProfilesFile),
                 BeamProfiles = beams,
                 SpacerProfiles = spacers,
+                StructuralSpacerProfiles = structuralSpacers,
                 Mensulas = ReadArray<MensulaCatalogEntry>(MensulasFile),
                 SafetyElements = ReadArray<SafetyElementCatalogEntry>(SafetyElementsFile),
                 ConnectionPoints = ReadArray<ConnectionPointCatalogEntry>(ConnectionPointsFile),
@@ -127,34 +156,75 @@ namespace RackCad.Application.Catalogs
             };
         }
 
+        /// <summary>
+        /// The structural templates of this folder. A file that is not valid JSON leaves the list empty instead of
+        /// breaking the load of the whole catalog: a formed rack never needs it, a structural one says that the
+        /// template is missing, and the catalog validator reports the file.
+        /// </summary>
+        private IReadOnlyList<RackFrames.StructuralHeaderTemplate> ReadStructuralHeaderTemplates()
+        {
+            var templates = new List<RackFrames.StructuralHeaderTemplate>();
+            try
+            {
+                foreach (var template in new RackFrames.StructuralHeaderTemplateProvider(_directory).Load())
+                {
+                    if (template != null)
+                    {
+                        templates.Add(template);
+                    }
+                }
+            }
+            catch (Exception ex) when (ex is InvalidOperationException || ex is IOException || ex is UnauthorizedAccessException)
+            {
+                templates.Clear();
+            }
+
+            return templates;
+        }
+
         /// <summary>Split the unified rows into the legacy typed lists by "rol", so every consumer of
         /// <see cref="RackCatalog"/> keeps its API. Unknown/empty roles are skipped (tolerant, like the rest
         /// of the catalog): a typo in Excel drops that row instead of breaking the load. The classification
-        /// lives in <see cref="SeccionRoles"/> so the validator reports the SAME dropped rows this hides.</summary>
+        /// lives in <see cref="SeccionRoles"/> so the validator reports the SAME dropped rows this hides.
+        /// The "construccion" column then picks between the formed lists and the structural ones
+        /// (<see cref="CatalogConstructions.Route"/>, ADR-0053): a row marked ESTRUCTURAL never enters a formed list,
+        /// and one whose construccion is unknown — or ESTRUCTURAL on a rol with no structural list — is not loaded.</summary>
         private static void SplitSecciones(
             List<SeccionCatalogEntry> secciones,
             List<ProfileCatalogEntry> posts,
             List<ProfileCatalogEntry> truss,
             List<BeamProfileCatalogEntry> beams,
-            List<ProfileCatalogEntry> spacers)
+            List<ProfileCatalogEntry> spacers,
+            List<ProfileCatalogEntry> structuralPosts,
+            List<ProfileCatalogEntry> structuralTruss,
+            List<ProfileCatalogEntry> structuralSpacers)
         {
             foreach (var row in secciones)
             {
-                switch (SeccionRoles.Classify(row.Rol))
+                switch (CatalogConstructions.Route(row, out _))
                 {
-                    case SeccionRole.Post:
+                    case SeccionDestination.Posts:
                         posts.Add(ToProfile(row));
                         break;
-                    case SeccionRole.Truss:
+                    case SeccionDestination.Truss:
                         truss.Add(ToProfile(row));
                         break;
-                    case SeccionRole.Beam:
+                    case SeccionDestination.Beams:
                         beams.Add(ToBeam(row));
                         break;
-                    case SeccionRole.Spacer:
+                    case SeccionDestination.Spacers:
                         spacers.Add(ToProfile(row));
                         break;
-                    // SeccionRole.Unknown: dropped on purpose (unchanged behavior).
+                    case SeccionDestination.StructuralPosts:
+                        structuralPosts.Add(ToProfile(row));
+                        break;
+                    case SeccionDestination.StructuralTruss:
+                        structuralTruss.Add(ToProfile(row));
+                        break;
+                    case SeccionDestination.StructuralSpacers:
+                        structuralSpacers.Add(ToProfile(row));
+                        break;
+                    // SeccionDestination.Dropped: unknown rol (unchanged behavior) or a rejected construccion.
                 }
             }
         }
@@ -168,6 +238,21 @@ namespace RackCad.Application.Catalogs
         /// </summary>
         public IReadOnlyList<SeccionCatalogEntry> LoadSeccionRows() => ReadArray<SeccionCatalogEntry>(SeccionesFile);
 
+        /// <summary>The catalog folder this provider reads. The validator uses it to find the header templates.</summary>
+        public string DirectoryPath => _directory;
+
+        /// <summary>The raw base-plate rows (<c>base-plates.csv</c>) BEFORE the construccion split.</summary>
+        public IReadOnlyList<BasePlateCatalogEntry> LoadBasePlateRows() => ReadArray<BasePlateCatalogEntry>(BasePlatesFile);
+
+        /// <summary>
+        /// The rows <see cref="Load"/> does NOT load because of their "construccion" (an unknown value, or ESTRUCTURAL
+        /// on a rol without a structural list), each with its file, id and reason. <see cref="Load"/> stays tolerant
+        /// and hides them; the validator reports them as errors (ADR-0053). Additive, like
+        /// <see cref="LoadSeccionRows"/>: <see cref="Load"/> and its cache are untouched.
+        /// </summary>
+        public IReadOnlyList<CatalogRejectedRow> LoadRejectedRows()
+            => CatalogConstructions.Rejected(LoadSeccionRows(), LoadBasePlateRows());
+
         private static ProfileCatalogEntry ToProfile(SeccionCatalogEntry row)
         {
             var entry = new ProfileCatalogEntry
@@ -178,7 +263,8 @@ namespace RackCad.Application.Catalogs
                 Thickness = row.Thickness,
                 Units = row.Units,
                 Gauge = row.Gauge,
-                WeightPerMeter = row.WeightPerMeter
+                WeightPerMeter = row.WeightPerMeter,
+                SobranteExtremo = row.SobranteExtremo
             };
             CopyBase(row, entry);
             return entry;

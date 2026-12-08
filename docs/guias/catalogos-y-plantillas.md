@@ -18,6 +18,7 @@ assets/catalogs/
   secciones.csv                 TODOS los perfiles estructurales en una hoja (columna rol: POSTE | CELOSIA | LARGUERO)
   mensulas.csv                  Ménsulas (conector de extremo del larguero)   (Excel/CSV)
   base-plates.csv               Placas base (con peralte estandar)            (Excel/CSV)
+  lattice-plates.csv            Placas de celosia de la cabecera estructural  (Excel/CSV)
   flow-bed-profiles.csv         Componentes de cama de rodamiento (riel/rodillo/freno/tope) (Excel/CSV)
   connection-points.csv         Puntos de conexion (definicion)               (Excel/CSV)
   connection-layout.csv         Punto por pieza y vista (posicion 2D)         (Excel/CSV)
@@ -25,6 +26,7 @@ assets/catalogs/
   blocks.csv                    Bloque por pieza y vista                     (Excel/CSV)
   seguridad.csv                 Elementos de seguridad (bota/lateral/tope/desviador/parrilla) con costo y peso (Excel/CSV)
   header-templates.json         Plantillas de cabecera                       (JSON, auto-descriptivas)
+  structural-header-templates.json  Plantillas de la cabecera estructural    (JSON, sin valores por defecto)
   defaults.json                 Receta estandar global                       (JSON)
 
   structural-sections-w.csv          CATALOGO NEUTRAL (I-36A) — 289 perfiles W        (GENERADO, no editar)
@@ -198,6 +200,47 @@ reutilizable entre proyectos.
   guardan las **excepciones por panel** (son ajustes por proyecto, no parte de la plantilla estandar): al aplicar
   la plantilla, la factory regenera las elevaciones parametricamente.
 
+## Plantillas de la cabecera estructural (`structural-header-templates.json`)
+
+La cabecera **estructural atornillada** ([cabecera-estructural-atornillada.md](cabecera-estructural-atornillada.md)) tiene
+sus plantillas en un archivo propio. No se mezclan con `header-templates.json`, que sigue alimentando al configurador clasico,
+a la cabecera de un rack y a las plantillas de usuario.
+
+```json
+[
+  {
+    "id": "EST-CPS3",
+    "name": "Estructural estándar",
+    "defaultHeight": 240.0,
+    "defaultDepth": 42.0,
+    "basePlate": "PLACA_BASE_DE_CABECERA_SOLDADA_DE_PLACA_CALIBRE_3_8",
+    "latticePlate": "PLACA_CELOSIA_M",
+    "horizontalProfile": "CELOSIA_ANGULO_1.5_X_1.5_3_16",
+    "diagonalProfile": "CELOSIA_ANGULO_1.5_X_1.5_3_16",
+    "celosiaStartElevation": 8.0,
+    "defaultArrangement": "SingleDiagonal"
+  }
+]
+```
+
+| Campo | Obligatorio | Descripcion |
+|-------|-------------|-------------|
+| `id`, `name` | si | Identificador y nombre que se ve en «Plantilla». |
+| `defaultHeight`, `defaultDepth` | si | Alto y fondo sugeridos, en pulgadas. |
+| `basePlate` | si | Placa base con `construccion=ESTRUCTURAL`. |
+| `latticePlate` | si | Placa de celosia: un id de `lattice-plates.csv`. |
+| `horizontalProfile`, `diagonalProfile` | si | Celosia: filas `rol=CELOSIA` con `construccion=ESTRUCTURAL`. |
+| `celosiaStartElevation` | si | Borde inferior de la primera placa de celosia, en pulgadas. |
+| `defaultArrangement` | no | `SingleDiagonal` (por defecto) o `NoBracing`. |
+
+Para guardar otro arreglo, añade un objeto al archivo con un `id` único y un nombre nuevo. El selector **Plantilla**
+muestra los arreglos al abrir el editor. Al aplicar otro arreglo, RackCad conserva los perfiles elegidos en **Poste**.
+El campo `structuralPost` de `defaults.json` define el perfil inicial al cambiar a estructural. Los archivos de
+plantilla anteriores con `post` se pueden seguir abriendo.
+
+Las placas y los perfiles de celosía deben ser piezas del catálogo estructural. El validador señala cualquier referencia
+vacía o que no corresponda al tipo de pieza.
+
 ## Valores por defecto (`defaults.json`)
 
 `defaults.json` es la "receta estandar" global: que piezas usa la cabecera cuando una plantilla deja un campo vacio, y los defaults de altura y del margen de cabecera. Es un **objeto** (no una lista).
@@ -218,7 +261,8 @@ reutilizable entre proyectos.
 
 | Campo | Descripcion |
 |-------|-------------|
-| `post` / `basePlate` / `diagonalProfile` / `horizontalProfile` | Piezas por defecto cuando la plantilla o el editor no especifican. |
+| `post` / `basePlate` / `diagonalProfile` / `horizontalProfile` | Piezas por defecto de la cabecera formada. |
+| `structuralPost` | Perfil inicial al cambiar a cabecera estructural. |
 | `braceStart/EndConnectionPoint`, `basePlateConnectionPoint` | Puntos de conexion por defecto. |
 | `defaultHeaderHeight` | Alto por defecto (lo usa el modo dinamico y la cabecera estandar). |
 | `headerEndAllowance` | Las 6" que cada cabecera de extremo agrega al fondo de tarima. |
@@ -340,6 +384,13 @@ Campos comunes **mas**:
 | `height` | numero | Alto en pulgadas. |
 | `units`, `gauge` | texto | Unidad de medidas y calibre. |
 | `weightEach` | numero | Peso por pieza (kg). |
+| `construccion` | texto | Vacio o `FORMADA`: la pieza de siempre. `ESTRUCTURAL`: pieza de la cabecera estructural atornillada. Solo vale en filas `rol=POSTE` y `rol=CELOSIA`. |
+| `sobranteExtremo` | numero | Solo celosia atornillada: acero que queda mas alla de cada barreno de extremo, en pulgadas. Largo de corte = distancia entre barrenos + 2 x este valor. Vacio no es cero: es un dato que falta. |
+
+> **`construccion` no cambia el rol: cambia la lista.** Una fila `ESTRUCTURAL` no entra en la lista de postes ni en la de
+> celosia que usan Selectivo, Dinamico, Push Back y la cabecera formada; va a una lista propia que solo ofrece la cabecera
+> estructural. Un valor que no sea vacio, `FORMADA` o `ESTRUCTURAL`, o `ESTRUCTURAL` en un larguero o en un separador, es un
+> error del validador y la fila no entra en ninguna lista.
 
 ### Placas base (`base-plates.csv`)
 
@@ -354,6 +405,22 @@ Campos comunes **mas**:
 | `peraltePorPeraltePoste` | numero | Pendiente: peralte de placa ganado por cada unidad de peralte del poste. `1` = "poste + base"; `0` = un peralte fijo. |
 
 > **Peralte estandar de la placa.** El peralte no es una constante: sale de `StandardPeralte(peralte_poste) = peralteBase + peraltePorPeraltePoste * peralte_poste`, es decir depende del poste que la placa recibe. En la CABECERA ese peralte estandar es **editable por placa** en el configurador (`BasePlatePlacement.PeralteOverride`; vacio = derivado). El SELECTIVO toma la placa/peralte desde la cabecera embebida en cada poste.
+
+La columna `construccion` vale lo mismo que en `secciones.csv`: una placa base `ESTRUCTURAL` solo la ofrece la cabecera
+estructural. Sus medidas son las de su bloque: no recibe peralte.
+
+### Placas de celosia (`lattice-plates.csv`)
+
+La placa soldada al poste de una cabecera estructural en cada horizontal («placa M»). Campos comunes **mas**:
+
+| Campo | Tipo | Descripcion |
+|-------|------|-------------|
+| `width`, `height`, `thickness` | numero | Medidas en pulgadas. El **alto** es el claro minimo entre dos placas; el **espesor** separa en planta las piezas del lado A y del lado B. |
+| `units` | texto | Unidad de las medidas. |
+| `weightEach` | numero | Peso por pieza (kg). |
+
+Sus dos barrenos (`TROQUEL_CELOSIA_1` y `TROQUEL_CELOSIA_2` en LATERAL; `TROQUEL_CELOSIA` en PLANTA) van en
+`connection-layout.csv`, y su bloque por vista en `blocks.csv`. Sin alto o sin espesor, la cabecera no se resuelve.
 
 > La placa **ya no** lleva una columna `connectionPointId`. Una placa puede tener **varios** puntos (mate al poste + barrenos de piso) y su posicion depende de la vista, asi que esa relacion vive en `connection-layout.csv`.
 

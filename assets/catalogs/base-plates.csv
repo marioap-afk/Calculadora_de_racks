@@ -1,2 +1,3 @@
-id,displayName,description,width,length,thickness,units,peralteBase,peraltePorPeraltePoste,material,weightEach,finish,partNumber,unitCost,currency,costUnit
+id,displayName,description,width,length,thickness,units,peralteBase,peraltePorPeraltePoste,material,weightEach,finish,partNumber,unitCost,currency,costUnit,construccion
 PLACA_BASE_DE_CABECERA_ATORNILLABLE_DE_PLACA_CALIBRE_3_16,"Placa base de cabecera atornillable de placa calibre 3/16"" de 4"" x 4 13/16"" ",Placa base atornillable,4,4 13/16,0.1875,in,1,1,,,,,,,
+PLACA_BASE_DE_CABECERA_SOLDADA_DE_PLACA_CALIBRE_3_8,"Placa base de cabecera soldada de placa calibre 3/8""",,,,,,5,,,,,,,,,ESTRUCTURAL

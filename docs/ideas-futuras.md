@@ -2396,3 +2396,61 @@ Lo que el cierre de I-73 (tope del Selectivo en cualquier número de fondos) dej
 - No es un pendiente de I-73: es alcance de I-72, donde están las cabeceras estructurales. El Owner dijo que el poste tope del formado también sirve para
   estructural (el larguero tope no) y que puede usarse mientras tanto (decisiones de I-73, §16). Necesita una enmienda de I-72 y la regla de anclaje en el
   poste que dé el Owner.
+
+## I-72 A-15 — el tope posterior del Push Back estructural (2026-12-08)
+
+- A-15 pone el poste tope del formado en un Selectivo de cabeceras estructurales, con el punto `TROQUEL_ESTRUCTURAL` que dio el Owner
+  (decisiones de I-72, §45). Responde la nota «Poste tope del Selectivo estructural» de I-73.
+- El Push Back estructural sigue sin tope posterior (A10-INV-05): el Owner no lo pidió en esta ronda. Si se retoma, el mismo punto
+  del poste tope serviría para anclarlo en el `TROQUEL` del CPS; falta su orden y decir si el larguero tope por defecto del Push Back
+  cambia en estructural.
+- 2026-12-08, después: el Owner probó A-15 y pidió lo mismo en el Push Back («Funciona bien, falta agregarlo al pushback»,
+  decisiones de I-72, §46). La enmienda A-16 lo hace, con el poste tope como tipo por defecto en estructural. Esta nota queda
+  respondida.
+
+## I-72 — pendientes que el Owner pasó a ideas futuras (2026-12-08)
+
+El Owner preguntó por los pendientes de I-72, bugs o implementaciones dichas, y ordenó «Todo a ideas-futuras» (decisiones de I-72,
+§48; lista en la evidencia de I-72, §68). Ninguno está corregido. Las secciones citadas son las de las decisiones y la evidencia de
+I-72.
+
+### Implementaciones dichas y no hechas
+
+- **R-4, la seguridad de un rack estructural: lo que falta.** Está hecho que la guía de entrada y el desviador vayan en el troquel
+  del larguero de un poste CPS (decisiones §36) y que la bota apoye en el suelo de la placa soldada (A-17). Falta:
+  - dónde va la bota en un poste CPS, a lo largo del frente y del fondo;
+  - qué alturas valen para el desviador en un canal. El CPS tiene troqueles cada 4 in desde 0.875 in. Con el valor por defecto
+    la primera fila queda en 18.875 in, entre los troqueles de 16.875 y 20.875, y las filas de arriba, 6 in debajo de su
+    larguero, quedan a 2 in del troquel más cercano (decisiones §36);
+  - si el desviador y la guía del catálogo, que dicen «para poste de 3"», sirven para un canal.
+- **m3, el foco del teclado en «Tramos».** Se queda en la raíz de la ventana (evidencia §56).
+- **Propuestas de la revisión independiente de I-72** (decisiones §32), que el Owner dejó «para la siguiente ronda»:
+  - P-2: una acción «Redibujar» con un borrador limpio.
+  - P-3: una sola autoridad para anclar al poste, y una búsqueda estricta en el catálogo: una fila que falta bloquea con su
+    motivo, no da (0, 0).
+  - P-4: pruebas de concordancia entre vistas, con niveles distintos por frente, en formada y en estructural.
+  - P-5: la compatibilidad de los accesorios por tipo de cabecera, en el catálogo.
+  - P-7: llevar al repositorio el arnés de smoke por COM y UIA.
+  - P-8: una revisión independiente en cada ronda, y un ayudante único de errores de binding con una guarda de XAML.
+
+### Defectos y observaciones vistos, sin corregir
+
+- **La cama corta de un Push Back de dos lados con postes distintos en sus dos líneas.** En un lado con ranuras de 4 y 8
+  fondos, la cama de 4 termina en el poste derivado; la línea compartida tiene el par reforzado y la exterior un solo canal, así
+  que ninguna X sirve a las dos. El Owner: «podemos dejarlo así por mientras» (decisiones §42).
+- **La planta del Push Back no dibuja una cama más corta que su frente:** sigue al frente o a la estructura del lado (evidencia
+  §64).
+- **Una cama espejada sobre un refuerzo de altura parcial.** La señaló una lectura del código en la ronda de A-14; no se midió
+  (evidencia §64).
+- **El desviador** (decisiones §32). Con niveles distintos por fondo, la frontal de un fondo dibuja a sus propias alturas
+  desviadores atornillados a otro fondo; así era antes de I-72. En un fondo interior, el poste intermedio de un medio frente
+  lleva desviador en su cara posterior aunque esa cara no dé a un pasillo; la bota ya distingue ese caso.
+- **Un larguero elegido a mano que es el predeterminado del otro tipo.** Una celda de un rack formado con el larguero de troquel
+  redondo elegido a mano vuelve de estructural con el predeterminado formado (decisiones §35).
+- **La planta del Selectivo estructural cuelga sus largueros con la fila del poste formado.** Hoy da el mismo número que el
+  canal, 0.75 o 1.25 in. Leído en el código, no medido (decisiones §37).
+- **Observaciones del smoke de la evidencia §51**, en el medio frente:
+  - «Se calcula» no sigue al hueco: si se cambia qué tramo lleva largueros, la marca se queda donde estaba.
+  - La nota de la tabla de tramos termina siempre en «Se escribe con «Aplicar tramos».», también cuando ya se aplicaron.
+  - Los topes de un medio frente que solo está en un fondo siguen los tramos del fondo 1.
+  - El lateral del poste 2 dibuja su única cabecera en el origen del corte, donde el del poste 1 dibuja la del fondo 1.

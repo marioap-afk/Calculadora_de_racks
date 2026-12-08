@@ -74,7 +74,7 @@ namespace RackCad.Tests
             var gridBase = PushBackTroquelGrid.Base(system.Structure, catalog);
             var railMate = CatalogLookup.Local(
                 catalog, FlowBedDefaults.RailId, FlowBedDefaults.RailInOutMatePoint, FlowBedDefaults.View);
-            var placements = PushBackPlacements.Resolve(system, front);
+            var placements = PushBackPlacements.Resolve(system, front, catalog);
             var low = placements.First(p => p.LevelNumber == level && !p.IsEntrance);
             var rear = placements.First(p => p.LevelNumber == level && p.IsEntrance);
             var lowMate = PushBackLoadBeamGeometry

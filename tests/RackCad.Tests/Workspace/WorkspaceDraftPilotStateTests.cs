@@ -289,6 +289,7 @@ internal static class PilotCensus
         ["PushBackEditorInputs.PalletsDeep"] = E,
         ["PushBackEditorInputs.PostCatalogId"] = E,
         ["PushBackEditorInputs.PostPeralte"] = E,
+        ["PushBackEditorInputs.HeaderConstruction"] = E,
         ["PushBackEditorInputs.PalletTolerance"] = E,
         ["PushBackEditorInputs.FirstLevelDatum"] = E,
         ["PushBackEditorInputs.BeamDepth"] = E,
@@ -341,6 +342,14 @@ internal static class PilotCensus
         ["SelectiveBotaConfig.Posts"] = E,
         ["SelectiveBotaConfig.Automatic"] = E,
         ["SelectiveBotaConfig.BlankPosts"] = E,
+        // I-72 A-12: the botas of the intermediate posts of a medio frente of a Selectivo live in the shared config of the bota.
+        // Push Back writes none; they are compared and copied with the rest of the selection.
+        ["SelectiveBotaConfig.IntermediatePosts"] = E,
+        ["SelectiveBotaConfig.IntermediateAisles"] = E,
+        ["BootIntermediatePlacement.Fondo"] = E,
+        ["BootIntermediatePlacement.Front"] = E,
+        ["BootIntermediatePlacement.Boundary"] = E,
+        ["BootIntermediatePlacement.Placement"] = E,
         ["BootPostPlacement.PostIndex"] = E,
         ["BootPostPlacement.Placement"] = E,
         ["DerivedAisleEntry.PostIndex"] = E,

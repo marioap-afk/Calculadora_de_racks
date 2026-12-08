@@ -1,0 +1,231 @@
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Threading;
+using RackCad.Application.Systems.Selective;
+using RackCad.Application.VentanaRackCad;
+using RackCad.Domain.RackFrames;
+using RackCad.UI.VentanaRackCad;
+using Xunit;
+using static RackCad.UI.Tests.SelectiveWindowFixtures;
+
+namespace RackCad.UI.Tests
+{
+    /// <summary>
+    /// I-72, R-8 of the independent review (decisions §35): changing the type of cabecera of a rack and going back leaves the rack as it
+    /// was. The type that is left keeps its post and its peralte while the rack is open, and takes them again when the rack goes back to
+    /// it; and the editor says what the change did. Before, a formed rack of a post of 5 in came back with the peralte of the channel.
+    /// </summary>
+    public class HeaderTypeRoundTripUiTests
+    {
+        private const string Formed = nameof(FrameConstruction.Formed);
+        private const string Structural = nameof(FrameConstruction.StructuralBolted);
+        private const string FourInchPost = "POSTE_CPS_4_X_6.7_TROQUEL_REDONDO";
+
+        private static SelectiveChoiceItem Of(IEnumerable<SelectiveChoiceItem> choices, string key) => choices.Single(choice => choice.Key == key);
+
+        private static IEnumerable<SelectiveChoiceItem> Structure(SelectiveEditorViewModel vm)
+            => vm.EssentialGroups.Single(group => group.Title == "Estructura").Fields.OfType<SelectiveChoiceItem>();
+
+        private static string Widths(SelectiveEditorViewModel vm)
+            => string.Join(" ", SelectiveDepthLayout.MasterGrid(vm.Draft.System!, vm.Draft.Catalog).PostXs.Select(x => Math.Round(x, 4)));
+
+        [Fact]
+        public void ASelectivoGoesBackToItsFormedPostAndPeralte()
+        {
+            var design = SelectiveWindowFixtures.Structure();
+            design.PostPeralte = 5.0;
+            var vm = SelectiveEditor(design);
+            var post = vm.Draft.PostId;
+            var widths = Widths(vm);
+            var beams = Enumerable.Range(0, vm.Draft.LevelCount(0, 0)).Select(level => vm.Draft.Cell(0, 0, level).BeamId).ToArray();
+            Assert.Equal(5.0, vm.Draft.PostPeralte);
+
+            Of(Structure(vm), "headerConstruction").SelectedValue = Structural;
+
+            Assert.Equal(FrameConstruction.StructuralBolted, vm.Draft.HeaderConstruction);
+            Assert.NotEqual(post, vm.Draft.PostId);
+            Assert.NotEqual(5.0, vm.Draft.PostPeralte);
+            // The editor says what the change did: the post and the peralte the rack takes.
+            Assert.Contains("Tipo de cabecera: Estructural atornillada.", vm.Message);
+            Assert.Contains("peralte", vm.Message);
+
+            Of(Structure(vm), "headerConstruction").SelectedValue = Formed;
+
+            Assert.Equal(FrameConstruction.Formed, vm.Draft.HeaderConstruction);
+            Assert.Equal(post, vm.Draft.PostId);
+            Assert.Equal(5.0, vm.Draft.PostPeralte);
+            Assert.Equal(widths, Widths(vm));
+            Assert.Equal(beams, Enumerable.Range(0, vm.Draft.LevelCount(0, 0)).Select(level => vm.Draft.Cell(0, 0, level).BeamId).ToArray());
+            Assert.Contains("Tipo de cabecera: Formada.", vm.Message);
+        }
+
+        [Fact]
+        public void AStructuralSelectivoGoesBackToTheChannelItHad()
+        {
+            var vm = SelectiveEditor();
+            Of(Structure(vm), "headerConstruction").SelectedValue = Structural;
+            Of(Structure(vm), "post").SelectedValue = FourInchPost;
+            Assert.Equal(FourInchPost, vm.Draft.PostId);
+            Assert.Equal(4.0, vm.Draft.PostPeralte);
+
+            Of(Structure(vm), "headerConstruction").SelectedValue = Formed;
+            Assert.Equal(FrameConstruction.Formed, vm.Draft.HeaderConstruction);
+            Assert.Equal(3.0, vm.Draft.PostPeralte); // the peralte the formed rack had
+
+            Of(Structure(vm), "headerConstruction").SelectedValue = Structural;
+            Assert.Equal(FourInchPost, vm.Draft.PostId);
+            Assert.Equal(4.0, vm.Draft.PostPeralte);
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void ADinamicoAndAPushBackGoBackToTheirFormedPostAndPeralte(bool pushBack)
+        {
+            StaTestRunner.Run(() =>
+            {
+                var catalog = UiSupport.LoadCatalogSafe();
+                IReadOnlyList<SelectiveChoiceItem> Choices;
+                Func<string?> post;
+                Func<double> peralte;
+                Func<string> message;
+                if (pushBack)
+                {
+                    var draft = PushBackDraftEditor.CreateNew(catalog);
+                    draft.State.PostPeralte = 4.5;
+                    Assert.True(draft.Recompose(), draft.LastError);
+                    var vm = new PushBackEditorViewModel(draft, "PB", isNewRack: true);
+                    Choices = vm.HeaderChoices;
+                    post = () => draft.State.PostCatalogId;
+                    peralte = () => draft.State.PostPeralte;
+                    message = () => vm.Message;
+                }
+                else
+                {
+                    var draft = DynamicDraftEditor.CreateNew(catalog);
+                    draft.PostPeralte = 4.5;
+                    Assert.True(draft.Recompose(), draft.LastError);
+                    var vm = new DynamicEditorViewModel(draft, "DIN", isNewRack: true);
+                    Choices = vm.HeaderChoices;
+                    post = () => draft.PostCatalogId;
+                    peralte = () => draft.PostPeralte;
+                    message = () => vm.Message;
+                }
+
+                var formedPost = post();
+                Assert.Equal(4.5, peralte());
+
+                Of(Choices, "headerConstruction").SelectedValue = Structural;
+                Assert.NotEqual(formedPost, post());
+                Assert.NotEqual(4.5, peralte());
+                Assert.Contains("Tipo de cabecera: Estructural atornillada.", message());
+
+                Of(Choices, "headerConstruction").SelectedValue = Formed;
+                Assert.Equal(formedPost, post());
+                Assert.Equal(4.5, peralte());
+                Assert.Contains("Tipo de cabecera: Formada.", message());
+            });
+        }
+
+        [Fact]
+        public void APushBackWhosePeralteIsTheOneOfTheCabeceraGoesBackToIt()
+        {
+            StaTestRunner.Run(() =>
+            {
+                // A new formed Push Back holds 0 as the peralte of its posts: «el de la cabecera». It is what it takes again.
+                var draft = PushBackDraftEditor.CreateNew(UiSupport.LoadCatalogSafe());
+                Assert.True(draft.Recompose(), draft.LastError);
+                var vm = new PushBackEditorViewModel(draft, "PB", isNewRack: true);
+                var formedPost = draft.State.PostCatalogId;
+                Assert.Equal(0.0, draft.State.PostPeralte);
+
+                Of(vm.HeaderChoices, "headerConstruction").SelectedValue = Structural;
+                Assert.True(draft.State.PostPeralte > 0.0); // the peralte of the channel
+
+                Of(vm.HeaderChoices, "headerConstruction").SelectedValue = Formed;
+                Assert.Equal(formedPost, draft.State.PostCatalogId);
+                Assert.Equal(0.0, draft.State.PostPeralte);
+                Assert.Contains("peralte: el de la cabecera.", vm.Message);
+            });
+        }
+
+        // ---- the hint of the selector, in the three editors (the Dinámico did not show it) ---------------------------------
+
+        [Theory]
+        [InlineData("Selectivo")]
+        [InlineData("Dinámico")]
+        [InlineData("Push Back")]
+        public void TheSelectorOfTheTypeShowsItsHintInTheThreeEditors(string system)
+        {
+            StaTestRunner.Run(() =>
+            {
+                var catalog = UiSupport.LoadCatalogSafe();
+                FrameworkElement view;
+                switch (system)
+                {
+                    case "Selectivo":
+                    {
+                        var editor = new SelectiveEditorView(SelectiveEditor());
+                        Lay(editor);
+                        editor.Tabs.SelectedItem = editor.RackTab;
+                        view = editor;
+                        break;
+                    }
+                    case "Dinámico":
+                    {
+                        var editor = new DynamicEditorView(new DynamicEditorViewModel(DynamicDraftEditor.CreateNew(catalog), "DIN", isNewRack: true));
+                        editor.Tabs.SelectedItem = editor.RackTab;
+                        view = (FrameworkElement)editor.RackTab.Content;
+                        break;
+                    }
+                    default:
+                    {
+                        var editor = new PushBackEditorView(new PushBackEditorViewModel(PushBackDraftEditor.CreateNew(catalog), "PB", isNewRack: true));
+                        editor.Tabs.SelectedItem = editor.RackTab;
+                        view = (FrameworkElement)editor.RackTab.Content;
+                        break;
+                    }
+                }
+
+                Lay(view);
+                Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ContextIdle);
+                Lay(view);
+
+                Assert.Contains(Descendants<TextBlock>(view), text => text.Text == "El de todas las cabeceras del rack." && Shown(text));
+            });
+        }
+
+        // Not collapsed, nor inside something that is: the view is laid out with no window, so IsVisible says nothing here.
+        private static bool Shown(DependencyObject element)
+        {
+            for (var current = element; current != null; current = System.Windows.Media.VisualTreeHelper.GetParent(current))
+            {
+                if (current is UIElement ui && ui.Visibility != Visibility.Visible) return false;
+            }
+
+            return true;
+        }
+
+        private static void Lay(FrameworkElement view)
+        {
+            view.Measure(new Size(1200, 900));
+            view.Arrange(new Rect(0, 0, 1200, 900));
+            view.UpdateLayout();
+        }
+
+        private static IEnumerable<T> Descendants<T>(DependencyObject root) where T : DependencyObject
+        {
+            var count = System.Windows.Media.VisualTreeHelper.GetChildrenCount(root);
+            for (var i = 0; i < count; i++)
+            {
+                var child = System.Windows.Media.VisualTreeHelper.GetChild(root, i);
+                if (child is T match) yield return match;
+                foreach (var nested in Descendants<T>(child)) yield return nested;
+            }
+        }
+    }
+}

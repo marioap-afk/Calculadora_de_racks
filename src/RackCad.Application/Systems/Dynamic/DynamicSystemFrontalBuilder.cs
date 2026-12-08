@@ -4,6 +4,8 @@ using System.Linq;
 using RackCad.Application.Catalogs;
 using RackCad.Application.Drawing;
 using RackCad.Application.Geometry;
+using RackCad.Application.RackFrames;
+using RackCad.Domain.RackFrames;
 using RackCad.Application.Systems.Shared;
 using RackCad.Domain.Systems.Dynamic;
 using RackCad.Domain.Systems.Selective;
@@ -86,6 +88,12 @@ namespace RackCad.Application.Systems.Dynamic
 
                 var x = layout.PostPositions[postIndex];
                 var origin = new Point2D(x, 0.0);
+                var (header, side) = DynamicFrontGeometry.HeaderAtCut(system, catalog, postIndex, end);
+                if (header?.Construction == FrameConstruction.StructuralBolted)
+                {
+                    SystemCabecera.AppendFrontal(instances, header, catalog, origin, side, drawPlate: true);
+                    continue;
+                }
                 var post = new HeaderBlockInstance
                 {
                     Role = HeaderBlockRole.Post,

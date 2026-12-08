@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using RackCad.Application.Catalogs;
 using RackCad.Application.Geometry;
+using RackCad.Application.RackFrames;
+using RackCad.Domain.RackFrames;
 using RackCad.Domain.Systems.Selective;
 
 namespace RackCad.Application.Systems.Selective
@@ -9,7 +11,7 @@ namespace RackCad.Application.Systems.Selective
     /// The X positions of a resolved selective run's N+1 posts, shared by the FRONTAL and LATERAL builders so
     /// both views line up on the same run. post[i+1] = post[i] + beamLength + 2*(troquelX + inicioPerfilX),
     /// where troquelX (post's larguero troquel) slides with the post peralte and inicioPerfilX is the ménsula
-    /// overhang. Pure; the only catalog reads are the parametric connection-point X values.
+    /// overhang. Pure; the only catalog reads are the parametric connection-point values (the X, and the Y of the troquel).
     /// </summary>
     public static class SelectivePostGeometry
     {
@@ -23,10 +25,30 @@ namespace RackCad.Application.Systems.Selective
             // front: the loop below reads interior posts 3 times, and every resolve allocated a parameter
             // Dictionary. (One Dictionary per post is kept on purpose — reusing a mutated one would rely on
             // ResolveX never retaining the reference.)
+            //
+            // The Y of that troquel travels with its X (I-72, decisions §36): what bolts to the troquel of the larguero and
+            // measures from it —the first row of the desviador— reads it HERE, from the post this rack draws, and does not name
+            // the hook of a post by itself.
             var troquelXs = new List<double>(system.Bays.Count + 1);
+            var troquelYs = new List<double>(system.Bays.Count + 1);
             for (var i = 0; i <= system.Bays.Count; i++)
             {
-                troquelXs.Add(ResolveX(troquel, new Dictionary<string, double> { [SelectiveRackDefaults.PeralteParam] = PostPeralteAt(system, i) }));
+                var peralte = PostPeralteAt(system, i);
+                if (system.HeaderConstruction == FrameConstruction.StructuralBolted)
+                {
+                    var header = SelectiveCabeceraAuthority.UsableCustomAt(system, 0, i);
+                    var id = header?.LeftPost?.PostCatalogId ?? SelectiveCabeceraAuthority.StructuralPostAt(system, catalog, i);
+                    var point = catalog.ConnectionLayout.FindConnectionLayout(id, HeaderConstructionRules.StructuralBolted.PostBeamPoint, view)
+                        ?? throw new RackCad.Application.Systems.Shared.RackOutputBlockedException("Falta el troquel frontal de " + id + ".");
+                    troquelXs.Add(point.LocalX);
+                    troquelYs.Add(point.LocalY);
+                }
+                else
+                {
+                    var parameters = new Dictionary<string, double> { [SelectiveRackDefaults.PeralteParam] = peralte };
+                    troquelXs.Add(ResolveX(troquel, parameters));
+                    troquelYs.Add(ResolveY(troquel, parameters));
+                }
             }
 
             var xs = new List<double> { 0.0 };
@@ -39,7 +61,7 @@ namespace RackCad.Application.Systems.Selective
                 xs.Add(xs[xs.Count - 1] + bay.BeamLength + (troquelXs[b] + inicioX) + (troquelXs[b + 1] + inicioX));
             }
 
-            return new SelectivePostLayout(xs, troquelXs);
+            return new SelectivePostLayout(xs, troquelXs, troquelYs);
         }
 
         /// <summary>The effective PERALTE of post <paramref name="postIndex"/>: its resolved per-post value, else the run peralte.</summary>
@@ -214,18 +236,25 @@ namespace RackCad.Application.Systems.Selective
         }
     }
 
-    /// <summary>Result of <see cref="SelectivePostGeometry.Compute"/>: the N+1 post Xs and each post's larguero troquel X.</summary>
+    /// <summary>Result of <see cref="SelectivePostGeometry.Compute"/>: the N+1 post Xs and each post's larguero troquel (X and Y).</summary>
     public sealed class SelectivePostLayout
     {
-        public SelectivePostLayout(IReadOnlyList<double> postXs, IReadOnlyList<double> troquelXs)
+        public SelectivePostLayout(IReadOnlyList<double> postXs, IReadOnlyList<double> troquelXs, IReadOnlyList<double> troquelYs)
         {
             PostXs = postXs;
             TroquelXs = troquelXs;
+            TroquelYs = troquelYs;
         }
 
         public IReadOnlyList<double> PostXs { get; }
 
         /// <summary>The larguero troquel X of each post (N+1), sliding with that post's own peralte.</summary>
         public IReadOnlyList<double> TroquelXs { get; }
+
+        /// <summary>
+        /// The Y of the first larguero troquel of each post (N+1): the hook of the post the rack draws there, formed or structural
+        /// (I-72, decisions §36). The first row of the desviador measures from it.
+        /// </summary>
+        public IReadOnlyList<double> TroquelYs { get; }
     }
 }

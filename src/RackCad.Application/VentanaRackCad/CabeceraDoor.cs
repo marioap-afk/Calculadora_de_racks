@@ -40,7 +40,9 @@ namespace RackCad.Application.VentanaRackCad
             if (!Opens || string.IsNullOrWhiteSpace(HeaderJson)) return null;
             try
             {
-                return new RackFrameProjectStore().Deserialize(HeaderJson);
+                // I-72 (ADR-0053): the door of a cabecera of its own is an entry of the LOOSE cabecera, the only one that accepts a
+                // structural bolted one. A formed cabecera is read exactly as before.
+                return new RackFrameProjectStore().DeserializeLoose(HeaderJson);
             }
             catch (InvalidOperationException)
             {
@@ -81,7 +83,8 @@ namespace RackCad.Application.VentanaRackCad
             RackProject project;
             try
             {
-                project = new RackProjectStore().Deserialize(designJson);
+                // I-72 (ADR-0053): by the loose-cabecera entry, which keeps the construction of a structural bolted cabecera.
+                project = new RackProjectStore().DeserializeLooseCabecera(designJson);
             }
             catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException)
             {
@@ -116,7 +119,8 @@ namespace RackCad.Application.VentanaRackCad
             if (!string.Equals(kind, RackEmbedDocument.KindCabecera, StringComparison.Ordinal)) return new CabeceraApplyPlan(false, null, NotReadable);
             try
             {
-                var project = new RackProjectStore().Deserialize(designJson);
+                // I-72 (ADR-0053): the rack of the drawing may be a structural bolted cabecera, or become one with this write.
+                var project = new RackProjectStore().DeserializeLooseCabecera(designJson);
                 return project?.Header == null ? new CabeceraApplyPlan(false, null, NotReadable) : new CabeceraApplyPlan(true, project, null);
             }
             catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException)

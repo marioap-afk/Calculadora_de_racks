@@ -6,6 +6,7 @@ using RackCad.Application.Drawing;
 using RackCad.Application.Geometry;
 using RackCad.Application.RackFrames;
 using RackCad.Application.Systems.Selective;
+using RackCad.Domain.RackFrames;
 using RackCad.Domain.Systems.Dynamic;
 using RackCad.Domain.Systems.Selective;
 
@@ -46,11 +47,7 @@ namespace RackCad.Application.Systems.Dynamic
             foreach (var module in system.Modules.Where(module => module.IsHeader
                 && module.AssociatedFrameConfiguration != null))
             {
-                var local = headerBuilder.Build(
-                    module.AssociatedFrameConfiguration,
-                    catalog,
-                    new Point2D(0.0, 0.0),
-                    postPeralte);
+
                 var mirrored = headerOrdinal % 2 == 1;
                 var insertionX = mirrored ? module.EndX : module.StartX;
                 var placements = layout.PostPositions
@@ -58,11 +55,16 @@ namespace RackCad.Application.Systems.Dynamic
                     // I-33 (Owner): la cabecera no se coloca en una frontera que no existe.
                     .Where(item => DynamicFrontActivation.BoundaryExists(system, item.PostIndex))
                     .Where(item => DynamicDepthGeometry.CoverageAtPost(system, item.PostIndex).Contains(module.Index + 1))
-                    .Select(item => new HeaderPlacement(insertionX, mirrored, item.Y))
-                    .ToList();
-                if (placements.Count > 0)
+                    // A structural rack draws the cabecera its LINE carries (I-72); a formed one, the one of the module, as always.
+                    .GroupBy(item => module.AssociatedFrameConfiguration.Construction == FrameConstruction.StructuralBolted
+                        ? DynamicFrontGeometry.LineOverride(system, module, item.PostIndex) ?? module.AssociatedFrameConfiguration
+                        : module.AssociatedFrameConfiguration);
+                foreach (var placementGroup in placements)
                 {
-                    groups.Add(new HeaderGroup("DIN_PLANTA_CAB_" + (headerOrdinal + 1), local, placements));
+                    var local = headerBuilder.BuildForSystem(placementGroup.Key, catalog, postPeralte);
+                    var name = "DIN_PLANTA_CAB_" + (headerOrdinal + 1);
+                    groups.Add(new HeaderGroup(name, local,
+                        placementGroup.Select(item => new HeaderPlacement(insertionX, mirrored, item.Y)).ToList()));
                 }
                 headerOrdinal++;
             }
@@ -119,6 +121,12 @@ namespace RackCad.Application.Systems.Dynamic
                     }
 
                     var postY = postYs[postIndex];
+                    var structural = DynamicSeparatorGeometry.StructuralAt(system, module, catalog, postIndex, View, out _, out var origin, out var length);
+                    if (structural != null)
+                    {
+                        result.Add(structural.InPlanta(new Point2D(origin, postY), length));
+                        continue;
+                    }
                     var anchorX = module.Index + 1 == DynamicDepthGeometry.CoverageAtPost(system, postIndex).StartPosition
                         ? module.StartX + troquel.X
                         : module.StartX - troquel.X;
@@ -151,11 +159,23 @@ namespace RackCad.Application.Systems.Dynamic
             var plateBlock = CatalogLookup.Block(catalog, plateId, View);
             var plateMate = CatalogLookup.Local(catalog, plateId, SelectiveRackDefaults.PlateMatePoint, View);
             var finPoste = CatalogLookup.Local(catalog, postId, "FIN_POSTE", DynamicRackDefaults.IntermediateBeamView);
-            var platePeralte = catalog?.BasePlates.FindBasePlate(plateId)?.StandardPeralte(postPeralte) ?? 0.0;
+            var structural = system.HeaderConstruction == FrameConstruction.StructuralBolted;
+            var platePeralte = structural
+                ? SystemCabecera.BasePlatePeralte(catalog, postId, plateId)
+                : catalog?.BasePlates.FindBasePlate(plateId)?.StandardPeralte(postPeralte) ?? 0.0;
+            if (structural) postPeralte = 0.0;
+
+            // I-72 A-9 (Owner): the reinforcement of a structural derived post is a second CPS channel on the base plate
+            // of its post, «como una cabecera reforzada»: it gets no plate of its own. The formed one keeps its plate.
+            var reinforcementPlateId = HeaderConstructionRules.For(system.HeaderConstruction).ReinforcementHasOwnBasePlate
+                ? plateId
+                : null;
 
             foreach (var boundary in system.GetDerivedPostOffsets())
             {
-                var placement = DynamicDerivedPostGeometry.Resolve(boundary, system.DerivedPostReinforced, finPoste);
+                var placement = structural
+                    ? DynamicDerivedPostGeometry.ResolveStructural(catalog, postId, boundary, system.DerivedPostReinforced, View)
+                    : DynamicDerivedPostGeometry.Resolve(boundary, system.DerivedPostReinforced, finPoste);
                 for (var postIndex = 0; postIndex < postYs.Count; postIndex++)
                 {
                     // I-33 (Owner): el poste derivado y su refuerzo pertenecen a la línea de postes; sin frontera
@@ -185,9 +205,9 @@ namespace RackCad.Application.Systems.Dynamic
                         // A reinforced derived post continues along the flow axis: both profiles belong to the same
                         // transverse front line. FIN_POSTE defines the primary origin before the module boundary;
                         // the reinforcement starts at that boundary and keeps the same block orientation.
-                        AddPost(result, postId, postBlock, plateId, plateBlock, plateMate,
+                        AddPost(result, postId, postBlock, reinforcementPlateId, plateBlock, plateMate,
                             new Point2D(placement.ReinforcementOrigin.X, postY), postPeralte, platePeralte,
-                            mirroredX: false, mirroredY: false);
+                            mirroredX: structural, mirroredY: false);
                     }
                 }
             }
@@ -234,7 +254,7 @@ namespace RackCad.Application.Systems.Dynamic
                 ConnectionAnchor = origin,
                 Insertion = origin
             };
-            post.DynamicParameters[SelectiveRackDefaults.PeralteParam] = postPeralte;
+            if (postPeralte > 0.0) post.DynamicParameters[SelectiveRackDefaults.PeralteParam] = postPeralte;
             result.Add(post);
 
             if (string.IsNullOrWhiteSpace(plateId))
@@ -271,15 +291,18 @@ namespace RackCad.Application.Systems.Dynamic
             string postId,
             double postPeralte)
         {
+            // The hook of the post of the rack's construction, as the frontal asks it (I-72 A-7, decisions §35): a structural
+            // post has no TROQUEL_LARGUERO row, and naming the formed hook here left its largueros on the origin of the post.
             var troquelEntry = catalog?.ConnectionLayout.FindConnectionLayout(
                 postId,
-                SelectiveRackDefaults.PostBeamPoint,
+                HeaderConstructionRules.For(system.HeaderConstruction).PostBeamPoint,
                 View);
             var troquel = SelectivePostGeometry.Resolve(troquelEntry, new Dictionary<string, double>
             {
                 [SelectiveRackDefaults.PeralteParam] = postPeralte
             });
-            var finPoste = CatalogLookup.Local(catalog, postId, "FIN_POSTE", DynamicRackDefaults.IntermediateBeamView);
+            // Where the primary profile of a reinforced derived post starts, as the lateral asks it (I-72, decisions §38).
+            var primaryMate = DynamicDerivedPostGeometry.PrimaryMate(system, catalog, postId);
 
             for (var index = 0; index < system.Fronts.Count; index++)
             {
@@ -303,7 +326,7 @@ namespace RackCad.Application.Systems.Dynamic
                     .OrderByDescending(level => level.IntermediateBeamDepth)
                     .FirstOrDefault() ?? DynamicRackLevelGeometry.At(system, front, 1);
                 var intermediateBlock = CatalogLookup.Block(catalog, intermediate.IntermediateBeamCatalogId, View);
-                foreach (var support in DynamicIntermediateBeamGeometry.Supports(system, finPoste, front))
+                foreach (var support in DynamicIntermediateBeamGeometry.Supports(system, primaryMate, front))
                 {
                     AddBeam(result, intermediate.IntermediateBeamCatalogId, intermediateBlock,
                         new Point2D(support.PostAxisX, beamY), front.BeamLength,

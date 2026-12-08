@@ -26,8 +26,9 @@ namespace RackCad.Application.Systems.Dynamic
         /// La FRONTERA DE MODULOS a la que pertenece este apoyo — su identidad fisica.
         ///
         /// <para>
-        /// En un poste derivado y REFORZADO el eje dibujado no cae en la frontera: FIN_POSTE es la interfaz donde
-        /// acaba el perfil primario y empieza el refuerzo, asi que el primario arranca una <c>finPoste.X</c> antes.
+        /// En un poste derivado y REFORZADO el eje dibujado no cae en la frontera: el perfil primario arranca antes,
+        /// a la distancia que da el punto del poste de su tipo de cabecera (FIN_POSTE en un poste formado, FIN_PATIN
+        /// en un canal; I-72, decisiones §38). Es el <c>primaryMate.X</c> que recibe <c>Supports</c>.
         /// Preguntar «¿este apoyo esta dentro de la cama?» por el eje dibujado da la respuesta equivocada justo ahi.
         /// </para>
         /// </summary>
@@ -214,12 +215,18 @@ namespace RackCad.Application.Systems.Dynamic
             return null;
         }
 
-        public static IReadOnlyList<DynamicIntermediateBeamSupport> Supports(DynamicRackSystem system, Point2D finPoste)
-            => Supports(system, finPoste, null);
+        public static IReadOnlyList<DynamicIntermediateBeamSupport> Supports(DynamicRackSystem system, Point2D primaryMate)
+            => Supports(system, primaryMate, null);
 
+        /// <param name="system">El rack.</param>
+        /// <param name="primaryMate">
+        /// Lo que el perfil primario de un poste derivado y reforzado arranca antes de su frontera. Lo da
+        /// <see cref="DynamicDerivedPostGeometry.PrimaryMate"/> para el tipo de cabecera del rack: nadie lo nombra aqui.
+        /// </param>
+        /// <param name="front">El frente cuyas posiciones de fondo se apoyan; <c>null</c> para todo el fondo.</param>
         public static IReadOnlyList<DynamicIntermediateBeamSupport> Supports(
             DynamicRackSystem system,
-            Point2D finPoste,
+            Point2D primaryMate,
             DynamicRackFront front)
         {
             var result = new List<DynamicIntermediateBeamSupport>();
@@ -241,7 +248,7 @@ namespace RackCad.Application.Systems.Dynamic
                     ? DynamicDerivedPostGeometry.Resolve(
                         current.StartX,
                         system.DerivedPostReinforced,
-                        finPoste).PrimaryOrigin.X
+                        primaryMate).PrimaryOrigin.X
                     : current.StartX;
                 result.Add(new DynamicIntermediateBeamSupport(postAxisX, mirrored, current.StartX));
             }

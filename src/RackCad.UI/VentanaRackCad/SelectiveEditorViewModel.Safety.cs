@@ -393,7 +393,11 @@ namespace RackCad.UI.VentanaRackCad
         {
             get
             {
-                var note = "Van por frente y nivel en todo el rack" + (HasFondos ? ", no por fondo" : string.Empty)
+                // A rack of structural cabeceras has no tope to place yet (I-72 A-11): the box still writes the mark, and the note says why
+                // nothing is drawn.
+                var pending = SelectiveSafetyView.TopePendingNotice(_editor);
+                var note = (pending.Length == 0 ? string.Empty : pending + " Las marcas de tope se conservan. ")
+                           + "Van por frente y nivel en todo el rack" + (HasFondos ? ", no por fondo" : string.Empty)
                            + ", como hoy. Su variante y sus medidas, en «Extremos y seguridad».";
                 var onFloor = _selection.Count(p => !SelectiveSafetyView.IsCell(_editor, p.FrontIndex, p.LevelIndex));
                 return onFloor == 0
@@ -534,6 +538,10 @@ namespace RackCad.UI.VentanaRackCad
                 var pieces = card.IsTope ? _safetyCounts.Topes : _safetyCounts.Parrillas;
                 var summary = "En " + N(on) + " de " + N(total) + " celdas con larguero · " + Plural(pieces, "pieza", "piezas")
                               + (!card.IsTope && HasFondos ? ", en todos los fondos." : ".");
+
+                // A rack of structural cabeceras has no tope to place yet (I-72 A-11): say why, not «0 piezas». The marks are kept.
+                var pending = card.IsTope ? SelectiveSafetyView.TopePendingNotice(_editor) : string.Empty;
+                if (pending.Length > 0) summary = "Pendiente. " + pending + " Marcado en " + N(on) + " de " + N(total) + " celdas con larguero.";
                 var variant = SelectiveSafetyFamilies.VariantsOfType(_editor.Catalog?.SafetyElements, card.Type)
                     .FirstOrDefault(v => string.Equals(v.Id, selection.ElementId, StringComparison.OrdinalIgnoreCase))?.Label ?? selection.ElementId;
                 card.Set(summary, card.IsTope ? TopeConfig(selection) : ParrillaConfig(selection), CanEdit && on < total, CanEdit && on > 0, variant);
@@ -577,8 +585,10 @@ namespace RackCad.UI.VentanaRackCad
             if (Chosen(SelectiveSafetyDefaults.BotaType) == null) lines.Add("Botas: sin variante elegida.");
             else
             {
-                var booted = frames.Count(r => r.Boots > 0);
-                lines.Add("Botas: en " + N(booted) + " de " + Plural(frames.Count, "poste", "postes")
+                // I-72 A-12: the intermediate posts of a medio frente carry botas too.
+                var posts = rows.Where(r => !r.IsIntermediate || r.IntermediatePosts.Count > 0).ToList();
+                var booted = posts.Count(r => r.Boots > 0);
+                lines.Add("Botas: en " + N(booted) + " de " + Plural(posts.Count, "poste", "postes")
                           + ", el lado de cada uno en «Seguridad por poste»; un poste puede tener la suya.");
             }
 

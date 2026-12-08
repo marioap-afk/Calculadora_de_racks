@@ -62,7 +62,12 @@ namespace RackCad.Application.VentanaRackCad
                                ?? templates?.FirstOrDefault(t => t != null)
                                ?? RackFrameTemplateCatalog.FindStandardOrDefault();
                 var height = CabeceraHeightAt(fondo, post);
-                seed = new RackFrameConfigurationFactory(Catalog).Build(template, PostId, height > 0.0 ? height : template.DefaultHeight, depth);
+                seed = HeaderConstruction == FrameConstruction.StructuralBolted
+                    ? SystemCabecera.BuildStructural(Catalog,
+                        SystemCabecera.StructuralPost(Catalog, PostPeralteOverride(post) ?? PostPeralte,
+                            PostPeralteOverride(post).HasValue ? null : PostId),
+                        height > 0.0 ? height : template.DefaultHeight, depth)
+                    : new RackFrameConfigurationFactory(Catalog).Build(template, PostId, height > 0.0 ? height : template.DefaultHeight, depth);
             }
 
             if (depth > 0.0) seed.Depth = depth;
@@ -109,7 +114,8 @@ namespace RackCad.Application.VentanaRackCad
                 RackPostPeralte: PostPeralte,
                 PostPeralteOrigin: "Peralte propio de P" + (post + 1) + " (el de «Avanzado»); vacío = el del rack, " + Num(PostPeralte) + " in.",
                 HeightReview: height => CabeceraHeightNoteAt(fondo, post, height),
-                Where: where);
+                Where: where,
+                RackConstruction: HeaderConstruction);
         }
 
         /// <summary>«P2 · Fondo 1» (or «P2» with one fondo).</summary>
@@ -157,6 +163,11 @@ namespace RackCad.Application.VentanaRackCad
         public SelectiveCabeceraWrite WriteCabecera(int fondo, int post, RackFrameConfiguration cabecera, IReadOnlyList<SelectiveHeaderAddress> copies, bool force)
         {
             if (cabecera == null) return SelectiveCabeceraWrite.Refuse("No hay cabecera que aplicar.");
+
+            // I-72 A-8: a rack has ONE cabecera type; the cabecera of a post is never of another one.
+            if (cabecera.Construction != HeaderConstruction)
+                return SelectiveCabeceraWrite.Refuse("No se aplicó nada: la cabecera es «" + CabeceraDraftEditor.ConstructionLabel(cabecera.Construction)
+                    + "» y el rack usa «" + CabeceraDraftEditor.ConstructionLabel(HeaderConstruction) + "». Un rack usa un solo tipo de cabecera.");
             if (System == null) return SelectiveCabeceraWrite.Refuse("No se aplicó nada: el rack todavía no tiene geometría resuelta. Corrige primero los datos del rack.");
             Commit();
             var resolution = SelectiveHeaderResolution.Of(System, CabeceraWriteGeneration, false);
