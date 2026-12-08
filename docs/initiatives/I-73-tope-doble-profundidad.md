@@ -49,7 +49,8 @@ Discovery, Freeze y código esperan una orden nueva del Owner.
 
 Unidad única `I-73` de la iniciativa conceptual `I-73`. Abierta por orden directa del Owner en el chat de la sesión principal (caso (d)
 de [WORKFLOW](../WORKFLOW.md) §2; fila creada en el bootstrap posterior al reclamo). Los mensajes literales del Owner y la regla que
-confirmó son la fuente del alcance: [decisiones](../automation/decisions/I-73.md) §1.
+confirmó son la fuente del alcance: [decisiones](../automation/decisions/I-73.md) §1. El mismo día el Owner amplió el alcance a
+cualquier número de fondos, con un solo modelo (§4). El título, la rama y el nombre de este archivo se quedan como en el reclamo.
 
 Arquetipo **sin proponer**: lo propone el Discovery con su evidencia ([INITIATIVE_LIFECYCLE](../INITIATIVE_LIFECYCLE.md) §3).
 `archetype` vacío y `materiality: []` son provisionales, no una conclusión negativa: M-01..M-08 siguen UNKNOWN y, ante la duda, rige el
@@ -57,39 +58,48 @@ arquetipo superior.
 
 ## 2. Objetivo
 
-En un Selectivo de doble profundidad de exactamente 2 fondos, poder poner el tope en una cara exterior del rack, la pegada a la pared y
-contraria al pasillo por donde se carga, y no solo en el hueco entre los dos fondos. El lado se elige como izquierda o derecha, leídos en
-la lateral y la planta tal como RackCad las dibuja: el fondo 1 a la izquierda y el fondo 2 a la derecha. RackCad dibuja el tope
-directamente en ese lado; no se resuelve espejando el dibujo, porque se espejarían también las cotas y los textos.
+En el Selectivo, con cualquier número de fondos, poder poner el tope en cualquier posición a lo ancho del rack: una de sus dos caras o
+un hueco entre dos fondos, con un solo modelo y las mismas palabras en todos los casos. Izquierda y derecha se leen en la lateral y la
+planta tal como RackCad las dibuja, con el fondo 1 a la izquierda. El caso que originó la iniciativa: un rack de 2 fondos pegado a una
+pared lleva el tope en la cara de la pared, no en el hueco entre los fondos. RackCad dibuja el tope directamente en su posición; no se
+resuelve espejando el dibujo, porque se espejarían también las cotas y los textos.
 
 ## 3. Problema
 
-Lo describe el Owner ([decisiones](../automation/decisions/I-73.md) §1): con dos fondos se puede elegir izquierda, derecha o ambas, pero
-el tope siempre queda en el centro, y no hay forma de ponerlo en el primer o en el segundo fondo según el lado por el que se carga.
+Lo describe el Owner ([decisiones](../automation/decisions/I-73.md) §1 y §4): con dos fondos se puede elegir izquierda, derecha o
+ambas, pero el tope siempre queda en el centro, y no hay forma de ponerlo en el primer o en el segundo fondo según el lado por el que
+se carga. Además, los casos de 1, 2, 3 y 4 fondos tienen que ser homogéneos en sus descripciones y conceptos.
 
-Lectura del código en la base (INFERENCE; se mide en el Discovery, DC-01): con 2 fondos, «Central (automático)» y «Fondo 1» dejan el
-tope en el hueco entre fondos, y «Izquierda» y «Derecha» solo eligen a cuál de los dos postes del hueco se pega
-(`SelectiveSafetyPlacement.TopeSpots`). «Fondo 2» con «Derecha» lo pondría detrás del fondo 2 sin que la ventana lo explique. Ninguna
-combinación lo pone delante del fondo 1.
+Lectura del código en la base (INFERENCE; se mide en el Discovery, DC-01; la tabla por número de fondos está en las
+[decisiones](../automation/decisions/I-73.md) §4):
+
+- Con 2 o más fondos, ninguna combinación pone el tope en la cara izquierda. La cara derecha solo se alcanza con el último fondo y
+  «Derecha», sin que la ventana lo explique.
+- «Izquierda» y «Derecha» significan las caras del rack con 1 fondo y, con 2 o más, a cuál de los dos postes del hueco se pega el tope
+  (`SelectiveSafetyPlacement.TopeSpots`).
+- «Fondo k» significa el hueco que sigue al fondo k, salvo en el último fondo, donde significa el propio fondo.
 
 ## 4. Alcance y no-objetivos
 
-Alcance, según la regla que confirmó el Owner ([decisiones](../automation/decisions/I-73.md) §1):
+Alcance, según el modelo que confirmó el Owner para cualquier número de fondos ([decisiones](../automation/decisions/I-73.md) §4,
+que amplía §1):
 
-- Con 2 fondos, un campo nuevo, «Dónde va el tope», con «Al centro, entre los dos fondos», que es el comportamiento de hoy, y «En la cara
-  exterior».
-- Con «En la cara exterior», «Lado» elige izquierda o derecha.
-- La lateral, la planta, el BOM, «Dibujar también en la frontal» y las celdas apagadas siguen esa posición.
+- «Dónde va el tope» elige una posición a lo ancho del rack, de izquierda a derecha: «Cara izquierda», «Entre fondo k y fondo k+1» y
+  «Cara derecha». Con 1 fondo solo hay las dos caras.
+- «Contra qué fondo» se pregunta solo entre dos fondos: el de la izquierda, el de la derecha, los dos o uno compartido. En una cara hay
+  un solo poste y no se pregunta.
+- Por omisión, el hueco del centro, como hoy; con 3 fondos, entre el fondo 2 y el 3.
+- «Las dos caras» se conserva solo con 1 fondo, como hoy.
+- Las mismas palabras en el campo, en su ayuda y en el resumen del tope.
+- La lateral, la planta, el BOM, «Dibujar también en la frontal» y las celdas apagadas siguen la posición elegida.
 - Los racks ya dibujados no cambian.
 - **Preparado para el tope estructural**, por orden del Owner: la regla no depende del tipo de cabecera. En la rama de I-72, el Selectivo
   con cabecera estructural todavía no lleva tope. Allí el Owner dijo que ese tope es una pieza propia, aún sin bloque, que va en el
   troquel, y A-11 deja el Selectivo estructural sin topes hasta que esa pieza exista (decisiones de I-72, §25 y §26). Cuando exista,
-  la cara exterior le sirve igual, sin una regla aparte.
+  el mismo modelo le sirve, sin una regla aparte.
 
 No-objetivos:
 
-- racks de 1 fondo: su «Lado» ya elige la cara cercana o la lejana;
-- racks de 3 o más fondos: la orden habla de racks de solo dos fondos; ampliarlo es decisión del Owner;
 - espejar el dibujo o las anotaciones;
 - el editor clásico ([ADR-0052](../adr/0052-editor-clasico-legacy-ventana-rackcad-soportada.md)), que no se modifica;
 - Push Back, Dinámico y los demás sistemas;
@@ -99,10 +109,11 @@ No-objetivos:
 
 Preguntas abiertas para el Discovery, sin decidir:
 
-- si «Ambos» se ofrece con «En la cara exterior», es decir, un tope en cada cara exterior;
-- qué pasa con «Cuántos» (uno compartido o uno por fondo) en la cara exterior, donde solo hay un poste;
+- cómo se lee en el modelo nuevo lo que hoy está guardado («Cuántos», «Fondo» y «Lado») sin mover ningún tope;
 - qué fondo muestra la frontal cuando está marcado «Dibujar también en la frontal»;
-- que un rack con el campo nuevo no lo pierda si se edita con el editor clásico, que no se modifica.
+- que un rack con los campos nuevos no los pierda si se edita con el editor clásico, que no se modifica.
+
+Las dos preguntas sobre «Ambos» en la cara exterior y sobre «Cuántos» quedaron resueltas por el modelo (decisiones §4).
 
 ## 5. Fundaciones y evolución
 
