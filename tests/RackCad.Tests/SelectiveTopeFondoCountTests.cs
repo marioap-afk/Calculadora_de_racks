@@ -10,7 +10,7 @@ using P = RackCad.Application.VentanaRackCad.SelectiveTopePosition;
 namespace RackCad.Tests
 {
     /// <summary>
-    /// I-73 — «Número de fondos» of the window keeps a face and leaves the rest as stored (Proposal V2 §3.6; INV-15), on the draft
+    /// I-73 — «Número de fondos» of the window keeps a face and leaves the rest as stored (Proposal V4 §3.6; INV-15), on the draft
     /// editor itself: <see cref="SelectiveDraftEditor.SetFondoCount"/> is the only edit of the window that changes the number of fondos.
     /// </summary>
     public class SelectiveTopeFondoCountTests

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Linq;
 using RackCad.Application.Catalogs;
@@ -133,7 +134,7 @@ namespace RackCad.UI.VentanaRackCad
 
         internal void Set(string type, string title, string letter, string sub, SelectiveChoiceItem variant, bool hasVariant, bool isAsking, string askTitle,
             string askYes, IReadOnlyList<string> askLoss, IReadOnlyList<object> fields, string warning, IReadOnlyList<string> notes, string pieces,
-            IReadOnlyList<RackCadSafetyAction> actions)
+            IReadOnlyList<RackCadSafetyAction> actions, bool byParts = false)
         {
             var sameFamily = string.Equals(_type, type, StringComparison.Ordinal);
             Type = type;
@@ -147,7 +148,7 @@ namespace RackCad.UI.VentanaRackCad
             AskTitle = askTitle;
             AskYesLabel = askYes;
             if (!_askLoss.SequenceEqual(askLoss)) AskLoss = askLoss;
-            MergeFields(sameFamily, fields);
+            MergeFields(sameFamily, fields, byParts);
             Warning = warning;
             if (!_notes.SequenceEqual(notes)) Notes = notes;
             Pieces = pieces;
@@ -164,25 +165,56 @@ namespace RackCad.UI.VentanaRackCad
                 _ => string.Empty,
             };
 
-        private void MergeFields(bool sameFamily, IReadOnlyList<object> next)
+        private void MergeFields(bool sameFamily, IReadOnlyList<object> next, bool byParts)
         {
             if (sameFamily && _fields.Count == next.Count && _fields.Select(KeyOf).SequenceEqual(next.Select(KeyOf), StringComparer.Ordinal))
             {
+                for (var i = 0; i < next.Count; i++) Refresh(_fields[i], next[i]);
+                return;
+            }
+
+            // I-73 (A-1): in the tope of the Selectivo, «Contra qué fondo» comes and goes with «Dónde va el tope». Replacing the whole list
+            // re-created the list being chosen from while WPF was still applying the choice, and the window threw (the smoke of I-73:
+            // AutoCAD aborted). There, in the same family, a field that comes or goes is inserted or removed alone and the others are
+            // refreshed in place, so Fields is a live collection; their labels do not change. Any other family, or keys out of order or
+            // repeated, still replace the list, as before.
+            if (byParts && sameFamily && _fields is ObservableCollection<object> live && Merges(live.Select(KeyOf).ToList(), next.Select(KeyOf).ToList()))
+            {
+                var keys = next.Select(KeyOf).ToList();
+                for (var i = live.Count - 1; i >= 0; i--)
+                {
+                    if (!keys.Contains(KeyOf(live[i]), StringComparer.Ordinal)) live.RemoveAt(i);
+                }
+
                 for (var i = 0; i < next.Count; i++)
                 {
-                    switch (_fields[i])
-                    {
-                        case DynamicFieldItem f: f.Refresh((DynamicFieldItem)next[i]); break;
-                        case SelectiveChoiceItem c: c.Refresh((SelectiveChoiceItem)next[i]); break;
-                        case RackCadSafetyCheckField k: k.Refresh((RackCadSafetyCheckField)next[i]); break;
-                        case RackCadSafetyTextField t: t.Refresh((RackCadSafetyTextField)next[i]); break;
-                    }
+                    if (i < live.Count && string.Equals(KeyOf(live[i]), keys[i], StringComparison.Ordinal)) Refresh(live[i], next[i]);
+                    else live.Insert(i, next[i]);
                 }
 
                 return;
             }
 
-            Fields = next;
+            Fields = byParts ? new ObservableCollection<object>(next) : next;
+        }
+
+        // The fields kept by both lists are in the same order, and no key repeats: what changes is only fields that come or go.
+        private static bool Merges(IReadOnlyList<string> current, IReadOnlyList<string> next)
+        {
+            if (current.Distinct(StringComparer.Ordinal).Count() != current.Count || next.Distinct(StringComparer.Ordinal).Count() != next.Count) return false;
+            var kept = current.Where(k => next.Contains(k, StringComparer.Ordinal));
+            return kept.SequenceEqual(next.Where(k => current.Contains(k, StringComparer.Ordinal)), StringComparer.Ordinal);
+        }
+
+        private static void Refresh(object field, object next)
+        {
+            switch (field)
+            {
+                case DynamicFieldItem f: f.Refresh((DynamicFieldItem)next); break;
+                case SelectiveChoiceItem c: c.Refresh((SelectiveChoiceItem)next); break;
+                case RackCadSafetyCheckField k: k.Refresh((RackCadSafetyCheckField)next); break;
+                case RackCadSafetyTextField t: t.Refresh((RackCadSafetyTextField)next); break;
+            }
         }
 
         private void MergeActions(bool sameFamily, IReadOnlyList<RackCadSafetyAction> next)
@@ -667,7 +699,8 @@ namespace RackCad.UI.VentanaRackCad
 
             var asking = selection != null && string.Equals(_asking, type, StringComparison.Ordinal);
             Inspector.Set(type, name, Letter(type), sub, variant, selection != null, asking, "¿Quitar " + name.ToLowerInvariant() + "?",
-                "Quitar " + name.ToLowerInvariant(), loss, fields, warning, notes, pieces, actions);
+                "Quitar " + name.ToLowerInvariant(), loss, fields, warning, notes, pieces, actions,
+                IsSelective && Is(type, SelectiveSafetyDefaults.TopeType)); // I-73 (A-1): the fields of the tope are merged by parts
         }
 
         private void BuildTope(SelectiveSafetySelection selection, List<object> fields, bool edit, List<string> loss)

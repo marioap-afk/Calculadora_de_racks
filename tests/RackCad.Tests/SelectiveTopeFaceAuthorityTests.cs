@@ -14,7 +14,7 @@ namespace RackCad.Tests
 {
     /// <summary>
     /// I-73 — the face of the tope in the comparisons of the authored design (INV-06) and its absence in the documents of Dinámico and
-    /// Push Back (INV-14), Proposal V4 §3.7.
+    /// Push Back (INV-14), Proposal V4 §4 and §8.
     /// </summary>
     public class SelectiveTopeFaceAuthorityTests
     {

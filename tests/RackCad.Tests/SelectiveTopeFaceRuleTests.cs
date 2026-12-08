@@ -9,7 +9,7 @@ using P = RackCad.Application.VentanaRackCad.SelectiveTopePosition;
 namespace RackCad.Tests
 {
     /// <summary>
-    /// I-73 — the rule of the tope with any number of fondos, without drawing (Proposal V2 §3.2 to §3.6, §3.8 and §4; INV-01,
+    /// I-73 — the rule of the tope with any number of fondos, without drawing (Proposal V4 §3.2 to §3.6, §3.8 and §4; INV-01,
     /// INV-02, INV-08, INV-09, INV-10, INV-12, INV-13 and INV-15). A spot is (fondo, at its front post, mirrored). The expected spots of each choice are written here
     /// from the table of the Proposal (§3.2), written here by hand, independently of <see cref="SelectiveSafetyPlacement.TopeSpots"/>, and the rule of before
     /// I-73 is copied here as the oracle of what is stored without a face.

@@ -11,8 +11,6 @@ namespace RackCad.Domain.Systems.Selective
     // consumers and their tests are unchanged. A new family = a new config + its mapping, not another
     // field in the God-class.
 
-    /// <summary>TOPE (larguero tope) configuration: one shared central tope vs one per fondo, which fondo carries it,
-    /// the block SAQUE, whether the frontal draws it, and the (frente, level) cells to skip.</summary>
     /// <summary>I-73: the face of the rack that carries the tope, left to right as the lateral and the planta draw it (fondo 1 on the
     /// left). <see cref="None"/> = the rule of before I-73 (shared/fondo/side), what every older document reads.</summary>
     public enum SelectiveTopeFace
@@ -25,6 +23,8 @@ namespace RackCad.Domain.Systems.Selective
         Both = 3
     }
 
+    /// <summary>TOPE (larguero tope) configuration: one shared central tope vs one per fondo, which fondo carries it,
+    /// the block SAQUE, whether the frontal draws it, and the (frente, level) cells to skip.</summary>
     public sealed class SelectiveTopeConfig
     {
         /// <summary>One shared central tope (true) vs one per fondo of the central pair (false, guided by the selection Side).</summary>

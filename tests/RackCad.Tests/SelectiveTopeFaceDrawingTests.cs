@@ -11,7 +11,7 @@ using Xunit;
 namespace RackCad.Tests
 {
     /// <summary>
-    /// I-73 — the face of the tope in the drawing, the BOM and the documents (Proposal V2 §3.2, §3.7 and §4; INV-03, INV-04, INV-05).
+    /// I-73 — the face of the tope in the drawing, the BOM and the documents (Proposal V4 §3.2, §3.7 and §4; INV-03, INV-04, INV-05).
     /// The rack is the one of <see cref="SelectiveTopeMultiFondoCharacterizationTests"/>: posts f0[0, 42], f1[54, 96], f2[108, 150], and the
     /// TROQUEL_TOPE mate 0.875 in inside each post.
     /// </summary>
@@ -169,7 +169,7 @@ namespace RackCad.Tests
             Assert.DoesNotContain("TopeFace", new RackProjectStore().Serialize(RackProject.ForSelectiveRack(SelectivePalletDesignDocument.From(none, "id", "R"))));
         }
 
-        // INV-05 (Proposal V2 §4, RECONSTRUCTED for an older build): a member this build does not know, inside a safety selection, does
+        // INV-05 (Proposal V4 §4, RECONSTRUCTED for an older build): a member this build does not know, inside a safety selection, does
         // not survive reading and saving again — the mechanism by which a build older than I-73 loses «TopeFace».
         [Fact]
         public void A_member_the_build_does_not_know_inside_a_selection_is_lost_when_saved_again()
