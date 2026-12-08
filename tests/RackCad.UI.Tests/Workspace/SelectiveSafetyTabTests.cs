@@ -227,7 +227,7 @@ namespace RackCad.UI.Tests
         public void The_card_of_the_topes_of_two_fondos_says_how_they_go_and_the_parrillas_say_all_the_fondos()
         {
             var vm = SelectiveEditor(With(TwoFondos(), SelectiveSafetyDefaults.TopeType, SelectiveSafetyDefaults.ParrillaType));
-            Assert.Equal("Saque 3 in · entre fondo 1 y fondo 2, uno compartido · en la frontal: no.", Card(vm, "T").Config); // I-73
+            Assert.Equal("Saque 3 in · entre fondo 1 y fondo 2, contra el fondo 1 · en la frontal: no.", Card(vm, "T").Config); // I-73, A-2
             Assert.EndsWith(" piezas, en todos los fondos.", Card(vm, "P").Summary);
             Assert.EndsWith(Bom(vm, SelectiveBomBuilder.Parrilla) + " piezas, en todos los fondos.", Card(vm, "P").Summary);
 
@@ -239,7 +239,6 @@ namespace RackCad.UI.Tests
                          ("g1", "left", "entre fondo 1 y fondo 2, contra el fondo 1"),
                          ("g1", "right", "entre fondo 1 y fondo 2, contra el fondo 2"),
                          ("g1", "both", "entre fondo 1 y fondo 2, contra los dos"),
-                         ("g1", "shared", "entre fondo 1 y fondo 2, uno compartido"),
                      })
             {
                 vm.SelectedTab = SelectiveEditorViewModel.SafetyTabIndex;

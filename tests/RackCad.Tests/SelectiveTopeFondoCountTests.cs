@@ -10,8 +10,9 @@ using P = RackCad.Application.VentanaRackCad.SelectiveTopePosition;
 namespace RackCad.Tests
 {
     /// <summary>
-    /// I-73 — «Número de fondos» of the window keeps a face and leaves the rest as stored (Proposal V4 §3.6; INV-15), on the draft
-    /// editor itself: <see cref="SelectiveDraftEditor.SetFondoCount"/> is the only edit of the window that changes the number of fondos.
+    /// I-73 — «Número de fondos» of the window keeps a face and leaves the rest as stored (Proposal V4 §3.6 with A-2; INV-15), on the
+    /// draft editor itself: <see cref="SelectiveDraftEditor.SetFondoCount"/> is the only edit of the window that changes the number of
+    /// fondos.
     /// </summary>
     public class SelectiveTopeFondoCountTests
     {
@@ -63,15 +64,23 @@ namespace RackCad.Tests
             }
 
             for (var k = 1; k < n; k++)
-                foreach (var against in new[] { P.AgainstLeft, P.AgainstRight, P.AgainstBoth, P.AgainstShared })
+            {
+                // A-2: the default tope in the gap stays shared, shown as «Fondo k (el de la izquierda)»; the three options from a tope that
+                // was not shared.
+                var shared = Stored(SelectiveTopeFace.None, true, -1, SafetySide.Both);
+                Assert.Null(P.WriteWhere(shared, n, P.Gap(k)));
+                Assert.True(shared.TopeShared);
+                yield return shared;
+                foreach (var against in new[] { P.AgainstLeft, P.AgainstRight, P.AgainstBoth })
                 {
-                    var gap = Stored(SelectiveTopeFace.None, true, -1, SafetySide.Both);
+                    var gap = Stored(SelectiveTopeFace.None, false, -1, SafetySide.Both);
                     Assert.Null(P.WriteWhere(gap, n, P.Gap(k)));
                     Assert.Null(P.WriteAgainst(gap, n, against));
                     yield return gap;
                 }
+            }
 
-            // «Uno compartido» with a side kept by the old field «Lado» (AR-19).
+            // A shared tope (shown as «Fondo k (el de la izquierda)», A-2) with a side kept by the old field «Lado» (AR-19).
             for (var k = 1; k < n; k++)
             {
                 yield return Stored(SelectiveTopeFace.None, true, k - 1, SafetySide.Left);

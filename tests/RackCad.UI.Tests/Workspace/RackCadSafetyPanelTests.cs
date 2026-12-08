@@ -467,13 +467,15 @@ namespace RackCad.UI.Tests
             }
             else
             {
-                // Between two fondos: «Contra qué fondo», «Uno compartido» by default (one tope per cell), and no note.
+                // Between two fondos: «Contra qué fondo» with three options (A-2, INV-17: no «Uno compartido»); the default tope, stored
+                // shared, reads «Fondo k (el de la izquierda)» (one tope per cell) and stays shared; no note.
                 var against = List(inspector, "contra");
                 Assert.Equal("Contra qué fondo", against.Label);
-                Assert.Equal(new[] { ("left", "Fondo " + gap + " (el de la izquierda)"), ("right", "Fondo " + (gap + 1) + " (el de la derecha)"), ("both", "Los dos"), ("shared", "Uno compartido") },
+                Assert.Equal(new[] { ("left", "Fondo " + gap + " (el de la izquierda)"), ("right", "Fondo " + (gap + 1) + " (el de la derecha)"), ("both", "Los dos") },
                     Options(against));
-                Assert.Equal("shared", against.SelectedValue);
-                Assert.Equal("Se dibuja y se cuenta igual que «Fondo " + gap + " (el de la izquierda)».", against.Hint);
+                Assert.Equal("left", against.SelectedValue);
+                Assert.True(Selected(vm, Tope)!.TopeShared);
+                Assert.Equal("Entre dos fondos hay dos postes: elige a cuál se pega el tope.", against.Hint);
                 Assert.DoesNotContain(SelectiveTopePosition.FaceNote, inspector.Notes);
                 Assert.EndsWith(". 1 tope" + PerCellTail, inspector.Pieces);
 

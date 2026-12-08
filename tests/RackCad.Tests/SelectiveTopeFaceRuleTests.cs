@@ -9,8 +9,8 @@ using P = RackCad.Application.VentanaRackCad.SelectiveTopePosition;
 namespace RackCad.Tests
 {
     /// <summary>
-    /// I-73 — the rule of the tope with any number of fondos, without drawing (Proposal V4 §3.2 to §3.6, §3.8 and §4; INV-01,
-    /// INV-02, INV-08, INV-09, INV-10, INV-12, INV-13 and INV-15). A spot is (fondo, at its front post, mirrored). The expected spots of each choice are written here
+    /// I-73 — the rule of the tope with any number of fondos, without drawing (Proposal V4 §3.2 to §3.6, §3.8 and §4, with A-2; INV-01,
+    /// INV-02, INV-08, INV-09, INV-10, INV-12, INV-13, INV-15 and INV-17). A spot is (fondo, at its front post, mirrored). The expected spots of each choice are written here
     /// from the table of the Proposal (§3.2), written here by hand, independently of <see cref="SelectiveSafetyPlacement.TopeSpots"/>, and the rule of before
     /// I-73 is copied here as the oracle of what is stored without a face.
     /// </summary>
@@ -77,10 +77,9 @@ namespace RackCad.Tests
             var frontOfNext = (k, true, true);
             switch (reading.Against)
             {
-                case P.AgainstLeft: return new[] { backOfK };
+                case P.AgainstLeft: return new[] { backOfK }; // also a tope stored shared (A-2): one piece at the back of fondo k
                 case P.AgainstRight: return new[] { frontOfNext };
-                case P.AgainstBoth: return new[] { backOfK, frontOfNext };
-                default: return new[] { backOfK }; // «Uno compartido»: one piece at the back of fondo k
+                default: return new[] { backOfK, frontOfNext }; // «Los dos»
             }
         }
 
@@ -172,13 +171,13 @@ namespace RackCad.Tests
         private static string Label(int n, SelectiveSafetySelection s)
             => "n=" + n + " face=" + s.Tope.Face + " shared=" + s.TopeShared + " fondo=" + s.TopeFondo + " side=" + s.Side;
 
-        // Proposal §3.5: the «Contra qué fondo» a gap inherits — the one shown if it already was a gap; else shared → «Uno compartido»,
-        // else by the side (Left → left, Right → right, Both or None → «Los dos»).
+        // Proposal §3.5 with A-2: the «Contra qué fondo» a gap inherits — the one shown if it already was a gap; else shared → «Fondo k
+        // (el de la izquierda)», else by the side (Left → left, Right → right, Both or None → «Los dos»).
         private static string Inherited(SelectiveSafetySelection start, int n)
         {
             var shown = P.Read(start, n);
             if (shown.IsGap) return shown.Against;
-            if (start.TopeShared) return P.AgainstShared;
+            if (start.TopeShared) return P.AgainstLeft;
             return start.Side == SafetySide.Left ? P.AgainstLeft : start.Side == SafetySide.Right ? P.AgainstRight : P.AgainstBoth;
         }
 
@@ -198,8 +197,11 @@ namespace RackCad.Tests
             var fondo = k - 1 == (n - 1) / 2 ? -1 : k - 1;
             switch (against)
             {
-                case P.AgainstShared: return fields == (SelectiveTopeFace.None, start.Side == SafetySide.None ? SafetySide.Both : start.Side, true, fondo);
-                case P.AgainstLeft: return fields == (SelectiveTopeFace.None, SafetySide.Left, false, fondo);
+                case P.AgainstLeft:
+                    // A-2 (§3.5): on a tope stored shared, «Fondo k (el de la izquierda)» keeps it shared (the side only leaves «Ninguno»).
+                    return start.TopeShared
+                        ? fields == (SelectiveTopeFace.None, start.Side == SafetySide.None ? SafetySide.Both : start.Side, true, fondo)
+                        : fields == (SelectiveTopeFace.None, SafetySide.Left, false, fondo);
                 case P.AgainstRight: return fields == (SelectiveTopeFace.None, SafetySide.Right, false, fondo);
                 default: return fields == (SelectiveTopeFace.None, SafetySide.Both, false, fondo);
             }
@@ -339,8 +341,7 @@ namespace RackCad.Tests
             {
                 case P.AgainstLeft: return gap + "contra el fondo " + k;
                 case P.AgainstRight: return gap + "contra el fondo " + (k + 1);
-                case P.AgainstBoth: return gap + "contra los dos";
-                default: return gap + "uno compartido";
+                default: return gap + "contra los dos";
             }
         }
 
@@ -378,7 +379,64 @@ namespace RackCad.Tests
             Assert.NotNull(P.WriteWhere(selection, 2, P.Gap(0)));
             Assert.NotNull(P.WriteWhere(selection, 2, P.Nothing));
             Assert.NotNull(P.WriteAgainst(Stored(SelectiveTopeFace.Left, true, -1, SafetySide.Left), 2, P.AgainstBoth));
+            Assert.NotNull(P.WriteAgainst(selection, 2, "shared")); // A-2: «Uno compartido» is no longer an option
             Assert.Equal((before.Tope.Face, before.TopeShared, before.TopeFondo, before.Side), (selection.Tope.Face, selection.TopeShared, selection.TopeFondo, selection.Side));
+        }
+
+        // INV-17 (A-2): «Contra qué fondo» offers three options, in order, with one help, and «shared» is refused without writing.
+        [Fact]
+        public void Against_offers_three_options_without_uno_compartido()
+        {
+            for (var k = 1; k <= 4; k++)
+            {
+                Assert.Equal(new[] { ("left", "Fondo " + k + " (el de la izquierda)"), ("right", "Fondo " + (k + 1) + " (el de la derecha)"), ("both", "Los dos") },
+                    P.AgainstOptions(k).Select(o => (o.Key, o.Value)).ToArray());
+            }
+
+            foreach (var n in Ns.Where(x => x > 1))
+            {
+                var shared = Stored(SelectiveTopeFace.None, true, -1, SafetySide.Both);
+                var reading = P.Read(shared, n);
+                Assert.Equal("Entre dos fondos hay dos postes: elige a cuál se pega el tope.", P.AgainstHint(reading));
+                var notShared = Stored(SelectiveTopeFace.None, false, -1, SafetySide.Right);
+                var before = (notShared.Tope.Face, notShared.TopeShared, notShared.TopeFondo, notShared.Side);
+                Assert.NotNull(P.WriteAgainst(notShared, n, "shared"));
+                Assert.Equal(before, (notShared.Tope.Face, notShared.TopeShared, notShared.TopeFondo, notShared.Side));
+            }
+        }
+
+        // INV-17 (A-2): a tope stored shared that reads in a gap is «Fondo k (el de la izquierda)», draws one piece at the back post of
+        // fondo k, and choosing that option — or any gap, which inherits it — keeps it shared, field by field as §3.5 says.
+        [Fact]
+        public void A_shared_tope_in_a_gap_reads_as_the_left_one_and_stays_shared()
+        {
+            var checkedStates = 0;
+            foreach (var (n, start) in AllStored())
+            {
+                if (!start.TopeShared || start.Tope.Face != SelectiveTopeFace.None || start.Side == SafetySide.None) continue;
+                var reading = P.Read(start, n);
+                if (!reading.IsGap || reading.Where == P.Gap(n - 1) && start.TopeFondo == n - 1) continue; // c = n−1: not a gap of the rule
+                var label = Label(n, start);
+                Assert.True(reading.Against == P.AgainstLeft, label);
+                Assert.True(new[] { (reading.Gap - 1, false, false) }.SequenceEqual(Spots(start, n)), label);
+
+                var chosen = start.DeepCopy();
+                Assert.Null(P.WriteAgainst(chosen, n, P.AgainstLeft));
+                Assert.True((SelectiveTopeFace.None, start.Side, true) == (chosen.Tope.Face, chosen.Side, chosen.TopeShared), label);
+                Assert.Equal(reading.Gap - 1 == (n - 1) / 2 ? -1 : reading.Gap - 1, chosen.TopeFondo);
+
+                for (var k = 1; k < n; k++)
+                {
+                    var moved = start.DeepCopy();
+                    Assert.Null(P.WriteWhere(moved, n, P.Gap(k)));
+                    Assert.True((SelectiveTopeFace.None, start.Side, true) == (moved.Tope.Face, moved.Side, moved.TopeShared), label + " gap=" + k);
+                    Assert.Equal((P.Gap(k), P.AgainstLeft), (P.Read(moved, n).Where, P.Read(moved, n).Against));
+                }
+
+                checkedStates++;
+            }
+
+            Assert.True(checkedStates > 30, checkedStates.ToString());
         }
 
         // The central gap is stored «automatic» (−1), as the default; another gap, by its fondo.

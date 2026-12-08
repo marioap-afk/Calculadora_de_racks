@@ -9,10 +9,11 @@ namespace RackCad.Application.VentanaRackCad
 {
     /// <summary>
     /// I-73 — «Dónde va el tope» and «Contra qué fondo» of the tope of a Selectivo, with any number of fondos (decisiones §4, §5 and §7
-    /// of I-73; Proposal §3.1, §3.4 and §3.5). The ONE place that reads the stored tope as those two choices, writes them back and puts
-    /// them in words, so the field, its help and the summary say the same thing. Left and right are as RackCad draws the lateral and the
-    /// planta: fondo 1 on the left. What is drawn stays with <see cref="SelectiveSafetyPlacement.TopeSpots"/>; this class only translates.
-    /// Pure — no WPF, no AutoCAD.
+    /// of I-73; Proposal §3.1, §3.4 and §3.5, with A-2). The ONE place that reads the stored tope as those two choices, writes them back
+    /// and puts them in words, so the field, its help and the summary say the same thing. Left and right are as RackCad draws the lateral
+    /// and the planta: fondo 1 on the left. What is drawn stays with <see cref="SelectiveSafetyPlacement.TopeSpots"/>; this class only
+    /// translates. A-2: there is no «Uno compartido»; a tope stored shared in a gap draws one piece at the back post of fondo k, so it is
+    /// shown — and kept, while chosen — as «Fondo k (el de la izquierda)». Pure — no WPF, no AutoCAD.
     /// </summary>
     public static class SelectiveTopePosition
     {
@@ -34,7 +35,6 @@ namespace RackCad.Application.VentanaRackCad
         public const string AgainstLeft = "left";
         public const string AgainstRight = "right";
         public const string AgainstBoth = "both";
-        public const string AgainstShared = "shared";
 
         /// <summary>«Entre fondo k y fondo k+1» (k is 1-based).</summary>
         public static string Gap(int k) => "g" + N(k);
@@ -103,13 +103,12 @@ namespace RackCad.Application.VentanaRackCad
             return options;
         }
 
-        /// <summary>The options of «Contra qué fondo» in the gap k.</summary>
+        /// <summary>The options of «Contra qué fondo» in the gap k: the three of A-2 (§3.1), without «Uno compartido».</summary>
         public static IReadOnlyList<KeyValuePair<string, string>> AgainstOptions(int gap) => new[]
         {
             Option(AgainstLeft, "Fondo " + N(gap) + " (el de la izquierda)"),
             Option(AgainstRight, "Fondo " + N(gap + 1) + " (el de la derecha)"),
-            Option(AgainstBoth, "Los dos"),
-            Option(AgainstShared, "Uno compartido")
+            Option(AgainstBoth, "Los dos")
         };
 
         /// <summary>The help of «Dónde va el tope».</summary>
@@ -121,11 +120,8 @@ namespace RackCad.Application.VentanaRackCad
                    + (n == 1 ? " Con 1 fondo solo hay las dos caras." : " Por omisión, el hueco del centro: entre fondo " + N(c + 1) + " y fondo " + N(c + 2) + ".");
         }
 
-        /// <summary>The help of «Contra qué fondo» (DP-1: without the «Hoy» of the prototype).</summary>
-        public static string AgainstHint(Reading reading)
-            => reading.Against == AgainstShared
-                ? "Se dibuja y se cuenta igual que «Fondo " + N(reading.Gap) + " (el de la izquierda)»."
-                : "Entre dos fondos hay dos postes: elige a cuál se pega el tope.";
+        /// <summary>The help of «Contra qué fondo»: one and the same for every option since A-2 (§3.1).</summary>
+        public static string AgainstHint(Reading reading) => "Entre dos fondos hay dos postes: elige a cuál se pega el tope.";
 
         /// <summary>The note of a face: «Contra qué fondo» is not offered there.</summary>
         public const string FaceNote = "«Contra qué fondo» no aparece: en una cara hay un solo poste.";
@@ -146,8 +142,7 @@ namespace RackCad.Application.VentanaRackCad
             var k = reading.Gap;
             var against = reading.Against == AgainstLeft ? "contra el fondo " + N(k)
                 : reading.Against == AgainstRight ? "contra el fondo " + N(k + 1)
-                : reading.Against == AgainstBoth ? "contra los dos"
-                : "uno compartido";
+                : "contra los dos";
             return "entre fondo " + N(k) + " y fondo " + N(k + 1) + ", " + against;
         }
 
@@ -200,7 +195,7 @@ namespace RackCad.Application.VentanaRackCad
             var n = Math.Max(1, fondos);
             var current = Read(selection, n);
             if (!current.IsGap) return "«Contra qué fondo» solo se elige entre dos fondos.";
-            if (against != AgainstLeft && against != AgainstRight && against != AgainstBoth && against != AgainstShared)
+            if (against != AgainstLeft && against != AgainstRight && against != AgainstBoth)
             {
                 return "«Contra qué fondo» no tiene esa opción.";
             }
@@ -237,9 +232,10 @@ namespace RackCad.Application.VentanaRackCad
         {
             selection.Tope.Face = SelectiveTopeFace.None;
             selection.TopeFondo = Index(k - 1, n);
-            if (against == AgainstShared)
+            if (against == AgainstLeft && selection.TopeShared)
             {
-                selection.TopeShared = true;
+                // A-2 (§3.5): a shared tope is «Fondo k (el de la izquierda)» and stays shared while that is chosen, so the default tope
+                // and the racks of before are not rewritten; the side only leaves «Ninguno», as «Uno compartido» did.
                 if (selection.Side == SafetySide.None) selection.Side = SafetySide.Both;
                 return;
             }
@@ -248,10 +244,10 @@ namespace RackCad.Application.VentanaRackCad
             selection.Side = against == AgainstLeft ? SafetySide.Left : against == AgainstRight ? SafetySide.Right : SafetySide.Both;
         }
 
-        // «Contra qué fondo» of a selection that is not shown in a gap (a face, «Ninguno», the combination of before).
+        // «Contra qué fondo» of the stored selection: a shared one draws one piece at the back post of fondo k, as «Fondo k (el de la
+        // izquierda)» (A-2, §3.4); else by the side (Left → left, Right → right, Both or None → «Los dos»).
         private static string AgainstOf(SelectiveSafetySelection selection)
-            => selection.TopeShared ? AgainstShared
-                : selection.Side == SafetySide.Left ? AgainstLeft
+            => selection.TopeShared || selection.Side == SafetySide.Left ? AgainstLeft
                 : selection.Side == SafetySide.Right ? AgainstRight
                 : AgainstBoth;
 
