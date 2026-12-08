@@ -4397,3 +4397,42 @@ Smoke en AutoCAD:     PASS sobre 98a8b2dc, hecho por la sesión por orden del Ow
                       (OV-3 y OV-12) y el desviador de R-4 en Push Back y Selectivo en §65 («Sí, hazlas»)
 Owner validation:     pendiente (OV-12…OV-15 con los pasos de A-8 a A-14)
 ```
+
+## 66. A-15 sobre `c52ef5b1`: pruebas enfocadas, sabotaje y CI pasan; el Owner probó el DLL: «Funciona bien»; sin Candidato (2026-12-08)
+
+Esta sección registra la ronda de [A-15](../../initiatives/I-72-A-15.md), el poste tope en un Selectivo de cabeceras
+estructurales, y el merge de `main` que la precede. La hizo la sesión que la implementó (SAME-SESSION ROLE), con Claude
+Opus 5.5. **No declara Candidato y no es la Owner Validation.**
+
+| Dato | Valor |
+|---|---|
+| Merge de `main` | `0220ce5c`: trae I-73, integrada en `main` (`04cfb1f8`). Tres conflictos resueltos conservando las dos reglas (`AuthoredCanonical.cs`, `RackCadSafetyPanel.cs`, `docs/ROADMAP.md`) y dos expectativas de `StructuralSelectiveTopeUiTests` con la línea por celda de I-73. CI `48132494357` verde. |
+| Documentos | `0e2a2316`: A-15, decisiones §45, contrato e `ideas-futuras`. |
+| Producto | `c52ef5b10a94e02293b20f9a838637e0e06a92af`: catálogo (`TROQUEL_ESTRUCTURAL` con los valores del Owner), plan de topes, las tres vistas, ventana y pruebas. CI `48138277696` verde. |
+| Pruebas enfocadas | Core: 32 / 0 de tope estructural, y 4525 / 0, con 36 omitidas, de guardas, catálogo y Selectivo. UI: 261 / 0, con 1 omitida, de tope, panel y pestaña. Core Full y UI Full no se corrieron sobre este SHA: se corren sobre el Candidato, después de la prueba del Owner. |
+| DLL | `D:\i72-a15-c52ef5b1\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll`, versión `1.0.0+c52ef5b10a94e02293b20f9a838637e0e06a92af`, SHA-256 `3F1235F0…F6D0`, del 2026-12-08 13:09:29. Worktree separado; no se borra sin orden del Owner. |
+
+**Sabotaje sobre `c52ef5b1`.** Un script cambió una cosa a la vez en el worktree de la rama, corrió las pruebas enfocadas y
+restauró el archivo. Cada archivo volvió a su SHA-256 de antes.
+
+| Caso | Sabotaje | Resultado |
+|---|---|---|
+| S1 | El tope entra por su origen, no por su punto | 9 de 32 fallan |
+| S2 | El punto no se refleja con el espejo | 9 de 32 fallan |
+| S3 | En estructural sirve cualquier variante | 10 de 32 fallan |
+| S5 | El estructural ancla en `TROQUEL_TOPE`, el punto del formado | 9 de 32 fallan |
+| S6 | El lateral usa el paso de 2 in del formado | **0 fallan** |
+| S7 | El poste de anclaje es siempre el CPS de 3 in | 2 de 32 fallan |
+| S10 | El catálogo cambia la Y lateral del punto (0.4346 a 0.4345) | 6 de 32 fallan |
+| S11 | El formado también entra por el punto del tope | 11 de 32 fallan |
+| S12 | El lateral ancla en el poste formado del rack y no en el CPS | 5 de 32 fallan |
+| S9 | El aviso de variante que no sirve sale vacío (Core) | 3 de 32 fallan |
+| S8 | La ventana ofrece todas las variantes en estructural (UI) | 2 de 2 fallan |
+| S9u | El aviso de variante que no sirve sale vacío (UI) | 1 de 2 fallan |
+
+S6 no se detecta. La subida del tope es de 8 in, y en los racks de las pruebas el larguero cuelga de un troquel del CPS: con un
+paso de 2 in o de 4 in el ajuste cae en el mismo troquel. Se registra como un hueco de las pruebas, no como un PASS.
+
+**La prueba del Owner.** El Owner cargó ese DLL en su AutoCAD; la sesión no tocó ese AutoCAD. Su mensaje: «Funciona bien,
+falta agregarlo al pushback». No hay capturas ni medidas de su prueba: es su observación. La segunda parte es una orden nueva
+(decisiones §46, [A-16](../../initiatives/I-72-A-16.md)).

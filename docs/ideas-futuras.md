@@ -2404,3 +2404,6 @@ Lo que el cierre de I-73 (tope del Selectivo en cualquier número de fondos) dej
 - El Push Back estructural sigue sin tope posterior (A10-INV-05): el Owner no lo pidió en esta ronda. Si se retoma, el mismo punto
   del poste tope serviría para anclarlo en el `TROQUEL` del CPS; falta su orden y decir si el larguero tope por defecto del Push Back
   cambia en estructural.
+- 2026-12-08, después: el Owner probó A-15 y pidió lo mismo en el Push Back («Funciona bien, falta agregarlo al pushback»,
+  decisiones de I-72, §46). La enmienda A-16 lo hace, con el poste tope como tipo por defecto en estructural. Esta nota queda
+  respondida.
