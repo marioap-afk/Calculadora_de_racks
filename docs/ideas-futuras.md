@@ -2396,3 +2396,11 @@ Lo que el cierre de I-73 (tope del Selectivo en cualquier número de fondos) dej
 - No es un pendiente de I-73: es alcance de I-72, donde están las cabeceras estructurales. El Owner dijo que el poste tope del formado también sirve para
   estructural (el larguero tope no) y que puede usarse mientras tanto (decisiones de I-73, §16). Necesita una enmienda de I-72 y la regla de anclaje en el
   poste que dé el Owner.
+
+## I-72 A-15 — el tope posterior del Push Back estructural (2026-12-08)
+
+- A-15 pone el poste tope del formado en un Selectivo de cabeceras estructurales, con el punto `TROQUEL_ESTRUCTURAL` que dio el Owner
+  (decisiones de I-72, §45). Responde la nota «Poste tope del Selectivo estructural» de I-73.
+- El Push Back estructural sigue sin tope posterior (A10-INV-05): el Owner no lo pidió en esta ronda. Si se retoma, el mismo punto
+  del poste tope serviría para anclarlo en el `TROQUEL` del CPS; falta su orden y decir si el larguero tope por defecto del Push Back
+  cambia en estructural.
