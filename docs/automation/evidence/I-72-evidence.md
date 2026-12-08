@@ -4480,3 +4480,101 @@ paso de 2 in o de 4 in el ajuste cae en el mismo troquel: las pruebas comprueban
 queda con los dos pasos. Se registra como un hueco de las pruebas, no como un PASS.
 
 **Lo que queda.** La prueba del Owner con este DLL: el paso de A-16 en OV-14. Después, Core Full y UI Full sobre el Candidato.
+
+## 68. A-17 sobre `d30623cb`: pruebas y CI pasan; el sabotaje encontró un hueco, ya cubierto; el Owner probó el poste tope del Push Back y la placa soldada; sin Candidato (2026-12-08)
+
+Esta sección registra la ronda de [A-17](../../initiatives/I-72-A-17.md), la placa base soldada con su origen en el suelo, y las
+dos pruebas del Owner que la rodean. La hizo la sesión que la implementó (SAME-SESSION ROLE), con Claude Opus 5.5. **No
+declara Candidato y no es la Owner Validation.**
+
+**La prueba del Owner de A-16.** En el mensaje de decisiones §47 el Owner escribió «Funciona bien en el pushback también»: en su
+prueba, el poste tope de A-16 queda bien en el Push Back estructural. El DLL entregado era el de `081c1e1b` (§67); la sesión no
+comprobó cuál cargó.
+
+**La medición antes del cambio.** La sesión cambió solo la copia del catálogo que usan las pruebas, en la salida de compilación
+de `tests/RackCad.Tests` (no versionada): las filas FRONTAL y LATERAL de la placa soldada, a (0, 0.375). Con el código de
+`f5176bbc`, Core sin Legacy dio 20 545 / 1, con 403 omitidas. El único fallo,
+`StructuralCabeceraResolverTests.ARowDeclaredAtTheOriginIsNotAMissingRow`, fijaba la fila LATERAL en (0, 0). Ninguna otra prueba
+falló: en el código, los niveles, los troqueles, los largueros y los topes se miden desde el origen del poste, no desde la placa. La copia se restauró desde `assets/catalogs` y se
+comprobó idéntica.
+
+| Dato | Valor |
+|---|---|
+| Documentos | `732017d4`: A-17, decisiones §47 y contrato. Se subió junto con el producto; el CI corrió sobre la punta. |
+| Producto | `d30623cbd4d2eec928039ce2f5ce26e9f4146cb8`: las dos filas de `assets/catalogs/connection-layout.csv`, la prueba nueva `StructuralBasePlateFloorTests` (15 casos) y la prueba del resolver, que ahora usa la fila PLANTA, todavía en el origen. El código no cambia. CI `48153891897` verde en el intento 1. |
+| Prueba | `9047455a2ffebbac2e0d6b6ff4a62d248f0a76e7`: la defensa en la frontal del Push Back, que el sabotaje P10 encontró sin prueba. Solo pruebas. |
+| Pruebas | Core sin Legacy: 20 561 / 0, con 403 omitidas (10 min 4 s). UI enfocada, de estructural, seguridad, Push Back, vista previa y cabecera: 1 150 / 0, con 10 omitidas (12 min 30 s). Core Full y UI Full no se corrieron sobre este SHA: se corren sobre el Candidato. |
+| DLL | `D:\i72-a17-d30623cb\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll`, versión `1.0.0+d30623cbd4d2eec928039ce2f5ce26e9f4146cb8`, SHA-256 `6A83CCE4…2246`, del 2026-12-08 14:32:38, compilado con 0 advertencias y 0 errores. Worktree separado; no se borra sin orden del Owner. Su copia de `connection-layout.csv` tiene las dos filas nuevas. |
+
+**Sabotaje sobre `d30623cb`.** Un script cambió una cosa a la vez en el worktree de la rama, corrió las pruebas de A-17
+(`StructuralBasePlateFloorTests`, `StructuralCabeceraResolverTests` y `StructuralCatalogTests`) y restauró el archivo. Cada
+archivo volvió a su SHA-256 de antes.
+
+| Caso | Sabotaje | Resultado |
+|---|---|---|
+| P1 | El catálogo vuelve la fila FRONTAL de la placa soldada a (0, 0) | 4 de 125 fallan |
+| P2 | El catálogo vuelve la fila LATERAL de la placa soldada a (0, 0) | 4 de 125 fallan |
+| P3 | El catálogo sube también la fila PLANTA a (0, 0.375) | 3 de 125 fallan |
+| P4 | El catálogo cambia la fila LATERAL de 0.375 a 0.3751 | 4 de 125 fallan |
+| P5 | La bota y el protector lateral del Selectivo no restan el `MONTAJE_POSTE` en Y | 4 de 125 fallan |
+| P6 | La frontal estructural pone la placa sin restar su `MONTAJE_POSTE` en Y | 3 de 125 fallan |
+| P7 | El lateral estructural pone la placa sin restar su `MONTAJE_POSTE` en Y | 4 de 125 fallan |
+| P8 | La bota del Dinámico en la frontal no resta el `MONTAJE_POSTE` en Y | 2 de 125 fallan |
+| P9 | La defensa del Dinámico en la frontal no resta el `MONTAJE_POSTE` en Y | 2 de 125 fallan |
+| P10 | La defensa del Push Back en la frontal no resta el `MONTAJE_POSTE` en Y | **0 fallan** sobre `d30623cb`; 2 de 127 sobre `9047455a` |
+| P11 | La seguridad del corte lateral se apoya en Y 0, no en el origen de la placa | 4 de 125 fallan |
+
+P10 no se detectó sobre `d30623cb`. No es un mutante equivalente: ninguna prueba miraba la defensa de la frontal del Push Back,
+que tiene su propia colocación (`PushBackDefensePlan`). La sesión añadió esa prueba en `9047455a`, solo pruebas, y repitió P10:
+fallan 2 de 127. El DLL de `d30623cb` sigue valiendo, porque el producto no cambió.
+
+**La prueba del Owner de A-17.** Mensaje literal: «Funciona bien la placa, existe otro pendiente para I-72?»
+
+- En su prueba, la placa soldada queda bien. No dijo nada de la bota, del protector lateral ni de la defensa.
+- La sesión no comprobó qué DLL ni qué biblioteca cargó. El DLL de `d30623cb` estaba en `D:\i72-a17-d30623cb` desde las
+  14:32, y la sesión lo había dicho en el chat.
+- El hallazgo 2 de la evidencia §59 queda respondido por A-17 y por esta prueba.
+
+**Lo que queda.** El Owner precisó su pregunta: «Por pendientes no me refiero a pruebas, sino bugs o implementaciones que
+dijimos que se harían». La sesión le respondió en el chat con esta lista, tomada de decisiones §32 a §42 y de la evidencia §51,
+§56 y §64. Nada de esto está corregido, y el Owner no lo puso como condición para cerrar I-72.
+
+Implementaciones dichas y no hechas:
+
+- R-4, la parte que espera un dato del Owner (decisiones §36). Dónde va la bota en un poste CPS, a lo largo del frente y del
+  fondo: A-17 resolvió su suelo, no su X. Qué alturas valen para el desviador en un canal, con troqueles cada 4 in desde
+  0.875 in. Si el desviador y la guía del catálogo, «para poste de 3"», sirven para un canal (P-5).
+- m3, el foco del teclado en «Tramos». Entró en la ronda de los detalles menores (§35) y se quedó en observación (§56).
+- Las propuestas que el Owner dejó «para la siguiente ronda» (§32) y que la §35 no tomó. P-2: «Redibujar» con un borrador
+  limpio. P-3: una sola autoridad para anclar al poste, y una búsqueda estricta en el catálogo (una fila que falta bloquea con
+  su motivo, no da (0, 0)). P-4: pruebas de concordancia entre vistas. P-5: la compatibilidad de los accesorios por tipo de
+  cabecera, en el catálogo. P-7: el arnés de smoke en el repositorio. P-8: una revisión independiente en cada ronda. P-1 es
+  cerrar I-72 por el camino corto; P-6 entró con R-8.
+
+Defectos y observaciones vistos, sin corregir:
+
+- La cama corta de un Push Back de dos lados con postes distintos en sus dos líneas: se queda como está (decisiones §42).
+- La planta del Push Back no dibuja una cama más corta que su frente (§64).
+- La cama espejada sobre un refuerzo de altura parcial (§64). Sin medir.
+- El desviador (§32). Con niveles distintos por fondo, la frontal de un fondo dibuja a sus propias alturas desviadores de otro
+  fondo; así era antes de I-72. Y el poste intermedio de un medio frente, en un fondo interior, lleva desviador en su cara
+  posterior aunque esa cara no dé a un pasillo.
+- Un larguero elegido a mano que es el predeterminado del otro tipo vuelve de estructural con el predeterminado formado (§35).
+- La planta del Selectivo estructural cuelga sus largueros con la fila del poste formado (§37). Hoy da el mismo número que el
+  canal. Leído en el código, no medido.
+- Del smoke de §51: «Se calcula» no sigue al hueco; la nota de la tabla de tramos dice siempre «Se escribe con «Aplicar
+  tramos».»; los topes de un medio frente que solo está en un fondo siguen los tramos del fondo 1.
+
+Para cerrar I-72 quedan además el Candidato, la Owner Validation, el cierre y el merge en `main`, con la orden del Owner.
+
+```text
+FINAL_CANDIDATE_SHA:  no declarado
+ADR-0054:             aceptado (2026-12-03)
+Core sin Legacy:      PASS sobre d30623cb (20 561 / 0)
+UI enfocada:          PASS sobre d30623cb (1 150 / 0)
+Debug Plugin build:   PASS (0 / 0)
+CI exact SHA:         GREEN en el intento 1 (run 48153891897)
+Smoke en AutoCAD:     no hecho por la sesión. Prueba del Owner: «Funciona bien la placa» (A-17); «Funciona bien en el
+                      pushback también» (A-16)
+Owner validation:     pendiente (OV-1…OV-15 con los pasos de A-1 a A-17)
+```
