@@ -128,6 +128,7 @@ namespace RackCad.Application.Systems.Shared
             {
                 Require(p != null && p.PostIndex >= 0, "Safety.BotaPosts"); Placement(p.Placement, "Safety.BotaPosts.Placement");
             }
+            Require(!s.TopeFace.HasValue || Enum.IsDefined((SelectiveTopeFace)s.TopeFace.Value), "Safety.TopeFace"); // I-73
             Positive(s.TopeSaque, "Safety.TopeSaque"); Positive(s.DesviadorLongitud, "Safety.DesviadorLongitud");
             Positive(s.DesviadorPrimerNivelAltura, "Safety.DesviadorPrimerNivelAltura");
             s.TopeShared ??= true; s.TopeSaque ??= SelectiveSafetyDefaults.TopeSaque;
@@ -137,6 +138,7 @@ namespace RackCad.Application.Systems.Shared
             s.ParrillaFrontal ??= true; s.ParrillaLateral ??= true;
             s.ParrillaFrente ??= 0; s.ParrillaCantidad ??= 0; s.BotaSidesDeclared ??= false;
             s.DesviadorCellsByPost ??= false; // I-64, cuarta tanda: absent = the historic reading of the desviador
+            s.TopeFace ??= (int)SelectiveTopeFace.None; // I-73: absent = no face, the rule of before
             foreach (var d in Items(s.DefensaPosts))
             {
                 Require(d != null && d.PostIndex >= 0, "Safety.DefensaPosts");

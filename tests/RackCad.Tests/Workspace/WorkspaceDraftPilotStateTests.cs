@@ -354,6 +354,7 @@ internal static class PilotCensus
         ["SelectiveTopeConfig.Saque"] = E,
         ["SelectiveTopeConfig.Frontal"] = E,
         ["SelectiveTopeConfig.OffCells"] = E,
+        ["SelectiveTopeConfig.Face"] = E, // I-73: the face of the tope
         ["SelectiveDesviadorConfig.Longitud"] = E,
         ["SelectiveDesviadorConfig.PrimerNivelAltura"] = E,
         ["SelectiveDesviadorConfig.OffCells"] = E,
