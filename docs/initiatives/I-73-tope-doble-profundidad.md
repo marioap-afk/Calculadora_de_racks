@@ -3,7 +3,7 @@ schema: rackcad-initiative/v2
 id: I-73
 title: Tope en la cara exterior del Selectivo de doble profundidad
 type: feature
-status: implementing
+status: integrated
 workflow: V2
 conceptual_initiative: I-73
 delivery_unit: I-73
@@ -42,12 +42,11 @@ automation:
 
 # I-73 — Tope en la cara exterior del Selectivo de doble profundidad
 
-Estado: **Owner Validation pendiente sobre el DLL de `48ed5f01`, con las enmiendas [A-1](I-73-A-1.md) y [A-2](I-73-A-2.md); sin
-smoke y con G1 después de la OV, por orden del Owner ([decisiones](../automation/decisions/I-73.md) §16).** El smoke sobre `3098b580` dio
-FAIL ([evidencia](../automation/evidence/I-73-evidence.md) §8); el Owner autorizó A-1 (decisiones §13) y el smoke sobre `c30c503d` pasó
-(evidencia §10, decisiones §15). A-2 quita «Uno compartido» de «Contra qué fondo» (decisiones §16), y `c30c503d` dejó de ser el
-Candidato. No hay Candidato declarado hasta que G1 cierre después de la OV. Sin integrar en `main`. Freeze:
-[Proposal V4](I-73-proposal-v4.md) (2026-12-07) con A-1 y A-2.
+Estado: **INTEGRADA** (2026-12-08). `FINAL_CANDIDATE_SHA` = `48ed5f01`, con Owner Validation APROBADA sobre ese SHA, G1 de A-2 y
+READY-01..READY-09 cumplidos después de la OV por orden del Owner, y conformidad del Architect y del Coordinator
+([decisiones](../automation/decisions/I-73.md) §16-§17, [evidencia](../automation/evidence/I-73-evidence.md) §11). Freeze:
+[Proposal V4](I-73-proposal-v4.md) (2026-12-07) con [A-1](I-73-A-1.md) y [A-2](I-73-A-2.md). Merge, CI posterior y limpieza en el tag
+`integration/I-73`.
 
 ## 1. Identidad y agrupación
 

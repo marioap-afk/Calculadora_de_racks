@@ -487,3 +487,96 @@ I-73 no toca (`INFERENCE`).
 
 Estado: el smoke técnico de `c30c503d` queda en **PASS**: OV-1..OV-10 y los dos casos de INV-16 que solo salen al leer un rack. La Owner
 Validation sigue pendiente.
+
+## 11. Owner Validation aprobada sobre `48ed5f01`; G1 de A-2, CI y READY después de la OV (2026-12-08)
+
+Clasificación T4: `MEASURED`, salvo lo marcado `INFERENCE`. Orden del Owner y su lectura: [decisiones](../decisions/I-73.md) §16
+(sin smoke de la sesión; G1, READY y el Candidato después de la OV; A-2 §4 y §11). Lo que se decide con esta evidencia está en
+[decisiones](../decisions/I-73.md) §17.
+
+**Owner Validation.** A la pregunta «¿Apruebas la Owner Validation sobre el DLL de 48ed5f01?», el Owner contestó en el chat «OV aprobada».
+Después de esa respuesta la sesión volvió a leer el DLL de la ruta entregada, sin cargarlo (AR-51):
+
+```text
+DLL:                src/RackCad.Plugin/bin/Debug/net8.0-windows/RackCad.Plugin.dll del worktree de la rama
+Versión:            1.0.0+48ed5f01823d038f78472581e03c00ff96b8e181
+Bytes / escrito:    495616 / 2026-12-08 10:33:19 (UTC-6)
+SHA-256:            B15E331634885F1018EDCC7C572A00ADC5E998DBBE82598A5967A4AD2423081A (el mismo de decisiones §16)
+Compilado:          desde 48ed5f01, sin cambios en archivos con seguimiento; un solo archivo sin seguimiento, el borrador de A-2 en
+                    docs/initiatives/, que no es de ningún proyecto
+AutoCAD:            AutoCAD 2025, acad.exe R25.0.171.0.0, el único instalado (AR-55); al volver a leer el DLL no había ningún acad.exe
+                    abierto; la sesión no abrió ni tocó ningún AutoCAD en esta ronda
+Biblioteca:         D:\Base_de_datos_AutoCAD_V.0.dwg cambió respecto de §7 y §9: 585663 bytes, escrita 2026-12-08 10:36:32,
+                    SHA-256 36B36CD9F5FACAE27A6C0BCBB10926865D37D72201E9B0AE13513AB814E15B6E. El cambio es de fuera de la sesión
+```
+
+`INFERENCE`: el DLL que cargó el Owner es ese. La sesión no ve qué cargó; es el único DLL de la ruta entregada y no cambió entre la entrega
+y la respuesta. La biblioteca se escribió después de entregar el DLL, así que la OV pudo hacerse con la biblioteca nueva; se registra sin
+investigar, porque no hay smoke de la sesión que dependa de ella.
+
+**RED por sabotaje**, por el método de §6, sobre `48ed5f01` desacoplado (AR-52), con el árbol limpio antes y después de cada uno. El
+resumen terminó en `DONE`, sin ningún `ABORT`:
+
+| ID | Sabotaje | Obligación | Filtro (total) | Fallan |
+|---|---|---|---|---|
+| S14 | «Uno compartido» vuelve a la lista y `WriteAgainst` vuelve a aceptar `shared` | INV-17 | `SelectiveTopeFaceRuleTests` (18) | 3: `Against_offers_three_options_without_uno_compartido`, `An_option_that_does_not_belong_is_refused_without_writing`, `What_the_panel_writes_is_drawn_and_reads_back_the_same` |
+| S15 | un tope compartido se lee «Los dos» | INV-17, INV-08 | `SelectiveTopeFaceRuleTests` (18) | 5: `A_shared_tope_in_a_gap_reads_as_the_left_one_and_stays_shared`, `What_the_panel_reads_is_what_is_drawn`, `What_the_panel_writes_is_drawn_and_reads_back_the_same`, `The_central_gap_on_the_default_tope_leaves_the_default_tope`, `The_line_per_cell_says_the_positions_of_the_choice` |
+| S16 | elegir «Fondo k (el de la izquierda)» quita «compartido» | INV-17, INV-09 | `SelectiveTopeFaceRuleTests` (18) | 3: `A_shared_tope_in_a_gap_reads_as_the_left_one_and_stays_shared`, `The_central_gap_on_the_default_tope_leaves_the_default_tope`, `What_the_panel_writes_is_drawn_and_reads_back_the_same` |
+| S1 | «Las dos caras» activa con 2 o más fondos | INV-01, INV-02 | `SelectiveTopeFaceRuleTests` (18) | 9, como en §6 |
+| S4 | `k−1` literal en un hueco | INV-09 | `SelectiveTopeFaceRuleTests` (18) | 4: los 3 de §6 y `A_shared_tope_in_a_gap_reads_as_the_left_one_and_stays_shared` |
+| S5 | «Número de fondos» no conserva la cara | INV-15 | `SelectiveTopeFondoCountTests` (13) | 5: n0 = 1…5, como en §6 |
+| S9 | el resumen dice «en la cara posterior» | INV-13 | `SelectiveTopeFaceRuleTests` (18) | 1, como en §6 |
+| S10 | «Contra qué fondo» también en una cara | INV-12 | `RackCadSafetyPanelTests` (29) | 4: n = 1…4, como en §6 |
+| S11 | «Cara derecha» guarda solo la cara | INV-11 | `ClassicSafetyAcceptTests` (38) | 2: los dos casos «R» del Aceptar del clásico, como en §6 |
+
+`SelectiveTopeFaceRuleTests` tiene 18 pruebas: las 16 de §6 y las dos de INV-17. La misma tanda, corrida antes sobre `d44b2207` (A-2 versionada encima
+de `48ed5f01`, solo documentos), dio exactamente las mismas pruebas en rojo; queda como observación, no como evidencia del Candidato (AR-52).
+
+**GREEN y suites**, en el worktree de la rama puesto en `48ed5f01` (desacoplado) con el árbol limpio, una sola corrida de `dotnet` a la
+vez y sin escrituras durante ellas; al terminar, el worktree volvió a la rama:
+
+```text
+Candidate SHA:         48ed5f01823d038f78472581e03c00ff96b8e181 (desacoplado en el worktree de la rama)
+Arbol limpio:          SI (status-lines 0 al desacoplar, despues de Core Full y despues de los builds)
+SDK resuelto:          8.0.423 (%LOCALAPPDATA%\Microsoft\dotnet\dotnet.exe)
+Core Full local:       PASS  19749 superadas, 0 fallos, 403 omitidas, 20152 total (empieza 10:57:39 UTC-6, 12 m 53 s de pruebas)
+UI Full local:         PASS  3438 superadas, 0 fallos, 48 omitidas, 3486 total (empieza 11:12:29 UTC-6, 29 m 2 s de pruebas)
+Debug UI build:        PASS  0 errores, 0 avisos
+Debug Plugin build:    PASS  0 errores, 0 avisos (termina 11:43:52 UTC-6)
+DLL del Plugin:        reescrito a las 11:43:51 con el mismo SHA-256 B15E3316...2423081A del DLL de la OV: byte a byte el mismo
+```
+
+**CI del SHA exacto**, run `48107461344`, event=push, ref=refs/heads/feature/tope-doble-profundidad, head_sha=`48ed5f01`:
+
+- **Intento 1:** UI Tests en rojo por una sola prueba, `SelectiveTopeWhereMouseTests.Choosing_where_the_tope_goes_with_the_keyboard_keeps_the_list_and_the_draft_takes_it`,
+  línea 200: `Assert.True(where.IsKeyboardFocusWithin)` entre Arriba e Intro con la lista abierta (AR-36), en 16 s. 3437 superadas, 1 fallo, 48
+  omitidas. Los otros 3 jobs en `success`.
+- **Antes de relanzar,** la sesión corrió esa clase en local sobre el mismo producto: 7 de 7, tres veces seguidas.
+- **El CI de `d44b2207`** (run `48108886131`, solo documentos sobre `48ed5f01`): los 4 jobs en `success`, UI Tests incluido.
+- **Intento 2** (relanzado solo el job que falló): `completed` / `success`, los 4 jobs en `success` sobre `48ed5f01`.
+- **Diagnóstico del intento 1:** artefacto `rackcad-ui-test-diagnostics` 16190470887 (`ui.trx`): la prueba en `Failed`, 16.275 s, máquina
+  `runnervmadfh8`; el log del job 147622993727 da la aserción de la línea 200 y los conteos de arriba. Un rojo y un verde sobre el mismo SHA son
+  una señal de no determinismo (AGENTS.md): se registra así, no como equivalencia, y pasa a `docs/ideas-futuras.md` (AR-53, AR-54).
+- A-2 no toca esa prueba ni el camino del foco: cambia las opciones de «Contra qué fondo», no la lista «Dónde va el tope».
+
+**READY-01..READY-09**, en orden; fetch de `origin` a las 11:51 UTC-6 (17:51Z):
+
+| ID | Estado |
+|---|---|
+| READY-01 | cumplido: Freeze completo ([Proposal V4](../../initiatives/I-73-proposal-v4.md), `0fbc9234`) con [A-1](../../initiatives/I-73-A-1.md) y [A-2](../../initiatives/I-73-A-2.md), versionada en `d44b2207` antes de esta evidencia; sin diferimientos |
+| READY-02 | cumplido: G1 cerrado de nuevo con `GATE PASS` del Coordinator sobre `48ed5f01`, con INV-01..INV-17 ([decisiones](../decisions/I-73.md) §17) |
+| READY-03 | cumplido: sin REQUIRED abierto (A-2 `AGREED`; AR-40..AR-48 cerrados; AR-49 a `docs/ideas-futuras.md`; AR-52 y AR-53 cerrados; AR-54 y AR-55 registrados), sin discrepancia A y sin decisión del Owner pendiente |
+| READY-04 | cumplido: `origin/main` = `a0e12832`, ancestro del Candidato y sin commits nuevos (`HEAD..origin/main` = 0): no hace falta rebase. Las ramas que se cruzan siguen donde estaban: I-72 `bf2df7e3`, I-69 `b8ee58fa`, Largueros `e05c21cf` |
+| READY-05 | cumplido: los sabotajes y las suites completas sobre `48ed5f01` en verde (arriba) y el CI propio del SHA, run `48107461344`, con el intento 2 aceptado por el Coordinator ([decisiones](../decisions/I-73.md) §17) |
+| READY-06 | cumplido: Architect `CONFORMING` y Coordinator `CONFORMING` sobre `48ed5f01` contra V4 + A-1 + A-2 ([decisiones](../decisions/I-73.md) §17) |
+| READY-07 | cumplido: producto en `48ed5f01`, árbol limpio, sin cambio ni commit de producto pendiente |
+| READY-08 | cumplido: OV-1..OV-10 de la V4 §9, con OV-3 según A-2, asignados a I-73 y validados por el Owner sobre este SHA; ningún escenario retirado |
+| READY-09 | cumplido: la V4 sigue en el blob `3bcc9f85`; A-1 (`7ccd6327`) y A-2 (`73c25b2a`), en secuencia, con `Applies-to: I-73`, Freeze identificado y sus autoridades versionadas antes de esta evidencia; decisiones y evidencia solo con secciones añadidas al final |
+
+```text
+FINAL_CANDIDATE_SHA:   48ed5f01823d038f78472581e03c00ff96b8e181
+Owner validation:      APPROVED sobre este SHA («OV aprobada», 2026-12-08), sin smoke de la sesión en esta ronda (orden del Owner)
+```
+
+`c30c503d` dejó de ser el Candidato con A-2 (decisiones §16). Como en §7 y §9, `FINAL_CANDIDATE_SHA` es el SHA de **producto**; los
+commits posteriores de la rama que solo tocan documentos no son el Candidato y no anulan la OV (A-2 §4).
