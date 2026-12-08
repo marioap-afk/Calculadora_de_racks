@@ -114,25 +114,11 @@ namespace RackCad.Application.Systems.Selective
         /// <summary>
         /// I-72 A-15 — whether the tope variant <paramref name="elementId"/> goes on the posts of <paramref name="system"/>.
         /// Every variant goes on a formed post (by its origin). On a structural one only a variant the catalog gives the point
-        /// <see cref="HeaderConstructionRules.SelectiveTopePieceMatePoint"/> in the three views: the rule comes from the
+        /// <see cref="HeaderConstructionRules.TopePieceMatePoint"/> in the three views: the rule comes from the
         /// catalog, not from an id written here.
         /// </summary>
         public static bool Fits(SelectiveRackSystem system, RackCatalog catalog, string elementId)
-        {
-            var point = Rules(system).SelectiveTopePieceMatePoint;
-            if (point == null)
-            {
-                return true;
-            }
-
-            if (catalog?.ConnectionLayout == null || string.IsNullOrWhiteSpace(elementId))
-            {
-                return false;
-            }
-
-            var id = elementId.Trim();
-            return AnchorViews.All(view => catalog.ConnectionLayout.FindConnectionLayout(id, point, view) != null);
-        }
+            => Rules(system).TopeFits(catalog, elementId);
 
         /// <summary>I-72 A-15 — the tope variants of the catalog that go on the posts of <paramref name="system"/> (<see cref="Fits"/>).</summary>
         public static IReadOnlyList<SafetyElementCatalogEntry> Variants(SelectiveRackSystem system, RackCatalog catalog)
@@ -146,7 +132,7 @@ namespace RackCad.Application.Systems.Selective
         /// </summary>
         public static string AnchorPostId(SelectiveRackSystem system, RackCatalog catalog, int fondo, int postIndex, bool atFront)
         {
-            if (Rules(system).SelectiveTopePieceMatePoint == null)
+            if (Rules(system).TopePieceMatePoint == null)
             {
                 return system?.PostId;
             }
@@ -163,23 +149,11 @@ namespace RackCad.Application.Systems.Selective
         /// </summary>
         public static Point2D Insertion(
             SelectiveRackSystem system, RackCatalog catalog, string pieceId, string view, Point2D mate, bool mirroredX)
-        {
-            var point = Rules(system).SelectiveTopePieceMatePoint;
-            if (point == null)
-            {
-                return mate;
-            }
-
-            var local = CatalogLookup.Local(catalog, pieceId, point, view);
-            return new Point2D(mate.X - (mirroredX ? -local.X : local.X), mate.Y - local.Y);
-        }
+            => Rules(system).TopeInsertion(catalog, pieceId, view, mate, mirroredX);
 
         /// <summary>The rules of the cabecera type of <paramref name="system"/>; a null system answers as a formed rack.</summary>
         public static HeaderConstructionRules Rules(SelectiveRackSystem system)
             => system == null ? HeaderConstructionRules.Formed : HeaderConstructionRules.For(system.HeaderConstruction);
-
-        // The three views a tope is drawn in; a variant goes on a structural post only with its point in all of them.
-        private static readonly string[] AnchorViews = { SelectiveLateralBuilder.LateralView, "PLANTA", SelectiveRackDefaults.View };
 
         /// <summary>Resolves the physical topes once. Empty when no tope family is selected (the views additionally gate
         /// on the per-view drawable check + block via <c>EnabledOfType</c>), and when the rack has no tope to place

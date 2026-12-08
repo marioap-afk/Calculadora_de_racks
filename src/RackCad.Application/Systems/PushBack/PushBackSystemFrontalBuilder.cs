@@ -233,8 +233,9 @@ namespace RackCad.Application.Systems.PushBack
                 ? PushBackDefaults.HighEndBeamCatalogId
                 : system.HighEndBeamCatalogId;
             var redondoBlock = CatalogLookup.Block(catalog, redondoId, View);
+            var rules = PushBackTroquelGrid.Rules(structure);
             var rearTope = system.RearTope ?? new PushBackRearTopeConfig();
-            var topePieceId = PushBackRearTopeBuilder.ResolvePieceId(catalog, rearTope);   // PB-005
+            var topePieceId = PushBackRearTopeBuilder.ResolvePieceId(catalog, rearTope, rules);   // PB-005; I-72 A-16
             var topeBlock = CatalogLookup.Block(catalog, topePieceId, View);
             var saque = rearTope.Saque > 0.0 ? rearTope.Saque : PushBackDefaults.RearTopeSaque;
 
@@ -244,7 +245,8 @@ namespace RackCad.Application.Systems.PushBack
             // never a silent fallback to the insertion point.
             var postId = DynamicFrontGeometry.PostId(structure, catalog);
             var postPeralte = DynamicFrontGeometry.PostPeralte(structure, catalog, postId);
-            var topeAnchor = PushBackRearTopeBuilder.PostAnchorLocal(catalog, postId, postPeralte, View);
+            // I-72 A-16: on a CPS post, its TROQUEL in this view (the rules of the cabecera type say which point).
+            var topeAnchor = PushBackRearTopeBuilder.PostAnchorLocal(catalog, postId, postPeralte, View, rules);
             var troquelMateY = topeAnchor?.Y ?? 0.0;
 
             var result = new List<HeaderBlockInstance>();
@@ -275,7 +277,7 @@ namespace RackCad.Application.Systems.PushBack
 
                     // Rear tope only for a MATCHED, active cell, placed by the canonical Selective rule (rise + snap).
                     if (!string.IsNullOrWhiteSpace(topeBlock) && level >= 0
-                        && PushBackRearTopeBuilder.Places(system, frontIndex, level)
+                        && PushBackRearTopeBuilder.Places(system, catalog, frontIndex, level)
                         && topeAnchor.HasValue)
                     {
                         // Owner clarification (2026-07-25): the tope block mates by its ORIGIN, so its insertion sits on
@@ -284,21 +286,25 @@ namespace RackCad.Application.Systems.PushBack
                         // stop holes every 2", so the X coincides exactly while the Y keeps the approved rise-and-snap
                         // (+4") measured from that same TROQUEL_TOPE.
                         var mate = PushBackRearTopeBuilder.PostMateWorld(
-                            catalog, postId, postPeralte, View, entrance, instance.Insertion);
+                            catalog, postId, postPeralte, View, entrance, instance.Insertion, rules);
                         if (!mate.HasValue)
                         {
                             continue;   // no measured post point: no stop, never a raw fallback
                         }
 
-                        var topeY = PushBackRearTopeBuilder.ElevationY(troquelMateY, instance.Insertion.Y);
+                        var topeY = PushBackRearTopeBuilder.ElevationY(troquelMateY, instance.Insertion.Y, rules.PostPitch);
                         var topeX = mate.Value.X;
                         double? longitud = instance.DynamicParameters.TryGetValue(SelectiveRackDefaults.LengthParam, out var beamLength)
                             ? beamLength + SelectiveTopePlacement.LengthAllowance
                             : (double?)null;
+                        // I-72 A-16 — (topeX, topeY) is the point of the POST: a stop on a CPS post goes there by its own point.
+                        var topeMirrored = PushBackRearTopeBuilder.Mirrored(View, instance.MirroredX);
+                        var point = new Point2D(topeX, topeY);
+                        var at = rules.TopeInsertion(catalog, topePieceId, View, point, topeMirrored);
                         result.Add(SelectiveTopePlacement.Tope(
                             topePieceId, topeBlock, View,
-                            topeX, topeY, saque, longitud,
-                            mirroredX: PushBackRearTopeBuilder.Mirrored(View, instance.MirroredX)));
+                            at.X, at.Y, saque, longitud,
+                            mirroredX: topeMirrored, anchor: point));
                     }
 
                     continue;

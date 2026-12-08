@@ -75,8 +75,9 @@ namespace RackCad.Application.Systems.PushBack
                 ? PushBackDefaults.HighEndBeamCatalogId
                 : system.HighEndBeamCatalogId;
             var redondoBlock = CatalogLookup.Block(catalog, redondoId, View);
+            var rules = PushBackTroquelGrid.Rules(structure);
             var rearTope = system.RearTope ?? new PushBackRearTopeConfig();
-            var topePieceId = PushBackRearTopeBuilder.ResolvePieceId(catalog, rearTope);   // PB-005
+            var topePieceId = PushBackRearTopeBuilder.ResolvePieceId(catalog, rearTope, rules);   // PB-005; I-72 A-16
             var topeBlock = CatalogLookup.Block(catalog, topePieceId, View);
             var saque = rearTope.Saque > 0.0 ? rearTope.Saque : PushBackDefaults.RearTopeSaque;
             var postId = DynamicFrontGeometry.PostId(structure, catalog);
@@ -122,7 +123,7 @@ namespace RackCad.Application.Systems.PushBack
                 var front = frontIndex >= 0 && frontIndex < structure.Fronts.Count ? structure.Fronts[frontIndex] : null;
                 var anyActive = front != null
                     && Enumerable.Range(0, DynamicFrontActivation.EffectiveLoadLevels(front))
-                        .Any(level => PushBackRearTopeBuilder.Places(system, frontIndex, level));
+                        .Any(level => PushBackRearTopeBuilder.Places(system, catalog, frontIndex, level));
                 if (!string.IsNullOrWhiteSpace(topeBlock) && anyActive)
                 {
                     // Owner clarification (2026-07-25): the tope block mates by its ORIGIN, so its insertion must land
@@ -139,9 +140,10 @@ namespace RackCad.Application.Systems.PushBack
                     //
                     // El desplazamiento fisico es el MISMO que ya se usaba —el punto medido del poste, con el signo
                     // del espejo de la pieza—: no se resta ninguna constante, solo cambia desde donde se mide.
+                    // I-72 A-16: on a CPS post, its TROQUEL in this view (the rules of the cabecera type say which point).
                     var mate = PushBackRearTopeBuilder.PostMateWorld(
-                        catalog, postId, postPeralte, View, instances, instance.Insertion);
-                    var anchor = PushBackRearTopeBuilder.PostAnchorLocal(catalog, postId, postPeralte, View);
+                        catalog, postId, postPeralte, View, instances, instance.Insertion, rules);
+                    var anchor = PushBackRearTopeBuilder.PostAnchorLocal(catalog, postId, postPeralte, View, rules);
                     if (mate.HasValue && anchor.HasValue)
                     {
                         double? longitud = instance.DynamicParameters.TryGetValue(SelectiveRackDefaults.LengthParam, out var beamLength)
@@ -154,10 +156,13 @@ namespace RackCad.Application.Systems.PushBack
                         // Selectivo. Con el signo de la otra pieza, un tope espejado quedaba 1.75" del lado contrario.
                         var depth = PushBackRearTopeBuilder.AnchorX(
                             redondo.Insertion.X, anchor.Value.X, topeMirrored);
+                        // I-72 A-16 — (depth, Y) is the point of the POST: a stop on a CPS post goes there by its own point.
+                        var point = new Point2D(depth, mate.Value.Y);
+                        var at = rules.TopeInsertion(catalog, topePieceId, View, point, topeMirrored);
                         result.Add(SelectiveTopePlacement.Tope(
                             topePieceId, topeBlock, View,
-                            depth, mate.Value.Y, saque, longitud,
-                            mirroredX: topeMirrored));
+                            at.X, at.Y, saque, longitud,
+                            mirroredX: topeMirrored, anchor: point));
                     }
                 }
             }

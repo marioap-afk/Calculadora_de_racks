@@ -1,4 +1,5 @@
 using System;
+using RackCad.Application.Catalogs;
 using RackCad.Domain.Systems.PushBack;
 
 namespace RackCad.Application.Systems.PushBack
@@ -139,14 +140,16 @@ namespace RackCad.Application.Systems.PushBack
             PushBackRunSet runs,
             PushBackRun run,
             PushBackSide side,
-            PushBackFrontalEnd end)
+            PushBackFrontalEnd end,
+            RackCatalog catalog)
         {
             if (At(system, runs, run, side, end) != PushBackSupportRole.High)
             {
                 return false;
             }
 
-            return PushBackRearTopeBuilder.Places(run.Source, run.SourceFrontIndex, run.SourceLevel - 1);
+            // I-72 A-16: whether the piece of the side goes on the posts of the rack needs the catalog.
+            return PushBackRearTopeBuilder.Places(run.Source, catalog, run.SourceFrontIndex, run.SourceLevel - 1);
         }
     }
 }

@@ -396,7 +396,7 @@ namespace RackCad.Application.Systems.Selective
                 var frontX = offsets[f] - anchorOffset;
                 var postX = spot.AtFront ? frontX : frontX + SelectiveDepthLayout.CabeceraDepthOfFondo(system, f);
                 var troquel = CatalogLookup.Local(
-                    catalog, SelectiveTopePlan.AnchorPostId(system, catalog, f, postIndex, spot.AtFront), rules.SelectiveTopePostPoint, LateralView);
+                    catalog, SelectiveTopePlan.AnchorPostId(system, catalog, f, postIndex, spot.AtFront), rules.TopePostPoint, LateralView);
                 var mateX = spot.AtFront ? postX + troquel.X : postX - troquel.X; // the troquel of the tope, facing the gap
 
                 // Grid-filtered distinct larguero heights of the (up to two) bays this corte bounds (from the plan).

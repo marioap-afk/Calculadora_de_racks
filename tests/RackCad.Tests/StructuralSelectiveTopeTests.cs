@@ -291,7 +291,7 @@ namespace RackCad.Tests
             // the point of the tope on a CPS post; the rear tope of the Push Back is no longer the Selectivo's question).
             Assert.Equal(
                 new[] { "SelectiveTopePlan.cs" },
-                files.Where(file => file.Code.Contains("SelectiveTopePieceMatePoint", StringComparison.Ordinal)).Select(file => file.Name));
+                files.Where(file => file.Code.Contains("TopePieceMatePoint", StringComparison.Ordinal)).Select(file => file.Name));
             Assert.Empty(files.Where(file => file.Code.Contains("HasRearTope", StringComparison.Ordinal)).Select(file => file.Name));
 
             // Whoever places a tope or counts one does it from a plan of SelectiveTopePlan.

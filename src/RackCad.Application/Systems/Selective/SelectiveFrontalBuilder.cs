@@ -266,7 +266,7 @@ namespace RackCad.Application.Systems.Selective
                 }
 
                 var troquelEntry = catalog?.ConnectionLayout.FindConnectionLayout(
-                    SelectiveTopePlan.AnchorPostId(system, catalog, 0, cell.Frente, atFront: true), rules.SelectiveTopePostPoint, view);
+                    SelectiveTopePlan.AnchorPostId(system, catalog, 0, cell.Frente, atFront: true), rules.TopePostPoint, view);
                 var postParams = new Dictionary<string, double> { [SelectiveRackDefaults.PeralteParam] = SelectivePostGeometry.PostPeralteAt(system, cell.Frente) };
                 var troquel = SelectivePostGeometry.Resolve(troquelEntry, postParams);
 

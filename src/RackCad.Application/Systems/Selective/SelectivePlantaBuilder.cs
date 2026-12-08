@@ -539,7 +539,7 @@ namespace RackCad.Application.Systems.Selective
                     }
 
                     var troquelEntry = catalog?.ConnectionLayout.FindConnectionLayout(
-                        SelectiveTopePlan.AnchorPostId(system, catalog, f, i, spot.AtFront), rules.SelectiveTopePostPoint, PlantaView);
+                        SelectiveTopePlan.AnchorPostId(system, catalog, f, i, spot.AtFront), rules.TopePostPoint, PlantaView);
                     var postParams = new Dictionary<string, double> { [SelectiveRackDefaults.PeralteParam] = SelectivePostGeometry.PostPeralteAt(system, i) };
                     var troquel = SelectivePostGeometry.Resolve(troquelEntry, postParams);
                     var mateX = spot.AtFront ? postX + troquel.X : postX - troquel.X; // the troquel of the tope, facing the gap

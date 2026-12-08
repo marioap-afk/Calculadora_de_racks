@@ -1,5 +1,7 @@
 using System.Collections.Generic;
+using System.Linq;
 using RackCad.Application.Catalogs;
+using RackCad.Application.Geometry;
 using RackCad.Domain.RackFrames;
 using RackCad.Domain.Systems.Selective;
 
@@ -26,30 +28,28 @@ namespace RackCad.Application.RackFrames
         /// <summary>The formed cabecera: omega post, larguero on <c>TROQUEL_LARGUERO</c>, the grid of the Selectivo.</summary>
         public static HeaderConstructionRules Formed { get; } = new HeaderConstructionRules(
             FrameConstruction.Formed, SelectiveRackDefaults.PostBeamPoint, SelectiveRackDefaults.TroquelPaso,
-            reinforcementHasOwnBasePlate: true, hasRearTope: true, reinforcedPostMatePoint: FormedReinforcementMate,
-            highEndBeamOnDerivedPostOrigin: false, selectiveTopePostPoint: FormedTopePostPoint, selectiveTopePieceMatePoint: null);
+            reinforcementHasOwnBasePlate: true, reinforcedPostMatePoint: FormedReinforcementMate,
+            highEndBeamOnDerivedPostOrigin: false, topePostPoint: FormedTopePostPoint, topePieceMatePoint: null);
 
         /// <summary>The structural bolted cabecera (ADR-0053): CPS channel, larguero on <c>TROQUEL</c>, holes every 4 in.</summary>
         public static HeaderConstructionRules StructuralBolted { get; } = new HeaderConstructionRules(
             FrameConstruction.StructuralBolted, StructuralCabeceraIds.PostTroquel, StructuralCabeceraIds.PostPitch,
-            reinforcementHasOwnBasePlate: false, hasRearTope: false, reinforcedPostMatePoint: StructuralCabeceraIds.FlangeEndPoint,
-            highEndBeamOnDerivedPostOrigin: true, selectiveTopePostPoint: StructuralCabeceraIds.PostTroquel,
-            selectiveTopePieceMatePoint: StructuralCabeceraIds.TopeTroquel);
+            reinforcementHasOwnBasePlate: false, reinforcedPostMatePoint: StructuralCabeceraIds.FlangeEndPoint,
+            highEndBeamOnDerivedPostOrigin: true, topePostPoint: StructuralCabeceraIds.PostTroquel,
+            topePieceMatePoint: StructuralCabeceraIds.TopeTroquel);
 
         private HeaderConstructionRules(
             FrameConstruction construction, string postBeamPoint, double postPitch, bool reinforcementHasOwnBasePlate,
-            bool hasRearTope, string reinforcedPostMatePoint, bool highEndBeamOnDerivedPostOrigin,
-            string selectiveTopePostPoint, string selectiveTopePieceMatePoint)
+            string reinforcedPostMatePoint, bool highEndBeamOnDerivedPostOrigin, string topePostPoint, string topePieceMatePoint)
         {
             Construction = construction;
             PostBeamPoint = postBeamPoint;
             PostPitch = postPitch;
             ReinforcementHasOwnBasePlate = reinforcementHasOwnBasePlate;
-            HasRearTope = hasRearTope;
             ReinforcedPostMatePoint = reinforcedPostMatePoint;
             HighEndBeamOnDerivedPostOrigin = highEndBeamOnDerivedPostOrigin;
-            SelectiveTopePostPoint = selectiveTopePostPoint;
-            SelectiveTopePieceMatePoint = selectiveTopePieceMatePoint;
+            TopePostPoint = topePostPoint;
+            TopePieceMatePoint = topePieceMatePoint;
         }
 
         public static HeaderConstructionRules For(FrameConstruction construction)
@@ -75,26 +75,6 @@ namespace RackCad.Application.RackFrames
         /// </para>
         /// </summary>
         public bool ReinforcementHasOwnBasePlate { get; }
-
-        /// <summary>
-        /// Whether the catalog has the rear pallet stop of a rack whose posts are of this construction: the «tope
-        /// posterior» of a Push Back and the «tope» of a Selectivo, which are the same family of <c>seguridad.csv</c>.
-        /// <para>
-        /// Formed: yes — the topes of <c>seguridad.csv</c>, on the TROQUEL_SEPARADOR / TROQUEL_TOPE of the omega post.
-        /// Structural: NOT YET (I-72 A-10, Owner 2026-12-03): «El tope para cabecera estructural es uno especial, aún no
-        /// añado ese bloque pero va en el troquel». The topes of the catalog are not for a CPS post and the structural
-        /// one has no block and no row, so a rack of structural cabeceras places NO rear stop: none drawn, none counted.
-        /// When that piece exists it hooks on the <c>TROQUEL</c> of the post (<see cref="PostBeamPoint"/>) and this
-        /// answer changes with it.
-        /// </para>
-        /// <para>
-        /// I-72 A-11 (Owner 2026-12-04, «Sí, aplica ya H-6»): the Selectivo asked the same question
-        /// (<c>SelectiveTopePlan.Available</c>), as the Push Back does since A-10 (<c>PushBackRearTopeBuilder.Available</c>).
-        /// I-72 A-15 (Owner 2026-12-08): the poste tope goes on a CPS post by a point of its own, so the Selectivo asks
-        /// <see cref="SelectiveTopePieceMatePoint"/> instead; this answer is the Push Back's alone and does not change.
-        /// </para>
-        /// </summary>
-        public bool HasRearTope { get; }
 
         /// <summary>
         /// The connection point of the post that tells where the primary profile of a REINFORCED post a system derives starts:
@@ -125,24 +105,74 @@ namespace RackCad.Application.RackFrames
         public bool HighEndBeamOnDerivedPostOrigin { get; }
 
         /// <summary>
-        /// The point of the post a Selectivo tope is anchored on, and the base of its grid (<see cref="PostPitch"/>).
+        /// The point of the post a tope is anchored on, and the base of its grid (<see cref="PostPitch"/>).
         /// <para>
-        /// Formed: <c>TROQUEL_TOPE</c>, the stop hole of the omega post. Structural (I-72 A-15, Owner 2026-12-08, decisions §45): the
-        /// <c>TROQUEL</c> of the CPS post, the one the larguero hangs from.
+        /// Formed: <c>TROQUEL_TOPE</c>, the stop hole of the omega post, where a Selectivo tope goes; the rear tope of a formed
+        /// Push Back keeps its own point in each view (<c>PushBackRearTopeBuilder.AnchorPoint</c>, Owner 2026-07-24). Structural
+        /// (I-72 A-15, Owner 2026-12-08, decisions §45; the rear tope of the Push Back since A-16, decisions §46): the
+        /// <c>TROQUEL</c> of the CPS post, the one the larguero hangs from, in every view.
         /// </para>
         /// </summary>
-        public string SelectiveTopePostPoint { get; }
+        public string TopePostPoint { get; }
 
         /// <summary>
-        /// The point of the TOPE PIECE that goes on <see cref="SelectiveTopePostPoint"/>; null when the tope goes by its origin.
+        /// The point of the TOPE PIECE that goes on <see cref="TopePostPoint"/>; null when the tope goes by its origin.
         /// <para>
         /// Formed: null — the topes of the catalog have their origin on the stop hole of the omega post. Structural (I-72 A-15,
         /// Owner 2026-12-08: «De acuerdo, te paso el X,Y de cada vista y los agregas en los csv»): <c>TROQUEL_ESTRUCTURAL</c>.
         /// The block of the poste tope keeps its origin for the formed post, and the catalog gives this point of its own for a CPS
-        /// post. A tope variant without it in its three views does not go on a structural cabecera.
+        /// post. A tope piece without it in its three views does not go on a structural cabecera (<see cref="TopeFits"/>).
+        /// </para>
+        /// <para>
+        /// It replaced the flag <c>HasRearTope</c> of A-10 (Owner 2026-12-03: «El tope para cabecera estructural es uno especial, aún
+        /// no añado ese bloque pero va en el troquel»), which said that a rack of structural cabeceras placed no tope at all: the
+        /// Selectivo since A-15 and the rear tope of the Push Back since A-16 (Owner 2026-12-08: «Funciona bien, falta agregarlo al
+        /// pushback») place one when its piece fits.
         /// </para>
         /// </summary>
-        public string SelectiveTopePieceMatePoint { get; }
+        public string TopePieceMatePoint { get; }
+
+        /// <summary>
+        /// I-72 A-15 and A-16 — whether the tope piece <paramref name="pieceId"/> goes on a post of this construction. Every piece
+        /// goes on a formed post, by its origin. On a structural one, only a piece the catalog gives <see cref="TopePieceMatePoint"/>
+        /// in the three views a tope is drawn in: the rule comes from the catalog, not from an id written in the code. The
+        /// Selectivo and the Push Back ask here, so that they cannot answer differently.
+        /// </summary>
+        public bool TopeFits(RackCatalog catalog, string pieceId)
+        {
+            if (TopePieceMatePoint == null)
+            {
+                return true;
+            }
+
+            if (catalog?.ConnectionLayout == null || string.IsNullOrWhiteSpace(pieceId))
+            {
+                return false;
+            }
+
+            var id = pieceId.Trim();
+            return TopeViews.All(view => catalog.ConnectionLayout.FindConnectionLayout(id, TopePieceMatePoint, view) != null);
+        }
+
+        /// <summary>
+        /// I-72 A-15 and A-16 — where a tope instance of <paramref name="pieceId"/> goes so that its point lands on
+        /// <paramref name="mate"/>, the point of the post in <paramref name="view"/>. Formed: the mate itself (the tope goes by its
+        /// origin). Structural: the mate less the <c>TROQUEL_ESTRUCTURAL</c> of the piece, mirrored with the instance, so that the
+        /// point stays on the troquel.
+        /// </summary>
+        public Point2D TopeInsertion(RackCatalog catalog, string pieceId, string view, Point2D mate, bool mirroredX)
+        {
+            if (TopePieceMatePoint == null)
+            {
+                return mate;
+            }
+
+            var local = CatalogLookup.Local(catalog, pieceId, TopePieceMatePoint, view);
+            return new Point2D(mate.X - (mirroredX ? -local.X : local.X), mate.Y - local.Y);
+        }
+
+        // The three views a tope is drawn in; a piece goes on a structural post only with its point in all of them.
+        private static readonly string[] TopeViews = { "LATERAL", "PLANTA", "FRONTAL" };
 
         /// <summary>The posts of the catalog a cabecera of this construction may name.</summary>
         public IReadOnlyList<ProfileCatalogEntry> Posts(RackCatalog catalog) => RackHeaderPosts.For(catalog, Construction);

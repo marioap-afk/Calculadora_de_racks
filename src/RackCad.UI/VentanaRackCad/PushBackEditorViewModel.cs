@@ -559,8 +559,8 @@ namespace RackCad.UI.VentanaRackCad
 
         public string SelectionTopeLabel => SelectionTope.HasValue ? "Tope posterior" : "Tope posterior (varía; marcar lo pone en todas)";
 
-        // While the rack has no rear tope to draw (the structural piece is pending), the note says that and nothing else: where a tope
-        // goes and where it is not drawn is of a rack that draws one (I-72, decisions §35).
+        // While a side has a tope that does not go on the posts of the rack (the larguero tope on structural cabeceras, I-72 A-16), the
+        // note says that and nothing else: where a tope goes and where it is not drawn is of a rack that draws one (decisions §35).
         public string TopeNote => !_draft.TopeAvailable
             ? _draft.TopePendingNotice + " La marca se conserva."
             : "En el extremo alto" + (IsTwoSided ? " de cada lado" : string.Empty)
@@ -572,14 +572,17 @@ namespace RackCad.UI.VentanaRackCad
         {
             get
             {
-                // A rack of structural cabeceras has no tope to place yet (I-72 A-10): say why, not «en ninguna celda».
-                if (!_draft.TopeAvailable) return "Tope posterior: pendiente. " + _draft.TopePendingNotice;
                 var cells = _draft.AllCells().ToList();
                 var drawn = cells.Count(c => _draft.TopeDrawnAt(c.Side, c.Front, c.Level));
                 if (cells.Count == 0) return "Tope posterior: el rack no tiene celdas.";
-                if (drawn == 0) return "Tope posterior: en ninguna celda.";
-                if (drawn == cells.Count) return "Tope posterior: en todas las celdas (" + drawn.ToString(CultureInfo.InvariantCulture) + ").";
-                return "Tope posterior: en " + drawn.ToString(CultureInfo.InvariantCulture) + " de " + cells.Count.ToString(CultureInfo.InvariantCulture) + " celdas.";
+                string line;
+                if (drawn == 0) line = "Tope posterior: en ninguna celda.";
+                else if (drawn == cells.Count) line = "Tope posterior: en todas las celdas (" + drawn.ToString(CultureInfo.InvariantCulture) + ").";
+                else line = "Tope posterior: en " + drawn.ToString(CultureInfo.InvariantCulture) + " de " + cells.Count.ToString(CultureInfo.InvariantCulture) + " celdas.";
+
+                // A side whose tope does not go on the posts of the rack (I-72 A-16): say why it draws none.
+                var notice = _draft.TopePendingNotice;
+                return notice.Length == 0 ? line : line + " " + notice;
             }
         }
 
@@ -1510,14 +1513,15 @@ namespace RackCad.UI.VentanaRackCad
         // The type and the stick-out of the rear tope, by side (the dialog of the classic editor had a section by side).
         private IReadOnlyList<SelectiveChoiceItem> BuildTopeChoices()
         {
+            // I-72 A-16: on structural cabeceras, only the variants that go on a CPS post.
             var variants = SelectiveSafetyFamilies.VariantsOfType(_draft.Catalog.SafetyElements, SelectiveSafetyDefaults.TopeType)
+                .Where(v => _draft.TopeVariantOffered(v.Id))
                 .Select(v => new SelectiveChoiceOption(v.Id, v.Label)).ToList();
             variants.Add(new SelectiveChoiceOption(PushBackRearTopeConfig.NonePieceId, "Ninguno (no se dibuja)"));
             return _draft.Sides().Select(side =>
             {
                 var state = _draft.Side(side);
-                var config = state.RearTopeConfig();
-                var current = config.IsNone ? PushBackRearTopeConfig.NonePieceId : PushBackRearTopeBuilder.ResolvePieceId(_draft.Catalog, config);
+                var current = _draft.TopePieceIdAt(side);
                 var label = IsTwoSided ? "Tipo de tope · lado " + SideLetter(side) : "Tipo de tope";
                 return new SelectiveChoiceItem("topeType" + SideLetter(side), label, variants, current, string.Empty,
                     id => Apply(() => state.RearTopePieceId = id, null), !CanEdit);
@@ -1549,7 +1553,7 @@ namespace RackCad.UI.VentanaRackCad
                 Line("Protectores laterales", Count(SelectiveSafetyDefaults.LateralType)),
                 Line("Desviadores", Count(SelectiveSafetyDefaults.DesviadorType)),
                 Line("Defensa de montacargas", Count(SelectiveSafetyDefaults.DefensaType)),
-                _draft.TopeAvailable ? Line("Topes posteriores", topes) : "Topes posteriores: pendientes (el tope estructural aún no está en el catálogo)",
+                Line("Topes posteriores", topes),
             };
         }
 
