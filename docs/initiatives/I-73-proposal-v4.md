@@ -1,6 +1,6 @@
 # I-73 — Proposal V4: tope del Selectivo con cualquier número de fondos
 
-Frozen: NO
+Frozen: YES
 
 Unit: `I-73`. Workflow: V2. Arquetipo: FOUNDATION EVOLUTION (M-02, M-04, M-05, M-08). Rama `feature/tope-doble-profundidad`,
 base `a0e12832`. Discovery: [I-73-discovery.md](I-73-discovery.md) (con su adenda §14). Contrato:
