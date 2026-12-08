@@ -35,3 +35,16 @@ la seguridad y del tope del Selectivo, su persistencia (`SelectivePalletDesign`,
 
 La única intersección de producto es I-72, en los archivos del tope. Se resuelve al integrar la segunda de las dos, como dice el
 contrato §7; desde I-73 no se toca la rama de I-72.
+
+## 3. Discovery: corrida de referencia e intersecciones (2026-12-07)
+
+Soporta el [Discovery](../../initiatives/I-73-discovery.md). Clasificación T4: `MEASURED`.
+
+- **Corrida de referencia.** Worktree de la rama en `b66e91fc` (código de producto = `a0e12832`), SDK 8.0.423, `dotnet test
+  tests/RackCad.Tests/RackCad.Tests.csproj --filter "FullyQualifiedName~SelectiveTope|FullyQualifiedName~SelectivePerFondoTests|FullyQualifiedName~SelectiveMedioFrenteTests|FullyQualifiedName~SafetySelectionDocumentsTests|FullyQualifiedName~AuthoredRawReaderSafetyCensusTests"`:
+  `Correctas! - Con error: 0, Superado: 186, Omitido: 0, Total: 186`. No se corrió la suite de UI ni se abrió AutoCAD.
+- **Intersecciones.** Tras `git fetch`, `origin/main` = `a0e12832`. Para cada rama remota no integrada, `git diff --name-only
+  origin/main...<rama>` sobre los ocho archivos que I-73 escribiría y dos vecinos (`SelectivePalletDesign.cs`, `SelectiveTopePlan.cs`):
+  solo `origin/feature/cabecera-estructural-atornillada` (I-72) aparece, con ocho de los diez. Sus hunks en `SelectiveSafetyPlacement.cs`
+  son de la bota (A-12) y en `SelectiveTopePlan.cs` añaden `Available` (A-11); ninguno toca `TopeSpots` ni los campos del tope.
+- **Preguntas al Owner** durante el Discovery y sus respuestas: [decisiones](../decisions/I-73.md) §7.

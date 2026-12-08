@@ -7,8 +7,8 @@ status: claimed
 workflow: V2
 conceptual_initiative: I-73
 delivery_unit: I-73
-archetype:
-materiality: []
+archetype: FOUNDATION EVOLUTION
+materiality: [M-02, M-04, M-05]
 branch: feature/tope-doble-profundidad
 base_branch: main
 priority:
@@ -21,7 +21,7 @@ context_packs: [system-selective, ui-editors, persistence]
 consumes: []
 extends: []
 introduces: []
-discovery_ref:
+discovery_ref: docs/initiatives/I-73-discovery.md
 freeze_ref:
 freeze_delta_ref:
 amendment_refs: []
@@ -118,17 +118,19 @@ Las dos preguntas sobre «Ambos» en la cara exterior y sobre «Cuántos» queda
 ## 5. Fundaciones y evolución
 
 ```text
-Consumes:   UNKNOWN en el bootstrap
-Extends:    UNKNOWN en el bootstrap
-Introduces: UNKNOWN en el bootstrap
+Consumes:   ADR-0014 (copia y persistencia de la seguridad); ADR-0052 (la ventana es el editor soportado)
+Extends:    ninguna fundación declarada
+Introduces: ninguna
 ```
 
-Se completan tras DC-08. Las listas vacías del encabezado no afirman ausencia. `depends_on` nombra las dos fundaciones integradas que
+Completado tras DC-08 ([Discovery](I-73-discovery.md) §9). Las listas vacías del encabezado no afirman ausencia. `depends_on` nombra las dos fundaciones integradas que
 la regla consume: el tope por lado del Selectivo (I-46, ID12) y la ventana RackCad (I-64).
 
 ## 6. Discovery, decisiones y Freeze
 
-- Discovery: no iniciado; espera la orden del Owner.
+- Discovery: [I-73-discovery.md](I-73-discovery.md), por la orden de [decisiones](../automation/decisions/I-73.md) §6, con la
+  revisión del Coordinator en la misma sesión (`SAME-SESSION ROLE`). Su EXP-01 clase A la cerró el Owner (decisiones §7).
+- Proposal: [V1](I-73-proposal-v1.md), sin Freeze; espera la revisión del Architect.
 - Prototipo de la interfaz: aprobado por el Owner ([decisiones](../automation/decisions/I-73.md) §5). Es un lienzo privado del
   Owner, fuera del repositorio, y no es un Freeze.
 - Freeze: no existe.
@@ -146,7 +148,8 @@ la regla consume: el tope por lado del Selectivo (I-46, ID12) y la ventana RackC
   escribir.
 - Largueros (`architecture/workspace-persistente-rackcad-t6-lg`) no toca los archivos del tope en su punta.
 - INFERENCE, por confirmar en el Discovery: un campo nuevo en la selección de seguridad compartida obliga a actualizar sus censos de
-  campos, AUTH-13 y las fijaciones JSON.
+  campos, AUTH-13 y las fijaciones JSON. Confirmado en el [Discovery](I-73-discovery.md) §6; el mismo Discovery (§8) midió que I-73 no
+  necesita tocar `SelectivePalletDesign.cs` ni `SelectiveTopePlan.cs`.
 - `docs/ROADMAP.md` recibe solo la fila propia. I-72 añade la suya en el mismo punto de la tabla, y la segunda en integrarse ordena las
   filas. `docs/HANDOFF.md` no se toca hasta el cierre.
 
