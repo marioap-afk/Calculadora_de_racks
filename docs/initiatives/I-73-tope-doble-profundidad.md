@@ -82,8 +82,9 @@ Alcance, según la regla que confirmó el Owner ([decisiones](../automation/deci
 - La lateral, la planta, el BOM, «Dibujar también en la frontal» y las celdas apagadas siguen esa posición.
 - Los racks ya dibujados no cambian.
 - **Preparado para el tope estructural**, por orden del Owner: la regla no depende del tipo de cabecera. En la rama de I-72, el Selectivo
-  con cabecera estructural todavía no lleva tope (A-11) y su pieza de tope está pendiente (H-5). Cuando esa pieza exista, la cara
-  exterior le sirve igual, sin una regla aparte.
+  con cabecera estructural todavía no lleva tope. Allí el Owner dijo que ese tope es una pieza propia, aún sin bloque, que va en el
+  troquel, y A-11 deja el Selectivo estructural sin topes hasta que esa pieza exista (decisiones de I-72, §25 y §26). Cuando exista,
+  la cara exterior le sirve igual, sin una regla aparte.
 
 No-objetivos:
 
@@ -93,7 +94,7 @@ No-objetivos:
 - el editor clásico ([ADR-0052](../adr/0052-editor-clasico-legacy-ventana-rackcad-soportada.md)), que no se modifica;
 - Push Back, Dinámico y los demás sistemas;
 - I-69 y Largueros;
-- inventar piezas, bloques, medidas o reglas geométricas: la pieza de tope estructural la trae I-72 (H-5);
+- inventar piezas, bloques, medidas o reglas geométricas: la pieza de tope estructural todavía no tiene bloque y no se crea aquí;
 - análisis estructural y RAM Elements.
 
 Preguntas abiertas para el Discovery, sin decidir:
