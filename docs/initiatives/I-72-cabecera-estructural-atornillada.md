@@ -122,6 +122,9 @@ diferido (decisión D-08 del Coordinador). La fila de ROADMAP conserva «I-36A»
 - Largueros (`architecture/workspace-persistente-rackcad-t6-lg`) sigue abierta sobre archivos de la ventana RackCad que I-72 no
   prevé tocar (Proposal §10).
 - Ninguna de las dos se modifica desde aquí. Una necesidad sobre sus archivos es STOP y vuelve al Coordinador.
+- I-73 (`feature/tope-doble-profundidad`), abierta por el Owner el 2026-12-07, cambiará los mismos archivos del tope que A-11.
+  No se modifica desde aquí; la rama que se integre segunda reconcilia y conserva las dos reglas ([decisiones](../automation/decisions/I-72.md)
+  §44).
 - `docs/ROADMAP.md` recibe solo la fila propia; `docs/HANDOFF.md` no se toca hasta el cierre.
 
 ## 8. Gates funcionales
