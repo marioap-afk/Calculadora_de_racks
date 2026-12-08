@@ -4,9 +4,10 @@ Una cabecera **estructural atornillada** es una cabecera de poste de canal, con 
 y celosía de ángulo atornillada a esas placas. Convive con la cabecera **formada** de poste omega, que no cambia: la que describe
 [generacion-cabecera-lateral.md](generacion-cabecera-lateral.md).
 
-Existe solo como **cabecera suelta** («Cabecera N» en la lista del dibujo) y se edita solo en la **ventana RackCad**. No hay
-cabecera estructural dentro de un Selectivo, un Dinámico ni un Push Back, y el editor clásico no la abre
+Existe como **cabecera suelta** («Cabecera N» en la lista del dibujo) y, desde I-72 A-6, como tipo de cabecera de un rack de
+Selectivo, Dinámico o Push Back (§8). Se edita solo en la **ventana RackCad**, y el editor clásico no la abre
 ([ADR-0053](../adr/0053-cabecera-estructural-construccion-catalogo-y-frontera-de-persistencia.md),
+[ADR-0054](../adr/0054-rack-con-cabeceras-estructurales-linea-de-esquema-y-entradas.md),
 [ADR-0052](../adr/0052-editor-clasico-legacy-ventana-rackcad-soportada.md)).
 
 Caso inicial: poste de canal CPS de 3 in, ángulo de 1-1/2 in, placa M de 5 × 5 in y placa base soldada de 3/8.
@@ -115,7 +116,8 @@ En **Alzado** de una cabecera suelta, formada o estructural:
 - Revisa la vista previa y elige **Aplicar recálculo** o **Cancelar**. El cambio se incorpora al borrador.
   **Actualizar** escribe las vistas. Si el panel solicitado no cabe a esa altura, el editor explica el motivo.
 
-Dentro de un rack el campo «Tipo de cabecera» no existe y las plantillas son las de siempre.
+Dentro de un rack, el tipo lo elige el rack en «Rack → Lo esencial» y «Editar cabecera…» de un poste no muestra «Tipo de
+cabecera» (§8).
 
 ## 4. Dibujo, BOM y fallo
 
@@ -141,7 +143,8 @@ altura del refuerzo o el claro entre placas M».
 
 Una cabecera estructural suelta viaja en una ranura propia del diseño guardado (`StructuralHeader`); `Header` no se escribe. Solo
 la entrada de cabecera suelta la lee. Cualquier otra lectura de datos guardados la rechaza con su motivo, y una versión de RackCad
-anterior a esta la ve como una cabecera no utilizable. Una cabecera formada se guarda con los mismos bytes que antes.
+anterior a esta la ve como una cabecera no utilizable. Una cabecera formada se guarda con los mismos bytes que antes. Un rack de
+cabeceras estructurales se guarda en la línea de esquema `3.0` (§8).
 
 ## 6. Dónde está en el código
 
@@ -168,4 +171,62 @@ Pruebas: `tests/RackCad.Tests/Structural*.cs`, `tests/RackCad.Tests/Workspace/St
 
 ## 7. Validación en AutoCAD
 
-Escenarios en [validacion-manual-autocad.md](validacion-manual-autocad.md) §5.6.
+Escenarios en [validacion-manual-autocad.md](validacion-manual-autocad.md) §5.6: los de la cabecera suelta y OV-12…OV-15 de los
+sistemas.
+
+## 8. En Selectivo, Dinámico y Push Back
+
+Desde I-72 A-6, un rack de Selectivo, Dinámico o Push Back puede ser de cabeceras estructurales atornilladas
+([ADR-0054](../adr/0054-rack-con-cabeceras-estructurales-linea-de-esquema-y-entradas.md)). Se elige y se edita en la ventana
+RackCad.
+
+**Elegirlo.** En «Rack → Lo esencial» están juntos «Tipo de cabecera» y «Poste». Con «Estructural atornillada», «Poste» ofrece los
+canales CPS de 3 y 4 in, y el peralte se lee del perfil. Mientras el rack está abierto, cada tipo recuerda su poste y su
+peralte: al volver a un tipo, el rack los recupera; sin nada recordado toma el poste predeterminado del tipo. La barra de estado
+dice qué poste y qué peralte toma el rack tras cada cambio.
+
+**Un solo tipo por rack.**
+
+- Todas las cabeceras de un rack son del mismo tipo, también las personalizadas. Ningún editor ofrece un tipo por línea, por
+  cabecera ni por poste, y «Editar cabecera…» no muestra «Tipo de cabecera».
+- Si el rack tiene cabeceras personalizadas, el cambio de tipo se rechaza con un motivo que dice qué hacer: devolverlas a la
+  calculada o usar «Restaurar layout…».
+- El separador une postes del mismo tipo: formado con formado o CPS con CPS.
+
+**Qué cambia en el rack.**
+
+| Pieza | En un rack estructural |
+|---|---|
+| Larguero (Selectivo) | Se propone el larguero de troquel redondo, que se atornilla al CPS. Otro larguero elegido a mano se rechaza con «Frente n: el larguero … no conecta con el poste estructural», y el rack no se actualiza ni se inserta. Al volver a formada, la celda recupera el predeterminado y conserva el elegido a mano |
+| Separador | Lista estructural propia, de cinta calibre 14. En planta toma el peralte menor de los dos postes (3/3, 4/4, 3/4 y 4/3 in dan 3, 4, 3 y 3 in); en el corte lateral, su origen va en el troquel del poste |
+| Poste reforzado y poste derivado | Dos canales CPS en caja sobre una placa base. En el poste derivado, el primario termina en el límite del módulo y el refuerzo arranca ahí, espejado. Los largueros intermedios, y en el Push Back el de salida de una cama, van en el origen del canal primario |
+| Medio frente (Selectivo) | La frontal dibuja el poste intermedio estructural. No se coloca la cabecera a la que no llega ningún larguero |
+| Troquel de arriba | Una horizontal puede llevar travesaños también en el troquel de arriba de su placa M, hasta cuatro por horizontal |
+| Topes | Va el **poste tope** (`POSTE_3_1_5_8_TOPE`), anclado por su punto `TROQUEL_ESTRUCTURAL` en el `TROQUEL` del CPS, en el corte lateral, la planta y la frontal. En el Selectivo es la variante que se elige; en el Push Back es el tipo por defecto del tope posterior. El larguero tope no va en un CPS: si estaba elegido se conserva, no se dibuja ni se cuenta, y la ventana dice cuál elegir |
+| Guía de entrada y desviador | En el troquel del larguero del CPS |
+| Placa base soldada | Su origen está en la cara de abajo, el suelo. Su `MONTAJE_POSTE` es (0, 0.375) en la frontal y el lateral, y (0, 0) en la planta: el poste arranca en Y 0 y la placa queda debajo, como la formada. La bota, el protector lateral y la defensa apoyan en el suelo |
+
+**Dibujos y biblioteca.**
+
+- RackCad solo trae de la biblioteca de bloques los que faltan en el dibujo. Un dibujo que ya tiene un bloque viejo, por ejemplo
+  la placa soldada antes de I-72 A-17, lo conserva. Para verlo nuevo, dibuja en un dibujo sin ese bloque.
+- Un rack con cabeceras estructurales se guarda en la línea de esquema `3.0`. Una versión anterior de RackCad lo rechaza con su
+  motivo; nunca lo lee como formado.
+- La biblioteca de diseños no guarda ni carga un rack estructural: ese rack vive en el dibujo.
+- `RACKEDITAR` sobre un rack estructural escribe un aviso que remite a la ventana RackCad y no abre el editor clásico. Sobre un
+  rack formado abre como siempre.
+
+**Qué no hace todavía.** Lo que el Owner dejó para después, como la posición de la bota a lo largo de un poste CPS y las alturas
+del desviador en un canal, está en [ideas-futuras.md](../ideas-futuras.md), en la sección de I-72.
+
+| Qué | Dónde |
+|---|---|
+| Un solo tipo por rack | `src/RackCad.Application/Systems/Shared/RackHeaderType.cs` |
+| Reglas por tipo (puntos del poste, paso del troquel, tope, larguero de salida) | `src/RackCad.Application/RackFrames/HeaderConstructionRules.cs` |
+| Cabecera del sistema en la frontal | `src/RackCad.Application/RackFrames/SystemCabecera.cs` |
+| Larguero del Selectivo | `src/RackCad.Application/Systems/Selective/SelectiveStructuralBeams.cs` |
+| Poste derivado | `src/RackCad.Application/Systems/Dynamic/DynamicDerivedPostGeometry.cs` |
+| Larguero de salida del Push Back | `src/RackCad.Application/Systems/PushBack/PushBackHighEndBeamGeometry.cs` |
+| Topes | `src/RackCad.Application/Systems/Selective/SelectiveTopePlan.cs`, `src/RackCad.Application/Systems/PushBack/PushBackRearTopeBuilder.cs` |
+
+Pruebas: `tests/RackCad.Tests/Structural*.cs` y `tests/RackCad.UI.Tests/Workspace/Structural*.cs`.
