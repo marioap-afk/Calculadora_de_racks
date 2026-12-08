@@ -92,7 +92,7 @@ que amplía §1):
 - «Las dos caras» se conserva solo con 1 fondo, como hoy.
 - Las mismas palabras en el campo, en su ayuda y en el resumen del tope.
 - La lateral, la planta, el BOM y las celdas apagadas siguen la posición elegida. «Dibujar también en la frontal» no cambia: cada fondo
-  dibuja el tope en su frontal si está marcado y el tope se dibuja, sea cual sea la posición ([Proposal V3](I-73-proposal-v3.md) §3.7).
+  dibuja el tope en su frontal si está marcado y el tope se dibuja, sea cual sea la posición ([Proposal V4](I-73-proposal-v4.md) §3.7).
 - Los racks ya dibujados no cambian.
 - **Preparado para el tope estructural**, por orden del Owner: la regla no depende del tipo de cabecera. En la rama de I-72, el Selectivo
   con cabecera estructural todavía no lleva tope. Allí el Owner dijo que ese tope es una pieza propia, aún sin bloque, que va en el
@@ -135,7 +135,8 @@ la regla consume: el tope por lado del Selectivo (I-46, ID12) y la ventana RackC
   revisión del Coordinator en la misma sesión (`SAME-SESSION ROLE`). Su EXP-01 clase A la cerró el Owner (decisiones §7 y, con el
   alcance exacto, §8). Adenda §14 tras la revisión del Architect.
 - Proposal: [V1](I-73-proposal-v1.md), `BLOCKED — OWNER DECISION` del Architect (decisiones §8); [V2](I-73-proposal-v2.md),
-  `CHANGES REQUIRED` (solo AR-17); [V3](I-73-proposal-v3.md), sin Freeze, espera la revisión del Architect.
+  `CHANGES REQUIRED` (solo AR-17); [V3](I-73-proposal-v3.md), `CHANGES REQUIRED` (solo AR-22); [V4](I-73-proposal-v4.md), sin
+  Freeze, espera la revisión del Architect.
 - Prototipo de la interfaz: aprobado por el Owner ([decisiones](../automation/decisions/I-73.md) §5). Es un lienzo privado del
   Owner, fuera del repositorio, y no es un Freeze.
 - Freeze: no existe.
