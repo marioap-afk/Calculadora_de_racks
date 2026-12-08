@@ -3,7 +3,7 @@ schema: rackcad-initiative/v2
 id: I-73
 title: Tope en la cara exterior del Selectivo de doble profundidad
 type: feature
-status: frozen
+status: implementing
 workflow: V2
 conceptual_initiative: I-73
 delivery_unit: I-73
@@ -44,7 +44,7 @@ automation:
 
 Estado: **Freeze hecho (2026-12-07)** sobre la [Proposal V4](I-73-proposal-v4.md): `AGREED` del Architect en la ronda 4 y acuerdo
 del Coordinator (`SAME-SESSION ROLE`). **IMPLEMENTATION AUTHORIZATION = SÍ, solo para G1**, por la orden del Owner de
-[decisiones](../automation/decisions/I-73.md) §6. No autoriza integrar en `main`, usar AutoCAD ni la Owner Validation.
+[decisiones](../automation/decisions/I-73.md) §6. No autoriza integrar en `main`, usar AutoCAD ni la Owner Validation. G1 en curso.
 
 ## 1. Identidad y agrupación
 

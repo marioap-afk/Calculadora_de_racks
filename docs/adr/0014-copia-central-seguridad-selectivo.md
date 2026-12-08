@@ -69,3 +69,9 @@ adoptó la convención.
 ## Notas posteriores
 
 - **2026-07-22 — Aceptado por Mario Pérez**, dueño del repositorio («Sí, apruebo»). La aceptación recae sobre este registro tal como está en el candidato `600b22e`; no atribuye fecha ni decisores históricos ausentes y conserva las limitaciones documentadas. Decisión versionada en [`docs/automation/decisions/I-07.md`](../automation/decisions/I-07.md).
+- **2026-12-07 — Excepción acotada aceptada por el Owner (I-73, M-08).** El campo nuevo `SelectiveTopeConfig.Face` se copia en
+  `DeepCopy` y viaja por los documentos como manda este registro. El diálogo de seguridad del editor clásico (`SelectiveSafetyWindow`),
+  que [ADR-0052](0052-editor-clasico-legacy-ventana-rackcad-soportada.md) deja sin arreglos, rehace las selecciones al dar «Aceptar» y
+  lo omite; un build anterior a I-73 que vuelva a guardar el rack también lo pierde. El Owner aceptó esa pérdida con su alcance exacto
+  ([decisiones de I-73](../automation/decisions/I-73.md) §7, §8 y §9; [Proposal V4 de I-73](../initiatives/I-73-proposal-v4.md) §4,
+  congelada). ADR-0014 sigue `aceptado`: la excepción vale solo para ese campo y esos dos caminos.
