@@ -13,6 +13,18 @@ namespace RackCad.Domain.Systems.Selective
 
     /// <summary>TOPE (larguero tope) configuration: one shared central tope vs one per fondo, which fondo carries it,
     /// the block SAQUE, whether the frontal draws it, and the (frente, level) cells to skip.</summary>
+    /// <summary>I-73: the face of the rack that carries the tope, left to right as the lateral and the planta draw it (fondo 1 on the
+    /// left). <see cref="None"/> = the rule of before I-73 (shared/fondo/side), what every older document reads.</summary>
+    public enum SelectiveTopeFace
+    {
+        None = 0,
+        Left = 1,
+        Right = 2,
+
+        /// <summary>«Las dos caras»: only counts with one fondo; with more, the stored rule decides (decisiones §7 of I-73).</summary>
+        Both = 3
+    }
+
     public sealed class SelectiveTopeConfig
     {
         /// <summary>One shared central tope (true) vs one per fondo of the central pair (false, guided by the selection Side).</summary>
@@ -27,6 +39,9 @@ namespace RackCad.Domain.Systems.Selective
         /// <summary>Also draw the tope in the FRONTAL view (lateral + planta always draw it; the frontal is a toggle).</summary>
         public bool Frontal { get; set; }
 
+        /// <summary>I-73: the face of the rack that carries the tope; <see cref="SelectiveTopeFace.None"/> = the rule of before.</summary>
+        public SelectiveTopeFace Face { get; set; }
+
         /// <summary>The (frente, level) cells with NO tope (default empty = a tope at every larguero).</summary>
         public IList<SelectiveGridCell> OffCells { get; } = new List<SelectiveGridCell>();
 
@@ -35,7 +50,7 @@ namespace RackCad.Domain.Systems.Selective
 
         public SelectiveTopeConfig DeepCopy()
         {
-            var copy = new SelectiveTopeConfig { Shared = Shared, Fondo = Fondo, Saque = Saque, Frontal = Frontal };
+            var copy = new SelectiveTopeConfig { Shared = Shared, Fondo = Fondo, Saque = Saque, Frontal = Frontal, Face = Face };
             SelectiveSafetyCells.Copy(OffCells, copy.OffCells);
             return copy;
         }

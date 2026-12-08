@@ -197,7 +197,7 @@ namespace RackCad.UI.Tests
             Assert.Equal("En 4 de 4 celdas con larguero · " + topes + " piezas.", tope.Summary);
             // T4 seg: the one line of the prototype; with one fondo it says the side, which places a tope at the near face, the far one or
             // both (it said «en los postes posteriores» whatever the side was).
-            Assert.Equal("Saque 3 in · Izquierda y Derecha · en la frontal: no.", tope.Config);
+            Assert.Equal("Saque 3 in · en las dos caras · en la frontal: no.", tope.Config); // I-73: the words of «Dónde va el tope»
             Assert.Equal("En 4 de 4 celdas con larguero · " + parrillas + " piezas.", parrilla.Summary);
             Assert.Equal("Se dibujan en la frontal y la lateral · una por tarima, con su ancho · cantidad automática.", parrilla.Config);
             Assert.False(tope.CanAll);
@@ -227,9 +227,28 @@ namespace RackCad.UI.Tests
         public void The_card_of_the_topes_of_two_fondos_says_how_they_go_and_the_parrillas_say_all_the_fondos()
         {
             var vm = SelectiveEditor(With(TwoFondos(), SelectiveSafetyDefaults.TopeType, SelectiveSafetyDefaults.ParrillaType));
-            Assert.Equal("Saque 3 in · uno central, compartido entre fondos · en la frontal: no.", Card(vm, "T").Config);
+            Assert.Equal("Saque 3 in · entre fondo 1 y fondo 2, uno compartido · en la frontal: no.", Card(vm, "T").Config); // I-73
             Assert.EndsWith(" piezas, en todos los fondos.", Card(vm, "P").Summary);
             Assert.EndsWith(Bom(vm, SelectiveBomBuilder.Parrilla) + " piezas, en todos los fondos.", Card(vm, "P").Summary);
+
+            // I-73 (INV-12): the card says each choice of «Dónde va el tope» and «Contra qué fondo» in the words of the panel.
+            foreach (var (where, against, words) in new[]
+                     {
+                         ("L", (string?)null, "en la cara izquierda"),
+                         ("R", null, "en la cara derecha"),
+                         ("g1", "left", "entre fondo 1 y fondo 2, contra el fondo 1"),
+                         ("g1", "right", "entre fondo 1 y fondo 2, contra el fondo 2"),
+                         ("g1", "both", "entre fondo 1 y fondo 2, contra los dos"),
+                         ("g1", "shared", "entre fondo 1 y fondo 2, uno compartido"),
+                     })
+            {
+                vm.SelectedTab = SelectiveEditorViewModel.SafetyTabIndex;
+                vm.SafetyPanel.Pick(SelectiveSafetyDefaults.TopeType);
+                vm.SafetyPanel.Inspector.Fields.OfType<SelectiveChoiceItem>().Single(f => f.Key == "donde").SelectedValue = where;
+                if (against != null) vm.SafetyPanel.Inspector.Fields.OfType<SelectiveChoiceItem>().Single(f => f.Key == "contra").SelectedValue = against;
+                Assert.False(vm.MessageIsError, vm.Message);
+                Assert.Equal("Saque 3 in · " + words + " · en la frontal: no.", Card(vm, "T").Config);
+            }
         }
 
         [Fact]

@@ -168,7 +168,7 @@ namespace RackCad.Tests
                 BothEndsAreLoadFaces = true,
                 DesviadorCellsAreByPost = true,
                 BootSidesDeclared = true,
-                Tope = new SelectiveTopeConfig { Shared = false, Fondo = 1, Saque = 2.5, Frontal = true },
+                Tope = new SelectiveTopeConfig { Shared = false, Fondo = 1, Saque = 2.5, Frontal = true, Face = SelectiveTopeFace.Right },
                 Desviador = new SelectiveDesviadorConfig { Longitud = 5.5, PrimerNivelAltura = 3.5 },
                 Parrilla = new SelectiveParrillaConfig { Frontal = false, Lateral = false, Frente = 4.5, Cantidad = 2 },
             };
@@ -408,6 +408,8 @@ namespace RackCad.Tests
                 "DerivedAisleEntry.Authored", "SafetyFacePiece.IsNone", "SafetyFacePiece.ElementId", "SafetyPostSide.PostIndex", "SafetyPostSide.Side",
                 "SelectiveTopeConfig.Shared", "SelectiveTopeConfig.Fondo", "SelectiveTopeConfig.Saque", "SelectiveTopeConfig.Frontal",
                 "SelectiveTopeConfig.OffCells", "SelectiveDesviadorConfig.Longitud", "SelectiveDesviadorConfig.PrimerNivelAltura",
+                // I-73: the face of the tope of a Selectivo (Push Back copies it with the rest of the selection).
+                "SelectiveTopeConfig.Face",
                 // I-64, cuarta tanda (decision of the Owner, 2026-11-26): the marker of a desviador read by post (Push Back reads by post anyway, PB-002).
                 "SelectiveDesviadorConfig.CellsByPost",
                 "SelectiveDesviadorConfig.OffCells", "SelectiveDefensaConfig.Posts", "SafetyPostDefense.PostIndex", "SafetyPostDefense.ExitLength",

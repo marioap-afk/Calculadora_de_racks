@@ -621,9 +621,12 @@ namespace RackCad.UI.VentanaRackCad
                 {
                     sub = "Por frente y nivel de larguero, en todo el rack.";
                     if (selection != null) BuildTope(selection, fields, edit, loss);
+                    if (selection != null && SelectiveTopePosition.Read(selection, _host.SafetyFondoCount).IsFace) notes.Add(SelectiveTopePosition.FaceNote); // I-73
                     notes.Add("Las celdas se eligen en «Matriz» (T). N1 en el piso, sin larguero, no lleva tope.");
                     notes.Add("«En ninguna» deja la variante y sus medidas, pero no se dibuja ni se cuenta.");
-                    pieces = selection == null ? string.Empty : "En el dibujo: " + Plural(count, "tope", "topes") + ", en " + N(on) + " de " + Plural(total, "celda", "celdas") + " con larguero.";
+                    var perCell = selection == null ? string.Empty : SelectiveTopePosition.PerCellLine(selection, _host.SafetyFondoCount); // I-73: the line of the prototype
+                    pieces = selection == null ? string.Empty : "En el dibujo: " + Plural(count, "tope", "topes") + ", en " + N(on) + " de " + Plural(total, "celda", "celdas") + " con larguero."
+                                                                + (perCell.Length > 0 ? " " + perCell : string.Empty);
                 }
                 else if (Is(type, SelectiveSafetyDefaults.ParrillaType))
                 {
@@ -671,53 +674,35 @@ namespace RackCad.UI.VentanaRackCad
         {
             var type = SelectiveSafetyDefaults.TopeType;
             var fondos = _host.SafetyFondoCount;
-            var shared = fondos > 1 && selection.TopeShared;
             fields.Add(new DynamicFieldItem("saque", "Saque", "in", Num(SelectiveTopePlacement.Saque(selection)), "Cuánto sobresale el bloque. Mayor que cero.", text =>
             {
                 if (!UiSupport.TryNum(text, out var value) || value <= 0.0) return "El saque debe ser un número mayor que cero.";
                 return _host.WriteSafety(copy => { Find(copy, type).TopeSaque = value; return null; }, null);
             }, !edit));
-            if (fondos > 1)
+            // I-73: «Dónde va el tope», left to right as the lateral and the planta draw it, and, only between two fondos, «Contra qué
+            // fondo» (decisiones §4 and §5 of I-73). SG-07: «Ninguno (no se dibuja)» and the combination of before only when the rack read
+            // has them. The rule that reads, writes and puts it in words is SelectiveTopePosition; the drawing stays with TopeSpots.
+            var reading = SelectiveTopePosition.Read(selection, fondos);
+            fields.Add(new SelectiveChoiceItem("donde", "Dónde va el tope",
+                SelectiveTopePosition.WhereOptions(fondos, reading).Select(o => new SelectiveChoiceOption(o.Key, o.Value)).ToList(),
+                reading.Where, SelectiveTopePosition.WhereHint(fondos),
+                value => _host.WriteSafety(copy => SelectiveTopePosition.WriteWhere(Find(copy, type), fondos, value), null), !edit));
+            if (reading.IsGap)
             {
-                fields.Add(new SelectiveChoiceItem("shared", "Cuántos",
-                    new[] { new SelectiveChoiceOption("c", "Uno central, compartido entre fondos"), new SelectiveChoiceOption("f", "Uno por fondo, según el lado") },
-                    selection.TopeShared ? "c" : "f", string.Empty,
-                    value => _host.WriteSafety(copy => { Find(copy, type).TopeShared = value == "c"; return null; }, null), !edit));
-                fields.Add(new SelectiveChoiceItem("fondo", "Fondo",
-                    new[] { new SelectiveChoiceOption("-1", "Central (automático)") }.Concat(Enumerable.Range(0, fondos).Select(k => new SelectiveChoiceOption(N(k), "Fondo " + N(k + 1)))).ToList(),
-                    selection.TopeFondo >= 0 && selection.TopeFondo < fondos ? N(selection.TopeFondo) : "-1", string.Empty,
-                    value => _host.WriteSafety(copy => { Find(copy, type).TopeFondo = int.Parse(value, CultureInfo.InvariantCulture); return null; }, null), !edit));
+                fields.Add(new SelectiveChoiceItem("contra", "Contra qué fondo",
+                    SelectiveTopePosition.AgainstOptions(reading.Gap).Select(o => new SelectiveChoiceOption(o.Key, o.Value)).ToList(),
+                    reading.Against, SelectiveTopePosition.AgainstHint(reading),
+                    value => _host.WriteSafety(copy => SelectiveTopePosition.WriteAgainst(Find(copy, type), fondos, value), null), !edit));
             }
-
-            // SG-07: «Ninguno (no se dibuja)» only when the rack read has it; with one central tope shared between fondos the side does not count.
-            var sides = new List<SelectiveChoiceOption> { Option(SafetySide.Both), Option(SafetySide.Left), Option(SafetySide.Right) };
-            if (selection.Side == SafetySide.None) sides.Add(new SelectiveChoiceOption(Code(SafetySide.None), "Ninguno (no se dibuja)"));
-            fields.Add(new SelectiveChoiceItem("side", "Lado", sides, Code(selection.Side),
-                shared ? "Con uno central, compartido, el lado no cuenta."
-                    : fondos > 1 ? "Izquierda = el extremo bajo del hueco entre fondos; Derecha = el alto."
-                    : "Izquierda = la cara cercana; Derecha = la lejana.",
-                value => _host.WriteSafety(copy => { Find(copy, type).Side = Side(value); return null; }, null), !edit || shared));
             fields.Add(new RackCadSafetyCheckField("frontal", "Dibujar también en la frontal", selection.TopeFrontal, edit, "En lateral y en planta se dibuja siempre.",
                 on => WriteOrSay(copy => { Find(copy, type).TopeFrontal = on; return null; }, null)));
             loss.Insert(1, TopeConfig(selection, fondos));
         }
 
-        private SelectiveChoiceOption Option(SafetySide side) => new SelectiveChoiceOption(Code(side), RackCadSafetyWords.Side(_host.SafetySystem, side));
-
         /// <summary>The configuration of the tope in one line (the card and the question of «Sin variante»).</summary>
         internal static string TopeConfig(SelectiveSafetySelection selection, int fondos)
-        {
-            var side = RackCadSafetyWords.Side(RackCadSafetySystem.Selective, selection.Side);
-            string where;
-            if (fondos < 2) where = selection.Side == SafetySide.None ? "no se dibuja" : side;
-            else
-            {
-                where = selection.TopeShared ? "uno central, compartido entre fondos" : "uno por fondo, " + side;
-                if (selection.TopeFondo >= 0 && selection.TopeFondo < fondos) where = "en el fondo " + N(selection.TopeFondo + 1) + ", " + where;
-            }
-
-            return "Saque " + Num(SelectiveTopePlacement.Saque(selection)) + " in · " + where + " · en la frontal: " + (selection.TopeFrontal ? "sí" : "no") + ".";
-        }
+            => "Saque " + Num(SelectiveTopePlacement.Saque(selection)) + " in · " + SelectiveTopePosition.Words(SelectiveTopePosition.Read(selection, fondos), fondos)
+               + " · en la frontal: " + (selection.TopeFrontal ? "sí" : "no") + "."; // I-73: the words of «Dónde va el tope»
 
         // The parrilla: the two views, the width and the count; a count that does not fit, or a width with which nothing fits, is refused in its
         // field (no MessageBox: the prototype). Returns the warning of the cells where none fits.

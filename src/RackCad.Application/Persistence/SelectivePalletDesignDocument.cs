@@ -605,6 +605,13 @@ namespace RackCad.Application.Persistence
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         public bool? DesviadorCellsByPost { get; set; }
 
+        /// <summary>
+        /// I-73: the face of the rack that carries the tope of a Selectivo (1 = left, 2 = right, 3 = both, only with one fondo). Written
+        /// only when there is a face: absent = every older document and every Dinámico or Push Back, which keep the rule of before.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public int? TopeFace { get; set; }
+
         /// <summary>Shared explicit mapping used by every rack system that composes the safety subsystem. The wire
         /// format is a FLAT record (unchanged, and shared with the dynamic path); each family flattens its own DTO
         /// (I-22, E7 — <see cref="TopeSelectionDocument"/> and siblings) into these flat properties and reads it back

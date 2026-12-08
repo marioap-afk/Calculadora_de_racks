@@ -50,13 +50,17 @@ namespace RackCad.Application.Persistence
         public int? Fondo { get; set; }
         public List<GridCellDocument> OffCells { get; set; }
 
+        /// <summary>I-73: the face; null = <see cref="SelectiveTopeFace.None"/>, which is never written.</summary>
+        public int? Face { get; set; }
+
         public static TopeSelectionDocument From(SelectiveTopeConfig config) => new TopeSelectionDocument
         {
             Shared = config.Shared,
             Saque = config.Saque,
             Frontal = config.Frontal,
             Fondo = config.Fondo,
-            OffCells = SafetyDocumentMapping.Cells(config.OffCells)
+            OffCells = SafetyDocumentMapping.Cells(config.OffCells),
+            Face = config.Face == SelectiveTopeFace.None ? (int?)null : (int)config.Face
         };
 
         public SelectiveTopeConfig ToDomain()
@@ -66,7 +70,9 @@ namespace RackCad.Application.Persistence
                 Shared = Shared ?? true,
                 Saque = Saque.HasValue && Saque.Value > 0.0 ? Saque.Value : SelectiveSafetyDefaults.TopeSaque,
                 Frontal = Frontal ?? false,
-                Fondo = Fondo ?? -1
+                Fondo = Fondo ?? -1,
+                // I-73: absent, 0 or out of range reads «None», the rule of before, silently (as an unknown side).
+                Face = Face is int face && face >= (int)SelectiveTopeFace.Left && face <= (int)SelectiveTopeFace.Both ? (SelectiveTopeFace)face : SelectiveTopeFace.None
             };
             SafetyDocumentMapping.AddCells(OffCells, config.OffCells);
             return config;
@@ -79,6 +85,7 @@ namespace RackCad.Application.Persistence
             document.TopeFrontal = Frontal;
             document.TopeFondo = Fondo;
             document.TopeOffCells = OffCells;
+            document.TopeFace = Face;
         }
 
         public static TopeSelectionDocument ReadFrom(SafetySelectionDocument document) => new TopeSelectionDocument
@@ -87,7 +94,8 @@ namespace RackCad.Application.Persistence
             Saque = document.TopeSaque,
             Frontal = document.TopeFrontal,
             Fondo = document.TopeFondo,
-            OffCells = document.TopeOffCells
+            OffCells = document.TopeOffCells,
+            Face = document.TopeFace
         };
     }
 

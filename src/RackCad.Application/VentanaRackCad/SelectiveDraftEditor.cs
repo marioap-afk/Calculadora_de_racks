@@ -540,6 +540,10 @@ namespace RackCad.Application.VentanaRackCad
             count = Math.Min(SelectiveRackDefaults.MaxDepthCount, count);
             if (count == FondoCount) return new SelectiveDraftEdit(0, 0, null);
 
+            // I-73 (Proposal §3.6): the tope is read with the number of before; a face stays that face with the new one.
+            var before = FondoCount;
+            var tope = SelectiveSafetyFamilies.SelectedOfType(_safety, Catalog.SafetyElements, SelectiveSafetyDefaults.TopeType);
+
             var matrices = _state.FondoMatrices;
             var first = matrices[0];
             while (matrices.Count < count) matrices.Add(_state.CloneAligned(first, first.Bays.Count, first));
@@ -549,6 +553,7 @@ namespace RackCad.Application.VentanaRackCad
             var current = _separators.ToList();
             _separators.Clear();
             for (var gap = 0; gap < count - 1; gap++) _separators.Add(SelectiveDepthLayout.Separator(current, gap));
+            if (tope != null) SelectiveTopePosition.KeepFace(tope, before, count);
 
             _state.SyncTargetFondos();
             Commit();
