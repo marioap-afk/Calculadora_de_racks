@@ -4578,3 +4578,110 @@ Smoke en AutoCAD:     no hecho por la sesión. Prueba del Owner: «Funciona bien
                       pushback también» (A-16)
 Owner validation:     pendiente (OV-1…OV-15 con los pasos de A-1 a A-17)
 ```
+
+## 69. Ronda del Candidato y READY sobre `8be9134d` (2026-12-08)
+
+Clasificación T4: `MEASURED`. La ronda la aceptó el Owner ([decisiones §48](../decisions/I-72.md)); tras el reinicio de su
+computadora respondió «Sí, al volver» a «¿Corro las suites Full al volver del reinicio?». La hizo la sesión que implementó A-7…A-18
+(SAME-SESSION ROLE), con Claude Opus 5.5. Usa el SDK 8.0.423 de `%LOCALAPPDATA%\Microsoft\dotnet\dotnet.exe` y toma las
+identidades por `git rev-parse`. Las salidas completas están en el scratchpad de la sesión y no se versionan.
+
+**Commits desde la evidencia §68**, todos subidos sin force y solo de documentos:
+
+- `ca8ef0de`: los pendientes pasan a ideas futuras (decisiones §48). CI `48160617268` verde.
+- `2dff8f8eb90f11d0651db768dae398ad3044e1f2`: las guías al día para READY-02. La de la cabecera estructural suma la §8, sobre
+  Selectivo, Dinámico y Push Back. La de validación manual reúne los pasos vigentes de OV-12…OV-15. CI `48161816977` verde, 4 jobs.
+- `8be9134df836b55a1633f24c3286e25ced26c20d`: [A-18](../../initiatives/I-72-A-18.md), decisiones §49 y el contrato.
+
+**Primer intento sobre `2dff8f8e`, que no cuenta.** La sesión eligió `2dff8f8e` como Candidato. Compiló su DLL en
+`D:\i72-cand-2dff8f8e` (0 errores y 0 avisos) y arrancó Core Full. El Owner pidió parar porque iba a reiniciar la computadora, y la
+suite se detuvo sin terminar. Tras el reinicio, la sesión la arrancó de nuevo. Mientras corría, la revisión de READY-09 encontró
+que A-6 se había editado después de versionarse (decisiones §49), y la sesión detuvo la suite otra vez. La corrección es A-18, que
+crea un SHA nuevo y reinicia READY-02. Ni las builds ni el CI de `2dff8f8e` se reutilizan.
+
+**Producto.** `8be9134d` no cambia `src`, `tests` ni `assets` respecto de `2dff8f8e` ni de `9047455a`, la última ronda de producto
+(evidencia §68). Frente a `main` (`04cfb1f8`), la rama cambia 239 archivos en `src`, `tests` y `assets`, con 24 534 inserciones y
+944 borrados, en 150 commits.
+
+**Revisión de la Freeze y de las A-n (READY-09), con `git` sobre `8be9134d`:**
+
+| Comprobación | Resultado |
+|---|---|
+| Proposal V6 | blob `09268af19cb6adefc80bbb72a4d6893f55770c44`, el del Freeze `8f20352f`; el Freeze solo cambió la línea `Frozen` respecto de la versión acordada (`43afd8ae`) |
+| A-1…A-5 y A-7…A-18 | un commit cada una; secuencia continua, sin huecos ni duplicados, cada una con `Applies-to: I-72` y el Freeze identificado |
+| A-6 | cuatro commits: la primera versión y tres ediciones; A-18 las registra y adopta el blob vigente, `3aa3c55f882c28a9e1917722ddc36bb31c39eb4e` (A18-INV-01 y A18-INV-02 cumplidas) |
+| Decisiones y evidencia | solo secciones añadidas al final, salvo dos commits del 2026-11-29 (`a65e39a3` y `b168f39b`), anteriores al primer Candidato, que retocaron líneas de estado sin cambiar una decisión ni un resultado (decisiones §49) |
+| ADR-0053 y ADR-0054 | aceptados; ADR-0053 solo recibió al final la sección «Notas posteriores» |
+| Archivos STOP de la Proposal §10 | solo `SelectivePalletDesign.cs`, en `d1d5c339` (A-6), ya registrado en decisiones §21 y en A-7; ningún otro, y el editor clásico no cambia |
+
+**Conformidad (READY-06).** Architect y Coordinador, **CONFORMING**, en SAME-SESSION ROLE (no es una revisión independiente), sobre
+`8be9134d` frente a la Proposal V6 y A-1…A-18. Cada obligación tiene su prueba o su comprobación en la evidencia de su ronda:
+A-1…A-5 en §§34–40; A-6, reemplazada en parte por A-7 y A-8, en §§41–42; A-7…A-17 en §§41–68, con sus pruebas citadas por
+obligación; A-18 arriba. No hay REQUIRED abierto. Las lecturas de la sesión que esperan la confirmación del Owner (decisiones §27 a
+§47) se confirman, o no, en la Owner Validation. Lo que el Owner pasó a ideas futuras (§48) no es una obligación de la V6 ni de
+una A-n.
+
+**Suites, builds y CI sobre `8be9134d`.** Core Full se corrió en el worktree de la rama. UI Full y las dos builds se corrieron
+en el worktree separado `D:\i72-cand-8be9134d`, en modo detached sobre el mismo SHA. Las suites van sin filtro, es decir, Full =
+Habitual + Legacy. Se corrieron una detrás de otra, sin escribir en el worktree mientras corrían. El árbol tenía 0 líneas de
+`git status` antes y después de cada una.
+
+```text
+Candidate SHA:         8be9134df836b55a1633f24c3286e25ced26c20d
+Arbol limpio:          SI (status-lines 0 antes y despues de builds, Core Full y UI Full)
+SDK resuelto:          8.0.423 (%LOCALAPPDATA%\Microsoft\dotnet\dotnet.exe)
+Debug UI build:        PASS  0 errores, 0 avisos (empieza 15:31:53 UTC-6)
+Debug Plugin build:    PASS  0 errores, 0 avisos (termina 15:33:05 UTC-6)
+Core Full local:       PASS  20598 superadas, 0 fallos, 403 omitidas, 21001 total (empieza 15:33:17 UTC-6, 8 m 49 s de pruebas)
+UI Full local:         PASS  3497 superadas, 0 fallos, 48 omitidas, 3545 total (empieza 15:43:56 UTC-6, 15 m de pruebas)
+CI exact SHA:          run 48166026425, event=push, ref=refs/heads/feature/cabecera-estructural-atornillada, head_sha=8be9134d,
+                       4 jobs success (Tests, UI Tests, Build UI, Build Plugin)
+Biblioteca de bloques: D:\Base_de_datos_AutoCAD_V.0.dwg, 525149 bytes, 2026-12-08 14:10:28,
+                       SHA-256 2AE197D09E7B82F47DA609908BA556AB97E8835A98E9358BEBD20548858E35A1 (la que tiene la placa soldada de A-17)
+AutoCAD:               AutoCAD 2025 R25.0.171.0.0
+```
+
+Core Full tiene 513 pruebas más que en §40 (21 001 frente a 20 488) y UI Full tiene 63 más (3 545 frente a 3 482): son las de A-6 a
+A-17 y las que trajo `main` con I-73 (`0220ce5c`). La biblioteca se leyó sin bloquearla, y su huella era la misma antes y después de las suites. Es un archivo del Owner, fuera
+del repositorio, con fecha de A-17 (§68).
+
+**READY-01..READY-09**, en orden. La fetch de `origin` es de las 15:30:58 UTC-6:
+
+| ID | Estado |
+|---|---|
+| READY-01 | cumplido: Freeze completo ([Proposal V6](../../initiatives/I-72-proposal-v6.md), `8f20352f`) con A-1…A-18, todas versionadas antes de esta evidencia. Lo que el Owner difirió está decidido por él (decisiones §48) y no cambia la Freeze |
+| READY-02 | cumplido de nuevo después de A-18: decisiones hasta §49, A-1…A-18, contrato y guías (§8 de la guía de la cabecera estructural; OV-12…OV-15 en la de validación manual) versionados en `8be9134d` |
+| READY-03 | cumplido: sin REQUIRED abierto ni discrepancia A. Las decisiones del Owner que se pidieron están respondidas: §47 (valores de la placa), §48 (pendientes) y la orden de correr las suites tras el reinicio. Las lecturas de la sesión de §27 a §47 se confirman en la Owner Validation |
+| READY-04 | cumplido: `origin/main` = `04cfb1f8` = merge-base, ancestro del Candidato. No hay commits nuevos (`HEAD..origin/main` = 0), así que no hace falta rebase. La rama de origen apunta a `8be9134d` |
+| READY-05 | cumplido: Core Full, UI Full y las builds en verde sobre `8be9134d`, y CI propio del SHA (run `48166026425`) con los 4 jobs en `success` |
+| READY-06 | cumplido: Architect y Coordinador `CONFORMING` sobre `8be9134d` frente a la V6 y A-1…A-18, en SAME-SESSION ROLE (arriba) |
+| READY-07 | cumplido: producto en `8be9134d`, árbol limpio, sin cambio ni commit de producto pendiente. El commit de esta evidencia y el del contrato solo tocan documentos |
+| READY-08 | cumplido: OV-1…OV-15 asignados a I-72 y todos para este SHA, con los pasos de A-1…A-17 (A-18 no añade pasos). Ningún escenario retirado |
+| READY-09 | cumplido con A-18: blob de la V6 = el del Freeze, y A-1…A-18 en secuencia continua con `Applies-to: I-72` y el Freeze identificado. Las tres ediciones de A-6 están registradas y adoptadas por A-18 (decisiones §49). Unidad V2 sin fuente V1. Las decisiones y la evidencia solo añaden secciones al final, salvo los dos retoques de 2026-11-29 registrados en §49 |
+
+```text
+FINAL_CANDIDATE_SHA:   8be9134df836b55a1633f24c3286e25ced26c20d
+Owner validation:      required; pending (OV-1…OV-15)
+```
+
+`FINAL_CANDIDATE_SHA` es el SHA de producto. Los commits de la rama que vengan después y solo toquen documentos no son el
+Candidato. Esta evidencia sirve para la Owner Validation solo mientras no cambien el SDK, el árbol limpio, la versión de AutoCAD y
+la biblioteca de bloques.
+
+| Identidad para NETLOAD | Valor |
+|---|---|
+| DLL Debug | `D:\i72-cand-8be9134d\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll` |
+| InformationalVersion | `1.0.0+8be9134df836b55a1633f24c3286e25ced26c20d` |
+| SHA-256 del DLL | `BEB404F6C0259A484F51A618804BF4BB3591E0EEB74FF87FE8046A8DF7753835` (500 224 bytes, 2026-12-08 15:33:04; el mismo después de UI Full) |
+| AutoCAD | AutoCAD 2025 R25.0.171.0.0 |
+
+**Owner Validation.** Abre una sesión limpia de AutoCAD 2025 y carga el DLL de la tabla con `NETLOAD`, eligiendo «Load Once».
+Usa la biblioteca registrada arriba y un dibujo sin el bloque viejo de la placa soldada. Los pasos son:
+
+- OV-1…OV-9: §33.
+- OV-10: §35.
+- OV-11: §§37–40, más el paso de A-17 sobre la placa soldada.
+- OV-12…OV-15: la parte de I-72 de la [guía de validación manual](../../guias/validacion-manual-autocad.md), que ya reúne los
+  pasos de A-6…A-17, incluido el de A-13 en OV-3.
+
+Registra PASS o FAIL por escenario, tus observaciones y tu veredicto explícito. La sesión no carga el DLL en el AutoCAD del Owner.
