@@ -92,7 +92,7 @@ que amplía §1):
 - «Las dos caras» se conserva solo con 1 fondo, como hoy.
 - Las mismas palabras en el campo, en su ayuda y en el resumen del tope.
 - La lateral, la planta, el BOM y las celdas apagadas siguen la posición elegida. «Dibujar también en la frontal» no cambia: cada fondo
-  dibuja el tope en su frontal si está marcado y el tope se dibuja, sea cual sea la posición ([Proposal V2](I-73-proposal-v2.md) §3.7).
+  dibuja el tope en su frontal si está marcado y el tope se dibuja, sea cual sea la posición ([Proposal V3](I-73-proposal-v3.md) §3.7).
 - Los racks ya dibujados no cambian.
 - **Preparado para el tope estructural**, por orden del Owner: la regla no depende del tipo de cabecera. En la rama de I-72, el Selectivo
   con cabecera estructural todavía no lleva tope. Allí el Owner dijo que ese tope es una pieza propia, aún sin bloque, que va en el
@@ -134,8 +134,8 @@ la regla consume: el tope por lado del Selectivo (I-46, ID12) y la ventana RackC
 - Discovery: [I-73-discovery.md](I-73-discovery.md), por la orden de [decisiones](../automation/decisions/I-73.md) §6, con la
   revisión del Coordinator en la misma sesión (`SAME-SESSION ROLE`). Su EXP-01 clase A la cerró el Owner (decisiones §7 y, con el
   alcance exacto, §8). Adenda §14 tras la revisión del Architect.
-- Proposal: [V1](I-73-proposal-v1.md), `BLOCKED — OWNER DECISION` del Architect (decisiones §8); [V2](I-73-proposal-v2.md), sin
-  Freeze, espera la re-revisión del Architect.
+- Proposal: [V1](I-73-proposal-v1.md), `BLOCKED — OWNER DECISION` del Architect (decisiones §8); [V2](I-73-proposal-v2.md),
+  `CHANGES REQUIRED` (solo AR-17); [V3](I-73-proposal-v3.md), sin Freeze, espera la revisión del Architect.
 - Prototipo de la interfaz: aprobado por el Owner ([decisiones](../automation/decisions/I-73.md) §5). Es un lienzo privado del
   Owner, fuera del repositorio, y no es un Freeze.
 - Freeze: no existe.
@@ -148,7 +148,7 @@ la regla consume: el tope por lado del Selectivo (I-46, ID12) y la ventana RackC
 - I-72 (`feature/cabecera-estructural-atornillada`) sigue abierta y cambia los mismos archivos del tope: `SelectiveSafetyPlacement.cs`,
   `SelectiveTopePlan.cs`, `RackCadSafetyPanel.cs` y sus pruebas, por A-11. No se modifica desde aquí. La que se integre segunda
   reconcilia esos archivos y conserva las dos reglas: la cara exterior de I-73 y la disponibilidad del tope por tipo de cabecera de I-72.
-  I-72 también cambia `SelectiveDraftEditor.cs`, fuera de `SetFondoCount`, que la V2 toca (Discovery §14).
+  I-72 también cambia `SelectiveDraftEditor.cs`, fuera de `SetFondoCount`, que la propuesta toca (Discovery §14).
 - I-69 (`feature/selectivo-catalogo-componentes`) sigue abierta. Su contrato declara caliente `SelectivePalletDesign.cs`, donde vive la
   selección de seguridad del Selectivo (`SelectiveSafetySelection`). No se modifica desde aquí, y toda intersección se coordina antes de
   escribir.
