@@ -129,6 +129,8 @@ la regla consume: el tope por lado del Selectivo (I-46, ID12) y la ventana RackC
 ## 6. Discovery, decisiones y Freeze
 
 - Discovery: no iniciado; espera la orden del Owner.
+- Prototipo de la interfaz: aprobado por el Owner ([decisiones](../automation/decisions/I-73.md) §5). Es un lienzo privado del
+  Owner, fuera del repositorio, y no es un Freeze.
 - Freeze: no existe.
 - Freeze delta: no aplica todavía.
 - A-n: ninguna.
