@@ -250,5 +250,21 @@ namespace RackCad.Tests
             PlatesOnTheFloor(lateral, plateId, floor);
             OnTheFloor(lateral, DefenseOf(catalog), floor);
         }
+
+        // The defensa of the frontal of a Push Back has its own placement (PushBackDefensePlan): the sabotage of evidence §68
+        // (P10) showed no test looked at it.
+        [Theory]
+        [InlineData(FrameConstruction.StructuralBolted, Welded, Floor)]
+        [InlineData(FrameConstruction.Formed, FormedPlate, FormedFrontalFloor)]
+        public void TheFrontalOfAPushBackPutsThePlateAndTheDefensaOnTheFloorOfItsPlate(
+            FrameConstruction construction, string plateId, double floor)
+        {
+            var catalog = Catalog;
+            var frontal = new PushBackSystemFrontalBuilder()
+                .BuildPlan(PushBack(catalog, construction), catalog, PushBackFrontalEnd.EntradaSalida).Flatten().Instances.ToList();
+
+            PlatesOnTheFloor(frontal, plateId, floor);
+            OnTheFloor(frontal, DefenseOf(catalog), floor);
+        }
     }
 }
