@@ -42,11 +42,13 @@ automation:
 
 # I-73 — Tope en la cara exterior del Selectivo de doble profundidad
 
-Estado: **Candidato declarado (2026-12-08)**: `FINAL_CANDIDATE_SHA` = `3098b580`, con READY-01..READY-09 en la
-[evidencia](../automation/evidence/I-73-evidence.md) §7. G1 está en `GATE PASS` y el Architect y el Coordinator dieron
-`CONFORMING` ([decisiones](../automation/decisions/I-73.md) §11). Freeze: [Proposal V4](I-73-proposal-v4.md) (2026-12-07). Por la
-orden del Owner de [decisiones](../automation/decisions/I-73.md) §10, la sesión hace el smoke técnico en un AutoCAD aparte; la Owner
-Validation sigue pendiente y es del Owner. No se integra en `main` sin su orden.
+Estado: **smoke técnico FAIL sobre el Candidato `3098b580` (2026-12-08); espera al Owner.** AutoCAD abortó al elegir «Cara
+izquierda» con el ratón en el panel ([evidencia](../automation/evidence/I-73-evidence.md) §8). Es un defecto de implementación, pero
+su corrección escribe fuera de la escritura prevista de la V4 §10, así que pide la enmienda A-1 y, por la orden de
+[decisiones](../automation/decisions/I-73.md) §10, vuelve al Owner (decisiones §12). Hasta su respuesta, `FINAL_CANDIDATE_SHA` sigue
+siendo `3098b580`, sin Owner Validation y sin integrar en `main`. Sus READY-01..READY-09 están en la evidencia §7, aunque el
+Architect dejó sin efecto su READY-06 (decisiones §12). G1 sigue en `GATE PASS` (decisiones §11). Freeze:
+[Proposal V4](I-73-proposal-v4.md) (2026-12-07).
 
 ## 1. Identidad y agrupación
 

@@ -187,3 +187,138 @@ Owner validation:      pending
 `FINAL_CANDIDATE_SHA` es el SHA de **producto**. Los commits posteriores de la rama solo tocan documentos y no son el Candidato (mismo
 criterio que I-71). Esta evidencia se reutiliza para el smoke y la Owner Validation solo mientras sigan iguales el SDK, el árbol
 limpio, la versión de AutoCAD y la biblioteca de bloques.
+
+## 8. Smoke técnico sobre `3098b580`: FAIL, AutoCAD abortó al elegir una cara (2026-12-08)
+
+Clasificación T4: `MEASURED`, salvo lo marcado `INFERENCE`. Orden del Owner: [decisiones](../decisions/I-73.md) §10. Lo hizo la sesión;
+no sustituye la Owner Validation, que sigue pendiente. La decisión que sigue está en [decisiones](../decisions/I-73.md) §12.
+
+```text
+Candidato:          3098b5806b681a1a5dc288c94d9a37c141bac23a, DLL Debug del worktree de la rama
+AutoCAD:            2025, ACADVER 25.0s, build 25.0.171.0.0; un proceso por fase, creado por COM desde un anfitrión en segundo
+                    plano que comprobó que era nuevo (fase A pid 36444, fase B pid 37648); ningún AutoCAD del Owner abierto
+Carga:              NETLOAD por la línea de órdenes; el aviso de seguridad, «Load Once», contestado con un clic de pantalla
+Biblioteca:         la de §7, sin cambios
+Evidencia local:    D:\i73-smoke\20261208\ (dibujos, volcados de COM, informe de error de AutoCAD). No se versiona.
+```
+
+DLL leídos de los archivos, sin cargarlos (versión de producto, tamaño, hora de escritura y SHA-256):
+
+| Fase | DLL | Versión | Bytes | Escrito | SHA-256 |
+|---|---|---|---|---|---|
+| A (base) | `RackCad.Plugin.dll` | `1.0.0+a0e12832…` | 495616 | 2026-12-08 00:58:24 | `C42167549A1934ADB6EEE2A28F1916C9EEBDF2645B784B3EA41B623FFF52E529` |
+| A (base) | `RackCad.UI.dll` | `1.0.0+a0e12832…` | 2948096 | 2026-12-08 00:58:21 | `077F837EE21DE0B45257B2E00B224F72F576B74298A3695F4EAB12604C5F1138` |
+| A (base) | `RackCad.Application.dll` | `1.0.0+a0e12832…` | 3480064 | 2026-12-08 00:58:03 | `4F24230B078448B94126126146E67A04E25935E167536357EC9B5FE3C545EE04` |
+| A (base) | `RackCad.Domain.dll` | `1.0.0+a0e12832…` | 127488 | 2026-12-08 00:57:53 | `1FC5DFCFBA7B3F9E8A4270113F8582BE856510784BD27209F69E0C4CF804CECE` |
+| B (Candidato) | `RackCad.Plugin.dll` | `1.0.0+3098b580…` | 495616 | 2026-12-08 00:55:52 | `D031B179B741D2B5F79C3F3708BF81A8ED9AEAAA697D394C7E1AE57F29D13E0D` |
+| B (Candidato) | `RackCad.UI.dll` | `1.0.0+3098b580…` | 2947584 | 2026-12-08 00:44:13 | `296D977EECAEBFF517536123D8A62511C3AB1065E60D8AA44F9CABFC28C40001` |
+| B (Candidato) | `RackCad.Application.dll` | `1.0.0+3098b580…` | 3488256 | 2026-12-08 00:37:22 | `1916B505110E84918A82AF128A3293DF3D8A68B501603B078F898B048C28B6C6` |
+| B (Candidato) | `RackCad.Domain.dll` | `1.0.0+3098b580…` | 127488 | 2026-12-08 00:30:33 | `98CDF4447F9FC947ACBCE6DAB6A09A52CE054095118D31130037681B88784AFA` |
+
+La fase A usó un worktree aparte de la rama base (`a0e12832`, árbol limpio) solo para dibujar los racks «de antes» de OV-6 y OV-7.
+
+**Fase A, build base.** En un dibujo nuevo, por la ventana, dos racks de 2 fondos con la seguridad guardada como antes de I-73, cada uno
+con 3 vistas (frontal F1, lateral 1 y planta): A1 con «Fondo 2» + «Ambos», uno por fondo, y A2 con «Fondo 2» + «Derecha». Topes medidos
+en las definiciones: A1, lateral X = 54.875 (3) y 95.125 (3), planta 54.875 en espejo y 95.125; A2, lateral y planta X = 95.125.
+
+**Fase B, Candidato**, sobre una copia de ese dibujo:
+
+| OV | Resultado | Medido |
+|---|---|---|
+| OV-6 | PASS | El panel mostró A1 como «Entre fondo 1 y fondo 2 y cara derecha». «Actualizar» dibujó lo mismo: lateral X = 54.875 (3) y 95.125 (3), planta 54.875 en espejo y 95.125, y las mismas piezas por definición. El rack se renombró a «A1 Fondo2 Ambos R» para poder actualizar: un borrador sin cambios deja «Actualizar» deshabilitado. |
+| OV-7, rack de antes | PASS | A2 se mostró como «Cara derecha». Al pasar a 3 fondos en la ventana siguió en la cara derecha: lateral X = 149.125 (3) y planta X = 149.125 (2). |
+| OV-1 | FAIL | AutoCAD abortó al elegir «Cara izquierda» (abajo). No llegó a dibujarse. |
+| OV-2, OV-3, OV-4, OV-5, OV-7 con rack nuevo, OV-8, OV-9, OV-10 | NO EJECUTADOS | El proceso abortó. Sobre un Candidato que hay que rehacer no se siguen. |
+
+**El fallo.** En un dibujo nuevo, «Nuevo» → «Selectivo en esta ventana», rack «B1 Cara izquierda» de 2 fondos con la variante de tope
+`Poste tope de 3 x 1 5/8`, que queda por omisión en «Entre fondo 1 y fondo 2» con «Uno compartido». En «Extremos y seguridad», familia
+Topes, se abrió con el ratón la lista «Dónde va el tope» y se pulsó «Cara izquierda». El primer clic no cambió nada visible; con el segundo,
+a las 01:35:05 (UTC-6), AutoCAD mostró «FATAL ERROR: Unhandled e0434352h Exception at A8F356CAh» y abortó. El informe de error de AutoCAD
+dice código `0xE0434352` (excepción de .NET no manejada) en `KERNELBASE.dll`, dibujo `ov-nuevos.dwg`, build `25.0.171.0.0`, y su pila
+administrada es:
+
+```text
+System.Windows.Controls.Primitives.Selector.OnSelectedItemsCollectionChanged
+System.Windows.Controls.SelectedItemCollection.InsertItem
+System.Windows.Controls.Primitives.Selector.UpdateSelectedItems
+System.Windows.Controls.Primitives.Selector.UpdatePublicSelectionProperties
+System.Windows.Controls.Primitives.Selector.SelectionChanger.End
+System.Windows.Controls.Primitives.Selector.SelectionChanger.SelectJustThisItem
+System.Windows.Controls.ComboBox.NotifyComboBoxItemMouseUp
+System.Windows.Controls.ComboBoxItem.OnMouseLeftButtonUp
+(enrutado de WPF y bucle de mensajes)
+Excepción: System.InvalidOperationException: Can only change SelectedItems collection in multiple selection modes.
+           Use SelectedItem in single select modes.
+```
+
+La sesión copió el informe a la carpeta local, cerró el anfitrión y terminó el proceso 37648 (comprobado como el que había creado el
+anfitrión) y el diálogo de informe de AutoCAD, sin enviar el informe.
+
+**Causa.** La V4 §3.1 y §5 hacen que «Contra qué fondo» solo exista en un hueco. Al elegir una cara o un hueco en «Dónde va el tope»,
+la lista de campos del inspector cambia de claves, y `RackCadSafetyInspector.MergeFields` (`RackCadSafetyPanel.cs`) la reemplazaba
+entera. Eso pasa dentro de la escritura que WPF hace del `SelectedValue` enlazado mientras aún aplica la elección (`UpdatePublicSelectionProperties`):
+el contenedor del propio combo se desenlaza a mitad de su selección, la lista se vacía, empieza y termina una selección anidada, y al
+volver WPF lanza la excepción. Medido con la sonda de abajo; el detalle del mecanismo dentro de WPF es `INFERENCE`, coherente con la
+pila. Antes de I-73 los campos del tope tenían las mismas claves para un número de fondos dado.
+
+Las pruebas de G1 no lo vieron: INV-12 maneja el modelo de vista (`SelectedValue` del elemento), no el combo de WPF.
+
+**Reproducción.** Una sonda temporal, no versionada y ya fuera del worktree, sobre `3098b580` con la vista real del Selectivo:
+
+| Caso | Resultado |
+|---|---|
+| `SelectedIndex` por código, vista sin mostrar, 2 fondos, hueco → cara | no lanza |
+| Ventana mostrada, lista abierta, mouse-up en el elemento, 2 fondos, «Entre fondo 1 y fondo 2» → «Cara izquierda» | lanza la misma `InvalidOperationException` |
+| Igual, «Cara derecha» → «Entre fondo 1 y fondo 2» (el campo vuelve) | lanza |
+| Igual, 3 fondos, «Entre fondo 2 y fondo 3» → «Cara izquierda» | lanza |
+| Igual, 1 fondo, «Las dos caras» → «Cara izquierda» (sin «Contra qué fondo») | no lanza |
+| Igual, 2 fondos, la combinación de antes «gR» → «Cara izquierda» (la opción sale de la lista; las claves no cambian) | no lanza |
+
+**Arreglo propuesto**, sin commit, a la espera del Owner ([decisiones](../decisions/I-73.md) §12). Vale solo para la familia de topes
+del Selectivo, como pidió el Architect (AR-29). En esa familia, `RackCadSafetyInspector.MergeFields` quita solo los campos que se van,
+inserta solo los que llegan y refresca los demás en su sitio. Si las claves se repiten o cambian de orden, la lista se sigue
+reemplazando. En cualquier otra familia del Selectivo, del Dinámico y del Push Back, el inspector hace lo mismo que en `3098b580`.
+
+Una primera versión fundía por partes en todas las familias, y se descartó. Dejaba con la etiqueta vieja un campo que se queda pero
+cambia de nombre: en las botas de Push Back, «Ubicación general» no pasaba a «Ubicación general · lado A» al encender «Rack de dos
+sentidos».
+
+Pruebas nuevas:
+
+- `SelectiveTopeWhereMouseTests` (INV-16, UI), en una ventana mostrada, con la lista abierta y el mouse-up en el elemento:
+  - 2 fondos: del hueco por omisión a «Cara izquierda», al hueco y a «Cara derecha»;
+  - 3 fondos: lo mismo con el hueco del centro;
+  - 2 fondos: de «gR» y de «Ninguno», que solo salen al leer, a un hueco;
+  - 1 fondo, sin «Contra qué fondo», como control;
+  - con teclado: flechas con la lista cerrada e Intro con la lista abierta, y el foco sigue en la lista tras cada tecla (AR-32);
+  - «Fondos» de 2 a 1 y otra vez a 2 con la lista de los topes a la vista: el combo es el mismo y sus opciones siguen al número de
+    fondos (AR-33).
+
+  Comprueba que el combo es el mismo objeto, el valor, la lista cerrada, la cara del borrador y las claves de los campos. En el cambio
+  de fondos no comprueba la cara del borrador, porque lo guardado no se reescribe (V4 §3.6).
+- `RackCadPushBackEditorTests.TheBootsOfAPushBackShowTheLabelOfTheSideWhenTheRackGoesTwoWayAndBack` (guarda de AR-29): con Botas en
+  el inspector, se enciende y se apaga «Rack de dos sentidos», y la etiqueta de «Ubicación general» sigue al número de lados.
+
+Medido con el árbol **sucio** (el arreglo sin commit), así que **no es evidencia de Candidato**:
+
+```text
+Sin arreglo (producto 3098b580):
+  INV-16, ratón: 2 fondos, 3 fondos, «gR» → hueco, «Ninguno» → hueco   4 de 4 fallan con la misma InvalidOperationException
+  INV-16, ratón, 1 fondo (control)                                      pasa
+  INV-16, teclado                                                       falla: no lanza, pero el combo se rehace (otro objeto)
+  INV-16, cambio de fondos 2 → 1 → 2                                    falla: no lanza, pero el combo se rehace al pasar a 1
+  Guarda de AR-29                                                       pasa
+Con la versión general descartada (sin los casos de AR-32 y AR-33):
+  INV-16                                                                6 de 6 pasan
+  Guarda de AR-29                                                       falla: «Ubicación general» en vez de «Ubicación general · lado A»
+Con el arreglo propuesto:
+  INV-16 (7 casos, con AR-32 y AR-33) y guarda de AR-29                 8 de 8 pasan
+  Panel de seguridad, su pestaña del Selectivo y editor de Push Back    89 de 89 pasan (antes de AR-32 y AR-33)
+  UI Full (prevalidación, antes de AR-32 y AR-33)                       3437 pasan, 0 fallan, 48 omitidas (3485), 10,9 min
+Versión general, con la prueba de entonces (2 casos), UI Full:          3432 pasan, 0 fallan, 48 omitidas (3480), 17 m 47 s
+```
+
+El parche, las pruebas y las salidas completas de las dos UI Full están en la carpeta local del smoke, `arreglo-propuesto\`.
+
+Estado: el smoke de `3098b580` queda en **FAIL**. Ese Candidato no pasa a la Owner Validation. Después de la medición, el worktree de la
+rama volvió a quedar limpio en `030641bf`; el arreglo y las pruebas se guardaron fuera del repositorio.
