@@ -24,7 +24,7 @@ introduces: []
 discovery_ref: docs/initiatives/I-73-discovery.md
 freeze_ref: docs/initiatives/I-73-proposal-v4.md
 freeze_delta_ref:
-amendment_refs: [docs/initiatives/I-73-A-1.md]
+amendment_refs: [docs/initiatives/I-73-A-1.md, docs/initiatives/I-73-A-2.md]
 ov_assignment_ref: docs/initiatives/I-73-proposal-v4.md
 decision_refs: [docs/automation/decisions/I-73.md]
 evidence_ref: docs/automation/evidence/I-73-evidence.md
@@ -42,11 +42,12 @@ automation:
 
 # I-73 — Tope en la cara exterior del Selectivo de doble profundidad
 
-Estado: **Candidato `c30c503d` con la enmienda [A-1](I-73-A-1.md); smoke técnico de la sesión PASS (2026-12-08); Owner Validation
-pendiente.** El smoke sobre el Candidato anterior, `3098b580`, dio FAIL ([evidencia](../automation/evidence/I-73-evidence.md) §8). El
-Owner autorizó A-1 y la ronda nueva ([decisiones](../automation/decisions/I-73.md) §13). G1 se cerró de nuevo con INV-01..INV-16 y
-READY-01..READY-09 se cumplen sobre `c30c503d` (evidencia §9, decisiones §14). El smoke OV-1..OV-10 sobre `c30c503d` pasó (evidencia §10,
-decisiones §15). Sin integrar en `main`. Freeze: [Proposal V4](I-73-proposal-v4.md) (2026-12-07) con A-1.
+Estado: **Owner Validation pendiente sobre el DLL de `48ed5f01`, con las enmiendas [A-1](I-73-A-1.md) y [A-2](I-73-A-2.md); sin
+smoke y con G1 después de la OV, por orden del Owner ([decisiones](../automation/decisions/I-73.md) §16).** El smoke sobre `3098b580` dio
+FAIL ([evidencia](../automation/evidence/I-73-evidence.md) §8); el Owner autorizó A-1 (decisiones §13) y el smoke sobre `c30c503d` pasó
+(evidencia §10, decisiones §15). A-2 quita «Uno compartido» de «Contra qué fondo» (decisiones §16), y `c30c503d` dejó de ser el
+Candidato. No hay Candidato declarado hasta que G1 cierre después de la OV. Sin integrar en `main`. Freeze:
+[Proposal V4](I-73-proposal-v4.md) (2026-12-07) con A-1 y A-2.
 
 ## 1. Identidad y agrupación
 
@@ -89,7 +90,8 @@ que amplía §1):
 
 - «Dónde va el tope» elige una posición a lo ancho del rack, de izquierda a derecha: «Cara izquierda», «Entre fondo k y fondo k+1» y
   «Cara derecha». Con 1 fondo solo hay las dos caras.
-- «Contra qué fondo» se pregunta solo entre dos fondos: el de la izquierda, el de la derecha, los dos o uno compartido. En una cara hay
+- «Contra qué fondo» se pregunta solo entre dos fondos: el de la izquierda, el de la derecha, los dos o uno compartido ([A-2](I-73-A-2.md)
+  quita «uno compartido»). En una cara hay
   un solo poste y no se pregunta.
 - Por omisión, el hueco del centro, como hoy; con 3 fondos, entre el fondo 2 y el 3.
 - «Las dos caras» se conserva solo con 1 fondo, como hoy.
