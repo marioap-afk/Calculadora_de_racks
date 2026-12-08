@@ -4685,3 +4685,41 @@ Usa la biblioteca registrada arriba y un dibujo sin el bloque viejo de la placa 
   pasos de A-6…A-17, incluido el de A-13 en OV-3.
 
 Registra PASS o FAIL por escenario, tus observaciones y tu veredicto explícito. La sesión no carga el DLL en el AutoCAD del Owner.
+
+## 70. Owner Validation aprobada sobre `8be9134d` y cierre documental (2026-12-08)
+
+Clasificación T4: `MEASURED` para las identidades y `OBSERVED BY OWNER` para la validación. La sesión no hizo smoke sobre
+`8be9134d` ([decisiones §50](../decisions/I-72.md)).
+
+**Owner Validation.** El Owner declaró en el chat: «Si es un smoke, hazlo tú, si es mi opinión de los PASS, ya lo realicé y está
+bien, sería integrar a main». La sesión lo registra como **APROBADA** para OV-1…OV-15 con los pasos de A-1…A-17, sobre el Candidato
+`8be9134d`, y como orden de integrar. La sesión no vio las pruebas ni comprobó qué DLL cargó el Owner. Sus pruebas documentadas son
+las de §59, §62 y §§66–68. En la última, la de la placa soldada, el DLL era el de `d30623cb` (SHA-256 `6A83CCE4…2246`). `src` y
+`assets` de `d30623cb` y de `8be9134d` son iguales (`git diff --name-only d30623cb 8be9134d -- src assets`: 0 archivos). La única
+diferencia en `tests` es `StructuralBasePlateFloorTests.cs`.
+
+**Identidades medidas otra vez después de la aprobación**, a las 17:10 UTC-6:
+
+| Identidad | Valor |
+|---|---|
+| DLL del Candidato | `D:\i72-cand-8be9134d\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll`, 500 224 bytes, 2026-12-08 15:33:04, `1.0.0+8be9134df836b55a1633f24c3286e25ced26c20d`, SHA-256 `BEB404F6C0259A484F51A618804BF4BB3591E0EEB74FF87FE8046A8DF7753835`: el mismo de §69 |
+| Biblioteca de bloques | `D:\Base_de_datos_AutoCAD_V.0.dwg`, 525 149 bytes, 2026-12-08 14:10:28, SHA-256 `2AE197D09E7B82F47DA609908BA556AB97E8835A98E9358BEBD20548858E35A1`: la misma de §69 |
+| AutoCAD | AutoCAD 2025 R25.0.171.0.0 |
+
+**Cierre documental.** El commit de cierre toca solo documentos:
+
+- decisiones §50;
+- esta sección;
+- el contrato, que pasa a `status: integrated`;
+- la fila de I-72 en ROADMAP;
+- HANDOFF §1, §2, §4 y §5.
+
+Lleva su propio CI. El merge, la CI posterior al merge con cobertura, la cobertura diferida del Candidato y la limpieza se
+registran en el tag `integration/I-72`.
+
+```text
+FINAL_CANDIDATE_SHA:   8be9134df836b55a1633f24c3286e25ced26c20d
+Owner validation:      APPROVED (declarada por el Owner en el chat, 2026-12-08; OV-1…OV-15)
+Smoke de la sesión:    no sobre 8be9134d (decisiones §50); smokes anteriores en §§44–65
+Integración:           ordenada por el Owner; merge, CI posterior, cobertura y limpieza en el tag integration/I-72
+```
