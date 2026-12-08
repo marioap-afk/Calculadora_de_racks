@@ -4436,3 +4436,47 @@ paso de 2 in o de 4 in el ajuste cae en el mismo troquel. Se registra como un hu
 **La prueba del Owner.** El Owner cargó ese DLL en su AutoCAD; la sesión no tocó ese AutoCAD. Su mensaje: «Funciona bien,
 falta agregarlo al pushback». No hay capturas ni medidas de su prueba: es su observación. La segunda parte es una orden nueva
 (decisiones §46, [A-16](../../initiatives/I-72-A-16.md)).
+
+## 67. A-16 sobre `081c1e1b`: pruebas enfocadas, sabotaje y CI pasan; DLL para la prueba del Owner; sin Candidato (2026-12-08)
+
+Esta sección registra la ronda de [A-16](../../initiatives/I-72-A-16.md), el poste tope en el tope posterior de un Push Back de
+cabeceras estructurales. La hizo la sesión que la implementó (SAME-SESSION ROLE), con Claude Opus 5.5. **No declara Candidato
+y no es la Owner Validation.**
+
+| Dato | Valor |
+|---|---|
+| Documentos | `8ebfed7f`: A-16, decisiones §46, evidencia §66, contrato e `ideas-futuras`. CI `48142302722` verde. |
+| Producto | `081c1e1b677a620b445e84e2ac43a294d854014a`: la regla compartida en `HeaderConstructionRules` (`TopeFits`, `TopeInsertion`; se retira `HasRearTope`), el tope posterior del Push Back en lateral, frontal posterior y planta, el BOM, los apoyos de una corrida y la ventana. El catálogo no cambia. CI `48147929194` verde. |
+| Pruebas enfocadas | Core: 9021 / 0, con 37 omitidas, de Push Back, estructural, guardas, catálogo y Selectivo. UI: 916 / 0, con 7 omitidas, de Push Back, tope y seguridad. Core Full y UI Full no se corrieron sobre este SHA: se corren sobre el Candidato, después de la prueba del Owner. |
+| DLL | `D:\i72-a16-081c1e1b\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll`, versión `1.0.0+081c1e1b677a620b445e84e2ac43a294d854014a`, SHA-256 `75A122B5…0FBB`, del 2026-12-08 13:59:12. Worktree separado; no se borra sin orden del Owner. Su copia de `connection-layout.csv` tiene las tres filas de `TROQUEL_ESTRUCTURAL`. |
+
+**Sabotaje sobre `081c1e1b`.** Un script cambió una cosa a la vez en el worktree de la rama, corrió las pruebas enfocadas del
+tope estructural (54 en Core, 1 en UI) y restauró el archivo. Cada archivo volvió a su SHA-256 de antes.
+
+| Caso | Sabotaje | Resultado |
+|---|---|---|
+| T1 | El lateral pone el origen del tope sobre el troquel, no su punto | 4 de 54 fallan |
+| T2 | La frontal pone el origen del tope sobre el troquel, no su punto | 3 de 54 fallan |
+| T3 | La planta pone el origen del tope sobre el troquel, no su punto | 3 de 54 fallan |
+| T4 | En estructural el tope busca los puntos del poste formado | 9 de 54 fallan |
+| T5 | El lateral ajusta la altura con el paso de 2 in del formado | **0 fallan** |
+| T6 | Un lado estructural sin tipo toma el larguero tope | 13 de 54 fallan |
+| T7 | `Available` no pregunta si la pieza cabe | 5 de 54 fallan |
+| T8 | `Places` no pregunta `Available` | 5 de 54 fallan |
+| T9 | `TopeFits` acepta cualquier pieza en estructural | 26 de 54 fallan |
+| T10 | El punto no se refleja con el espejo | 11 de 54 fallan |
+| T11 | El BOM de un lado cuenta la pieza por defecto del formado | 1 de 54 fallan |
+| T12 | El BOM de una corrida cuenta la pieza por defecto del formado | 1 de 54 fallan |
+| T13 | El catálogo cambia la Y de planta del punto (-0.6875 a -0.6876) | 7 de 54 fallan |
+| T14 | El catálogo cambia la X frontal del punto (-0.7500 a -0.7499) | 7 de 54 fallan |
+| T15 | La ventana dibuja el tope de un lado cuya pieza no cabe | 1 de 54 fallan |
+| T16 | El aviso de pieza que no cabe sale vacío (Core) | 1 de 54 fallan |
+| T17 | «Tipo de tope» ofrece todas las variantes en estructural (UI) | 1 de 1 falla |
+| T18 | «Tipo de tope» muestra la pieza del formado en estructural (UI) | 1 de 1 falla |
+| T19 | El aviso de pieza que no cabe sale vacío (UI) | 1 de 1 falla |
+
+T5 no se detecta, como S6 de A-15 (§66). El larguero alto cuelga de un troquel del CPS y la subida es de 8 in, así que con un
+paso de 2 in o de 4 in el ajuste cae en el mismo troquel: las pruebas comprueban que el tope queda en un troquel del CPS, y lo
+queda con los dos pasos. Se registra como un hueco de las pruebas, no como un PASS.
+
+**Lo que queda.** La prueba del Owner con este DLL: el paso de A-16 en OV-14. Después, Core Full y UI Full sobre el Candidato.
