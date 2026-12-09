@@ -363,7 +363,8 @@ namespace RackCad.Plugin.VentanaRackCad
                 var (blockId, embed) = blocks[0];
                 var write = pending.Write;
                 var registry = RackSelectivoCommands.ReadProjectVariables(document, out _);
-                var plan = RackDoorRules.PlanSelectiveApply(embed?.Kind, embed?.Design, registry, write);
+                var catalog = RackCad.Plugin.Drawing.LateralHeaderDrawService.LoadCatalog(); // I-74 (Proposal V5 §6.1): R3, with what the Plugin draws with
+                var plan = RackDoorRules.PlanSelectiveApply(embed?.Kind, embed?.Design, registry, write, catalog);
                 if (!plan.CanWrite)
                 {
                     door?.AnswerWrite(new RackDesignWritten(pending.RequestId, pending.RackId, false, plan.Reason));
@@ -371,12 +372,26 @@ namespace RackCad.Plugin.VentanaRackCad
                 }
 
                 // «Written» only when a view was redrawn: the reconciliation can refuse before any geometry, or nothing be redrawn (I-08).
+                // I-74 (Proposal V5 §6.3): the half reports what it persisted and whether its redraw was confirmed; after the tab
+                // «Propiedades», the last write, every view of the identity is read again and the rule binds it to that report.
+                var report = new SelectiveWriteReport();
                 var (redrawn, erased) = RackSelectivoCommands.ApplySelectiveEdit(
                     document, blockId, embed, plan.Saved, registry,
                     new RackCad.UI.Systems.Selective.SelectiveDraftOutcome(write.RackId, write.Name, write.Design, write.System,
-                        write.LinkedPropertyFinalStates));
-                door?.AnswerWrite(RackPropertiesDoorData.WithRackProperties(document, pending.RackId, write.Properties,
-                    RackDoorRules.AnswerForApply(pending.RequestId, pending.RackId, redrawn, erased))); // T4 va: and its properties (VA-07)
+                        write.LinkedPropertyFinalStates),
+                    report);
+                var answer = RackPropertiesDoorData.WithRackProperties(document, pending.RackId, write.Properties,
+                    RackDoorRules.AnswerForApply(pending.RequestId, pending.RackId, redrawn, erased)); // T4 va: and its properties (VA-07)
+                if (answer.Written)
+                {
+                    var after = RackCommandSupport.FindRackBlocks(document, pending.RackId);
+                    answer = answer with
+                    {
+                        Confirmed = RackDoorRules.ConfirmSelectiveWrite(pending.RequestId, pending.RackId, report.PersistedJson, report.RedrawConfirmed, Views(after), registry),
+                    };
+                }
+
+                door?.AnswerWrite(answer);
             }
             catch (System.Exception ex)
             {
@@ -451,14 +466,15 @@ namespace RackCad.Plugin.VentanaRackCad
                 }
 
                 var registry = RackSelectivoCommands.ReadProjectVariables(document, out _);
-                var plan = RackDoorRules.PlanSelectiveApply(embed?.Kind, embed?.Design, registry, write);
+                var catalog = RackCad.Plugin.Drawing.LateralHeaderDrawService.LoadCatalog(); // I-74 (Proposal V5 §6.1): R3, with what the Plugin draws with
+                var plan = RackDoorRules.PlanSelectiveApply(embed?.Kind, embed?.Design, registry, write, catalog);
                 if (!plan.CanWrite)
                 {
                     door?.AnswerWrite(new RackDesignWritten(pending.RequestId, pending.RackId, false, plan.Reason));
                     return;
                 }
 
-                var views = SelectiveDoorInsertion.DrawableViews(write.InsertViews, write.System, RackCad.Plugin.Drawing.LateralHeaderDrawService.LoadCatalog());
+                var views = SelectiveDoorInsertion.DrawableViews(write.InsertViews, write.System, catalog);
                 if (views.Count == 0)
                 {
                     door?.AnswerWrite(new RackDesignWritten(pending.RequestId, pending.RackId, false,
@@ -467,20 +483,36 @@ namespace RackCad.Plugin.VentanaRackCad
                 }
 
                 RackUnitsGuard.WarnIfNotInches(document);
+                var report = new SelectiveWriteReport();
                 var placed = RackSelectivoCommands.InsertSelectiveViews(
                     document, blockId, embed, plan.Saved, registry,
                     new RackCad.UI.Systems.Selective.SelectiveDraftOutcome(write.RackId, write.Name, write.Design, write.System,
                         write.LinkedPropertyFinalStates),
-                    views);
-                if (placed < 0)
+                    views, report);
+
+                // I-74 (Proposal V5 §6.3): «written» follows the redraw of the views that existed as the half measured it (committed in its
+                // one transaction before placing, or the mutation deferred to the first placement applied), not the views counted after.
+                // Without it the draft is not written, with the text of AnswerForInsert; the placement itself is partial (M-28).
+                if (placed < 0 || !report.RedrawConfirmed)
                 {
-                    door?.AnswerWrite(SelectiveDoorInsertion.AnswerForInsert(pending.RequestId, pending.RackId, 0, 0, 0));
+                    door?.AnswerWrite(SelectiveDoorInsertion.AnswerForInsert(pending.RequestId, pending.RackId, 0, 0, System.Math.Max(0, placed)));
                     return;
                 }
 
-                var after = RackCommandSupport.FindRackBlocks(document, pending.RackId).Count;
-                var erased = System.Math.Max(0, blocks.Count + placed - after);
-                door?.AnswerWrite(SelectiveDoorInsertion.AnswerForInsert(pending.RequestId, pending.RackId, blocks.Count - erased, erased, placed));
+                // Read again after the last write: the views that existed and remain were all redrawn (the redraw is atomic), the ones
+                // missing were erased, and the placed ones are new. The confirmed read is bound to what the half persisted.
+                var after = RackCommandSupport.FindRackBlocks(document, pending.RackId);
+                var kept = System.Math.Max(0, after.Count - placed);
+                var answer = SelectiveDoorInsertion.AnswerForInsert(pending.RequestId, pending.RackId, kept, System.Math.Max(0, blocks.Count - kept), placed);
+                if (answer.Written)
+                {
+                    answer = answer with
+                    {
+                        Confirmed = RackDoorRules.ConfirmSelectiveWrite(pending.RequestId, pending.RackId, report.PersistedJson, report.RedrawConfirmed, Views(after), registry),
+                    };
+                }
+
+                door?.AnswerWrite(answer);
             }
             catch (System.Exception ex)
             {
@@ -534,8 +566,20 @@ namespace RackCad.Plugin.VentanaRackCad
                 RackMenuCommands.DispatchInsertion(document,
                     RackCad.UI.Systems.Selective.SelectiveDraftOutcome.NewRackRequest(write.RackId, write.Name, write.Design, write.System, plan.Views));
                 var placed = RackCommandSupport.FindRackBlocks(document, pending.RackId);
+
+                // I-74 (Proposal V5 §6.3): the register is read after the dispatch. Once the answer (with its tab «Propiedades», the last
+                // write) says the rack was placed, the first insertion is confirmed on the views of the fresh identity read again then.
+                var registry = RackSelectivoCommands.ReadProjectVariables(document, out _);
                 door?.AnswerWrite(RackPropertiesDoorData.WithNewRackProperties(document, pending.RackId, write.Properties,
-                    SelectiveDoorInsertion.AnswerForNewRack(pending.RequestId, pending.RackId, placed.Count, placed.Count > 0 ? placed[0].Embed?.Name : null))); // T6 pr: and its properties (VA-S9)
+                    SelectiveDoorInsertion.AnswerForNewRack(pending.RequestId, pending.RackId, placed.Count, placed.Count > 0 ? placed[0].Embed?.Name : null)) switch // T6 pr: and its properties (VA-S9)
+                {
+                    { Written: true } inserted => inserted with
+                    {
+                        Confirmed = RackDoorRules.ConfirmSelectiveInsertion(pending.RequestId, pending.RackId,
+                            Views(RackCommandSupport.FindRackBlocks(document, pending.RackId)), registry),
+                    },
+                    var answer => answer,
+                });
             }
             catch (System.Exception ex)
             {

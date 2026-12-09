@@ -876,6 +876,104 @@ public class SelectiveRackDoorTests
         Assert.Contains("return (0, 0);", half, StringComparison.Ordinal);
     }
 
+    // P-34g (I-74, Proposal V5 §6.3): RACKSELECTIVOAPLICAR hands the half a report; after the half and the tab «Propiedades» it reads every
+    // view of the identity again (the last write of the command is behind it) and the pure rule binds that re-read to what the half
+    // persisted, with the register the half reconciled with; the answer carries the confirmed read. The adapter neither reconciles nor
+    // serializes: the half fills the report with the JSON it serialized and with B-1 over its own counts and the views read again.
+    [Fact]
+    public void TheSelectivoApplyAdapterConfirmsAfterTheHalfThePropertiesAndTheReReadWithoutSerializingOrReconciling()
+    {
+        var write = Method(WorkspaceHostSource.Code(Commands), "public void WriteSelectiveDesign()");
+        var order = new[]
+        {
+            "var report = new SelectiveWriteReport();",
+            "RackSelectivoCommands.ApplySelectiveEdit(",
+            "RackPropertiesDoorData.WithRackProperties(document, pending.RackId, write.Properties,",
+            "RackDoorRules.AnswerForApply(pending.RequestId, pending.RackId, redrawn, erased)",
+            "var after = RackCommandSupport.FindRackBlocks(document, pending.RackId);",
+            "RackDoorRules.ConfirmSelectiveWrite(pending.RequestId, pending.RackId, report.PersistedJson, report.RedrawConfirmed, Views(after), registry)",
+            "door?.AnswerWrite(answer);",
+        };
+        var at = -1;
+        foreach (var step in order)
+        {
+            var next = write.IndexOf(step, at + 1, StringComparison.Ordinal);
+            Assert.True(next > at, "out of order or missing: " + step);
+            at = next;
+        }
+
+        Assert.Matches(@"RackSelectivoCommands\.ApplySelectiveEdit\([^;]*,\s*report\);", write);
+        Assert.Matches(@"answer\s*=\s*answer\s+with\s*\{\s*Confirmed\s*=\s*RackDoorRules\.ConfirmSelectiveWrite\(", write);
+        Assert.DoesNotMatch(@"\bSerialize\w*\(|\bReconcile\w*\(", write);
+
+        var half = Method(WorkspaceHostSource.Code("src/RackCad.Plugin/RackSelectivoCommands.cs"), "internal static (int Redrawn, int Erased) ApplySelectiveEdit(");
+        Assert.Matches(@"report\.PersistedJson\s*=\s*[^;]*\bupdateDesignJson\b", half);
+        Assert.Matches(@"report\.RedrawConfirmed\s*=\s*RackCad\.Application\.VentanaRackCad\.UpdateAllVerification\.AfterRackWrite\(", half);
+        Assert.True(At(half, "RackCommandSupport.EraseViewBlocks(document, staleViewBlocks)") < At(half, "UpdateAllVerification.AfterRackWrite("));
+        Assert.True(At(half, "UpdateAllVerification.AfterRackWrite(") < At(half, "return (updatedFrontal + updatedLateral + updatedPlanta, erasedPhantoms);"));
+    }
+
+    // P-46 (I-74, Proposal V5 §6.1, R3): the callers of PlanSelectiveApply — RACKSELECTIVOAPLICAR and «Actualizar todo» before and inside its
+    // transaction (RACKSELECTIVOINSERTAR is fixed with «Insertar vista…») — pass the catalogue the Plugin loads to draw, and the half is
+    // reached only when the plan can write.
+    [Fact]
+    public void EveryCallerOfPlanSelectiveApplyPassesTheCatalogAndCallsTheHalfOnlyIfThePlanCanWrite()
+    {
+        const string Catalog = @"var\s+catalog\s*=\s*(RackCad\.Plugin\.Drawing\.)?LateralHeaderDrawService\.LoadCatalog\(\);\s*";
+        const string Plan = @"var\s+plan\s*=\s*RackDoorRules\.PlanSelectiveApply\(embed\?\.Kind,\s*embed\?\.Design,\s*registry,\s*(write|item\.Selective),\s*catalog\);\s*";
+
+        var write = Method(WorkspaceHostSource.Code(Commands), "public void WriteSelectiveDesign()");
+        Assert.Matches(Catalog + Plan + @"if\s*\(\s*!plan\.CanWrite\s*\)", write);
+        Assert.True(At(write, "if (!plan.CanWrite)") < At(write, "RackSelectivoCommands.ApplySelectiveEdit("));
+
+        var all = WorkspaceHostSource.Code("src/RackCad.Plugin/VentanaRackCad/RackCadUpdateAllCommands.cs");
+        var before = Between(all, "public UpdateAllCheck Preflight(", "case UpdateAllSystem.Selective:", "case UpdateAllSystem.PushBack:");
+        Assert.Matches(Catalog + Plan + @"return\s+plan\.CanWrite\s*\?", before);
+        var inside = Between(all, "private UpdateAllApplied ApplyOne(", "case UpdateAllSystem.Selective:", "case UpdateAllSystem.PushBack:");
+        Assert.Matches(Catalog + Plan + @"if\s*\(\s*!plan\.CanWrite\s*\)\s*return\s+UpdateAllApplied\.Failed\(plan\.Reason\);", inside);
+        Assert.True(At(inside, "if (!plan.CanWrite)") < At(inside, "RackSelectivoCommands.ApplySelectiveEdit("));
+
+        // The census of the Plugin: four callers, and every one passes the catalogue.
+        var calls = WorkspaceHostSource.Files("src/RackCad.Plugin")
+            .SelectMany(file => System.Text.RegularExpressions.Regex.Matches(file.Code, @"RackDoorRules\.PlanSelectiveApply\([^;]*;").Select(match => match.Value))
+            .ToList();
+        Assert.Equal(4, calls.Count);
+        Assert.All(calls, call => Assert.Matches(@",\s*catalog\);$", call));
+    }
+
+    // P-37 (I-74, Proposal V5 §7.3): the «Actualizar» half draws the system derived from the reconciled effective design (the helper of §7.3,
+    // with the catalogue it draws with): after the reconciliation succeeds and before any view is redrawn; a system that cannot be derived
+    // writes nothing, as a refusal of the reconciliation. The half resolves no link itself (SelectiveEditorOpenTests, ni Plugin ni UI).
+    [Fact]
+    public void TheActualizarHalfDrawsTheSystemDerivedFromTheReconciledEffective()
+    {
+        const string Selectivo = "src/RackCad.Plugin/RackSelectivoCommands.cs";
+        var half = Method(WorkspaceHostSource.Code(Selectivo), "internal static (int Redrawn, int Erased) ApplySelectiveEdit(");
+
+        Assert.Matches(@"SelectiveReconciledSystem\.For\(\s*design,\s*system,\s*reconciled\.Effective,\s*LateralHeaderDrawService\.LoadCatalog\(\),\s*out\s+", half);
+        Assert.Matches(@"if\s*\(\s*!reconciled\.IsSuccess\s*\|\|\s*drawn\s*==\s*null\s*\)\s*\{[^}]*return\s*\(0,\s*0\);\s*\}", half);
+        Assert.True(At(half, "LinkedPropertyReconciler.Reconcile(") < At(half, "SelectiveReconciledSystem.For("));
+        Assert.True(At(half, "SelectiveReconciledSystem.For(") < At(half, "system = drawn;"));
+        Assert.True(At(half, "system = drawn;") < At(half, "new SelectivePalletDesignStore().Serialize(reconciled.Authored)"));
+        Assert.True(At(half, "system = drawn;") < At(half, "SelectiveDepthLayout.Count(system)"));
+        // The system of the editor is only the input of the helper: every view is drawn with the one it returns.
+        Assert.Equal(1, WorkspaceHostSource.Count(half, @"window\.SystemToInsert"));
+        Assert.Equal(1, WorkspaceHostSource.Count(half, @"\bsystem\s*=\s*drawn\s*;"));
+        Assert.DoesNotContain("SelectiveGeometryResolver", half, StringComparison.Ordinal);
+
+        var raw = WorkspaceHostSource.Text(Selectivo);
+        foreach (var resolving in new[] { "PropertyValues", "SelectivePropertyValueDocument", "VariableId", "ToProjectVariables", "SelectiveEffectiveDesignResolver" })
+            Assert.DoesNotContain(resolving, raw, StringComparison.Ordinal);
+    }
+
+    // The text of a case of a member: from the case to the next one.
+    private static string Between(string code, string member, string from, string to)
+    {
+        var body = code.Substring(At(code, member));
+        body = body.Substring(At(body, from));
+        return body.Substring(0, At(body, to));
+    }
+
     [Fact]
     public void TheDoorKeepsTheSelectivoRequestsInTheirOwnSlotsAndAbandonsThem()
     {
