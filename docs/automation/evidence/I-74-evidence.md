@@ -32,3 +32,11 @@ remotas truncadas. Filtro: `ProjectVariables/`, `VentanaRackCad/`, resolutores y
 
 La allowlist candidata del Coordinador no contiene ningún archivo de la rama de Largueros. Si el lote necesitara alguno, se presenta la
 intersección antes de modificar.
+
+## 3. Discovery y revisión
+
+- MEASURED: Discovery `c03c6fc4cfb2c8013c2f2146eb04486ca2ec473c` (`docs/initiatives/I-74-discovery.md`).
+- MEASURED: revisión del Coordinador CHANGES REQUIRED (`SEPARATE SESSION`) y autorizaciones del Owner para CD-I74-01/02:
+  [decisiones](../decisions/I-74.md) §§3-4.
+- Discovery delta y Proposal V1: `docs/initiatives/I-74-discovery-delta.md` y `docs/initiatives/I-74-proposal-v1.md`; su SHA va en el cuerpo
+  del commit que los publica.

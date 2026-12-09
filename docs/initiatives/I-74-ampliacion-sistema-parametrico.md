@@ -7,8 +7,8 @@ status: claimed
 workflow: V2
 conceptual_initiative: I-74
 delivery_unit: I-74 (Lote 01)
-archetype:
-materiality: []
+archetype: FOUNDATION EVOLUTION
+materiality: [M-01, M-02, M-03, M-04, M-05, M-08]
 branch: architecture/ampliacion-sistema-parametrico
 base_branch: main
 priority: HIGH
@@ -18,10 +18,10 @@ conflicts_with: [architecture/workspace-persistente-rackcad-t6-lg, I-69]
 hot_files: [docs/ROADMAP.md]
 coordination_strategy: rama propia desde main; no se tocan los archivos de la ventana que cambia la rama de Largueros (RackCadWindowViewModel.cs, RackCadWindowView.xaml, RackCadRackDoorPort.cs, RackDesignValidation.cs) sin presentar antes la intersección; el peralte de larguero de I-69 solo se caracteriza; el editor clásico no se modifica
 context_packs: [system-selective, ui-editors, persistence]
-consumes: []
-extends: []
+consumes: [I-47/ADR-0034, I-49/ADR-0043, I-64/ADR-0052, I-72/ADR-0053, I-72/ADR-0054, I-48 LinkedPropertyEditSession]
+extends: [I-48 fundacion vinculable (catalogo, WithDesign, reconciliador), I-64 frontera de escritura de la ventana, I-49 propagacion]
 introduces: []
-discovery_ref: docs/initiatives/I-74-discovery.md
+discovery_ref: docs/initiatives/I-74-discovery.md, docs/initiatives/I-74-discovery-delta.md
 freeze_ref:
 freeze_delta_ref:
 amendment_refs: []
@@ -42,7 +42,7 @@ automation:
 
 # I-74 — Ampliación del sistema paramétrico (ID22) — Lote 01
 
-Estado: **DISCOVERY ENTREGADO, pendiente de revisión del Coordinador** ([discovery](I-74-discovery.md)). **IMPLEMENTATION AUTHORIZATION = NO.** El Owner autorizó el reclamo y el Discovery. Ningún código de
+Estado: **DESIGN PACKAGE READY FOR ARCHITECT REVIEW — IMPLEMENTATION NOT STARTED** ([Proposal V1](I-74-proposal-v1.md)). **IMPLEMENTATION AUTHORIZATION = NO.** Arquetipo FOUNDATION EVOLUTION confirmado por el Coordinador; el Owner autorizó CD-I74-01 y CD-I74-02 ([decisiones](../automation/decisions/I-74.md) §§3-4). Ningún código de
 producto antes de Discovery revisado, revisión del Architect y Freeze ([INITIATIVE_LIFECYCLE](../INITIATIVE_LIFECYCLE.md) §§4-6).
 
 ## 1. Identidad
