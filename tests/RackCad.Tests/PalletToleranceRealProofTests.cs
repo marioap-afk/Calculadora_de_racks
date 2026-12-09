@@ -486,6 +486,71 @@ namespace RackCad.Tests
             Assert.Equal(66.0, vinculada.Bays[0].BeamLength);
         }
 
+        // ================================================================ I-74 P-19: el peralte vinculado al lado
+
+        /// <summary>
+        /// I-74 P-19 (I-11, K). Las dos holguras resuelven y se reconcilian IGUAL con o sin el peralte del poste vinculado al
+        /// lado: el mismo efectivo, y en el documento reconciliado los mismos literales y las mismas entradas para ellas. El
+        /// peralte gobierna su campo y nada mas.
+        /// </summary>
+        [Fact]
+        public void LAS_HOLGURAS_RESUELVEN_Y_SE_RECONCILIAN_IGUAL_CON_EL_PERALTE_VINCULADO_AL_LADO()
+        {
+            const string PeralteVar = "33333333-3333-3333-3333-333333333333";
+            var registro = Registro(x: 9.0, y: 12.0);
+            registro.Variables.Add(Entry(PeralteVar, "Peralte General", 4.5));
+            var read = ProjectVariablesReadResult.Readable(registro);
+
+            SelectivePalletDesignDocument Documento(bool conPeralte)
+            {
+                var doc = Authored(tolerance: 4.0, clearance: 6.0, toleranceBoundTo: VarX, clearanceBoundTo: VarY);
+                if (conPeralte)
+                {
+                    doc.PropertyValues[ProjectPropertyIds.SelectivePostPeralteToken] =
+                        SelectivePropertyValueDocument.ToProjectVariable(PeralteVar);
+                }
+
+                return doc;
+            }
+
+            // Resolver: el mismo efectivo para las dos holguras.
+            var sinPeralte = Resolve(Documento(conPeralte: false), registro);
+            var conPeralte = Resolve(Documento(conPeralte: true), registro);
+            Assert.True(sinPeralte.IsSuccess, sinPeralte.Error);
+            Assert.True(conPeralte.IsSuccess, conPeralte.Error);
+            Assert.Equal(sinPeralte.Design.VerticalClearance, conPeralte.Design.VerticalClearance);
+            Assert.Equal(sinPeralte.Design.PalletTolerance, conPeralte.Design.PalletTolerance);
+            Assert.Equal(4.5, conPeralte.Design.PostPeralte);
+            Assert.Equal(3.0, sinPeralte.Design.PostPeralte);
+
+            // Reconciliar: los mismos finales de las dos holguras dan el mismo documento para ellas.
+            var finales = new Dictionary<PropertyId, LinkedPropertyEditState>
+            {
+                [Tolerance] = LinkedPropertyEditState.Literal(7.5),
+                [Clearance] = LinkedPropertyEditState.Reference(6.0, Id(VarX)),
+            };
+
+            string Holguras(LinkedPropertyReconciliation result)
+            {
+                Assert.True(result.IsSuccess, result.Error);
+                var store = new SelectivePalletDesignStore();
+                var authored = store.Deserialize(store.Serialize(result.Authored));
+                string Fuente(string token)
+                    => authored.PropertyValues != null && authored.PropertyValues.TryGetValue(token, out var source) && source != null
+                        ? source.Kind + ":" + source.VariableId
+                        : "literal";
+
+                return string.Join("|",
+                    "vc=" + authored.VerticalClearance + ":" + Fuente(ClearanceToken),
+                    "pt=" + authored.PalletTolerance + ":" + Fuente(ToleranceToken),
+                    "efectivo=" + result.Effective.VerticalClearance + "," + result.Effective.PalletTolerance);
+            }
+
+            Assert.Equal(
+                Holguras(LinkedPropertyReconciler.Reconcile(Documento(conPeralte: false), Diseno(), finales, read, RackA, "Rack A")),
+                Holguras(LinkedPropertyReconciler.Reconcile(Documento(conPeralte: true), Diseno(), finales, read, RackA, "Rack A")));
+        }
+
         // ---------------------------------------------------------------- helpers
 
         /// <summary>

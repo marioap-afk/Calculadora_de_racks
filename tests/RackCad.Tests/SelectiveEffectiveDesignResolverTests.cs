@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using RackCad.Application.Catalogs;
+using RackCad.Application.Expressions;
 using RackCad.Application.Persistence;
 using RackCad.Application.ProjectVariables;
 using RackCad.Application.Systems.Selective;
@@ -327,6 +328,220 @@ namespace RackCad.Tests
             var resultado = new SelectiveEffectiveDesignResolver().Resolve(Vinculado(6.0), null);
 
             Assert.Equal(SelectiveEffectiveOutcome.BrokenProjectVariableReference, resultado.Outcome);
+        }
+
+        // ================================================================ I-74: el peralte general del poste
+
+        private const string PeralteToken = ProjectPropertyIds.SelectivePostPeralteToken;
+        private const string AusenteId = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
+        private const VariableType TipoSintetico = (VariableType)9001;
+
+        private static BoundExpression Ref(string guid) => BoundExpression.Reference(SymbolId.ProjectVariable(guid));
+
+        private static ProjectVariableDocument Expresion(string id, string name, BoundExpression expression)
+            => new ProjectVariableDocument
+            {
+                VariableId = id,
+                Name = name,
+                Type = "Length",
+                Definition = ProjectVariableDefinitionDocument.From(VariableDefinition.Expression(expression)),
+            };
+
+        /// <summary>Un rack formado (o estructural) con el peralte vinculado por la fuente indicada; el literal congelado es 3.</summary>
+        private static SelectivePalletDesignDocument PeralteVinculado(
+            SelectivePropertyValueDocument fuente, bool estructural = false)
+        {
+            var design = Diseno(6.0);
+            design.PostPeralte = 3.0;
+            if (estructural)
+            {
+                design.HeaderConstruction = RackCad.Domain.RackFrames.FrameConstruction.StructuralBolted;
+            }
+
+            var doc = SelectivePalletDesignDocument.From(design, RackId, "Rack 1");
+            doc.PropertyValues = new Dictionary<string, SelectivePropertyValueDocument> { [PeralteToken] = fuente };
+
+            // Un estructural nace en su linea (3.x) y alli se queda; un formado vinculado esta, al menos, en la promovida.
+            if (!estructural)
+            {
+                doc.SchemaVersion = SelectivePalletDesignDocument.PromotedSchemaVersion;
+            }
+
+            return doc;
+        }
+
+        /// <summary>
+        /// I-74 P-13 (I-04). Un peralte vinculado invalido no resuelve, y lo dice con el CODIGO vigente de I-49 de cada caso:
+        /// el <c>Outcome</c> publicado y el codigo o la causa que lleva el motivo. Nunca basta con <c>!IsSuccess</c>.
+        /// </summary>
+        [Theory]
+        [InlineData("menor o igual que cero", SelectiveEffectiveOutcome.BrokenProjectVariableReference, "fuera de dominio")]
+        [InlineData("no finito", SelectiveEffectiveOutcome.BrokenProjectVariableReference, "NonFiniteResult")]
+        [InlineData("variable ausente", SelectiveEffectiveOutcome.BrokenProjectVariableReference, "no existe en este dibujo")]
+        [InlineData("tipo incompatible", SelectiveEffectiveOutcome.BrokenProjectVariableReference, "exige una variable de tipo Length")]
+        [InlineData("ciclo", SelectiveEffectiveOutcome.BrokenProjectVariableReference, "Cycle")]
+        [InlineData("DependencyFailed", SelectiveEffectiveOutcome.BrokenProjectVariableReference, "DivisionByZero")]
+        [InlineData("expresion invalida", SelectiveEffectiveOutcome.BrokenProjectVariableReference, "InvalidArguments")]
+        [InlineData("Rack.*", SelectiveEffectiveOutcome.BrokenProjectVariableReference, "refiere variables ausentes")]
+        public void UnPeralteVinculadoINVALIDO_DA_EL_CODIGO_DE_I49_Y_NO_SOLO_UN_FALLO(
+            string caso, SelectiveEffectiveOutcome esperado, string codigo)
+        {
+            var resolver = new SelectiveEffectiveDesignResolver();
+            SelectiveEffectiveResolution resultado;
+            string variablePersistida = null;
+
+            switch (caso)
+            {
+                case "menor o igual que cero":
+                    resultado = resolver.Resolve(
+                        PeralteVinculado(SelectivePropertyValueDocument.FromExpression(
+                            BoundExpression.Binary(BoundBinaryOperator.Subtract, Ref(VarId), BoundExpression.Number(10.0)))),
+                        Registro((VarId, 4.0)));
+                    break;
+
+                case "no finito":
+                    resultado = resolver.Resolve(
+                        PeralteVinculado(SelectivePropertyValueDocument.FromExpression(BoundExpression.Binary(
+                            BoundBinaryOperator.Multiply, Ref(VarId), BoundExpression.Number(1e308)))),
+                        Registro((VarId, 4.0)));
+                    break;
+
+                case "variable ausente":
+                    resultado = resolver.Resolve(
+                        PeralteVinculado(SelectivePropertyValueDocument.ToProjectVariable(AusenteId)), Registro((VarId, 4.0)));
+                    variablePersistida = AusenteId;
+                    break;
+
+                case "tipo incompatible":
+                    Assert.True(VariableTargetSnapshot.TryCreate(
+                        VariableId.Parse(VarId), TipoSintetico, 4.0, out var target, out _, "Peralte"));
+                    var accreditation = UsableProjectVariablesRegistry.FromTargets(new[] { target });
+                    Assert.True(accreditation.IsUsable);
+                    resultado = resolver.ResolveWith(
+                        PeralteVinculado(SelectivePropertyValueDocument.ToProjectVariable(VarId)),
+                        accreditation.Registry,
+                        SelectiveLinkedProperties.All);
+                    break;
+
+                case "ciclo":
+                    var ciclo = ProjectVariablesDocument.CreateNew();
+                    ciclo.Variables.Add(Expresion(VarId, "Peralte", Ref(OtroVarId)));
+                    ciclo.Variables.Add(Expresion(OtroVarId, "Otra", Ref(VarId)));
+                    resultado = resolver.Resolve(PeralteVinculado(SelectivePropertyValueDocument.ToProjectVariable(VarId)), ciclo);
+                    break;
+
+                case "DependencyFailed":
+                    var dependencia = ProjectVariablesDocument.CreateNew();
+                    dependencia.Variables.Add(Expresion(VarId, "Peralte",
+                        BoundExpression.Binary(BoundBinaryOperator.Add, Ref(OtroVarId), BoundExpression.Number(1.0))));
+                    dependencia.Variables.Add(Expresion(OtroVarId, "Otra",
+                        BoundExpression.Binary(BoundBinaryOperator.Divide, BoundExpression.Number(1.0), BoundExpression.Number(0.0))));
+                    resultado = resolver.Resolve(
+                        PeralteVinculado(SelectivePropertyValueDocument.ToProjectVariable(VarId)), dependencia);
+                    break;
+
+                case "expresion invalida":
+                    resultado = resolver.Resolve(
+                        PeralteVinculado(SelectivePropertyValueDocument.FromExpression(
+                            BoundExpression.Call(FunctionId.Abs, new BoundExpression[0]))),
+                        Registro((VarId, 4.0)));
+                    break;
+
+                case "Rack.*":
+                    resultado = resolver.Resolve(
+                        PeralteVinculado(SelectivePropertyValueDocument.FromExpression(
+                            BoundExpression.Reference(new SymbolId(SymbolNamespace.Rack, "frentes")))),
+                        Registro((VarId, 4.0)));
+                    break;
+
+                default:
+                    throw new System.ArgumentOutOfRangeException(nameof(caso), caso, "caso sin preparar");
+            }
+
+            Assert.Equal(esperado, resultado.Outcome);
+            if (variablePersistida != null)
+            {
+                Assert.Equal(variablePersistida, resultado.VariableId);
+            }
+
+            Assert.Equal(PeralteToken, resultado.PropertyId.Value);
+            Assert.Contains(codigo, resultado.Error);
+            Assert.Null(resultado.Design);
+        }
+
+        /// <summary>
+        /// I-74 P-18 (K). Un build anterior a I-74 no conoce el token, y un rack con el peralte vinculado falla CERRADO con
+        /// <c>UnknownPropertyId</c>: no usa el literal congelado como si fuera el valor vigente.
+        /// </summary>
+        [Fact]
+        public void UnBuildANTERIOR_A_I74_FALLA_CERRADO_CON_UnknownPropertyId()
+        {
+            Assert.True(SelectiveLinkedProperties.All.TryGetDescriptor(
+                ProjectPropertyIds.SelectiveVerticalClearance, out var clearance));
+            Assert.True(SelectiveLinkedProperties.All.TryGetDescriptor(
+                ProjectPropertyIds.SelectivePalletTolerance, out var tolerance));
+            Assert.True(LinkedPropertyDescriptorSet.TryCreate(new[] { clearance, tolerance }, out var anterior, out _));
+
+            Assert.True(VariableTargetSnapshot.TryCreate(VariableId.Parse(VarId), VariableType.Length, 4.0, out var target, out _, "Peralte"));
+            var accreditation = UsableProjectVariablesRegistry.FromTargets(new[] { target });
+            Assert.True(accreditation.IsUsable);
+
+            var resultado = new SelectiveEffectiveDesignResolver().ResolveWith(
+                PeralteVinculado(SelectivePropertyValueDocument.ToProjectVariable(VarId)), accreditation.Registry, anterior);
+
+            Assert.Equal(SelectiveEffectiveOutcome.UnknownPropertyId, resultado.Outcome);
+            Assert.Contains(PeralteToken, resultado.Error);
+            Assert.Null(resultado.Design);
+        }
+
+        /// <summary>
+        /// I-74 P-24, sitio 1 (I-06). Un estructural con la entrada del peralte no resuelve: <c>IncompatibleHeaderConstruction</c>,
+        /// con la propiedad, un motivo que nombra el rack y es el de la regla, y la variable TAL COMO SE PERSISTIO.
+        /// </summary>
+        [Fact]
+        public void UnEstructuralConLaENTRADA_DEL_PERALTE_ES_IncompatibleHeaderConstruction_CON_PROPIEDAD_MOTIVO_Y_VARIABLE()
+        {
+            var resultado = Resolver(
+                PeralteVinculado(SelectivePropertyValueDocument.ToProjectVariable(VarId), estructural: true),
+                Registro((VarId, 4.0)));
+
+            Assert.Equal(SelectiveEffectiveOutcome.IncompatibleHeaderConstruction, resultado.Outcome);
+            Assert.Null(resultado.Design);
+            Assert.Equal(PeralteToken, resultado.PropertyId.Value);
+            Assert.Contains(RackId, resultado.Error);
+            Assert.Contains(SelectiveFormedOnlyBinding.RefusalText, resultado.Error);
+            Assert.Equal(VarId, resultado.VariableId);
+        }
+
+        /// <summary>
+        /// I-74 P-24, sitio 1 (I-06, precedencia de §5.1). La aplicabilidad se decide ANTES de inspeccionar el vinculo: un
+        /// estructural con la entrada rota, de clase desconocida o nula sigue siendo <c>IncompatibleHeaderConstruction</c>,
+        /// no <c>Broken…</c> ni <c>UnknownReferenceKind</c>. La presencia basta.
+        /// </summary>
+        [Fact]
+        public void LaAPLICABILIDAD_VA_ANTES_DE_INSPECCIONAR_UnEstructuralConLaEntradaROTA_SIGUE_SIENDO_IncompatibleHeaderConstruction()
+        {
+            var entradas = new[]
+            {
+                SelectivePropertyValueDocument.ToProjectVariable(AusenteId),
+                new SelectivePropertyValueDocument { Kind = "rackProperty", VariableId = VarId },
+                new SelectivePropertyValueDocument { Kind = SelectivePropertyValueDocument.ProjectVariableKind, VariableId = "no-es-un-guid" },
+                null,
+            };
+
+            foreach (var entrada in entradas)
+            {
+                var resultado = Resolver(PeralteVinculado(entrada, estructural: true), Registro((VarId, 4.0)));
+
+                Assert.Equal(SelectiveEffectiveOutcome.IncompatibleHeaderConstruction, resultado.Outcome);
+                Assert.Contains(SelectiveFormedOnlyBinding.RefusalText, resultado.Error);
+                Assert.Null(resultado.Design);
+            }
+
+            // Control: el MISMO vinculo roto en un formado conserva su codigo vigente.
+            Assert.Equal(
+                SelectiveEffectiveOutcome.BrokenProjectVariableReference,
+                Resolver(PeralteVinculado(SelectivePropertyValueDocument.ToProjectVariable(AusenteId)), Registro((VarId, 4.0))).Outcome);
         }
     }
 }
