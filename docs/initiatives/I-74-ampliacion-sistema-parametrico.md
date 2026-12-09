@@ -21,7 +21,7 @@ context_packs: [system-selective, ui-editors, persistence]
 consumes: []
 extends: []
 introduces: []
-discovery_ref:
+discovery_ref: docs/initiatives/I-74-discovery.md
 freeze_ref:
 freeze_delta_ref:
 amendment_refs: []
@@ -42,7 +42,7 @@ automation:
 
 # I-74 — Ampliación del sistema paramétrico (ID22) — Lote 01
 
-Estado: **RECLAMADA (bootstrap)**. **IMPLEMENTATION AUTHORIZATION = NO.** El Owner autorizó el reclamo y el Discovery. Ningún código de
+Estado: **DISCOVERY ENTREGADO, pendiente de revisión del Coordinador** ([discovery](I-74-discovery.md)). **IMPLEMENTATION AUTHORIZATION = NO.** El Owner autorizó el reclamo y el Discovery. Ningún código de
 producto antes de Discovery revisado, revisión del Architect y Freeze ([INITIATIVE_LIFECYCLE](../INITIATIVE_LIFECYCLE.md) §§4-6).
 
 ## 1. Identidad
