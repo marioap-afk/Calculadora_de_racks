@@ -8,7 +8,7 @@ workflow: V2
 conceptual_initiative: I-74
 delivery_unit: I-74 (Lote 01)
 archetype: FOUNDATION EVOLUTION
-materiality: [M-01, M-02, M-03, M-04, M-05, M-08]
+materiality: [M-01, M-02, M-03, M-04, M-05, M-06, M-08]
 branch: architecture/ampliacion-sistema-parametrico
 base_branch: main
 priority: HIGH
@@ -42,7 +42,7 @@ automation:
 
 # I-74 — Ampliación del sistema paramétrico (ID22) — Lote 01
 
-Estado: **DESIGN PACKAGE READY FOR ARCHITECT REVIEW — IMPLEMENTATION NOT STARTED** ([Proposal V1](I-74-proposal-v1.md)). **IMPLEMENTATION AUTHORIZATION = NO.** Arquetipo FOUNDATION EVOLUTION confirmado por el Coordinador; el Owner autorizó CD-I74-01 y CD-I74-02 ([decisiones](../automation/decisions/I-74.md) §§3-4). Ningún código de
+Estado: **PROPOSAL V2 EN RE-REVISIÓN DEL ARCHITECT — IMPLEMENTATION NOT STARTED** ([Proposal V2](I-74-proposal-v2.md); V1 con CHANGES REQUIRED, decisiones §6). **IMPLEMENTATION AUTHORIZATION = NO.** Arquetipo FOUNDATION EVOLUTION confirmado por el Coordinador; el Owner autorizó CD-I74-01 y CD-I74-02 ([decisiones](../automation/decisions/I-74.md) §§3-4). Ningún código de
 producto antes de Discovery revisado, revisión del Architect y Freeze ([INITIATIVE_LIFECYCLE](../INITIATIVE_LIFECYCLE.md) §§4-6).
 
 ## 1. Identidad
