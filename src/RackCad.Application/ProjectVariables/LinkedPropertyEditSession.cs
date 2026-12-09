@@ -311,8 +311,7 @@ namespace RackCad.Application.ProjectVariables
                     // Enter is the explicit gesture, so it may change the source: this is the ONLY path from a
                     // reference back to a literal, and it deliberately needs no prior Unlink button.
                     TryParseLiteral(_text, out var value);
-                    CommitState(LinkedPropertyEditState.Literal(value));
-                    return true;
+                    return CommitState(LinkedPropertyEditState.Literal(value), value, out error);
 
                 case LinkedPropertyDraftKind.DraftReferenceQuery:
                 case LinkedPropertyDraftKind.DraftExpression:
@@ -344,21 +343,25 @@ namespace RackCad.Application.ProjectVariables
                     switch (authored.Shape.Kind)
                     {
                         case RackCad.Application.Expressions.CanonicalShapeKind.Literal:
-                            CommitState(LinkedPropertyEditState.Literal(authored.Shape.LiteralValue));
-                            break;
+                            return CommitState(
+                                LinkedPropertyEditState.Literal(authored.Shape.LiteralValue),
+                                authored.Shape.LiteralValue,
+                                out error);
                         case RackCad.Application.Expressions.CanonicalShapeKind.DirectReference:
-                            CommitState(LinkedPropertyEditState.Reference(
-                                _committed.CommittedLiteral,
-                                VariableId.Parse(authored.Shape.Reference.Key)));
-                            break;
+                            return CommitState(
+                                LinkedPropertyEditState.Reference(
+                                    _committed.CommittedLiteral,
+                                    VariableId.Parse(authored.Shape.Reference.Key)),
+                                authored.Value,
+                                out error);
                         default:
-                            CommitState(LinkedPropertyEditState.Expression(
-                                _committed.CommittedLiteral,
-                                authored.Shape.Expression));
-                            break;
+                            return CommitState(
+                                LinkedPropertyEditState.Expression(
+                                    _committed.CommittedLiteral,
+                                    authored.Shape.Expression),
+                                authored.Value,
+                                out error);
                     }
-
-                    return true;
 
                 default:
                     error = "'" + _text + "' no es un numero valido.";
@@ -398,7 +401,7 @@ namespace RackCad.Application.ProjectVariables
         {
             error = null;
 
-            if (!Offers(variableId))
+            if (!TryFindOption(variableId, out var option))
             {
                 // Application decided what is compatible; the session does not re-decide it, but it will not
                 // accept an identity nobody offered either.
@@ -414,27 +417,58 @@ namespace RackCad.Application.ProjectVariables
                 return true;
             }
 
-            CommitState(LinkedPropertyEditState.Reference(_committed.CommittedLiteral, variableId));
-            return true;
+            return CommitState(
+                LinkedPropertyEditState.Reference(_committed.CommittedLiteral, variableId),
+                option.LiteralValue,
+                out error);
         }
 
         /// <summary>
-        /// «Desvincular» (I-74): the explicit gesture that turns a healthy source back into a literal of its full effective value. Not
-        /// available yet: it refuses and changes nothing.
+        /// «Desvincular» (I-74, Proposal V5 §4): the explicit gesture that turns a healthy source back into a literal of its FULL
+        /// effective value — never the frozen literal, never what the box shows rounded. It is a confirmation like any other, so it
+        /// goes through the admission. A broken source has no effective value to materialize: it refuses, changes nothing and points
+        /// to the repair. A literal has nothing to unlink: it refuses and changes nothing.
         /// </summary>
         public bool TryUnlink(out string error)
         {
-            error = UnlinkUnavailableMessage;
-            return false;
+            error = null;
+
+            if (_committed.Source.Kind == LinkedPropertySourceKind.Literal)
+            {
+                error = NotLinkedMessage;
+                return false;
+            }
+
+            if (!TryGetEffectiveValue(out var effective))
+            {
+                error = BrokenLinkMessage;
+                return false;
+            }
+
+            return CommitState(LinkedPropertyEditState.Literal(effective), effective, out error);
         }
 
         /// <summary>Escape: back to the last committed state, exactly. Zero semantic mutation.</summary>
         public void Cancel() => Resolve();
 
-        /// <summary>Stage for a generic write boundary (C4). Validates; mutates nothing.</summary>
+        /// <summary>
+        /// Stage for a generic write boundary (C4). Validates; mutates nothing.
+        /// <para>
+        /// With an <see cref="Admission"/> (I-74, Proposal V5 §4) every text not confirmed is pending, valid or not and changing the
+        /// source or not: it is <see cref="LinkedPropertyStageOutcome.Blocked"/>, never <see cref="LinkedPropertyStageOutcome.Ready"/>,
+        /// so no boundary confirms on its own and <see cref="ApplyStaged"/> never commits anything.
+        /// </para>
+        /// </summary>
         public LinkedPropertyStageResult TryStage()
         {
             _staged = false;
+
+            if (Admission != null && Draft != LinkedPropertyDraftKind.Committed)
+            {
+                return Draft == LinkedPropertyDraftKind.InvalidDraft
+                    ? LinkedPropertyStageResult.Blocked(InvalidLiteralMessage(_text))
+                    : LinkedPropertyStageResult.Blocked(ConfirmValueMessage);
+            }
 
             switch (Draft)
             {
@@ -453,11 +487,14 @@ namespace RackCad.Application.ProjectVariables
                     return LinkedPropertyStageResult.Blocked(SourceChangeMessage);
 
                 default:
-                    return LinkedPropertyStageResult.Blocked("'" + _text + "' no es un numero valido.");
+                    return LinkedPropertyStageResult.Blocked(InvalidLiteralMessage(_text));
             }
         }
 
-        /// <summary>Applies what <see cref="TryStage"/> accepted. Does nothing when there was nothing staged.</summary>
+        /// <summary>
+        /// Applies what <see cref="TryStage"/> accepted. Does nothing when there was nothing staged — always, with an
+        /// <see cref="Admission"/>, because then nothing is ever staged.
+        /// </summary>
         public void ApplyStaged()
         {
             if (!_staged)
@@ -466,7 +503,7 @@ namespace RackCad.Application.ProjectVariables
             }
 
             _staged = false;
-            CommitState(LinkedPropertyEditState.Literal(_stagedLiteral));
+            CommitState(LinkedPropertyEditState.Literal(_stagedLiteral), _stagedLiteral, out _);
         }
 
         /// <summary>
@@ -509,25 +546,55 @@ namespace RackCad.Application.ProjectVariables
         private const string SourceChangeMessage =
             "Confirma el cambio de fuente con Enter o cancelalo con Escape.";
 
-        private const string UnlinkUnavailableMessage = "Esta propiedad no se puede desvincular aquí.";
+        private const string ConfirmValueMessage = "Confirma el valor con Enter o cancélalo con Escape";
 
-        private bool Offers(VariableId variableId)
+        private const string NotLinkedMessage = "Esta propiedad no está vinculada: no hay nada que desvincular.";
+
+        private const string BrokenLinkMessage =
+            "No se puede desvincular: el vínculo está roto y no hay valor efectivo que materializar. " +
+            "Usa la reparación del rack en «Variables».";
+
+        private static string InvalidLiteralMessage(string text) => "'" + text + "' no es un numero valido.";
+
+        private bool TryFindOption(VariableId variableId, out LinkedPropertyOption found)
         {
             foreach (var option in _options)
             {
                 if (option.VariableId.Equals(variableId))
                 {
+                    found = option;
                     return true;
                 }
             }
 
+            found = null;
             return false;
         }
 
-        private void CommitState(LinkedPropertyEditState state)
+        /// <summary>
+        /// The ONE place a state is committed (I-74, Proposal V5 §4). With an <see cref="Admission"/> it is asked exactly once, with the
+        /// candidate and the value it would put in force; a refusal returns false with its reason and changes nothing — committed
+        /// state, text and pending draft stay as they were. Without one it commits, as it always did.
+        /// </summary>
+        private bool CommitState(LinkedPropertyEditState state, double effective, out string error)
         {
+            error = null;
+
+            var admission = Admission;
+
+            if (admission != null)
+            {
+                error = admission(state, effective);
+
+                if (error != null)
+                {
+                    return false;
+                }
+            }
+
             _committed = state;
             Resolve();
+            return true;
         }
 
         /// <summary>The edit is RESOLVED: the text goes back to describing the committed state.</summary>
