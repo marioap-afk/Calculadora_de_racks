@@ -81,6 +81,11 @@ postes que heredan siguen al efectivo; un peralte propio de poste o de placa y l
   `RACKVARIABLESAPLICAR`, «Actualizar todo» y la ventana clásica de variables), el diagnóstico nombra el rack y el
   frente, y no se escriben ni variables ni vistas; en «Actualizar todo», «Variables» falla y lo demás queda sin
   aplicar. Un medio frente que ya no cabía antes no cuenta.
+- **Escritura sin confirmar.** Tras «Actualizar» o «Insertar vista», la ventana relee el rack y solo entonces
+  da el borrador por guardado. Si AutoCAD escribió pero la relectura no lo confirma, el borrador sigue
+  modificado y dice «AutoCAD escribió el rack, pero no se pudo confirmar cómo quedó; ciérralo y vuelve a abrirlo
+  antes de seguir» (en la primera inserción, «colocó»). Ciérralo y vuelve a abrirlo antes de otra escritura
+  (V5 §6.3).
 
 Limitaciones:
 
