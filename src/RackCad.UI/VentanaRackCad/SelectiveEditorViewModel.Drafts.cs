@@ -22,7 +22,7 @@ namespace RackCad.UI.VentanaRackCad
         internal bool TakeDesignAsEdit(SelectivePalletDesign design)
         {
             if (design == null || !CanEdit) return false;
-            if (!_editor.LoadFrom(design, _openedStates, _editor.Name, _variableNames)) return false;
+            if (!_editor.LoadFrom(design, _confirmation?.LinkedPropertyStates, _editor.Name, _confirmation?.LinkedVariableNames)) return false; // I-74: its states
 
             _isCopy = true; // T6 ui (correction 1 of the review): only a copy of «Duplicar» takes a design as an edit
             UpdateDirty();

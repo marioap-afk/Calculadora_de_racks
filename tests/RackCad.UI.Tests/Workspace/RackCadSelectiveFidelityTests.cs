@@ -728,7 +728,7 @@ namespace RackCad.UI.Tests
             Assert.True(Cell(1, 1).IsModified);
 
             // Written: what was written is the baseline of the marks.
-            vm.MarkWritten("Escrito.", Json(vm.Draft.Design), vm.Name);
+            vm.MarkWritten("Escrito.", Json(vm.Draft.Design), vm.Name, Confirmed(vm)); // I-74 (Proposal V5 §6.3): a confirmed write
             Assert.DoesNotContain(vm.Rows.SelectMany(r => r.Cells), c => c.IsModified);
             Write(Field(vm.FrontFields, "fLevels"), "3"); // a new cell is a change
             Assert.True(Cell(1, 2).IsModified);

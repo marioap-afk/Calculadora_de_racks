@@ -409,7 +409,8 @@ namespace RackCad.UI.Tests
             Assert.True(string.IsNullOrEmpty(write.Name), write.Name); // «Borrador 2» is the label of the window, never the name of the rack
             Assert.True(SelectiveDoorInsertion.PlanNewRack(write, identityInDrawing: false, Catalog()).CanInsert);
 
-            rig.Door.Written(SelectiveDoorInsertion.AnswerForNewRack(write.RequestId, write.RackId, 1, "Selectivo 1"));
+            rig.Door.Written(SelectiveDoorInsertion.AnswerForNewRack(write.RequestId, write.RackId, 1, "Selectivo 1")
+                with { Confirmed = Confirmed(write, name: "Selectivo 1") }); // I-74 (Proposal V5 §6.3): the first insertion confirmed
             Assert.Equal("Selectivo 1", second.Name);
             Assert.False(second.IsNewRack);
             Assert.Equal(new[] { "Borrador 1" }, rig.Window.Drafts.Select(d => d.Label).ToArray());
@@ -425,7 +426,8 @@ namespace RackCad.UI.Tests
             first.InsertWith(Planta); // T4 ins: the panel of «Insertar vista…»
             var other = rig.Door.SelectiveWrites.Last();
             Assert.Equal(first.RackId, other.RackId);
-            rig.Door.Written(SelectiveDoorInsertion.AnswerForNewRack(other.RequestId, other.RackId, 1, "Selectivo 2"));
+            rig.Door.Written(SelectiveDoorInsertion.AnswerForNewRack(other.RequestId, other.RackId, 1, "Selectivo 2")
+                with { Confirmed = Confirmed(other, name: "Selectivo 2") });
             Assert.Equal("Selectivo 2", first.Name);
             Assert.Empty(rig.Window.Drafts);
         }

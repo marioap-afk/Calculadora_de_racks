@@ -229,7 +229,7 @@ namespace RackCad.UI.Tests
 
             // Inserted, it is a rack of the drawing: «Descartar» goes back to what was written again. T6 ui (point 8): the draft keeps another
             // change (a pallet height), so «Descartar» is on and the notice names it.
-            vm.MarkInserted("Selectivo 1");
+            vm.MarkInserted("Selectivo 1", Confirmed(vm)); // I-74 (Proposal V5 §6.3): a confirmed placement
             Write(Field(vm.CellFields, "cHeight"), "72");
             Write(Field(vm.FrontFields, "fHeight"), "200");
             vm.OpenRestore();

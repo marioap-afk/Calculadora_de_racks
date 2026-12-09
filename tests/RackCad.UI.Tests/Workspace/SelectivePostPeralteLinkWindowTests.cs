@@ -68,7 +68,7 @@ namespace RackCad.UI.Tests
             Pump();
             var item = list.ItemContainerGenerator.ContainerFromIndex(index) as ListBoxItem;
             UIElement target = item ?? (UIElement)list;
-            target.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left) { RoutedEvent = UIElement.PreviewMouseLeftButtonUpEvent });
+            target.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left) { RoutedEvent = Mouse.PreviewMouseUpEvent });
             Pump();
         }
 

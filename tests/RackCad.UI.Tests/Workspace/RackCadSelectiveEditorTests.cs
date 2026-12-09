@@ -164,7 +164,7 @@ namespace RackCad.UI.Tests
             Assert.False(Field(vm.CellFields, "cHeight").IsReadOnly);
 
             // What was written becomes the baseline: the draft is clean and «Descartar» goes back to it.
-            vm.MarkWritten("Escrito.", Json(vm.Draft.Design), vm.Name);
+            vm.MarkWritten("Escrito.", Json(vm.Draft.Design), vm.Name, Confirmed(vm)); // I-74 (Proposal V5 §6.3): a confirmed write
             Assert.Equal("Limpio", vm.StatusText);
             Write(Field(vm.CellFields, "cHeight"), "90");
             vm.Discard();

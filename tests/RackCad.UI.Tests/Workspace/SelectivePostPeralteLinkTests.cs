@@ -349,7 +349,7 @@ namespace RackCad.UI.Tests
             Assert.EndsWith(" Se vincula una vez insertado el rack.", field.Hint);
             Write(field, "3.5");
             Assert.Equal(3.5, vm.Draft.PostPeralte);
-            Assert.Equal(LinkedPropertyEditState.Literal(3.5), PeralteState(vm));
+            Assert.False(vm.Draft.IsLinked(Peralte)); // a new rack holds no state of a link
         }
 
         [Fact]
@@ -389,7 +389,8 @@ namespace RackCad.UI.Tests
             var duplicate = rig.Window.NewSelectiveEditor!;
             Assert.NotSame(fromTemplate, duplicate);
             Assert.EndsWith(" Se vincula una vez insertado el rack.", LiteralPeralte(duplicate).Hint);
-            Assert.Equal(LinkedPropertyEditState.Literal(3.0), PeralteState(duplicate));
+            Assert.Equal(3.0, duplicate.Draft.PostPeralte);
+            Assert.False(duplicate.Draft.IsLinked(Peralte));
         }
 
         private static void Edit(SelectiveEditorViewModel editor, string text = "72") => Write(Field(editor.CellFields, "cHeight"), text);

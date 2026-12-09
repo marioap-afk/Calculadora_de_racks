@@ -27,11 +27,12 @@ namespace RackCad.UI.Tests
             var write = Assert.Single(rig.Door.SelectiveWrites);
             Assert.Equal(3.5, write.Design.PostPeralte);
             Assert.Equal(LinkedPropertyEditState.Literal(3.5), write.LinkedPropertyFinalStates[Peralte]);
-            // What RACKSELECTIVOAPLICAR decides with what the window sends: the document carries 3.5.
+            // RACKSELECTIVOAPLICAR admits what the window sends, and the document it persists carries 3.5, with no link.
             var plan = RackDoorRules.PlanSelectiveApply(RackEmbedDocument.KindSelective, Authored(Structure()), rig.Door.Register!, write, UiSupport.LoadCatalogSafe());
             Assert.True(plan.CanWrite, plan.Reason);
-            Assert.Equal(3.5, plan.Saved.PostPeralte);
-            Assert.False(plan.Saved.HasBindingEntry(Peralte));
+            var persisted = new SelectivePalletDesignStore().Deserialize(Persisted(write, rig.Door.Register));
+            Assert.Equal(3.5, persisted.PostPeralte);
+            Assert.False(persisted.HasBindingEntry(Peralte));
         }
 
         [Fact]

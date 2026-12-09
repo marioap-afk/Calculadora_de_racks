@@ -109,7 +109,8 @@ namespace RackCad.UI.Tests
             public void AnswerLastSelectiveRead(bool bound) => SelectiveRead?.Invoke(SelectiveWindowFixtures.Read(SelectiveReads.Last().RequestId, RackId, null, bound));
 
             public void AnswerLastSelectiveWrite(bool written) =>
-                DesignWritten?.Invoke(new RackDesignWritten(SelectiveWrites.Last().RequestId, RackId, written, written ? "Escrito." : "No."));
+                DesignWritten?.Invoke(new RackDesignWritten(SelectiveWrites.Last().RequestId, RackId, written, written ? "Escrito." : "No.",
+                    Confirmed: written ? Confirmed(SelectiveWrites.Last()) : null)); // I-74 (Proposal V5 §6.3): with its confirmed read
         }
 
         private sealed class Rig
