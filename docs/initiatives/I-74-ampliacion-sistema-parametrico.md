@@ -42,9 +42,9 @@ automation:
 
 # I-74 — Ampliación del sistema paramétrico (ID22) — Lote 01
 
-Estado: **FROZEN — G1 CERRADO (GATE PASS sobre `ab566e8d`), READY EN CURSO** ([Proposal V5](I-74-proposal-v5.md) congelada en
+Estado: **FROZEN — G1 CERRADO (GATE PASS sobre `f8ef8d45`, tras la conformidad 1 NON-CONFORMING sobre `ab566e8d`), READY EN CURSO** ([Proposal V5](I-74-proposal-v5.md) congelada en
 `d598b519`; Architect AGREED en R6; Coordinador: E-1 y X-1 ACCEPTED, Freeze y G1 autorizados; G1 revisado en
-[decisiones](../automation/decisions/I-74.md) §16). Arquetipo FOUNDATION EVOLUTION. Todo cambio
+[decisiones](../automation/decisions/I-74.md) §§16-17). Arquetipo FOUNDATION EVOLUTION. Todo cambio
 congelable va por A-n ([INITIATIVE_LIFECYCLE](../INITIATIVE_LIFECYCLE.md) §6).
 
 ## 1. Identidad

@@ -164,3 +164,160 @@ fija V5 §15. La identidad de la evidencia no cambia:
 - la CI es la corrida `push` de ese SHA exacto.
 
 Se registra como desviación G1-D-07 (decisiones §16).
+
+## 7. Conformidad 1, corrección de AR-I74-13 y AR-I74-14 y nuevo cierre de G1 sobre `f8ef8d45` (2026-12-09)
+
+Clasificación T4: `MEASURED`.
+
+**Conformidad 1 del Architect** sobre `ab566e8d`: NON-CONFORMING, con AR-I74-13, AR-I74-14 y AR-I74-15 REQUIRED.
+- Texto literal: [I-74-architect-conf1.md](I-74-architect-conf1.md).
+- Disposición: [decisiones](../decisions/I-74.md) §17.
+- La ronda de `ab566e8d` (§6) se conserva y ya no es el SHA del gate.
+
+### 7.1 RED→GREEN
+
+Corridas en el worktree de la rama.
+
+| Corrida | Árbol | Selección | Resultado |
+|---|---|---|---|
+| RED de AR-I74-13 y AR-I74-14 | `ab566e8d` + las 3 pruebas nuevas (después `90398fab`, solo pruebas) | 3 | 3 fallan por aserción: `IsWaitingForAutoCad` false, `IsNewRack` false y `vm.IsDirty` true |
+| GREEN focal | `86d6cf94` | 8 clases UI, con las 3 nuevas | 183/183 |
+| Refuerzo de AR-I74-14 (criterio literal del Architect), GREEN | `f8ef8d45` | 2 | 2/2 |
+| Refuerzo, RED | `f8ef8d45` sin la guarda de `OnDesignWritten` | 2 | 2 fallan: espera e inserción |
+| Refuerzo, mutación | `f8ef8d45` sin la guarda y sin las aserciones de espera y escritura | 2 | 2 fallan en propiedades: `Expected ""`, `Actual "Zona=Otro"` |
+
+Árbol restaurado después de la mutación: `git status` limpio salvo el refuerzo, que se commitea en `f8ef8d45`.
+
+### 7.2 Primer intento de cierre sobre `86d6cf94`: CI FAIL
+
+Se siguió el orden de AR-I74-15:
+1. Commit con el árbol limpio.
+2. Builds: 0 errores y 0 avisos.
+3. Core Full: 20872 superadas y 0 fallos (403 omitidas).
+4. UI Full: 3581 superadas y 0 fallos (48 omitidas), de 08:15:29Z a 08:31:25Z.
+5. Push del SHA solo, a las 08:31:49Z.
+6. CI `48261717463`: **FAIL**. Tests (Domain + Application), Build UI y Build Plugin pasan. UI Tests falla en 1 prueba de 3629:
+   - `SelectivePostPeralteLinkWindowTests.AReferenceChosenWithTheMouseThatLeavesAMedioFrenteWithNoRoomIsRefusedWithoutException`;
+   - `Assert.Single() Failure: The collection contained 5 items`;
+   - duración 30 s.
+
+No se relanzó para obtener verde.
+
+**Diagnóstico (G1-D-10).** Duraciones en los TRX del artifact `rackcad-ui-test-diagnostics`:
+
+| Run (SHA) | `AReferenceChosenWithTheMouse…` | `AClickOnAReference…` | `EnterAndTab…` |
+|---|---|---|---|
+| `48254294889` (`ab566e8d`) | 3.5 s PASS | 63.4 s PASS | 48.2 s PASS |
+| `48257513934` (`5edb58c5`) | 0.3 s PASS | 0.6 s PASS | 0.5 s PASS |
+| `48261717463` (`86d6cf94`) | 30.1 s **FAIL** | 7.5 s PASS | 1.9 s PASS |
+| `48273577847` (`5eaabde7`, con la colección) | 0.27 s PASS | 0.30 s PASS | 0.33 s PASS |
+
+La sonda se ejecutó sobre `86d6cf94`, en un worktree desechable ya borrado.
+- **Método:** se activa otra ventana N veces dentro de la prueba y se cuentan los `Refused` del control.
+
+| Activaciones | Rechazos |
+|---|---|
+| 0 | 1: el del gesto |
+| 1, antes del clic | 2 |
+| 1, después del clic | 2 |
+| 4, después del clic | 5 |
+
+- **Rechazos añadidos:** son siempre «Confirma el cambio de fuente con Enter o cancelalo con Escape.», el rechazo de pérdida de foco del contrato del control (I-48).
+- **Mecanismo:**
+  - Todos los cuerpos de la suite UI comparten un hilo STA (`StaTestRunner`).
+  - El `Pump` de la prueba ejecuta dentro cuerpos de otras clases de las colecciones paralelas, que abren y activan ventanas.
+- **Conclusión:** es un defecto de aislamiento de la prueba, no del producto.
+
+**Remedio**, en `5eaabde7`, solo pruebas:
+- `RealFocusWindowCollection`, con `DisableParallelization`, para `SelectivePostPeralteLinkWindowTests` (P-11 y P-14) y `HeaderTypeRoundTripUiTests` (P-15). Es el idioma de `RackModalHostWindowCollection`.
+- Focal: 16/16.
+
+### 7.3 `5eaabde7`: punto intermedio
+
+Se hizo con el mismo orden: commit limpio → builds → Core Full y UI Full → push del SHA solo → CI.
+
+```text
+SHA:                 5eaabde7bdb699351f6e316c4f88edecbe871a2f
+Arbol limpio:        SI (09:25:30Z y 09:42:25Z / 09:42:39Z)
+Debug UI / Plugin:   PASS / PASS  0 errores, 0 avisos
+Core Full local:     PASS  20872 superadas, 0 fallos, 403 omitidas (09:25:49Z-09:31:44Z)
+UI Full local:       PASS  3581 superadas, 0 fallos, 48 omitidas (09:31:44Z-09:42:25Z)
+Push:                09:42:45Z, solo ese SHA
+CI exact SHA:        GREEN  run 48273577847, 4/4 jobs success, UI 3581/0 (3629)
+```
+
+No es el SHA del gate: el refuerzo de AR-I74-14 (§7.1) llegó después.
+
+### 7.4 Cierre de G1 sobre `f8ef8d45`
+
+Orden de V5 §15 / AR-I74-15: commit limpio → builds → Core Full y UI Full → push solo del SHA → CI leída → revisión del Coordinator.
+
+```text
+Gate SHA:            f8ef8d458f9aa3de418b04876a3da5efe6e4622f
+Arbol limpio:        SI (0 lineas al empezar, 09:47:17Z, y al terminar, 10:03:34Z; y antes del push, 10:03:55Z)
+SDK resuelto:        8.0.423
+Debug UI build:      PASS  0 errores, 0 avisos (avisos re-medidos 10:03:49Z-10:03:55Z, incremental sobre el mismo HEAD)
+Debug Plugin build:  PASS  0 errores, 0 avisos
+Core Full local:     PASS  20872 superadas, 0 fallos, 403 omitidas, 21275 total (09:47:32Z-09:52:41Z, 4 m 45 s de pruebas)
+UI Full local:       PASS  3581 superadas, 0 fallos, 48 omitidas, 3629 total (09:52:41Z-10:03:34Z, 10 m 42 s de pruebas)
+Push:                10:03:55Z, despues de todo lo anterior; solo ese SHA (remoto = f8ef8d45 a las 10:03:59Z)
+CI exact SHA:        GREEN  run 48277239231, event=push, ref=refs/heads/architecture/ampliacion-sistema-parametrico, head_sha=f8ef8d45, 4/4 jobs success (Tests, UI Tests, Build UI, Build Plugin); UI 3581/0 de 3629 (TRX); leida a las 10:11:42Z
+```
+
+## 8. READY sobre `f8ef8d45` y preparación de la Owner Validation (2026-12-09)
+
+Clasificación T4: `MEASURED`. Candidato propuesto: `f8ef8d458f9aa3de418b04876a3da5efe6e4622f`, la punta de producto publicada sola.
+`FINAL_CANDIDATE_SHA` se declara en §9, cuando estén acreditados READY-01..09.
+
+**READY-01..05** (Lifecycle §8; la comprobación es de la sesión, Coordinator SAME-SESSION ROLE):
+
+| ID | Estado | Prueba |
+|---|---|---|
+| READY-01 | OK | Alcance de V5 completo (§§6-7). Sin diferimientos nuevos. Sin A-n: el Freeze no cambió (decisiones §17) |
+| READY-02 | OK | G1 cerrado sobre `f8ef8d45` (§7.4, decisiones §17). Decisiones, guía de variables y FOUNDATIONS, versionados |
+| READY-03 | OK | AR-I74-13, AR-I74-14 y AR-I74-15 corregidos (§7). Sin discrepancia A ni decisión material u Owner pendiente; G1-D-11 queda sujeta a la conformidad del Architect (READY-06) |
+| READY-04 | OK | Fetch a las 09:56:47Z: `origin/main` = `fb862336`, ancestro de `f8ef8d45`. `merge-tree` limpio y sin rebase. Largueros sigue en `e05c21cf` |
+| READY-05 | OK | Focales de §7.1 en verde; Core Full, UI Full, builds y CI del SHA exacto en §7.4 |
+
+**Identidad del DLL de la Owner Validation** (READY-08).
+- Construido en el worktree desacoplado `D:\i74-ov`, en `f8ef8d45`, con el árbol limpio antes y después.
+- Builds: 0 errores y 0 avisos.
+
+```text
+DLL para NETLOAD:      D:\i74-ov\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll
+InformationalVersion:  1.0.0+f8ef8d458f9aa3de418b04876a3da5efe6e4622f   (RackCad.Application, Domain y UI: la misma)
+Tamaño:                501760 bytes (escrito 2026-12-09 03:56:30 -06:00)
+SHA-256:               89C0D2383CA360B2FD38A8FEB98DD73DABAF798D35E690B0F08AFF141F329C6A
+Biblioteca de bloques: D:\Base_de_datos_AutoCAD_V.0.dwg (override de settings.json)  525149 bytes  SHA-256 2AE197D09E7B82F47DA609908BA556AB97E8835A98E9358BEBD20548858E35A1
+AutoCAD abierto:       ninguno al medir
+```
+
+**Guía OV-01..OV-07** (V5 §15).
+- Todas las pruebas se ejecutan sobre `FINAL_CANDIDATE_SHA`, además del checklist de §§5-7 de la [guía manual](../../guias/validacion-manual-autocad.md).
+- La ejecución y el veredicto son del Owner.
+
+Preparación, una sola vez:
+1. Cierra cualquier AutoCAD abierto. Abre AutoCAD 2025 con un dibujo nuevo en pulgadas (`INSUNITS` = 1).
+2. Ejecuta `NETLOAD` y elige el DLL del bloque anterior.
+3. `RACKCAD` abre la ventana. `RACKVARIABLES` (alias `RVA`) abre su sección «Variables».
+
+Cómo se escribe el peralte:
+- El campo «Peralte del poste» está en «Lo esencial» del editor Selectivo que abre «Editar aquí».
+- Una referencia se escribe como `=Nombre` y una fórmula como `=Nombre*1.1`.
+- Se confirma con **Enter**.
+
+| OV | Pasos | Resultado esperado |
+|---|---|---|
+| OV-01 | (1) Inserta dos Selectivos formados. (2) En «Variables», crea `Peralte General` = `3`. (3) Abre cada rack con «Editar aquí», escribe `=Peralte General` en «Peralte del poste», pulsa Enter y luego «Actualizar». (4) En el primer rack, pon a un poste su propio peralte de `4.5` y pulsa «Actualizar». (5) En «Variables», cambia `Peralte General` a `3.5` y aplica. (6) `RACKBOMTOTAL` | En los dos racks, los postes que heredan pasan a 3.5 en todas sus vistas. El poste propio sigue en 4.5. El BOM coincide con el dibujo. Ninguna escritura queda a medias |
+| OV-02 | (1) En un rack vinculado, escribe `=Peralte General*1.1` y Enter; el campo muestra «Fórmula», la expresión y el efectivo. «Actualizar». (2) Cambia la fórmula a `=Peralte General*1.2`, Enter y «Actualizar». (3) En «Variables», renombra la variable a `Peralte Base`. (4) Guarda, cierra y reabre el DWG, y abre el rack. (5) Pulsa «Desvincular» y luego «Actualizar» | Tras reabrir, la fuente es una fórmula y la expresión muestra el nombre nuevo. «Desvincular» deja el efectivo completo como literal, no el número redondeado del campo, y el dibujo no cambia de medida |
+| OV-03 | Prepara un rack con un medio frente que quepa justo con el peralte actual y deje de caber con uno mayor. (a) Sube la variable hasta romperlo, primero desde «Variables» y después con «Actualizar todo». (b) Haz el mismo cambio en el campo de la ventana. (c) Haz un cambio válido aparte y pulsa `U` (Deshacer) en AutoCAD | (a) Rechazo que nombra el rack y el frente; no se escribe ninguna variable ni vista. En «Actualizar todo», «Variables» falla y lo demás queda sin aplicar. (b) El campo rechaza la edición y no la confirma. (c) Deshacer devuelve todo a como estaba |
+| OV-04 | (1) Inserta un Selectivo de cabecera estructural y ábrelo. (2) En un formado con el peralte vinculado, intenta cambiar el tipo de cabecera a estructural. (3) Pulsa «Desvincular» y repite | (1) El campo es de solo lectura y dice «Lo da el poste seleccionado»; el peralte es el del perfil. (2) El cambio se rechaza con el motivo y «Desvincula primero el peralte del poste.»; el tipo no cambia. (3) Ya se permite |
+| OV-05 | (1) Abre dos racks vinculados en la ventana y haz un cambio en cada uno sin escribirlo. (2) Cambia el valor de la variable con `RACKVARIABLES`. (3) «Actualizar todo». (4) Cierra y reabre esos racks, repite el cambio y pulsa «Actualizar» | (3) Rechazo que dice que el valor cambió desde que se abrió y pide reabrir; no se escribe ningún borrador (todo o nada). (4) Tras reabrir, escribe |
+| OV-06 | En un rack con el peralte vinculado: (1) `RACKEDITAR`, Guardar sin tocar nada. (2) Cambia otra propiedad, por ejemplo una holgura, y Guarda. (3) Cambia la caja del peralte a otro valor y Guarda. (4) Abre un DWG anterior a I-74 con holguras vinculadas, `RACKEDITAR` y Guarda | (1) Vínculo y literal conservados. (2) Escrito, dibujado con el efectivo completo del peralte. (3) Rechazo entero con un motivo que remite a la ventana RackCad; nada escrito. (4) El legacy no cambia |
+| OV-07 | (1) En un rack vinculado, «Actualizar»; después cambia la fuente (por ejemplo, de referencia a fórmula) y «Actualizar» otra vez. (2) Edita algo y pulsa «Descartar». (3) «Insertar vista» del rack vinculado. (4) `RACKBOMTOTAL` | (1) Sin falso conflicto en la segunda escritura. (2) «Descartar» vuelve a lo último confirmado en el dibujo. (3) La vista nueva conserva el vínculo (al reabrir, «Variable de proyecto» o «Fórmula»). (4) El BOM coincide con el dibujo |
+
+Si un paso no sale como se espera, anota el número de OV y el texto exacto que aparece. No hace falta medir nada más.
+
+**Asignación** (V5 §15, READY-08):
+- Las siete filas siguen asignadas a I-74 Lote 01, la unidad única. No se retira ni se reasigna ninguna.
+- Responsable: el Owner, con este DLL.
