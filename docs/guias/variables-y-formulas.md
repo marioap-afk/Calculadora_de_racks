@@ -57,3 +57,50 @@ al retirar el vínculo.
 
 Las referencias entre propiedades de racks distintos, la transferencia o fusión de variables entre dibujos y
 las fórmulas de Custom BOM no forman parte de esta capacidad.
+
+## Peralte del poste en el Selectivo formado
+
+Desde I-74, el peralte general del poste de un Selectivo **formado** (`selective.postPeralte`, longitud en
+pulgadas) también es vinculable ([Proposal V5](../initiatives/I-74-proposal-v5.md) §§4, 5.1, 7 y 8). Se vincula
+**solo en la ventana RackCad**, en «Lo esencial» › «Peralte del poste», de un rack ya insertado y abierto desde el
+dibujo. Admite las tres fuentes de la tabla anterior y muestra la fuente, la expresión y el valor efectivo. Los
+postes que heredan siguen al efectivo; un peralte propio de poste o de placa y las cabeceras personalizadas no cambian.
+
+- **Confirmar.** Enter confirma un literal, una referencia o una fórmula; un número con Enter sobre una fuente es
+  una edición literal. Perder el foco confirma solo un literal sobre otro literal y nunca cambia la fuente. Elegir
+  una referencia en la lista también confirma. **Escape** cancela y restaura lo confirmado.
+- **Lo que no se confirma no se escribe.** Con texto sin confirmar, «Actualizar», «Insertar vista», «Actualizar
+  todo» y el cambio de tipo de cabecera se bloquean con «Peralte del poste: » y el motivo, por ejemplo «Confirma el
+  valor con Enter o cancélalo con Escape». El borrador cuenta como modificado.
+- **«Desvincular»** deja como literal el **efectivo completo**, no el número redondeado que muestra el campo. Con
+  un vínculo roto se rechaza y remite a la reparación de «Variables».
+- **Sintaxis.** Punto decimal invariante, el mismo de los campos vinculables de `RACKEDITAR`. Con una coma, el
+  campo pide usar punto decimal.
+- **Guarda de medios frentes.** Un cambio que mueve el peralte efectivo y deja sin caber un medio frente que cabía
+  se rechaza entero. En el campo, la edición no se confirma. En la propagación (página «Variables»,
+  `RACKVARIABLESAPLICAR`, «Actualizar todo» y la ventana clásica de variables), el diagnóstico nombra el rack y el
+  frente, y no se escriben ni variables ni vistas; en «Actualizar todo», «Variables» falla y lo demás queda sin
+  aplicar. Un medio frente que ya no cabía antes no cuenta.
+
+Limitaciones:
+
+- **Rack nuevo o duplicado: solo literal.** Un rack nuevo, el «Duplicar» del borrador o una plantilla de
+  biblioteca dicen «Se vincula una vez insertado el rack». Tras la primera inserción, el mismo editor sigue literal
+  y dice «Para vincularlo, ciérralo y vuelve a abrirlo». Una plantilla con el peralte vinculado abre con su literal
+  guardado y un aviso.
+- **Estructural: solo lectura.** En un rack de cabeceras estructurales el campo dice «Lo da el poste
+  seleccionado». Pasar a estructural con el peralte vinculado se rechaza: hay que desvincular primero.
+- **R-4, precisión.** El campo muestra el efectivo redondeado (por ejemplo, 3.142 para 3.14159). Teclear de nuevo
+  ese número guarda 3.142; para conservar el valor completo, usa «Desvincular».
+- **`RACKEDITAR` conserva, pero no vincula.** Muestra el efectivo con tres decimales. Guardar sin tocar la caja
+  conserva el vínculo y el literal y dibuja el efectivo completo. Un valor distinto del mostrado o del efectivo
+  exacto rechaza la escritura entera y remite a la ventana. El clásico no crea, cambia ni quita este vínculo.
+- **E-1.** Con un efectivo positivo menor que 0.0005 in, la caja del clásico muestra «0» y rechaza con «Peralte de
+  poste inválido.»: no escribe nada, y ese rack se edita en la ventana.
+- **X-1.** «Guardar en biblioteca» del clásico exporta el peralte con tres decimales, no el efectivo exacto; la
+  diferencia es de 0.0005 in como mucho. La biblioteca de la ventana exporta el efectivo exacto.
+- **H-1.** Un rack estructural con el vínculo sano solo se obtiene editando fuera de RackCad: todos los escritores
+  de la app lo rechazan. No se puede desvincular ni reparar en la app, y bloquea los cambios de su variable. Se
+  sale borrando el rack o deshaciendo. Seguimiento en [ideas-futuras.md](../ideas-futuras.md).
+
+E-1 y X-1 son excepciones aceptadas por el Coordinador ([decisiones de I-74](../automation/decisions/I-74.md) §11).
