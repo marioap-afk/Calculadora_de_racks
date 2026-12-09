@@ -3,11 +3,13 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using RackCad.Application.Persistence;
+using RackCad.Application.ProjectVariables;
 using RackCad.Application.VentanaRackCad;
 using RackCad.Application.Workspace;
 using RackCad.Domain.RackFrames;
 using RackCad.Domain.Systems.Dynamic;
 using RackCad.Domain.Systems.FlowBed;
+using RackCad.Domain.Systems.Selective;
 using Xunit;
 
 namespace RackCad.Tests;
@@ -36,6 +38,10 @@ public sealed class UpdateAllRunTests
 
     private static UpdateAllItem Variables()
         => new(UpdateAllSystem.Variables, null, "Variables", Variables: new VariablesDoorWrite(1, Session, "f", null, "p", null));
+
+    private static UpdateAllItem Selective(string rackId, string name = null)
+        => new(UpdateAllSystem.Selective, rackId, name ?? rackId, Selective: new SelectiveDoorWrite(1, Session, rackId, name ?? rackId,
+            new SelectivePalletDesign(), new SelectiveRackSystem(), new Dictionary<PropertyId, LinkedPropertyEditState>()));
 
     private static UpdateAllWrite Write(params UpdateAllItem[] items) => new(1, Session, items);
 
@@ -74,10 +80,17 @@ public sealed class UpdateAllRunTests
 
         public bool Open { get; private set; }
 
+        /// <summary>I-74 (Proposal V5 §6.3): the confirmed read the write of a rack carries in its answer, by rack (a Selectivo).</summary>
+        public Dictionary<string, SelectiveDesignRead> Confirmed { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>What the host does while it imports between two passes.</summary>
+        public Action OnImport { get; set; }
+
         public string ImportOutside(IReadOnlyCollection<string> blocks)
         {
             Assert.False(Open, "the library is imported with no transaction open");
             Calls.Add("import " + string.Join(",", blocks));
+            OnImport?.Invoke();
             if (ImportError != null) return ImportError;
             if (!ImportGivesNothing) Lacking.Clear();
             return null;
@@ -115,7 +128,9 @@ public sealed class UpdateAllRunTests
                 return new UpdateAllApplied(true, null, VariablesAnswer: VariablesDoorRules.AnswerForWrite(1, true, VariablesRedraw, 2, false, null));
             Warn.TryGetValue(Key(item), out var warning);
             Lacking.TryGetValue(Key(item), out var lacking);
-            return new UpdateAllApplied(true, null, warning, RackDoorRules.AnswerForApply(1, item.RackId, 2, 0), PendingImports: lacking);
+            var answer = RackDoorRules.AnswerForApply(1, item.RackId, 2, 0);
+            if (Confirmed.TryGetValue(Key(item), out var confirmed)) answer = answer with { Confirmed = confirmed };
+            return new UpdateAllApplied(true, null, warning, answer, PendingImports: lacking);
         }
 
         public void Commit()
@@ -439,6 +454,118 @@ public sealed class UpdateAllRunTests
         Assert.Equal("Necesita bloques de la biblioteca que siguen sin estar en el dibujo tras importarlos (TOPE_A).", answer.Items[0].Cause);
     }
 
+    // ------------------------------------------------------------------ I-74: Variables and the confirmed read of a Selectivo in the set
+
+    private static SelectiveDesignRead ConfirmedRead(string rackId, string name)
+        => new(1, rackId, true, RackEmbedDocument.KindSelective, name, "{}", new Dictionary<PropertyId, LinkedPropertyEditState>(),
+            new Dictionary<PropertyId, string>(), null);
+
+    // P-31 (I-74, Proposal V5 §12): «Actualizar todo» with a consumer of the register that cannot be written among several drafts. «Variables»
+    // goes first; when its step fails (refused by its re-read, failed or thrown by its write) nothing is confirmed, «Variables» says why and
+    // every other draft, the Selectivo too, is «No aplicado» and carries no confirmed read.
+    [Fact]
+    public void AVariablesStepThatFailsCommitsNothingAndLeavesEveryOtherItemNotApplied()
+    {
+        foreach (var how in new[] { "refuse", "fail", "throw" })
+        {
+            var host = new Host();
+            if (how == "refuse") host.Refuse.Add("Variables");
+            else if (how == "fail") host.Fail.Add("Variables");
+            else host.Throw.Add("apply Variables");
+            host.Confirmed["S-1"] = ConfirmedRead("S-1", "Selectivo 1");
+            var answer = UpdateAllRun.Execute(Write(Variables(), Selective("S-1", "Selectivo 1"), Dynamic("D-1", "DIN 1"), Cama("C-1")), host);
+
+            Assert.Equal(0, host.Calls.Count(c => c == "commit"));
+            Assert.False(answer.Committed, how);
+            Assert.StartsWith("No se escribió nada: ", answer.Message, StringComparison.Ordinal);
+            Assert.Equal(UpdateAllOutcome.Failed, answer.Items[0].Outcome);
+            Assert.False(answer.Items[0].VariablesWritten.Written);
+            Assert.All(answer.Items.Skip(1), r => Assert.Equal(UpdateAllOutcome.NotAppliedOtherFailed, r.Outcome));
+            Assert.All(answer.Items.Skip(1), r => Assert.False(r.IsWritten));
+            Assert.All(answer.Items.Skip(1), r => Assert.Equal("No aplicado: falló otro rack del conjunto. El borrador sigue sin escribir.", r.Written.Message));
+            Assert.All(answer.Items.Skip(1), r => Assert.Null(r.Written.Confirmed));
+            // «Variables» is written first: no rack is written over a step of the register that failed.
+            Assert.Equal(how == "refuse" ? Array.Empty<string>() : new[] { "apply Variables" },
+                host.Calls.Where(c => c.StartsWith("apply", StringComparison.Ordinal)).ToArray());
+        }
+    }
+
+    // P-34f (I-74, Proposal V5 §6.3): only a Selectivo written by a set that is confirmed («Applied») keeps the confirmed read its write
+    // carried; a draft that fails, is not applied, is cancelled or is unknown answers without it, and the confirmed read of a pass that is
+    // discarded to import blocks is never the one of the set.
+    [Fact]
+    public void OnlyAnAppliedSelectivoKeepsItsConfirmedAndEveryOtherOutcomeOrTheImportPassDropsIt()
+    {
+        var confirmed = ConfirmedRead("S-1", "Selectivo 1");
+        Host With(Action<Host> setup = null)
+        {
+            var host = new Host();
+            host.Confirmed["S-1"] = confirmed;
+            setup?.Invoke(host);
+            return host;
+        }
+
+        UpdateAllItemResult SelectivoOf(UpdateAllWritten written) => written.Items.Single(r => r.RackId == "S-1");
+        UpdateAllWritten Run(Host host) => UpdateAllRun.Execute(Write(Selective("S-1", "Selectivo 1"), Dynamic("D-1", "DIN 1")), host);
+
+        // Applied: the set is confirmed and the Selectivo keeps the confirmed read of its write.
+        var applied = Run(With());
+        Assert.True(applied.Committed);
+        Assert.Equal(UpdateAllOutcome.Applied, SelectivoOf(applied).Outcome);
+        Assert.True(SelectivoOf(applied).Written.Written);
+        Assert.Same(confirmed, SelectivoOf(applied).Written.Confirmed);
+
+        // Failed: its own write fails, or the blocks it needs cannot be imported after it was written.
+        var failed = Run(With(h => h.Fail.Add("S-1")));
+        Assert.Equal(UpdateAllOutcome.Failed, SelectivoOf(failed).Outcome);
+        Assert.Null(SelectivoOf(failed).Written.Confirmed);
+        var importFailed = Run(With(h =>
+        {
+            h.Lacking["S-1"] = new[] { "BOTA_B" };
+            h.ImportError = "la importación falló.";
+        }));
+        Assert.Equal(UpdateAllOutcome.Failed, SelectivoOf(importFailed).Outcome);
+        Assert.Null(SelectivoOf(importFailed).Written.Confirmed);
+
+        // No aplicado: it was written, then another draft of the set failed.
+        var other = With(h => h.Fail.Add("D-1"));
+        var notApplied = Run(other);
+        Assert.Contains("apply S-1", other.Calls);
+        Assert.Equal(UpdateAllOutcome.NotAppliedOtherFailed, SelectivoOf(notApplied).Outcome);
+        Assert.Null(SelectivoOf(notApplied).Written.Confirmed);
+
+        // Cancelled after its write, before the confirmation of the set.
+        foreach (var after in new[] { 1, 2 })
+        {
+            var cancelled = Run(With(h => h.CancelAfterApplies = after));
+            Assert.Equal(UpdateAllOutcome.Cancelled, SelectivoOf(cancelled).Outcome);
+            Assert.Null(SelectivoOf(cancelled).Written.Confirmed);
+        }
+
+        // Unknown: the confirmation of the set throws.
+        var unknown = Run(With(h => h.CommitThrows = true));
+        Assert.Equal(UpdateAllOutcome.Unknown, SelectivoOf(unknown).Outcome);
+        Assert.Null(SelectivoOf(unknown).Written.Confirmed);
+
+        // The import pass: the first pass is discarded to import what the Dinámico lacks and the set is written again. What answers is the
+        // write of the pass that is confirmed: its own confirmed read, or none when it carries none; never the one of the discarded pass.
+        var second = ConfirmedRead("S-1", "Selectivo 1 (segunda pasada)");
+        var renewed = With(h => h.Lacking["D-1"] = new[] { "TOPE_A" });
+        renewed.OnImport = () => renewed.Confirmed["S-1"] = second;
+        var reimported = Run(renewed);
+        Assert.True(reimported.Committed);
+        Assert.Equal(2, renewed.Calls.Count(c => c == "apply S-1"));
+        Assert.Equal(UpdateAllOutcome.Applied, SelectivoOf(reimported).Outcome);
+        Assert.Same(second, SelectivoOf(reimported).Written.Confirmed);
+
+        var dropped = With(h => h.Lacking["D-1"] = new[] { "TOPE_A" });
+        dropped.OnImport = () => dropped.Confirmed.Remove("S-1");
+        var none = Run(dropped);
+        Assert.True(none.Committed);
+        Assert.Equal(UpdateAllOutcome.Applied, SelectivoOf(none).Outcome);
+        Assert.Null(SelectivoOf(none).Written.Confirmed);
+    }
+
     // ------------------------------------------------------------------ the command, by its source (AutoCAD code)
 
     private static string Source(params string[] relative)
@@ -562,6 +689,62 @@ public sealed class UpdateAllRunTests
         var support = Source("src", "RackCad.Plugin", "RackCommandSupport.cs");
         Assert.Contains("                        transaction.Commit();\n                        erased = erasing;", support, StringComparison.Ordinal);
         Assert.DoesNotContain("erased++", support, StringComparison.Ordinal);
+    }
+
+    // P-34g (I-74, Proposal V5 §6.3): the Selectivo of the set is confirmed inside the one transaction. Its case reads the register again
+    // (after «Variables», which go first), the half reports what it persisted and whether its redraw was confirmed, and RackWritten, after
+    // the tab «Propiedades», reads every view of the identity again and checks B-1; only then the pure rule binds that re-read to what was
+    // persisted, with that register, and the answer of the rack carries it. The host neither reconciles nor serializes.
+    [Fact]
+    public void TheSelectivoCaseOfUpdateAllConfirmsInsideTheTransactionAfterReReadingWithTheRegisterOfVariables()
+    {
+        var command = WorkspaceHostSource.CodeOnly(Source("src", "RackCad.Plugin", "VentanaRackCad", "RackCadUpdateAllCommands.cs"));
+
+        var apply = command.Substring(command.IndexOf("private UpdateAllApplied ApplyOne(", StringComparison.Ordinal));
+        var selective = apply.Substring(apply.IndexOf("case UpdateAllSystem.Selective:", StringComparison.Ordinal));
+        selective = selective.Substring(0, selective.IndexOf("case UpdateAllSystem.PushBack:", StringComparison.Ordinal));
+        InOrder(selective,
+            "var registry = RackSelectivoCommands.ReadProjectVariables(_document, out _);",
+            "RackDoorRules.PlanSelectiveApply(",
+            "var report = new SelectiveWriteReport();",
+            "RackSelectivoCommands.ApplySelectiveEdit(",
+            "return RackWritten(write.RackId, views, redrawn, erased, write.Properties,");
+        Assert.Matches(@"RackSelectivoCommands\.ApplySelectiveEdit\([^;]*,\s*report\);", selective);
+        Assert.Matches(@"return RackWritten\(write\.RackId, views, redrawn, erased, write\.Properties,\s*RackDoorRules\.AnswerForApply\(_requestId, write\.RackId, redrawn, erased\),\s*report,\s*registry\);",
+            selective);
+
+        var written = command.Substring(command.IndexOf("private UpdateAllApplied RackWritten(", StringComparison.Ordinal));
+        written = written.Substring(0, written.IndexOf("\n        }", StringComparison.Ordinal));
+        InOrder(written,
+            "RackPropertiesDoorData.WithRackProperties(",
+            "var after = RackCommandSupport.FindRackBlocks(_document, rackId);",
+            "UpdateAllVerification.AfterRackWrite(",
+            "if (broken != null) return UpdateAllApplied.Failed(broken);",
+            "RackDoorRules.ConfirmSelectiveWrite(_requestId, rackId, selective.PersistedJson, selective.RedrawConfirmed, Views(after), registry)",
+            "return new UpdateAllApplied(true, null, null, withProperties);");
+        Assert.Matches(@"withProperties\s*=\s*withProperties\s+with\s*\{\s*Confirmed\s*=\s*RackDoorRules\.ConfirmSelectiveWrite\(", written);
+
+        // Inside the transaction: once, in the write of the rack; nothing is confirmed by the commit, the rollback or the end of the command.
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(command, @"RackDoorRules\.ConfirmSelectiveWrite\("));
+        foreach (var member in new[] { "public void Commit()", "public void Rollback()", "public void Finish(bool committed)" })
+        {
+            var body = command.Substring(command.IndexOf(member, StringComparison.Ordinal));
+            body = body.Substring(0, body.IndexOf("\n        }", StringComparison.Ordinal));
+            Assert.DoesNotContain("Confirm", body, StringComparison.Ordinal);
+        }
+
+        Assert.DoesNotMatch(@"\bSerialize\w*\(|\bReconcile\w*\(", selective + written);
+    }
+
+    private static void InOrder(string text, params string[] steps)
+    {
+        var at = -1;
+        foreach (var step in steps)
+        {
+            var next = text.IndexOf(step, at + 1, StringComparison.Ordinal);
+            Assert.True(next > at, "out of order or missing: " + step);
+            at = next;
+        }
     }
 
     [Fact]
