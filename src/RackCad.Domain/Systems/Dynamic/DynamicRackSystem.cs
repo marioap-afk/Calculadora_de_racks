@@ -66,6 +66,13 @@ namespace RackCad.Domain.Systems.Dynamic
         /// <summary>Whether the derived (shared) post where two separators meet is reinforced. Default: true.</summary>
         public bool DerivedPostReinforced { get; set; } = true;
 
+        /// <summary>
+        /// The depth recipe this structure was resolved with. <see cref="DynamicDepthPattern.PushBack"/> also places the post
+        /// that closes a separator at the end of the structure inside it, turned inward and reinforced like a derived post.
+        /// Set by the resolver; not persisted, since a Push Back keeps its design and is resolved again.
+        /// </summary>
+        public DynamicDepthPattern DepthPattern { get; set; } = DynamicDepthPattern.PalletFlow;
+
         /// <summary>Reinforcement length (in) for the derived post; null/&lt;=0 = full post height.</summary>
         public double? DerivedPostReinforcementHeight { get; set; }
 

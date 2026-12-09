@@ -223,9 +223,30 @@ namespace RackCad.Application.Systems.Dynamic
                 var range = DynamicDepthGeometry.CoverageAtPost(system, postIndex);
                 foreach (var offset in DynamicDepthGeometry.BoundaryPostOffsets(system, range))
                 {
+                    var side = DynamicDepthGeometry.ClosingPostSide(system, offset);
+                    if (side == DynamicClosingPostSide.None)
+                    {
+                        AddPost(result, postId, postBlock, plateId, plateBlock, plateMate,
+                            new Point2D(offset, postYs[postIndex]), postPeralte, platePeralte,
+                            mirroredX: false, mirroredY: false);
+                        continue;
+                    }
+
+                    // The post that closes a Push Back structure: inside it, turned inward, reinforced as a derived post is
+                    // (the lateral draws the same pair, and the BOM buys it).
+                    var closesTheEnd = side == DynamicClosingPostSide.End;
+                    var closing = structural
+                        ? DynamicDerivedPostGeometry.ResolveClosingStructural(catalog, postId, offset, closesTheEnd, system.DerivedPostReinforced, View)
+                        : DynamicDerivedPostGeometry.ResolveClosing(offset, closesTheEnd, system.DerivedPostReinforced, finPoste);
                     AddPost(result, postId, postBlock, plateId, plateBlock, plateMate,
-                        new Point2D(offset, postYs[postIndex]), postPeralte, platePeralte,
-                        mirroredX: false, mirroredY: false);
+                        new Point2D(closing.PrimaryOrigin.X, postYs[postIndex]), postPeralte, platePeralte,
+                        mirroredX: closing.PrimaryMirroredX, mirroredY: false);
+                    if (closing.HasReinforcement)
+                    {
+                        AddPost(result, postId, postBlock, reinforcementPlateId, plateBlock, plateMate,
+                            new Point2D(closing.ReinforcementOrigin.X, postYs[postIndex]), postPeralte, platePeralte,
+                            mirroredX: closing.ReinforcementMirroredX, mirroredY: false);
+                    }
                 }
             }
         }

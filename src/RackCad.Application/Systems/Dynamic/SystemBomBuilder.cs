@@ -257,7 +257,11 @@ namespace RackCad.Application.Systems.Dynamic
 
                 foreach (var offset in DynamicDepthGeometry.BoundaryPostOffsets(system, range))
                 {
-                    var boundaryKey = (HeightOf(offset), Reinforcement: 0.0);
+                    // The post that closes a Push Back structure is reinforced as a derived post is; any other boundary
+                    // post stays one profile.
+                    var closes = DynamicDepthGeometry.ClosingPostSide(system, offset) != DynamicClosingPostSide.None;
+                    var height = HeightOf(offset);
+                    var boundaryKey = (height, Reinforcement: closes ? ReinforcementOf(height) : 0.0);
                     grouped[boundaryKey] = grouped.TryGetValue(boundaryKey, out var current)
                         ? current + 1
                         : 1;

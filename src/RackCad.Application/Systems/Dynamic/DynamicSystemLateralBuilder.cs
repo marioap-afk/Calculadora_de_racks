@@ -196,7 +196,15 @@ namespace RackCad.Application.Systems.Dynamic
             }
             foreach (var offset in DynamicDepthGeometry.BoundaryPostOffsets(system, sectionCoverage))
             {
-                AddDerivedPost(loose, ContextAt(offset), offset, reinforced: false);
+                var side = DynamicDepthGeometry.ClosingPostSide(system, offset);
+                if (side == DynamicClosingPostSide.None)
+                {
+                    AddDerivedPost(loose, ContextAt(offset), offset, reinforced: false);
+                }
+                else
+                {
+                    AddClosingPost(loose, ContextAt(offset), offset, side == DynamicClosingPostSide.End, context.ReinforceDerivedPost);
+                }
             }
 
             var intermediateBeams = intermediateBeamBuilder.Build(system, catalog, postIndex, levelCount);
@@ -487,6 +495,70 @@ namespace RackCad.Application.Systems.Dynamic
                     ConnectionAnchor = reinforcementOrigin,
                     Insertion = reinforcementOrigin,
                     MirroredX = context.Structural
+                };
+                reinforcement.DynamicParameters[SelectiveRackDefaults.LengthParam] = context.DerivedReinforcementHeight;
+                instances.Add(reinforcement);
+            }
+        }
+
+        /// <summary>
+        /// The post that closes a separator at the end of a Push Back structure (<see cref="DynamicDepthGeometry.ClosingPostSide"/>):
+        /// the profile turned toward the separator with its outer face on the boundary, its base plate turned with it, and the
+        /// reinforcement further in on that same plate, as the rear post of a reinforced cabecera.
+        /// </summary>
+        private static void AddClosingPost(
+            ICollection<HeaderBlockInstance> instances,
+            HeaderContext context,
+            double offset,
+            bool closesTheEnd,
+            bool reinforced)
+        {
+            if (string.IsNullOrWhiteSpace(context.PostId) || context.Height <= 0.0)
+            {
+                return;
+            }
+
+            var placement = context.Structural
+                ? DynamicDerivedPostGeometry.ResolveClosingStructural(context.Catalog, context.PostId, offset, closesTheEnd, reinforced, "LATERAL")
+                : DynamicDerivedPostGeometry.ResolveClosing(offset, closesTheEnd, reinforced, context.FinPoste);
+            var origin = placement.PrimaryOrigin;
+            var sign = placement.PrimaryMirroredX ? -1.0 : 1.0;
+
+            instances.Add(new HeaderBlockInstance
+            {
+                Role = HeaderBlockRole.BasePlate,
+                PieceId = context.PlateId,
+                BlockName = context.PlateBlock,
+                View = "LATERAL",
+                MirroredX = placement.PrimaryMirroredX,
+                ConnectionAnchor = origin,
+                Insertion = new Point2D(origin.X - sign * context.Montaje.X, origin.Y - context.Montaje.Y)
+            });
+
+            var post = new HeaderBlockInstance
+            {
+                Role = HeaderBlockRole.Post,
+                PieceId = context.PostId,
+                BlockName = context.PostBlock,
+                View = "LATERAL",
+                MirroredX = placement.PrimaryMirroredX,
+                ConnectionAnchor = origin,
+                Insertion = origin
+            };
+            post.DynamicParameters[SelectiveRackDefaults.LengthParam] = context.DerivedPostHeight;
+            instances.Add(post);
+
+            if (placement.HasReinforcement)
+            {
+                var reinforcement = new HeaderBlockInstance
+                {
+                    Role = HeaderBlockRole.Post,
+                    PieceId = context.PostId,
+                    BlockName = context.PostBlock,
+                    View = "LATERAL",
+                    MirroredX = placement.ReinforcementMirroredX,
+                    ConnectionAnchor = placement.ReinforcementOrigin,
+                    Insertion = placement.ReinforcementOrigin
                 };
                 reinforcement.DynamicParameters[SelectiveRackDefaults.LengthParam] = context.DerivedReinforcementHeight;
                 instances.Add(reinforcement);

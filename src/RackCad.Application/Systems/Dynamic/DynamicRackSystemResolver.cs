@@ -222,6 +222,7 @@ namespace RackCad.Application.Systems.Dynamic
             system.DerivedPostReinforced = design.DerivedPostReinforced;
             system.DerivedPostReinforcementHeight = design.DerivedPostReinforcementHeight;
             system.DerivedPostHeight = design.DerivedPostHeight;
+            system.DepthPattern = depthLayout.Pattern;
 
             // I-40: los overrides por linea viajan con COPIA canonica, como cualquier cabecera que cruza un limite.
             system.DerivedPostLineOverrides.Clear();

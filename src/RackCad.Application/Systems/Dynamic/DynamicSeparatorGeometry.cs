@@ -83,6 +83,18 @@ namespace RackCad.Application.Systems.Dynamic
                 end = DynamicDerivedPostGeometry.ResolveStructural(catalog, derivedPost,
                     end, system.DerivedPostReinforced, view).PrimaryOrigin.X;
             }
+            // The post that closes a Push Back structure stands inside it (DynamicDepthGeometry.ClosingPostSide): the
+            // separator meets its face, not the boundary behind it.
+            if (DynamicDepthGeometry.ClosingPostSide(system, separator.StartX) == DynamicClosingPostSide.Start)
+            {
+                origin = DynamicDerivedPostGeometry.ClosingInnerFaceStructural(catalog, derivedPost,
+                    separator.StartX, false, system.DerivedPostReinforced, view);
+            }
+            if (DynamicDepthGeometry.ClosingPostSide(system, separator.EndX) == DynamicClosingPostSide.End)
+            {
+                end = DynamicDerivedPostGeometry.ClosingInnerFaceStructural(catalog, derivedPost,
+                    separator.EndX, true, system.DerivedPostReinforced, view);
+            }
             length = end - origin;
             if (length <= 0.0)
             {

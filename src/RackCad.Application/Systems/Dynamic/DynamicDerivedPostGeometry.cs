@@ -13,15 +13,36 @@ namespace RackCad.Application.Systems.Dynamic
             Point2D primaryOrigin,
             bool hasReinforcement,
             Point2D reinforcementOrigin)
+            : this(primaryOrigin, false, hasReinforcement, reinforcementOrigin, false)
+        {
+        }
+
+        public DynamicDerivedPostPlacement(
+            Point2D primaryOrigin,
+            bool primaryMirroredX,
+            bool hasReinforcement,
+            Point2D reinforcementOrigin,
+            bool reinforcementMirroredX)
         {
             PrimaryOrigin = primaryOrigin;
+            PrimaryMirroredX = primaryMirroredX;
             HasReinforcement = hasReinforcement;
             ReinforcementOrigin = reinforcementOrigin;
+            ReinforcementMirroredX = reinforcementMirroredX;
         }
 
         public Point2D PrimaryOrigin { get; }
         public bool HasReinforcement { get; }
         public Point2D ReinforcementOrigin { get; }
+
+        /// <summary>
+        /// The hand of each profile. Only a CLOSING post (<see cref="DynamicDerivedPostGeometry.ResolveClosing"/>) states it;
+        /// a derived post leaves both false and its consumers keep the hand they always gave it.
+        /// </summary>
+        public bool PrimaryMirroredX { get; }
+
+        /// <inheritdoc cref="PrimaryMirroredX"/>
+        public bool ReinforcementMirroredX { get; }
     }
 
     /// <summary>
@@ -85,6 +106,69 @@ namespace RackCad.Application.Systems.Dynamic
 
             var primary = new Point2D(boundary.X - finPoste.X, boundary.Y - finPoste.Y);
             return new DynamicDerivedPostPlacement(primary, true, boundary);
+        }
+
+        /// <summary>
+        /// A formed CLOSING post (<see cref="DynamicDepthGeometry.ClosingPostSide"/>): built as the post of a reinforced
+        /// cabecera is (<c>LateralHeaderLayoutBuilder</c>). The post stands with its origin ON the boundary, turned toward the
+        /// separator it closes — mirrored when it closes the END of one —, so that no part of it passes the boundary; the
+        /// reinforcement is mated at its FIN_POSTE, one profile further in, with the same hand.
+        /// </summary>
+        public static DynamicDerivedPostPlacement ResolveClosing(
+            double boundaryX,
+            bool closesTheEnd,
+            bool reinforced,
+            Point2D finPoste)
+        {
+            var sign = closesTheEnd ? -1.0 : 1.0;
+            return new DynamicDerivedPostPlacement(
+                new Point2D(boundaryX, 0.0),
+                closesTheEnd,
+                reinforced,
+                new Point2D(boundaryX + sign * finPoste.X, finPoste.Y),
+                closesTheEnd);
+        }
+
+        /// <summary>
+        /// A structural CLOSING post: the same pair of CPS channels as a reinforced derived post
+        /// (<see cref="ResolveStructural"/>), flanges meeting, moved whole inside the structure. The outer channel has its
+        /// origin on the boundary, turned toward the separator; the other one is two flanges in, turned against it.
+        /// </summary>
+        internal static DynamicDerivedPostPlacement ResolveClosingStructural(RackCatalog catalog, string postId,
+            double boundaryX, bool closesTheEnd, bool reinforced, string view)
+        {
+            var sign = closesTheEnd ? -1.0 : 1.0;
+            var primary = new Point2D(boundaryX, 0.0);
+            if (!reinforced)
+            {
+                return new DynamicDerivedPostPlacement(primary, closesTheEnd, false, primary, closesTheEnd);
+            }
+
+            var flange = FlangeEnd(catalog, postId, view);
+            return new DynamicDerivedPostPlacement(primary, closesTheEnd, true,
+                new Point2D(boundaryX + sign * 2.0 * flange, 0.0), !closesTheEnd);
+        }
+
+        /// <summary>
+        /// The face a structural separator meets at a closing post: past the one channel, or past the pair. A structural
+        /// separator spans between the faces of the posts it joins (<c>DynamicSeparatorGeometry.StructuralAt</c>).
+        /// </summary>
+        internal static double ClosingInnerFaceStructural(RackCatalog catalog, string postId,
+            double boundaryX, bool closesTheEnd, bool reinforced, string view)
+        {
+            var depth = (reinforced ? 2.0 : 1.0) * FlangeEnd(catalog, postId, view);
+            return closesTheEnd ? boundaryX - depth : boundaryX + depth;
+        }
+
+        private static double FlangeEnd(RackCatalog catalog, string postId, string view)
+        {
+            var flange = catalog?.ConnectionLayout.FindConnectionLayout(postId, StructuralCabeceraIds.FlangeEndPoint, view);
+            if (flange?.LocalX is not > 0.0)
+            {
+                throw new StructuralSeparatorException("Falta el fin de patín del poste de cierre " + postId + " en " + view + ".");
+            }
+
+            return flange.LocalX;
         }
     }
 }

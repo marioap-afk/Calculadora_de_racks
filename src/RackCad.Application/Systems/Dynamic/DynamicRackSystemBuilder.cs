@@ -95,7 +95,8 @@ namespace RackCad.Application.Systems.Dynamic
                 PalletsDeep = depthLayout.TotalPositions,
                 BaseDepthStartPosition = depthLayout.BaseRange.StartPosition,
                 BasePalletsDeep = depthLayout.BaseRange.PalletsDeep,
-                PostPeralte = postPeralte
+                PostPeralte = postPeralte,
+                DepthPattern = depthLayout.Pattern
             };
 
             for (var position = 1; position <= depthLayout.TotalPositions; position++)

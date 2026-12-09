@@ -171,15 +171,18 @@ namespace RackCad.Application.Systems.Dynamic
     }
 
     /// <summary>
-    /// The header/separator recipe of a depth layout. Both recipes are the same except at two pallets deep.
+    /// Which side of a boundary post a CLOSING post faces (<see cref="DynamicDepthGeometry.ClosingPostSide"/>).
     /// </summary>
-    public enum DynamicDepthPattern
+    public enum DynamicClosingPostSide
     {
-        /// <summary>The pallet-flow (Dinamico) recipe: at two deep, two end cabeceras back to back.</summary>
-        PalletFlow = 0,
+        /// <summary>Not a closing post: the boundary post keeps its historic placement, on the boundary facing +X.</summary>
+        None = 0,
 
-        /// <summary>The Push Back recipe: at two deep, cabecera at the entrance, then a separator closed by a post.</summary>
-        PushBack = 1
+        /// <summary>It closes the START of a separator (its structure lies at +X): it faces +X from the boundary.</summary>
+        Start = 1,
+
+        /// <summary>It closes the END of a separator (its structure lies at -X): it is mirrored, facing -X from the boundary.</summary>
+        End = 2
     }
 
     /// <summary>
@@ -486,6 +489,59 @@ namespace RackCad.Application.Systems.Dynamic
             }
 
             return result;
+        }
+
+        /// <summary>
+        /// Whether the boundary post at <paramref name="boundaryX"/> CLOSES its structure, and from which side. Owner,
+        /// 2026-12-09, testing the Push Back two deep: «el poste está apuntando hacia afuera, cuando debería de apuntar hacia
+        /// adentro, el extremo del poste debe de cumplir con la longitud del sistema, además de ir reforzado». A closing post is
+        /// built like the rear post of a reinforced cabecera: its outer face on the boundary, turned toward the separator it
+        /// closes, the reinforcement one profile further in (<see cref="DynamicDerivedPostGeometry.ResolveClosing"/>).
+        ///
+        /// <para>
+        /// It is asked only in a Push Back structure (<see cref="DynamicRackSystem.DepthPattern"/>), and only at the REAR of a
+        /// side, where nothing continues past the separator: the end of a one-sided structure, or either edge of the gap of a
+        /// composite (a gap of no length is no edge). The entrance is not a rear: the start of the structure, and in a
+        /// composite (the one that declares its interior span, <see cref="DynamicRackSystem.InteriorFaceStartX"/>) its end
+        /// too, which is the entrance of side B. Every other boundary post — the entrance, the end of a shorter front where a
+        /// cabecera or a separator goes on, and every boundary post of a Dinamico — keeps its historic placement
+        /// (<see cref="DynamicClosingPostSide.None"/>).
+        /// </para>
+        /// </summary>
+        public static DynamicClosingPostSide ClosingPostSide(DynamicRackSystem system, double boundaryX)
+        {
+            if (system?.Modules == null || system.DepthPattern != DynamicDepthPattern.PushBack)
+            {
+                return DynamicClosingPostSide.None;
+            }
+
+            var composite = system.InteriorFaceStartX.HasValue && system.InteriorFaceEndX.HasValue;
+            var modules = system.Modules;
+            for (var index = 0; index < modules.Count; index++)
+            {
+                var module = modules[index];
+                if (module == null || module.Kind != DynamicRackModuleKind.Separator || module.Length <= 0.0)
+                {
+                    continue;
+                }
+
+                var previous = index > 0 ? modules[index - 1] : null;
+                var next = index + 1 < modules.Count ? modules[index + 1] : null;
+                if (Math.Abs(module.EndX - boundaryX) <= 1e-6 && (IsGap(next) || (next == null && !composite)))
+                {
+                    return DynamicClosingPostSide.End;
+                }
+
+                if (Math.Abs(module.StartX - boundaryX) <= 1e-6 && IsGap(previous))
+                {
+                    return DynamicClosingPostSide.Start;
+                }
+            }
+
+            return DynamicClosingPostSide.None;
+
+            static bool IsGap(DynamicRackModule neighbour)
+                => neighbour?.Kind == DynamicRackModuleKind.Gap && neighbour.Length > 1e-6;
         }
 
         public static void ResolveCoordinates(DynamicRackSystem system)

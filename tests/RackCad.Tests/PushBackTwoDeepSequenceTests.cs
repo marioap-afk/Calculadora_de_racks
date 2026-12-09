@@ -127,8 +127,10 @@ namespace RackCad.Tests
         public void TwoDeep_TheBomBuysOneCabeceraAndOneClosingPostPerLine()
         {
             // Two fronts: three post lines. Each line has the two posts of its cabecera and the post that closes the
-            // separator: 3 x (2 + 1) = 9 posts. Two cabeceras would have been 3 x 4 = 12.
+            // separator: 3 x (2 + 1) = 9 posts. Two cabeceras would have been 3 x 4 = 12. Without the reinforcement, so that
+            // the count tells the two apart: the reinforced closing post is PushBackClosingPostTests'.
             var (state, inputs, assembler) = Editor(palletsDeep: 2, fronts: 2);
+            inputs.DerivedPostReinforced = false;
 
             var bom = Compute(state, inputs, assembler).Bom;
 
@@ -228,8 +230,9 @@ namespace RackCad.Tests
             Assert.Contains(lateral, x => System.Math.Abs(x - innerA) <= 6.0);
             Assert.Contains(lateral, x => System.Math.Abs(x - innerB) <= 6.0);
 
-            // Three post lines: 2 cabeceras x 2 posts + 2 closing posts = 6 per line, 18 in all, each closing post once.
-            Assert.Equal(18, Posts(computation.Bom));
+            // Three post lines: 2 cabeceras x 2 posts + 2 reinforced closing posts x 2 profiles = 8 per line, 24 in all,
+            // each closing post once.
+            Assert.Equal(24, Posts(computation.Bom));
         }
     }
 }

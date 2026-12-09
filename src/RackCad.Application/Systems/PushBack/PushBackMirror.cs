@@ -152,6 +152,7 @@ namespace RackCad.Application.Systems.PushBack
                 DerivedPostReinforced = source.DerivedPostReinforced,
                 DerivedPostReinforcementHeight = source.DerivedPostReinforcementHeight,
                 DerivedPostHeight = source.DerivedPostHeight,
+                DepthPattern = source.DepthPattern,
                 ManualHeaderHeightOverride = source.ManualHeaderHeightOverride,
                 NumberFronts = source.NumberFronts,
                 NumberLevels = source.NumberLevels,
