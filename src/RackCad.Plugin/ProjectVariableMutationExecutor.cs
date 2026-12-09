@@ -265,7 +265,9 @@ namespace RackCad.Plugin
 
                     using (var transaction = database.TransactionManager.StartTransaction())
                     {
-                        if (plan.RegistryMutation.Kind != RegistryMutationKind.None || !plan.PlanReadSet.IsEmpty)
+                        // Application decides whether the commit needs the re-read: a register change, semantic reads, or a rack
+                        // whose peralte is linked (I-74, Proposal V5 §8). The executor only asks.
+                        if (RegistryCommit.RequiresReread(plan))
                         {
                             var lastRead = ProjectVariablesRegistry.Read(transaction, database);
                             var currentEntries = new List<ProjectVariableScanEntry>();
@@ -278,11 +280,14 @@ namespace RackCad.Plugin
 
                             // The re-read is a DIFFERENT document from the one the plan was decided against, so
                             // it gets its own accreditation. Application owns that order — the raw result never
-                            // becomes the thing a change is applied to.
-                            var commit = RegistryCommit.Prepare(plan, lastRead, currentEntries);
+                            // becomes the thing a change is applied to. It gets the product catalog PREPARE loaded
+                            // to draw: the guard of the «medios frentes» measures the racks in scope with it.
+                            var commit = RegistryCommit.Prepare(plan, lastRead, currentEntries, catalog);
 
                             if (commit.IsBlocked)
                             {
+                                // Before the register and before the first view: leaving without confirming
+                                // unwinds the transaction, and nothing of the plan is written.
                                 return MutationExecutionResult.Aborted(commit.Error);
                             }
 

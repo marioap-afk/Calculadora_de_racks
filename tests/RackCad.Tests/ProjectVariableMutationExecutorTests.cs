@@ -337,6 +337,67 @@ namespace RackCad.Tests
             Assert.True(At(source, "ProjectVariablesRegistry.TryWrite") < At(source, "Commit()"));
         }
 
+        // ---------------------------------------------------------------- I-74 (P-23j): relectura, catálogo y aborto
+
+        private static int After(string source, string token, int from)
+        {
+            var at = source.IndexOf(token, from, StringComparison.Ordinal);
+            Assert.True(at > from, "no se encontró «" + token + "» después de la posición " + from);
+            return at;
+        }
+
+        /// <summary>
+        /// Un plan que solo toca racks también exige relectura cuando un rack lleva el peralte vinculado (V5 §8). Quién la exige lo decide
+        /// Application; el ejecutor consulta el predicado y no decide nada más.
+        /// </summary>
+        [Fact]
+        public void LA_RELECTURA_LA_DECIDE_RequiresReread()
+        {
+            var source = Executor();
+
+            Assert.Contains("if (RegistryCommit.RequiresReread(plan))", source);
+            Assert.Equal(1, Count(source, "RequiresReread("));
+            Assert.DoesNotContain("PlanReadSet.IsEmpty", source);
+            Assert.True(At(source, "RegistryCommit.RequiresReread(plan)") < At(source, "ProjectVariablesRegistry.Read(transaction, database)"));
+        }
+
+        /// <summary>
+        /// El catálogo que recibe <c>Prepare</c> es el de producto que PREPARE cargó para dibujar, y un bloqueo aborta antes de escribir el
+        /// registro y antes de la primera vista.
+        /// </summary>
+        [Fact]
+        public void EL_ORDEN_ES_PREPARE_CON_CATALOGO_BLOQUEO_ABORTO_REGISTRO_VISTAS_Y_COMMIT()
+        {
+            var source = Executor();
+
+            Assert.Equal(1, Count(source, "RackCatalogLoader.Load()"));
+            Assert.True(At(source, "var catalog = RackCatalogLoader.Load();") < At(source, "StartTransaction()"));
+
+            var prepare = At(source, "RegistryCommit.Prepare(plan, lastRead, currentEntries, catalog)");
+            var blocked = After(source, "commit.IsBlocked", prepare);
+            var aborted = After(source, "MutationExecutionResult.Aborted(commit.Error)", blocked);
+            var registry = After(source, "ProjectVariablesRegistry.TryWrite(", aborted);
+            var views = After(source, "destination.Write(", registry);
+            After(source, "transaction.Commit()", views);
+        }
+
+        /// <summary>
+        /// La guarda vive en Application: el ejecutor solo pasa el catálogo, consulta <c>RequiresReread</c> y aborta. Sigue sin replanificar,
+        /// sin resolver y sin acreditar autoridades (ADR-0003).
+        /// </summary>
+        [Fact]
+        public void EL_EJECUTOR_SIGUE_SIN_REPLANIFICAR_NI_RESOLVER_NI_ACREDITAR_AUTORIDADES()
+        {
+            var source = Executor();
+
+            Assert.DoesNotContain("ProjectVariablesBatch", source);
+            Assert.DoesNotContain("Batch.Plan", source);
+            Assert.DoesNotContain("ProjectVariableMutationPreflight", source);
+            Assert.DoesNotContain("SelectiveEffectiveDesignResolver", source);
+            Assert.DoesNotContain("SelectiveAuthoredAuthority", source);
+            Assert.DoesNotContain("SelectiveSplitFitGuard", source);
+        }
+
         // ---------------------------------------------------------------- el plan sigue sin ser físico
 
         /// <summary>
