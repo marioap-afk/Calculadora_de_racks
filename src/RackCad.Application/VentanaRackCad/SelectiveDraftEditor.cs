@@ -778,6 +778,23 @@ namespace RackCad.Application.VentanaRackCad
             return new SelectiveDraftEdit(1, 0, null);
         }
 
+        /// <summary>
+        /// «Tipo de cabecera» of the rack (I-74, Proposal V5 §5.1, site 5; decision D-01 of the map): the type <paramref name="construction"/>
+        /// with <paramref name="profile"/>, the post the rack derives for it, through the memory of the types of the editor
+        /// (<see cref="RackHeaderTypeMemory.Choose"/>): <paramref name="change"/> is the post and the peralte the rack takes, and what the
+        /// editor says. The caller recomposes.
+        /// </summary>
+        public SelectiveDraftEdit ChangeHeaderType(FrameConstruction construction, ProfileCatalogEntry profile, RackHeaderTypeMemory memory,
+            out RackHeaderTypeChange change)
+        {
+            if (profile == null) throw new ArgumentNullException(nameof(profile));
+            change = (memory ?? new RackHeaderTypeMemory()).Choose(Catalog, HeaderConstruction, PostId, PostPeralte, construction, profile);
+            HeaderConstruction = construction;
+            PostId = change.PostId;
+            PostPeralte = change.Peralte;
+            return new SelectiveDraftEdit(1, 0, null);
+        }
+
         // ------------------------------------------------------------------ safety (kept; edited in entrega 2)
 
         /// <summary>Copies of the safety of the draft.</summary>
