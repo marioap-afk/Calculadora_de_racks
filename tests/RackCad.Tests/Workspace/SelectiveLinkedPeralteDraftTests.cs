@@ -287,6 +287,61 @@ public class SelectiveLinkedPeralteDraftTests
         Assert.True(draft.Recompose(), draft.LastError);
     }
 
+    // ------------------------------------------------------------------ support of P-22 and P-30 (not in the map): the transport of §6.1
+
+    // Proposal V5 §6.1, «Transporte»: SelectiveDesignRead.Opening → the draft (private) → SelectiveDraftSnapshot.Opening →
+    // SelectiveDoorWrite.Opening. The draft carries the observation of the opening untouched; one with none gives null.
+    [Fact]
+    public void TheObservationOfTheOpeningReachesTheSnapshotIntactAndADraftWithoutOneGivesNull()
+    {
+        // A formed rack of the drawing whose peralte is bound to X (3 in), opened and observed as the door reads it.
+        var authored = SelectivePalletDesignDocument.From(NewDesign(), RackId, Name);
+        authored.PropertyValues = new Dictionary<string, SelectivePropertyValueDocument>
+        {
+            [ProjectPropertyIds.SelectivePostPeralteToken] = SelectivePropertyValueDocument.ToProjectVariable(VarX),
+        };
+        authored.SchemaVersion = SelectivePalletDesignDocument.PromotedSchemaVersion;
+        var open = SelectiveEditorOpen.Resolve(authored, Register(3.0));
+        Assert.True(open.IsOpen, open.Error);
+        var observation = SelectiveOpeningObservation.Observe(open);
+        Assert.NotNull(observation);
+        Assert.True(observation.TryGet(Peralte, out var observed));
+        Assert.Equal(new SelectiveObservedProperty(LinkedPropertyEditState.Reference(3.0, VariableId.Parse(VarX)), 3.0), observed);
+        var expected = SelectiveOpeningObservation.Observe(SelectiveEditorOpen.Resolve(authored, Register(3.0)));
+
+        var draft = new SelectiveDraftEditor(Catalog);
+        Assert.True(draft.LoadFrom(open.Design, open.LinkedPropertyStates, Name), draft.LastError);
+        draft.SetOpening(observation);
+
+        // It reaches the snapshot as it was handed: the same object, equal to a fresh observation of the same opening.
+        Assert.Same(observation, draft.SnapshotForWrite()!.Opening);
+        Assert.Equal(expected, draft.SnapshotForWrite()!.Opening);
+
+        // Edits of the draft and its reloads («Descartar», a design taken as an edit) do not touch it: it is of the opening.
+        Assert.False(draft.SetPostPeralte(0, 3.25).Refused);
+        Assert.True(draft.Recompose(), draft.LastError);
+        Assert.Same(observation, draft.SnapshotForWrite()!.Opening);
+        Assert.True(draft.LoadFrom(open.Design, open.LinkedPropertyStates, Name), draft.LastError);
+        Assert.Same(observation, draft.SnapshotForWrite()!.Opening);
+
+        // The same method replaces it (the renewal of §6.3, the window's) and clears it.
+        var literal = SelectiveEditorOpen.Resolve(
+            Store.Deserialize(Store.Serialize(SelectivePalletDesignDocument.From(NewDesign(), RackId, Name)))!, ProjectVariablesReadResult.Absent());
+        var renewed = SelectiveOpeningObservation.Observe(literal);
+        Assert.NotNull(renewed);
+        draft.SetOpening(renewed);
+        Assert.Same(renewed, draft.SnapshotForWrite()!.Opening);
+        draft.SetOpening(null);
+        Assert.Null(draft.SnapshotForWrite()!.Opening);
+
+        // A new rack and a copy of «Duplicar» (a new draft loaded with no states, as CreateSelectiveDraft does) have none.
+        var created = SelectiveDraftEditor.CreateNew(Catalog);
+        Assert.Null(created.SnapshotForWrite()!.Opening);
+        var copy = new SelectiveDraftEditor(Catalog);
+        Assert.True(copy.LoadFrom(draft.SnapshotForWrite()!.Design, null, Name + " (copia)", null), copy.LastError);
+        Assert.Null(copy.SnapshotForWrite()!.Opening);
+    }
+
     // ------------------------------------------------------------------ P-43 (I-07, I-14)
 
     [Fact]
