@@ -47,5 +47,6 @@ intersección antes de modificar.
 |---|---|---|---|
 | R1 | Proposal V1, blob `a8d6a46b2c4d9e213cd507ceb506a13340f884dc` (commit `8bfbf1d9`) | CHANGES REQUIRED | [I-74-architect-r1.md](I-74-architect-r1.md) |
 | R2 | Proposal V2, blob `2b3125e7a56a15ecd062e9930236c481f4233492` (commit `4ac459a1`) | CHANGES REQUIRED | [I-74-architect-r2.md](I-74-architect-r2.md) |
+| R3 | Proposal V3, blob `f678c3c32b3cb946c1d256fe73c0a2f1538e4b7c` (commit `af9d1db8`) | CHANGES REQUIRED | [I-74-architect-r3.md](I-74-architect-r3.md) |
 
-Transporte de ambas: Codex por CLI en solo lectura, hilo `01a2588f-0525-72a0-8014-876c5b715237`, `SEPARATE SESSION`, revisor ≠ autor.
+Transporte de todas: Codex por CLI en solo lectura, hilo `01a2588f-0525-72a0-8014-876c5b715237`, `SEPARATE SESSION`, revisor ≠ autor.
