@@ -1,6 +1,6 @@
 # I-74 — Proposal V5 (Lote 01: peralte general de poste formado vinculable en Selectivo)
 
-Estado: **PROPUESTA, no congelada.** Arquetipo **FOUNDATION EVOLUTION**. Base de producto `fb862336`.
+Estado: **FROZEN** — Consensus Freeze de la V5 (blob `69994eb2`), Architect AGREED en R6 y Coordinador en decisiones §11. Arquetipo **FOUNDATION EVOLUTION**. Base de producto `fb862336`.
 - Sustituye completa a la [V4](I-74-proposal-v4.md) (blob `1e2872f5`). Delta frente a V4 y disposición por hallazgo de R4: §16.
 - Fuentes:
   - [Discovery](I-74-discovery.md) y su [delta](I-74-discovery-delta.md);
