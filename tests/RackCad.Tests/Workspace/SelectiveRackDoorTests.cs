@@ -2,10 +2,13 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using RackCad.Application.Catalogs;
+using RackCad.Application.Expressions;
 using RackCad.Application.Persistence;
 using RackCad.Application.ProjectVariables;
 using RackCad.Application.Systems.Selective;
 using RackCad.Application.VentanaRackCad;
+using RackCad.Domain.RackFrames;
 using RackCad.Domain.Systems.Selective;
 using Xunit;
 
@@ -21,6 +24,7 @@ public class SelectiveRackDoorTests
     private const string VarId = "8a1d4e77-2c93-4b60-8f15-6e0b93a7c221";
     private static readonly PropertyId Clearance = ProjectPropertyIds.SelectiveVerticalClearance;
     private static readonly PropertyId Tolerance = ProjectPropertyIds.SelectivePalletTolerance;
+    private static readonly PropertyId Peralte = ProjectPropertyIds.SelectivePostPeralte;
 
     private static SelectivePalletDesign Design(double clearance)
     {
@@ -76,6 +80,9 @@ public class SelectiveRackDoorTests
         return ProjectVariablesReadResult.Readable(document);
     }
 
+    // I-74 (Proposal V5 §13; D-05 of the map of G1): the write carries the observation of the opening, as the window carries it from the
+    // read through the draft, and every literal state takes the value of ITS property in the design: the vertical clearance, the
+    // horizontal tolerance and the post peralte (with three properties, «not the clearance» is no longer «the tolerance»).
     private static SelectiveDoorWrite WriteOf(SelectiveDesignRead read, Func<SelectivePalletDesign, SelectivePalletDesign>? edit = null)
     {
         var design = read.EffectiveDesign()!;
@@ -83,10 +90,16 @@ public class SelectiveRackDoorTests
         var finals = read.LinkedPropertyStates!.ToDictionary(
             pair => pair.Key,
             pair => pair.Value.Source.Kind == LinkedPropertySourceKind.Literal
-                ? LinkedPropertyEditState.Literal(pair.Key == Clearance ? design.VerticalClearance : design.PalletTolerance)
+                ? LinkedPropertyEditState.Literal(LiteralOf(pair.Key, design))
                 : pair.Value);
-        return new SelectiveDoorWrite(7, default, RackId, "Selectivo A", design, new SelectiveRackSystem(), finals);
+        return new SelectiveDoorWrite(7, default, RackId, "Selectivo A", design, new SelectiveRackSystem(), finals, Opening: read.Opening);
     }
+
+    private static double LiteralOf(PropertyId property, SelectivePalletDesign design)
+        => property == Clearance ? design.VerticalClearance
+            : property == Tolerance ? design.PalletTolerance
+            : property == Peralte ? design.PostPeralte
+            : throw new ArgumentOutOfRangeException(nameof(property), property.Value, "Una propiedad que este ayudante no conoce.");
 
     // ------------------------------------------------------------------ RACKSELECTIVOABRIR
 
@@ -262,6 +275,527 @@ public class SelectiveRackDoorTests
             RackDoorRules.PlanSelectiveApply(RackEmbedDocument.KindDynamic, json, Register(10.0), WriteOf(read)).Reason);
         Assert.Equal("El rack del dibujo no es un Selectivo legible: no se escribió nada.",
             RackDoorRules.PlanSelectiveApply(RackEmbedDocument.KindSelective, "{", Register(10.0), WriteOf(read)).Reason);
+    }
+
+    // ------------------------------------------------------------------ I-74: the observation of the opening and R0..R3 (Proposal V5 §6.1)
+
+    private const string X = "5c1e2b9a-7d34-4e6f-9a10-3b8c7d2e4f51";
+    private const string Y = "9e7d6c5b-4a39-4281-b7f6-0d1c2b3a4e95";
+    private const string Z = "2f4a6c8e-1b3d-4e5f-8a7b-9c0d1e2f3a4b";
+    private const string Reopen = " Cierra el editor (los cambios de la ventana se pierden) y vuelve a abrirlo con «Editar aquí».";
+    private const string NothingWritten = " No se escribió nada.";
+
+    private static readonly Lazy<RackCatalog> LoadedCatalog = new(() => JsonRackCatalogProvider.FromBaseDirectory().Load());
+
+    private static RackCatalog Catalog => LoadedCatalog.Value;
+
+    private static readonly SelectivePalletDesignStore Store = new();
+
+    private static ProjectVariableDefinitionDocument Value(double value) => new() { Kind = "literal", Value = value };
+
+    private static ProjectVariableDefinitionDocument Refers(string id)
+        => new() { Kind = "expression", Expression = BoundExpression.Reference(SymbolId.ProjectVariable(id)) };
+
+    private static ProjectVariablesReadResult Variables(params (string Id, string Name, ProjectVariableDefinitionDocument Definition)[] variables)
+    {
+        var document = ProjectVariablesDocument.CreateNew();
+        document.Variables = variables.Select(v => new ProjectVariableDocument
+        {
+            VariableId = v.Id,
+            Name = v.Name,
+            Type = VariableType.Length.ToString(),
+            Definition = v.Definition,
+        }).ToList();
+        return ProjectVariablesReadResult.Readable(document);
+    }
+
+    private static SelectivePalletDesign Copy(SelectivePalletDesign design)
+        => Store.Deserialize(Store.Serialize(SelectivePalletDesignDocument.From(design, null, null)))!.ToDomain();
+
+    // A formed Selectivo of the product catalogue (the new rack of the window: post peralte 3 in). With «rest», F1 is split in two tramos
+    // that leave that much room for the last one at 3 in: 0.6 in fits at 3 in and no longer fits at 4 in (each intermediate post takes more
+    // with more peralte; SelectivePeralteForAllPostsTests).
+    private static SelectivePalletDesign CatalogDesign(double? rest = null)
+    {
+        var draft = SelectiveDraftEditor.CreateNew(Catalog);
+        Assert.True(draft.System != null, draft.LastError);
+        Assert.Equal(3.0, draft.PostPeralte);
+        if (rest.HasValue)
+        {
+            var probe = SelectiveSegmentFit.Of(draft.System!, draft.Catalog, new[] { 0 }, 0, new[] { 10.0 }, 2);
+            var first = probe.Width - probe.PostOverhead - rest.Value;
+            Assert.False(draft.SetSegments(0, new[] { new SelectiveSegment { Length = first, Loaded = true }, new SelectiveSegment { Loaded = true } }).Refused);
+            Assert.True(draft.Recompose(), draft.LastError);
+        }
+
+        return Copy(draft.Design!);
+    }
+
+    // The authored JSON of the drawing: the design, its post peralte authored as «literal», and the entry of the post peralte when given.
+    private static string Drawing(SelectivePalletDesign design, SelectivePropertyValueDocument? peralte = null, double literal = 3.0)
+    {
+        var document = SelectivePalletDesignDocument.From(design, RackId, "Selectivo A");
+        document.PostPeralte = literal;
+        if (peralte != null)
+        {
+            document.PropertyValues = new Dictionary<string, SelectivePropertyValueDocument> { [ProjectPropertyIds.SelectivePostPeralteToken] = peralte };
+            if (document.SchemaVersion == SelectivePalletDesignDocument.CurrentSchemaVersion)
+                document.SchemaVersion = SelectivePalletDesignDocument.PromotedSchemaVersion;
+        }
+
+        return Store.Serialize(document);
+    }
+
+    private static SelectivePropertyValueDocument Ref(string id) => SelectivePropertyValueDocument.ToProjectVariable(id);
+
+    // What the window opened (it must open); the write carries its observation (WriteOf).
+    private static SelectiveDesignRead Opened(string json, ProjectVariablesReadResult registry)
+    {
+        var read = RackDoorRules.AnswerForSelectiveOpen(5, RackId, RackEmbedDocument.KindSelective, json, registry);
+        Assert.True(read.Opens, read.Reason);
+        return read;
+    }
+
+    // A write of the opened rack with the post peralte of the draft at «peralte» and its final state «final»; the system is the one the
+    // design draws, unless another one is given.
+    private static SelectiveDoorWrite PeralteWrite(SelectiveDesignRead read, double peralte, LinkedPropertyEditState final, SelectiveRackSystem? system = null)
+    {
+        var write = WriteOf(read, design => { design.PostPeralte = peralte; return design; });
+        var finals = write.LinkedPropertyFinalStates.ToDictionary(pair => pair.Key, pair => pair.Value);
+        finals[Peralte] = final;
+        return write with { System = system ?? new SelectiveGeometryResolver().Resolve(write.Design, Catalog), LinkedPropertyFinalStates = finals };
+    }
+
+    private static SelectiveApplyPlan Plan(string json, ProjectVariablesReadResult registry, SelectiveDoorWrite write, RackCatalog? catalog)
+        => RackDoorRules.PlanSelectiveApply(RackEmbedDocument.KindSelective, json, registry, write, catalog);
+
+    private static LinkedPropertyEditState RefState(double frozen, string id) => LinkedPropertyEditState.Reference(frozen, VariableId.Parse(id));
+
+    // P-16 (I-06, §5.1 site 1 over the output): a write that turns a formed rack whose peralte is bound into a structural one is refused by
+    // the rule. X is 3 in, the width of the channel of the structural post, so the effective peralte does not move: nothing but the rule
+    // (no rebound, no revalued, no R3) can refuse it.
+    [Fact]
+    public void AWriteThatTurnsAFormedRackWithThePeralteLinkedStructuralIsRefused()
+    {
+        var registry = Variables((X, "Peralte", Value(3.0)));
+        var json = Drawing(CatalogDesign(), Ref(X));
+        var read = Opened(json, registry);
+        var write = WriteOf(read, design =>
+        {
+            design.HeaderConstruction = FrameConstruction.StructuralBolted;
+            design.PostId = StructuralHeaderFixtures.Post;
+            design.PostPeralte = 3.0;
+            return design;
+        });
+        Assert.True(write.LinkedPropertyFinalStates[Peralte].IsReference);
+
+        var plan = Plan(json, registry, write, Catalog);
+
+        Assert.False(plan.CanWrite);
+        Assert.Null(plan.Saved);
+        Assert.Contains(SelectiveFormedOnlyBinding.RefusalText, plan.Reason, StringComparison.Ordinal);
+        Assert.EndsWith(NothingWritten, plan.Reason, StringComparison.Ordinal);
+    }
+
+    // P-17 (I-08): the refusals of concurrency name the post peralte «el peralte del poste», never its token, and every property whose value
+    // moved — in the drawing (R1) or since the draft (R2) — goes in ONE message. The texts of the holguras do not change (the tests above).
+    [Fact]
+    public void TheRefusalsOfConcurrencyCallItThePeralteOfThePostAndJoinEveryRevaluedPropertyInOneMessage()
+    {
+        // Rebound: opened with the peralte bound to X; meanwhile the drawing bound it to Y.
+        var registry = Variables((X, "Peralte", Value(3.0)), (Y, "Otro peralte", Value(3.0)));
+        var bound = Opened(Drawing(CatalogDesign(), Ref(X)), registry);
+        var rebound = Plan(Drawing(CatalogDesign(), Ref(Y)), registry, PeralteWrite(bound, 3.0, RefState(3.0, X)), Catalog);
+        Assert.False(rebound.CanWrite);
+        Assert.Equal("El vínculo del peralte del poste cambió en el dibujo desde que se abrió el rack aquí: no se escribió nada." + Reopen, rebound.Reason);
+
+        // Revalued: the clearance is bound to V and its value moved in the drawing (R1); the peralte was bound to X in the draft and X
+        // moved since (R2). One message names both, in the order of the labels.
+        var withClearance = new Func<SelectivePalletDesign, string>(design =>
+        {
+            var document = SelectivePalletDesignDocument.From(design, RackId, "Selectivo A");
+            document.PropertyValues = new Dictionary<string, SelectivePropertyValueDocument>
+            {
+                [ProjectPropertyIds.SelectiveVerticalClearanceToken] = SelectivePropertyValueDocument.ToProjectVariable(VarId),
+            };
+            document.SchemaVersion = SelectivePalletDesignDocument.PromotedSchemaVersion;
+            return Store.Serialize(document);
+        });
+        var json = withClearance(CatalogDesign());
+        var opened = Opened(json, Variables((VarId, "Holgura estándar", Value(10.0)), (X, "Peralte", Value(4.0))));
+        var write = PeralteWrite(opened, 4.0, RefState(3.0, X));
+        var revalued = Plan(json, Variables((VarId, "Holgura estándar", Value(12.0)), (X, "Peralte", Value(5.0))), write, Catalog);
+
+        Assert.False(revalued.CanWrite);
+        Assert.Null(revalued.Saved);
+        Assert.Equal("Los valores de lo que gobierna la holgura vertical y el peralte del poste cambiaron desde que se abrió el rack aquí: "
+                     + "no se escribió nada." + Reopen, revalued.Reason);
+        Assert.DoesNotContain(ProjectPropertyIds.SelectivePostPeralteToken, rebound.Reason + revalued.Reason, StringComparison.Ordinal);
+    }
+
+    // P-22 (I-08, R1): moving a bound peralte from X to Y in the draft, with nothing changed in the drawing, is written. The rule of
+    // before («drawing ≠ final») refused every change of a binding.
+    [Fact]
+    public void ARefToAnotherRefWithNothingChangedInTheDrawingIsWritten()
+    {
+        var registry = Variables((X, "Peralte", Value(3.0)), (Y, "Peralte alto", Value(3.5)));
+        var json = Drawing(CatalogDesign(), Ref(X));
+        var read = Opened(json, registry);
+
+        var plan = Plan(json, registry, PeralteWrite(read, 3.5, RefState(3.0, Y)), Catalog);
+
+        Assert.True(plan.CanWrite, plan.Reason);
+        Assert.NotNull(plan.Saved);
+    }
+
+    // P-22 (I-08, R1 rebound): the drawing bound the peralte to another variable since the window opened it.
+    [Fact]
+    public void AWriteIsRefusedWhenThePeralteWasReboundInTheDrawingSinceItOpened()
+    {
+        var registry = Variables((X, "Peralte", Value(3.0)), (Y, "Otro peralte", Value(3.0)));
+        var read = Opened(Drawing(CatalogDesign(), Ref(X)), registry);
+        var write = PeralteWrite(read, 3.0, RefState(3.0, X));
+
+        foreach (var now in new[] { Drawing(CatalogDesign(), Ref(Y)), Drawing(CatalogDesign()) })
+        {
+            var plan = Plan(now, registry, write, Catalog);
+            Assert.False(plan.CanWrite);
+            Assert.Null(plan.Saved);
+            Assert.Equal("El vínculo del peralte del poste cambió en el dibujo desde que se abrió el rack aquí: no se escribió nada." + Reopen, plan.Reason);
+        }
+    }
+
+    // P-22.3 (I-08, R1 on the literal of the opening): linking freezes the literal the window opened; if the drawing changed it since, the
+    // link would freeze a value nobody saw.
+    [Fact]
+    public void AWriteThatLinksThePeralteIsRefusedWhenTheLiteralItWouldFreezeChangedInTheDrawing()
+    {
+        var registry = Variables((X, "Peralte", Value(3.0)));
+        var read = Opened(Drawing(CatalogDesign()), registry);
+        var write = PeralteWrite(read, 3.0, RefState(3.0, X));
+
+        var plan = Plan(Drawing(CatalogDesign(), literal: 3.5), registry, write, Catalog);
+
+        Assert.False(plan.CanWrite);
+        Assert.Null(plan.Saved);
+        Assert.Equal("El vínculo del peralte del poste cambió en el dibujo desde que se abrió el rack aquí: no se escribió nada." + Reopen, plan.Reason);
+
+        // The same write over the drawing as it was opened is written.
+        Assert.True(Plan(Drawing(CatalogDesign()), registry, write, Catalog).CanWrite);
+    }
+
+    // P-22 (I-08): the observation is immutable in depth, and the door keeps it with «with» through the snapshot of the draft and the write.
+    [Fact]
+    public void TheObservationIsImmutableAndTheDoorKeepsItWithWith()
+    {
+        var registry = Variables((X, "Peralte", Value(3.0)));
+        var json = Drawing(CatalogDesign(), Ref(X));
+        var read = Opened(json, registry);
+        var observation = read.Opening;
+
+        // It is what Observe gives on the same opening, by value; and what it holds does not move with its source.
+        var open = SelectiveEditorOpen.Resolve(Store.Deserialize(json), registry);
+        Assert.Equal(SelectiveOpeningObservation.Observe(open), observation);
+        Assert.NotNull(observation);
+        var again = SelectiveOpeningObservation.Observe(open);
+        ((IDictionary<PropertyId, LinkedPropertyEditState>)open.LinkedPropertyStates)[Peralte] = LinkedPropertyEditState.Literal(99.0);
+        open.Design.PostPeralte = 99.0;
+        Assert.True(again.TryGet(Peralte, out var kept));
+        Assert.Equal(RefState(3.0, X), kept.State);
+        Assert.Equal(3.0, kept.Effective);
+        Assert.Throws<NotSupportedException>(() => ((ICollection<PropertyId>)observation.Properties).Add(Peralte));
+
+        // «with» keeps it, in the write and in the snapshot of the draft.
+        var write = WriteOf(read);
+        Assert.Same(observation, write.Opening);
+        Assert.Same(observation, (write with { Name = "Otro" }).Opening);
+        var snapshot = new SelectiveDraftSnapshot("{}", "Selectivo A", write.Design, write.System, write.LinkedPropertyFinalStates, observation);
+        Assert.Same(observation, (snapshot with { Name = "Otro" }).Opening);
+    }
+
+    // P-22 (I-08, R0): a write of a rack that is in the drawing must carry its observation, even when nothing in it is linked; and the
+    // observation must have the entry of every pertinent property.
+    [Fact]
+    public void AWriteOfAnExistingRackWithoutItsOpeningIsRefused()
+    {
+        var registry = Variables((X, "Peralte", Value(3.0)));
+        var json = Drawing(CatalogDesign());
+        var read = Opened(json, registry);
+        var literal = WriteOf(read, design => { design.PalletTolerance = 3.0; return design; });
+        Assert.True(Plan(json, registry, literal, Catalog).CanWrite);
+
+        var without = Plan(json, registry, literal with { Opening = null }, Catalog);
+        Assert.False(without.CanWrite);
+        Assert.Null(without.Saved);
+        Assert.EndsWith("no se escribió nada." + Reopen, without.Reason, StringComparison.Ordinal);
+
+        // An observation without the entry of the peralte the write links.
+        var open = SelectiveEditorOpen.Resolve(Store.Deserialize(json), registry);
+        var partial = SelectiveOpeningObservation.Observe(SelectiveEditorOpenResult.Open(open.Design, open.VerticalClearance,
+            open.LinkedPropertyStates.Where(pair => pair.Key != Peralte).ToDictionary(pair => pair.Key, pair => pair.Value)));
+        var links = PeralteWrite(read, 3.0, RefState(3.0, X)) with { Opening = partial };
+        var missing = Plan(json, registry, links, Catalog);
+        Assert.False(missing.CanWrite);
+        Assert.Equal(without.Reason, missing.Reason);
+    }
+
+    // P-24, the door (I-06, §5.1): a plan over a structural rack whose document carries the entry of the post peralte (H-1, edited outside
+    // RackCad after the window opened it formed) is refused with the reason of the rule, and nothing is planned.
+    [Fact]
+    public void APlanOverAStructuralRackWithTheEntryOfThePeralteIsRefusedWithTheReasonOfTheFormedOnlyRule()
+    {
+        var registry = Variables((X, "Peralte", Value(3.0)));
+        var formed = CatalogDesign();
+        var read = Opened(Drawing(formed, Ref(X)), registry);
+        var write = WriteOf(read);
+
+        var structural = Copy(formed);
+        structural.HeaderConstruction = FrameConstruction.StructuralBolted;
+        structural.PostId = StructuralHeaderFixtures.Post;
+        var plan = Plan(Drawing(structural, Ref(X)), registry, write, Catalog);
+
+        Assert.False(plan.CanWrite);
+        Assert.Null(plan.Saved);
+        Assert.Contains(SelectiveFormedOnlyBinding.RefusalText, plan.Reason, StringComparison.Ordinal);
+    }
+
+    // P-28 (I-08, R2): the draft bound the peralte to X, a dependency the opening did not have; X changed since. R2 accredits the final
+    // source again with the register of now: another result is a revalued, and a deleted variable, a cycle or a value ≤ 0 fail the
+    // reconciliation.
+    [Theory]
+    [InlineData("otro resultado")]
+    [InlineData("borrada")]
+    [InlineData("ciclo")]
+    [InlineData("cero")]
+    public void AWriteIsRefusedWhenANewDependencyOfThePeralteChangedSinceTheDraft(string change)
+    {
+        var json = Drawing(CatalogDesign());
+        var read = Opened(json, Variables((X, "Peralte", Value(4.0))));
+        var write = PeralteWrite(read, 4.0, RefState(3.0, X));
+        var now = change switch
+        {
+            "otro resultado" => Variables((X, "Peralte", Value(5.0))),
+            "borrada" => Variables((Y, "Otra", Value(4.0))),
+            "ciclo" => Variables((X, "Peralte", Refers(Z)), (Z, "Ciclo", Refers(X))),
+            _ => Variables((X, "Peralte", Value(0.0))),
+        };
+
+        var plan = Plan(json, now, write, Catalog);
+
+        Assert.False(plan.CanWrite);
+        Assert.Null(plan.Saved);
+        if (change == "otro resultado")
+        {
+            Assert.Equal("El valor de lo que gobierna el peralte del poste cambió desde que se abrió el rack aquí: no se escribió nada." + Reopen, plan.Reason);
+        }
+        else
+        {
+            var reconciled = LinkedPropertyReconciler.Reconcile(Store.Deserialize(json), write.Design, write.LinkedPropertyFinalStates, now, RackId, "Selectivo A");
+            Assert.False(reconciled.IsSuccess);
+            Assert.Equal(reconciled.Error + NothingWritten, plan.Reason);
+        }
+    }
+
+    // P-29 (I-08, R1 on an unlink): unlinking materialises the value the window saw; if X went from 3 to 4 since, that is not the value of
+    // the drawing any more.
+    [Fact]
+    public void UnlinkingThePeralteIsRefusedWhenItsVariableWentFrom3To4()
+    {
+        var json = Drawing(CatalogDesign(), Ref(X));
+        var read = Opened(json, Variables((X, "Peralte", Value(3.0))));
+
+        var plan = Plan(json, Variables((X, "Peralte", Value(4.0))), PeralteWrite(read, 3.0, LinkedPropertyEditState.Literal(3.0)), Catalog);
+
+        Assert.False(plan.CanWrite);
+        Assert.Null(plan.Saved);
+        Assert.Equal("El valor de lo que gobierna el peralte del poste cambió desde que se abrió el rack aquí: no se escribió nada." + Reopen, plan.Reason);
+    }
+
+    [Fact]
+    public void UnlinkingThePeralteIsWrittenWhenItsVariableIsStill3()
+    {
+        var registry = Variables((X, "Peralte", Value(3.0)));
+        var json = Drawing(CatalogDesign(), Ref(X), literal: 2.5);
+        var read = Opened(json, registry);
+
+        var plan = Plan(json, registry, PeralteWrite(read, 3.0, LinkedPropertyEditState.Literal(3.0)), Catalog);
+
+        Assert.True(plan.CanWrite, plan.Reason);
+        Assert.NotNull(plan.Saved);
+    }
+
+    // P-30 (I-08): after a confirmed «Actualizar», the next write carries the observation of the confirmation (Confirmed.Opening), so a
+    // second edit of the source has no false conflict; with the observation of the first opening, the drawing it wrote itself would look
+    // rebound.
+    [Fact]
+    public void AfterAConfirmedUpdateASecondEditWithAnExpressionHasNoFalseConflict()
+    {
+        var registry = Variables((X, "Peralte", Value(3.0)));
+        var json = Drawing(CatalogDesign());
+        var read = Opened(json, registry);
+        var first = PeralteWrite(read, 3.0, RefState(3.0, X));
+        var plan = Plan(json, registry, first, Catalog);
+        Assert.True(plan.CanWrite, plan.Reason);
+        var persisted = Store.Serialize(LinkedPropertyReconciler.Reconcile(plan.Saved!, first.Design, first.LinkedPropertyFinalStates, registry, RackId, "Selectivo A").Authored);
+
+        var confirmed = RackDoorRules.ConfirmSelectiveWrite(8, RackId, persisted, true, Views(persisted, 2), registry);
+        Assert.NotNull(confirmed);
+        Assert.True(confirmed!.IsLinked(Peralte));
+
+        var expression = BoundExpression.Binary(BoundBinaryOperator.Multiply, BoundExpression.Reference(SymbolId.ProjectVariable(X)), BoundExpression.Number(1));
+        var second = PeralteWrite(confirmed, 3.0, LinkedPropertyEditState.Expression(3.0, expression));
+        Assert.Same(confirmed.Opening, second.Opening);
+
+        var again = Plan(persisted, registry, second, Catalog);
+        Assert.True(again.CanWrite, again.Reason);
+
+        // With the observation of the first opening the same write is a false conflict.
+        Assert.False(Plan(persisted, registry, second with { Opening = read.Opening }, Catalog).CanWrite);
+    }
+
+    private static IReadOnlyList<RackSiblingView> Views(string designJson, int count, string name = "Selectivo A")
+        => Enumerable.Range(0, count).Select(i => new RackSiblingView("DEF-" + i, new RackEmbedDocument
+        {
+            Kind = RackEmbedDocument.KindSelective,
+            View = i == 0 ? RackEmbedDocument.ViewFrontal : RackEmbedDocument.ViewPlanta,
+            Id = RackId,
+            Name = name,
+            Design = designJson,
+        })).ToList();
+
+    // P-34l (I-08, I-13): the first insertion, confirmed, hands its observation to the next «Actualizar», and R0 admits it.
+    [Fact]
+    public void AfterAConfirmedFirstInsertionTheNextUpdateCarriesItsOpeningAndR0AdmitsIt()
+    {
+        var registry = Variables((X, "Peralte", Value(3.0)));
+        var inserted = Store.Serialize(SelectivePalletDesignDocument.From(CatalogDesign(), RackId, "Selectivo 1"));
+
+        var confirmed = RackDoorRules.ConfirmSelectiveInsertion(9, RackId, Views(inserted, 2, "Selectivo 1"), registry);
+        Assert.NotNull(confirmed);
+        Assert.Equal("Selectivo 1", confirmed!.Name);
+        Assert.NotNull(confirmed.Opening);
+
+        var next = WriteOf(confirmed, design => { design.PalletTolerance = 3.0; return design; });
+        Assert.Same(confirmed.Opening, next.Opening);
+        var plan = Plan(inserted, registry, next, Catalog);
+        Assert.True(plan.CanWrite, plan.Reason);
+    }
+
+    // P-34l (I-08, I-13): without the confirmation of the first insertion there is no observation, and R0 refuses the next «Actualizar» with
+    // the text that says to reopen it; nothing is planned, so nothing is written.
+    [Fact]
+    public void AfterAnUnconfirmedFirstInsertionTheNextUpdateIsRefusedByR0WithTheReopenText()
+    {
+        var registry = Variables((X, "Peralte", Value(3.0)));
+        var inserted = Store.Serialize(SelectivePalletDesignDocument.From(CatalogDesign(), RackId, "Selectivo 1"));
+        var read = RackDoorRules.AnswerForSelectiveOpen(5, RackId, RackEmbedDocument.KindSelective, inserted, registry);
+        var next = WriteOf(read, design => { design.PalletTolerance = 3.0; return design; }) with { Opening = null };
+
+        var plan = Plan(inserted, registry, next, Catalog);
+
+        Assert.False(plan.CanWrite);
+        Assert.Null(plan.Saved);
+        Assert.EndsWith(Reopen, plan.Reason, StringComparison.Ordinal);
+    }
+
+    // P-46 (I-05, R3): the drawing has the literal 3 in and F1 split in tramos that fit at 3 in and not at 4 in; X = 4. The draft bound the
+    // peralte to X with its design at 4 and its opening: nothing moved (no rebound, no revalued), so only R3 can refuse — and it does, naming
+    // the front.
+    [Fact]
+    public void R3RefusesAWriteWhoseLinkedPeralteLeavesAMedioFrenteThatFittedWithNoRoomAndNamesIt()
+    {
+        var registry = Variables((X, "Peralte", Value(4.0)));
+        var json = Drawing(CatalogDesign(rest: 0.6));
+        var read = Opened(json, registry);
+
+        var plan = Plan(json, registry, PeralteWrite(read, 4.0, RefState(3.0, X)), Catalog);
+
+        Assert.False(plan.CanWrite);
+        Assert.Null(plan.Saved);
+        Assert.StartsWith("No se aplicó el peralte de 4 in: el medio frente de F1 dejaría de caber, porque cada poste intermedio ocupa más con más peralte. ",
+            plan.Reason, StringComparison.Ordinal);
+        Assert.EndsWith(" Ajusta antes sus tramos en «Matriz» (inspector del frente)." + NothingWritten + Reopen, plan.Reason, StringComparison.Ordinal);
+    }
+
+    // P-46 (control): a split that did not fit at 3 in either (the drawing has it whole already) is no reason.
+    [Fact]
+    public void R3DoesNotCountAMedioFrenteThatDidNotFitBefore()
+    {
+        var registry = Variables((X, "Peralte", Value(4.0)));
+        var design = CatalogDesign(rest: 0.6);
+        design.Bays[0].Segments[0].Length += 5.0;
+        var json = Drawing(design);
+        var read = Opened(json, registry);
+
+        var plan = Plan(json, registry, PeralteWrite(read, 4.0, RefState(3.0, X)), Catalog);
+
+        Assert.True(plan.CanWrite, plan.Reason);
+    }
+
+    // P-46 (control): X is still the value of the drawing: R3 does not fire.
+    [Fact]
+    public void R3WritesWhenTheVariableIsStillTheValueOfTheDrawing()
+    {
+        var registry = Variables((X, "Peralte", Value(3.0)));
+        var json = Drawing(CatalogDesign(rest: 0.6));
+        var read = Opened(json, registry);
+
+        var plan = Plan(json, registry, PeralteWrite(read, 3.0, RefState(3.0, X)), Catalog);
+
+        Assert.True(plan.CanWrite, plan.Reason);
+    }
+
+    // P-46: when R3 fires, a null or empty product catalogue cannot decide the fit: it fails closed.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void R3RefusesWithANullOrEmptyCatalogWhenItTriggers(bool none)
+    {
+        var registry = Variables((X, "Peralte", Value(4.0)));
+        var json = Drawing(CatalogDesign(rest: 0.6));
+        var read = Opened(json, registry);
+
+        var plan = Plan(json, registry, PeralteWrite(read, 4.0, RefState(3.0, X)), none ? null : new RackCatalog());
+
+        Assert.False(plan.CanWrite);
+        Assert.Null(plan.Saved);
+        Assert.Equal(SelectiveSplitFitGuard.MissingCatalogText, plan.Reason);
+    }
+
+    // P-46 (control): a literal edit — literal at the opening, in the drawing and in the final — does not reach R3, so it needs no catalogue.
+    [Fact]
+    public void R3IsNotEvaluatedForALiteralEditWithoutACatalog()
+    {
+        var registry = Variables((X, "Peralte", Value(4.0)));
+        var json = Drawing(CatalogDesign(rest: 0.6));
+        var read = Opened(json, registry);
+
+        var plan = Plan(json, registry, PeralteWrite(read, 3.5, LinkedPropertyEditState.Literal(3.5)), catalog: null);
+
+        Assert.True(plan.CanWrite, plan.Reason);
+
+        // The same drawing with the peralte bound in the final does reach R3, and without a catalogue it is refused.
+        Assert.Equal(SelectiveSplitFitGuard.MissingCatalogText, Plan(json, registry, PeralteWrite(read, 4.0, RefState(3.0, X)), catalog: null).Reason);
+    }
+
+    // P-46: the system of the write is not the one its design draws (here, the one of 3 in with a design at 4 in, a split that fits at both):
+    // the guard would judge a drawing that is not the one written.
+    [Fact]
+    public void R3RefusesWhenTheSystemOfTheWriteIsNotTheOneTheDesignWouldDraw()
+    {
+        var registry = Variables((X, "Peralte", Value(4.0)));
+        var design = CatalogDesign(rest: 2.0);
+        var json = Drawing(design);
+        var read = Opened(json, registry);
+        var stale = new SelectiveGeometryResolver().Resolve(read.EffectiveDesign()!, Catalog);
+        Assert.True(Plan(json, registry, PeralteWrite(read, 4.0, RefState(3.0, X)), Catalog).CanWrite);
+
+        var plan = Plan(json, registry, PeralteWrite(read, 4.0, RefState(3.0, X), stale), Catalog);
+
+        Assert.False(plan.CanWrite);
+        Assert.Null(plan.Saved);
+        Assert.StartsWith("El borrador no coincide con lo que se dibujaría", plan.Reason, StringComparison.Ordinal);
+        Assert.EndsWith(NothingWritten + Reopen, plan.Reason, StringComparison.Ordinal);
     }
 
     // ------------------------------------------------------------------ the wiring (AutoCAD cannot run here)

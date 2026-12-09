@@ -96,19 +96,21 @@ namespace RackCad.Application.VentanaRackCad
         public const string IdentityInDrawingText = "Ya hay un rack con esa identidad en el dibujo: no se insertó nada.";
 
         /// <summary>
-        /// The refusal of RACKSELECTIVONUEVO when a holgura of the new rack is bound to a project variable: the dispatch of «Nuevo» writes
-        /// the authored document from the design alone (as the classic editor opened from RACKNUEVO, which offers no binding), so the
-        /// binding would be lost without a word.
+        /// The refusal of RACKSELECTIVONUEVO when a linked property of the new rack is not literal (a holgura or the post peralte, bound to a
+        /// project variable or governed by a formula): the dispatch of «Nuevo» writes the authored document from the design alone (as the
+        /// classic editor opened from RACKNUEVO, which offers no binding), so the binding would be lost without a word. I-74 (Proposal V5
+        /// §6.1 R0): the text is neutral, it names no property.
         /// </summary>
         public const string LinkedNewRackText =
-            "El Selectivo nuevo tiene una holgura vinculada a una variable del proyecto, y un rack nuevo se inserta sin vínculos: no se insertó nada.";
+            "El Selectivo nuevo tiene una propiedad vinculada a una variable del proyecto o a una fórmula, y un rack nuevo se inserta sin "
+            + "vínculos: no se insertó nada.";
 
         /// <summary>
         /// What RACKSELECTIVONUEVO decides before it hands the new Selectivo to the dispatch of «Nuevo» (<c>RackMenuCommands.DispatchInsertion</c>,
         /// the one the classic editor opened from RACKNUEVO uses), from the write the window sent, whether the drawing already holds a rack
         /// with its identity, and the catalog AutoCAD draws with. Nothing is inserted when: there is no draft (design and system); the write
         /// is not the one of a new rack; <see cref="RefusalOf"/> refuses it (no view, no identity); the identity is already in the drawing (the
-        /// rack would be a copy of another one); a holgura is bound to a variable (<see cref="LinkedNewRackText"/>); or none of the chosen views
+        /// rack would be a copy of another one); a linked property is not literal (<see cref="LinkedNewRackText"/>); or none of the chosen views
         /// can be drawn with the draft (<see cref="DrawableViews"/>, the same facts the dispatch prepares them with). Otherwise the views to
         /// insert are the drawable ones, in their order and without repeats.
         /// </summary>
