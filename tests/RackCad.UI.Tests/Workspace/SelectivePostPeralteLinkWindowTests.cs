@@ -205,5 +205,30 @@ namespace RackCad.UI.Tests
                 Assert.Same(editor, Assert.Single(Descendants<LinkedPropertyEditor>(view)));
             });
         }
+
+        /// <summary>
+        /// I-74 (Proposal V5 §§4, 6.2, AR-I74-13): Escape after typing the committed text again. The session was live with the same text,
+        /// so putting it back changes no text and raises no TextChanged; the field still says it was cancelled, and the pending and
+        /// «Modificado» go away without asking the admission nor writing.
+        /// </summary>
+        [Fact]
+        public void EscapeAfterRetypingTheCommittedTextClearsThePendingAndModified()
+        {
+            var vm = Linkable();
+            InTheWindow(vm, (view, editor, item) =>
+            {
+                Type(editor.Box, "3.5");
+                Type(editor.Box, "3"); // the committed text again: the session is still live
+                Assert.True(vm.IsDirty);
+
+                Press(editor.Box, Key.Escape);
+
+                Assert.Equal("3", editor.Box.Text);
+                Assert.False(item.IsPending);
+                Assert.False(vm.IsDirty);
+                Assert.Equal("Limpio", vm.StatusText);
+                Assert.Equal(3.0, vm.Draft.PostPeralte);
+            });
+        }
     }
 }

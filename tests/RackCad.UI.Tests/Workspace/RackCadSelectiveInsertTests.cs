@@ -1160,5 +1160,31 @@ namespace RackCad.UI.Tests
             Assert.Equal("Limpio", dynamic.StatusText);
             Assert.Null(rig.Window.NewDynamicEditor);
         }
+
+        /// <summary>
+        /// I-74 (Proposal V5 §6.3, AR-I74-14): a first insertion is acknowledged only by the answer correlated by number AND rack. The
+        /// answer of another rack with its number does not make the new rack a rack of the drawing; the correlated one does.
+        /// </summary>
+        [Fact]
+        public void AnAnswerOfAnotherRackWithTheNumberOfAFirstInsertionDoesNotMarkItInserted()
+        {
+            var rig = new Rig();
+            var editor = rig.StartNew();
+            Edit(editor);
+            editor.InsertWith(Planta);
+            var write = Assert.Single(rig.Door.SelectiveWrites);
+            var confirmed = Confirmed(write, name: "Selectivo 1");
+
+            rig.Door.Written(SelectiveDoorInsertion.AnswerForNewRack(write.RequestId, "OTRO-RACK", 1, "Selectivo 1") with { Confirmed = confirmed });
+
+            Assert.True(editor.IsNewRack);
+            Assert.True(editor.IsWriting);
+
+            rig.Door.Written(SelectiveDoorInsertion.AnswerForNewRack(write.RequestId, write.RackId, 1, "Selectivo 1") with { Confirmed = confirmed });
+
+            Assert.False(editor.IsNewRack);
+            Assert.False(editor.IsWriting);
+            Assert.Equal("Limpio", editor.StatusText);
+        }
     }
 }

@@ -129,5 +129,34 @@ namespace RackCad.UI.Tests
             Assert.Equal("=A", item.ExpressionText);
             Assert.Equal("Limpio", editor.StatusText);
         }
+
+        /// <summary>
+        /// I-74 (Proposal V5 §6.3, AR-I74-14): the answer of a write is correlated by number, session AND rack. An answer of another rack
+        /// with the number in force consumes nothing: the request keeps waiting, and the draft keeps its base, its «Descartar» and its
+        /// observation. The correlated answer after it completes the write as always.
+        /// </summary>
+        [Fact]
+        public void AnAnswerOfAnotherRackWithTheSameNumberLeavesTheRequestWaitingAndTheCorrelatedOneCompletesIt()
+        {
+            var rig = new Rig();
+            var editor = rig.OpenEditor();
+            Edit(editor);
+            editor.RequestWrite();
+            var write = Assert.Single(rig.Door.SelectiveWrites);
+            var confirmed = Confirmed(write);
+
+            rig.Door.Written(new RackDesignWritten(write.RequestId, "OTRO-RACK", true, "Escrito.", Confirmed: confirmed));
+
+            Assert.True(rig.Window.IsWaitingForAutoCad);
+            Assert.True(editor.IsWriting);
+            Assert.True(editor.IsDirty);
+
+            rig.Door.Written(new RackDesignWritten(write.RequestId, write.RackId, true, "Escrito.", Confirmed: confirmed));
+
+            Assert.False(rig.Window.IsWaitingForAutoCad);
+            Assert.False(editor.IsWriting);
+            Assert.False(editor.IsDirty);
+            Assert.Equal("Limpio", editor.StatusText);
+        }
     }
 }
