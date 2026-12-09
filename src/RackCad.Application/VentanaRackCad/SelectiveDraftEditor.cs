@@ -170,6 +170,9 @@ namespace RackCad.Application.VentanaRackCad
         // (KeepTheSplits). Weak: a design nobody holds any longer takes its states with it.
         private readonly ConditionalWeakTable<SelectivePalletDesign, LinkedSnapshot> _validLinked = new ConditionalWeakTable<SelectivePalletDesign, LinkedSnapshot>();
 
+        // I-74 (Proposal V5 §6.1): the observation of the opening, private; it leaves only in SnapshotForWrite. Immutable in depth.
+        private SelectiveOpeningObservation _opening;
+
         // The run-wide floor-beam rise a loaded document carried: written again only for older readers (I-43, gate 8A).
         private double _legacyFloorBeamRise = SelectiveRackDefaults.DefaultFloorBeamRise;
 
@@ -1026,18 +1029,18 @@ namespace RackCad.Application.VentanaRackCad
         /// <summary>
         /// The observation of the opening of this rack (I-74, Proposal V5 §6.1, «Transporte»: <c>SelectiveDesignRead.Opening</c> → this
         /// draft → <see cref="SelectiveDraftSnapshot.Opening"/> → <c>SelectiveDoorWrite.Opening</c>): the window hands it when it opens
-        /// the rack and replaces it when a write is confirmed (§6.3). Null: the draft has none (a new rack, a copy of «Duplicar»).
+        /// the rack and replaces it when a write is confirmed (§6.3). Null: the draft has none (a new rack, a copy of «Duplicar»). It is of
+        /// the opening, not of a load: <see cref="LoadFrom"/> («Descartar», a design taken as an edit) and the edits of the draft keep it.
         /// </summary>
-        public void SetOpening(SelectiveOpeningObservation opening)
-        {
-        }
+        public void SetOpening(SelectiveOpeningObservation opening) => _opening = opening;
 
         /// <summary>
         /// Copies for «Actualizar»: the design through its JSON, the system resolved again from ANOTHER copy of that JSON, the trimmed name
         /// and the final states of the linked properties for that design. Nothing the editor does afterwards reaches them, and the design
         /// and the system share no object: RACKSELECTIVOINSERTAR and RACKSELECTIVONUEVO read the cuts of the system before they reconcile
         /// the design, and the cuts impose the depth of its fondo on the custom cabeceras they read (M-1 of the review of the entrega 2), so
-        /// what AutoCAD writes is <see cref="SelectiveDraftSnapshot.DesignJson"/>. Null before the first valid recomposition.
+        /// what AutoCAD writes is <see cref="SelectiveDraftSnapshot.DesignJson"/>. It carries the observation of the opening as it was
+        /// handed (<see cref="SetOpening"/>; I-74, Proposal V5 §6.1). Null before the first valid recomposition.
         /// </summary>
         public SelectiveDraftSnapshot SnapshotForWrite()
         {
@@ -1051,7 +1054,7 @@ namespace RackCad.Application.VentanaRackCad
             var name = Name?.Trim();
             var system = _resolver.Resolve(source, Catalog);
             system.Name = name;
-            return new SelectiveDraftSnapshot(json, name, design, system, FinalStatesFor(design));
+            return new SelectiveDraftSnapshot(json, name, design, system, FinalStatesFor(design), _opening);
         }
 
         // ------------------------------------------------------------------ the load and the inputs of the classic editor
