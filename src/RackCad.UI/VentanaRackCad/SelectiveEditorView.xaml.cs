@@ -115,6 +115,16 @@ namespace RackCad.UI.VentanaRackCad
                     var item = ItemOf(editor);
                     if (item != null && ReferenceEquals(editor.Session, item.Session)) item.TextChangedInTheControl();
                 });
+
+                // I-74 (Proposal V5 §§4, 6.2, AR-I74-13): Escape. The control puts the committed text back in its own PreviewKeyDown (added
+                // before this one, and it marks the key handled); with the committed text typed again no TextChanged follows, so the field
+                // is told here that it was cancelled, and the pending and «Modificado» go away without asking the admission.
+                editor.Box.AddHandler(UIElement.PreviewKeyDownEvent, new KeyEventHandler((_, args) => Contained(() =>
+                {
+                    if (args.Key != Key.Escape) return;
+                    var item = ItemOf(editor);
+                    if (item != null && ReferenceEquals(editor.Session, item.Session)) item.CancelledInTheControl();
+                })), handledEventsToo: true);
             }
 
             var current = editor.DataContext as SelectiveLinkedFieldItem;

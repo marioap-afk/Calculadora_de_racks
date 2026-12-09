@@ -887,6 +887,10 @@ namespace RackCad.UI.VentanaRackCad
             {
                 var request = _inFlight;
                 if (written == null || request == null || !request.IsWrite || written.RequestId != request.Id) return;
+
+                // I-74 (Proposal V5 §6.3): the answer of a Selectivo is correlated by number, session AND rack. Another rack's answer with
+                // the number in force consumes nothing: the request keeps waiting and the draft is not touched (AR-I74-14).
+                if (request.IsSelective && !string.Equals(written.RackId, request.RackId, StringComparison.Ordinal)) return;
                 _inFlight = null;
                 RaiseWaiting();
 
