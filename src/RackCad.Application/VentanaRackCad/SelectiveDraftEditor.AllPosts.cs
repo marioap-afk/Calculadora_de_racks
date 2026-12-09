@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using RackCad.Application.ProjectVariables;
+using RackCad.Application.Systems.Selective;
 using RackCad.Domain.RackFrames;
 
 namespace RackCad.Application.VentanaRackCad
@@ -119,6 +120,7 @@ namespace RackCad.Application.VentanaRackCad
         /// </summary>
         public SelectivePeralteForAllPosts SetPeralteForAllPosts(double peralte)
         {
+            if (IsLinked(Peralte)) return SelectivePeralteForAllPosts.Refuse(LinkedPeralteReason()); // I-74: a source governs it (I-03, I-17)
             if (!(peralte > 0.0) || double.IsInfinity(peralte)) return SelectivePeralteForAllPosts.Refuse(InvalidAllPostsPeralteText);
             if (HeaderConstruction == FrameConstruction.StructuralBolted && Math.Abs(PostPeralte - peralte) > 1e-9)
                 return SelectivePeralteForAllPosts.Refuse("Para cambiar el peralte estructural, elige el poste en «Rack».");
@@ -147,6 +149,7 @@ namespace RackCad.Application.VentanaRackCad
         /// </summary>
         public SelectiveDraftEdit SetRackPostPeralte(double peralte)
         {
+            if (IsLinked(Peralte)) return SelectiveDraftEdit.Refuse(LinkedPeralteReason()); // I-74: a source governs it (I-17)
             if (!(peralte > 0.0) || double.IsInfinity(peralte)) return SelectiveDraftEdit.Refuse(InvalidAllPostsPeralteText);
             var previous = PostPeralte;
             var refusal = KeepingTheSplits(peralte, () => PostPeralte = peralte, () => PostPeralte = previous);
@@ -156,59 +159,108 @@ namespace RackCad.Application.VentanaRackCad
         /// <summary>
         /// The ATOMIC admission of a confirmation of «Peralte del poste» (I-74, Proposal V5 §4), the one the linked session of the window
         /// asks (<see cref="LinkedPropertyAdmission"/>): <paramref name="candidate"/> is the state that would be committed and
-        /// <paramref name="effective"/> the value it would put in force. It checks that the value is a number greater than zero, that the
-        /// rack is formed when the candidate is linked and that no «medio frente» stops fitting; it answers null and applies the
-        /// candidate, or the reason and changes nothing. Not wired yet: it admits and changes nothing.
+        /// <paramref name="effective"/> the value it would put in force. It checks, in this order, that the value is a number greater than
+        /// zero, that the rack is formed when the candidate is linked (<see cref="SelectiveFormedOnlyBinding"/>) and that no «medio frente»
+        /// stops fitting (<see cref="SelectiveSplitFitGuard"/>, over a copy of the last valid design); it answers null, or the reason. It
+        /// changes nothing: the write is <see cref="SetPostPeralteSource"/>. On a structural rack the peralte is the one of its post
+        /// (<see cref="Recompose"/> puts it), so a literal there leaves the medios frentes as they are.
         /// </summary>
-        public string AdmitPostPeralte(LinkedPropertyEditState candidate, double effective) => null;
+        public string AdmitPostPeralte(LinkedPropertyEditState candidate, double effective)
+        {
+            if (candidate == null) throw new ArgumentNullException(nameof(candidate));
+            if (!(effective > 0.0) || double.IsInfinity(effective)) return InvalidAllPostsPeralteText;
+            var formed = SelectiveFormedOnlyBinding.Refusal(HeaderConstruction, candidate.Source.Kind != LinkedPropertySourceKind.Literal);
+            if (formed != null) return formed;
+            if (Design == null || System == null || HeaderConstruction == FrameConstruction.StructuralBolted) return null;
+            if (!SelectiveSplitFitGuard.HasCatalog(Catalog)) return SelectiveSplitFitGuard.MissingCatalogText;
+
+            try
+            {
+                var copy = Copy(Design);
+                copy.PostPeralte = effective;
+                var after = SelectiveSplitFitGuard.Fit(_resolver.Resolve(copy, Catalog), Catalog);
+                var broken = SelectiveSplitFitGuard.Broken(SelectiveSplitFitGuard.Fit(System, Catalog), after);
+                return SelectiveSplitFitGuard.PeralteRefusal(effective, broken, after);
+            }
+            catch (Exception ex)
+            {
+                return "No se pudo generar el sistema: " + ex.Message;
+            }
+        }
 
         /// <summary>
         /// Puts <paramref name="state"/> as the source and the committed literal of the post peralte and <paramref name="effective"/> as
         /// its value in the draft, atomically: source, literal, design and system change together or not at all (I-74, Proposal V5
-        /// P-43). Not wired yet: it writes nothing.
+        /// P-43). It asks <see cref="AdmitPostPeralte"/> first and recomposes; a refusal, a recomposition that fails or a «medio frente»
+        /// that the recomposition leaves with no room puts everything back as it was (the same objects of design and system) and says
+        /// why. The name of the variable that is shown stays only while the source is the same one.
         /// </summary>
-        public SelectiveDraftEdit SetPostPeralteSource(LinkedPropertyEditState state, double effective) => new SelectiveDraftEdit(0, 0, null);
+        public SelectiveDraftEdit SetPostPeralteSource(LinkedPropertyEditState state, double effective)
+        {
+            if (state == null) throw new ArgumentNullException(nameof(state));
+            var admission = AdmitPostPeralte(state, effective);
+            if (admission != null) return SelectiveDraftEdit.Refuse(admission);
 
-        // Writes, recomposes and checks the split fronts: one that fitted and no longer fits undoes the write, recomposes back and gives the
+            var hadState = _linkedStates.TryGetValue(Peralte, out var previousState);
+            var hadEffective = _linkedEffective.TryGetValue(Peralte, out var previousEffective);
+            var hadName = _linkedNames.TryGetValue(Peralte, out var previousName);
+            var previousPeralte = PostPeralte;
+            var previousPost = PostId;
+            var previousDesign = Design;
+            var previousSystem = System;
+            var previousProposed = _proposedFor;
+            var previousBlock = OutputBlockReason;
+            var previousError = LastError;
+
+            _linkedStates[Peralte] = state;
+            _linkedEffective[Peralte] = effective;
+            if (!hadState || !state.IsReference || !Equals(previousState?.Source, state.Source)) _linkedNames.Remove(Peralte);
+            PostPeralte = effective;
+
+            string refusal = null;
+            if (!Recompose()) refusal = LastError;
+            else if (previousSystem != null)
+            {
+                var after = SelectiveSplitFitGuard.Fit(System, Catalog);
+                refusal = SelectiveSplitFitGuard.PeralteRefusal(effective, SelectiveSplitFitGuard.Broken(SelectiveSplitFitGuard.Fit(previousSystem, Catalog), after), after);
+            }
+
+            if (refusal == null) return new SelectiveDraftEdit(1, 0, null);
+
+            Put(_linkedStates, hadState, previousState);
+            Put(_linkedEffective, hadEffective, previousEffective);
+            Put(_linkedNames, hadName, previousName);
+            PostPeralte = previousPeralte;
+            PostId = previousPost;
+            Design = previousDesign;
+            System = previousSystem;
+            _proposedFor = previousProposed;
+            OutputBlockReason = previousBlock;
+            LastError = previousError;
+            return SelectiveDraftEdit.Refuse(refusal);
+        }
+
+        private static void Put<T>(IDictionary<PropertyId, T> target, bool had, T value)
+        {
+            if (had) target[Peralte] = value;
+            else target.Remove(Peralte);
+        }
+
+        // Writes, recomposes and checks the split fronts with the guard of the «medios frentes» (I-74, Proposal V5 §8: the same reading
+        // the propagation of project variables uses): one that fitted and no longer fits undoes the write, recomposes back and gives the
         // refusal. A recomposition that fails is left to the caller, which recomposes again, says why and goes back to the last valid one.
         private string KeepingTheSplits(double peralte, Action write, Action undo)
         {
-            var before = SplitsThatDoNotFit();
+            var before = SelectiveSplitFitGuard.Fit(System, Catalog);
             write();
             if (!Recompose()) return null;
-            var broken = SplitsThatDoNotFit().Where(pair => !before.ContainsKey(pair.Key)).ToList();
+            var after = SelectiveSplitFitGuard.Fit(System, Catalog);
+            var broken = SelectiveSplitFitGuard.Broken(before, after);
             if (broken.Count == 0) return null;
 
             undo();
             Recompose();
-            var names = broken.Select(pair => FrontName(pair.Key.Fondo, pair.Key.Front)).ToList();
-            var first = broken[0];
-            return "No se aplicó el peralte de " + Num(peralte) + " in: "
-                   + (names.Count == 1 ? "el medio frente de " + names[0] + " dejaría de caber" : "los medios frentes de " + string.Join(", ", names.Take(names.Count - 1)) + " y " + names[names.Count - 1] + " dejarían de caber")
-                   + ", porque cada poste intermedio ocupa más con más peralte. "
-                   + (names.Count == 1 ? string.Empty : "En " + names[0] + ": ")
-                   + SelectiveSegmentFit.RefusalOf(first.Value, severalFondos: false)
-                   + " Ajusta antes sus tramos en «Matriz» (inspector del frente).";
-        }
-
-        // The split fronts the last valid system does not fit, by fondo and front, with how they do not fit.
-        private Dictionary<(int Fondo, int Front), SelectiveSegmentFitResult> SplitsThatDoNotFit()
-        {
-            var list = new Dictionary<(int Fondo, int Front), SelectiveSegmentFitResult>();
-            if (System == null) return list;
-            for (var fondo = 0; fondo < FondoCount; fondo++)
-            {
-                for (var front = 0; front < FrontCount(fondo); front++)
-                {
-                    var data = Front(fondo, front);
-                    if (data == null || !data.IsSplit) continue;
-                    var segments = data.Segments;
-                    var fit = SelectiveSegmentFit.OfSegments(System, Catalog, new[] { fondo }, front, segments);
-                    if (!fit.Fits) list[(fondo, front)] = fit;
-                }
-            }
-
-            return list;
+            return SelectiveSplitFitGuard.PeralteRefusal(peralte, broken, after);
         }
 
         private string FrontName(int fondo, int front)

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using RackCad.Application.Catalogs;
 using RackCad.Application.Persistence;
 using RackCad.Application.ProjectVariables;
@@ -153,6 +154,7 @@ namespace RackCad.Application.VentanaRackCad
 
         private static readonly PropertyId Tolerance = ProjectPropertyIds.SelectivePalletTolerance;
         private static readonly PropertyId Clearance = ProjectPropertyIds.SelectiveVerticalClearance;
+        private static readonly PropertyId Peralte = ProjectPropertyIds.SelectivePostPeralte;
 
         private readonly SelectiveEditorState _state = new SelectiveEditorState();
         private readonly SelectiveGeometryResolver _resolver = new SelectiveGeometryResolver();
@@ -162,6 +164,11 @@ namespace RackCad.Application.VentanaRackCad
         private readonly Dictionary<PropertyId, LinkedPropertyEditState> _linkedStates = new Dictionary<PropertyId, LinkedPropertyEditState>();
         private readonly Dictionary<PropertyId, double> _linkedEffective = new Dictionary<PropertyId, double>();
         private readonly Dictionary<PropertyId, string> _linkedNames = new Dictionary<PropertyId, string>();
+
+        // I-74 (Proposal V5 §6.2): the linked states of every valid recomposition, by the design it published. RestoreLastValid gives back
+        // those of the design that is the last valid one now, also when the guard of the splits took it back to the one of before a write
+        // (KeepTheSplits). Weak: a design nobody holds any longer takes its states with it.
+        private readonly ConditionalWeakTable<SelectivePalletDesign, LinkedSnapshot> _validLinked = new ConditionalWeakTable<SelectivePalletDesign, LinkedSnapshot>();
 
         // The run-wide floor-beam rise a loaded document carried: written again only for older readers (I-43, gate 8A).
         private double _legacyFloorBeamRise = SelectiveRackDefaults.DefaultFloorBeamRise;
@@ -290,10 +297,21 @@ namespace RackCad.Application.VentanaRackCad
         }
 
         /// <summary>
-        /// The final state of every linked property for the design of the last valid recomposition: a holgura of the rack is the literal it
-        /// has now; a linked one is the state that was read, untouched, so its binding and its frozen literal survive the write.
+        /// The final state of every linked property for the design of the last valid recomposition: a property of the rack is the literal
+        /// the design has now, read by its descriptor (I-74, I-12: a literal of the peralte written in the draft reaches the document); a
+        /// linked one is its state, so its binding and its frozen literal survive the write.
         /// </summary>
         public IReadOnlyDictionary<PropertyId, LinkedPropertyEditState> LinkedPropertyFinalStates => FinalStatesFor(Design);
+
+        // I-74 (Proposal V5 §4, I-17): why the literal writers of the peralte of the rack write nothing while a source governs it.
+        private string LinkedPeralteReason()
+        {
+            if (_linkedStates.TryGetValue(Peralte, out var state) && state != null && state.IsExpression)
+                return "El peralte del poste lo gobierna una fórmula: para cambiarlo, cambia la fórmula o desvincúlalo en «Peralte del poste».";
+            return _linkedNames.TryGetValue(Peralte, out var name) && !string.IsNullOrWhiteSpace(name)
+                ? "El peralte del poste lo gobierna la variable de proyecto «" + name.Trim() + "»: para cambiarlo, cambia la variable o desvincúlalo en «Peralte del poste»."
+                : "El peralte del poste lo gobierna una variable de proyecto: para cambiarlo, cambia la variable o desvincúlalo en «Peralte del poste».";
+        }
 
         // ------------------------------------------------------------------ the fondos, the matrix and the scope
 
@@ -778,16 +796,31 @@ namespace RackCad.Application.VentanaRackCad
             return new SelectiveDraftEdit(1, 0, null);
         }
 
+        /// <summary>What the refusal of <see cref="ChangeHeaderType"/> adds to the reason of the formed-only rule.</summary>
+        public const string UnlinkPeralteFirstText = "Desvincula primero el peralte del poste.";
+
         /// <summary>
         /// «Tipo de cabecera» of the rack (I-74, Proposal V5 §5.1, site 5; decision D-01 of the map): the type <paramref name="construction"/>
         /// with <paramref name="profile"/>, the post the rack derives for it, through the memory of the types of the editor
         /// (<see cref="RackHeaderTypeMemory.Choose"/>): <paramref name="change"/> is the post and the peralte the rack takes, and what the
         /// editor says. The caller recomposes.
+        /// <para>
+        /// The rule «bindable only on a formed rack» decides first (<see cref="SelectiveFormedOnlyBinding.Refusal(FrameConstruction, bool)"/>):
+        /// a structural type with the peralte linked is refused with its reason and <see cref="UnlinkPeralteFirstText"/>, before the memory of
+        /// the types is asked, so neither the draft nor that memory change and <paramref name="change"/> is null.
+        /// </para>
         /// </summary>
         public SelectiveDraftEdit ChangeHeaderType(FrameConstruction construction, ProfileCatalogEntry profile, RackHeaderTypeMemory memory,
             out RackHeaderTypeChange change)
         {
             if (profile == null) throw new ArgumentNullException(nameof(profile));
+            var refusal = SelectiveFormedOnlyBinding.Refusal(construction, IsLinked(Peralte));
+            if (refusal != null)
+            {
+                change = null;
+                return SelectiveDraftEdit.Refuse(refusal + " " + UnlinkPeralteFirstText);
+            }
+
             change = (memory ?? new RackHeaderTypeMemory()).Choose(Catalog, HeaderConstruction, PostId, PostPeralte, construction, profile);
             HeaderConstruction = construction;
             PostId = change.PostId;
@@ -871,6 +904,7 @@ namespace RackCad.Application.VentanaRackCad
 
             _linkedEffective[Clearance] = VerticalClearance;
             _linkedEffective[Tolerance] = PalletTolerance;
+            _linkedEffective[Peralte] = PostPeralte; // I-74: the effective a source of the peralte gives (the design opened is the effective)
             foreach (var pair in linkedVariableNames ?? new Dictionary<PropertyId, string>())
             {
                 _linkedNames[pair.Key] = pair.Value;
@@ -913,6 +947,14 @@ namespace RackCad.Application.VentanaRackCad
                 return false;
             }
 
+            // I-74 (Proposal V5 §4, I-17): while a source governs the peralte, the peralte of the rack is the effective it gives, exactly.
+            // A write that went round the writers of the draft fails closed here, as a linked holgura does.
+            if (IsLinked(Peralte) && _linkedEffective.TryGetValue(Peralte, out var governed) && PostPeralte != governed)
+            {
+                LastError = LinkedPeralteReason();
+                return false;
+            }
+
             if (!CheckHolgura(Tolerance, PalletTolerance, "Tolerancia horizontal", out var error)
                 || !CheckHolgura(Clearance, VerticalClearance, "Holgura vertical", out error))
             {
@@ -950,6 +992,7 @@ namespace RackCad.Application.VentanaRackCad
                 system.Name = Name?.Trim();
                 Design = design;
                 System = system;
+                _validLinked.AddOrUpdate(design, new LinkedSnapshot(_linkedStates, _linkedEffective, _linkedNames));
                 _proposedFor = proposedFor;
                 OutputBlockReason = SelectiveCabeceraAuthority.SeparatorBlockReason(system, Catalog)
                     ?? SelectiveStructuralBeams.BlockReason(system, Catalog);
@@ -964,8 +1007,8 @@ namespace RackCad.Application.VentanaRackCad
 
         /// <summary>
         /// Puts every input back as it was at the last valid recomposition (the rollback of a change that could not be recomposed), and
-        /// clears the error of the refused change (I-09 of Dinámico). The linked states and the scope stay. False when there was never a
-        /// valid recomposition.
+        /// clears the error of the refused change (I-09 of Dinámico). The linked states of that recomposition come back too (I-74, Proposal
+        /// V5 §6.2), so a source and the peralte it gives never part. The scope stays. False when there was never a valid recomposition.
         /// </summary>
         public bool RestoreLastValid()
         {
@@ -973,6 +1016,7 @@ namespace RackCad.Application.VentanaRackCad
             var notice = LoadNotice;
             var loadedViews = _loadedDimensionViews; // T6 bom: the policy of dimensions that was read stays the one of the opening
             LoadState(Design);
+            if (_validLinked.TryGetValue(Design, out var linked)) linked.RestoreInto(_linkedStates, _linkedEffective, _linkedNames);
             LoadNotice = notice; // what the opening had to change still holds
             _loadedDimensionViews = loadedViews;
             LastError = null;
@@ -1184,6 +1228,9 @@ namespace RackCad.Application.VentanaRackCad
             return true;
         }
 
+        // The final state of every property the draft declares (I-74, Proposal V5 §6.2, I-12): a linked one is its state; the literal of one
+        // of the rack is read from the design by its descriptor, so a literal written in the draft (the peralte of «Lo esencial» included)
+        // is the one that reaches the document, never the literal committed when it opened. With no design yet, the value the draft holds.
         private IReadOnlyDictionary<PropertyId, LinkedPropertyEditState> FinalStatesFor(SelectivePalletDesign design)
         {
             var states = new Dictionary<PropertyId, LinkedPropertyEditState>();
@@ -1195,13 +1242,46 @@ namespace RackCad.Application.VentanaRackCad
                     continue;
                 }
 
-                var value = pair.Key == Clearance ? design?.VerticalClearance ?? VerticalClearance
-                    : pair.Key == Tolerance ? design?.PalletTolerance ?? PalletTolerance
+                var value = design != null && SelectiveLinkedProperties.All.TryGetDescriptor(pair.Key, out var descriptor)
+                    ? descriptor.ReadEffective(design)
+                    : pair.Key == Clearance ? VerticalClearance
+                    : pair.Key == Tolerance ? PalletTolerance
+                    : pair.Key == Peralte ? PostPeralte
                     : pair.Value.CommittedLiteral;
                 states[pair.Key] = LinkedPropertyEditState.Literal(value);
             }
 
             return states;
+        }
+
+        // The linked states, their effective values and the names of their variables as one valid recomposition had them (copies).
+        private sealed class LinkedSnapshot
+        {
+            private readonly Dictionary<PropertyId, LinkedPropertyEditState> _states;
+            private readonly Dictionary<PropertyId, double> _effective;
+            private readonly Dictionary<PropertyId, string> _names;
+
+            internal LinkedSnapshot(
+                IDictionary<PropertyId, LinkedPropertyEditState> states, IDictionary<PropertyId, double> effective, IDictionary<PropertyId, string> names)
+            {
+                _states = new Dictionary<PropertyId, LinkedPropertyEditState>(states);
+                _effective = new Dictionary<PropertyId, double>(effective);
+                _names = new Dictionary<PropertyId, string>(names);
+            }
+
+            internal void RestoreInto(
+                IDictionary<PropertyId, LinkedPropertyEditState> states, IDictionary<PropertyId, double> effective, IDictionary<PropertyId, string> names)
+            {
+                Replace(states, _states);
+                Replace(effective, _effective);
+                Replace(names, _names);
+            }
+
+            private static void Replace<T>(IDictionary<PropertyId, T> target, IDictionary<PropertyId, T> source)
+            {
+                target.Clear();
+                foreach (var pair in source) target[pair.Key] = pair.Value;
+            }
         }
 
         // ------------------------------------------------------------------ helpers
