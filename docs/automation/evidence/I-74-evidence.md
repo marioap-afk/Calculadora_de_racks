@@ -50,5 +50,6 @@ intersección antes de modificar.
 | R3 | Proposal V3, blob `f678c3c32b3cb946c1d256fe73c0a2f1538e4b7c` (commit `af9d1db8`) | CHANGES REQUIRED | [I-74-architect-r3.md](I-74-architect-r3.md) |
 | R4 | Proposal V4, blob `1e2872f55f992371534dddf2f3b50746b3361cd0` (commit `84025735`) | CHANGES REQUIRED | [I-74-architect-r4.md](I-74-architect-r4.md) |
 | R5 | Proposal V5, blob `69994eb2a17d51f0f9dbe968c74116b650001820` (commit `c375c5f2`) | CHANGES REQUIRED; pasa a AGREED sobre el mismo blob cuando el Coordinador registre E-1 y X-1 aceptadas | [I-74-architect-r5.md](I-74-architect-r5.md) |
+| R6 | Proposal V5, blob `69994eb2a17d51f0f9dbe968c74116b650001820` (comprobación mínima sobre `59e22c8d`) | **AGREED** | [I-74-architect-r6.md](I-74-architect-r6.md) |
 
 Transporte de todas: Codex por CLI en solo lectura, hilo `01a2588f-0525-72a0-8014-876c5b715237`, `SEPARATE SESSION`, revisor ≠ autor.
