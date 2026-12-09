@@ -172,6 +172,15 @@ namespace RackCad.UI.Tests
 
             public bool CommitThrows { get; init; }
 
+            // I-74 (Proposal V5 §6.3): an applied Selectivo answers with the confirmed read of what was sent, as the door does when the
+            // views re-read in the transaction hold what was persisted, unless the test says it could not be confirmed; and AutoCAD can
+            // be asked to stop before the commit. The register is the one the half reconciled with (that of the tests of the peralte).
+            public bool ConfirmSelective { get; init; } = true;
+
+            public bool CancelAll { get; init; }
+
+            public ProjectVariablesReadResult? Register { get; init; }
+
             public List<string> Applied { get; } = new();
 
             public bool Committed { get; private set; }
@@ -185,7 +194,7 @@ namespace RackCad.UI.Tests
                     ? UpdateAllCheck.Refused("El rack ya no está en el dibujo.")
                     : UpdateAllCheck.Ready();
 
-            public bool CancelRequested() => false;
+            public bool CancelRequested() => CancelAll;
 
             public UpdateAllApplied Apply(UpdateAllItem item, UpdateAllCheck check)
             {
@@ -194,7 +203,10 @@ namespace RackCad.UI.Tests
                 Applied.Add(item.RackId ?? "Variables");
                 return item.System == UpdateAllSystem.Variables
                     ? new UpdateAllApplied(true, null, VariablesAnswer: VariablesDoorRules.AnswerForWrite(1, true, new[] { RackId }, 1, false, null))
-                    : new UpdateAllApplied(true, null, Answer: RackDoorRules.AnswerForApply(1, item.RackId!, 1, 0));
+                    : new UpdateAllApplied(true, null, Answer: RackDoorRules.AnswerForApply(1, item.RackId!, 1, 0) with
+                    {
+                        Confirmed = item.Selective != null && ConfirmSelective ? Confirmed(item.Selective, Register ?? Peraltes()) : null,
+                    });
             }
 
             public void Commit()
@@ -373,11 +385,11 @@ namespace RackCad.UI.Tests
                 }
             }
 
-            public SelectiveEditorViewModel OpenSelective(string rackId, bool bound)
+            public SelectiveEditorViewModel OpenSelective(string rackId, bool bound, bool linkable = false)
             {
                 Window.OpenRack(rackId);
                 Window.EditSelectiveHere();
-                Door.ReadSelective(SelectiveWindowFixtures.Read(Door.LastId, rackId, null, bound));
+                Door.ReadSelective(SelectiveWindowFixtures.Read(Door.LastId, rackId, null, bound, linkable ? Peraltes() : null, linkable));
                 return Assert.IsType<SelectiveEditorViewModel>(Window.ActiveSelectiveEditor);
             }
 
@@ -924,6 +936,108 @@ namespace RackCad.UI.Tests
                     source.Switch.Level = level;
                 }
             });
+        }
+
+        // ------------------------------------------------------------------ I-74 (Proposal V5 §§4, 6.2, 6.3): the peralte of a Selectivo
+
+        [Fact]
+        public void UpdateAllNamesTheDraftWithLiveTextOfThePeralteAndSendsNothingForAnyDraft()
+        {
+            var rig = new Rig();
+            var other = rig.OpenSelective("SEL-2", bound: false);
+            Change(other);
+            var editor = rig.OpenSelective("SEL-1", bound: false, linkable: true);
+            var item = PeralteItem(editor);
+            item.Type("3.5"); // valid, and not confirmed
+
+            Assert.Equal("Modificado", editor.StatusText);
+            Assert.False(rig.Window.CanUpdateAll);
+            Assert.Contains("Selectivo A", rig.Window.UpdateAllBlockedText);
+            Assert.Contains("Peralte del poste: Confirma el valor con Enter o cancélalo con Escape", rig.Window.UpdateAllBlockedText);
+
+            rig.Window.RequestUpdateAll();
+
+            Assert.Empty(rig.Door.UpdateAll);
+            Assert.Empty(rig.Door.Writes);
+            Assert.Equal("3.5", item.Text);
+            Assert.True(item.IsPending);
+            Assert.Equal("Modificado", other.StatusText);
+
+            // Confirmed, both drafts go.
+            Assert.True(item.CommitByEnter(), item.Error);
+            Assert.True(rig.Window.CanUpdateAll, rig.Window.UpdateAllBlockedText);
+            rig.Window.RequestUpdateAll();
+            Assert.Equal(2, Assert.Single(rig.Door.UpdateAll).Items.Count);
+        }
+
+        [Fact]
+        public void UpdateAllTakesADraftModifiedOnlyInTheSourceOfThePeralte()
+        {
+            var rig = new Rig();
+            var editor = rig.OpenSelective("SEL-1", bound: false, linkable: true);
+            var design = Json(editor.Draft.Design);
+            Enter(PeralteItem(editor), "=A"); // A = 3 in: the same geometry
+            Assert.Equal(design, Json(editor.Draft.Design));
+            Assert.Equal("Modificado", editor.StatusText);
+            Assert.Equal("Actualizar todo (1)", rig.Window.UpdateAllLabel);
+
+            rig.Window.RequestUpdateAll();
+            var write = Assert.Single(Assert.Single(rig.Door.UpdateAll).Items).Selective!;
+            Assert.Equal(VariableId.Parse(VarA), write.LinkedPropertyFinalStates[Peralte].Source.VariableId);
+            Assert.NotNull(write.Opening);
+
+            var answer = rig.Door.AnswerLastUpdateAll();
+            Assert.True(answer.Committed);
+            Assert.Equal("Limpio", editor.StatusText);
+            Assert.Equal(VariableId.Parse(VarA), PeralteState(editor).Source.VariableId);
+        }
+
+        [Theory]
+        [InlineData("Applied", true)]
+        [InlineData("AppliedWithoutConfirmation", false)]
+        [InlineData("Failed", false)]
+        [InlineData("NotApplied", false)]
+        [InlineData("Cancelled", false)]
+        [InlineData("Unknown", false)]
+        public void UpdateAllRenewsOnlyAnAppliedDraftWithItsConfirmedAndKeepsEveryOther(string outcome, bool renewed)
+        {
+            var rig = new Rig();
+            var editor = rig.OpenSelective("SEL-1", bound: true);
+            var opened = Json(editor.Draft.Design);
+            var opening = editor.Draft.SnapshotForWrite()!.Opening;
+            Change(editor);
+            if (outcome == "NotApplied") Change(rig.OpenSelective("SEL-2", bound: false));
+
+            rig.Window.RequestUpdateAll();
+            var units = outcome switch
+            {
+                "AppliedWithoutConfirmation" => new Units { ConfirmSelective = false },
+                "Failed" => new Units { FailRack = "SEL-1" },
+                "NotApplied" => new Units { FailRack = "SEL-2" },
+                "Cancelled" => new Units { CancelAll = true },
+                "Unknown" => new Units { CommitThrows = true },
+                _ => new Units(),
+            };
+            rig.Door.AnswerLastUpdateAll(units);
+
+            Assert.False(editor.IsWriting);
+            Assert.Equal(renewed ? "Limpio" : "Modificado", editor.StatusText);
+            var next = editor.Draft.SnapshotForWrite()!.Opening;
+            if (renewed)
+            {
+                Assert.NotNull(next);
+                Assert.NotSame(opening, next); // the observation of the confirmation goes with the next write
+            }
+            else
+            {
+                Assert.Same(opening, next); // the observation of the opening is kept
+            }
+
+            // «Descartar» goes back to the last confirmation: the write, or the opening.
+            Write(Field(editor.CellFields, "cHeight"), "80");
+            editor.Discard();
+            Assert.Equal(renewed ? 72.0 : Structure().Bays[0].Levels[0].Pallet.Alto, editor.Draft.Cell(0, 0, 0)!.Alto);
+            if (!renewed) Assert.Equal(opened, Json(editor.Draft.Design));
         }
     }
 }
