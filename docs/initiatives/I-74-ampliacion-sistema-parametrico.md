@@ -1,0 +1,78 @@
+---
+schema: rackcad-initiative/v2
+id: I-74
+title: Ampliación del sistema paramétrico — Lote 01, peralte general de poste formado vinculable en Selectivo
+type: architecture
+status: claimed
+workflow: V2
+conceptual_initiative: I-74
+delivery_unit: I-74 (Lote 01)
+archetype:
+materiality: []
+branch: architecture/ampliacion-sistema-parametrico
+base_branch: main
+priority: HIGH
+size:
+depends_on: [I-47, I-48, I-49, I-64]
+conflicts_with: [architecture/workspace-persistente-rackcad-t6-lg, I-69]
+hot_files: [docs/ROADMAP.md]
+coordination_strategy: rama propia desde main; no se tocan los archivos de la ventana que cambia la rama de Largueros (RackCadWindowViewModel.cs, RackCadWindowView.xaml, RackCadRackDoorPort.cs, RackDesignValidation.cs) sin presentar antes la intersección; el peralte de larguero de I-69 solo se caracteriza; el editor clásico no se modifica
+context_packs: [system-selective, ui-editors, persistence]
+consumes: []
+extends: []
+introduces: []
+discovery_ref:
+freeze_ref:
+freeze_delta_ref:
+amendment_refs: []
+ov_assignment_ref:
+decision_refs: [docs/automation/decisions/I-74.md]
+evidence_ref: docs/automation/evidence/I-74-evidence.md
+automation_state_path:
+requires_ci: true
+requires_plugin_build: true
+requires_autocad: true
+requires_owner_decision: true
+requires_owner_validation: true
+automation:
+  enabled: false
+  auto_merge: false
+  max_attempts: 3
+---
+
+# I-74 — Ampliación del sistema paramétrico (ID22) — Lote 01
+
+Estado: **RECLAMADA (bootstrap)**. **IMPLEMENTATION AUTHORIZATION = NO.** El Owner autorizó el reclamo y el Discovery. Ningún código de
+producto antes de Discovery revisado, revisión del Architect y Freeze ([INITIATIVE_LIFECYCLE](../INITIATIVE_LIFECYCLE.md) §§4-6).
+
+## 1. Identidad
+
+Iniciativa conceptual `I-74`, ID funcional ID22, unidad de entrega Lote 01. Abierta por orden del Owner en el chat (caso (d) de
+[WORKFLOW](../WORKFLOW.md) §2; fila creada en el bootstrap posterior al reclamo). Fuente del alcance: el prompt del Coordinador y la
+autorización del Owner, registrados en [decisiones](../automation/decisions/I-74.md) §1.
+
+Arquetipo preliminar del Coordinador: FOUNDATION EVOLUTION. `archetype` vacío y `materiality: []` son provisionales: el Discovery
+propone con evidencia y el Coordinador decide (LIFECYCLE §3). El identificador definitivo de la unidad lo fija el Coordinador.
+
+## 2. Objetivo del lote
+
+Una sola propiedad nueva vinculable: el **peralte general de poste formado del Selectivo** (authored
+`SelectivePalletDesignDocument.PostPeralte`, efectivo `SelectivePalletDesign.PostPeralte`, ámbito rack, `VariableType.Length`, pulgadas;
+token candidato `selective.postPeralte`). Editar literal, vincular a una variable, guardar y cambiar expresiones, desvincular, mostrar
+fuente/expresión/efectivo en la ventana RackCad, propagar por el flujo vigente y conservar los overrides individuales de `PostPeraltes`.
+
+## 3. No-objetivos
+
+Los del prompt del Coordinador ([decisiones](../automation/decisions/I-74.md) §1): vínculos individuales en `PostPeraltes`, peralte
+estructural independiente del perfil, selección paramétrica de perfiles, peralte o longitud de larguero, tarimas, claros nuevos, frentes,
+fondos o reconstrucción topológica, separadores, ID23, motor de expresiones o registro de variables nuevos, versión de schema por
+conveniencia, rediseño de la ventana, el editor clásico y los destinos de comandos. No redefine el objetivo completo de ID22.
+
+## 4. Límites de escritura
+
+Allowlist candidata del Coordinador, no autorización definitiva; el inventario real lo cierra el Discovery. Las intersecciones con la rama
+de Largueros se presentan antes de modificar. Sin CSV, catálogos, Classic UI, comandos ni infraestructura general.
+
+## 5. Coordinación
+
+Intersecciones observadas en el reclamo: [evidencia](../automation/evidence/I-74-evidence.md) §2.

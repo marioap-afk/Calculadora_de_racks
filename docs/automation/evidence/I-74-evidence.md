@@ -1,0 +1,34 @@
+# I-74 — Evidencia de la unidad (Lote 01, peralte general de poste formado vinculable en Selectivo)
+
+Unit / Initiative / Workflow: `I-74` (Lote 01) / I-74 / V2. Claim-Id `f08184d4-20d4-4dba-b62e-c5232a31b4fe`.
+Reclamo `2dfee0686421ed4d05a504af567ec07c7bccc56b`, base `origin/main` `fb862336d2df84517ab4570c533ee3061a7b523e`.
+
+Cada afirmación se etiqueta `MEASURED`, `RECONSTRUCTED`, `INFERENCE` o `UNKNOWN` (LIFECYCLE §4).
+
+## 1. Reclamo y clasificación
+
+- MEASURED: `git fetch` el 2026-12-08; `origin/main` = `fb862336` (merge de I-72), igual al main que observó el Coordinador.
+- MEASURED: antes del reclamo no había rama, tag ni commit en `origin/main` con `I-74` o `ampliacion-sistema-parametrico`, ni fila en
+  ROADMAP ni decisión versionada.
+- MEASURED: el push del reclamo fue aceptado sin force (`[new branch]`).
+- MEASURED: `integration/I-56` registra `WORKFLOW_V2_EFFECTIVE_SHA` = `8a021fb6` y la pausa terminada (`end=2026-09-17T22:30:00Z`);
+  `8a021fb6` es ancestro de la base.
+- **Clasificación T4**: reclamo posterior a la activación, base que contiene el SHA efectivo, sin pausa. Si el Discovery muestra que el
+  lote consume un diseño V1 fuera de I-49/I-52/I-55 pasa a T7; en ambos casos es V2.
+
+## 2. Ramas activas e intersecciones observadas en el reclamo (preliminar, no es DC-07)
+
+MEASURED con el Git local (`git diff --name-only $(git merge-base origin/main origin/<rama>) origin/<rama>`), sin depender de comparaciones
+remotas truncadas. Filtro: `ProjectVariables/`, `VentanaRackCad/`, resolutores y diseño del Selectivo, `LinkedProperty*`,
+`RackDesignValidation` y sus pruebas. Los cinco worktrees locales estaban limpios (`git status --short` vacío).
+
+| Rama | Unidad | Archivos en el filtro | Total |
+|---|---|---|---|
+| `architecture/workspace-persistente-rackcad-t6-lg` | Largueros (I-64 T6) | `RackCadWindowViewModel.cs`, `RackCadWindowView.xaml`, `RackCadRackDoorPort.cs`, `RackDesignValidation.cs`, `SelectiveEditorOpenTests.cs` y archivos `Larguero*` | 31 |
+| `feature/selectivo-catalogo-componentes` | I-69 | ninguno (su único archivo es su evidencia) | 1 |
+| `architecture/portabilidad-coordinador-principal` | I-62 | ninguno (pruebas `tests/RackCad.Tests/I62*`) | 3422 |
+| `feature/rackmirror-espejo-semantico` | I-52 | ninguno (sin `src/` ni `tests/`) | 626 |
+| `fix/placedclone-copia-anotaciones` | I-66 | ninguno (`src/RackCad.Application/Drawing`) | 37 |
+
+La allowlist candidata del Coordinador no contiene ningún archivo de la rama de Largueros. Si el lote necesitara alguno, se presenta la
+intersección antes de modificar.
