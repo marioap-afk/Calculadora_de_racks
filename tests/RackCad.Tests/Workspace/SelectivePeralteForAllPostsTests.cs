@@ -3,9 +3,11 @@ using System;
 using System.Linq;
 using RackCad.Application.Catalogs;
 using RackCad.Application.Persistence;
+using RackCad.Application.ProjectVariables;
 using RackCad.Application.RackFrames;
 using RackCad.Application.Systems.Selective;
 using RackCad.Application.VentanaRackCad;
+using RackCad.Domain.RackFrames;
 using RackCad.Domain.Systems.Selective;
 using Xunit;
 
@@ -182,6 +184,93 @@ public class SelectivePeralteForAllPostsTests
         Assert.False(draft.SetPeralteForAllPosts(4.0).Refused);
         Assert.False(draft.SetRackPostPeralte(4.5).Refused);
         Assert.Equal(4.5, draft.PostPeralte);
+    }
+
+    // ------------------------------------------------------------------ I-74 (Proposal V5 §4, P-14): the atomic admission of «Peralte del poste»
+
+    private const string VarX = "7c4b1e2a-9d35-4f60-8a17-3e5d2c9b0f41";
+
+    private static LinkedPropertyEditState LinkedToX(double frozen = 3.0) => LinkedPropertyEditState.Reference(frozen, VariableId.Parse(VarX));
+
+    [Fact]
+    public void TheAdmissionOfThePeralteRefusesOneThatLeavesAMedioFrenteWithNoRoomAndChangesNothing()
+    {
+        // 0.6 in left at 3 in, less than nothing at 4 in: the admission refuses it with the text of the writers and names the front, for a
+        // literal and for a value a variable would give.
+        var draft = SplitDraft(rest: 0.6);
+        var design = draft.Design;
+        var system = draft.System;
+        var json = Store.Serialize(SelectivePalletDesignDocument.From(draft.Design!, null, null));
+
+        var literal = draft.AdmitPostPeralte(LinkedPropertyEditState.Literal(4.0), 4.0);
+        var linked = draft.AdmitPostPeralte(LinkedToX(), 4.0);
+
+        Assert.NotNull(literal);
+        Assert.StartsWith("No se aplicó el peralte de 4 in: el medio frente de F1 dejaría de caber, porque cada poste intermedio ocupa más con más peralte. No cabe: ",
+            literal);
+        Assert.EndsWith(" Ajusta antes sus tramos en «Matriz» (inspector del frente).", literal);
+        Assert.Equal(literal, linked);
+
+        // It changes nothing: neither the peralte, nor the source, nor the design, nor the system.
+        Assert.Equal(3.0, draft.PostPeralte);
+        Assert.False(draft.IsLinked(ProjectPropertyIds.SelectivePostPeralte));
+        Assert.Same(design, draft.Design);
+        Assert.Same(system, draft.System);
+        Assert.Equal(json, Store.Serialize(SelectivePalletDesignDocument.From(draft.Design!, null, null)));
+        Assert.Equal(0.6, FitOfF1(draft).Remainder, 6);
+        Assert.Null(draft.LastError);
+
+        // One guard: the writer of the box says the same, and a peralte the split still fits (0.1 in left) is admitted, writing nothing.
+        Assert.Equal(literal, draft.SetRackPostPeralte(4.0).Error);
+        Assert.Null(draft.AdmitPostPeralte(LinkedPropertyEditState.Literal(3.5), 3.5));
+        Assert.Null(draft.AdmitPostPeralte(LinkedToX(), 3.5));
+        Assert.Equal(3.0, draft.PostPeralte);
+    }
+
+    [Fact]
+    public void TheAdmissionDoesNotCountAMedioFrenteThatDidNotFitBefore()
+    {
+        // A drawing with F1 split in tramos that never fitted (the resolver draws the front whole): the peralte is not what breaks it.
+        var design = Copy(SplitDraft(rest: 0.6).Design!);
+        design.Bays[0].Segments[0].Length += 5.0;
+        var draft = new SelectiveDraftEditor(Catalog);
+        Assert.True(draft.LoadFrom(design, null, "Selectivo"), draft.LastError);
+        Assert.False(FitOfF1(draft).Fits);
+
+        Assert.Null(draft.AdmitPostPeralte(LinkedPropertyEditState.Literal(4.0), 4.0));
+        Assert.Null(draft.AdmitPostPeralte(LinkedToX(), 4.5));
+        Assert.Equal(3.0, draft.PostPeralte);
+    }
+
+    [Theory]
+    [InlineData(0.0, false)]
+    [InlineData(-2.0, false)]
+    [InlineData(double.NaN, false)]
+    [InlineData(double.PositiveInfinity, false)]
+    [InlineData(4.0, true)]
+    public void TheAdmissionRefusesAPeralteThatIsNotAFiniteNumberGreaterThanZeroOrIsNotFormed(double effective, bool structural)
+    {
+        var draft = SelectiveDraftEditor.CreateNew(Catalog);
+        if (structural)
+        {
+            // The type of cabecera of the rack is structural (the peralte is the width of its channel): no link is admitted there.
+            draft.HeaderConstruction = FrameConstruction.StructuralBolted;
+            draft.PostId = RackHeaderPosts.Select(draft.Catalog, FrameConstruction.StructuralBolted, null, draft.PostPeralte).Id;
+            Assert.True(draft.Recompose(), draft.LastError);
+        }
+
+        var design = draft.Design;
+        var system = draft.System;
+        var peralte = draft.PostPeralte;
+
+        var error = draft.AdmitPostPeralte(LinkedToX(), effective);
+
+        Assert.Equal(structural ? SelectiveFormedOnlyBinding.RefusalText : SelectiveDraftEditor.InvalidAllPostsPeralteText, error);
+        Assert.Equal(peralte, draft.PostPeralte);
+        Assert.Equal(structural ? FrameConstruction.StructuralBolted : FrameConstruction.Formed, draft.HeaderConstruction);
+        Assert.False(draft.IsLinked(ProjectPropertyIds.SelectivePostPeralte));
+        Assert.Same(design, draft.Design);
+        Assert.Same(system, draft.System);
     }
 
     // ------------------------------------------------------------------ correction 3 of the review: the base plates with their own peralte
