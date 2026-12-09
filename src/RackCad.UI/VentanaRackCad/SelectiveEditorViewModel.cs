@@ -733,22 +733,23 @@ namespace RackCad.UI.VentanaRackCad
         /// <param name="editor">The draft of the rack, as it was read (its design is the baseline of «Modificado» and of «Descartar»).</param>
         /// <param name="rackId">The identity of the rack in the drawing.</param>
         /// <param name="update">What «Actualizar» does with this editor (the host writes the drawing); null when it is not offered.</param>
-        /// <param name="linkedStates">The states of the linked properties the rack was opened with: «Descartar» loads the draft again with them.</param>
-        /// <param name="linkedVariableNames">The names of the variables that govern them, for display only.</param>
+        /// <param name="opened">
+        /// The read the rack was opened with (I-74, Proposal V5 §6.3): the states of the linked properties «Descartar» loads the draft again
+        /// with, and the names of the variables that govern them, for display only; null for a rack that is not in the drawing.
+        /// </param>
         /// <param name="dimensionStyles">The dimension styles of the drawing, for the list of «Estilo de cota» (S-27); null = none read.</param>
         public SelectiveEditorViewModel(
             SelectiveDraftEditor editor,
             string rackId,
             Action<SelectiveEditorViewModel> update = null,
-            IReadOnlyDictionary<PropertyId, LinkedPropertyEditState> linkedStates = null,
-            IReadOnlyDictionary<PropertyId, string> linkedVariableNames = null,
+            SelectiveDesignRead opened = null,
             IReadOnlyList<string> dimensionStyles = null)
         {
             _editor = editor ?? throw new ArgumentNullException(nameof(editor));
             RackId = rackId;
             _update = update;
-            _openedStates = linkedStates == null ? null : new Dictionary<PropertyId, LinkedPropertyEditState>(linkedStates);
-            _variableNames = linkedVariableNames == null ? null : new Dictionary<PropertyId, string>(linkedVariableNames);
+            _openedStates = opened?.LinkedPropertyStates == null ? null : new Dictionary<PropertyId, LinkedPropertyEditState>(opened.LinkedPropertyStates);
+            _variableNames = opened?.LinkedVariableNames == null ? null : new Dictionary<PropertyId, string>(opened.LinkedVariableNames);
             _drawingStyles = (dimensionStyles ?? Array.Empty<string>())
                 .Where(name => !string.IsNullOrWhiteSpace(name))
                 .Select(name => name.Trim())

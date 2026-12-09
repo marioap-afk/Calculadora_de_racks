@@ -98,39 +98,78 @@ namespace RackCad.UI.Tests
             return ProjectVariablesReadResult.Readable(document);
         }
 
-        /// <summary>The authored document of the rack in the drawing; bound = the vertical clearance governed by the project variable.</summary>
-        public static string Authored(SelectivePalletDesign design, bool bound = false)
+        /// <summary>
+        /// The authored document of the rack in the drawing; bound = the vertical clearance governed by the project variable; peralte = the
+        /// entry of the post peralte (I-74), as the drawing holds it.
+        /// </summary>
+        public static string Authored(SelectivePalletDesign design, bool bound = false, SelectivePropertyValueDocument? peralte = null)
         {
             var document = SelectivePalletDesignDocument.From(design, RackId, "Selectivo A");
-            if (bound)
+            if (bound || peralte != null)
             {
-                document.PropertyValues = new Dictionary<string, SelectivePropertyValueDocument>
-                {
-                    [ProjectPropertyIds.SelectiveVerticalClearanceToken] = SelectivePropertyValueDocument.ToProjectVariable(VarId),
-                };
-                document.SchemaVersion = SelectivePalletDesignDocument.PromotedSchemaVersion;
+                document.PropertyValues = new Dictionary<string, SelectivePropertyValueDocument>();
+                if (bound) document.PropertyValues[ProjectPropertyIds.SelectiveVerticalClearanceToken] = SelectivePropertyValueDocument.ToProjectVariable(VarId);
+                if (peralte != null) document.PropertyValues[ProjectPropertyIds.SelectivePostPeralteToken] = peralte;
+                if (document.SchemaVersion == SelectivePalletDesignDocument.CurrentSchemaVersion)
+                    document.SchemaVersion = SelectivePalletDesignDocument.PromotedSchemaVersion;
             }
 
             return Store.Serialize(document);
         }
 
-        /// <summary>What RACKSELECTIVOABRIR answers for that rack (the rule of the door, as the command runs it).</summary>
-        public static SelectiveDesignRead Read(long requestId, string rackId, SelectivePalletDesign? design = null, bool bound = false, ProjectVariablesReadResult? register = null)
+        /// <summary>
+        /// What RACKSELECTIVOABRIR answers for that rack (the rule of the door, as the command runs it). I-74: linkable keeps the options of
+        /// the post peralte the door reads (Proposal V5 §4); without it the read carries none, and the editor offers the field as before.
+        /// </summary>
+        public static SelectiveDesignRead Read(long requestId, string rackId, SelectivePalletDesign? design = null, bool bound = false, ProjectVariablesReadResult? register = null,
+            bool linkable = false, SelectivePropertyValueDocument? peralte = null)
         {
-            var read = RackDoorRules.AnswerForSelectiveOpen(requestId, rackId, RackEmbedDocument.KindSelective, Authored(design ?? Structure(), bound),
+            var read = RackDoorRules.AnswerForSelectiveOpen(requestId, rackId, RackEmbedDocument.KindSelective, Authored(design ?? Structure(), bound, peralte),
                 register ?? (bound ? Register(10.0) : ProjectVariablesReadResult.Absent()));
             Assert.True(read.Opens, read.Reason);
-            return read;
+            return linkable ? read : read with { PostPeralteOptions = null };
         }
 
         /// <summary>The editor of the window over that rack, opened as the window opens it.</summary>
         public static SelectiveEditorViewModel SelectiveEditor(SelectivePalletDesign? design = null, Action<SelectiveEditorViewModel>? update = null, bool bound = false,
-            IReadOnlyList<string>? dimensionStyles = null)
+            IReadOnlyList<string>? dimensionStyles = null, bool linkable = false, ProjectVariablesReadResult? register = null, SelectivePropertyValueDocument? peralte = null)
+            => Editor(Read(1, RackId, design, bound, register, linkable, peralte), update, dimensionStyles);
+
+        /// <summary>The editor of the window over a read, opened as the window opens it (I-74: with the observation of the opening).</summary>
+        public static SelectiveEditorViewModel Editor(SelectiveDesignRead read, Action<SelectiveEditorViewModel>? update = null, IReadOnlyList<string>? dimensionStyles = null)
         {
-            var read = Read(1, RackId, design, bound);
             var draft = new SelectiveDraftEditor(UiSupport.LoadCatalogSafe());
             Assert.True(draft.LoadFrom(read.EffectiveDesign()!, read.LinkedPropertyStates, read.Name, read.LinkedVariableNames), draft.LastError);
-            return new SelectiveEditorViewModel(draft, RackId, update ?? (_ => { }), read.LinkedPropertyStates, read.LinkedVariableNames, dimensionStyles);
+            draft.SetOpening(read.Opening);
+            return new SelectiveEditorViewModel(draft, RackId, update ?? (_ => { }), read, dimensionStyles);
+        }
+
+        /// <summary>
+        /// I-74 (Proposal V5 §6.3): the confirmed read of a write, as <see cref="RackDoorRules.ConfirmSelectiveWrite"/> gives it when the
+        /// views re-read hold what was persisted: what RACKSELECTIVOABRIR answers over the reconciliation of what was sent. With
+        /// <paramref name="name"/>, the drawing holds another name; register = the one the half reconciled with («Holgura estándar» by default).
+        /// </summary>
+        public static SelectiveDesignRead Confirmed(SelectiveDoorWrite write, ProjectVariablesReadResult? register = null, bool linkable = false, string? name = null)
+            => Confirmed(write.RequestId, write.RackId, write.Name, write.Design, write.LinkedPropertyFinalStates, register, linkable, name);
+
+        /// <summary>The confirmed read of what the editor would send now (for the tests that answer the editor without a door).</summary>
+        public static SelectiveDesignRead Confirmed(SelectiveEditorViewModel editor, ProjectVariablesReadResult? register = null, bool linkable = false, string? name = null)
+        {
+            var snapshot = editor.Draft.SnapshotForWrite();
+            Assert.NotNull(snapshot);
+            return Confirmed(1, editor.RackId, snapshot!.Name, snapshot.Design, snapshot.LinkedPropertyFinalStates, register, linkable, name);
+        }
+
+        private static SelectiveDesignRead Confirmed(long requestId, string rackId, string? sentName, SelectivePalletDesign design,
+            IReadOnlyDictionary<PropertyId, LinkedPropertyEditState>? finals, ProjectVariablesReadResult? register, bool linkable, string? name)
+        {
+            var registry = register ?? Register(10.0);
+            var reconciled = LinkedPropertyReconciler.Reconcile(SelectivePalletDesignDocument.From(design, rackId, sentName), design,
+                finals ?? new Dictionary<PropertyId, LinkedPropertyEditState>(), registry, rackId, name ?? sentName);
+            Assert.True(reconciled.IsSuccess, reconciled.Error);
+            var read = RackDoorRules.AnswerForSelectiveOpen(requestId, rackId, RackEmbedDocument.KindSelective, Store.Serialize(reconciled.Authored), registry);
+            Assert.True(read.Opens, read.Reason);
+            return linkable ? read : read with { PostPeralteOptions = null };
         }
 
         /// <summary>A custom cabecera of the post of the rack, as the configurator gives it.</summary>

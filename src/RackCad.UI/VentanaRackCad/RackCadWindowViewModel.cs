@@ -507,8 +507,7 @@ namespace RackCad.UI.VentanaRackCad
                 // has the styles of the drawing (S-27), and the name of the list is kept for the notices when the rack has no inner name (S-26).
                 var draft = new SelectiveDraftEditor(_catalog());
                 draft.LoadFrom(design, read.LinkedPropertyStates, read.Name, read.LinkedVariableNames);
-                var editor = new SelectiveEditorViewModel(draft, request.RackId, UpdateSelective, read.LinkedPropertyStates, read.LinkedVariableNames,
-                    read.DimensionStyles);
+                var editor = new SelectiveEditorViewModel(draft, request.RackId, UpdateSelective, read, read.DimensionStyles);
                 editor.LoadProperties(read.Properties); // T4 va: the tab «Propiedades» (VA-07)
                 WireSelective(editor); // E2 P3 and E2 seguridad: the same wiring as the new Selectivo of «Nuevo»
                 _selectiveDrafts[key] = new SelectiveDraftEntry(request.Session, editor, RackList.ListedNameOf(request.RackId));
