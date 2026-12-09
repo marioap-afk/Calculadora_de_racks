@@ -207,7 +207,8 @@ namespace RackCad.Plugin.VentanaRackCad
                     {
                         var embed = blocks[0].Embed;
                         var registry = RackSelectivoCommands.ReadProjectVariables(_document, out _);
-                        var plan = RackDoorRules.PlanSelectiveApply(embed?.Kind, embed?.Design, registry, item.Selective);
+                        var catalog = LateralHeaderDrawService.LoadCatalog(); // I-74 (Proposal V5 §6.1): R3, with what the Plugin draws with
+                        var plan = RackDoorRules.PlanSelectiveApply(embed?.Kind, embed?.Design, registry, item.Selective, catalog);
                         return plan.CanWrite ? Ready(blocks, null) : UpdateAllCheck.Refused(plan.Reason);
                     });
                 case UpdateAllSystem.PushBack:
@@ -302,13 +303,18 @@ namespace RackCad.Plugin.VentanaRackCad
                 {
                     // Planned again over the register of NOW, inside the transaction: after «Variables», the draft must still match the
                     // values that govern its holguras, or nothing is written (the rule of RACKSELECTIVOAPLICAR).
+                    // I-74 (Proposal V5 §§6.1, 6.3): R3 with the catalogue the Plugin draws with; the half reports what it persisted and
+                    // whether its redraw was confirmed, and the rack is confirmed in RackWritten, inside the transaction, with this register.
                     var write = item.Selective;
                     var registry = RackSelectivoCommands.ReadProjectVariables(_document, out _);
-                    var plan = RackDoorRules.PlanSelectiveApply(embed?.Kind, embed?.Design, registry, write);
+                    var catalog = LateralHeaderDrawService.LoadCatalog();
+                    var plan = RackDoorRules.PlanSelectiveApply(embed?.Kind, embed?.Design, registry, write, catalog);
                     if (!plan.CanWrite) return UpdateAllApplied.Failed(plan.Reason);
+                    var report = new SelectiveWriteReport();
                     var (redrawn, erased) = RackSelectivoCommands.ApplySelectiveEdit(_document, blockId, embed, plan.Saved, registry,
-                        new RackCad.UI.Systems.Selective.SelectiveDraftOutcome(write.RackId, write.Name, write.Design, write.System, write.LinkedPropertyFinalStates));
-                    return RackWritten(write.RackId, views, redrawn, erased, write.Properties, RackDoorRules.AnswerForApply(_requestId, write.RackId, redrawn, erased));
+                        new RackCad.UI.Systems.Selective.SelectiveDraftOutcome(write.RackId, write.Name, write.Design, write.System, write.LinkedPropertyFinalStates), report);
+                    return RackWritten(write.RackId, views, redrawn, erased, write.Properties, RackDoorRules.AnswerForApply(_requestId, write.RackId, redrawn, erased),
+                        report, registry);
                 }
 
                 case UpdateAllSystem.PushBack:
@@ -358,8 +364,11 @@ namespace RackCad.Plugin.VentanaRackCad
 
         // The answer of the APLICAR command of the system, then the tab «Propiedades» as that command writes it (VA-07), then B-1: the rack
         // read again inside the transaction. A tab that could not be written, a view that was not redrawn (the helpers swallow its failure)
-        // or views that do not carry one design fail the set: the rack would be half written in an operation that is confirmed.
-        private UpdateAllApplied RackWritten(string rackId, int viewsBefore, int redrawn, int erased, RackPropertiesWrite properties, RackDesignWritten answer)
+        // or views that do not carry one design fail the set: the rack would be half written in an operation that is confirmed. I-74 (Proposal
+        // V5 §6.3): a Selectivo (its report, and the register its half reconciled with, the one read after «Variables») is confirmed here,
+        // inside the transaction, on that re-read: the answer carries the confirmed read only when the rule binds it to what was persisted.
+        private UpdateAllApplied RackWritten(string rackId, int viewsBefore, int redrawn, int erased, RackPropertiesWrite properties, RackDesignWritten answer,
+            SelectiveWriteReport selective = null, ProjectVariablesReadResult registry = null)
         {
             if (!answer.Written) return UpdateAllApplied.Failed(answer.Message);
             var withProperties = RackPropertiesDoorData.WithRackProperties(_document, rackId, properties, answer);
@@ -369,7 +378,16 @@ namespace RackCad.Plugin.VentanaRackCad
             var after = RackCommandSupport.FindRackBlocks(_document, rackId);
             var siblings = after.Count == 0 ? null : RackSiblingDesigns.Compare(rackId, Views(after));
             var broken = UpdateAllVerification.AfterRackWrite(viewsBefore, redrawn, erased, after.Count, siblings != null && siblings.Coincide, siblings?.Reason);
-            return broken != null ? UpdateAllApplied.Failed(broken) : new UpdateAllApplied(true, null, null, withProperties);
+            if (broken != null) return UpdateAllApplied.Failed(broken);
+            if (selective != null)
+            {
+                withProperties = withProperties with
+                {
+                    Confirmed = RackDoorRules.ConfirmSelectiveWrite(_requestId, rackId, selective.PersistedJson, selective.RedrawConfirmed, Views(after), registry),
+                };
+            }
+
+            return new UpdateAllApplied(true, null, null, withProperties);
         }
 
         // What RACKVARIABLESAPLICAR writes: the register and every rack that changes in one execution, then the project collection. In the
