@@ -130,6 +130,22 @@ namespace RackCad.Application.Systems.Selective
             }
 
             var rack = Describe(authored);
+
+            // I-74 §5.1, sitio 1. La lectura primero: un diseño ilegible (mezcla de tipos, estructural por debajo
+            // de su linea) sigue siendo ilegible. Despues, la aplicabilidad, sobre el documento ENTRANTE y antes de
+            // inspeccionar ningun vinculo: un estructural con la entrada del peralte es incompatible tenga el
+            // vinculo sano, roto o de clase desconocida. El registro ya se acredito antes de llegar aqui.
+            var design = authored.ToDomain();
+            var refusal = SelectiveFormedOnlyBinding.Refusal(authored);
+            if (refusal != null)
+            {
+                return SelectiveEffectiveResolution.Failure(
+                    SelectiveEffectiveOutcome.IncompatibleHeaderConstruction,
+                    ProjectPropertyIds.SelectivePostPeralte,
+                    rack + ": " + refusal,
+                    PersistedVariableId(authored, ProjectPropertyIds.SelectivePostPeralteToken));
+            }
+
             var context = ProjectVariablesExpressionAdapter.From(registry);
             var evaluation = RegistryEvaluation.Evaluate(context);
             var effectiveValues = new List<(SelectiveLinkedPropertyDescriptor Descriptor, double Value)>();
@@ -163,7 +179,6 @@ namespace RackCad.Application.Systems.Selective
                 var value = inspection.EffectiveValue.Value;                effectiveValues.Add((descriptor, value));
             }
 
-            var design = authored.ToDomain();
             foreach (var effective in effectiveValues)
             {
                 effective.Descriptor.WriteEffective(design, effective.Value);
@@ -171,6 +186,12 @@ namespace RackCad.Application.Systems.Selective
 
             return SelectiveEffectiveResolution.Success(design);
         }
+
+        /// <summary>The variable of the entry exactly as it was persisted (null for an expression or a null entry).</summary>
+        private static string PersistedVariableId(SelectivePalletDesignDocument authored, string token)
+            => authored.PropertyValues != null && authored.PropertyValues.TryGetValue(token, out var source)
+                ? source?.VariableId
+                : null;
 
         private static string Describe(RegistrySymbolResult result)
             => string.Join(", ", result.Diagnostics.Select(diagnostic => diagnostic.Code.ToString()));

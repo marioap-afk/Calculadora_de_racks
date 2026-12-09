@@ -154,14 +154,23 @@ namespace RackCad.Application.ComputedParameters
 
             if (selective)
             {
+                SelectivePalletDesignDocument document;
                 SelectivePalletDesign design;
                 try
                 {
-                    design = new SelectivePalletDesignStore().Deserialize(json).ToDomain();
+                    document = new SelectivePalletDesignStore().Deserialize(json);
+                    design = document.ToDomain();
                 }
                 catch (Exception)
                 {
                     return RackOutputDecision.Undetermined(RackOutputUndeterminedReason.DesignUnreadable);
+                }
+
+                // I-74 §5.1, sitio 2: un estructural con la entrada del peralte no se produce; su motivo lo bloquea.
+                var refusal = SelectiveFormedOnlyBinding.Refusal(document);
+                if (refusal != null)
+                {
+                    return RackOutputDecision.Deny(refusal);
                 }
 
                 return Produce(() => SelectiveBomBuilder.Build(

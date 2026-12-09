@@ -198,6 +198,89 @@ namespace RackCad.Tests
             Assert.Null(RackOutputVerdict.HandlerBlockedReason(Kind(rack), json, Catalog));
         }
 
+        // ---- I-74: the entry of the post peralte on the structural line (P-41, P-24 site 2) -------------------------
+
+        private const string VariableId = "8a1d4e77-2c93-4b60-8f15-6e0b93a7c221";
+
+        /// <summary>
+        /// The stored Selectivo of <paramref name="structural"/> with an entry of <c>selective.postPeralte</c> on it, as
+        /// <paramref name="change"/> leaves it. The line is the one the document was born on: a structural rack is on 3.x.
+        /// </summary>
+        private static string SelectiveWithThePeralteEntry(
+            Structural? structural, Action<SelectivePalletDesignDocument> change = null)
+        {
+            var store = new SelectivePalletDesignStore();
+            var document = store.Deserialize(Json(Rack.Selective, structural));
+            document.PropertyValues = new Dictionary<string, SelectivePropertyValueDocument>
+            {
+                [RackCad.Application.ProjectVariables.ProjectPropertyIds.SelectivePostPeralteToken] =
+                    SelectivePropertyValueDocument.ToProjectVariable(VariableId),
+            };
+            change?.Invoke(document);
+            return store.Serialize(document);
+        }
+
+        [Fact]
+        public void AStructuralRackWithTheEntryOfThePeralteIsDeniedAndItsHandlerIsBlockedWithTheSameReason()
+        {
+            var json = SelectiveWithThePeralteEntry(Structural.RackDefault);
+
+            var decision = RackOutputVerdict.Evaluate(RackEmbedDocument.KindSelective, json, RackCatalogInput.Loaded(Catalog));
+
+            Assert.Equal(RackOutputVerdictKind.Deny, decision.Kind);
+            Assert.Equal(RackCad.Application.Systems.Selective.SelectiveFormedOnlyBinding.RefusalText, decision.DenyReason);
+            Assert.Equal(decision.DenyReason, RackOutputVerdict.HandlerBlockedReason(RackEmbedDocument.KindSelective, json, Catalog));
+        }
+
+        [Theory]
+        [InlineData("formed on 3.x, linked")]
+        [InlineData("explicit Formed, linked")]
+        public void AFormedRackOnTheStructuralLineWithThePeralteLinkedOrFormedExplicitIsAllowed(string variant)
+        {
+            var json = SelectiveWithThePeralteEntry(null, document =>
+            {
+                document.SchemaVersion = SelectivePalletDesignDocument.StructuralSchemaVersion;
+                if (variant == "explicit Formed, linked")
+                {
+                    document.HeaderConstruction = RackCad.Domain.RackFrames.FrameConstruction.Formed;
+                }
+            });
+            Assert.True(StructuralRack.IsOnStructuralLine(json));
+
+            var decision = RackOutputVerdict.Evaluate(RackEmbedDocument.KindSelective, json, RackCatalogInput.Loaded(Catalog));
+
+            Assert.Equal(RackOutputVerdictKind.Allow, decision.Kind);
+            Assert.Null(RackOutputVerdict.HandlerBlockedReason(RackEmbedDocument.KindSelective, json, Catalog));
+        }
+
+        [Theory]
+        [InlineData("no catalog")]
+        [InlineData("mixed")]
+        public void WithoutACatalogOrWithAMixedDesignAStructuralRackWithTheEntryKeepsItsTreatmentOfBefore(string variant)
+        {
+            if (variant == "no catalog")
+            {
+                var json = SelectiveWithThePeralteEntry(Structural.RackDefault);
+
+                var decision = RackOutputVerdict.Evaluate(RackEmbedDocument.KindSelective, json, RackCatalogInput.LoadFailed());
+
+                Assert.Equal(RackOutputVerdictKind.Undetermined, decision.Kind);
+                Assert.Equal(RackOutputUndeterminedReason.CatalogUnavailable, decision.UndeterminedReason);
+                return;
+            }
+
+            // A structural rack that also carries a formed custom cabecera mixes the two types: the read refuses it before
+            // the rule is asked, and «ilegible» stays «ilegible» (I-72 A-8).
+            var mixed = SelectiveWithThePeralteEntry(Structural.RackDefault, document =>
+                document.PostCabeceras.Add(new RackFrameProjectDocument()));
+
+            var unreadable = RackOutputVerdict.Evaluate(RackEmbedDocument.KindSelective, mixed, RackCatalogInput.Loaded(Catalog));
+
+            Assert.Equal(RackOutputVerdictKind.Undetermined, unreadable.Kind);
+            Assert.Equal(RackOutputUndeterminedReason.DesignUnreadable, unreadable.UndeterminedReason);
+            Assert.Null(RackOutputVerdict.HandlerBlockedReason(RackEmbedDocument.KindSelective, mixed, Catalog));
+        }
+
         [Fact]
         public void OnlyABlockedOutputReasonIsADeny()
         {
