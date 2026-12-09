@@ -2454,3 +2454,71 @@ I-72.
   - La nota de la tabla de tramos termina siempre en «Se escribe con «Aplicar tramos».», también cuando ya se aplicaron.
   - Los topes de un medio frente que solo está en un fondo siguen los tramos del fondo 1.
   - El lateral del poste 2 dibuja su única cabecera en el origen del corte, donde el del poste 1 dibuja la del fondo 1.
+
+## I-74 — seguimientos que la Proposal V5 deja fuera (2026-12-09)
+
+I-74 vuelve vinculable el peralte general del poste de un Selectivo formado (`selective.postPeralte`). Su
+[Proposal V5](initiatives/I-74-proposal-v5.md), congelada, deja estos seis seguimientos fuera del lote (§13 «Documentación»).
+Ninguno está corregido. I-74 está pendiente de integración: las rutas de código citadas son las de su rama.
+
+### H-1: un estructural con el vínculo sano no tiene salida en la app
+
+- **Fuente:** I-74 V5 §5.1, «H-1, estado terminal declarado».
+- **Hecho declarado:** un Selectivo estructural con una entrada sana de `selective.postPeralte` no se puede desvincular ni
+  reparar en la app, y bloquea los cambios de su variable como los fatales vigentes. Solo se obtiene editando fuera de
+  RackCad, porque todos los escritores de la app lo rechazan (`SelectiveFormedOnlyBinding`). Se sale borrando el rack o
+  deshaciendo.
+- **Qué haría falta:** una acción explícita que retire esa entrada y diga qué literal queda. Necesita su propia Proposal.
+
+### R-6: el clásico abierto desde la biblioteca pierde vínculos en silencio
+
+- **Fuente:** I-74 V5 §15, riesgo R-6, «fuera del lote».
+- **Camino, leído en el código y no medido:** `SelectiveEditorModule.OpenFromLibrary`
+  (`src/RackCad.UI/Editor/EditorModules.cs`) llama a `RackSelectiveWindow.LoadForNew`, que carga `document.ToDomain()` sin
+  estados vinculados y sin aviso. La ventana RackCad, en cambio, abre una plantilla vinculada con su literal y un aviso
+  propio (V5 §4).
+- **Qué haría falta:** un aviso en el clásico o retirar esa ruta. Los dos tocan archivos del clásico, que CD-I74-01 y
+  ADR-0052 excluyen.
+
+### EXP-08: corregir `PalletTolerance`
+
+- **Fuente:** I-74 V5 §1 (no-objetivo), §8 paso 5 y §10 («EXP-08: seguimiento»); CD-I74-05 en las
+  [decisiones de I-74](automation/decisions/I-74.md) §3; [Discovery](initiatives/I-74-discovery.md), EXP-08.
+- **Hecho:** la guarda de medios frentes de I-74 se dispara solo cuando cambia el peralte efectivo. Un cambio que solo toca
+  `PalletTolerance` no la dispara (P-23 (c)).
+- **Inferencia del Discovery, sin medir:** la holgura horizontal vinculada cambia el largo de los frentes y podría dejar sin
+  caber un medio frente en silencio por la misma vía.
+- **Qué haría falta:** medirlo y, si se confirma, decidir si la guarda (`SelectiveSplitFitGuard`) cubre también la holgura
+  horizontal. D-05 lo dejó fuera de I-74.
+
+### El mapa vacío `{}` de `PropertyValues`
+
+- **Fuente:** I-74 V5 §1, no-objetivo «normalizar el mapa vacío `{}`».
+- **Hecho, leído en el código:** un final literal quita la entrada del mapa y lo deja aunque quede vacío
+  (`LinkedPropertyReconciler.Apply`, `src/RackCad.Application/ProjectVariables/LinkedPropertyReconciler.cs`).
+  `PropertyValues` solo se omite al serializar cuando es nulo (`JsonIgnoreCondition.WhenWritingNull`, en
+  `src/RackCad.Application/Persistence/SelectivePalletDesignDocument.cs`). Un rack que perdió su último vínculo guarda
+  `"PropertyValues":{}`; uno que nunca tuvo vínculos no guarda el campo.
+- **Sin medir:** si alguna comparación de documentos distingue los dos casos.
+- **Qué haría falta:** decidir si son el mismo estado y normalizarlo en un solo sitio.
+
+### «Creación paramétrica de racks nuevos»: vincular antes de insertar
+
+- **Fuente:** CD-I74-08 en las decisiones de I-74 §3 («la creación paramétrica de racks nuevos queda pendiente»); I-74 V5
+  §§1, 4 y 6.3, invariante I-13.
+- **Hecho declarado:** un rack nuevo, el «Duplicar» del borrador y una plantilla de biblioteca solo admiten literal, con
+  «Se vincula una vez insertado el rack». Tras la primera inserción hay que cerrar y volver a abrir el rack para
+  vincularlo. `PlanNewRack` rechaza lo que no es literal, y `ConfirmSelectiveInsertion` exige todos los estados literales.
+- **Qué haría falta:** que un rack pueda nacer vinculado sin perder la expresión al insertarlo.
+
+### El hueco de la reparación en lote: un estructural H-1 sano no da filas
+
+- **Fuente:** I-74 V5 §13 «Documentación» («el hueco de reparación en lote») y §§5.1 y 8; observación del gate G1.
+- **Hecho, leído en el código:** `ProjectVariablesWorkspace.FindBroken`
+  (`src/RackCad.Application/ProjectVariables/ProjectVariablesWorkspace.cs`) salta los racks sanos y, en los demás, añade
+  una fila solo por cada inspección que no está sana. Un estructural con el vínculo sano (H-1) sale `Blocked` de
+  `SelectiveLinkedPropertyKernel.Assess` (sitio 3 de V5 §5.1), pero su inspección está sana, así que «Referencias rotas» no
+  lo lista.
+- **Inferencia:** el rechazo de la propagación nombra ese rack y remite a la reparación (V5 §8), y allí no aparece.
+- **Qué haría falta:** una fila o un aviso para un rack bloqueado sin inspecciones rotas. `ProjectVariablesWorkspace.cs`
+  está fuera de la allowlist de I-74 (V5 §13).
