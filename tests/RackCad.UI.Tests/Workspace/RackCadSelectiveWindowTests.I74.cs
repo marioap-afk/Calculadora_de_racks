@@ -1,5 +1,7 @@
 #nullable enable
+using System;
 using System.Linq;
+using RackCad.Application.CustomProperties;
 using RackCad.Application.Persistence;
 using RackCad.Application.ProjectVariables;
 using RackCad.Application.VentanaRackCad;
@@ -132,8 +134,9 @@ namespace RackCad.UI.Tests
 
         /// <summary>
         /// I-74 (Proposal V5 §6.3, AR-I74-14): the answer of a write is correlated by number, session AND rack. An answer of another rack
-        /// with the number in force consumes nothing: the request keeps waiting, and the draft keeps its base, its «Descartar» and its
-        /// observation. The correlated answer after it completes the write as always.
+        /// with the number in force, with its own name, properties and confirmation, consumes nothing: the request keeps waiting, and the
+        /// draft keeps its design, its name and its properties. The correlated answer after it completes the write as always, and the base of
+        /// «Descartar» and the observation of the next write are those of the correlated confirmation, never of the other rack.
         /// </summary>
         [Fact]
         public void AnAnswerOfAnotherRackWithTheSameNumberLeavesTheRequestWaitingAndTheCorrelatedOneCompletesIt()
@@ -141,15 +144,23 @@ namespace RackCad.UI.Tests
             var rig = new Rig();
             var editor = rig.OpenEditor();
             Edit(editor);
+            var name = editor.Name;
+            var design = Json(editor.Draft.Design);
+            var properties = Rows(editor);
             editor.RequestWrite();
             var write = Assert.Single(rig.Door.SelectiveWrites);
             var confirmed = Confirmed(write);
+            var other = Confirmed(write, name: "Otro rack");
 
-            rig.Door.Written(new RackDesignWritten(write.RequestId, "OTRO-RACK", true, "Escrito.", Confirmed: confirmed));
+            rig.Door.Written(new RackDesignWritten(write.RequestId, "OTRO-RACK", true, "Escrito.", Name: "Otro rack", Properties: OtherProperties(),
+                Confirmed: other));
 
             Assert.True(rig.Window.IsWaitingForAutoCad);
             Assert.True(editor.IsWriting);
             Assert.True(editor.IsDirty);
+            Assert.Equal(name, editor.Name);
+            Assert.Equal(design, Json(editor.Draft.Design));
+            Assert.Equal(properties, Rows(editor));
 
             rig.Door.Written(new RackDesignWritten(write.RequestId, write.RackId, true, "Escrito.", Confirmed: confirmed));
 
@@ -157,6 +168,32 @@ namespace RackCad.UI.Tests
             Assert.False(editor.IsWriting);
             Assert.False(editor.IsDirty);
             Assert.Equal("Limpio", editor.StatusText);
+            Assert.Equal(name, editor.Name);
+            Assert.Equal(properties, Rows(editor));
+
+            // The base: «Descartar» goes back to the correlated confirmation.
+            Edit(editor, "70");
+            editor.Name = "Cambio";
+            editor.Discard();
+            Assert.Equal(name, editor.Name);
+            Assert.Equal(design, Json(editor.Draft.Design));
+
+            // The observation: the next write carries the opening of the correlated confirmation.
+            Edit(editor, "70");
+            editor.RequestWrite();
+            var next = rig.Door.SelectiveWrites.Last();
+            Assert.NotSame(write, next);
+            Assert.Same(confirmed.Opening, next.Opening);
+            Assert.NotSame(other.Opening, next.Opening);
         }
+
+        // The rows of «Propiedades» of the editor, as text.
+        private static string Rows(SelectiveEditorViewModel editor)
+            => string.Join(" | ", editor.PropertiesTab.Properties.Select(p => p.Name + "=" + p.Value));
+
+        // The properties of another rack, which an answer of that rack carries.
+        private static RackPropertiesRead OtherProperties()
+            => new(true, false, null, new[] { new CustomPropertyDraftEntry("id-otro", "Zona", "Otro") }, Array.Empty<RackPropertiesViewSummary>(), 1,
+                "fp-otro");
     }
 }

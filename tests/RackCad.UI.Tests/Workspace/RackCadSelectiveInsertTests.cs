@@ -1163,7 +1163,8 @@ namespace RackCad.UI.Tests
 
         /// <summary>
         /// I-74 (Proposal V5 §6.3, AR-I74-14): a first insertion is acknowledged only by the answer correlated by number AND rack. The
-        /// answer of another rack with its number does not make the new rack a rack of the drawing; the correlated one does.
+        /// answer of another rack with its number, with its own name, properties and confirmation, does not make the new rack a rack of the
+        /// drawing and changes nothing of the draft; the correlated one does, and «Descartar» goes back to its confirmation.
         /// </summary>
         [Fact]
         public void AnAnswerOfAnotherRackWithTheNumberOfAFirstInsertionDoesNotMarkItInserted()
@@ -1171,20 +1172,37 @@ namespace RackCad.UI.Tests
             var rig = new Rig();
             var editor = rig.StartNew();
             Edit(editor);
+            var name = editor.Name;
+            var design = Json(editor.Draft.Design);
+            var properties = string.Join(" | ", editor.PropertiesTab.Properties.Select(p => p.Name + "=" + p.Value));
             editor.InsertWith(Planta);
             var write = Assert.Single(rig.Door.SelectiveWrites);
             var confirmed = Confirmed(write, name: "Selectivo 1");
+            var other = Confirmed(write, name: "Otro 9");
+            var otherProperties = new RackPropertiesRead(true, false, null, new[] { new RackCad.Application.CustomProperties.CustomPropertyDraftEntry("id-otro", "Zona", "Otro") },
+                Array.Empty<RackPropertiesViewSummary>(), 1, "fp-otro");
 
-            rig.Door.Written(SelectiveDoorInsertion.AnswerForNewRack(write.RequestId, "OTRO-RACK", 1, "Selectivo 1") with { Confirmed = confirmed });
+            rig.Door.Written(SelectiveDoorInsertion.AnswerForNewRack(write.RequestId, "OTRO-RACK", 1, "Otro 9") with { Properties = otherProperties, Confirmed = other });
 
             Assert.True(editor.IsNewRack);
             Assert.True(editor.IsWriting);
+            Assert.Equal(name, editor.Name);
+            Assert.Equal(design, Json(editor.Draft.Design));
+            Assert.Equal(properties, string.Join(" | ", editor.PropertiesTab.Properties.Select(p => p.Name + "=" + p.Value)));
 
             rig.Door.Written(SelectiveDoorInsertion.AnswerForNewRack(write.RequestId, write.RackId, 1, "Selectivo 1") with { Confirmed = confirmed });
 
             Assert.False(editor.IsNewRack);
             Assert.False(editor.IsWriting);
+            Assert.Equal("Selectivo 1", editor.Name);
             Assert.Equal("Limpio", editor.StatusText);
+
+            // The base: «Descartar» goes back to the correlated confirmation, not to the other rack's.
+            Edit(editor, "70");
+            editor.Name = "Cambio";
+            editor.Discard();
+            Assert.Equal("Selectivo 1", editor.Name);
+            Assert.Equal(design, Json(editor.Draft.Design));
         }
     }
 }
