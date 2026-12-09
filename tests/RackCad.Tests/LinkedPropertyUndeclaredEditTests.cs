@@ -181,6 +181,19 @@ namespace RackCad.Tests
             AssertVinculoYLiteralIntactos(ReconcileDelClasico(BoxValue));
         }
 
+        // ================================================================ P-45: la tabla de R
+
+        [Fact]
+        public void LA_TABLA_DEL_VALOR_DE_CASILLA_TIENE_UNA_SOLA_ENTRADA_Y_ES_EL_PERALTE()
+        {
+            // Una tabla de una entrada indexada por propiedad, cerrada: una propiedad futura que un editor no declare usa solo la regla
+            // general, salvo que su propia Proposal añada otra entrada aqui.
+            var table = LinkedPropertyReconciler.BoxValueProperties;
+
+            Assert.Equal(new[] { "selective.postPeralte" }, table.Select(property => property.Value));
+            Assert.All(table, property => Assert.True(SelectiveLinkedProperties.IsKnown(property)));
+        }
+
         // ================================================================ P-45: la regla general para cualquier otra propiedad
 
         [Fact]

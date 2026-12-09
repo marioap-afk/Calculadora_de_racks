@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
 using RackCad.Application.Persistence;
 using RackCad.Domain.Systems.Selective;
 
@@ -25,6 +27,13 @@ namespace RackCad.Application.ProjectVariables
         /// anything is applied, whatever the final state of the peralte. No document.
         /// </summary>
         IncompatibleHeaderConstruction = 5,
+
+        /// <summary>
+        /// A linked property the editor did NOT declare comes back in the edited design with a value that is neither
+        /// its reconciled effective value nor, for the one property of the closed table, the value of the box of the
+        /// classic editor (I-74, Proposal V5 §7.2). The whole write is refused. No document.
+        /// </summary>
+        IncompatibleUndeclaredEdit = 6,
     }
 
     /// <summary>The reconciled rack, or the visible reason there is none.</summary>
@@ -95,20 +104,35 @@ namespace RackCad.Application.ProjectVariables
     /// A binding that was ALREADY broken when the editor opened never reaches here:
     /// <c>SelectiveEditorOpen</c> refuses to open, and repairing is an explicit rack-scoped operation.
     /// </para>
+    /// <para>
+    /// It is PURE (I-74, Proposal V5 §3): it changes nothing reachable from its inputs, neither when it succeeds nor
+    /// when it refuses. The carrier hands it an independent document, and the final states are applied on that one.
+    /// </para>
     /// </summary>
     public static class LinkedPropertyReconciler
     {
+        /// <summary>
+        /// The closed table of the properties whose UNDECLARED value may also be the value of the box of the classic
+        /// editor, <c>R(e)</c> (Proposal V5 §7.2). One entry, named: the classic shows the effective peralte in its box
+        /// with three decimals and hands it back in the design it builds. Any other property, present or future, uses
+        /// only the general rule <c>v == e</c>, unless its own Proposal adds an entry here.
+        /// </summary>
+        internal static IReadOnlyList<PropertyId> BoxValueProperties { get; } =
+            Array.AsReadOnly(new[] { ProjectPropertyIds.SelectivePostPeralte });
+
         /// <summary>
         /// Reconciles <paramref name="finalStates"/> onto <paramref name="initialAuthored"/> and resolves the
         /// result.
         /// </summary>
         /// <param name="initialAuthored">The document as it was when the editor opened.</param>
         /// <param name="editedDesign">
-        /// The design the rest of the editor produced. Its value for a linked property is IGNORED: the final
-        /// state is the authority for that property, so a control still showing the effective value cannot
-        /// overwrite a frozen literal.
+        /// The design the rest of the editor produced. Its value for a linked property never overwrites the frozen
+        /// literal: for a DECLARED property the final state is the authority, and for a linked property the editor
+        /// did not declare it is only checked against the reconciled effective value (V5 §7.2).
         /// </param>
-        /// <param name="finalStates">The final declared state per property.</param>
+        /// <param name="finalStates">
+        /// The final declared state per property. A property is DECLARED by the editor when its key is here.
+        /// </param>
         /// <param name="read">The register, which is accredited here.</param>
         /// <param name="id">The rack's identity. Null keeps the document's own, like the carrier's convention.</param>
         /// <param name="name">
@@ -147,11 +171,23 @@ namespace RackCad.Application.ProjectVariables
             var registry = accreditation.Registry;
             var descriptors = SelectiveLinkedProperties.All;
 
-            // The authored carrier is UPDATED, never rebuilt: the trip through the domain would drop the schema
-            // version, the bindings and any field a later build wrote.
-            var authored = initialAuthored.WithDesign(editedDesign, id, name);
+            // Site 6 of the formed-only rule (V5 §5.1): it is decided on the INCOMING document, before the carrier and
+            // before any final state. A literal final would remove the entry before resolving, and the check of the
+            // resolver would never see it; so an incoming structural rack with the entry is refused whatever the final.
+            var refusal = Systems.Selective.SelectiveFormedOnlyBinding.Refusal(initialAuthored);
+            if (refusal != null)
+            {
+                return LinkedPropertyReconciliation.Failed(
+                    LinkedPropertyReconcileOutcome.IncompatibleHeaderConstruction, refusal);
+            }
 
-            foreach (var pair in finalStates ?? new Dictionary<PropertyId, LinkedPropertyEditState>())
+            // The authored carrier is UPDATED, never rebuilt: the trip through the domain would drop the schema
+            // version, the bindings and any field a later build wrote. It is an independent document: what is applied
+            // below never reaches the one that was read.
+            var authored = initialAuthored.WithDesign(editedDesign, id, name);
+            var finals = finalStates ?? new Dictionary<PropertyId, LinkedPropertyEditState>();
+
+            foreach (var pair in finals)
             {
                 if (!descriptors.TryGetDescriptor(pair.Key, out var descriptor))
                 {
@@ -178,14 +214,74 @@ namespace RackCad.Application.ProjectVariables
             // then there is no design to draw and nothing to persist — no fallback to a frozen literal.
             var resolution = Resolver.ResolveAgainst(authored, registry);
 
-            return resolution.IsSuccess
-                ? LinkedPropertyReconciliation.Success(authored, resolution.Design)
-                : LinkedPropertyReconciliation.Failed(
+            if (!resolution.IsSuccess)
+            {
+                return LinkedPropertyReconciliation.Failed(
                     LinkedPropertyReconcileOutcome.NotResolvable, resolution.Error);
+            }
+
+            var undeclared = CheckUndeclared(authored, editedDesign, finals, resolution.Design, descriptors);
+            return undeclared == null
+                ? LinkedPropertyReconciliation.Success(authored, resolution.Design)
+                : LinkedPropertyReconciliation.Failed(LinkedPropertyReconcileOutcome.IncompatibleUndeclaredEdit, undeclared);
         }
 
         private static readonly Systems.Selective.SelectiveEffectiveDesignResolver Resolver =
             new Systems.Selective.SelectiveEffectiveDesignResolver();
+
+        /// <summary>
+        /// The rule of the linked property the editor did not declare (V5 §7.2), once the declared ones are applied and
+        /// the rack resolves. With <c>e</c> the reconciled effective value and <c>v</c> the value of the edited design,
+        /// it is compatible only when <c>v == e</c> exactly or, for a property of <see cref="BoxValueProperties"/>, when
+        /// <c>v == R(e)</c>. Compatible leaves its source and its literal as they were, with effective <c>e</c>. Any
+        /// other <c>v</c> is the reason the whole write is refused; null when there is none.
+        /// </summary>
+        private static string CheckUndeclared(
+            SelectivePalletDesignDocument authored,
+            SelectivePalletDesign editedDesign,
+            IReadOnlyDictionary<PropertyId, LinkedPropertyEditState> finals,
+            SelectivePalletDesign effective,
+            LinkedPropertyDescriptorSet descriptors)
+        {
+            foreach (var descriptor in descriptors.Ordered())
+            {
+                if (finals.ContainsKey(descriptor.PropertyId) || !authored.HasBindingEntry(descriptor.PropertyId))
+                {
+                    continue;
+                }
+
+                var e = descriptor.ReadEffective(effective);
+                var v = descriptor.ReadEffective(editedDesign);
+                if (v == e || (BoxValueProperties.Contains(descriptor.PropertyId) && TryBoxValue(e, out var boxValue) && v == boxValue))
+                {
+                    continue;
+                }
+
+                return Label(descriptor.PropertyId) + " tiene en el dibujo un vínculo que este editor no gestiona, pero el "
+                       + "diseño editado trae " + Number(v) + " y el valor vigente es " + Number(e)
+                       + ". Para cambiar ese valor, edita el rack en la ventana RackCad.";
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// <c>R</c>, the contract of the box of the peralte of the classic editor: the value formatted <c>"0.###"</c> in
+        /// the invariant culture and read back with <see cref="Formatting.LocalizedNumberParser"/>. The reading is the
+        /// same in every culture (P-39), so it is read here in the invariant one. It exists only for this comparison:
+        /// it is never persisted, drawn or used to resolve.
+        /// </summary>
+        private static bool TryBoxValue(double effective, out double boxValue)
+            => Formatting.LocalizedNumberParser.TryDouble(
+                effective.ToString("0.###", CultureInfo.InvariantCulture), CultureInfo.InvariantCulture, out boxValue);
+
+        private static string Label(PropertyId property)
+            => property == ProjectPropertyIds.SelectiveVerticalClearance ? "La holgura vertical"
+                : property == ProjectPropertyIds.SelectivePalletTolerance ? "La tolerancia horizontal"
+                : property == ProjectPropertyIds.SelectivePostPeralte ? "El peralte del poste"
+                : "La propiedad «" + property + "»";
+
+        private static string Number(double value) => value.ToString("0.######", CultureInfo.InvariantCulture);
 
         /// <summary>
         /// Writes ONE property's final state onto the carrier.
@@ -215,17 +311,44 @@ namespace RackCad.Application.ProjectVariables
                 return true;
             }
 
+            // The same final source keeps its entry AS IT IS, with the fields a later build wrote in it (V5 §3); a
+            // different source replaces it.
             authored.PropertyValues ??= new Dictionary<string, SelectivePropertyValueDocument>();
-            authored.PropertyValues[descriptor.PropertyId.Value] =
-                state.IsReference
-                    ? SelectivePropertyValueDocument.ToProjectVariable(state.Source.VariableId.Value)
-                    : SelectivePropertyValueDocument.FromExpression(state.Source.Expression);
+            var token = descriptor.PropertyId.Value;
+            if (!authored.PropertyValues.TryGetValue(token, out var entry) || !state.Source.Equals(SourceOf(entry)))
+            {
+                authored.PropertyValues[token] =
+                    state.IsReference
+                        ? SelectivePropertyValueDocument.ToProjectVariable(state.Source.VariableId.Value)
+                        : SelectivePropertyValueDocument.FromExpression(state.Source.Expression);
+            }
 
             // A document that carries a binding is on the promoted line AT LEAST: an older build must refuse it
             // rather than read it as an unbound rack (I-47 G10). The rule is the sticky one, so a design that is
             // already on a higher line -- the structural one of ADR-0054 -- is not brought down by binding it.
             authored.SchemaVersion = SelectiveDesignSchema.ResolveWriteVersion(authored.SchemaVersion, true);
             return true;
+        }
+
+        // The source a stored entry declares, when this build can read it; null otherwise (then no final equals it).
+        private static LinkedPropertySource SourceOf(SelectivePropertyValueDocument entry)
+        {
+            if (entry == null)
+            {
+                return null;
+            }
+
+            if (string.Equals(entry.Kind, SelectivePropertyValueDocument.ProjectVariableKind, StringComparison.Ordinal))
+            {
+                return VariableId.TryParse(entry.VariableId, out var variableId) && !variableId.IsEmpty && entry.Expression == null
+                    ? LinkedPropertySource.Reference(variableId)
+                    : null;
+            }
+
+            return string.Equals(entry.Kind, SelectivePropertyValueDocument.ExpressionKind, StringComparison.Ordinal)
+                   && entry.Expression != null && entry.VariableId == null
+                ? LinkedPropertySource.FromExpression(entry.Expression)
+                : null;
         }
     }
 }

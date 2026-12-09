@@ -359,6 +359,18 @@ namespace RackCad.Application.Persistence
         /// belongs to the editor rather than to the carrier. A null argument keeps what this document already
         /// had, so the common case reads as "just update the design".
         /// </para>
+        /// <para>
+        /// The result is INDEPENDENT of this document (I-74, Proposal V5 §3 «Carrier aislado»): a new map of
+        /// bindings with the same comparer and order, new entries with their unknown fields copied, and the root
+        /// unknown fields copied. Only the bound <see cref="SelectivePropertyValueDocument.Expression"/> is shared,
+        /// because it is immutable. Whoever changes the result -- the reconciler applies its final states on it --
+        /// therefore cannot change the document that was read.
+        /// </para>
+        /// <para>
+        /// The frozen literal is kept for EVERY descriptor of the catalogue whose entry is present, by presence
+        /// (<see cref="HasBindingEntry"/>): the carrier names no property, so a property that joins the catalogue
+        /// is frozen here by the mere fact of joining it.
+        /// </para>
         /// </summary>
         public SelectivePalletDesignDocument WithDesign(SelectivePalletDesign design, string id, string name)
         {
@@ -369,15 +381,66 @@ namespace RackCad.Application.Persistence
             next.SchemaVersion = next.CarriesStructuralCabeceras() && !StructuralSystemSchema.Admits(SchemaVersion)
                 ? StructuralSchemaVersion
                 : SchemaVersion;
-            next.PropertyValues = PropertyValues;
-            next.ExtensionData = ExtensionData;
+            next.PropertyValues = CopyPropertyValues(PropertyValues);
+            next.ExtensionData = CopyExtensionData(ExtensionData);
 
-            if (HasBindingEntry(ProjectPropertyIds.SelectiveVerticalClearance))
+            foreach (var descriptor in SelectiveLinkedProperties.All.Ordered())
             {
-                next.VerticalClearance = VerticalClearance;
+                if (HasBindingEntry(descriptor.PropertyId))
+                {
+                    descriptor.WriteAuthored(next, descriptor.ReadAuthored(this));
+                }
             }
 
             return next;
+        }
+
+        // A new map with the same comparer, filled in the order of the original: a dictionary that was never
+        // removed from enumerates in insertion order, so the copy enumerates like the original. An explicit null
+        // entry stays null (presence still freezes, and the resolver classifies it).
+        private static Dictionary<string, SelectivePropertyValueDocument> CopyPropertyValues(
+            Dictionary<string, SelectivePropertyValueDocument> propertyValues)
+        {
+            if (propertyValues == null)
+            {
+                return null;
+            }
+
+            var copy = new Dictionary<string, SelectivePropertyValueDocument>(propertyValues.Comparer);
+            foreach (var pair in propertyValues)
+            {
+                copy.Add(pair.Key, pair.Value == null
+                    ? null
+                    : new SelectivePropertyValueDocument
+                    {
+                        Kind = pair.Value.Kind,
+                        VariableId = pair.Value.VariableId,
+                        Expression = pair.Value.Expression, // immutable: shared, never copied
+                        ExtensionData = CopyExtensionData(pair.Value.ExtensionData),
+                    });
+            }
+
+            return copy;
+        }
+
+        // The unknown fields, in a new dictionary with the same order (and the same comparer when it has one). The
+        // values are JsonElements of a parsed document, which nobody writes.
+        private static IDictionary<string, JsonElement> CopyExtensionData(IDictionary<string, JsonElement> extensionData)
+        {
+            if (extensionData == null)
+            {
+                return null;
+            }
+
+            var copy = extensionData is Dictionary<string, JsonElement> dictionary
+                ? new Dictionary<string, JsonElement>(dictionary.Comparer)
+                : new Dictionary<string, JsonElement>();
+            foreach (var pair in extensionData)
+            {
+                copy.Add(pair.Key, pair.Value);
+            }
+
+            return copy;
         }
 
         public SelectivePalletDesign ToDomain()
