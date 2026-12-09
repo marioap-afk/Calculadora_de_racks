@@ -546,9 +546,13 @@ namespace RackCad.Tests
                     "efectivo=" + result.Effective.VerticalClearance + "," + result.Effective.PalletTolerance);
             }
 
+            // Un editor que no declara el peralte (el clasico) entrega el efectivo que muestra su casilla: con el peralte
+            // vinculado a 4.5, el diseno editado lleva 4.5 (V5 §7.2, v == e). Con 3 seria una edicion incompatible.
+            var disenoConPeralte = Diseno();
+            disenoConPeralte.PostPeralte = 4.5;
             Assert.Equal(
                 Holguras(LinkedPropertyReconciler.Reconcile(Documento(conPeralte: false), Diseno(), finales, read, RackA, "Rack A")),
-                Holguras(LinkedPropertyReconciler.Reconcile(Documento(conPeralte: true), Diseno(), finales, read, RackA, "Rack A")));
+                Holguras(LinkedPropertyReconciler.Reconcile(Documento(conPeralte: true), disenoConPeralte, finales, read, RackA, "Rack A")));
         }
 
         // ---------------------------------------------------------------- helpers
