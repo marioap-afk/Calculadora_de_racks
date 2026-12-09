@@ -27,6 +27,12 @@ namespace RackCad.UI.VentanaRackCad
 
         public string Text => string.Empty;
 
+        public string SourceText => string.Empty;
+
+        public string ExpressionText => string.Empty;
+
+        public string EffectiveText => string.Empty;
+
         public string Hint => string.Empty;
 
         public string Error => string.Empty;
