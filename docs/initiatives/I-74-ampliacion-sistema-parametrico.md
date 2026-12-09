@@ -22,10 +22,10 @@ consumes: [I-47/ADR-0034, I-49/ADR-0043, I-64/ADR-0052, I-72/ADR-0053, I-72/ADR-
 extends: [I-48 fundacion vinculable (catalogo, WithDesign, reconciliador), I-64 frontera de escritura de la ventana, I-49 propagacion]
 introduces: []
 discovery_ref: docs/initiatives/I-74-discovery.md, docs/initiatives/I-74-discovery-delta.md
-freeze_ref:
+freeze_ref: docs/initiatives/I-74-proposal-v5.md (Freeze d598b519; acordada c375c5f2, blob 69994eb2)
 freeze_delta_ref:
 amendment_refs: []
-ov_assignment_ref:
+ov_assignment_ref: docs/initiatives/I-74-proposal-v5.md §15
 decision_refs: [docs/automation/decisions/I-74.md]
 evidence_ref: docs/automation/evidence/I-74-evidence.md
 automation_state_path:
@@ -42,8 +42,9 @@ automation:
 
 # I-74 — Ampliación del sistema paramétrico (ID22) — Lote 01
 
-Estado: **PROPOSAL V5 SIN CAMBIOS DE CONTENIDO PENDIENTES; ESPERA AL COORDINADOR (E-1, X-1 Y FREEZE) — IMPLEMENTATION NOT STARTED** ([Proposal V5](I-74-proposal-v5.md); decisiones §§6-10). **IMPLEMENTATION AUTHORIZATION = NO.** Arquetipo FOUNDATION EVOLUTION confirmado por el Coordinador; el Owner autorizó CD-I74-01 y CD-I74-02 ([decisiones](../automation/decisions/I-74.md) §§3-4). Ningún código de
-producto antes de Discovery revisado, revisión del Architect y Freeze ([INITIATIVE_LIFECYCLE](../INITIATIVE_LIFECYCLE.md) §§4-6).
+Estado: **FROZEN — G1 EN CURSO** ([Proposal V5](I-74-proposal-v5.md) congelada en `d598b519`; Architect AGREED en R6; Coordinador:
+E-1 y X-1 ACCEPTED, Freeze y G1 autorizados; [decisiones](../automation/decisions/I-74.md) §§11-13). Arquetipo FOUNDATION EVOLUTION. Todo cambio
+congelable va por A-n ([INITIATIVE_LIFECYCLE](../INITIATIVE_LIFECYCLE.md) §6).
 
 ## 1. Identidad
 
