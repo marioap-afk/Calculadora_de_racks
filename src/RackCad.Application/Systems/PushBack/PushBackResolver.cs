@@ -112,7 +112,7 @@ namespace RackCad.Application.Systems.PushBack
 
         private PushBackSystem ResolveSingleSided(PushBackDesign design)
         {
-            var structure = structureResolver.Resolve(design.Structure ?? new DynamicRackDesign()).System;
+            var structure = structureResolver.Resolve(design.Structure ?? new DynamicRackDesign(), DynamicDepthPattern.PushBack).System;
 
             var system = new PushBackSystem
             {

@@ -49,13 +49,15 @@ namespace RackCad.Application.Systems.Dynamic
             RackFrameTemplate headerTemplate,
             string headerPostCatalogId,
             double headerHeight,
-            double postPeralte = 0.0)
+            double postPeralte = 0.0,
+            DynamicDepthPattern pattern = DynamicDepthPattern.PalletFlow)
             => BuildDefault(
                 pallet,
                 new DynamicDepthLayout(
                     new DynamicDepthRange(1, palletsDeep),
                     palletsDeep,
-                    new[] { new DynamicDepthRange(1, palletsDeep) }),
+                    new[] { new DynamicDepthRange(1, palletsDeep) },
+                    pattern),
                 headerTemplate,
                 headerPostCatalogId,
                 headerHeight,
@@ -153,7 +155,8 @@ namespace RackCad.Application.Systems.Dynamic
 
         /// <summary>
         /// Whether the module at <paramref name="position"/> (1-indexed) is a header in the default
-        /// layout. N=2 (the minimum) degenerates to two back-to-back end headers with no separator.
+        /// layout. N=2 (the minimum) degenerates to two back-to-back end headers with no separator (the pallet flow; the
+        /// Push Back puts cabecera-separador, see <see cref="DynamicDepthLayout.IsBaseHeaderPosition(int, int, DynamicDepthPattern)"/>).
         /// Odd N: strict alternating C-S-C-...-C. Even N: alternating with ONE pair of
         /// consecutive separators (the derived poste) placed as close to the center as possible —
         /// exactly centered for N divisible by 4, one pallet off-center otherwise.

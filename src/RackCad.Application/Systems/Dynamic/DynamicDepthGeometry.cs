@@ -106,16 +106,25 @@ namespace RackCad.Application.Systems.Dynamic
         public DynamicDepthLayout(
             DynamicDepthRange baseRange,
             int totalPositions,
-            IReadOnlyList<DynamicDepthRange> frontRanges)
+            IReadOnlyList<DynamicDepthRange> frontRanges,
+            DynamicDepthPattern pattern = DynamicDepthPattern.PalletFlow)
         {
             BaseRange = baseRange;
             TotalPositions = totalPositions;
             FrontRanges = frontRanges ?? Array.Empty<DynamicDepthRange>();
+            Pattern = pattern;
         }
 
         public DynamicDepthRange BaseRange { get; }
         public int TotalPositions { get; }
         public IReadOnlyList<DynamicDepthRange> FrontRanges { get; }
+
+        /// <summary>The header/separator recipe this layout follows: the pallet-flow one unless the system asks otherwise.</summary>
+        public DynamicDepthPattern Pattern { get; }
+
+        /// <summary>The same layout under another recipe. Nothing else changes: the ranges and allowances are the same.</summary>
+        public DynamicDepthLayout WithPattern(DynamicDepthPattern pattern)
+            => pattern == Pattern ? this : new DynamicDepthLayout(BaseRange, TotalPositions, FrontRanges, pattern);
 
         public bool IsAllowancePosition(int position)
             => position == BaseRange.StartPosition || position == BaseRange.EndPosition;
@@ -124,7 +133,7 @@ namespace RackCad.Application.Systems.Dynamic
         {
             if (position >= BaseRange.StartPosition && position <= BaseRange.EndPosition)
             {
-                return IsBaseHeaderPosition(position - BaseRange.StartPosition + 1, BaseRange.PalletsDeep);
+                return IsBaseHeaderPosition(position - BaseRange.StartPosition + 1, BaseRange.PalletsDeep, Pattern);
             }
 
             var distance = position < BaseRange.StartPosition
@@ -134,10 +143,19 @@ namespace RackCad.Application.Systems.Dynamic
         }
 
         public static bool IsBaseHeaderPosition(int position, int palletsDeep)
+            => IsBaseHeaderPosition(position, palletsDeep, DynamicDepthPattern.PalletFlow);
+
+        /// <summary>
+        /// Whether the module at <paramref name="position"/> (1-indexed) of a base range of <paramref name="palletsDeep"/> is
+        /// a cabecera. Two pallets deep is the only depth where the recipes differ: the pallet flow puts two end cabeceras
+        /// back to back, and the Push Back puts cabecera-separador, the separator closed at the rear by a post (the boundary
+        /// post every view and the BOM already derive at the end of a range that ends in a separator). Owner, 2026-12-09.
+        /// </summary>
+        public static bool IsBaseHeaderPosition(int position, int palletsDeep, DynamicDepthPattern pattern)
         {
             if (palletsDeep == 2)
             {
-                return true;
+                return pattern != DynamicDepthPattern.PushBack || position == 1;
             }
 
             if (palletsDeep % 2 == 1)
@@ -150,6 +168,18 @@ namespace RackCad.Application.Systems.Dynamic
                 ? position % 2 == 1
                 : (position - doublingStart) % 2 == 0;
         }
+    }
+
+    /// <summary>
+    /// The header/separator recipe of a depth layout. Both recipes are the same except at two pallets deep.
+    /// </summary>
+    public enum DynamicDepthPattern
+    {
+        /// <summary>The pallet-flow (Dinamico) recipe: at two deep, two end cabeceras back to back.</summary>
+        PalletFlow = 0,
+
+        /// <summary>The Push Back recipe: at two deep, cabecera at the entrance, then a separator closed by a post.</summary>
+        PushBack = 1
     }
 
     /// <summary>
@@ -433,6 +463,28 @@ namespace RackCad.Application.Systems.Dynamic
                 result.Add(last.EndX);
             }
 
+            // A separator that ends (or starts) at the gap of a Push Back composite is closed there by a post too: the gap is
+            // no structure, so that edge is the end of its side exactly like the end of a range. Without it, a side two deep
+            // (cabecera-separador-poste, Owner 2026-12-09) left its separator hanging at the gap. A separator next to a
+            // central separator is not asked here: two separators already derive their shared post.
+            foreach (var module in system.Modules.Where(module => module != null
+                                                                  && module.Kind == DynamicRackModuleKind.Separator
+                                                                  && module.Index + 1 >= range.StartPosition
+                                                                  && module.Index + 1 <= range.EndPosition))
+            {
+                var previous = module.Index > 0 && module.Index - 1 < system.Modules.Count ? system.Modules[module.Index - 1] : null;
+                var next = module.Index + 1 < system.Modules.Count ? system.Modules[module.Index + 1] : null;
+                if (previous?.Kind == DynamicRackModuleKind.Gap && !result.Any(existing => Math.Abs(existing - module.StartX) <= 1e-6))
+                {
+                    result.Add(module.StartX);
+                }
+
+                if (next?.Kind == DynamicRackModuleKind.Gap && !result.Any(existing => Math.Abs(existing - module.EndX) <= 1e-6))
+                {
+                    result.Add(module.EndX);
+                }
+            }
+
             return result;
         }
 
@@ -464,6 +516,22 @@ namespace RackCad.Application.Systems.Dynamic
                 || system.BasePalletsDeep != layout.BaseRange.PalletsDeep)
             {
                 return false;
+            }
+
+            // A Push Back two deep saved with the pallet-flow recipe (two cabeceras back to back) has the same count and
+            // base as the Push Back recipe, so only its kinds tell it apart. The user never chooses a module's kind, so a
+            // kind that disagrees with the recipe is that old rule, and the editor rebuilds it. Only that case is asked:
+            // every other depth has the same recipe in both systems.
+            if (layout.Pattern == DynamicDepthPattern.PushBack && layout.BaseRange.PalletsDeep == 2)
+            {
+                for (var position = layout.BaseRange.StartPosition; position <= layout.BaseRange.EndPosition; position++)
+                {
+                    var module = system.Modules[position - 1];
+                    if (module == null || module.IsHeader != layout.IsHeaderPosition(position))
+                    {
+                        return false;
+                    }
+                }
             }
 
             return true;
