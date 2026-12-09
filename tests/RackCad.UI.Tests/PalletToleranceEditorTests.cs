@@ -409,5 +409,114 @@ namespace RackCad.UI.Tests
             Assert.True(reconciled.Authored.TryGetBinding(Tolerance, out _));
             Assert.Equal(9.0, reconciled.Effective.PalletTolerance);
         }
+
+        // ================================================================ I-74 P-19: el peralte vinculado al lado
+
+        private const string VarPeralte = "22222222-2222-2222-2222-222222222222";
+
+        /// <summary>El registro de P-19: X (la tolerancia, 9) y P (el peralte del poste, 3.5). Es el MISMO en las dos corridas.</summary>
+        private static ProjectVariablesReadResult RegistroConPeralte()
+        {
+            var document = ProjectVariablesDocument.CreateNew();
+            document.Variables = new List<ProjectVariableDocument>
+            {
+                new ProjectVariableDocument
+                {
+                    VariableId = VarX,
+                    Name = "Tolerancia General",
+                    Type = VariableType.Length.ToString(),
+                    Definition = new ProjectVariableDefinitionDocument { Kind = "literal", Value = 9.0 },
+                },
+                new ProjectVariableDocument
+                {
+                    VariableId = VarPeralte,
+                    Name = "Peralte General",
+                    Type = VariableType.Length.ToString(),
+                    Definition = new ProjectVariableDefinitionDocument { Kind = "literal", Value = 3.5 },
+                },
+            };
+
+            return ProjectVariablesReadResult.Readable(document);
+        }
+
+        /// <summary>El mismo rack con el peralte del poste gobernado por P (su literal 3 queda congelado).</summary>
+        private static SelectivePalletDesignDocument ConElPeralteVinculado(SelectivePalletDesignDocument doc)
+        {
+            doc.PropertyValues ??= new Dictionary<string, SelectivePropertyValueDocument>();
+            doc.PropertyValues[ProjectPropertyIds.SelectivePostPeralteToken] = SelectivePropertyValueDocument.ToProjectVariable(VarPeralte);
+            doc.SchemaVersion = SelectivePalletDesignDocument.PromotedSchemaVersion;
+            return doc;
+        }
+
+        private static string N(double value) => value.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+
+        private static string Entrada(SelectivePalletDesignDocument doc, string token)
+            => doc.PropertyValues != null && doc.PropertyValues.TryGetValue(token, out var entry)
+                ? System.Text.Json.JsonSerializer.Serialize(entry)
+                : "sin entrada";
+
+        /// <summary>
+        /// Lo que el clasico ENSENA de las dos holguras al abrir y lo que GUARDA de ellas tras «Actualizar» sin tocar nada, reconciliado como lo
+        /// hace la mitad compartida del Plugin. El peralte no figura: es lo unico que cambia entre las dos corridas.
+        /// </summary>
+        private static (string Holguras, LinkedPropertyReconciliation Reconciliado) Holguras(
+            SelectivePalletDesignDocument authored, ProjectVariablesReadResult registro)
+        {
+            var (vista, salida, finales) = Con(authored, registro, window =>
+            {
+                var lineas = new List<string>();
+                foreach (var nombre in new[] { "ToleranceEditor", "ClearanceEditor" })
+                {
+                    var editor = Control<LinkedPropertyEditor>(window, nombre);
+                    Assert.True(editor.Session.TryGetEffectiveValue(out var efectivo));
+                    lineas.Add(nombre + ": " + editor.Box.Text + " | efectivo " + N(efectivo) + " | congelado "
+                        + N(editor.FinalState.CommittedLiteral) + " | referencia " + editor.FinalState.IsReference);
+                }
+
+                EditorWindowTestSupport.ClickNamed(window, "UpdateButton");
+                return (lineas, window.DesignToInsert, window.LinkedPropertyFinalStates);
+            });
+
+            Assert.NotNull(salida);
+            var reconciled = LinkedPropertyReconciler.Reconcile(authored, salida, finales, registro, RackId, "Rack A");
+            Assert.True(reconciled.IsSuccess, reconciled.Error);
+
+            vista.Add("finales: " + string.Join(", ", finales.OrderBy(f => f.Key.Value, System.StringComparer.Ordinal)
+                .Select(f => f.Key.Value + "=" + (f.Value.IsReference ? "referencia" : "literal") + " " + N(f.Value.CommittedLiteral))));
+            vista.Add("dibujo: tolerancia " + N(salida.PalletTolerance) + " | holgura " + N(salida.VerticalClearance));
+            vista.Add("guardado: tolerancia " + N(reconciled.Authored.PalletTolerance) + " " + Entrada(reconciled.Authored, ProjectPropertyIds.SelectivePalletToleranceToken)
+                + " | holgura " + N(reconciled.Authored.VerticalClearance) + " " + Entrada(reconciled.Authored, ProjectPropertyIds.SelectiveVerticalClearanceToken));
+            vista.Add("efectivo: tolerancia " + N(reconciled.Effective.PalletTolerance) + " | holgura " + N(reconciled.Effective.VerticalClearance));
+            return (string.Join("\n", vista), reconciled);
+        }
+
+        /// <summary>
+        /// I-74 P-19 (I-11, K). Clearance y Tolerance se comportan igual en el clasico con el peralte del poste vinculado al lado: el mismo
+        /// rack, con la tolerancia gobernada por X, se abre y se guarda sin tocar nada con y sin el peralte vinculado a P, sobre el MISMO
+        /// registro. Lo que el clasico ensena de las dos holguras, sus estados finales, el diseno que entrega y lo que se guarda de ellas son
+        /// identicos; el peralte, que el clasico no declara, conserva su vinculo y su literal.
+        /// </summary>
+        [Fact]
+        public void LAS_HOLGURAS_SE_ENSENAN_Y_SE_GUARDAN_IGUAL_CON_EL_PERALTE_VINCULADO()
+        {
+            var registro = RegistroConPeralte();
+
+            var (sinPeralte, _) = Holguras(Authored(VarX), registro);
+            var (conPeralte, reconciliado) = Holguras(ConElPeralteVinculado(Authored(VarX)), registro);
+
+            Assert.Equal(sinPeralte, conPeralte);
+
+            // Y son las de siempre (las pruebas de arriba): la tolerancia ensena el efectivo y guarda su congelado; la holgura, su literal.
+            Assert.StartsWith("ToleranceEditor: =Tolerancia General | efectivo 9 | congelado 4 | referencia True\n"
+                + "ClearanceEditor: 6 | efectivo 6 | congelado 6 | referencia False\n", sinPeralte, System.StringComparison.Ordinal);
+            Assert.Contains("guardado: tolerancia 4 ", sinPeralte, System.StringComparison.Ordinal);
+            Assert.Contains("efectivo: tolerancia 9 | holgura 6", sinPeralte, System.StringComparison.Ordinal);
+
+            // El peralte vinculado al lado sigue vinculado, con su literal congelado y el efectivo de P.
+            Assert.True(reconciliado.Authored.TryGetBinding(ProjectPropertyIds.SelectivePostPeralte, out var peralte));
+            Assert.Equal(Id(VarPeralte), peralte);
+            Assert.Equal(3.0, reconciliado.Authored.PostPeralte);
+            Assert.Equal(3.5, reconciliado.Effective.PostPeralte);
+        }
     }
 }
