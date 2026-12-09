@@ -321,3 +321,47 @@ Si un paso no sale como se espera, anota el número de OV y el texto exacto que 
 **Asignación** (V5 §15, READY-08):
 - Las siete filas siguen asignadas a I-74 Lote 01, la unidad única. No se retira ni se reasigna ninguna.
 - Responsable: el Owner, con este DLL.
+
+## 9. Guía OV-01..OV-07 corregida (AR-I74-16 y AR-I74-17, conformidad 2) (2026-12-09)
+
+Clasificación T4: `MEASURED` sobre el código de `f8ef8d45`.
+- **Fuentes:** dos lecturas de solo lectura del código; cada texto entre comillas sale del código fuente.
+- **Esta guía SUSTITUYE la tabla y las notas de escritura de §8.** §8 se conserva porque la evidencia es append-only. Su preparación, la identidad del DLL y la asignación siguen valiendo.
+- **Candidato:** sigue siendo `f8ef8d45`. Solo cambia la documentación.
+
+**Cómo se usa el campo «Peralte del poste»** («Lo esencial» del editor Selectivo que abre «Editar aquí»):
+- **Vincular a una variable.**
+  1. Selecciona el texto del campo y escribe `=` seguido del principio del nombre, por ejemplo `=Peralte`.
+  2. En la lista que se abre, elige la variable con el ratón, o con la flecha abajo y Enter, siempre después de la última tecla.
+  3. Bajo la caja aparece «Variable de proyecto «Nombre»» y «En vigor: N in».
+  4. Escribir el nombre completo de varias palabras y pulsar Enter, sin elegir en la lista, no vincula: el campo dice «Elige una variable de la lista: el texto solo filtra, no la resuelve.».
+- **Fórmula.** Escribe, por ejemplo, `=Peralte General*1.1` y pulsa Enter directamente: no uses la flecha, que elegiría la variable sola. La caja queda en `=Peralte General * 1.1` y debajo dice «Fórmula».
+- **Literal.** Escribe un número y pulsa Enter.
+- **Precisión.** Ninguna pantalla de RackCad muestra más de tres decimales. Lo guardado se comprueba con el estado «Limpio»/«Modificado» del editor, que compara el valor exacto.
+
+Las OV se pueden hacer en orden en el mismo dibujo. Desde OV-02 la variable se llama `Peralte Base`.
+
+| OV | Pasos | Resultado esperado |
+|---|---|---|
+| OV-01 | (1) Inserta dos Selectivos formados. (2) `RACKVARIABLES`: crea la variable de longitud `Peralte General` = `3` y pulsa «Actualizar». (3) Abre cada rack con «Editar aquí» y vincula «Peralte del poste» a `Peralte General` eligiéndola en la lista (arriba). Comprueba «Variable de proyecto «Peralte General»» y «En vigor: 3 in». Pulsa «Actualizar». (4) En el primer rack, pon a un poste su propio peralte de `4.5` y pulsa «Actualizar». (5) `RACKVARIABLES`: cambia `Peralte General` a `3.5` y pulsa «Actualizar». (6) `RACKBOMTOTAL` | (3) Los dos racks quedan vinculados y «Limpio» tras «Actualizar». (5) En los dos racks, los postes que heredan pasan a 3.5 en todas sus vistas; el poste propio sigue en 4.5; ninguna escritura queda a medias. (6) El BOM coincide con el dibujo |
+| OV-02 | (1) `RACKVARIABLES`: pon `Peralte General` = `3.14159` y pulsa «Actualizar». (2) En un rack vinculado escribe `=Peralte General*1.1` y Enter: «Fórmula», «En vigor: 3.456 in». Pulsa «Actualizar». (3) Cambia a `=Peralte General*1` y Enter: «En vigor: 3.142 in». Pulsa «Actualizar». (4) Cierra el editor. En `RACKVARIABLES`, renombra la variable a `Peralte Base` y pulsa «Actualizar». (5) Guarda, cierra y reabre el DWG; `RACKCAD`; «Editar aquí» en ese rack. (6) Pulsa «Desvincular» y después «Actualizar». (7) Escribe `3.142` y Enter. (8) Escribe `3.14159` y Enter | (5) La caja muestra `=Peralte Base * 1` y «Fórmula»: la fuente y la expresión, con el nombre nuevo, sobreviven a guardar y reabrir. (6) La caja queda en `3.142`, ya sin vínculo, y tras «Actualizar» el editor dice «Limpio». El dibujo no cambia de medida. (7) El estado pasa a «Modificado»: lo guardado no es 3.142. (8) Vuelve a «Limpio»: lo guardado es el efectivo completo, 3.14159, y no su redondeo |
+| OV-03 | Prepara un rack con un medio frente que quepa justo con el peralte actual y deje de caber con uno mayor. (a) Sube la variable hasta romperlo: primero desde `RACKVARIABLES` con «Actualizar», y después con «Actualizar todo». (b) Escribe en el campo de la ventana un peralte que lo rompa y pulsa Enter. (c) Haz un cambio válido aparte y pulsa `U` (Deshacer) en AutoCAD | (a) Rechazo que nombra el rack y el frente; no se escribe ninguna variable ni vista. En «Actualizar todo», «Variables» falla y lo demás queda sin aplicar. (b) El campo rechaza la edición y no la confirma. (c) Deshacer devuelve todo a como estaba |
+| OV-04 | (1) Inserta un Selectivo de cabecera estructural y ábrelo. (2) En un formado con el peralte vinculado, intenta cambiar el tipo de cabecera a estructural. (3) Pulsa «Desvincular» y repite | (1) El campo es de solo lectura y dice «Lo da el poste seleccionado»; el peralte es el del perfil. (2) El cambio se rechaza con el motivo y «Desvincula primero el peralte del poste.»; el tipo no cambia. (3) Ya se permite |
+| OV-05 | Dos racks A y B vinculados a la variable, cerrados en la ventana. **Control:** (0) Abre A con «Editar aquí», haz un cambio sin escribirlo (por ejemplo una altura de nivel) y abre `RACKVARIABLES`. Cambia el valor de la variable y mira «Actualizar», sin pulsarlo. Después pulsa «Descartar» en Variables y «Descartar» en el editor de A. **Prueba:** (1) Abre A y B con «Editar aquí», sin editarlos. (2) `RACKVARIABLES`: cambia el valor de la variable y pulsa «Actualizar». (3) Haz un cambio sin escribirlo en A y otro en B. (4) Pulsa «Actualizar todo» y, a la pregunta de que pueden estar desactualizados, elige «Escribir todo de todos modos». (5) Cierra los dos editores («Cerrar el editor» → «Descartar y cerrar»), ábrelos otra vez con «Editar aquí», repite el cambio en uno y pulsa «Actualizar» | (0) «Actualizar» de Variables está deshabilitado y dice «Antes, escribe o descarta el borrador de …»: la página no cambia la variable con un borrador modificado. (2) Variables actualiza: no hay borradores modificados. (4) «No se escribió nada: no se pueden escribir «A» y «B». La lista dice por qué.». Cada fila dice «No se pudo escribir», y el motivo de cada editor incluye «El valor de lo que gobierna el peralte del poste cambió desde que se abrió el rack aquí: no se escribió nada.». Ningún borrador se escribe: todo o nada. (5) Tras reabrir, escribe |
+| OV-06 | En un rack con el peralte vinculado: (1) `RACKEDITAR` y Guardar sin tocar nada. (2) Cambia otra propiedad, por ejemplo una holgura, y Guarda. (3) Cambia la caja del peralte a otro valor y Guarda. (4) Abre un DWG anterior a I-74 con holguras vinculadas, `RACKEDITAR` y Guarda | (1) Vínculo y literal conservados. (2) Escrito y dibujado con el efectivo completo del peralte. (3) Rechazo entero con un motivo que remite a la ventana RackCad; nada escrito. (4) El legacy no cambia |
+| OV-07 | (1) «Editar aquí» en un rack vinculado: «Limpio». (2) **Primera escritura:** escribe `=Peralte Base*1` y Enter («Fórmula», «Modificado»), pulsa «Actualizar» y espera a «Limpio». (3) **Segunda edición de fuente**, sin cerrar el editor ni correr órdenes en AutoCAD: escribe `=Peralte Base*1.1` y Enter («Modificado»), y pulsa «Actualizar». (4) Escribe `4` y Enter, y pulsa «Descartar». (5) «Insertar vista…» del rack vinculado; después cierra y abre el rack. (6) `RACKBOMTOTAL` | (2) «Limpio». Es FAIL si sale «AutoCAD escribió el rack, pero no se pudo confirmar cómo quedó; ciérralo y vuelve a abrirlo antes de seguir.». (3) «Limpio», sin falso conflicto. Es FAIL si sale «El vínculo del peralte del poste cambió en el dibujo desde que se abrió el rack aquí: no se escribió nada.». (4) El campo vuelve a `=Peralte Base * 1.1`, lo último confirmado; «Limpio»; «Borrador descartado: se muestra lo último que se leyó del dibujo o se escribió en él desde este editor.». (5) La vista nueva conserva el vínculo: al reabrir, «Fórmula». (6) El BOM coincide con el dibujo |
+
+Si un paso no sale como se espera, anota el número de OV y el texto exacto que aparece. No hace falta medir nada más.
+
+**AR-I74-17 sin A-n.**
+- OV-05 conserva el canal de V5 §15: la variable se cambia con `RACKVARIABLES`.
+- Lo que cambia es el orden:
+  - la variable se cambia con los dos borradores abiertos y todavía sin modificar, que es cuando la página lo permite;
+  - los borradores se modifican después, conservando su observación de apertura.
+- **Por qué funciona**, según el código de `f8ef8d45`:
+  - `VariablesConflictsOf` (`RackCadWindowViewModel.Variables.cs:229-239`) solo cuenta como conflicto un borrador Selectivo abierto que está modificado o escribiendo y que consume la variable.
+  - Tras la escritura de Variables, `MarkRedrawnByVariables` (`RackCadWindowViewModel.DrawingChange.cs:99-105`) solo marca los editores limpios: no los recarga ni renueva su observación.
+  - «Actualizar todo» pregunta antes de escribir sobre un editor marcado (`RackCadWindowViewModel.UpdateAll.cs:129-138, 170-174`).
+  - Después, en AutoCAD, R1 «revalued» de `PlanSelectiveApply` (`RackCadRackDoor.cs:394-399, 420-425`) rechaza el borrador.
+  - El conjunto es todo o nada (`RackCadUpdateAll.cs:437-444`).
+- El bloqueo de la página con un borrador modificado se conserva como paso de control (0), como pidió el Architect.
