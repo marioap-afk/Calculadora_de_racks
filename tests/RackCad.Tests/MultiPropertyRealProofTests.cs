@@ -222,7 +222,8 @@ namespace RackCad.Tests
         [Fact]
         public void EL_CATALOGO_PRODUCTIVO_ES_EXACTAMENTE_LAS_DOS_PROPIEDADES()
         {
-            var declarados = new[] { VcToken, PtToken };
+            // I-74 (P-02): el peralte general del poste es la tercera propiedad declarada.
+            var declarados = new[] { VcToken, PtToken, "selective.postPeralte" };
 
             var conocidos = new[]
             {
@@ -785,7 +786,9 @@ namespace RackCad.Tests
                 ProjectVariablesReadResult.Readable(Registro(x: 10.0, y: 9.0)));
 
             Assert.True(open.IsOpen);
-            Assert.Equal(2, open.LinkedPropertyStates.Count);
+            // I-74 (P-02): el catálogo trae tres entradas; el peralte del poste, sin vínculo, abre como literal.
+            Assert.Equal(3, open.LinkedPropertyStates.Count);
+            Assert.False(open.LinkedPropertyStates[ProjectPropertyIds.SelectivePostPeralte].IsReference);
 
             var vc = open.LinkedPropertyStates[Vc];
             var pt = open.LinkedPropertyStates[Pt];

@@ -95,8 +95,9 @@ namespace RackCad.Tests
         [Fact, Trait("Gate", "G10-Legacy")]
         public void LEGACY_EDITOR_STILL_SERVES_THE_TWO_PRODUCTIVE_LINKED_PROPERTIES()
         {
-            Assert.Equal(2, SelectiveLinkedProperties.All.Count);
-            Assert.Equal(new[] { "selective.palletTolerance", "selective.verticalClearance" },
+            // I-74 (P-02): the catalogue holds a third entry, the post peralte; the classic editor still declares only the two holguras.
+            Assert.Equal(3, SelectiveLinkedProperties.All.Count);
+            Assert.Equal(new[] { "selective.palletTolerance", "selective.postPeralte", "selective.verticalClearance" },
                 SelectiveLinkedProperties.All.Ordered()
                     .Select(item => item.PropertyId.Value).OrderBy(value => value).ToArray());
         }

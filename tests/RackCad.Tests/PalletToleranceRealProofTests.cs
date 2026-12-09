@@ -156,13 +156,14 @@ namespace RackCad.Tests
         [Fact]
         public void EL_ORACLE_PRODUCTIVO_COINCIDE_EXACTAMENTE_CON_EL_CATALOGO()
         {
-            var oracle = new[] { ClearanceToken, ToleranceToken };
+            // I-74 (P-02): el oracle productivo suma el peralte general del poste.
+            var oracle = new[] { ClearanceToken, ToleranceToken, "selective.postPeralte" };
 
             var catalogo = ProductionTokens();
 
             Assert.Equal(oracle.OrderBy(t => t, System.StringComparer.Ordinal).ToArray(),
                 catalogo.OrderBy(t => t, System.StringComparer.Ordinal).ToArray());
-            Assert.Equal(2, catalogo.Count);
+            Assert.Equal(3, catalogo.Count);
         }
 
         /// <summary>
