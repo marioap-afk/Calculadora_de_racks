@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using RackCad.Application.Persistence;
 using RackCad.Application.ProjectVariables;
+using RackCad.Application.Systems.Selective;
 using RackCad.Application.VentanaRackCad;
 using RackCad.Application.Workspace;
 using RackCad.Domain.Systems.Shared;
@@ -198,6 +199,16 @@ namespace RackCad.UI.VentanaRackCad
         private SelectiveEditorViewModel CreateSelectiveDraft(RackCadDraftSeed seed, SessionId session, string rackId, string label, out string failure)
         {
             failure = null;
+
+            // I-74 (Proposal V5 §5.1, site 7): the rule «bindable only on a formed rack» decides on the seed and on its edit, before anything
+            // is projected or opened; the window hands the documents to the rule and does not name the map of the links.
+            var incompatible = FormedOnlyRefusal(seed.Project?.SelectiveRack) ?? FormedOnlyRefusal(seed.Edit?.SelectiveRack);
+            if (incompatible != null)
+            {
+                failure = "No se pudo abrir el diseño como borrador: " + incompatible;
+                return null;
+            }
+
             SelectiveDraftEditor draft;
             string linkedNote = null;
             if (seed.Project == null)
@@ -224,6 +235,9 @@ namespace RackCad.UI.VentanaRackCad
                 // A new rack of the window carries literal holguras (decision 12; RACKSELECTIVONUEVO refuses a linked one, A2-01). The
                 // classic editor opened from the library loads the same literals (the overload without the register).
                 if (HasLinkedHolgura(document)) linkedNote = LinkedHolgurasText;
+
+                // I-74 (Proposal V5 §4): so does the peralte of the post, with a notice of its own; the one of the holguras does not change.
+                if (document.HasBindingEntry(ProjectPropertyIds.SelectivePostPeralte)) linkedNote = linkedNote == null ? LinkedPeralteText : linkedNote + " " + LinkedPeralteText;
             }
 
             var editor = SelectiveEditorViewModel.ForNewRack(draft, rackId, UpdateSelective, DimensionStylesOf(session));
@@ -276,6 +290,14 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>What a Selectivo of the library with holguras bound to variables says when it opens as a draft (point 4 of the review).</summary>
         internal const string LinkedHolgurasText =
             "Las holguras vinculadas a variables se abren con el valor literal guardado en el diseño, no con el de la variable: un rack nuevo de la ventana no lleva vínculos.";
+
+        // I-74 (Proposal V5 §5.1, site 7): the reason of the rule for a document of the seed; null when there is none or it is compatible.
+        private static string FormedOnlyRefusal(SelectivePalletDesignDocument document)
+            => document == null ? null : SelectiveFormedOnlyBinding.Refusal(document);
+
+        /// <summary>What a Selectivo of the library with the peralte of the post linked says when it opens as a draft (I-74, Proposal V5 §4).</summary>
+        internal const string LinkedPeralteText =
+            "El peralte del poste vinculado se abre con el valor literal guardado en el diseño, no con el de su variable o su fórmula: un rack nuevo de la ventana no lleva vínculos.";
 
         // Whether a holgura of the design carries a binding entry (presence, as the document answers it): the window never names the map
         // of the links itself (ProjectVariablesConformanceTests: nobody outside Application touches it).

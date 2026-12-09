@@ -347,7 +347,7 @@ namespace RackCad.UI.Tests
             vm.AllPostsPeralteText = "4.5"; // written, not applied
             vm.BeginWriting();
             vm.EndWriting();
-            vm.MarkWritten("Escrito.", Json(vm.Draft.Design), vm.Name);
+            vm.MarkWritten("Escrito.", Json(vm.Draft.Design), vm.Name, Confirmed(vm)); // I-74 (Proposal V5 §6.3): a confirmed write
             Assert.Equal("3", vm.AllPostsPeralteText);
             Assert.Equal(string.Empty, vm.AllPostsError);
             Assert.Equal(3.0, vm.Draft.PostPeralte);

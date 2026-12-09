@@ -46,7 +46,7 @@ namespace RackCad.UI.Tests
 
         // ------------------------------------------------------------------ the door of every system
 
-        private sealed record Sent(long RequestId, string RackId, bool NewRack, RackPropertiesWrite? Properties);
+        private sealed record Sent(long RequestId, string RackId, bool NewRack, RackPropertiesWrite? Properties, SelectiveDoorWrite? Selective = null);
 
         private sealed class AllDoors : IRackCadSelectiveDoorPort, IRackCadCamaDoorPort, IRackCadCantileverDoorPort, IRackCadPushBackDoorPort,
             IRackCadCabeceraDoorPort // T7 cab
@@ -83,7 +83,7 @@ namespace RackCad.UI.Tests
 
             public RackCadClassicResult RequestDynamicUpdate(RackDoorWrite write) => Keep(new Sent(write.RequestId, write.RackId, write.NewRack, write.Properties));
 
-            public RackCadClassicResult RequestSelectiveUpdate(SelectiveDoorWrite write) => Keep(new Sent(write.RequestId, write.RackId, write.NewRack, write.Properties));
+            public RackCadClassicResult RequestSelectiveUpdate(SelectiveDoorWrite write) => Keep(new Sent(write.RequestId, write.RackId, write.NewRack, write.Properties, write));
 
             public RackCadClassicResult RequestCamaWrite(CamaDoorWrite write) => Keep(new Sent(write.RequestId, write.RackId, write.NewRack, write.Properties));
 
@@ -100,7 +100,7 @@ namespace RackCad.UI.Tests
             /// <summary>What a NUEVO command answers when it placed the rack (RackPropertiesRules.AnswerForNewRack decides the rest).</summary>
             public void Placed(Sent sent, RackPropertiesRead? after, string? error = null)
                 => DesignWritten?.Invoke(RackPropertiesRules.AnswerForNewRack(RackDoorRules.AnswerForNewRack(sent.RequestId, sent.RackId, 1, "Rack 9"),
-                    sent.Properties, error, after));
+                    sent.Properties, error, after) with { Confirmed = ConfirmedOf(sent, "Rack 9") });
 
             /// <summary>What a NUEVO command answers when nothing was placed (the jig cancelled): the rule of the door, which the properties do not change.</summary>
             public void NotPlaced(Sent sent, bool cama)
@@ -110,7 +110,12 @@ namespace RackCad.UI.Tests
                     sent.Properties, null, null));
 
             public void Written(Sent sent, RackPropertiesRead? after)
-                => DesignWritten?.Invoke(new RackDesignWritten(sent.RequestId, sent.RackId, true, "Escrito. También escribió sus propiedades.", Properties: after));
+                => DesignWritten?.Invoke(new RackDesignWritten(sent.RequestId, sent.RackId, true, "Escrito. También escribió sus propiedades.", Properties: after,
+                    Confirmed: ConfirmedOf(sent, null)));
+
+            // I-74 (Proposal V5 §6.3): a Selectivo written or placed is answered with the confirmed read of what it sent.
+            private static SelectiveDesignRead? ConfirmedOf(Sent sent, string? name)
+                => sent.Selective == null ? null : SelectiveWindowFixtures.Confirmed(sent.Selective, name: name);
 
             private RackCadClassicResult Keep(Sent sent)
             {

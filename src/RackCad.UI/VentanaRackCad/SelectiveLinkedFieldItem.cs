@@ -1,0 +1,363 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text.RegularExpressions;
+using RackCad.Application.Expressions;
+using RackCad.Application.ProjectVariables;
+
+namespace RackCad.UI.VentanaRackCad
+{
+    /// <summary>
+    /// «Lo esencial» › «Peralte del poste» of a Selectivo of the drawing in the editor of the window (I-74, Proposal V5 §4): a field that a
+    /// literal, a project variable or a formula can govern. Its only authority of edition is a <see cref="LinkedPropertyEditSession"/> that
+    /// lives here, in the view model, with the admission of the draft; the view attaches the same session to its
+    /// <c>LinkedPropertyEditor</c> and forwards what the control did (<see cref="TextChangedInTheControl"/>,
+    /// <see cref="CommittedInTheControl"/>, <see cref="RefusedInTheControl"/>), and the gestures of the view model go to the same session.
+    /// <para>
+    /// A confirmation the admission refuses changes nothing and leaves the text live: it is pending (<see cref="IsPending"/>), it counts for
+    /// «Modificado» and it stops every write boundary with <see cref="PendingText"/>. Escape puts the committed text back without asking the
+    /// admission. The item lives as long as its editor, and its type does not change in that life (the rule of I-73): a structural rack
+    /// shows it read only, with the peralte its post gives.
+    /// </para>
+    /// </summary>
+    public sealed class SelectiveLinkedFieldItem : ObservableObject
+    {
+        private const string PendingLead = "Peralte del poste: ";
+
+        // «=Rack.Frentes»: a reference of the rack, which this field does not take (the field only binds project variables).
+        private static readonly Regex RackReference = new Regex(@"(?<![\p{L}\p{N}_])rack\s*\.", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+        private readonly LinkedPropertyAdmission _admission;
+        private readonly Func<LinkedPropertyEditState, double, string> _write;
+        private readonly Action _changed;
+        private LinkedPropertyEditSession _session;
+        private LinkedPropertyOptionsResult _options;
+        private (LinkedPropertyEditState State, double Effective)? _admitted;
+        private string _error = string.Empty;
+        private string _hint = string.Empty;
+        private string _readOnlyReason;
+        private double _effective;
+
+        /// <param name="key">The key of the field in «Lo esencial».</param>
+        /// <param name="label">What the field is called.</param>
+        /// <param name="unit">Its unit.</param>
+        /// <param name="committed">The committed state of the property in the draft.</param>
+        /// <param name="options">The options and the authoring context of the property, from the accreditation of the read.</param>
+        /// <param name="admission">The atomic admission of the draft (<c>SelectiveDraftEditor.AdmitPostPeralte</c>).</param>
+        /// <param name="write">What a committed state does to the draft: null, or why it was not written.</param>
+        /// <param name="changed">The text or the state changed: the editor measures «Modificado» again.</param>
+        internal SelectiveLinkedFieldItem(string key, string label, string unit, LinkedPropertyEditState committed, LinkedPropertyOptionsResult options,
+            LinkedPropertyAdmission admission, Func<LinkedPropertyEditState, double, string> write, Action changed)
+        {
+            Key = key;
+            Label = label;
+            Unit = unit;
+            _options = options ?? throw new ArgumentNullException(nameof(options));
+            _admission = admission ?? throw new ArgumentNullException(nameof(admission));
+            _write = write ?? throw new ArgumentNullException(nameof(write));
+            _changed = changed ?? (() => { });
+            _session = NewSession(committed);
+        }
+
+        public string Key { get; }
+
+        public string Label { get; }
+
+        public string Unit { get; }
+
+        /// <summary>The session of the field: the view attaches it to its control, and attaches it again when this one changes.</summary>
+        public LinkedPropertyEditSession Session => _session;
+
+        /// <summary>The text of the field as it stands, committed or not.</summary>
+        public string Text => _session.Text;
+
+        /// <summary>What governs the peralte: «Literal», «Variable de proyecto «A»» or «Fórmula».</summary>
+        public string SourceText
+        {
+            get
+            {
+                var committed = _session.Committed;
+                if (committed.IsExpression) return "Fórmula";
+                if (!committed.IsReference) return "Literal";
+                var name = NameOf(committed.Source.VariableId);
+                return string.IsNullOrWhiteSpace(name) ? "Variable de proyecto" : "Variable de proyecto «" + name.Trim() + "»";
+            }
+        }
+
+        /// <summary>The reference or the formula that governs it, as it is written («=A», «=A * 1.5»); empty for a literal.</summary>
+        public string ExpressionText => _session.Committed.Source.Kind == LinkedPropertySourceKind.Literal ? string.Empty : _session.DisplayOf(_session.Committed);
+
+        /// <summary>The value in force of the peralte in the draft, with its unit.</summary>
+        public string EffectiveText => _effective.ToString("0.###", CultureInfo.InvariantCulture) + (string.IsNullOrEmpty(Unit) ? string.Empty : " " + Unit);
+
+        public string Hint => _hint;
+
+        /// <summary>Why the last gesture was not committed; empty when it was.</summary>
+        public string Error => _error;
+
+        /// <summary>The field cannot be written now: AutoCAD writes the rack, the rack is read only, or its post gives the peralte.</summary>
+        public bool IsReadOnly => _readOnlyReason != null;
+
+        public bool IsEditable => !IsReadOnly;
+
+        /// <summary>A project variable or a formula governs the peralte.</summary>
+        public bool IsLinked => _session.Committed.Source.Kind != LinkedPropertySourceKind.Literal;
+
+        /// <summary>«Desvincular» is offered.</summary>
+        public bool CanUnlink => IsEditable && IsLinked;
+
+        /// <summary>The text is not confirmed: it counts for «Modificado» and stops every write of the editor.</summary>
+        public bool IsPending => _session.IsDirty;
+
+        /// <summary>What a write boundary says while the text is live («Peralte del poste: » + why); null when nothing is pending.</summary>
+        public string PendingText
+        {
+            get
+            {
+                if (!_session.IsDirty) return null;
+                var stage = _session.TryStage();
+                return stage.Outcome == LinkedPropertyStageOutcome.Blocked ? PendingLead + stage.Error : null;
+            }
+        }
+
+        /// <summary>The variables the field can be bound to, as Application accredited them (two of the same name are told apart).</summary>
+        public IReadOnlyList<LinkedPropertyOption> Options => _options.Options ?? Array.Empty<LinkedPropertyOption>();
+
+        // ------------------------------------------------------------------ the gestures of the view model (the same session as the control)
+
+        public void Type(string text)
+        {
+            if (IsReadOnly) return;
+            _session.Type(text);
+            TextChangedInTheControl();
+        }
+
+        /// <summary>Enter: a literal, a reference or a formula is committed, or the field says why not and the text stays live.</summary>
+        public bool CommitByEnter()
+        {
+            if (Refuse()) return false;
+            return Conclude(_session.TryCommitByEnter(out var error), error);
+        }
+
+        /// <summary>The field lost the focus: only a literal over a literal is committed; another source stays pending.</summary>
+        public bool CommitByLostFocus()
+        {
+            if (Refuse()) return false;
+            return Conclude(_session.TryCommitByLostFocus(out var error), error);
+        }
+
+        /// <summary>A variable of the list, by its identity.</summary>
+        public bool Select(VariableId variable)
+        {
+            if (Refuse()) return false;
+            return Conclude(_session.TrySelect(variable, out var error), error);
+        }
+
+        /// <summary>«Desvincular»: a healthy source becomes a literal of its full effective value; a broken one is refused (the repair).</summary>
+        public bool Unlink()
+        {
+            if (Refuse()) return false;
+            return Conclude(_session.TryUnlink(out var error), error);
+        }
+
+        /// <summary>Escape: the committed text again, with no admission asked.</summary>
+        public void Cancel()
+        {
+            _session.Cancel();
+            CancelledInTheControl();
+        }
+
+        // ------------------------------------------------------------------ what the control did (the view forwards it)
+
+        /// <summary>The text of the control changed (the control already typed it in the session).</summary>
+        public void TextChangedInTheControl()
+        {
+            SetError(string.Empty);
+            RaiseText();
+            _changed();
+        }
+
+        /// <summary>The control committed a gesture: the draft takes the state, or the field goes back to what the draft holds.</summary>
+        public void CommittedInTheControl() => Conclude(true, null);
+
+        /// <summary>The control refused a gesture, with the reason of the session.</summary>
+        public void RefusedInTheControl(string reason) => Conclude(false, reason);
+
+        /// <summary>The control put the committed text back (Escape).</summary>
+        public void CancelledInTheControl()
+        {
+            SetError(string.Empty);
+            RaiseText();
+            _changed();
+        }
+
+        // ------------------------------------------------------------------ the editor
+
+        /// <summary>
+        /// The draft was recomposed, or its state changed: the field shows its effective value, its hint and whether it can be written.
+        /// When the draft holds another state than the session committed (a change of the type of cabecera, a load), the session is
+        /// opened again over it; a live text survives that.
+        /// </summary>
+        internal void Refresh(LinkedPropertyEditState current, double effective, string hint, string readOnlyReason)
+        {
+            var wasReadOnly = IsReadOnly;
+            _effective = effective;
+            _hint = hint ?? string.Empty;
+            _readOnlyReason = readOnlyReason;
+            if (current != null && !Equals(_session.Committed, current)) Reopen(current, keepText: true);
+
+            OnPropertyChanged(nameof(EffectiveText));
+            OnPropertyChanged(nameof(Hint));
+            if (wasReadOnly != IsReadOnly)
+            {
+                OnPropertyChanged(nameof(IsReadOnly));
+                OnPropertyChanged(nameof(IsEditable));
+            }
+
+            OnPropertyChanged(nameof(CanUnlink));
+        }
+
+        /// <summary>
+        /// A new session over <paramref name="committed"/>, with new options when they come (a confirmed read: a variable renamed shows its
+        /// new name). The live text and the error are dropped: «Descartar» and a confirmed write start the field again.
+        /// </summary>
+        internal void Reset(LinkedPropertyEditState committed, LinkedPropertyOptionsResult options = null)
+        {
+            if (options != null && options.IsUsable) _options = options;
+            SetError(string.Empty);
+            Reopen(committed ?? _session.Committed, keepText: false);
+        }
+
+        // ------------------------------------------------------------------ internals
+
+        private LinkedPropertyEditSession NewSession(LinkedPropertyEditState committed)
+        {
+            _admitted = null;
+            return new LinkedPropertyEditSession(committed ?? throw new ArgumentNullException(nameof(committed)), _options.Options, _options.AuthoringContext)
+            {
+                Admission = Admit,
+            };
+        }
+
+        // The admission is asked once per confirmation; what it admitted is what the draft takes, with the same effective value.
+        private string Admit(LinkedPropertyEditState candidate, double effective)
+        {
+            var reason = _admission(candidate, effective);
+            if (reason == null) _admitted = (candidate, effective);
+            return reason;
+        }
+
+        private void Reopen(LinkedPropertyEditState committed, bool keepText)
+        {
+            var live = keepText && _session.IsDirty ? _session.Text : null;
+            _session = NewSession(committed);
+            if (live != null) _session.Type(live);
+            OnPropertyChanged(nameof(Session));
+            RaiseText();
+        }
+
+        private bool Refuse()
+        {
+            if (!IsReadOnly) return false;
+            SetError(_readOnlyReason);
+            return true;
+        }
+
+        // After a gesture: a committed state goes to the draft (atomically: a refusal of the draft puts the field back on what the draft
+        // holds, with the reason); a refusal of the session is said in the words of the field and the text stays live.
+        private bool Conclude(bool committed, string error)
+        {
+            if (!committed)
+            {
+                SetError(Words(error));
+                RaiseText();
+                _changed();
+                return false;
+            }
+
+            var state = _session.Committed;
+            var effective = _admitted.HasValue && ReferenceEquals(_admitted.Value.State, state) ? _admitted.Value.Effective : Effective();
+            _admitted = null;
+            var refusal = _write(state, effective);
+            SetError(refusal ?? string.Empty);
+            RaiseText();
+            _changed();
+            return refusal == null;
+        }
+
+        private double Effective() => _session.TryGetEffectiveValue(out var value) ? value : _effective;
+
+        // The reasons of the session, in the words of this field: a comma, a reference of the rack and a dependency with no value are named;
+        // the reasons of the admission and of «Desvincular» go as they are.
+        private string Words(string error)
+        {
+            if (string.IsNullOrWhiteSpace(error)) return string.Empty;
+            var text = (_session.Text ?? string.Empty).Trim();
+            var diagnostics = _session.Diagnostics;
+            if (diagnostics.Count > 0)
+            {
+                if (RackReference.IsMatch(text))
+                    return "Las referencias «Rack.…» no se admiten: el peralte del poste solo se vincula a variables de proyecto.";
+                var first = diagnostics[0];
+                switch (first.Code)
+                {
+                    case LinkedPropertyEditDiagnosticCode.DependencyFailed:
+                        var failed = NameOf(first.FailedSymbol);
+                        return string.IsNullOrWhiteSpace(failed)
+                            ? "La fórmula depende de una variable que no tiene un valor válido: corrígela en «Variables»."
+                            : "La fórmula depende de «" + failed.Trim() + "», que no tiene un valor válido: corrígela en «Variables».";
+                    case LinkedPropertyEditDiagnosticCode.UnknownSymbol:
+                        return "La fórmula nombra una variable que no existe: elige una de la lista.";
+                    case LinkedPropertyEditDiagnosticCode.AmbiguousName:
+                        return "Hay más de una variable con ese nombre: elígela en la lista.";
+                    case LinkedPropertyEditDiagnosticCode.ResourceLimit:
+                        return "La fórmula es demasiado grande.";
+                    case LinkedPropertyEditDiagnosticCode.Domain:
+                    case LinkedPropertyEditDiagnosticCode.Evaluation:
+                        return "La fórmula no da un peralte válido: debe ser un número mayor que cero.";
+                    default:
+                        return "La fórmula no es válida: revisa lo escrito.";
+                }
+            }
+
+            if (_session.Draft == LinkedPropertyDraftKind.InvalidDraft)
+                return "«" + text + "» no es un número válido" + (text.IndexOf(',') >= 0 ? ": usa punto decimal." : ".");
+
+            return error;
+        }
+
+        private string NameOf(VariableId variable)
+        {
+            var option = Options.FirstOrDefault(o => o.VariableId.Equals(variable));
+            if (option != null) return option.Name;
+            return _options.AuthoringContext?.Symbols.FirstOrDefault(s => s.VariableId.Equals(variable))?.Name;
+        }
+
+        private string NameOf(SymbolId symbol)
+        {
+            if (symbol == null) return null;
+            return _options.AuthoringContext?.Symbols.FirstOrDefault(s => SymbolId.ProjectVariable(s.VariableId.Value).Equals(symbol))?.Name
+                   ?? Options.FirstOrDefault(o => SymbolId.ProjectVariable(o.VariableId.Value).Equals(symbol))?.Name;
+        }
+
+        private void SetError(string value)
+        {
+            value ??= string.Empty;
+            if (string.Equals(_error, value, StringComparison.Ordinal)) return;
+            _error = value;
+            OnPropertyChanged(nameof(Error));
+        }
+
+        private void RaiseText()
+        {
+            OnPropertyChanged(nameof(Text));
+            OnPropertyChanged(nameof(SourceText));
+            OnPropertyChanged(nameof(ExpressionText));
+            OnPropertyChanged(nameof(IsPending));
+            OnPropertyChanged(nameof(PendingText));
+            OnPropertyChanged(nameof(IsLinked));
+            OnPropertyChanged(nameof(CanUnlink));
+        }
+    }
+}

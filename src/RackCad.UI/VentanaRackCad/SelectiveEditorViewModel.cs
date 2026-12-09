@@ -650,6 +650,7 @@ namespace RackCad.UI.VentanaRackCad
         private static readonly SelectivePalletDesignStore Store = new SelectivePalletDesignStore();
         private static readonly PropertyId Tolerance = ProjectPropertyIds.SelectivePalletTolerance;
         private static readonly PropertyId Clearance = ProjectPropertyIds.SelectiveVerticalClearance;
+        private static readonly PropertyId PeralteProperty = ProjectPropertyIds.SelectivePostPeralte;
         private static readonly SelectiveDraftEdit Done = new SelectiveDraftEdit(1, 0, null);
 
         private static readonly IReadOnlyList<(DimensionDetail Detail, string Label)> DimensionDetails = new[]
@@ -662,8 +663,21 @@ namespace RackCad.UI.VentanaRackCad
 
         private readonly SelectiveDraftEditor _editor;
         private readonly Action<SelectiveEditorViewModel> _update;
-        private readonly IReadOnlyDictionary<PropertyId, LinkedPropertyEditState> _openedStates;
-        private readonly IReadOnlyDictionary<PropertyId, string> _variableNames;
+        // I-74 (Proposal V5 §6.3): the confirmation in force, the read of the opening and then the confirmed read of each write: «Descartar»
+        // loads it (design, name, states and names of variables). Null for a rack that is not in the drawing, or was placed with no
+        // confirmation: «Descartar» goes back to the baseline of the draft then.
+        private SelectiveDesignRead _confirmation;
+
+        // I-74 (Proposal V5 §6.2): the final states of the linked properties of the baseline, part of «Modificado» with the design and the name.
+        private IReadOnlyDictionary<PropertyId, LinkedPropertyEditState> _baselineStates = new Dictionary<PropertyId, LinkedPropertyEditState>();
+
+        // I-74 (Proposal V5 §6.3): AutoCAD wrote or placed the rack and the write could not be confirmed: «Modificado» until «Descartar» or a
+        // confirmed write.
+        private bool _unconfirmed;
+
+        // I-74 (Proposal V5 §4): «Peralte del poste» of a rack of the drawing, linkable; null when the read did not carry its options (a new
+        // rack, a copy, a template of the library). Fixed for the life of the editor (the rule of I-73).
+        private readonly SelectiveLinkedFieldItem _peralteItem;
         private readonly List<SelectiveMatrixPosition> _selection = new List<SelectiveMatrixPosition>();
         private SelectiveMatrixPosition _primary;
         private SelectiveMatrixPosition _anchor;
@@ -733,22 +747,23 @@ namespace RackCad.UI.VentanaRackCad
         /// <param name="editor">The draft of the rack, as it was read (its design is the baseline of «Modificado» and of «Descartar»).</param>
         /// <param name="rackId">The identity of the rack in the drawing.</param>
         /// <param name="update">What «Actualizar» does with this editor (the host writes the drawing); null when it is not offered.</param>
-        /// <param name="linkedStates">The states of the linked properties the rack was opened with: «Descartar» loads the draft again with them.</param>
-        /// <param name="linkedVariableNames">The names of the variables that govern them, for display only.</param>
+        /// <param name="opened">
+        /// The read the rack was opened with (I-74, Proposal V5 §§4, 6.3): the first confirmation, which «Descartar» loads again (design,
+        /// name, states of the linked properties and names of their variables), and the options of «Peralte del poste», which make it
+        /// linkable; null for a rack that is not in the drawing.
+        /// </param>
         /// <param name="dimensionStyles">The dimension styles of the drawing, for the list of «Estilo de cota» (S-27); null = none read.</param>
         public SelectiveEditorViewModel(
             SelectiveDraftEditor editor,
             string rackId,
             Action<SelectiveEditorViewModel> update = null,
-            IReadOnlyDictionary<PropertyId, LinkedPropertyEditState> linkedStates = null,
-            IReadOnlyDictionary<PropertyId, string> linkedVariableNames = null,
+            SelectiveDesignRead opened = null,
             IReadOnlyList<string> dimensionStyles = null)
         {
             _editor = editor ?? throw new ArgumentNullException(nameof(editor));
             RackId = rackId;
             _update = update;
-            _openedStates = linkedStates == null ? null : new Dictionary<PropertyId, LinkedPropertyEditState>(linkedStates);
-            _variableNames = linkedVariableNames == null ? null : new Dictionary<PropertyId, string>(linkedVariableNames);
+            _confirmation = opened != null && opened.Opens ? opened : null;
             _drawingStyles = (dimensionStyles ?? Array.Empty<string>())
                 .Where(name => !string.IsNullOrWhiteSpace(name))
                 .Select(name => name.Trim())
@@ -759,6 +774,13 @@ namespace RackCad.UI.VentanaRackCad
             // A rack that the draft could not recompose when it was opened has no valid design to compare, to roll back to or to write:
             // it is shown read only, with the reason (S-08).
             if (editor.Design == null) _loadError = string.IsNullOrWhiteSpace(editor.LastError) ? "sin detalle." : editor.LastError;
+
+            // I-74 (Proposal V5 §4): the session of the peralte lives here, with the admission of the draft.
+            if (opened?.PostPeralteOptions?.IsUsable == true)
+            {
+                _peralteItem = new SelectiveLinkedFieldItem("peralte", "Peralte del poste", "in", PeralteState(), opened.PostPeralteOptions,
+                    (candidate, effective) => _editor.AdmitPostPeralte(candidate, effective), WritePeralte, PeralteChanged);
+            }
 
             _selection.Add(new SelectiveMatrixPosition(0, 0));
             TakeBaseline();
@@ -832,8 +854,8 @@ namespace RackCad.UI.VentanaRackCad
         public bool MessageIsError => _messageIsError;
 
         // E2 P3: a new Selectivo of the window is written with «Insertar en el dibujo…», never with «Actualizar».
-        public bool CanUpdate => _update != null && !_isNewRack && _loadError == null && _dirty && !_writing && !_segmentsPending && !PropertiesBlockUpdate && _editor.Design != null
-                                 && string.IsNullOrEmpty(_editor.LastError) && _editor.OutputBlockReason == null;
+        public bool CanUpdate => _update != null && !_isNewRack && _loadError == null && _dirty && !_writing && !PeraltePending && !_segmentsPending && !PropertiesBlockUpdate
+                                 && _editor.Design != null && string.IsNullOrEmpty(_editor.LastError) && _editor.OutputBlockReason == null;
 
         public string UpdateBlockedText
         {
@@ -843,6 +865,7 @@ namespace RackCad.UI.VentanaRackCad
                 if (_update == null) return "Aquí no se puede escribir el dibujo.";
                 if (_loadError != null) return LoadFailedText;
                 if (_writing) return WritingText;
+                if (PeraltePending) return PeraltePendingText; // I-74: the text of «Peralte del poste» is not confirmed (Proposal V5 §4)
                 if (_segmentsPending) return PendingSegmentsText;
                 if (!_dirty) return "Sin cambios que escribir.";
                 if (!string.IsNullOrEmpty(_editor.LastError)) return _editor.LastError;
@@ -1578,7 +1601,10 @@ namespace RackCad.UI.VentanaRackCad
 
         // ------------------------------------------------------------------ the gestures of the rack
 
-        /// <summary>«Descartar»: the draft goes back to what was last read from the drawing or written to it in this editor.</summary>
+        /// <summary>
+        /// «Descartar»: the draft goes back to the confirmation in force (I-74, Proposal V5 §6.3: what was last read from the drawing, or
+        /// confirmed after a write of this editor), as if the rack were opened again now; a rack that has none goes back to its baseline.
+        /// </summary>
         public void Discard()
         {
             if (!CanEdit)
@@ -1590,7 +1616,9 @@ namespace RackCad.UI.VentanaRackCad
             SelectivePalletDesign baseline;
             try
             {
-                baseline = _baselineJson == null ? null : Store.Deserialize(_baselineJson)?.ToDomain();
+                // I-74 (Proposal V5 §6.3): the target is the confirmation in force (what AutoCAD confirmed), else the base it opened with.
+                var json = _confirmation != null ? _confirmation.EffectiveDesignJson : _baselineJson;
+                baseline = json == null ? null : Store.Deserialize(json)?.ToDomain();
             }
             catch (Exception ex)
             {
@@ -1605,7 +1633,9 @@ namespace RackCad.UI.VentanaRackCad
             _segmentsPending = false;
             _droppedSegments = null;
             ResetAllPosts(); // T5 pp: «Descartar» drops what was written in the row «Todos los postes» and its reason
-            if (baseline != null && !_editor.LoadFrom(baseline, _openedStates, _baselineName, _variableNames))
+            if (baseline != null && !(_confirmation != null
+                    ? _editor.LoadFrom(baseline, _confirmation.LinkedPropertyStates, _confirmation.Name, _confirmation.LinkedVariableNames)
+                    : _editor.LoadFrom(baseline, null, _baselineName, null)))
             {
                 _loadError = string.IsNullOrWhiteSpace(_editor.LastError) ? "sin detalle." : _editor.LastError;
                 Say(LoadFailedText, error: true);
@@ -1613,6 +1643,7 @@ namespace RackCad.UI.VentanaRackCad
                 return;
             }
 
+            _peralteItem?.Reset(PeralteState()); // I-74: the text of the peralte that was live is dropped
             TakeBaseline();
             _propertiesTab?.Reset(); // T4 va: «Descartar» drops the properties written in the tab too (VA-07)
             _confirmingClose = false;
@@ -1699,23 +1730,63 @@ namespace RackCad.UI.VentanaRackCad
         }
 
         /// <summary>
-        /// The host wrote what was sent: that design and that name are the drawing now, and «Descartar» goes back to them. The draft stays
-        /// «Modificado» only if it differs from what was written. <paramref name="confirmed"/> (I-74, Proposal V5 §6.3) is the confirmed read of
-        /// the write (<see cref="RackDesignWritten.Confirmed"/>); not used yet.
+        /// The host wrote the draft (the answer of this request, for this rack). I-74 (Proposal V5 §6.3): only a confirmed read of the write
+        /// (<paramref name="confirmed"/>, <see cref="RackDesignWritten.Confirmed"/>: it opens and it is of this rack) renews, together, the
+        /// baseline of «Modificado» (what the draft holds now, which is what was sent: nothing can be edited while AutoCAD writes), the
+        /// target of «Descartar» (the confirmation) and the observation of the next write; the notice of a change of the drawing is cleared.
+        /// Written with no confirmation renews nothing: the draft stays «Modificado» against the confirmation before, and says to open it
+        /// again. <paramref name="writtenJson"/> and <paramref name="writtenName"/> (what was sent) are no longer the target of «Descartar».
+        /// For a new rack this only says the message: its placement is <see cref="MarkInserted"/>.
         /// </summary>
         public void MarkWritten(string message, string writtenJson, string writtenName, SelectiveDesignRead confirmed = null)
         {
-            _baselineJson = writtenJson;
-            _baselineName = (writtenName ?? string.Empty).Trim();
-            _drawingChange?.Clear(); // T6 st: what was written is the drawing now
+            if (_isNewRack)
+            {
+                Say(message, error: false);
+                return;
+            }
+
             ResetAllPosts(); // T5 pp: what AutoCAD wrote starts the row «Todos los postes» again from the peralte of the rack
+            if (!Confirms(confirmed))
+            {
+                _unconfirmed = true;
+                Say(UnconfirmedWriteText, error: true);
+                UpdateDirty();
+                RaiseState();
+                return;
+            }
+
+            Renew(confirmed);
             Say(message, error: false);
+            RaiseState();
+        }
+
+        /// <summary>What the editor says when AutoCAD wrote the rack and the write could not be confirmed (I-74, Proposal V5 §6.3).</summary>
+        internal const string UnconfirmedWriteText =
+            "AutoCAD escribió el rack, pero no se pudo confirmar cómo quedó; ciérralo y vuelve a abrirlo antes de seguir.";
+
+        // A confirmed read of a write of this rack: it opens and it is of the same rack.
+        private bool Confirms(SelectiveDesignRead confirmed)
+            => confirmed != null && confirmed.Opens && string.Equals(confirmed.RackId, RackId, StringComparison.OrdinalIgnoreCase);
+
+        // I-74 (Proposal V5 §6.3): the confirmation in force is the confirmed read; the baseline is the draft as it is now (JSON, name and
+        // states), the observation of the next write is the one of the confirmation, and the notice of a change of the drawing is cleared.
+        private void Renew(SelectiveDesignRead confirmed)
+        {
+            _confirmation = confirmed;
+            _editor.SetOpening(confirmed.Opening);
+            _drawingChange?.Clear(); // T6 st: what was written is the drawing now
+            _unconfirmed = false;
+            _baselineJson = DesignJson();
+            _baselineName = (_editor.Name ?? string.Empty).Trim();
+            _baselineStates = FinalStates();
+            _peralteItem?.Reset(PeralteState(), confirmed.PostPeralteOptions); // a variable renamed shows its new name
             UpdateDirty();
 
             // What was written is what the draft holds (nothing can be edited while AutoCAD writes): the marks «Modificada» start from it.
             if (!_designDirty) TakeBaselineCells();
+            Rebuild();
             RebuildSelection();
-            RaiseState();
         }
 
         // What a change of the type of cabecera did (the post and the peralte the rack took), before what the change itself said.
@@ -1748,6 +1819,8 @@ namespace RackCad.UI.VentanaRackCad
         {
             _baselineJson = DesignJson();
             _baselineName = (_editor.Name ?? string.Empty).Trim();
+            _baselineStates = FinalStates(); // I-74 (Proposal V5 §6.2): the signature of the draft recomposed, not the one read
+            _unconfirmed = false;
             _designDirty = false;
             TakeBaselineCells();
             ResetAllPosts(); // T5 pp: a new baseline starts the row «Todos los postes» from the peralte of the rack
@@ -1781,11 +1854,28 @@ namespace RackCad.UI.VentanaRackCad
         // «Modificado» is a difference of the design (its JSON) or of the name with what the drawing has (as last read or written), never a
         // gesture: leaving a field, a value refused, or a change undone leave the draft clean. Tramos written in the inspector and not applied
         // are a change too (S-21), so the editor asks before closing and the drawing does not close.
+        // I-74 (Proposal V5 §6.2): and of the final states of the linked properties (a change of source, or of the committed literal, with
+        // the same geometry), and the text of «Peralte del poste» not confirmed, and a write not confirmed.
         private void UpdateDirty()
         {
             _designDirty = !string.Equals(DesignJson(), _baselineJson, StringComparison.Ordinal)
-                           || !string.Equals((_editor.Name ?? string.Empty).Trim(), _baselineName, StringComparison.Ordinal);
+                           || !string.Equals((_editor.Name ?? string.Empty).Trim(), _baselineName, StringComparison.Ordinal)
+                           || !SameStates(FinalStates(), _baselineStates);
             RefreshDirty();
+        }
+
+        private IReadOnlyDictionary<PropertyId, LinkedPropertyEditState> FinalStates()
+            => _editor.Design == null ? new Dictionary<PropertyId, LinkedPropertyEditState>() : _editor.LinkedPropertyFinalStates;
+
+        private static bool SameStates(IReadOnlyDictionary<PropertyId, LinkedPropertyEditState> a, IReadOnlyDictionary<PropertyId, LinkedPropertyEditState> b)
+        {
+            if (a.Count != b.Count) return false;
+            foreach (var pair in a)
+            {
+                if (!b.TryGetValue(pair.Key, out var other) || !Equals(pair.Value, other)) return false;
+            }
+
+            return true;
         }
 
         // The state again with the design measured last and the tramos of the inspector measured now (each keystroke in a tramo comes here,
@@ -1793,7 +1883,8 @@ namespace RackCad.UI.VentanaRackCad
         private void RefreshDirty()
         {
             var pending = MeasurePendingSegments();
-            var dirty = _designDirty || pending || CabeceraPending || PropertiesDirty; // T4 cb: a cabecera with changes not applied (D-08); T4 va: the tab «Propiedades» (VA-07)
+            var dirty = _designDirty || pending || CabeceraPending || PropertiesDirty // T4 cb: a cabecera with changes not applied (D-08); T4 va: the tab «Propiedades» (VA-07)
+                        || PeraltePending || _unconfirmed; // I-74 (Proposal V5 §§4, 6.3)
             if (dirty == _dirty && pending == _segmentsPending) return;
             _segmentsPending = pending;
             _dirty = dirty;
@@ -2291,7 +2382,13 @@ namespace RackCad.UI.VentanaRackCad
         private static string SegmentsKey(IReadOnlyList<SelectiveSegment> segments)
             => string.Join(";", (segments ?? Array.Empty<SelectiveSegment>()).Select(s => s.Length.ToString("R", CultureInfo.InvariantCulture) + (s.Loaded ? "+" : "-")));
 
-        private static string KeyOf(object item) => item is DynamicFieldItem field ? field.Key : (item as SelectiveChoiceItem)?.Key;
+        private static string KeyOf(object item) => item switch
+        {
+            DynamicFieldItem field => field.Key,
+            SelectiveChoiceItem choice => choice.Key,
+            SelectiveLinkedFieldItem linked => linked.Key, // I-74: the same item for the life of the editor, refreshed where it is built
+            _ => null,
+        };
 
         // True when the list was replaced (its fields changed), false when its items were refreshed in place.
         private bool Merge(ref IReadOnlyList<object> current, IReadOnlyList<object> next, string propertyName)
@@ -2305,7 +2402,7 @@ namespace RackCad.UI.VentanaRackCad
                 for (var i = 0; i < current.Count; i++)
                 {
                     if (current[i] is DynamicFieldItem field) field.Refresh((DynamicFieldItem)next[i]);
-                    else ((SelectiveChoiceItem)current[i]).Refresh((SelectiveChoiceItem)next[i]);
+                    else if (current[i] is SelectiveChoiceItem choice) choice.Refresh((SelectiveChoiceItem)next[i]);
                 }
 
                 return false;
@@ -2413,15 +2510,19 @@ namespace RackCad.UI.VentanaRackCad
             list.AddRange(SystemCabeceraChoices.Rack(_editor.Catalog, _editor.HeaderConstruction, _editor.PostId, _editor.PostPeralte,
                 (construction, profile) =>
                 {
-                    RackHeaderTypeChange change = null;
-                    return SayHeaderType(Apply(() =>
+                    // I-74 (Proposal V5 §§4, 5.1 site 5): a text of the peralte not confirmed stops the change, and the draft decides it
+                    // with the rule «bindable only on a formed rack»; a refusal leaves the type of the rack, and the list shows it again.
+                    var pending = PeraltePendingText;
+                    if (pending != null)
                     {
-                        change = _headerTypes.Choose(_editor.Catalog, _editor.HeaderConstruction, _editor.PostId, _editor.PostPeralte, construction, profile);
-                        _editor.HeaderConstruction = construction;
-                        _editor.PostId = change.PostId;
-                        _editor.PostPeralte = change.Peralte;
-                        return Done;
-                    }), change);
+                        Rebuild();
+                        return pending;
+                    }
+
+                    RackHeaderTypeChange change = null;
+                    var error = SayHeaderType(Apply(() => _editor.ChangeHeaderType(construction, profile, _headerTypes, out change)), change);
+                    if (error != null && change == null) Rebuild();
+                    return error;
                 }, !CanEdit));
             list.Add(RackPeralteEssential()); // T5 pp: «Poste» › «Peralte del poste», para todos los postes
             return list;

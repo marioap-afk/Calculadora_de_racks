@@ -164,7 +164,7 @@ namespace RackCad.UI.Tests
             Assert.False(Field(vm.CellFields, "cHeight").IsReadOnly);
 
             // What was written becomes the baseline: the draft is clean and «Descartar» goes back to it.
-            vm.MarkWritten("Escrito.", Json(vm.Draft.Design), vm.Name);
+            vm.MarkWritten("Escrito.", Json(vm.Draft.Design), vm.Name, Confirmed(vm)); // I-74 (Proposal V5 §6.3): a confirmed write
             Assert.Equal("Limpio", vm.StatusText);
             Write(Field(vm.CellFields, "cHeight"), "90");
             vm.Discard();
@@ -729,5 +729,70 @@ namespace RackCad.UI.Tests
                 Assert.False(view.InspectorBelow);
             });
         }
+
+        // ------------------------------------------------------------------ I-74 (Proposal V5 §6.2, P-33): «Modificado» counts the source
+
+        // The peralte opened as a literal of 3 in («3»), linked to A («A»), or by the formula A * 1 («A*1»); A and B are both 3 in, so no
+        // gesture changes the geometry. Steps: texts confirmed with Enter, separated by «|»; «unlink» is «Desvincular».
+        [Theory]
+        [InlineData("3", "=A", true)] // literal 3 → =A (3)
+        [InlineData("A", "=B", true)] // A → B
+        [InlineData("A", "=A * 1", true)] // a formula is another source than its reference
+        [InlineData("A*1", "=A*1", false)] // the same canonical formula, written otherwise: nothing changed
+        [InlineData("A", "unlink", true)] // «Desvincular»: the same value, a literal now
+        [InlineData("3", "=A|3", false)] // the reversion: back to the literal it opened with
+        public void ModifiedCountsAChangeOfSourceOrOfCommittedLiteralWithTheSameGeometry(string opened, string steps, bool modified)
+        {
+            var peralte = opened switch
+            {
+                "A" => LinkedTo(VarA),
+                "A*1" => SelectivePropertyValueDocumentOf(TimesOne(VarA)),
+                _ => null,
+            };
+            var vm = Linkable(register: Peraltes(3.0, 3.0), peralte: peralte);
+            var item = PeralteItem(vm);
+            var design = Json(vm.Draft.Design);
+            Assert.False(vm.IsDirty);
+
+            foreach (var step in steps.Split('|'))
+            {
+                if (step == "unlink") Assert.True(item.Unlink(), item.Error);
+                else Enter(item, step);
+            }
+
+            Assert.Equal(design, Json(vm.Draft.Design)); // the same geometry
+            Assert.Equal(modified, vm.IsDirty);
+            Assert.Equal(modified ? "Modificado" : "Limpio", vm.StatusText);
+            Assert.Equal(modified, vm.CanUpdate);
+            Assert.Equal(modified, vm.CanDiscard);
+        }
+
+        [Fact]
+        public void LiveTextOfThePeralteIsPendingForModifiedAndDiscardDropsIt()
+        {
+            var vm = Linkable();
+            var item = PeralteItem(vm);
+
+            item.Type("3"); // the same value it shows: still an intention not confirmed
+            Assert.True(item.IsPending);
+            Assert.True(vm.IsDirty);
+            Assert.Equal("Modificado", vm.StatusText);
+            Assert.True(vm.CanDiscard);
+            Assert.False(vm.CanUpdate);
+            Assert.Equal("Peralte del poste: Confirma el valor con Enter o cancélalo con Escape", vm.UpdateBlockedText);
+
+            item.Type("3.5");
+            vm.Discard();
+
+            Assert.Same(item, PeralteItem(vm));
+            Assert.False(item.IsPending);
+            Assert.Equal("3", item.Text);
+            Assert.Equal(3.0, vm.Draft.PostPeralte);
+            Assert.False(vm.IsDirty);
+            Assert.Equal("Limpio", vm.StatusText);
+        }
+
+        private static RackCad.Application.Persistence.SelectivePropertyValueDocument SelectivePropertyValueDocumentOf(RackCad.Application.Expressions.BoundExpression expression)
+            => RackCad.Application.Persistence.SelectivePropertyValueDocument.FromExpression(expression);
     }
 }

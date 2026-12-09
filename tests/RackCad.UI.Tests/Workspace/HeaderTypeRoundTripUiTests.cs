@@ -153,6 +153,87 @@ namespace RackCad.UI.Tests
             });
         }
 
+        // ---- I-74 (Proposal V5 §4, P-15): the linkable peralte and the type of cabecera ---------------------------------------------
+
+        [Fact]
+        public void TheLinkedPeralteOfAStructuralSelectivoIsReadOnlyAndSaysThePostGivesIt()
+        {
+            var vm = Linkable();
+            var item = PeralteItem(vm);
+            Assert.False(item.IsReadOnly);
+
+            Of(Structure(vm), "headerConstruction").SelectedValue = Structural;
+
+            Assert.Equal(FrameConstruction.StructuralBolted, vm.Draft.HeaderConstruction);
+            Assert.Same(item, PeralteItem(vm)); // the field does not change of type between the modes
+            Assert.True(item.IsReadOnly);
+            Assert.False(item.IsEditable);
+            Assert.False(item.CanUnlink);
+            Assert.Contains("Lo da el poste seleccionado", item.Hint);
+            Assert.Equal(vm.Draft.PostPeralte.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) + " in", item.EffectiveText);
+            item.Type("4");
+            Assert.False(item.CommitByEnter());
+            Assert.NotEqual(4.0, vm.Draft.PostPeralte);
+
+            Of(Structure(vm), "headerConstruction").SelectedValue = Formed;
+
+            Assert.Same(item, PeralteItem(vm));
+            Assert.False(item.IsReadOnly);
+            Assert.Equal(3.0, vm.Draft.PostPeralte);
+        }
+
+        [Fact]
+        public void ChoosingStructuralWithTheMouseWithThePeralteLinkedIsRefusedAndTheItemIsTheSame()
+        {
+            StaTestRunner.Run(() =>
+            {
+                var vm = Linkable(peralte: LinkedTo(VarA));
+                var item = PeralteItem(vm);
+                var view = new SelectiveEditorView(vm);
+                var window = new Window { Content = view, Width = 1500, Height = 900, WindowStartupLocation = WindowStartupLocation.Manual, Left = 0, Top = 0 };
+                window.Show();
+                try
+                {
+                    Pump();
+                    view.Tabs.SelectedItem = view.RackTab;
+                    Pump();
+                    var list = Descendants<ComboBox>(view).Single(c => System.Windows.Automation.AutomationProperties.GetName(c) == "Tipo de cabecera");
+
+                    // The list is opened and its item gets the mouse-up of the left button, as the click of the user (the path of I-73).
+                    list.Focus();
+                    list.IsDropDownOpen = true;
+                    Pump();
+                    var index = list.Items.Cast<SelectiveChoiceOption>().ToList().FindIndex(o => o.Value == Structural);
+                    Assert.True(index >= 0);
+                    var option = Assert.IsType<ComboBoxItem>(list.ItemContainerGenerator.ContainerFromIndex(index));
+                    option.RaiseEvent(new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice, 0,
+                        System.Windows.Input.MouseButton.Left) { RoutedEvent = UIElement.MouseLeftButtonUpEvent });
+                    Pump();
+                    Pump();
+
+                    Assert.Equal(FrameConstruction.Formed, vm.Draft.HeaderConstruction);
+                    Assert.True(item.IsLinked);
+                    Assert.Same(item, PeralteItem(vm));
+                    Assert.EndsWith(" Desvincula primero el peralte del poste.", Of(Structure(vm), "headerConstruction").Error);
+                    Assert.StartsWith(SelectiveFormedOnlyBinding.RefusalText, Of(Structure(vm), "headerConstruction").Error);
+                    Assert.Equal(Formed, Of(Structure(vm), "headerConstruction").SelectedValue);
+                    Assert.Same(list, Descendants<ComboBox>(view).Single(c => System.Windows.Automation.AutomationProperties.GetName(c) == "Tipo de cabecera"));
+                }
+                finally
+                {
+                    window.Close();
+                }
+            });
+        }
+
+        // What is waiting in the dispatcher runs, as between two actions of the user.
+        private static void Pump()
+        {
+            var frame = new DispatcherFrame();
+            Dispatcher.CurrentDispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() => frame.Continue = false));
+            Dispatcher.PushFrame(frame);
+        }
+
         // ---- the hint of the selector, in the three editors (the Dinámico did not show it) ---------------------------------
 
         [Theory]

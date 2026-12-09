@@ -7,6 +7,8 @@ using System.Windows;
 using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using RackCad.Application.Persistence;
+using RackCad.Application.ProjectVariables;
+using RackCad.Application.Systems.Selective;
 using RackCad.Application.Systems.Shared;
 using RackCad.Application.VentanaRackCad;
 using RackCad.Application.Workspace;
@@ -407,7 +409,8 @@ namespace RackCad.UI.Tests
             Assert.True(string.IsNullOrEmpty(write.Name), write.Name); // «Borrador 2» is the label of the window, never the name of the rack
             Assert.True(SelectiveDoorInsertion.PlanNewRack(write, identityInDrawing: false, Catalog()).CanInsert);
 
-            rig.Door.Written(SelectiveDoorInsertion.AnswerForNewRack(write.RequestId, write.RackId, 1, "Selectivo 1"));
+            rig.Door.Written(SelectiveDoorInsertion.AnswerForNewRack(write.RequestId, write.RackId, 1, "Selectivo 1")
+                with { Confirmed = Confirmed(write, name: "Selectivo 1") }); // I-74 (Proposal V5 §6.3): the first insertion confirmed
             Assert.Equal("Selectivo 1", second.Name);
             Assert.False(second.IsNewRack);
             Assert.Equal(new[] { "Borrador 1" }, rig.Window.Drafts.Select(d => d.Label).ToArray());
@@ -423,7 +426,8 @@ namespace RackCad.UI.Tests
             first.InsertWith(Planta); // T4 ins: the panel of «Insertar vista…»
             var other = rig.Door.SelectiveWrites.Last();
             Assert.Equal(first.RackId, other.RackId);
-            rig.Door.Written(SelectiveDoorInsertion.AnswerForNewRack(other.RequestId, other.RackId, 1, "Selectivo 2"));
+            rig.Door.Written(SelectiveDoorInsertion.AnswerForNewRack(other.RequestId, other.RackId, 1, "Selectivo 2")
+                with { Confirmed = Confirmed(other, name: "Selectivo 2") });
             Assert.Equal("Selectivo 2", first.Name);
             Assert.Empty(rig.Window.Drafts);
         }
@@ -1085,6 +1089,152 @@ namespace RackCad.UI.Tests
                 Lay(view);
                 Assert.Equal(Visibility.Collapsed, view.DraftsBar.Visibility);
             }));
+        }
+
+        // ------------------------------------------------------------------ I-74 (Proposal V5 §§4, 5.1): the peralte linked in a seed
+
+        private const string LinkedPeralteText = "El peralte del poste vinculado se abre con el valor literal guardado en el diseño, no con el de su variable o su fórmula: "
+            + "un rack nuevo de la ventana no lleva vínculos.";
+
+        private const string LinkedHolgurasText = "Las holguras vinculadas a variables se abren con el valor literal guardado en el diseño, no con el de la variable: "
+            + "un rack nuevo de la ventana no lleva vínculos.";
+
+        // A seed of the nine cases of the rule «bindable only on a formed rack» (map of the gate, §1; assumption D-06): its construction
+        // (absent, explicitly formed, structural bolted) × the entry of the post peralte (none, a healthy link, an entry this build cannot
+        // interpret: null, or of a kind it does not know).
+        private static SelectivePalletDesignDocument Seed(string construction, string entry)
+        {
+            var document = SelectivePalletDesignDocument.From(construction == "structural" ? Structural() : Structure(), null, null);
+            document.HeaderConstruction = construction switch
+            {
+                "structural" => RackCad.Domain.RackFrames.FrameConstruction.StructuralBolted,
+                "formed" => RackCad.Domain.RackFrames.FrameConstruction.Formed,
+                _ => null,
+            };
+            if (entry != "none")
+            {
+                document.PropertyValues = new Dictionary<string, SelectivePropertyValueDocument>
+                {
+                    [ProjectPropertyIds.SelectivePostPeralteToken] = entry switch
+                    {
+                        "link" => LinkedTo(VarA),
+                        "unknown" => new SelectivePropertyValueDocument { Kind = "otraClase", VariableId = VarA },
+                        _ => null!,
+                    },
+                };
+            }
+
+            document.SchemaVersion = document.HeaderConstruction.HasValue
+                ? SelectivePalletDesignDocument.StructuralSchemaVersion
+                : entry != "none" ? SelectivePalletDesignDocument.PromotedSchemaVersion : document.SchemaVersion;
+            return document;
+        }
+
+        [Fact]
+        public void OpenAsNewDraftOfALibraryTemplateWithThePeralteLinkedOpensItsLiteralWithItsOwnNotice()
+        {
+            var rig = new Rig();
+            var template = Store.Deserialize(Authored(Structure(), peralte: LinkedTo(VarA)));
+            Assert.True(template.HasBindingEntry(Peralte));
+
+            var opening = rig.Window.OpenAsNewDraft(RackCadDraftSeed.FromProject(RackProject.ForSelectiveRack(template), "de la biblioteca"));
+            Assert.True(opening.Opened, opening.Reason);
+            var editor = rig.Window.NewSelectiveEditor!;
+            Assert.Equal(3.0, editor.Draft.PostPeralte); // the literal saved in the design
+            Assert.False(editor.Draft.IsLinked(Peralte));
+            Assert.Equal("Borrador 1: Selectivo nuevo en esta ventana, de la biblioteca. Todavía no está en el dibujo. " + LinkedPeralteText, editor.Message);
+            Assert.DoesNotContain(LinkedHolgurasText, editor.Message);
+            LiteralPeralte(editor);
+
+            // With holguras linked too, each notice says its own: the one of the holguras does not change.
+            var both = Store.Deserialize(Authored(Structure(), bound: true, peralte: LinkedTo(VarA)));
+            Assert.True(rig.Window.OpenAsNewDraft(RackCadDraftSeed.FromProject(RackProject.ForSelectiveRack(both), "de la biblioteca")).Opened);
+            Assert.Contains(LinkedHolgurasText, rig.Window.NewSelectiveEditor!.Message);
+            Assert.Contains(LinkedPeralteText, rig.Window.NewSelectiveEditor!.Message);
+        }
+
+        [Fact]
+        public void OpenAsNewDraftRefusesAStructuralSeedWithTheEntryOfThePeralteWithTheExactReasonAndNoDraft()
+        {
+            var rig = new Rig();
+            var reason = "No se pudo abrir el diseño como borrador: " + SelectiveFormedOnlyBinding.RefusalText;
+
+            var opening = rig.Window.OpenAsNewDraft(RackCadDraftSeed.FromProject(RackProject.ForSelectiveRack(Seed("structural", "link")), "de la biblioteca"));
+
+            Assert.False(opening.Opened);
+            Assert.Null(opening.Draft);
+            Assert.Equal(reason, opening.Reason);
+            Assert.Equal(reason, rig.Window.ActionMessage);
+            Assert.True(rig.Window.ActionFailed);
+            Assert.Empty(rig.Window.Drafts);
+            Assert.Null(rig.Window.NewSelectiveEditor);
+
+            // The edit of a seed («Duplicar») is decided by the same rule, before anything opens.
+            var copy = rig.Window.OpenAsNewDraft(RackCadDraftSeed.CopyOf(RackProject.ForSelectiveRack(Seed("absent", "none")),
+                RackProject.ForSelectiveRack(Seed("structural", "link")), "copia de Nave A"));
+            Assert.False(copy.Opened);
+            Assert.Equal(reason, copy.Reason);
+            Assert.Empty(rig.Window.Drafts);
+        }
+
+        [Theory]
+        [InlineData("M1", "absent", "none")]
+        [InlineData("M2", "absent", "link")]
+        [InlineData("M3", "absent", "null")]
+        [InlineData("M4", "formed", "none")]
+        [InlineData("M5", "formed", "link")]
+        [InlineData("M6", "formed", "unknown")]
+        [InlineData("M7", "structural", "none")]
+        [InlineData("M8", "structural", "link")]
+        [InlineData("M9", "structural", "null")]
+        public void OpenAsNewDraftDecidesTheNineCasesOfTheFormedOnlyRuleAsTheOtherSites(string matrixCase, string construction, string entry)
+        {
+            var rig = new Rig();
+            var seed = Seed(construction, entry);
+            var rule = SelectiveFormedOnlyBinding.Refusal(seed);
+
+            var opening = rig.Window.OpenAsNewDraft(RackCadDraftSeed.FromProject(RackProject.ForSelectiveRack(seed), "de la biblioteca"));
+
+            var incompatible = matrixCase == "M8" || matrixCase == "M9";
+            Assert.Equal(incompatible, rule != null);
+            Assert.Equal(!incompatible, opening.Opened);
+            if (incompatible)
+            {
+                Assert.Equal("No se pudo abrir el diseño como borrador: " + rule, opening.Reason);
+                Assert.Empty(rig.Window.Drafts);
+            }
+            else
+            {
+                Assert.True(opening.Opened, matrixCase + ": " + opening.Reason);
+                LiteralPeralte(rig.Window.NewSelectiveEditor!);
+            }
+        }
+
+        [Fact]
+        public void DuplicarOfADraftWithThePeralteLinkedCarriesTheFullEffectiveAndNoLink()
+        {
+            // A draft of the window never holds a link (Proposal V5 §4): the draft with the peralte linked is the one opened from a design
+            // whose peralte was linked, with its effective e = 3.14159 saved as its literal.
+            var rig = new Rig();
+            var design = Structure();
+            design.PostPeralte = 3.14159;
+            var template = Store.Deserialize(Authored(design, peralte: LinkedTo(VarA)));
+            var opening = rig.Window.OpenAsNewDraft(RackCadDraftSeed.FromProject(RackProject.ForSelectiveRack(template), "de la biblioteca"));
+            Assert.True(opening.Opened, opening.Reason);
+
+            var copied = rig.Window.DuplicateDraft(opening.Draft!);
+            Assert.True(copied.Opened, copied.Reason);
+            var copy = rig.Window.NewSelectiveEditor!;
+            Assert.Equal(3.14159, copy.Draft.PostPeralte);
+
+            copy.InsertWith(Planta);
+            var write = Assert.Single(rig.Door.SelectiveWrites);
+            Assert.Equal(3.14159, write.Design.PostPeralte);
+            // A new rack sends no state for the peralte, or a literal one: never a link.
+            Assert.True(!write.LinkedPropertyFinalStates.TryGetValue(Peralte, out var final) || final.Source.Kind == LinkedPropertySourceKind.Literal);
+            var persisted = Store.Deserialize(Persisted(write));
+            Assert.False(persisted.HasBindingEntry(Peralte));
+            Assert.Equal(3.14159, persisted.PostPeralte);
         }
     }
 }

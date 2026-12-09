@@ -92,7 +92,7 @@ namespace RackCad.UI.VentanaRackCad
         // says where it is. The list is not read again (D-10, O-18): the notice asks to read it and open the rack.
         private void NewSelectiveInserted(SelectiveEditorViewModel editor, RackDesignWritten written)
         {
-            editor.MarkInserted(written.Name);
+            editor.MarkInserted(written.Name, written.Confirmed); // I-74 (Proposal V5 §6.3)
             Say(written.Message, failed: false);
             RaiseDynamic();
         }

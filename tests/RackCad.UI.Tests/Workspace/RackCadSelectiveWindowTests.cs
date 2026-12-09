@@ -23,7 +23,7 @@ namespace RackCad.UI.Tests
     /// copies of the draft with the final linked states, the editor locked while AutoCAD writes, the draft that survives a change of rack,
     /// the drafts of a closed drawing, and the close advisor that counts the drafts of Selectivo. Dinámico keeps its behavior.
     /// </summary>
-    public class RackCadSelectiveWindowTests
+    public partial class RackCadSelectiveWindowTests // I-74: partial (RackCadSelectiveWindowTests.I74.cs, D-02)
     {
         private static readonly SessionId Session = new(7);
 
@@ -87,17 +87,33 @@ namespace RackCad.UI.Tests
 
             public void Start(long requestId) => RequestStarted?.Invoke(requestId);
 
+            // I-74: the register the rack of the drawing is read and confirmed with, whether its read carries the options of the peralte,
+            // and the entry of the peralte the drawing holds.
+            public ProjectVariablesReadResult? Register { get; set; }
+
+            public bool Linkable { get; set; }
+
+            public SelectivePropertyValueDocument? Peralte { get; set; }
+
             // What RACKSELECTIVOABRIR answers to the last read of a Selectivo: the rack of the drawing.
             public void AnswerLastSelectiveRead(Domain.Systems.Selective.SelectivePalletDesign? design = null, bool bound = false)
             {
                 var request = SelectiveReads.Last();
-                ReadSelective(SelectiveWindowFixtures.Read(request.RequestId, request.RackId, design, bound));
+                LastRead = SelectiveWindowFixtures.Read(request.RequestId, request.RackId, design, bound, Register, Linkable, Peralte);
+                ReadSelective(LastRead);
             }
 
-            public void AnswerLastSelectiveWrite(bool written, string message)
+            public SelectiveDesignRead? LastRead { get; private set; }
+
+            public SelectiveDesignRead? LastConfirmed { get; private set; }
+
+            // I-74 (Proposal V5 §6.3): a written answer carries the confirmed read of what was sent, unless the test says AutoCAD could
+            // not confirm it (confirm: false); with confirmedName, the drawing holds another name.
+            public void AnswerLastSelectiveWrite(bool written, string message, bool confirm = true, string? confirmedName = null)
             {
                 var write = SelectiveWrites.Last();
-                Written(new RackDesignWritten(write.RequestId, write.RackId, written, message));
+                LastConfirmed = written && confirm ? SelectiveWindowFixtures.Confirmed(write, Register, Linkable, confirmedName) : null;
+                Written(new RackDesignWritten(write.RequestId, write.RackId, written, message, Confirmed: LastConfirmed));
             }
         }
 
@@ -157,9 +173,16 @@ namespace RackCad.UI.Tests
                 Window.Refresh();
             }
 
-            // «Editar aquí» on SEL-1 and the answer of AutoCAD with the rack of the drawing.
-            public SelectiveEditorViewModel OpenEditor(bool bound = false)
+            // «Editar aquí» on SEL-1 and the answer of AutoCAD with the rack of the drawing. I-74: linkable = the read carries the options
+            // of the peralte, over the register of the tests of the peralte unless the test gave another one.
+            public SelectiveEditorViewModel OpenEditor(bool bound = false, bool linkable = false)
             {
+                if (linkable)
+                {
+                    Door.Linkable = true;
+                    Door.Register ??= Peraltes();
+                }
+
                 Window.OpenRack("SEL-1");
                 Window.EditSelectiveHere();
                 Door.AnswerLastSelectiveRead(bound: bound);
@@ -437,6 +460,176 @@ namespace RackCad.UI.Tests
 
             Assert.Empty(rig.Door.SelectiveWrites);
             Assert.Equal("Este borrador es de otro dibujo: vuelve a ese dibujo para escribirlo.", editor.Message);
+        }
+
+        // ------------------------------------------------------------------ I-74 (Proposal V5 §§4, 6.2, 6.3): the peralte and the confirmation
+
+        private const string ConfirmPeralteText = "Peralte del poste: Confirma el valor con Enter o cancélalo con Escape";
+
+        [Fact]
+        public void AValidLiteralNotCommittedMakesUpdateSendNothingAndKeepsTheTextUntilEnter()
+        {
+            var rig = new Rig();
+            var editor = rig.OpenEditor(linkable: true);
+            var item = PeralteItem(editor);
+
+            item.Type("3.5"); // valid, with no Enter and no change of focus
+            Assert.True(editor.IsDirty);
+            Assert.False(editor.CanUpdate);
+            editor.RequestWrite();
+
+            Assert.Empty(rig.Door.SelectiveWrites);
+            Assert.False(editor.IsWriting);
+            Assert.Equal(ConfirmPeralteText, editor.Message);
+            Assert.True(editor.MessageIsError);
+            Assert.Equal("3.5", item.Text);
+            Assert.True(item.IsPending);
+            Assert.Equal(3.0, editor.Draft.PostPeralte);
+
+            // After Enter, it is written.
+            Assert.True(item.CommitByEnter(), item.Error);
+            editor.RequestWrite();
+            var write = Assert.Single(rig.Door.SelectiveWrites);
+            Assert.Equal(3.5, write.Design.PostPeralte);
+            Assert.Equal(LinkedPropertyEditState.Literal(3.5), write.LinkedPropertyFinalStates[Peralte]);
+        }
+
+        [Fact]
+        public void ClosingOrDiscardingWithOnlyLiveTextOfThePeralteAsks()
+        {
+            var rig = new Rig();
+            var editor = rig.OpenEditor(linkable: true);
+            var item = PeralteItem(editor);
+            item.Type("3.5");
+
+            // The live text alone is work not written: it vetoes the close of the drawing, and the close of the editor asks.
+            Assert.Equal("Selectivo A", rig.Window.UnwrittenWorkOf(Session));
+            editor.RequestClose();
+            Assert.True(editor.IsConfirmingClose);
+            Assert.Same(editor, rig.Window.ActiveSelectiveEditor);
+            editor.CancelClose();
+            Assert.Equal("3.5", item.Text);
+
+            // «Descartar» is offered, and drops it.
+            Assert.True(editor.CanDiscard);
+            editor.Discard();
+            Assert.False(item.IsPending);
+            Assert.Equal("3", item.Text);
+            Assert.False(editor.IsDirty);
+            Assert.Null(rig.Window.UnwrittenWorkOf(Session));
+            editor.RequestClose();
+            Assert.False(editor.IsConfirmingClose);
+            Assert.Empty(rig.Window.SelectiveEditors);
+        }
+
+        [Fact]
+        public void TheListAndEditHereCountAChangeOfSourceWithTheSameGeometryAsModified()
+        {
+            var rig = new Rig();
+            var editor = rig.OpenEditor(linkable: true);
+            var design = Json(editor.Draft.Design);
+            Enter(PeralteItem(editor), "=A"); // A = 3 in: the same geometry
+            Assert.Equal(design, Json(editor.Draft.Design));
+
+            Assert.Equal("Modificado", editor.StatusText);
+            Assert.Equal(("Modificado (editor de la ventana)", "Modificado"), (rig.Item("SEL-1").StatusText, rig.Item("SEL-1").StatusKind));
+            Assert.Equal(1, rig.Window.RackList.ChangedCount);
+            Assert.Equal("Selectivo A", rig.Window.UnwrittenWorkOf(Session));
+
+            // «Editar aquí» again does not replace a draft with changes.
+            rig.Window.EditSelectiveHere();
+            rig.Door.AnswerLastSelectiveRead();
+            Assert.Same(editor, rig.Window.ActiveSelectiveEditor);
+            Assert.Equal("Este rack ya tiene un borrador con cambios en la ventana: no se reemplazó.", rig.Window.ActionMessage);
+            Assert.Equal(VariableId.Parse(VarA), PeralteState(editor).Source.VariableId);
+        }
+
+        [Fact]
+        public void AFullUpdateConfirmedWithAnotherNameIsCleanAndDiscardTakesTheNameAndStatesOfTheConfirmation()
+        {
+            var rig = new Rig();
+            var editor = rig.OpenEditor(bound: true);
+            Edit(editor);
+            editor.Name = "Nave A";
+            editor.RequestWrite();
+
+            // The drawing holds the rack with another name: the confirmation, not what was sent, is what «Descartar» goes back to.
+            rig.Door.AnswerLastSelectiveWrite(true, "Escrito.", confirmedName: "Nave B");
+            Assert.Equal("Nave B", rig.Door.LastConfirmed!.Name);
+            Assert.False(editor.IsDirty);
+            Assert.Equal("Limpio", editor.StatusText);
+            Assert.Equal("Nave A", editor.Name);
+
+            Edit(editor, "80");
+            editor.Discard();
+
+            Assert.Equal("Nave B", editor.Name);
+            Assert.Equal(72.0, editor.Draft.Cell(0, 0, 0)!.Alto);
+            var clearance = editor.Draft.SnapshotForWrite()!.LinkedPropertyFinalStates[Clearance];
+            Assert.True(clearance.IsReference);
+            Assert.Equal(VariableId.Parse(VarId), clearance.Source.VariableId);
+            Assert.False(editor.IsDirty);
+        }
+
+        [Fact]
+        public void AWrittenAnswerWithoutConfirmationStaysModifiedWithANoticeAndDiscardGoesToTheLastConfirmation()
+        {
+            var rig = new Rig();
+            var editor = rig.OpenEditor();
+            var opened = Json(editor.Draft.Design);
+            Edit(editor);
+            editor.RequestWrite();
+
+            // Written, partially (M-28): the views re-read do not confirm it.
+            rig.Door.AnswerLastSelectiveWrite(true, "AutoCAD redibujó 1 vista del rack con el borrador.", confirm: false);
+
+            Assert.False(editor.IsWriting);
+            Assert.True(editor.IsDirty);
+            Assert.Equal("Modificado", editor.StatusText);
+            Assert.Equal("AutoCAD escribió el rack, pero no se pudo confirmar cómo quedó; ciérralo y vuelve a abrirlo antes de seguir.", editor.Message);
+            Assert.True(editor.MessageIsError);
+            Assert.Equal("Selectivo A", rig.Window.UnwrittenWorkOf(Session));
+
+            editor.Discard();
+            Assert.Equal(opened, Json(editor.Draft.Design));
+            Assert.False(editor.IsDirty);
+        }
+
+        [Theory]
+        [InlineData("AfterStopWaiting")]
+        [InlineData("OfAnotherNumber")]
+        [InlineData("NotWritten")]
+        public void ALateAnswerOfAnotherNumberAfterStopWaitingOrNotWrittenChangesNothingEvenWithAConfirmation(string answer)
+        {
+            var rig = new Rig();
+            var editor = rig.OpenEditor();
+            var opened = Json(editor.Draft.Design);
+            Edit(editor);
+            editor.RequestWrite();
+            var write = Assert.Single(rig.Door.SelectiveWrites);
+            var confirmed = Confirmed(write);
+
+            switch (answer)
+            {
+                case "AfterStopWaiting":
+                    rig.Window.StopWaiting();
+                    rig.Door.Written(new RackDesignWritten(write.RequestId, write.RackId, true, "Escrito.", Confirmed: confirmed));
+                    break;
+                case "OfAnotherNumber":
+                    rig.Door.Written(new RackDesignWritten(write.RequestId + 99, write.RackId, true, "Escrito.", Confirmed: confirmed));
+                    Assert.True(editor.IsWriting);
+                    rig.Window.StopWaiting();
+                    break;
+                default:
+                    rig.Door.Written(new RackDesignWritten(write.RequestId, write.RackId, false, "No se escribió nada.", Confirmed: confirmed));
+                    break;
+            }
+
+            Assert.False(editor.IsWriting);
+            Assert.True(editor.IsDirty);
+            Assert.Equal("Modificado", editor.StatusText);
+            editor.Discard();
+            Assert.Equal(opened, Json(editor.Draft.Design));
         }
 
         // ------------------------------------------------------------------ the life of the draft

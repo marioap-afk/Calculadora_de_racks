@@ -507,8 +507,8 @@ namespace RackCad.UI.VentanaRackCad
                 // has the styles of the drawing (S-27), and the name of the list is kept for the notices when the rack has no inner name (S-26).
                 var draft = new SelectiveDraftEditor(_catalog());
                 draft.LoadFrom(design, read.LinkedPropertyStates, read.Name, read.LinkedVariableNames);
-                var editor = new SelectiveEditorViewModel(draft, request.RackId, UpdateSelective, read.LinkedPropertyStates, read.LinkedVariableNames,
-                    read.DimensionStyles);
+                draft.SetOpening(read.Opening); // I-74 (Proposal V5 §6.1): the observation of this opening goes with the next write
+                var editor = new SelectiveEditorViewModel(draft, request.RackId, UpdateSelective, read, read.DimensionStyles);
                 editor.LoadProperties(read.Properties); // T4 va: the tab «Propiedades» (VA-07)
                 WireSelective(editor); // E2 P3 and E2 seguridad: the same wiring as the new Selectivo of «Nuevo»
                 _selectiveDrafts[key] = new SelectiveDraftEntry(request.Session, editor, RackList.ListedNameOf(request.RackId));
@@ -576,7 +576,8 @@ namespace RackCad.UI.VentanaRackCad
                 result = _selectiveDoor.RequestSelectiveUpdate(new SelectiveDoorWrite(id, entry.Session, editor.RackId, snapshot.Name, snapshot.Design,
                              snapshot.System, snapshot.LinkedPropertyFinalStates,
                              insertViews == null ? null : new List<RackViewAddress>(insertViews), NewRack: editor.IsNewRack,
-                             Properties: insertViews == null || editor.IsNewRack ? editor.PropertiesWrite() : null)) // T4 va (VA-07); T6 pr: and a new rack's (VA-S9)
+                             Properties: insertViews == null || editor.IsNewRack ? editor.PropertiesWrite() : null, // T4 va (VA-07); T6 pr: and a new rack's (VA-S9)
+                             Opening: snapshot.Opening)) // I-74 (Proposal V5 §6.1): the observation of the confirmation in force
                          ?? RackCadClassicResult.Without(RackCadClassicStatus.Failed, "sin respuesta.");
             }
             catch (Exception ex)
@@ -900,7 +901,7 @@ namespace RackCad.UI.VentanaRackCad
                     {
                         selective.Editor.WriteHandedOver(); // T4 ins: AutoCAD ran the command (correction 1)
                         selective.Editor.EndWriting();
-                        if (written.Written) selective.Editor.MarkWritten(written.Message, request.SentJson, request.SentName);
+                        if (written.Written) selective.Editor.MarkWritten(written.Message, request.SentJson, request.SentName, written.Confirmed); // I-74 (§6.3)
                         else selective.Editor.Say(written.Message, error: true);
                         if (!written.Written) EchoHiddenDraft(selective.Editor, written.Message, failed: true); // T4 new: a draft not on screen
                         selective.Editor.PropertiesWritten(written); // T4 va

@@ -1112,7 +1112,8 @@ namespace RackCad.UI.Tests
                 DesignRead?.Invoke(new RackDesignRead(request.RequestId, request.RackId, true, "dynamic", "DIN 1", json, null));
             }
 
-            public void WrittenSelective() => DesignWritten?.Invoke(new RackDesignWritten(SelectiveWrites.Last().RequestId, SelectiveWrites.Last().RackId, true, "Escrito."));
+            public void WrittenSelective() => DesignWritten?.Invoke(new RackDesignWritten(SelectiveWrites.Last().RequestId, SelectiveWrites.Last().RackId, true, "Escrito.",
+                Confirmed: Confirmed(SelectiveWrites.Last()))); // I-74 (Proposal V5 §6.3): with its confirmed read
 
             public void WrittenDynamic() => DesignWritten?.Invoke(new RackDesignWritten(Writes.Last().RequestId, Writes.Last().RackId, true, "Escrito."));
         }

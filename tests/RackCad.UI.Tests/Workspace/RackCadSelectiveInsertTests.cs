@@ -8,6 +8,8 @@ using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Data;
 using RackCad.Application.Catalogs;
+using RackCad.Application.Persistence;
+using RackCad.Application.ProjectVariables;
 using RackCad.Application.Systems.Selective;
 using RackCad.Application.Systems.Shared;
 using RackCad.Application.VentanaRackCad;
@@ -87,17 +89,28 @@ namespace RackCad.UI.Tests
 
             public void StartLastWrite() => RequestStarted?.Invoke(SelectiveWrites.Last().RequestId);
 
+            // I-74: the last read answered (its observation is the one the window keeps until a write is confirmed).
+            public SelectiveDesignRead? LastRead { get; private set; }
+
             public void AnswerLastSelectiveRead(SelectivePalletDesign? design = null, IReadOnlyList<string>? dimensionStyles = null)
             {
                 var request = SelectiveReads.Last();
-                SelectiveRead?.Invoke(Read(request.RequestId, request.RackId, design) with { DimensionStyles = dimensionStyles });
+                LastRead = Read(request.RequestId, request.RackId, design) with { DimensionStyles = dimensionStyles };
+                SelectiveRead?.Invoke(LastRead);
             }
 
-            public void AnswerLastSelectiveWrite(bool written, string message, string? name = null)
+            // I-74 (Proposal V5 §6.3): a written answer carries the confirmed read of what was sent, unless the test says AutoCAD could
+            // not confirm it (confirm: false).
+            public void AnswerLastSelectiveWrite(bool written, string message, string? name = null, bool confirm = true)
             {
                 var write = SelectiveWrites.Last();
-                Written(new RackDesignWritten(write.RequestId, write.RackId, written, message, name));
+                Written(new RackDesignWritten(write.RequestId, write.RackId, written, message, name,
+                    Confirmed: written && confirm ? SelectiveWindowFixtures.Confirmed(write, name: write.NewRack ? name : null) : null));
             }
+
+            // The answer of the door with the confirmed read of the last write (I-74).
+            public void WrittenConfirmed(RackDesignWritten answer, string? name = null)
+                => Written(answer with { Confirmed = SelectiveWindowFixtures.Confirmed(SelectiveWrites.Last(), name: name) });
         }
 
         /// <summary>A door of Dinámico only: it cannot write a Selectivo.</summary>
@@ -287,7 +300,7 @@ namespace RackCad.UI.Tests
 
             // The answer of RACKSELECTIVOINSERTAR is the one of a write: what was sent is the drawing now («Limpio»).
             var answer = SelectiveDoorInsertion.AnswerForInsert(write.RequestId, write.RackId, 2, 0, 2);
-            rig.Door.Written(answer);
+            rig.Door.WrittenConfirmed(answer); // I-74 (Proposal V5 §6.3): the redraw confirmed
             Assert.False(editor.IsWriting);
             Assert.False(editor.IsDirty);
             Assert.Equal("Limpio", editor.StatusText);
@@ -316,7 +329,7 @@ namespace RackCad.UI.Tests
             Assert.True(first.Inserts);
 
             // Placement cancelled after the redraw: written, and the answer says so.
-            rig.Door.Written(SelectiveDoorInsertion.AnswerForInsert(first.RequestId, first.RackId, 1, 0, 0));
+            rig.Door.WrittenConfirmed(SelectiveDoorInsertion.AnswerForInsert(first.RequestId, first.RackId, 1, 0, 0)); // I-74: confirmed (§6.3)
             Assert.False(editor.IsDirty);
             Assert.EndsWith("pero no insertó ninguna vista nueva: se canceló la colocación o no se pudo preparar. Revisa la línea de órdenes de AutoCAD.",
                 editor.Message);
@@ -461,7 +474,7 @@ namespace RackCad.UI.Tests
             Assert.True(plan.CanInsert, plan.Reason);
             Assert.Equal(new[] { RackViewAddress.Fondo(0), Planta }, plan.Views.ToArray());
 
-            rig.Door.Written(SelectiveDoorInsertion.AnswerForNewRack(write.RequestId, write.RackId, 2, "Selectivo 1"));
+            rig.Door.WrittenConfirmed(SelectiveDoorInsertion.AnswerForNewRack(write.RequestId, write.RackId, 2, "Selectivo 1"), "Selectivo 1"); // I-74 (§6.3)
             Assert.False(editor.IsNewRack);
             Assert.False(editor.IsDirty);
             Assert.Equal("Selectivo 1", editor.Name); // the automatic name the drawing gave it (M-04 of Dinámico)
@@ -514,7 +527,7 @@ namespace RackCad.UI.Tests
             Assert.Equal("Nave A", write.Name); // trimmed, as the classic editor sends it
 
             // The name of the answer is only taken when the draft had none.
-            rig.Door.Written(new RackDesignWritten(write.RequestId, write.RackId, true, "AutoCAD insertó el rack nuevo «Nave A» con 1 vista.", "Otro"));
+            rig.Door.WrittenConfirmed(new RackDesignWritten(write.RequestId, write.RackId, true, "AutoCAD insertó el rack nuevo «Nave A» con 1 vista.", "Otro")); // I-74 (§6.3)
             Assert.Equal("  Nave A ", editor.Name);
             Assert.False(editor.IsDirty);
             Assert.False(editor.IsNewRack);
@@ -941,7 +954,7 @@ namespace RackCad.UI.Tests
             var write = Assert.Single(rig.Door.SelectiveWrites);
             Assert.Equal(opened, Json(write.Design));
             Assert.Equal(42.0, write.Design.ExtraFondoPostCabeceras[0][0]!.Depth);
-            rig.Door.Written(SelectiveDoorInsertion.AnswerForInsert(write.RequestId, write.RackId, 2, 0, 2));
+            rig.Door.WrittenConfirmed(SelectiveDoorInsertion.AnswerForInsert(write.RequestId, write.RackId, 2, 0, 2)); // I-74: confirmed (§6.3)
             Assert.False(editor.IsDirty, editor.StatusText);
             Assert.Equal(opened, Json(editor.Draft.Design));
 
@@ -984,6 +997,168 @@ namespace RackCad.UI.Tests
             rig.Door.AnswerLastSelectiveWrite(true, "AutoCAD insertó el rack nuevo con 1 vista.", "Selectivo 1");
             rig.Present(8);
             Assert.Equal(new[] { "(Automático)" }, Styles(rig.StartNew()));
+        }
+
+        // ------------------------------------------------------------------ I-74 (Proposal V5 §6.3): what an insertion confirms
+
+        private const string PlacedNotice = "AutoCAD colocó el rack, pero no se pudo confirmar cómo quedó; ciérralo y vuelve a abrirlo antes de seguir.";
+
+        [Theory]
+        [InlineData(0)]
+        [InlineData(1)]
+        public void InsertViewWithAConfirmedRedrawRenewsWithZeroOrOneOfTwoViewsPlaced(int placed)
+        {
+            var rig = new Rig();
+            var editor = rig.OpenEditor();
+            Edit(editor);
+            editor.InsertWith(Planta, RackViewAddress.Post(1));
+            var write = Assert.Single(rig.Door.SelectiveWrites);
+            Assert.Same(rig.Door.LastRead!.Opening, write.Opening);
+
+            // The sisters were redrawn in one transaction and the views re-read hold what was persisted: k of the 2 views does not decide.
+            var confirmed = Confirmed(write);
+            rig.Door.Written(SelectiveDoorInsertion.AnswerForInsert(write.RequestId, write.RackId, 1, 0, placed) with { Confirmed = confirmed });
+
+            Assert.False(editor.IsWriting);
+            Assert.False(editor.IsDirty);
+            Assert.Equal("Limpio", editor.StatusText);
+
+            // The next write carries the observation of the confirmation, and «Descartar» goes back to it.
+            Edit(editor, "70");
+            editor.RequestWrite();
+            Assert.Same(confirmed.Opening, rig.Door.SelectiveWrites.Last().Opening);
+            rig.Window.StopWaiting();
+            editor.Discard();
+            Assert.Equal(72.0, editor.Draft.Cell(0, 0, 0)!.Alto);
+        }
+
+        [Fact]
+        public void InsertViewWithoutAConfirmedRedrawIsNotWrittenAndKeepsTheDraft()
+        {
+            var rig = new Rig();
+            var editor = rig.OpenEditor();
+            var opened = Json(editor.Draft.Design);
+            Edit(editor);
+            editor.InsertWith(Planta);
+            var write = Assert.Single(rig.Door.SelectiveWrites);
+
+            // No redraw confirmed: the half answers -1 and nothing is placed; the answer is «not written», with no confirmation.
+            rig.Door.Written(SelectiveDoorInsertion.AnswerForInsert(write.RequestId, write.RackId, -1, 0, 0));
+
+            Assert.False(editor.IsWriting);
+            Assert.True(editor.IsDirty);
+            Assert.Equal("Modificado", editor.StatusText);
+            Assert.True(editor.MessageIsError);
+            editor.RequestWrite();
+            Assert.Same(rig.Door.LastRead!.Opening, rig.Door.SelectiveWrites.Last().Opening); // the observation of the opening is kept
+            rig.Window.StopWaiting();
+            editor.Discard();
+            Assert.Equal(opened, Json(editor.Draft.Design));
+        }
+
+        [Fact]
+        public void AConfirmedFirstInsertionIsCleanWithTheNameOfTheDrawingAndTheNextUpdateCarriesItsOpening()
+        {
+            var rig = new Rig();
+            var editor = rig.StartNew();
+            Edit(editor);
+            editor.InsertWith(Planta);
+            var write = Assert.Single(rig.Door.SelectiveWrites);
+            Assert.Null(write.Opening);
+
+            var confirmed = Confirmed(write, name: "Selectivo 1");
+            rig.Door.Written(SelectiveDoorInsertion.AnswerForNewRack(write.RequestId, write.RackId, 1, "Selectivo 1") with { Confirmed = confirmed });
+
+            Assert.False(editor.IsNewRack);
+            Assert.Equal("Selectivo 1", editor.Name);
+            Assert.False(editor.IsDirty);
+            Assert.Equal("Limpio", editor.StatusText);
+
+            // «Descartar» gives the confirmation: «Selectivo 1», literal.
+            Edit(editor, "70");
+            editor.Name = "Otro";
+            editor.Discard();
+            Assert.Equal("Selectivo 1", editor.Name);
+            Assert.Equal(72.0, editor.Draft.Cell(0, 0, 0)!.Alto);
+            Assert.All(editor.Draft.SnapshotForWrite()!.LinkedPropertyFinalStates.Values, state => Assert.Equal(LinkedPropertySourceKind.Literal, state.Source.Kind));
+            Assert.False(editor.IsDirty);
+
+            // A rack of the drawing now: the next «Actualizar» carries the observation of the confirmation, and R0 admits it.
+            rig.Listed.Add(new BrowserRackListEntry(editor.RackId, "Selectivo 1", "selective", new[] { "planta" }));
+            rig.Window.RackList.Reload();
+            rig.Window.OpenRack(editor.RackId);
+            Assert.Same(editor, rig.Window.ActiveSelectiveEditor);
+            Edit(editor, "70");
+            editor.RequestWrite();
+            var update = rig.Door.SelectiveWrites.Last();
+            Assert.False(update.NewRack);
+            Assert.Same(confirmed.Opening, update.Opening);
+            var plan = RackDoorRules.PlanSelectiveApply(RackEmbedDocument.KindSelective, Persisted(write) , Register(10.0), update, Catalog());
+            Assert.True(plan.CanWrite, plan.Reason);
+        }
+
+        [Fact]
+        public void AWrittenFirstInsertionWithoutConfirmationStaysModifiedWithANoticeAndTheNextUpdateIsRefusedByR0()
+        {
+            var rig = new Rig();
+            var editor = rig.StartNew();
+            var defaults = Json(editor.Draft.Design);
+            Edit(editor);
+            editor.InsertWith(Planta);
+            var write = Assert.Single(rig.Door.SelectiveWrites);
+
+            rig.Door.Written(SelectiveDoorInsertion.AnswerForNewRack(write.RequestId, write.RackId, 1, "Selectivo 1"));
+
+            // The placement is acknowledged: the draft is not new any more, and «Nuevo» shows the systems again.
+            Assert.False(editor.IsNewRack);
+            Assert.Null(rig.Window.NewSelectiveEditor);
+            // Nothing is renewed: no name, «Modificado» with the notice.
+            Assert.True(string.IsNullOrEmpty(editor.Name), editor.Name);
+            Assert.True(editor.IsDirty);
+            Assert.Equal("Modificado", editor.StatusText);
+            Assert.Equal(PlacedNotice, editor.Message);
+            Assert.True(editor.MessageIsError);
+
+            // «Descartar» still goes to the new draft from before the insertion, with no name.
+            editor.Discard();
+            Assert.Equal(defaults, Json(editor.Draft.Design));
+            Assert.True(string.IsNullOrEmpty(editor.Name), editor.Name);
+            Assert.False(editor.IsDirty);
+
+            // The next «Actualizar» has no observation: R0 refuses it with the text to open it again, and nothing is written.
+            rig.Listed.Add(new BrowserRackListEntry(editor.RackId, "Selectivo 1", "selective", new[] { "planta" }));
+            rig.Window.RackList.Reload();
+            rig.Window.OpenRack(editor.RackId);
+            Edit(editor, "70");
+            editor.RequestWrite();
+            var update = rig.Door.SelectiveWrites.Last();
+            Assert.NotSame(write, update);
+            Assert.Null(update.Opening);
+            var plan = RackDoorRules.PlanSelectiveApply(RackEmbedDocument.KindSelective, Persisted(write), Register(10.0), update, Catalog());
+            Assert.False(plan.CanWrite);
+            Assert.Null(plan.Saved);
+            Assert.EndsWith(" Cierra el editor (los cambios de la ventana se pierden) y vuelve a abrirlo con «Editar aquí».", plan.Reason);
+        }
+
+        [Fact]
+        public void TheFirstInsertionOfTheOtherSystemsIsAcknowledgedAsToday()
+        {
+            var rig = new Rig();
+            rig.Window.StartNewDynamic();
+            var dynamic = rig.Window.NewDynamicEditor!;
+            Write(dynamic.Essentials.Single(f => f.Key == "weight"), "1200");
+            Assert.True(dynamic.IsDirty);
+            dynamic.InsertWith(Planta);
+            var write = Assert.Single(rig.Door.Writes);
+            Assert.True(write.NewRack);
+
+            rig.Door.Written(new RackDesignWritten(write.RequestId, write.RackId, true, "AutoCAD insertó el rack nuevo «Dinámico 1» con 1 vista.", "Dinámico 1"));
+
+            Assert.False(dynamic.IsNewRack);
+            Assert.Equal("Dinámico 1", dynamic.Name);
+            Assert.False(dynamic.IsDirty);
+            Assert.Equal("Limpio", dynamic.StatusText);
+            Assert.Null(rig.Window.NewDynamicEditor);
         }
     }
 }
