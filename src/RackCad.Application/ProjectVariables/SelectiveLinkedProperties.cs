@@ -211,6 +211,16 @@ namespace RackCad.Application.ProjectVariables
                     (authored, value) => authored.PalletTolerance = value,
                     design => design.PalletTolerance,
                     (design, value) => design.PalletTolerance = value),
+
+                // I-74. The THIRD property: the general peralte of the post of a Selectivo. Mechanical like the other two; the
+                // rule that only a formed rack admits the binding is not here (SelectiveFormedOnlyBinding): a descriptor decides nothing.
+                new SelectiveLinkedPropertyDescriptor(
+                    ProjectPropertyIds.SelectivePostPeralte,
+                    VariableType.Length,
+                    authored => authored.PostPeralte,
+                    (authored, value) => authored.PostPeralte = value,
+                    design => design.PostPeralte,
+                    (design, value) => design.PostPeralte = value),
             };
 
             if (!TryCreate(descriptors, out var set, out var error))
