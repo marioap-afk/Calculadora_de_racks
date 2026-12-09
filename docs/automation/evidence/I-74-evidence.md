@@ -365,3 +365,17 @@ Si un paso no sale como se espera, anota el número de OV y el texto exacto que 
   - Después, en AutoCAD, R1 «revalued» de `PlanSelectiveApply` (`RackCadRackDoor.cs:394-399, 420-425`) rechaza el borrador.
   - El conjunto es todo o nada (`RackCadUpdateAll.cs:437-444`).
 - El bloqueo de la página con un borrador modificado se conserva como paso de control (0), como pidió el Architect.
+
+## 10. OV-02 corregida (AR-I74-16, conformidad 3) (2026-12-09)
+
+Clasificación T4: `MEASURED` sobre el código de `f8ef8d45`.
+- **Qué cambia:** esta fila **SUSTITUYE la fila OV-02 de §9**. El resto de §9 sigue vigente, y §9 se conserva porque la evidencia es append-only.
+- **Candidato:** sigue siendo `f8ef8d45`. Solo cambia la documentación.
+
+**Por qué cambia.** Tras «Actualizar», el editor guarda como base lo que envió (`Renew` toma `_baselineJson` y `_baselineStates` del borrador enviado; `SelectiveEditorViewModel.cs:1774`). En ese mismo editor, «Limpio»/«Modificado» compara contra lo enviado, no contra lo que quedó en el dibujo. Para que el contraste parta del literal leído del dibujo:
+- el rack se abre **después** de cambiar la variable, para tener una lectura nueva;
+- tras «Desvincular» y «Actualizar», el editor se **cierra y se reabre** antes de teclear los valores de prueba.
+
+| OV | Pasos | Resultado esperado |
+|---|---|---|
+| OV-02 | (1) Cierra el editor de ese rack si está abierto. `RACKVARIABLES`: pon `Peralte General` = `3.14159` y pulsa «Actualizar». (2) Abre el rack vinculado con «Editar aquí». Es una lectura nueva, posterior al cambio de la variable. (3) Escribe `=Peralte General*1.1` y Enter: «Fórmula», «En vigor: 3.456 in». Pulsa «Actualizar». (4) Cambia a `=Peralte General*1` y Enter: «En vigor: 3.142 in». Pulsa «Actualizar». (5) Cierra el editor. En `RACKVARIABLES`, renombra la variable a `Peralte Base` y pulsa «Actualizar». (6) Guarda, cierra y reabre el DWG; `RACKCAD`; «Editar aquí» en ese rack. (7) Pulsa «Desvincular» y después «Actualizar». (8) Cierra el editor y vuelve a abrir el rack con «Editar aquí». (9) Escribe `3.142` y Enter. (10) Escribe `3.14159` y Enter | (3) y (4) Escritos, con «Limpio» tras cada «Actualizar». (6) La caja muestra `=Peralte Base * 1` y «Fórmula»: la fuente y la expresión, con el nombre nuevo, sobreviven a guardar y reabrir. (7) La caja queda en `3.142`, ya sin vínculo, y tras «Actualizar» el editor dice «Limpio». El dibujo no cambia de medida. (8) Al reabrir, la caja muestra `3.142`, sin vínculo, y el editor dice «Limpio». (9) El estado pasa a «Modificado»: el literal leído del dibujo no es 3.142. (10) Vuelve a «Limpio»: el literal guardado en el dibujo es el efectivo completo, 3.14159, y no su redondeo |
