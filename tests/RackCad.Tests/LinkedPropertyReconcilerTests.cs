@@ -1,6 +1,9 @@
 using System.Collections.Generic;
+using RackCad.Application.Expressions;
 using RackCad.Application.Persistence;
 using RackCad.Application.ProjectVariables;
+using RackCad.Application.Systems.Selective;
+using RackCad.Domain.RackFrames;
 using RackCad.Domain.Systems.Selective;
 using Xunit;
 
@@ -360,5 +363,248 @@ namespace RackCad.Tests
             Assert.Equal(9.0, result.Authored.VerticalClearance);
             Assert.Equal(9.0, result.Effective.VerticalClearance);
         }
+
+        // ================================================================ I-74: el peralte general del poste (P-03/04/05, P-24, P-28)
+
+        // La variable que gobierna el peralte en estas pruebas, y la segunda de un ciclo.
+        private const string IdP = "33333333-3333-3333-3333-333333333333";
+        private const string IdQ = "44444444-4444-4444-4444-444444444444";
+        private const string PeralteToken = ProjectPropertyIds.SelectivePostPeralteToken;
+
+        private static PropertyId Peralte => ProjectPropertyIds.SelectivePostPeralte;
+
+        private static SelectivePalletDesign DisenoPeralte(double peralte, FrameConstruction construction = FrameConstruction.Formed)
+        {
+            var design = Diseno(4.0);
+            design.PostPeralte = peralte;
+            design.HeaderConstruction = construction;
+            return design;
+        }
+
+        /// <summary>El authored del peralte: literal <paramref name="literal"/>, con la entrada <paramref name="entry"/> si se da.</summary>
+        private static SelectivePalletDesignDocument AuthoredPeralte(
+            double literal,
+            SelectivePropertyValueDocument entry = null,
+            FrameConstruction construction = FrameConstruction.Formed)
+        {
+            var doc = SelectivePalletDesignDocument.From(DisenoPeralte(literal, construction), RackId, "Rack A");
+
+            if (entry != null)
+            {
+                doc.PropertyValues = new Dictionary<string, SelectivePropertyValueDocument> { [PeralteToken] = entry };
+                doc.SchemaVersion = SelectiveDesignSchema.ResolveWriteVersion(doc.SchemaVersion, true, doc.CarriesStructuralCabeceras());
+            }
+
+            return doc;
+        }
+
+        private static ProjectVariablesReadResult RegistroPeralte(double peralte)
+        {
+            var document = ProjectVariablesDocument.CreateNew();
+            document.Variables = new List<ProjectVariableDocument>
+            {
+                Entry(IdX, "Holgura General", 10.0),
+                Entry(IdP, "Peralte General", peralte),
+            };
+            return ProjectVariablesReadResult.Readable(document);
+        }
+
+        private static Dictionary<PropertyId, LinkedPropertyEditState> FinalPeralte(LinkedPropertyEditState state)
+            => new Dictionary<PropertyId, LinkedPropertyEditState> { [Peralte] = state };
+
+        [Fact]
+        public void EL_PERALTE_DE_LITERAL_A_REFERENCIA_CONGELA_SU_LITERAL_Y_APLICA_EL_VALOR_DE_LA_VARIABLE()
+        {
+            // P-03. El peralte era el literal 3 del rack; el estado final dice: gobierna P, y detras queda congelado el 3.
+            var result = LinkedPropertyReconciler.Reconcile(
+                AuthoredPeralte(3.0), DisenoPeralte(3.0), FinalPeralte(LinkedPropertyEditState.Reference(3.0, Id(IdP))), RegistroPeralte(3.5));
+
+            Assert.True(result.IsSuccess, result.Error);
+            Assert.Equal(3.0, result.Authored.PostPeralte);
+            Assert.True(result.Authored.TryGetBinding(Peralte, out var bound));
+            Assert.Equal(Id(IdP), bound);
+            Assert.Equal(3.5, result.Effective.PostPeralte);
+            Assert.Equal(SelectivePalletDesignDocument.PromotedSchemaVersion, result.Authored.SchemaVersion);
+        }
+
+        [Fact]
+        public void EL_PERALTE_POR_FORMULA_GUARDA_LA_EXPRESION_Y_APLICA_SU_VALOR()
+        {
+            // P-04. «=P + 0.5» con P = 3.5: se persiste el arbol, el literal congelado es el 3 y el efectivo es 4.
+            var expression = BoundExpression.Binary(
+                BoundBinaryOperator.Add,
+                BoundExpression.Reference(SymbolId.ProjectVariable(IdP)),
+                BoundExpression.Number(0.5));
+
+            var result = LinkedPropertyReconciler.Reconcile(
+                AuthoredPeralte(3.0), DisenoPeralte(3.0), FinalPeralte(LinkedPropertyEditState.Expression(3.0, expression)), RegistroPeralte(3.5));
+
+            Assert.True(result.IsSuccess, result.Error);
+            var entry = result.Authored.PropertyValues[PeralteToken];
+            Assert.Equal(SelectivePropertyValueDocument.ExpressionKind, entry.Kind);
+            Assert.Equal(expression, entry.Expression);
+            Assert.Equal(3.0, result.Authored.PostPeralte);
+            Assert.Equal(4.0, result.Effective.PostPeralte);
+        }
+
+        [Fact]
+        public void DE_REFERENCIA_A_LITERAL_CON_EL_EFECTIVO_COMPLETO_QUITA_EL_VINCULO_Y_DEJA_EL_PERALTE_EXACTO()
+        {
+            // P-05. Desvincular materializa el efectivo COMPLETO (3.14159), no el congelado (3) ni el de la casilla (3.142).
+            var result = LinkedPropertyReconciler.Reconcile(
+                AuthoredPeralte(3.0, SelectivePropertyValueDocument.ToProjectVariable(IdP)),
+                DisenoPeralte(3.14159),
+                FinalPeralte(LinkedPropertyEditState.Literal(3.14159)),
+                RegistroPeralte(3.14159));
+
+            Assert.True(result.IsSuccess, result.Error);
+            Assert.False(result.Authored.HasBindingEntry(Peralte));
+            Assert.Equal(3.14159, result.Authored.PostPeralte);
+            Assert.Equal(3.14159, result.Effective.PostPeralte);
+        }
+
+        // ---------------------------------------------------------------- P-24, sitio 6: la regla sobre el ENTRANTE
+
+        [Theory]
+        [InlineData("literal")]
+        [InlineData("mismoVinculo")]
+        [InlineData("sinFinal")]
+        [InlineData("propiedadDesconocida")]
+        public void UN_ENTRANTE_ESTRUCTURAL_CON_LA_ENTRADA_DEL_PERALTE_SE_RECHAZA_SEA_CUAL_SEA_EL_FINAL(string final)
+        {
+            // Un final literal retiraria la entrada antes de resolver, y el sitio 1 ya no la veria: por eso se decide sobre el entrante,
+            // antes de WithDesign y de aplicar ningun final.
+            var entry = SelectivePropertyValueDocument.ToProjectVariable(IdP);
+            var incoming = AuthoredPeralte(3.0, entry, FrameConstruction.StructuralBolted);
+            var finals = final switch
+            {
+                "literal" => FinalPeralte(LinkedPropertyEditState.Literal(3.0)),
+                "mismoVinculo" => FinalPeralte(LinkedPropertyEditState.Reference(3.0, Id(IdP))),
+                "sinFinal" => new Dictionary<PropertyId, LinkedPropertyEditState>(),
+                _ => new Dictionary<PropertyId, LinkedPropertyEditState>
+                {
+                    [PropertyId.Parse("selective.noExiste")] = LinkedPropertyEditState.Literal(9.0),
+                },
+            };
+
+            var result = LinkedPropertyReconciler.Reconcile(
+                incoming, DisenoPeralte(3.0, FrameConstruction.StructuralBolted), finals, RegistroPeralte(3.5));
+
+            Assert.Equal(LinkedPropertyReconcileOutcome.IncompatibleHeaderConstruction, result.Outcome);
+            Assert.Null(result.Authored);
+            Assert.Null(result.Effective);
+            Assert.Equal(SelectiveFormedOnlyBinding.RefusalText, result.Error);
+
+            // Y la entrada del entrante sigue ahi, la misma.
+            Assert.Same(entry, Assert.Single(incoming.PropertyValues).Value);
+            Assert.Equal(IdP, entry.VariableId);
+        }
+
+        [Fact]
+        public void UN_REGISTRO_INUTILIZABLE_SE_RECHAZA_CON_RegistryNotUsable_ANTES_QUE_LA_APLICABILIDAD()
+        {
+            // Donde hay registro, su acreditacion va primero (§5.1, «Precedencia»).
+            var result = LinkedPropertyReconciler.Reconcile(
+                AuthoredPeralte(3.0, SelectivePropertyValueDocument.ToProjectVariable(IdP), FrameConstruction.StructuralBolted),
+                DisenoPeralte(3.0, FrameConstruction.StructuralBolted),
+                FinalPeralte(LinkedPropertyEditState.Literal(3.0)),
+                ProjectVariablesReadResult.Unreadable("registro corrupto"));
+
+            Assert.Equal(LinkedPropertyReconcileOutcome.RegistryNotUsable, result.Outcome);
+            Assert.Null(result.Authored);
+        }
+
+        [Fact]
+        public void UN_FORMADO_VINCULADO_QUE_SE_DESVINCULA_Y_PASA_A_ESTRUCTURAL_EN_LA_MISMA_ESCRITURA_SE_RECONCILIA()
+        {
+            // Control: el entrante es formado, asi que es compatible; la salida ya no tiene la entrada.
+            var result = LinkedPropertyReconciler.Reconcile(
+                AuthoredPeralte(3.0, SelectivePropertyValueDocument.ToProjectVariable(IdP)),
+                DisenoPeralte(3.5, FrameConstruction.StructuralBolted),
+                FinalPeralte(LinkedPropertyEditState.Literal(3.5)),
+                RegistroPeralte(3.5));
+
+            Assert.True(result.IsSuccess, result.Error);
+            Assert.False(result.Authored.HasBindingEntry(Peralte));
+            Assert.Equal(FrameConstruction.StructuralBolted, result.Authored.HeaderConstruction);
+            Assert.Equal(FrameConstruction.StructuralBolted, result.Effective.HeaderConstruction);
+        }
+
+        [Fact]
+        public void UN_ESTRUCTURAL_SIN_ENTRADA_QUE_PASA_A_FORMADO_Y_SE_VINCULA_SE_RECONCILIA()
+        {
+            // Control: el entrante es estructural pero no tiene la entrada, asi que es compatible; la salida es formada y vinculada.
+            var result = LinkedPropertyReconciler.Reconcile(
+                AuthoredPeralte(3.0, construction: FrameConstruction.StructuralBolted),
+                DisenoPeralte(3.0),
+                FinalPeralte(LinkedPropertyEditState.Reference(3.0, Id(IdP))),
+                RegistroPeralte(3.5));
+
+            Assert.True(result.IsSuccess, result.Error);
+            Assert.True(result.Authored.TryGetBinding(Peralte, out var bound));
+            Assert.Equal(Id(IdP), bound);
+            Assert.Null(result.Authored.HeaderConstruction);
+            Assert.Equal(FrameConstruction.Formed, result.Effective.HeaderConstruction);
+            Assert.Equal(3.5, result.Effective.PostPeralte);
+        }
+
+        // ---------------------------------------------------------------- P-28: la dependencia nueva, contra el registro vigente
+
+        [Theory]
+        [InlineData("resultadoDistinto")]
+        [InlineData("borrada")]
+        [InlineData("ciclo")]
+        [InlineData("menorOIgualACero")]
+        public void UNA_DEPENDENCIA_NUEVA_SE_ACREDITA_CONTRA_EL_REGISTRO_VIGENTE(string cambio)
+        {
+            // El borrador vinculo el peralte a P cuando P valia 3.5 (su diseño lleva 3.5). Lo que se reconcilia es contra el registro
+            // de AHORA: la dependencia nueva se vuelve a acreditar con todo su cierre.
+            var vigente = ProjectVariablesDocument.CreateNew();
+            vigente.Variables = new List<ProjectVariableDocument> { Entry(IdX, "Holgura General", 10.0) };
+            switch (cambio)
+            {
+                case "resultadoDistinto":
+                    vigente.Variables.Add(Entry(IdP, "Peralte General", 4.25));
+                    break;
+                case "ciclo":
+                    vigente.Variables.Add(ExpressionEntry(IdP, "Peralte General", IdQ));
+                    vigente.Variables.Add(ExpressionEntry(IdQ, "Otra", IdP));
+                    break;
+                case "menorOIgualACero":
+                    vigente.Variables.Add(Entry(IdP, "Peralte General", 0.0));
+                    break;
+            }
+
+            var result = LinkedPropertyReconciler.Reconcile(
+                AuthoredPeralte(3.0),
+                DisenoPeralte(3.5),
+                FinalPeralte(LinkedPropertyEditState.Reference(3.0, Id(IdP))),
+                ProjectVariablesReadResult.Readable(vigente));
+
+            if (cambio == "resultadoDistinto")
+            {
+                Assert.True(result.IsSuccess, result.Error);
+                Assert.Equal(4.25, result.Effective.PostPeralte);
+                Assert.Equal(3.0, result.Authored.PostPeralte);
+                return;
+            }
+
+            Assert.Equal(LinkedPropertyReconcileOutcome.NotResolvable, result.Outcome);
+            Assert.Null(result.Authored);
+            Assert.Null(result.Effective);
+        }
+
+        private static ProjectVariableDocument ExpressionEntry(string guid, string name, string referenced)
+            => new ProjectVariableDocument
+            {
+                VariableId = guid,
+                Name = name,
+                Type = VariableType.Length.ToString(),
+                Definition = new ProjectVariableDefinitionDocument
+                {
+                    Kind = "expression",
+                    Expression = BoundExpression.Reference(SymbolId.ProjectVariable(referenced)),
+                },
+            };
     }
 }

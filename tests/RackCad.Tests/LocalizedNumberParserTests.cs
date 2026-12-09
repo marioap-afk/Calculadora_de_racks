@@ -29,5 +29,28 @@ namespace RackCad.Tests
         {
             Assert.False(LocalizedNumberParser.TryDouble(text, CultureInfo.GetCultureInfo("en-US"), out _));
         }
+
+        /// <summary>
+        /// I-74 (P-39, Proposal V5 §7.2): R, the contract of the box of the peralte of the classic editor. The box shows the effective
+        /// formatted «0.###» in the invariant culture and the classic reads it back with this parser in the culture of the machine: the
+        /// value it hands to the reconciler is the rounded effective, 3.142 for 3.14159, the same in every culture.
+        /// </summary>
+        [Theory]
+        [InlineData("")] // invariant
+        [InlineData("en-US")]
+        [InlineData("es-MX")]
+        [InlineData("es-ES")]
+        [InlineData("de-DE")]
+        [InlineData("fr-FR")]
+        public void TryDouble_ReadsTheBoxOfTheClassicPeralteAsTheRoundedEffectiveInEveryCulture(string cultureName)
+        {
+            var box = 3.14159.ToString("0.###", CultureInfo.InvariantCulture);
+
+            var parsed = LocalizedNumberParser.TryDouble(box, CultureInfo.GetCultureInfo(cultureName), out var value);
+
+            Assert.Equal("3.142", box);
+            Assert.True(parsed);
+            Assert.Equal(3.142, value);
+        }
     }
 }

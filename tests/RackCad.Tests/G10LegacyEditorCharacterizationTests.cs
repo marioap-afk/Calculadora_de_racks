@@ -1,4 +1,7 @@
+using System;
+using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using RackCad.Application.ProjectVariables;
 using Xunit;
 
@@ -100,6 +103,53 @@ namespace RackCad.Tests
             Assert.Equal(new[] { "selective.palletTolerance", "selective.postPeralte", "selective.verticalClearance" },
                 SelectiveLinkedProperties.All.Ordered()
                     .Select(item => item.PropertyId.Value).OrderBy(value => value).ToArray());
+        }
+
+        /// <summary>
+        /// I-74 (P-40, Proposal V5 §7, CD-I74-01): replaces the G10 pin for the classic editor. The catalogue grew to three entries, and
+        /// the classic editor gains no function for the third: its map of linkable editors holds exactly the two holguras, its XAML has
+        /// exactly their two linked editors, and no file of the window names any surface of the post peralte.
+        /// </summary>
+        [Fact, Trait("Gate", "G10-Legacy")]
+        public void LEGACY_EDITOR_GAINS_NO_FUNCTION_AND_DECLARES_ONLY_THE_TWO_HOLGURAS()
+        {
+            var folder = Path.Combine(RepoRoot(), "src", "RackCad.UI", "Systems", "Selective");
+            var files = Directory.GetFiles(folder, "RackSelectiveWindow*").OrderBy(path => path, StringComparer.Ordinal).ToList();
+            Assert.Equal(new[] { "RackSelectiveWindow.xaml", "RackSelectiveWindow.xaml.cs" }, files.Select(Path.GetFileName));
+
+            var code = File.ReadAllText(Path.Combine(folder, "RackSelectiveWindow.xaml.cs"));
+            var map = Regex.Match(code, @"linkedEditors = new Dictionary<PropertyId, LinkedPropertyEditor>\s*\{(?<body>[^}]*)\}");
+            Assert.True(map.Success, "The map of linkable editors of the classic window was not found.");
+            Assert.Equal(
+                new[] { "SelectivePalletTolerance", "SelectiveVerticalClearance" },
+                Regex.Matches(map.Groups["body"].Value, @"ProjectPropertyIds\.(\w+)").Select(match => match.Groups[1].Value).OrderBy(name => name, StringComparer.Ordinal));
+            Assert.Single(Regex.Matches(code, @"linkedEditors = new "));
+
+            var xaml = File.ReadAllText(Path.Combine(folder, "RackSelectiveWindow.xaml"));
+            Assert.Equal(
+                new[] { "ClearanceEditor", "ToleranceEditor" },
+                Regex.Matches(xaml, @"<controls:LinkedPropertyEditor\s+x:Name=""(\w+)""").Select(match => match.Groups[1].Value).OrderBy(name => name, StringComparer.Ordinal));
+
+            foreach (var file in files)
+            {
+                var text = File.ReadAllText(file);
+                foreach (var surface in new[] { "SelectivePostPeralte", "selective.postPeralte", "PostPeralteOptions", "SetPostPeralteSource", "AdmitPostPeralte", "TryUnlink", "Admission" })
+                {
+                    Assert.DoesNotContain(surface, text);
+                }
+            }
+        }
+
+        private static string RepoRoot()
+        {
+            var dir = new DirectoryInfo(AppContext.BaseDirectory);
+            while (dir != null && !File.Exists(Path.Combine(dir.FullName, "RackCad.sln")))
+            {
+                dir = dir.Parent;
+            }
+
+            Assert.NotNull(dir);
+            return dir.FullName;
         }
 
         private static LinkedPropertyEditSession Session(LinkedPropertyEditState state)
