@@ -1024,6 +1024,15 @@ namespace RackCad.Application.VentanaRackCad
         }
 
         /// <summary>
+        /// The observation of the opening of this rack (I-74, Proposal V5 §6.1, «Transporte»: <c>SelectiveDesignRead.Opening</c> → this
+        /// draft → <see cref="SelectiveDraftSnapshot.Opening"/> → <c>SelectiveDoorWrite.Opening</c>): the window hands it when it opens
+        /// the rack and replaces it when a write is confirmed (§6.3). Null: the draft has none (a new rack, a copy of «Duplicar»).
+        /// </summary>
+        public void SetOpening(SelectiveOpeningObservation opening)
+        {
+        }
+
+        /// <summary>
         /// Copies for «Actualizar»: the design through its JSON, the system resolved again from ANOTHER copy of that JSON, the trimmed name
         /// and the final states of the linked properties for that design. Nothing the editor does afterwards reaches them, and the design
         /// and the system share no object: RACKSELECTIVOINSERTAR and RACKSELECTIVONUEVO read the cuts of the system before they reconcile
