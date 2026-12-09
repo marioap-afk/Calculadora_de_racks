@@ -42,7 +42,7 @@ automation:
 
 # I-74 — Ampliación del sistema paramétrico (ID22) — Lote 01
 
-Estado: **PROPOSAL V4 EN RE-REVISIÓN DEL ARCHITECT — IMPLEMENTATION NOT STARTED** ([Proposal V4](I-74-proposal-v4.md); V1 a V3 con CHANGES REQUIRED, decisiones §§6-8). **IMPLEMENTATION AUTHORIZATION = NO.** Arquetipo FOUNDATION EVOLUTION confirmado por el Coordinador; el Owner autorizó CD-I74-01 y CD-I74-02 ([decisiones](../automation/decisions/I-74.md) §§3-4). Ningún código de
+Estado: **PROPOSAL V5 EN RE-REVISIÓN DEL ARCHITECT — IMPLEMENTATION NOT STARTED** ([Proposal V5](I-74-proposal-v5.md); V1 a V4 con CHANGES REQUIRED, decisiones §§6-9). **IMPLEMENTATION AUTHORIZATION = NO.** Arquetipo FOUNDATION EVOLUTION confirmado por el Coordinador; el Owner autorizó CD-I74-01 y CD-I74-02 ([decisiones](../automation/decisions/I-74.md) §§3-4). Ningún código de
 producto antes de Discovery revisado, revisión del Architect y Freeze ([INITIATIVE_LIFECYCLE](../INITIATIVE_LIFECYCLE.md) §§4-6).
 
 ## 1. Identidad
