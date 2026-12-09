@@ -210,6 +210,87 @@ namespace RackCad.Tests
                 false, catalog).CanInsert);
         }
 
+        // P-32 (I-13, Proposal V5 §6.1 R0): a new rack is inserted without links, so RACKSELECTIVONUEVO refuses any state that is not
+        // literal — of the post peralte as of a holgura, a reference as a formula — with ONE neutral text that names no property.
+        [Theory]
+        [InlineData("peralte", "referencia")]
+        [InlineData("peralte", "formula")]
+        [InlineData("holgura", "referencia")]
+        [InlineData("holgura", "formula")]
+        public void PlanNewRack_RefusesThePeralteLinkedOrAnyNonLiteralState_WithTheNeutralText(string property, string source)
+        {
+            var catalog = Catalog;
+            var system = Selective(DimensionDetail.Standard, twoFondos: false, catalog);
+            var id = VariableId.Parse("8a1d4e77-2c93-4b60-8f15-6e0b93a7c221");
+            var state = source == "referencia"
+                ? LinkedPropertyEditState.Reference(3.0, id)
+                : LinkedPropertyEditState.Expression(3.0, RackCad.Application.Expressions.BoundExpression.Reference(
+                    RackCad.Application.Expressions.SymbolId.ProjectVariable(id.Value)));
+            var finals = new Dictionary<PropertyId, LinkedPropertyEditState>
+            {
+                [property == "peralte" ? ProjectPropertyIds.SelectivePostPeralte : Clearance] = state,
+            };
+
+            var refused = SelectiveDoorInsertion.PlanNewRack(NewWrite(system, new[] { RackViewAddress.Fondo(0) }, finals), false, catalog);
+
+            Assert.False(refused.CanInsert);
+            Assert.Empty(refused.Views);
+            Assert.Equal("El Selectivo nuevo tiene una propiedad vinculada a una variable del proyecto o a una fórmula, y un rack nuevo se "
+                         + "inserta sin vínculos: no se insertó nada.", refused.Reason);
+            Assert.Equal(SelectiveDoorInsertion.LinkedNewRackText, refused.Reason);
+        }
+
+        // P-46 (I-05, Proposal V5 §6.1 R3) by «Insertar vista…»: the same plan as «Actualizar» (RACKSELECTIVOINSERTAR plans with
+        // PlanSelectiveApply). The drawing has the literal 3 in and F1 split in tramos that fit at 3 in and not at 4 in; the draft bound the
+        // peralte to X = 4 with its opening: R3 refuses and names the front.
+        [Fact]
+        public void InsertView_R3RefusesALinkedPeralteThatLeavesAMedioFrenteThatFittedWithNoRoom()
+        {
+            const string X = "5c1e2b9a-7d34-4e6f-9a10-3b8c7d2e4f51";
+            var catalog = Catalog;
+            var store = new SelectivePalletDesignStore();
+            var draft = SelectiveDraftEditor.CreateNew(catalog);
+            var probe = SelectiveSegmentFit.Of(draft.System, draft.Catalog, new[] { 0 }, 0, new[] { 10.0 }, 2);
+            Assert.False(draft.SetSegments(0, new[]
+            {
+                new SelectiveSegment { Length = probe.Width - probe.PostOverhead - 0.6, Loaded = true },
+                new SelectiveSegment { Loaded = true },
+            }).Refused);
+            Assert.True(draft.Recompose(), draft.LastError);
+            Assert.Equal(3.0, draft.Design.PostPeralte);
+            var json = store.Serialize(SelectivePalletDesignDocument.From(draft.Design, "rack-1", "Selectivo A"));
+
+            var variables = ProjectVariablesDocument.CreateNew();
+            variables.Variables = new List<ProjectVariableDocument>
+            {
+                new ProjectVariableDocument
+                {
+                    VariableId = X, Name = "Peralte", Type = VariableType.Length.ToString(),
+                    Definition = new ProjectVariableDefinitionDocument { Kind = "literal", Value = 4.0 },
+                },
+            };
+            var registry = ProjectVariablesReadResult.Readable(variables);
+            var read = RackDoorRules.AnswerForSelectiveOpen(5, "rack-1", RackEmbedDocument.KindSelective, json, registry);
+            Assert.True(read.Opens, read.Reason);
+
+            var design = read.EffectiveDesign();
+            design.PostPeralte = 4.0;
+            var finals = read.LinkedPropertyStates.ToDictionary(pair => pair.Key, pair => pair.Value);
+            finals[ProjectPropertyIds.SelectivePostPeralte] = LinkedPropertyEditState.Reference(3.0, VariableId.Parse(X));
+            var insert = new SelectiveDoorWrite(3, default, "rack-1", "Selectivo A", design, new SelectiveGeometryResolver().Resolve(design, catalog),
+                finals, new[] { RackViewAddress.Fondo(0) }, Opening: read.Opening);
+            Assert.True(insert.Inserts);
+            Assert.Null(SelectiveDoorInsertion.RefusalOf(insert));
+
+            var plan = RackDoorRules.PlanSelectiveApply(RackEmbedDocument.KindSelective, json, registry, insert, catalog);
+
+            Assert.False(plan.CanWrite);
+            Assert.Null(plan.Saved);
+            Assert.StartsWith("No se aplicó el peralte de 4 in: el medio frente de F1 dejaría de caber", plan.Reason, StringComparison.Ordinal);
+            Assert.EndsWith(" No se escribió nada. Cierra el editor (los cambios de la ventana se pierden) y vuelve a abrirlo con «Editar aquí».",
+                plan.Reason, StringComparison.Ordinal);
+        }
+
         // ------------------------------------------------------------------ what is written is what was sent (M-1 of the review of E2)
 
         private const string Post = "POSTE_OMEGA_ATORNILLABLE_CON_TROQUEL_GOTA_DE_AGUA";
