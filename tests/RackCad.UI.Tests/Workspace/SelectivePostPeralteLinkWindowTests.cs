@@ -16,10 +16,27 @@ using static RackCad.UI.Tests.SelectiveWindowFixtures;
 namespace RackCad.UI.Tests
 {
     /// <summary>
+    /// Serializes the I-74 tests that keep the REAL keyboard focus, or an open list, of a window shown across nested frames of the dispatcher
+    /// (<see cref="SelectivePostPeralteLinkWindowTests"/>, P-11 and P-14; <see cref="HeaderTypeRoundTripUiTests"/>, P-15). Every test body
+    /// of this suite runs on ONE STA thread (<see cref="StaTestRunner"/>), and the frame a test pushes between two actions of the user runs
+    /// inside itself the bodies of OTHER test classes of the parallel collections, which show and activate their own windows. Each such
+    /// activation takes the focus from the field: the control does what its contract says when the focus leaves with a live text, and raises
+    /// one more refusal (measured: four activations, five refusals). That is how the CI of <c>86d6cf94</c> failed with five refusals where
+    /// the gesture gives one. Alone, the frame only has the work of the test. It is the remedy and the idiom of
+    /// <see cref="RackModalHostWindowCollection"/>: two classes; the rest of the suite keeps its parallelism.
+    /// </summary>
+    [CollectionDefinition(Name, DisableParallelization = true)]
+    public sealed class RealFocusWindowCollection
+    {
+        public const string Name = "rackcad-real-focus-window";
+    }
+
+    /// <summary>
     /// I-74 (Proposal V5 §4, P-11, P-14): «Peralte del poste» of a Selectivo of the drawing on the view, in a window shown: the
     /// <see cref="LinkedPropertyEditor"/> of the field with the keyboard and the mouse, as the user reaches it. The view model decides; the
     /// view only forwards what the control did.
     /// </summary>
+    [Collection(RealFocusWindowCollection.Name)]
     public sealed class SelectivePostPeralteLinkWindowTests
     {
         private const string TooBigFor = "No se aplicó el peralte de 4 in: el medio frente de F2 dejaría de caber";

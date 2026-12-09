@@ -19,6 +19,7 @@ namespace RackCad.UI.Tests
     /// was. The type that is left keeps its post and its peralte while the rack is open, and takes them again when the rack goes back to
     /// it; and the editor says what the change did. Before, a formed rack of a post of 5 in came back with the peralte of the channel.
     /// </summary>
+    [Collection(RealFocusWindowCollection.Name)] // I-74: P-15 keeps a list open with the real focus across frames of the dispatcher
     public class HeaderTypeRoundTripUiTests
     {
         private const string Formed = nameof(FrameConstruction.Formed);
