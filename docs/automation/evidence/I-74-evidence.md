@@ -379,3 +379,50 @@ Clasificación T4: `MEASURED` sobre el código de `f8ef8d45`.
 | OV | Pasos | Resultado esperado |
 |---|---|---|
 | OV-02 | (1) Cierra el editor de ese rack si está abierto. `RACKVARIABLES`: pon `Peralte General` = `3.14159` y pulsa «Actualizar». (2) Abre el rack vinculado con «Editar aquí». Es una lectura nueva, posterior al cambio de la variable. (3) Escribe `=Peralte General*1.1` y Enter: «Fórmula», «En vigor: 3.456 in». Pulsa «Actualizar». (4) Cambia a `=Peralte General*1` y Enter: «En vigor: 3.142 in». Pulsa «Actualizar». (5) Cierra el editor. En `RACKVARIABLES`, renombra la variable a `Peralte Base` y pulsa «Actualizar». (6) Guarda, cierra y reabre el DWG; `RACKCAD`; «Editar aquí» en ese rack. (7) Pulsa «Desvincular» y después «Actualizar». (8) Cierra el editor y vuelve a abrir el rack con «Editar aquí». (9) Escribe `3.142` y Enter. (10) Escribe `3.14159` y Enter | (3) y (4) Escritos, con «Limpio» tras cada «Actualizar». (6) La caja muestra `=Peralte Base * 1` y «Fórmula»: la fuente y la expresión, con el nombre nuevo, sobreviven a guardar y reabrir. (7) La caja queda en `3.142`, ya sin vínculo, y tras «Actualizar» el editor dice «Limpio». El dibujo no cambia de medida. (8) Al reabrir, la caja muestra `3.142`, sin vínculo, y el editor dice «Limpio». (9) El estado pasa a «Modificado»: el literal leído del dibujo no es 3.142. (10) Vuelve a «Limpio»: el literal guardado en el dibujo es el efectivo completo, 3.14159, y no su redondeo |
+
+## 11. Conformidad 4, READY-06..09 y `FINAL_CANDIDATE_SHA` (2026-12-09)
+
+Clasificación T4: `MEASURED`. Fetch de `origin` a las 2026-12-09T10:31:09Z: `origin/main` = `fb862336`, ancestro del Candidato. Largueros sigue en `e05c21cf`.
+
+**Conformidad (READY-06):**
+- Architect (Codex, SEPARATE SESSION): **CONFORMING**. Texto literal en [I-74-architect-conf4.md](I-74-architect-conf4.md).
+- Coordinator (sesión Claude, SAME-SESSION ROLE): **CONFORMING**. Disposición en [decisiones](../decisions/I-74.md) §20.
+
+| ID | Estado |
+|---|---|
+| READY-01..05 | cumplidos: §8, revalidados a las 10:31:09Z. READY-03 queda sin REQUIRED abierto: AR-I74-16 y AR-I74-17 se cerraron en las conformidades 3 y 4 |
+| READY-06 | cumplido: Architect y Coordinator `CONFORMING` sobre `f8ef8d45` |
+| READY-07 | cumplido: producto en `f8ef8d45`, árbol limpio, sin cambio ni commit de producto pendiente. HEAD = commit de documentos sobre el Candidato |
+| READY-08 | cumplido: OV-01..OV-07 de V5 §15, asignados a I-74 Lote 01, todos para este SHA; ningún escenario retirado. DLL identificado en §8; guía corregida en §9 y §10 (AR-I74-16 y AR-I74-17) |
+| READY-09 | cumplido: blob acordado `69994eb2`; el Freeze `d598b519` solo cambia la línea 3 (blob `0a571bb9`), igual en `f8ef8d45` y en el HEAD documental; ningún commit tocó V5 desde el Freeze; sin A-n; unidad V2 sin fuente V1; decisiones y evidencia solo con secciones añadidas al final (0 líneas borradas desde `d598b519`) |
+
+```text
+Candidate SHA:         f8ef8d458f9aa3de418b04876a3da5efe6e4622f
+Arbol limpio:          SI (status-lines 0 al empezar, 09:47:17Z, al terminar, 10:03:34Z, y antes del push, 10:03:55Z)
+SDK resuelto:          8.0.423 (%LOCALAPPDATA%\Microsoft\dotnet\dotnet.exe)
+Core Full local:       PASS  20872 superadas, 0 fallos, 403 omitidas, 21275 total (09:47:32Z-09:52:41Z)
+UI Full local:         PASS  3581 superadas, 0 fallos, 48 omitidas, 3629 total (09:52:41Z-10:03:34Z)
+Debug UI build:        PASS  0 errores, 0 avisos
+Debug Plugin build:    PASS  0 errores, 0 avisos
+CI exact SHA:          GREEN  run 48277239231, event=push, ref=refs/heads/architecture/ampliacion-sistema-parametrico, head_sha=f8ef8d45,
+                       4 jobs success (Tests, UI Tests, Build UI, Build Plugin); UI 3581/0 de 3629 (TRX)
+Cobertura:             según la cadencia de WORKFLOW §11.5 (comprobación de Cobertura del Candidato en el flujo de integración)
+Owner validation:      required; pending
+Biblioteca de bloques: D:\Base_de_datos_AutoCAD_V.0.dwg (override de settings.json), 525149 bytes, 2026-12-08 14:10:28 -06:00,
+                       SHA-256 2AE197D09E7B82F47DA609908BA556AB97E8835A98E9358BEBD20548858E35A1
+DLL de la OV:          D:\i74-ov\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll
+                       InformationalVersion 1.0.0+f8ef8d458f9aa3de418b04876a3da5efe6e4622f
+                       SHA-256 89C0D2383CA360B2FD38A8FEB98DD73DABAF798D35E690B0F08AFF141F329C6A
+```
+
+```text
+FINAL_CANDIDATE_SHA:   f8ef8d458f9aa3de418b04876a3da5efe6e4622f
+Owner validation:      pending
+```
+
+**Alcance del Candidato:**
+- `FINAL_CANDIDATE_SHA` es el SHA de **producto**. Los commits posteriores de la rama solo tocan documentos y no son el Candidato. Es el mismo criterio que I-71 e I-73.
+- Esta evidencia vale para la Owner Validation solo mientras sigan iguales el SDK, el árbol limpio, la versión de AutoCAD y la biblioteca de bloques.
+- La sesión no hizo smoke técnico en AutoCAD: la orden de §14 no autoriza operar AutoCAD. La Owner Validation OV-01..OV-07, con la guía de §9 y la OV-02 de §10, es del Owner.
+
+**Estado: READY FOR OWNER VALIDATION.** La integración en `main` no está autorizada.
