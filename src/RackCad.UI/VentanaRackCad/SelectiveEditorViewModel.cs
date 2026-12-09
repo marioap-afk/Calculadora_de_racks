@@ -1700,9 +1700,10 @@ namespace RackCad.UI.VentanaRackCad
 
         /// <summary>
         /// The host wrote what was sent: that design and that name are the drawing now, and «Descartar» goes back to them. The draft stays
-        /// «Modificado» only if it differs from what was written.
+        /// «Modificado» only if it differs from what was written. <paramref name="confirmed"/> (I-74, Proposal V5 §6.3) is the confirmed read of
+        /// the write (<see cref="RackDesignWritten.Confirmed"/>); not used yet.
         /// </summary>
-        public void MarkWritten(string message, string writtenJson, string writtenName)
+        public void MarkWritten(string message, string writtenJson, string writtenName, SelectiveDesignRead confirmed = null)
         {
             _baselineJson = writtenJson;
             _baselineName = (writtenName ?? string.Empty).Trim();

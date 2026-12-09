@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using RackCad.Application.Catalogs;
 using RackCad.Application.Persistence;
 using RackCad.Application.ProjectVariables;
 using RackCad.Application.Systems.Selective;
@@ -39,10 +40,14 @@ namespace RackCad.Application.VentanaRackCad
 
     /// <summary>
     /// What AutoCAD answered when it wrote the draft of a rack, for the request of that number: whether it wrote it and what it said; for a
-    /// new rack, the name the drawing gave it (the automatic one of I-60 when it had none).
+    /// new rack, the name the drawing gave it (the automatic one of I-60 when it had none). <paramref name="Confirmed"/> (I-74, Selectivo
+    /// only): the read of the rack as the drawing holds it after the write, bound to what this request persisted
+    /// (<see cref="RackDoorRules.ConfirmSelectiveWrite"/>, <see cref="RackDoorRules.ConfirmSelectiveInsertion"/>); null when the write
+    /// could not be confirmed, and then the window renews nothing.
     /// </summary>
     public sealed record RackDesignWritten(long RequestId, string RackId, bool Written, string Message, string Name = null,
-        string PropertiesError = null, RackPropertiesRead Properties = null); // T4 va: the properties of the rack after the write (VA-07)
+        string PropertiesError = null, RackPropertiesRead Properties = null, // T4 va: the properties of the rack after the write (VA-07)
+        SelectiveDesignRead Confirmed = null); // I-74: the confirmed read of a Selectivo (Proposal V5 §6.3)
 
     /// <summary>
     /// The door of the RackCad window to ONE rack of the drawing (I-64 A-14, line D): reading its design to edit it in the window, and
@@ -82,6 +87,8 @@ namespace RackCad.Application.VentanaRackCad
     /// an update, as «Actualizar» of RACKEDITAR. The design and the system are COPIES taken when the request was made and the name is
     /// already trimmed; <paramref name="LinkedPropertyFinalStates"/> is the final state of every linked property (a linked holgura as it was
     /// read), which AutoCAD reconciles onto the authored document of the drawing so a binding nobody touched is kept.
+    /// <paramref name="Opening"/> (I-74, Proposal V5 §6.1) is what the window observed when it opened the rack, carried untouched from the
+    /// read through the draft; null for a new rack.
     /// </summary>
     public sealed record SelectiveDoorWrite(
         long RequestId,
@@ -93,7 +100,8 @@ namespace RackCad.Application.VentanaRackCad
         IReadOnlyDictionary<PropertyId, LinkedPropertyEditState> LinkedPropertyFinalStates,
         IReadOnlyList<RackViewAddress> InsertViews = null,
         bool NewRack = false,
-        RackPropertiesWrite Properties = null) // T4 va: the tab «Propiedades» (VA-07)
+        RackPropertiesWrite Properties = null, // T4 va: the tab «Propiedades» (VA-07)
+        SelectiveOpeningObservation Opening = null) // I-74: the observation of the opening (Proposal V5 §6.1)
     {
         /// <summary>
         /// Selectivo E2, part A: the write also inserts views (RACKSELECTIVOINSERTAR, «Insertar vista…»: first the draft in the views that
@@ -110,7 +118,9 @@ namespace RackCad.Application.VentanaRackCad
     /// names of the variables that govern them. When it does not: why (a broken reference, a register that cannot be read, another kind),
     /// exactly as RACKEDITAR refuses to open. <paramref name="DimensionStyles"/> are the dimension
     /// styles of the drawing, as RACKEDITAR gives them to its list (S-27, M-10 of the review of the entrega 1); null when they were not
-    /// read, so the callers that do not send them keep working.
+    /// read, so the callers that do not send them keep working. I-74 (Proposal V5 §§4, 6.1): <paramref name="Opening"/> is the observation
+    /// of this opening (<see cref="SelectiveOpeningObservation.Observe"/>), and <paramref name="PostPeralteOptions"/> the options and the
+    /// authoring context of the post peralte, from the same accreditation of the register; both null when the read does not carry them.
     /// </summary>
     public sealed record SelectiveDesignRead(
         long RequestId,
@@ -123,7 +133,9 @@ namespace RackCad.Application.VentanaRackCad
         IReadOnlyDictionary<PropertyId, string> LinkedVariableNames,
         string Reason,
         IReadOnlyList<string> DimensionStyles = null,
-        RackPropertiesRead Properties = null) // T4 va: the tab «Propiedades» (VA-07)
+        RackPropertiesRead Properties = null, // T4 va: the tab «Propiedades» (VA-07)
+        SelectiveOpeningObservation Opening = null, // I-74: the observation of the opening (Proposal V5 §6.1)
+        LinkedPropertyOptionsResult PostPeralteOptions = null) // I-74: the options of the post peralte (Proposal V5 §4)
     {
         /// <summary>A read that does not open the editor, with its reason.</summary>
         public static SelectiveDesignRead Refused(long requestId, string rackId, string kind, string name, string reason)
@@ -151,6 +163,21 @@ namespace RackCad.Application.VentanaRackCad
 
     /// <summary>What RACKSELECTIVOAPLICAR decided before drawing: the authored document of the drawing now, or why nothing is written.</summary>
     public sealed record SelectiveApplyPlan(bool CanWrite, SelectivePalletDesignDocument Saved, string Reason);
+
+    /// <summary>
+    /// What a drawing half of a Selectivo (the «Actualizar» and «Insertar» halves of RACKEDITAR, shared with the window) reports to the
+    /// adapter that called it, beside its unchanged answer (I-74, Proposal V5 §6.3): the authored JSON it serialized and persisted, and
+    /// whether the redraw of the views that existed was confirmed as measured by the half (never inferred). The adapter passes one, the
+    /// half fills it; a caller that passes none (RACKEDITAR) gets the same behaviour as before.
+    /// </summary>
+    public sealed class SelectiveWriteReport
+    {
+        /// <summary>The authored document the half serialized and wrote; null while it wrote none.</summary>
+        public string PersistedJson { get; set; }
+
+        /// <summary>True only when the half measured that the redraw of the existing views was confirmed.</summary>
+        public bool RedrawConfirmed { get; set; }
+    }
 
     /// <summary>
     /// The door of the RackCad window to ONE Selectivo of the drawing (I-64 A-14, line D, Selectivo E1-A), with the same numbering, the same
@@ -314,8 +341,11 @@ namespace RackCad.Application.VentanaRackCad
         /// would silently undo it); the reconciliation of the classic path would fail; or the variable that governs a linked holgura has
         /// another value now (the draft was drawn with the old one, and the drawing would not match its own document). A refusal of a
         /// holgura names every holgura that changed, and says what the window can do: close the editor and open the rack again (S-24).
+        /// <paramref name="catalog"/> (I-74, Proposal V5 §6.1 R3) is the product catalog the Plugin loads to draw, for the guard of the
+        /// «medios frentes».
         /// </summary>
-        public static SelectiveApplyPlan PlanSelectiveApply(string kind, string designJson, ProjectVariablesReadResult registry, SelectiveDoorWrite write)
+        public static SelectiveApplyPlan PlanSelectiveApply(string kind, string designJson, ProjectVariablesReadResult registry, SelectiveDoorWrite write,
+            RackCatalog catalog = null)
         {
             const string NotReadable = "El rack del dibujo no es un Selectivo legible: no se escribió nada.";
             if (write?.Design == null) return new SelectiveApplyPlan(false, null, "No hay un borrador válido que escribir.");
@@ -376,6 +406,27 @@ namespace RackCad.Application.VentanaRackCad
 
             return new SelectiveApplyPlan(true, saved, null);
         }
+
+        /// <summary>
+        /// The confirmed read of a write of a Selectivo that already was in the drawing (I-74, Proposal V5 §6.3): what
+        /// <see cref="AnswerForSelectiveOpen"/> gives on the views re-read after the last write of the command, only when the redraw was
+        /// confirmed by the half (<paramref name="redrawConfirmed"/>), <paramref name="after"/> — every view of the identity — has one
+        /// authority, that authority is what the half persisted (<paramref name="persistedJson"/>) and it opens with
+        /// <paramref name="registry"/>, the register the half reconciled with. Otherwise null, and the window renews nothing. Not
+        /// confirmed yet: always null.
+        /// </summary>
+        public static SelectiveDesignRead ConfirmSelectiveWrite(long requestId, string rackId, string persistedJson, bool redrawConfirmed,
+            IReadOnlyList<RackSiblingView> after, ProjectVariablesReadResult registry)
+            => null;
+
+        /// <summary>
+        /// The confirmed read of the first insertion of a new Selectivo (I-74, Proposal V5 §6.3): the fresh identity is the bond, so it
+        /// needs at least one placed view in <paramref name="after"/>, one authority, an opening with <paramref name="registry"/> (read
+        /// after the dispatch) and every linked state literal. Otherwise null. Not confirmed yet: always null.
+        /// </summary>
+        public static SelectiveDesignRead ConfirmSelectiveInsertion(long requestId, string rackId, IReadOnlyList<RackSiblingView> after,
+            ProjectVariablesReadResult registry)
+            => null;
 
         // The holguras named in a refusal, always in the same order: the vertical clearance, the horizontal tolerance, then any other.
         private static string LinkedLabels(IEnumerable<PropertyId> properties, string separator)

@@ -130,8 +130,10 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>
         /// AutoCAD placed the new Selectivo: from now on it is a rack of the drawing, written with «Actualizar» and «Insertar vista…». The
         /// name the drawing gave it (the automatic one of I-60) becomes its name and the name of «Limpio», only when the draft had none.
+        /// <paramref name="confirmed"/> (I-74, Proposal V5 §6.3) is the confirmed read of the first insertion
+        /// (<see cref="RackDesignWritten.Confirmed"/>); not used yet.
         /// </summary>
-        public void MarkInserted(string name = null)
+        public void MarkInserted(string name = null, SelectiveDesignRead confirmed = null)
         {
             if (!_isNewRack) return;
             _isNewRack = false;

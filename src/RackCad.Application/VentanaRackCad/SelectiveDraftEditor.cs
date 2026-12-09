@@ -17,14 +17,16 @@ namespace RackCad.Application.VentanaRackCad
     /// What «Actualizar» hands to AutoCAD for a Selectivo: copies of the design (and its JSON) and of the system, which share no object (a
     /// reader of the system, such as the cuts, never changes the design that is written), the trimmed name and the
     /// final state of every linked property, which the drawing half of RACKEDITAR reconciles onto the authored document so a binding the
-    /// user did not touch is kept exactly as it was read.
+    /// user did not touch is kept exactly as it was read. <paramref name="Opening"/> (I-74, Proposal V5 §6.1) is the observation of the
+    /// opening the draft carries, untouched; null for a new rack.
     /// </summary>
     public sealed record SelectiveDraftSnapshot(
         string DesignJson,
         string Name,
         SelectivePalletDesign Design,
         SelectiveRackSystem System,
-        IReadOnlyDictionary<PropertyId, LinkedPropertyEditState> LinkedPropertyFinalStates);
+        IReadOnlyDictionary<PropertyId, LinkedPropertyEditState> LinkedPropertyFinalStates,
+        SelectiveOpeningObservation Opening = null);
 
     /// <summary>
     /// The outcome of one write of the draft: how many cells, fronts or fondos it wrote, how many of the asked ones do not exist in a fondo

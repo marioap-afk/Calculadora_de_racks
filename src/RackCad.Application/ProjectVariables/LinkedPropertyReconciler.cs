@@ -19,6 +19,12 @@ namespace RackCad.Application.ProjectVariables
 
         /// <summary>The rack does not resolve completely once reconciled. Zero mutation, no fallback.</summary>
         NotResolvable = 4,
+
+        /// <summary>
+        /// The INCOMING document binds the post peralte on a structural rack (I-74, <c>SelectiveFormedOnlyBinding</c>): refused before
+        /// anything is applied, whatever the final state of the peralte. No document.
+        /// </summary>
+        IncompatibleHeaderConstruction = 5,
     }
 
     /// <summary>The reconciled rack, or the visible reason there is none.</summary>

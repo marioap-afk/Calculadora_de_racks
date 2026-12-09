@@ -38,6 +38,20 @@ namespace RackCad.Application.ProjectVariables
         public static PropertyId SelectivePalletTolerance { get; } = PropertyId.Parse(SelectivePalletToleranceToken);
 
         /// <summary>
+        /// The THIRD bindable property (I-74): the general peralte of the post of a FORMED Selectivo.
+        ///
+        /// <para>
+        /// The token exists before the catalogue declares it, deliberately: rules that must recognise the entry by presence
+        /// (<c>SelectiveFormedOnlyBinding</c>) need the key, and declaring the property bindable is still one catalogue entry, the
+        /// last thing that grows. Ordinal and case-sensitive like the other two; no alias.
+        /// </para>
+        /// </summary>
+        public const string SelectivePostPeralteToken = "selective.postPeralte";
+
+        /// <summary>The third bindable property, as a comparable id.</summary>
+        public static PropertyId SelectivePostPeralte { get; } = PropertyId.Parse(SelectivePostPeralteToken);
+
+        /// <summary>
         /// True when this build knows what property <paramref name="id"/> names.
         ///
         /// <para>

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using RackCad.Application.Catalogs;
 using RackCad.Application.Expressions;
 using RackCad.Application.Persistence;
 
@@ -133,6 +134,32 @@ namespace RackCad.Application.ProjectVariables
                 plan,
                 currentRegistry == null ? ProjectVariablesReadResult.Absent() : ProjectVariablesReadResult.Readable(currentRegistry),
                 currentRacks);
+
+        /// <summary>
+        /// Whether the executor must re-read the register and the racks inside its transaction and hand them to
+        /// <see cref="Prepare(MutationPlan, ProjectVariablesReadResult, IReadOnlyList{ProjectVariableScanEntry}, RackCatalog)"/>
+        /// (I-74, Proposal V5 §8). The executor uses this predicate to decide the re-read and decides nothing else.
+        /// </summary>
+        public static bool RequiresReread(MutationPlan plan)
+        {
+            if (plan == null)
+            {
+                throw new ArgumentNullException(nameof(plan));
+            }
+
+            return plan.RegistryMutation.Kind != RegistryMutationKind.None || !plan.PlanReadSet.IsEmpty;
+        }
+
+        /// <summary>
+        /// The read-result form with the product catalog the executor loaded to draw (I-74, Proposal V5 §8): the catalog the guard of the
+        /// «medios frentes» resolves the racks in scope with.
+        /// </summary>
+        public static RegistryCommitPreparation Prepare(
+            MutationPlan plan,
+            ProjectVariablesReadResult lastRead,
+            IReadOnlyList<ProjectVariableScanEntry> currentRacks,
+            RackCatalog catalog)
+            => Prepare(plan, lastRead, currentRacks);
 
         /// <summary>Read-result form used by the physical executor inside its transaction.</summary>
         public static RegistryCommitPreparation Prepare(

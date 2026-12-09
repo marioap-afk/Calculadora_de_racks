@@ -63,6 +63,13 @@ namespace RackCad.Application.ProjectVariables
     }
 
     /// <summary>
+    /// The optional admission of a session (I-74, Proposal V5 §4): asked once for each confirmation that would commit
+    /// <paramref name="candidate"/>, whose value in force would be <paramref name="effective"/>. It answers null to admit — and the owner
+    /// applies the candidate with it, atomically — or the visible reason to refuse, and then nothing changes.
+    /// </summary>
+    public delegate string LinkedPropertyAdmission(LinkedPropertyEditState candidate, double effective);
+
+    /// <summary>
     /// The editing semantics of ONE linked property, with no WPF in sight (I-48 G4C).
     ///
     /// <para>
@@ -131,6 +138,12 @@ namespace RackCad.Application.ProjectVariables
                 authoringContext ?? throw new ArgumentNullException(nameof(authoringContext)));
             _text = DisplayOf(committed);
         }
+
+        /// <summary>
+        /// The admission of the owner of this session (I-74), or null — the behaviour of every session before it, the classic editor's
+        /// included: nothing is asked before a commit.
+        /// </summary>
+        public LinkedPropertyAdmission Admission { get; init; }
 
         /// <summary>The last COMMITTED state. A draft never shows through here.</summary>
         public LinkedPropertyEditState Committed => _committed;
@@ -405,6 +418,16 @@ namespace RackCad.Application.ProjectVariables
             return true;
         }
 
+        /// <summary>
+        /// «Desvincular» (I-74): the explicit gesture that turns a healthy source back into a literal of its full effective value. Not
+        /// available yet: it refuses and changes nothing.
+        /// </summary>
+        public bool TryUnlink(out string error)
+        {
+            error = UnlinkUnavailableMessage;
+            return false;
+        }
+
         /// <summary>Escape: back to the last committed state, exactly. Zero semantic mutation.</summary>
         public void Cancel() => Resolve();
 
@@ -485,6 +508,8 @@ namespace RackCad.Application.ProjectVariables
 
         private const string SourceChangeMessage =
             "Confirma el cambio de fuente con Enter o cancelalo con Escape.";
+
+        private const string UnlinkUnavailableMessage = "Esta propiedad no se puede desvincular aquí.";
 
         private bool Offers(VariableId variableId)
         {

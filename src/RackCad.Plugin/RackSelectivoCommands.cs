@@ -154,7 +154,8 @@ namespace RackCad.Plugin
             SelectivePalletDesignDocument saved,
             ProjectVariablesReadResult registry,
             ISelectiveEditOutcome window,
-            System.Collections.Generic.IReadOnlyList<RackViewAddress> requested)
+            System.Collections.Generic.IReadOnlyList<RackViewAddress> requested,
+            RackCad.Application.VentanaRackCad.SelectiveWriteReport report = null) // I-74: what the half persisted and whether its redraw was confirmed (Proposal V5 §6.3)
         {
             var editor = document.Editor;
             var design = window.DesignToInsert;
@@ -255,7 +256,8 @@ namespace RackCad.Plugin
             RackEmbedDocument embed,
             SelectivePalletDesignDocument saved,
             ProjectVariablesReadResult registry,
-            ISelectiveEditOutcome window)
+            ISelectiveEditOutcome window,
+            RackCad.Application.VentanaRackCad.SelectiveWriteReport report = null) // I-74: what the half persisted and whether its redraw was confirmed (Proposal V5 §6.3)
         {
             var editor = document.Editor;
             var design = window.DesignToInsert;

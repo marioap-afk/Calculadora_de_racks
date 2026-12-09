@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using RackCad.Application.ProjectVariables;
 using RackCad.Domain.RackFrames;
 
 namespace RackCad.Application.VentanaRackCad
@@ -151,6 +152,22 @@ namespace RackCad.Application.VentanaRackCad
             var refusal = KeepingTheSplits(peralte, () => PostPeralte = peralte, () => PostPeralte = previous);
             return refusal != null ? SelectiveDraftEdit.Refuse(refusal) : new SelectiveDraftEdit(1, 0, null);
         }
+
+        /// <summary>
+        /// The ATOMIC admission of a confirmation of «Peralte del poste» (I-74, Proposal V5 §4), the one the linked session of the window
+        /// asks (<see cref="LinkedPropertyAdmission"/>): <paramref name="candidate"/> is the state that would be committed and
+        /// <paramref name="effective"/> the value it would put in force. It checks that the value is a number greater than zero, that the
+        /// rack is formed when the candidate is linked and that no «medio frente» stops fitting; it answers null and applies the
+        /// candidate, or the reason and changes nothing. Not wired yet: it admits and changes nothing.
+        /// </summary>
+        public string AdmitPostPeralte(LinkedPropertyEditState candidate, double effective) => null;
+
+        /// <summary>
+        /// Puts <paramref name="state"/> as the source and the committed literal of the post peralte and <paramref name="effective"/> as
+        /// its value in the draft, atomically: source, literal, design and system change together or not at all (I-74, Proposal V5
+        /// P-43). Not wired yet: it writes nothing.
+        /// </summary>
+        public SelectiveDraftEdit SetPostPeralteSource(LinkedPropertyEditState state, double effective) => new SelectiveDraftEdit(0, 0, null);
 
         // Writes, recomposes and checks the split fronts: one that fitted and no longer fits undoes the write, recomposes back and gives the
         // refusal. A recomposition that fails is left to the caller, which recomposes again, says why and goes back to the last valid one.
