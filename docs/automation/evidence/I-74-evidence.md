@@ -53,3 +53,21 @@ intersección antes de modificar.
 | R6 | Proposal V5, blob `69994eb2a17d51f0f9dbe968c74116b650001820` (comprobación mínima sobre `59e22c8d`) | **AGREED** | [I-74-architect-r6.md](I-74-architect-r6.md) |
 
 Transporte de todas: Codex por CLI en solo lectura, hilo `01a2588f-0525-72a0-8014-876c5b715237`, `SEPARATE SESSION`, revisor ≠ autor.
+
+## 5. G1: mapa ejecutable (paso 1)
+
+Clasificación T4: `MEASURED` (rutas y líneas medidas en `c3fc7769`).
+
+- Mapa: [I-74-g1-map.md](I-74-g1-map.md), versionado antes de cualquier RED.
+  - Lo redactó un subagente Claude de solo lectura de la sesión, que no escribió en ningún repositorio. La sesión lo revisó.
+  - 211 métodos: 114 C, 77 C\* y 20 K.
+  - Las 61 identificaciones de V5 §12 tienen método. P-21 queda absorbida, sin método.
+  - Contando una vez en cada columna las filas mixtas, son 51 obligaciones conductuales y 14 caracterizaciones.
+- Paquetes de trabajo:
+  - WP-0: esqueleto de contratos S, RED de P-02 y entrada de catálogo E.
+  - Ola 1: A (carrier y reconciliador), R (resolvedor y sitios 1-4), B (propagación), C (sesión), D1 (puerta) y D2 (borrador).
+  - Ola 2: E (UI) y F (Plugin).
+  - Ola 3: X (la matriz de P-24).
+  - Cada WP es dueño exclusivo de sus archivos y trabaja en un worktree desacoplado. Primero hace el RED, después el GREEN.
+  - La sesión integra cada WP con `merge --no-ff` (decisiones §14).
+- Las discrepancias D-01..D-15 del mapa, y su disposición, están en [decisiones](../decisions/I-74.md) §15.
