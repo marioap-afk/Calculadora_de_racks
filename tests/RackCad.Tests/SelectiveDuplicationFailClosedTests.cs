@@ -339,8 +339,9 @@ namespace RackCad.Tests
 
         /// <summary>
         /// I-74 P-24, sitio 4 (I-06). Un estructural con la entrada del peralte no produce copia, y dice por que: el motivo de
-        /// la regla «vinculable solo en formado» detras de «No se crea la copia: ». La entrada cuenta por PRESENCIA: tambien
-        /// rota o nula.
+        /// la regla «vinculable solo en formado» detras de «No se crea la copia: ». La entrada cuenta por PRESENCIA: por
+        /// variable, por formula o nula. (Una fuente de clase desconocida no llega a la regla: el store la rechaza al leer,
+        /// y un diseño ilegible conserva su tratamiento.)
         /// </summary>
         [Fact]
         public void UN_ESTRUCTURAL_CON_LA_ENTRADA_DEL_PERALTE_NO_PRODUCE_COPIA_Y_DICE_POR_QUE()
@@ -348,7 +349,11 @@ namespace RackCad.Tests
             foreach (var fuente in new[]
             {
                 SelectivePropertyValueDocument.ToProjectVariable(VarId),
-                new SelectivePropertyValueDocument { Kind = "rackProperty", VariableId = VarId },
+                SelectivePropertyValueDocument.FromExpression(RackCad.Application.Expressions.BoundExpression.Binary(
+                    RackCad.Application.Expressions.BoundBinaryOperator.Add,
+                    RackCad.Application.Expressions.BoundExpression.Reference(
+                        RackCad.Application.Expressions.SymbolId.ProjectVariable(VarId)),
+                    RackCad.Application.Expressions.BoundExpression.Number(0.5))),
                 null,
             })
             {
