@@ -1,6 +1,6 @@
 # I-74-L02 — Proposal V3 (Lote 02: holguras vinculables en la ventana RackCad, Selectivo)
 
-Estado: **PROPUESTA**, en confirmación final del Architect y del Coordinador, con los cambios de todas sus rondas incorporados (§§17-20).
+Estado: **FROZEN** — Consensus Freeze de la V3 (blob `4c7052b3`), Architect AGREED en R7 y Coordinador ACCEPTED en su ronda 6 (decisiones §13).
 
 Arquetipo **FOUNDATION EVOLUTION** (CD-L02-11, CD-L02-20). Base de producto `50bac487` (= `f8ef8d45`, el Candidato del Lote 01; solo cambia
 `docs/`). Sustituye completa a la [V2](I-74-L02-proposal-v2.md) (blob `206840b2`), que sustituyó a la [V1](I-74-L02-proposal-v1.md) (blob
