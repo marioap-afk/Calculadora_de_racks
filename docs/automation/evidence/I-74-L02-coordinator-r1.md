@@ -93,3 +93,54 @@ Fin 2026-12-10, sin escrituras. Respuesta final, sin cambios salvo `&gt;` restit
 - **6**: decae para la profundidad y la elevación. La sustituye esta: caracterizar los documentos con holguras vinculadas desde el clásico (I-48). Al abrir, escribir y propagar deben quedar igual, salvo los dos cambios M-03 declarados: el rechazo de la guarda y la fórmula que da 0.
 - **7**: pierde «ADR nuevo si se supera ADR-0032». Conserva el M-08 sobre I-05, I-11 y CD-I74-05, y la ampliación de la decisión 12 de I-64 a las holguras.
 - **Nueva (8)**: la Proposal V1 toma el alcance del contrato §2 y de las decisiones §5, no de las tablas del cuerpo del Discovery. Los textos de CD-L02-19 se corrigen antes del Freeze.
+
+## Ronda 3 (literal)
+
+Subagente nuevo de Claude (`general-purpose`) con contexto propio, lanzado por la sesión del Implementador con las mismas reglas (solo
+lectura, sin leer el worktree del Architect). Encargo: disponer X-L02-1, comprobar las condiciones 2, 3, 4, 6, 7 y 8 de las decisiones §6 y
+la congelabilidad (LIFECYCLE §6) de la Proposal V3 en `5f036b03` (blob `7c238174`). Fin 2026-12-10, sin escrituras. Respuesta final, sin
+cambios.
+
+---
+
+# I-74-L02 — COORDINATOR REVIEW — ronda 3 (Proposal V3, 5f036b03)
+
+Veredicto: **ACCEPTED WITH CONDITIONS**. La V3 (blob `7c238174`) se puede congelar sin otra ronda de diseño si se cumplen dos condiciones:
+1. Antes del commit de Freeze, la V3 incorpora CD-L02-22..26. Son cambios de redacción, de completitud del delta y de la matriz OV, y ninguno cambia conducta. Deben entrar antes porque LIFECYCLE §6 no deja cambiar cláusulas en ese commit.
+2. El Architect confirma en R4 el blob exacto que se congela, y el acuerdo lo identifica por commit, ruta y blob.
+
+Si R4 ya acordó `7c238174` y se congela ese blob, los cambios entran como A-1. CD-L02-23 basta con el Coordinador (LIFECYCLE §6); los demás necesitan Architect + Coordinador.
+
+X-L02-1: **ACCEPTED**. Las rutas «Actualizar» e «Insertar» de RACKEDITAR ya escriben hoy la misma holgura horizontal sin guarda, también como literal; guardarlas exigiría tocar el clásico o sus mitades compartidas, que excluyen CD-I74-01, ADR-0052 y el contrato §3. La excepción queda acotada: todo plan de `RegistryCommit`, incluido `None`, sigue guardado (§§7-8, L-04). Queda además caracterizada (P-L02-16 (a)/(b)), declarada como R-L02-5 y como residual, y no recorta el alcance del Owner, que nunca incluyó el clásico.
+
+| Condición | Estado | Dónde / hueco |
+|---|---|---|
+| 2 | CUMPLIDA | Dominio: §2 (filas «Dominio» y «Dominio en la edición»), §4.4 (inspección `:324/:441/:493`, autoría `:153-158/:175`, sesión y admisión) y L-02. Pruebas: P-L02-01 (censo); P-L02-06 (el dominio del descriptor es el del literal del campo); P-L02-16 (a) (clásico con una fórmula que da 0, como C porque cambia). La sesión sin acreditación queda acotada en §4.3 y P-L02-16 (c) |
+| 3 | CUMPLIDA | §2: `LinkableFields`, una sola tabla de etiquetas, `ValueOf`/`PutValue` con el censo de Draft:155-157, 199-200, 901-910 y 1259-1261, e `Inputs` como única lista. §4.1: pendiente, `AdmitLinked` y `SetLinkedSource` atómico. §6: R3 y `StaleDraftText`. §8: textos de la guarda. P-L02-18 hace el censo. Las etiquetas tienen dos precisiones abiertas (CD-L02-24 y CD-L02-25) |
+| 4 | CUMPLIDA | §8: ámbito por presencia de `Inputs` en todo plan, incluido `None`; disparo por efectivo exacto; `A₀` y recordatorio. Las dos pruebas de la tolerancia se invierten con RED y se conservan los controles de defecto previo. P-L02-13 cubre Insertar vista y las dos fases de Actualizar todo, con el rechazo desde `PlanSelectiveApply`. P-L02-14 cubre la propagación y el caso `None` que rompe. El punto del clásico está decidido en §7 (X-L02-1) |
+| 6 | CUMPLIDA | §7 (primer punto), §4.3 y P-L02-16: (a) en K y C, (b) y (c). La V3 declara dos cambios del clásico más que los de la condición: la referencia histórica negativa se rechaza al elegirla, y los textos compartidos dicen «la holgura horizontal». Están en §4.3 y §11, tienen su C y se aceptan |
+| 7 | CUMPLIDA | §11 cubre I-05 → L-04, I-11 → L-05, CD-I74-05 y CD-I74-02 (decisión 12 ampliada a las holguras). Además cubre I-07, V5 §§1, 4, 5, 6.1 y 8, y la conducta del clásico. Hueco de completitud: V5 §8 «Coherencia» (CD-L02-22) |
+| 8 | CUMPLIDA | Los puntos 1-3 de §1 son el contrato §2 más las decisiones §5, y el Lote 03 queda fuera. Los puntos 4 y 5 no amplían el alcance del Owner: los impone la condición 3, porque la tabla única de etiquetas y `PendingFieldError` por ítem no admiten listas por propiedad. Corrigen defectos del Lote 01 en esas mismas superficies y se declaran como excepciones (§11, L-06). Recorte: faltan no-objetivos del contrato §3 (CD-L02-26) |
+
+| Elemento LIFECYCLE §6 | Presente en |
+|---|---|
+| Autoridad | §2 (censo en P-L02-18) |
+| Persistencia | §3 |
+| Comportamiento observable | §§4.1-4.6, 6 y 8 |
+| Semántica de fallo | §5, sobre V5 §5 |
+| Compatibilidad/legacy | §3 (lectura de documentos existentes), §4.3, §7 y §11 (clásico, I-07, I-11) |
+| No-objetivos | §1, incompleto frente al contrato §3 (CD-L02-26) |
+| Puntos de extensión | §9 (M-06: `Domain` del descriptor aplicado por la sesión; Extends; Introduces: nada) y §10 |
+| Obligaciones invariante→prueba con RED esperado | §12 (L-01..L-08) y §13 (P-L02-01..22 con C, C\* o K; pines enumerados; mapa versionado antes del RED) |
+| Matriz OV | §16 (OV-01..07, unidad I-74-L02, sobre `FINAL_CANDIDATE_SHA`); le faltan campos de la forma mínima (CD-L02-23) |
+| Resultados verificables del plan de gates | §16: G1 en el orden de V5 §15, READY-01..09, Candidato y OV sobre el DLL identificado |
+| OWNER-RESERVED abiertas | Ninguna. El Lote 03 está fuera (decisiones §5); la decisión 12 se amplía dentro del alcance aceptado (CD-L02-11); X-L02-1 es materia del Coordinador con el Architect |
+| EXP clase A abiertas | Ninguna. EXP-01 A está cerrada por D-L02-01 (a) (§10) |
+
+| ID | Severidad | Hallazgo | Evidencia | Cambio pedido |
+|---|---|---|---|---|
+| CD-L02-22 | MINOR | §11 dice que «lo que esta tabla no nombra sigue vigente», pero no sustituye la cláusula «Coherencia» de V5 §8: «Ningún documento anterior a I-74 tiene la entrada, así que el comportamiento actual no cambia». Con `Inputs`, los racks con la entrada de la tolerancia, presentes desde I-48, entran en ámbito: relectura, catálogo exigido (`Blocked` sin catálogo) y guarda. Tal como queda, el Freeze conserva dos cláusulas que se contradicen | `d598b519` V5 §8, línea 443; V3 líneas 191, 251 y 297-298 | Añadir a §11 la fila de V5 §8 «Coherencia»: los racks con la entrada de la tolerancia entran en ámbito (§§5 y 8); los que solo tienen la holgura vertical, o ninguna entrada, no cambian |
+| CD-L02-23 | MINOR | A la matriz OV le faltan dos campos de la forma mínima de la guía: «Datos nuevo/legacy» e «Hito intermedio adicional: sí/no». Además, ningún escenario usa datos legacy, aunque §§3 y 4.4 cambian la lectura de documentos existentes. Una holgura rota a 0 pasa a sana y dibuja 0 en la siguiente escritura, y una tolerancia vinculada desde RACKEDITAR pasa a editable y a guardada. V5 OV-06 sí tenía una fila legacy | `docs/guias/validacion-manual-autocad.md:549-552`; V3 líneas 68-69 y 416-426 | Añadir los dos campos. Añadir una fila legacy: DWG guardado con el DLL de la base, con holguras vinculadas desde RACKEDITAR. Se abre editable en la ventana; una propagación que rompe un medio frente se rechaza; RACKEDITAR sigue igual. Puede entrar como A-1 del Coordinador antes del RED de G1 |
+| CD-L02-24 | MINOR | Hay cambios observables que no se declaran o que contradicen los invariantes. (a) La página Variables pasa de «Tolerancia horizontal» a «Holgura horizontal», porque la tabla de §2 sustituye a `PropertyLabel`. §4.5 solo declara los rechazos, y ni P-L02-19 ni OV-06 lo cubren. (b) L-06 admite «las dos excepciones», pero §4.5 y P-L02-19, mapeada a L-06, añaden una tercera solo con el peralte: «Otra propiedad» pasa a «Peralte del poste». (c) La lista cerrada de L-07 omite la pista nueva del campo de respaldo (§4.2) y la semántica de confirmación del ítem (L-03) en racks sin vínculo | `VariablesPageViewModel.cs:1157-1160`; V3 líneas 118-122, 164-173, 327-328, 359 y 425 | Declarar (a) en §4.5 y llevarlo a P-L02-19 y OV-06. Poner en L-06 y en §11 la tercera excepción. Hacer que L-07 remita a §4.2 y a L-03 |
+| CD-L02-25 | MINOR | La autoridad de la etiqueta tiene huecos. (a) `LinkableFields` también lleva un «título» por `PropertyId`, así que hay dos fuentes del mismo título y P-L02-18 solo comprueba la cobertura. (b) La tabla dice sustituir «las tres que hay», pero el borrador tiene una cuarta lista en línea («Tolerancia horizontal» y «Holgura vertical»). Con ella se forman «… inválida.» y «…: La gobierna una variable de proyecto: en esta ventana es de solo lectura.», que deja de ser cierto. §4.1 conserva `Recompose` como K sin decir qué pasa con esos textos | `SelectiveDraftEditor.cs:961-962, 1225-1238`; `SelectiveDraftEditorGapTests.cs:537`; V3 líneas 57-58 y 107-109 | Que `LinkableFields` tome el título de `SelectiveLinkedPropertyLabels`, o que P-L02-18 exija que coincidan. Decir en §4.1 y en P-L02-21 si esa pareja y sus textos se conservan como defensa inalcanzable (K) o pasan a la tabla |
+| CD-L02-26 | MINOR | Los no-objetivos de §1 omiten tres del contrato §3: el peralte del larguero (vínculos por celda), los otros sistemas (Dinámico, Push Back) y un motor de expresiones o registro de variables nuevos. Los no-objetivos son congelables, y la condición 8 toma el alcance del contrato | Contrato líneas 79-81; V3 líneas 37-44; `docs/ROADMAP.md:494` («Fuera: …») | Copiar esos tres no-objetivos en §1 |
