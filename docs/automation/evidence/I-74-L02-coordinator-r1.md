@@ -174,3 +174,37 @@ Veredicto: **CHANGES REQUIRED**. No se puede congelar el blob `34e4900e`.
 | CD-L02-27 | MAJOR | OV-08 pide un DWG «guardado con el DLL de la base» con la holgura vertical «por una fórmula que da 0», y espera que RACKEDITAR «abre igual que en la base». Con el DLL de la base no se puede producir ese DWG. La autoría rechaza cualquier fórmula que dé `<= 0`. Los cambios de variable que dejan un consumidor sin resolver se rechazan, tanto en el lote como en la ventana clásica. Una variable `<= 0` no se puede definir. Además, en la base RACKEDITAR no abre un rack con un vínculo roto, así que el resultado (c) también es falso. Un 0 así solo existe en registros históricos, como ya dice §4.4 | `LinkedPropertyExpressionAuthoring.cs:155-158, 175`; `ProjectVariablesBatch.cs:375, 488-494, 533`; `ProjectVariableMutationPreflight.cs:87, 236-252`; `RackSelectivoCommands.cs:77-82`; V3 línea 444 | Rehacer OV-08 con datos que se puedan producir en la base. La holgura horizontal vinculada desde RACKEDITAR a una variable y la vertical por una fórmula que da `> 0`. Resultados: (a) las dos holguras editables y vinculadas en la ventana; (b) un cambio que rompe un medio frente se rechaza; (c) RACKEDITAR abre y guarda sin tocar igual que en la base. El 0 histórico queda cubierto por P-L02-02 y P-L02-16 (a), y por OV-02 con datos nuevos. Si se quiere en OV, el escenario debe declarar un DWG preparado por la sesión con un registro histórico identificado, y que en la base RACKEDITAR no lo abre |
 
 Línea de Freeze: la forma es correcta y sigue el precedente del Lote 01. Nombra el blob acordado y solo sustituye la línea 3, que el acuerdo debe enumerar literalmente (LIFECYCLE §6). Hay que actualizarla con el blob corregido y las rondas reales: la siguiente confirmación del Architect y la ronda 5 del Coordinador. Además, las decisiones §11 que cita deben existir en el commit de Freeze.
+
+## Ronda 5 (literal)
+
+Mismo subagente, retomado con su contexto y las mismas reglas. Encargo: confirmar CD-L02-23, 25 y 27 y el efecto de AR-L02-18 y 19 en
+la V3 en `0a8045b2` (blob `ae6dd075`), y la línea de Freeze propuesta. Fin 2026-12-10, sin escrituras. Respuesta final, sin cambios.
+
+---
+
+# I-74-L02 — COORDINATOR REVIEW — ronda 5 (Proposal V3, 0a8045b2)
+
+Veredicto: **ACCEPTED**. Se puede congelar el blob `ae6dd075` si el Architect lo acuerda en R6.
+- **CD-L02-23, 25 y 27:** cerrados.
+- **Cambios de R5 (AR-L02-18, AR-L02-19):** no reabren ninguna de mis condiciones.
+- **Resto del diff:** no cambia nada más que sea material.
+- **Condición 1:** cumplida.
+- **Condición 2:** solo depende de que R6 acuerde este blob exacto. Como R6 decide también sobre AR-L02-17, el MAJOR del Architect que la disposición no atiende como él pidió, cualquier cambio de texto en R6 obliga a confirmar otra vez el blob nuevo.
+
+| ID | Estado |
+|---|---|
+| CD-L02-23 | **CERRADO.** La forma mínima de la guía §7.2 está en OV-01..08. OV-08 ya se puede producir con el DLL de la base. OV-04 ahora repite el pendiente |
+| CD-L02-25 | **CERRADO.** (a) Sin cambios desde la ronda 4. (b) Sigue aceptado. «Defensa de carga y de recomposición» es más exacto que «inalcanzable»: la divergencia es inalcanzable por ediciones admitidas, y «… inválida.» se alcanza al cargar, con el texto de hoy. Los textos y el pin quedan como K (P-L02-21). La fila CD-L02-25 de §20 conserva la redacción de la ronda 3, pero la fila AR-L02-18 que tiene debajo la actualiza; manda §4.1 |
+| CD-L02-27 | **CERRADO.** OV-08 parte de una tolerancia vinculada desde RACKEDITAR y de una vertical `=HT+1`, que la base puede producir. Ejercita la fila «Coherencia» de §11 con datos legacy: (b) rechaza lo que la base aplicaba, y (c) guardar sin tocar no cambia. Sacar el 0 histórico de la matriz no retira ningún escenario acordado, porque nunca se acordó ni se congeló. Queda cubierto por P-L02-02 y P-L02-16 (a), con la base como control, y por OV-02 con datos nuevos |
+| AR-L02-18 | Sin efecto en mis condiciones. Precisa §4.1 y P-L02-21, sin cambio de conducta |
+| AR-L02-19 | Sin efecto en mis condiciones. OV-04 separa Escape, Descartar y cierre, y cada gesto tiene su propio pendiente; es coherente con P-L02-09 y P-L02-10 |
+| Diff `34e4900e`→`ae6dd075` | Sin otro cambio material. Solo cambian la línea 3 (estado), las fuentes, §4.1, P-L02-21, OV-04, OV-08, la nota sobre el 0 histórico y §20 |
+| Condición 1 (ronda 3) | **CUMPLIDA.** CD-L02-22..27 están en la V3 antes del Freeze |
+| Condición 2 (ronda 3) | **PENDIENTE de R6.** El acuerdo debe nombrar commit `0a8045b2`, la ruta y el blob `ae6dd075` |
+
+| ID | Severidad | Hallazgo | Evidencia | Cambio pedido |
+|---|---|---|---|---|
+| CD-L02-28 | OPTIONAL | La nota sobre el 0 histórico cita `ProjectVariableMutationPreflight.cs:424-426` como prueba de que la base rechaza propagar un cambio que deja fuera de dominio un vínculo sano. Esas líneas son de `UnlinkAllAndDelete`, no de la propagación. La afirmación es cierta, pero la cita no la sostiene | `ProjectVariableMutationPreflight.cs:334, 424-426` frente a `:238-246` (`ChangeDefinition`, `FirstFailedBinding`); `ProjectVariablesBatch.cs:488-494`; V3, nota tras la matriz OV | Si R6 obliga a otro blob, citar `:238-246` y `ProjectVariablesBatch.cs:488-494`. No impide congelar |
+| CD-L02-29 | OPTIONAL | El resultado de OV-04, «el borrador vuelve a «Limpio»», solo se cumple si el rack estaba limpio al empezar, y el escenario no lo dice | V3, fila OV-04 | Si R6 obliga a otro blob, empezar OV-04 con «sobre un rack recién abierto («Limpio»)». No impide congelar |
+
+Línea de Freeze: es correcta. Nombra el blob acordado `ae6dd075`, como el precedente del Lote 01, y solo sustituye la línea 3, que el acuerdo debe enumerar literalmente (LIFECYCLE §6). Exige que R6 acuerde ese blob exacto y que las decisiones §12 existan antes del commit de Freeze.

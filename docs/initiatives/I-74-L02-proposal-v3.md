@@ -441,7 +441,7 @@ el Owner):
 | OV-01 | Dos Selectivos insertados; variable HOLG = 3 in; vincular la holgura horizontal de ambos a `=HOLG` en la ventana y la vertical de uno por fórmula; HOLG = 3.5 desde Variables | L-03, propagación | Selectivo | Nuevo | Los dos redibujados con 3.5; vistas y BOM coherentes | I-74-L02 | no |
 | OV-02 | Holgura vertical `=HOLG-3` con HOLG = 3 | L-02 | Selectivo | Nuevo | Se admite y dibuja con 0; RACKEDITAR la abre sana | I-74-L02 | no |
 | OV-03 | Medio frente sensible: (a) bajar HOLG hasta romperlo desde Variables y desde Actualizar todo; (b) la misma edición en el campo de la ventana; (c) un cambio válido aparte y Deshacer | L-04 | Selectivo | Nuevo | (a) rechazo con rack, frente y «holgura horizontal», nada escrito; (b) rechazo en el campo; (c) Deshacer devuelve todo | I-74-L02 | no |
-| OV-04 | En una holgura literal, escribir `=HOLG` sin confirmar (un cambio de fuente sigue pendiente al perder el foco) e intentar Actualizar, «Guardar en biblioteca» y «Restaurar layout»; Escape. Volver a escribir `=HOLG` sin confirmar y pulsar Descartar. Volver a escribir `=HOLG` sin confirmar y cerrar la ventana | L-03 | Selectivo | Nuevo | Bloqueo con el nombre de la holgura en las tres fronteras; Escape restaura y el borrador vuelve a «Limpio»; Descartar devuelve lo comprometido; el cierre pregunta | I-74-L02 | no |
+| OV-04 | Sobre un rack recién abierto («Limpio»), en una holgura literal, escribir `=HOLG` sin confirmar (un cambio de fuente sigue pendiente al perder el foco) e intentar Actualizar, «Guardar en biblioteca» y «Restaurar layout»; Escape. Volver a escribir `=HOLG` sin confirmar y pulsar Descartar. Volver a escribir `=HOLG` sin confirmar y pulsar «Cerrar el editor» (cerrar la paleta solo la oculta) | L-03 | Selectivo | Nuevo | Bloqueo con el nombre de la holgura en las tres fronteras; Escape restaura y el borrador vuelve a «Limpio»; Descartar devuelve lo comprometido; el cierre pregunta | I-74-L02 | no |
 | OV-05 | Desvincular; guardar y reabrir el DWG; Insertar vista; RACKEDITAR sin tocar | L-03, L-05 | Selectivo | Nuevo | Literal con el efectivo completo; vínculo conservado donde no se desvinculó | I-74-L02 | no |
 | OV-06 | Página Variables con un rack que vincula el peralte y las dos holguras | §4.5 | Selectivo | Nuevo | Cada vínculo con su nombre: «Peralte del poste», «Holgura horizontal», «Holgura vertical»; ninguno «Otra propiedad» ni «Tolerancia horizontal» | I-74-L02 | no |
 | OV-07 | Rack nuevo: holguras solo literal con «Se vincula una vez insertado el rack.»; insertar, cerrar y reabrir → vinculables; escribir «2,5» en el ítem | L-03, L-07 | Selectivo | Nuevo | Como se describe; «2,5» pide punto decimal | I-74-L02 | no |
@@ -451,7 +451,7 @@ El 0 histórico (una holgura cuyo vínculo da 0 y que la base trata como rota) n
 (CD-L02-27, AR-L02-17):
 - la base no puede producirla: la autoría rechaza una fórmula que dé `<= 0` (`LinkedPropertyExpressionAuthoring.cs:147-157`), una
   variable de longitud no se define con `<= 0` (`ProjectVariableMutationPreflight.cs:87`), y la base rechaza propagar un cambio que deje
-  fuera de dominio un vínculo antes sano (`:424-426`);
+  fuera de dominio un vínculo antes sano (`ProjectVariableMutationPreflight.cs:238-246`, `ProjectVariablesBatch.cs:488-494`);
 - la sesión no opera AutoCAD para fabricarla;
 - solo existe en registros históricos (§4.4).
 Lo cubren, con el registro histórico construido en la prueba:
@@ -504,7 +504,7 @@ Lo cubren, con el registro histórico construido en la prueba:
 | AR-L02-15 (MINOR) | §8: el recordatorio usa la forma posesiva que fija P-L02-15b, con la forma plural; la tabla de etiquetas (§2, §4.5) gana la forma posesiva |
 | AR-L02-16 (MINOR) | P-L02-13: en cada fase de Actualizar todo el rechazo debe provenir de `PlanSelectiveApply`, de modo que retirar R3 haga fallar el oráculo; se mantienen las guardas de fuente del cableado |
 
-## 20. Disposición de las revisiones del Coordinador (rondas 3 y 4) y del Architect (R5)
+## 20. Disposición de las revisiones del Coordinador (rondas 3 a 5) y del Architect (R5 y R6)
 
 X-L02-1: ACCEPTED. Los cinco hallazgos de la ronda 3 se incorporan antes del Freeze, como pidió la condición 1 del Coordinador. En la
 ronda 4, el Coordinador cerró CD-L02-22, 24, 25 y 26 y abrió CD-L02-27, que también se incorpora antes del Freeze.
@@ -520,3 +520,5 @@ ronda 4, el Coordinador cerró CD-L02-22, 24, 25 y 26 y abrió CD-L02-27, que ta
 | AR-L02-17 (MAJOR, Architect R5) | El mismo defecto que CD-L02-27. No hay muestra legacy reproducible con el vínculo roto a 0: la base no puede producirla y la sesión no opera AutoCAD. El texto tras la matriz OV lo explica y remite a P-L02-02 y P-L02-16 (a), donde el control es el de la base (antes rota) y el candidato la abre sana y la dibuja con 0. El rechazo de la propagación que rompe queda en OV-08 (b) con datos legacy producibles y en P-L02-14 |
 | AR-L02-18 (MINOR, Architect R5) | §4.1 y P-L02-21: `CheckHolgura` es defensa de carga y de recomposición; solo la divergencia es inalcanzable por ediciones admitidas; textos y pin K |
 | AR-L02-19 (MINOR, Architect R5) | OV-04: el texto pendiente se repite antes de Descartar y antes de cerrar |
+| AR-L02-20 (MINOR, Architect R6) | OV-04: el último gesto es pulsar «Cerrar el editor» (`SelectiveEditorView.xaml:214-216`), que pregunta; cerrar la paleta solo la oculta |
+| CD-L02-28, CD-L02-29 (OPTIONAL, Coordinador ronda 5) | Nota del 0 histórico: cita `ProjectVariableMutationPreflight.cs:238-246` y `ProjectVariablesBatch.cs:488-494`. OV-04 empieza sobre un rack recién abierto («Limpio») |
