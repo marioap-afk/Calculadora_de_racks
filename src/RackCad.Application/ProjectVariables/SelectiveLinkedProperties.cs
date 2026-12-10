@@ -212,7 +212,7 @@ namespace RackCad.Application.ProjectVariables
                 new SelectiveLinkedPropertyDescriptor(
                     ProjectPropertyIds.SelectiveVerticalClearance,
                     VariableType.Length,
-                    LinkedPropertyDomain.Positive, // surface S (G1): the domain of the base
+                    LinkedPropertyDomain.NonNegative, // the domain of its literal in the window (I-74 Lote 02, V3 §4.4)
                     authored => authored.VerticalClearance,
                     (authored, value) => authored.VerticalClearance = value,
                     design => design.VerticalClearance,
@@ -228,7 +228,7 @@ namespace RackCad.Application.ProjectVariables
                 new SelectiveLinkedPropertyDescriptor(
                     ProjectPropertyIds.SelectivePalletTolerance,
                     VariableType.Length,
-                    LinkedPropertyDomain.Positive, // surface S (G1): the domain of the base
+                    LinkedPropertyDomain.NonNegative, // the domain of its literal in the window (I-74 Lote 02, V3 §4.4)
                     authored => authored.PalletTolerance,
                     (authored, value) => authored.PalletTolerance = value,
                     design => design.PalletTolerance,

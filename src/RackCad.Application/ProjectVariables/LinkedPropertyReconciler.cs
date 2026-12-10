@@ -275,11 +275,17 @@ namespace RackCad.Application.ProjectVariables
             => Formatting.LocalizedNumberParser.TryDouble(
                 effective.ToString("0.###", CultureInfo.InvariantCulture), CultureInfo.InvariantCulture, out boxValue);
 
+        /// <summary>
+        /// The property as the subject of a sentence, from the one table of labels (I-74 Lote 02, Proposal V3 §4.5): «La holgura
+        /// vertical», «La holgura horizontal», «El peralte del poste»; «La propiedad «…»» for one the table does not name.
+        /// </summary>
         private static string Label(PropertyId property)
-            => property == ProjectPropertyIds.SelectiveVerticalClearance ? "La holgura vertical"
-                : property == ProjectPropertyIds.SelectivePalletTolerance ? "La tolerancia horizontal"
-                : property == ProjectPropertyIds.SelectivePostPeralte ? "El peralte del poste"
-                : "La propiedad «" + property + "»";
+        {
+            var withArticle = SelectiveLinkedPropertyLabels.WithArticle(property);
+            return string.IsNullOrEmpty(withArticle)
+                ? "La propiedad «" + property + "»"
+                : char.ToUpperInvariant(withArticle[0]) + withArticle.Substring(1);
+        }
 
         private static string Number(double value) => value.ToString("0.######", CultureInfo.InvariantCulture);
 

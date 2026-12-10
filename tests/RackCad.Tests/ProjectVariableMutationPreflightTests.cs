@@ -142,6 +142,26 @@ namespace RackCad.Tests
             Assert.NotEqual(a.Plan.RegistryMutation.VariableId, b.Plan.RegistryMutation.VariableId);
         }
 
+        [Theory]
+        [InlineData("0")]
+        [InlineData("-0")]
+        public void Create_DE_LONGITUD_CERO_SIGUE_FALLANDO_POR_DOMINIO(string caso)
+        {
+            // I-74 Lote 02 (V3 §4.4, P-L02-05): el dominio de una holgura vinculada pasa a >= 0, pero la regla Length > 0 al ESCRIBIR una
+            // definicion no cambia (ProjectVariableMutationPreflight.cs:87).
+            var valor = caso == "-0" ? -0.0 : 0.0;
+            Assert.Equal(caso == "-0", double.IsNegative(valor));
+
+            var r = ProjectVariableMutationPreflight.Create("Cero", VariableType.Length, VariableDefinition.Literal(valor));
+
+            Assert.False(r.IsSuccess);
+            Assert.Equal(VariableMutationOutcome.Error, r.Outcome);
+            Assert.True(r.Plan.IsEmpty);
+            Assert.Equal("El valor resultante de la nueva variable tiene que ser mayor que cero.", r.Error);
+            Assert.Equal("Domain", r.AttemptedStateFailure.Category);
+            Assert.Equal(new[] { "Domain" }, r.AttemptedStateFailure.DiagnosticCodes);
+        }
+
         [Fact]
         public void Rename_CONSERVA_EL_VARIABLEID_Y_NO_TOCA_NINGUN_RACK()
         {

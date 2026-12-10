@@ -99,8 +99,8 @@ namespace RackCad.Application.ProjectVariables
     /// A plan with <see cref="RegistryMutationKind.None"/> returns <see cref="RegistryCommitOutcome.Unchanged"/>
     /// without touching the read. A rack-only operation must not acquire a new failure mode — and must not force
     /// a re-read it has no use for. The exception is a rack in scope of the guard of the «medios frentes» (I-74,
-    /// <see cref="RequiresReread"/>): the peralte it would get depends on the register as it is now, so it is
-    /// accredited against the re-read like any other.
+    /// <see cref="RequiresReread"/>): the values of <see cref="SelectiveSplitFitGuard.Inputs"/> it would get depend on the register
+    /// as it is now, so it is accredited against the re-read like any other.
     /// </para>
     /// </summary>
     public static class RegistryCommit
@@ -147,9 +147,11 @@ namespace RackCad.Application.ProjectVariables
         ///
         /// <para>
         /// True when the plan changes the register, when it carries semantic reads, or when any of its racks is IN SCOPE: its authored
-        /// output, or the authored of any of its destinations, has the entry of <c>selective.postPeralte</c> (by presence). A plan that
-        /// only touches racks (the batch that only repairs, link and unlink from the classic window) is accredited too when a rack in
-        /// scope is in it, because the peralte that rack would get depends on the register as it is now.
+        /// output, or the authored of any of its destinations, has the entry of some property of
+        /// <see cref="SelectiveSplitFitGuard.Inputs"/> (by presence; I-74 Lote 02, Proposal V3 §8: the post peralte or the horizontal
+        /// holgura). A plan that only touches racks (the batch that only repairs, link and unlink from the classic window) is
+        /// accredited too when a rack in scope is in it, because the values of the inputs that rack would get depend on the register as
+        /// it is now.
         /// </para>
         /// </summary>
         public static bool RequiresReread(MutationPlan plan)
@@ -327,16 +329,17 @@ namespace RackCad.Application.ProjectVariables
             => Prepare(plan, lastRead, currentRacks, (RackCatalog)null);
 
         /// <summary>
-        /// Whether <paramref name="rack"/> is in scope of the guard: its authored output, or the authored of any of its destinations, has
-        /// the entry of the peralte, by presence (an entry this build cannot resolve counts too).
+        /// Whether <paramref name="rack"/> is in scope of the guard (I-74 Lote 02, Proposal V3 §8): its authored output, or the authored
+        /// of any of its destinations, has the entry of some property of <see cref="SelectiveSplitFitGuard.Inputs"/>, by presence (an
+        /// entry this build cannot resolve counts too). The same for every plan, whatever its <see cref="RegistryMutationKind"/>.
         /// </summary>
         private static bool IsInScope(RackMutation rack)
             => rack != null
-               && (HasPeralteEntry(rack.AuthoredOutput)
-                   || (rack.Destinations != null && rack.Destinations.Any(destination => HasPeralteEntry(destination?.Authored))));
+               && (HasInputEntry(rack.AuthoredOutput)
+                   || (rack.Destinations != null && rack.Destinations.Any(destination => HasInputEntry(destination?.Authored))));
 
-        private static bool HasPeralteEntry(SelectivePalletDesignDocument authored)
-            => authored != null && authored.HasBindingEntry(ProjectPropertyIds.SelectivePostPeralte);
+        private static bool HasInputEntry(SelectivePalletDesignDocument authored)
+            => authored != null && SelectiveSplitFitGuard.Inputs.Any(authored.HasBindingEntry);
 
         /// <summary>
         /// The accreditation of every rack in scope (Proposal V5 §8), in order of <see cref="RackMutation.RackId"/>; the first failure
@@ -349,10 +352,12 @@ namespace RackCad.Application.ProjectVariables
         /// <item><c>A</c>, the re-read resolved against the re-read register. When it does not resolve and the rack is repairable, the
         /// previous state is <c>A₀</c>: the re-read without its failing repairable sources, the frozen literals the repair would let
         /// govern (ADR-0043 D18). A rack that is not repairable, or an <c>A₀</c> that does not resolve, refuses.</item>
-        /// <item>The trigger is a different peralte between the previous state and <c>C</c>, compared exactly. With no trigger the rack
-        /// passes: a change that only moves the pallet tolerance does not trigger (EXP-08).</item>
+        /// <item>The trigger (I-74 Lote 02, Proposal V3 §8): for each property of <see cref="SelectiveSplitFitGuard.Inputs"/>, in its
+        /// order, the effective value of the previous state and that of <c>C</c>, compared exactly through its descriptor. With no change
+        /// the rack passes; the vertical clearance does not enter the fit and never triggers.</item>
         /// <item>With the trigger, <c>E</c> and <c>C</c> must fit the same (otherwise stale), and no split that fitted in the previous
-        /// state may stop fitting in <c>E</c> (otherwise <see cref="SelectiveSplitFitGuard.PropagationRefusal"/>).</item>
+        /// state may stop fitting in <c>E</c> (otherwise <see cref="SelectiveSplitFitGuard.PropagationRefusal(string, string, IReadOnlyList{SelectiveSplitKey}, SelectiveSplitFitMap, IReadOnlyList{PropertyId}, IReadOnlyList{PropertyId})"/>,
+        /// which names what changed and, from <c>A₀</c>, the sources the repair would retire).</item>
         /// </list>
         /// Every system is resolved with <see cref="SelectiveGeometryResolver"/> and the catalog of the executor. Nothing it reads is
         /// changed: the re-read is cloned before its sources are removed.
@@ -411,7 +416,7 @@ namespace RackCad.Application.ProjectVariables
                 }
 
                 // 4. A, from the same re-read; A₀ when A does not resolve and the rack is repairable.
-                var repairable = false;
+                IReadOnlyList<PropertyId> retired = Array.Empty<PropertyId>();
                 SelectivePalletDesign previous;
                 var current = resolver.ResolveAgainst(drawn, reread);
                 if (current.IsSuccess)
@@ -439,11 +444,13 @@ namespace RackCad.Application.ProjectVariables
                     }
 
                     previous = governed.Design;
-                    repairable = true;
+                    // The failing repairable sources the repair would retire: the reminder of the refusal names these, not what changed.
+                    retired = assessment.Missing.Select(missing => missing.PropertyId).Distinct().ToList();
                 }
 
-                // 5. The trigger: the peralte the rack would get is not the one it has.
-                if (previous.PostPeralte.Equals(candidateDesign.Design.PostPeralte))
+                // 5. The trigger: some property of Inputs, in its order, would get an effective value that is not the one it has.
+                var changed = ChangedInputs(previous, candidateDesign.Design);
+                if (changed.Count == 0)
                 {
                     continue;
                 }
@@ -461,11 +468,30 @@ namespace RackCad.Application.ProjectVariables
                 if (broken.Count > 0)
                 {
                     return SelectiveSplitFitGuard.PropagationRefusal(
-                        rack.RackId, rack.AuthoredOutput.Name, broken, effectiveFit, repairable);
+                        rack.RackId, rack.AuthoredOutput.Name, broken, effectiveFit, changed, retired);
                 }
             }
 
             return null;
+        }
+
+        /// <summary>
+        /// The properties of <see cref="SelectiveSplitFitGuard.Inputs"/>, in its order, whose effective value differs EXACTLY between
+        /// <paramref name="previous"/> and <paramref name="candidate"/>, each read through its descriptor.
+        /// </summary>
+        private static IReadOnlyList<PropertyId> ChangedInputs(SelectivePalletDesign previous, SelectivePalletDesign candidate)
+        {
+            var changed = new List<PropertyId>();
+            foreach (var input in SelectiveSplitFitGuard.Inputs)
+            {
+                if (SelectiveLinkedProperties.All.TryGetDescriptor(input, out var descriptor) &&
+                    !descriptor.ReadEffective(previous).Equals(descriptor.ReadEffective(candidate)))
+                {
+                    changed.Add(input);
+                }
+            }
+
+            return changed;
         }
 
         /// <summary>Exactly the same value of every effective field of the property catalogue.</summary>

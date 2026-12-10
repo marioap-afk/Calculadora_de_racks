@@ -429,7 +429,7 @@ namespace RackCad.Tests
         }
 
         [Fact]
-        public void UN_CAMBIO_QUE_SOLO_MUEVE_LA_TOLERANCIA_NO_DISPARA_LA_GUARDA()
+        public void UN_CAMBIO_QUE_SOLO_MUEVE_LA_TOLERANCIA_DISPARA_LA_GUARDA()
         {
             var catalog = Catalog();
             var design = SplitDesign(catalog);
@@ -439,12 +439,173 @@ namespace RackCad.Tests
             var plan = ProjectVariableMutationPreflight.ChangeDefinition(registry, VariableId.Parse(Y), VariableDefinition.Literal(tolerance - 0.5), entries);
             Assert.True(plan.IsSuccess, plan.Error);
 
-            // La tolerancia acorta el larguero y el F1 deja de caber, pero el peralte no cambia: la guarda no se dispara (EXP-08).
+            // I-74 Lote 02 (V3 §8, corrige EXP-08): la tolerancia acorta el larguero y el F1 deja de caber. El peralte no cambia, pero la
+            // tolerancia es una de las Inputs de la guarda, asi que la guarda se dispara y el cambio entero se rechaza.
             Assert.Contains(new SelectiveSplitKey(0, 0), SelectiveSplitFitGuard.NotFitting(FitOf(plan.Plan.RackMutations[0].EffectiveOutput, catalog)));
 
             var commit = new CommitCase(plan.Plan, Read(Registry(Peralte, y: tolerance)), entries, catalog).Prepare();
 
+            Assert.True(commit.IsBlocked, "Se esperaba un bloqueo y el resultado fue " + commit.Outcome);
+            Assert.StartsWith("El rack ", commit.Error);
+            Assert.Contains("con la holgura horizontal que le daría", commit.Error);
+            Assert.Contains("porque el largo del larguero depende de la holgura horizontal", commit.Error);
+            Assert.Null(commit.Changed);
+            Assert.Equal(0, commit.RegistryWrites);
+        }
+
+        // ================================================================ I-74 Lote 02 (P-L02-14): el ambito y el disparo por Inputs
+        //
+        // V3 §8. Un rack esta en ambito si su authored de salida, o el de alguno de sus destinos, tiene la entrada de ALGUNA propiedad de
+        // SelectiveSplitFitGuard.Inputs (el peralte y la tolerancia), en todo plan, incluido el de solo rack (RegistryMutation.None). El
+        // disparo compara, en el orden de Inputs, el efectivo exacto del anterior (A o A0) con el de C. La holgura vertical no entra.
+
+        /// <summary>Un rack partido con la tolerancia vinculada a Y (= su literal) y sin el peralte vinculado; Y baja 0.5 y el F1 deja de caber.</summary>
+        private static CommitCase ToleranceOnlyLowered(out double tolerance)
+        {
+            var catalog = Catalog();
+            var design = SplitDesign(catalog);
+            tolerance = design.PalletTolerance;
+            var entries = new List<ProjectVariableScanEntry> { View(Rack(design, RackA, (ToleranceToken, Y))) };
+            var plan = ProjectVariableMutationPreflight.ChangeDefinition(
+                Registry(Peralte, y: tolerance), VariableId.Parse(Y), VariableDefinition.Literal(tolerance - 0.5), entries);
+            Assert.True(plan.IsSuccess, plan.Error);
+            return new CommitCase(plan.Plan, Read(Registry(Peralte, y: tolerance)), entries, catalog);
+        }
+
+        /// <summary>Un plan de vinculo de solo rack (RegistryMutation.None) de la tolerancia literal de un rack partido a Y.</summary>
+        private static CommitCase LinkingToleranceTo(double delta)
+        {
+            var catalog = Catalog();
+            var design = SplitDesign(catalog);
+            var tolerance = design.PalletTolerance;
+            var entries = new List<ProjectVariableScanEntry> { View(Rack(design, RackA)) };
+            var registry = Registry(Peralte, y: tolerance + delta);
+            var link = ProjectVariableMutationPreflight.Link(registry, RackA, ProjectPropertyIds.SelectivePalletTolerance, VariableId.Parse(Y), entries);
+            Assert.True(link.IsSuccess, link.Error);
+            Assert.Equal(RegistryMutationKind.None, link.Plan.RegistryMutation.Kind);
+            return new CommitCase(link.Plan, Read(Registry(Peralte, y: tolerance + delta)), entries, catalog);
+        }
+
+        [Fact]
+        public void UN_RACK_SOLO_CON_LA_ENTRADA_DE_LA_TOLERANCIA_ESTA_EN_AMBITO_Y_SE_BLOQUEA()
+        {
+            var lowered = ToleranceOnlyLowered(out _);
+            Assert.False(lowered.Racks[0].Authored.HasBindingEntry(ProjectPropertyIds.SelectivePostPeralte));
+            Assert.True(RegistryCommit.RequiresReread(lowered.Plan));
+            var before = Snapshot(lowered);
+
+            var commit = lowered.Prepare();
+
+            Assert.True(commit.IsBlocked, "Se esperaba un bloqueo y el resultado fue " + commit.Outcome);
+            Assert.StartsWith("El rack " + RackA + " (Rack " + RackA.Substring(0, 4) + ") no admite el cambio de variables: con la holgura horizontal que le daría, ", commit.Error);
+            Assert.Contains("el medio frente de F1 dejaría de caber", commit.Error);
+            Assert.Null(commit.Changed);
+            Assert.Equal(0, commit.RegistryWrites);
+            Assert.Equal(before, Snapshot(lowered));
+        }
+
+        [Fact]
+        public void UN_RACK_SOLO_CON_LA_HOLGURA_VERTICAL_QUEDA_FUERA_DE_AMBITO()
+        {
+            var catalog = Catalog();
+            var entries = new List<ProjectVariableScanEntry> { View(Rack(SplitDesign(catalog), RackA, (ClearanceToken, H))) };
+            var plan = ProjectVariableMutationPreflight.ChangeDefinition(
+                Registry(Peralte, h: 6.0), VariableId.Parse(H), VariableDefinition.Literal(7.0), entries);
+            Assert.True(plan.IsSuccess, plan.Error);
+
+            // Sin catalogo: un rack en ambito se rechazaria con MissingCatalogText. Este no esta en ambito.
+            var commit = new CommitCase(plan.Plan, Read(Registry(Peralte, h: 6.0)), entries, null).Prepare();
+
+            Assert.NotEqual(SelectiveSplitFitGuard.MissingCatalogText, commit.Error);
             Assert.True(commit.IsReady, commit.Error);
+            Assert.Equal(7.0, commit.Changed.Variables.Single(v => v.VariableId == H).Definition.Value);
+        }
+
+        [Fact]
+        public void REPARAR_LA_TOLERANCIA_ROTA_Y_CAMBIAR_X_SE_MIDE_CONTRA_A0_Y_EL_RECORDATORIO_NOMBRA_SU_HOLGURA_HORIZONTAL()
+        {
+            var catalog = Catalog();
+            var entries = new List<ProjectVariableScanEntry> { View(Rack(SplitDesign(catalog), RackA, (ToleranceToken, Missing), (PeralteToken, X))) };
+            var rows = new[] { new ProjectVariableDraftRow(X, false, "Peralte", "4") };
+            var plan = Batch(Registry(Peralte), entries, new[] { RackA }, rows).Plan;
+
+            var commit = new CommitCase(plan, Read(Registry(Peralte)), entries, catalog).Prepare();
+
+            Assert.True(commit.IsBlocked, "Se esperaba un bloqueo y el resultado fue " + commit.Outcome);
+            Assert.StartsWith("El rack " + RackA + " ", commit.Error);
+            Assert.Contains("el medio frente de F1 dejaría de caber", commit.Error);
+            Assert.EndsWith(" Reparar el rack deja gobernar el valor congelado de su holgura horizontal.", commit.Error);
+        }
+
+        [Fact]
+        public void UN_PLAN_DE_SOLO_RACK_QUE_VINCULA_LA_TOLERANCIA_A_UNA_VARIABLE_QUE_ROMPE_EL_ENCAJE_SE_BLOQUEA()
+        {
+            var linking = LinkingToleranceTo(-0.5);
+            Assert.True(RegistryCommit.RequiresReread(linking.Plan));
+            Assert.Contains(new SelectiveSplitKey(0, 0), SelectiveSplitFitGuard.NotFitting(FitOf(linking.Plan.RackMutations[0].EffectiveOutput, linking.Catalog)));
+
+            var commit = linking.Prepare();
+
+            Assert.True(commit.IsBlocked, "Se esperaba un bloqueo y el resultado fue " + commit.Outcome);
+            Assert.StartsWith("El rack " + RackA + " (Rack " + RackA.Substring(0, 4) + ") no admite el cambio de variables: con la holgura horizontal que le daría, ", commit.Error);
+            Assert.Contains("el medio frente de F1 dejaría de caber", commit.Error);
+            Assert.Null(commit.Changed);
+            Assert.Equal(0, commit.RegistryWrites);
+        }
+
+        [Fact]
+        public void EL_MISMO_PLAN_DE_SOLO_RACK_CON_UNA_VARIABLE_QUE_CABE_PASA()
+        {
+            var linking = LinkingToleranceTo(0.5);
+
+            var commit = linking.Prepare();
+
+            Assert.False(commit.IsBlocked, commit.Error);
+            Assert.Null(commit.Changed);
+        }
+
+        [Fact]
+        public void UN_CAMBIO_QUE_MUEVE_EL_PERALTE_Y_LA_TOLERANCIA_A_LA_VEZ_NOMBRA_LOS_DOS()
+        {
+            // X gobierna el peralte y la tolerancia. Bajarla de 4 a 3.5 libera 0.5 in en el poste intermedio, pero acorta el larguero mas
+            // de lo que libera, y el F1 (0.3 in de resto) deja de caber.
+            var catalog = Catalog();
+            var design = SplitDesign(catalog, peralte: 4.0, rest: 0.3, tolerance: 4.0);
+            var entries = new List<ProjectVariableScanEntry> { View(Rack(design, RackA, (PeralteToken, X), (ToleranceToken, X))) };
+            var commit = new CommitCase(ChangeX(Registry(4.0), 3.5, entries).Plan, Read(Registry(4.0)), entries, catalog).Prepare();
+
+            Assert.True(commit.IsBlocked, "Se esperaba un bloqueo y el resultado fue " + commit.Outcome);
+            Assert.Contains("con el peralte del poste y la holgura horizontal que le daría", commit.Error);
+            Assert.Contains("porque cada poste intermedio ocupa más con más peralte", commit.Error);
+            Assert.Contains("porque el largo del larguero depende de la holgura horizontal", commit.Error);
+            Assert.Null(commit.Changed);
+            Assert.Equal(0, commit.RegistryWrites);
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void UN_CATALOGO_NULO_O_VACIO_CON_UN_RACK_SOLO_DE_TOLERANCIA_SIN_CAMBIO_EFECTIVO_BLOQUEA_SIN_ESCRITURAS(bool empty)
+        {
+            // El rack lleva la entrada de la tolerancia (y la de la holgura vertical, que es la que cambia): su tolerancia efectiva no se
+            // mueve, pero esta en ambito, y sin catalogo la guarda no puede medir: falla cerrada antes de medir ningun disparo.
+            var catalog = Catalog();
+            var design = SplitDesign(catalog);
+            var tolerance = design.PalletTolerance;
+            var entries = new List<ProjectVariableScanEntry> { View(Rack(design, RackA, (ToleranceToken, Y), (ClearanceToken, H))) };
+            var plan = ProjectVariableMutationPreflight.ChangeDefinition(
+                Registry(Peralte, y: tolerance, h: 6.0), VariableId.Parse(H), VariableDefinition.Literal(7.0), entries);
+            Assert.True(plan.IsSuccess, plan.Error);
+            var rack = Assert.Single(plan.Plan.RackMutations);
+            Assert.True(rack.AuthoredOutput.HasBindingEntry(ProjectPropertyIds.SelectivePalletTolerance));
+            Assert.Equal(tolerance, rack.EffectiveOutput.PalletTolerance);
+
+            var commit = new CommitCase(plan.Plan, Read(Registry(Peralte, y: tolerance, h: 6.0)), entries, empty ? new RackCatalog() : null).Prepare();
+
+            Assert.True(commit.IsBlocked, "Se esperaba un bloqueo y el resultado fue " + commit.Outcome);
+            Assert.Equal(SelectiveSplitFitGuard.MissingCatalogText, commit.Error);
+            Assert.Null(commit.Changed);
+            Assert.Equal(0, commit.RegistryWrites);
         }
 
         [Fact]
@@ -526,7 +687,27 @@ namespace RackCad.Tests
             Assert.True(commit.IsBlocked, "Se esperaba un bloqueo y el resultado fue " + commit.Outcome);
             Assert.StartsWith("El rack " + RackA + " ", commit.Error);
             Assert.Contains("el medio frente de F1 dejaría de caber", commit.Error);
-            Assert.EndsWith(" Reparar el rack deja gobernar el valor congelado de su peralte.", commit.Error);
+            Assert.EndsWith(" Reparar el rack deja gobernar el valor congelado de su holgura vertical.", commit.Error);
+        }
+
+        [Fact]
+        public void REPARAR_LAS_DOS_HOLGURAS_ROTAS_Y_CAMBIAR_X_NOMBRA_LAS_DOS_FUENTES_RETIRADAS()
+        {
+            // I-74 Lote 02 (V3 §8, P-L02-15b): el recordatorio nombra las fuentes que la reparacion retiraria, en el orden de la tabla de
+            // etiquetas, y no lo que cambio (el peralte).
+            var catalog = Catalog();
+            var entries = new List<ProjectVariableScanEntry>
+            {
+                View(Rack(SplitDesign(catalog), RackA, (ClearanceToken, Missing), (ToleranceToken, Missing), (PeralteToken, X))),
+            };
+            var rows = new[] { new ProjectVariableDraftRow(X, false, "Peralte", "4") };
+            var plan = Batch(Registry(Peralte), entries, new[] { RackA }, rows).Plan;
+
+            var commit = new CommitCase(plan, Read(Registry(Peralte)), entries, catalog).Prepare();
+
+            Assert.True(commit.IsBlocked, "Se esperaba un bloqueo y el resultado fue " + commit.Outcome);
+            Assert.Contains("con el peralte del poste que le daría", commit.Error);
+            Assert.EndsWith(" Reparar el rack deja gobernar el valor congelado de su holgura vertical y su holgura horizontal.", commit.Error);
         }
 
         [Fact]

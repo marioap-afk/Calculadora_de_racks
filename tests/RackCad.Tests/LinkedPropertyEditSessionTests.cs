@@ -1,4 +1,6 @@
 using System.Collections.Generic;
+using System.Linq;
+using RackCad.Application.Persistence;
 using RackCad.Application.ProjectVariables;
 using Xunit;
 
@@ -726,6 +728,147 @@ namespace RackCad.Tests
             Assert.Equal(antes, session.Committed);
             Assert.Equal(texto, session.Text);
             Assert.Equal(0, admision.Consultas);
+        }
+
+        // ================================================================ I-74 Lote 02 (P-L02-04): el dominio en una sesion acreditada
+        //
+        // Proposal V3 §§2, 4.4. El dominio viaja como dato con la acreditacion de la propiedad (LinkedPropertyOptions.ForProperty: sus
+        // opciones y su contexto de autoria). Una sesion acreditada lo aplica al leer el efectivo de una referencia comprometida y al
+        // elegir una referencia; la lista de opciones NO se filtra. Una sesion sin acreditacion conserva exactamente la conducta de hoy.
+
+        private const string IdZ = "33333333-3333-3333-3333-333333333333";
+
+        private static ProjectVariablesReadResult RegistroDe(params (string Id, string Nombre, double Valor)[] variables)
+            => ProjectVariablesReadResult.Readable(G9ContractTestSupport.Registry(
+                variables.Select(variable => G9ContractTestSupport.Literal(variable.Id, variable.Nombre, variable.Valor)).ToArray()));
+
+        private static LinkedPropertyOptionsResult Acreditacion(string token, ProjectVariablesReadResult registro)
+        {
+            var acreditacion = LinkedPropertyOptions.ForProperty(PropertyId.Parse(token), registro);
+            Assert.True(acreditacion.IsUsable, acreditacion.Error);
+            return acreditacion;
+        }
+
+        /// <summary>Una sesion acreditada, como la abre la ventana: las opciones y el contexto de autoria de la misma acreditacion.</summary>
+        private static LinkedPropertyEditSession Acreditada(string token, LinkedPropertyEditState committed, double x)
+        {
+            var acreditacion = Acreditacion(token, RegistroDe((IdX, "X", x)));
+            return new LinkedPropertyEditSession(committed, acreditacion.Options, acreditacion.AuthoringContext);
+        }
+
+        [Theory]
+        [InlineData(ProjectPropertyIds.SelectivePalletToleranceToken, -1.0)]
+        [InlineData(ProjectPropertyIds.SelectiveVerticalClearanceToken, -1.0)]
+        [InlineData(ProjectPropertyIds.SelectivePostPeralteToken, 0.0)]
+        [InlineData(ProjectPropertyIds.SelectivePostPeralteToken, -1.0)]
+        public void TRYSELECT_DE_UNA_REFERENCIA_FUERA_DEL_DOMINIO_SE_RECHAZA_CON_MOTIVO_Y_NO_CAMBIA_NADA(string token, double x)
+        {
+            var session = Acreditada(token, LinkedPropertyEditState.Literal(4.0), x);
+            session.Type("=X");
+            var comprometido = session.Committed;
+            var texto = session.Text;
+
+            var elegida = session.TrySelect(Id(IdX), out var error);
+
+            Assert.False(elegida, "Se esperaba el rechazo de una referencia que vale " + x);
+            Assert.False(string.IsNullOrWhiteSpace(error));
+            Assert.Equal(comprometido, session.Committed);
+            Assert.Equal(4.0, session.Committed.CommittedLiteral);
+            Assert.Equal(texto, session.Text);
+            Assert.True(session.IsDirty);
+        }
+
+        [Theory]
+        [InlineData(ProjectPropertyIds.SelectivePalletToleranceToken)]
+        [InlineData(ProjectPropertyIds.SelectiveVerticalClearanceToken)]
+        public void TRYSELECT_DE_UNA_VARIABLE_QUE_VALE_CERO_SE_ADMITE_EN_UNA_HOLGURA(string token)
+        {
+            var session = Acreditada(token, LinkedPropertyEditState.Literal(4.0), 0.0);
+
+            Assert.True(session.TrySelect(Id(IdX), out var error), error);
+
+            Assert.True(session.Committed.IsReference);
+            Assert.Equal(Id(IdX), session.Committed.Source.VariableId);
+            Assert.True(session.TryGetEffectiveValue(out var efectivo));
+            Assert.Equal(0.0, efectivo);
+        }
+
+        [Theory]
+        [InlineData(ProjectPropertyIds.SelectivePalletToleranceToken, -1.0)]
+        [InlineData(ProjectPropertyIds.SelectiveVerticalClearanceToken, -1.0)]
+        [InlineData(ProjectPropertyIds.SelectivePostPeralteToken, 0.0)]
+        public void TRYGETEFFECTIVEVALUE_DE_UNA_REFERENCIA_COMPROMETIDA_FUERA_DEL_DOMINIO_ES_FALSE(string token, double x)
+        {
+            var session = Acreditada(token, LinkedPropertyEditState.Reference(4.0, Id(IdX)), x);
+
+            Assert.False(session.TryGetEffectiveValue(out _), "Una referencia que vale " + x + " no tiene efectivo en este dominio.");
+        }
+
+        [Theory]
+        [InlineData(ProjectPropertyIds.SelectivePalletToleranceToken, 0.0)]
+        [InlineData(ProjectPropertyIds.SelectiveVerticalClearanceToken, 0.0)]
+        [InlineData(ProjectPropertyIds.SelectivePostPeralteToken, 3.0)]
+        public void TRYGETEFFECTIVEVALUE_DENTRO_DEL_DOMINIO_DA_EL_VALOR(string token, double x)
+        {
+            var session = Acreditada(token, LinkedPropertyEditState.Reference(4.0, Id(IdX)), x);
+
+            Assert.True(session.TryGetEffectiveValue(out var efectivo));
+            Assert.Equal(x, efectivo);
+        }
+
+        [Theory]
+        [InlineData(ProjectPropertyIds.SelectivePalletToleranceToken)]
+        [InlineData(ProjectPropertyIds.SelectiveVerticalClearanceToken)]
+        [InlineData(ProjectPropertyIds.SelectivePostPeralteToken)]
+        public void LA_LISTA_DE_OPCIONES_NO_SE_FILTRA_POR_EL_DOMINIO(string token)
+        {
+            // Una variable es un operando valido aunque su valor aislado no sea admisible para la propiedad (=X+3 con X = 0).
+            var acreditacion = Acreditacion(token, RegistroDe((IdX, "X", 0.0), (IdY, "Y", -1.0), (IdZ, "Z", 4.0)));
+            var ofrecidas = new[] { Id(IdX), Id(IdY), Id(IdZ) };
+
+            Assert.Equal(ofrecidas, acreditacion.Options.Select(option => option.VariableId).ToArray());
+
+            var session = new LinkedPropertyEditSession(LinkedPropertyEditState.Literal(4.0), acreditacion.Options, acreditacion.AuthoringContext);
+            Assert.Equal(ofrecidas, session.Candidates.Select(option => option.VariableId).ToArray());
+        }
+
+        [Theory]
+        [InlineData(ProjectPropertyIds.SelectivePalletToleranceToken, -1.0, 0.0)]
+        [InlineData(ProjectPropertyIds.SelectiveVerticalClearanceToken, -1.0, 0.0)]
+        [InlineData(ProjectPropertyIds.SelectivePostPeralteToken, 0.0, 3.0)]
+        public void UNA_SESION_SOLO_CON_LAS_OPCIONES_ACREDITADAS_APLICA_SU_DOMINIO(string token, double fuera, double dentro)
+        {
+            // Las opciones que salen de una acreditacion (ForProperty) llevan el dominio de su propiedad aunque la sesion se abra sin
+            // el contexto de autoria (V3 §§4.4, 9): lo aplican la eleccion, la lectura del efectivo y la autoria por opciones.
+            var acreditacion = Acreditacion(token, RegistroDe((IdX, "X", fuera), (IdY, "Y", dentro)));
+
+            var eleccion = new LinkedPropertyEditSession(LinkedPropertyEditState.Literal(4.0), acreditacion.Options);
+            Assert.False(eleccion.TrySelect(Id(IdX), out var motivo), "Se esperaba el rechazo de una referencia que vale " + fuera);
+            Assert.False(string.IsNullOrWhiteSpace(motivo));
+            Assert.False(eleccion.Committed.IsReference);
+            Assert.True(eleccion.TrySelect(Id(IdY), out var error), error);
+
+            var lectura = new LinkedPropertyEditSession(LinkedPropertyEditState.Reference(4.0, Id(IdX)), acreditacion.Options);
+            Assert.False(lectura.TryGetEffectiveValue(out _), "Una referencia que vale " + fuera + " no tiene efectivo en este dominio.");
+
+            var autoria = new LinkedPropertyEditSession(LinkedPropertyEditState.Literal(4.0), acreditacion.Options);
+            autoria.Type("=Y*1");
+            Assert.True(autoria.TryCommitByEnter(out var rechazo), rechazo);
+            Assert.True(autoria.Committed.IsExpression);
+            Assert.True(autoria.TryGetEffectiveValue(out var efectivo), "=Y*1 vale " + dentro + " y es admisible en este dominio.");
+            Assert.Equal(dentro, efectivo);
+        }
+
+        [Fact]
+        public void UNA_SESION_SIN_ACREDITACION_NO_APLICA_NINGUN_DOMINIO()
+        {
+            // Las opciones del constructor publico de cuatro argumentos no traen acreditacion: como hoy, ni la eleccion ni la lectura
+            // juzgan el valor.
+            var session = new LinkedPropertyEditSession(LinkedPropertyEditState.Literal(4.0), new[] { Option(IdX, "X", -1.0) });
+
+            Assert.True(session.TrySelect(Id(IdX), out var error), error);
+            Assert.True(session.TryGetEffectiveValue(out var efectivo));
+            Assert.Equal(-1.0, efectivo);
         }
     }
 }
