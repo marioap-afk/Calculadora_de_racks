@@ -164,3 +164,64 @@ Ninguna fila tuvo que reforzarse.
 Todos los diffs de sabotaje de G1 (WP-X, WP-D2 y WP-E2) están versionados en [I-74-L02-g1-sabotage/](I-74-L02-g1-sabotage/): cada uno
 se aplica con `git apply` sobre el cierre del gate, salvo `wpd2-S-LINE.diff`, que concatena una variante por línea (cada una con su
 cabecera `### variant`).
+
+## 8. Suites y CI exacta sobre `b9209630` (2026-12-10)
+
+Medición del cierre de la ronda de correcciones, en el worktree de la rama, con el árbol limpio. Las suites terminaron antes del push.
+
+```text
+Gate SHA:            b920963030ede5d3f519cad7393ebc29d8315809
+Arbol limpio:        SI (0 lineas antes de los builds y despues de UI Full)
+SDK resuelto:        8.0.423
+Debug UI build:      PASS  0 errores, 0 advertencias (07:50:13Z-07:51:06Z)
+Debug Plugin build:  PASS  0 errores (07:51:06Z-07:51:19Z)
+Core Full local:     PASS  21026 superadas, 0 fallos, 403 omitidas, 21429 total (07:51:19Z-08:03:35Z, 11 m 28 s de pruebas)
+UI Full local:       PASS  3712 superadas, 0 fallos, 48 omitidas, 3760 total (08:03:35Z-08:21:19Z, 17 m 26 s de pruebas)
+Push:                origin/architecture/ampliacion-sistema-parametrico-l02 78ab53b9 -> b9209630 (fast-forward; origin/main = 50bac487)
+CI exact SHA:        run 48503920694, event push, head_sha b920963030ede5d3f519cad7393ebc29d8315809, conclusion success
+  Tests (Domain + Application)            success  08:22:04Z-08:25:39Z
+  UI Tests (WPF controls, net8.0-windows) success  08:22:04Z-08:29:04Z
+  Build UI (WPF, valida API de Application) success 08:22:04Z-08:23:20Z
+  Build Plugin without AutoCAD            success  08:25:41Z-08:27:43Z
+```
+
+**Re-revisiones sobre `b9209630`**, en paralelo:
+- Coordinator: **ACCEPTED WITH CONDITIONS**, sin hallazgos nuevos. Literal en
+  [I-74-L02-coordinator-g1-r2.md](I-74-L02-coordinator-g1-r2.md). Sus condiciones son este registro (cumplido arriba) y que cualquier
+  cambio posterior de `src` pase una revisión acotada a su diff.
+- Architect (Codex): **CHANGES REQUIRED**, con AR-L02-25 (MAJOR, coste del reconocimiento del rechazo por dominio). Da por resueltos
+  AR-L02-21..24 y CG1-01. Literal en [I-74-L02-architect-g1-r2.md](I-74-L02-architect-g1-r2.md).
+- La disposición está en las decisiones §18. `b9209630` queda como medición intermedia: AR-L02-25 cambia `src`.
+
+## 9. Corrección de AR-L02-25 (2026-12-10)
+
+WP-E2 sobre `b9209630`, en `D:/l02-we`; integrado con `git merge --no-ff` en `d3491dab`.
+
+| Commit | Contenido |
+|---|---|
+| `765fbec5` | K del peralte con su guarda tras un Enter rechazado (recomendación del Coordinator en R2) |
+| `603871b3` | RED de AR-L02-25: `TellingARefusalOpensNoSessionForEachVariableOutOfTheDomain` |
+| `159696f0` | GREEN de AR-L02-25 en `SelectiveLinkedFieldItem.cs` |
+
+- **RED** (filtro de las dos pruebas nuevas): 7 casos, 1 fallo por aserción (la de coste) y 6 K verdes. Contra `b9209630`, 10 de los 11
+  gestos medidos superan su presupuesto: «Un Enter rechazado: 561160544 bytes (máximo 140104; una sesión sobre estas opciones asigna
+  280208).», unas 2000 sesiones por rechazo.
+- **GREEN** (bytes asignados en el hilo con 2000 variables fuera de dominio; una sesión sobre esas opciones asigna 280208):
+
+| Gesto | Bytes |
+|---|---|
+| Enter rechazado | 2688 |
+| Enter rechazado en el control | 1888 |
+| Rechazo de la admisión (ViewModel / control) | 152 / 112 |
+| Elección directa fuera de dominio | 432 |
+| Primer clic fuera de dominio por conjunto de opciones (el índice) | ~1,2 MB |
+| Clics siguientes | ~390 |
+
+- Filtros del Worker: AR-L02-21 + K + coste 26/26; vecinas del ítem 148/148; filas de AR-L02-23 b 43/43.
+- **Sabotaje de la K del peralte:** S-admision (retira `byTheAdmission`) hace caer por aserción 3 de las 25 filas «AfterARefusedEnter»
+  (las dos K por el control y la fila de la ventana de la tolerancia con la guarda): «Expected "No se aplicó el peralte de 4 in…", Actual
+  "«3,5» no es un número válido: usa punto d…"». S-admision-y-eleccion (retira también `choice`) hace caer las 4 K que no son control.
+  Diffs en [I-74-L02-g1-sabotage/](I-74-L02-g1-sabotage/).
+- Suites del Worker sobre `159696f0`: UI Full 3767, 0 fallos, 48 omitidas; Core non-Legacy 21394, 0 fallos, 403 omitidas; builds sin
+  errores.
+- La sesión vuelve a medir sobre el nuevo cierre (§10).
