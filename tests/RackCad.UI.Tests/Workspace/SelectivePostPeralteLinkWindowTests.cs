@@ -102,7 +102,8 @@ namespace RackCad.UI.Tests
                     Pump();
                     view.Tabs.SelectedItem = view.RackTab;
                     Pump();
-                    var editor = Assert.Single(Descendants<LinkedPropertyEditor>(view));
+                    // I-74 Lote 02 (map, D-17): the tab «Rack» has the editors of the holguras too; the one of the peralte is the one with its session.
+                    var editor = Assert.Single(Descendants<LinkedPropertyEditor>(view), e => ReferenceEquals(e.Session, PeralteItem(vm).Session));
                     Assert.Same(PeralteItem(vm).Session, editor.Session);
                     body(view, editor, PeralteItem(vm));
                 }
@@ -139,7 +140,7 @@ namespace RackCad.UI.Tests
                 Assert.Equal(3.25, vm.Draft.PostPeralte);
                 Assert.False(item.IsPending);
                 Assert.Equal("3.25", box.Text);
-                Assert.Same(editor, Assert.Single(Descendants<LinkedPropertyEditor>(view)));
+                Assert.Same(editor, Assert.Single(Descendants<LinkedPropertyEditor>(view), e => ReferenceEquals(e.Session, item.Session)));
             });
         }
 
@@ -159,7 +160,7 @@ namespace RackCad.UI.Tests
                 Assert.True(item.IsLinked);
                 Assert.Equal("=A", editor.Box.Text);
                 Assert.Equal("Variable de proyecto «A»", item.SourceText);
-                Assert.Same(editor, Assert.Single(Descendants<LinkedPropertyEditor>(view)));
+                Assert.Same(editor, Assert.Single(Descendants<LinkedPropertyEditor>(view), e => ReferenceEquals(e.Session, item.Session)));
             });
         }
 
@@ -219,7 +220,7 @@ namespace RackCad.UI.Tests
                 Assert.Equal(LinkedPropertyEditState.Literal(3.0), PeralteState(vm));
                 Assert.Equal(3.0, vm.Draft.PostPeralte);
                 Assert.StartsWith(TooBigFor, item.Error);
-                Assert.Same(editor, Assert.Single(Descendants<LinkedPropertyEditor>(view)));
+                Assert.Same(editor, Assert.Single(Descendants<LinkedPropertyEditor>(view), e => ReferenceEquals(e.Session, item.Session)));
             });
         }
 

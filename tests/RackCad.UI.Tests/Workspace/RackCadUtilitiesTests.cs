@@ -1084,6 +1084,70 @@ namespace RackCad.UI.Tests
             Assert.StartsWith("No se puede guardar en la biblioteca: «", rig.Window.ActionMessage);
         }
 
+        // I-74 Lote 02 (Proposal V3 §4.1, P-L02-10): a text still live in a linkable field («Holgura horizontal», «Holgura vertical», «Peralte del
+        // poste»), typed and with the focus gone, stops «Guardar» and «Reemplazar» of the line, which ask the editor again; the line stays.
+        private static string PendingRefusal(string key)
+            => "No se puede guardar en la biblioteca: «" + TitleOf(key) + "» tiene un valor sin confirmar: confírmalo con Enter o cancélalo con Escape.";
+
+        private static void LeaveLive(SelectiveEditorViewModel editor, string key, string text)
+        {
+            var item = LinkableItem(editor, key);
+            item.Type(text);
+            Assert.False(item.CommitByLostFocus()); // a lost focus does not confirm it: the text stays live
+            Assert.True(item.IsPending);
+        }
+
+        [Theory]
+        [InlineData(ToleranceKey, "=A")]
+        [InlineData(ToleranceKey, "2,5")]
+        [InlineData(ClearanceKey, "=A")]
+        [InlineData(ClearanceKey, "2,5")]
+        [InlineData(PeralteKey, "=A")]
+        [InlineData(PeralteKey, "2,5")]
+        public void GuardarWithATextStillPendingInALinkableFieldIsRefusedAndSavesNothing(string key, string text)
+        {
+            using var rig = new Rig();
+            var editor = rig.OpenSelectiveEditor(Holguras());
+            editor.SaveToLibrary();
+            Assert.True(rig.Library.HasSave);
+
+            LeaveLive(editor, key, text);
+            rig.Library.Save();
+
+            Assert.False(File.Exists(rig.File("Selectivo A")));
+            Assert.True(rig.Library.HasSave);
+            Assert.True(rig.Window.ActionFailed);
+            Assert.Equal(PendingRefusal(key), rig.Window.ActionMessage);
+            Assert.Equal(text, LinkableItem(editor, key).Text);
+        }
+
+        [Theory]
+        [InlineData(ToleranceKey, "=A")]
+        [InlineData(ToleranceKey, "2,5")]
+        [InlineData(ClearanceKey, "=A")]
+        [InlineData(ClearanceKey, "2,5")]
+        [InlineData(PeralteKey, "=A")]
+        [InlineData(PeralteKey, "2,5")]
+        public void ReemplazarWithATextStillPendingInALinkableFieldIsRefusedAndReplacesNothing(string key, string text)
+        {
+            using var rig = new Rig();
+            SaveCama(rig.File("Selectivo A"), T0);
+            var before = File.ReadAllText(rig.File("Selectivo A"));
+            var editor = rig.OpenSelectiveEditor(Holguras());
+            editor.SaveToLibrary();
+            rig.Library.Save();
+            Assert.True(rig.Library.HasSaveConflict);
+
+            LeaveLive(editor, key, text);
+            rig.Library.Replace();
+
+            Assert.Equal(RackSystemKind.Cama, Projects.Load(rig.File("Selectivo A")).Kind);
+            Assert.Equal(before, File.ReadAllText(rig.File("Selectivo A")));
+            Assert.True(rig.Library.HasSave);
+            Assert.True(rig.Window.ActionFailed);
+            Assert.Equal(PendingRefusal(key), rig.Window.ActionMessage);
+        }
+
         [Fact]
         public void TramosWrittenAfterMasAndNotAppliedStopGuardar()
         {

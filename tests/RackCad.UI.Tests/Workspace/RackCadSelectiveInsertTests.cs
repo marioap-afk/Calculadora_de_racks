@@ -1204,5 +1204,31 @@ namespace RackCad.UI.Tests
             Assert.Equal("Selectivo 1", editor.Name);
             Assert.Equal(design, Json(editor.Draft.Design));
         }
+
+        /// <summary>
+        /// I-74 Lote 02 (Proposal V3 §4.2, P-L02-20): after the first insertion the holguras of the same editor stay the literal field, even with a
+        /// confirmation that carries their options (the rule of I-73: the type of a field does not change in the life of the view model), and
+        /// their hint says to reopen the rack to link them, as the peralte.
+        /// </summary>
+        [Theory]
+        [InlineData(ToleranceKey)]
+        [InlineData(ClearanceKey)]
+        public void AfterTheFirstInsertionTheHolgurasOfTheSameEditorStayLiteralAndSayToReopen(string key)
+        {
+            var rig = new Rig();
+            var editor = rig.StartNew();
+            LiteralHolgura(editor, key);
+
+            editor.InsertWith(Planta);
+            var write = Assert.Single(rig.Door.SelectiveWrites);
+            rig.Door.Written(SelectiveDoorInsertion.AnswerForNewRack(write.RequestId, write.RackId, 1, "Selectivo 1")
+                with { Confirmed = Confirmed(write, Holguras(), linkable: true, name: "Selectivo 1") });
+            Assert.False(editor.IsNewRack);
+
+            var field = LiteralHolgura(editor, key);
+            Assert.Equal((key == ToleranceKey ? "A los lados de cada tarima." : "Sobre cada tarima.") + " Para vincularlo, ciérralo y vuelve a abrirlo.", field.Hint);
+            Assert.DoesNotContain("Se vincula una vez insertado el rack", field.Hint);
+            Assert.False(editor.Draft.IsLinked(PropertyOf(key)));
+        }
     }
 }
