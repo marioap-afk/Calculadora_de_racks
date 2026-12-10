@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Threading;
@@ -276,6 +277,25 @@ namespace RackCad.UI.Tests
                 Assert.False(vm.IsDirty);
                 Assert.Equal("Limpio", vm.StatusText);
                 Assert.Equal(3.0, vm.Draft.PostPeralte);
+            });
+        }
+
+        /// <summary>
+        /// L02-OVP-01 (control, L-06): the button «Desvincular» of the linked peralte, in a window shown, keeps the name of automation and the
+        /// tooltip of the Lote 01, word for word, now that the template of the item is shared with the holguras.
+        /// </summary>
+        [Fact]
+        public void TheButtonDesvincularOfTheLinkedPeralteKeepsItsTextsOfTheLote01()
+        {
+            var vm = Linkable(peralte: LinkedTo(VarA));
+            InTheWindow(vm, (view, editor, item) =>
+            {
+                Assert.True(item.CanUnlink);
+                var unlink = Assert.Single(Descendants<Button>(view), button => ReferenceEquals(button.DataContext, item) && Equals(button.Content, "Desvincular"));
+                Assert.Equal(Visibility.Visible, unlink.Visibility);
+
+                Assert.Equal("Desvincular el peralte del poste", AutomationProperties.GetName(unlink));
+                Assert.Equal("El peralte queda como un número: el valor en vigor, completo.", unlink.ToolTip as string);
             });
         }
     }

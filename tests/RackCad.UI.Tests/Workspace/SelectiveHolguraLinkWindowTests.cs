@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Threading;
@@ -521,6 +522,30 @@ namespace RackCad.UI.Tests
                 Assert.Equal("=A +", editor.Box.Text);
                 Assert.Equal(LinkedPropertyEditState.Literal(4.0), LinkedState(vm, ToleranceKey));
                 Assert.Equal(4.0, ValueOf(vm, ToleranceKey));
+            });
+        }
+
+        // ------------------------------------------------------------------ L02-OVP-01: «Desvincular» names its property
+
+        /// <summary>
+        /// L02-OVP-01 (L-03, Proposal V3 §4.5): the template of the linkable item is shared by the peralte and the two holguras; the button
+        /// «Desvincular» of a linked holgura, in a window shown, names in its name of automation and in its tooltip the holgura it unlinks, with
+        /// the words of the one table of labels (the one of the peralte is pinned in SelectivePostPeralteLinkWindowTests).
+        /// </summary>
+        [Theory]
+        [InlineData(ToleranceKey, "Desvincular la holgura horizontal", "La holgura horizontal queda como un número: el valor en vigor, completo.")]
+        [InlineData(ClearanceKey, "Desvincular la holgura vertical", "La holgura vertical queda como un número: el valor en vigor, completo.")]
+        public void TheButtonDesvincularOfALinkedHolguraNamesThatHolgura(string key, string name, string toolTip)
+        {
+            var vm = LinkableWith(key, LinkedTo(VarA));
+            InTheWindow(vm, key, (view, editor, item) =>
+            {
+                Assert.True(item.CanUnlink);
+                var unlink = Assert.Single(Descendants<Button>(view), button => ReferenceEquals(button.DataContext, item) && Equals(button.Content, "Desvincular"));
+                Assert.Equal(Visibility.Visible, unlink.Visibility);
+
+                Assert.Equal(name, AutomationProperties.GetName(unlink));
+                Assert.Equal(toolTip, unlink.ToolTip as string);
             });
         }
     }
