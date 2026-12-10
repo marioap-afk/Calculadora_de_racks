@@ -99,8 +99,9 @@ namespace RackCad.Application.ProjectVariables
     /// </para>
     /// <para>
     /// The domain of the property (I-74 Lote 02, Proposal V3 §§2, 4.4, 9) travels with the accreditation: in its authoring context and
-    /// in the options it produces. A session opened over either applies it where a linked value is judged: the authoring of a formula,
-    /// the reading of the effective value of a committed reference and the choice of a reference. The list of options is never filtered
+    /// in the options it produces, whose list carries it even when the register offers none (AR-L02-22). A session opened over either
+    /// applies it where a linked value is judged: the authoring of a formula, the reading of the effective value of a committed
+    /// reference and the choice of a reference. The list of options is never filtered
     /// by it: a variable is a valid operand even when its value alone is not admissible. A session whose options were built with the
     /// public constructor of <see cref="LinkedPropertyOption"/>, and no authoring context, has no accreditation and keeps the behaviour
     /// it always had (greater than zero in the authoring, no domain when reading or choosing).

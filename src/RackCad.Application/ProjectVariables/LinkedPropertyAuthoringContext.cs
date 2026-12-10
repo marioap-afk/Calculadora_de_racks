@@ -99,6 +99,10 @@ namespace RackCad.Application.ProjectVariables
                 descriptor.Domain);
         }
 
+        /// <summary>
+        /// The healthy direct-reference choices, as a list that carries the domain of the accredited property even when it is empty
+        /// (AR-L02-22).
+        /// </summary>
         internal IReadOnlyList<LinkedPropertyOption> DirectSelectionOptions()
         {
             var options = new List<LinkedPropertyOption>();
@@ -118,7 +122,7 @@ namespace RackCad.Application.ProjectVariables
                     Domain));
             }
 
-            return new ReadOnlyCollection<LinkedPropertyOption>(options);
+            return new AccreditedLinkedPropertyOptions(options, Domain);
         }
     }
 }
