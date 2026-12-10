@@ -546,5 +546,59 @@ namespace RackCad.UI.Tests
             Assert.Same(states[Tolerance], final[Tolerance]);
             Assert.True(final[Tolerance].IsReference);
         }
+
+        // P-L02-21 (I-74 Lote 02, Proposal V3 §4.1, K): CheckHolgura stays as the defence of the load and of the recomposition, with its labels
+        // and its texts of today: a linked vertical holgura written round the item of the window fails closed.
+        [Fact]
+        public void ALinkedVerticalClearanceThatDivergesFailsClosedWithItsTextOfToday()
+        {
+            var states = new Dictionary<PropertyId, LinkedPropertyEditState> { [Clearance] = LinkedPropertyEditState.Reference(6.0, VariableId.New()) };
+            var draft = Open(states: states);
+            var design = draft.Design;
+            var system = draft.System;
+            Assert.True(draft.VerticalClearanceIsLinked);
+
+            draft.VerticalClearance = 8.0;
+
+            Assert.False(draft.Recompose());
+            Assert.Equal("Holgura vertical: La gobierna una variable de proyecto: en esta ventana es de solo lectura.", draft.LastError);
+            Assert.Same(design, draft.Design);
+            Assert.Same(system, draft.System);
+            Assert.True(draft.RestoreLastValid());
+            Assert.Equal(6.0, draft.VerticalClearance);
+            Assert.True(draft.Recompose(), draft.LastError);
+        }
+
+        // P-L02-21 (K): a design loaded with an invalid literal of a holgura is refused with the text of today («… inválida.»). NaN cannot
+        // travel through LoadFrom (the copy of the design through its JSON store does not write it), so it is put in the member of a valid
+        // draft and recomposed: the same check refuses it, and the last valid design stays.
+        [Theory]
+        [InlineData("tolerance", -1.0)]
+        [InlineData("clearance", -1.0)]
+        [InlineData("tolerance", double.NaN)]
+        public void AHolguraLoadedWithAnInvalidLiteralIsRefusedWithTheTextOfToday(string holgura, double value)
+        {
+            var text = holgura == "tolerance" ? "Tolerancia horizontal inválida." : "Holgura vertical inválida.";
+            if (double.IsNaN(value))
+            {
+                var valid = Open();
+                var design = valid.Design;
+                valid.PalletTolerance = value;
+                Assert.False(valid.Recompose());
+                Assert.Equal(text, valid.LastError);
+                Assert.Same(design, valid.Design);
+                return;
+            }
+
+            var loaded = Structure();
+            if (holgura == "tolerance") loaded.PalletTolerance = value;
+            else loaded.VerticalClearance = value;
+            var draft = new SelectiveDraftEditor(UiSupport.LoadCatalogSafe());
+
+            Assert.False(draft.LoadFrom(loaded, null, "Selectivo A"));
+            Assert.Equal(text, draft.LastError);
+            Assert.Null(draft.Design);
+            Assert.Null(draft.System);
+        }
     }
 }

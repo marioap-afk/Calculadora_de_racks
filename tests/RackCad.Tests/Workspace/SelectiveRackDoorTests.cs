@@ -231,7 +231,7 @@ public class SelectiveRackDoorTests
         var read = RackDoorRules.AnswerForSelectiveOpen(5, RackId, RackEmbedDocument.KindSelective, Authored(bound: false), Register(10.0));
         var rebound = RackDoorRules.PlanSelectiveApply(RackEmbedDocument.KindSelective, AuthoredBoth(), Register(10.0), WriteOf(read));
         Assert.False(rebound.CanWrite);
-        Assert.Equal("Los vínculos de la holgura vertical y de la tolerancia horizontal cambiaron en el dibujo desde que se abrió el rack aquí: "
+        Assert.Equal("Los vínculos de la holgura vertical y de la holgura horizontal cambiaron en el dibujo desde que se abrió el rack aquí: "
                      + "no se escribió nada." + Reopen, rebound.Reason);
 
         // Opened with both bound to the variable; the variable has another value now.
@@ -240,7 +240,7 @@ public class SelectiveRackDoorTests
         Assert.True(both.IsLinked(Clearance) && both.IsLinked(Tolerance));
         var revalued = RackDoorRules.PlanSelectiveApply(RackEmbedDocument.KindSelective, AuthoredBoth(), Register(12.0), WriteOf(both));
         Assert.False(revalued.CanWrite);
-        Assert.Equal("Los valores de lo que gobierna la holgura vertical y la tolerancia horizontal cambiaron desde que se abrió el rack aquí: "
+        Assert.Equal("Los valores de lo que gobierna la holgura vertical y la holgura horizontal cambiaron desde que se abrió el rack aquí: "
                      + "no se escribió nada." + Reopen, revalued.Reason);
 
         // The same register: it writes.
@@ -796,6 +796,344 @@ public class SelectiveRackDoorTests
         Assert.Null(plan.Saved);
         Assert.StartsWith("El borrador no coincide con lo que se dibujaría", plan.Reason, StringComparison.Ordinal);
         Assert.EndsWith(NothingWritten + Reopen, plan.Reason, StringComparison.Ordinal);
+    }
+
+    // ------------------------------------------------------------------ I-74 Lote 02: the holguras by the window (Proposal V3 §§4.1, 4.5, 6)
+
+    private const string W = "6b3e9d1a-2c84-4f75-a0e6-8d1f3b5c7a92"; // a variable of a holgura
+
+    // A formed Selectivo of the product catalogue with the horizontal holgura at «tolerance» and F1 split in two tramos that leave «rest» in
+    // for the last one: with two pallets the larguero is 1.5 in shorter at 1.5 in than at 2 in, so 0.6 in fits at 2 in and not at 1.5 in.
+    private static SelectivePalletDesign ToleranceDesign(double rest, double tolerance = 2.0)
+    {
+        var draft = SelectiveDraftEditor.CreateNew(Catalog);
+        draft.PalletTolerance = tolerance;
+        Assert.True(draft.Recompose(), draft.LastError);
+        var probe = SelectiveSegmentFit.Of(draft.System!, draft.Catalog, new[] { 0 }, 0, new[] { 10.0 }, 2);
+        var first = probe.Width - probe.PostOverhead - rest;
+        Assert.False(draft.SetSegments(0, new[] { new SelectiveSegment { Length = first, Loaded = true }, new SelectiveSegment { Loaded = true } }).Refused);
+        Assert.True(draft.Recompose(), draft.LastError);
+        return Copy(draft.Design!);
+    }
+
+    // Whether F1 of «design» fits with the horizontal holgura at «tolerance».
+    private static bool F1FitsAt(SelectivePalletDesign design, double tolerance)
+    {
+        var copy = Copy(design);
+        copy.PalletTolerance = tolerance;
+        return SelectiveSplitFitGuard.Fit(new SelectiveGeometryResolver().Resolve(copy, Catalog), Catalog).Entries.Single().Fits;
+    }
+
+    // The authored JSON of the drawing with the entries given (the peralte authored as the literal 3 in, as Drawing does).
+    private static string LinkedDrawing(SelectivePalletDesign design, params (string Token, string VariableId)[] links)
+    {
+        var document = SelectivePalletDesignDocument.From(design, RackId, "Selectivo A");
+        document.PostPeralte = 3.0;
+        document.PropertyValues = links.ToDictionary(link => link.Token, link => SelectivePropertyValueDocument.ToProjectVariable(link.VariableId));
+        document.SchemaVersion = SelectivePalletDesignDocument.PromotedSchemaVersion;
+        return Store.Serialize(document);
+    }
+
+    // A write of the opened rack with the horizontal holgura of the draft at «tolerance» and its final state «final» (and, when given, the
+    // peralte and its final state); the system is the one the design draws, unless another one is given.
+    private static SelectiveDoorWrite ToleranceWrite(SelectiveDesignRead read, double tolerance, LinkedPropertyEditState final,
+        SelectiveRackSystem? system = null, double? peralte = null, LinkedPropertyEditState? peralteFinal = null)
+    {
+        var write = WriteOf(read, design =>
+        {
+            design.PalletTolerance = tolerance;
+            if (peralte.HasValue) design.PostPeralte = peralte.Value;
+            return design;
+        });
+        var finals = write.LinkedPropertyFinalStates.ToDictionary(pair => pair.Key, pair => pair.Value);
+        finals[Tolerance] = final;
+        if (peralteFinal != null) finals[Peralte] = peralteFinal;
+        return write with { System = system ?? new SelectiveGeometryResolver().Resolve(write.Design, Catalog), LinkedPropertyFinalStates = finals };
+    }
+
+    // A write of the opened rack made by the draft of the window: loaded with what the read hands it and its opening, edited, and written
+    // from its snapshot, as the window writes it.
+    private static SelectiveDoorWrite DraftWrite(SelectiveDesignRead read, Action<SelectiveDraftEditor> edit)
+    {
+        var draft = new SelectiveDraftEditor(Catalog);
+        Assert.True(draft.LoadFrom(read.EffectiveDesign()!, read.LinkedPropertyStates, read.Name, read.LinkedVariableNames), draft.LastError);
+        draft.SetOpening(read.Opening);
+        edit(draft);
+        var snapshot = draft.SnapshotForWrite()!;
+        return new SelectiveDoorWrite(7, default, RackId, snapshot.Name, snapshot.Design, snapshot.System, snapshot.LinkedPropertyFinalStates,
+            Opening: snapshot.Opening);
+    }
+
+    private static PropertyId Holgura(string key) => key == "tolerance" ? Tolerance : Clearance;
+
+    // P-L02-08: a holgura linked in the draft of the window is planned on the rack read again, and the document written carries its source.
+    [Theory]
+    [InlineData("tolerance")]
+    [InlineData("clearance")]
+    public void AWriteThatLinksAHolguraIsPlannedOnTheRackReadAgainAndTheSavedDocumentCarriesItsSource(string holgura)
+    {
+        var property = Holgura(holgura);
+        var value = property == Tolerance ? 5.0 : 8.0;
+        var registry = Variables((W, "Holgura general", Value(value)));
+        var json = Drawing(CatalogDesign());
+        var read = Opened(json, registry);
+        var frozen = LiteralOf(property, read.EffectiveDesign()!);
+        var write = DraftWrite(read, draft => Assert.False(draft.SetLinkedSource(property, RefState(frozen, W), value).Refused));
+        Assert.Equal(RefState(frozen, W), write.LinkedPropertyFinalStates[property]);
+
+        var plan = Plan(json, registry, write, Catalog);
+
+        Assert.True(plan.CanWrite, plan.Reason);
+        Assert.NotNull(plan.Saved);
+        var reconciled = LinkedPropertyReconciler.Reconcile(plan.Saved!, write.Design, write.LinkedPropertyFinalStates, registry, RackId, "Selectivo A");
+        Assert.True(reconciled.IsSuccess, reconciled.Error);
+        Assert.True(reconciled.Authored.TryGetBinding(property, out var variable));
+        Assert.Equal(VariableId.Parse(W), variable);
+        Assert.Equal(frozen, property == Tolerance ? reconciled.Authored.PalletTolerance : reconciled.Authored.VerticalClearance);
+        Assert.Equal(value, LiteralOf(property, reconciled.Effective));
+    }
+
+    // P-L02-08: as AfterAConfirmedUpdateASecondEditWithAnExpressionHasNoFalseConflict, with a holgura edited twice in the draft of the window.
+    [Theory]
+    [InlineData("tolerance")]
+    [InlineData("clearance")]
+    public void AfterAConfirmedUpdateASecondEditOfTheSourceOfAHolguraHasNoFalseConflict(string holgura)
+    {
+        var property = Holgura(holgura);
+        var value = property == Tolerance ? 5.0 : 8.0;
+        var registry = Variables((W, "Holgura general", Value(value)));
+        var json = Drawing(CatalogDesign());
+        var read = Opened(json, registry);
+        var frozen = LiteralOf(property, read.EffectiveDesign()!);
+        var first = DraftWrite(read, draft => Assert.False(draft.SetLinkedSource(property, RefState(frozen, W), value).Refused));
+        var plan = Plan(json, registry, first, Catalog);
+        Assert.True(plan.CanWrite, plan.Reason);
+        var persisted = Store.Serialize(LinkedPropertyReconciler.Reconcile(plan.Saved!, first.Design, first.LinkedPropertyFinalStates, registry, RackId, "Selectivo A").Authored);
+
+        var confirmed = RackDoorRules.ConfirmSelectiveWrite(8, RackId, persisted, true, Views(persisted, 2), registry);
+        Assert.NotNull(confirmed);
+        Assert.True(confirmed!.IsLinked(property));
+
+        var expression = BoundExpression.Binary(BoundBinaryOperator.Multiply, BoundExpression.Reference(SymbolId.ProjectVariable(W)), BoundExpression.Number(1));
+        var second = DraftWrite(confirmed, draft => Assert.False(draft.SetLinkedSource(property, LinkedPropertyEditState.Expression(frozen, expression), value).Refused));
+        Assert.Same(confirmed.Opening, second.Opening);
+
+        var again = Plan(persisted, registry, second, Catalog);
+        Assert.True(again.CanWrite, again.Reason);
+
+        // With the observation of the first opening the same write is a false conflict.
+        Assert.False(Plan(persisted, registry, second with { Opening = read.Opening }, Catalog).CanWrite);
+    }
+
+    // P-L02-13 (R3 with the horizontal holgura): the drawing has the literal 2 in and F1 split in tramos that fit at 2 in and not at 1.5 in;
+    // W = 1.5. The draft bound the holgura to W with its design at 1.5 and its opening: nothing moved (no rebound, no revalued), so only R3
+    // can refuse — and it does, naming the front and the cause.
+    [Fact]
+    public void R3RefusesAWriteWhoseLinkedToleranceLeavesAMedioFrenteThatFittedWithNoRoomAndNamesIt()
+    {
+        var registry = Variables((W, "Holgura horizontal", Value(1.5)));
+        var design = ToleranceDesign(rest: 0.6);
+        Assert.True(F1FitsAt(design, 2.0));
+        Assert.False(F1FitsAt(design, 1.5));
+        var json = Drawing(design);
+        var read = Opened(json, registry);
+
+        var plan = Plan(json, registry, ToleranceWrite(read, 1.5, RefState(2.0, W)), Catalog);
+
+        Assert.False(plan.CanWrite);
+        Assert.Null(plan.Saved);
+        Assert.StartsWith("No se aplicó la holgura horizontal de 1.5 in: el medio frente de F1 dejaría de caber, "
+                          + "porque el largo del larguero depende de la holgura horizontal. ", plan.Reason, StringComparison.Ordinal);
+        Assert.EndsWith(" Ajusta antes sus tramos en «Matriz» (inspector del frente)." + NothingWritten + Reopen, plan.Reason, StringComparison.Ordinal);
+    }
+
+    // P-L02-13 (control): a split that did not fit at 2 in either (the drawing has it whole already) is no reason.
+    [Fact]
+    public void R3DoesNotCountAMedioFrenteThatDidNotFitBeforeTheToleranceMoved()
+    {
+        var registry = Variables((W, "Holgura horizontal", Value(1.5)));
+        var design = ToleranceDesign(rest: 0.6);
+        design.Bays[0].Segments[0].Length += 5.0;
+        Assert.False(F1FitsAt(design, 2.0));
+        var json = Drawing(design);
+        var read = Opened(json, registry);
+
+        var plan = Plan(json, registry, ToleranceWrite(read, 1.5, RefState(2.0, W)), Catalog);
+
+        Assert.True(plan.CanWrite, plan.Reason);
+    }
+
+    // P-L02-13 (control): W is still the value of the drawing, or moves to one every medio frente still fits: it writes.
+    [Theory]
+    [InlineData(2.0)]
+    [InlineData(1.9)]
+    public void R3WritesWhenTheVariableOfTheToleranceStillLetsEveryMedioFrenteFit(double value)
+    {
+        var registry = Variables((W, "Holgura horizontal", Value(value)));
+        var design = ToleranceDesign(rest: 0.6);
+        Assert.True(F1FitsAt(design, value));
+        var json = Drawing(design);
+        var read = Opened(json, registry);
+
+        var plan = Plan(json, registry, ToleranceWrite(read, value, RefState(2.0, W)), Catalog);
+
+        Assert.True(plan.CanWrite, plan.Reason);
+    }
+
+    // P-L02-13: when R3 fires for the horizontal holgura, a null or empty product catalogue cannot decide the fit: it fails closed.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void R3RefusesWithANullOrEmptyCatalogWhenTheToleranceTriggersIt(bool none)
+    {
+        var registry = Variables((W, "Holgura horizontal", Value(1.5)));
+        var json = Drawing(ToleranceDesign(rest: 0.6));
+        var read = Opened(json, registry);
+
+        var plan = Plan(json, registry, ToleranceWrite(read, 1.5, RefState(2.0, W)), none ? null : new RackCatalog());
+
+        Assert.False(plan.CanWrite);
+        Assert.Null(plan.Saved);
+        Assert.Equal(SelectiveSplitFitGuard.MissingCatalogText, plan.Reason);
+    }
+
+    // P-L02-13 (control): the vertical holgura does not enter the fit (it is not in Inputs): bound to a variable that moves it, with no
+    // catalogue, the write goes.
+    [Fact]
+    public void R3WritesWhenOnlyTheVerticalClearanceMoves()
+    {
+        var registry = Variables((W, "Holgura vertical", Value(8.0)));
+        var json = Drawing(CatalogDesign(rest: 0.6));
+        var read = Opened(json, registry);
+        var write = WriteOf(read, design => { design.VerticalClearance = 8.0; return design; });
+        var finals = write.LinkedPropertyFinalStates.ToDictionary(pair => pair.Key, pair => pair.Value);
+        finals[Clearance] = RefState(6.0, W);
+
+        var plan = Plan(json, registry, write with { LinkedPropertyFinalStates = finals }, catalog: null);
+
+        Assert.True(plan.CanWrite, plan.Reason);
+    }
+
+    // P-L02-13 (K): a front that was whole in the drawing and that the draft splits in tramos that do not fit counts as one that fitted
+    // (Broken: «not split before»), so R3 refuses it.
+    [Fact]
+    public void R3RefusesANewTramoThatDoesNotFitBecauseItCountsAsNotSplitBefore()
+    {
+        var registry = Variables((X, "Peralte", Value(4.0)));
+        var json = Drawing(CatalogDesign());
+        var read = Opened(json, registry);
+        var split = CatalogDesign(rest: 0.6);
+        var write = PeralteWrite(read, 4.0, RefState(3.0, X));
+        var design = write.Design;
+        design.Bays[0].Segments.Clear();
+        foreach (var segment in split.Bays[0].Segments) design.Bays[0].Segments.Add(segment);
+        write = write with { System = new SelectiveGeometryResolver().Resolve(Copy(design), Catalog) };
+
+        var plan = Plan(json, registry, write, Catalog);
+
+        Assert.False(plan.CanWrite);
+        Assert.Null(plan.Saved);
+        Assert.StartsWith("No se aplicó el peralte de 4 in: el medio frente de F1 dejaría de caber", plan.Reason, StringComparison.Ordinal);
+        Assert.EndsWith(NothingWritten + Reopen, plan.Reason, StringComparison.Ordinal);
+    }
+
+    // P-L02-13 (V3 §6, AR-L02-03): the horizontal holgura was bound at the opening; the draft unlinked it and edited the literal to a value
+    // that breaks F1. It is pertinent by the opening, so R3 measures the change and refuses it.
+    [Fact]
+    public void R3MeasuresAToleranceUnlinkedAndThenEditedAsALiteralThatBreaksAMedioFrente()
+    {
+        var registry = Variables((W, "Holgura horizontal", Value(2.0)));
+        var json = LinkedDrawing(ToleranceDesign(rest: 0.6), (ProjectPropertyIds.SelectivePalletToleranceToken, W));
+        var read = Opened(json, registry);
+        Assert.True(read.IsLinked(Tolerance));
+
+        var plan = Plan(json, registry, ToleranceWrite(read, 1.5, LinkedPropertyEditState.Literal(1.5)), Catalog);
+
+        Assert.False(plan.CanWrite);
+        Assert.Null(plan.Saved);
+        Assert.StartsWith("No se aplicó la holgura horizontal de 1.5 in: el medio frente de F1 dejaría de caber", plan.Reason, StringComparison.Ordinal);
+        Assert.EndsWith(NothingWritten + Reopen, plan.Reason, StringComparison.Ordinal);
+    }
+
+    // P-L02-13 (control): a literal edit of the horizontal holgura — literal at the opening, in the drawing and in the final — does not reach
+    // R3, so it needs no catalogue (the guard of the draft is the one that keeps it, V3 §6).
+    [Fact]
+    public void R3IsNotEvaluatedForAToleranceLiteralAtTheOpeningInTheDrawingAndInTheFinal()
+    {
+        var registry = Variables((W, "Holgura horizontal", Value(1.5)));
+        var json = Drawing(ToleranceDesign(rest: 0.6));
+        var read = Opened(json, registry);
+
+        var plan = Plan(json, registry, ToleranceWrite(read, 1.5, LinkedPropertyEditState.Literal(1.5)), catalog: null);
+
+        Assert.True(plan.CanWrite, plan.Reason);
+    }
+
+    // P-L02-13 (V3 §6): the system of the write is not the one its design draws (here, the one of the drawing, with a split that fits at both):
+    // the refusal names what changed, in the order of Inputs.
+    [Theory]
+    [InlineData("tolerancia")]
+    [InlineData("peralte y tolerancia")]
+    public void R3RefusesAStaleDraftNamingWhatChanged(string changed)
+    {
+        var both = changed == "peralte y tolerancia";
+        var registry = both
+            ? Variables((X, "Peralte", Value(4.0)), (W, "Holgura horizontal", Value(1.5)))
+            : Variables((W, "Holgura horizontal", Value(1.5)));
+        var json = Drawing(ToleranceDesign(rest: 5.0));
+        var read = Opened(json, registry);
+        var stale = new SelectiveGeometryResolver().Resolve(read.EffectiveDesign()!, Catalog);
+        var write = ToleranceWrite(read, 1.5, RefState(2.0, W), peralte: both ? 4.0 : null, peralteFinal: both ? RefState(3.0, X) : null);
+        Assert.True(Plan(json, registry, write, Catalog).CanWrite);
+
+        var plan = Plan(json, registry, write with { System = stale }, Catalog);
+
+        Assert.False(plan.CanWrite);
+        Assert.Null(plan.Saved);
+        Assert.Equal("El borrador no coincide con lo que se dibujaría con "
+                     + (both ? "el peralte del poste y la holgura horizontal vigentes" : "la holgura horizontal vigente") + "." + NothingWritten + Reopen,
+            plan.Reason);
+    }
+
+    // P-L02-19 (V3 §4.5): R1 and R2 name the horizontal holgura alone «la holgura horizontal», the name of its field in the window.
+    [Theory]
+    [InlineData("R1")]
+    [InlineData("R2")]
+    public void ARefusalOfTheHorizontalHolguraAloneCallsItLaHolguraHorizontal(string rule)
+    {
+        SelectiveApplyPlan plan;
+        if (rule == "R1")
+        {
+            // Opened with the holgura of the rack; meanwhile the drawing bound it.
+            var read = RackDoorRules.AnswerForSelectiveOpen(5, RackId, RackEmbedDocument.KindSelective, Authored(bound: false), Register(10.0));
+            plan = RackDoorRules.PlanSelectiveApply(RackEmbedDocument.KindSelective, AuthoredTolerance(), Register(10.0), WriteOf(read));
+        }
+        else
+        {
+            // Opened bound to the variable; the variable has another value now.
+            var read = RackDoorRules.AnswerForSelectiveOpen(5, RackId, RackEmbedDocument.KindSelective, AuthoredTolerance(), Register(10.0));
+            Assert.True(read.IsLinked(Tolerance) && !read.IsLinked(Clearance), read.Reason);
+            plan = RackDoorRules.PlanSelectiveApply(RackEmbedDocument.KindSelective, AuthoredTolerance(), Register(12.0), WriteOf(read));
+        }
+
+        Assert.False(plan.CanWrite);
+        Assert.Null(plan.Saved);
+        Assert.Equal(rule == "R1"
+                ? "El vínculo de la holgura horizontal cambió en el dibujo desde que se abrió el rack aquí: no se escribió nada." + Reopen
+                : "El valor de lo que gobierna la holgura horizontal cambió desde que se abrió el rack aquí: no se escribió nada." + Reopen,
+            plan.Reason);
+    }
+
+    // Only the horizontal holgura governed by the project variable.
+    private static string AuthoredTolerance()
+    {
+        var document = SelectivePalletDesignDocument.From(Design(6.0), RackId, "Selectivo A");
+        document.PropertyValues = new Dictionary<string, SelectivePropertyValueDocument>
+        {
+            [ProjectPropertyIds.SelectivePalletToleranceToken] = SelectivePropertyValueDocument.ToProjectVariable(VarId),
+        };
+        document.SchemaVersion = SelectivePalletDesignDocument.PromotedSchemaVersion;
+        return new SelectivePalletDesignStore().Serialize(document);
     }
 
     // ------------------------------------------------------------------ the wiring (AutoCAD cannot run here)

@@ -291,6 +291,61 @@ namespace RackCad.Tests
                 plan.Reason, StringComparison.Ordinal);
         }
 
+        // P-L02-13 (I-74 Lote 02, Proposal V3 §6, R3) by «Insertar vista…» with the horizontal holgura: the drawing has the literal 2 in and F1
+        // split in tramos that fit at 2 in and not at 1.5 in; the draft bound the holgura to W = 1.5 with its opening: R3 refuses and names
+        // the front and the cause.
+        [Fact]
+        public void InsertView_R3RefusesALinkedToleranceThatLeavesAMedioFrenteThatFittedWithNoRoom()
+        {
+            const string W = "6b3e9d1a-2c84-4f75-a0e6-8d1f3b5c7a92";
+            var catalog = Catalog;
+            var store = new SelectivePalletDesignStore();
+            var draft = SelectiveDraftEditor.CreateNew(catalog);
+            draft.PalletTolerance = 2.0;
+            Assert.True(draft.Recompose(), draft.LastError);
+            var probe = SelectiveSegmentFit.Of(draft.System, draft.Catalog, new[] { 0 }, 0, new[] { 10.0 }, 2);
+            Assert.False(draft.SetSegments(0, new[]
+            {
+                new SelectiveSegment { Length = probe.Width - probe.PostOverhead - 0.6, Loaded = true },
+                new SelectiveSegment { Loaded = true },
+            }).Refused);
+            Assert.True(draft.Recompose(), draft.LastError);
+            Assert.Equal(2.0, draft.Design.PalletTolerance);
+            var json = store.Serialize(SelectivePalletDesignDocument.From(draft.Design, "rack-1", "Selectivo A"));
+
+            var variables = ProjectVariablesDocument.CreateNew();
+            variables.Variables = new List<ProjectVariableDocument>
+            {
+                new ProjectVariableDocument
+                {
+                    VariableId = W, Name = "Holgura horizontal", Type = VariableType.Length.ToString(),
+                    Definition = new ProjectVariableDefinitionDocument { Kind = "literal", Value = 1.5 },
+                },
+            };
+            var registry = ProjectVariablesReadResult.Readable(variables);
+            var read = RackDoorRules.AnswerForSelectiveOpen(5, "rack-1", RackEmbedDocument.KindSelective, json, registry);
+            Assert.True(read.Opens, read.Reason);
+
+            var design = read.EffectiveDesign();
+            design.PalletTolerance = 1.5;
+            var finals = read.LinkedPropertyStates.ToDictionary(pair => pair.Key, pair => pair.Value);
+            finals[ProjectPropertyIds.SelectivePalletTolerance] = LinkedPropertyEditState.Reference(2.0, VariableId.Parse(W));
+            var insert = new SelectiveDoorWrite(3, default, "rack-1", "Selectivo A", design, new SelectiveGeometryResolver().Resolve(design, catalog),
+                finals, new[] { RackViewAddress.Fondo(0) }, Opening: read.Opening);
+            Assert.True(insert.Inserts);
+            Assert.Null(SelectiveDoorInsertion.RefusalOf(insert));
+            Assert.False(SelectiveSplitFitGuard.Fit(insert.System, catalog).Entries.Single().Fits);
+
+            var plan = RackDoorRules.PlanSelectiveApply(RackEmbedDocument.KindSelective, json, registry, insert, catalog);
+
+            Assert.False(plan.CanWrite);
+            Assert.Null(plan.Saved);
+            Assert.StartsWith("No se aplicó la holgura horizontal de 1.5 in: el medio frente de F1 dejaría de caber", plan.Reason, StringComparison.Ordinal);
+            Assert.Contains("porque el largo del larguero depende de la holgura horizontal", plan.Reason, StringComparison.Ordinal);
+            Assert.EndsWith(" No se escribió nada. Cierra el editor (los cambios de la ventana se pierden) y vuelve a abrirlo con «Editar aquí».",
+                plan.Reason, StringComparison.Ordinal);
+        }
+
         // ------------------------------------------------------------------ what is written is what was sent (M-1 of the review of E2)
 
         private const string Post = "POSTE_OMEGA_ATORNILLABLE_CON_TROQUEL_GOTA_DE_AGUA";
