@@ -123,6 +123,22 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>«Desvincular» is offered.</summary>
         public bool CanUnlink => IsEditable && IsLinked;
 
+        /// <summary>
+        /// The name of automation of «Desvincular» (L02-OVP-01; L-03, Proposal V3 §4.5): the property it unlinks, in the words of the one table of
+        /// labels, «Desvincular la holgura horizontal»; the peralte keeps the one of the Lote 01 (L-06).
+        /// </summary>
+        public string UnlinkName => _property == ProjectPropertyIds.SelectivePostPeralte
+            ? "Desvincular el peralte del poste"
+            : "Desvincular " + WithArticle();
+
+        /// <summary>
+        /// The tooltip of «Desvincular» (L02-OVP-01): the property becomes a number, the value in force, in full, «La holgura horizontal queda
+        /// como un número: …»; the peralte keeps the one of the Lote 01 (L-06).
+        /// </summary>
+        public string UnlinkToolTip => _property == ProjectPropertyIds.SelectivePostPeralte
+            ? "El peralte queda como un número: el valor en vigor, completo."
+            : Capitalized(WithArticle()) + " queda como un número: el valor en vigor, completo.";
+
         /// <summary>The text is not confirmed: it counts for «Modificado» and stops every write of the editor.</summary>
         public bool IsPending => _session.IsDirty;
 
@@ -410,6 +426,12 @@ namespace RackCad.UI.VentanaRackCad
             return _options.AuthoringContext?.Symbols.FirstOrDefault(s => SymbolId.ProjectVariable(s.VariableId.Value).Equals(symbol))?.Name
                    ?? Options.FirstOrDefault(o => SymbolId.ProjectVariable(o.VariableId.Value).Equals(symbol))?.Name;
         }
+
+        // «la holgura horizontal»: the property with its article, from the one table of labels (its title when the table does not name it).
+        private string WithArticle() => SelectiveLinkedPropertyLabels.WithArticle(_property) ?? Label;
+
+        private static string Capitalized(string text)
+            => string.IsNullOrEmpty(text) ? text ?? string.Empty : char.ToUpperInvariant(text[0]) + text.Substring(1);
 
         private void SetError(string value)
         {
