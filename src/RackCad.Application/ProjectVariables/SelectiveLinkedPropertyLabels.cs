@@ -18,8 +18,7 @@ namespace RackCad.Application.ProjectVariables
             [ProjectPropertyIds.SelectiveVerticalClearance] =
                 new Entry("Holgura vertical", "la holgura vertical", "su holgura vertical", "una holgura vertical", true, 0),
             [ProjectPropertyIds.SelectivePalletTolerance] =
-                // Surface S (G1): the name the base gave it.
-                new Entry("Tolerancia horizontal", "la tolerancia horizontal", "su tolerancia horizontal", "una tolerancia horizontal", true, 1),
+                new Entry("Holgura horizontal", "la holgura horizontal", "su holgura horizontal", "una holgura horizontal", true, 1),
             [ProjectPropertyIds.SelectivePostPeralte] =
                 new Entry("Peralte del poste", "el peralte del poste", "su peralte", "un peralte", false, 2),
         };

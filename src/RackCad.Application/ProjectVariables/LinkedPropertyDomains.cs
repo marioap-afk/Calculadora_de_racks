@@ -20,11 +20,19 @@ namespace RackCad.Application.ProjectVariables
     /// </summary>
     public static class LinkedPropertyDomains
     {
-        /// <summary>True when <paramref name="value"/> is admissible for a property of <paramref name="domain"/>.</summary>
+        /// <summary>
+        /// True when <paramref name="value"/> is admissible for a property of <paramref name="domain"/>: always finite, and greater than
+        /// zero for <see cref="LinkedPropertyDomain.Positive"/> or greater than or equal to zero (negative zero included) for
+        /// <see cref="LinkedPropertyDomain.NonNegative"/>.
+        /// </summary>
         public static bool Accepts(LinkedPropertyDomain domain, double value)
         {
-            // Surface S (G1): the behaviour of the base, where every linked value had to be greater than zero.
-            return value > 0.0;
+            if (double.IsNaN(value) || double.IsInfinity(value))
+            {
+                return false;
+            }
+
+            return domain == LinkedPropertyDomain.NonNegative ? value >= 0.0 : value > 0.0;
         }
 
         /// <summary>

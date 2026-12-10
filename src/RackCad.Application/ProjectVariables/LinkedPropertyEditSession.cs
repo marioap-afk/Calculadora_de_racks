@@ -97,11 +97,21 @@ namespace RackCad.Application.ProjectVariables
     /// It never consults the register. The options arrive already accredited and type-compatible from
     /// Application; the expression binder resolves their presentation names to the identities carried by those options.
     /// </para>
+    /// <para>
+    /// The domain of the property (I-74 Lote 02, Proposal V3 §§2, 4.4) travels with the accreditation, in its authoring context. A
+    /// session opened over one applies it where a linked value is judged: the authoring of a formula, the reading of the effective value
+    /// of a committed reference and the choice of a reference. The list of options is never filtered by it: a variable is a valid
+    /// operand even when its value alone is not admissible. A session with no authoring context has no accreditation and keeps the
+    /// behaviour it always had (greater than zero in the authoring, no domain when reading or choosing).
+    /// </para>
     /// </summary>
     public sealed class LinkedPropertyEditSession
     {
         private readonly IReadOnlyList<LinkedPropertyOption> _options;
         private readonly LinkedPropertyExpressionAuthoring _authoring;
+
+        /// <summary>The domain of the accredited property, or null for a session without accreditation.</summary>
+        private readonly LinkedPropertyDomain? _domain;
         private LinkedPropertyEditState _committed;
         private string _text;
         private bool _dirty;
@@ -136,6 +146,7 @@ namespace RackCad.Application.ProjectVariables
             _options = options ?? new LinkedPropertyOption[0];
             _authoring = new LinkedPropertyExpressionAuthoring(
                 authoringContext ?? throw new ArgumentNullException(nameof(authoringContext)));
+            _domain = authoringContext.Domain;
             _text = DisplayOf(committed);
         }
 
@@ -256,6 +267,10 @@ namespace RackCad.Application.ProjectVariables
         /// effective value, and answering the frozen literal instead would let a rack be drawn with a number
         /// that is not the one governing it — the exact silent substitution the whole initiative forbids.
         /// </para>
+        /// <para>
+        /// In an accredited session (I-74 Lote 02), a reference whose variable is out of the domain of the property has no effective
+        /// value either: the inspection would find the same binding broken (<c>RepairableDomain</c>).
+        /// </para>
         /// </summary>
         public bool TryGetEffectiveValue(out double value)
         {
@@ -276,6 +291,11 @@ namespace RackCad.Application.ProjectVariables
             {
                 if (option.VariableId.Equals(id))
                 {
+                    if (!AcceptsDomain(option.LiteralValue))
+                    {
+                        break;
+                    }
+
                     value = option.LiteralValue;
                     return true;
                 }
@@ -417,6 +437,14 @@ namespace RackCad.Application.ProjectVariables
                 return true;
             }
 
+            if (!AcceptsDomain(option.LiteralValue))
+            {
+                // I-74 Lote 02 (V3 §4.4): an accredited session does not commit a reference out of the domain of its property. The
+                // option stays offered (the list is not filtered); choosing it is refused with its reason and changes nothing.
+                error = OutOfDomainMessage(option);
+                return false;
+            }
+
             return CommitState(
                 LinkedPropertyEditState.Reference(_committed.CommittedLiteral, variableId),
                 option.LiteralValue,
@@ -555,6 +583,15 @@ namespace RackCad.Application.ProjectVariables
             "Usa la reparación del rack en «Variables».";
 
         private static string InvalidLiteralMessage(string text) => "'" + text + "' no es un numero valido.";
+
+        /// <summary>The domain of an accredited session judges <paramref name="value"/>; a session without accreditation judges nothing.</summary>
+        private bool AcceptsDomain(double value) => !_domain.HasValue || LinkedPropertyDomains.Accepts(_domain.Value, value);
+
+        private string OutOfDomainMessage(LinkedPropertyOption option)
+            => "La variable «" + (string.IsNullOrWhiteSpace(option.Name) ? option.VariableId.ToString() : option.Name.Trim()) + "» vale "
+               + option.LiteralValue.ToString("0.###", CultureInfo.InvariantCulture)
+               + ": el valor de esta propiedad debe ser un número mayor "
+               + (_domain == LinkedPropertyDomain.NonNegative ? "o igual que" : "que") + " cero.";
 
         private bool TryFindOption(VariableId variableId, out LinkedPropertyOption found)
         {
