@@ -1,0 +1,49 @@
+# I-74-L02 — Evidencia de la unidad (Lote 02, holguras y medidas del rack vinculables en la ventana)
+
+Unit / Initiative / Workflow: `I-74-L02` (Lote 02) / I-74 / V2. Claim-Id `c10993bc-16ed-4059-8a48-5b30d6978830`.
+Reclamo `56ae2d68`, base `origin/main` `50bac487665e1ab00b82ea2f6fcbe1f0984ef03f` (merge de I-74 Lote 01).
+
+Cada afirmación se etiqueta `MEASURED`, `RECONSTRUCTED`, `INFERENCE` o `UNKNOWN` (LIFECYCLE §4).
+
+## 1. Reclamo y clasificación
+
+- MEASURED: `git fetch` el 2026-12-10 (UTC); `origin/main` = `50bac487`, el merge de I-74 Lote 01 empujado como avance rápido de `fb862336`.
+- MEASURED: antes del reclamo no había rama remota con `l02` ni `lote`; la única rama `ampliacion-sistema-parametrico` era la del Lote 01.
+- MEASURED: el push del reclamo fue aceptado sin force (`[new branch]`).
+- MEASURED: `8a021fb6` (`WORKFLOW_V2_EFFECTIVE_SHA` de `integration/I-56`) es ancestro de la base.
+- **Clasificación T4**: reclamo posterior a la activación, base que contiene el SHA efectivo, sin pausa. Unidad V2.
+
+## 2. Ramas activas e intersecciones observadas en el reclamo (preliminar, no es DC-07)
+
+MEASURED con el Git local (`git diff --name-only $(git merge-base origin/main origin/<rama>) origin/<rama>`). Filtro: `ProjectVariables/`,
+`VentanaRackCad/`, resolutor, diseño, editor y guardas del Selectivo, `LinkedProperty*`, `RackDesignValidation`, `RackCadRackDoor*`,
+`RegistryCommit`, `BindingInspection`.
+
+| Rama | Unidad | Tip | Archivos en el filtro | Total |
+|---|---|---|---|---|
+| `architecture/workspace-persistente-rackcad-t6-lg` | Largueros (I-64 T6) | `e05c21cf` | `RackCadWindowViewModel*.cs`, `RackCadWindowView.xaml`, `RackCadRackDoorPort*.cs`, `RackDesignValidation.cs`, `RackCadLibraryViewModel.cs` y archivos `Larguero*` | 31 |
+| `feature/selectivo-catalogo-componentes` | I-69 (fuera de la cuenta por orden del Owner) | `b8ee58fa` | ninguno | 1 |
+| `architecture/portabilidad-coordinador-principal` | I-62 | `a08afecc` | ninguno | 3422 |
+| `feature/rackmirror-espejo-semantico` | I-52 | `fb6b5648` | ninguno | 626 |
+| `fix/placedclone-copia-anotaciones` | I-66 | `5d52e5d8` | ninguno | 37 |
+| `fix/push-back-dos-de-fondo` | arreglo de Push Back | `a3fd6fe1` | ninguno (Dinámico y Push Back) | 17 |
+
+La rama de Largueros sigue en `e05c21cf` y es la única con archivos de la ventana. Si el lote necesitara alguno, se presenta la intersección
+antes de modificar, como en el Lote 01 (CD-I74-10).
+
+## 3. Lectura previa del código (INFERENCE, a confirmar en el Discovery delta)
+
+Lectura del código de producto de `f8ef8d45` (igual al de la base) hecha antes del reclamo, sin medir. El Discovery delta la verifica en la
+base con DC-01..DC-09:
+
+- **Holguras.** Catálogo, apertura, observación, reconciliador y propagación ya recorren los tres tokens (`SelectiveLinkedProperties.All`). Lo
+  que está atado a `selective.postPeralte` es el campo de la ventana y su admisión y escritura (`SelectiveEditorViewModel` y
+  `SelectiveDraftEditor.AllPosts`), el disparo R3 de la guarda en `RackCadRackDoor.PlanSelectiveApply` y los textos de
+  `SelectiveSplitFitGuard`. La guarda de propagación solo se dispara si cambia el peralte efectivo (`RegistryCommit`, P-23 (c)).
+- **Dominio.** Las holguras aceptan `>= 0` como literal, pero un valor vinculado debe ser `> 0` (`BindingInspection.AcceptsDomain`, global);
+  el descriptor no declara dominio (EXP-01 del Lote 01).
+- **Fondo de tarima.** `PalletDepth` es el fondo 0; los demás fondos se guardan en `ExtraFondoDepths` y los editores los rellenan al guardar.
+  Vincular `PalletDepth` gobernaría solo el fondo 0 de un rack ya guardado.
+- **Altura del larguero de piso.** El valor real vive por frente (`FloorBeamRiseOverride`); los editores rellenan los nulos y el general
+  «ya no es autoridad de escritura». Vincular el general no cambiaría el dibujo de un rack ya guardado. Además admite 0, que una variable de
+  longitud no puede dar.
