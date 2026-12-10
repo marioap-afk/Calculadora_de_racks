@@ -119,8 +119,9 @@ namespace RackCad.Application.VentanaRackCad
     /// exactly as RACKEDITAR refuses to open. <paramref name="DimensionStyles"/> are the dimension
     /// styles of the drawing, as RACKEDITAR gives them to its list (S-27, M-10 of the review of the entrega 1); null when they were not
     /// read, so the callers that do not send them keep working. I-74 (Proposal V5 §§4, 6.1): <paramref name="Opening"/> is the observation
-    /// of this opening (<see cref="SelectiveOpeningObservation.Observe"/>), and <paramref name="PostPeralteOptions"/> the options and the
-    /// authoring context of the post peralte, from the same accreditation of the register; both null when the read does not carry them.
+    /// of this opening (<see cref="SelectiveOpeningObservation.Observe"/>). I-74 Lote 02 (Proposal V3 §4.1): <paramref name="LinkedOptions"/>
+    /// the options and the authoring context of each linkable property, by <see cref="PropertyId"/>, from the same accreditation of the
+    /// register; both null when the read does not carry them.
     /// </summary>
     public sealed record SelectiveDesignRead(
         long RequestId,
@@ -135,7 +136,7 @@ namespace RackCad.Application.VentanaRackCad
         IReadOnlyList<string> DimensionStyles = null,
         RackPropertiesRead Properties = null, // T4 va: the tab «Propiedades» (VA-07)
         SelectiveOpeningObservation Opening = null, // I-74: the observation of the opening (Proposal V5 §6.1)
-        LinkedPropertyOptionsResult PostPeralteOptions = null) // I-74: the options of the post peralte (Proposal V5 §4)
+        IReadOnlyDictionary<PropertyId, LinkedPropertyOptionsResult> LinkedOptions = null) // I-74 Lote 02: the options, by property (V3 §4.1)
     {
         /// <summary>A read that does not open the editor, with its reason.</summary>
         public static SelectiveDesignRead Refused(long requestId, string rackId, string kind, string name, string reason)
@@ -329,14 +330,18 @@ namespace RackCad.Application.VentanaRackCad
                 }
             }
 
-            // I-74 (Proposal V5 §§4, 6.1): the observation of this opening, and the options and the authoring context of the post peralte
-            // from one accreditation of the register.
+            // I-74 (Proposal V5 §§4, 6.1; Lote 02, V3 §4.1): the observation of this opening, and the options and the authoring context of
+            // each linkable property from one accreditation of the register.
             var opening = SelectiveOpeningObservation.Observe(open);
-            var peralteOptions = LinkedPropertyOptions.ForProperty(ProjectPropertyIds.SelectivePostPeralte, registry);
+            var linkedOptions = new Dictionary<PropertyId, LinkedPropertyOptionsResult>
+            {
+                // Surface S (G1): only the post peralte, as in the base.
+                [ProjectPropertyIds.SelectivePostPeralte] = LinkedPropertyOptions.ForProperty(ProjectPropertyIds.SelectivePostPeralte, registry),
+            };
 
             var json = new SelectivePalletDesignStore().Serialize(SelectivePalletDesignDocument.From(open.Design, saved.Id, saved.Name));
             return new SelectiveDesignRead(requestId, rackId, true, kind, saved.Name, json, open.LinkedPropertyStates, names, null,
-                Opening: opening, PostPeralteOptions: peralteOptions);
+                Opening: opening, LinkedOptions: linkedOptions);
         }
 
         /// <summary>

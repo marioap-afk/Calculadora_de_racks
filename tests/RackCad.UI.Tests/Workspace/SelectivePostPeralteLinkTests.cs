@@ -327,7 +327,7 @@ namespace RackCad.UI.Tests
             // A link with no effective value (here the options of the field come from a register without A: the door does not open a
             // broken rack) is not unlinked: the reason points to the repair, and nothing changes.
             var read = Read(1, RackId, register: Peraltes(), linkable: true, peralte: LinkedTo(VarA))
-                with { PostPeralteOptions = LinkedPropertyOptions.ForProperty(Peralte, Register(10.0)) };
+                with { LinkedOptions = new Dictionary<PropertyId, LinkedPropertyOptionsResult> { [Peralte] = LinkedPropertyOptions.ForProperty(Peralte, Register(10.0)) } };
             var broken = SelectiveWindowFixtures.Editor(read);
             var field = PeralteItem(broken);
             Assert.False(field.Unlink());

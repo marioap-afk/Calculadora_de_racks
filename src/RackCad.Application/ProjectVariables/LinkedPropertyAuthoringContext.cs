@@ -41,13 +41,21 @@ namespace RackCad.Application.ProjectVariables
     {
         private LinkedPropertyAuthoringContext(
             ExpressionContext expressionContext,
-            IReadOnlyList<LinkedPropertyAuthoringSymbol> symbols)
+            IReadOnlyList<LinkedPropertyAuthoringSymbol> symbols,
+            LinkedPropertyDomain domain)
         {
             ExpressionContext = expressionContext ?? throw new ArgumentNullException(nameof(expressionContext));
             Symbols = symbols ?? throw new ArgumentNullException(nameof(symbols));
+            Domain = domain;
         }
 
         public IReadOnlyList<LinkedPropertyAuthoringSymbol> Symbols { get; }
+
+        /// <summary>
+        /// The domain of the accredited property this context authors for (I-74 Lote 02, Proposal V3 §2): it travels as data with the
+        /// accreditation, and the session and the authoring read it from here.
+        /// </summary>
+        public LinkedPropertyDomain Domain { get; }
 
         internal ExpressionContext ExpressionContext { get; }
 
@@ -87,7 +95,8 @@ namespace RackCad.Application.ProjectVariables
 
             return new LinkedPropertyAuthoringContext(
                 ExpressionContext.Create(SymbolTable.Create(authoringEntries)),
-                new ReadOnlyCollection<LinkedPropertyAuthoringSymbol>(symbols));
+                new ReadOnlyCollection<LinkedPropertyAuthoringSymbol>(symbols),
+                descriptor.Domain);
         }
 
         internal IReadOnlyList<LinkedPropertyOption> DirectSelectionOptions()

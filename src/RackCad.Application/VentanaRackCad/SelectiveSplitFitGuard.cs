@@ -4,6 +4,7 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Linq;
 using RackCad.Application.Catalogs;
+using RackCad.Application.ProjectVariables;
 using RackCad.Application.Systems.Selective;
 using RackCad.Domain.Systems.Selective;
 
@@ -14,6 +15,9 @@ namespace RackCad.Application.VentanaRackCad
 
     /// <summary>One tramo of a split front exactly as the system stores it.</summary>
     public readonly record struct SelectiveSplitTramo(double Length, bool Loaded);
+
+    /// <summary>A property of <see cref="SelectiveSplitFitGuard.Inputs"/> and the value it would take (I-74 Lote 02, Proposal V3 §§4.1, 6).</summary>
+    public readonly record struct SelectiveFitChange(PropertyId Property, double Value);
 
     /// <summary>
     /// One split front of a system: its tramos as stored (a copy) and how they fit, as <see cref="SelectiveSegmentFit.OfSegments"/>
@@ -95,6 +99,13 @@ namespace RackCad.Application.VentanaRackCad
         /// Whether <paramref name="catalog"/> can decide a fit: present, with posts and largueros. With a catalog that cannot, the guard is
         /// not consulted and the caller refuses with <see cref="MissingCatalogText"/>.
         /// </summary>
+        /// <summary>
+        /// The properties whose effective value enters the fit of the «medios frentes» (I-74 Lote 02, Proposal V3 §2): the only list, in
+        /// its order. A change of any of them is what triggers the guard in the draft, in R3 and in every plan of <c>RegistryCommit</c>.
+        /// </summary>
+        public static IReadOnlyList<PropertyId> Inputs { get; } =
+            new ReadOnlyCollection<PropertyId>(new[] { ProjectPropertyIds.SelectivePostPeralte }); // surface S (G1): the base
+
         public static bool HasCatalog(RackCatalog catalog)
             => catalog != null
                && catalog.PostProfiles != null && catalog.PostProfiles.Count > 0
@@ -189,6 +200,37 @@ namespace RackCad.Application.VentanaRackCad
         /// one the repair would leave, ADR-0043 D18) it reminds that repairing the rack lets its frozen literal govern. Null when nothing is
         /// broken.
         /// </summary>
+        /// <summary>
+        /// The refusal of a draft when the values in <paramref name="changed"/> (properties of <see cref="Inputs"/>, with the value each
+        /// would take) leave <paramref name="broken"/> with no room (I-74 Lote 02, Proposal V3 §§4.1, 6): it names what changed and the
+        /// cause of each, in the order of <see cref="Inputs"/>; null when nothing breaks. With only the post peralte it is
+        /// <see cref="PeralteRefusal"/>.
+        /// </summary>
+        public static string DraftRefusal(IReadOnlyList<SelectiveFitChange> changed, IReadOnlyList<SelectiveSplitKey> broken, SelectiveSplitFitMap after)
+        {
+            if (changed == null) throw new ArgumentNullException(nameof(changed));
+            // Surface S (G1): the text of the base, which only knew the peralte.
+            var value = changed.Count == 0 ? 0.0 : changed[0].Value;
+            foreach (var change in changed)
+            {
+                if (change.Property == ProjectPropertyIds.SelectivePostPeralte) value = change.Value;
+            }
+
+            return PeralteRefusal(value, broken, after);
+        }
+
+        /// <summary>
+        /// The refusal of a change of variables for a rack (I-74 Lote 02, Proposal V3 §8): it names what changed among
+        /// <see cref="Inputs"/> (<paramref name="changed"/>) and, when the previous state is the repairable <c>A₀</c>, the sources the
+        /// repair would retire (<paramref name="retired"/>). With only the peralte, the text of the Lote 01.
+        /// </summary>
+        public static string PropagationRefusal(string rackId, string rackName, IReadOnlyList<SelectiveSplitKey> broken, SelectiveSplitFitMap after,
+            IReadOnlyList<PropertyId> changed, IReadOnlyList<PropertyId> retired)
+        {
+            // Surface S (G1): the text of the base, which only knew the peralte.
+            return PropagationRefusal(rackId, rackName, broken, after, retired != null && retired.Count > 0);
+        }
+
         public static string PropagationRefusal(string rackId, string rackName, IReadOnlyList<SelectiveSplitKey> broken, SelectiveSplitFitMap after,
             bool repairable = false)
         {

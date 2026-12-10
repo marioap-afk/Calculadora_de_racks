@@ -1,0 +1,39 @@
+using System;
+
+namespace RackCad.Application.ProjectVariables
+{
+    /// <summary>
+    /// The domain a linkable property declares for the value that governs it (I-74 Lote 02, Proposal V3 §2; ADR-0043 D2). It is DATA of
+    /// its descriptor, not a rule: the judgement is <see cref="LinkedPropertyDomains.Accepts"/>, a pure function.
+    /// </summary>
+    public enum LinkedPropertyDomain
+    {
+        /// <summary>A finite number greater than zero (the post peralte).</summary>
+        Positive,
+
+        /// <summary>A finite number greater than or equal to zero (the two holguras, like their literal).</summary>
+        NonNegative,
+    }
+
+    /// <summary>
+    /// The one judgement of a linked value against the domain its descriptor declares (I-74 Lote 02, Proposal V3 §§2, 4.4; L-02).
+    /// </summary>
+    public static class LinkedPropertyDomains
+    {
+        /// <summary>True when <paramref name="value"/> is admissible for a property of <paramref name="domain"/>.</summary>
+        public static bool Accepts(LinkedPropertyDomain domain, double value)
+        {
+            // Surface S (G1): the behaviour of the base, where every linked value had to be greater than zero.
+            return value > 0.0;
+        }
+
+        /// <summary>
+        /// The domain the production catalogue declares for <paramref name="propertyId"/>; <see cref="LinkedPropertyDomain.Positive"/>
+        /// for a property that is not in it, which is the behaviour every linked editor had before the domain was data.
+        /// </summary>
+        public static LinkedPropertyDomain Of(PropertyId propertyId)
+            => SelectiveLinkedProperties.All.TryGetDescriptor(propertyId, out var descriptor)
+                ? descriptor.Domain
+                : LinkedPropertyDomain.Positive;
+    }
+}

@@ -157,6 +157,12 @@ namespace RackCad.Application.ProjectVariables
         /// </summary>
         public LinkedPropertyAuthoringContext AuthoringContext { get; }
 
+        /// <summary>
+        /// The domain of the accredited property (I-74 Lote 02, Proposal V3 §2), from its authoring context;
+        /// <see cref="LinkedPropertyDomain.Positive"/> when there is none, the behaviour of a session without accreditation.
+        /// </summary>
+        public LinkedPropertyDomain Domain => AuthoringContext?.Domain ?? LinkedPropertyDomain.Positive;
+
         public string Error { get; }
 
         internal static LinkedPropertyOptionsResult Usable(

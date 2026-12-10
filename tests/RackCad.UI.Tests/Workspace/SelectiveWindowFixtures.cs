@@ -224,7 +224,7 @@ namespace RackCad.UI.Tests
             var read = RackDoorRules.AnswerForSelectiveOpen(requestId, rackId, RackEmbedDocument.KindSelective, Authored(design ?? Structure(), bound, peralte),
                 register ?? (bound ? Register(10.0) : ProjectVariablesReadResult.Absent()));
             Assert.True(read.Opens, read.Reason);
-            return linkable ? read : read with { PostPeralteOptions = null };
+            return linkable ? read : read with { LinkedOptions = null };
         }
 
         /// <summary>The editor of the window over that rack, opened as the window opens it.</summary>
@@ -264,7 +264,7 @@ namespace RackCad.UI.Tests
             var read = RackDoorRules.AnswerForSelectiveOpen(requestId, rackId, RackEmbedDocument.KindSelective,
                 Persisted(rackId, sentName, design, finals, registry, name), registry);
             Assert.True(read.Opens, read.Reason);
-            return linkable ? read : read with { PostPeralteOptions = null };
+            return linkable ? read : read with { LinkedOptions = null };
         }
 
         /// <summary>The authored JSON the drawing holds after that write: the reconciliation of what was sent (I-74).</summary>

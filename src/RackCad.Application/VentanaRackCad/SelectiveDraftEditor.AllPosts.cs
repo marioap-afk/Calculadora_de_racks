@@ -165,6 +165,53 @@ namespace RackCad.Application.VentanaRackCad
         /// changes nothing: the write is <see cref="SetPostPeralteSource"/>. On a structural rack the peralte is the one of its post
         /// (<see cref="Recompose"/> puts it), so a literal there leaves the medios frentes as they are.
         /// </summary>
+        /// <summary>
+        /// The value of <paramref name="property"/> in the draft (I-74 Lote 02, Proposal V3 §2): the one place that knows which member of
+        /// the draft holds each property of the catalogue.
+        /// </summary>
+        public double ValueOf(PropertyId property)
+        {
+            if (property == Peralte) return PostPeralte;
+            if (property == Tolerance) return PalletTolerance;
+            if (property == Clearance) return VerticalClearance;
+            throw new ArgumentException("La propiedad '" + property + "' no es del borrador del Selectivo.", nameof(property));
+        }
+
+        /// <summary>Puts <paramref name="value"/> as the value of <paramref name="property"/> in the draft (the pair of <see cref="ValueOf"/>).</summary>
+        public void PutValue(PropertyId property, double value)
+        {
+            if (property == Peralte) PostPeralte = value;
+            else if (property == Tolerance) PalletTolerance = value;
+            else if (property == Clearance) VerticalClearance = value;
+            else throw new ArgumentException("La propiedad '" + property + "' no es del borrador del Selectivo.", nameof(property));
+        }
+
+        // Surface S (G1): what the window answered before the Lote 02 for a linkable property that is not the peralte.
+        private const string OnlyPeralteLinksText = "En esta ventana solo se vincula el peralte del poste.";
+
+        /// <summary>
+        /// The ATOMIC admission of a confirmation of a linkable property of the window (I-74 Lote 02, Proposal V3 §4.1): the domain of its
+        /// descriptor, the formed-only rule for the peralte and, for the properties of <see cref="SelectiveSplitFitGuard.Inputs"/>, the
+        /// fit of the «medios frentes». It answers null, or the reason; it changes nothing.
+        /// </summary>
+        public string AdmitLinked(PropertyId property, LinkedPropertyEditState candidate, double effective)
+        {
+            if (candidate == null) throw new ArgumentNullException(nameof(candidate));
+            return property == Peralte ? AdmitPostPeralte(candidate, effective) : OnlyPeralteLinksText;
+        }
+
+        /// <summary>
+        /// Puts <paramref name="state"/> as the source and the committed literal of <paramref name="property"/> and
+        /// <paramref name="effective"/> as its value, atomically (I-74 Lote 02, Proposal V3 §4.1; the P-43 of the Lote 01 for every
+        /// property): source, literal, design, system and the name shown of THAT property change together or not at all, and the other
+        /// properties are not touched.
+        /// </summary>
+        public SelectiveDraftEdit SetLinkedSource(PropertyId property, LinkedPropertyEditState state, double effective)
+        {
+            if (state == null) throw new ArgumentNullException(nameof(state));
+            return property == Peralte ? SetPostPeralteSource(state, effective) : SelectiveDraftEdit.Refuse(OnlyPeralteLinksText);
+        }
+
         public string AdmitPostPeralte(LinkedPropertyEditState candidate, double effective)
         {
             if (candidate == null) throw new ArgumentNullException(nameof(candidate));

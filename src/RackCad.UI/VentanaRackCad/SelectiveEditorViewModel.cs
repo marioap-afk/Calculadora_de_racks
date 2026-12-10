@@ -647,6 +647,26 @@ namespace RackCad.UI.VentanaRackCad
             ("Peralte de poste", new[] { "peralte" }), // T5 pp: the peralte of every post, seen without unfolding «Poste y anotaciones»; not «Poste» (the list of the expander has that name)
         };
 
+        /// <summary>
+        /// A field of the window that edits a property of the catalogue (I-74 Lote 02, Proposal V3 §2): its key, unit, hint and order in
+        /// the window, by <see cref="PropertyId"/>. The title is not its own: it is the one of <see cref="SelectiveLinkedPropertyLabels"/>.
+        /// </summary>
+        internal sealed record LinkableField(PropertyId Property, string Key, string Unit, string Hint, int Order)
+        {
+            internal string Title => SelectiveLinkedPropertyLabels.Title(Property);
+        }
+
+        /// <summary>The linkable fields of the window, in its order (I-74 Lote 02, Proposal V3 §2).</summary>
+        internal static readonly IReadOnlyList<LinkableField> LinkableFields = new[]
+        {
+            // Surface S (G1): only the post peralte is a linkable field, as in the base.
+            new LinkableField(ProjectPropertyIds.SelectivePostPeralte, "peralte", "in", null, 2),
+        };
+
+        // The options of a linkable property in a read of the door (I-74 Lote 02, Proposal V3 §4.1); null when the read does not carry them.
+        private static LinkedPropertyOptionsResult OptionsOf(SelectiveDesignRead read, PropertyId property)
+            => read?.LinkedOptions != null && read.LinkedOptions.TryGetValue(property, out var options) ? options : null;
+
         private static readonly SelectivePalletDesignStore Store = new SelectivePalletDesignStore();
         private static readonly PropertyId Tolerance = ProjectPropertyIds.SelectivePalletTolerance;
         private static readonly PropertyId Clearance = ProjectPropertyIds.SelectiveVerticalClearance;
@@ -776,9 +796,10 @@ namespace RackCad.UI.VentanaRackCad
             if (editor.Design == null) _loadError = string.IsNullOrWhiteSpace(editor.LastError) ? "sin detalle." : editor.LastError;
 
             // I-74 (Proposal V5 §4): the session of the peralte lives here, with the admission of the draft.
-            if (opened?.PostPeralteOptions?.IsUsable == true)
+            var peralteOptions = OptionsOf(opened, ProjectPropertyIds.SelectivePostPeralte);
+            if (peralteOptions?.IsUsable == true)
             {
-                _peralteItem = new SelectiveLinkedFieldItem("peralte", "Peralte del poste", "in", PeralteState(), opened.PostPeralteOptions,
+                _peralteItem = new SelectiveLinkedFieldItem("peralte", "Peralte del poste", "in", PeralteState(), peralteOptions,
                     (candidate, effective) => _editor.AdmitPostPeralte(candidate, effective), WritePeralte, PeralteChanged);
             }
 
@@ -1780,7 +1801,7 @@ namespace RackCad.UI.VentanaRackCad
             _baselineJson = DesignJson();
             _baselineName = (_editor.Name ?? string.Empty).Trim();
             _baselineStates = FinalStates();
-            _peralteItem?.Reset(PeralteState(), confirmed.PostPeralteOptions); // a variable renamed shows its new name
+            _peralteItem?.Reset(PeralteState(), OptionsOf(confirmed, ProjectPropertyIds.SelectivePostPeralte)); // a variable renamed shows its new name
             UpdateDirty();
 
             // What was written is what the draft holds (nothing can be edited while AutoCAD writes): the marks «Modificada» start from it.

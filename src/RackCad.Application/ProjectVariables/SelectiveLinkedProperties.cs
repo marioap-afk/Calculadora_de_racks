@@ -22,9 +22,22 @@ namespace RackCad.Application.ProjectVariables
     /// </summary>
     internal sealed class SelectiveLinkedPropertyDescriptor
     {
+        /// <summary>A descriptor whose domain is <see cref="LinkedPropertyDomain.Positive"/>, the one every descriptor had before.</summary>
         internal SelectiveLinkedPropertyDescriptor(
             PropertyId propertyId,
             VariableType variableType,
+            Func<SelectivePalletDesignDocument, double> readAuthored,
+            Action<SelectivePalletDesignDocument, double> writeAuthored,
+            Func<SelectivePalletDesign, double> readEffective,
+            Action<SelectivePalletDesign, double> writeEffective)
+            : this(propertyId, variableType, LinkedPropertyDomain.Positive, readAuthored, writeAuthored, readEffective, writeEffective)
+        {
+        }
+
+        internal SelectiveLinkedPropertyDescriptor(
+            PropertyId propertyId,
+            VariableType variableType,
+            LinkedPropertyDomain domain,
             Func<SelectivePalletDesignDocument, double> readAuthored,
             Action<SelectivePalletDesignDocument, double> writeAuthored,
             Func<SelectivePalletDesign, double> readEffective,
@@ -38,6 +51,7 @@ namespace RackCad.Application.ProjectVariables
 
             PropertyId = propertyId;
             VariableType = variableType;
+            Domain = domain;
             _readAuthored = readAuthored ?? throw new ArgumentNullException(nameof(readAuthored));
             _writeAuthored = writeAuthored ?? throw new ArgumentNullException(nameof(writeAuthored));
             _readEffective = readEffective ?? throw new ArgumentNullException(nameof(readEffective));
@@ -54,6 +68,12 @@ namespace RackCad.Application.ProjectVariables
 
         /// <summary>The type this property REQUIRES of the variable that governs it.</summary>
         internal VariableType VariableType { get; }
+
+        /// <summary>
+        /// The domain of the value that governs this property (I-74 Lote 02, Proposal V3 §2; ADR-0043 D2). DATA, like the type: the
+        /// judgement is <see cref="LinkedPropertyDomains.Accepts"/>, not this descriptor.
+        /// </summary>
+        internal LinkedPropertyDomain Domain { get; }
 
         /// <summary>The stored literal, verbatim. While a binding exists this is the FROZEN value.</summary>
         internal double ReadAuthored(SelectivePalletDesignDocument authored) => _readAuthored(authored);
@@ -192,6 +212,7 @@ namespace RackCad.Application.ProjectVariables
                 new SelectiveLinkedPropertyDescriptor(
                     ProjectPropertyIds.SelectiveVerticalClearance,
                     VariableType.Length,
+                    LinkedPropertyDomain.Positive, // surface S (G1): the domain of the base
                     authored => authored.VerticalClearance,
                     (authored, value) => authored.VerticalClearance = value,
                     design => design.VerticalClearance,
@@ -207,6 +228,7 @@ namespace RackCad.Application.ProjectVariables
                 new SelectiveLinkedPropertyDescriptor(
                     ProjectPropertyIds.SelectivePalletTolerance,
                     VariableType.Length,
+                    LinkedPropertyDomain.Positive, // surface S (G1): the domain of the base
                     authored => authored.PalletTolerance,
                     (authored, value) => authored.PalletTolerance = value,
                     design => design.PalletTolerance,
@@ -217,6 +239,7 @@ namespace RackCad.Application.ProjectVariables
                 new SelectiveLinkedPropertyDescriptor(
                     ProjectPropertyIds.SelectivePostPeralte,
                     VariableType.Length,
+                    LinkedPropertyDomain.Positive,
                     authored => authored.PostPeralte,
                     (authored, value) => authored.PostPeralte = value,
                     design => design.PostPeralte,

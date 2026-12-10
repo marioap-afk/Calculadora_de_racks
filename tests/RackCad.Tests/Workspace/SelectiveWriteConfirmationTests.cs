@@ -143,11 +143,13 @@ public class SelectiveWriteConfirmationTests
         Assert.Equal(expected.Properties, confirmed.Properties);
         Assert.NotNull(confirmed.Opening);
         Assert.Equal(expected.Opening, confirmed.Opening);
-        Assert.NotNull(confirmed.PostPeralteOptions);
-        Assert.Equal(expected.PostPeralteOptions!.IsUsable, confirmed.PostPeralteOptions!.IsUsable);
-        Assert.Equal(expected.PostPeralteOptions.Error, confirmed.PostPeralteOptions.Error);
-        Assert.Equal(expected.PostPeralteOptions.Options.Select(o => (o.VariableId, o.Name, o.LiteralValue)),
-            confirmed.PostPeralteOptions.Options.Select(o => (o.VariableId, o.Name, o.LiteralValue)));
+        Assert.NotNull(confirmed.LinkedOptions);
+        var expectedPeralte = expected.LinkedOptions![ProjectPropertyIds.SelectivePostPeralte];
+        var confirmedPeralte = confirmed.LinkedOptions![ProjectPropertyIds.SelectivePostPeralte];
+        Assert.Equal(expectedPeralte.IsUsable, confirmedPeralte.IsUsable);
+        Assert.Equal(expectedPeralte.Error, confirmedPeralte.Error);
+        Assert.Equal(expectedPeralte.Options.Select(o => (o.VariableId, o.Name, o.LiteralValue)),
+            confirmedPeralte.Options.Select(o => (o.VariableId, o.Name, o.LiteralValue)));
         Assert.True(confirmed.IsLinked(ProjectPropertyIds.SelectiveVerticalClearance));
         Assert.True(confirmed.IsLinked(ProjectPropertyIds.SelectivePostPeralte));
     }
