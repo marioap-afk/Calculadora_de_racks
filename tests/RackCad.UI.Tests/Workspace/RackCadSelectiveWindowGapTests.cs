@@ -72,7 +72,8 @@ namespace RackCad.UI.Tests
             public void AnswerLastSelectiveWrite(bool written, string message)
             {
                 var write = SelectiveWrites.Last();
-                DesignWritten?.Invoke(new RackDesignWritten(write.RequestId, write.RackId, written, message));
+                DesignWritten?.Invoke(new RackDesignWritten(write.RequestId, write.RackId, written, message,
+                    Confirmed: written ? Confirmed(write) : null)); // I-74 (Proposal V5 §6.3): a write is answered with its confirmed read
             }
 
             // Only to keep the compiler quiet about the events this test does not raise.
@@ -175,7 +176,8 @@ namespace RackCad.UI.Tests
         {
             var editor = SelectiveEditor();
             Edit(editor);
-            editor.MarkWritten("Escrito.", "{ esto no es un diseño", editor.Name);
+            editor.MarkWritten("Escrito.", "{ esto no es un diseño", editor.Name,
+                Confirmed(editor) with { EffectiveDesignJson = "{ esto no es un diseño" }); // I-74: «Descartar» goes back to the confirmation (§6.3)
             Edit(editor, "80");
 
             editor.Discard();
@@ -194,7 +196,7 @@ namespace RackCad.UI.Tests
             var broken = Structure();
             broken.PostPeralte = 0.0;
             Edit(editor);
-            editor.MarkWritten("Escrito.", Json(broken), editor.Name);
+            editor.MarkWritten("Escrito.", Json(broken), editor.Name, Confirmed(editor) with { EffectiveDesignJson = Json(broken) }); // I-74 (§6.3)
 
             editor.Discard();
 

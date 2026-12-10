@@ -112,7 +112,8 @@ namespace RackCad.UI.Tests
             public void AnswerLastSelectiveWrite(bool written, string message)
             {
                 var write = SelectiveWrites.Last();
-                DesignWritten?.Invoke(new RackDesignWritten(write.RequestId, write.RackId, written, message));
+                DesignWritten?.Invoke(new RackDesignWritten(write.RequestId, write.RackId, written, message,
+                    Confirmed: written ? Confirmed(write) : null)); // I-74 (Proposal V5 §6.3): a write is answered with its confirmed read
             }
         }
 
@@ -506,7 +507,7 @@ namespace RackCad.UI.Tests
 
             // AutoCAD answers during the call (M-22): handed over too.
             rig.Door.DuringSelectiveWrite = write => rig.Door.Written(new RackDesignWritten(write.RequestId, write.RackId, true,
-                "AutoCAD redibujó 2 vistas del rack con el borrador e insertó 1 vista nueva."));
+                "AutoCAD redibujó 2 vistas del rack con el borrador e insertó 1 vista nueva.", Confirmed: Confirmed(write))); // I-74 (§6.3)
             editor.InsertWith(Planta);
             Assert.False(editor.IsWriting);
             Assert.False(editor.IsInsertPanelOpen);

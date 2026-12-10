@@ -154,7 +154,8 @@ namespace RackCad.Plugin
             SelectivePalletDesignDocument saved,
             ProjectVariablesReadResult registry,
             ISelectiveEditOutcome window,
-            System.Collections.Generic.IReadOnlyList<RackViewAddress> requested)
+            System.Collections.Generic.IReadOnlyList<RackViewAddress> requested,
+            RackCad.Application.VentanaRackCad.SelectiveWriteReport report = null) // I-74: what the half persisted and whether its redraw was confirmed (Proposal V5 §6.3)
         {
             var editor = document.Editor;
             var design = window.DesignToInsert;
@@ -166,12 +167,21 @@ namespace RackCad.Plugin
             var insertId = string.IsNullOrWhiteSpace(embed.Id) ? window.RackId : embed.Id;
             var insertReconciled = LinkedPropertyReconciler.Reconcile(
                 saved, design, window.LinkedPropertyFinalStates, registry, insertId, name);
-            if (!insertReconciled.IsSuccess)
+
+            // I-74 (Proposal V5 §7.3): the views that exist and the ones placed draw the system of the RECONCILED effective design, derived
+            // again when it differs from the edited one in a linked property; one that cannot be derived refuses here, as the reconciliation.
+            string drawError = null;
+            var drawn = insertReconciled.IsSuccess
+                ? RackCad.Application.VentanaRackCad.SelectiveReconciledSystem.For(
+                    design, system, insertReconciled.Effective, LateralHeaderDrawService.LoadCatalog(), out drawError)
+                : null;
+            if (!insertReconciled.IsSuccess || drawn == null)
             {
-                editor.WriteMessage("\nRackCad: " + insertReconciled.Error);
+                editor.WriteMessage("\nRackCad: " + (insertReconciled.IsSuccess ? drawError : insertReconciled.Error));
                 return -1;
             }
 
+            system = drawn;
             var designJson = SerializeSelectiveAuthored(insertReconciled.Authored);
             var firstSyntax = RackViewCodec.Encode(RackSystemKind.SelectiveRack, requested[0]);
             var port = new SelectiveInsertPort(document, blockId, embed, system, designJson, insertId, name,
@@ -205,6 +215,9 @@ namespace RackCad.Plugin
                 editor.WriteMessage("\nRackCad: REDRAW_ROLLED_BACK — " + redraw.Diagnostic);
                 return -1;
             }
+            // I-74 (Proposal V5 §6.3): the redraw of the views that existed is confirmed only when it was committed in its one transaction
+            // before placing, or when the mutation deferred to the first placement was applied. Measured here, never inferred from counts.
+            var redrawConfirmed = redraw.Outcome == RackSiblingRedrawOutcome.Committed;
             if (redraw.Plan?.Disposition == RackSiblingRedrawDisposition.DeferToFirstPlacement)
             {
                 var units = redraw.Plan.RedrawUnits.Select(item => item.Unit)
@@ -216,6 +229,13 @@ namespace RackCad.Plugin
                     return -1;
                 }
                 redrawPort.Post(redraw.Plan, mutation);
+                redrawConfirmed = true;
+            }
+
+            if (report != null)
+            {
+                report.PersistedJson = designJson;
+                report.RedrawConfirmed = redrawConfirmed;
             }
 
             var request = RackViewBatchProductSession<SelectivePalletDesignDocument, SelectiveRackSystem,
@@ -255,7 +275,8 @@ namespace RackCad.Plugin
             RackEmbedDocument embed,
             SelectivePalletDesignDocument saved,
             ProjectVariablesReadResult registry,
-            ISelectiveEditOutcome window)
+            ISelectiveEditOutcome window,
+            RackCad.Application.VentanaRackCad.SelectiveWriteReport report = null) // I-74: what the half persisted and whether its redraw was confirmed (Proposal V5 §6.3)
         {
             var editor = document.Editor;
             var design = window.DesignToInsert;
@@ -290,12 +311,21 @@ namespace RackCad.Plugin
             var reconciled = LinkedPropertyReconciler.Reconcile(
                 saved, design, window.LinkedPropertyFinalStates, registry, id, name);
 
-            if (!reconciled.IsSuccess)
+            // I-74 (Proposal V5 §7.3): every view draws the system of the RECONCILED effective design, derived again when it differs from
+            // the edited one in a linked property (a binding the editor does not declare, such as the post peralte for the classic editor);
+            // one that cannot be derived refuses here, as the reconciliation, before any geometry.
+            string drawError = null;
+            var drawn = reconciled.IsSuccess
+                ? RackCad.Application.VentanaRackCad.SelectiveReconciledSystem.For(
+                    design, system, reconciled.Effective, LateralHeaderDrawService.LoadCatalog(), out drawError)
+                : null;
+            if (!reconciled.IsSuccess || drawn == null)
             {
-                editor.WriteMessage("\nRackCad: " + reconciled.Error);
+                editor.WriteMessage("\nRackCad: " + (reconciled.IsSuccess ? drawError : reconciled.Error));
                 return (0, 0);
             }
 
+            system = drawn;
             var updateDesignJson = new SelectivePalletDesignStore().Serialize(reconciled.Authored);
 
             // Each frontal block draws ONE fondo's face (its Section = fondo index; a legacy block with -1 = fondo 0).
@@ -437,6 +467,22 @@ namespace RackCad.Plugin
                     + updatedPlanta.ToString(CultureInfo.InvariantCulture) + ")."
                     + (erasedPhantoms > 0 ? " Vistas obsoletas retiradas: x" + erasedPhantoms.ToString(CultureInfo.InvariantCulture) + "." : string.Empty)
                 : "\nRackCad: no se pudo actualizar el rack.");
+
+            // I-74 (Proposal V5 §6.3): what the half persisted and whether its redraw was confirmed, measured with B-1 over its own counts and
+            // the views of the identity read again: every view redrawn or erased, the others still there and carrying one design. Only a
+            // caller that passes a report (the RackCad window) pays the re-read; RACKEDITAR passes none.
+            if (report != null)
+            {
+                var redrawnViews = updatedFrontal + updatedLateral + updatedPlanta;
+                report.PersistedJson = redrawnViews > 0 ? updateDesignJson : null;
+                var reRead = RackCommandSupport.FindRackBlocks(document, id);
+                var siblings = reRead.Count == 0 ? null : RackCad.Application.VentanaRackCad.RackSiblingDesigns.Compare(id,
+                    reRead.Select(view => new RackCad.Application.VentanaRackCad.RackSiblingView(view.BlockId.Handle.ToString(), view.Embed)).ToList());
+                report.RedrawConfirmed = RackCad.Application.VentanaRackCad.UpdateAllVerification.AfterRackWrite(
+                    frontalBlocks.Count + lateralBlocks.Count + plantaBlocks.Count, redrawnViews, erasedPhantoms,
+                    reRead.Count, siblings != null && siblings.Coincide, siblings?.Reason) == null;
+            }
+
             return (updatedFrontal + updatedLateral + updatedPlanta, erasedPhantoms);
         }
 

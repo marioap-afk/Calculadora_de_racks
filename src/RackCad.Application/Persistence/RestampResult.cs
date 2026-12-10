@@ -1,4 +1,5 @@
 using System;
+using RackCad.Application.Systems.Selective;
 
 namespace RackCad.Application.Persistence
 {
@@ -69,6 +70,15 @@ namespace RackCad.Application.Persistence
             try
             {
                 var document = store.Deserialize(designJson);
+
+                // I-74 §5.1, sitio 4: un estructural con la entrada del peralte no se copia. RACKDUPLICAR aborta en su
+                // ensayo y RACKLAYOUT su transaccion, con este motivo.
+                var refusal = SelectiveFormedOnlyBinding.Refusal(document);
+                if (refusal != null)
+                {
+                    return RestampResult.Failure("No se crea la copia: " + refusal);
+                }
+
                 document.Id = newId;
                 document.Name = copyName;
                 return RestampResult.Success(store.Serialize(document));

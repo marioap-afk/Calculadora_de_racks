@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using RackCad.Application.Persistence;
+using RackCad.Application.Systems.Selective;
 
 namespace RackCad.Application.ProjectVariables
 {
@@ -37,12 +38,14 @@ namespace RackCad.Application.ProjectVariables
             RackRepairability outcome,
             IReadOnlyList<BindingInspection> inspections,
             IReadOnlyList<BindingInspection> missing,
-            IReadOnlyList<BindingInspection> fatal)
+            IReadOnlyList<BindingInspection> fatal,
+            string refusal = null)
         {
             Outcome = outcome;
             Inspections = inspections;
             Missing = missing;
             Fatal = fatal;
+            Refusal = refusal;
         }
 
         internal RackRepairability Outcome { get; }
@@ -66,10 +69,24 @@ namespace RackCad.Application.ProjectVariables
 
         internal bool IsBlocked => Outcome == RackRepairability.Blocked;
 
-        /// <summary>The first fatal reason, for a caller that has to explain the block in one line.</summary>
-        internal string BlockingReason => Fatal.Count > 0 ? Fatal[0].Detail : null;
+        /// <summary>
+        /// The reason of the rule «vinculable solo en formado» (I-74 §5.1) when it applies to the rack, else null.
+        /// It blocks the rack whatever its bindings say, and it is the reason given before any fatal one.
+        /// </summary>
+        internal string Refusal { get; }
+
+        /// <summary>The reason of the block, for a caller that has to explain it in one line.</summary>
+        internal string BlockingReason => Refusal ?? (Fatal.Count > 0 ? Fatal[0].Detail : null);
 
         internal static RackRepairabilityAssessment Of(IReadOnlyList<BindingInspection> inspections)
+            => Of(inspections, null);
+
+        /// <summary>
+        /// The verdict over the scan, unless <paramref name="refusal"/> is set: then the rack is
+        /// <see cref="RackRepairability.Blocked"/> with that reason, and its missing and fatal states are
+        /// diagnostics only. No repair is offered or run.
+        /// </summary>
+        internal static RackRepairabilityAssessment Of(IReadOnlyList<BindingInspection> inspections, string refusal)
         {
             var missing = new List<BindingInspection>();
             var fatal = new List<BindingInspection>();
@@ -86,13 +103,13 @@ namespace RackCad.Application.ProjectVariables
                 }
             }
 
-            var outcome = fatal.Count > 0
+            var outcome = refusal != null || fatal.Count > 0
                 ? RackRepairability.Blocked
                 : missing.Count > 0
                     ? RackRepairability.Repairable
                     : RackRepairability.Healthy;
 
-            return new RackRepairabilityAssessment(outcome, inspections, missing, fatal);
+            return new RackRepairabilityAssessment(outcome, inspections, missing, fatal, refusal);
         }
     }
 
@@ -148,12 +165,29 @@ namespace RackCad.Application.ProjectVariables
             return inspections;
         }
 
-        /// <summary>Scan plus rack-level verdict, which is how every consumer should ask the question.</summary>
+        /// <summary>
+        /// Scan plus rack-level verdict, which is how every consumer should ask the question.
+        ///
+        /// <para>
+        /// I-74 §5.1, sitio 3: the applicability of the rule «vinculable solo en formado» is decided on the
+        /// incoming document BEFORE any binding is inspected. A structural rack with the entry of the post
+        /// peralte is <see cref="RackRepairability.Blocked"/> with the reason of the rule, whatever the state of
+        /// that binding (H-1: a healthy one too). The scan is kept, as diagnostics.
+        /// </para>
+        /// </summary>
         internal static RackRepairabilityAssessment Assess(
             SelectivePalletDesignDocument authored,
             LinkedPropertyDescriptorSet descriptors,
             UsableProjectVariablesRegistry registry)
-            => RackRepairabilityAssessment.Of(InspectBindings(authored, descriptors, registry));
+        {
+            if (authored == null)
+            {
+                throw new ArgumentNullException(nameof(authored));
+            }
+
+            var refusal = SelectiveFormedOnlyBinding.Refusal(authored);
+            return RackRepairabilityAssessment.Of(InspectBindings(authored, descriptors, registry), refusal);
+        }
 
         /// <summary>
         /// The properties of this rack whose binding points at <paramref name="target"/>, ordered Ordinal.

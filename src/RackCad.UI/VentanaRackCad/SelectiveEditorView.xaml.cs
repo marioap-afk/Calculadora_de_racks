@@ -1,7 +1,10 @@
 using System;
+using System.ComponentModel;
+using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using RackCad.UI.Controls;
 
 namespace RackCad.UI.VentanaRackCad
 {
@@ -74,6 +77,98 @@ namespace RackCad.UI.VentanaRackCad
         private void Commit(object sender) => Contained(() =>
         {
             if ((sender as FrameworkElement)?.DataContext is DynamicFieldItem field) field.Commit();
+        });
+
+        // ------------------------------------------------------------------ I-74: «Peralte del poste», linkable (Proposal V5 §4)
+
+        // The control of each linkable field and the item it is wired to: its events are subscribed once, and the item is followed while
+        // the control is loaded, so a new session of the item («Descartar», a confirmed write) is attached to the same control.
+        private readonly ConditionalWeakTable<LinkedPropertyEditor, LinkedFieldWiring> _linkedFields = new ConditionalWeakTable<LinkedPropertyEditor, LinkedFieldWiring>();
+
+        private sealed class LinkedFieldWiring
+        {
+            public SelectiveLinkedFieldItem Item;
+            public PropertyChangedEventHandler Follow;
+        }
+
+        private void OnLinkedFieldLoaded(object sender, RoutedEventArgs e) => Contained(() => WireLinkedField(sender as LinkedPropertyEditor));
+
+        private void OnLinkedFieldDataContextChanged(object sender, DependencyPropertyChangedEventArgs e)
+            => Contained(() => WireLinkedField(sender as LinkedPropertyEditor));
+
+        private void OnLinkedFieldUnloaded(object sender, RoutedEventArgs e) => Contained(() =>
+        {
+            if (sender is LinkedPropertyEditor editor && _linkedFields.TryGetValue(editor, out var wiring)) Unfollow(wiring);
+        });
+
+        private void WireLinkedField(LinkedPropertyEditor editor)
+        {
+            if (editor == null) return;
+            if (!_linkedFields.TryGetValue(editor, out var wiring))
+            {
+                wiring = new LinkedFieldWiring();
+                _linkedFields.Add(editor, wiring);
+                editor.Committed += (_, _) => Contained(() => ItemOf(editor)?.CommittedInTheControl());
+                editor.Refused += (_, reason) => Contained(() => ItemOf(editor)?.RefusedInTheControl(reason));
+                editor.Box.TextChanged += (_, _) => Contained(() =>
+                {
+                    var item = ItemOf(editor);
+                    if (item != null && ReferenceEquals(editor.Session, item.Session)) item.TextChangedInTheControl();
+                });
+
+                // I-74 (Proposal V5 §§4, 6.2, AR-I74-13): Escape. The control puts the committed text back in its own PreviewKeyDown (added
+                // before this one, and it marks the key handled); with the committed text typed again no TextChanged follows, so the field
+                // is told here that it was cancelled, and the pending and «Modificado» go away without asking the admission.
+                editor.Box.AddHandler(UIElement.PreviewKeyDownEvent, new KeyEventHandler((_, args) => Contained(() =>
+                {
+                    if (args.Key != Key.Escape) return;
+                    var item = ItemOf(editor);
+                    if (item != null && ReferenceEquals(editor.Session, item.Session)) item.CancelledInTheControl();
+                })), handledEventsToo: true);
+            }
+
+            var current = editor.DataContext as SelectiveLinkedFieldItem;
+            if (!ReferenceEquals(wiring.Item, current) || wiring.Follow == null)
+            {
+                Unfollow(wiring);
+                if (current == null) return;
+                wiring.Item = current;
+                wiring.Follow = (_, args) => Contained(() => Follow(editor, current, args.PropertyName));
+                current.PropertyChanged += wiring.Follow;
+            }
+
+            editor.Label = current.Label;
+            if (!ReferenceEquals(editor.Session, current.Session)) editor.Attach(current.Session);
+        }
+
+        // The item opened another session: the control takes it. The item committed a gesture of the view model: the control shows it.
+        private static void Follow(LinkedPropertyEditor editor, SelectiveLinkedFieldItem item, string property)
+        {
+            if (property == nameof(SelectiveLinkedFieldItem.Session))
+            {
+                if (!ReferenceEquals(editor.Session, item.Session)) editor.Attach(item.Session);
+                return;
+            }
+
+            if (property == nameof(SelectiveLinkedFieldItem.Text) && ReferenceEquals(editor.Session, item.Session) && !item.Session.IsDirty
+                && !string.Equals(editor.Box.Text, item.Session.Text, StringComparison.Ordinal))
+            {
+                editor.ShowCommitted();
+            }
+        }
+
+        private static void Unfollow(LinkedFieldWiring wiring)
+        {
+            if (wiring.Item != null && wiring.Follow != null) wiring.Item.PropertyChanged -= wiring.Follow;
+            wiring.Item = null;
+            wiring.Follow = null;
+        }
+
+        private static SelectiveLinkedFieldItem ItemOf(LinkedPropertyEditor editor) => editor.DataContext as SelectiveLinkedFieldItem;
+
+        private void OnUnlinkClick(object sender, RoutedEventArgs e) => Contained(() =>
+        {
+            if ((sender as FrameworkElement)?.DataContext is SelectiveLinkedFieldItem item) item.Unlink();
         });
 
         private void OnCellClick(object sender, RoutedEventArgs e) => Contained(() =>

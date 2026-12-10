@@ -459,5 +459,273 @@ namespace RackCad.Tests
             Assert.Contains(IdY, session.Text);
             Assert.StartsWith("=", session.Text);
         }
+
+        // ================================================================ I-74 P-42: la admision de la sesion
+
+        // Opciones de una palabra, para que una formula las nombre sin comillas, y un valor con cinco decimales,
+        // para que «el efectivo exacto» no se confunda con lo que se ve (3.142).
+        private const double ValorA = 3.14159;
+        private const double ValorB = 5.0;
+        private const string Motivo = "Motivo de prueba: la admision rechaza este valor.";
+
+        private static IReadOnlyList<LinkedPropertyOption> OpcionesAB()
+            => new[] { Option(IdX, "A", ValorA), Option(IdY, "B", ValorB) };
+
+        /// <summary>Una admision que cuenta sus consultas y recuerda la ultima. Rechaza con su motivo si lo tiene.</summary>
+        private sealed class Admision
+        {
+            private readonly string _motivo;
+
+            public Admision(string motivo = null) => _motivo = motivo;
+
+            public int Consultas { get; private set; }
+
+            public LinkedPropertyEditState Candidato { get; private set; }
+
+            public double Efectivo { get; private set; }
+
+            public string Admitir(LinkedPropertyEditState candidate, double effective)
+            {
+                Consultas++;
+                Candidato = candidate;
+                Efectivo = effective;
+                return _motivo;
+            }
+        }
+
+        private static LinkedPropertyEditSession ConAdmision(LinkedPropertyEditState committed, Admision admision)
+            => new LinkedPropertyEditSession(committed, OpcionesAB()) { Admission = admision.Admitir };
+
+        // Los cinco gestos que confirman (V5 §4): cada uno con su sesion de partida, ya con el borrador tecleado.
+        private static LinkedPropertyEditSession Preparar(string gesto, Admision admision)
+        {
+            switch (gesto)
+            {
+                case "Enter":
+                case "PerdidaDeFoco":
+                {
+                    var session = ConAdmision(LinkedPropertyEditState.Literal(4.0), admision);
+                    session.Type("7");
+                    return session;
+                }
+
+                case "TrySelect":
+                    return ConAdmision(LinkedPropertyEditState.Literal(4.0), admision);
+
+                case "EnterConExpresion":
+                {
+                    var session = ConAdmision(LinkedPropertyEditState.Literal(4.0), admision);
+                    session.Type("=A * 2");
+                    return session;
+                }
+
+                case "TryUnlink":
+                    return ConAdmision(LinkedPropertyEditState.Reference(4.0, Id(IdX)), admision);
+
+                default:
+                    throw new System.ArgumentOutOfRangeException(nameof(gesto), gesto, null);
+            }
+        }
+
+        private static bool Confirmar(string gesto, LinkedPropertyEditSession session, out string error)
+        {
+            switch (gesto)
+            {
+                case "Enter":
+                case "EnterConExpresion":
+                    return session.TryCommitByEnter(out error);
+                case "PerdidaDeFoco":
+                    return session.TryCommitByLostFocus(out error);
+                case "TrySelect":
+                    return session.TrySelect(Id(IdX), out error);
+                case "TryUnlink":
+                    return session.TryUnlink(out error);
+                default:
+                    throw new System.ArgumentOutOfRangeException(nameof(gesto), gesto, null);
+            }
+        }
+
+        private static LinkedPropertySourceKind FuenteEsperada(string gesto)
+            => gesto == "TrySelect" ? LinkedPropertySourceKind.ProjectVariableReference
+                : gesto == "EnterConExpresion" ? LinkedPropertySourceKind.Expression
+                : LinkedPropertySourceKind.Literal;
+
+        private static double EfectivoEsperado(string gesto)
+            => gesto == "TrySelect" || gesto == "TryUnlink" ? ValorA
+                : gesto == "EnterConExpresion" ? ValorA * 2
+                : 7.0;
+
+        [Fact]
+        public void CON_ADMISION_UN_LITERAL_SOBRE_UN_LITERAL_NO_SE_ESTACIONA_Y_APLICAR_NO_HACE_NADA()
+        {
+            var admision = new Admision();
+            var session = ConAdmision(LinkedPropertyEditState.Literal(4.0), admision);
+            session.Type("7");
+
+            var stage = session.TryStage();
+
+            // Con admision todo texto sin confirmar es pendiente: ninguna frontera lo confirma por su cuenta.
+            Assert.Equal(LinkedPropertyStageOutcome.Blocked, stage.Outcome);
+            Assert.Equal("Confirma el valor con Enter o cancélalo con Escape", stage.Error);
+
+            session.ApplyStaged();
+
+            Assert.Equal(LinkedPropertyEditState.Literal(4.0), session.Committed);
+            Assert.Equal("7", session.Text);
+            Assert.True(session.IsDirty);
+            Assert.Equal(0, admision.Consultas);
+
+            // Un texto que no se puede interpretar sigue dando su motivo vigente.
+            session.Type("abc");
+            var invalido = session.TryStage();
+            Assert.Equal(LinkedPropertyStageOutcome.Blocked, invalido.Outcome);
+            Assert.Equal("'abc' no es un numero valido.", invalido.Error);
+        }
+
+        [Theory]
+        [InlineData("Enter")]
+        [InlineData("PerdidaDeFoco")]
+        [InlineData("TrySelect")]
+        [InlineData("EnterConExpresion")]
+        [InlineData("TryUnlink")]
+        public void CON_ADMISION_UNA_CONFIRMACION_VALIDA_CONSULTA_UNA_VEZ_Y_COMPROMETE(string gesto)
+        {
+            var admision = new Admision();
+            var session = Preparar(gesto, admision);
+
+            var ok = Confirmar(gesto, session, out var error);
+
+            Assert.True(ok, error);
+            Assert.Equal(1, admision.Consultas);
+
+            // Lo admitido es exactamente lo comprometido, con el efectivo que pondra en vigor.
+            Assert.Equal(admision.Candidato, session.Committed);
+            Assert.Equal(FuenteEsperada(gesto), session.Committed.Source.Kind);
+            Assert.Equal(EfectivoEsperado(gesto), admision.Efectivo);
+            Assert.True(session.TryGetEffectiveValue(out var efectivo));
+            Assert.Equal(admision.Efectivo, efectivo);
+            Assert.False(session.IsDirty);
+        }
+
+        [Theory]
+        [InlineData("Enter")]
+        [InlineData("PerdidaDeFoco")]
+        [InlineData("TrySelect")]
+        [InlineData("EnterConExpresion")]
+        [InlineData("TryUnlink")]
+        public void CON_ADMISION_UNA_CONFIRMACION_RECHAZADA_DEVUELVE_FALSE_CON_EL_MOTIVO_Y_NO_CAMBIA_NADA(string gesto)
+        {
+            var admision = new Admision(Motivo);
+            var session = Preparar(gesto, admision);
+            var antes = session.Committed;
+            var texto = session.Text;
+            var pendiente = session.IsDirty;
+
+            var ok = Confirmar(gesto, session, out var error);
+
+            Assert.False(ok);
+            Assert.Equal(Motivo, error);
+            Assert.Equal(1, admision.Consultas);
+
+            // Nada cambia y el texto sigue vivo.
+            Assert.Equal(antes, session.Committed);
+            Assert.Equal(texto, session.Text);
+            Assert.Equal(pendiente, session.IsDirty);
+        }
+
+        [Fact]
+        public void CON_ADMISION_LOSTFOCUS_SOBRE_UNA_REFERENCIA_Y_TRYSELECT_DE_LA_MISMA_NO_CONSULTAN()
+        {
+            var admision = new Admision();
+            var session = ConAdmision(LinkedPropertyEditState.Reference(4.0, Id(IdX)), admision);
+            var antes = session.Committed;
+
+            // Perder el foco sobre una referencia nunca cambia la fuente: ni un literal, ni una formula, ni un texto
+            // invalido llegan a la admision, y sin borrador tampoco.
+            foreach (var texto in new[] { "7", "=B * 2", "abc" })
+            {
+                session.Type(texto);
+                Assert.False(session.TryCommitByLostFocus(out _));
+            }
+
+            session.Cancel();
+            Assert.True(session.TryCommitByLostFocus(out _));
+
+            // Elegir la referencia ya comprometida es el no-op vigente.
+            Assert.True(session.TrySelect(Id(IdX), out _));
+
+            Assert.Equal(0, admision.Consultas);
+            Assert.Equal(antes, session.Committed);
+
+            // Y la admision SI esta conectada: el primer gesto que confirma la consulta. Sin esto, el cero de arriba
+            // no distinguiria «no consulta» de «nunca consulta».
+            session.Type("7");
+            Assert.True(session.TryCommitByEnter(out var error), error);
+            Assert.Equal(1, admision.Consultas);
+        }
+
+        [Fact]
+        public void CON_ADMISION_ESCAPE_TRAS_UN_RECHAZO_RESTAURA_SIN_CONSULTAR()
+        {
+            var admision = new Admision(Motivo);
+            var session = ConAdmision(LinkedPropertyEditState.Literal(4.0), admision);
+            session.Type("7");
+            var rechazada = !session.TryCommitByEnter(out _);
+
+            session.Cancel();
+
+            // Escape devuelve el texto comprometido y retira el pendiente...
+            Assert.Equal("4", session.Text);
+            Assert.Equal(LinkedPropertyEditState.Literal(4.0), session.Committed);
+            Assert.False(session.IsDirty);
+            Assert.Equal(LinkedPropertyStageOutcome.Clean, session.TryStage().Outcome);
+
+            // ...sin consultar: la unica consulta es la del Enter rechazado.
+            Assert.True(rechazada);
+            Assert.Equal(1, admision.Consultas);
+        }
+
+        [Fact]
+        public void TRYUNLINK_DE_UN_VINCULO_SANO_COMPROMETE_EL_EFECTIVO_EXACTO()
+        {
+            // Por referencia: el literal es el valor completo de A, no el congelado (4) ni lo que se ve (3.142).
+            var referencia = new LinkedPropertyEditSession(
+                LinkedPropertyEditState.Reference(4.0, Id(IdX)), OpcionesAB());
+
+            Assert.True(referencia.TryUnlink(out var error), error);
+            Assert.Equal(LinkedPropertyEditState.Literal(ValorA), referencia.Committed);
+            Assert.Equal(LinkedPropertySourceKind.Literal, referencia.Committed.Source.Kind);
+            Assert.False(referencia.IsDirty);
+
+            // Por formula: el literal es el valor completo de la formula.
+            var formula = new LinkedPropertyEditSession(LinkedPropertyEditState.Literal(4.0), OpcionesAB());
+            formula.Type("=A * 2");
+            Assert.True(formula.TryCommitByEnter(out error), error);
+            Assert.True(formula.Committed.IsExpression);
+
+            Assert.True(formula.TryUnlink(out error), error);
+            Assert.Equal(LinkedPropertyEditState.Literal(ValorA * 2), formula.Committed);
+        }
+
+        [Fact]
+        public void TRYUNLINK_DE_UN_VINCULO_ROTO_SE_RECHAZA_Y_REMITE_A_LA_REPARACION()
+        {
+            // B no esta entre las opciones: la referencia no tiene efectivo que materializar.
+            var admision = new Admision();
+            var session = new LinkedPropertyEditSession(
+                LinkedPropertyEditState.Reference(4.0, Id(IdY)), new[] { Option(IdX, "A", ValorA) })
+            {
+                Admission = admision.Admitir,
+            };
+            var antes = session.Committed;
+            var texto = session.Text;
+
+            Assert.False(session.TryUnlink(out var error));
+            Assert.Contains("reparación", error);
+
+            Assert.Equal(antes, session.Committed);
+            Assert.Equal(texto, session.Text);
+            Assert.Equal(0, admision.Consultas);
+        }
     }
 }

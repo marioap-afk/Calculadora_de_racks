@@ -11,6 +11,7 @@ using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Data;
 using RackCad.Application.Persistence;
+using RackCad.Application.ProjectVariables;
 using RackCad.Application.Systems.Selective;
 using RackCad.Application.Systems.Shared;
 using RackCad.Application.VentanaRackCad;
@@ -115,10 +116,12 @@ namespace RackCad.UI.Tests
             {
             }
 
-            public void AnswerLastSelectiveRead(Domain.Systems.Selective.SelectivePalletDesign? design = null)
+            // I-74: a register and the entry of the peralte the drawing holds, and the read carries the options of the peralte.
+            public void AnswerLastSelectiveRead(Domain.Systems.Selective.SelectivePalletDesign? design = null, ProjectVariablesReadResult? register = null,
+                SelectivePropertyValueDocument? peralte = null)
             {
                 var request = SelectiveReads.Last();
-                SelectiveRead?.Invoke(Read(request.RequestId, request.RackId, design));
+                SelectiveRead?.Invoke(Read(request.RequestId, request.RackId, design, register: register, linkable: register != null, peralte: peralte));
             }
         }
 
@@ -247,11 +250,11 @@ namespace RackCad.UI.Tests
 
             public string File(string name) => Path.Combine(Folder, name + RackProjectStore.FileExtension);
 
-            public SelectiveEditorViewModel OpenSelectiveEditor()
+            public SelectiveEditorViewModel OpenSelectiveEditor(ProjectVariablesReadResult? register = null, SelectivePropertyValueDocument? peralte = null)
             {
                 Window.OpenRack("SEL-1");
                 Window.EditSelectiveHere();
-                Door.AnswerLastSelectiveRead();
+                Door.AnswerLastSelectiveRead(null, register, peralte);
                 Assert.True(Window.ActiveSelectiveEditor != null, Window.ActionMessage);
                 return Window.ActiveSelectiveEditor!;
             }
@@ -632,6 +635,28 @@ namespace RackCad.UI.Tests
             // Nothing of the drawing: no write of the door, and the draft is still not written.
             Assert.Empty(rig.Door.SelectiveWrites);
             Assert.True(editor.IsDirty);
+        }
+
+        [Fact]
+        public void SaveToLibraryOfASelectivoEditorWithThePeralteLinkedWritesTheFullEffectiveWithoutTheLink()
+        {
+            // I-74 (Proposal V5 P-44): e = 3.14159, the value of A; the library keeps e, not what the box shows (3.142), and no link.
+            using var rig = new Rig();
+            var editor = rig.OpenSelectiveEditor(Peraltes(a: 3.14159), LinkedTo(VarA));
+            Assert.Equal(3.14159, editor.Draft.PostPeralte);
+            Assert.True(editor.Draft.IsLinked(Peralte));
+
+            editor.SaveToLibrary();
+            rig.Library.Save();
+
+            var saved = Projects.Load(rig.File("Selectivo A"));
+            Assert.Equal(3.14159, saved.SelectiveRack.PostPeralte);
+            Assert.Equal(3.14159, saved.SelectiveRack.ToDomain().PostPeralte);
+            Assert.Null(saved.SelectiveRack.PropertyValues);
+            Assert.False(saved.SelectiveRack.HasBindingEntry(Peralte));
+            var json = File.ReadAllText(rig.File("Selectivo A"));
+            Assert.Contains("3.14159", json);
+            Assert.DoesNotContain("selective.postPeralte", json);
         }
 
         [Fact]

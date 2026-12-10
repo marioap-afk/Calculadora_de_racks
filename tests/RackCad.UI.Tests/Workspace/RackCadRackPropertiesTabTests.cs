@@ -209,7 +209,7 @@ namespace RackCad.UI.Tests
 
             // Written, with what the drawing holds now: the tab goes on from it, clean.
             door.Written(new RackDesignWritten(write.RequestId, RackId, true, "Escrito. También escribió sus propiedades.",
-                Properties: Writable((P1, "Zona", "C"))));
+                Properties: Writable((P1, "Zona", "C")), Confirmed: Confirmed(write))); // I-74 (Proposal V5 §6.3)
             Assert.False(editor.PropertiesTab.IsDirty);
             Assert.False(editor.IsDirty);
             Assert.Equal("C", editor.PropertiesTab.Properties[0].Value);
@@ -225,7 +225,8 @@ namespace RackCad.UI.Tests
             editor.RequestWrite();
             var write = door.SelectiveWrites.Single();
 
-            door.Written(new RackDesignWritten(write.RequestId, RackId, true, "Escrito. Pero sus propiedades no se escribieron: x", PropertiesError: "x"));
+            door.Written(new RackDesignWritten(write.RequestId, RackId, true, "Escrito. Pero sus propiedades no se escribieron: x", PropertiesError: "x",
+                Confirmed: Confirmed(write))); // I-74 (Proposal V5 §6.3)
             Assert.True(editor.PropertiesTab.IsDirty);
             Assert.True(editor.IsDirty);
             Assert.Equal("C", editor.PropertiesTab.Properties[0].Value);

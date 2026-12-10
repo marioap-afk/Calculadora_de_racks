@@ -40,6 +40,8 @@ namespace RackCad.UI.Tests
 
             public List<(string Kind, long RequestId, string RackId)> Writes { get; } = new();
 
+            public List<SelectiveDoorWrite> SelectiveWrites { get; } = new(); // I-74: what a Selectivo sent, for its confirmed read
+
             public List<long> Abandoned { get; } = new();
 
             public RackCadClassicResult Answer { get; set; } = RackCadClassicResult.Started();
@@ -125,7 +127,11 @@ namespace RackCad.UI.Tests
 
             public RackCadClassicResult RequestSelectiveDesign(RackDoorRequest request) => ReadOf(Selective, request);
 
-            public RackCadClassicResult RequestSelectiveUpdate(SelectiveDoorWrite write) => WriteOf(Selective, write.RequestId, write.RackId);
+            public RackCadClassicResult RequestSelectiveUpdate(SelectiveDoorWrite write)
+            {
+                SelectiveWrites.Add(write);
+                return WriteOf(Selective, write.RequestId, write.RackId);
+            }
 
             public RackCadClassicResult RequestCabeceraDesign(RackDoorRequest request) => ReadOf(Cabecera, request);
 
@@ -180,7 +186,8 @@ namespace RackCad.UI.Tests
             public void AnswerLastWrite(bool written, string message = "AutoCAD redibujó el rack con el borrador.")
             {
                 var write = Writes.Last();
-                DesignWritten?.Invoke(new RackDesignWritten(write.RequestId, write.RackId, written, message));
+                DesignWritten?.Invoke(new RackDesignWritten(write.RequestId, write.RackId, written, message,
+                    Confirmed: written && write.Kind == Selective ? SelectiveWindowFixtures.Confirmed(SelectiveWrites.Last()) : null)); // I-74 (V5 §6.3)
             }
         }
 

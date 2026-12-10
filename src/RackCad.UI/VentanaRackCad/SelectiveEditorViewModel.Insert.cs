@@ -22,6 +22,7 @@ namespace RackCad.UI.VentanaRackCad
         internal const string NewRackOpenedText = "Selectivo nuevo en esta ventana, con los valores por defecto del editor clásico. Todavía no está en el dibujo.";
 
         private bool _isNewRack;
+        private bool _placedHere; // I-74: AutoCAD placed this new rack from this editor (its peralte stays literal, Proposal V5 §4)
         private Action<SelectiveEditorViewModel, IReadOnlyList<RackViewAddress>> _insertViews;
         private Action<SelectiveEditorViewModel, IReadOnlyList<RackViewAddress>> _insertNew;
 
@@ -35,6 +36,7 @@ namespace RackCad.UI.VentanaRackCad
             IReadOnlyList<string> dimensionStyles = null)
         {
             var created = new SelectiveEditorViewModel(editor, rackId, update, dimensionStyles: dimensionStyles) { _isNewRack = true };
+            created.Rebuild(); // I-74: the fields of a new rack (its peralte says when it can be linked)
             if (!created.IsLoadFailed) created.Say(NewRackOpenedText, error: false);
             created.RaiseNewRack();
             return created;
@@ -98,6 +100,7 @@ namespace RackCad.UI.VentanaRackCad
                 if (!string.IsNullOrEmpty(drawing)) return drawing;
                 var other = OtherRequestBlockedText;
                 if (!string.IsNullOrEmpty(other)) return other;
+                if (PeraltePending) return PeraltePendingText; // I-74: the text of «Peralte del poste» is not confirmed (Proposal V5 §4)
                 if (_segmentsPending) return PendingSegmentsText;
                 if (_drawingChange?.IsChanged == true) return _drawingChange.InsertBlockedText; // T6 st: it would write the draft over the drawing
                 if (_editor.Design == null) return "No hay un borrador válido que escribir.";
@@ -128,23 +131,44 @@ namespace RackCad.UI.VentanaRackCad
         }
 
         /// <summary>
-        /// AutoCAD placed the new Selectivo: from now on it is a rack of the drawing, written with «Actualizar» and «Insertar vista…». The
-        /// name the drawing gave it (the automatic one of I-60) becomes its name and the name of «Limpio», only when the draft had none.
+        /// AutoCAD placed the new Selectivo: from now on it is a rack of the drawing, written with «Actualizar» and «Insertar vista…», and
+        /// «Nuevo» shows the systems again. I-74 (Proposal V5 §6.3): only with the confirmed read of the first insertion
+        /// (<paramref name="confirmed"/>, <see cref="RackDesignWritten.Confirmed"/>) the name the drawing gave it (the automatic one of
+        /// I-60) becomes its name when the draft had none, and the baseline, the target of «Descartar» and the observation of the next write
+        /// are renewed together. Without it nothing of that changes: the draft stays «Modificado» and says to open it again, and the next
+        /// write has no observation (the door refuses it with that same text). <paramref name="name"/> is the name of the answer, used only
+        /// when the confirmation has none.
         /// </summary>
-        public void MarkInserted(string name = null)
+        public void MarkInserted(string name = null, SelectiveDesignRead confirmed = null)
         {
             if (!_isNewRack) return;
             _isNewRack = false;
-            if (!string.IsNullOrWhiteSpace(name) && string.IsNullOrWhiteSpace(_editor.Name))
+            _placedHere = true;
+            if (Confirms(confirmed))
             {
-                _editor.Name = name.Trim();
-                _baselineName = _editor.Name;
-                OnPropertyChanged(nameof(Name));
+                var given = string.IsNullOrWhiteSpace(confirmed.Name) ? name : confirmed.Name;
+                if (!string.IsNullOrWhiteSpace(given) && string.IsNullOrWhiteSpace(_editor.Name))
+                {
+                    _editor.Name = given.Trim();
+                    OnPropertyChanged(nameof(Name));
+                }
+
+                Renew(confirmed);
+            }
+            else
+            {
+                _unconfirmed = true;
+                Say(UnconfirmedPlacementText, error: true);
                 UpdateDirty();
+                Rebuild(); // the peralte says how to link it now
             }
 
             RaiseNewRack();
         }
+
+        /// <summary>What the editor says when AutoCAD placed the new rack and the placement could not be confirmed (I-74, Proposal V5 §6.3).</summary>
+        internal const string UnconfirmedPlacementText =
+            "AutoCAD colocó el rack, pero no se pudo confirmar cómo quedó; ciérralo y vuelve a abrirlo antes de seguir.";
 
         private void RaiseNewRack()
         {

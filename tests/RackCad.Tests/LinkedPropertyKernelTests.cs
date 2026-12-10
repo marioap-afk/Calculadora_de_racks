@@ -627,9 +627,10 @@ namespace RackCad.Tests
         {
             var ordered = SelectiveLinkedProperties.All.Ordered();
 
-            Assert.Equal(2, ordered.Count);
+            // I-74 (P-02): el peralte general del poste es la tercera entrada, entre las dos holguras en orden Ordinal.
+            Assert.Equal(3, ordered.Count);
             Assert.Equal(
-                new[] { "selective.palletTolerance", ClearanceToken },
+                new[] { "selective.palletTolerance", "selective.postPeralte", ClearanceToken },
                 ordered.Select(d => d.PropertyId.Value).ToArray());
         }
 

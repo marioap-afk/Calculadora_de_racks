@@ -222,7 +222,8 @@ namespace RackCad.Tests
         [Fact]
         public void EL_CATALOGO_PRODUCTIVO_ES_EXACTAMENTE_LAS_DOS_PROPIEDADES()
         {
-            var declarados = new[] { VcToken, PtToken };
+            // I-74 (P-02): el peralte general del poste es la tercera propiedad declarada.
+            var declarados = new[] { VcToken, PtToken, "selective.postPeralte" };
 
             var conocidos = new[]
             {
@@ -785,7 +786,9 @@ namespace RackCad.Tests
                 ProjectVariablesReadResult.Readable(Registro(x: 10.0, y: 9.0)));
 
             Assert.True(open.IsOpen);
-            Assert.Equal(2, open.LinkedPropertyStates.Count);
+            // I-74 (P-02): el catálogo trae tres entradas; el peralte del poste, sin vínculo, abre como literal.
+            Assert.Equal(3, open.LinkedPropertyStates.Count);
+            Assert.False(open.LinkedPropertyStates[ProjectPropertyIds.SelectivePostPeralte].IsReference);
 
             var vc = open.LinkedPropertyStates[Vc];
             var pt = open.LinkedPropertyStates[Pt];
@@ -1075,6 +1078,63 @@ namespace RackCad.Tests
             Assert.True(commit.IsBlocked);
             Assert.Null(commit.Changed);   // no hay producto: ApplyTo no se alcanzo
             Assert.Contains(VarX, commit.Error);
+        }
+
+        // ================================================================ I-74 (P-23). la guarda de los medios frentes con N→1
+
+        private const string PeralteToken = ProjectPropertyIds.SelectivePostPeralteToken;
+
+        /// <summary>
+        /// I-74 (P-23). X gobierna las TRES propiedades del rack: la holgura vertical, la de tarima y el peralte. Bajarla de 4 a 3.5 acorta
+        /// el larguero mas de lo que el peralte libera en el poste intermedio, y el F1 que cabia deja de caber. Que el plan sea N→1 no
+        /// esquiva la guarda: el commit bloquea y no hay nada que escribir.
+        /// </summary>
+        [Fact]
+        public void UN_PLAN_N_A_1_CON_EL_PERALTE_EN_AMBITO_TAMPOCO_ESQUIVA_LA_GUARDA_DEL_COMMIT()
+        {
+            var catalog = Catalog;
+            var design = PostPeralteCommitFixture.SplitDesign(catalog, peralte: 4.0, rest: 0.3, tolerance: 4.0, clearance: 4.0);
+            var entries = new[] { Vista(PostPeralteCommitFixture.Rack(design, RackA, (VcToken, VarX), (PtToken, VarX), (PeralteToken, VarX))) };
+
+            var plan = ProjectVariableMutationPreflight.ChangeValue(Registro(x: 4.0), Id(VarX), VariableDefinition.Literal(3.5), entries);
+
+            Assert.True(plan.IsSuccess, plan.Error);
+            var rack = Assert.Single(plan.Plan.RackMutations);
+            Assert.Equal(3.5, rack.EffectiveOutput.VerticalClearance);
+            Assert.Equal(3.5, rack.EffectiveOutput.PalletTolerance);
+            Assert.Equal(3.5, rack.EffectiveOutput.PostPeralte);
+
+            var commit = RegistryCommit.Prepare(plan.Plan, ProjectVariablesReadResult.Readable(Registro(x: 4.0)), entries, catalog);
+
+            Assert.True(commit.IsBlocked, "Se esperaba un bloqueo y el resultado fue " + commit.Outcome);
+            Assert.Null(commit.Changed);
+            Assert.Equal(0, commit.RegistryWrites);
+            Assert.StartsWith("El rack " + RackA + " ", commit.Error);
+            Assert.Contains("el medio frente de F1 dejaría de caber", commit.Error);
+        }
+
+        /// <summary>
+        /// I-74 (P-23, caso c). La tolerancia la gobierna Y y el peralte X. Bajar Y acorta el larguero y el F1 deja de caber, pero el
+        /// peralte no cambia: la guarda no se dispara (EXP-08), y el commit esta listo.
+        /// </summary>
+        [Fact]
+        public void MOVER_SOLO_LA_TOLERANCIA_CON_EL_PERALTE_VINCULADO_A_OTRA_VARIABLE_NO_DISPARA_LA_GUARDA()
+        {
+            var catalog = Catalog;
+            var design = PostPeralteCommitFixture.SplitDesign(catalog, peralte: 3.0, rest: 0.6, tolerance: 4.0);
+            var entries = new[] { Vista(PostPeralteCommitFixture.Rack(design, RackA, (PtToken, VarY), (PeralteToken, VarX))) };
+
+            var plan = ProjectVariableMutationPreflight.ChangeValue(Registro(x: 3.0, y: 4.0), Id(VarY), VariableDefinition.Literal(3.5), entries);
+
+            Assert.True(plan.IsSuccess, plan.Error);
+            var rack = Assert.Single(plan.Plan.RackMutations);
+            Assert.Equal(3.0, rack.EffectiveOutput.PostPeralte);
+            Assert.Contains(new RackCad.Application.VentanaRackCad.SelectiveSplitKey(0, 0),
+                RackCad.Application.VentanaRackCad.SelectiveSplitFitGuard.NotFitting(PostPeralteCommitFixture.FitOf(rack.EffectiveOutput, catalog)));
+
+            var commit = RegistryCommit.Prepare(plan.Plan, ProjectVariablesReadResult.Readable(Registro(x: 3.0, y: 4.0)), entries, catalog);
+
+            Assert.True(commit.IsReady, commit.Error);
         }
     }
 }

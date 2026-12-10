@@ -739,5 +739,113 @@ namespace RackCad.Tests
             AssertPlanVacio(r);
             Assert.Contains(VarId, r.Error);
         }
+
+        // ================================================================ I-74: el peralte general del poste
+
+        private const string PeralteToken = ProjectPropertyIds.SelectivePostPeralteToken;
+
+        /// <summary>
+        /// Un rack con el peralte general vinculado por <paramref name="fuente"/> y el literal congelado 3: formado (en la linea
+        /// promovida) o estructural (en la suya, la 3.x, donde nace).
+        /// </summary>
+        private static SelectivePalletDesignDocument DocPeralte(
+            SelectivePropertyValueDocument fuente, string rackId = RackA, bool estructural = false)
+        {
+            var design = Diseno();
+            design.PostPeralte = 3.0;
+            if (estructural)
+            {
+                design.HeaderConstruction = RackCad.Domain.RackFrames.FrameConstruction.StructuralBolted;
+            }
+
+            var doc = SelectivePalletDesignDocument.From(design, rackId, "Rack " + rackId.Substring(0, 4));
+            doc.PropertyValues = new Dictionary<string, SelectivePropertyValueDocument> { [PeralteToken] = fuente };
+            if (!estructural)
+            {
+                doc.SchemaVersion = SelectivePalletDesignDocument.PromotedSchemaVersion;
+            }
+
+            return doc;
+        }
+
+        /// <summary>
+        /// I-74 P-06 (I-16). Cambiar la definicion de X mueve el peralte EFECTIVO de todos los racks que lo tienen vinculado a
+        /// X, y el plan nombra a cada uno; el literal congelado no se toca.
+        /// </summary>
+        [Fact]
+        public void ChangeDefinition_MUEVE_EL_PERALTE_EFECTIVO_DE_TODOS_LOS_RACKS_VINCULADOS_A_LA_VARIABLE()
+        {
+            var entries = new[]
+            {
+                Vista(DocPeralte(SelectivePropertyValueDocument.ToProjectVariable(VarId)), "D1"),
+                Vista(DocPeralte(SelectivePropertyValueDocument.ToProjectVariable(VarId)), "D2"),
+                ProjectVariableScanEntry.Selective(
+                    "D3", RackB, DocPeralte(SelectivePropertyValueDocument.ToProjectVariable(VarId), rackId: RackB)),
+            };
+
+            var r = ProjectVariableMutationPreflight.ChangeDefinition(
+                Registro((VarId, 4.0)), Objetivo, VariableDefinition.Literal(5.0), entries);
+
+            Assert.True(r.IsSuccess, r.Error);
+            Assert.Equal(RegistryMutationKind.ChangeValue, r.Plan.RegistryMutation.Kind);
+            Assert.Equal(new[] { RackA, RackB }, r.Plan.RackMutations.Select(m => m.RackId).OrderBy(id => id, System.StringComparer.Ordinal));
+            Assert.All(r.Plan.RackMutations, m =>
+            {
+                Assert.Equal(5.0, m.EffectiveOutput.PostPeralte);
+                Assert.Equal(3.0, m.AuthoredOutput.PostPeralte);
+                Assert.True(m.AuthoredOutput.HasBindingEntry(ProjectPropertyIds.SelectivePostPeralte));
+            });
+        }
+
+        /// <summary>
+        /// I-74 P-24, sitio 3 (I-06, H-1). Un estructural con la entrada del peralte no se repara: el nucleo lo bloquea con el
+        /// motivo de la regla «vinculable solo en formado», decidido ANTES de inspeccionar el vinculo (sano, roto o de clase
+        /// desconocida), y la reparacion no se ofrece ni se ejecuta.
+        /// </summary>
+        [Fact]
+        public void RepairBrokenRack_DE_UN_ESTRUCTURAL_CON_LA_ENTRADA_DEL_PERALTE_ESTA_BLOQUEADO_Y_NO_REPARA()
+        {
+            var registro = Registro((VarId, 4.0));
+            Assert.True(UsableProjectVariablesRegistry.Accredit(ProjectVariablesReadResult.Readable(registro)).IsUsable);
+            var usable = UsableProjectVariablesRegistry.Accredit(ProjectVariablesReadResult.Readable(registro)).Registry;
+
+            foreach (var fuente in new[]
+            {
+                SelectivePropertyValueDocument.ToProjectVariable(Otra),   // rota: la variable no existe
+                SelectivePropertyValueDocument.ToProjectVariable(VarId),  // sana: H-1
+                new SelectivePropertyValueDocument { Kind = "rackProperty", VariableId = VarId },
+            })
+            {
+                var doc = DocPeralte(fuente, estructural: true);
+
+                var assessment = SelectiveLinkedPropertyKernel.Assess(doc, SelectiveLinkedProperties.All, usable);
+                Assert.Equal(RackRepairability.Blocked, assessment.Outcome);
+                Assert.False(assessment.CanRepair);
+                Assert.Equal(RackCad.Application.Systems.Selective.SelectiveFormedOnlyBinding.RefusalText, assessment.BlockingReason);
+
+                var r = ProjectVariableMutationPreflight.RepairBrokenRack(
+                    registro, RackA, new[] { Vista(doc, "D1") }, confirmed: true);
+
+                AssertPlanVacio(r);
+                Assert.Contains(RackCad.Application.Systems.Selective.SelectiveFormedOnlyBinding.RefusalText, r.Error);
+            }
+        }
+
+        /// <summary>
+        /// I-74 P-24, sitio 3 (I-06, H-1). Cambiar la variable de un estructural que tiene el peralte vinculado a ella no ofrece
+        /// el lote imposible: el plan queda vacio y el motivo es el de la regla.
+        /// </summary>
+        [Fact]
+        public void ChangeValue_DE_LA_VARIABLE_DE_UN_ESTRUCTURAL_VINCULADO_DEJA_EL_PLAN_VACIO()
+        {
+            var r = ProjectVariableMutationPreflight.ChangeValue(
+                Registro((VarId, 4.0)),
+                Objetivo,
+                VariableDefinition.Literal(5.0),
+                new[] { Vista(DocPeralte(SelectivePropertyValueDocument.ToProjectVariable(VarId), estructural: true), "D1") });
+
+            AssertPlanVacio(r);
+            Assert.Contains(RackCad.Application.Systems.Selective.SelectiveFormedOnlyBinding.RefusalText, r.Error);
+        }
     }
 }

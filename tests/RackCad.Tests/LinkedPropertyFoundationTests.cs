@@ -147,10 +147,12 @@ namespace RackCad.Tests
         [Fact]
         public void ElCatalogoProductivoDeclaraExactamenteLasDosPropiedadesDecididas()
         {
-            Assert.Equal(2, SelectiveLinkedProperties.All.Count);
+            // I-74 (P-02): la tercera propiedad decidida es el peralte general del poste.
+            Assert.Equal(3, SelectiveLinkedProperties.All.Count);
 
             Assert.True(ProjectPropertyIds.IsKnown(ProjectPropertyIds.SelectiveVerticalClearance));
             Assert.True(ProjectPropertyIds.IsKnown(ProjectPropertyIds.SelectivePalletTolerance));
+            Assert.True(ProjectPropertyIds.IsKnown(PropertyId.Parse("selective.postPeralte")));
 
             // Y nada mas: un token plausible del mismo sistema sigue siendo desconocido.
             Assert.False(SelectiveLinkedProperties.IsKnown(PropertyId.Parse("selective.palletDepth")));

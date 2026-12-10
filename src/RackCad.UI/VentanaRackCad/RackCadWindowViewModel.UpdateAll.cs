@@ -521,7 +521,8 @@ namespace RackCad.UI.VentanaRackCad
                         return snapshot == null ? null : new UpdateAllSent(
                             new DoorRequest(id, true, session, editor.RackId, snapshot.DesignJson, snapshot.Name, IsSelective: true),
                             new UpdateAllItem(UpdateAllSystem.Selective, editor.RackId, name, Selective: new SelectiveDoorWrite(id, session, editor.RackId, snapshot.Name,
-                                snapshot.Design, snapshot.System, snapshot.LinkedPropertyFinalStates, null, NewRack: false, Properties: editor.PropertiesWrite())),
+                                snapshot.Design, snapshot.System, snapshot.LinkedPropertyFinalStates, null, NewRack: false, Properties: editor.PropertiesWrite(),
+                                Opening: snapshot.Opening)), // I-74 (Proposal V5 §6.1): each draft carries its observation
                             editor);
                     },
                     editor);
@@ -732,7 +733,7 @@ namespace RackCad.UI.VentanaRackCad
                 if (!_selectiveDrafts.TryGetValue((request.Session, request.RackId), out var selective)) return;
                 selective.Editor.WriteHandedOver();
                 selective.Editor.EndWriting();
-                if (written.Written) selective.Editor.MarkWritten(written.Message, request.SentJson, request.SentName);
+                if (written.Written) selective.Editor.MarkWritten(written.Message, request.SentJson, request.SentName, written.Confirmed); // I-74 (§6.3)
                 else selective.Editor.Say(written.Message, error: true);
                 if (!written.Written) EchoHiddenDraft(selective.Editor, written.Message, failed: true);
                 selective.Editor.PropertiesWritten(written);

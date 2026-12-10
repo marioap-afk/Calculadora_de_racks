@@ -20,6 +20,11 @@ namespace RackCad.Application.Systems.Selective
 
         /// <summary>The reference exists but its variable id is unreadable. Unknown is not absent.</summary>
         MalformedReference = 5,
+
+        /// <summary>
+        /// The post peralte is bound on a structural rack, which does not admit that binding (I-74, <see cref="SelectiveFormedOnlyBinding"/>).
+        /// </summary>
+        IncompatibleHeaderConstruction = 6,
     }
 
     /// <summary>

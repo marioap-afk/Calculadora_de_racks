@@ -121,6 +121,14 @@ namespace RackCad.UI.Tests
         private static IEnumerable<string> States(IReadOnlyDictionary<PropertyId, LinkedPropertyEditState> states)
             => states.OrderBy(pair => pair.Key.Value, System.StringComparer.Ordinal).Select(pair => pair.Key + ":" + pair.Value);
 
+        // I-74 (P-02): the catalogue holds a third entry, the post peralte, that the classic window does not declare. The draft of an opened
+        // rack carries it as a literal read from the design, so its states are the classic window's plus that literal.
+        private static IEnumerable<string> WithPostPeralte(IReadOnlyDictionary<PropertyId, LinkedPropertyEditState> states, double peralte)
+            => States(new Dictionary<PropertyId, LinkedPropertyEditState>(states)
+            {
+                [ProjectPropertyIds.SelectivePostPeralte] = LinkedPropertyEditState.Literal(peralte),
+            });
+
         private static void Type(Window window, string name, string text)
         {
             EditorWindowTestSupport.SetText(window, name, text);
@@ -167,7 +175,7 @@ namespace RackCad.UI.Tests
                     Assert.Null(error);
 
                     Assert.Equal(Json(classic), Json(draft.Design));
-                    Assert.Equal(States(window.LinkedPropertyFinalStates), States(draft.LinkedPropertyFinalStates));
+                    Assert.Equal(WithPostPeralte(window.LinkedPropertyFinalStates, classic!.PostPeralte), States(draft.LinkedPropertyFinalStates));
                     Assert.Equal("Selectivo A", draft.Name);
                     Assert.Null(draft.LoadNotice);
                     Assert.Equal(new[] { 3, 2 }, new[] { draft.LevelCount(0, 0), draft.LevelCount(0, 1) });
@@ -232,7 +240,7 @@ namespace RackCad.UI.Tests
                     Assert.True(draft.Recompose(), draft.LastError);
 
                     Assert.Equal(Json(classic), Json(draft.Design));
-                    Assert.Equal(States(window.LinkedPropertyFinalStates), States(draft.LinkedPropertyFinalStates));
+                    Assert.Equal(WithPostPeralte(window.LinkedPropertyFinalStates, classic!.PostPeralte), States(draft.LinkedPropertyFinalStates));
                     Assert.Equal(3, draft.Design!.Bays.Count);
                     Assert.Equal(180.0, draft.Front(0, 0)!.HeightOverride);
                 }
@@ -432,7 +440,7 @@ namespace RackCad.UI.Tests
                     Assert.Null(error);
                     Assert.Equal(Json(classic), Json(draft.Design));
                     Assert.Equal(10.0, draft.Design!.VerticalClearance);
-                    Assert.Equal(States(window.LinkedPropertyFinalStates), States(draft.LinkedPropertyFinalStates));
+                    Assert.Equal(WithPostPeralte(window.LinkedPropertyFinalStates, classic!.PostPeralte), States(draft.LinkedPropertyFinalStates));
                     Assert.True(draft.VerticalClearanceIsLinked);
                     Assert.False(draft.PalletToleranceIsLinked);
                     Assert.Equal("La gobierna la variable de proyecto «Holgura estándar»: en esta ventana es de solo lectura.",

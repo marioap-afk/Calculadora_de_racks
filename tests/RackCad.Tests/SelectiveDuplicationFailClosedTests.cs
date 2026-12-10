@@ -275,6 +275,102 @@ namespace RackCad.Tests
                 new[] { Copiar(frontal, "Rack copia"), Copiar(lateral, "Rack copia 2") }));
         }
 
+        // ================================================================ I-74: el peralte general del poste
+
+        private const string PeralteToken = ProjectPropertyIds.SelectivePostPeralteToken;
+
+        /// <summary>
+        /// El diseño guardado de un rack con el peralte vinculado: formado (en la linea promovida) o estructural (en la suya,
+        /// la 3.x, donde nace). El literal congelado del peralte es 3.
+        /// </summary>
+        private static string JsonConPeralte(SelectivePropertyValueDocument fuente, bool estructural)
+        {
+            var design = Diseno(6.0);
+            design.PostPeralte = 3.0;
+            if (estructural)
+            {
+                design.HeaderConstruction = RackCad.Domain.RackFrames.FrameConstruction.StructuralBolted;
+            }
+
+            var doc = SelectivePalletDesignDocument.From(design, RackA, "Rack original");
+            doc.PropertyValues = new Dictionary<string, SelectivePropertyValueDocument> { [PeralteToken] = fuente };
+            if (!estructural)
+            {
+                doc.SchemaVersion = SelectivePalletDesignDocument.PromotedSchemaVersion;
+            }
+
+            return new SelectivePalletDesignStore().Serialize(doc);
+        }
+
+        /// <summary>
+        /// I-74 P-10 (I-10). El reestampado que comparten RACKDUPLICAR y RACKLAYOUT conserva, en una copia de un FORMADO con
+        /// el peralte vinculado, el token, la fuente (por variable o por formula) y el literal congelado.
+        /// </summary>
+        [Fact]
+        public void UNA_COPIA_DE_UN_FORMADO_CON_EL_PERALTE_VINCULADO_CONSERVA_TOKEN_FUENTE_Y_LITERAL()
+        {
+            var store = new SelectivePalletDesignStore();
+            var formula = RackCad.Application.Expressions.BoundExpression.Binary(
+                RackCad.Application.Expressions.BoundBinaryOperator.Add,
+                RackCad.Application.Expressions.BoundExpression.Reference(
+                    RackCad.Application.Expressions.SymbolId.ProjectVariable(VarId)),
+                RackCad.Application.Expressions.BoundExpression.Number(0.5));
+
+            foreach (var fuente in new[]
+            {
+                SelectivePropertyValueDocument.ToProjectVariable(VarId),
+                SelectivePropertyValueDocument.FromExpression(formula),
+            })
+            {
+                var result = SelectiveAuthoredRestamp.Restamp(JsonConPeralte(fuente, estructural: false), CopyId, "Rack copia");
+
+                Assert.True(result.IsSuccess, result.Error);
+                var copia = store.Deserialize(result.DesignJson);
+                Assert.Equal(CopyId, copia.Id);
+                Assert.Equal(3.0, copia.PostPeralte);
+
+                var entrada = Assert.Single(copia.PropertyValues);
+                Assert.Equal(PeralteToken, entrada.Key);
+                Assert.Equal(fuente.Kind, entrada.Value.Kind);
+                Assert.Equal(fuente.VariableId, entrada.Value.VariableId);
+                Assert.Equal(fuente.Expression, entrada.Value.Expression);
+            }
+        }
+
+        /// <summary>
+        /// I-74 P-24, sitio 4 (I-06). Un estructural con la entrada del peralte no produce copia, y dice por que: el motivo de
+        /// la regla «vinculable solo en formado» detras de «No se crea la copia: ». La entrada cuenta por PRESENCIA: por
+        /// variable, por formula o nula. (Una fuente de clase desconocida no llega a la regla: el store la rechaza al leer,
+        /// y un diseño ilegible conserva su tratamiento.)
+        /// </summary>
+        [Fact]
+        public void UN_ESTRUCTURAL_CON_LA_ENTRADA_DEL_PERALTE_NO_PRODUCE_COPIA_Y_DICE_POR_QUE()
+        {
+            foreach (var fuente in new[]
+            {
+                SelectivePropertyValueDocument.ToProjectVariable(VarId),
+                SelectivePropertyValueDocument.FromExpression(RackCad.Application.Expressions.BoundExpression.Binary(
+                    RackCad.Application.Expressions.BoundBinaryOperator.Add,
+                    RackCad.Application.Expressions.BoundExpression.Reference(
+                        RackCad.Application.Expressions.SymbolId.ProjectVariable(VarId)),
+                    RackCad.Application.Expressions.BoundExpression.Number(0.5))),
+                null,
+            })
+            {
+                var result = SelectiveAuthoredRestamp.Restamp(JsonConPeralte(fuente, estructural: true), CopyId, "Rack copia");
+
+                Assert.False(result.IsSuccess);
+                Assert.Null(result.DesignJson);
+                Assert.Equal("No se crea la copia: " + RackCad.Application.Systems.Selective.SelectiveFormedOnlyBinding.RefusalText, result.Error);
+            }
+
+            // Control: un estructural sin la entrada se copia como siempre.
+            var estructural = Diseno(6.0);
+            estructural.HeaderConstruction = RackCad.Domain.RackFrames.FrameConstruction.StructuralBolted;
+            var sinEntrada = SelectivePalletDesignDocument.From(estructural, RackA, "Rack original");
+            Assert.True(SelectiveAuthoredRestamp.Restamp(new SelectivePalletDesignStore().Serialize(sinEntrada), CopyId, "Rack copia").IsSuccess);
+        }
+
         // ================================================================ guardas de fuente
 
         private static DirectoryInfo RepoRoot()

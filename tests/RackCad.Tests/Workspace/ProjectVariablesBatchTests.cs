@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using RackCad.Application.Catalogs;
 using RackCad.Application.CustomProperties;
 using RackCad.Application.Persistence;
 using RackCad.Application.ProjectVariables;
@@ -8,6 +9,7 @@ using RackCad.Application.VentanaRackCad;
 using RackCad.Application.Workspace;
 using Xunit;
 using static RackCad.Tests.G8ContractTestSupport;
+using Fixture = RackCad.Tests.PostPeralteCommitFixture;
 
 namespace RackCad.Tests
 {
@@ -262,6 +264,118 @@ namespace RackCad.Tests
             var moved = RegistryCommit.Prepare(result.Plan, Read(Holguras(5.0)), Array.Empty<ProjectVariableScanEntry>());
             Assert.True(moved.IsBlocked);
             Assert.Null(moved.Changed);
+        }
+
+        // ------------------------------------------------------------------ I-74: the peralte of the post through the batch
+
+        /// <summary>A rack of the real catalog whose F1 is split (0.6 in left with peralte 3), with <paramref name="links"/> bound.</summary>
+        private static ProjectVariableScanEntry SplitRack(RackCatalog catalog, string rack, params (string Token, string VariableId)[] links)
+            => Fixture.View(Fixture.Rack(Fixture.SplitDesign(catalog), rack, links));
+
+        private static ProjectVariableDraftRow PeralteRow(string value) => new ProjectVariableDraftRow(Fixture.X, false, "Peralte", value);
+
+        [Fact]
+        public void ChangingAValueMovesThePeralteOfEveryRackLinkedToItAndRedrawsThem()
+        {
+            // P-06: the peralte is one more property a variable moves. Every rack whose peralte is =X is redrawn with the new effective,
+            // and keeps its source and its frozen literal.
+            var catalog = Fixture.Catalog();
+            var entries = new List<ProjectVariableScanEntry>
+            {
+                SplitRack(catalog, RackB, (Fixture.PeralteToken, Fixture.X)),
+                SplitRack(catalog, RackA, (Fixture.PeralteToken, Fixture.X)),
+            };
+
+            var result = Plan(Fixture.Registry(Fixture.Peralte), entries, PeralteRow("3.5"));
+
+            Assert.True(result.IsSuccess, string.Join(" | ", result.Errors.Select(e => e.Text)));
+            Assert.Equal(new[] { RackA, RackB }, result.RedrawnRackIds);
+            Assert.Equal(2, result.Plan.RackMutations.Count);
+            Assert.All(result.Plan.RackMutations, rack =>
+            {
+                Assert.Equal(3.5, rack.EffectiveOutput.PostPeralte);
+                Assert.Equal(Fixture.Peralte, rack.AuthoredOutput.PostPeralte);
+                Assert.True(rack.AuthoredOutput.TryGetBinding(ProjectPropertyIds.SelectivePostPeralte, out var source));
+                Assert.Equal(VariableId.Parse(Fixture.X), source);
+            });
+        }
+
+        [Fact]
+        public void AReplacementThatLeavesASplitThatFittedWithNoRoomIsRefusedWholeNamingTheRackAndTheFront()
+        {
+            // P-23: X from 3 to 4 leaves the F1 that had 0.6 in left without room. The batch plans it (it is the commit that measures),
+            // and the commit refuses the whole replacement: no register and no view to write.
+            var catalog = Fixture.Catalog();
+            var entries = new List<ProjectVariableScanEntry> { SplitRack(catalog, RackA, (Fixture.PeralteToken, Fixture.X)) };
+            var result = Plan(Fixture.Registry(Fixture.Peralte), entries, PeralteRow("4"));
+            Assert.True(result.IsSuccess, string.Join(" | ", result.Errors.Select(e => e.Text)));
+            Assert.Equal(RegistryMutationKind.Replace, result.Plan.RegistryMutation.Kind);
+
+            var commit = RegistryCommit.Prepare(result.Plan, Read(Fixture.Registry(Fixture.Peralte)), entries, catalog);
+
+            Assert.True(commit.IsBlocked, "Expected a refusal and the outcome was " + commit.Outcome);
+            Assert.Null(commit.Changed);
+            Assert.Equal(0, commit.RegistryWrites);
+            Assert.Equal(0, commit.RackWrites);
+            Assert.StartsWith("El rack " + RackA + " (Rack " + RackA.Substring(0, 4) + ") no admite el cambio de variables", commit.Error);
+            Assert.Contains("el medio frente de F1 dejaría de caber", commit.Error);
+        }
+
+        [Fact]
+        public void RepairingAndChangingXInTheSameBatchIsMeasuredAgainstTheFrozenLiteralsAndTheSameRepairAlonePasses()
+        {
+            // P-23 (i): the rack has its vertical clearance broken, so its previous state is the one the repair leaves (A0, its frozen
+            // literals). Changing X in the same batch is measured against it.
+            var catalog = Fixture.Catalog();
+            var entries = new List<ProjectVariableScanEntry>
+            {
+                SplitRack(catalog, RackA, (Fixture.ClearanceToken, Fixture.Missing), (Fixture.PeralteToken, Fixture.X)),
+            };
+
+            var both = ProjectVariablesBatch.Plan(Read(Fixture.Registry(Fixture.Peralte)), entries,
+                new ProjectVariablesBatchRequest(new[] { PeralteRow("4") }, new[] { RackA }));
+            Assert.True(both.IsSuccess, string.Join(" | ", both.Errors.Select(e => e.Text)));
+
+            var refused = RegistryCommit.Prepare(both.Plan, Read(Fixture.Registry(Fixture.Peralte)), entries, catalog);
+
+            Assert.True(refused.IsBlocked, "Expected a refusal and the outcome was " + refused.Outcome);
+            Assert.Null(refused.Changed);
+            Assert.Contains("el medio frente de F1 dejaría de caber", refused.Error);
+            Assert.EndsWith(" Reparar el rack deja gobernar el valor congelado de su peralte.", refused.Error);
+
+            var alone = ProjectVariablesBatch.Plan(Read(Fixture.Registry(Fixture.Peralte)), entries,
+                new ProjectVariablesBatchRequest(Array.Empty<ProjectVariableDraftRow>(), new[] { RackA }));
+            Assert.True(alone.IsSuccess, string.Join(" | ", alone.Errors.Select(e => e.Text)));
+            Assert.Equal(RegistryMutationKind.None, alone.Plan.RegistryMutation.Kind);
+            Assert.Equal(Fixture.Peralte, alone.Plan.RackMutations.Single().EffectiveOutput.PostPeralte);
+
+            var passes = RegistryCommit.Prepare(alone.Plan, Read(Fixture.Registry(Fixture.Peralte)), entries, catalog);
+
+            Assert.False(passes.IsBlocked, passes.Error);
+        }
+
+        [Fact]
+        public void OneInvalidConsumerAmongSeveralRefusesTheWholeBatchBeforeAnyWrite()
+        {
+            // P-31: rack A reads the peralte from X and would redraw well; rack B reads it too, but its vertical clearance points at a
+            // variable that does not exist. The whole batch is refused, naming only B and why: nothing is planned, nothing is written.
+            var catalog = Fixture.Catalog();
+            var entries = new List<ProjectVariableScanEntry>
+            {
+                SplitRack(catalog, RackA, (Fixture.PeralteToken, Fixture.X)),
+                SplitRack(catalog, RackB, (Fixture.PeralteToken, Fixture.X), (Fixture.ClearanceToken, Fixture.Missing)),
+            };
+
+            var result = Plan(Fixture.Registry(Fixture.Peralte), entries, PeralteRow("3.5"));
+
+            Assert.False(result.IsSuccess);
+            Assert.True(result.Plan.IsEmpty);
+            Assert.Empty(result.RedrawnRackIds);
+            var error = Assert.Single(result.Errors);
+            Assert.Equal(RackB, error.Key);
+            Assert.Equal(ProjectVariableDraftField.Rack, error.Field);
+            Assert.Contains(Fixture.Missing, error.Text);
+            Assert.DoesNotContain("no es conocida", error.Text);
         }
 
         // ------------------------------------------------------------------ the key form

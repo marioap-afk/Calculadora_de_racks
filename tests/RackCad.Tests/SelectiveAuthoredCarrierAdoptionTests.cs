@@ -184,6 +184,105 @@ namespace RackCad.Tests
             Assert.Equal(2, guardado.Bays[0].Levels.Count);
         }
 
+        // ================================================================ I-74 (P-27): guardar con las holguras y con el peralte
+
+        private const string VarTolerancia = "5d9e2a10-77b4-4c31-8e06-2f9a4b7c1d38";
+        private const string VarPeralte = "33333333-3333-3333-3333-333333333333";
+
+        private static ProjectVariablesReadResult Registro()
+        {
+            var document = ProjectVariablesDocument.CreateNew();
+            document.Variables = new List<ProjectVariableDocument>
+            {
+                Variable(VarId, "Holgura General", 10.0),
+                Variable(VarTolerancia, "Tolerancia General", 3.0),
+                Variable(VarPeralte, "Peralte General", 3.5),
+            };
+            return ProjectVariablesReadResult.Readable(document);
+        }
+
+        private static ProjectVariableDocument Variable(string guid, string name, double value)
+            => new ProjectVariableDocument
+            {
+                VariableId = guid,
+                Name = name,
+                Type = VariableType.Length.ToString(),
+                Definition = new ProjectVariableDefinitionDocument { Kind = "literal", Value = value },
+            };
+
+        /// <summary>
+        /// K. Con las dos holguras vinculadas, lo que el clasico guarda es el documento de la base: el que componian, antes de I-74, el
+        /// portador (el diseño editado, con la version, el mapa y los campos desconocidos del guardado) y los estados finales de las dos
+        /// holguras (sus literales comprometidos). El oraculo se compone a mano con esa receta.
+        /// </summary>
+        [Fact]
+        public void GuardarConLasHOLGURAS_VINCULADAS_DA_EL_MISMO_DOCUMENTO_QUE_EN_LA_BASE()
+        {
+            var guardado = Guardado(literal: 6.0, binding: Ref(), extensionKey: "DeUnBuildPosterior");
+            guardado.PalletTolerance = 2.0;
+            guardado.PropertyValues[ProjectPropertyIds.SelectivePalletToleranceToken] = Ref(VarTolerancia);
+
+            // El clasico muestra (y devuelve en su diseño) los efectivos: 10 y 3, y una edicion legitima de otro campo.
+            var editado = Diseno(10.0);
+            editado.PalletTolerance = 3.0;
+            editado.PostPeralte = 3.25;
+            var finales = new Dictionary<PropertyId, LinkedPropertyEditState>
+            {
+                [ProjectPropertyIds.SelectiveVerticalClearance] = LinkedPropertyEditState.Reference(6.0, VariableId.Parse(VarId)),
+                [ProjectPropertyIds.SelectivePalletTolerance] = LinkedPropertyEditState.Reference(2.0, VariableId.Parse(VarTolerancia)),
+            };
+
+            var result = LinkedPropertyReconciler.Reconcile(guardado, editado, finales, Registro(), RackId, "Rack renombrado");
+            Assert.True(result.IsSuccess, result.Error);
+
+            var oraculo = SelectivePalletDesignDocument.From(editado, RackId, "Rack renombrado");
+            oraculo.SchemaVersion = SelectivePalletDesignDocument.PromotedSchemaVersion;
+            oraculo.VerticalClearance = 6.0;
+            oraculo.PalletTolerance = 2.0;
+            oraculo.PropertyValues = new Dictionary<string, SelectivePropertyValueDocument>
+            {
+                [Token] = Ref(),
+                [ProjectPropertyIds.SelectivePalletToleranceToken] = Ref(VarTolerancia),
+            };
+            oraculo.ExtensionData = new Dictionary<string, JsonElement>
+            {
+                ["DeUnBuildPosterior"] = JsonDocument.Parse("7").RootElement,
+            };
+
+            var store = new SelectivePalletDesignStore();
+            Assert.Equal(store.Serialize(oraculo), store.Serialize(result.Authored));
+        }
+
+        [Fact]
+        public void GuardarUnPERALTE_VINCULADO_QUE_EL_EDITOR_NO_DECLARA_CONSERVA_EL_LITERAL_CONGELADO()
+        {
+            // C*. El peralte esta vinculado con el literal 3 congelado; el clasico no lo declara y devuelve en su diseño el efectivo
+            // exacto (3.5). Guardar no reescribe el literal congelado con el efectivo.
+            var guardado = Guardado(literal: 6.0);
+            guardado.PostPeralte = 3.0;
+            guardado.PropertyValues = new Dictionary<string, SelectivePropertyValueDocument>
+            {
+                [ProjectPropertyIds.SelectivePostPeralteToken] = Ref(VarPeralte),
+            };
+            guardado.SchemaVersion = SelectivePalletDesignDocument.PromotedSchemaVersion;
+
+            var editado = Diseno(6.0);
+            editado.PostPeralte = 3.5;
+            var finales = new Dictionary<PropertyId, LinkedPropertyEditState>
+            {
+                [ProjectPropertyIds.SelectiveVerticalClearance] = LinkedPropertyEditState.Literal(6.0),
+                [ProjectPropertyIds.SelectivePalletTolerance] = LinkedPropertyEditState.Literal(editado.PalletTolerance),
+            };
+
+            var result = LinkedPropertyReconciler.Reconcile(guardado, editado, finales, Registro(), RackId, "Rack original");
+
+            Assert.True(result.IsSuccess, result.Error);
+            Assert.Equal(3.0, result.Authored.PostPeralte);
+            Assert.True(result.Authored.TryGetBinding(ProjectPropertyIds.SelectivePostPeralte, out var bound));
+            Assert.Equal(VariableId.Parse(VarPeralte), bound);
+            Assert.Equal(3.5, result.Effective.PostPeralte);
+        }
+
         // ================================================================ guarda: el camino real lo USA
 
         private static DirectoryInfo RepoRoot()

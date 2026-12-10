@@ -210,6 +210,87 @@ namespace RackCad.Tests
                 false, catalog).CanInsert);
         }
 
+        // P-32 (I-13, Proposal V5 §6.1 R0): a new rack is inserted without links, so RACKSELECTIVONUEVO refuses any state that is not
+        // literal — of the post peralte as of a holgura, a reference as a formula — with ONE neutral text that names no property.
+        [Theory]
+        [InlineData("peralte", "referencia")]
+        [InlineData("peralte", "formula")]
+        [InlineData("holgura", "referencia")]
+        [InlineData("holgura", "formula")]
+        public void PlanNewRack_RefusesThePeralteLinkedOrAnyNonLiteralState_WithTheNeutralText(string property, string source)
+        {
+            var catalog = Catalog;
+            var system = Selective(DimensionDetail.Standard, twoFondos: false, catalog);
+            var id = VariableId.Parse("8a1d4e77-2c93-4b60-8f15-6e0b93a7c221");
+            var state = source == "referencia"
+                ? LinkedPropertyEditState.Reference(3.0, id)
+                : LinkedPropertyEditState.Expression(3.0, RackCad.Application.Expressions.BoundExpression.Reference(
+                    RackCad.Application.Expressions.SymbolId.ProjectVariable(id.Value)));
+            var finals = new Dictionary<PropertyId, LinkedPropertyEditState>
+            {
+                [property == "peralte" ? ProjectPropertyIds.SelectivePostPeralte : Clearance] = state,
+            };
+
+            var refused = SelectiveDoorInsertion.PlanNewRack(NewWrite(system, new[] { RackViewAddress.Fondo(0) }, finals), false, catalog);
+
+            Assert.False(refused.CanInsert);
+            Assert.Empty(refused.Views);
+            Assert.Equal("El Selectivo nuevo tiene una propiedad vinculada a una variable del proyecto o a una fórmula, y un rack nuevo se "
+                         + "inserta sin vínculos: no se insertó nada.", refused.Reason);
+            Assert.Equal(SelectiveDoorInsertion.LinkedNewRackText, refused.Reason);
+        }
+
+        // P-46 (I-05, Proposal V5 §6.1 R3) by «Insertar vista…»: the same plan as «Actualizar» (RACKSELECTIVOINSERTAR plans with
+        // PlanSelectiveApply). The drawing has the literal 3 in and F1 split in tramos that fit at 3 in and not at 4 in; the draft bound the
+        // peralte to X = 4 with its opening: R3 refuses and names the front.
+        [Fact]
+        public void InsertView_R3RefusesALinkedPeralteThatLeavesAMedioFrenteThatFittedWithNoRoom()
+        {
+            const string X = "5c1e2b9a-7d34-4e6f-9a10-3b8c7d2e4f51";
+            var catalog = Catalog;
+            var store = new SelectivePalletDesignStore();
+            var draft = SelectiveDraftEditor.CreateNew(catalog);
+            var probe = SelectiveSegmentFit.Of(draft.System, draft.Catalog, new[] { 0 }, 0, new[] { 10.0 }, 2);
+            Assert.False(draft.SetSegments(0, new[]
+            {
+                new SelectiveSegment { Length = probe.Width - probe.PostOverhead - 0.6, Loaded = true },
+                new SelectiveSegment { Loaded = true },
+            }).Refused);
+            Assert.True(draft.Recompose(), draft.LastError);
+            Assert.Equal(3.0, draft.Design.PostPeralte);
+            var json = store.Serialize(SelectivePalletDesignDocument.From(draft.Design, "rack-1", "Selectivo A"));
+
+            var variables = ProjectVariablesDocument.CreateNew();
+            variables.Variables = new List<ProjectVariableDocument>
+            {
+                new ProjectVariableDocument
+                {
+                    VariableId = X, Name = "Peralte", Type = VariableType.Length.ToString(),
+                    Definition = new ProjectVariableDefinitionDocument { Kind = "literal", Value = 4.0 },
+                },
+            };
+            var registry = ProjectVariablesReadResult.Readable(variables);
+            var read = RackDoorRules.AnswerForSelectiveOpen(5, "rack-1", RackEmbedDocument.KindSelective, json, registry);
+            Assert.True(read.Opens, read.Reason);
+
+            var design = read.EffectiveDesign();
+            design.PostPeralte = 4.0;
+            var finals = read.LinkedPropertyStates.ToDictionary(pair => pair.Key, pair => pair.Value);
+            finals[ProjectPropertyIds.SelectivePostPeralte] = LinkedPropertyEditState.Reference(3.0, VariableId.Parse(X));
+            var insert = new SelectiveDoorWrite(3, default, "rack-1", "Selectivo A", design, new SelectiveGeometryResolver().Resolve(design, catalog),
+                finals, new[] { RackViewAddress.Fondo(0) }, Opening: read.Opening);
+            Assert.True(insert.Inserts);
+            Assert.Null(SelectiveDoorInsertion.RefusalOf(insert));
+
+            var plan = RackDoorRules.PlanSelectiveApply(RackEmbedDocument.KindSelective, json, registry, insert, catalog);
+
+            Assert.False(plan.CanWrite);
+            Assert.Null(plan.Saved);
+            Assert.StartsWith("No se aplicó el peralte de 4 in: el medio frente de F1 dejaría de caber", plan.Reason, StringComparison.Ordinal);
+            Assert.EndsWith(" No se escribió nada. Cierra el editor (los cambios de la ventana se pierden) y vuelve a abrirlo con «Editar aquí».",
+                plan.Reason, StringComparison.Ordinal);
+        }
+
         // ------------------------------------------------------------------ what is written is what was sent (M-1 of the review of E2)
 
         private const string Post = "POSTE_OMEGA_ATORNILLABLE_CON_TROQUEL_GOTA_DE_AGUA";
@@ -365,6 +446,100 @@ namespace RackCad.Tests
                 "return batch.Report.PlacedCount;");
             // Each «return;» of the former branch before any view was placed is a refusal now (the reconciliation, the gate of the custom
             // properties, a preparation, the redraw and its mutation), and RACKEDITAR ignores it.
+            Assert.Equal(5, WorkspaceHostSource.Count(half, @"return -1;"));
+        }
+
+        // P-34g (I-74, Proposal V5 §6.3): RACKSELECTIVOINSERTAR no longer infers the views redrawn from the views counted after
+        // («blocks.Count - erased»): «written» follows the redraw of the views that existed as the half measured it — committed in its one
+        // transaction before placing, or the mutation the first placement deferred applied. Without it the draft is not written, with the
+        // text of AnswerForInsert. With it, the views of the identity are read again after the last write and the pure rule binds them to
+        // what the half persisted, with the register the half reconciled with; the answer carries the confirmed read.
+        [Fact]
+        public void TheSelectivoInsertAdapterConfirmsAfterTheReReadAndUsesTheMeasuredRedraw()
+        {
+            var command = WorkspaceHostSource.BodyOf(WorkspaceHostSource.Code(Commands), @"public void InsertSelectiveViews\(\)");
+            InOrder(command,
+                "var report = new SelectiveWriteReport();",
+                "RackSelectivoCommands.InsertSelectiveViews(",
+                "if (placed < 0 || !report.RedrawConfirmed)",
+                "SelectiveDoorInsertion.AnswerForInsert(pending.RequestId, pending.RackId, 0, 0,",
+                "return;",
+                "var after = RackCommandSupport.FindRackBlocks(document, pending.RackId);",
+                "SelectiveDoorInsertion.AnswerForInsert(",
+                "RackDoorRules.ConfirmSelectiveWrite(pending.RequestId, pending.RackId, report.PersistedJson, report.RedrawConfirmed, Views(after), registry)",
+                "door?.AnswerWrite(answer);");
+            Assert.Matches(@"RackSelectivoCommands\.InsertSelectiveViews\([^;]*,\s*views,\s*report\);", command);
+            Assert.Matches(@"answer\s*=\s*answer\s+with\s*\{\s*Confirmed\s*=\s*RackDoorRules\.ConfirmSelectiveWrite\(", command);
+            Assert.DoesNotContain("blocks.Count - erased", command, StringComparison.Ordinal);
+            Assert.DoesNotMatch(@"\bSerialize\w*\(|\bReconcile\w*\(", command);
+
+            // The half measures the redraw and reports the JSON it serialized; the counts after the placement decide nothing.
+            var half = WorkspaceHostSource.BodyOf(WorkspaceHostSource.Code("src/RackCad.Plugin/RackSelectivoCommands.cs"), @"internal static int InsertSelectiveViews\(");
+            InOrder(half,
+                "RackSiblingRedrawRun.Execute(membership, redrawPort)",
+                "var redrawConfirmed = redraw.Outcome == RackSiblingRedrawOutcome.Committed;",
+                "redrawPort.Mutate(units)",
+                "redrawPort.Post(redraw.Plan, mutation);",
+                "redrawConfirmed = true;",
+                "report.PersistedJson = designJson;",
+                "report.RedrawConfirmed = redrawConfirmed;",
+                "driver.Execute(request)");
+        }
+
+        // P-34g (I-74, Proposal V5 §6.3): RACKSELECTIVONUEVO reads the register after the dispatch and, once the answer of the rule (and its
+        // tab «Propiedades») says the rack was placed, confirms the first insertion on the views of the fresh identity read again after that
+        // last write; the answer carries the confirmed read. It neither reconciles nor serializes.
+        [Fact]
+        public void TheNewSelectivoAdapterConfirmsTheInsertionAfterTheReReadOfTheDispatch()
+        {
+            var command = WorkspaceHostSource.BodyOf(WorkspaceHostSource.Code(Commands), @"public void InsertNewSelective\(\)");
+            InOrder(command,
+                "RackMenuCommands.DispatchInsertion(document,",
+                "var placed = RackCommandSupport.FindRackBlocks(document, pending.RackId);",
+                "var registry = RackSelectivoCommands.ReadProjectVariables(document, out _);",
+                "door?.AnswerWrite(RackPropertiesDoorData.WithNewRackProperties(document, pending.RackId, write.Properties,",
+                "SelectiveDoorInsertion.AnswerForNewRack(",
+                "Confirmed = RackDoorRules.ConfirmSelectiveInsertion(pending.RequestId, pending.RackId,",
+                "Views(RackCommandSupport.FindRackBlocks(document, pending.RackId)), registry)");
+            Assert.Matches(@"\{\s*Written:\s*true\s*\}\s*\w+\s*=>\s*\w+\s+with", command);
+            Assert.Equal(1, WorkspaceHostSource.Count(command, @"RackDoorRules\.ConfirmSelectiveInsertion\("));
+            Assert.DoesNotContain("ConfirmSelectiveWrite", command, StringComparison.Ordinal);
+            Assert.DoesNotMatch(@"\bSerialize\w*\(|\bReconcile\w*\(", command);
+        }
+
+        // P-46 (I-74, Proposal V5 §6.1, R3): RACKSELECTIVOINSERTAR plans with the catalogue the Plugin loads to draw, and reaches the
+        // «Insertar» half only when the plan can write.
+        [Fact]
+        public void InsertarVistaPassesTheCatalogToItsPlanAndCallsTheHalfOnlyIfThePlanCanWrite()
+        {
+            var command = WorkspaceHostSource.BodyOf(WorkspaceHostSource.Code(Commands), @"public void InsertSelectiveViews\(\)");
+            Assert.Matches(@"var\s+registry\s*=\s*RackSelectivoCommands\.ReadProjectVariables\(document,\s*out\s+_\);\s*"
+                           + @"var\s+catalog\s*=\s*(RackCad\.Plugin\.Drawing\.)?LateralHeaderDrawService\.LoadCatalog\(\);\s*"
+                           + @"var\s+plan\s*=\s*RackDoorRules\.PlanSelectiveApply\(embed\?\.Kind,\s*embed\?\.Design,\s*registry,\s*write,\s*catalog\);\s*"
+                           + @"if\s*\(\s*!plan\.CanWrite\s*\)", command);
+            InOrder(command, "if (!plan.CanWrite)", "RackSelectivoCommands.InsertSelectiveViews(");
+        }
+
+        // P-37 (I-74, Proposal V5 §7.3): the «Insertar» half draws — the redraw of the views that exist and the views it places — the system
+        // derived from the reconciled effective design (the helper of §7.3, with the catalogue it draws with). A system that cannot be
+        // derived refuses in the branch of the reconciliation, so the half keeps exactly five refusals (D-11).
+        [Fact]
+        public void TheInsertarHalfDrawsTheSystemDerivedFromTheReconciledEffective()
+        {
+            var half = WorkspaceHostSource.BodyOf(WorkspaceHostSource.Code("src/RackCad.Plugin/RackSelectivoCommands.cs"), @"internal static int InsertSelectiveViews\(");
+
+            Assert.Matches(@"SelectiveReconciledSystem\.For\(\s*design,\s*system,\s*insertReconciled\.Effective,\s*LateralHeaderDrawService\.LoadCatalog\(\),\s*out\s+", half);
+            Assert.Matches(@"if\s*\(\s*!insertReconciled\.IsSuccess\s*\|\|\s*drawn\s*==\s*null\s*\)\s*\{[^}]*return\s+-1;\s*\}", half);
+            InOrder(half,
+                "LinkedPropertyReconciler.Reconcile(",
+                "SelectiveReconciledSystem.For(",
+                "system = drawn;",
+                "SerializeSelectiveAuthored(insertReconciled.Authored)",
+                "new SelectiveInsertPort(document, blockId, embed, system, designJson,");
+            // The system of the editor is only the input of the helper: the port draws with the one it returns.
+            Assert.Equal(1, WorkspaceHostSource.Count(half, @"window\.SystemToInsert"));
+            Assert.Equal(1, WorkspaceHostSource.Count(half, @"\bsystem\s*=\s*drawn\s*;"));
+            Assert.DoesNotContain("SelectiveGeometryResolver", half, StringComparison.Ordinal);
             Assert.Equal(5, WorkspaceHostSource.Count(half, @"return -1;"));
         }
 
