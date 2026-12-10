@@ -1,6 +1,6 @@
 # I-74-L02 — Proposal V1 (Lote 02: holguras vinculables en la ventana RackCad, Selectivo)
 
-Estado: **PROPUESTA**, para la revisión adversarial del Architect. Arquetipo **FOUNDATION EVOLUTION** (CD-L02-11, CD-L02-20). Base de producto
+Estado: **SUSTITUIDA** por la [V2](I-74-L02-proposal-v2.md) tras la [revisión R1 del Architect](../automation/evidence/I-74-L02-architect-r1.md) (CHANGES REQUIRED). Arquetipo **FOUNDATION EVOLUTION** (CD-L02-11, CD-L02-20). Base de producto
 `50bac487` (= `f8ef8d45`, el Candidato del Lote 01; solo cambia `docs/`).
 - Fuentes:
   - [contrato](I-74-L02-holguras-y-medidas-vinculables.md) §2 y [decisiones](../automation/decisions/I-74-L02.md) §§4-6 (alcance y
