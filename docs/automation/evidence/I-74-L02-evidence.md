@@ -333,3 +333,323 @@ WP-E2 sobre `6d8863dc`; `43b9dd26` (solo pruebas, `SelectiveHolguraLinkTests.cs`
   errores.
 - Límites declarados: la guarda no ve un prefijo armado por concatenación; un `\xAB` seguido de más dígitos hexadecimales (otro carácter)
   también contaría, lo que solo puede hacerla caer, nunca dejar pasar algo.
+
+## 14. Suites, CI exacta y revisiones R5 sobre `6f249a9c`: G1 cerrado (2026-12-10)
+
+```text
+Gate SHA:            6f249a9c2aa042ef8003e50a26844cd1344cea82
+Arbol limpio:        SI (0 lineas antes de los builds y despues de UI Full)
+SDK resuelto:        8.0.423
+Debug UI build:      PASS  0 errores, 0 advertencias (10:35:15Z-10:36:40Z)
+Debug Plugin build:  PASS  0 errores (10:36:40Z-10:37:02Z)
+Core Full local:     PASS  21026 superadas, 0 fallos, 403 omitidas, 21429 total (10:37:02Z-10:46:41Z, 8 m 33 s de pruebas)
+UI Full local:       PASS  3720 superadas, 0 fallos, 48 omitidas, 3768 total (10:46:41Z-10:58:25Z, 11 m 25 s de pruebas)
+Push:                origin/...-l02 6d8863dc -> 6f249a9c (fast-forward; origin/main = 50bac487)
+CI exact SHA:        run 48530595214, event push, head_sha 6f249a9c2aa042ef8003e50a26844cd1344cea82, conclusion success
+  Tests (Domain + Application)            success  10:58:45Z-11:02:07Z
+  UI Tests (WPF controls, net8.0-windows) success  10:58:45Z-11:06:50Z
+  Build UI (WPF, valida API de Application) success 10:58:45Z-10:59:42Z
+  Build Plugin without AutoCAD            success  11:02:09Z-11:04:24Z
+```
+
+**Revisiones acotadas a `6d8863dc..6f249a9c`**, en paralelo:
+- **Architect (Codex):** **AGREED**.
+  - AR-L02-26 RESUELTO y D-26 ACEPTADA.
+  - Sin objeciones abiertas sobre G1.
+  - Literal en [I-74-L02-architect-g1-r5.md](I-74-L02-architect-g1-r5.md).
+- **Coordinator:** **ACCEPTED WITH CONDITIONS**, sin hallazgos.
+  - Condiciones:
+    1. registrar sobre `6f249a9c` la CI exacta en verde, la UI Full y los builds;
+    2. no cambiar `src` antes de ese registro.
+  - Literal en [I-74-L02-coordinator-g1-r5.md](I-74-L02-coordinator-g1-r5.md).
+
+**G1: GATE PASS sobre `6f249a9c`.**
+- La condición 1 queda cumplida en el bloque de arriba, que repite también Core Full sobre el SHA exacto.
+- La condición 2 se cumplió hasta la CI exacta. El único cambio posterior de `src` es la corrección de L02-OVP-01 (§15), que tiene revisión y medición propias.
+
+## 15. L02-OVP-01: hallazgo de la preparación OV, corrección y medición sobre `fb59d858` (2026-12-10)
+
+**Origen.** La sesión encontró el defecto al redactar la guía OV (§17), al buscar en el código el texto del botón «Desvincular».
+- **Qué pasaba.** En `6f249a9c`, ese botón tenía fijos, en el único `DataTemplate` de `SelectiveLinkedFieldItem` (`SelectiveEditorView.xaml:134-138`), el nombre de automatización «Desvincular el peralte del poste» y la ayuda «El peralte queda como un número: el valor en vigor, completo.». Las dos holguras lo heredaban.
+- **Cómo se trató.** Disposición D-27 (decisiones §22). Lo corrigió WP-E2 sobre `6f249a9c` y se integró con `git merge --no-ff` en `fb59d858`:
+  - `fb31d551` (solo pruebas, el RED);
+  - `e9772a3b` (solo `src`, el GREEN).
+
+**RED y GREEN**, medidos por la sesión en el worktree `D:/l02-we`, limpio antes y después, con el filtro `FullyQualifiedName~TheButtonDesvincular`:
+
+```text
+fb31d551 (12:21:22Z)  Con error: 2, Superado: 1, Total: 3
+  TheButtonDesvincularOfALinkedHolguraNamesThatHolgura(key: "clearance", ...) [FAIL]
+    Assert.Equal() Failure: Strings differ
+    Expected: "Desvincular la holgura vertical"
+    Actual:   "Desvincular el peralte del poste"
+  TheButtonDesvincularOfALinkedHolguraNamesThatHolgura(key: "tolerance", ...) [FAIL]
+    Assert.Equal() Failure: Strings differ
+    Expected: "Desvincular la holgura horizontal"
+    Actual:   "Desvincular el peralte del poste"
+  (el control del peralte, TheButtonDesvincularOfTheLinkedPeralteKeepsItsTextsOfTheLote01, pasa)
+e9772a3b (12:19:52Z)  Con error: 0, Superado: 3, Total: 3
+fb59d858 (12:20:08Z)  Con error: 0, Superado: 3, Total: 3
+```
+
+**Suites y CI exacta sobre `fb59d858`:**
+
+```text
+Gate SHA:            fb59d8588d61fcc764f775e21a3234e2e5fcd5a6
+Arbol limpio:        SI (0 lineas antes de los builds y despues de UI Full)
+SDK resuelto:        8.0.423
+Debug UI build:      PASS  0 errores, 0 advertencias (11:55:37Z-11:56:14Z)
+Debug Plugin build:  PASS  0 errores (11:56:14Z-11:56:22Z)
+Core Full local:     PASS  21026 superadas, 0 fallos, 403 omitidas, 21429 total (11:56:22Z-12:06:26Z, 9 m 27 s de pruebas)
+UI Full local:       PASS  3723 superadas, 0 fallos, 48 omitidas, 3771 total (12:06:26Z-12:19:25Z, 12 m 42 s de pruebas)
+Push:                origin/...-l02 6f249a9c -> fb59d858 (fast-forward; origin/main = 50bac487)
+CI exact SHA:        run 48544412309, event push, head_sha fb59d8588d61fcc764f775e21a3234e2e5fcd5a6, conclusion success
+  Tests (Domain + Application)            success  12:19:44Z-12:22:46Z
+  UI Tests (WPF controls, net8.0-windows) success  12:19:44Z-12:25:07Z
+  Build UI (WPF, valida API de Application) success 12:19:44Z-12:20:42Z
+  Build Plugin without AutoCAD            success  12:22:48Z-12:24:50Z
+```
+
+**Revisiones acotadas a `6f249a9c..fb59d858`**, en paralelo:
+- **Architect (Codex): AGREED.** Da L02-OVP-01 por RESUELTO, sin hallazgos ni objeciones abiertas sobre G1. Literal en
+  [I-74-L02-architect-g1-r6.md](I-74-L02-architect-g1-r6.md).
+- **Coordinator: ACCEPTED WITH CONDITIONS**, sin hallazgos. Literal en [I-74-L02-coordinator-g1-r6.md](I-74-L02-coordinator-g1-r6.md).
+  Registra que en R1-R5 no leyó los literales de la plantilla. Sus condiciones quedan así:
+
+| Condición | Estado |
+|---|---|
+| 1. El Candidato pasa a `fb59d858`; lo de `6f249a9c` queda como historia | cumplida: §14 (historia) y §16 |
+| 2. Builds, UI Full, Core Full sin filtro y CI exacta sobre `fb59d858` | cumplida: bloque de arriba |
+| 3. RED y GREEN con salida literal | cumplida: bloque de arriba, medido por la sesión |
+| 4. L02-OVP-01 en decisiones y mapa | cumplida: decisiones §22 (D-27) y mapa §11 (C 2, K 1) |
+| 5. Ningún cambio más en `src` sin otra revisión acotada | vigente: este commit y los siguientes solo tocan documentos |
+
+**G1 sobre `fb59d858`: GATE PASS**, como extensión del cierre de §14 con este delta.
+
+## 16. READY-01..05 sobre `fb59d858` (2026-12-10)
+
+Clasificación T4: `MEASURED`. Candidato propuesto: `fb59d8588d61fcc764f775e21a3234e2e5fcd5a6`, la punta de producto, publicada sola.
+`FINAL_CANDIDATE_SHA` se declara cuando estén acreditados READY-01..09.
+
+| ID | Estado | Prueba |
+|---|---|---|
+| READY-01 | OK | Alcance de V3 completo: holguras paramétricas en la ventana, dominio, extensión de la guarda del medio frente, compatibilidad, diagnósticos y etiquetas, protección del valor pendiente y X-L02-1 (mapa §§1-11; decisiones §§16-22). Sin diferimientos nuevos: fondo de tarima y larguero de piso quedaron fuera del alcance (Lote 03) por decisión del Owner previa al Freeze. Sin A-n |
+| READY-02 | OK | G1 cerrado sobre `6f249a9c` (§14) y extendido a `fb59d858` (§15). Decisiones, mapa, sabotajes, guía de variables, FOUNDATIONS e ideas futuras, versionados (AR-L02-24 en `094f9ed5`) |
+| READY-03 | OK | AR-L02-21..26 y L02-OVP-01, resueltos. Sin discrepancia A ni decisión material u Owner pendiente |
+| READY-04 | OK | Fetch a las 12:25:27Z: `origin/main` = `50bac487`, ancestro de `fb59d858`. `merge-tree` limpio y sin rebase. Largueros sigue en `e05c21cf` |
+| READY-05 | OK | Focales de §§6-15 en verde. Core Full, UI Full, builds y CI del SHA exacto en §15 |
+
+**Alcance del diff de producto** (`git diff --name-only 50bac487 fb59d858 -- src`), todo dentro de la allowlist de V3 §14:
+- 21 archivos: 10 en `Application/ProjectVariables`, 4 en `Application/VentanaRackCad` y 7 en `UI/VentanaRackCad`.
+- `LinkedPropertyDomains.cs` y `SelectiveLinkedPropertyLabels.cs` son nuevos.
+- `SelectiveEditorView.xaml` solo cambia en la plantilla del ítem (D-27).
+- Sin cambios en el Plugin (L-08), en `RackCad.UI/Systems/` ni en `RackCad.UI/Controls/`: el editor clásico no cambia.
+- `Domain`, `RackCadWindowViewModel.UpdateAll.cs`, `.Library.cs`, `.Safety.cs` y `RackCadWindowViewModel.Utilities.cs` tampoco cambian.
+
+**Asignación OV** (V3 §16, READY-08):
+- OV-01..OV-08 siguen asignadas a I-74-L02. No se retira ni se reasigna ninguna.
+- Responsable: el Owner, con el DLL de §17.1.
+
+## 17. Guía OV-01..OV-08 (2026-12-10)
+
+Clasificación T4: `MEASURED` sobre el código del Candidato, por lectura. La guía no se ejecutó: la sesión no opera AutoCAD.
+- **Matriz:** [V3 §16](../../initiatives/I-74-L02-proposal-v3.md). Además se ejecuta el checklist de §§5-7 de la [guía manual](../../guias/validacion-manual-autocad.md).
+- **Origen de los textos:** cada texto entre comillas sale del código del Candidato. Los marcados «base» salen de `50bac487`, leídos con `git show`.
+- **Ejecución y veredicto:** son del Owner.
+- **Fuentes:** las de cada texto están en §17.6.
+
+### 17.1. Identidad de los DLL
+
+```text
+Candidato (Partes B y C), construido en el worktree desacoplado D:\i74-l02-ov en fb59d858, arbol limpio antes y despues
+DLL para NETLOAD:      D:\i74-l02-ov\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll
+InformationalVersion:  1.0.0+fb59d8588d61fcc764f775e21a3234e2e5fcd5a6   (RackCad.Application, Domain y UI: la misma)
+Tamaño:                501760 bytes (escrito 2026-12-10 06:22:34 -06:00)
+SHA-256:               561DCF0287C5079240B4CE39CF6078748B2D871ABF4135EDF6821623DD80BF0C
+Biblioteca de bloques: D:\Base_de_datos_AutoCAD_V.0.dwg (override de settings.json)  525149 bytes
+                       SHA-256 2AE197D09E7B82F47DA609908BA556AB97E8835A98E9358BEBD20548858E35A1
+
+Base (solo Parte A, fabricacion del DWG legacy de OV-08), worktree D:\main-dll en 50bac487 (= origin/main), arbol limpio
+DLL para NETLOAD:      D:\main-dll\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll
+InformationalVersion:  1.0.0+50bac487665e1ab00b82ea2f6fcbe1f0984ef03f
+Tamaño:                501760 bytes (escrito 2026-12-09 22:18:35 -06:00)
+SHA-256:               1C3AB653E79A9B19D8789FFCE5BCE11CA346FD384D02DC5AA6AAA529475565CD
+
+AutoCAD abierto al medir: uno (pid 29512) con el DLL de la base cargado desde D:\main-dll; ninguno con el del Candidato
+```
+
+**Orden de las partes.** Un mismo AutoCAD no puede tener cargados los dos DLL. Entre la Parte A y la Parte B, AutoCAD se cierra del todo.
+1. **Parte A**, con el DLL de la base: se fabrica el DWG legacy de OV-08 (§17.5, fila OV-08).
+2. **Parte B**, con el DLL del Candidato: OV-01..OV-07, en ese orden, en un mismo dibujo nuevo (§§17.2-17.5).
+3. **Parte C**, en el mismo AutoCAD de la Parte B: OV-08, sobre el DWG de la Parte A.
+
+### 17.2. Preparación de la Parte B (una sola vez)
+
+1. Cierra cualquier AutoCAD abierto. Abre AutoCAD 2025 con un dibujo nuevo en pulgadas (`INSUNITS` = 1).
+2. Ejecuta `NETLOAD` y elige el DLL del Candidato del bloque anterior.
+3. `RACKCAD` abre la ventana. `RACKVARIABLES` (alias `RVA`) abre su sección «Variables».
+4. En «Variables», pulsa «Nueva variable». Escribe `HOLG` en «Nombre» y `3` en «Valor o fórmula». Pulsa «Actualizar».
+
+### 17.3. Dónde están las holguras y cómo se usa su campo
+
+**Dónde.**
+- Abre el rack con «Editar aquí»: elige el rack en la lista de la ventana y pulsa «Editar aquí» junto a «Este rack es Selectivo. Puedes editarlo aquí, con el editor nuevo, sin bloquear AutoCAD. RACKEDITAR sigue siendo el editor clásico.».
+- El editor se abre en la pestaña «Matriz». Las holguras están en la pestaña **«Rack»**, grupo «Lo esencial», bloque «Larguero y holguras»: primero «Holgura horizontal», después «Holgura vertical».
+- En la misma pestaña, el grupo «Calculado» muestra «Largo del larguero». Su nota dice «Ancho × tarimas + holgura × (tarimas + 1). En cada frente manda el nivel más ancho.».
+
+**Qué muestra el campo de un rack del dibujo.** Bajo la caja salen, en este orden:
+- la fuente: «Literal», «Variable de proyecto «HOLG»» o «Fórmula»;
+- «En vigor: N in», con tres decimales como máximo;
+- el botón «Desvincular», solo si la holgura está vinculada;
+- la nota: «A los lados de cada tarima.» (horizontal) o «Sobre cada tarima.» (vertical);
+- en rojo, el motivo de un rechazo.
+
+**Vincular a una variable.**
+1. Haz clic en la caja, selecciona su texto y escribe `=` y el principio del nombre, por ejemplo `=HO`.
+2. En la lista que se abre, elige la variable con el ratón, o con la flecha abajo y Enter, siempre después de la última tecla.
+3. Bajo la caja aparece «Variable de proyecto «HOLG»» y «En vigor: N in».
+- Escribir el nombre completo de una sola palabra (`=HOLG`) y pulsar Enter también vincula.
+- Escribir un nombre de varias palabras y pulsar Enter sin elegir en la lista no vincula: «Elige una variable de la lista: el texto solo filtra, no la resuelve.».
+
+**Fórmula.** Escribe, por ejemplo, `=HOLG*2` y pulsa Enter directamente, sin la flecha (la flecha elegiría la variable sola). La caja queda en `=HOLG * 2` y debajo dice «Fórmula».
+
+**Literal.** Escribe un número con punto decimal y pulsa Enter.
+
+**Lo que no se confirma.**
+- Un texto escrito y no confirmado deja el editor en «Modificado». «Actualizar» se desactiva, y bajo los botones de la cabecera sale «Holgura horizontal: Confirma el valor con Enter o cancélalo con Escape».
+- Un cambio de fuente (de número a `=…` o al revés) **no** se confirma al salir de la caja. Sigue pendiente y bajo la caja sale «Confirma el cambio de fuente con Enter o cancelalo con Escape.».
+- **Escape** solo actúa con el foco en la caja: si saliste, haz clic otra vez dentro y pulsa Escape. La caja vuelve a lo último confirmado.
+
+**Desvincular.** El botón deja como literal el valor en vigor completo; la caja lo muestra redondeado a tres decimales. Su ayuda emergente nombra la holgura: «La holgura horizontal queda como un número: el valor en vigor, completo.» (o «La holgura vertical …»). **FAIL:** la ayuda del botón de una holgura habla del peralte (L02-OVP-01, §15).
+
+**Precisión.** Ninguna pantalla muestra más de tres decimales. Lo guardado se comprueba con el estado «Limpio»/«Modificado» del editor, que compara el valor exacto.
+
+### 17.4. Reglas de orden de la Parte B
+
+1. **Antes de cambiar una variable, cierra los editores** de los racks que la usan con «Cerrar el editor». Después vuelve a abrirlos con «Editar aquí».
+   - Con un editor modificado que usa la variable, «Actualizar» de «Variables» se bloquea: «Antes, escribe o descarta el borrador de …».
+   - Un editor limpio que se queda abierto queda marcado «El dibujo cambió desde que se leyó (corrió una orden en AutoCAD).», y «Variables» añade «… muestra lo que había antes: pulsa en él «Volver a leer del dibujo».».
+2. **«Variables» solo lee el dibujo al abrirse por primera vez y tras su propia escritura.** Después de escribir racks desde un editor, pulsa «Más…» › «Volver a leer del dibujo» antes de mirar o cambiar una variable.
+3. **«Limpio»/«Modificado» compara con lo último leído del dibujo o enviado desde ese editor.** Para comparar con el dibujo, cierra el editor y vuelve a abrirlo.
+4. **Insertar un Selectivo nuevo `X`** (OV-01, OV-04, OV-07 y Parte A):
+   1. «Nuevo» › «Selectivo en esta ventana».
+   2. Escribe `X` en «Nombre del rack» y pulsa Tab.
+   3. «Insertar en el dibujo…» › «Insertar con N vistas». AutoCAD pide un punto por vista.
+   4. «Cerrar el editor».
+   Lleva los valores por defecto: tarimas de 42 in, 2 tarimas por nivel, holgura horizontal 4 in y vertical 6 in. Con ellos, «Largo del larguero» es 96 in.
+5. **`RACKEDITAR`** es el editor clásico. A «Selecciona un rack para editar: » elige una vista del rack. La línea de órdenes avisa «RackCad: este editor es Legacy (sin funciones nuevas ni arreglos). La edicion soportada esta en la ventana RACKCAD.».
+   - Las holguras están en «Tolerancias y medidas»: «Horizontal (in)» y «Holgura vertical (in)». Debajo hay dos líneas de estado.
+   - «Cerrar» sale sin guardar; «Actualizar» guarda.
+   - El clásico llama a la horizontal «Tolerancia horizontal». No ha cambiado y no es el FAIL de OV-06, que mira solo la página «Variables».
+
+### 17.5. Las pruebas
+
+Racks de la Parte B: `A` y `B` (OV-01), `C` (OV-04) y `D` (OV-07). Variables: `HOLG` (preparación) y `MEDIDA` (OV-06).
+- **En OV-03, `HOLG` no baja de 3.** Desde OV-02, la holgura vertical de `B` es `=HOLG - 3`. Por debajo de 3 saldría negativa, y el rechazo sería del dominio, no del medio frente.
+- En OV-03 y OV-08, `R` y `X` se leen en pantalla. Dependen del poste y del larguero del catálogo; no son datos que se midan.
+
+| OV | Pasos | Resultado esperado |
+|---|---|---|
+| OV-01 | (1) Inserta dos Selectivos nuevos, `A` y `B` (§17.4, regla 4). (2) Abre `A` con «Editar aquí», pestaña «Rack». Vincula «Holgura horizontal» a `HOLG` (§17.3). En «Holgura vertical» escribe `=HOLG*2` y Enter. Pulsa «Actualizar», espera «Limpio» y pulsa «Cerrar el editor». (3) Abre `B`, vincula su «Holgura horizontal» a `HOLG`, pulsa «Actualizar» y cierra el editor. (4) «Variables» › «Más…» › «Volver a leer del dibujo». Elige `HOLG`, pon `3.5` en «Valor o fórmula» y pulsa «Actualizar». (5) Abre `A` y mira «Rack»; ciérralo. Abre `B` y haz lo mismo. (6) `RACKBOMTOTAL` | (2) Horizontal: «Variable de proyecto «HOLG»», «En vigor: 3 in». Vertical: caja `=HOLG * 2`, «Fórmula», «En vigor: 6 in». «Largo del larguero»: «93 in». (3) Horizontal de `B`: «En vigor: 3 in»; «Limpio». (4) «Variables escritas en el dibujo: 1 cambio; se redibujaron …» nombra a `A` y a `B` y termina en «Un «U» en AutoCAD lo deshace todo.». (5) `A`: horizontal «En vigor: 3.5 in», vertical «En vigor: 7 in», «Largo del larguero» «94.5 in». `B`: horizontal «En vigor: 3.5 in», «Largo del larguero» «94.5 in»; su vertical sigue «Literal», 6 in. Las vistas de los dos están redibujadas con el larguero nuevo. (6) El BOM lista los largueros de `A` y `B` con el mismo largo que el dibujo. **FAIL:** solo se redibuja uno, o la vertical de `A` sigue en 6 in |
+| OV-02 | (1) Cierra los editores. «Variables» › «Más…» › «Volver a leer del dibujo». Pon `HOLG` = `3` y pulsa «Actualizar». (2) Abre `B`, pestaña «Rack». En «Holgura vertical» escribe `=HOLG-3` y Enter. Pulsa «Actualizar», espera «Limpio» y cierra el editor. (3) «Variables» › «Más…» › «Volver a leer del dibujo». (4) `RACKEDITAR`, elige una vista de `B`. Mira «Tolerancias y medidas» y las dos líneas de estado. Pulsa «Cerrar» sin guardar | (2) Caja `=HOLG - 3`, «Fórmula», «En vigor: 0 in», sin texto rojo. «Actualizar» escribe y el editor queda «Limpio». **FAIL:** «La fórmula no da una holgura vertical válida: debe ser un número mayor o igual que cero.» u «Holgura vertical: debe ser un número mayor o igual que cero.». (3) «Referencias rotas» no aparece, o no nombra a `B`. (4) La ventana clásica se abre; en la línea de órdenes solo sale el aviso Legacy. La línea de estado empieza por «Holgura vertical · formula:», da `= 0` y sigue con «· el literal de este rack queda congelado en …». **FAIL:** la ventana no se abre y la línea de órdenes da otro motivo |
+| OV-03 | **Medio frente sensible en `A`.** (1) Cierra los editores. «Variables» › «Más…» › «Volver a leer del dibujo». Pon `HOLG` = `4` y pulsa «Actualizar». (2) Abre `A`; se abre en «Matriz». Pulsa la cabecera de columna «F1». En el inspector, bajo «Medio frente», pulsa «Partir el frente». Anota la `R` de «(resto) ≈ R in» (tramo 2, marcado «Se calcula») y la `X` de «El «(resto)» descuenta lo que ocupa cada poste intermedio: ≈ X in …». En «Longitud (in)» del tramo 1 escribe `R − 1` (si R = 92.5, escribe `91.5`). Pulsa «Aplicar tramos» y después «Actualizar». Espera «Limpio» y cierra el editor. **(a) Desde Variables.** (3) «Variables»: pon `HOLG` = `3` y pulsa «Actualizar». **(a) Desde «Actualizar todo».** (4) Sin descartar ese borrador y con todos los editores cerrados, pulsa «Actualizar todo (1)» en la cabecera de la ventana. Pulsa «Entendido». (5) En «Variables», pulsa «Descartar». Después «Más…» › «Volver a leer del dibujo». **(b) En el campo.** (6) Abre `A`, pestaña «Rack». En «Holgura horizontal», selecciona el texto, escribe `3` y pulsa Enter. Después pulsa Escape, con el foco en la caja, y cierra el editor. **(c) Un cambio válido y Deshacer.** (7) «Variables»: pon `HOLG` = `3.75` y pulsa «Actualizar». No abras ningún rack. (8) Haz clic una vez en el área de dibujo de AutoCAD, escribe `U` con el teclado y pulsa Enter. (9) «Variables» › «Más…» › «Volver a leer del dibujo». Abre `A` | (2) Tras escribir, el tramo 2 dice «(resto) ≈ 1 in» y «Aplicar tramos» está activo. Tras «Actualizar», «Limpio». (3) Mensaje en rojo: «No se escribió nada: El rack <identificador> (A) no admite el cambio de variables: con la holgura horizontal que le daría, el medio frente de F1 dejaría de caber, porque el largo del larguero depende de la holgura horizontal. No cabe: los tramos suman <R − 1> in y el poste intermedio ocupa ≈ <X> in; el frente mide ≈ 93 in y no queda resto para el último tramo. No se escribió nada: ajusta antes sus tramos.». El borrador de la página conserva `HOLG` = 3. **FAIL:** «Variables escritas en el dibujo: …». (4) «No se escribió nada: falló «Variables». El rack … ajusta antes sus tramos.». En la lista, la fila de «Variables» dice «No se pudo escribir» con el mismo motivo. (5) `HOLG` vuelve a 4: no se escribió nada. (6) Bajo la caja, en rojo: «No se aplicó la holgura horizontal de 3 in: el medio frente de F1 dejaría de caber, porque el largo del larguero depende de la holgura horizontal. No cabe: los tramos suman <R − 1> in y el poste intermedio ocupa ≈ <X> in; el frente mide ≈ 93 in y no queda resto para el último tramo. Ajusta antes sus tramos en «Matriz» (inspector del frente).». La fuente sigue «Variable de proyecto «HOLG»» y «Actualizar» está inactivo. Escape devuelve `=HOLG` y «Limpio». **FAIL:** «Literal» o «En vigor: 3 in». (7) «Variables escritas en el dibujo: 1 cambio; …». (9) `HOLG` vale 4. En `A`: horizontal «En vigor: 4 in» y «Largo del larguero» «96 in». En «Matriz», F1 mantiene «(resto) ≈ 1 in». Las vistas de `A` y `B` vuelven al larguero de 96 in. **FAIL:** `HOLG` = 3.75 o un larguero de 95.25 in |
+| OV-04 | (1) Inserta un Selectivo nuevo `C` (§17.4, regla 4). Ábrelo con «Editar aquí»: el estado es «Limpio». Pestaña «Rack»: «Holgura horizontal» vale `4`, «Literal». (2) Haz clic en su caja, selecciona el texto y escribe `=HOLG`. No pulses Enter ni elijas en la lista. (3) Mira «Actualizar» y el texto bajo los botones de la cabecera. (4) Pulsa «Más» › «Guardar en biblioteca…». (5) Pulsa «Restaurar layout…». (6) Haz clic dentro de la caja, donde sigue `=HOLG`, y pulsa Escape. (7) Vuelve a escribir `=HOLG` sin confirmar y pulsa «Descartar». (8) Vuelve a escribir `=HOLG` sin confirmar y pulsa «Cerrar el editor»; responde «Descartar y cerrar». No cierres la paleta con su X: solo la oculta. (9) Abre `C` otra vez | (2) Estado «Modificado». (3) «Actualizar» está inactivo y bajo la cabecera sale «Holgura horizontal: Confirma el valor con Enter o cancélalo con Escape». **FAIL:** «Actualizar» activo. Al salir el foco de la caja, bajo ella sale «Confirma el cambio de fuente con Enter o cancelalo con Escape.». (4) «No se puede guardar en la biblioteca: «Holgura horizontal» tiene un valor sin confirmar: confírmalo con Enter o cancélalo con Escape.», y no se abre la biblioteca. (5) «No se puede restaurar el layout: «Holgura horizontal» tiene un valor sin confirmar: confírmalo con Enter o cancélalo con Escape.», y no se abre su panel. (6) La caja vuelve a `4`, «Literal», sin texto rojo. Estado «Limpio», y bajo la cabecera «Sin cambios que escribir.». (7) «Borrador descartado: se muestra lo último que se leyó del dibujo o se escribió en él desde este editor.»; la caja vale `4` y el estado es «Limpio». (8) Antes de cerrar pregunta «El borrador tiene cambios que no están en el dibujo. Si cierras el editor, se pierden. ¿Descartarlos y cerrar?», con «Descartar y cerrar» y «Cancelar». **FAIL:** se cierra sin preguntar. (9) «Holgura horizontal»: `4`, «Literal», «Limpio» |
+| OV-05 | (1) Abre `B`, pestaña «Rack». En «Holgura vertical» escribe `=HOLG*1.23456` y Enter. Pulsa «Actualizar» y espera «Limpio». (2) Pulsa «Desvincular» bajo «Holgura vertical». Pulsa «Actualizar», espera «Limpio» y cierra el editor. (3) Guarda el dibujo, ciérralo y vuelve a abrirlo. `RACKCAD` y abre `B` con «Editar aquí». (4) En «Holgura vertical» escribe `4.938` y Enter, y mira el estado. Después escribe `4.93824` y Enter. (5) «Insertar vista…». En «Vistas de este rack» marca una vista, por ejemplo la planta. Pulsa «Insertar 1 vista» y da el punto. Cierra el editor y abre `B` otra vez. (6) Cierra el editor. `RACKEDITAR`, elige una vista de `B`, mira las dos líneas de estado y pulsa «Actualizar» sin tocar nada. (7) Abre `B` con «Editar aquí». Escribe `4.93824` en «Holgura vertical» y Enter; después `4.938` y Enter; pulsa «Descartar» | (1) Caja `=HOLG * 1.23456`, «Fórmula», «En vigor: 4.938 in». (2) Caja `4.938`, «Literal», «En vigor: 4.938 in». El dibujo no cambia de medida. (3) Horizontal `=HOLG`, «Variable de proyecto «HOLG»», «En vigor: 4 in»: el vínculo no desvinculado se conserva. Vertical `4.938`, «Literal». Estado «Limpio». (4) `4.938` pasa a «Modificado»: lo guardado no es 4.938. `4.93824` vuelve a «Limpio»: lo guardado es el efectivo completo. (5) La vista nueva aparece; al reabrir, `B` está como en (3). (6) «Tolerancia horizontal · variable: HOLG = 4 · el literal de este rack queda congelado en …» y «Holgura vertical · literal: el valor es de este rack.»; «Actualizar» sin error. (7) `4.93824` deja «Limpio» y `4.938` da «Modificado». **FAIL:** `4.93824` da «Modificado»: RACKEDITAR redondeó el literal |
+| OV-06 | (1) Cierra los editores. «Variables» › «Nueva variable»: `MEDIDA`, valor `3`. Pulsa «Actualizar». (2) Abre `C`. Vincula a `MEDIDA`, eligiéndola en la lista, «Peralte del poste», «Holgura horizontal» y «Holgura vertical». Pulsa «Actualizar», espera «Limpio» y cierra el editor. (3) «Variables» › «Más…» › «Volver a leer del dibujo». Elige `MEDIDA` y mira «Racks que la usan». Después elige `HOLG`. (4) Con `MEDIDA` elegida, pulsa «Desvincular todos y eliminar…», lee la pregunta y pulsa «Cancelar» | (2) Los tres campos: «Variable de proyecto «MEDIDA»», «En vigor: 3 in». (3) `MEDIDA`: una línea «C · » seguida de «Peralte del poste», «Holgura horizontal» y «Holgura vertical», separadas por comas, en cualquier orden. `HOLG`: «A · Holgura horizontal» y «B · Holgura horizontal» (una fórmula no sale en esta lista). (4) La pregunta nombra «C (peralte del poste, holgura horizontal, holgura vertical)». **FAIL:** «Otra propiedad» o «Tolerancia horizontal» en cualquiera de las dos |
+| OV-07 | (1) «Nuevo» › «Selectivo en esta ventana». Escribe `D` en «Nombre del rack». Pestaña «Rack», «Larguero y holguras». (2) En «Holgura horizontal» escribe `=HOLG` y Enter. (3) Escribe `4` y Enter. (4) «Insertar en el dibujo…» › «Insertar con N vistas», con sus puntos. Sin cerrar el editor, mira las holguras. (5) «Cerrar el editor». Abre `D` con «Editar aquí», pestaña «Rack». (6) En «Holgura horizontal» escribe `2,5` y Enter. Después pulsa Escape con el foco en la caja | (1) Las dos holguras son campos de número, sin lista y sin «Literal» ni «En vigor». Sus notas: «A los lados de cada tarima. Se vincula una vez insertado el rack.» y «Sobre cada tarima. Se vincula una vez insertado el rack.». (2) «Holgura horizontal: debe ser un número mayor o igual que cero.»; no se abre ninguna lista. (4) Las notas terminan ahora en «Para vincularlo, ciérralo y vuelve a abrirlo.». (5) Las holguras son vinculables: «Literal», «En vigor: 4 in» y «En vigor: 6 in», y `=` abre la lista. (6) ««2,5» no es un número válido: usa punto decimal.», sin confirmar nada. Escape devuelve `4` y «Limpio». **FAIL:** «En vigor: 2.5 in» o «En vigor: 25 in» |
+| OV-08 | **Parte A, con el DLL de la base**, antes de la Parte B. (A1) Cierra AutoCAD. Abre AutoCAD 2025 con un dibujo nuevo en pulgadas y haz `NETLOAD` del DLL de la base. `RACKCAD`. `RACKVARIABLES`: «Nueva variable», `HT` = `4`; pulsa «Actualizar». (A2) Inserta un Selectivo nuevo `L` (§17.4, regla 4). (A3) Abre `L` con «Editar aquí». En «Matriz», pulsa «F1» › «Partir el frente». Escribe en el tramo 1 `R − 1`, como en OV-03 (2), hasta ver «(resto) ≈ 1 in». Pulsa «Aplicar tramos» y «Actualizar», y cierra el editor. (A4) `RACKEDITAR`, elige una vista de `L`. En «Horizontal (in)», selecciona el texto, escribe `=` y elige `HT` en la lista con el ratón. En «Holgura vertical (in)», selecciona el texto, escribe `=HT+1` y pulsa Enter. **Anota** las dos líneas de estado y pulsa «Actualizar». (A5) Guarda el dibujo como `OV08-legado.dwg` y cierra AutoCAD. **Parte C, con el Candidato**, en el AutoCAD de la Parte B: (0) abre `OV08-legado.dwg` y ejecuta `RACKCAD`. (a) Abre `L` con «Editar aquí», pestaña «Rack», y cierra el editor después de mirar. (b) `RACKVARIABLES` › «Más…» › «Volver a leer del dibujo». Pon `HT` = `3` y pulsa «Actualizar». Después pulsa «Descartar» y abre `L`. (c) Cierra el editor. `RACKEDITAR`, elige una vista de `L`, compara las dos líneas de estado con las anotadas en A4 y pulsa «Actualizar» sin tocar nada. Abre `L` con «Editar aquí» | (A4) «Tolerancia horizontal · variable: HT = 4 · el literal de este rack queda congelado en 4.» y una línea «Holgura vertical · formula: …» que da `= 5` y termina en «· el literal de este rack queda congelado en 6.». Tras «Actualizar», la línea de órdenes no muestra ningún error. (a) Horizontal: caja `=HT`, «Variable de proyecto «HT»», «En vigor: 4 in», con «Desvincular». Vertical: caja `=HT + 1`, «Fórmula», «En vigor: 5 in», con «Desvincular». Las dos se pueden editar: `=` abre la lista. Estado «Limpio». **FAIL:** «La gobierna la variable de proyecto «HT»: en esta ventana es de solo lectura.» o «La gobierna una fórmula del dibujo: en esta ventana es de solo lectura.». (b) «No se escribió nada: El rack <identificador> (L) no admite el cambio de variables: con la holgura horizontal que le daría, el medio frente de F1 dejaría de caber, porque el largo del larguero depende de la holgura horizontal. No cabe: … no queda resto para el último tramo. No se escribió nada: ajusta antes sus tramos.». Tras «Descartar», `L` sigue con «En vigor: 4 in» y «En vigor: 5 in». **FAIL:** «Variables escritas en el dibujo: …», que es lo que hacía la base. (c) Las líneas de estado son iguales a las de A4, y «Actualizar» no da ningún error. En la ventana, `L` está como en (a) y «Limpio» |
+
+Si un paso no sale como se espera, anota el número de OV y el texto exacto que aparece. No hace falta medir nada más.
+
+### 17.6. Fuentes
+
+Rutas relativas a la raíz del repositorio, en el Candidato `fb59d858` salvo que se diga «base» (`git show 50bac487:<ruta>`).
+
+**Ventana, editor Selectivo y navegación**
+- «Editar aquí», «Este rack es Selectivo. Puedes editarlo aquí, …»: `src/RackCad.UI/VentanaRackCad/RackCadWindowView.xaml:555,559`.
+- «Nuevo» › «Selectivo en esta ventana»: `RackCadWindowView.xaml:621,627`.
+- «Actualizar todo (N)»: `RackCadWindowView.xaml:94`; `src/RackCad.Application/VentanaRackCad/RackCadUpdateAll.cs:633`. «Entendido»: `RackCadWindowView.xaml:399`.
+- «Nombre del rack»: `src/RackCad.UI/VentanaRackCad/SelectiveEditorView.xaml:162`.
+- «Insertar en el dibujo…» / «Insertar vista…»: `src/RackCad.UI/VentanaRackCad/SelectiveEditorViewModel.Insert.cs:71`.
+- «Insertar con N vistas» / «Insertar N vistas»: `src/RackCad.UI/VentanaRackCad/RackViewInsertPanelViewModel.cs:284-291`. Vistas premarcadas solo en un rack nuevo: `SelectiveEditorViewModel.Ins.cs:136-137`. «Vistas de este rack»: `RackViewInsertPanelView.xaml:76`.
+- Botones de la cabecera:
+  - «Actualizar», «Descartar», «Restaurar layout…», «Cerrar el editor», «Más», «Guardar en biblioteca…»: `SelectiveEditorView.xaml:184,207,211,214,220,232`;
+  - la pregunta de cierre, «Descartar y cerrar»: `SelectiveEditorView.xaml:245,247`;
+  - el texto bajo la cabecera: `SelectiveEditorView.xaml:256`.
+- Pestañas «Rack» y «Matriz»; grupos «Lo esencial» y «Calculado»: `SelectiveEditorView.xaml:338,341,419,478`. Se abre en «Matriz»: `SelectiveEditorViewModel.cs:719`.
+- «Larguero y holguras»: `SelectiveEditorViewModel.cs:646`. Notas «A los lados de cada tarima.», «Sobre cada tarima.»: `SelectiveEditorViewModel.cs:665-666`.
+- «Largo del larguero» y su nota: `SelectiveEditorViewModel.cs:2902-2903`; formato «N in»: `:2957-2961`. Fórmula del largo: `src/RackCad.Application/Systems/Selective/SelectiveGeometryResolver.cs:428-433`.
+- «Limpio»/«Modificado»: `SelectiveEditorViewModel.cs:891`. «Actualizar» se desactiva con un texto pendiente: `:898,909`. «Sin cambios que escribir.»: `:911`.
+- «Borrador descartado: …»: `SelectiveEditorViewModel.cs:1693`; el texto vivo se descarta: `:1687`.
+- Valores por defecto: holguras 4 y 6 en `src/RackCad.Domain/Systems/Selective/SelectivePalletDesign.cs:29,32`.
+
+**Campo vinculable**
+- Plantilla del ítem:
+  - ayuda de la caja: `SelectiveEditorView.xaml:126`;
+  - «En vigor: {0}»: `:132`;
+  - «Desvincular», con su nombre y su ayuda por propiedad: `:134-138`, enlazados a `UnlinkName`/`UnlinkToolTip` de `SelectiveLinkedFieldItem.cs:130-140`;
+  - nota y error: `:139-142`.
+- «Literal», «Fórmula», «Variable de proyecto «…»»: `src/RackCad.UI/VentanaRackCad/SelectiveLinkedFieldItem.cs:97-100`. «N in» con tres decimales: `:108`.
+- «<Título>: » + motivo pendiente: `SelectiveLinkedFieldItem.cs:155`. Primer pendiente bajo la cabecera: `SelectiveEditorViewModel.AllPosts.cs:157`; `SelectiveEditorViewModel.cs:909`.
+- «Confirma el valor con Enter o cancélalo con Escape»: `src/RackCad.Application/ProjectVariables/LinkedPropertyEditSession.cs:580`. «Confirma el cambio de fuente con Enter o cancelalo con Escape.»: `:578`.
+- «Elige una variable de la lista: el texto solo filtra, no la resuelve.»: `LinkedPropertyEditSession.cs:362`.
+- ««2,5» no es un número válido: usa punto decimal.»: `SelectiveLinkedFieldItem.cs:411`.
+- Escape restaura lo confirmado: `src/RackCad.UI/Controls/LinkedPropertyEditor.cs:294-297`.
+- Formato `=HOLG * 2` / `=HOLG - 3`: `src/RackCad.Application/Expressions/ExpressionFormatter.cs:166`.
+- Rack nuevo, solo literal:
+  - nota «… Se vincula una vez insertado el rack.» / «… Para vincularlo, ciérralo y vuelve a abrirlo.»: `SelectiveEditorViewModel.AllPosts.cs:136`;
+  - campo de número y su error «Holgura horizontal: debe ser un número mayor o igual que cero.»: `SelectiveEditorViewModel.cs:2993-3016`.
+- «La gobierna … : en esta ventana es de solo lectura.»: `src/RackCad.Application/VentanaRackCad/SelectiveDraftEditor.cs:298-301`.
+- Dominio ≥ 0 de las holguras, > 0 del peralte: `src/RackCad.Application/ProjectVariables/LinkedPropertyDomains.cs`. Texto «<Título>: debe ser un número mayor o igual que cero.»: `SelectiveDraftEditor.AllPosts.cs:235-237`.
+- «La fórmula no da una holgura vertical válida: …»: `SelectiveLinkedFieldItem.cs:366-373`.
+
+**Fronteras de escritura (OV-04)**
+- «No se puede restaurar el layout» + «: «<Etiqueta>» tiene un valor sin confirmar: confírmalo con Enter o cancélalo con Escape.»: `src/RackCad.UI/VentanaRackCad/SelectiveEditorViewModel.Restore.cs:330,348`.
+- «No se puede guardar en la biblioteca»: `SelectiveEditorViewModel.Library.cs:82`.
+- Pulsar un botón no confirma el campo vinculable: `SelectiveEditorView.xaml.cs:285-289`.
+
+**Medio frente (OV-03, OV-08)**
+- «Medio frente», «Longitud (in)», «Con largueros», «Se calcula», «Partir el frente», «Aplicar tramos»: `SelectiveEditorView.xaml:790,886-889,938,942`. Cabecera «F1»: `SelectiveEditorViewModel.cs:486`.
+- Semilla de dos tramos (tramo 1 escrito con largueros, tramo 2 calculado): `SelectiveEditorViewModel.cs:1403-1412`.
+- «(resto) ≈ N in»: `SelectiveEditorViewModel.Ins.cs:401`. «El «(resto)» descuenta lo que ocupa cada poste intermedio: ≈ X in …»: `:303`.
+- Regla de cabida (resto = largo − tramos escritos − (N−1)·2·(troquel + inicio) > 0): `src/RackCad.Application/Systems/Selective/SelectiveMedioFrente.cs:107-121`.
+- La receta coincide con las pruebas:
+  - `tests/RackCad.Tests/Workspace/SelectiveLinkedHolguraDraftTests.cs:255-290`: cabe con 2.0, no con 1.5, cabe con 1.9; dos tarimas, 1.5 in menos de larguero;
+  - `tests/RackCad.UI.Tests/Workspace/SelectiveHalfFrontInsTests.cs:27-61`: «(resto)» y nota del poste.
+- Rechazo en el campo, «No se aplicó la holgura horizontal de … in: …»: `src/RackCad.Application/VentanaRackCad/SelectiveSplitFitGuard.cs:212-226`. Causa: `:110`; «el medio frente de F1 dejaría de caber»: `:312`. El ítem lo muestra tal cual: `SelectiveLinkedFieldItem.cs:342`.
+- «No cabe: los tramos suman … no queda resto para el último tramo.»: `src/RackCad.Application/VentanaRackCad/SelectiveSegmentFit.cs:144-147`.
+- Rechazo de propagación, «El rack … no admite el cambio de variables: … No se escribió nada: ajusta antes sus tramos.»: `SelectiveSplitFitGuard.cs:250-256`. Lo llama `src/RackCad.Application/ProjectVariables/RegistryCommit.cs:470`, desde `src/RackCad.Plugin/ProjectVariableMutationExecutor.cs:285-291`.
+- Prefijo «No se escribió nada: » de «Variables»: `src/RackCad.Plugin/VentanaRackCad/RackCadVariablesDoorCommands.cs:101-102`. La página conserva el borrador: `VariablesPageViewModel.cs:696-697,727`.
+- «Actualizar todo»:
+  - «No se escribió nada: falló «…». …»: `RackCadUpdateAll.cs:471-472`;
+  - fila «No se pudo escribir»: `src/RackCad.UI/VentanaRackCad/RackCadWindowViewModel.UpdateAll.cs:361`;
+  - nombre «Variables»: `RackCadWindowViewModel.Variables.cs:19`;
+  - un rack con borrador que «Variables» redibuja se rechaza antes: `RackCadUpdateAll.cs:421-435`.
+- Dominio en la propagación (por qué `HOLG` no baja de 3): `src/RackCad.Application/ProjectVariables/ProjectVariableMutationPreflight.cs:236-247`.
+
+**Página «Variables»**
+- «Actualizar», «Descartar», «Más…», «Volver a leer del dibujo»: `src/RackCad.UI/VentanaRackCad/VariablesPageView.xaml:80,82,84,90`.
+- «Nueva variable», «Nombre», «Valor o fórmula»: `VariablesPageView.xaml:153,325,331`.
+- «Referencias rotas», «Racks que la usan», «Desvincular todos y eliminar…», «Cancelar»: `VariablesPageView.xaml:231,346,368,383`.
+- «Variables escritas en el dibujo: … Un «U» en AutoCAD lo deshace todo.»: `src/RackCad.UI/VentanaRackCad/VariablesPageViewModel.cs:718-720`.
+- «Antes, escribe o descarta el borrador de …»: `VariablesPageViewModel.cs:361`. Conflicto solo con un editor modificado que usa la variable: `RackCadWindowViewModel.Variables.cs:229-239`.
+- «El dibujo cambió desde que se leyó (corrió una orden en AutoCAD).»: `src/RackCad.UI/VentanaRackCad/RackEditorDrawingChange.cs:18`. «… muestra lo que había antes: pulsa en él «Volver a leer del dibujo».»: `RackCadWindowViewModel.Variables.cs:216-217`.
+- «nombre · etiquetas»: `VariablesPageViewModel.cs:1101`. Etiquetas, u «Otra propiedad»: `:1159-1164`. Pregunta de «Desvincular todos y eliminar…» en minúsculas: `:520-535`.
+- Títulos «Holgura vertical», «Holgura horizontal», «Peralte del poste»: `src/RackCad.Application/ProjectVariables/SelectiveLinkedPropertyLabels.cs:19-23`.
+- Solo se listan las referencias directas, no las fórmulas: `src/RackCad.Application/ProjectVariables/ProjectVariableMutationPreflight.cs:833-860`.
+- Un valor de variable > 0: `src/RackCad.Application/ProjectVariables/ProjectVariablesBatch.cs:524`.
+
+**RACKEDITAR (sin cambios entre la base y el Candidato: `git diff 50bac487 fb59d858` vacío en `src/RackCad.UI/Systems/Selective/`, `src/RackCad.UI/Controls/` y `src/RackCad.Plugin/RackSelectivoCommands.cs`)**
+- «Selecciona un rack para editar: »: `src/RackCad.Plugin/RackMenuCommands.cs:273`. Aviso Legacy: `src/RackCad.Plugin/RackLegacyEditorAdvisory.cs:16`.
+- «Tolerancias y medidas», «Horizontal (in)», «Holgura vertical (in)», «Actualizar», «Cerrar»: `src/RackCad.UI/Systems/Selective/RackSelectiveWindow.xaml:168,176,183,428,455`.
+- Etiquetas «Holgura vertical» / «Tolerancia horizontal»: `RackSelectiveWindow.xaml.cs:470-471`.
+- Líneas de estado «· literal: el valor es de este rack.», «· formula: …» / «· variable: …», «= <efectivo> · el literal de este rack queda congelado en <literal>.»: `RackSelectiveWindow.xaml.cs:3130-3141`.
+- **Base: vincular la horizontal a una variable y la vertical a `=HT+1`.**
+  - Las dos cajas son el mismo control vinculable, `LinkedPropertyEditor`, con ayuda «… o "=" para gobernarla con una variable de proyecto.»: base `RackSelectiveWindow.xaml:179-189`. La nota dice «Escribe un numero, una variable (=Nombre) o una formula (=A + 2). Enter confirma; Escape cancela.»: base `:200-202`.
+  - Mapa de las dos propiedades: base `RackSelectiveWindow.xaml.cs:464-468`.
+  - Las dos sesiones reciben el mismo contexto de autoría, con fórmulas: base `:2998-3005` y `:3067-3069`.
+  - La orden entrega la proyección con contexto: base `src/RackCad.Plugin/RackSelectivoCommands.cs:84-99`.
+  - El guardado reconcilia los estados finales al pulsar «Actualizar»: base `RackSelectivoCommands.cs:168-169`.
+  - El reconciliador admite referencia y fórmula en cualquiera de las dos: base `src/RackCad.Application/ProjectVariables/LinkedPropertyReconciler.cs:323,343-350`.
+  - `BindingIntent` no se asigna en la base, así que el vínculo viaja en el guardado y no por otro camino: base `git grep BindingIntent 50bac487 -- src/RackCad.UI`, solo la declaración en `RackSelectiveWindow.xaml.cs:2974`.
+  - La base tiene «Nueva variable», «Selectivo en esta ventana», «Partir el frente» y «Aplicar tramos» (Parte A): base `VariablesPageView.xaml`, `RackCadWindowView.xaml:625-627`, `SelectiveEditorView.xaml:938-942`.

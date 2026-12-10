@@ -495,3 +495,13 @@ que gana un peralte opcional).
 | Hallazgo | P | Tipo | Archivo | Método | Afirma |
 |---|---|---|---|---|---|
 | AR-L02-26 | P-L02-04/06 | K (guarda de fuente, modifica) | `tests/RackCad.UI.Tests/Workspace/SelectiveHolguraLinkTests.cs` | `OnlyTheChoiceOutOfTheDomainOfTheSessionGivesAReasonThatStartsWithLaVariable` | el prefijo, escrito con el carácter o con cualquiera de sus escapes, aparece una sola vez en Application, dentro de `OutOfDomainMessage`; cae con `wpe2-S-guarda-escape`, que la guarda anterior dejaba pasar |
+
+## 11. Filas de L02-OVP-01 (2026-12-10)
+
+| Hallazgo | P | Tipo | Archivo | Método | Afirma |
+|---|---|---|---|---|---|
+| L02-OVP-01 | P-L02-09 (L-03, §4.5) | C | `tests/RackCad.UI.Tests/Workspace/SelectiveHolguraLinkWindowTests.cs` | `TheButtonDesvincularOfALinkedHolguraNamesThatHolgura` (horizontal) | con la ventana mostrada y la holgura vinculada, el botón «Desvincular» se llama «Desvincular la holgura horizontal» y su ayuda es «La holgura horizontal queda como un número: el valor en vigor, completo.» |
+| L02-OVP-01 | P-L02-09 (L-03, §4.5) | C | ídem | `TheButtonDesvincularOfALinkedHolguraNamesThatHolgura` (vertical) | ídem con «la holgura vertical» |
+| L02-OVP-01 | P-L02-15 (L-06) | K | `tests/RackCad.UI.Tests/Workspace/SelectivePostPeralteLinkWindowTests.cs` | `TheButtonDesvincularOfTheLinkedPeralteKeepsItsTextsOfTheLote01` | el botón del peralte conserva «Desvincular el peralte del poste» y «El peralte queda como un número: el valor en vigor, completo.» |
+
+Recuento: 2 métodos nuevos, uno de ellos una Theory de dos casos (C 2, K 1). Ninguna prueba existente se modificó ni se borró.
