@@ -16,7 +16,10 @@ Alcance propuesto en el [contrato](I-74-L02-holguras-y-medidas-vinculables.md) �
 2. el fondo de tarima;
 3. la altura del larguero de piso.
 
-Los puntos 2 y 3 quedan pendientes de la decisión del Owner (CD-L02-13 y CD-L02-14, OWNER-RESERVED).
+Los puntos 2 y 3 quedaron pendientes de la decisión del Owner (CD-L02-13 y CD-L02-14, OWNER-RESERVED). **Adenda (2026-12-10):** el Owner
+los llevó a un Lote 03 con la regla «todos» ([decisiones](../automation/decisions/I-74-L02.md) §5). Δ-2 y Δ-3 quedan como inventario para
+ese lote. En este lote: M-02 no se activa, M-08 no incluye la contradicción con ADR-0032, la activación de EXP-06 para la opción (b) pasa
+al Lote 03 y EXP-09 queda cerrada.
 
 ## Δ-0 — Estabilidad de lo que consume del Lote 01 (DC-01..06)
 
@@ -216,13 +219,13 @@ Arquetipo: **FOUNDATION EVOLUTION** (confirmado). Agrupación dentro de I-74: co
 | D | Estado |
 |---|---|
 | D-L02-01, dominio | **Aceptada (a)** (CD-L02-12): el dominio es dato del descriptor (`> 0` peralte y fondo de tarima; `>= 0` holguras y larguero de piso) y el valor exige siempre ser finito |
-| D-L02-02, fondo de tarima | **OWNER-RESERVED** (CD-L02-13): opciones (a), (b), (c) y (d) de Δ-2 |
-| D-L02-03, larguero de piso | **OWNER-RESERVED** (CD-L02-14): opciones (a), (b) y (c) de Δ-3 |
+| D-L02-02, fondo de tarima | OWNER-RESERVED (CD-L02-13). **Resuelta por el Owner: «Todos, en un Lote 03»** (decisiones §5) |
+| D-L02-03, larguero de piso | OWNER-RESERVED (CD-L02-14). **Resuelta por el Owner: «Todos, en un Lote 03»** (decisiones §5) |
 | D-L02-04, guarda de la holgura horizontal | **Aceptada con condiciones** (CD-L02-15): ámbito peralte o tolerancia, disparo por cambio exacto de cualquiera de los dos; invertir la prueba de la tolerancia con RED; cubrir `A₀`, Actualizar todo e Insertar vista. UNKNOWN: si vincular la tolerancia desde el clásico (plan `None`) entra en el ámbito; lo deciden Coordinador y Architect |
 | D-L02-05, holgura vertical | **Aceptada** (CD-L02-16): sin guarda nueva; seguimiento en `ideas-futuras.md` |
 | D-L02-06, identidad | **Aceptada** (CD-L02-17): `I-74-L02`, su rama y el tag `integration/I-74-L02` |
 
 ## Siguiente paso
 
-Respuesta literal del Owner a CD-L02-13 y CD-L02-14, registrada en las decisiones. Después, Proposal V1 con las condiciones del Coordinador
-(decisiones §4) para el Architect. Sin Freeze ni código.
+Respuesta del Owner registrada (decisiones §5). Siguiente: Proposal V1 con las condiciones del Coordinador (decisiones §4) para el
+Architect. Sin Freeze ni código.

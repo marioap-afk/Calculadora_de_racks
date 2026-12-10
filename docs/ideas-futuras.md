@@ -2522,3 +2522,28 @@ Ninguno está corregido. I-74 está pendiente de integración: las rutas de cód
 - **Inferencia:** el rechazo de la propagación nombra ese rack y remite a la reparación (V5 §8), y allí no aparece.
 - **Qué haría falta:** una fila o un aviso para un rack bloqueado sin inspecciones rotas. `ProjectVariablesWorkspace.cs`
   está fuera de la allowlist de I-74 (V5 §13).
+
+## I-74 Lote 03 — fondo de tarima y altura del larguero de piso vinculables (decidido por el Owner, 2026-12-10)
+
+- **Fuente:** [decisiones de I-74-L02](automation/decisions/I-74-L02.md) §5 (respuesta literal del Owner a CD-L02-13 y CD-L02-14) y la
+  revisión 1 del [Discovery delta de I-74-L02](initiatives/I-74-L02-discovery-delta.md), Δ-2 y Δ-3.
+- **Decisión del Owner:** los dos salen del Lote 02 y van a un Lote 03, con la regla «todos»: vinculado, el fondo de tarima gobierna
+  todos los fondos del rack, y la altura del larguero de piso todos los frentes de todos los fondos. Mientras haya vínculo, la edición
+  por fondo y por frente queda bloqueada.
+- **Hecho, leído en el código:** ADR-0032 (aceptado, inmutable) da la autoridad del fondo de tarima a `FondoMatrices[k].Depth` (D10) y
+  la de la elevación a cada `(fondo, frente)` (D8); el global de la elevación ya no es autoridad de escritura. Un descriptor vinculable
+  lee y escribe un solo `double`, y la regla de propiedad no declarada solo compara ese escalar (`LinkedPropertyReconciler.CheckUndeclared`).
+- **Qué haría falta:** un ADR que supere ADR-0032 en parte para los racks vinculados, y las coberturas que pidió el Coordinador del
+  Lote 02 (CD-L02-07 y su condición 5): una sola autoridad del efectivo; rechazar a cualquier escritor no declarado que cambie un valor
+  gobernado, también en los fondos 2 a 4 y en cada frente; observación y acreditación de todo lo gobernado; regla para las altas de
+  fondos y frentes; desvincular y reparar sin divergencias; fallo cerrado con un build anterior; aviso de plantilla; `R(e)`/X-1 en el
+  clásico.
+
+### Holgura vertical: sin comprobación de alturas en el Selectivo
+
+- **Fuente:** I-74-L02, D-L02-05 aceptada por el Coordinador (CD-L02-16).
+- **Hecho, leído en el código:** la holgura vertical solo mueve la altura de los niveles y del vano y no entra en el encaje de los
+  medios frentes (`SelectiveGeometryResolver.cs`); el Selectivo no tiene hoy una comprobación de alturas que una variable pudiera
+  romper.
+- **Qué haría falta:** si se quiere, una guarda de alturas propia (niveles contra la altura del poste) que cubra también los cambios de
+  variable. El Lote 02 no la añade.

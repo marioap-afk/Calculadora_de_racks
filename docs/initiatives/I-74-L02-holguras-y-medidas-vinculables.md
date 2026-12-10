@@ -1,14 +1,14 @@
 ---
 schema: rackcad-initiative/v2
 id: I-74-L02
-title: Ampliación del sistema paramétrico — Lote 02, holguras y medidas del rack vinculables en la ventana RackCad (Selectivo)
+title: Ampliación del sistema paramétrico — Lote 02, holguras vinculables en la ventana RackCad (Selectivo)
 type: architecture
 status: claimed
 workflow: V2
 conceptual_initiative: I-74
 delivery_unit: I-74-L02 (Lote 02)
-archetype:
-materiality: []
+archetype: FOUNDATION EVOLUTION
+materiality: [M-01, M-03, M-04, M-05, M-06, M-08]
 branch: architecture/ampliacion-sistema-parametrico-l02
 base_branch: main
 priority:
@@ -42,8 +42,10 @@ automation:
 
 # I-74-L02 — Ampliación del sistema paramétrico (ID22) — Lote 02
 
-Estado: **CLAIMED, Discovery delta escrito** (reclamo `56ae2d68`, base `origin/main` `50bac487`, el merge de I-74 Lote 01). Siguiente paso:
-revisión del Coordinador del [Discovery delta](I-74-L02-discovery-delta.md).
+Estado: **CLAIMED, Discovery delta revisado (revisión 1) y alcance decidido por el Owner** (reclamo `56ae2d68`, base `origin/main`
+`50bac487`, el merge de I-74 Lote 01). Coordinador: CHANGES REQUIRED en la ronda 1 (CD-L02-01..17), incorporado en la revisión 1. El Owner
+llevó el fondo de tarima y la altura del larguero de piso a un Lote 03 ([decisiones](../automation/decisions/I-74-L02.md) §5). Siguiente
+paso: Proposal V1 para el Architect.
 IMPLEMENTATION AUTHORIZATION = NO hasta el Freeze del Coordinador con el Architect `AGREED`.
 
 ## 1. Identidad
@@ -55,25 +57,26 @@ El identificador `I-74-L02` y la rama los propone la sesión; el Coordinador pue
 Una unidad no consume el Freeze de una hermana hasta que este sea alcanzable desde `origin/main` (INITIATIVE_LIFECYCLE §2). El Lote 01 lo es
 desde el merge `50bac487`.
 
-Arquetipo y materialidad vacíos: los propone el Discovery delta y los decide el Coordinador (LIFECYCLE §3).
+Arquetipo y materialidad: los decidió el Coordinador (CD-L02-11), con la corrección de las decisiones §5: FOUNDATION EVOLUTION; M-01,
+M-03, M-04, M-05, M-06 y M-08.
 
-## 2. Objetivo del lote (propuesto; lo confirma el Discovery delta)
+## 2. Objetivo del lote
 
 Ampliar las variables utilizables en la ventana RackCad del Selectivo, reutilizando lo que construyó el Lote 01 (campo vinculable, observación
 de apertura, guarda de medios frentes y propagación):
 
 1. Las dos holguras ya registradas, `selective.verticalClearance` y `selective.palletTolerance`, editables en la ventana como literal, vínculo
    o fórmula. Hoy, vinculadas, abren de solo lectura. Con la guarda de medios frentes extendida a la holgura horizontal (EXP-08 del Lote 01).
-2. El fondo de tarima (`PalletDepth`).
-3. La altura del larguero de piso (`FloorBeamRise`).
+2. El dominio de cada propiedad vinculable, declarado como dato por su descriptor (ADR-0043 D2; D-L02-01 (a), CD-L02-12): `> 0` para el
+   peralte y `>= 0` para las holguras, siempre finito.
 
-El Owner aceptó esta propuesta en el chat. El Discovery delta decide si los puntos 2 y 3 caben tal como están: la lectura previa del código
-indica que el fondo de tarima se guarda por fondo y la altura del larguero de piso por frente, de modo que vincular el valor general no
-gobernaría el dibujo de un rack ya guardado ([evidencia](../automation/evidence/I-74-L02-evidence.md) §3).
+**Historial del alcance.** La propuesta que el Owner aceptó al abrir el lote incluía también el fondo de tarima (`PalletDepth`) y la altura
+del larguero de piso (`FloorBeamRise`). El Discovery delta y el Coordinador midieron que su autoridad es por fondo y por `(fondo, frente)`
+(ADR-0032 D8, D10), y el Owner decidió llevarlos a un Lote 03 con la regla «todos» ([decisiones](../automation/decisions/I-74-L02.md) §5).
 
-## 3. No-objetivos (preliminares)
+## 3. No-objetivos
 
-El peralte del larguero, que necesita vínculos por celda (el Owner dejó I-69 fuera de la cuenta); otros sistemas (Dinámico, Push Back), que
+El fondo de tarima y la altura del larguero de piso (Lote 03, decisiones §5); el peralte del larguero, que necesita vínculos por celda (el Owner dejó I-69 fuera de la cuenta); otros sistemas (Dinámico, Push Back), que
 necesitan su propia familia de descriptor; racks nuevos que nacen vinculados (CD-I74-08); H-1 y R-6 del Lote 01; motor de expresiones o
 registro de variables nuevos; versión de schema por conveniencia; el editor clásico (ADR-0052).
 
