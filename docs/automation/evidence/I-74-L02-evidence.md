@@ -102,3 +102,26 @@ uno fue un reemplazo exacto en un solo archivo, revertido con `git checkout`. Co
 - La documentación de la allowlist está en `bd56bd32`.
 
 Los builds, las suites completas y la CI exacta de este SHA se registran en la sección siguiente.
+
+## 6. Suites sobre `dedf286e` y revisión de G1 (2026-12-10)
+
+**Suites sobre `dedf286e`**, en el worktree de la rama, después del commit de cierre y antes de cualquier push. Medición intermedia: la
+ronda de correcciones de abajo cambia producto, así que el cierre de G1 se vuelve a medir sobre el nuevo SHA.
+
+```text
+Gate SHA:            dedf286e8aa6d5ab0ff8f1bd756dbfc1b328d567
+Arbol limpio:        SI (0 lineas antes de los builds y despues de UI Full)
+SDK resuelto:        8.0.423
+Debug UI build:      PASS  0 errores (06:15:16Z-06:16:37Z)
+Debug Plugin build:  PASS  0 errores (06:16:37Z-06:16:51Z)
+Core Full local:     PASS  21007 superadas, 0 fallos, 403 omitidas, 21410 total (06:16:51Z-06:27:55Z, 10 m 8 s de pruebas)
+UI Full local:       PASS  3687 superadas, 0 fallos, 48 omitidas, 3735 total (06:27:55Z-06:47:38Z, 19 m 34 s de pruebas)
+CI exact SHA:        no se empujó: la revisión pidió cambios antes
+```
+
+**Revisiones independientes de G1 sobre `dedf286e`**, en paralelo y sin conocer la una la otra:
+- Coordinator: **ACCEPTED WITH CONDITIONS**, con un hallazgo MINOR (CG1-01) y tres condiciones. Texto literal en
+  [I-74-L02-coordinator-g1.md](I-74-L02-coordinator-g1.md).
+- Architect (Codex): **CHANGES REQUIRED**, con AR-L02-21..23 (MAJOR) y AR-L02-24 (MINOR). Texto literal en
+  [I-74-L02-architect-g1.md](I-74-L02-architect-g1.md).
+- La disposición de cada hallazgo está en las decisiones §16.

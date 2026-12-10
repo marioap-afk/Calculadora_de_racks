@@ -119,9 +119,15 @@ un rack ya insertado y abierto desde el dibujo ([Proposal V3 del Lote 02](../ini
 efectivo completo y ninguna escritura mientras quede texto sin confirmar.
 
 - **Cero vale.** Una holgura admite cualquier número mayor o igual que cero, como su literal. Una fórmula o una
-  variable que da 0 es un vínculo sano con efectivo 0; antes era un vínculo roto. Un valor negativo se rechaza con
-  «Holgura horizontal: debe ser un número mayor o igual que cero.» (o «Holgura vertical: …»). El peralte sigue exigiendo
-  un número mayor que cero. La lista de variables no se filtra: `=X+3` con X = 0 vale para el peralte.
+  variable que da 0 es un vínculo sano con efectivo 0; antes era un vínculo roto. Un valor negativo se rechaza, con un
+  motivo que depende del gesto:
+  - un número escrito: «Holgura horizontal: debe ser un número mayor o igual que cero.» (o «Holgura vertical: …»);
+  - una fórmula: «La fórmula no da una holgura horizontal válida: debe ser un número mayor o igual que cero.»;
+  - elegir en la lista una variable negativa: «La variable «X» vale -1: el valor de esta propiedad debe ser un número
+    mayor o igual que cero.».
+
+  El peralte sigue exigiendo un número mayor que cero, con sus textos de siempre. La lista de variables no se filtra:
+  `=X+3` con X = 0 vale para el peralte.
 - **Sintaxis.** El campo vinculable usa punto decimal invariante y, ante una coma, pide usar punto decimal. Antes el
   campo de holgura de la ventana aceptaba el formato regional. El campo literal de un rack nuevo lo sigue aceptando.
 - **Texto sin confirmar.** «Actualizar», «Insertar vista», «Actualizar todo» y el cambio de tipo de cabecera se

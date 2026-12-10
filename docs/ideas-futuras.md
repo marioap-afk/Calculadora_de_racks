@@ -2487,12 +2487,11 @@ Ninguno está corregido. I-74 está pendiente de integración: las rutas de cód
   Queda un residual en el clásico, X-L02-1 (abajo).
 - **Fuente:** I-74 V5 §1 (no-objetivo), §8 paso 5 y §10 («EXP-08: seguimiento»); CD-I74-05 en las
   [decisiones de I-74](automation/decisions/I-74.md) §3; [Discovery](initiatives/I-74-discovery.md), EXP-08.
-- **Hecho:** la guarda de medios frentes de I-74 se dispara solo cuando cambia el peralte efectivo. Un cambio que solo toca
-  `PalletTolerance` no la dispara (P-23 (c)).
-- **Inferencia del Discovery, sin medir:** la holgura horizontal vinculada cambia el largo de los frentes y podría dejar sin
-  caber un medio frente en silencio por la misma vía.
-- **Qué haría falta:** medirlo y, si se confirma, decidir si la guarda (`SelectiveSplitFitGuard`) cubre también la holgura
-  horizontal. D-05 lo dejó fuera de I-74.
+- **Antecedente (Lote 01, ya corregido):** la guarda de medios frentes de I-74 se disparaba solo cuando cambiaba el peralte
+  efectivo. Un cambio que solo tocaba `PalletTolerance` no la disparaba (P-23 (c)).
+- **Inferencia del Discovery, confirmada por el Lote 02:** la holgura horizontal vinculada cambia el largo de los frentes y
+  podía dejar sin caber un medio frente en silencio por la misma vía. D-05 lo dejó fuera del Lote 01; el Lote 02 lo
+  corrige.
 
 ### El mapa vacío `{}` de `PropertyValues`
 
