@@ -426,3 +426,40 @@ Owner validation:      pending
 - La sesión no hizo smoke técnico en AutoCAD: la orden de §14 no autoriza operar AutoCAD. La Owner Validation OV-01..OV-07, con la guía de §9 y la OV-02 de §10, es del Owner.
 
 **Estado: READY FOR OWNER VALIDATION.** La integración en `main` no está autorizada.
+
+## 12. Owner Validation con el DLL combinado `a44b2557` y cierre (2026-12-09)
+
+Clasificación T4: `MEASURED`. Fetch de `origin` antes del cierre: `origin/main` = `fb862336`, sin avanzar desde la base.
+
+```text
+Fusión local de validación:  a44b255756103f933dc652b2f2bf5e3677c8764a (no publicada; worktree desacoplado D:/ov-combo)
+  Padres:                    P1=f8ef8d458f9aa3de418b04876a3da5efe6e4622f (Candidato)
+                             P2=a3fd6fe141923d8a932921ee3776b33d7a3c1fff (fix/push-back-dos-de-fondo; CI 48380120248, 4/4)
+  Árbol:                     68e2d9eba98017d1a06949cc70c794a8e81fe4ac (= git merge-tree --write-tree f8ef8d45 a3fd6fe1; sin conflictos)
+  diff f8ef8d45..a44b2557:   17 archivos del arreglo de Push Back: 13 en src/RackCad.Application/Systems/{Dynamic,PushBack},
+                             2 en src/RackCad.Domain/Systems/Dynamic, y tests/RackCad.Tests/PushBackClosingPostTests.cs y
+                             tests/RackCad.Tests/PushBackTwoDeepSequenceTests.cs. Intersección con los archivos de fb862336..f8ef8d45: ninguna
+  Árbol limpio:              SÍ (dirty=0 al empezar, 22:08:48Z, y al terminar, 22:35:48Z)
+  Core Full local:           PASS  20895 superadas, 0 fallos, 403 omitidas, 21298 total (22:10:25Z-22:18:23Z)
+  UI Full local:             PASS  3581 superadas, 0 fallos, 48 omitidas, 3629 total (22:18:23Z-22:35:47Z)
+  Debug UI build:            PASS  0 errores
+  Debug Plugin build:        PASS  0 errores (OutDir D:/ov-combo-dll/)
+DLL validado por el Owner:   D:\ov-combo-dll\RackCad.Plugin.dll, 501760 bytes
+                             InformationalVersion 1.0.0+a44b255756103f933dc652b2f2bf5e3677c8764a
+                             SHA-256 AF0297EFF0360BA87A86F4C6FD341DF3899D7CAF9A2F314FC7F7DB6151865A54 (al entregarlo y otra vez tras la aprobación)
+DLL del Candidato (§8):      sin cambios, SHA-256 89C0D2383CA360B2FD38A8FEB98DD73DABAF798D35E690B0F08AFF141F329C6A,
+                             InformationalVersion 1.0.0+f8ef8d458f9aa3de418b04876a3da5efe6e4622f
+AutoCAD:                     acad.exe R25.0.171.0.0
+Biblioteca de bloques:       D:\Base_de_datos_AutoCAD_V.0.dwg, 525149 bytes, 2026-12-08 14:10:28 -06:00,
+                             SHA-256 2AE197D09E7B82F47DA609908BA556AB97E8835A98E9358BEBD20548858E35A1 (igual a §11)
+SDK:                         8.0.423
+Owner Validation:            APROBADA («Todo se ve bien»), OV-01..OV-07, con el DLL combinado (decisiones §21)
+Smoke de la sesión:          ninguno
+```
+
+**Desviación aceptada por el Owner.** La validación no recae sobre el DLL del SHA exacto del Candidato, que pide WORKFLOW §4.5,
+paso 3. El Owner la ordenó así y la aceptó antes de validar (decisiones §21). Lo que cubre la evidencia de producto del Candidato
+sigue siendo §11: suites Full locales y CI de push exacta sobre `f8ef8d45`.
+
+**Estado: OWNER VALIDATION APROBADA.** Integración ordenada por el Owner solo para I-74 (decisiones §21). Merge, CI posterior, cobertura y
+limpieza en el tag `integration/I-74`.

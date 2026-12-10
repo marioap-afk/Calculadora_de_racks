@@ -3,7 +3,7 @@ schema: rackcad-initiative/v2
 id: I-74
 title: Ampliación del sistema paramétrico — Lote 01, peralte general de poste formado vinculable en Selectivo
 type: architecture
-status: claimed
+status: integrated
 workflow: V2
 conceptual_initiative: I-74
 delivery_unit: I-74 (Lote 01)
@@ -42,7 +42,9 @@ automation:
 
 # I-74 — Ampliación del sistema paramétrico (ID22) — Lote 01
 
-Estado: **READY FOR OWNER VALIDATION — `FINAL_CANDIDATE_SHA` `f8ef8d45`** (Owner Validation OV-01..OV-07 pendiente; integración no autorizada) ([Proposal V5](I-74-proposal-v5.md) congelada en
+Estado: **INTEGRADA** (2026-12-09). `FINAL_CANDIDATE_SHA` = `f8ef8d45`, con READY-01..READY-09 cumplidos, conformidad del Architect y del Coordinador (SAME-SESSION ROLE) y Owner Validation APROBADA con un DLL combinado con el arreglo de Push Back, desviación aceptada por el Owner ([decisiones](../automation/decisions/I-74.md) §21, [evidencia](../automation/evidence/I-74-evidence.md) §12). Merge, CI posterior y limpieza en el tag `integration/I-74`. I-74 sigue abierta como iniciativa conceptual de ID22 (CD-I74-09).
+
+Historial: **READY FOR OWNER VALIDATION — `FINAL_CANDIDATE_SHA` `f8ef8d45`** ([Proposal V5](I-74-proposal-v5.md) congelada en
 `d598b519`; Architect AGREED en R6; Coordinador: E-1 y X-1 ACCEPTED, Freeze y G1 autorizados; G1 revisado en
 [decisiones](../automation/decisions/I-74.md) §§16-17; conformidad y Candidato en §20). Arquetipo FOUNDATION EVOLUTION. Todo cambio
 congelable va por A-n ([INITIATIVE_LIFECYCLE](../INITIATIVE_LIFECYCLE.md) §6).

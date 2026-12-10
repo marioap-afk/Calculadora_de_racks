@@ -12,6 +12,21 @@ RackCad es un plugin de AutoCAD 2025 (.NET 8, C#/WPF) para diseñar y dibujar ra
 con BOM. El trunk único es `main`; Domain y Application son puros, UI usa WPF sin AutoCAD y Plugin
 es el único adaptador de la API de AutoCAD.
 
+**I-74 — Ampliación del sistema paramétrico (ID22), Lote 01: peralte del poste vinculable — INTEGRADA** el **2026-12-09**
+(`architecture/ampliacion-sistema-parametrico`, Workflow V2, FOUNDATION EVOLUTION, por orden del Owner). En la ventana RackCad, el peralte
+general del poste de un Selectivo formado (`selective.postPeralte`, longitud en pulgadas, para todo el rack) se escribe como literal, vínculo a una
+variable de proyecto o fórmula. Bajo la caja se ven la fuente y el valor en vigor:
+- Propaga por `RACKVARIABLES` y «Actualizar todo»; los peraltes propios de cada poste se conservan.
+- Un cambio que dejaría sin caber un medio frente se rechaza entero. Un rack estructural no admite el vínculo: hay que desvincular antes de cambiar
+  el tipo de cabecera.
+- La escritura se rechaza si el dibujo cambió lo que gobierna el peralte desde que se abrió el rack. El editor clásico conserva el vínculo y
+  rechaza cambiar el peralte vinculado (ADR-0052).
+- I-74 sigue abierta como iniciativa conceptual de ID22 (CD-I74-09); el Lote 02 se abre desde `main`. Seguimientos del lote en
+  [ideas-futuras](ideas-futuras.md), «I-74 — seguimientos que la Proposal V5 deja fuera».
+
+[Contrato](initiatives/I-74-ampliacion-sistema-parametrico.md), [Proposal V5](initiatives/I-74-proposal-v5.md), [decisiones](automation/decisions/I-74.md),
+[evidencia](automation/evidence/I-74-evidence.md), [guía](guias/variables-y-formulas.md) y tag `integration/I-74`.
+
 **I-72 — Cabecera estructural atornillada — INTEGRADA** el **2026-12-08** (`feature/cabecera-estructural-atornillada`, Workflow V2,
 FOUNDATION EVOLUTION, por orden del Coordinador transmitida por el Owner). Una cabecera nueva, de poste de canal CPS con placas M soldadas y celosía
 de ángulo atornillada, que convive con la formada de poste omega. Se edita solo en la ventana RackCad; el editor clásico no la abre (ADR-0052):
@@ -1610,6 +1625,12 @@ parámetro sin default**: los tres heredados siguen siendo entradas obligatorias
 
 ## 2. Última validación real
 
+**I-74 (2026-12-09) — OWNER VALIDATION APROBADA para el Candidato final `f8ef8d45`, hecha con un DLL combinado.** A pedido del Owner, para validar
+I-74 y el arreglo de Push Back en una sola sesión, la sesión fusionó en local `f8ef8d45` con `a3fd6fe1` (`a44b2557`, sin publicar; solo cambian los
+17 archivos del arreglo, ninguno de I-74). El Owner validó OV-01..OV-07 con ese DLL y declaró «Todo se ve bien». Antes de validar supo que el DLL
+no era el del SHA exacto, y ordenó integrar solo I-74 con esa validación. La sesión no hizo smoke. DLL, biblioteca y mediciones, en las
+[decisiones](automation/decisions/I-74.md) §21 y la [evidencia](automation/evidence/I-74-evidence.md) §12.
+
 **I-72 (2026-12-08) — OWNER VALIDATION APROBADA sobre el Candidato final `8be9134d`.** El Owner declaró en el chat que ya había hecho la validación
 y que está bien, y ordenó integrar. La sesión no hizo smoke sobre ese SHA y no vio qué DLL cargó el Owner; su última prueba documentada fue con el
 DLL de `d30623cb`, cuyo `src` y `assets` son iguales a los del Candidato. Los smokes técnicos de la sesión de las rondas anteriores, en la evidencia
@@ -2215,6 +2236,18 @@ veredicto.
   catálogos sigue decorativa. `RACKDUPLICAR` no avisa por diseño (clona geometría ya dibujada a la misma escala).
 
 ## 4. Siguiente acción
+
+### I-74: Lote 01 integrado el 2026-12-09; se abre el Lote 02
+
+I-74 sigue abierta como iniciativa conceptual de ID22 (CD-I74-09). Por orden del Owner («Sí, y abre el 02»), el Lote 02 se reclama desde `main`
+como nueva unidad de entrega, con su propio arranque, Discovery delta, gates, Owner Validation e integración (INITIATIVE_LIFECYCLE §2).
+- Alcance propuesto, por confirmar en su Discovery delta y su diseño:
+  - las dos holguras, vinculables en la ventana, con la guarda de medios frentes extendida a la holgura horizontal (EXP-08);
+  - fondo de tarima;
+  - altura del larguero de piso.
+- El Owner dejó I-69 fuera de la cuenta. El peralte del larguero queda para un lote posterior, porque necesita vínculos por celda.
+- Largueros (T6-LG) integra después de I-74: actualiza su base y valida con evidencia de SHA exacto (CD-I74-10).
+- El arreglo de Push Back de dos de fondo (`fix/push-back-dos-de-fondo`) sigue en su rama, sin integrar.
 
 ### Sin trabajo activo de I-72 (integrada el 2026-12-08)
 
@@ -4158,6 +4191,12 @@ visualmente** y no debe presentarse como tal.
 la Fase 5, depende de todas).
 
 ## 5. Última verificación vigente
+
+**Cierre de I-74 (Lote 01) — 2026-12-09:** Candidato final `f8ef8d45` con las dos suites Full en local sobre ese SHA exacto y con el árbol limpio,
+builds Debug de UI y Plugin, CI de push exacta en verde, conformidad del Architect (Codex, conformidad 4) y del Coordinador (SAME-SESSION ROLE), y
+Owner Validation aprobada con el DLL combinado `a44b2557`, desviación aceptada por el Owner. Sobre esa fusión pasaron también las dos suites Full.
+El commit de cierre, solo documental, lleva su propio CI. El merge `--no-ff`, la CI posterior al merge con cobertura, la cobertura diferida del
+Candidato y la limpieza se registran en `integration/I-74`. SHAs y conteos, en la [evidencia](automation/evidence/I-74-evidence.md) §§11–12.
 
 **Cierre de I-72 — 2026-12-08:** Candidato final `8be9134d` con las dos suites Full en local sobre ese SHA exacto y con el árbol limpio, builds
 Debug de UI y Plugin, CI de push exacta en verde al primer intento, conformidad del Architect y del Coordinador (SAME-SESSION ROLE) y Owner Validation
