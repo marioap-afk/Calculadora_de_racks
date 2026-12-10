@@ -1114,11 +1114,12 @@ namespace RackCad.Tests
         }
 
         /// <summary>
-        /// I-74 (P-23, caso c). La tolerancia la gobierna Y y el peralte X. Bajar Y acorta el larguero y el F1 deja de caber, pero el
-        /// peralte no cambia: la guarda no se dispara (EXP-08), y el commit esta listo.
+        /// I-74 (P-23, caso c), invertida por el Lote 02 (V3 §8, P-L02-14). La tolerancia la gobierna Y y el peralte X. Bajar Y acorta el
+        /// larguero y el F1 deja de caber. El peralte no cambia, pero la tolerancia es una de las Inputs de la guarda: el commit bloquea y
+        /// nombra la holgura horizontal (corrige EXP-08).
         /// </summary>
         [Fact]
-        public void MOVER_SOLO_LA_TOLERANCIA_CON_EL_PERALTE_VINCULADO_A_OTRA_VARIABLE_NO_DISPARA_LA_GUARDA()
+        public void MOVER_SOLO_LA_TOLERANCIA_CON_EL_PERALTE_VINCULADO_A_OTRA_VARIABLE_DISPARA_LA_GUARDA()
         {
             var catalog = Catalog;
             var design = PostPeralteCommitFixture.SplitDesign(catalog, peralte: 3.0, rest: 0.6, tolerance: 4.0);
@@ -1134,7 +1135,9 @@ namespace RackCad.Tests
 
             var commit = RegistryCommit.Prepare(plan.Plan, ProjectVariablesReadResult.Readable(Registro(x: 3.0, y: 4.0)), entries, catalog);
 
-            Assert.True(commit.IsReady, commit.Error);
+            Assert.True(commit.IsBlocked, "Se esperaba un bloqueo y el resultado fue " + commit.Outcome);
+            Assert.Contains("con la holgura horizontal que le daría", commit.Error);
+            Assert.Null(commit.Changed);
         }
     }
 }
