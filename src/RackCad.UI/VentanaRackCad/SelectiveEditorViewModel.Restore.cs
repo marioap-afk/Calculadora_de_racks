@@ -325,7 +325,8 @@ namespace RackCad.UI.VentanaRackCad
 
         // A field that holds a value written and refused (its error is shown under it): a recomposition would put the value of the draft back
         // in the box, so «Restaurar» stops and names it (spec §5: the frontier of CommitPendingEditors of the classic editor). «Editar
-        // seguridad…» stops the same way, with its own lead (M-2 of the review of the entrega 2).
+        // seguridad…» stops the same way, with its own lead (M-2 of the review of the entrega 2). I-74 Lote 02 (Proposal V3 §4.1): a linkable
+        // field with a text not confirmed stops them too, and is named with its title.
         private string PendingFieldError(string refused = "No se puede restaurar el layout")
         {
             var fields = _essentials
@@ -341,6 +342,13 @@ namespace RackCad.UI.VentanaRackCad
                 .Distinct();
             foreach (var item in fields)
             {
+                if (item is SelectiveLinkedFieldItem linked)
+                {
+                    if (linked.IsPending)
+                        return refused + ": «" + linked.Label + "» tiene un valor sin confirmar: confírmalo con Enter o cancélalo con Escape.";
+                    continue;
+                }
+
                 var (label, error) = item switch
                 {
                     DynamicFieldItem field => (field.Label, field.Error),
