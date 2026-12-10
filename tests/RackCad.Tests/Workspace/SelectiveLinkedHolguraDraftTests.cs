@@ -96,11 +96,13 @@ public class SelectiveLinkedHolguraDraftTests
         return SelectiveSegmentFit.Of(draft.System!, draft.Catalog, new[] { 0 }, 0, segments.Take(segments.Count - 1).Select(s => s.Length).ToList(), segments.Count);
     }
 
-    // Whether F1 of «design» fits with the horizontal holgura at «tolerance» (the resolver over a copy).
-    private static bool F1FitsAt(SelectivePalletDesign design, double tolerance)
+    // Whether F1 of «design» fits with the horizontal holgura at «tolerance» and, when given, the peralte of the rack at «peralte» (the
+    // resolver over a copy).
+    private static bool F1FitsAt(SelectivePalletDesign design, double tolerance, double? peralte = null)
     {
         var copy = Copy(design);
         copy.PalletTolerance = tolerance;
+        if (peralte is double value) Descriptor(Peralte).WriteEffective(copy, value);
         return SelectiveSplitFitGuard.Fit(new SelectiveGeometryResolver().Resolve(copy, Catalog), Catalog).Entries.Single().Fits;
     }
 
@@ -478,5 +480,141 @@ public class SelectiveLinkedHolguraDraftTests
         Assert.Equal(GovernedByFormula, draft.LinkedReadOnlyReason(property));
         Assert.False(draft.SetLinkedSource(property, LinkedPropertyEditState.Literal(value), value).Refused);
         Assert.Null(draft.LinkedReadOnlyReason(property));
+    }
+
+    // AR-L02-23 (a): a failure AFTER the admission. AdmitLinked reads the last valid design; the recomposition of SetLinkedSource reads the
+    // inputs of the draft, where an edit may still wait for its recomposition (the draft edits its state and the caller recomposes). With
+    // the post of the rack left blank, the admission admits the candidate and the recomposition fails: SetLinkedSource puts back the
+    // source, the committed literal, the effective, the name shown and the value of that holgura, and the last error, and touches nothing
+    // else.
+    [Theory]
+    [InlineData("tolerance")]
+    [InlineData("clearance")]
+    public void SetLinkedSourceOfAHolguraWhoseRecompositionFailsAfterTheAdmissionPutsBackSourceLiteralEffectiveAndName(string holgura)
+    {
+        var property = Property(holgura);
+        var draft = Linked(NewDesign(), property, "Holgura general");
+        var value = draft.ValueOf(property);
+        var linked = draft.LinkedPropertyFinalStates[property];
+        Assert.Equal(Reference(value, VarX), linked);
+        const string Named = "La gobierna la variable de proyecto «Holgura general»: en esta ventana es de solo lectura.";
+        Assert.Equal(Named, draft.LinkedReadOnlyReason(property));
+        var others = new[] { Peralte, Tolerance, Clearance }.Where(p => p != property).ToList();
+        var otherValues = others.Select(draft.ValueOf).ToList();
+        var post = draft.PostId;
+        var design = draft.Design;
+        var system = draft.System;
+        var states = States(draft);
+        var json = Json(draft.Design);
+        var block = draft.OutputBlockReason;
+        Assert.Null(draft.LastError);
+
+        // An edit that waits for its recomposition: no post (the «Selecciona un poste.» of the classic editor).
+        draft.PostId = string.Empty;
+
+        // Another variable, a formula and a literal, each with another literal and another effective.
+        var moved = value + 1.0;
+        foreach (var candidate in new[] { Reference(moved, VarY), Formula(moved), LinkedPropertyEditState.Literal(moved) })
+        {
+            // Admitted: what refuses it comes after the admission.
+            Assert.Null(draft.AdmitLinked(property, candidate, moved));
+
+            var edit = draft.SetLinkedSource(property, candidate, moved);
+
+            Assert.True(edit.Refused);
+            Assert.Equal("Selecciona un poste.", edit.Error);
+
+            // The source and the committed literal, the name shown, the value, the design and the system, and the last error, as they were.
+            Assert.Equal(states, States(draft));
+            Assert.Equal(linked, draft.LinkedPropertyFinalStates[property]);
+            Assert.Equal(value, draft.LinkedPropertyFinalStates[property].CommittedLiteral);
+            Assert.True(draft.IsLinked(property));
+            Assert.Equal(Named, draft.LinkedReadOnlyReason(property));
+            Assert.Equal(value, draft.ValueOf(property));
+            Assert.Same(design, draft.Design);
+            Assert.Same(system, draft.System);
+            Assert.Equal(json, Json(draft.Design));
+            Assert.Null(draft.LastError);
+            Assert.Equal(block, draft.OutputBlockReason);
+
+            // The other properties and the edit that waits are not touched.
+            Assert.Equal(otherValues, others.Select(draft.ValueOf).ToList());
+            Assert.Equal(string.Empty, draft.PostId);
+        }
+
+        // The effective came back too: with the post back the draft recomposes (a linked holgura whose value is not its effective fails
+        // closed) and gives the design of before.
+        draft.PostId = post;
+        Assert.True(draft.Recompose(), draft.LastError);
+        Assert.Equal(value, draft.ValueOf(property));
+        Assert.Equal(states, States(draft));
+        Assert.Equal(json, Json(draft.Design));
+    }
+
+    // AR-L02-23 (a), after a recomposition that RAN (a new design and a new system): the guard of the «medios frentes» refuses after it. The
+    // admission reads the last valid design (peralte 3 in: F1 keeps room at 1.9 in); the recomposition reads the peralte of 3.5 in set in the
+    // draft and not yet recomposed (F1 fits at 2 in and does not at 1.9 in). SetLinkedSource puts back the source, the committed literal, the
+    // effective, the name shown, the value, the design and the system (the same objects) and touches nothing else. Only the horizontal holgura
+    // has this guard (Inputs); the vertical one can only fail in the recomposition (the test above).
+    [Fact]
+    public void SetLinkedSourceOfTheToleranceThatTheGuardRefusesAfterTheRecompositionPutsBackSourceLiteralEffectiveNameDesignAndSystem()
+    {
+        var split = SplitDesign(rest: 0.6);
+        Assert.True(F1FitsAt(split, 1.9));
+        Assert.True(F1FitsAt(split, 2.0, peralte: 3.5));
+        Assert.False(F1FitsAt(split, 1.9, peralte: 3.5));
+        var draft = Linked(split, Tolerance, "Holgura general");
+        var linked = draft.LinkedPropertyFinalStates[Tolerance];
+        Assert.Equal(Reference(2.0, VarX), linked);
+        const string Named = "La gobierna la variable de proyecto «Holgura general»: en esta ventana es de solo lectura.";
+        Assert.Equal(Named, draft.LinkedReadOnlyReason(Tolerance));
+        var design = draft.Design;
+        var system = draft.System;
+        var states = States(draft);
+        var json = Json(draft.Design);
+        var block = draft.OutputBlockReason;
+        Assert.Null(draft.LastError);
+
+        // An edit that waits for its recomposition: the peralte of the rack at 3.5 in.
+        draft.PostPeralte = 3.5;
+
+        foreach (var candidate in new[] { Reference(2.5, VarY), Formula(2.5), LinkedPropertyEditState.Literal(1.9) })
+        {
+            // Admitted: what refuses it comes after the admission.
+            Assert.Null(draft.AdmitLinked(Tolerance, candidate, 1.9));
+
+            var edit = draft.SetLinkedSource(Tolerance, candidate, 1.9);
+
+            Assert.True(edit.Refused);
+            Assert.StartsWith("No se aplicó la holgura horizontal de 1.9 in: el medio frente de F1 dejaría de caber", edit.Error, StringComparison.Ordinal);
+            Assert.Contains("porque el largo del larguero depende de la holgura horizontal", edit.Error, StringComparison.Ordinal);
+
+            // The source and the committed literal, the name shown, the value, the design and the system, and the last error, as they were.
+            Assert.Equal(states, States(draft));
+            Assert.Equal(linked, draft.LinkedPropertyFinalStates[Tolerance]);
+            Assert.Equal(2.0, draft.LinkedPropertyFinalStates[Tolerance].CommittedLiteral);
+            Assert.True(draft.IsLinked(Tolerance));
+            Assert.Equal(Named, draft.LinkedReadOnlyReason(Tolerance));
+            Assert.Equal(2.0, draft.PalletTolerance);
+            Assert.Same(design, draft.Design);
+            Assert.Same(system, draft.System);
+            Assert.Equal(json, Json(draft.Design));
+            Assert.Equal(0.6, FitOfF1(draft).Remainder, 6);
+            Assert.Null(draft.LastError);
+            Assert.Equal(block, draft.OutputBlockReason);
+
+            // The other properties and the edit that waits are not touched.
+            Assert.Equal(3.5, draft.PostPeralte);
+            Assert.Equal(6.0, draft.VerticalClearance);
+        }
+
+        // The effective came back too: with the peralte back the draft recomposes (a linked holgura whose value is not its effective fails
+        // closed) and gives the design of before.
+        draft.PostPeralte = 3.0;
+        Assert.True(draft.Recompose(), draft.LastError);
+        Assert.Equal(2.0, draft.PalletTolerance);
+        Assert.Equal(states, States(draft));
+        Assert.Equal(json, Json(draft.Design));
+        Assert.Equal(0.6, FitOfF1(draft).Remainder, 6);
     }
 }
