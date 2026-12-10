@@ -47,3 +47,26 @@ base con DC-01..DC-09:
 - **Altura del larguero de piso.** El valor real vive por frente (`FloorBeamRiseOverride`); los editores rellenan los nulos y el general
   «ya no es autoridad de escritura». Vincular el general no cambiaría el dibujo de un rack ya guardado. Además admite 0, que una variable de
   longitud no puede dar.
+
+## 4. G1: preflight, superficie S y mapa ejecutable (2026-12-10)
+
+Autorización del Owner: implementación autónoma del Lote 02 hasta READY FOR OWNER VALIDATION (G1 AUTHORIZED). La Owner Validation y la
+integración siguen sin autorizar.
+
+**Preflight.** MEASURED con `git fetch` y `git rev-parse`:
+- HEAD de la rama = `origin/architecture/ampliacion-sistema-parametrico-l02` = `78ab53b9`, árbol limpio.
+- `origin/main` = `50bac487` y es ancestro de HEAD.
+- El Freeze `7e138a66` existe y deja la V3 con el blob `277e0727`. Después del Freeze solo cambió el contrato (`78ab53b9`); la V3 no.
+
+**Superficie S** (`ba4af9fc`). Son los esqueletos de V3 §§2, 4.1 y 9 con la conducta de la base (detalle en el mensaje del commit).
+- MEASURED: compilan `RackCad.Tests` y `RackCad.UI.Tests` (Debug, 0 errores).
+- MEASURED: Core Full sin filtro sobre `ba4af9fc`: 21275 pruebas, 20872 superadas, 403 omitidas y 0 fallos.
+
+**Censo del dominio** (V3 §4.4). MEASURED por búsqueda en `src/RackCad.Application`: solo aplican `> 0` a un efectivo vinculado los sitios
+de la V3. La justificación de los demás está en decisiones §14.
+
+**Mapa.** [I-74-L02-g1-map.md](I-74-L02-g1-map.md), versionado antes de cualquier RED.
+- Lo redactó un subagente Claude de solo lectura, que midió sobre `78ab53b9` y no escribió en el repositorio salvo el mapa. La sesión lo
+  revisó y añadió su §6.
+- 116 métodos: 74 C, 21 C\*, 21 K. Las 23 obligaciones de V3 §13 tienen método.
+- Las discrepancias D-01..D-22 y los riesgos R-1..R-9 se disponen en decisiones §14.
