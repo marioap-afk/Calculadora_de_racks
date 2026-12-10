@@ -2480,8 +2480,11 @@ Ninguno está corregido. I-74 está pendiente de integración: las rutas de cód
 - **Qué haría falta:** un aviso en el clásico o retirar esa ruta. Los dos tocan archivos del clásico, que CD-I74-01 y
   ADR-0052 excluyen.
 
-### EXP-08: corregir `PalletTolerance`
+### EXP-08: corregir `PalletTolerance` — corregido en I-74 Lote 02
 
+- **Estado:** corregido por el Lote 02 ([Proposal V3](initiatives/I-74-L02-proposal-v3.md) §§6 y 8): la guarda de medios
+  frentes cubre también la holgura horizontal (`SelectiveSplitFitGuard.Inputs`), en la ventana, en R3 y en la propagación.
+  Queda un residual en el clásico, X-L02-1 (abajo).
 - **Fuente:** I-74 V5 §1 (no-objetivo), §8 paso 5 y §10 («EXP-08: seguimiento»); CD-I74-05 en las
   [decisiones de I-74](automation/decisions/I-74.md) §3; [Discovery](initiatives/I-74-discovery.md), EXP-08.
 - **Hecho:** la guarda de medios frentes de I-74 se dispara solo cuando cambia el peralte efectivo. Un cambio que solo toca
@@ -2522,6 +2525,17 @@ Ninguno está corregido. I-74 está pendiente de integración: las rutas de cód
 - **Inferencia:** el rechazo de la propagación nombra ese rack y remite a la reparación (V5 §8), y allí no aparece.
 - **Qué haría falta:** una fila o un aviso para un rack bloqueado sin inspecciones rotas. `ProjectVariablesWorkspace.cs`
   está fuera de la allowlist de I-74 (V5 §13).
+
+## I-74 Lote 02 — residual X-L02-1: el clásico escribe la holgura horizontal sin la guarda
+
+- **Fuente:** [Proposal V3 de I-74-L02](initiatives/I-74-L02-proposal-v3.md) §§4.3 y 7 (X-L02-1, aceptado por el Coordinador
+  con el Architect en las [decisiones](automation/decisions/I-74-L02.md) §13).
+- **Hecho declarado:** «Actualizar» e «Insertar» de `RACKEDITAR` escriben por las mitades compartidas
+  (`RackSelectivoCommands.cs`) sin pasar por `SelectiveSplitFitGuard`. Una holgura horizontal, literal o vinculada desde esos
+  controles, puede dejar sin caber un medio frente que cabía. El clásico solo avisa al abrir. Es la conducta de siempre
+  para la misma holgura literal, no una regresión. La propagación posterior de un cambio de variables sí la guarda.
+- **Qué haría falta:** aplicar la guarda en las mitades compartidas o en el clásico. Toca archivos del clásico, legacy
+  (ADR-0052), fuera del alcance del Lote 02.
 
 ## I-74 Lote 03 — fondo de tarima y altura del larguero de piso vinculables (decidido por el Owner, 2026-12-10)
 
