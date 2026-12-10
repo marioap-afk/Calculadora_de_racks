@@ -127,5 +127,54 @@ namespace RackCad.Tests
             AfirmarResultado(autoria.Run("=0"), false, 0.0);
             AfirmarResultado(autoria.Run("=X-3"), false, 0.0);
         }
+
+        // ---------------------------------------------------------------- AR-L02-22: una acreditacion sin opciones
+        //
+        // Una acreditacion utilizable puede no ofrecer ninguna opcion (el registro no tiene variables). Sigue siendo la proyeccion de
+        // la propiedad acreditada: la autoria construida solo con sus opciones aplica el mismo dominio que la construida con su
+        // contexto, aunque la lista este vacia, en sus dos sitios (Run y TryEvaluate).
+
+        private static LinkedPropertyOptionsResult AcreditacionSinOpciones(string token)
+        {
+            var acreditacion = LinkedPropertyOptions.ForProperty(
+                PropertyId.Parse(token), ProjectVariablesReadResult.Readable(G9ContractTestSupport.Registry()));
+            Assert.True(acreditacion.IsUsable, acreditacion.Error);
+            Assert.Empty(acreditacion.Options);
+            return acreditacion;
+        }
+
+        [Theory]
+        [InlineData(ProjectPropertyIds.SelectivePalletToleranceToken, true)]
+        [InlineData(ProjectPropertyIds.SelectiveVerticalClearanceToken, true)]
+        [InlineData(ProjectPropertyIds.SelectivePostPeralteToken, false)]
+        public void CON_EL_REGISTRO_VACIO_LA_AUTORIA_POR_CONTEXTO_JUZGA_IGUAL_CERO_CON_EL_DOMINIO_DEL_DESCRIPTOR(string token, bool admitido)
+        {
+            var autoria = new LinkedPropertyExpressionAuthoring(AcreditacionSinOpciones(token).AuthoringContext);
+
+            AfirmarResultado(autoria.Run("=0"), admitido, 0.0);
+            Assert.Equal(admitido, autoria.TryEvaluate(BoundExpression.Number(0.0), out _));
+        }
+
+        [Theory]
+        [InlineData(ProjectPropertyIds.SelectivePalletToleranceToken, true)]
+        [InlineData(ProjectPropertyIds.SelectiveVerticalClearanceToken, true)]
+        [InlineData(ProjectPropertyIds.SelectivePostPeralteToken, false)]
+        public void CON_EL_REGISTRO_VACIO_LA_AUTORIA_POR_OPCIONES_CONSERVA_EL_DOMINIO_DEL_DESCRIPTOR(string token, bool admitido)
+        {
+            var autoria = new LinkedPropertyExpressionAuthoring(AcreditacionSinOpciones(token).Options);
+
+            AfirmarResultado(autoria.Run("=0"), admitido, 0.0);
+            Assert.Equal(admitido, autoria.TryEvaluate(BoundExpression.Number(0.0), out _));
+        }
+
+        [Fact]
+        public void SIN_ACREDITACION_Y_SIN_OPCIONES_LA_AUTORIA_SIGUE_EXIGIENDO_MAYOR_QUE_CERO()
+        {
+            // Una lista vacia que no sale de una acreditacion no trae dominio: la autoria se comporta como hoy.
+            var autoria = new LinkedPropertyExpressionAuthoring(new LinkedPropertyOption[0]);
+
+            AfirmarResultado(autoria.Run("=0"), false, 0.0);
+            Assert.False(autoria.TryEvaluate(BoundExpression.Number(0.0), out _));
+        }
     }
 }
