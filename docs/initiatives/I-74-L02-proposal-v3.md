@@ -1,6 +1,6 @@
 # I-74-L02 — Proposal V3 (Lote 02: holguras vinculables en la ventana RackCad, Selectivo)
 
-Estado: **PROPUESTA**, AGREED en la ronda 4 del Architect y ACCEPTED WITH CONDITIONS en la ronda 3 del Coordinador, con sus cambios incorporados (§§19-20).
+Estado: **PROPUESTA**, en confirmación final del Architect y del Coordinador, con los cambios de todas sus rondas incorporados (§§17-20).
 
 Arquetipo **FOUNDATION EVOLUTION** (CD-L02-11, CD-L02-20). Base de producto `50bac487` (= `f8ef8d45`, el Candidato del Lote 01; solo cambia
 `docs/`). Sustituye completa a la [V2](I-74-L02-proposal-v2.md) (blob `206840b2`), que sustituyó a la [V1](I-74-L02-proposal-v1.md) (blob
@@ -12,9 +12,10 @@ Arquetipo **FOUNDATION EVOLUTION** (CD-L02-11, CD-L02-20). Base de producto `50b
   - revisiones del Architect [R1](../automation/evidence/I-74-L02-architect-r1.md) (AR-L02-01..08; disposición en §17),
     [R2](../automation/evidence/I-74-L02-architect-r2.md) (AR-L02-09..13; disposición en §18) y
     [R3](../automation/evidence/I-74-L02-architect-r3.md) (AR-L02-14..16; disposición en §19) y
-    [R4](../automation/evidence/I-74-L02-architect-r4.md) (AGREED sobre el blob `7c238174`);
-  - [revisión del Coordinador, ronda 3](../automation/evidence/I-74-L02-coordinator-r1.md) (X-L02-1 ACCEPTED; CD-L02-22..26; disposición
-    en §20);
+    [R4](../automation/evidence/I-74-L02-architect-r4.md) (AGREED sobre el blob `7c238174`) y
+    [R5](../automation/evidence/I-74-L02-architect-r5.md) (AR-L02-17..19; disposición en §20);
+  - revisiones del Coordinador, [rondas 3 y 4](../automation/evidence/I-74-L02-coordinator-r1.md) (X-L02-1 ACCEPTED; CD-L02-22..27;
+    disposición en §20);
   - el **Freeze del Lote 01**: commit `d598b519`, blob congelado `0a571bb92ef4d1d404c2bdca239a7b4e7676d15d` de la
     [Proposal V5](I-74-proposal-v5.md) (el Architect acordó el blob `69994eb2`). Esta Proposal lo extiende y usa su vocabulario (R0..R3,
     `A₀`, `Opening`, admisión, texto vivo, «Modificado»). Lo que modifica está en el Freeze delta normativo (§11).
@@ -114,9 +115,12 @@ Un censo prueba que las tres tablas nuevas cubren exactamente el catálogo y que
   ítem. `Recompose` ya falla cerrado si una holgura vinculada diverge (`SelectiveDraftEditor.cs:955-964, 1225-1238`); se conserva (K) y el
   peralte sigue como en V5.
   - Esa comprobación (`CheckHolgura`) se conserva tal cual, con sus rótulos en línea («Tolerancia horizontal», «Holgura vertical») y sus
-    textos («… inválida.», «…: La gobierna … en esta ventana es de solo lectura.»), como **defensa inalcanzable** (CD-L02-25): con esta
-    unidad ningún camino de la ventana llega a ella, porque el ítem es el único escritor y admite por dominio, y el campo de respaldo solo
-    existe sin vínculo y ya rechaza `< 0`.
+    textos («… inválida.», «…: La gobierna … en esta ventana es de solo lectura.»), como **defensa de carga y de recomposición**
+    (CD-L02-25, AR-L02-18).
+    - Su rama de divergencia es inalcanzable por las ediciones admitidas sobre un borrador válido: el ítem es el único escritor y admite
+      por dominio, y el campo de respaldo solo existe sin vínculo y ya rechaza `< 0`.
+    - Su rama «… inválida.» sigue alcanzable al cargar un diseño con un literal inválido (una plantilla o un rack legible con tolerancia
+      negativa: `LoadFrom` → `Recompose`, `SelectiveDraftEditor.cs:894-917, 961-965`), con el texto de hoy.
   - No es una de las tablas de etiquetas que §2 sustituye; su pin (`SelectiveDraftEditorGapTests.cs:537`) sigue verde sin tocarlo
     (P-L02-21).
 - **Sintaxis del literal en el ítem**: la de la sesión, punto decimal invariante, con «usa punto decimal» ante una coma, como el peralte del
@@ -374,7 +378,7 @@ recorrido de ventana se prueba para **las dos holguras**.
 | P-L02-18 | L-01 | Censos: `LinkableFields`, etiquetas y `ValueOf`/`PutValue` cubren el catálogo; el título de cada campo de `LinkableFields` es el de `SelectiveLinkedPropertyLabels`; `Inputs` ⊂ catálogo y es {peralte, tolerancia}; `LinkedOptions` tiene las tres entradas en la lectura y en la confirmación | *`LinkedPropertyTablesCensusTests`; `SelectiveWriteConfirmationTests` | K / C |
 | P-L02-19 | L-01, L-06 | Etiquetas: tabla única; reconciliación y R1/R2 dicen «la holgura horizontal»; la página Variables nombra «Peralte del poste» y «Holgura horizontal» (RED: hoy «Otra propiedad» y «Tolerancia horizontal») | `LinkedPropertyReconcilerTests`, `SelectiveRackDoorTests`; UI `RackCadVariablesPageTests` | C |
 | P-L02-20 | L-03 | Rack nuevo, Duplicar, plantilla y tras la primera inserción: holguras en el campo de respaldo con `LinkLaterText`; plantilla con holguras vinculadas → literal y aviso de hoy | UI `RackCadNewDraftsTests`, `RackCadSelectiveInsertTests` | C / K |
-| P-L02-21 | L-03 | `Recompose` falla cerrado si una holgura vinculada diverge, con sus textos de hoy (defensa inalcanzable, §4.1; pin `SelectiveDraftEditorGapTests.cs:537` sin tocar) | `SelectiveDraftEditorGapTests` | K |
+| P-L02-21 | L-03 | `Recompose` falla cerrado si una holgura vinculada diverge, y rechaza una holgura cargada inválida, con sus textos de hoy (defensa de carga y de recomposición, §4.1; pin `SelectiveDraftEditorGapTests.cs:537` sin tocar) | `SelectiveDraftEditorGapTests` | K |
 | P-L02-22 | L-08 | El Plugin no cambia: las guardas de V5 P-23j y P-34g siguen verdes | existentes | K |
 
 **Pines que cambian** (enumerados; el gate añade, antes del RED, cualquier otro que mida):
@@ -437,11 +441,23 @@ el Owner):
 | OV-01 | Dos Selectivos insertados; variable HOLG = 3 in; vincular la holgura horizontal de ambos a `=HOLG` en la ventana y la vertical de uno por fórmula; HOLG = 3.5 desde Variables | L-03, propagación | Selectivo | Nuevo | Los dos redibujados con 3.5; vistas y BOM coherentes | I-74-L02 | no |
 | OV-02 | Holgura vertical `=HOLG-3` con HOLG = 3 | L-02 | Selectivo | Nuevo | Se admite y dibuja con 0; RACKEDITAR la abre sana | I-74-L02 | no |
 | OV-03 | Medio frente sensible: (a) bajar HOLG hasta romperlo desde Variables y desde Actualizar todo; (b) la misma edición en el campo de la ventana; (c) un cambio válido aparte y Deshacer | L-04 | Selectivo | Nuevo | (a) rechazo con rack, frente y «holgura horizontal», nada escrito; (b) rechazo en el campo; (c) Deshacer devuelve todo | I-74-L02 | no |
-| OV-04 | Escribir `=HOLG` en una holgura literal sin confirmar (un cambio de fuente sigue pendiente al perder el foco) e intentar Actualizar, «Guardar en biblioteca» y «Restaurar layout»; Escape; Descartar; cerrar | L-03 | Selectivo | Nuevo | Bloqueo con el nombre de la holgura; Escape restaura; el cierre pregunta | I-74-L02 | no |
+| OV-04 | En una holgura literal, escribir `=HOLG` sin confirmar (un cambio de fuente sigue pendiente al perder el foco) e intentar Actualizar, «Guardar en biblioteca» y «Restaurar layout»; Escape. Volver a escribir `=HOLG` sin confirmar y pulsar Descartar. Volver a escribir `=HOLG` sin confirmar y cerrar la ventana | L-03 | Selectivo | Nuevo | Bloqueo con el nombre de la holgura en las tres fronteras; Escape restaura y el borrador vuelve a «Limpio»; Descartar devuelve lo comprometido; el cierre pregunta | I-74-L02 | no |
 | OV-05 | Desvincular; guardar y reabrir el DWG; Insertar vista; RACKEDITAR sin tocar | L-03, L-05 | Selectivo | Nuevo | Literal con el efectivo completo; vínculo conservado donde no se desvinculó | I-74-L02 | no |
 | OV-06 | Página Variables con un rack que vincula el peralte y las dos holguras | §4.5 | Selectivo | Nuevo | Cada vínculo con su nombre: «Peralte del poste», «Holgura horizontal», «Holgura vertical»; ninguno «Otra propiedad» ni «Tolerancia horizontal» | I-74-L02 | no |
 | OV-07 | Rack nuevo: holguras solo literal con «Se vincula una vez insertado el rack.»; insertar, cerrar y reabrir → vinculables; escribir «2,5» en el ítem | L-03, L-07 | Selectivo | Nuevo | Como se describe; «2,5» pide punto decimal | I-74-L02 | no |
-| OV-08 | DWG guardado con el DLL de la base (`50bac487`), con la holgura horizontal vinculada desde RACKEDITAR a una variable y la vertical por una fórmula que da 0. Abrirlo con el DLL del Candidato: (a) en la ventana; (b) bajar la variable hasta romper un medio frente desde Variables; (c) RACKEDITAR | §§3, 4.3, 4.4, 8; L-05 | Selectivo | Legacy | (a) las dos holguras editables y vinculadas; la vertical, sana con efectivo 0 (en la base estaba rota) y dibujada con 0 en la siguiente escritura; (b) rechazo con rack, frente y «holgura horizontal», nada escrito; (c) abre igual que en la base salvo la vertical sana | I-74-L02 | no |
+| OV-08 | DWG guardado con el DLL de la base (`50bac487`): un Selectivo con un medio frente sensible, la holgura horizontal vinculada desde RACKEDITAR a una variable HT y la vertical por una fórmula que da `> 0` (por ejemplo `=HT+1`). Abrirlo con el DLL del Candidato: (a) en la ventana; (b) bajar HT desde Variables hasta romper el medio frente; (c) RACKEDITAR, guardar sin tocar | §§3, 4.3, 8 y §11 «Coherencia»; L-05 | Selectivo | Legacy | (a) las dos holguras editables y vinculadas, con su fuente y su efectivo; (b) rechazo con rack, frente y «holgura horizontal», nada escrito (en la base ese cambio se aplicaba); (c) abre y guarda sin tocar igual que en la base | I-74-L02 | no |
+
+El 0 histórico (una holgura cuyo vínculo da 0 y que la base trata como rota) no entra en OV, porque no hay una muestra legacy reproducible
+(CD-L02-27, AR-L02-17):
+- la base no puede producirla: la autoría rechaza una fórmula que dé `<= 0` (`LinkedPropertyExpressionAuthoring.cs:147-157`), una
+  variable de longitud no se define con `<= 0` (`ProjectVariableMutationPreflight.cs:87`), y la base rechaza propagar un cambio que deje
+  fuera de dominio un vínculo antes sano (`:424-426`);
+- la sesión no opera AutoCAD para fabricarla;
+- solo existe en registros históricos (§4.4).
+Lo cubren, con el registro histórico construido en la prueba:
+- P-L02-02 (inspección: antes `RepairableDomain`, ahora sana);
+- P-L02-16 (a) (clásico: antes rota y sin abrir, ahora sana y dibujada con 0);
+- OV-02, con datos nuevos.
 
 **Riesgos**
 
@@ -488,9 +504,10 @@ el Owner):
 | AR-L02-15 (MINOR) | §8: el recordatorio usa la forma posesiva que fija P-L02-15b, con la forma plural; la tabla de etiquetas (§2, §4.5) gana la forma posesiva |
 | AR-L02-16 (MINOR) | P-L02-13: en cada fase de Actualizar todo el rechazo debe provenir de `PlanSelectiveApply`, de modo que retirar R3 haga fallar el oráculo; se mantienen las guardas de fuente del cableado |
 
-## 20. Disposición de la revisión del Coordinador, ronda 3 (ACCEPTED WITH CONDITIONS)
+## 20. Disposición de las revisiones del Coordinador (rondas 3 y 4) y del Architect (R5)
 
-X-L02-1: ACCEPTED. Los cinco hallazgos se incorporan antes del Freeze, como pidió la condición 1 del Coordinador.
+X-L02-1: ACCEPTED. Los cinco hallazgos de la ronda 3 se incorporan antes del Freeze, como pidió la condición 1 del Coordinador. En la
+ronda 4, el Coordinador cerró CD-L02-22, 24, 25 y 26 y abrió CD-L02-27, que también se incorpora antes del Freeze.
 
 | Hallazgo | Disposición |
 |---|---|
@@ -499,3 +516,7 @@ X-L02-1: ACCEPTED. Los cinco hallazgos se incorporan antes del Freeze, como pidi
 | CD-L02-24 (MINOR) | (a) §4.5 declara «Tolerancia horizontal» → «Holgura horizontal» en la página Variables; P-L02-19 y OV-06 lo cubren. (b) L-06 y §11 con la tercera excepción («Peralte del poste»). (c) L-07 remite a §§4.1, 4.2 y 4.5 |
 | CD-L02-25 (MINOR) | (a) `LinkableFields` toma el título de `SelectiveLinkedPropertyLabels`; P-L02-18 lo comprueba. (b) §4.1 y P-L02-21: `CheckHolgura` de `Recompose` se conserva con sus textos como defensa inalcanzable (K) |
 | CD-L02-26 (MINOR) | §1: los tres no-objetivos del contrato §3 que faltaban |
+| CD-L02-27 (MAJOR, ronda 4) | OV-08 rehecho con datos que la base puede producir: la holgura horizontal vinculada desde RACKEDITAR y la vertical por una fórmula `> 0`. El 0 histórico queda en P-L02-02, P-L02-16 (a) y OV-02 |
+| AR-L02-17 (MAJOR, Architect R5) | El mismo defecto que CD-L02-27. No hay muestra legacy reproducible con el vínculo roto a 0: la base no puede producirla y la sesión no opera AutoCAD. El texto tras la matriz OV lo explica y remite a P-L02-02 y P-L02-16 (a), donde el control es el de la base (antes rota) y el candidato la abre sana y la dibuja con 0. El rechazo de la propagación que rompe queda en OV-08 (b) con datos legacy producibles y en P-L02-14 |
+| AR-L02-18 (MINOR, Architect R5) | §4.1 y P-L02-21: `CheckHolgura` es defensa de carga y de recomposición; solo la divergencia es inalcanzable por ediciones admitidas; textos y pin K |
+| AR-L02-19 (MINOR, Architect R5) | OV-04: el texto pendiente se repite antes de Descartar y antes de cerrar |

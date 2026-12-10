@@ -144,3 +144,33 @@ X-L02-1: **ACCEPTED**. Las rutas «Actualizar» e «Insertar» de RACKEDITAR ya 
 | CD-L02-24 | MINOR | Hay cambios observables que no se declaran o que contradicen los invariantes. (a) La página Variables pasa de «Tolerancia horizontal» a «Holgura horizontal», porque la tabla de §2 sustituye a `PropertyLabel`. §4.5 solo declara los rechazos, y ni P-L02-19 ni OV-06 lo cubren. (b) L-06 admite «las dos excepciones», pero §4.5 y P-L02-19, mapeada a L-06, añaden una tercera solo con el peralte: «Otra propiedad» pasa a «Peralte del poste». (c) La lista cerrada de L-07 omite la pista nueva del campo de respaldo (§4.2) y la semántica de confirmación del ítem (L-03) en racks sin vínculo | `VariablesPageViewModel.cs:1157-1160`; V3 líneas 118-122, 164-173, 327-328, 359 y 425 | Declarar (a) en §4.5 y llevarlo a P-L02-19 y OV-06. Poner en L-06 y en §11 la tercera excepción. Hacer que L-07 remita a §4.2 y a L-03 |
 | CD-L02-25 | MINOR | La autoridad de la etiqueta tiene huecos. (a) `LinkableFields` también lleva un «título» por `PropertyId`, así que hay dos fuentes del mismo título y P-L02-18 solo comprueba la cobertura. (b) La tabla dice sustituir «las tres que hay», pero el borrador tiene una cuarta lista en línea («Tolerancia horizontal» y «Holgura vertical»). Con ella se forman «… inválida.» y «…: La gobierna una variable de proyecto: en esta ventana es de solo lectura.», que deja de ser cierto. §4.1 conserva `Recompose` como K sin decir qué pasa con esos textos | `SelectiveDraftEditor.cs:961-962, 1225-1238`; `SelectiveDraftEditorGapTests.cs:537`; V3 líneas 57-58 y 107-109 | Que `LinkableFields` tome el título de `SelectiveLinkedPropertyLabels`, o que P-L02-18 exija que coincidan. Decir en §4.1 y en P-L02-21 si esa pareja y sus textos se conservan como defensa inalcanzable (K) o pasan a la tabla |
 | CD-L02-26 | MINOR | Los no-objetivos de §1 omiten tres del contrato §3: el peralte del larguero (vínculos por celda), los otros sistemas (Dinámico, Push Back) y un motor de expresiones o registro de variables nuevos. Los no-objetivos son congelables, y la condición 8 toma el alcance del contrato | Contrato líneas 79-81; V3 líneas 37-44; `docs/ROADMAP.md:494` («Fuera: …») | Copiar esos tres no-objetivos en §1 |
+
+## Ronda 4 (literal)
+
+Mismo subagente de la ronda 3, retomado con su contexto y con las mismas reglas. Encargo: confirmar la incorporación de CD-L02-22..26 en la
+V3 en `40984b50` (blob `34e4900e`) y la línea de Freeze propuesta. Fin 2026-12-10, sin escrituras. Respuesta final, sin cambios salvo
+`&lt;`/`&gt;` del transporte, restituidos como `<`/`>`.
+
+---
+
+# I-74-L02 — COORDINATOR REVIEW — ronda 4 (Proposal V3, 40984b50)
+
+Veredicto: **CHANGES REQUIRED**. No se puede congelar el blob `34e4900e`.
+- **CD-L02-27 (MAJOR):** el escenario OV-08, nuevo, no se puede ejecutar como está escrito. Hay que corregirlo antes del Freeze, porque después sustituir un escenario OV exige una decisión del Owner (guía §7.2 y LIFECYCLE §8).
+- **Condición 1 de la ronda 3:** CD-L02-22..26 entraron antes del Freeze, pero CD-L02-23 trae ese defecto.
+- **Condición 2 de la ronda 3:** pendiente. R4 acordó `7c238174` y R5 confirma `34e4900e`; ninguno de los dos será el blob final después del arreglo, así que el Architect tiene que confirmar el blob corregido.
+- **Resto del diff:** sin otros cambios materiales. Cambian la línea 3, las fuentes y §20. OV-04 pasa a un cambio de fuente pendiente, que es coherente con P-L02-10 y no retira el escenario.
+
+| ID | Estado |
+|---|---|
+| CD-L02-22 | **CERRADO.** §11 tiene la fila de V5 §8 «Coherencia», con su ámbito: entrada de la tolerancia, relectura, catálogo exigido y guarda; sin cambio para los racks que solo tienen la holgura vertical o ninguna entrada; R3 sigue cubriendo las escrituras de la ventana |
+| CD-L02-23 | **ABIERTO.** La forma mínima de la guía §7.2 queda cumplida en OV-01..08. OV-08 no es ejecutable (CD-L02-27) |
+| CD-L02-24 | **CERRADO.** (a) §4.5 declara el cambio de la página Variables, y P-L02-19 (con RED de los dos rótulos) y OV-06 lo cubren. (b) L-06 lista las tres excepciones, y §11 tiene la fila de la página Variables. (c) L-07 remite a §§4.1, 4.2 y 4.5 |
+| CD-L02-25 | **CERRADO.** (a) §2 dice que `LinkableFields` toma el título de la tabla única, y P-L02-18 lo comprueba. (b) **Se acepta la decisión.** Conservar `CheckHolgura` con sus textos como defensa (K) no cambia conducta, deja su pin intacto y no añade ninguna lista por propiedad. Pasarla a la tabla cambiaría textos en un camino que el ítem y el respaldo ya no alcanzan para la divergencia. Su rama «… inválida.» solo la alcanzaría un diseño cargado inválido, con el mismo texto de hoy |
+| CD-L02-26 | **CERRADO.** §1 tiene los tres no-objetivos del contrato §3 |
+
+| ID | Severidad | Hallazgo | Evidencia | Cambio pedido |
+|---|---|---|---|---|
+| CD-L02-27 | MAJOR | OV-08 pide un DWG «guardado con el DLL de la base» con la holgura vertical «por una fórmula que da 0», y espera que RACKEDITAR «abre igual que en la base». Con el DLL de la base no se puede producir ese DWG. La autoría rechaza cualquier fórmula que dé `<= 0`. Los cambios de variable que dejan un consumidor sin resolver se rechazan, tanto en el lote como en la ventana clásica. Una variable `<= 0` no se puede definir. Además, en la base RACKEDITAR no abre un rack con un vínculo roto, así que el resultado (c) también es falso. Un 0 así solo existe en registros históricos, como ya dice §4.4 | `LinkedPropertyExpressionAuthoring.cs:155-158, 175`; `ProjectVariablesBatch.cs:375, 488-494, 533`; `ProjectVariableMutationPreflight.cs:87, 236-252`; `RackSelectivoCommands.cs:77-82`; V3 línea 444 | Rehacer OV-08 con datos que se puedan producir en la base. La holgura horizontal vinculada desde RACKEDITAR a una variable y la vertical por una fórmula que da `> 0`. Resultados: (a) las dos holguras editables y vinculadas en la ventana; (b) un cambio que rompe un medio frente se rechaza; (c) RACKEDITAR abre y guarda sin tocar igual que en la base. El 0 histórico queda cubierto por P-L02-02 y P-L02-16 (a), y por OV-02 con datos nuevos. Si se quiere en OV, el escenario debe declarar un DWG preparado por la sesión con un registro histórico identificado, y que en la base RACKEDITAR no lo abre |
+
+Línea de Freeze: la forma es correcta y sigue el precedente del Lote 01. Nombra el blob acordado y solo sustituye la línea 3, que el acuerdo debe enumerar literalmente (LIFECYCLE §6). Hay que actualizarla con el blob corregido y las rondas reales: la siguiente confirmación del Architect y la ronda 5 del Coordinador. Además, las decisiones §11 que cita deben existir en el commit de Freeze.
