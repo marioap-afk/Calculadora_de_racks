@@ -770,6 +770,62 @@ namespace RackCad.Tests
             Assert.Null(commit.Changed);
         }
 
+        // ---------------------------------------------------------------- CG1-01: A0 con la holgura horizontal como disparo
+        //
+        // V3 §11 (fila de V5 §8 «Vincular desde el clasico sobre una entrada rota…»): para la holgura horizontal, que ahora es un Input,
+        // si su efectivo nuevo difiere del literal congelado de A0 la guarda mide Broken(Fit(A0), Fit(E)); si no difiere, pasa.
+
+        /// <summary>
+        /// Un rack partido con la tolerancia rota (variable ausente) y el peralte vinculado a X, y el plan de vinculo de solo rack
+        /// (RegistryMutation.None) que la vincula a Y = su literal congelado + <paramref name="delta"/>.
+        /// </summary>
+        private static CommitCase LinkingBrokenToleranceTo(double delta)
+        {
+            var catalog = Catalog();
+            var design = SplitDesign(catalog);
+            var tolerance = design.PalletTolerance;
+            var entries = new List<ProjectVariableScanEntry> { View(Rack(design, RackA, (ToleranceToken, Missing), (PeralteToken, X))) };
+            var link = ProjectVariableMutationPreflight.Link(
+                Registry(Peralte, y: tolerance + delta), RackA, ProjectPropertyIds.SelectivePalletTolerance, VariableId.Parse(Y), entries);
+            Assert.True(link.IsSuccess, link.Error);
+            Assert.Equal(RegistryMutationKind.None, link.Plan.RegistryMutation.Kind);
+            return new CommitCase(link.Plan, Read(Registry(Peralte, y: tolerance + delta)), entries, catalog);
+        }
+
+        [Fact]
+        public void VINCULAR_LA_TOLERANCIA_ROTA_A_UNA_VARIABLE_DISTINTA_DE_SU_LITERAL_CONGELADO_SE_MIDE_CONTRA_A0_Y_SE_BLOQUEA()
+        {
+            var linking = LinkingBrokenToleranceTo(-0.5);
+            Assert.True(RegistryCommit.RequiresReread(linking.Plan));
+            // A0 lleva el literal congelado de la tolerancia y en el F1 cabia; con Y, el efectivo E deja de caber. El peralte no cambia.
+            Assert.Empty(SelectiveSplitFitGuard.NotFitting(FitOf(linking.Racks[0].Authored.ToDomain(), linking.Catalog)));
+            Assert.Contains(new SelectiveSplitKey(0, 0), SelectiveSplitFitGuard.NotFitting(FitOf(linking.Plan.RackMutations[0].EffectiveOutput, linking.Catalog)));
+            var before = Snapshot(linking);
+
+            var commit = linking.Prepare();
+
+            Assert.True(commit.IsBlocked, "Se esperaba un bloqueo y el resultado fue " + commit.Outcome);
+            Assert.Contains("con la holgura horizontal que le daría", commit.Error);
+            Assert.Contains("el medio frente de F1 dejaría de caber", commit.Error);
+            Assert.EndsWith(" Reparar el rack deja gobernar el valor congelado de su holgura horizontal.", commit.Error);
+            Assert.Null(commit.Changed);
+            Assert.Equal(0, commit.RegistryWrites);
+            Assert.Equal(before, Snapshot(linking));
+        }
+
+        [Fact]
+        public void EL_MISMO_VINCULO_CON_UNA_VARIABLE_IGUAL_AL_LITERAL_CONGELADO_PASA()
+        {
+            var linking = LinkingBrokenToleranceTo(0.0);
+            Assert.True(RegistryCommit.RequiresReread(linking.Plan));
+
+            var commit = linking.Prepare();
+
+            Assert.False(commit.IsBlocked, commit.Error);
+            Assert.Null(commit.Changed);
+            Assert.Equal(0, commit.RegistryWrites);
+        }
+
         [Fact]
         public void UN_RACK_EN_AMBITO_BLOQUEADO_POR_UN_FATAL_BLOQUEA_EL_COMMIT()
         {
