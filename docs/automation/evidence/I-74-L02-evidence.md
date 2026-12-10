@@ -125,3 +125,42 @@ CI exact SHA:        no se empujó: la revisión pidió cambios antes
 - Architect (Codex): **CHANGES REQUIRED**, con AR-L02-21..23 (MAJOR) y AR-L02-24 (MINOR). Texto literal en
   [I-74-L02-architect-g1.md](I-74-L02-architect-g1.md).
 - La disposición de cada hallazgo está en las decisiones §16.
+
+## 7. Ronda de correcciones de G1 (2026-12-10)
+
+Base de los tres paquetes: `dedf286e`, cada uno en su worktree desacoplado y con propiedad exclusiva de archivos. Integrados con
+`git merge --no-ff` sobre `094f9ed5`. Las cifras de esta tabla las midió cada Worker; la sesión las vuelve a medir sobre el nuevo cierre
+(§8).
+
+| WP | Commits | RED | GREEN / medición | Suites del Worker |
+|---|---|---|---|---|
+| WP-A2 | `555d6907` RED, `b9f71867` GREEN, `e2479aa7` CG1-01 | 101 casos, 4 fallos por aserción («Se esperaba exito y la autoria dio Domain»); 10 controles verdes | 101/101; CG1-01 (a) pasa en producto y cae con S-PROP («Se esperaba un bloqueo y el resultado fue Unchanged»), (b) pasa con y sin S-PROP | 13 clases 341/341; Core non-Legacy 21391, 0 fallos |
+| WP-D2 | `8926abe8` (solo pruebas) | por sabotaje: S-REST (las 11 líneas de restauración) → 111 casos, 3 fallos = las 3 nuevas | producto 27+8+17+59, 0 fallos; S-LINE por línea: estado 3, efectivo 3, nombre 3, valor 3, `Design`/`System` 1, error 2, todas por aserción | 4 clases, 0 fallos |
+| WP-E2 | `2b3296ce` RED, `2f379fd9` GREEN, `35b96c60` biblioteca | 19 casos, 16 fallos por aserción; 3 controles verdes | 19/19; 141/141 en las clases vecinas del ítem | UI Full 3760, 0 fallos, 48 omitidas; Core non-Legacy 21375, 0 fallos |
+
+**AR-L02-23 b: sabotajes de las filas UI con el ítem presente** (WP-E2, sobre `2f379fd9`; los archivos saboteados son idénticos en
+`dedf286e`). Corrida 0: 43/43 verdes. Cada sabotaje retira la protección solo para las holguras y se revierte con `git checkout`; todas
+las caídas son por aserción con el ítem presente, y los casos del peralte siguen verdes salvo en S-pfe-todos.
+
+| Sabotaje | Protección | Archivo | Filas que caen |
+|---|---|---|---|
+| S-bloqueo | pendiente generalizado en las fronteras | `SelectiveEditorViewModel.AllPosts.cs`, `.cs` | LiveText ×2, WithBoth, UpdateAll ×2 |
+| S-actualizar | «Actualizar» | `.cs` | LiveText ×2, UpdateAll ×2 |
+| S-insertar | «Insertar vista» | `.Insert.cs` | LiveText ×2 |
+| S-cabecera | cabecera | `.cs` | LiveText ×2, WithBoth |
+| S-modificado | «Modificado» | `.cs` | 12 filas (LiveText, Escape, Descartar, cierre, UpdateAll) |
+| S-cierre | cierre | `.cs` | Closing ×2 |
+| S-descartar | «Descartar» | `.cs` | Descartar ×2 |
+| S-escape | aviso de Escape | `SelectiveEditorView.xaml.cs` | EscapeAfterRetyping ×2 |
+| S-escape-total | aviso de Escape y restauración por `TextChanged` | ídem | las dos filas de Escape ×2 |
+| S-pfe | `PendingFieldError` | `.Restore.cs` | 20 casos de holgura (Guardar, Reemplazar, Restaurar, Seguridad, biblioteca) |
+| S-pfe-abrir-restaurar / S-pfe-confirmar-restaurar | `PendingFieldError` en Restaurar | `.Restore.cs` | Restore ×4 |
+| S-pfe-abrir-guardar | `PendingFieldError` al abrir «Guardar en biblioteca» | `.Library.cs` | solo la prueba nueva ×4 |
+| S-pfe-todos | `PendingFieldError` para todas las propiedades | `.Restore.cs` | 30 casos, también los del peralte |
+
+`EscapeInTheField` solo cae cuando se retiran los dos avisos por los que el ítem se entera de un Escape; con uno solo, el otro lo cubre.
+Ninguna fila tuvo que reforzarse.
+
+Todos los diffs de sabotaje de G1 (WP-X, WP-D2 y WP-E2) están versionados en [I-74-L02-g1-sabotage/](I-74-L02-g1-sabotage/): cada uno
+se aplica con `git apply` sobre el cierre del gate, salvo `wpd2-S-LINE.diff`, que concatena una variante por línea (cada una con su
+cabecera `### variant`).

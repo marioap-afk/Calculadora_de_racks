@@ -1,0 +1,13 @@
+diff --git a/src/RackCad.UI/VentanaRackCad/SelectiveEditorViewModel.Restore.cs b/src/RackCad.UI/VentanaRackCad/SelectiveEditorViewModel.Restore.cs
+index 5979409d..ce3682a6 100644
+--- a/src/RackCad.UI/VentanaRackCad/SelectiveEditorViewModel.Restore.cs
++++ b/src/RackCad.UI/VentanaRackCad/SelectiveEditorViewModel.Restore.cs
+@@ -344,7 +344,7 @@ namespace RackCad.UI.VentanaRackCad
+             {
+                 if (item is SelectiveLinkedFieldItem linked)
+                 {
+-                    if (linked.IsPending)
++                    if (linked.IsPending && linked.Key == null)
+                         return refused + ": «" + linked.Label + "» tiene un valor sin confirmar: confírmalo con Enter o cancélalo con Escape.";
+                     continue;
+                 }

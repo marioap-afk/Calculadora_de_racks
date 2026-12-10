@@ -447,3 +447,31 @@ Decisiones en [decisiones](../decisions/I-74-L02.md) §14. Cambios a este mapa:
 - **Pines añadidos (D-17):** `SelectivePostPeralteLinkWindowTests.cs:105, 142, 162, 222`, de WP-E.
 - **Superficie S:** es `ba4af9fc`. El RED de las filas C se mide sobre S con los pines de D-19 ya renombrados (sin conducta).
 - **Total:** 116 métodos: 74 C, 21 C\*, 21 K.
+
+## 7. Filas de la ronda de correcciones de G1 (2026-12-10)
+
+Pedidas por las revisiones de G1 sobre `dedf286e` (decisiones §16). Todas en archivos de §13 que ya estaban en el diff del gate. Los diffs
+de sabotaje están versionados en [I-74-L02-g1-sabotage/](I-74-L02-g1-sabotage/).
+
+| Hallazgo | P | Tipo | Archivo | Método | Afirma |
+|---|---|---|---|---|---|
+| AR-L02-22 | P-L02-03 | C | `tests/RackCad.Tests/LinkedPropertyExpressionAuthoringTests.cs` | `CON_EL_REGISTRO_VACIO_LA_AUTORIA_POR_OPCIONES_CONSERVA_EL_DOMINIO_DEL_DESCRIPTOR` (×2 holguras) | con la acreditación utilizable y sin variables, `=0` se admite por opciones |
+| AR-L02-22 | P-L02-03 | K (control) | ídem | `CON_EL_REGISTRO_VACIO_LA_AUTORIA_POR_CONTEXTO_JUZGA_IGUAL_CERO_CON_EL_DOMINIO_DEL_DESCRIPTOR` (×3) | por contexto, cada propiedad con su dominio |
+| AR-L02-22 | P-L02-03 | K (control) | ídem | `SIN_ACREDITACION_Y_SIN_OPCIONES_LA_AUTORIA_SIGUE_EXIGIENDO_MAYOR_QUE_CERO` | sin acreditación, la conducta de hoy |
+| AR-L02-22 | P-L02-04 | C | `tests/RackCad.Tests/LinkedPropertyEditSessionTests.cs` | `CON_EL_REGISTRO_VACIO_UNA_SESION_ACREDITADA_JUZGA_IGUAL_CERO_CON_EL_DOMINIO_DE_SU_PROPIEDAD` (apertura «opciones» ×2 holguras; «contexto» y peralte como control) | la sesión abierta solo con opciones vacías aplica el dominio |
+| AR-L02-22 | P-L02-04 | K (control) | ídem | `UNA_SESION_SIN_ACREDITACION_Y_SIN_OPCIONES_SIGUE_RECHAZANDO_IGUAL_CERO` | sin acreditación, la conducta de hoy |
+| CG1-01 | P-L02-14 | C\* | `tests/RackCad.Tests/RegistryCommitAccreditationTests.cs` | `VINCULAR_LA_TOLERANCIA_ROTA_A_UNA_VARIABLE_DISTINTA_DE_SU_LITERAL_CONGELADO_SE_MIDE_CONTRA_A0_Y_SE_BLOQUEA` | la horizontal es el disparo frente a `A₀`: bloqueo con el texto de V3 §8 y el recordatorio de su holgura horizontal; cae con S-PROP |
+| CG1-01 | P-L02-14 | K (control) | ídem | `EL_MISMO_VINCULO_CON_UNA_VARIABLE_IGUAL_AL_LITERAL_CONGELADO_PASA` | sin diferencia con el literal congelado, pasa (con y sin S-PROP) |
+| AR-L02-23 a | P-L02-12 | C\* | `tests/RackCad.Tests/Workspace/SelectiveLinkedHolguraDraftTests.cs` | `SetLinkedSourceOfAHolguraWhoseRecompositionFailsAfterTheAdmissionPutsBackSourceLiteralEffectiveAndName` (×2) | un candidato admitido cuya recomposición falla deja fuente, literal, efectivo, nombre, valor, `Design`, `System` y error como estaban; cae con S-REST |
+| AR-L02-23 a | P-L02-12 | C\* | ídem | `SetLinkedSourceOfTheToleranceThatTheGuardRefusesAfterTheRecompositionPutsBackSourceLiteralEffectiveNameDesignAndSystem` | ídem cuando la guarda rechaza tras recomponer (misma instancia de `Design` y `System`); cae con S-REST |
+| AR-L02-21 | P-L02-04/06 | C | `tests/RackCad.UI.Tests/Workspace/SelectiveHolguraLinkTests.cs` | `AVariableOfTheListOutOfTheDomainOfAHolguraIsRefusedWithTheReasonOfThatChoiceEvenAfterARefusedEnter` | la elección por el ViewModel dice el motivo de esa selección, no el diagnóstico de un Enter anterior |
+| AR-L02-21 | P-L02-04/06 | C | ídem | `AChoiceOfTheToleranceThatTheGuardRefusesSaysTheReasonOfTheGuardEvenAfterARefusedEnter` | el rechazo de la admisión en ese gesto se dice tal cual |
+| AR-L02-21 | P-L02-04/06 | C | `tests/RackCad.UI.Tests/Workspace/SelectiveHolguraLinkWindowTests.cs` | `AVariableOutOfTheDomainOfAHolguraChosenWithTheMouseSaysTheReasonOfThatChoiceEvenAfterARefusedEnter` | ídem con el ratón en la ventana mostrada |
+| AR-L02-21 | P-L02-04/06 | C | ídem | `AReferenceOfTheToleranceChosenWithTheMouseAfterARefusedEnterSaysTheReasonOfTheGuard` | ídem para el rechazo de la guarda |
+| AR-L02-21 | P-L02-15 (L-06) | C | `tests/RackCad.UI.Tests/Workspace/SelectivePostPeralteLinkTests.cs` | `AVariableOfTheListThatIsNotAValidPeralteIsRefusedWithTheTextOfTodayEvenAfterARefusedEnter` | el peralte dice `InvalidAllPostsPeralteText`, con y sin Enter previo |
+| AR-L02-21 | P-L02-15 (L-06) | C | `tests/RackCad.UI.Tests/Workspace/SelectivePostPeralteLinkWindowTests.cs` | `AVariableThatIsNotAValidPeralteChosenWithTheMouseSaysTheTextOfTodayEvenAfterARefusedEnter` | ídem con el ratón |
+| AR-L02-23 b | P-L02-10 | C\* | `tests/RackCad.UI.Tests/Workspace/RackCadUtilitiesTests.cs` | `GuardarEnBibliotecaDoesNotOpenWithATextStillPendingInALinkableField` (3 propiedades × {«=A», «2,5»}) | el intento inicial de abrir «Guardar en biblioteca» con texto vivo se bloquea; cae con S-pfe-abrir-guardar (holguras) y S-pfe-todos (todas) |
+
+Recuento de la ronda: 16 métodos nuevos (C 8, C\* 4, K 4; las teorías llevan además sus casos de control). Ninguna prueba existente se modificó
+ni se borró (`git diff dedf286e..<cierre> -- tests`: solo adiciones, salvo la firma de `F1FitsAt` en `SelectiveLinkedHolguraDraftTests`,
+que gana un peralte opcional).

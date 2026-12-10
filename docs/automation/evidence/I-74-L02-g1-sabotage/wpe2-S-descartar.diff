@@ -1,0 +1,13 @@
+diff --git a/src/RackCad.UI/VentanaRackCad/SelectiveEditorViewModel.cs b/src/RackCad.UI/VentanaRackCad/SelectiveEditorViewModel.cs
+index f1343dd0..bac66c77 100644
+--- a/src/RackCad.UI/VentanaRackCad/SelectiveEditorViewModel.cs
++++ b/src/RackCad.UI/VentanaRackCad/SelectiveEditorViewModel.cs
+@@ -1684,7 +1684,7 @@ namespace RackCad.UI.VentanaRackCad
+                 return;
+             }
+ 
+-            foreach (var pair in _linkedItems) pair.Value.Reset(LinkedState(pair.Key)); // I-74: the text of a linkable field that was live is dropped
++            foreach (var pair in _linkedItems.Where(p => p.Value.Key == "peralte")) pair.Value.Reset(LinkedState(pair.Key)); // I-74: the text of a linkable field that was live is dropped
+             TakeBaseline();
+             _propertiesTab?.Reset(); // T4 va: «Descartar» drops the properties written in the tab too (VA-07)
+             _confirmingClose = false;

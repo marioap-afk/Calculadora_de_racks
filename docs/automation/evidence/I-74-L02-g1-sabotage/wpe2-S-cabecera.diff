@@ -1,0 +1,13 @@
+diff --git a/src/RackCad.UI/VentanaRackCad/SelectiveEditorViewModel.cs b/src/RackCad.UI/VentanaRackCad/SelectiveEditorViewModel.cs
+index f1343dd0..0c52ac3c 100644
+--- a/src/RackCad.UI/VentanaRackCad/SelectiveEditorViewModel.cs
++++ b/src/RackCad.UI/VentanaRackCad/SelectiveEditorViewModel.cs
+@@ -2555,7 +2555,7 @@ namespace RackCad.UI.VentanaRackCad
+                     // I-74 (Proposal V5 §§4, 5.1 site 5; Lote 02, V3 §4.1): a text of a linkable field not confirmed stops the change, and
+                     // the draft decides it with the rule «bindable only on a formed rack»; a refusal leaves the type of the rack, and the list
+                     // shows it again.
+-                    var pending = LinkedPendingText;
++                    var pending = LinkedItemsInOrder.FirstOrDefault(item => item.IsPending && item.Key == "peralte")?.PendingText;
+                     if (pending != null)
+                     {
+                         Rebuild();

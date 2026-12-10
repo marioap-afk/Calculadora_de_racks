@@ -1,0 +1,13 @@
+diff --git a/src/RackCad.UI/VentanaRackCad/SelectiveEditorViewModel.cs b/src/RackCad.UI/VentanaRackCad/SelectiveEditorViewModel.cs
+index f1343dd0..0d85d2d5 100644
+--- a/src/RackCad.UI/VentanaRackCad/SelectiveEditorViewModel.cs
++++ b/src/RackCad.UI/VentanaRackCad/SelectiveEditorViewModel.cs
+@@ -1717,7 +1717,7 @@ namespace RackCad.UI.VentanaRackCad
+                 return;
+             }
+ 
+-            if (_dirty)
++            if (_dirty && !(_linkedItems.Values.Any(item => item.IsPending && item.Key != "peralte") && !_designDirty))
+             {
+                 SetConfirmingClose(true);
+                 return;

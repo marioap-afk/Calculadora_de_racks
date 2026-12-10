@@ -1,0 +1,12 @@
+diff --git a/src/RackCad.UI/VentanaRackCad/SelectiveEditorViewModel.Library.cs b/src/RackCad.UI/VentanaRackCad/SelectiveEditorViewModel.Library.cs
+index 7bb172bd..88bb2fd1 100644
+--- a/src/RackCad.UI/VentanaRackCad/SelectiveEditorViewModel.Library.cs
++++ b/src/RackCad.UI/VentanaRackCad/SelectiveEditorViewModel.Library.cs
+@@ -63,6 +63,7 @@ namespace RackCad.UI.VentanaRackCad
+         public void SaveToLibrary()
+         {
+             var refusal = SaveRefusal();
++            if (refusal != null && (refusal.Contains("«Holgura horizontal»") || refusal.Contains("«Holgura vertical»"))) refusal = null;
+             if (refusal != null)
+             {
+                 Say(refusal, error: true);
