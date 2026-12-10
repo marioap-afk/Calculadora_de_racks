@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using RackCad.Application.Persistence;
 using RackCad.Application.ProjectVariables;
@@ -307,18 +308,17 @@ namespace RackCad.UI.Tests
         // ------------------------------------------------------------------ AR-L02-25: what telling a refusal costs
 
         /// <summary>
-        /// AR-L02-25: telling why the field refused a gesture opens no session for each variable of the list out of the domain of the property.
-        /// With 2000 lengths of the register at -1 in (out of the domain of the holgura, which admits zero), a refused Enter, a refusal of the
-        /// admission and a direct choice out of the domain open no session to tell it, by the view model or by the control; the refusals by the
-        /// domain the control forwards (its clicks) open at most one for each set of options of the field, and their reasons stay right when the
+        /// AR-L02-25: telling why the field refused a gesture opens no session and asks nothing of the other variables of the list. With 2000
+        /// lengths of the register at -1 in (out of the domain of the holgura, which admits zero), a refused Enter, a refusal of the admission, a
+        /// direct choice out of the domain and every refusal by the domain the control forwards (its clicks, the first one of each set of
+        /// options included) are told from the gesture itself, by the view model or by the control, and their reasons stay right when the
         /// options change.
         /// <para>
         /// Nothing outside the field counts the sessions it opens, so the bytes each gesture allocates in this thread measure it (exact and
         /// repeatable, unlike the time; the gestures are warmed first on a small field): opening a session over these options allocates
-        /// <c>session</c> bytes, and an index of their reasons (one session that tells the reason of each variable out of the domain, and the
-        /// set of them) <c>index</c> bytes. A gesture that opens no session allocates less than half a session; one that builds the index, less
-        /// than an index and half a session. The field is the item alone, with an admission that refuses A and a draft that takes everything:
-        /// what is measured is the field.
+        /// <c>session</c> bytes, and every gesture allocates less than half a session. Asking a session again the reason of each variable out of
+        /// the domain (2000 reasons) allocates more than that. The field is the item alone, with an admission that refuses A and a draft that
+        /// takes everything: what is measured is the field.
         /// </para>
         /// </summary>
         [Fact]
@@ -333,8 +333,6 @@ namespace RackCad.UI.Tests
             var renamedOutOfTheDomain = OutOfTheDomain(renamed);
             Assert.Equal(Many, outOfTheDomain.Count);
             var session = Allocated(() => _ = new LinkedPropertyEditSession(LinkedPropertyEditState.Literal(4.0), options.Options, options.AuthoringContext));
-            var index = IndexOf(options);
-            var renamedIndex = IndexOf(renamed);
             var item = AloneItem(options);
             var excess = new List<string>();
 
@@ -381,19 +379,19 @@ namespace RackCad.UI.Tests
             Costs("Una elección fuera del dominio", session / 2, () => Assert.False(item.Select(outOfTheDomain[Many / 2].VariableId)));
             Assert.Equal(ReasonOf(outOfTheDomain[Many / 2]), item.Error);
 
-            // The clicks out of the domain the control forwards, right after a refused Enter: the first one may build the index of these options,
-            // the next ones open nothing; each one says the reason of its variable, not the words of the Enter.
+            // The clicks out of the domain the control forwards, right after a refused Enter, the first one included: each one is told from its
+            // own reason, with no session and nothing asked of the other variables, and says the reason of its variable, not the words of the Enter.
             item.Type("=A +");
             Assert.False(item.CommitByEnter());
-            Click(outOfTheDomain[0], index + session / 2, "El primer clic fuera del dominio");
+            Click(outOfTheDomain[0], session / 2, "El primer clic fuera del dominio");
             Click(outOfTheDomain[Many / 2], session / 2, "Otro clic fuera del dominio");
             Click(outOfTheDomain[Many - 1], session / 2, "Otro clic fuera del dominio");
 
-            // Other options (a confirmed read: the variables were renamed): at most one index of them, and the reasons of the new names.
+            // Other options (a confirmed read: the variables were renamed): the same, and the reasons of the new names.
             item.Reset(LinkedPropertyEditState.Literal(4.0), renamed);
             item.Type("=A +");
             Costs("Un Enter rechazado con otras opciones", session / 2, () => Assert.False(item.CommitByEnter()));
-            Click(renamedOutOfTheDomain[Many / 2], renamedIndex + session / 2, "El primer clic fuera del dominio con otras opciones");
+            Click(renamedOutOfTheDomain[Many / 2], session / 2, "El primer clic fuera del dominio con otras opciones");
             Click(renamedOutOfTheDomain[0], session / 2, "Otro clic fuera del dominio con otras opciones");
 
             Assert.True(excess.Count == 0, "Decir un rechazo abrió sesiones:\n" + string.Join("\n", excess));
@@ -426,22 +424,6 @@ namespace RackCad.UI.Tests
         private static string ReasonOf(LinkedPropertyOption option)
             => "La variable «" + option.Name + "» vale -1: el valor de esta propiedad debe ser un número mayor o igual que cero.";
 
-        // What an index of the reasons of the choices out of the domain allocates: one session over the options, which tells the reason of
-        // each variable out of the domain, and the set of them.
-        private static long IndexOf(LinkedPropertyOptionsResult options)
-        {
-            var outOfTheDomain = OutOfTheDomain(options);
-            return Allocated(() =>
-            {
-                var probe = new LinkedPropertyEditSession(LinkedPropertyEditState.Literal(4.0), options.Options, options.AuthoringContext);
-                var reasons = new HashSet<string>(StringComparer.Ordinal);
-                foreach (var option in outOfTheDomain)
-                {
-                    if (!probe.TrySelect(option.VariableId, out var reason)) reasons.Add(reason);
-                }
-            });
-        }
-
         // The gestures of the test, once, on a small field: what is measured is not the first time of the code.
         private static void Warm()
         {
@@ -461,7 +443,6 @@ namespace RackCad.UI.Tests
             item.Reset(LinkedPropertyEditState.Literal(4.0), options);
             item.Session.TrySelect(outOfTheDomain[0].VariableId, out reason);
             item.RefusedInTheControl(reason);
-            _ = IndexOf(options);
             _ = Allocated(() => _ = new LinkedPropertyEditSession(LinkedPropertyEditState.Literal(4.0), options.Options, options.AuthoringContext));
         }
 
@@ -471,6 +452,115 @@ namespace RackCad.UI.Tests
             var before = GC.GetAllocatedBytesForCurrentThread();
             gesture();
             return GC.GetAllocatedBytesForCurrentThread() - before;
+        }
+
+        /// <summary>
+        /// AR-L02-25 (guard of the sources, as the guards of G10 read them): the field tells a refusal of the control by the domain by the start
+        /// of its reason, «La variable «», and no other gesture gives a reason with that start. That holds while, in src/RackCad.Application, the
+        /// literal is written only in LinkedPropertyEditSession.cs, inside OutOfDomainMessage, and OutOfDomainMessage is called only from
+        /// TrySelect: no reason of an Enter, of a lost focus, of «Desvincular» or of the admission starts so.
+        /// </summary>
+        [Fact]
+        public void OnlyTheChoiceOutOfTheDomainOfTheSessionGivesAReasonThatStartsWithLaVariable()
+        {
+            const string Start = "La variable «";
+            const string SessionFile = "ProjectVariables/LinkedPropertyEditSession.cs";
+            var application = Path.Combine(RepoRoot(), "src", "RackCad.Application");
+            var sources = Directory.EnumerateFiles(application, "*.cs", SearchOption.AllDirectories)
+                .Select(path => (Name: Path.GetRelativePath(application, path).Replace('\\', '/'), Path: path))
+                .Where(file => !file.Name.StartsWith("bin/", StringComparison.Ordinal) && !file.Name.StartsWith("obj/", StringComparison.Ordinal))
+                .ToDictionary(file => file.Name, file => File.ReadAllText(file.Path).Replace("\r\n", "\n"), StringComparer.Ordinal);
+            Assert.Contains(SessionFile, sources.Keys);
+
+            // The literal (or its escape), once, inside OutOfDomainMessage.
+            Assert.Equal(new[] { SessionFile }, sources.Where(source => source.Value.Contains(Start, StringComparison.Ordinal)
+                                                                         || source.Value.Contains("La variable \\u00AB", StringComparison.OrdinalIgnoreCase)
+                                                                         || source.Value.Contains("La variable \\xAB", StringComparison.OrdinalIgnoreCase))
+                                                        .Select(source => source.Key).OrderBy(name => name, StringComparer.Ordinal).ToArray());
+            var session = sources[SessionFile];
+            var written = Occurrences(session, Start);
+            Assert.Single(written);
+            var message = Extent(session, "private string OutOfDomainMessage(");
+            Assert.True(message.Start <= written[0] && written[0] < message.End, "«" + Start + "» se escribe fuera de OutOfDomainMessage.");
+
+            // OutOfDomainMessage, called only from TrySelect.
+            Assert.Equal(new[] { SessionFile }, sources.Where(source => source.Value.Contains("OutOfDomainMessage", StringComparison.Ordinal))
+                                                        .Select(source => source.Key).ToArray());
+            var declaration = message.Start + "private string ".Length;
+            var calls = Occurrences(session, "OutOfDomainMessage").Where(at => at != declaration).ToList();
+            Assert.NotEmpty(calls);
+            var select = Extent(session, "public bool TrySelect(");
+            Assert.All(calls, at => Assert.True(select.Start <= at && at < select.End,
+                "OutOfDomainMessage se nombra fuera de TrySelect: «" + session.Substring(at, Math.Min(80, session.Length - at)) + "»."));
+        }
+
+        // The root of the repository (the folder of RackCad.sln), found from the folder of the tests as the guards of G10 find it.
+        private static string RepoRoot()
+        {
+            var dir = new DirectoryInfo(AppContext.BaseDirectory);
+            while (dir != null && !File.Exists(Path.Combine(dir.FullName, "RackCad.sln"))) dir = dir.Parent;
+            Assert.True(dir != null, "No se localizó la raíz del repositorio (RackCad.sln).");
+            return dir!.FullName;
+        }
+
+        private static List<int> Occurrences(string source, string text)
+        {
+            var found = new List<int>();
+            for (var at = source.IndexOf(text, StringComparison.Ordinal); at >= 0; at = source.IndexOf(text, at + text.Length, StringComparison.Ordinal)) found.Add(at);
+            return found;
+        }
+
+        // Where the only member whose declaration starts with <signature> (which ends with its «(») begins and ends: a block, up to its closing
+        // brace, or an expression body, up to its «;». The literals and the comments of the code do not count.
+        private static (int Start, int End) Extent(string source, string signature)
+        {
+            var start = source.IndexOf(signature, StringComparison.Ordinal);
+            Assert.True(start >= 0, "No se encontró «" + signature + "».");
+            Assert.True(start == source.LastIndexOf(signature, StringComparison.Ordinal), "Hay más de un «" + signature + "».");
+            var depth = 0;
+            var expression = false;
+            for (var i = start + signature.Length - 1; i < source.Length; i++)
+            {
+                var c = source[i];
+                var next = i + 1 < source.Length ? source[i + 1] : '\0';
+                if (c == '"' || c == '\'')
+                {
+                    for (i++; i < source.Length && source[i] != c; i++)
+                    {
+                        if (source[i] == '\\') i++;
+                    }
+                }
+                else if (c == '/' && next == '/')
+                {
+                    i = source.IndexOf('\n', i);
+                    if (i < 0) break;
+                }
+                else if (c == '/' && next == '*')
+                {
+                    i = source.IndexOf("*/", i + 2, StringComparison.Ordinal) + 1;
+                    if (i <= 0) break;
+                }
+                else if (c == '(' || c == '[' || c == '{')
+                {
+                    depth++;
+                }
+                else if (c == ')' || c == ']' || c == '}')
+                {
+                    depth--;
+                    if (c == '}' && depth == 0 && !expression) return (start, i + 1);
+                }
+                else if (depth == 0 && c == '=' && next == '>')
+                {
+                    expression = true;
+                }
+                else if (depth == 0 && c == ';' && expression)
+                {
+                    return (start, i + 1);
+                }
+            }
+
+            Assert.Fail("No se encontró el final de «" + signature + "».");
+            return (start, source.Length);
         }
 
         /// <summary>(control) The literal field of a new rack admits 0, as today (<c>&gt;= 0</c>).</summary>
