@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using RackCad.Application.Persistence;
 using RackCad.Application.ProjectVariables;
 using RackCad.Application.Systems.Selective;
@@ -457,13 +458,13 @@ namespace RackCad.UI.Tests
         /// <summary>
         /// AR-L02-25 (guard of the sources, as the guards of G10 read them): the field tells a refusal of the control by the domain by the start
         /// of its reason, «La variable «», and no other gesture gives a reason with that start. That holds while, in src/RackCad.Application, the
-        /// literal is written only in LinkedPropertyEditSession.cs, inside OutOfDomainMessage, and OutOfDomainMessage is called only from
-        /// TrySelect: no reason of an Enter, of a lost focus, of «Desvincular» or of the admission starts so.
+        /// start is written only in LinkedPropertyEditSession.cs, inside OutOfDomainMessage, and OutOfDomainMessage is called only from
+        /// TrySelect: no reason of an Enter, of a lost focus, of «Desvincular» or of the admission starts so. The start is counted and located
+        /// by one rule however it is written: with the character «, or with an escape of it (AR-L02-26, <see cref="StartWritten"/>).
         /// </summary>
         [Fact]
         public void OnlyTheChoiceOutOfTheDomainOfTheSessionGivesAReasonThatStartsWithLaVariable()
         {
-            const string Start = "La variable «";
             const string SessionFile = "ProjectVariables/LinkedPropertyEditSession.cs";
             var application = Path.Combine(RepoRoot(), "src", "RackCad.Application");
             var sources = Directory.EnumerateFiles(application, "*.cs", SearchOption.AllDirectories)
@@ -472,16 +473,15 @@ namespace RackCad.UI.Tests
                 .ToDictionary(file => file.Name, file => File.ReadAllText(file.Path).Replace("\r\n", "\n"), StringComparer.Ordinal);
             Assert.Contains(SessionFile, sources.Keys);
 
-            // The literal (or its escape), once, inside OutOfDomainMessage.
-            Assert.Equal(new[] { SessionFile }, sources.Where(source => source.Value.Contains(Start, StringComparison.Ordinal)
-                                                                         || source.Value.Contains("La variable \\u00AB", StringComparison.OrdinalIgnoreCase)
-                                                                         || source.Value.Contains("La variable \\xAB", StringComparison.OrdinalIgnoreCase))
-                                                        .Select(source => source.Key).OrderBy(name => name, StringComparer.Ordinal).ToArray());
+            // The start, however it is written, once in all the sources: in LinkedPropertyEditSession.cs, inside OutOfDomainMessage.
+            var written = sources.SelectMany(source => StartWritten.Matches(source.Value).Select(match => (File: source.Key, At: match.Index, Text: match.Value)))
+                .OrderBy(found => found.File, StringComparer.Ordinal).ThenBy(found => found.At).ToList();
+            Assert.True(written.Count == 1, "«La variable «» se escribe " + written.Count + " veces en src/RackCad.Application: "
+                                            + string.Join("; ", written.Select(found => found.File + " @" + found.At + " «" + found.Text + "»")) + ".");
+            Assert.Equal(SessionFile, written[0].File);
             var session = sources[SessionFile];
-            var written = Occurrences(session, Start);
-            Assert.Single(written);
             var message = Extent(session, "private string OutOfDomainMessage(");
-            Assert.True(message.Start <= written[0] && written[0] < message.End, "«" + Start + "» se escribe fuera de OutOfDomainMessage.");
+            Assert.True(message.Start <= written[0].At && written[0].At < message.End, "«" + written[0].Text + "» se escribe fuera de OutOfDomainMessage.");
 
             // OutOfDomainMessage, called only from TrySelect.
             Assert.Equal(new[] { SessionFile }, sources.Where(source => source.Value.Contains("OutOfDomainMessage", StringComparison.Ordinal))
@@ -493,6 +493,11 @@ namespace RackCad.UI.Tests
             Assert.All(calls, at => Assert.True(select.Start <= at && at < select.End,
                 "OutOfDomainMessage se nombra fuera de TrySelect: «" + session.Substring(at, Math.Min(80, session.Length - at)) + "»."));
         }
+
+        // «La variable «» as a source of C# can write it (AR-L02-26): with the character, or with one of its escapes, a backslash and
+        // then u00AB, U000000AB or xAB (x with up to two zeros before AB), the hex digits in any case. One rule, to choose the files and to count
+        // and locate inside them.
+        private static readonly Regex StartWritten = new Regex(@"La variable (?:«|\\u00[aA][bB]|\\U000000[aA][bB]|\\x0{0,2}[aA][bB])", RegexOptions.CultureInvariant);
 
         // The root of the repository (the folder of RackCad.sln), found from the folder of the tests as the guards of G10 find it.
         private static string RepoRoot()
