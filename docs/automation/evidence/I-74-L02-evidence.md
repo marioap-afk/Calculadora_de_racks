@@ -70,3 +70,35 @@ de la V3. La justificación de los demás está en decisiones §14.
   revisó y añadió su §6.
 - 116 métodos: 74 C, 21 C\*, 21 K. Las 23 obligaciones de V3 §13 tienen método.
 - Las discrepancias D-01..D-22 y los riesgos R-1..R-9 se disponen en decisiones §14.
+
+## 5. G1: RED, GREEN, sabotaje y cierre del gate (2026-12-10)
+
+Clasificación T4: `MEASURED`. SDK 8.0.423 de `%LOCALAPPDATA%\Microsoft\dotnet\dotnet.exe`. Cada WP trabajó en su worktree desacoplado
+(`D:/l02-wa`, `D:/l02-wd`, `D:/l02-we`) con propiedad exclusiva de archivos. La sesión lo integró en la rama con
+`git merge --no-ff <SHA medido>`, de modo que los SHA de RED y GREEN son los medidos. Las salidas completas quedan en el scratchpad de
+la sesión y no se versionan.
+
+| WP | RED (SHA, base: selección / fallan) | GREEN (SHA: resultado medido por el Worker) | Merge |
+|---|---|---|---|
+| A (dominio, autoría, sesión, etiquetas, guarda y propagación) | `363c4775` sobre S: 86 / 41, todos por aserción; las K y los controles pasan | `0eadcfdf` y `7b3f1839`: filtro 89/89; 11 clases dependientes 308/308; Core `Category!=Legacy` 21325, 0 fallos | `332a7845` |
+| D (borrador y puerta) | `237defbb` sobre S: Core 149 / 39 por aserción; UI `SelectiveDraftEditorGapTests` 22 / 0 (K, sin ventanas) | `feae2510`: sin WP-A 174/21, los 21 a la espera de WP-A; integrado (`ac55ea4e`) 174/174 y filtro de WP-A 89/89, medidos por la sesión | `ac55ea4e` |
+| E (ventana), RED | `ee7a4740` sobre S: suite UI 3731 / 84; los 84 son las filas RED del mapa, por aserción (precondición R-1 o razón vigilada); las K y los pines de §3.3 pasan | — | `92fb65c7` |
+| E (ventana), GREEN | — | `51a71ead` sobre `92fb65c7`: las 12 clases de WP-E 0 fallos; suite UI completa 3735, 0 fallos (48 omitidas previas); Core `Category!=Legacy` 21375, 0 fallos; builds Debug de UI.Tests, Tests y Plugin, 0 errores | `5c044715` |
+
+**RED por sabotaje (WP-X)** sobre `92fb65c7`, en `D:/l02-wa`, sin commits. El árbol estaba limpio antes y después de cada sabotaje; cada
+uno fue un reemplazo exacto en un solo archivo, revertido con `git checkout`. Corrida 0, sin sabotaje: los 21 métodos C\* (26 casos) pasan.
+
+| ID | Sabotaje | Archivo | Filtro (casos) | Fallan |
+|---|---|---|---|---|
+| S-R3 | R3 recorre solo el peralte en lugar de `Inputs` | `RackCadRackDoor.cs` | C\* de P-L02-13 (14) | 9: todas las no-control; los 5 casos de control pasan. `TheRefusalOfR3…` cae con `commits Expected 0 Actual 1`: su doble llama a `PlanSelectiveApply` real (R-7) |
+| S-PROP | ámbito y disparo del paso 5 solo por el peralte | `RegistryCommit.cs` | C\* de P-L02-14 (12) | 9; los 2 controles pasan; `AVariablesStep…` cae con `commits Expected 0 Actual 1` (R-7). No cae `REPARAR_LA_TOLERANCIA_ROTA_…` (decisiones §15) |
+| S-RET | las fuentes retiradas vuelven a ser siempre el peralte | `RegistryCommit.cs` | esa fila (1) | 1: `Assert.EndsWith` da «… valor congelado de su peralte.» |
+
+**Commit de cierre del gate.** Es el commit de esta sección, sobre la integración `5c044715`; solo documentos.
+- Diff `50bac487..5c044715` en `src`: 20 archivos (+734 / −191). Todos están en la allowlist de V3 §14: Application `ProjectVariables/`
+  (10, dos nuevos) y `VentanaRackCad/` (4); UI `VentanaRackCad/` (6). Plugin: ninguno. `RackCadWindowViewModel*.cs` no cambia, así que no
+  aplica el aviso de CD-I74-10.
+- En `tests`: 29 archivos (+4020 / −36). Son las clases de V3 §13 y los pines enumerados, más los de D-17 añadidos antes del RED.
+- La documentación de la allowlist está en `bd56bd32`.
+
+Los builds, las suites completas y la CI exacta de este SHA se registran en la sección siguiente.
