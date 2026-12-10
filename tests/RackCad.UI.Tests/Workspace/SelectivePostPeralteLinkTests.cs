@@ -203,6 +203,49 @@ namespace RackCad.UI.Tests
             Assert.Equal(before.Length > 0, item.IsPending);
         }
 
+        /// <summary>
+        /// I-74 Lote 02 (AR-L02-21, characterization): a choice of the list that the guard of the medios frentes refuses (B = 4 in leaves the
+        /// «medio frente» of F2 with no room) says the text of the guard as it is, the one <see cref="SelectiveDraftEditor.AdmitLinked"/>
+        /// answers, also right after an Enter refused for another reason, whether the choice comes from the view model or from the control (its
+        /// click: the session refuses and the view forwards the reason). Nothing changes.
+        /// </summary>
+        [Theory]
+        [InlineData("", false)] // (control) nothing typed before
+        [InlineData("", true)]
+        [InlineData("=A +", false)] // an Enter refused: a formula that does not parse
+        [InlineData("=A +", true)]
+        [InlineData("3,5", false)] // an Enter refused: a comma
+        [InlineData("3,5", true)]
+        public void AChoiceOfThePeralteThatTheGuardRefusesSaysTheTextOfTheGuardEvenAfterARefusedEnter(string before, bool byTheControl)
+        {
+            var vm = Linkable(SplitSecondFront(rest: 0.6));
+            var item = PeralteItem(vm);
+            var design = Json(vm.Draft.Design);
+            var guard = vm.Draft.AdmitLinked(Peralte, LinkedPropertyEditState.Reference(3.0, Id(VarB)), 4.0);
+            Assert.StartsWith(TooBigFor, guard);
+            if (before.Length > 0)
+            {
+                item.Type(before);
+                Assert.False(item.CommitByEnter());
+                Assert.DoesNotContain("No se aplicó", item.Error);
+            }
+
+            if (byTheControl)
+            {
+                Assert.False(item.Session.TrySelect(Id(VarB), out var reason));
+                item.RefusedInTheControl(reason);
+            }
+            else
+            {
+                Assert.False(item.Select(Id(VarB)));
+            }
+
+            Assert.Equal(guard, item.Error);
+            Assert.Equal(LinkedPropertyEditState.Literal(3.0), PeralteState(vm));
+            Assert.Equal(3.0, vm.Draft.PostPeralte);
+            Assert.Equal(design, Json(vm.Draft.Design));
+        }
+
         [Fact]
         public void ARenameOfTheVariableKeepsTheLinkAndShowsTheNewName()
         {
