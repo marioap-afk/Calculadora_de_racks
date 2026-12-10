@@ -832,6 +832,33 @@ namespace RackCad.Tests
             Assert.Equal(ofrecidas, session.Candidates.Select(option => option.VariableId).ToArray());
         }
 
+        [Theory]
+        [InlineData(ProjectPropertyIds.SelectivePalletToleranceToken, -1.0, 0.0)]
+        [InlineData(ProjectPropertyIds.SelectiveVerticalClearanceToken, -1.0, 0.0)]
+        [InlineData(ProjectPropertyIds.SelectivePostPeralteToken, 0.0, 3.0)]
+        public void UNA_SESION_SOLO_CON_LAS_OPCIONES_ACREDITADAS_APLICA_SU_DOMINIO(string token, double fuera, double dentro)
+        {
+            // Las opciones que salen de una acreditacion (ForProperty) llevan el dominio de su propiedad aunque la sesion se abra sin
+            // el contexto de autoria (V3 §§4.4, 9): lo aplican la eleccion, la lectura del efectivo y la autoria por opciones.
+            var acreditacion = Acreditacion(token, RegistroDe((IdX, "X", fuera), (IdY, "Y", dentro)));
+
+            var eleccion = new LinkedPropertyEditSession(LinkedPropertyEditState.Literal(4.0), acreditacion.Options);
+            Assert.False(eleccion.TrySelect(Id(IdX), out var motivo), "Se esperaba el rechazo de una referencia que vale " + fuera);
+            Assert.False(string.IsNullOrWhiteSpace(motivo));
+            Assert.False(eleccion.Committed.IsReference);
+            Assert.True(eleccion.TrySelect(Id(IdY), out var error), error);
+
+            var lectura = new LinkedPropertyEditSession(LinkedPropertyEditState.Reference(4.0, Id(IdX)), acreditacion.Options);
+            Assert.False(lectura.TryGetEffectiveValue(out _), "Una referencia que vale " + fuera + " no tiene efectivo en este dominio.");
+
+            var autoria = new LinkedPropertyEditSession(LinkedPropertyEditState.Literal(4.0), acreditacion.Options);
+            autoria.Type("=Y*1");
+            Assert.True(autoria.TryCommitByEnter(out var rechazo), rechazo);
+            Assert.True(autoria.Committed.IsExpression);
+            Assert.True(autoria.TryGetEffectiveValue(out var efectivo), "=Y*1 vale " + dentro + " y es admisible en este dominio.");
+            Assert.Equal(dentro, efectivo);
+        }
+
         [Fact]
         public void UNA_SESION_SIN_ACREDITACION_NO_APLICA_NINGUN_DOMINIO()
         {

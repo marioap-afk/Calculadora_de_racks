@@ -20,10 +20,26 @@ namespace RackCad.Application.ProjectVariables
     /// person to tell the options apart. Without a visible fragment of the identity, a list of two
     /// "Holgura General = 10" entries asks the user to pick blind.
     /// </para>
+    /// <para>
+    /// An option that comes out of an accreditation (<see cref="LinkedPropertyOptions.ForProperty"/>) carries the domain of the
+    /// accredited property (I-74 Lote 02, Proposal V3 §§4.4, 9), and the authoring and the session built over it apply that domain. One
+    /// built with the public constructor has no accreditation and carries none: it keeps the behaviour it always had.
+    /// </para>
     /// </summary>
     public sealed class LinkedPropertyOption
     {
         public LinkedPropertyOption(VariableId variableId, string name, VariableType variableType, double literalValue)
+            : this(variableId, name, variableType, literalValue, accreditedDomain: null)
+        {
+        }
+
+        /// <summary>An option of an accreditation, with the domain of its property (see <see cref="AccreditedDomain"/>).</summary>
+        internal LinkedPropertyOption(
+            VariableId variableId,
+            string name,
+            VariableType variableType,
+            double literalValue,
+            LinkedPropertyDomain? accreditedDomain)
         {
             if (variableId.IsEmpty)
             {
@@ -34,6 +50,7 @@ namespace RackCad.Application.ProjectVariables
             Name = name;
             VariableType = variableType;
             LiteralValue = literalValue;
+            AccreditedDomain = accreditedDomain;
         }
 
         /// <summary>The authority. A selection travels by this and by nothing else.</summary>
@@ -67,6 +84,34 @@ namespace RackCad.Application.ProjectVariables
                + "  [" + Disambiguator + "]";
 
         public override string ToString() => DisplayText;
+
+        /// <summary>
+        /// The domain of the property this option was accredited for, or null when it was not built by an accreditation (the public
+        /// constructor). It is not presentation: a list never shows nor filters by it.
+        /// </summary>
+        internal LinkedPropertyDomain? AccreditedDomain { get; }
+
+        /// <summary>
+        /// The domain the options of one accreditation carry (all of them carry the same), or null when none of
+        /// <paramref name="options"/> comes from an accreditation.
+        /// </summary>
+        internal static LinkedPropertyDomain? AccreditedDomainOf(IEnumerable<LinkedPropertyOption> options)
+        {
+            if (options == null)
+            {
+                return null;
+            }
+
+            foreach (var option in options)
+            {
+                if (option?.AccreditedDomain != null)
+                {
+                    return option.AccreditedDomain;
+                }
+            }
+
+            return null;
+        }
     }
 
     /// <summary>

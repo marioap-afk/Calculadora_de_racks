@@ -51,7 +51,8 @@ namespace RackCad.Application.ProjectVariables
     ///
     /// <para>
     /// The domain is data (I-74 Lote 02, Proposal V3 §§2, 4.4): built from an accredited authoring context, it is the domain of the
-    /// property that context was accredited for (<see cref="LinkedPropertyAuthoringContext.Domain"/>); built from options alone it is
+    /// property that context was accredited for (<see cref="LinkedPropertyAuthoringContext.Domain"/>); built from options, the domain
+    /// those options carry when they come out of an accreditation (<see cref="LinkedPropertyOption.AccreditedDomain"/>), and otherwise
     /// <see cref="LinkedPropertyDomain.Positive"/>, the behaviour every linked editor had before the domain was data.
     /// </para>
     /// </summary>
@@ -67,7 +68,7 @@ namespace RackCad.Application.ProjectVariables
         internal LinkedPropertyExpressionAuthoring(IReadOnlyList<LinkedPropertyOption> options)
         {
             _options = options ?? Array.Empty<LinkedPropertyOption>();
-            _domain = LinkedPropertyDomain.Positive;
+            _domain = LinkedPropertyOption.AccreditedDomainOf(_options) ?? LinkedPropertyDomain.Positive;
             var entries = new List<SymbolEntry>();
             var values = new Dictionary<SymbolId, double>();
             _failed = new HashSet<SymbolId>();

@@ -109,11 +109,13 @@ namespace RackCad.Application.ProjectVariables
                     continue;
                 }
 
+                // The options of an accreditation carry the domain of its property (I-74 Lote 02, V3 §9).
                 options.Add(new LinkedPropertyOption(
                     symbol.VariableId,
                     symbol.Name,
                     symbol.VariableType,
-                    symbol.Evaluation.Value));
+                    symbol.Evaluation.Value,
+                    Domain));
             }
 
             return new ReadOnlyCollection<LinkedPropertyOption>(options);
