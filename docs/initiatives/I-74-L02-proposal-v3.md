@@ -1,14 +1,17 @@
 # I-74-L02 — Proposal V3 (Lote 02: holguras vinculables en la ventana RackCad, Selectivo)
 
-Estado: **PROPUESTA**, para la ronda 3 del Architect. Sustituye completa a la [V2](I-74-L02-proposal-v2.md) (blob `206840b2`), que sustituyó a
-la [V1](I-74-L02-proposal-v1.md) (blob `2a8d933b`). Arquetipo
-**FOUNDATION EVOLUTION** (CD-L02-11, CD-L02-20). Base de producto `50bac487` (= `f8ef8d45`, el Candidato del Lote 01; solo cambia `docs/`).
+Estado: **PROPUESTA**, AGREED WITH CHANGES en la ronda 3 del Architect, con sus tres cambios incorporados (§19).
+
+Arquetipo **FOUNDATION EVOLUTION** (CD-L02-11, CD-L02-20). Base de producto `50bac487` (= `f8ef8d45`, el Candidato del Lote 01; solo cambia
+`docs/`). Sustituye completa a la [V2](I-74-L02-proposal-v2.md) (blob `206840b2`), que sustituyó a la [V1](I-74-L02-proposal-v1.md) (blob
+`2a8d933b`).
 - Fuentes:
   - [contrato](I-74-L02-holguras-y-medidas-vinculables.md) §2 y [decisiones](../automation/decisions/I-74-L02.md) §§4-7 (alcance y las ocho
     condiciones del Coordinador; la condición 8 manda: el alcance sale del contrato y de las decisiones §5, no de las tablas del Discovery);
   - [Discovery delta](I-74-L02-discovery-delta.md), revisión 1;
-  - revisiones del Architect [R1](../automation/evidence/I-74-L02-architect-r1.md) (AR-L02-01..08; disposición en §17) y
-    [R2](../automation/evidence/I-74-L02-architect-r2.md) (AR-L02-09..13; disposición en §18);
+  - revisiones del Architect [R1](../automation/evidence/I-74-L02-architect-r1.md) (AR-L02-01..08; disposición en §17),
+    [R2](../automation/evidence/I-74-L02-architect-r2.md) (AR-L02-09..13; disposición en §18) y
+    [R3](../automation/evidence/I-74-L02-architect-r3.md) (AR-L02-14..16; disposición en §19);
   - el **Freeze del Lote 01**: commit `d598b519`, blob congelado `0a571bb92ef4d1d404c2bdca239a7b4e7676d15d` de la
     [Proposal V5](I-74-proposal-v5.md) (el Architect acordó el blob `69994eb2`). Esta Proposal lo extiende y usa su vocabulario (R0..R3,
     `A₀`, `Opening`, admisión, texto vivo, «Modificado»). Lo que modifica está en el Freeze delta normativo (§11).
@@ -46,12 +49,12 @@ la [V1](I-74-L02-proposal-v1.md) (blob `2a8d933b`). Arquetipo
 |---|---|
 | Identidad y tipo de cada propiedad | El catálogo cerrado `SelectiveLinkedProperties` (sin entradas nuevas) |
 | Dominio de cada propiedad | El campo `Domain` de su descriptor, un dato (`Positive` o `NonNegative`). El juicio es una función pura, `LinkedPropertyDomains.Accepts(domain, value)` = finito y (`> 0` o `>= 0`); el descriptor sigue sin reglas |
-| Dominio en la edición | Viaja como dato con lo que ya produce la acreditación de una propiedad: sus opciones (`LinkedPropertyOptions.ForProperty`) y su contexto de autoría. La sesión de edición y la autoría lo leen de ahí. Una sesión **sin acreditación** conserva exactamente la conducta de hoy (`Positive` en la autoría, ningún dominio en la lectura): es la del clásico nuevo, RACKSELECTIVO (`RackSelectivoCommands.cs:35-46` → `RackSelectiveWindow.xaml.cs:479-487`), el único llamador de producción sin opciones (AR-L02-09) |
+| Dominio en la edición | Viaja como dato con lo que ya produce la acreditación de una propiedad: sus opciones (`LinkedPropertyOptions.ForProperty`) y su contexto de autoría. La sesión de edición y la autoría lo leen de ahí. Una sesión **sin acreditación** conserva exactamente la conducta de hoy (`Positive` en la autoría, ningún dominio en la lectura): son las del editor clásico abierto sin proyección de variables, que tiene tres entradas de producción: la orden RACKSELECTIVO (`RackSelectivoCommands.cs:35-46` → `RackSelectiveWindow.xaml.cs:479-487`), el diseño nuevo del menú clásico (`EditorModules.OpenForNew`, `EditorModules.cs:35-42`, desde `RackMainMenuWindow.xaml.cs:155`) y la apertura clásica desde la biblioteca (`EditorModules.OpenFromLibrary`, `:44-51`, desde `RackMainMenuWindow.xaml.cs:220`) (AR-L02-09, AR-L02-14) |
 | Efectivo | `SelectiveEffectiveDesignResolver` (I-47/I-49), sin cambio |
 | Qué propiedades entran en el encaje de los medios frentes | `SelectiveSplitFitGuard.Inputs`, la única lista: `selective.postPeralte` y `selective.palletTolerance`, en ese orden, cada una con la causa que se nombra al rechazar. Es una regla de encaje y la guarda es su autoridad (Architect R1, pregunta 1) |
 | Medio frente que cabe | `SelectiveSegmentFit`, a través de `SelectiveSplitFitGuard` (sin cambio; `Broken` tampoco cambia) |
 | Aplicabilidad «solo formado» | `SelectiveFormedOnlyBinding`, solo para el peralte (sin cambio) |
-| Etiquetas de una propiedad | Una tabla `SelectiveLinkedPropertyLabels` (título, forma con artículo y orden), que sustituye a `LinkedPropertyReconciler.Label`, `RackCadRackDoor.LinkedLabel`/`Ordered` y `VariablesPageViewModel.PropertyLabel` |
+| Etiquetas de una propiedad | Una tabla `SelectiveLinkedPropertyLabels` (título, forma con artículo, forma posesiva y orden), que sustituye a `LinkedPropertyReconciler.Label`, `RackCadRackDoor.LinkedLabel`/`Ordered` y `VariablesPageViewModel.PropertyLabel` |
 | Campos de la ventana que editan una propiedad del catálogo | Una tabla del ViewModel, `LinkableFields`: clave, título, unidad, pista y orden en la ventana, por `PropertyId` |
 | Valor de una propiedad en el borrador | Un solo par `ValueOf(PropertyId)` / `PutValue(PropertyId, double)` del borrador, que sustituye a las ramas por propiedad de Draft:155-157, 199-200, 901-910, 1259-1261 |
 
@@ -130,8 +133,10 @@ Sus archivos no cambian (`RackSelectiveWindow*`). Su conducta cambia solo en est
 - **Textos compartidos.** Un rechazo de la reconciliación que vea al guardar dice «la holgura horizontal» (§4.5). Sus propios rótulos
   («Tolerancia horizontal») no cambian.
 - **Guarda.** Sus rutas activas de escritura no pasan por la guarda (X-L02-1, §7). Los cambios de variable posteriores, sí (§8).
-- **Clásico nuevo (RACKSELECTIVO).** Sus sesiones no tienen acreditación y no cambian nada: literal `0` admitido por forma, como hoy; `=0`
-  rechazado por la autoría (`Domain`), como hoy; `TryStage` y `ApplyStaged` sin admisión, como hoy (AR-L02-09).
+- **Clásico sin proyección de variables** (RACKSELECTIVO, diseño nuevo del menú clásico y apertura clásica desde la biblioteca, §2). Sus
+  sesiones no tienen acreditación y no cambian nada: literal `0` admitido por forma, como hoy; `=0` rechazado por la autoría (`Domain`),
+  como hoy; `TryStage` y `ApplyStaged` sin admisión, como hoy (AR-L02-09, AR-L02-14). Las tres entradas construyen el mismo editor y
+  comparten esa conducta; P-L02-16 (c) la protege para todas.
 
 ### 4.4 Dominio
 
@@ -158,8 +163,9 @@ Sus archivos no cambian (`RackSelectiveWindow*`). Su conducta cambia solo en est
 
 ### 4.5 Etiquetas
 
-- La tabla única da «Holgura vertical» / «la holgura vertical», «Holgura horizontal» / «la holgura horizontal», «Peralte del poste» / «el
-  peralte del poste», y el orden de enumeración vigente (vertical, horizontal, peralte; después cualquier otra).
+- La tabla única da «Holgura vertical» / «la holgura vertical» / «su holgura vertical», «Holgura horizontal» / «la holgura horizontal» /
+  «su holgura horizontal», «Peralte del poste» / «el peralte del poste» / «su peralte», y el orden de enumeración vigente (vertical,
+  horizontal, peralte; después cualquier otra).
 - Cambia un texto visible: los rechazos de la reconciliación y de R1/R2 decían «la tolerancia horizontal» y pasan a «la holgura
   horizontal», el nombre del campo en la ventana (Architect R1, pregunta 4). El clásico conserva su rótulo «Tolerancia horizontal»
   (`RackSelectiveWindow.xaml.cs:471, 2855, 3111`).
@@ -230,8 +236,10 @@ Sobre V5 §8, cambian cuatro cosas:
   horizontal que le daría» o «… con el peralte del poste y la holgura horizontal que le daría», seguido de las causas de `Inputs`
   («porque cada poste intermedio ocupa más con más peralte», «porque el largo del larguero depende de la holgura horizontal»).
 - **Recordatorio de reparar** (con `A₀`, AR-L02-03): nombra las **fuentes que la reparación retiraría**, que son las reparables fallidas de
-  `SelectiveLinkedPropertyKernel.Assess`, no lo que cambió: «Reparar el rack deja gobernar el valor congelado de <etiquetas con artículo de
-  esas fuentes>.» Si la única es el peralte, el texto de hoy («… de su peralte.»). Hoy el texto dice «de su peralte» aunque la fuente
+  `SelectiveLinkedPropertyKernel.Assess`, no lo que cambió: «Reparar el rack deja gobernar el valor congelado de <formas posesivas de
+  esas fuentes>.» (AR-L02-15). Las formas posesivas son «su holgura vertical», «su holgura horizontal» y «su peralte»; varias se enumeran
+  en el orden de la tabla de etiquetas, unidas por «, » y la última por « y »: por ejemplo, «… de su holgura vertical y su peralte.». Si la
+  única es el peralte, el texto de hoy («… de su peralte.»). Hoy el texto dice «de su peralte» aunque la fuente
   retirada sea otra (por ejemplo, una holgura vertical rota con un cambio que solo mueve el peralte): esta unidad corrige ese texto, y es
   una excepción declarada a L-06 (§11).
 
@@ -341,11 +349,11 @@ recorrido de ventana se prueba para **las dos holguras**.
 | P-L02-10 | L-03 | «Guardar en biblioteca», «Reemplazar», «Restaurar layout» y «Editar seguridad» con un texto que **sigue pendiente al perder el foco** (un cambio de fuente sin confirmar, `=X`, o un texto que no se puede interpretar; un literal válido sobre un literal se confirma al perder el foco, `LinkedPropertyEditSession.cs:376-392`), en una holgura y en el peralte, por el gesto real de la frontera → bloqueo con el texto de §4.1 y nada guardado, restaurado ni abierto (RED: hoy pasan); «Duplicar» con texto vivo → copia lo comprometido (K) | UI `RackCadUtilitiesTests`, `RackCadNewDraftsTests`, clases de Restaurar y Seguridad | C / K |
 | P-L02-11 | L-03, L-04 | Admisión: tolerancia que rompe un medio frente → rechazo en el campo, nada cambia; la misma en estructural → rechazo; holgura vertical cualquiera → sin guarda; peralte sin cambio | *`SelectiveLinkedHolguraDraftTests` | C |
 | P-L02-12 | L-03 | Atomicidad y sincronización de `SetLinkedSource` por propiedad, con estados vinculados, sin tocar las otras propiedades (P-43 generalizada) | ídem | C |
-| P-L02-13 | L-04 | R3 tras superar R0..R2: dibujo literal con F1 que cabe con la tolerancia 2 y no con 1.5; X = 1.5; borrador vinculado a X → `CanWrite` falso, motivo con F1; igual por Insertar vista y por el caso Selectivo de Actualizar todo (rechazo del conjunto). Controles: defecto previo, X = 2, catálogo nulo con disparo → rechaza, solo la holgura vertical se mueve → escribe; tramo nuevo que no cabe → rechaza (K). Desvincular la tolerancia y editarla después como literal que rompe → R3 rechaza (pertinente por la apertura). Actualizar todo: el rechazo llega por la comprobación previa y por la aplicación | `SelectiveRackDoorTests`, `SelectiveDoorInsertionTests`, `UpdateAllRunTests` | C\* / K |
+| P-L02-13 | L-04 | R3 tras superar R0..R2: dibujo literal con F1 que cabe con la tolerancia 2 y no con 1.5; X = 1.5; borrador vinculado a X → `CanWrite` falso, motivo con F1; igual por Insertar vista y por el caso Selectivo de Actualizar todo (rechazo del conjunto). Controles: defecto previo, X = 2, catálogo nulo con disparo → rechaza, solo la holgura vertical se mueve → escribe; tramo nuevo que no cabe → rechaza (K). Desvincular la tolerancia y editarla después como literal que rompe → R3 rechaza (pertinente por la apertura). Actualizar todo: en cada fase, la comprobación previa (`RackCadUpdateAllCommands.cs:211`) y la aplicación (`:311-312`), el rechazo debe provenir de `PlanSelectiveApply` (no de un rechazo inyectado por el arnés, `UpdateAllRunTests.cs:108-133`), de modo que retirar R3 haga fallar el oráculo; las guardas de fuente del cableado del Plugin (`UpdateAllRunTests.cs:699-713`) se mantienen (AR-L02-16) | `SelectiveRackDoorTests`, `SelectiveDoorInsertionTests`, `UpdateAllRunTests` | C\* / K |
 | P-L02-14 | L-04 | Propagación: las dos pruebas de la tolerancia invertidas; rack solo con la entrada de la tolerancia → en ámbito y `Blocked`; solo la vertical → fuera; `A₀` con la tolerancia y recordatorio con las fuentes retiradas; plan de vínculo de solo rack (`None`) que vincula la tolerancia a una variable que rompe el encaje → `Blocked` con `PropagationRefusal`, y el mismo plan con una variable que cabe → pasa (control); Actualizar todo `Failed`/«No aplicado»; cero escrituras; peralte y tolerancia a la vez → texto con los dos; catálogo vacío con un rack solo de tolerancia y sin cambio efectivo → `Prepare` `Blocked` con cero escrituras, y el ejecutor `Aborted` | `RegistryCommitAccreditationTests`, `MultiPropertyRealProofTests`, `ProjectVariablesBatchTests`, `UpdateAllRunTests` | C\* |
 | P-L02-15 | L-06 | Con solo el peralte, los textos de la guarda, R3 y `StaleDraftText` son los de hoy, y el recordatorio también cuando la fuente retirada es el peralte (sus pines siguen verdes sin tocarlos) | pines de Δ-1 | K |
-| P-L02-15b | L-06 | Excepción declarada: cambio que solo mueve el peralte con una holgura vertical rota → el recordatorio dice «… de su holgura vertical.» (RED: hoy «de su peralte») | `RegistryCommitAccreditationTests` (`:347-348, 368-374, 522-529`), `ProjectVariablesBatchTests` (`:325-344`) | C |
-| P-L02-16 | L-05 | Clásico: (a) documento con holguras vinculadas por «Actualizar» e «Insertar»: abrir, guardar sin tocar, editar otra propiedad, insertar vista → igual que la base (K); fórmula o referencia histórica que da 0 → antes rota, ahora sana y dibujada con 0 (C); referencia a una histórica negativa → rechazada al elegirla (C); el contexto compartido aplica `NonNegative` a las dos holguras (C); vincular la tolerancia rompiendo un medio frente → se escribe, como su literal (K, X-L02-1). (b) La propagación posterior sí se guarda (C, en P-L02-14). (c) Clásico nuevo (RACKSELECTIVO), sesiones sin acreditación: literal `0` admitido, `=0` rechazado por la autoría, `TryStage` → `Ready` y `ApplyStaged` como hoy (K) | UI *`SelectiveClassicLinkedHolguraTests`; `G10LegacyEditorCharacterizationTests` | K / C |
+| P-L02-15b | L-06 | Excepción declarada: cambio que solo mueve el peralte con una holgura vertical rota → el recordatorio dice «… de su holgura vertical.» (RED: hoy «de su peralte»); con dos fuentes retiradas, la forma plural de §8 | `RegistryCommitAccreditationTests` (`:347-348, 368-374, 522-529`), `ProjectVariablesBatchTests` (`:325-344`) | C |
+| P-L02-16 | L-05 | Clásico: (a) documento con holguras vinculadas por «Actualizar» e «Insertar»: abrir, guardar sin tocar, editar otra propiedad, insertar vista → igual que la base (K); fórmula o referencia histórica que da 0 → antes rota, ahora sana y dibujada con 0 (C); referencia a una histórica negativa → rechazada al elegirla (C); el contexto compartido aplica `NonNegative` a las dos holguras (C); vincular la tolerancia rompiendo un medio frente → se escribe, como su literal (K, X-L02-1). (b) La propagación posterior sí se guarda (C, en P-L02-14). (c) Clásico sin proyección de variables (el editor que construyen RACKSELECTIVO, el diseño nuevo del menú clásico y la apertura clásica desde la biblioteca), sesiones sin acreditación: literal `0` admitido, `=0` rechazado por la autoría, `TryStage` → `Ready` y `ApplyStaged` como hoy (K) | UI *`SelectiveClassicLinkedHolguraTests`; `G10LegacyEditorCharacterizationTests` | K / C |
 | P-L02-17 | L-03 | Ratón en la lista de opciones de cada holgura, con la ventana mostrada y la lista abierta: sin excepción (regla de I-73) | UI | C |
 | P-L02-18 | L-01 | Censos: `LinkableFields`, etiquetas y `ValueOf`/`PutValue` cubren el catálogo; `Inputs` ⊂ catálogo y es {peralte, tolerancia}; `LinkedOptions` tiene las tres entradas en la lectura y en la confirmación | *`LinkedPropertyTablesCensusTests`; `SelectiveWriteConfirmationTests` | K / C |
 | P-L02-19 | L-01, L-06 | Etiquetas: tabla única; reconciliación y R1/R2 dicen «la holgura horizontal»; la página Variables nombra «Peralte del poste» | `LinkedPropertyReconcilerTests`, `SelectiveRackDoorTests`; UI `RackCadVariablesPageTests` | C |
@@ -453,3 +461,11 @@ CI exacto; revisión del Coordinador. Después, READY-01..09, Candidato y su evi
 | AR-L02-12 | §13: los pines del recordatorio con una holgura vertical rota se declaran y cambian (P-L02-15b), y el texto se conserva cuando solo se retira el peralte; el caso `None` exige un vínculo que rompe (`Blocked`) y un control que pasa; P-L02-10 usa un texto que sigue pendiente al perder el foco y el gesto real de la frontera |
 | AR-L02-13 | §11 explícito: fronteras de V5 §4 (también el peralte), R3 de V5 §6.1, ámbito, disparo, recordatorio y el caso de vincular sobre una holgura rota de V5 §8; I-07 alineado con autoría y sesión acreditadas, con los gestos y el staging intactos; L-06 con sus dos excepciones |
 | AR-L02-03, 07 y 08 (reabiertos) | Cerrados por las filas de AR-L02-10, 12 y 13 |
+
+## 19. Disposición de la revisión R3 del Architect (AGREED WITH CHANGES)
+
+| Hallazgo | Disposición |
+|---|---|
+| AR-L02-14 (MINOR) | §2 y §4.3: censo de las tres entradas de producción del editor clásico sin proyección de variables (RACKSELECTIVO, `EditorModules.OpenForNew` y `EditorModules.OpenFromLibrary`); P-L02-16 (c) protege la conducta compartida por las tres |
+| AR-L02-15 (MINOR) | §8: el recordatorio usa la forma posesiva que fija P-L02-15b, con la forma plural; la tabla de etiquetas (§2, §4.5) gana la forma posesiva |
+| AR-L02-16 (MINOR) | P-L02-13: en cada fase de Actualizar todo el rechazo debe provenir de `PlanSelectiveApply`, de modo que retirar R3 haga fallar el oráculo; se mantienen las guardas de fuente del cableado |
