@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.Globalization;
 using RackCad.Application.Expressions;
 
@@ -92,14 +93,20 @@ namespace RackCad.Application.ProjectVariables
         internal LinkedPropertyDomain? AccreditedDomain { get; }
 
         /// <summary>
-        /// The domain the options of one accreditation carry (all of them carry the same), or null when none of
-        /// <paramref name="options"/> comes from an accreditation.
+        /// The domain the options of one accreditation carry, or null when <paramref name="options"/> does not come from an
+        /// accreditation. The list of an accreditation carries it even when it is empty (AR-L02-22); otherwise every option of one
+        /// accreditation carries the same, so the first one that carries it answers.
         /// </summary>
         internal static LinkedPropertyDomain? AccreditedDomainOf(IEnumerable<LinkedPropertyOption> options)
         {
             if (options == null)
             {
                 return null;
+            }
+
+            if (options is AccreditedLinkedPropertyOptions accredited)
+            {
+                return accredited.Domain;
             }
 
             foreach (var option in options)
@@ -112,6 +119,27 @@ namespace RackCad.Application.ProjectVariables
 
             return null;
         }
+    }
+
+    /// <summary>
+    /// The options of one accreditation, as <see cref="LinkedPropertyOptionsResult.Options"/> holds them (I-74 Lote 02, AR-L02-22).
+    ///
+    /// <para>
+    /// A usable accreditation may offer no option at all (the register has no compatible variable), and it is still the projection
+    /// of the accredited property: this list carries the domain of that property even when it is empty, so the authoring and the
+    /// session built over these options alone apply it. A list a caller builds is not one of these and carries no domain.
+    /// </para>
+    /// </summary>
+    internal sealed class AccreditedLinkedPropertyOptions : ReadOnlyCollection<LinkedPropertyOption>
+    {
+        internal AccreditedLinkedPropertyOptions(IList<LinkedPropertyOption> options, LinkedPropertyDomain domain)
+            : base(options)
+        {
+            Domain = domain;
+        }
+
+        /// <summary>The domain of the accredited property; not presentation.</summary>
+        internal LinkedPropertyDomain Domain { get; }
     }
 
     /// <summary>

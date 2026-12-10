@@ -870,5 +870,58 @@ namespace RackCad.Tests
             Assert.True(session.TryGetEffectiveValue(out var efectivo));
             Assert.Equal(-1.0, efectivo);
         }
+
+        // ---------------------------------------------------------------- AR-L02-22: una acreditacion sin opciones
+        //
+        // Con el registro vacio la acreditacion es utilizable y no ofrece ninguna opcion. La sesion abierta solo con esas opciones
+        // sigue siendo una sesion acreditada: su autoria juzga =0 con el dominio de la propiedad, igual que la abierta con el contexto.
+
+        [Theory]
+        [InlineData(ProjectPropertyIds.SelectivePalletToleranceToken, "contexto", true)]
+        [InlineData(ProjectPropertyIds.SelectivePalletToleranceToken, "opciones", true)]
+        [InlineData(ProjectPropertyIds.SelectiveVerticalClearanceToken, "contexto", true)]
+        [InlineData(ProjectPropertyIds.SelectiveVerticalClearanceToken, "opciones", true)]
+        [InlineData(ProjectPropertyIds.SelectivePostPeralteToken, "contexto", false)]
+        [InlineData(ProjectPropertyIds.SelectivePostPeralteToken, "opciones", false)]
+        public void CON_EL_REGISTRO_VACIO_UNA_SESION_ACREDITADA_JUZGA_IGUAL_CERO_CON_EL_DOMINIO_DE_SU_PROPIEDAD(
+            string token, string apertura, bool admitido)
+        {
+            var acreditacion = Acreditacion(token, RegistroDe());
+            Assert.Empty(acreditacion.Options);
+            var session = apertura == "contexto"
+                ? new LinkedPropertyEditSession(LinkedPropertyEditState.Literal(4.0), acreditacion.Options, acreditacion.AuthoringContext)
+                : new LinkedPropertyEditSession(LinkedPropertyEditState.Literal(4.0), acreditacion.Options);
+            session.Type("=0");
+
+            var comprometida = session.TryCommitByEnter(out var error);
+
+            if (admitido)
+            {
+                Assert.True(comprometida, error);
+                Assert.Equal(LinkedPropertyEditState.Literal(0.0), session.Committed);
+                Assert.False(session.IsDirty);
+                Assert.True(session.TryGetEffectiveValue(out var efectivo));
+                Assert.Equal(0.0, efectivo);
+            }
+            else
+            {
+                Assert.False(comprometida, "Se esperaba el rechazo de =0 por el dominio del peralte.");
+                Assert.Equal(LinkedPropertyEditDiagnosticCode.Domain, Assert.Single(session.Diagnostics).Code);
+                Assert.Equal(LinkedPropertyEditState.Literal(4.0), session.Committed);
+                Assert.True(session.IsDirty);
+            }
+        }
+
+        [Fact]
+        public void UNA_SESION_SIN_ACREDITACION_Y_SIN_OPCIONES_SIGUE_RECHAZANDO_IGUAL_CERO()
+        {
+            // Una lista vacia que no sale de una acreditacion no trae dominio: la autoria sigue exigiendo mayor que cero, como hoy.
+            var session = new LinkedPropertyEditSession(LinkedPropertyEditState.Literal(4.0), new LinkedPropertyOption[0]);
+            session.Type("=0");
+
+            Assert.False(session.TryCommitByEnter(out _), "Una sesion sin acreditacion no admite =0.");
+            Assert.Equal(LinkedPropertyEditDiagnosticCode.Domain, Assert.Single(session.Diagnostics).Code);
+            Assert.Equal(LinkedPropertyEditState.Literal(4.0), session.Committed);
+        }
     }
 }
