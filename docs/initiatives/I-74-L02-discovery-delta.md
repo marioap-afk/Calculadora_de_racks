@@ -19,7 +19,8 @@ Alcance propuesto en el [contrato](I-74-L02-holguras-y-medidas-vinculables.md) �
 Los puntos 2 y 3 quedaron pendientes de la decisión del Owner (CD-L02-13 y CD-L02-14, OWNER-RESERVED). **Adenda (2026-12-10):** el Owner
 los llevó a un Lote 03 con la regla «todos» ([decisiones](../automation/decisions/I-74-L02.md) §5). Δ-2 y Δ-3 quedan como inventario para
 ese lote. En este lote: M-02 no se activa, M-08 no incluye la contradicción con ADR-0032, la activación de EXP-06 para la opción (b) pasa
-al Lote 03 y EXP-09 queda cerrada.
+al Lote 03 y EXP-09 queda cerrada. Las tablas de DC-09, EXP y Decisiones siguen nombrando los puntos 2 y 3: manda esta adenda
+(CD-L02-18), y la Proposal toma el alcance del contrato §2 y de las decisiones §5.
 
 ## Δ-0 — Estabilidad de lo que consume del Lote 01 (DC-01..06)
 
@@ -75,7 +76,7 @@ peralte).
 - `AdmitPostPeralte` y `SetPostPeralteSource` (`SelectiveDraftEditor.AllPosts.cs:168-240`);
 - `SelectiveDesignRead.PostPeralteOptions` (`RackCadRackDoor.cs:138, 339`);
 - el disparo R3 (`RackCadRackDoor.cs:428`) y el ámbito y el disparo del commit (`RegistryCommit.cs:332-339, 445`);
-- los textos de `SelectiveSplitFitGuard` (`:87-92, 174-205`) y `StaleDraftText`;
+- los textos de `SelectiveSplitFitGuard` (`:174-205`; `StalePlanText` y `MissingCatalogText`, `:87-92`, son genéricos) y `StaleDraftText`;
 - tablas escritas a mano por propiedad: etiquetas (`LinkedPropertyReconciler.cs:278-282`, `RackCadRackDoor.cs:566-574`,
   `VariablesPageViewModel.cs:1158`), estado del borrador (Draft:155-157, 199-200, 901-910, 1259-1261), ventana (VM:651-653) y avisos de
   plantilla (`RackCadWindowViewModel.Drafts.cs:240, 291-305`).
@@ -83,7 +84,8 @@ peralte).
 Lo genérico ya existe: el ítem `SelectiveLinkedFieldItem`, su plantilla, la sesión `LinkedPropertyEditSession`, los estados por propiedad, la
 observación de apertura y R0..R2, que ya recorren todo el catálogo.
 
-**Pines que cambiarían** (MEASURED): los textos de la guarda (`RegistryCommitAccreditationTests.cs:410-411, 456, 465, 490, 518, 528, 571`;
+**Pines que cambiarían** (MEASURED): los textos de la guarda (`RegistryCommitAccreditationTests.cs:410-411, 528, 571`; los de `:456, 465,
+490, 518` son textos genéricos y no cambian;
 `ProjectVariablesBatchTests.cs:320-321, 343`; `MultiPropertyRealProofTests.cs:1113`; `SelectiveDoorInsertionTests.cs:289`;
 `SelectiveLinkedPeralteDraftTests.cs:367`; `SelectivePeralteForAllPostsTests.cs:149, 160, 209`; `SelectiveRackDoorTests.cs:715`; UI
 `PostPeralteForAllPostsTests.cs:276`, `SelectivePostPeralteLinkTests.cs:32`, `SelectivePostPeralteLinkWindowTests.cs:42`); los textos de
@@ -177,7 +179,8 @@ Las de la [evidencia](../automation/evidence/I-74-L02-evidence.md) §2. Larguero
 `RackCadWindowView.xaml`, `RackCadRackDoorPort*.cs`, `RackDesignValidation.cs` y `SelectiveEditorOpenTests.cs` (pin de comandos 70→71; no
 afecta si el lote no añade comandos). Lo que este lote tocaría probablemente (`SelectiveEditorViewModel*`, `SelectiveDraftEditor*`,
 `RackCadRackDoor.cs`, `SelectiveSplitFitGuard.cs`, `RegistryCommit.cs`, `SelectiveLinkedProperties.cs`, `BindingInspection.cs`) no está en esa
-rama; los avisos de plantilla de `RackCadWindowViewModel.Drafts.cs` sí son un archivo de esa familia (INFERENCE hasta la Proposal). EXP-07:
+rama; `RackCadWindowViewModel.Drafts.cs` es de la familia `RackCadWindowViewModel*` pero no está en esa rama (medido por el Coordinador,
+CD-L02-18). EXP-07:
 negativa razonada (CD-L02-08); si se toca un archivo de Largueros, rige CD-I74-10.
 
 ## DC-08 — Fundaciones consumidas

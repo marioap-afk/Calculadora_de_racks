@@ -67,3 +67,29 @@ cambios salvo `&lt;`/`&gt;` del transporte, restituidos como `<`/`>`.
 - `LinkedPropertyReconciler.cs:253-254`: `CheckUndeclared` solo compara `ReadEffective` (hallazgo nuevo).
 - Etiquetas y avisos que faltan en el Discovery: `RackCadWindowViewModel.Drafts.cs:240, 305`, `VariablesPageViewModel.cs:1158`, `RackCadRackDoor.cs:566-574` y `LinkedPropertyReconciler.cs:278`.
 - Δ-0 (`git diff f8ef8d45 50bac487` solo cambia `docs/`): confirmado.
+
+---
+
+## Ronda 2 (literal)
+
+Mismo subagente, retomado con su contexto (mismas reglas: solo lectura). Encargo: revisar la revisión 1 del Discovery delta (`9e5c54a4`),
+el registro de la disposición y la respuesta del Owner (`41040e96`), el contrato y la entrada «I-74 Lote 03» de `ideas-futuras.md`.
+Fin 2026-12-10, sin escrituras. Respuesta final, sin cambios salvo `&gt;` restituido como `>`.
+
+**Veredicto:** `ACCEPTED WITH CONDITIONS`. El diseño puede empezar.
+
+| ID | Disposición |
+|---|---|
+| CD-L02-18 | La revisión 1 incorpora fielmente CD-L02-01, 03, 07, 10 y 11. Verifiqué en el código las citas nuevas que sostienen algo y son correctas: `SelectiveReconciledSystem.cs:69-77`, `RegistryCommit.cs:472-483`, `RackCadWindowViewModel.Drafts.cs:291-305`, Draft:574, State:219-227, clásico:497, 532-537 y 2270-2272, los pines de texto citados (por ejemplo `RegistryCommitAccreditationTests.cs:410-411` y `SelectiveRackDoorTests.cs:715`) y la corrida 48444468085 (anotación del tag `integration/I-74`). Hay tres imprecisiones menores. `SelectiveSplitFitGuard.cs:87-92` y los pines 456, 465, 490 y 518 son textos genéricos (`StalePlanText`, `MissingCatalogText`), no atados al peralte; sobran en la lista, pero no son falsos. `RackCadWindowViewModel.Drafts.cs` no está en la rama de Largueros (lo medí). Las tablas del cuerpo (DC-09 M-01/M-02/M-08, EXP-06 y la fila D-L02-01) siguen nombrando los puntos 2 y 3; manda la adenda |
+| CD-L02-19 | Decisiones §§3-5: registro fiel de mi disposición y de la respuesta literal del Owner. El Owner autorizó el cambio de alcance y CD-L02-13 y 14 quedan cerradas. Hay una atribución excesiva. «Queda fijada la semántica todos» (§5) y «la edición por fondo y por frente queda bloqueada» (`ideas-futuras.md`) presentan como decisión del Owner algo que no se le mostró: la pregunta no explicaba el bloqueo ni el aplanado al vincular, y no ofrecía la opción (d). Debe quedar como preferencia del Owner, que el Discovery del Lote 03 vuelva a presentar con sus consecuencias antes de su Freeze |
+| CD-L02-20 | Contrato aceptado: alcance, no-objetivos, FOUNDATION EVOLUTION y M-01, M-03, M-04, M-05, M-06 y M-08. M-02 queda en «no»: el caso de una fórmula de holgura que da 0 se trata como M-03. Aceptadas también las salidas de EXP-06 (b) y EXP-09 |
+| CD-L02-21 | `ideas-futuras.md`: la entrada «Lote 03» se acepta con la corrección de CD-L02-19; la de la holgura vertical se acepta tal cual |
+
+**Cambios en las siete condiciones:**
+- **1**: cumplida.
+- **2**: se limita a las tres entradas del catálogo (peralte `> 0`; holguras `>= 0`; siempre finito). Se mantiene la caracterización del clásico con una fórmula que da 0.
+- **3** y **4**: sin cambio.
+- **5**: decae; pasa al Lote 03.
+- **6**: decae para la profundidad y la elevación. La sustituye esta: caracterizar los documentos con holguras vinculadas desde el clásico (I-48). Al abrir, escribir y propagar deben quedar igual, salvo los dos cambios M-03 declarados: el rechazo de la guarda y la fórmula que da 0.
+- **7**: pierde «ADR nuevo si se supera ADR-0032». Conserva el M-08 sobre I-05, I-11 y CD-I74-05, y la ampliación de la decisión 12 de I-64 a las holguras.
+- **Nueva (8)**: la Proposal V1 toma el alcance del contrato §2 y de las decisiones §5, no de las tablas del cuerpo del Discovery. Los textos de CD-L02-19 se corrigen antes del Freeze.

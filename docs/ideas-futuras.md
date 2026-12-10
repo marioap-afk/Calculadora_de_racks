@@ -2527,9 +2527,11 @@ Ninguno está corregido. I-74 está pendiente de integración: las rutas de cód
 
 - **Fuente:** [decisiones de I-74-L02](automation/decisions/I-74-L02.md) §5 (respuesta literal del Owner a CD-L02-13 y CD-L02-14) y la
   revisión 1 del [Discovery delta de I-74-L02](initiatives/I-74-L02-discovery-delta.md), Δ-2 y Δ-3.
-- **Decisión del Owner:** los dos salen del Lote 02 y van a un Lote 03, con la regla «todos»: vinculado, el fondo de tarima gobierna
-  todos los fondos del rack, y la altura del larguero de piso todos los frentes de todos los fondos. Mientras haya vínculo, la edición
-  por fondo y por frente queda bloqueada.
+- **Decisión del Owner:** los dos salen del Lote 02 y van a un Lote 03. **Preferencia** del Owner, no decisión cerrada (CD-L02-19):
+  «todos», es decir, vinculado, el fondo de tarima gobernaría todos los fondos del rack, y la altura del larguero de piso todos los
+  frentes de todos los fondos. La pregunta no le mostró las consecuencias: mientras haya vínculo, la edición por fondo y por frente
+  quedaría bloqueada, y vincular aplanaría los fondos o frentes distintos; tampoco le ofreció la opción (d), gobernar solo los fondos
+  que heredan. El Discovery del Lote 03 se las presenta antes de su Freeze.
 - **Hecho, leído en el código:** ADR-0032 (aceptado, inmutable) da la autoridad del fondo de tarima a `FondoMatrices[k].Depth` (D10) y
   la de la elevación a cada `(fondo, frente)` (D8); el global de la elevación ya no es autoridad de escritura. Un descriptor vinculable
   lee y escribe un solo `double`, y la regla de propiedad no declarada solo compara ese escalar (`LinkedPropertyReconciler.CheckUndeclared`).
