@@ -27,8 +27,8 @@ namespace RackCad.UI.VentanaRackCad
     /// The reason of a choice of the list is the one of that choice (I-74 Lote 02, AR-L02-21), never what a previous gesture left in the
     /// session: a variable out of the domain of the property is said with the reason of the session — for the peralte, with the text of the
     /// Lote 01 (<see cref="SelectiveDraftEditor.InvalidAllPostsPeralteText"/>, L-06) — and a refusal of the admission as it is. Telling a
-    /// refusal opens no session for each variable of the list (AR-L02-25): a choice of the view model is told from the gesture done, and a
-    /// refusal the control forwards by the reasons of the variables out of the domain, asked once for each set of options.
+    /// refusal opens no session and asks nothing of the other variables of the list (AR-L02-25): a choice of the view model is told from the
+    /// gesture done, and a refusal the control forwards by the start of its own reason.
     /// </para>
     /// </summary>
     public sealed class SelectiveLinkedFieldItem : ObservableObject
@@ -36,7 +36,8 @@ namespace RackCad.UI.VentanaRackCad
         // «=Rack.Frentes»: a reference of the rack, which this field does not take (the field only binds project variables).
         private static readonly Regex RackReference = new Regex(@"(?<![\p{L}\p{N}_])rack\s*\.", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
-        // The start of the reason LinkedPropertyEditSession.TrySelect gives to a variable out of the domain (AR-L02-25), and of no other.
+        // The start of the reason LinkedPropertyEditSession.TrySelect gives to a variable out of the domain (AR-L02-25), and of no other reason
+        // of the session.
         private const string OutOfTheDomainStart = "La variable «";
 
         private readonly PropertyId _property;
@@ -47,7 +48,6 @@ namespace RackCad.UI.VentanaRackCad
         private LinkedPropertyOptionsResult _options;
         private (LinkedPropertyEditState State, double Effective)? _admitted;
         private string _refusedByAdmission;
-        private HashSet<string> _domainReasons;
         private string _error = string.Empty;
         private string _hint = string.Empty;
         private string _readOnlyReason;
@@ -244,12 +244,7 @@ namespace RackCad.UI.VentanaRackCad
         /// </summary>
         internal void Reset(LinkedPropertyEditState committed, LinkedPropertyOptionsResult options = null)
         {
-            if (options != null && options.IsUsable)
-            {
-                _options = options;
-                _domainReasons = null;
-            }
-
+            if (options != null && options.IsUsable) _options = options;
             SetError(string.Empty);
             Reopen(committed ?? _session.Committed, keepText: false);
         }
@@ -345,31 +340,12 @@ namespace RackCad.UI.VentanaRackCad
             return false;
         }
 
-        // The control does not say which gesture it refused: a refusal by the domain is told by its reason, the one TrySelect gives to a variable
-        // out of the domain, «La variable «X» vale …» (AR-L02-25). Only a reason with that start is looked up among those reasons.
+        // The control does not say which gesture it refused: a refusal by the domain is told by its own reason, in O(1) (AR-L02-25, R3). Only
+        // LinkedPropertyEditSession.TrySelect gives a reason that starts «La variable «» (its branch of the domain, OutOfDomainMessage; no
+        // reason of an Enter, a lost focus or «Desvincular» starts so: the guard of the sources of SelectiveHolguraLinkTests holds it), and the
+        // admission, which could say anything, is told apart by its identity. Nothing is asked of the other variables.
         private bool IsTheReasonOfAChoiceOutOfTheDomain(string reason)
-            => !string.IsNullOrEmpty(reason) && reason.StartsWith(OutOfTheDomainStart, StringComparison.Ordinal) && DomainReasons().Contains(reason);
-
-        // The reasons of the variables of the list out of the domain, asked once for each set of options (Reset drops them with the options it
-        // replaces) to ONE session of their own: the same accreditation, and a literal committed, so that no variable is the committed
-        // reference, which TrySelect would answer as a choice made. A refusal by the domain changes nothing of that session, so the same session
-        // answers for every variable. Nothing of the field changes.
-        private HashSet<string> DomainReasons()
-        {
-            if (_domainReasons != null) return _domainReasons;
-            var reasons = new HashSet<string>(StringComparer.Ordinal);
-            var domain = _options.AuthoringContext.Domain;
-            LinkedPropertyEditSession probe = null;
-            foreach (var option in Options)
-            {
-                if (LinkedPropertyDomains.Accepts(domain, option.LiteralValue)) continue;
-                probe ??= new LinkedPropertyEditSession(LinkedPropertyEditState.Literal(_session.Committed.CommittedLiteral), _options.Options,
-                    _options.AuthoringContext);
-                if (!probe.TrySelect(option.VariableId, out var reason) && !string.IsNullOrEmpty(reason)) reasons.Add(reason);
-            }
-
-            return _domainReasons = reasons;
-        }
+            => !string.IsNullOrEmpty(reason) && reason.StartsWith(OutOfTheDomainStart, StringComparison.Ordinal) && !ReferenceEquals(reason, _refusedByAdmission);
 
         // «La fórmula no da un peralte válido: debe ser un número mayor que cero.» or «… una holgura horizontal válida: … mayor o igual que
         // cero.»: the indefinite form and the gender of the table, and the domain the property declares (I-74 Lote 02, Proposal V3 §4.1).
