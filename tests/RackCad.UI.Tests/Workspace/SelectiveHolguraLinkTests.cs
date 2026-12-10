@@ -304,6 +304,175 @@ namespace RackCad.UI.Tests
             Assert.Equal(design, Json(vm.Draft.Design));
         }
 
+        // ------------------------------------------------------------------ AR-L02-25: what telling a refusal costs
+
+        /// <summary>
+        /// AR-L02-25: telling why the field refused a gesture opens no session for each variable of the list out of the domain of the property.
+        /// With 2000 lengths of the register at -1 in (out of the domain of the holgura, which admits zero), a refused Enter, a refusal of the
+        /// admission and a direct choice out of the domain open no session to tell it, by the view model or by the control; the refusals by the
+        /// domain the control forwards (its clicks) open at most one for each set of options of the field, and their reasons stay right when the
+        /// options change.
+        /// <para>
+        /// Nothing outside the field counts the sessions it opens, so the bytes each gesture allocates in this thread measure it (exact and
+        /// repeatable, unlike the time; the gestures are warmed first on a small field): opening a session over these options allocates
+        /// <c>session</c> bytes, and an index of their reasons (one session that tells the reason of each variable out of the domain, and the
+        /// set of them) <c>index</c> bytes. A gesture that opens no session allocates less than half a session; one that builds the index, less
+        /// than an index and half a session. The field is the item alone, with an admission that refuses A and a draft that takes everything:
+        /// what is measured is the field.
+        /// </para>
+        /// </summary>
+        [Fact]
+        public void TellingARefusalOpensNoSessionForEachVariableOutOfTheDomain()
+        {
+            const int Many = 2000;
+            const string Refused = "La fórmula no es válida: revisa lo escrito.";
+            Warm();
+            var options = AloneOptions(Many, "Histórica ");
+            var renamed = AloneOptions(Many, "Antigua ");
+            var outOfTheDomain = OutOfTheDomain(options);
+            var renamedOutOfTheDomain = OutOfTheDomain(renamed);
+            Assert.Equal(Many, outOfTheDomain.Count);
+            var session = Allocated(() => _ = new LinkedPropertyEditSession(LinkedPropertyEditState.Literal(4.0), options.Options, options.AuthoringContext));
+            var index = IndexOf(options);
+            var renamedIndex = IndexOf(renamed);
+            var item = AloneItem(options);
+            var excess = new List<string>();
+
+            void Costs(string gesture, long budget, Action act)
+            {
+                var bytes = Allocated(act);
+                if (bytes >= budget) excess.Add(gesture + ": " + bytes + " bytes (máximo " + budget + "; una sesión sobre estas opciones asigna " + session + ").");
+            }
+
+            void Click(LinkedPropertyOption option, long budget, string gesture)
+            {
+                string? reason = null;
+                Costs(gesture + " («" + option.Name + "»)", budget, () =>
+                {
+                    Assert.False(item.Session.TrySelect(option.VariableId, out reason));
+                    item.RefusedInTheControl(reason);
+                });
+                Assert.Equal(ReasonOf(option), reason);
+                Assert.Equal(reason, item.Error);
+            }
+
+            // A refused Enter, by the view model and by the control (which forwards the reason of the session).
+            item.Type("=A +");
+            Costs("Un Enter rechazado", session / 2, () => Assert.False(item.CommitByEnter()));
+            Assert.Equal(Refused, item.Error);
+            Costs("Un Enter rechazado en el control", session / 2, () =>
+            {
+                Assert.False(item.Session.TryCommitByEnter(out var error));
+                item.RefusedInTheControl(error);
+            });
+            Assert.Equal(Refused, item.Error);
+
+            // A choice the admission refuses, by the view model and by the control.
+            Costs("Una elección que la admisión rechaza", session / 2, () => Assert.False(item.Select(VariableId.Parse(VarA))));
+            Assert.Equal(AloneGuard, item.Error);
+            Costs("Una elección que la admisión rechaza, en el control", session / 2, () =>
+            {
+                Assert.False(item.Session.TrySelect(VariableId.Parse(VarA), out var reason));
+                item.RefusedInTheControl(reason);
+            });
+            Assert.Equal(AloneGuard, item.Error);
+
+            // A direct choice out of the domain.
+            Costs("Una elección fuera del dominio", session / 2, () => Assert.False(item.Select(outOfTheDomain[Many / 2].VariableId)));
+            Assert.Equal(ReasonOf(outOfTheDomain[Many / 2]), item.Error);
+
+            // The clicks out of the domain the control forwards, right after a refused Enter: the first one may build the index of these options,
+            // the next ones open nothing; each one says the reason of its variable, not the words of the Enter.
+            item.Type("=A +");
+            Assert.False(item.CommitByEnter());
+            Click(outOfTheDomain[0], index + session / 2, "El primer clic fuera del dominio");
+            Click(outOfTheDomain[Many / 2], session / 2, "Otro clic fuera del dominio");
+            Click(outOfTheDomain[Many - 1], session / 2, "Otro clic fuera del dominio");
+
+            // Other options (a confirmed read: the variables were renamed): at most one index of them, and the reasons of the new names.
+            item.Reset(LinkedPropertyEditState.Literal(4.0), renamed);
+            item.Type("=A +");
+            Costs("Un Enter rechazado con otras opciones", session / 2, () => Assert.False(item.CommitByEnter()));
+            Click(renamedOutOfTheDomain[Many / 2], renamedIndex + session / 2, "El primer clic fuera del dominio con otras opciones");
+            Click(renamedOutOfTheDomain[0], session / 2, "Otro clic fuera del dominio con otras opciones");
+
+            Assert.True(excess.Count == 0, "Decir un rechazo abrió sesiones:\n" + string.Join("\n", excess));
+        }
+
+        private const string AloneGuard = "No se aplicó la holgura horizontal de 3 in: la prueba la rechaza.";
+
+        // The register of the holguras (Holgura estándar, A and B) and <many> lengths named <name>0, <name>1, … at -1 in, out of the domain of
+        // the holgura and offered in the list all the same; the options of the holgura horizontal over it.
+        private static LinkedPropertyOptionsResult AloneOptions(int many, string name)
+        {
+            var register = Variables(new[] { Length(VarId, "Holgura estándar", 10.0), Length(VarA, "A", 3.0), Length(VarB, "B", 4.0) }
+                .Concat(Enumerable.Range(0, many).Select(i => Length(new Guid(0x5d0c0000 + i, 0x5b7e, 0x4c1d, 0x9a, 0x2e, 0x0c, 0x4b, 0x8d, 0x7e, 0x1f, 0x0c).ToString(),
+                    name + i.ToString(CultureInfo.InvariantCulture), -1.0)))
+                .ToArray());
+            var options = LinkedPropertyOptions.ForProperty(Tolerance, register);
+            Assert.True(options.IsUsable, options.Error);
+            return options;
+        }
+
+        // The holgura horizontal alone, at 4 in, over those options: an admission that refuses the choice of A, a draft that takes everything.
+        private static SelectiveLinkedFieldItem AloneItem(LinkedPropertyOptionsResult options)
+            => new SelectiveLinkedFieldItem(Tolerance, ToleranceKey, "in", LinkedPropertyEditState.Literal(4.0), options,
+                (candidate, effective) => candidate.IsReference && candidate.Source.VariableId.Equals(VariableId.Parse(VarA)) ? AloneGuard : null,
+                (state, effective) => null, () => { });
+
+        private static List<LinkedPropertyOption> OutOfTheDomain(LinkedPropertyOptionsResult options)
+            => options.Options.Where(option => !LinkedPropertyDomains.Accepts(options.Domain, option.LiteralValue)).ToList();
+
+        private static string ReasonOf(LinkedPropertyOption option)
+            => "La variable «" + option.Name + "» vale -1: el valor de esta propiedad debe ser un número mayor o igual que cero.";
+
+        // What an index of the reasons of the choices out of the domain allocates: one session over the options, which tells the reason of
+        // each variable out of the domain, and the set of them.
+        private static long IndexOf(LinkedPropertyOptionsResult options)
+        {
+            var outOfTheDomain = OutOfTheDomain(options);
+            return Allocated(() =>
+            {
+                var probe = new LinkedPropertyEditSession(LinkedPropertyEditState.Literal(4.0), options.Options, options.AuthoringContext);
+                var reasons = new HashSet<string>(StringComparer.Ordinal);
+                foreach (var option in outOfTheDomain)
+                {
+                    if (!probe.TrySelect(option.VariableId, out var reason)) reasons.Add(reason);
+                }
+            });
+        }
+
+        // The gestures of the test, once, on a small field: what is measured is not the first time of the code.
+        private static void Warm()
+        {
+            var options = AloneOptions(2, "Histórica ");
+            var outOfTheDomain = OutOfTheDomain(options);
+            var item = AloneItem(options);
+            item.Type("=A +");
+            item.CommitByEnter();
+            item.Session.TryCommitByEnter(out var error);
+            item.RefusedInTheControl(error);
+            item.Select(VariableId.Parse(VarA));
+            item.Session.TrySelect(VariableId.Parse(VarA), out var guard);
+            item.RefusedInTheControl(guard);
+            item.Select(outOfTheDomain[0].VariableId);
+            item.Session.TrySelect(outOfTheDomain[1].VariableId, out var reason);
+            item.RefusedInTheControl(reason);
+            item.Reset(LinkedPropertyEditState.Literal(4.0), options);
+            item.Session.TrySelect(outOfTheDomain[0].VariableId, out reason);
+            item.RefusedInTheControl(reason);
+            _ = IndexOf(options);
+            _ = Allocated(() => _ = new LinkedPropertyEditSession(LinkedPropertyEditState.Literal(4.0), options.Options, options.AuthoringContext));
+        }
+
+        // The bytes the gesture allocates in this thread.
+        private static long Allocated(Action gesture)
+        {
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            gesture();
+            return GC.GetAllocatedBytesForCurrentThread() - before;
+        }
+
         /// <summary>(control) The literal field of a new rack admits 0, as today (<c>&gt;= 0</c>).</summary>
         [Theory]
         [InlineData(ToleranceKey)]
