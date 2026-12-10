@@ -482,3 +482,10 @@ que gana un peralte opcional).
 |---|---|---|---|---|---|
 | AR-L02-25 | P-L02-04/06 | C | `tests/RackCad.UI.Tests/Workspace/SelectiveHolguraLinkTests.cs` | `TellingARefusalOpensNoSessionForEachVariableOutOfTheDomain` | con 2000 variables fuera de dominio, decir un rechazo (Enter, admisión, elección directa, clics) no abre una sesión por variable; el índice se construye una vez por conjunto de opciones y se rehace al cambiar las opciones |
 | D-20 (recomendación del Coordinator) | P-L02-15 (L-06) | K | `tests/RackCad.UI.Tests/Workspace/SelectivePostPeralteLinkTests.cs` | `AChoiceOfThePeralteThatTheGuardRefusesSaysTheTextOfTheGuardEvenAfterARefusedEnter` (Enter previo ∈ {"", "=A +", "3,5"} × ViewModel / control) | la elección del peralte que la guarda rechaza dice el texto de la guarda, no el diagnóstico del Enter anterior; cae con S-admision (por el control) y S-admision-y-eleccion |
+
+## 9. Filas de AR-L02-25, R3 (2026-12-10)
+
+| Hallazgo | P | Tipo | Archivo | Método | Afirma |
+|---|---|---|---|---|---|
+| AR-L02-25 | P-L02-04/06 | C (modifica) | `tests/RackCad.UI.Tests/Workspace/SelectiveHolguraLinkTests.cs` | `TellingARefusalOpensNoSessionForEachVariableOutOfTheDomain` | endurecida: también el primer clic de cada conjunto de opciones cabe en media sesión |
+| AR-L02-25 | P-L02-04/06 | K (guarda de fuente) | ídem | `OnlyTheChoiceOutOfTheDomainOfTheSessionGivesAReasonThatStartsWithLaVariable` | el principio «La variable «» solo lo da `OutOfDomainMessage`, y esta solo se llama desde `TrySelect`; cae con `wpe2-S-guarda-literal` y `wpe2-S-guarda-llamada` |

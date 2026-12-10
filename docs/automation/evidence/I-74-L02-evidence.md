@@ -225,3 +225,64 @@ WP-E2 sobre `b9209630`, en `D:/l02-we`; integrado con `git merge --no-ff` en `d3
 - Suites del Worker sobre `159696f0`: UI Full 3767, 0 fallos, 48 omitidas; Core non-Legacy 21394, 0 fallos, 403 omitidas; builds sin
   errores.
 - La sesión vuelve a medir sobre el nuevo cierre (§10).
+
+## 10. Suites y CI exacta sobre `4561e19d` (2026-12-10)
+
+Medición intermedia: la revisión acotada del Architect volvió a pedir cambios en `src` (§11).
+
+```text
+Gate SHA:            4561e19d74d71519381873d18e849813cea97813
+Arbol limpio:        SI (0 lineas antes de los builds y despues de UI Full)
+SDK resuelto:        8.0.423
+Debug UI build:      PASS  0 errores, 0 advertencias (08:53:54Z-08:54:49Z)
+Debug Plugin build:  PASS  0 errores (08:54:49Z-08:54:59Z)
+Core Full local:     PASS  21026 superadas, 0 fallos, 403 omitidas, 21429 total (08:54:59Z-09:04:46Z, 9 m 5 s de pruebas)
+UI Full local:       PASS  3719 superadas, 0 fallos, 48 omitidas, 3767 total (09:04:46Z-09:16:53Z, 11 m 49 s de pruebas)
+Push:                origin/...-l02 b9209630 -> 4561e19d (fast-forward; origin/main = 50bac487)
+CI exact SHA:        run 48512966322, event push, head_sha 4561e19d74d71519381873d18e849813cea97813, conclusion success
+  Tests (Domain + Application)            success  09:17:15Z-09:20:25Z
+  UI Tests (WPF controls, net8.0-windows) success  09:17:17Z-09:24:46Z
+  Build UI (WPF, valida API de Application) success 09:17:15Z-09:18:24Z
+  Build Plugin without AutoCAD            success  09:20:28Z-09:22:32Z
+```
+
+La prueba de coste por bytes (D-25) pasó también en la máquina de CI.
+
+**Revisiones acotadas a `b9209630..4561e19d`**, en paralelo:
+- Coordinator: **ACCEPTED WITH CONDITIONS**, sin hallazgos nuevos; acepta D-24 y D-25. Literal en
+  [I-74-L02-coordinator-g1-r3.md](I-74-L02-coordinator-g1-r3.md).
+- Architect (Codex): **CHANGES REQUIRED**. AR-L02-25 sigue NO RESUELTO: construir el índice del primer clic hace una búsqueda lineal por
+  cada opción rechazada (unas 2.001.000 comparaciones con 2000 opciones). Rechaza D-24 y acepta D-25. Literal en
+  [I-74-L02-architect-g1-r3.md](I-74-L02-architect-g1-r3.md).
+
+## 11. Corrección de AR-L02-25, R3 (2026-12-10)
+
+WP-E2 sobre `4561e19d`; integrado con `git merge --no-ff` en `7b71ef85`.
+
+| Commit | Contenido |
+|---|---|
+| `52a83b1a` | RED: el primer clic de cada conjunto de opciones pasa a tener el mismo presupuesto que cualquier gesto (media sesión, 140104 bytes); guarda de fuente nueva `OnlyTheChoiceOutOfTheDomainOfTheSessionGivesAReasonThatStartsWithLaVariable` |
+| `5a6b1c11` | GREEN: `RefusedInTheControl` reconoce el rechazo por dominio por el principio de su motivo y su identidad, sin índice |
+
+- **RED** (filtro de las dos pruebas): 2 casos, 1 fallo por aserción. Contra `4561e19d` los dos primeros clics superan el presupuesto:
+  «El primer clic fuera del dominio («Histórica 0»): 1218016 bytes (máximo 140104; …)» y 1202816 bytes con las opciones renombradas. La
+  guarda pasa, como corresponde: Application no cambia.
+- **GREEN:** coste, guarda y las 25 filas «AfterARefusedEnter»: 27/27; vecinas del ítem 149/149; filas de AR-L02-23 b 43/43.
+
+| Gesto | `4561e19d` | `5a6b1c11` |
+|---|---|---|
+| Primer clic fuera de dominio | 1218016 bytes | 384 bytes |
+| Clics siguientes | ~390 | 384-392 |
+| Enter rechazado | 1888-2688 | 1888-2688 |
+| Rechazo de la admisión | 112-152 | 112-152 |
+| Elección directa fuera de dominio | 432 | 432 |
+
+- **Guarda de fuente.** Localiza la raíz del repo como las guardas de G10 (sube desde `AppContext.BaseDirectory` hasta `RackCad.sln`) y
+  lee los `.cs` de `src/RackCad.Application` sin `bin/` ni `obj/`. Afirma que el literal «La variable «» (también escrito como `\u00AB` o
+  `\xAB`) aparece una sola vez, en `LinkedPropertyEditSession.OutOfDomainMessage`, y que `OutOfDomainMessage` solo se nombra dentro de
+  `TrySelect`. Cae con los dos sabotajes del fuente de la sesión, `wpe2-S-guarda-literal.diff` (otro motivo de `TrySelect` con ese
+  principio) y `wpe2-S-guarda-llamada.diff` (otra llamada a `OutOfDomainMessage`), ambos revertidos.
+- Suites del Worker sobre `5a6b1c11`: UI Full 3768, 0 fallos, 48 omitidas; Core non-Legacy 21394, 0 fallos, 403 omitidas; builds sin
+  errores.
+- Límites declarados: el oráculo por bytes no ve una búsqueda que no asigne, pero la forma nueva no busca nada y la guarda fija el supuesto
+  en el que se apoya; la guarda sigue el literal y sus escapes, no un prefijo armado por concatenación.
