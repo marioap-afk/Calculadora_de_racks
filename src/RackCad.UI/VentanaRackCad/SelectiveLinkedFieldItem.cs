@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using RackCad.Application.Expressions;
 using RackCad.Application.ProjectVariables;
+using RackCad.Application.VentanaRackCad;
 
 namespace RackCad.UI.VentanaRackCad
 {
@@ -22,6 +23,11 @@ namespace RackCad.UI.VentanaRackCad
     /// admission. The item lives as long as its editor, and its type does not change in that life (the rule of I-73): a structural rack
     /// shows the peralte read only, with the peralte its post gives.
     /// </para>
+    /// <para>
+    /// The reason of a choice of the list is the one of that choice (I-74 Lote 02, AR-L02-21), never what a previous gesture left in the
+    /// session: a variable out of the domain of the property is said with the reason of the session — for the peralte, with the text of the
+    /// Lote 01 (<see cref="SelectiveDraftEditor.InvalidAllPostsPeralteText"/>, L-06) — and a refusal of the admission as it is.
+    /// </para>
     /// </summary>
     public sealed class SelectiveLinkedFieldItem : ObservableObject
     {
@@ -35,6 +41,7 @@ namespace RackCad.UI.VentanaRackCad
         private LinkedPropertyEditSession _session;
         private LinkedPropertyOptionsResult _options;
         private (LinkedPropertyEditState State, double Effective)? _admitted;
+        private string _refusedByAdmission;
         private string _error = string.Empty;
         private string _hint = string.Empty;
         private string _readOnlyReason;
@@ -157,7 +164,7 @@ namespace RackCad.UI.VentanaRackCad
         public bool Select(VariableId variable)
         {
             if (Refuse()) return false;
-            return Conclude(_session.TrySelect(variable, out var error), error);
+            return Conclude(_session.TrySelect(variable, out var error), error, choice: true);
         }
 
         /// <summary>«Desvincular»: a healthy source becomes a literal of its full effective value; a broken one is refused (the repair).</summary>
@@ -240,17 +247,20 @@ namespace RackCad.UI.VentanaRackCad
         private LinkedPropertyEditSession NewSession(LinkedPropertyEditState committed)
         {
             _admitted = null;
+            _refusedByAdmission = null;
             return new LinkedPropertyEditSession(committed ?? throw new ArgumentNullException(nameof(committed)), _options.Options, _options.AuthoringContext)
             {
                 Admission = Admit,
             };
         }
 
-        // The admission is asked once per confirmation; what it admitted is what the draft takes, with the same effective value.
+        // The admission is asked once per confirmation; what it admitted is what the draft takes, with the same effective value, and what it
+        // refused is the reason of that gesture, which the field says as it is.
         private string Admit(LinkedPropertyEditState candidate, double effective)
         {
             var reason = _admission(candidate, effective);
             if (reason == null) _admitted = (candidate, effective);
+            _refusedByAdmission = reason;
             return reason;
         }
 
@@ -271,12 +281,15 @@ namespace RackCad.UI.VentanaRackCad
         }
 
         // After a gesture: a committed state goes to the draft (atomically: a refusal of the draft puts the field back on what the draft
-        // holds, with the reason); a refusal of the session is said in the words of the field and the text stays live.
-        private bool Conclude(bool committed, string error)
+        // holds, with the reason); a refusal is said as RefusalText says it and the text stays live. A choice of the view model says so
+        // (choice); the control does not say which gesture it refused.
+        private bool Conclude(bool committed, string error, bool choice = false)
         {
+            var byTheAdmission = error != null && ReferenceEquals(error, _refusedByAdmission);
+            _refusedByAdmission = null;
             if (!committed)
             {
-                SetError(Words(error));
+                SetError(RefusalText(error, choice, byTheAdmission));
                 RaiseText();
                 _changed();
                 return false;
@@ -293,6 +306,34 @@ namespace RackCad.UI.VentanaRackCad
         }
 
         private double Effective() => _session.TryGetEffectiveValue(out var value) ? value : _effective;
+
+        // What the field says of a refusal (I-74 Lote 02, AR-L02-21). A variable of the list out of the domain of the property: the reason of
+        // the session, «La variable «X» vale -1: …», and for the peralte the text of the Lote 01 (L-06). The reason of a choice and the one of
+        // the admission go as they are: a diagnostic or a text that a previous gesture left in the session is never the reason of this one.
+        // The other reasons of the session go in the words of this field.
+        private string RefusalText(string error, bool choice, bool byTheAdmission)
+        {
+            if (string.IsNullOrWhiteSpace(error)) return string.Empty;
+            if (IsAChoiceOutOfTheDomain(error))
+                return _property == ProjectPropertyIds.SelectivePostPeralte ? SelectiveDraftEditor.InvalidAllPostsPeralteText : error;
+            return choice || byTheAdmission ? error : Words(error);
+        }
+
+        // A choice out of the domain is told by its reason: the one the session gives when that variable is chosen
+        // (LinkedPropertyEditSession.TrySelect), asked to a session of its own over the same committed state and the same accreditation, for
+        // each variable of the list the domain of the accreditation does not accept. Nothing of the field changes.
+        private bool IsAChoiceOutOfTheDomain(string error)
+        {
+            var domain = _options.AuthoringContext.Domain;
+            foreach (var option in Options)
+            {
+                if (LinkedPropertyDomains.Accepts(domain, option.LiteralValue)) continue;
+                var probe = new LinkedPropertyEditSession(_session.Committed, _options.Options, _options.AuthoringContext);
+                if (!probe.TrySelect(option.VariableId, out var reason) && string.Equals(reason, error, StringComparison.Ordinal)) return true;
+            }
+
+            return false;
+        }
 
         // «La fórmula no da un peralte válido: debe ser un número mayor que cero.» or «… una holgura horizontal válida: … mayor o igual que
         // cero.»: the indefinite form and the gender of the table, and the domain the property declares (I-74 Lote 02, Proposal V3 §4.1).

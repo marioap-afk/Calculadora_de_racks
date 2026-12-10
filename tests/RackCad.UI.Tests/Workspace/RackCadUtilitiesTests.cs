@@ -1148,6 +1148,36 @@ namespace RackCad.UI.Tests
             Assert.Equal(PendingRefusal(key), rig.Window.ActionMessage);
         }
 
+        // I-74 Lote 02 (Proposal V3 §4.1, P-L02-10; AR-L02-23 b): the first attempt, «Guardar en biblioteca…» of the editor with a text still live
+        // in a linkable field, typed and with the focus gone, is refused with the same text and opens no line; cancelled with Escape, it opens.
+        [Theory]
+        [InlineData(ToleranceKey, "=A")]
+        [InlineData(ToleranceKey, "2,5")]
+        [InlineData(ClearanceKey, "=A")]
+        [InlineData(ClearanceKey, "2,5")]
+        [InlineData(PeralteKey, "=A")]
+        [InlineData(PeralteKey, "2,5")]
+        public void GuardarEnBibliotecaDoesNotOpenWithATextStillPendingInALinkableField(string key, string text)
+        {
+            using var rig = new Rig();
+            var editor = rig.OpenSelectiveEditor(Holguras());
+            LeaveLive(editor, key, text);
+
+            editor.SaveToLibrary();
+
+            Assert.False(rig.Library.HasSave);
+            Assert.False(rig.Window.IsBibliotecaPage);
+            Assert.True(editor.MessageIsError);
+            Assert.Equal(PendingRefusal(key), editor.Message);
+            Assert.Empty(Directory.GetFiles(rig.Folder));
+            Assert.Equal(text, LinkableItem(editor, key).Text);
+            Assert.True(LinkableItem(editor, key).IsPending);
+
+            LinkableItem(editor, key).Cancel();
+            editor.SaveToLibrary();
+            Assert.True(rig.Library.HasSave);
+        }
+
         [Fact]
         public void TramosWrittenAfterMasAndNotAppliedStopGuardar()
         {
