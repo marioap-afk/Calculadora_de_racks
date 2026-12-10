@@ -1389,3 +1389,201 @@ Owner validation:      pending
 - Ninguna prueba ejerce las cotas ni el repintado tras `U`, porque necesitan AutoCAD. OV-01..OV-03 son su primera medición real: el Owner anota el texto exacto de cada cota.
 
 **Estado: READY FOR OWNER VALIDATION.** La Owner Validation y la integración en `main` no están autorizadas por la orden de implementación del Lote 02.
+
+## 22. Smoke técnico de la sesión: OV-01..OV-08 en AutoCAD sobre `fb59d858` (2026-12-10)
+
+Clasificación T4: `MEASURED`. **No es la Owner Validation.**
+
+**Orden.** El 2026-12-10 la sesión ofreció en el chat hacer ella misma un smoke técnico de OV-01..OV-08, y el Owner respondió: «Sí, hazlo». §21 dice que la sesión no hizo smoke técnico. Era cierto al declarar el Candidato; esta sección lo añade después, por esa orden. El smoke no cambia `FINAL_CANDIDATE_SHA` ni READY-01..09. La Owner Validation sigue pendiente, y el Owner decide si acepta este smoke y con qué alcance.
+
+```text
+Fecha y zona:          2026-12-10, 14:32-15:27 -06:00
+Validador:             sesion Claude (smoke tecnico; no es la Owner Validation)
+Iniciativa / rama:     I-74-L02 / architecture/ampliacion-sistema-parametrico-l02
+Commit (Candidato):    fb59d8588d61fcc764f775e21a3234e2e5fcd5a6
+Worktree del DLL:      D:\i74-l02-ov en fb59d858, limpio antes y despues
+Ruta del DLL Debug:    D:\i74-l02-ov\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll
+SHA-256 del DLL:       561DCF0287C5079240B4CE39CF6078748B2D871ABF4135EDF6821623DD80BF0C (= §20.1; comprobado otra vez al terminar)
+DLL base (Parte A):    D:\main-dll\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll
+                       SHA-256 1C3AB653E79A9B19D8789FFCE5BCE11CA346FD384D02DC5AA6AAA529475565CD (= §20.1)
+Version de AutoCAD:    AutoCAD 2025, acad.exe R25.0.171.0.0
+AutoCAD usado:         instancia abierta por la sesion, un solo proceso cada vez (Parte A pid 12724; Partes B y C pid 35364).
+                       Ningun AutoCAD abierto al empezar. NETLOAD del Candidato: aviso de seguridad respondido «Load Once»
+Biblioteca de bloques: D:\Base_de_datos_AutoCAD_V.0.dwg, 525149 bytes
+                       SHA-256 2AE197D09E7B82F47DA609908BA556AB97E8835A98E9358BEBD20548858E35A1 (sin cambio al terminar)
+settings.json:         respaldado antes de empezar; SHA-256 9E04B9647F4D33E19EF5661B04DC598AA5421AF9B691504DC3064CABDC28AA4A
+                       antes y despues (identico)
+DWG / escenario:       Parte A: dibujo nuevo (INSUNITS = 1) -> OV08-legado.dwg (330366 bytes,
+                       SHA-256 41532CEEF9FABB9A7900D6D68000A3B07B24C1ABB026E81DCA5F017D9D0BF0DB, sin cambio al terminar).
+                       Parte B: dibujo nuevo (INSUNITS = 1), guardado en OV-05 (3) como OV-B.dwg. Parte C: OV08-legado.dwg.
+                       Todo en D:\l02-smoke, fuera del repositorio
+Metodo:                clics y teclado por control de pantalla; puntos de insercion tecleados en la linea de ordenes;
+                       dibujos nuevos, guardar, abrir y salir por COM. Paleta RackCad en otro monitor durante la prueba
+                       y devuelta a su posicion al terminar. Capturas locales, no versionadas (repositorio publico)
+```
+
+| OV | Resultado | Lo medido, en breve |
+|---|---|---|
+| OV-01 | PASS | `HOLG` 3 → 3.5 redibuja `B` y `A`: larguero 94.5 in en los dos, cotas 94.50 / 94.50; `RACKBOMTOTAL` 94.5 in ×24 «A, B» |
+| OV-02 | PASS | `=HOLG-3` en la vertical de `B`: «En vigor: 0 in», separación N2→N3 64 in (S − 6), cadena 60.61 / 64.00 / 64.00, total 216.00; el clásico solo muestra el aviso Legacy |
+| OV-03 | PASS | Rechazos de `HOLG` = 3 con medio frente (página, «Actualizar todo» y campo) con el texto de la guía; `HOLG` 3.75 → F2 95.25 en las dos frontales; `U` lo deshace a 96.00 **sin `REGEN`** |
+| OV-04 | PASS | `=HOLG` sin confirmar bloquea «Actualizar», biblioteca y layout con el texto de la guía; Escape, «Descartar» y cerrar vuelven a `4` «Literal» «Limpio» |
+| OV-05 | PASS | `=HOLG*1.23456` → «En vigor: 4.938 in»; «Desvincular» → `4.938`; tras guardar, cerrar y reabrir, `4.93824` es «Limpio» y `4.938` es «Modificado», también tras el «Actualizar» del clásico |
+| OV-06 | PASS | `MEDIDA` en peralte y dos holguras de `C`: «Racks que la usan» y la pregunta de «Desvincular todos y eliminar…» nombran las tres; ni «Otra propiedad» ni «Tolerancia horizontal» |
+| OV-07 | PASS | Rack nuevo `D`: holguras de número hasta insertar; `=HOLG` rechazado; `2,5` rechazado con «usa punto decimal», sin «En vigor: 2.5 in» ni «25 in» |
+| OV-08 | PASS | DWG de la base: `=HT` y `=HT + 1` editables («=» abre la lista), sin «solo lectura»; `HT` = 3 rechazado («No se escribió nada …»), no «Variables escritas …»; el clásico da las mismas líneas que A4 |
+
+### 22.1. Parte A, con el DLL de la base
+
+- Dibujo nuevo por COM (`INSUNITS` = 1). `NETLOAD` del DLL de la base: cargó sin aviso de seguridad.
+- A1: «Variables» › «Nueva variable» `HT` / `4` / Enter / «Actualizar» → «Variables escritas en el dibujo: 1 cambio; no se redibujó ningún rack.».
+- A2: «Nuevo» › «Selectivo en esta ventana», `L`, «Insertar con 3 vistas» (frontal 0,0; lateral 350,0; planta 0,-250) → «RackCad ID18: COMPLETED (3/3)». En la base, el editor se cerró solo tras insertar.
+- A3: `L` › «Matriz» › F1 › «Partir el frente»: «(resto) ≈ 92.5 in», poste intermedio «≈ 3.5 in». Tramo 1 = 91.5 → «(resto) ≈ 1 in». «Aplicar tramos», «Actualizar» → «Limpio».
+- A4: `RACKEDITAR`, frontal de `L`. «Horizontal (in)»: `=` y `HT = 4 [f34f6523]` con el ratón. «Holgura vertical (in)»: `=HT+1` Enter. Líneas de estado: «Holgura vertical · formula: =HT + 1 = 5 · el literal de este rack queda congelado en 6.» y «Tolerancia horizontal · variable: HT = 4 · el literal de este rack queda congelado en 4.». «Actualizar» → aviso Legacy y «RackCad: sistema actualizado; sus vistas se redibujaron (frontal x1, lateral x1, planta x1).», sin error.
+- A5: COM `SaveAs` `D:\l02-smoke\OV08-legado.dwg`; `Quit()`.
+
+### 22.2. Parte B, con el Candidato
+
+Preparación (§20.2): `HOLG` = 3 → «Variables escritas en el dibujo: 1 cambio; no se redibujó ningún rack.».
+
+**OV-01.**
+- (1) `A` (0,0 / 350,0 / 0,-250) y `B` (700,0 / 1050,0 / 700,-250), con Cotas «Estándar» → COMPLETED (3/3) cada uno. Antes de insertar, notas «A los lados de cada tarima. Se vincula una vez insertado el rack.» y «Sobre cada tarima. Se vincula una vez insertado el rack.». Frontales: 96.00 / 96.00, total 199.00; cadena 66.61 / 70.00 / 70.00 / 70.00, total 240.00.
+- (2) `A`: horizontal «Variable de proyecto «HOLG»», «En vigor: 3 in», «Desvincular» con la ayuda «La holgura horizontal queda como un número: el valor en vigor, completo.». Vertical `=HOLG * 2`, «Fórmula», «En vigor: 6 in». «Largo del larguero» 93 in. «Actualizar» → «Limpio».
+- (3) `B`: horizontal «En vigor: 3 in». «Actualizar» → «Limpio».
+- (4) Releer: «A · Holgura horizontal», «B · Holgura horizontal». `HOLG` = 3.5 → «Variables escritas en el dibujo: 1 cambio; se redibujaron B y A. Un «U» en AutoCAD lo deshace todo.».
+- (5) `A`: 3.5 / 7 / «94.5 in». `B`: 3.5 / «94.5 in»; vertical «Literal», «En vigor: 6 in». Frontales: 94.50 / 94.50 en las dos, total 196.00; separación de `A` 72.00 y de `B` 70.00.
+- (6) `RACKBOMTOTAL` → «Larguero escalón calibre 14 con ménsula 3 remaches · P4», 94.5 in, 24, «A, B». Coincide con el dibujo.
+
+**OV-02.**
+- (1) `HOLG` = 3 → «… se redibujaron B y A …». Frontales 93.00 / 93.00.
+- (2) Frontal de `B` antes: N2→N3 = 70.00, y el editor da «Separación N2 → N3» 70 in (= S). `=HOLG-3` Enter → caja `=HOLG - 3`, «Fórmula», «En vigor: 0 in», sin rojo; «Separación N2 → N3» 64 in. «Actualizar» → «Limpio».
+- (3) Frontal de `B`: cadena 60.61 / 64.00 / 64.00, total 216.00, así que N2→N3 = 64 = S − 6. Reabierto: `=HOLG - 3`, «En vigor: 0 in».
+- (4) Releer: sin «Referencias rotas».
+- (5) `RACKEDITAR` sobre `B`: la línea de órdenes solo muestra el aviso Legacy. Estado: «Holgura vertical · formula: =HOLG - 3 = 0 · el literal de este rack queda congelado en 6.» y «Tolerancia horizontal · variable: HOLG = 3 · el literal de este rack queda congelado en 4.». «Cerrar» sin guardar.
+
+**OV-03.**
+- (1) `HOLG` = 4 → «… se redibujaron B y A …».
+- (2) `A` › «Matriz» › F1 › «Partir el frente»: «(resto) ≈ 92.5 in», poste «≈ 3.5 in». Tramo 1 = 91.5 → «(resto) ≈ 1 in». «Aplicar tramos», «Actualizar» → «Limpio».
+- (3) `HOLG` = 3 → «No se escribió nada: El rack 47a97fdd-b44c-4784-ac85-e63fec3d79ef (A) no admite el cambio de variables: con la holgura horizontal que le daría, el medio frente de F1 dejaría de caber, porque el largo del larguero depende de la holgura horizontal. No cabe: los tramos suman 91.5 in y el poste intermedio ocupa ≈ 3.5 in; el frente mide ≈ 93 in y no queda resto para el último tramo. No se escribió nada: ajusta antes sus tramos.». El borrador conserva «3 in (antes 4)».
+- (4) «Actualizar todo (1)» → «No se escribió nada: falló «Variables». El rack 47a97fdd-… (A) no admite …», con la fila «Variables (Variables) · No se pudo escribir».
+- (5) «Descartar»; releer → `HOLG` = 4.
+- (6) `A`, horizontal `3` Enter → «No se aplicó la holgura horizontal de 3 in: el medio frente de F1 dejaría de caber, porque el largo del larguero depende de la holgura horizontal. No cabe: los tramos suman 91.5 in y el poste intermedio ocupa ≈ 3.5 in; el frente mide ≈ 93 in y no queda resto para el último tramo. Ajusta antes sus tramos en «Matriz» (inspector del frente).». «Actualizar» inactivo. Escape → `=HOLG`, «Limpio».
+- (7) Antes: F2 = 96.00 en las dos frontales. `HOLG` = 3.75 → «Variables escritas en el dibujo: 1 cambio; se redibujaron B y A. Un «U» en AutoCAD lo deshace todo.».
+- (8) Sin órdenes ni zoom: F2 = 95.25 en las dos frontales, totales 197.50. `A`: «En vigor: 3.75 in», «Largo del larguero» 95.25 in, F1 «(resto) ≈ 0.25 in».
+- (9) `U` en la línea de órdenes → «RACKVARIABLESAPLICAR».
+- (10) Sin zoom ni encuadre: F2 = 96.00 en las dos frontales, totales 199.00. **No hizo falta `REGEN`.** Releer: `HOLG` = 4. `A`: «En vigor: 4 in», 96 in, F1 «(resto) ≈ 1 in».
+
+**OV-04.**
+- (1) `C` (1400,0 / 1750,0 / 1400,-250) → «RackCad ID18: COMPLETED (3/3). BATCH_COMPLETED». Tras cerrar y abrir con «Editar aquí»: horizontal `4`, «Literal», «En vigor: 4 in», «Limpio».
+- (2) `=HOLG` sin confirmar (la lista muestra «HOLG = 4 [8cd3959b]») → «Modificado».
+- (3) «Actualizar» inactivo. Bajo la cabecera: «Holgura horizontal: Confirma el valor con Enter o cancélalo con Escape». Al salir el foco, bajo la caja: «Confirma el cambio de fuente con Enter o cancelalo con Escape.».
+- (4) «Más» › «Guardar en biblioteca…» → «No se puede guardar en la biblioteca: «Holgura horizontal» tiene un valor sin confirmar: confírmalo con Enter o cancélalo con Escape.».
+- (5) «Restaurar layout…» → «No se puede restaurar el layout: «Holgura horizontal» tiene un valor sin confirmar: confírmalo con Enter o cancélalo con Escape.».
+- (6) Escape en la caja → `4`, «Literal», «Limpio», «Sin cambios que escribir.».
+- (7) `=HOLG` sin confirmar y «Descartar» → «Borrador descartado: se muestra lo último que se leyó del dibujo o se escribió en él desde este editor.».
+- (8) `=HOLG` sin confirmar y «Cerrar el editor» → «El borrador tiene cambios que no están en el dibujo. Si cierras el editor, se pierden. ¿Descartarlos y cerrar?», con «Descartar y cerrar» y «Cancelar».
+- (9) Reabierto: `4`, «Literal», «En vigor: 4 in», «Limpio».
+
+**OV-05.**
+- (1) `B`, vertical `=HOLG*1.23456` Enter → `=HOLG * 1.23456`, «Fórmula», «En vigor: 4.938 in». «Actualizar» → «Limpio».
+- (2) «Desvincular» → `4.938`, «Literal», «En vigor: 4.938 in». «Actualizar» → «Limpio». Cotas frontales sin cambio (66.61 / 70.00 / 70.00).
+- (3) COM `SaveAs` `D:\l02-smoke\OV-B.dwg`, `Close(false)`, `Documents.Open`, `RACKCAD`. `B`: horizontal `=HOLG` «En vigor: 4 in»; vertical `4.938` «Literal» «En vigor: 4.938 in»; «Limpio».
+- (4) `4.938` Enter → «Modificado»; `4.93824` Enter → «Limpio».
+- (5) «Insertar vista…» › «Planta» › «Insertar 1 vista», punto 700,-600 → «RackCad ID18: COMPLETED (1/1).». Reabierto como en (3).
+- (6) `RACKEDITAR` sobre `B`: «Holgura vertical · literal: el valor es de este rack.» y «Tolerancia horizontal · variable: HOLG = 4 · el literal de este rack queda congelado en 4.». «Actualizar» sin cambios → «RackCad: sistema actualizado; sus vistas se redibujaron (frontal x1, lateral x1, planta x2).», sin error.
+- (7) Reabierto: `4.93824` Enter → «Limpio»; `4.938` Enter → «Modificado». «Descartar».
+
+**OV-06.**
+- (1) «Nueva variable»: `MEDIDA`, `3`, Enter, «Actualizar» → «Variables escritas en el dibujo: 1 cambio; no se redibujó ningún rack. …».
+- (2) `C`: «Peralte del poste», «Holgura horizontal» y «Holgura vertical», cada una con `=` y `MEDIDA` elegida en la lista («MEDIDA = 3 [2b17f1dc]»). Las tres: «Variable de proyecto «MEDIDA»», «En vigor: 3 in». «Actualizar» → «Limpio».
+- (3) Releer. `MEDIDA`: «C · Holgura vertical, Holgura horizontal, Peralte del poste». `HOLG`: «A · Holgura horizontal» y «B · Holgura horizontal».
+- (4) «Desvincular todos y eliminar…» → «¿Desvincular todos y eliminar «MEDIDA»? El rack que la usa deja de seguirla y conserva su valor de ahora, 3 in: C (holgura vertical, holgura horizontal, peralte del poste). Después se elimina la variable. Va al borrador: el dibujo no cambia hasta «Actualizar».». «Cancelar».
+- Orden anotado: en (3) y en (4), vertical, horizontal, peralte.
+
+**OV-07.**
+- (1) `D`: holguras `4` y `6`, campos de número sin lista, sin «Literal» ni «En vigor». Notas: «A los lados de cada tarima. Se vincula una vez insertado el rack.» y «Sobre cada tarima. Se vincula una vez insertado el rack.».
+- (2) `=HOLG` Enter → «Holgura horizontal: debe ser un número mayor o igual que cero.»; no se abre ninguna lista.
+- (3) `4` Enter, sin aviso.
+- (4) «Insertar con 3 vistas» (2100,0 / 2450,0 / 2100,-250) → «RackCad ID18: COMPLETED (3/3). BATCH_COMPLETED». Notas del editor de la inserción: «A los lados de cada tarima. Para vincularlo, ciérralo y vuelve a abrirlo.» y «Sobre cada tarima. Para vincularlo, ciérralo y vuelve a abrirlo.».
+- (5) «Cerrar el editor», «Editar aquí»: `4` «Literal» «En vigor: 4 in»; `6` «Literal» «En vigor: 6 in»; `=` abre la lista; Escape → `4`, «Limpio».
+- (6) `2,5` Enter → ««2,5» no es un número válido: usa punto decimal.», «En vigor: 4 in». Escape → `4`, «Limpio».
+
+### 22.3. Parte C, con el Candidato, en el AutoCAD de la Parte B
+
+**OV-08.**
+- (0) COM `Documents.Open` `D:\l02-smoke\OV08-legado.dwg`; `RACKCAD`: lista «L».
+- (a) `L`: horizontal `=HT`, «Variable de proyecto «HT»», «En vigor: 4 in», «Desvincular»; vertical `=HT + 1`, «Fórmula», «En vigor: 5 in», «Desvincular»; «Limpio». En cada caja, `=` abre la lista («HT = 4 [f34f6523]») y Escape la devuelve a su texto con «Limpio». Ningún «… en esta ventana es de solo lectura.».
+- (b) `RACKVARIABLES`, releer, `HT` = `3` Enter, «Actualizar» → «No se escribió nada: El rack d24f3696-23c4-4891-9471-277045cf87ac (L) no admite el cambio de variables: con la holgura horizontal que le daría, el medio frente de F1 dejaría de caber, porque el largo del larguero depende de la holgura horizontal. No cabe: los tramos suman 91.5 in y el poste intermedio ocupa ≈ 3.5 in; el frente mide ≈ 93 in y no queda resto para el último tramo. No se escribió nada: ajusta antes sus tramos.». «Descartar» → `HT` = 4; `L` con «En vigor: 4 in» y «En vigor: 5 in».
+- (c) `RACKEDITAR` sobre `L`: «Holgura vertical · formula: =HT + 1 = 5 · el literal de este rack queda congelado en 6.» y «Tolerancia horizontal · variable: HT = 4 · el literal de este rack queda congelado en 4.», iguales a A4. «Actualizar» sin tocar → «RackCad: sistema actualizado; sus vistas se redibujaron (frontal x1, lateral x1, planta x1).», sin error. «Editar aquí»: `L` como en (a), «Limpio».
+
+### 22.4. Checklist §§5-7 de la [guía manual](../../guias/validacion-manual-autocad.md)
+
+Alcance: Selectivo y variables de proyecto, lo que toca L02.
+
+- **Cubierto por OV-01..OV-08:**
+  - NETLOAD y menú;
+  - colocación con puntos tecleados;
+  - actualización en sitio sin mover copias;
+  - round-trip tras reabrir (OV-05 (3));
+  - vistas ligadas: los cambios de variable redibujan todas las vistas, y la planta añadida a `B` queda enlazada («planta x2»);
+  - `RACKBOMTOTAL` (OV-01);
+  - legacy (OV-08).
+- **§5.5, segundo round-trip del legacy: PASS.**
+  - Tras OV-08 (c), COM `SaveAs` como `D:\l02-smoke\OV08-legado-2.dwg`, cierre y reapertura.
+  - `L`: `=HT` «Variable de proyecto «HT»» «En vigor: 4 in»; `=HT + 1` «Fórmula» «En vigor: 5 in»; «Limpio».
+- **§5.7, `RACKDUPLICAR` de un rack con vínculos: PASS.**
+  - En `OV-B.dwg`, duplicada la frontal de `A` en 0,-1200 → «RackCad: copia 'A - copia' colocada.» y «RackCad: 1 copia(s) independiente(s) de 'A'.».
+  - `HOLG` · «Racks que la usan»: «A · Holgura horizontal», «B · Holgura horizontal», «A - copia · Holgura horizontal».
+  - `HOLG` = 3.75 → «Variables escritas en el dibujo: 1 cambio; se redibujaron A - copia, B y A. …». La frontal de la copia: 95.25 / 95.25, total 197.50.
+  - La copia conserva «F1 ½», `=HOLG` («Variable de proyecto «HOLG»», «En vigor: 3.75 in») y `=HOLG * 2` («Fórmula», «En vigor: 7.5 in»).
+- **No ejecutado** (fuera de L02):
+  - otros sistemas;
+  - cola de vistas con Esc;
+  - exportación CSV/XLSX;
+  - las demás variantes de `RACKDUPLICAR` (UCS girado, selección mixta, Paper Space, MAJOR futuro, `UNDO` tras varios destinos);
+  - `RACKPROYECTAR`;
+  - cotas por tipo de vista (§5.8).
+
+### 22.5. Observaciones, incidencias y desviaciones
+
+**Observaciones** (no son FAIL ni criterio de ninguna OV):
+1. **Editor de la inserción** (OV-01, OV-04, OV-07).
+   - Tras insertar, la ventana avisa «AutoCAD insertó el rack nuevo «X» con 3 vistas…».
+   - El rack queda en la lista con «Cerrar»; al elegirlo se ve el editor de la inserción, con las notas «… Para vincularlo, ciérralo y vuelve a abrirlo.».
+   - Es lo que pide OV-07 (4). En la base (Parte A), el editor se cerraba solo.
+2. **OV-03 (10): no hizo falta `REGEN`.** El seguimiento de §21 sobre I-64 F4-S2-03 no se activa.
+3. **OV-04 (6): aviso rojo que se queda.** El aviso rojo de (5) sigue bajo la cabecera hasta la siguiente acción, aunque el estado ya es «Limpio».
+4. **OV-06 (1): texto de ayuda desactualizado.** Con la variable nueva aún sin escribir, el inspector dice «Una variable nueva no la usa ningún rack. Hoy un rack se vincula en el editor clásico de Selectivo (RACKEDITAR), con «=».», aunque el editor nuevo ya vincula (OV-06 (2)).
+5. **OV-07 (6): dos textos distintos.** Bajo la cabecera aparece «Holgura horizontal: '2,5' no es un numero valido.», sin tildes y con comillas simples. Bajo la caja aparece el texto de la guía.
+6. **Cotas de OV-01..OV-03** (el seguimiento de §21 pedía anotarlas): el texto de cada cota está arriba.
+
+**Incidencias del operador** (no del producto):
+- **OV-02 (1): clic fuera de sitio.** Un clic cayó en el área de dibujo y abrió una ventana de selección de AutoCAD. La ventana RackCad avisó «Hay un comando en curso en AutoCAD: terminálo o cancélalo (Esc) y vuelve a intentarlo.». Se canceló con Escape en la línea de órdenes y se repitió el paso; el dibujo no cambió.
+- **OV-03 (9): `U` por la línea de órdenes.** Se dio con dos clics en la línea de órdenes, `U` y Enter, en vez de un clic en el área de dibujo.
+- **OV-07 (4): cómo se miró el editor «sin cerrarlo».** Fue con «Entendido», «Volver a leer la lista» y `D`, que estaba abierto en la ventana.
+
+**Formato de evidencia (guía §7).**
+
+```text
+Checklist ejecutado:
+- [x] NETLOAD y menu
+- [x] dibujo / colocacion
+- [x] actualizacion en sitio
+- [x] round-trip tras reabrir DWG
+- [x] vistas ligadas / multivista
+- [x] BOM y consolidado (RACKBOMTOTAL; sin exportacion CSV/XLSX)
+- [x] persistencia / legacy
+- [x] escenarios especificos de la iniciativa (OV-01..OV-08)
+Resultado por punto:   OV-01..OV-08 PASS; §5.5 segundo round-trip legacy PASS; §5.7 RACKDUPLICAR con vinculos PASS
+Fallos y severidad:    ninguno del producto; observaciones 1-6 de §22.5
+Evidencia adjunta:     esta seccion; capturas y registro locales en D:\l02-smoke (no versionados)
+Resultado global:      smoke tecnico PASS (no es la Owner Validation)
+Confirmacion explicita del validador: no aplica; la Owner Validation la declara el Owner
+```
+
+```text
+FINAL_CANDIDATE_SHA:   fb59d8588d61fcc764f775e21a3234e2e5fcd5a6 (sin cambio)
+Owner validation:      pending
+```
+
+**Estado: READY FOR OWNER VALIDATION.** El Owner puede aceptar este smoke y con qué alcance; la Owner Validation y la integración en `main` siguen reservadas al Owner.
