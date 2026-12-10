@@ -7,6 +7,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Threading;
 using RackCad.Application.ProjectVariables;
+using RackCad.Application.VentanaRackCad;
 using RackCad.Domain.Systems.Selective;
 using RackCad.UI.Controls;
 using RackCad.UI.VentanaRackCad;
@@ -221,6 +222,35 @@ namespace RackCad.UI.Tests
                 Assert.Equal(3.0, vm.Draft.PostPeralte);
                 Assert.StartsWith(TooBigFor, item.Error);
                 Assert.Same(editor, Assert.Single(Descendants<LinkedPropertyEditor>(view), e => ReferenceEquals(e.Session, item.Session)));
+            });
+        }
+
+        /// <summary>
+        /// I-74 Lote 02 (AR-L02-21): «Histórica» (0 in the register, not a valid peralte) chosen with the mouse is refused by the session before
+        /// the admission; the field says it with the text of the Lote 01 (L-06), also right after an Enter refused that left a diagnostic in the
+        /// session. Nothing changes.
+        /// </summary>
+        [Fact]
+        public void AVariableThatIsNotAValidPeralteChosenWithTheMouseSaysTheTextOfTodayEvenAfterARefusedEnter()
+        {
+            var vm = Linkable(register: Holguras(historic: 0.0));
+            InTheWindow(vm, (view, editor, item) =>
+            {
+                Type(editor.Box, "=");
+                Click(editor, VarHistoric);
+                Assert.Equal(SelectiveDraftEditor.InvalidAllPostsPeralteText, item.Error);
+
+                // An Enter refused (a name that does not exist), and then the choice.
+                Type(editor.Box, "=Hist");
+                Press(editor.Box, Key.Enter);
+                Assert.Equal("La fórmula nombra una variable que no existe: elige una de la lista.", item.Error);
+                Click(editor, VarHistoric);
+
+                Assert.Equal(SelectiveDraftEditor.InvalidAllPostsPeralteText, item.Error);
+                Assert.Equal("=Hist", editor.Box.Text);
+                Assert.True(item.IsPending);
+                Assert.Equal(LinkedPropertyEditState.Literal(3.0), PeralteState(vm));
+                Assert.Equal(3.0, vm.Draft.PostPeralte);
             });
         }
 

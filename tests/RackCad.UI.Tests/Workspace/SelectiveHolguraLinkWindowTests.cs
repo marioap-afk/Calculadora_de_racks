@@ -465,5 +465,63 @@ namespace RackCad.UI.Tests
                 Assert.Same(editor, Assert.Single(Descendants<LinkedPropertyEditor>(view), e => ReferenceEquals(e.Session, item.Session)));
             });
         }
+
+        /// <summary>
+        /// AR-L02-21: «Histórica» (−1 in the register) chosen with the mouse is refused by the session before the admission; the field says the
+        /// reason of that choice, also right after an Enter refused that left a diagnostic in the session. Nothing changes.
+        /// </summary>
+        [Theory]
+        [InlineData(ToleranceKey)]
+        [InlineData(ClearanceKey)]
+        public void AVariableOutOfTheDomainOfAHolguraChosenWithTheMouseSaysTheReasonOfThatChoiceEvenAfterARefusedEnter(string key)
+        {
+            const string reason = "La variable «Histórica» vale -1: el valor de esta propiedad debe ser un número mayor o igual que cero.";
+            var vm = Linkable(register: Holguras(historic: -1.0));
+            var committed = ValueOf(vm, key);
+            InTheWindow(vm, key, (view, editor, item) =>
+            {
+                // (control) The list, with nothing refused before.
+                Type(editor.Box, "=");
+                Click(editor, VarHistoric);
+                Assert.Equal(reason, item.Error);
+
+                // An Enter refused (a name that does not exist), and then the choice.
+                Type(editor.Box, "=Hist");
+                Press(editor.Box, Key.Enter);
+                Assert.Equal("La fórmula nombra una variable que no existe: elige una de la lista.", item.Error);
+                Click(editor, VarHistoric);
+
+                Assert.Equal(reason, item.Error);
+                Assert.Equal("=Hist", editor.Box.Text);
+                Assert.True(item.IsPending);
+                Assert.Equal(LinkedPropertyEditState.Literal(committed), LinkedState(vm, key));
+                Assert.Equal(committed, ValueOf(vm, key));
+            });
+        }
+
+        /// <summary>
+        /// AR-L02-21: A = 3 in chosen with the mouse right after an Enter refused (a formula that does not parse) leaves the «medio frente» of F2
+        /// with no room: the field says the reason of the guard, not the diagnostic of the Enter. Nothing changes.
+        /// </summary>
+        [Fact]
+        public void AReferenceOfTheToleranceChosenWithTheMouseAfterARefusedEnterSaysTheReasonOfTheGuard()
+        {
+            const string refused = "No se aplicó la holgura horizontal de 3 in: el medio frente de F2 dejaría de caber, porque el largo del larguero depende de "
+                                   + "la holgura horizontal.";
+            var vm = Linkable(SplitSecondFront(rest: 0.6), Holguras());
+            InTheWindow(vm, ToleranceKey, (view, editor, item) =>
+            {
+                Type(editor.Box, "=A +");
+                Press(editor.Box, Key.Enter);
+                Assert.Equal("La fórmula no es válida: revisa lo escrito.", item.Error);
+
+                Click(editor, VarA);
+
+                Assert.StartsWith(refused, item.Error);
+                Assert.Equal("=A +", editor.Box.Text);
+                Assert.Equal(LinkedPropertyEditState.Literal(4.0), LinkedState(vm, ToleranceKey));
+                Assert.Equal(4.0, ValueOf(vm, ToleranceKey));
+            });
+        }
     }
 }

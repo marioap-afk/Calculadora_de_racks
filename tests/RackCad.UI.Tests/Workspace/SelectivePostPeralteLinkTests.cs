@@ -168,6 +168,41 @@ namespace RackCad.UI.Tests
             Assert.Equal(3.0, vm.Draft.PostPeralte);
         }
 
+        /// <summary>
+        /// I-74 Lote 02 (AR-L02-21): a variable of the list that is not a valid peralte («Histórica», 0 in the register, which admits any finite
+        /// value) is offered and refused by the session before the admission; the field says it with the text of the Lote 01 (L-06), also right
+        /// after an Enter refused for another reason: the reason of a choice is the one of that choice, never what a previous gesture left.
+        /// Nothing changes.
+        /// </summary>
+        [Theory]
+        [InlineData("")] // nothing typed before
+        [InlineData("=Hist")] // an Enter refused: a name that does not exist
+        [InlineData("=Rack.Frentes")] // an Enter refused: a reference of the rack
+        [InlineData("3,5")] // an Enter refused: a comma
+        public void AVariableOfTheListThatIsNotAValidPeralteIsRefusedWithTheTextOfTodayEvenAfterARefusedEnter(string before)
+        {
+            var vm = Linkable(register: Holguras(historic: 0.0));
+            var item = PeralteItem(vm);
+            var design = Json(vm.Draft.Design);
+            Assert.Contains(item.Options, option => option.VariableId.Equals(Id(VarHistoric)));
+            if (before.Length > 0)
+            {
+                item.Type(before);
+                Assert.False(item.CommitByEnter());
+                Assert.NotEqual(SelectiveDraftEditor.InvalidAllPostsPeralteText, item.Error);
+            }
+
+            Assert.False(item.Select(Id(VarHistoric)));
+
+            Assert.Equal("El peralte de poste debe ser un número mayor que cero.", item.Error);
+            Assert.Equal(SelectiveDraftEditor.InvalidAllPostsPeralteText, item.Error);
+            Assert.Equal(LinkedPropertyEditState.Literal(3.0), PeralteState(vm));
+            Assert.Equal(3.0, vm.Draft.PostPeralte);
+            Assert.Equal(design, Json(vm.Draft.Design));
+            Assert.Equal(before.Length > 0 ? before : "3", item.Text);
+            Assert.Equal(before.Length > 0, item.IsPending);
+        }
+
         [Fact]
         public void ARenameOfTheVariableKeepsTheLinkAndShowsTheNewName()
         {

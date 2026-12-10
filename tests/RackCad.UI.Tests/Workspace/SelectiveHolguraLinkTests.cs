@@ -236,6 +236,74 @@ namespace RackCad.UI.Tests
             Assert.Equal(LinkedPropertyEditState.Literal(committed), LinkedState(vm, key));
         }
 
+        /// <summary>
+        /// AR-L02-21: a variable of the list out of the domain of a holgura («Histórica», −1 in the register, which admits any finite value) is
+        /// offered and refused by the session before the admission; the field says the reason of that choice, with the name and the value of
+        /// the variable, also right after an Enter refused for another reason: never what a previous gesture left. Nothing changes.
+        /// </summary>
+        [Theory]
+        [InlineData(ToleranceKey, "")] // (control) nothing typed before: the reason of the session
+        [InlineData(ClearanceKey, "")] // (control)
+        [InlineData(ToleranceKey, "=Hist")] // an Enter refused: a name that does not exist
+        [InlineData(ClearanceKey, "=Hist")]
+        [InlineData(ToleranceKey, "=Rack.Frentes")] // an Enter refused: a reference of the rack
+        [InlineData(ClearanceKey, "=Rack.Frentes")]
+        [InlineData(ToleranceKey, "2,5")] // an Enter refused: a comma
+        [InlineData(ClearanceKey, "2,5")]
+        public void AVariableOfTheListOutOfTheDomainOfAHolguraIsRefusedWithTheReasonOfThatChoiceEvenAfterARefusedEnter(string key, string before)
+        {
+            const string reason = "La variable «Histórica» vale -1: el valor de esta propiedad debe ser un número mayor o igual que cero.";
+            var vm = Linkable(register: Holguras(historic: -1.0));
+            var item = HolguraItem(vm, key);
+            var committed = ValueOf(vm, key);
+            var design = Json(vm.Draft.Design);
+            Assert.Contains(item.Options, option => option.VariableId.Equals(VariableId.Parse(VarHistoric)));
+            if (before.Length > 0)
+            {
+                item.Type(before);
+                Assert.False(item.CommitByEnter());
+                Assert.NotEqual(reason, item.Error);
+            }
+
+            Assert.False(item.Select(VariableId.Parse(VarHistoric)));
+
+            Assert.Equal(reason, item.Error);
+            Assert.Equal(LinkedPropertyEditState.Literal(committed), LinkedState(vm, key));
+            Assert.Equal(committed, ValueOf(vm, key));
+            Assert.Equal(design, Json(vm.Draft.Design));
+            Assert.Equal(before.Length > 0 ? before : Number(committed), item.Text);
+            Assert.Equal(before.Length > 0, item.IsPending);
+        }
+
+        /// <summary>
+        /// AR-L02-21: a choice of the list that the admission refuses (A = 3 in leaves the «medio frente» of F2 with no room) says the reason of
+        /// the guard, also right after an Enter refused for another reason. Nothing changes.
+        /// </summary>
+        [Theory]
+        [InlineData("")] // (control) nothing typed before
+        [InlineData("=A +")] // an Enter refused: a formula that does not parse
+        [InlineData("2,5")] // an Enter refused: a comma
+        public void AChoiceOfTheToleranceThatTheGuardRefusesSaysTheReasonOfTheGuardEvenAfterARefusedEnter(string before)
+        {
+            const string refused = "No se aplicó la holgura horizontal de 3 in: el medio frente de F2 dejaría de caber, porque el largo del larguero depende de "
+                                   + "la holgura horizontal.";
+            var vm = Linkable(SplitSecondFront(rest: 0.6), Holguras());
+            var item = HolguraItem(vm, ToleranceKey);
+            var design = Json(vm.Draft.Design);
+            if (before.Length > 0)
+            {
+                item.Type(before);
+                Assert.False(item.CommitByEnter());
+                Assert.DoesNotContain("No se aplicó", item.Error);
+            }
+
+            Assert.False(item.Select(VariableId.Parse(VarA)));
+
+            Assert.StartsWith(refused, item.Error);
+            Assert.Equal(LinkedPropertyEditState.Literal(4.0), LinkedState(vm, ToleranceKey));
+            Assert.Equal(design, Json(vm.Draft.Design));
+        }
+
         /// <summary>(control) The literal field of a new rack admits 0, as today (<c>&gt;= 0</c>).</summary>
         [Theory]
         [InlineData(ToleranceKey)]
