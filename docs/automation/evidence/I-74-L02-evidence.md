@@ -286,3 +286,50 @@ WP-E2 sobre `4561e19d`; integrado con `git merge --no-ff` en `7b71ef85`.
   errores.
 - Límites declarados: el oráculo por bytes no ve una búsqueda que no asigne, pero la forma nueva no busca nada y la guarda fija el supuesto
   en el que se apoya; la guarda sigue el literal y sus escapes, no un prefijo armado por concatenación.
+
+## 12. Suites y CI exacta sobre `6d8863dc` (2026-12-10)
+
+```text
+Gate SHA:            6d8863dc341100187172bf4e43374502e12e86d4
+Arbol limpio:        SI (0 lineas antes de los builds y despues de UI Full)
+SDK resuelto:        8.0.423
+Debug UI build:      PASS  0 errores, 0 advertencias (09:45:31Z-09:46:13Z)
+Debug Plugin build:  PASS  0 errores (09:46:13Z-09:46:22Z)
+Core Full local:     PASS  21026 superadas, 0 fallos, 403 omitidas, 21429 total (09:46:22Z-09:56:57Z, 9 m 58 s de pruebas)
+UI Full local:       PASS  3720 superadas, 0 fallos, 48 omitidas, 3768 total (09:56:57Z-10:10:54Z, 13 m 40 s de pruebas)
+Push:                origin/...-l02 4561e19d -> 6d8863dc (fast-forward; origin/main = 50bac487)
+CI exact SHA:        run 48522344214, event push, head_sha 6d8863dc341100187172bf4e43374502e12e86d4, conclusion success
+  Tests (Domain + Application)            success  10:11:16Z-10:15:03Z
+  UI Tests (WPF controls, net8.0-windows) success  10:11:16Z-10:18:08Z
+  Build UI (WPF, valida API de Application) success 10:11:16Z-10:12:39Z
+  Build Plugin without AutoCAD            success  10:15:06Z-10:16:59Z
+```
+
+**Revisiones acotadas a `4561e19d..6d8863dc`**, en paralelo:
+- Coordinator: **ACCEPTED WITH CONDITIONS**, sin hallazgos. Da AR-L02-25 por resuelto y acepta D-26 y la prueba de coste endurecida.
+  Literal en [I-74-L02-coordinator-g1-r4.md](I-74-L02-coordinator-g1-r4.md).
+- Architect (Codex): **CHANGES REQUIRED**. Da AR-L02-25 por RESUELTO y abre AR-L02-26 (MINOR): la guarda de fuente no contaba las
+  variantes escapadas del prefijo dentro de `LinkedPropertyEditSession.cs`. Literal en
+  [I-74-L02-architect-g1-r4.md](I-74-L02-architect-g1-r4.md).
+
+## 13. Corrección de AR-L02-26 (2026-12-10)
+
+WP-E2 sobre `6d8863dc`; `43b9dd26` (solo pruebas, `SelectiveHolguraLinkTests.cs`), integrado con `git merge --no-ff` en `106675c0`.
+
+- Una sola expresión, `StartWritten`, elige los archivos y cuenta y localiza el prefijo dentro de ellos: «La variable «» escrito con el
+  carácter o con un escape (`\u00AB`, `\U000000AB` o `\xAB` con hasta dos ceros delante, en mayúsculas o minúsculas). En todo
+  `src/RackCad.Application` debe aparecer una sola vez, en `LinkedPropertyEditSession.cs` y dentro de `OutOfDomainMessage`. La
+  comprobación de que `OutOfDomainMessage` solo se nombra dentro de `TrySelect` no cambia.
+- Sabotajes del fuente de la sesión, filtrados y revertidos:
+
+| Sabotaje | Guarda de `6d8863dc` | Guarda nueva |
+|---|---|---|
+| ninguno | pasa | pasa |
+| `wpe2-S-guarda-literal` | cae | cae («se escribe 2 veces») |
+| `wpe2-S-guarda-llamada` | cae | cae («se nombra fuera de TrySelect») |
+| `wpe2-S-guarda-escape` (`"La variable \u00AB"` en el rechazo por identidad ausente) | **pasa** (reproduce el hallazgo) | cae («se escribe 2 veces … «La variable \u00AB»») |
+
+- Suites del Worker sobre `43b9dd26`: UI Full 3768, 0 fallos, 48 omitidas; Core non-Legacy 21394, 0 fallos, 403 omitidas; builds sin
+  errores.
+- Límites declarados: la guarda no ve un prefijo armado por concatenación; un `\xAB` seguido de más dígitos hexadecimales (otro carácter)
+  también contaría, lo que solo puede hacerla caer, nunca dejar pasar algo.

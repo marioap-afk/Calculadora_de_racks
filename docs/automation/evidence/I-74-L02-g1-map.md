@@ -489,3 +489,9 @@ que gana un peralte opcional).
 |---|---|---|---|---|---|
 | AR-L02-25 | P-L02-04/06 | C (modifica) | `tests/RackCad.UI.Tests/Workspace/SelectiveHolguraLinkTests.cs` | `TellingARefusalOpensNoSessionForEachVariableOutOfTheDomain` | endurecida: también el primer clic de cada conjunto de opciones cabe en media sesión |
 | AR-L02-25 | P-L02-04/06 | K (guarda de fuente) | ídem | `OnlyTheChoiceOutOfTheDomainOfTheSessionGivesAReasonThatStartsWithLaVariable` | el principio «La variable «» solo lo da `OutOfDomainMessage`, y esta solo se llama desde `TrySelect`; cae con `wpe2-S-guarda-literal` y `wpe2-S-guarda-llamada` |
+
+## 10. Fila de AR-L02-26 (2026-12-10)
+
+| Hallazgo | P | Tipo | Archivo | Método | Afirma |
+|---|---|---|---|---|---|
+| AR-L02-26 | P-L02-04/06 | K (guarda de fuente, modifica) | `tests/RackCad.UI.Tests/Workspace/SelectiveHolguraLinkTests.cs` | `OnlyTheChoiceOutOfTheDomainOfTheSessionGivesAReasonThatStartsWithLaVariable` | el prefijo, escrito con el carácter o con cualquiera de sus escapes, aparece una sola vez en Application, dentro de `OutOfDomainMessage`; cae con `wpe2-S-guarda-escape`, que la guarda anterior dejaba pasar |
