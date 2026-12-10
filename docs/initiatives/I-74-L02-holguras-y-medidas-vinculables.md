@@ -22,10 +22,10 @@ consumes: [I-74 Lote 01 (Proposal V5, Freeze d598b519, integrado en 50bac487)]
 extends: []
 introduces: []
 discovery_ref: docs/initiatives/I-74-L02-discovery-delta.md
-freeze_ref:
+freeze_ref: docs/initiatives/I-74-L02-proposal-v3.md (Freeze 7e138a66; acordada 1209468a, blob 4c7052b3)
 freeze_delta_ref:
 amendment_refs: []
-ov_assignment_ref:
+ov_assignment_ref: docs/initiatives/I-74-L02-proposal-v3.md §16
 decision_refs: [docs/automation/decisions/I-74-L02.md]
 evidence_ref: docs/automation/evidence/I-74-L02-evidence.md
 automation_state_path:
@@ -42,11 +42,11 @@ automation:
 
 # I-74-L02 — Ampliación del sistema paramétrico (ID22) — Lote 02
 
-Estado: **CLAIMED, Discovery delta revisado (revisión 1) y alcance decidido por el Owner** (reclamo `56ae2d68`, base `origin/main`
-`50bac487`, el merge de I-74 Lote 01). Coordinador: CHANGES REQUIRED en la ronda 1 (CD-L02-01..17), incorporado en la revisión 1. El Owner
-llevó el fondo de tarima y la altura del larguero de piso a un Lote 03 ([decisiones](../automation/decisions/I-74-L02.md) §5). Siguiente
-paso: Proposal V1 para el Architect.
-IMPLEMENTATION AUTHORIZATION = NO hasta el Freeze del Coordinador con el Architect `AGREED`.
+Estado: **FROZEN — G1 SIN EMPEZAR** ([Proposal V3](I-74-L02-proposal-v3.md) congelada en `7e138a66`; Architect AGREED en R7; Coordinador:
+X-L02-1 ACCEPTED y Freeze ACCEPTED en su ronda 6; [decisiones](../automation/decisions/I-74-L02.md) §§7-13). Arquetipo FOUNDATION EVOLUTION.
+El Owner llevó el fondo de tarima y la altura del larguero de piso a un Lote 03 (decisiones §5). Todo cambio congelable va por A-n
+([INITIATIVE_LIFECYCLE](../INITIATIVE_LIFECYCLE.md) §6).
+IMPLEMENTATION AUTHORIZATION = SÍ desde el Freeze.
 
 ## 1. Identidad
 
