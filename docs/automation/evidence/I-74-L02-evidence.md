@@ -1317,3 +1317,75 @@ Rutas relativas a la raíz del repositorio, en el Candidato `fb59d858` salvo que
   - El reconciliador admite referencia y fórmula en cualquiera de las dos: base `src/RackCad.Application/ProjectVariables/LinkedPropertyReconciler.cs:323,343-350`.
   - `BindingIntent` no se asigna en la base, así que el vínculo viaja en el guardado y no por otro camino: base `git grep BindingIntent 50bac487 -- src/RackCad.UI`, solo la declaración en `RackSelectiveWindow.xaml.cs:2974`.
   - La base tiene «Nueva variable», «Selectivo en esta ventana», «Partir el frente» y «Aplicar tramos» (Parte A): base `VariablesPageView.xaml`, `RackCadWindowView.xaml:625-627`, `SelectiveEditorView.xaml:938-942`.
+
+## 21. Conformidad 4, READY-06..09 y `FINAL_CANDIDATE_SHA` (2026-12-10)
+
+Clasificación T4: `MEASURED`. Fetch de `origin` a las 2026-12-10T13:43:00Z. `origin/main` = `50bac487`, ancestro de `fb59d858`, y `merge-tree` sale limpio. Largueros sigue en `e05c21cf`.
+
+**Conformidad (READY-06).** Hubo cuatro rondas sobre el mismo Candidato `fb59d858`; solo cambiaron documentos:
+
+| Ronda | Documentos | Architect (Codex, SEPARATE SESSION) | Coordinator (subagente Claude) | Disposición |
+|---|---|---|---|---|
+| 1 | `bfcfcce1` | NON-CONFORMING: AR-L02-27..31, guía ([literal](I-74-L02-architect-conf1.md)) | CONFORMING, CC-01..06 ([literal](I-74-L02-coordinator-conf1.md)) | decisiones §23, guía §18 |
+| 2 | `503cbaf8` | NON-CONFORMING: AR-L02-28 sin resolver; AR-L02-32 ([literal](I-74-L02-architect-conf2.md)) | CONFORMING, CC-07 ([literal](I-74-L02-coordinator-conf2.md)) | decisiones §24, guía §19 |
+| 3 | `e6b4b090` | CONFORMING, AR-L02-33 ([literal](I-74-L02-architect-conf3.md)) | CONFORMING, CC-08 y CC-09 ([literal](I-74-L02-coordinator-conf3.md)) | decisiones §25, guía §20 |
+| 4 (acotada a `e6b4b090..8585cca1`) | `8585cca1` | **CONFORMING**, sin desviaciones ([literal](I-74-L02-architect-conf4.md)) | **CONFORMING**, sin desviaciones ([literal](I-74-L02-coordinator-conf4.md)) | decisiones §26 |
+
+Todas las desviaciones fueron de la guía OV, y ninguna del producto.
+
+| ID | Estado |
+|---|---|
+| READY-01..05 | Cumplidos: §16, revalidados a las 13:43:00Z. READY-03 queda sin REQUIRED abierto: AR-L02-27..33 y CC-01..09 se cerraron en las conformidades 1 a 4 |
+| READY-06 | Cumplido: Architect y Coordinator dan `CONFORMING` sobre `fb59d858`, con la guía de §20 |
+| READY-07 | Cumplido: producto en `fb59d858`, árbol limpio (0 líneas a las 13:43:00Z) y ningún cambio ni commit de producto pendiente. `git diff fb59d858 HEAD -- src tests` sale vacío. HEAD es el commit de documentos sobre el Candidato |
+| READY-08 | Cumplido: OV-01..OV-08 de V3 §16 siguen asignadas a I-74-L02, todas para este SHA, y no se retiró ninguna. La guía es la de §20, que sustituye a §§17-19, y la identidad de los DLL está en §20.1, comprobada otra vez abajo |
+| READY-09 | Cumplido. Blob acordado `4c7052b3`; el Freeze `7e138a66` solo cambia la línea 3 (blob `277e0727`), igual en `fb59d858` y en el HEAD documental. Ningún commit tocó V3 desde el Freeze. Sin A-n. Unidad V2 sin fuente V1. Decisiones y evidencia solo con secciones añadidas al final: 0 líneas borradas en `docs/automation` desde `7e138a66` |
+
+```text
+Candidate SHA:         fb59d8588d61fcc764f775e21a3234e2e5fcd5a6
+Arbol limpio:          SI (0 lineas antes de los builds y despues de UI Full, §15; 0 lineas a las 13:43:00Z)
+SDK resuelto:          8.0.423 (%LOCALAPPDATA%\Microsoft\dotnet\dotnet.exe)
+Core Full local:       PASS  21026 superadas, 0 fallos, 403 omitidas, 21429 total (11:56:22Z-12:06:26Z)
+UI Full local:         PASS  3723 superadas, 0 fallos, 48 omitidas, 3771 total (12:06:26Z-12:19:25Z)
+Debug UI build:        PASS  0 errores, 0 advertencias
+Debug Plugin build:    PASS  0 errores
+CI exact SHA:          GREEN  run 48544412309, event=push, ref=refs/heads/architecture/ampliacion-sistema-parametrico-l02,
+                       head_sha=fb59d858, 4 jobs success (Tests, UI Tests, Build UI, Build Plugin)
+CI documentos:         GREEN  bfcfcce1 (48545683448), 503cbaf8 (48551575373), e6b4b090 (48556058759), 8585cca1 (48558253865)
+Diff de producto:      21 archivos de src (50bac487..fb59d858), todos en la allowlist de V3 §14 (§16)
+Cobertura:             segun la cadencia de WORKFLOW §11.5 (comprobacion de Cobertura del Candidato en el flujo de integracion)
+Owner validation:      required; pending
+Biblioteca de bloques: D:\Base_de_datos_AutoCAD_V.0.dwg (override de settings.json), 525149 bytes, 2026-12-08 14:10:28 -06:00,
+                       SHA-256 2AE197D09E7B82F47DA609908BA556AB97E8835A98E9358BEBD20548858E35A1
+DLL de la OV:          D:\i74-l02-ov\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll
+                       InformationalVersion 1.0.0+fb59d8588d61fcc764f775e21a3234e2e5fcd5a6
+                       SHA-256 561DCF0287C5079240B4CE39CF6078748B2D871ABF4135EDF6821623DD80BF0C (501760 bytes, 2026-12-10 06:22:34 -06:00)
+                       worktree D:/i74-l02-ov en fb59d858, limpio (comprobado a las 13:43Z, con los SHA-256 de abajo sin cambios)
+                       RackCad.UI.dll          SHA-256 A87F978634CD1627D50E05157E64E79110AC6D29E927439414CA4B1C7B2DA51C
+                       RackCad.Application.dll SHA-256 589276AC531482B597A3816610620B1D6C58DAEC5AAF562C788C8CB1327C83E3
+                       RackCad.Domain.dll      SHA-256 704CE3CFCF340D92278A87337267A5992DD331F3F317C08D3EE76C1DA0B130AE
+DLL base (Parte A):    D:\main-dll\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll
+                       InformationalVersion 1.0.0+50bac487665e1ab00b82ea2f6fcbe1f0984ef03f
+                       SHA-256 1C3AB653E79A9B19D8789FFCE5BCE11CA346FD384D02DC5AA6AAA529475565CD
+```
+
+```text
+FINAL_CANDIDATE_SHA:   fb59d8588d61fcc764f775e21a3234e2e5fcd5a6
+Owner validation:      pending
+```
+
+**Alcance del Candidato:**
+- `FINAL_CANDIDATE_SHA` es el SHA de **producto**. Los commits posteriores de la rama solo tocan documentos y no son el Candidato. Es el criterio del Lote 01 y de I-71 e I-73.
+- Esta evidencia vale para la Owner Validation solo mientras no cambien el SDK, el árbol limpio, la versión de AutoCAD y la biblioteca de bloques.
+- La sesión no hizo smoke técnico en AutoCAD, porque la autorización del Lote 02 no permite operar AutoCAD del Owner.
+- La Owner Validation OV-01..OV-08 es del Owner y sigue la guía de §20, con el checklist de §§5-7 de la [guía manual](../../guias/validacion-manual-autocad.md).
+- No se hereda ninguna dispensa del Lote 01. En particular, la del DLL combinado no se hereda: la OV se hace con el DLL de este Candidato.
+
+**Seguimientos (no bloquean):**
+- Si en OV-03 (10) hace falta `REGEN`, el caso pasa al Coordinator como seguimiento de I-64 F4-S2-03 (`9abc1320`), no de este lote (Coordinator, conformidad 4).
+- Siguen pendientes los comentarios de `SelectiveEditorView.xaml:114-116` y `.xaml.cs:82` (§23).
+- El Owner anota en OV-06 el orden de las etiquetas.
+- El residual de X-L02-1 sigue aceptado.
+- Ninguna prueba ejerce las cotas ni el repintado tras `U`, porque necesitan AutoCAD. OV-01..OV-03 son su primera medición real: el Owner anota el texto exacto de cada cota.
+
+**Estado: READY FOR OWNER VALIDATION.** La Owner Validation y la integración en `main` no están autorizadas por la orden de implementación del Lote 02.
