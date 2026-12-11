@@ -1,0 +1,101 @@
+---
+schema: rackcad-initiative/v2
+id: I-74-L03
+title: Ampliación del sistema paramétrico — Lote 03, cimientos para que todo parámetro sea vinculable (Selectivo)
+type: architecture
+status: claimed
+workflow: V2
+conceptual_initiative: I-74
+delivery_unit: I-74-L03 (Lote 03)
+archetype:
+materiality: []
+branch: architecture/ampliacion-sistema-parametrico-l03
+base_branch: main
+priority:
+size:
+depends_on: [I-74, I-74-L02]
+conflicts_with: [architecture/ampliacion-sistema-parametrico-l02, architecture/workspace-persistente-rackcad-t6-lg]
+hot_files: [docs/ROADMAP.md]
+coordination_strategy: rama propia desde main (merge de I-74 Lote 01); el Freeze no consume el Lote 02 hasta que sea alcanzable desde origin/main; las intersecciones con la rama de Largueros se presentan antes de modificar; el editor clásico no gana funciones (ADR-0052)
+context_packs: [architecture-kernel, system-selective, ui-editors, persistence, autocad-plugin]
+consumes: [I-74 Lote 01 (Proposal V5, Freeze d598b519, integrado en 50bac487)]
+extends: []
+introduces: []
+discovery_ref:
+freeze_ref:
+freeze_delta_ref:
+amendment_refs: []
+ov_assignment_ref:
+decision_refs: [docs/automation/decisions/I-74-L03.md]
+evidence_ref: docs/automation/evidence/I-74-L03-evidence.md
+automation_state_path:
+requires_ci: true
+requires_plugin_build: true
+requires_autocad: true
+requires_owner_decision: true
+requires_owner_validation: true
+automation:
+  enabled: false
+  auto_merge: false
+  max_attempts: 3
+---
+
+# I-74-L03 — Ampliación del sistema paramétrico (ID22) — Lote 03, cimientos
+
+Estado: **CLAIMED** (reclamo `8df31cf3`, base `origin/main` `50bac487`, el merge de I-74 Lote 01). Siguiente paso: Discovery delta.
+IMPLEMENTATION AUTHORIZATION = NO hasta el Freeze del Coordinador con el Architect `AGREED`.
+
+## 1. Identidad
+
+Tercera unidad de entrega de la iniciativa conceptual `I-74` (ID funcional ID22), que sigue abierta (CD-I74-09). Abierta por orden directa
+del Owner en el chat (caso (d) de [WORKFLOW](../WORKFLOW.md) §2), registrada en las [decisiones](../automation/decisions/I-74-L03.md) §1.
+El identificador `I-74-L03` y la rama los propone la sesión; el Coordinador puede cambiarlos.
+
+**El nombre «Lote 03» cambia de contenido.** Las decisiones del Lote 02 (§5) dejaban para «un Lote 03» el fondo de tarima y la altura del
+larguero de piso, como preferencia del Owner. Esta unidad es otra cosa: los cimientos que piden la queja y el objetivo del Owner (§2). Supuesto
+de la sesión, registrado en las decisiones §3: aquel contenido pasa a la tanda de activación 2 (§5) y su pregunta pendiente (CD-L02-19) se le
+presenta al Owner en esa tanda.
+
+Una unidad no consume el Freeze de una hermana hasta que este sea alcanzable desde `origin/main` (INITIATIVE_LIFECYCLE §2). El Lote 01 lo es
+desde el merge `50bac487`. **El Lote 02 no lo es**: está en READY FOR OWNER VALIDATION. Este lote reutiliza su campo vinculable genérico, el
+dominio por descriptor y la guarda en todas las rutas de escritura, así que su Freeze espera a que el Lote 02 se integre o a que el Owner
+decida otra cosa.
+
+Arquetipo y materialidad vacíos: los propone el Discovery delta y los decide el Coordinador (LIFECYCLE §3).
+
+## 2. Objetivo del lote (propuesto; lo confirma el Discovery delta)
+
+El objetivo del Owner es que **todo parámetro sea vinculable** a una variable de proyecto o a una fórmula, y que cada parámetro nuevo deje de
+costar un lote entero. Los Lotes 01 y 02 hicieron vinculables tres propiedades; el Selectivo tiene 94 parámetros autorados
+([evidencia](../automation/evidence/I-74-L03-evidence.md) §3). Este lote construye, una sola vez, lo que falta para que activar un parámetro sea
+una entrada de catálogo:
+
+1. **Validación genérica antes y después.** Un validador puro sobre (diseño resuelto + catálogo) que devuelve todos los defectos con su lugar
+   (fondo, frente, nivel, poste, cabecera). Toda escritura que cambie valores efectivos rechaza solo los defectos nuevos. Sustituye a las listas
+   a mano de propiedades que disparan cada guarda.
+2. **Vínculos con lugar.** Una propiedad puede vincularse en un rack, un fondo, un frente, una celda, un poste o una cabecera, con reglas para
+   cuando ese elemento se agrega o se quita.
+3. **Borrador y ventana desde el catálogo.** El borrador y los campos de la ventana se generan de los descriptores (valor, nombre, unidad,
+   dominio, nota), sin una rama por propiedad.
+4. **Vincular desde el borrador.** Un rack nuevo, una copia de «Duplicar» y una plantilla de biblioteca admiten vínculos; la inserción los
+   escribe. Revierte CD-I74-08 por orden del Owner (decisiones §1).
+5. **Pruebas y OV por catálogo.** Un juego de pruebas de contrato que recorre todos los descriptores, y una guía OV por familia de parámetros.
+
+## 3. No-objetivos (preliminares)
+
+Activar parámetros nuevos más allá de los necesarios para probar los cimientos (eso son las tandas de §5); otros sistemas (Dinámico, Push Back,
+Cama, Cantilever), salvo que el Discovery muestre que el descriptor genérico debe nacer ya independiente del sistema; variables que no sean
+longitudes (elecciones, sí/no, conteos); el editor clásico (ADR-0052); motor de expresiones o registro de variables nuevos.
+
+## 4. Coordinación
+
+Intersecciones observadas en el reclamo: [evidencia](../automation/evidence/I-74-L03-evidence.md) §2.
+
+## 5. Plan de activación posterior (propuesta de la sesión, fuera de este lote)
+
+Después de los cimientos, activar por tandas, cada una con un proceso ligero (decisión pendiente del Owner, decisiones §2, punto 4):
+1. Las medidas por rack que faltan, incluida la seguridad.
+2. Las medidas por fondo, frente y celda; aquí entran el fondo de tarima y la altura del larguero de piso.
+3. Cabecera y poste.
+4. Elecciones y sí/no, si el Owner las quiere; necesitan variables que no sean longitudes.
+5. Los otros sistemas, cada uno con su descriptor y un mapa de vínculos en su formato guardado.
