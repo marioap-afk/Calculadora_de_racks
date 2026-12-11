@@ -81,6 +81,11 @@ una entrada de catálogo:
    escribe. Revierte CD-I74-08 por orden del Owner (decisiones §1).
 5. **Pruebas y OV por catálogo.** Un juego de pruebas de contrato que recorre todos los descriptores, y una guía OV por familia de parámetros.
 
+**Partición decidida por el Owner** ([decisiones](../automation/decisions/I-74-L03.md) §7, CD-L03-26): los cimientos se entregan en tres
+unidades. **Esta unidad es la U1**: los objetivos 1, 3, 4 (rack nuevo y «Duplicar») y 5 de arriba, con las medidas por rack que faltan como
+primer consumidor. El objetivo 2 (vínculos por elemento) es la U2, con el fondo de tarima y la altura del larguero de piso como primer
+consumidor; las plantillas con vínculos son la U3, con su ADR. U2 y U3 se reclaman con orden propia del Owner.
+
 ## 3. No-objetivos (preliminares)
 
 Activar parámetros nuevos más allá de los necesarios para probar los cimientos (eso son las tandas de §5); otros sistemas (Dinámico, Push Back,
