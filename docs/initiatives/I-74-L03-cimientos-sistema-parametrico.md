@@ -21,7 +21,7 @@ context_packs: [architecture-kernel, system-selective, ui-editors, persistence, 
 consumes: [I-74 Lote 01 (Proposal V5, Freeze d598b519, integrado en 50bac487)]
 extends: []
 introduces: []
-discovery_ref:
+discovery_ref: docs/initiatives/I-74-L03-discovery-delta.md
 freeze_ref:
 freeze_delta_ref:
 amendment_refs: []
@@ -42,7 +42,7 @@ automation:
 
 # I-74-L03 — Ampliación del sistema paramétrico (ID22) — Lote 03, cimientos
 
-Estado: **CLAIMED** (reclamo `8df31cf3`, base `origin/main` `50bac487`, el merge de I-74 Lote 01). Siguiente paso: Discovery delta.
+Estado: **CLAIMED** (reclamo `8df31cf3`, base `origin/main` `50bac487`, el merge de I-74 Lote 01). [Discovery delta](I-74-L03-discovery-delta.md) escrito; siguiente paso: revisión del Coordinator.
 IMPLEMENTATION AUTHORIZATION = NO hasta el Freeze del Coordinador con el Architect `AGREED`.
 
 ## 1. Identidad
