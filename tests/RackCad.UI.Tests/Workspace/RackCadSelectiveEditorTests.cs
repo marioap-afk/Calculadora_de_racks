@@ -657,6 +657,8 @@ namespace RackCad.UI.Tests
                     // Cuarta tanda (va), VA-07: «Propiedades» goes at the end of the editor; its bindings are checked by RackCadRackPropertiesTabTests.
                     Assert.Equal(new object[] { "Rack", "Matriz", "Extremos y seguridad", "Avanzado", "Propiedades" }, view.Tabs.Items.Cast<TabItem>().Select(t => t.Header).ToArray());
                     Assert.Same(view.MatrixTab, view.Tabs.SelectedItem);
+                    // I-75: the back larguero is drawn in the group of the larguero, beside the front one.
+                    Assert.Contains(Descendants<ComboBox>(view.BeamFieldList), c => System.Windows.Automation.AutomationProperties.GetName(c) == "Larguero trasero");
 
                     // The matrix: three fronts by three levels of fondo 2, with the cell buttons.
                     var cells = Descendants<Button>(view.MatrixRows).Where(b => b.DataContext is SelectiveCellItem).ToList();

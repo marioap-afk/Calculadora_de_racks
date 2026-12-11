@@ -2230,7 +2230,8 @@ namespace RackCad.UI.VentanaRackCad
             if (Merge(ref _cellFields, BuildCellFields(), nameof(CellFields)))
             {
                 _palletFields = _cellFields.Where(f => new[] { "cFront", "cHeight", "cCount" }.Contains(KeyOf(f))).ToList();
-                _beamFields = _cellFields.Where(f => new[] { "cBeam", "cPeralte" }.Contains(KeyOf(f))).ToList();
+                // I-75: the back larguero goes in the group of the larguero, beside the front one (the smoke found it built and never shown).
+                _beamFields = _cellFields.Where(f => new[] { "cBeam", "cBackBeam", "cPeralte" }.Contains(KeyOf(f))).ToList();
                 _manualFields = _cellFields.Where(f => new[] { "cLength", "cClear" }.Contains(KeyOf(f))).ToList();
                 OnPropertyChanged(nameof(PalletFields));
                 OnPropertyChanged(nameof(BeamFields));
