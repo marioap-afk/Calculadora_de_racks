@@ -54,6 +54,7 @@ namespace RackCad.Application.Systems.Selective
 
             var groups = new List<PlantaGroupBuilder>();
             var shared = new Dictionary<string, PlantaGroupBuilder>(StringComparer.Ordinal);
+            var customGroups = new Dictionary<RackFrameConfiguration, PlantaGroupBuilder>(ReferenceEqualityComparer.Instance);
 
             // Safety elements (planta blocks) + the default plate whose PLANTA mate places them at the front-post base.
             // Loose (not grouped): a per-post side may differ, and the frames stay shared for the ARRAY pattern. A LATERAL
@@ -157,8 +158,14 @@ namespace RackCad.Application.Systems.Selective
                     PlantaGroupBuilder group;
                     if (custom != null)
                     {
-                        // Custom cabecera: never shared, even with an identical twin — editing one must not move both.
-                        group = NewGroup(groups, custom, catalog, framePeralte, system.DrawBasePlate);
+                        // Custom cabecera: never shared, even with an identical twin — editing one must not move both. I-75: the posts
+                        // that follow the «cabecera tipo» carry ONE instance per depth and peralte (the resolver's), so they are one group:
+                        // the type is edited once for all of them.
+                        if (!customGroups.TryGetValue(custom, out group))
+                        {
+                            group = NewGroup(groups, custom, catalog, framePeralte, system.DrawBasePlate);
+                            customGroups[custom] = group;
+                        }
                     }
                     else
                     {

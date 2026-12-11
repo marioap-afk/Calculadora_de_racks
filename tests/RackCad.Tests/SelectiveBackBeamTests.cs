@@ -133,6 +133,46 @@ namespace RackCad.Tests
         }
 
         [Fact]
+        public void Lateral_NeighboursThatDifferOnlyInTheBack_DrawTheFrontOnceAndEachBack()
+        {
+            // Frente 1 has no back larguero of its own, frente 2 has one: at the post between them each face gets one section per
+            // distinct larguero — the front one once, both back ones.
+            var design = Design(null);
+            foreach (var cell in design.Bays[1].Levels) cell.BackBeamId = Back;
+
+            var corte = new SelectiveLateralBuilder().Cortes(Resolve(design), Catalog).Single(c => c.PostIndex == 1);
+            var beams = corte.Largueros.Where(i => i.Role == HeaderBlockRole.Beam).ToList();
+
+            Assert.All(beams.Where(b => !b.MirroredX).GroupBy(b => System.Math.Round(b.Insertion.Y, 4)), atY => Assert.Single(atY));
+            Assert.All(beams.Where(b => b.MirroredX).GroupBy(b => System.Math.Round(b.Insertion.Y, 4)), atY =>
+                Assert.Equal(new[] { Back, Front }.OrderBy(id => id, System.StringComparer.Ordinal), atY.Select(b => b.PieceId).OrderBy(id => id, System.StringComparer.Ordinal)));
+        }
+
+        [Fact]
+        public void Resolver_ABackBeamThatDoesNotHoldWithTheFront_DrawsTheFront()
+        {
+            // However it got there (a classic edit of the front larguero, an old file), a back larguero the catalog does not allow
+            // with the front one is drawn as the front one.
+            var system = Resolve(Design("LARGUERO_QUE_NO_EXISTE"));
+
+            Assert.All(system.Bays.SelectMany(b => b.Levels), level => Assert.Equal(Front, level.BackBeamOrFront));
+            Assert.Null(SelectiveBackBeam.Refusal(Catalog, Back, Front, 4.0));
+            Assert.NotNull(SelectiveBackBeam.Refusal(Catalog, "LARGUERO_QUE_NO_EXISTE", Front, 4.0));
+        }
+
+        [Fact]
+        public void EditorState_ABackEqualToTheFront_IsWrittenAsNothing()
+        {
+            var state = new SelectiveEditorState { DefaultBeamId = Front };
+            var matrix = state.FondoMatrixFromDesignBays(Design(Back).Bays, out _);
+            foreach (var cell in matrix.Bays.SelectMany(c => c)) cell.BeamId = Back; // a classic edit set the front larguero to the back one
+
+            var rebuilt = SelectiveEditorState.BuildBayDesigns(matrix);
+
+            Assert.All(rebuilt.SelectMany(b => b.Levels), cell => Assert.Null(cell.BackBeamId));
+        }
+
+        [Fact]
         public void Planta_BackLineIsTheBackBeam()
         {
             var catalog = Catalog;

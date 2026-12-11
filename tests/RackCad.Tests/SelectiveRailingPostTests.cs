@@ -285,6 +285,48 @@ namespace RackCad.Tests
         }
 
         [Fact]
+        public void DraftEditor_TheRailingOfAPostTheFondoDoesNotReach_IsRefusedAndDropped()
+        {
+            // Fondo 1 has 3 frentes (4 posts), the last fondo 2 (3 posts): P4 has a front post but no back one.
+            var design = RailingDesign();
+            design.DepthCount = 2;
+            var extra = new System.Collections.Generic.List<SelectiveBayDesign>();
+            foreach (var bay in Design(2).Bays) extra.Add(bay);
+            design.ExtraFondoBays.Add(extra);
+            design.PostBackExtensions[3] = Railing; // an old file, or a fondo that shrank
+
+            var editor = new SelectiveDraftEditor(Catalog);
+            Assert.True(editor.LoadFrom(design, null, "A"), editor.LastError);
+
+            Assert.True(editor.PostExtensionReaches(3, back: false));
+            Assert.False(editor.PostExtensionReaches(3, back: true));
+            Assert.Null(editor.PostExtension(3, back: true));
+            var edit = editor.SetPostExtension(new[] { 3 }, back: true, Railing);
+            Assert.True(edit.Refused);
+            Assert.Contains("P4", edit.Error);
+            Assert.False(editor.SetPostExtension(new[] { 3 }, back: false, Railing).Refused);
+            Assert.False(editor.SetPostExtension(new[] { 3 }, back: true, null).Refused); // clearing is always allowed
+        }
+
+        [Fact]
+        public void EditorState_ARailingAtAPostTheFrontsNoLongerReach_DoesNotComeBack()
+        {
+            var state = new SelectiveEditorState { DefaultBeamId = Beam };
+            state.InitMatrix(3, 3);
+            state.SyncPostCabeceras();
+            state.PostFrontExtensions[3] = Railing;
+            state.PostBackExtensions[3] = Railing;
+
+            state.InitMatrix(2, 3);
+            state.SyncPostCabeceras();
+            state.InitMatrix(3, 3);
+            state.SyncPostCabeceras();
+
+            Assert.Equal(0.0, state.PostFrontExtensions[3]);
+            Assert.Equal(0.0, state.PostBackExtensions[3]);
+        }
+
+        [Fact]
         public void EditorState_KeepsOneRailingPerPost_WhenFrontsChange()
         {
             var state = new SelectiveEditorState { DefaultBeamId = Beam };

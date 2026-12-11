@@ -284,16 +284,25 @@ namespace RackCad.Application.Systems.Selective
             ICollection<HeaderBlockInstance> result, IList<SelectiveBay> bays, int postIndex, double depth, double offset, RackCatalog catalog,
             SelectiveCabeceraPresence presence, int fondo)
         {
+            // I-75: the two bays a post bounds may differ only in their back larguero; each face gets one section per distinct larguero,
+            // so the front one is not drawn twice where they meet.
+            var fronts = new HashSet<(double, string, double)>();
+            var backs = new HashSet<(double, string, double)>();
             foreach (var level in CollectLevels(bays, postIndex, presence, fondo))
             {
+                var y = Math.Round(level.Y, 4);
+                var peralte = Math.Round(level.BeamPeralte, 4);
                 var block = catalog?.Blocks.FindBlock(level.BeamId, LateralView)?.BlockName;
-                // I-75: the back section is the level's back larguero (the front one unless the cell names its own).
+                // I-75: the back section is the level's back larguero (the front one unless the cell names its own); a back larguero
+                // with no lateral block is drawn with the front one's, as the planta does.
                 var backId = level.BackBeamOrFront;
                 var backBlock = string.Equals(backId, level.BeamId, StringComparison.OrdinalIgnoreCase)
                     ? block
-                    : catalog?.Blocks.FindBlock(backId, LateralView)?.BlockName;
-                result.Add(MakeLarguero(level, level.BeamId, block, x: offset, mirrored: false));          // front post of this fondo
-                result.Add(MakeLarguero(level, backId, backBlock, x: offset + depth, mirrored: true));    // back post of this fondo
+                    : catalog?.Blocks.FindBlock(backId, LateralView)?.BlockName ?? block;
+                if (fronts.Add((y, level.BeamId, peralte)))
+                    result.Add(MakeLarguero(level, level.BeamId, block, x: offset, mirrored: false));          // front post of this fondo
+                if (backs.Add((y, backId, peralte)))
+                    result.Add(MakeLarguero(level, backId, backBlock, x: offset + depth, mirrored: true));    // back post of this fondo
             }
         }
 

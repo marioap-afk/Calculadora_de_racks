@@ -65,12 +65,13 @@ namespace RackCad.Tests
         private static SelectiveRackSystem Resolve(SelectivePalletDesign design) => new SelectiveGeometryResolver().Resolve(design, Catalog);
 
         [Fact]
-        public void Resolver_EveryPostWithoutItsOwnCustomTakesItsOwnCopyOfTheType()
+        public void Resolver_EveryPostWithoutItsOwnCustomTakesTheTypeWithTheDepthAndPeralteOfItsPlace()
         {
             var design = Typed();
             var own = Recipe(150.0);
             design.PostCabeceras.Add(null);
             design.PostCabeceras.Add(own); // P2 keeps its own custom
+            foreach (var peralte in new[] { 0.0, 0.0, 0.0, 4.0 }) design.PostPeraltes.Add(peralte); // P4 has its own peralte
 
             var system = Resolve(design);
 
@@ -78,12 +79,53 @@ namespace RackCad.Tests
             Assert.Same(own, system.PostCabeceras[1]);
             foreach (var i in new[] { 0, 2, 3 })
             {
-                Assert.NotNull(system.PostCabeceras[i]);
-                Assert.Equal(TypeHeight, system.PostCabeceras[i].Height);
-                Assert.NotSame(design.CabeceraType.Cabecera, system.PostCabeceras[i]);
+                var copy = system.PostCabeceras[i];
+                Assert.NotNull(copy);
+                Assert.Equal(TypeHeight, copy.Height);
+                Assert.NotSame(design.CabeceraType.Cabecera, copy);
+                Assert.Equal(SelectiveDepthLayout.CabeceraDepthOfFondo(system, 0), copy.Depth, 6);
+                Assert.Equal(SelectivePostGeometry.PostPeralteAt(system, i), copy.PostPeralte, 6);
             }
 
-            Assert.NotSame(system.PostCabeceras[0], system.PostCabeceras[2]); // each post its own copy: the depth is imposed on each
+            // The posts of the same place share ONE copy (the planta draws them as one group); another peralte is another copy.
+            Assert.Same(system.PostCabeceras[0], system.PostCabeceras[2]);
+            Assert.NotSame(system.PostCabeceras[0], system.PostCabeceras[3]);
+            Assert.Equal(4.0, system.PostCabeceras[3].PostPeralte, 6);
+        }
+
+        [Fact]
+        public void Resolver_AFondoOfAnotherDepthTakesTheTypeWithItsDepth()
+        {
+            var design = Typed();
+            design.DepthCount = 2;
+            design.ExtraFondoDepths.Add(54.0);
+            var extra = new System.Collections.Generic.List<SelectiveBayDesign>();
+            foreach (var bay in Design().Bays) extra.Add(bay);
+            design.ExtraFondoBays.Add(extra);
+
+            var system = Resolve(design);
+
+            var first = system.PostCabeceras[0];
+            var second = system.ExtraFondoPostCabeceras[0][0];
+            Assert.Equal(SelectiveDepthLayout.CabeceraDepthOfFondo(system, 0), first.Depth, 6);
+            Assert.Equal(SelectiveDepthLayout.CabeceraDepthOfFondo(system, 1), second.Depth, 6);
+            Assert.NotEqual(first.Depth, second.Depth, 6);
+            Assert.NotSame(first, second);
+        }
+
+        [Fact]
+        public void Planta_ThePostsThatFollowTheTypeAreOneGroup_OwnCustomsAreNeverShared()
+        {
+            var catalog = Catalog;
+            var typed = new SelectivePlantaBuilder().BuildPlan(Resolve(Typed()), catalog);
+            var frames = typed.Headers.Where(h => h.Placements.Count > 0).ToList();
+            Assert.Single(frames);
+            Assert.Equal(4, frames[0].Placements.Count);
+
+            var owned = Design();
+            for (var i = 0; i < 4; i++) owned.PostCabeceras.Add(Recipe()); // four identical own customs: four groups, as before
+            var own = new SelectivePlantaBuilder().BuildPlan(Resolve(owned), catalog);
+            Assert.Equal(4, own.Headers.Count(h => h.Placements.Count > 0));
         }
 
         [Fact]
@@ -282,6 +324,98 @@ namespace RackCad.Tests
             Assert.Equal("Sin cabecera tipo", editor.CabeceraTypeSummary());
             Assert.True(editor.Recompose(), editor.LastError);
             Assert.Null(editor.Design.CabeceraType);
+        }
+
+        [Fact]
+        public void DraftEditor_RefusesATypeBelowTheTopLoadLevelOfAPostThatFollowsIt()
+        {
+            var editor = Editor();
+            Assert.False(editor.MakeCabeceraType(0, 0, "Tipo A").Refused);
+            var low = editor.CabeceraTypeSeed();
+            low.Height = 20.0;
+
+            var edit = editor.SetCabeceraType("Tipo A", low);
+
+            Assert.True(edit.Refused);
+            Assert.Contains("por debajo del nivel de carga superior", edit.Error);
+            Assert.Contains("P1", edit.Error);
+            Assert.NotEqual(20.0, editor.CabeceraTypeHeight); // nothing was written
+        }
+
+        [Fact]
+        public void DraftEditor_APostWithItsOwnTallerCabeceraDoesNotHoldTheTypeBack()
+        {
+            var editor = Editor();
+            var tall = editor.CabeceraSeed(0, 0);
+            var targets = Enumerable.Range(1, editor.FrontCount(0)).Select(p => new SelectiveHeaderAddress(0, p)).ToList();
+            Assert.False(editor.WriteCabecera(0, 0, tall, targets, force: true).Edit.Refused);
+            Assert.True(editor.Recompose(), editor.LastError);
+            var low = editor.CabeceraSeed(0, 0);
+            low.Height = 20.0;
+
+            // Every post has its own cabecera: none follows the type, so none is below it.
+            Assert.Empty(editor.CabeceraTypeHeightFindings(low));
+        }
+
+        [Fact]
+        public void DraftEditor_EditingAPostThatFollowsTheTypeStartsFromTheType()
+        {
+            var editor = Editor();
+            Assert.False(editor.MakeCabeceraType(0, 0, "Tipo A").Refused);
+            var taller = editor.CabeceraTypeSeed();
+            taller.Height += 24.0;
+            Assert.False(editor.SetCabeceraType("Tipo A", taller).Refused);
+            Assert.True(editor.Recompose(), editor.LastError);
+
+            var seed = editor.CabeceraSeed(0, 1);
+
+            Assert.Equal(taller.Height, seed.Height);
+            Assert.True(CabeceraSameRecipe(taller, seed));
+        }
+
+        private static bool CabeceraSameRecipe(RackFrameConfiguration first, RackFrameConfiguration second)
+            => SelectiveDraftEditor.SameCabeceraRecipe(first, second);
+
+        [Fact]
+        public void DraftEditor_ApplyingTheTypeUnchangedOnAPostKeepsItFollowingTheType()
+        {
+            var editor = Editor();
+            Assert.False(editor.MakeCabeceraType(0, 0, "Tipo A").Refused);
+            Assert.True(editor.Recompose(), editor.LastError);
+
+            var write = editor.WriteCabecera(0, 1, editor.CabeceraSeed(0, 1), null, force: true);
+
+            Assert.False(write.Edit.Refused, write.Edit.Error);
+            Assert.False(editor.HasCustomCabecera(0, 1));
+            Assert.True(editor.FollowsCabeceraType(0, 1));
+        }
+
+        [Fact]
+        public void DraftEditor_MakingTheTypeFromAPostThatFollowsItKeepsTheType()
+        {
+            var editor = Editor();
+            Assert.False(editor.MakeCabeceraType(0, 0, "Tipo A").Refused);
+            var taller = editor.CabeceraTypeSeed();
+            taller.Height += 24.0;
+            Assert.False(editor.SetCabeceraType("Tipo A", taller).Refused);
+            Assert.True(editor.Recompose(), editor.LastError);
+
+            Assert.False(editor.MakeCabeceraType(0, 1, "Tipo A").Refused);
+
+            Assert.Equal(taller.Height, editor.CabeceraTypeHeight);
+        }
+
+        [Fact]
+        public void Distribute_APostThatFollowsTheTypeIsNoSource()
+        {
+            var editor = new SelectiveHeaderBatchFixtures.Editor(SelectiveHeaderBatchFixtures.State(3));
+            editor.State.CabeceraType = new SelectiveCabeceraType { Name = "T", Cabecera = SelectiveHeaderBatchFixtures.Custom(200.0) };
+            editor.Recompute();
+            Assert.NotNull(SelectiveCabeceraAuthority.UsableCustomAt(editor.System, 0, 1)); // it resolves to the type
+
+            var preparation = editor.Prepare(SelectiveHeaderBatchFixtures.Distribute(new SelectiveHeaderAddress(0, 1), 3));
+
+            Assert.Equal(HeaderRejectionCode.SourceUnusable, SelectiveHeaderBatchFixtures.RejectedCode(preparation));
         }
 
         [Fact]

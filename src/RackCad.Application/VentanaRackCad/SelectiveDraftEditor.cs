@@ -698,20 +698,7 @@ namespace RackCad.Application.VentanaRackCad
         // It shares the peralte; and the posts are spaced by the front larguero's ménsula, so a back one that starts its profile at
         // another X would not reach them.
         private string BackBeamRefusal(string backBeamId, string frontBeamId, double peralte)
-        {
-            if (string.IsNullOrWhiteSpace(backBeamId)) return null;
-            var back = backBeamId.Trim();
-            var allowed = BeamPeraltes(back);
-            if (allowed.Count == 0) return "El larguero trasero «" + back + "» no tiene peraltes en el catálogo.";
-            if (!allowed.Any(p => Shown(p) == Shown(peralte)))
-                return "El larguero trasero «" + back + "» no admite un peralte de " + Shown(peralte) + " in en el catálogo.";
-            return Shown(ProfileStartX(back)) == Shown(ProfileStartX(frontBeamId?.Trim()))
-                ? null
-                : "El larguero trasero «" + back + "» no tiene la ménsula del delantero: los postes no le quedan a la distancia.";
-        }
-
-        private double ProfileStartX(string beamId)
-            => Catalog.ConnectionLayout.FindConnectionLayout(beamId, SelectiveRackDefaults.BeamProfileStartPoint, SelectiveRackDefaults.View)?.LocalX ?? 0.0;
+            => SelectiveBackBeam.Refusal(Catalog, backBeamId, frontBeamId, peralte);
 
         /// <summary>The peralte of the larguero of those cells: only a value the catalog allows for the larguero of every cell.</summary>
         public SelectiveDraftEdit SetBeamPeralte(IEnumerable<SelectiveMatrixPosition> cells, double peralte)
@@ -865,6 +852,19 @@ namespace RackCad.Application.VentanaRackCad
         }
 
         /// <summary>
+        /// I-75: whether the post line <paramref name="post"/> has a front post where the railing rises (in fondo 1) or, with
+        /// <paramref name="back"/>, a back post (in the last fondo): a shorter fondo does not reach every post of the master grid.
+        /// </summary>
+        public bool PostExtensionReaches(int post, bool back)
+            => post >= 0 && post <= FrontCount(back ? FondoCount - 1 : 0);
+
+        /// <summary>I-75: why the railing of a post line cannot rise there.</summary>
+        public string PostExtensionUnreachedText(int post, bool back)
+            => back
+                ? "El último fondo no llega a P" + (post + 1).ToString(CultureInfo.InvariantCulture) + ": ahí no hay poste de atrás que suba."
+                : "El fondo 1 no llega a P" + (post + 1).ToString(CultureInfo.InvariantCulture) + ": ahí no hay poste de adelante que suba.";
+
+        /// <summary>
         /// I-75: the railing extension of the front or back post of <paramref name="posts"/>; null or 0 = none. The cabecera keeps its
         /// height and recipe: only that post rises, in the lateral, the frontal and the BOM. Formed cabeceras only. The caller recomposes.
         /// </summary>
@@ -879,6 +879,8 @@ namespace RackCad.Application.VentanaRackCad
             var targets = (posts ?? Enumerable.Empty<int>()).Distinct().ToList();
             if (targets.Count == 0) return SelectiveDraftEdit.Refuse("Elige un poste.");
             if (targets.Any(post => post < 0 || post >= _state.PostPeraltes.Count)) return SelectiveDraftEdit.Refuse("Ese poste no existe.");
+            var missing = targets.FirstOrDefault(post => !PostExtensionReaches(post, back), -1);
+            if (value > 0.0 && missing >= 0) return SelectiveDraftEdit.Refuse(PostExtensionUnreachedText(missing, back));
 
             while (list.Count < _state.PostPeraltes.Count) list.Add(0.0);
             foreach (var post in targets) list[post] = value;

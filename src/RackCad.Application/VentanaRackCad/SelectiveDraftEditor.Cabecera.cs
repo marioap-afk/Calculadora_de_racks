@@ -37,8 +37,9 @@ namespace RackCad.Application.VentanaRackCad
 
         /// <summary>
         /// The cabecera «Editar cabecera…» opens on the post <paramref name="post"/> of the fondo <paramref name="fondo"/> (the seed of the
-        /// classic «Personalizar»): a copy of its custom cabecera, or the standard one resolved with the height of that post in that fondo
-        /// and the cabecera depth of that fondo; its peralte, the own one of the post or the one of the rack. Null when the post is not there.
+        /// classic «Personalizar»): a copy of its custom cabecera; I-75: else, when the rack has a «cabecera tipo», a copy of it (it is what
+        /// that post draws); else the standard one resolved with the height of that post in that fondo; always with the cabecera depth of that
+        /// fondo and, as peralte, the own one of the post or the one of the rack. Null when the post is not there.
         /// <para>
         /// <paramref name="templates"/> are the templates of the editor that will open it (correction 6 of the review): the standard one
         /// («STD-3P») is taken from them, so the seed and the standard «Cambios respecto al estándar» compares with come from the same
@@ -55,6 +56,10 @@ namespace RackCad.Application.VentanaRackCad
             if (custom != null)
             {
                 seed = new RackFrameProjectStore().DeepCopy(custom);
+            }
+            else if (HasCabeceraType)
+            {
+                seed = new RackFrameProjectStore().DeepCopy(_state.CabeceraType.Cabecera);
             }
             else
             {
@@ -216,6 +221,10 @@ namespace RackCad.Application.VentanaRackCad
             {
                 SetFondoScope(view);
             }
+
+            // I-75: a cabecera written that is the recipe of the «cabecera tipo» (applied without a change from a post that followed it, or
+            // copied from one) is the type: the post follows it again, so the next change of the type reaches it.
+            if (HasCabeceraType) ReleaseCopiesOf(_state.CabeceraType.Cabecera);
 
             var informative = warnings.Where(w => w.Severity == HeaderWarningSeverity.Informative).Select(w => Flat(w.Message)).Distinct().ToList();
             return new SelectiveCabeceraWrite(new SelectiveDraftEdit(destinations.Count, 0, null), null, informative.Count == 0 ? null : "Aviso: " + string.Join(" ", informative));

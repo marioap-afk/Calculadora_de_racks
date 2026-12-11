@@ -290,7 +290,11 @@ namespace RackCad.Application.Systems.Selective
                         Pallet = new Tarima { Frente = cell.Frente, Alto = cell.Alto },
                         PalletCount = cell.PalletCount,
                         BeamId = cell.BeamId,
-                        BackBeamId = cell.BackBeamId,
+                        // I-75: blank, or the front larguero itself, is «igual que el delantero» and is written as nothing (a classic edit
+                        // that set the front larguero to the back one leaves them equal).
+                        BackBeamId = string.IsNullOrWhiteSpace(cell.BackBeamId)
+                                     || string.Equals(cell.BackBeamId.Trim(), cell.BeamId?.Trim(), StringComparison.OrdinalIgnoreCase)
+                            ? null : cell.BackBeamId.Trim(),
                         BeamPeralte = cell.BeamPeralte,
                         BeamLengthOverride = cell.BeamLength,
                         ClearOverride = cell.Clear
@@ -771,6 +775,11 @@ namespace RackCad.Application.Systems.Selective
             while (PostBackExtensions.Count > posts) PostBackExtensions.RemoveAt(PostBackExtensions.Count - 1);
 
             var topology = SelectiveTopology.From(this);
+
+            // I-75: the railing rises on the front post of fondo 0 and the back post of the last fondo. An extension at a post that row no
+            // longer reaches goes, like the cabeceras below: it could not be drawn, and it must not come back on a regrow (I-43).
+            for (var i = topology.FrontCount(0) + 1; i < PostFrontExtensions.Count; i++) PostFrontExtensions[i] = 0.0;
+            for (var i = topology.FrontCount(topology.FondoCount - 1) + 1; i < PostBackExtensions.Count; i++) PostBackExtensions[i] = 0.0;
             var extras = Math.Max(0, topology.FondoCount - 1);
             while (ExtraFondoPostCabeceras.Count < extras) ExtraFondoPostCabeceras.Add(new List<RackFrameConfiguration>());
             while (ExtraFondoPostCabeceras.Count > extras) ExtraFondoPostCabeceras.RemoveAt(ExtraFondoPostCabeceras.Count - 1);

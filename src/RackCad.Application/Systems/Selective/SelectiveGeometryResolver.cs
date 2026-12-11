@@ -52,13 +52,27 @@ namespace RackCad.Application.Systems.Selective
         }
 
         /// <summary>
-        /// I-75: the cabecera a post without its own custom takes from the «cabecera tipo» of the design: its own deep copy (the depth of
-        /// each fondo is imposed on it where it is read), or null when the design has no usable type.
+        /// I-75: the cabecera a post without its own custom takes from the «cabecera tipo» of the design, or null when the design has no
+        /// usable type. A copy carries what is of each place, as an own custom does when it is written (SelectiveHeaderBatchPlanner): the
+        /// cabecera depth of ITS fondo and the peralte of ITS post. The posts that would carry the same copy share ONE instance
+        /// (<paramref name="copies"/>, by depth and peralte): it is the same cabecera, the depth imposed on it where it is read is the one it
+        /// already has, and the planta draws them as one group, so editing the type moves them all.
         /// </summary>
-        private static RackFrameConfiguration FromCabeceraType(SelectivePalletDesign design)
-            => design.CabeceraType?.Cabecera != null && design.CabeceraType.Cabecera.Height > 0.0
-                ? new Persistence.RackFrameProjectStore().DeepCopy(design.CabeceraType.Cabecera)
-                : null;
+        private static RackFrameConfiguration FromCabeceraType(
+            SelectivePalletDesign design, SelectiveRackSystem system, int fondo, int post, IDictionary<(double, double), RackFrameConfiguration> copies)
+        {
+            if (design.CabeceraType?.Cabecera == null || !(design.CabeceraType.Cabecera.Height > 0.0)) return null;
+            var depth = SelectiveDepthLayout.CabeceraDepthOfFondo(system, fondo);
+            var peralte = SelectivePostGeometry.PostPeralteAt(system, post);
+            var key = (Math.Round(depth, 6), Math.Round(peralte, 6));
+            if (copies.TryGetValue(key, out var shared)) return shared;
+
+            var copy = new Persistence.RackFrameProjectStore().DeepCopy(design.CabeceraType.Cabecera);
+            copy.PostPeralte = peralte;
+            SelectiveCabeceraAuthority.ImposeFondoDepth(copy, depth);
+            copies[key] = copy;
+            return copy;
+        }
 
         public SelectiveRackSystem Resolve(SelectivePalletDesign design, RackCatalog catalog)
         {
@@ -241,10 +255,11 @@ namespace RackCad.Application.Systems.Selective
             // null so absent ones fall back to the run default.
             var postCount = master.Count + 1;
             var fondoZeroPosts = SelectiveDepthLayout.BaysOfFondo(system, 0).Count + 1;
+            var typeCopies = new Dictionary<(double, double), RackFrameConfiguration>();
             for (var i = 0; i < postCount; i++)
             {
                 var own = i < design.PostCabeceras.Count ? design.PostCabeceras[i] : null;
-                system.PostCabeceras.Add(own ?? (i < fondoZeroPosts ? FromCabeceraType(design) : null));
+                system.PostCabeceras.Add(own ?? (i < fondoZeroPosts ? FromCabeceraType(design, system, 0, i, typeCopies) : null));
             }
 
             // The other fondos' rows travel as they are (I-43). Each row is only as long as ITS fondo's posts, and a
@@ -266,7 +281,7 @@ namespace RackCad.Application.Systems.Selective
                     for (var i = 0; i < posts; i++)
                     {
                         if (i == row.Count) row.Add(null);
-                        if (row[i] == null) row[i] = FromCabeceraType(design);
+                        if (row[i] == null) row[i] = FromCabeceraType(design, system, k, i, typeCopies);
                     }
                 }
 
@@ -364,7 +379,7 @@ namespace RackCad.Application.Systems.Selective
                     // A 0.0 override is a real value, so the coalesce must be on null, never on "is it zero".
                     var effectiveRise = bayDesign.FloorBeamRiseOverride ?? floorBeamRise;
                     y = gridBase + RoundUpToMultiple(effectiveRise, paso);
-                    AddBeam(bay, y, levels[0], BeamId(levels[0].BeamId));
+                    AddBeam(bay, y, levels[0], BeamId(levels[0].BeamId), catalog);
                     start = 1;
                 }
                 else if (levels.Count == 1)
@@ -385,14 +400,14 @@ namespace RackCad.Application.Systems.Selective
                         ? levels[1].ClearOverride.Value
                         : RoundUpToMultiple(PalletAlto(levels[0]) + clearance, SelectiveRackDefaults.TroquelPaso);
                     y = SnapUp(firstClear, gridBase, paso);
-                    AddBeam(bay, y, levels[1], BeamId(levels[1].BeamId));
+                    AddBeam(bay, y, levels[1], BeamId(levels[1].BeamId), catalog);
                     start = 2;
                 }
 
                 for (var j = start; j < levels.Count; j++)
                 {
                     y += SeparationFor(levels[j], PalletAlto(levels[j - 1]), clearance, paso);
-                    AddBeam(bay, y, levels[j], BeamId(levels[j].BeamId));
+                    AddBeam(bay, y, levels[j], BeamId(levels[j].BeamId), catalog);
                 }
 
                 // Height this bay needs. The top pallet rests on the beam's escalón (INICIO_PERFIL's Y above the
@@ -411,14 +426,15 @@ namespace RackCad.Application.Systems.Selective
         private static double WithOverride(double auto, double? over)
             => over.HasValue && over.Value > 0.0 ? over.Value : auto;
 
-        private static void AddBeam(SelectiveBay bay, double y, SelectiveCell cell, string beamId)
+        private static void AddBeam(SelectiveBay bay, double y, SelectiveCell cell, string beamId, RackCatalog catalog)
             => bay.Levels.Add(new SelectiveLevel
             {
                 Y = y,
                 BeamId = beamId,
-                // I-75: the back larguero is the cell's own one if it names one, else the front one (already defaulted for a
-                // structural rack). It never moves the level: the stack above is resolved from the front larguero.
-                BackBeamId = string.IsNullOrWhiteSpace(cell.BackBeamId) ? beamId : cell.BackBeamId.Trim(),
+                // I-75: the back larguero is the cell's own one if it names one that holds with the front one (already defaulted for a
+                // structural rack), else the front one (SelectiveBackBeam). It never moves the level: the stack above is resolved from
+                // the front larguero.
+                BackBeamId = SelectiveBackBeam.Effective(catalog, cell.BackBeamId, beamId, cell.BeamPeralte),
                 BeamPeralte = cell.BeamPeralte,
                 PalletFrente = cell.Pallet?.Frente ?? 0.0,
                 PalletAlto = cell.Pallet?.Alto ?? 0.0,

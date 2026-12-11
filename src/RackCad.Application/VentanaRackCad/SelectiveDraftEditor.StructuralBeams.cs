@@ -69,17 +69,31 @@ namespace RackCad.Application.VentanaRackCad
                         var cell = _state.CellAt(new SelectiveCellAddress(fondo, front, level));
                         if (cell == null) break;
                         // I-75: a back larguero that is the old default follows it too (a blank one already follows the front).
+                        var touched = false;
                         if (string.Equals(cell.BackBeamId?.Trim(), from, StringComparison.OrdinalIgnoreCase))
                         {
                             cell.BackBeamId = to;
-                            changed = true;
+                            touched = true;
                         }
 
-                        if (!string.Equals(cell.BeamId?.Trim(), from, StringComparison.OrdinalIgnoreCase)) continue;
+                        if (string.Equals(cell.BeamId?.Trim(), from, StringComparison.OrdinalIgnoreCase))
+                        {
+                            cell.BeamId = to;
+                            if (allowed.Count > 0 && !allowed.Any(p => Shown(p) == Shown(cell.BeamPeralte))) cell.BeamPeralte = allowed[0];
+                            touched = true;
+                        }
 
-                        cell.BeamId = to;
-                        if (allowed.Count > 0 && !allowed.Any(p => Shown(p) == Shown(cell.BeamPeralte))) cell.BeamPeralte = allowed[0];
+                        if (!touched) continue;
                         changed = true;
+
+                        // I-75: what the change left behind holds the rule of the back larguero: the front one itself is «igual que el
+                        // delantero», and one that no longer holds with the front one (peralte, ménsula) goes back to it.
+                        if (cell.BackBeamId != null
+                            && (string.Equals(cell.BackBeamId.Trim(), cell.BeamId?.Trim(), StringComparison.OrdinalIgnoreCase)
+                                || BackBeamRefusal(cell.BackBeamId, cell.BeamId, cell.BeamPeralte) != null))
+                        {
+                            cell.BackBeamId = null;
+                        }
                     }
                 }
             }

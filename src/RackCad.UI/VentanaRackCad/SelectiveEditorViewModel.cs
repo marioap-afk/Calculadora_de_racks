@@ -2806,7 +2806,8 @@ namespace RackCad.UI.VentanaRackCad
                         return Apply(() => _editor.SetPostPeralte(post, value));
                     }, !CanEdit);
                 var reach = Enumerable.Range(0, _editor.FondoCount).Where(k => post <= _editor.FrontCount(k)).ToList();
-                var cabeceras = reach.Select(k => (_editor.FondoCount > 1 ? "Fondo " + (k + 1) + ": " : string.Empty) + (_editor.HasCustomCabecera(k, post) ? "personalizada" : "calculada"));
+                var cabeceras = reach.Select(k => (_editor.FondoCount > 1 ? "Fondo " + (k + 1) + ": " : string.Empty)
+                    + (_editor.HasCustomCabecera(k, post) ? "personalizada" : _editor.FollowsCabeceraType(k, post) ? "tipo «" + _editor.CabeceraTypeName + "»" : "calculada"));
                 var heights = string.Join(" / ", reach.Select(k => PostHeight(k, post)).Where(h => h > 0.0).Select(h => Num(h) + " in")); // T4 seg, SD-14: exact, no «≈»
                 rows.Add(new SelectivePostRow(post, field, "Cabecera " + string.Join(" · ", cabeceras), heights,
                     RailingField(post, back: false), RailingField(post, back: true)));
@@ -2815,20 +2816,23 @@ namespace RackCad.UI.VentanaRackCad
             return rows;
         }
 
-        // I-75: the railing extension of the front or back post of a post line (in); empty or 0 = none. Read only on a structural rack.
+        // I-75: the railing extension of the front or back post of a post line (in); empty or 0 = none. Read only on a structural rack, and
+        // where the front fondo (or the back one) does not reach that post line.
         private DynamicFieldItem RailingField(int post, bool back)
         {
             var name = "P" + (post + 1).ToString(CultureInfo.InvariantCulture);
             var value = _editor.PostExtension(post, back);
             var structural = !RackCad.Application.RackFrames.HeaderConstructionRules.For(_editor.HeaderConstruction).HasRailingPosts;
+            var reaches = _editor.PostExtensionReaches(post, back);
+            var hint = structural ? SelectiveDraftEditor.StructuralPostExtensionText : reaches ? string.Empty : _editor.PostExtensionUnreachedText(post, back);
             return new DynamicFieldItem((back ? "railB" : "railF") + post.ToString(CultureInfo.InvariantCulture),
                 name + (back ? ": barandal atrás" : ": barandal adelante"), "in", value.HasValue ? Num(value.Value) : string.Empty,
-                structural ? SelectiveDraftEditor.StructuralPostExtensionText : string.Empty, text =>
+                hint, text =>
                 {
                     if (string.IsNullOrWhiteSpace(text)) return Apply(() => _editor.SetPostExtension(new[] { post }, back, null));
                     if (!UiSupport.TryNum(text, out var extension) || extension < 0.0) return SelectiveDraftEditor.InvalidPostExtensionText;
                     return Apply(() => _editor.SetPostExtension(new[] { post }, back, extension));
-                }, !CanEdit || structural);
+                }, !CanEdit || structural || !reaches);
         }
 
         // The height of a post of a fondo in the last valid system, as the drawing gives it: its custom cabecera, or the tallest front it
