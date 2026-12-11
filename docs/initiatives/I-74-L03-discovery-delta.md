@@ -160,3 +160,167 @@ solo el texto anterior al consenso.
 DC-01..DC-09 completos con las etiquetas de arriba. Expansiones activadas: EXP-01, 02, 04, 05, 06, 07 y 08, que el Coordinator autoriza o
 reduce. Ninguna clase A abierta: las contradicciones de EXP-01 (a) son cambios queridos con su autoridad nombrada, y las de (b) se proponen B.
 Siguiente: revisión del Coordinator.
+
+---
+
+## Revisión 1 (CD-L03-07..13 y ronda al Owner, decisiones §§6-7) (2026-12-10)
+
+Esta revisión **sustituye** lo de arriba donde lo contradice. Base `50bac487`, sin cambios en `src` (MEASURED). Las mediciones nuevas vienen de
+una lectura delegada de solo lectura con archivo y línea, sobre la base; donde no se dice otra cosa son MEASURED en esa lectura.
+
+### R1-0. Alcance: esta unidad es la U1
+
+Por CD-L03-26: validador genérico, borrador y campos generados del catálogo, vincular desde el borrador (rack nuevo y «Duplicar» de la ventana),
+y como primer consumidor las medidas por rack que faltan. Los vínculos por elemento (U2) y las plantillas con vínculos (U3, con su ADR) quedan
+fuera de esta unidad. Lo que sigue se acota a eso.
+
+### R1-1. DC-02, autoridades que faltaban
+
+| Autoridad | Dónde | Qué dice | Efecto en U1 |
+|---|---|---|---|
+| ADR-0032 D9 | `docs/adr/0032-…md:138-149` | la altura de una cabecera personalizada que no cuadra se avisa, no se corrige (143-145) | CD-L03-23 la deja intacta: sigue siendo aviso |
+| ADR-0032 D10 | `:151-164` | autoridad por fondo y por (fondo, frente); «0 = derivado» solo para la profundidad de cabecera (157); la herencia `<= 0` vive en el código (`SelectiveDraftEditor.cs:514, 544, 1124-1125`) | U2 |
+| ADR-0043 D11 | `docs/adr/0043-…md:791-832`; P24.8-P24.10 en 825-828 | duplicar y restampar conservan `PropertyValues`; exportar a biblioteca lo quita y escribe solo literales en la línea 1.0; la autoridad multivista compara el mapa | P24.9 es U3. P24.8: INFERENCE, el «Duplicar» de la ventana que pierde el mapa no lo cumple hoy; U1 lo alinea |
+| ADR-0054 D4 | `docs/adr/0054-…md:74-80` | `RackOutputVerdict` es la única composición del veredicto de salida (76) | ver R1-5 |
+| Decisión 12 de I-64 | `docs/automation/evidence/I-64-pilot/VENTANA-RACKCAD/construido.md:421` (también 491, 1113, 1545); origen UNKNOWN (`I-74-discovery.md:16, 193`) | la ventana no ofrece vínculos | ya superada para el peralte (CD-I74-02) y para todo lo vinculable por CD-L03-01 |
+| I-48 R-02 | `docs/initiatives/I-48-proposal-v2.md:120-151`, cerrada en `I-48-proposal-v3.md:37` | catálogo cerrado, inmutable, en Application; prohibiciones en 132-135 | corrige la cita «G4B» de arriba; ver R1-4 |
+| `RackDesignValidation` | `src/RackCad.Application/Persistence/RackDesignValidation.cs:24` | un diseño sin frentes no se lee | una regla más del validador |
+
+### R1-2. DC-03 y DC-04, lo que faltaba
+
+- **Biblioteca.** `SelectiveLibraryExport.cs:84-93` quita el mapa y escribe la línea 1.0 (ADR-0043 P24.9). Abrir una plantilla como borrador:
+  `RackCadWindowViewModel.Utilities.cs:122, 130` → `OpenDesignAsNewRack` (143-147) → `RackCadDrafts.cs:68` → `CreateSelectiveDraft`, con la
+  regla de poste formado (`RackCadWindowViewModel.Drafts.cs:205-210`), `ToDomain` (221), `LoadFrom` con estados nulos (229) y los avisos (237,
+  240). Es U3.
+- **«Duplicar» de la ventana.** `RackCadWindowViewModel.Drafts.cs:354-370` → `CopyOf` (463-471) con `From(design, null, null)` (471); la
+  instantánea también sale de `From(Design, null, null)` (`SelectiveDraftEditor.cs:1049`). Sigue por `RackCadDrafts.cs:77` →
+  `CreateSelectiveDraft` → `LoadFrom` (229), que deja todo literal (`SelectiveDraftEditor.cs:898-906`). INFERENCE: los estados finales de la
+  instantánea no se pasan.
+- **Rack nuevo, cable de inserción.** `RACKSELECTIVONUEVO` (`RackCadRackDoorCommands.cs:536-580`) → `PlanNewRack` (rechazo en
+  `SelectiveDoorInsertion.cs:126-130`) → `NewRackRequest` (`ISelectiveEditOutcome.cs:54-61`) y `SelectiveInsertionRequest`
+  (`RackInsertionRequest.cs:263-271`), que llevan solo el diseño de dominio → `DispatchInsertion` (`RackMenuCommands.cs:153`, caso Selectivo
+  209-221) → `RackViewBatchProducts.SelectiveNew` (`RackViewBatchProducts.cs:28-35`), que construye el documento con `From(design, rackId,
+  rackName)` sin mapa. DC-04 (c) pasa a MEASURED (CD-L03-07). `DispatchInsertion` lo comparten la biblioteca clásica
+  (`RackBibliotecaCommands.cs:47`) y el menú (`RackMenuCommands.cs:80, 114, 140`) (EXP-04).
+
+### R1-3. DC-05, inventario medido
+
+- **Lectores de `PropertyValues` en código: 16 archivos, todos en Application.** Persistencia: `SelectiveDesignSchema.cs`,
+  `SelectivePalletDesignDocument.cs`, `SelectivePalletDesignStore.cs`. Variables: `LinkedPropertyReconciler.cs`,
+  `ProjectVariableConsumerProbe.cs`, `ProjectVariableMutationPreflight.cs`, `ProjectVariablesBatch.cs`, `ProjectVariablesWorkspace.cs`,
+  `RecoveryAssessment.cs`, `RegistryCommit.cs`, `SelectiveLinkedPropertyKernel.cs`. Selectivo: `SelectiveEditorOpen.cs`,
+  `SelectiveEffectiveDesignResolver.cs`, `SelectiveFormedOnlyBinding.cs`, `SelectiveLibraryExport.cs`. Fuera de Application solo
+  `RackCadWindowViewModel.Drafts.cs:240, 305`, con `HasBindingEntry`.
+- **Corrección de DC-05:** el BOM sí compara el mapa. `BomAuthoredAuthority.Resolve` (`BomAuthoredAuthority.cs:84`) llama a
+  `SelectiveAuthoredAuthority.IsSameAuthority` (`SelectiveAuthoredAuthority.cs:96`), que serializa el documento entero (`Canonical`, 159): el
+  mapa entra por defecto. La sesión lo comprobó en el comentario de la clase (`BomAuthoredAuthority.cs:66-75`). `AuthoredCanonical` no cubre el
+  Selectivo (`AuthoredCanonical.cs:29, 90, 161, 238`): el hueco de búsqueda de arriba se cierra. Otros llamadores de `IsSameAuthority`:
+  `RackDuplicationPlan.cs:450`, `RegistryCommit.cs:396`, `RackCadRackDoor.cs:525`.
+
+### R1-4. DC-06 y DC-08
+
+- Pines que **no cambian**: `G10LegacyEditorCharacterizationTests` («el clásico no gana función») y
+  `NADIE_FUERA_DE_APPLICATION_TOCA_EL_MAPA_DE_VINCULOS` (`ProjectVariablesConformanceTests.cs:223-228`). Los de cuenta del catálogo cambian a
+  propósito, con la prueba de contrato y su RED (CD-L03-20).
+- DC-08: la UNKNOWN sobre I-48 se cierra; V8 no cambió desde `32e3750` (CD-L03-07).
+
+### R1-5. EXP-02, tabla de reglas (salida pedida por CD-L03-09)
+
+| Regla | Dueño | Modo hoy | ¿Pura sobre sistema + catálogo? |
+|---|---|---|---|
+| Poste del catálogo; poste y peralte estructurales ajustados al catálogo | `SelectiveDraftEditor.cs:933-945` | bloquea; el ajuste es silencioso | sí |
+| Peralte > 0; holgura >= 0 | `SelectiveDraftEditor.cs:947, 1225-1241` | bloquea | sí (valor) |
+| Un solo tipo de cabecera por rack (ADR-0054 D7) | `SelectiveGeometryResolver.cs:39` | bloquea | sí |
+| Tramos de medio frente que caben | `SelectiveSegmentFit.cs:82, 136` | bloquea | sí |
+| Un medio frente que cabía sigue cabiendo, en toda edición | `SelectiveDraftEditor.Splits.cs:46-91` | bloquea y restaura | sí (antes y después) |
+| Lo mismo ante un cambio del peralte, en escritura y propagación | `SelectiveSplitFitGuard.cs:107, 142, 174, 192` | bloquea | sí |
+| Medios frentes que ya no caben al abrir | `SelectiveSegmentFit.cs:162` | avisa | sí |
+| Larguero estructural conectado; separadores estructurales | `SelectiveStructuralBeams.cs:42`; `SelectiveCabeceraAuthority.cs:54` | bloquea la salida | sí |
+| Altura de cabecera personalizada frente al último nivel | `SelectiveCabeceraHeightReview.cs:89, 187` | **avisa** (ADR-0032 D9); solo corre al escribir una cabecera | sí |
+| Peralte vinculado solo en poste formado | `SelectiveFormedOnlyBinding.cs:38, 53` | bloquea | no (construcción y vínculo) |
+| Diseño con frentes | `RackDesignValidation.cs:24` | bloquea al leer | documento |
+| Veredicto de salida | `RackOutputVerdict.cs:86` | niega, solo línea estructural (ADR-0054 D4) | (json, catálogo) |
+| Seguridad: saque > 0; desviador entero par > 8; parrillas que caben | `RackCadSafetyPanel.cs:752-755, 848-852, 795-814` | bloquea, **en la capa de UI** | sí (celdas) |
+| Espacio del desviador; celdas sin parrilla | `RackCadSafetyPanel.cs:650-657, 817-818` | avisa, en la capa de UI | — |
+| R0-R3 de la ventana; acreditación de la propagación | `RackCadRackDoor.cs:360-435`; `RegistryCommit.cs:360-469` | bloquea; la propagación solo comprueba el encaje si cambia el peralte (446) | no |
+
+**Hallazgos para el diseño:**
+1. **«Misma regla que a mano» (CD-L03-23) no se cumple hoy.** A mano, toda edición pasa la guarda de medios frentes; por variable, solo si
+   cambia el peralte (`RegistryCommit.cs:446`). A mano una holgura acepta 0; por variable, no (`LinkedPropertyExpressionAuthoring.cs:153-157,
+   175`; `BindingInspection.cs:493`). El Lote 02 corrige las dos cosas para las holguras (L02, no integrado); U1 las generaliza.
+2. **Reglas en la capa de UI.** Las de seguridad viven en `RackCad.UI`; un validador de Application no las puede componer sin moverlas (M-01).
+3. **Segunda composición.** INFERENCE: la puerta de salida de la ventana combina las reglas del larguero estructural y de los separadores sin
+   pasar por `RackOutputVerdict`, frente a ADR-0054 D4 (que habla de una sola composición). EXP-01 a decidir por el Coordinator.
+4. **La revisión de alturas no corre en ediciones de todo el rack** (una holgura vertical que sube). INFERENCE; con CD-L03-23 seguiría siendo
+   aviso, pero debe correr.
+
+### R1-6. EXP-06: ajustes silenciosos y centinelas
+
+Ajustes silenciosos medidos: escala de anotación `<= 0` → 1 (`SelectiveDraftEditor.cs:1166, 1217`); separación `<= 0` → por defecto (1211);
+número de fondos acotado (565); poste desconocido → el primero, con aviso (1390-1402); peralte de larguero → el primero permitido (663);
+`FloorBeamRise < 0` → por defecto (1100); saque `<= 0` → por defecto (`SelectiveTopePlacement.cs:30`); desviador inválido → por defecto
+(`SelectiveDesviadorPlan.cs:326`). Por CD-L03-10, un `<= 0` que significa «automático» o «heredado» es semántica decidida, no defecto. **Caso
+nuevo que U1 debe cerrar:** un vínculo que da 0 donde 0 es centinela pasaría a «automático» sin aviso; el dominio del descriptor debe excluir el
+centinela.
+
+### R1-7. Primer consumidor: medidas por rack (condición 7, acotada a U1)
+
+| Parámetro | Campo | Dominio a mano | Centinela | Edita | Puede mover encaje o alturas |
+|---|---|---|---|---|---|
+| Peralte del poste\* | `:63` | > 0 | — | ventana | sí |
+| Holgura horizontal\* | `:64` | >= 0 (variable: > 0 en la base) | — | ventana | sí (encaje) |
+| Holgura vertical\* | `:65` | >= 0 (variable: > 0 en la base) | — | ventana | alturas |
+| Escala de texto | `:117` | > 0 | `<= 0` o vacío → 1 | ventana | no (INFERENCE) |
+| Saque del tope | `:640` | > 0 | `<= 0` → por defecto | panel de seguridad | no (INFERENCE) |
+| Longitud del desviador | `:644` | entero par > 8 | vacío o `<= 0` → por defecto | panel de seguridad | aviso de espacio |
+| Primer nivel del desviador | `:645` | igual | igual | panel de seguridad | aviso de espacio |
+| Ancho de cada parrilla | `:651` | vacío o > 0, que quepa | `<= 0` = ancho de la tarima | panel de seguridad | sí (cabe / no cabe) |
+| Parrillas por nivel | `:652` | vacío o entero > 0, que quepa | `<= 0` = las que quepan | panel de seguridad | sí |
+
+\* Ya vinculables. Campos en `SelectivePalletDesignDocument.cs`. Fuera del consumidor: el número de fondos (conteo que cambia la estructura,
+CD-L03-02) y `FloorBeamRise` (legacy de solo lectura, ADR-0032 D8).
+
+**Lo que este consumidor exige del diseño:**
+- variables que no son longitudes (una escala, un conteo) y dominios con entero, par y exclusión del centinela;
+- los campos de seguridad viven en la selección de su familia, que puede no estar: el descriptor necesita una regla de aplicabilidad, en tensión
+  con CD-I74-04 («sin framework de aplicabilidad»).
+
+### R1-8. EXP-01 reclasificada para U1
+
+| Contradicción | Clase | Estado en U1 |
+|---|---|---|
+| CD-I74-08, no-objetivo de V5 §1, R0 de V5 §6.1, decisión 12 de I-64 (rack nuevo y ventana) | A | **cerrada** por el Owner (CD-L03-01) |
+| ADR-0043 D11 P24.9 e I-47 G15 (biblioteca solo literal) | A | **fuera de U1**: U3, con un ADR que el Owner decidió hacer (CD-L03-25) |
+| ADR-0032 D9-D10 y CD-L02-19 | A | D9 intacto (CD-L03-23); D10 y el vínculo por elemento, U2 (CD-L03-24) |
+| ADR-0034 §4 frente a claves por posición | A (duda) | U2 |
+| I-48 R-02 y CD-I74-04 (catálogo cerrado; sin aplicabilidad) | A | **abierta en U1**: metadatos declarativos, tipos no longitud y aplicabilidad por familia (R1-7). Deciden Coordinator y Architect |
+| CD-I74-05 (guarda acotada al peralte) | A | **abierta en U1**: la sustituye el validador. Deciden Coordinator y Architect |
+| ADR-0054 D4 frente a la puerta de salida de la ventana (R1-5, hallazgo 3) | por decidir | INFERENCE nueva; la clasifica el Coordinator |
+| FOUNDATIONS y contrato de I-49 (registro descriptivo) | B | confirmada por el Coordinator; falta el Architect |
+
+### R1-9. EXP y materialidad
+
+- EXP-04 añade `DispatchInsertion` y sus llamadores; EXP-05 añade «un vínculo nunca pasa a otro elemento» (U2) y la equivalencia legacy (K);
+  EXP-08 añade el «Duplicar» de la ventana que pierde vínculos sin aviso; **EXP-09 cerrada** con M-05 activado por evidencia
+  (`RestampResult.cs:76`, `RackOutputVerdict.cs:170`, `BomAuthoredAuthority`).
+- **Materialidad de U1:** M-01 creador (autoridad única de defectos; reglas de seguridad que pasan de UI a Application), M-02 (el cable de
+  inserción lleva vínculos; un rack nuevo nace con mapa), M-03, M-04 (centinelas y «número y aviso»), M-05, M-06, M-07, M-08 (R1-8).
+  **Arquetipo: NEW ARCHITECTURE** (CD-L03-13).
+
+### R1-10. Decisiones para el Architect (nuevas o reformuladas)
+
+| ID | Pregunta |
+|---|---|
+| D-L03-02 | Validador genérico con las condiciones de CD-L03-15 y CD-L03-23: compone sin quitar dueños, los centinelas no son defecto, corre también en la inserción vinculada, y bloquea por variable exactamente lo que bloquea la mano |
+| D-L03-04 | Metadatos del descriptor como datos, catálogo cerrado y del Selectivo (CD-L03-17) |
+| D-L03-09 | Variables que no son longitudes (escala, conteo) y dominios con entero, par y exclusión del centinela |
+| D-L03-10 | Aplicabilidad de los descriptores de seguridad (la familia puede no estar), frente a CD-I74-04 |
+| D-L03-11 | Mover a Application las reglas de seguridad que hoy viven en la capa de UI |
+
+D-L03-01 (forma de la clave con lugar) pasa a U2.
+
+### R1-11. Estado
+
+Condiciones del Coordinator: 1 (esta revisión) y 2 (ronda al Owner, decisiones §7) cumplidas. **La 3 bloquea la Proposal V1**: se redacta
+sobre una base con el Lote 02 integrado, repitiendo DC-01..06, y el Lote 02 espera la Owner Validation. Siguiente: ronda 2 del Coordinator
+sobre esta revisión.
