@@ -7,8 +7,8 @@ status: claimed
 workflow: V2
 conceptual_initiative: I-74
 delivery_unit: I-74-L03 (Lote 03)
-archetype:
-materiality: []
+archetype: NEW ARCHITECTURE
+materiality: [M-01, M-02, M-03, M-04, M-05, M-06, M-07, M-08]
 branch: architecture/ampliacion-sistema-parametrico-l03
 base_branch: main
 priority:
@@ -18,9 +18,9 @@ conflicts_with: [architecture/ampliacion-sistema-parametrico-l02, architecture/w
 hot_files: [docs/ROADMAP.md]
 coordination_strategy: rama propia desde main (merge de I-74 Lote 01); el Freeze no consume el Lote 02 hasta que sea alcanzable desde origin/main; las intersecciones con la rama de Largueros se presentan antes de modificar; el editor clásico no gana funciones (ADR-0052)
 context_packs: [architecture-kernel, system-selective, ui-editors, persistence, autocad-plugin]
-consumes: [I-74 Lote 01 (Proposal V5, Freeze d598b519, integrado en 50bac487)]
-extends: []
-introduces: []
+consumes: [I-74 Lote 01 (Proposal V5, Freeze d598b519, integrado en 50bac487), I-74 Lote 02 (READY FOR OWNER VALIDATION, Candidato fb59d858; se consume cuando sea alcanzable desde origin/main)]
+extends: [Linked Properties, Linked Properties — extension de I-74 (`selective.postPeralte`)]
+introduces: [validador genérico antes/después del Selectivo (el nombre de la entrada lo fija la Proposal)]
 discovery_ref: docs/initiatives/I-74-L03-discovery-delta.md
 freeze_ref:
 freeze_delta_ref:
@@ -42,7 +42,9 @@ automation:
 
 # I-74-L03 — Ampliación del sistema paramétrico (ID22) — Lote 03, cimientos
 
-Estado: **CLAIMED** (reclamo `8df31cf3`, base `origin/main` `50bac487`, el merge de I-74 Lote 01). [Discovery delta](I-74-L03-discovery-delta.md) escrito; siguiente paso: revisión del Coordinator.
+Estado: **CLAIMED** (reclamo `8df31cf3`, base `origin/main` `50bac487`, el merge de I-74 Lote 01). [Discovery delta](I-74-L03-discovery-delta.md)
+con revisión 1, aceptada con condiciones por el Coordinador (ronda 2, [decisiones](../automation/decisions/I-74-L03.md) §8). Siguiente:
+consulta acotada al Architect; la Proposal V1 espera al Lote 02 integrado.
 IMPLEMENTATION AUTHORIZATION = NO hasta el Freeze del Coordinador con el Architect `AGREED`.
 
 ## 1. Identidad
@@ -61,7 +63,7 @@ desde el merge `50bac487`. **El Lote 02 no lo es**: está en READY FOR OWNER VAL
 dominio por descriptor y la guarda en todas las rutas de escritura, así que su Freeze espera a que el Lote 02 se integre o a que el Owner
 decida otra cosa.
 
-Arquetipo y materialidad vacíos: los propone el Discovery delta y los decide el Coordinador (LIFECYCLE §3).
+Arquetipo y materialidad: **NEW ARCHITECTURE**, M-01..M-08, confirmados por el Coordinador para U1 (CD-L03-13, CD-L03-35).
 
 ## 2. Objetivo del lote (propuesto; lo confirma el Discovery delta)
 
@@ -82,13 +84,15 @@ una entrada de catálogo:
 5. **Pruebas y OV por catálogo.** Un juego de pruebas de contrato que recorre todos los descriptores, y una guía OV por familia de parámetros.
 
 **Partición decidida por el Owner** ([decisiones](../automation/decisions/I-74-L03.md) §7, CD-L03-26): los cimientos se entregan en tres
-unidades. **Esta unidad es la U1**: los objetivos 1, 3, 4 (rack nuevo y «Duplicar») y 5 de arriba, con las medidas por rack que faltan como
-primer consumidor. El objetivo 2 (vínculos por elemento) es la U2, con el fondo de tarima y la altura del larguero de piso como primer
+unidades. **Esta unidad es la U1**: los objetivos 1, 3, 4 (rack nuevo y «Duplicar») y 5 de arriba. Su primer consumidor lo acotó el Owner
+(decisiones §9, CD-L03-36): el saque del tope y la longitud y el primer nivel del desviador. U1 incluye además el aviso de alturas al cambiar
+la holgura vertical, a mano y por variable (CD-L03-37). El objetivo 2 (vínculos por elemento) es la U2, con el fondo de tarima y la altura del larguero de piso como primer
 consumidor; las plantillas con vínculos son la U3, con su ADR. U2 y U3 se reclaman con orden propia del Owner.
 
-## 3. No-objetivos (preliminares)
+## 3. No-objetivos
 
-Activar parámetros nuevos más allá de los necesarios para probar los cimientos (eso son las tandas de §5); otros sistemas (Dinámico, Push Back,
+Activar parámetros nuevos más allá del primer consumidor de U1 (eso son las tandas de §5); vínculos por elemento (U2) y plantillas con
+vínculos (U3); otros sistemas (Dinámico, Push Back,
 Cama, Cantilever), salvo que el Discovery muestre que el descriptor genérico debe nacer ya independiente del sistema; variables que no sean
 longitudes (elecciones, sí/no, conteos); el editor clásico (ADR-0052); motor de expresiones o registro de variables nuevos.
 
@@ -99,7 +103,7 @@ Intersecciones observadas en el reclamo: [evidencia](../automation/evidence/I-74
 ## 5. Plan de activación posterior (propuesta de la sesión, fuera de este lote)
 
 Después de los cimientos, activar por tandas, cada una con un proceso ligero (decisión pendiente del Owner, decisiones §2, punto 4):
-1. Las medidas por rack que faltan, incluida la seguridad.
+1. Las medidas por rack que faltan tras U1: el ancho de parrilla (CD-L03-36).
 2. Las medidas por fondo, frente y celda; aquí entran el fondo de tarima y la altura del larguero de piso.
 3. Cabecera y poste.
 4. Elecciones y sí/no, si el Owner las quiere; necesitan variables que no sean longitudes.
