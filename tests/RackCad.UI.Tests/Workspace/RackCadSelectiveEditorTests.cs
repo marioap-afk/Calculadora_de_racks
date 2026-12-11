@@ -678,7 +678,7 @@ namespace RackCad.UI.Tests
                     Assert.Contains(Descendants<TextBox>(view.EssentialsList), t => t.Text == "10" && t.IsReadOnly);
                     view.Tabs.SelectedItem = view.AdvancedTab;
                     Lay(view);
-                    Assert.Equal(4, Descendants<TextBox>(view.PostRowList).Count());
+                    Assert.Equal(12, Descendants<TextBox>(view.PostRowList).Count()); // I-75: per post, its peralte and its railing front and back
                     view.Tabs.SelectedItem = view.MatrixTab;
                     Lay(view);
                 }

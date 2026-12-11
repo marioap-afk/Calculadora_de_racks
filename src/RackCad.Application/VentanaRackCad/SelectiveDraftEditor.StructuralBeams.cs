@@ -68,6 +68,13 @@ namespace RackCad.Application.VentanaRackCad
                     {
                         var cell = _state.CellAt(new SelectiveCellAddress(fondo, front, level));
                         if (cell == null) break;
+                        // I-75: a back larguero that is the old default follows it too (a blank one already follows the front).
+                        if (string.Equals(cell.BackBeamId?.Trim(), from, StringComparison.OrdinalIgnoreCase))
+                        {
+                            cell.BackBeamId = to;
+                            changed = true;
+                        }
+
                         if (!string.Equals(cell.BeamId?.Trim(), from, StringComparison.OrdinalIgnoreCase)) continue;
 
                         cell.BeamId = to;

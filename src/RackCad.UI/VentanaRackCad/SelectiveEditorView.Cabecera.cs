@@ -54,5 +54,30 @@ namespace RackCad.UI.VentanaRackCad
             CommitFocusedText();
             if ((sender as FrameworkElement)?.DataContext is SelectiveCabeceraCell cell) _viewModel.ResetCabecera(cell.Fondo, cell.Post);
         });
+
+        // I-75: «Cabecera tipo».
+        private void OnMakeCabeceraTypeClick(object sender, RoutedEventArgs e) => Contained(() =>
+        {
+            CommitFocusedText();
+            if ((sender as FrameworkElement)?.DataContext is SelectiveCabeceraCell cell) _viewModel.MakeCabeceraType(cell.Fondo, cell.Post);
+        });
+
+        private void OnEditCabeceraTypeClick(object sender, RoutedEventArgs e) => Contained(() =>
+        {
+            CommitFocusedText();
+            _viewModel.EditCabeceraType();
+        });
+
+        private void OnRenameCabeceraTypeClick(object sender, RoutedEventArgs e) => Contained(() =>
+        {
+            CommitFocusedText();
+            _viewModel.RenameCabeceraType();
+        });
+
+        private void OnClearCabeceraTypeClick(object sender, RoutedEventArgs e) => Contained(() =>
+        {
+            CommitFocusedText();
+            _viewModel.ClearCabeceraType();
+        });
     }
 }

@@ -1094,17 +1094,45 @@
                             </StackPanel>
                         </GroupBox>
                         <!-- T5 pp (end) -->
+                        <!-- I-75: the «cabecera tipo» of the rack: every post without its own custom uses it; RACKCABECERATIPO takes it to
+                             the racks of the drawing with the same type. -->
+                        <TextBlock Text="Cabecera tipo" Style="{StaticResource GroupTitle}" />
+                        <StackPanel Margin="0,0,0,6">
+                            <TextBlock x:Name="CabeceraTypeSummaryText" Text="{Binding CabeceraTypeSummary}" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource ShellTextPrimaryBrush}" />
+                            <WrapPanel Margin="0,4,0,0">
+                                <TextBlock Text="Nombre" Margin="0,4,6,0" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
+                                <TextBox x:Name="CabeceraTypeNameBox" Width="180" Margin="0,0,6,0" AutomationProperties.Name="Nombre de la cabecera tipo"
+                                         Text="{Binding CabeceraTypeNameText, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CanEdit}" />
+                                <Button x:Name="RenameCabeceraTypeButton" Content="Renombrar" Margin="0,0,6,0" Padding="8,2" Style="{StaticResource SecondaryButtonStyle}"
+                                        IsEnabled="{Binding CanEdit}" Visibility="{Binding HasCabeceraType, Converter={StaticResource FlagToVisibility}}"
+                                        AutomationProperties.Name="Renombrar la cabecera tipo" Click="OnRenameCabeceraTypeClick" />
+                                <Button x:Name="EditCabeceraTypeButton" Content="Editar cabecera tipo…" Margin="0,0,6,0" Padding="8,2" Style="{StaticResource SecondaryButtonStyle}"
+                                        IsEnabled="{Binding CanEdit}" Visibility="{Binding HasCabeceraType, Converter={StaticResource FlagToVisibility}}"
+                                        AutomationProperties.Name="Editar la cabecera tipo" Click="OnEditCabeceraTypeClick" />
+                                <Button x:Name="ClearCabeceraTypeButton" Content="Quitar cabecera tipo" Padding="8,2" Style="{StaticResource SecondaryButtonStyle}"
+                                        IsEnabled="{Binding CanEdit}" Visibility="{Binding HasCabeceraType, Converter={StaticResource FlagToVisibility}}"
+                                        AutomationProperties.Name="Quitar la cabecera tipo" Click="OnClearCabeceraTypeClick" />
+                            </WrapPanel>
+                            <TextBlock TextWrapping="Wrap" Margin="0,4,0,0" MaxWidth="560" HorizontalAlignment="Left" Foreground="{DynamicResource ShellTextSecondaryBrush}"
+                                       Text="«Hacer tipo» en la cabecera de un poste la vuelve la cabecera tipo del rack: la usan todos los postes sin cabecera propia, y editarla los cambia a todos. Para llevarla a los demás racks del dibujo con el mismo nombre de tipo: «Actualizar» y luego la orden RACKCABECERATIPO." />
+                        </StackPanel>
                         <Grid Margin="0,6,0,2">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="48" />
                                 <ColumnDefinition Width="120" />
                                 <ColumnDefinition Width="150" />
+                                <ColumnDefinition Width="110" />
+                                <ColumnDefinition Width="110" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
                             <TextBlock Grid.Column="0" Text="Poste" Style="{StaticResource ColumnHead}" />
                             <TextBlock Grid.Column="1" Text="Peralte propio (in)" Style="{StaticResource ColumnHead}" />
                             <TextBlock Grid.Column="2" x:Name="PostHeightHeaderText" Text="{Binding PostHeightHeader}" Style="{StaticResource ColumnHead}" />
-                            <TextBlock Grid.Column="3" Text="Cabecera" Style="{StaticResource ColumnHead}" />
+                            <!-- I-75: the railing post of a mezzanine, front and back, above the cabecera -->
+                            <TextBlock Grid.Column="3" Text="Barandal adelante (in)" Style="{StaticResource ColumnHead}" TextWrapping="Wrap" />
+                            <TextBlock Grid.Column="4" Text="Barandal atrás (in)" Style="{StaticResource ColumnHead}" TextWrapping="Wrap" />
+                            <TextBlock Grid.Column="5" Text="Cabecera" Style="{StaticResource ColumnHead}" />
                         </Grid>
                         <ItemsControl x:Name="PostRowList" ItemsSource="{Binding PostRows}" AutomationProperties.Name="Postes">
                             <ItemsControl.ItemTemplate>
@@ -1114,6 +1142,8 @@
                                             <ColumnDefinition Width="48" />
                                             <ColumnDefinition Width="120" />
                                             <ColumnDefinition Width="150" />
+                                            <ColumnDefinition Width="110" />
+                                            <ColumnDefinition Width="110" />
                                             <ColumnDefinition Width="*" />
                                         </Grid.ColumnDefinitions>
                                         <TextBlock Grid.Column="0" Text="{Binding Post}" Margin="0,4,0,0" FontWeight="SemiBold"
@@ -1121,9 +1151,11 @@
                                         <ContentControl Grid.Column="1" Content="{Binding Field}" ContentTemplate="{StaticResource CompactField}" Focusable="False" />
                                         <TextBlock Grid.Column="2" Text="{Binding Height}" Margin="0,4,8,0" TextWrapping="Wrap"
                                                    Foreground="{DynamicResource ShellTextPrimaryBrush}" />
+                                        <ContentControl Grid.Column="3" Content="{Binding FrontRailing}" ContentTemplate="{StaticResource CompactField}" Focusable="False" />
+                                        <ContentControl Grid.Column="4" Content="{Binding BackRailing}" ContentTemplate="{StaticResource CompactField}" Focusable="False" />
                                         <!-- T4 cb (begin): the cabecera of the post in each fondo, «Editar cabecera…» (the editor of cabeceras inside this one)
                                              and «Volver a la calculada» (today «Restablecer poste»), CB-01 and CB-10; the note below says it. -->
-                                        <ItemsControl Grid.Column="3" ItemsSource="{Binding Cabeceras}" Focusable="False">
+                                        <ItemsControl Grid.Column="5" ItemsSource="{Binding Cabeceras}" Focusable="False">
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate DataType="{x:Type local:SelectiveCabeceraCell}">
                                                     <WrapPanel Margin="0,0,0,2">
@@ -1132,9 +1164,11 @@
                                                         <TextBlock Text="{Binding Status}" Width="90" Margin="0,4,6,0" Foreground="{DynamicResource ShellTextPrimaryBrush}" />
                                                         <Button Content="Editar cabecera…" Margin="0,0,6,0" Padding="8,2" Style="{StaticResource SecondaryButtonStyle}"
                                                                 IsEnabled="{Binding CanEdit}" AutomationProperties.Name="{Binding EditName}" Click="OnEditCabeceraClick" />
-                                                        <Button Content="Volver a la calculada" Padding="8,2" Style="{StaticResource SecondaryButtonStyle}"
+                                                        <Button Content="Volver a la calculada" Margin="0,0,6,0" Padding="8,2" Style="{StaticResource SecondaryButtonStyle}"
                                                                 IsEnabled="{Binding CanEdit}" AutomationProperties.Name="{Binding CalculatedName}"
                                                                 Visibility="{Binding IsCustom, Converter={StaticResource FlagToVisibility}}" Click="OnCabeceraToCalculatedClick" />
+                                                        <Button Content="Hacer tipo" Padding="8,2" Style="{StaticResource SecondaryButtonStyle}"
+                                                                IsEnabled="{Binding CanEdit}" AutomationProperties.Name="{Binding MakeTypeName}" Click="OnMakeCabeceraTypeClick" />
                                                     </WrapPanel>
                                                 </DataTemplate>
                                             </ItemsControl.ItemTemplate>

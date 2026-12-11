@@ -156,8 +156,14 @@ namespace RackCad.Tests
         /// </summary>
         internal static readonly string[] A14StructuralSectionDoorCommands = { "RACKSECCIONINSERTAR" };
 
+        /// <summary>
+        /// Lo que I-75 (Selectivo para mezzanine) anade, EXACTAMENTE: llevar la «cabecera tipo» de un Selectivo a los demas Selectivos del
+        /// dibujo con el mismo nombre de tipo, en una orden (un solo «U»), sin alias, en <c>src/RackCad.Plugin/RackSelectivoCabeceraTypeCommands.cs</c>.
+        /// </summary>
+        internal static readonly string[] I75CabeceraTypeCommands = { "RACKCABECERATIPO" };
+
         /// <summary>El censo vigente: apertura, G7, G15, I-65, el panel de F1 y el descarte de F4-T3C2, cada nombre una vez.</summary>
-        internal static readonly string[] Baseline = OpeningCommands.Concat(G7Commands).Concat(G15Commands).Concat(I65Commands).Concat(F1PanelCommands).Concat(F4PanelDiscardCommands).Concat(A14WindowCommands).Concat(A14DynamicDoorCommands).Concat(A14SelectiveDoorCommands).Concat(A14UtilityCommands).Concat(A14CabeceraDoorCommands).Concat(A14VariablesDoorCommands).Concat(A14BomCommands).Concat(A14WarehouseCommands).Concat(A14CamaDoorCommands).Concat(A14CantileverDoorCommands).Concat(A14PushBackDoorCommands).Concat(A14UpdateAllCommands).Concat(A14StructuralSectionDoorCommands).ToArray(); // T5 al: A14WarehouseCommands; T5 cm: A14CamaDoorCommands; T5 ct: A14CantileverDoorCommands; T5 pb: A14PushBackDoorCommands; T6 at: A14UpdateAllCommands; T7 per: A14StructuralSectionDoorCommands
+        internal static readonly string[] Baseline = OpeningCommands.Concat(G7Commands).Concat(G15Commands).Concat(I65Commands).Concat(F1PanelCommands).Concat(F4PanelDiscardCommands).Concat(A14WindowCommands).Concat(A14DynamicDoorCommands).Concat(A14SelectiveDoorCommands).Concat(A14UtilityCommands).Concat(A14CabeceraDoorCommands).Concat(A14VariablesDoorCommands).Concat(A14BomCommands).Concat(A14WarehouseCommands).Concat(A14CamaDoorCommands).Concat(A14CantileverDoorCommands).Concat(A14PushBackDoorCommands).Concat(A14UpdateAllCommands).Concat(A14StructuralSectionDoorCommands).Concat(I75CabeceraTypeCommands).ToArray(); // T5 al: A14WarehouseCommands; T5 cm: A14CamaDoorCommands; T5 ct: A14CantileverDoorCommands; T5 pb: A14PushBackDoorCommands; T6 at: A14UpdateAllCommands; T7 per: A14StructuralSectionDoorCommands
 
         // ================================================================ censo
 

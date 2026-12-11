@@ -59,6 +59,12 @@ namespace RackCad.Application.RackFrames
 
         public bool IsStructural => Construction == FrameConstruction.StructuralBolted;
 
+        /// <summary>
+        /// I-75: whether a post of this cabecera can rise above it as the railing post of a mezzanine (a longer piece of the same post).
+        /// Formed: yes, the omega post is cut to length. Structural: no, not offered.
+        /// </summary>
+        public bool HasRailingPosts => !IsStructural;
+
         /// <summary>The connection point of the post a larguero hooks on, and the base of its level grid.</summary>
         public string PostBeamPoint { get; }
 

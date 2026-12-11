@@ -106,6 +106,25 @@ namespace RackCad.Application.Persistence
         /// <summary>Per-post PERALTE overrides (one per post; &lt;= 0 = inherit <see cref="PostPeralte"/>).</summary>
         public List<double> PostPeraltes { get; set; } = new List<double>();
 
+        /// <summary>
+        /// I-75: the «cabecera tipo» of the rack — its name and its recipe —, used by every post without its own custom cabecera. Additive
+        /// and nullable: absent in a legacy document and not written while the rack has none, so a rack without it keeps its bytes.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public SelectiveCabeceraTypeDocument CabeceraType { get; set; }
+
+        /// <summary>
+        /// I-75: per-post extension of the front / back post above its cabecera (the railing post of a mezzanine), one per post;
+        /// &lt;= 0 = none. Additive and nullable: absent in a legacy document (= no extension anywhere), and not written while
+        /// no post has one, so a design without railing posts keeps exactly the bytes it had.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public List<double> PostFrontExtensions { get; set; }
+
+        /// <inheritdoc cref="PostFrontExtensions"/>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public List<double> PostBackExtensions { get; set; }
+
         /// <summary>Drawing toggles. DrawBasePlate is nullable so legacy designs (no field) keep drawing the plate.</summary>
         public bool? DrawBasePlate { get; set; }
         public bool NumberFronts { get; set; }
@@ -283,6 +302,15 @@ namespace RackCad.Application.Persistence
             }
 
             document.PostPeraltes = design.PostPeraltes.ToList();
+            document.CabeceraType = design.CabeceraType?.Cabecera == null || string.IsNullOrWhiteSpace(design.CabeceraType.Name)
+                ? null
+                : new SelectiveCabeceraTypeDocument
+                {
+                    Name = design.CabeceraType.Name.Trim(),
+                    Cabecera = RackFrameProjectDocument.FromConfiguration(design.CabeceraType.Cabecera)
+                };
+            document.PostFrontExtensions = design.PostFrontExtensions.Any(value => value > 0.0) ? design.PostFrontExtensions.ToList() : null;
+            document.PostBackExtensions = design.PostBackExtensions.Any(value => value > 0.0) ? design.PostBackExtensions.ToList() : null;
             document.DrawBasePlate = design.DrawBasePlate;
             document.NumberFronts = design.NumberFronts;
             document.NumberLevels = design.NumberLevels;
@@ -315,11 +343,13 @@ namespace RackCad.Application.Persistence
         public bool CarriesStructuralCabeceras()
             => HeaderConstruction.HasValue || CustomCabeceras().Any(cabecera => cabecera.IsStructural());
 
-        // The custom cabeceras of every post of every fondo: the entries that are there.
+        // The custom cabeceras of every post of every fondo: the entries that are there. I-75: the recipe of the cabecera tipo is one more
+        // cabecera of the rack, of its type like the others.
         private IEnumerable<RackFrameProjectDocument> CustomCabeceras()
             => (PostCabeceras ?? Enumerable.Empty<RackFrameProjectDocument>())
                 .Concat((ExtraFondoPostCabeceras ?? Enumerable.Empty<List<RackFrameProjectDocument>>())
                     .Where(row => row != null).SelectMany(row => row))
+                .Concat(new[] { CabeceraType?.Cabecera })
                 .Where(cabecera => cabecera != null);
 
         /// <summary>
@@ -509,6 +539,18 @@ namespace RackCad.Application.Persistence
             {
                 design.PostPeraltes.Add(peralte);
             }
+
+            if (CabeceraType?.Cabecera != null && !string.IsNullOrWhiteSpace(CabeceraType.Name))
+            {
+                design.CabeceraType = new SelectiveCabeceraType
+                {
+                    Name = CabeceraType.Name.Trim(),
+                    Cabecera = StructuralSystemSchema.ReadCabecera(CabeceraType.Cabecera, allowStructural)
+                };
+            }
+
+            foreach (var extension in PostFrontExtensions ?? Enumerable.Empty<double>()) design.PostFrontExtensions.Add(extension);
+            foreach (var extension in PostBackExtensions ?? Enumerable.Empty<double>()) design.PostBackExtensions.Add(extension);
 
             design.DrawBasePlate = DrawBasePlate ?? true; // legacy designs (no field) keep drawing the plate
             design.NumberFronts = NumberFronts;
@@ -966,6 +1008,15 @@ namespace RackCad.Application.Persistence
         public double Alto { get; set; }
         public int PalletCount { get; set; }
         public string BeamId { get; set; }
+
+        /// <summary>
+        /// I-75: the back larguero when it differs from the front one. Additive and nullable: a document written before
+        /// it has no such property and reads as null = "the same as the front", which is what those drawings showed. Not
+        /// written while null, so a design without a back larguero keeps exactly the bytes it had.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string BackBeamId { get; set; }
+
         public double BeamPeralte { get; set; }
         public double? BeamLengthOverride { get; set; }
         public double? ClearOverride { get; set; }
@@ -978,6 +1029,7 @@ namespace RackCad.Application.Persistence
                 Alto = cell.Pallet?.Alto ?? 0.0,
                 PalletCount = cell.PalletCount,
                 BeamId = cell.BeamId,
+                BackBeamId = string.IsNullOrWhiteSpace(cell.BackBeamId) ? null : cell.BackBeamId.Trim(),
                 BeamPeralte = cell.BeamPeralte,
                 BeamLengthOverride = cell.BeamLengthOverride,
                 ClearOverride = cell.ClearOverride
@@ -991,10 +1043,19 @@ namespace RackCad.Application.Persistence
                 Pallet = new Tarima { Frente = Frente, Alto = Alto },
                 PalletCount = PalletCount,
                 BeamId = BeamId,
+                BackBeamId = string.IsNullOrWhiteSpace(BackBeamId) ? null : BackBeamId.Trim(),
                 BeamPeralte = BeamPeralte,
                 BeamLengthOverride = BeamLengthOverride,
                 ClearOverride = ClearOverride
             };
         }
+    }
+
+    /// <summary>I-75: the «cabecera tipo» of a Selectivo as it is persisted: its name and its recipe.</summary>
+    public sealed class SelectiveCabeceraTypeDocument
+    {
+        public string Name { get; set; }
+
+        public RackFrameProjectDocument Cabecera { get; set; }
     }
 }

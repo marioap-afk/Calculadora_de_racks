@@ -39,9 +39,26 @@ namespace RackCad.Application.Systems.Selective
         public static void RequireOneHeaderType(SelectivePalletDesign design)
         {
             if (design == null) return;
+            var type = design.CabeceraType;
+            if (type?.Cabecera != null && type.Cabecera.Construction != design.HeaderConstruction)
+            {
+                throw new RackOutputBlockedException("La cabecera tipo «" + type.Name + "» es de otro tipo de cabecera que el rack. "
+                    + "Quítala («Avanzado» › «Cabecera tipo») para cambiar el tipo del rack.");
+            }
+
             RackHeaderType.Require(design.HeaderConstruction,
-                design.PostCabeceras.Concat(design.ExtraFondoPostCabeceras.Where(row => row != null).SelectMany(row => row)));
+                design.PostCabeceras.Concat(design.ExtraFondoPostCabeceras.Where(row => row != null).SelectMany(row => row))
+                    .Concat(new[] { design.CabeceraType?.Cabecera })); // I-75: the cabecera tipo is of the rack's type too
         }
+
+        /// <summary>
+        /// I-75: the cabecera a post without its own custom takes from the «cabecera tipo» of the design: its own deep copy (the depth of
+        /// each fondo is imposed on it where it is read), or null when the design has no usable type.
+        /// </summary>
+        private static RackFrameConfiguration FromCabeceraType(SelectivePalletDesign design)
+            => design.CabeceraType?.Cabecera != null && design.CabeceraType.Cabecera.Height > 0.0
+                ? new Persistence.RackFrameProjectStore().DeepCopy(design.CabeceraType.Cabecera)
+                : null;
 
         public SelectiveRackSystem Resolve(SelectivePalletDesign design, RackCatalog catalog)
         {
@@ -113,6 +130,13 @@ namespace RackCad.Application.Systems.Selective
             {
                 var over = i < design.PostPeraltes.Count ? design.PostPeraltes[i] : 0.0;
                 system.PostPeraltes.Add(over > 0.0 ? over : system.PostPeralte);
+
+                // I-75: the railing extensions, one per post too; a structural cabecera has none (only formed posts rise).
+                var formed = HeaderConstructionRules.For(design.HeaderConstruction).HasRailingPosts;
+                var front = formed && i < design.PostFrontExtensions.Count ? design.PostFrontExtensions[i] : 0.0;
+                var back = formed && i < design.PostBackExtensions.Count ? design.PostBackExtensions[i] : 0.0;
+                system.PostFrontExtensions.Add(front > 0.0 && !double.IsInfinity(front) ? front : 0.0);
+                system.PostBackExtensions.Add(back > 0.0 && !double.IsInfinity(back) ? back : 0.0);
             }
 
             var paso = SelectiveRackDefaults.TroquelPaso;
@@ -216,9 +240,11 @@ namespace RackCad.Application.Systems.Selective
             // Per-post cabeceras of FONDO 0 span the MASTER grid (masterCount frentes -> masterCount+1 posts); pad with
             // null so absent ones fall back to the run default.
             var postCount = master.Count + 1;
+            var fondoZeroPosts = SelectiveDepthLayout.BaysOfFondo(system, 0).Count + 1;
             for (var i = 0; i < postCount; i++)
             {
-                system.PostCabeceras.Add(i < design.PostCabeceras.Count ? design.PostCabeceras[i] : null);
+                var own = i < design.PostCabeceras.Count ? design.PostCabeceras[i] : null;
+                system.PostCabeceras.Add(own ?? (i < fondoZeroPosts ? FromCabeceraType(design) : null));
             }
 
             // The other fondos' rows travel as they are (I-43). Each row is only as long as ITS fondo's posts, and a
@@ -232,6 +258,16 @@ namespace RackCad.Application.Systems.Selective
                 for (var i = 0; stored != null && i < stored.Count && i < posts; i++)
                 {
                     row.Add(stored[i]);
+                }
+
+                // I-75: the posts of this fondo without their own custom take the cabecera tipo, when the rack has one.
+                if (design.CabeceraType?.Cabecera != null)
+                {
+                    for (var i = 0; i < posts; i++)
+                    {
+                        if (i == row.Count) row.Add(null);
+                        if (row[i] == null) row[i] = FromCabeceraType(design);
+                    }
                 }
 
                 system.ExtraFondoPostCabeceras.Add(row);
@@ -380,6 +416,9 @@ namespace RackCad.Application.Systems.Selective
             {
                 Y = y,
                 BeamId = beamId,
+                // I-75: the back larguero is the cell's own one if it names one, else the front one (already defaulted for a
+                // structural rack). It never moves the level: the stack above is resolved from the front larguero.
+                BackBeamId = string.IsNullOrWhiteSpace(cell.BackBeamId) ? beamId : cell.BackBeamId.Trim(),
                 BeamPeralte = cell.BeamPeralte,
                 PalletFrente = cell.Pallet?.Frente ?? 0.0,
                 PalletAlto = cell.Pallet?.Alto ?? 0.0,

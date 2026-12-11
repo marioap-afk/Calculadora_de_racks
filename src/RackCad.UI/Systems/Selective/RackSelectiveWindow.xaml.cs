@@ -3285,6 +3285,13 @@ namespace RackCad.UI.Systems.Selective
                 postPeraltes.Add(peralte);
             }
 
+            // I-75: the classic editor does not edit the railing posts, but it carries them, or saving from it would drop them.
+            state.PostFrontExtensions.Clear();
+            state.PostFrontExtensions.AddRange(design.PostFrontExtensions);
+            state.PostBackExtensions.Clear();
+            state.PostBackExtensions.AddRange(design.PostBackExtensions);
+            state.CabeceraType = SelectiveEditorState.CopyOf(design.CabeceraType); // I-75: carried, not edited here
+
             DrawBasePlateCheck.IsChecked = design.DrawBasePlate;
             NumberFrontsCheck.IsChecked = design.NumberFronts;
             NumberLevelsCheck.IsChecked = design.NumberLevels;

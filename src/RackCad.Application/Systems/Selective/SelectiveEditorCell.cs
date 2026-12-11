@@ -15,6 +15,10 @@ namespace RackCad.Application.Systems.Selective
         public double Alto = 60.0;
         public int PalletCount = 2;
         public string BeamId;
+
+        /// <summary>I-75: the back larguero when it differs from the front one; null = the same as the front.</summary>
+        public string BackBeamId;
+
         public double BeamPeralte = SelectiveRackDefaults.DefaultBeamPeralte;
 
         /// <summary>Optional manual overrides (null = auto): larguero length and the clear below this level.</summary>
@@ -31,6 +35,8 @@ namespace RackCad.Application.Systems.Selective
             Alto = other.Alto;
             PalletCount = other.PalletCount;
             BeamId = other.BeamId;
+            // I-75: the back larguero is NOT copied. CopyFrom applies the values of the classic cell editor, which has no back
+            // larguero field, so a classic edit must keep each target's own instead of clearing it. Clone() copies it.
             BeamPeralte = other.BeamPeralte;
             BeamLength = other.BeamLength;
             Clear = other.Clear;

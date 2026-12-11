@@ -889,7 +889,8 @@ namespace RackCad.UI.Tests
                     view.Tabs.SelectedItem = view.AdvancedTab;
                     Lay(view);
                     Assert.Equal("Altura (por fondo)", view.PostHeightHeaderText.Text);
-                    Assert.Equal(new[] { "P1: peralte propio", "P2: peralte propio", "P3: peralte propio", "P4: peralte propio" },
+                    // I-75: each post has its peralte and the railing of its front and back post, every box named by post.
+                    Assert.Equal(Enumerable.Range(1, 4).SelectMany(p => new[] { "P" + p + ": peralte propio", "P" + p + ": barandal adelante", "P" + p + ": barandal atrás" }).ToArray(),
                         Descendants<TextBox>(view.PostRowList).Select(Name).ToArray());
                     view.Tabs.SelectedItem = view.MatrixTab;
                     Lay(view);

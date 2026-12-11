@@ -64,6 +64,16 @@ namespace RackCad.Application.Systems.Selective
             return new SelectivePostLayout(xs, troquelXs, troquelYs);
         }
 
+        /// <summary>
+        /// I-75: how much post <paramref name="postIndex"/> rises above its cabecera on the FRONT (<paramref name="back"/> false: the
+        /// front post of fondo 0) or the BACK face (the back post of the last fondo); 0 = none. The cabecera keeps its height.
+        /// </summary>
+        public static double PostExtensionAt(SelectiveRackSystem system, int postIndex, bool back)
+        {
+            var list = back ? system?.PostBackExtensions : system?.PostFrontExtensions;
+            return list != null && postIndex >= 0 && postIndex < list.Count && list[postIndex] > 0.0 ? list[postIndex] : 0.0;
+        }
+
         /// <summary>The effective PERALTE of post <paramref name="postIndex"/>: its resolved per-post value, else the run peralte.</summary>
         public static double PostPeralteAt(SelectiveRackSystem system, int postIndex)
             => system != null && postIndex >= 0 && postIndex < system.PostPeraltes.Count && system.PostPeraltes[postIndex] > 0.0

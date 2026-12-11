@@ -70,6 +70,25 @@ namespace RackCad.Application.Systems.Selective
         /// </summary>
         public List<double> PostPeraltes { get; } = new List<double>();
 
+        /// <summary>
+        /// I-75: per-post extension (in) of the front post of fondo 0 / the back post of the last fondo above their cabecera (the
+        /// railing post of a mezzanine); 0 = none. Per post, like <see cref="PostPeraltes"/>, and resized with it. Both editors load
+        /// and write it, so a rack saved from either keeps its railing posts.
+        /// </summary>
+        public List<double> PostFrontExtensions { get; } = new List<double>();
+
+        /// <inheritdoc cref="PostFrontExtensions"/>
+        public List<double> PostBackExtensions { get; } = new List<double>();
+
+        /// <summary>I-75: the «cabecera tipo» of the rack (null = none), its own copy; both editors load and write it.</summary>
+        public SelectiveCabeceraType CabeceraType { get; set; }
+
+        /// <summary>I-75: an independent copy of a cabecera tipo (null for none or one without recipe).</summary>
+        public static SelectiveCabeceraType CopyOf(SelectiveCabeceraType type)
+            => type?.Cabecera == null
+                ? null
+                : new SelectiveCabeceraType { Name = type.Name, Cabecera = new Persistence.RackFrameProjectStore().DeepCopy(type.Cabecera) };
+
         private int selBay;
         private int selLevel;
 
@@ -271,6 +290,7 @@ namespace RackCad.Application.Systems.Selective
                         Pallet = new Tarima { Frente = cell.Frente, Alto = cell.Alto },
                         PalletCount = cell.PalletCount,
                         BeamId = cell.BeamId,
+                        BackBeamId = cell.BackBeamId,
                         BeamPeralte = cell.BeamPeralte,
                         BeamLengthOverride = cell.BeamLength,
                         ClearOverride = cell.Clear
@@ -300,6 +320,7 @@ namespace RackCad.Application.Systems.Selective
                         Alto = cell.Pallet?.Alto ?? 60.0,
                         PalletCount = cell.PalletCount,
                         BeamId = cell.BeamId ?? DefaultBeamId,
+                        BackBeamId = string.IsNullOrWhiteSpace(cell.BackBeamId) ? null : cell.BackBeamId.Trim(),
                         BeamPeralte = cell.BeamPeralte,
                         BeamLength = cell.BeamLengthOverride,
                         Clear = cell.ClearOverride
@@ -744,6 +765,10 @@ namespace RackCad.Application.Systems.Selective
             while (PostCabeceras.Count > posts) PostCabeceras.RemoveAt(PostCabeceras.Count - 1);
             while (PostPeraltes.Count < posts) PostPeraltes.Add(0.0);
             while (PostPeraltes.Count > posts) PostPeraltes.RemoveAt(PostPeraltes.Count - 1);
+            while (PostFrontExtensions.Count < posts) PostFrontExtensions.Add(0.0);
+            while (PostFrontExtensions.Count > posts) PostFrontExtensions.RemoveAt(PostFrontExtensions.Count - 1);
+            while (PostBackExtensions.Count < posts) PostBackExtensions.Add(0.0);
+            while (PostBackExtensions.Count > posts) PostBackExtensions.RemoveAt(PostBackExtensions.Count - 1);
 
             var topology = SelectiveTopology.From(this);
             var extras = Math.Max(0, topology.FondoCount - 1);
@@ -1376,6 +1401,10 @@ namespace RackCad.Application.Systems.Selective
             {
                 design.PostPeraltes.Add(peralte);
             }
+
+            foreach (var extension in PostFrontExtensions) design.PostFrontExtensions.Add(extension); // I-75
+            foreach (var extension in PostBackExtensions) design.PostBackExtensions.Add(extension);
+            design.CabeceraType = CopyOf(CabeceraType);
 
             // The other fondos' cabecera rows travel as they are; fondo 0 stays in PostCabeceras above, which is what
             // keeps the legacy projection (and the frontal master representation) intact (I-43).

@@ -25,6 +25,9 @@ namespace RackCad.Domain.Systems.Selective
 
         public FrameConstruction HeaderConstruction { get; set; }
 
+        /// <summary>I-75: the «cabecera tipo» of the rack (null = none): every post without its own custom cabecera uses it.</summary>
+        public SelectiveCabeceraType CabeceraType { get; set; }
+
         /// <summary>Horizontal tolerance per gap between/around pallets (in). Editable; default 4".</summary>
         public double PalletTolerance { get; set; } = 4.0;
 
@@ -107,6 +110,17 @@ namespace RackCad.Domain.Systems.Selective
         /// own peralte in the frontal/planta; the larguero spacing adapts to each post's troquel.
         /// </summary>
         public IList<double> PostPeraltes { get; } = new List<double>();
+
+        /// <summary>
+        /// I-75: per-post EXTENSION (in) of the FRONT post above its cabecera, one entry per post position (N frentes → N+1
+        /// posts); &lt;= 0 or a short list = none. A mezzanine railing («barandal») rises above the top floor on the posts of
+        /// its edge: the front post of the rack's front face (fondo 0), never the cabecera itself, which keeps its height,
+        /// celosía and recipe. Formed cabeceras only.
+        /// </summary>
+        public IList<double> PostFrontExtensions { get; } = new List<double>();
+
+        /// <summary>I-75: the same for the BACK post of the rack's back face (the last fondo's back post).</summary>
+        public IList<double> PostBackExtensions { get; } = new List<double>();
 
         // ---- Annotation / drawing toggles ----
 
@@ -759,6 +773,15 @@ namespace RackCad.Domain.Systems.Selective
 
         /// <summary>Catalog id of the beam (larguero) at this level.</summary>
         public string BeamId { get; set; }
+
+        /// <summary>
+        /// I-75: catalog id of the BACK larguero of this level (the one on the back posts), when it differs from the front
+        /// one. Null/blank = the same larguero as the front, which is what every design written before this field showed.
+        /// A mezzanine deck needs it: the side of a rack that gives to a floor over the aisle takes a step beam with an
+        /// angle, the other side a plain step beam. Same troquel, same length and same peralte as the front: only the
+        /// profile changes, so the vertical stack, the post spacing and the height never depend on it.
+        /// </summary>
+        public string BackBeamId { get; set; }
 
         /// <summary>Beam peralte (block parameter) at this level.</summary>
         public double BeamPeralte { get; set; }

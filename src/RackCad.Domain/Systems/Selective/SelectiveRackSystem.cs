@@ -65,6 +65,12 @@ namespace RackCad.Domain.Systems.Selective
         /// <summary>Resolved per-post PERALTE, one per post (N+1). Each is the post's override or the run's <see cref="PostPeralte"/>.</summary>
         public IList<double> PostPeraltes { get; } = new List<double>();
 
+        /// <summary>I-75: resolved extension (in) of the FRONT post above its cabecera, one per post (N+1); 0 = none.</summary>
+        public IList<double> PostFrontExtensions { get; } = new List<double>();
+
+        /// <summary>I-75: resolved extension (in) of the BACK post above its cabecera, one per post (N+1); 0 = none.</summary>
+        public IList<double> PostBackExtensions { get; } = new List<double>();
+
         /// <summary>Draw the base plates (frontal/planta). Default true; false omits the plate blocks.</summary>
         public bool DrawBasePlate { get; set; } = true;
 
@@ -155,6 +161,16 @@ namespace RackCad.Domain.Systems.Selective
 
         /// <summary>Catalog id of the beam (larguero) at this level.</summary>
         public string BeamId { get; set; }
+
+        /// <summary>
+        /// I-75: catalog id of the BACK larguero of this level, already resolved — never blank after the resolver: a cell
+        /// without its own back larguero takes <see cref="BeamId"/>. The frontal shows the front face; the lateral, the
+        /// planta and the BOM read this for the back side.
+        /// </summary>
+        public string BackBeamId { get; set; }
+
+        /// <summary>The back larguero, falling back to the front one for a level built by hand (tests, legacy callers).</summary>
+        public string BackBeamOrFront => string.IsNullOrWhiteSpace(BackBeamId) ? BeamId : BackBeamId;
 
         /// <summary>Beam peralte (block parameter) at this level.</summary>
         public double BeamPeralte { get; set; }

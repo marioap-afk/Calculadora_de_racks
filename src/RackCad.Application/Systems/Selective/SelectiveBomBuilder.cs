@@ -455,9 +455,16 @@ namespace RackCad.Application.Systems.Selective
             components.AddRange(BomBuilder.SystemComponents(EnumerateCabeceras(system, catalog), catalog));
         }
 
+        // I-75: the railing post of a frame — the front post of fondo 0 and the back post of the last fondo.
+        private static CabeceraPosts WithRailing(SelectiveRackSystem system, RackFrameConfiguration cabecera, int fondo, int fondoCount, int post)
+            => new CabeceraPosts(
+                cabecera,
+                fondo == 0 ? SelectivePostGeometry.PostExtensionAt(system, post, back: false) : 0.0,
+                fondo == fondoCount - 1 ? SelectivePostGeometry.PostExtensionAt(system, post, back: true) : 0.0);
+
         /// <summary>Every cabecera (frame) in the system: per fondo, one per frame position (custom on fondo 0, else a
         /// standard frame at that fondo's height/depth) plus one per medio-frente tramo boundary. Mirrors the planta.</summary>
-        private static IEnumerable<RackFrameConfiguration> EnumerateCabeceras(SelectiveRackSystem system, RackCatalog catalog)
+        private static IEnumerable<CabeceraPosts> EnumerateCabeceras(SelectiveRackSystem system, RackCatalog catalog)
         {
             var factory = new RackFrameConfigurationFactory(catalog);
             var memberBuilder = new BracingPanelMemberBuilder(); // materializes the celosía into Members so the BOM counts it
@@ -493,14 +500,14 @@ namespace RackCad.Application.Systems.Selective
                             memberBuilder.RefreshPhysicalModel(custom);
                         }
 
-                        yield return custom;
+                        yield return WithRailing(system, custom, k, fondoCount, i);
                     }
                     else
                     {
                         var height = SelectivePostGeometry.PostHeight(bays, i, fallbackK);
                         if (height > 0.0)
                         {
-                            yield return StandardCabecera(system, catalog, factory, memberBuilder, template, height, depthK, i);
+                            yield return WithRailing(system, StandardCabecera(system, catalog, factory, memberBuilder, template, height, depthK, i), k, fondoCount, i);
                         }
                     }
                 }
@@ -523,7 +530,7 @@ namespace RackCad.Application.Systems.Selective
                             continue; // between two empty tramos: not drawn, not counted
                         }
 
-                        yield return StandardCabecera(system, catalog, factory, memberBuilder, template, height, depthK, i);
+                        yield return new CabeceraPosts(StandardCabecera(system, catalog, factory, memberBuilder, template, height, depthK, i), 0.0, 0.0);
                     }
                 }
             }
@@ -543,7 +550,7 @@ namespace RackCad.Application.Systems.Selective
             return cabecera;
         }
 
-        // ---- Largueros: one component per distinct beam (profile + 2 ménsulas), doubled for front + back ----
+        // ---- Largueros: one component per distinct beam (profile + 2 ménsulas), counted on the front AND the back face ----
 
         private static void AddLargueroComponents(List<BomComponent> components, SelectiveRackSystem system, RackCatalog catalog)
         {
@@ -558,7 +565,9 @@ namespace RackCad.Application.Systems.Selective
                 countingView.DrawPallets = false;
                 countingView.Dimensions = DimensionDetail.None;
                 countingView.NumberFronts = countingView.NumberLevels = countingView.DrawRackName = false;
-                foreach (var instance in frontalBuilder.Build(countingView, catalog))
+                // I-75: the front face counts the front largueros and the back face the back ones, one each. A level without
+                // its own back larguero gives the same key twice — exactly the old «×2 for the back one of the bay».
+                foreach (var instance in frontalBuilder.Build(countingView, catalog).Concat(frontalBuilder.BuildBackFace(countingView, catalog)))
                 {
                     if (instance.Role != HeaderBlockRole.Beam)
                     {
@@ -572,7 +581,7 @@ namespace RackCad.Application.Systems.Selective
                         order.Add(key);
                     }
 
-                    quantities[key] += 2; // the frontal shows the front larguero; ×2 for the back one of the bay
+                    quantities[key] += 1;
                 }
             }
 

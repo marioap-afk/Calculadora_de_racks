@@ -657,12 +657,61 @@ namespace RackCad.Application.VentanaRackCad
 
             var id = beam.Id.Trim();
             var allowed = BeamPeraltes(id);
-            return WriteCells(cells, null, cell =>
-            {
-                cell.BeamId = id;
-                if (allowed.Count > 0 && !allowed.Any(p => Shown(p) == Shown(cell.BeamPeralte))) cell.BeamPeralte = allowed[0];
-            });
+            return WriteCells(
+                cells,
+                cell =>
+                {
+                    // I-75: the back larguero shares the peralte, so the one the front larguero leaves must suit it too.
+                    var peralte = allowed.Count > 0 && !allowed.Any(p => Shown(p) == Shown(cell.BeamPeralte)) ? allowed[0] : cell.BeamPeralte;
+                    return string.Equals(cell.BackBeamId?.Trim(), id, StringComparison.OrdinalIgnoreCase) ? null : BackBeamRefusal(cell.BackBeamId, id, peralte);
+                },
+                cell =>
+                {
+                    cell.BeamId = id;
+                    if (allowed.Count > 0 && !allowed.Any(p => Shown(p) == Shown(cell.BeamPeralte))) cell.BeamPeralte = allowed[0];
+                    // A back larguero equal to the new front one says nothing of its own: it goes back to «igual que el delantero».
+                    if (string.Equals(cell.BackBeamId?.Trim(), id, StringComparison.OrdinalIgnoreCase)) cell.BackBeamId = null;
+                });
         }
+
+        /// <summary>
+        /// I-75: the BACK larguero of those cells (the one on the back posts); blank = the same as the front one. It shares the
+        /// level's troquel, length and peralte, so the catalog must allow the peralte of every cell for it. Choosing the front
+        /// larguero itself stores nothing: the cell keeps saying «igual que el delantero».
+        /// </summary>
+        public SelectiveDraftEdit SetBackBeam(IEnumerable<SelectiveMatrixPosition> cells, string beamId)
+        {
+            if (string.IsNullOrWhiteSpace(beamId)) return WriteCells(cells, null, cell => cell.BackBeamId = null);
+
+            var beam = Catalog.BeamProfiles?.FirstOrDefault(b => !string.IsNullOrWhiteSpace(b?.Id)
+                && string.Equals(b.Id.Trim(), beamId.Trim(), StringComparison.OrdinalIgnoreCase));
+            if (beam == null) return SelectiveDraftEdit.Refuse("El larguero «" + beamId.Trim() + "» no está en el catálogo.");
+
+            var id = beam.Id.Trim();
+            return WriteCells(
+                cells,
+                cell => BackBeamRefusal(id, cell.BeamId, cell.BeamPeralte),
+                cell => cell.BackBeamId = string.Equals(cell.BeamId?.Trim(), id, StringComparison.OrdinalIgnoreCase) ? null : id);
+        }
+
+        // Why a back larguero cannot go with that front larguero and peralte, or null if it can (or there is no back larguero of its own).
+        // It shares the peralte; and the posts are spaced by the front larguero's ménsula, so a back one that starts its profile at
+        // another X would not reach them.
+        private string BackBeamRefusal(string backBeamId, string frontBeamId, double peralte)
+        {
+            if (string.IsNullOrWhiteSpace(backBeamId)) return null;
+            var back = backBeamId.Trim();
+            var allowed = BeamPeraltes(back);
+            if (allowed.Count == 0) return "El larguero trasero «" + back + "» no tiene peraltes en el catálogo.";
+            if (!allowed.Any(p => Shown(p) == Shown(peralte)))
+                return "El larguero trasero «" + back + "» no admite un peralte de " + Shown(peralte) + " in en el catálogo.";
+            return Shown(ProfileStartX(back)) == Shown(ProfileStartX(frontBeamId?.Trim()))
+                ? null
+                : "El larguero trasero «" + back + "» no tiene la ménsula del delantero: los postes no le quedan a la distancia.";
+        }
+
+        private double ProfileStartX(string beamId)
+            => Catalog.ConnectionLayout.FindConnectionLayout(beamId, SelectiveRackDefaults.BeamProfileStartPoint, SelectiveRackDefaults.View)?.LocalX ?? 0.0;
 
         /// <summary>The peralte of the larguero of those cells: only a value the catalog allows for the larguero of every cell.</summary>
         public SelectiveDraftEdit SetBeamPeralte(IEnumerable<SelectiveMatrixPosition> cells, double peralte)
@@ -675,7 +724,7 @@ namespace RackCad.Application.VentanaRackCad
                     var allowed = BeamPeraltes(cell.BeamId);
                     if (allowed.Count == 0) return "El larguero «" + cell.BeamId + "» no tiene peraltes en el catálogo.";
                     return allowed.Any(p => Shown(p) == Shown(peralte))
-                        ? null
+                        ? BackBeamRefusal(cell.BackBeamId, cell.BeamId, peralte)
                         : "El larguero «" + cell.BeamId + "» no admite un peralte de " + Shown(peralte) + " in en el catálogo.";
                 },
                 cell => cell.BeamPeralte = peralte);
@@ -797,6 +846,43 @@ namespace RackCad.Application.VentanaRackCad
             if (value > 0.0 && Math.Abs(value - PostPeralte) < 1e-6) value = 0.0;
             _state.PostPeraltes[post] = value;
             return new SelectiveDraftEdit(1, 0, null);
+        }
+
+        /// <summary>I-75: the text of a railing extension that is not a number ≥ 0.</summary>
+        public const string InvalidPostExtensionText = "La extensión del poste debe ser un número mayor o igual que cero (vacío o 0 = sin extensión).";
+
+        /// <summary>I-75: why a structural rack has no railing post.</summary>
+        public const string StructuralPostExtensionText = "El poste de barandal solo se dibuja en una cabecera formada.";
+
+        /// <summary>
+        /// I-75: how much the front post (<paramref name="back"/> false: fondo 0's front) or the back post (the last fondo's back) of
+        /// <paramref name="post"/> rises above its cabecera — the railing post of a mezzanine; null = none.
+        /// </summary>
+        public double? PostExtension(int post, bool back)
+        {
+            var list = back ? _state.PostBackExtensions : _state.PostFrontExtensions;
+            return post >= 0 && post < list.Count && list[post] > 0.0 ? list[post] : (double?)null;
+        }
+
+        /// <summary>
+        /// I-75: the railing extension of the front or back post of <paramref name="posts"/>; null or 0 = none. The cabecera keeps its
+        /// height and recipe: only that post rises, in the lateral, the frontal and the BOM. Formed cabeceras only. The caller recomposes.
+        /// </summary>
+        public SelectiveDraftEdit SetPostExtension(IEnumerable<int> posts, bool back, double? extension)
+        {
+            if (extension.HasValue && (extension.Value < 0.0 || double.IsNaN(extension.Value) || double.IsInfinity(extension.Value)))
+                return SelectiveDraftEdit.Refuse(InvalidPostExtensionText);
+            var value = extension ?? 0.0;
+            if (value > 0.0 && !RackFrames.HeaderConstructionRules.For(HeaderConstruction).HasRailingPosts) return SelectiveDraftEdit.Refuse(StructuralPostExtensionText);
+
+            var list = back ? _state.PostBackExtensions : _state.PostFrontExtensions;
+            var targets = (posts ?? Enumerable.Empty<int>()).Distinct().ToList();
+            if (targets.Count == 0) return SelectiveDraftEdit.Refuse("Elige un poste.");
+            if (targets.Any(post => post < 0 || post >= _state.PostPeraltes.Count)) return SelectiveDraftEdit.Refuse("Ese poste no existe.");
+
+            while (list.Count < _state.PostPeraltes.Count) list.Add(0.0);
+            foreach (var post in targets) list[post] = value;
+            return new SelectiveDraftEdit(targets.Count, 0, null);
         }
 
         /// <summary>What the refusal of <see cref="ChangeHeaderType"/> adds to the reason of the formed-only rule.</summary>
@@ -1157,6 +1243,11 @@ namespace RackCad.Application.VentanaRackCad
 
             _state.PostPeraltes.Clear();
             _state.PostPeraltes.AddRange(design.PostPeraltes);
+            _state.PostFrontExtensions.Clear();
+            _state.PostFrontExtensions.AddRange(design.PostFrontExtensions); // I-75
+            _state.PostBackExtensions.Clear();
+            _state.PostBackExtensions.AddRange(design.PostBackExtensions);
+            _state.CabeceraType = SelectiveEditorState.CopyOf(design.CabeceraType);
 
             DrawBasePlate = design.DrawBasePlate;
             NumberFronts = design.NumberFronts;

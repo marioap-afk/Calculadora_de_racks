@@ -164,6 +164,9 @@ namespace RackCad.Application.Systems.Selective
                     BuildLargueros(extras, fondoBays[k], i, SelectiveDepthLayout.CabeceraDepthOfFondo(system, k), offsets[k] - anchorOffset, catalog, presence, k);
                 }
 
+                // I-75: railing posts — the front post of fondo 0 and the back post of the last fondo rise above their cabecera.
+                AddRailingPosts(extras, system, catalog, i, offsets, anchorOffset, placed, fondoBays, fondoFallback);
+
                 // Separadores (doble profundidad): spacer beams stacked vertically every ~100" of height that span the
                 // GAP between adjacent reaching fondos — same logic as the dynamic's separadores, but 100" instead of 60".
                 AddSeparadores(extras, system, catalog, fondoBays, fondoFallback, anchorOffset, i, presence);
@@ -284,9 +287,76 @@ namespace RackCad.Application.Systems.Selective
             foreach (var level in CollectLevels(bays, postIndex, presence, fondo))
             {
                 var block = catalog?.Blocks.FindBlock(level.BeamId, LateralView)?.BlockName;
-                result.Add(MakeLarguero(level, block, x: offset, mirrored: false));          // front post of this fondo
-                result.Add(MakeLarguero(level, block, x: offset + depth, mirrored: true));    // back post of this fondo
+                // I-75: the back section is the level's back larguero (the front one unless the cell names its own).
+                var backId = level.BackBeamOrFront;
+                var backBlock = string.Equals(backId, level.BeamId, StringComparison.OrdinalIgnoreCase)
+                    ? block
+                    : catalog?.Blocks.FindBlock(backId, LateralView)?.BlockName;
+                result.Add(MakeLarguero(level, level.BeamId, block, x: offset, mirrored: false));          // front post of this fondo
+                result.Add(MakeLarguero(level, backId, backBlock, x: offset + depth, mirrored: true));    // back post of this fondo
             }
+        }
+
+        /// <summary>
+        /// I-75: the railing posts of corte <paramref name="postIndex"/>. The cabecera is drawn whole at its own height (the AutoCAD
+        /// side draws the primary one from its configuration alone), so a post that rises is drawn as one more piece of the SAME
+        /// post profile on top of it, from the cabecera's height up by the extension: the front post of fondo 0 (X = its front) and
+        /// the back post of the last fondo (mirrored, X = its back). Only where that fondo's cabecera is placed; formed only.
+        /// </summary>
+        private static void AddRailingPosts(
+            ICollection<HeaderBlockInstance> result, SelectiveRackSystem system, RackCatalog catalog, int postIndex,
+            IReadOnlyList<double> offsets, double anchorOffset, bool[] placed, IList<SelectiveBay>[] fondoBays, double[] fondoFallback)
+        {
+            if (!HeaderConstructionRules.For(system.HeaderConstruction).HasRailingPosts || offsets.Count == 0)
+            {
+                return;
+            }
+
+            var front = SelectivePostGeometry.PostExtensionAt(system, postIndex, back: false);
+            if (front > 0.0 && placed[0])
+            {
+                var custom = SelectiveCabeceraAuthority.EffectiveCustomAt(system, 0, postIndex);
+                var height = custom?.Height ?? SelectivePostGeometry.PostHeight(fondoBays[0], postIndex, fondoFallback[0]);
+                var postId = FirstNonBlank(custom?.LeftPost?.PostCatalogId, system.PostId);
+                result.Add(RailingPost(catalog, postId, new Point2D(offsets[0] - anchorOffset, height), front, mirrored: false));
+            }
+
+            var last = offsets.Count - 1;
+            var back = SelectivePostGeometry.PostExtensionAt(system, postIndex, back: true);
+            if (back > 0.0 && placed[last])
+            {
+                var custom = SelectiveCabeceraAuthority.EffectiveCustomAt(system, last, postIndex);
+                var height = custom?.Height ?? SelectivePostGeometry.PostHeight(fondoBays[last], postIndex, fondoFallback[last]);
+                var postId = FirstNonBlank(custom?.RightPost?.PostCatalogId, custom?.LeftPost?.PostCatalogId, system.PostId);
+                var x = offsets[last] - anchorOffset + SelectiveDepthLayout.CabeceraDepthOfFondo(system, last);
+                result.Add(RailingPost(catalog, postId, new Point2D(x, height), back, mirrored: true));
+            }
+        }
+
+        private static HeaderBlockInstance RailingPost(RackCatalog catalog, string postId, Point2D at, double length, bool mirrored)
+        {
+            var post = new HeaderBlockInstance
+            {
+                Role = HeaderBlockRole.Post,
+                PieceId = postId,
+                BlockName = catalog?.Blocks.FindBlock(postId, LateralView)?.BlockName,
+                View = LateralView,
+                MirroredX = mirrored,
+                Insertion = at,
+                ConnectionAnchor = at
+            };
+            post.DynamicParameters[SelectiveRackDefaults.LengthParam] = length;
+            return post;
+        }
+
+        private static string FirstNonBlank(params string[] values)
+        {
+            foreach (var value in values)
+            {
+                if (!string.IsNullOrWhiteSpace(value)) return value.Trim();
+            }
+
+            return null;
         }
 
         /// <summary>
@@ -589,7 +659,7 @@ namespace RackCad.Application.Systems.Selective
         /// decisions §35).</summary>
         private static IReadOnlyList<SelectiveLevel> CollectLevels(IList<SelectiveBay> bays, int postIndex, SelectiveCabeceraPresence presence, int fondo)
         {
-            var byKey = new Dictionary<(double Y, string BeamId, double Peralte), SelectiveLevel>();
+            var byKey = new Dictionary<(double Y, string BeamId, string BackBeamId, double Peralte), SelectiveLevel>();
             void Collect(int bayIndex)
             {
                 if (bayIndex < 0 || bayIndex >= bays.Count || !presence.FrontArrives(fondo, bayIndex, postIndex))
@@ -599,7 +669,7 @@ namespace RackCad.Application.Systems.Selective
 
                 foreach (var level in bays[bayIndex].Levels)
                 {
-                    var key = (Math.Round(level.Y, 4), level.BeamId, Math.Round(level.BeamPeralte, 4));
+                    var key = (Math.Round(level.Y, 4), level.BeamId, level.BackBeamOrFront, Math.Round(level.BeamPeralte, 4));
                     if (!byKey.ContainsKey(key))
                     {
                         byKey[key] = level;
@@ -673,13 +743,13 @@ namespace RackCad.Application.Systems.Selective
             }
         }
 
-        private static HeaderBlockInstance MakeLarguero(SelectiveLevel level, string block, double x, bool mirrored)
+        private static HeaderBlockInstance MakeLarguero(SelectiveLevel level, string beamId, string block, double x, bool mirrored)
         {
             var at = new Point2D(x, level.Y);
             var beam = new HeaderBlockInstance
             {
                 Role = HeaderBlockRole.Beam,
-                PieceId = level.BeamId,
+                PieceId = beamId,
                 BlockName = block,
                 View = LateralView,
                 MirroredX = mirrored,
