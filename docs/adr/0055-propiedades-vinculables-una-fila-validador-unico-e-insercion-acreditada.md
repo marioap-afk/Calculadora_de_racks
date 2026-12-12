@@ -1,15 +1,14 @@
 # ADR-0055: Una propiedad vinculable del Selectivo es una fila de catálogo; un solo validador compara antes y después, y un rack nuevo se inserta con sus vínculos acreditados
 
 - **Estado:** propuesto
-- **Fecha:** 2026-12-11 (redacción; corregido el mismo día con las revisiones del Coordinador y del Architect)
+- **Fecha:** 2026-12-11 (redacción; corregido con las dos rondas de revisión del Coordinador y del Architect)
 - **Decisores:** Owner del repositorio (**pendiente**: lo acepta o lo rechaza antes del Freeze de I-74-L03). Redactado por la sesión de
   I-74-L03 (Claude) por la condición 10 del Coordinador ([ronda 3](../automation/evidence/I-74-L03-coordinator-r1.md)).
 - **Iniciativa relacionada:** I-74-L03 — `architecture/ampliacion-sistema-parametrico-l03`
-  ([contrato](../initiatives/I-74-L03-cimientos-sistema-parametrico.md), [Proposal V2](../initiatives/I-74-L03-proposal-v2.md),
+  ([contrato](../initiatives/I-74-L03-cimientos-sistema-parametrico.md), [Proposal V3](../initiatives/I-74-L03-proposal-v3.md),
   [decisiones](../automation/decisions/I-74-L03.md)).
 - **Extiende a:** [ADR-0034](0034-project-variables-autoridad-drawing-level.md) (variables de proyecto) y
-  [ADR-0043](0043-motor-expresiones-parametricas-causas-multiples-y-recuperacion-segura.md) (expresiones; su decisión D18 gana un caso, decisión 8
-  de aquí). No los reemplaza.
+  [ADR-0043](0043-motor-expresiones-parametricas-causas-multiples-y-recuperacion-segura.md) (expresiones). No los reemplaza.
 
 > Alcance: solo el editor Selectivo de la ventana RackCad y las medidas **de todo el rack**. Los vínculos por fondo, frente, celda o poste y las
 > plantillas de biblioteca con vínculos tendrán su propia decisión. Mientras este ADR esté `propuesto`, no autoriza implementación.
@@ -20,6 +19,8 @@
 - **Con esta decisión**, cada medida es una fila de una tabla. Añadir la siguiente medida sencilla será añadir su fila.
 - **Lo que notará quien usa RackCad:**
   - Un rack nuevo se puede vincular a variables antes de insertarlo, y «Duplicar» conserva los vínculos.
+  - Si creas o cambias una variable con un rack nuevo abierto, ese rack no la ve: se vuelve a abrir para seguir. Un botón lo hace sin perder nada
+    de lo que llevas.
   - El saque del tope, la longitud del desviador y su primer nivel también se vinculan.
   - Cambiar una variable bloquea y avisa igual que cambiar el mismo número a mano.
   - RackCad avisa cuando un cambio deja mal la altura de una cabecera. Avisa, pero no lo impide.
@@ -33,19 +34,20 @@ Cuatro palabras que se usan abajo:
 
 ## Preguntas al Owner
 
-Se responden junto con la aceptación. El texto de abajo está escrito con la opción recomendada en las dos. Con la otra, cambia lo que se indica.
+Se responden junto con la aceptación. El texto de abajo está escrito con la opción recomendada en las dos. Con la otra, cambiaría la decisión 6
+(pregunta 1) o la decisión 5 (pregunta 2).
 
-**1. Duplicas un rack nuevo que usa una variable, y esa variable ya no existe o no se pudo leer. ¿Qué hace RackCad?**
-- **No seguir y decir por qué (recomendado).** Nunca pierdes un vínculo sin saberlo. Para continuar, desvinculas ese campo. Cambia, solo para
-  estas copias, lo que dijiste antes.
-- **Entrar con el número y avisar.** Es lo que dijiste antes. La copia queda sin vínculo y hay que ponerlo otra vez a mano. Este ADR lo
-  recogería como excepción en la decisión 6: hoy un vínculo roto nunca cae solo al número.
+1. *Vas a duplicar o a insertar un rack nuevo que usa una variable, y esa variable ya no existe o no se pudo leer. ¿Qué hace RackCad?*
+   - **No seguir y decir por qué (recomendado).** Nunca pierdes un vínculo sin saberlo. Para continuar, desvinculas ese campo y se queda con el
+     número que mostraba. Cambia lo que aceptaste antes para las copias; las plantillas de la biblioteca siguen igual.
+   - **Seguir con el número y avisar.** Es lo que aceptaste antes. No te detiene, pero ese rack queda sin vínculo y hay que ponerlo otra vez a
+     mano.
 
-**2. Pediste el aviso de altura de cabeceras al cambiar la holgura vertical. ¿También con otros cambios a mano que muevan las alturas, como
-añadir un nivel?**
-- **Con cualquier cambio que las mueva (recomendado).** Una sola regla: avisa solo de lo nuevo o peor, nunca bloquea, e incluye cabeceras que
-  quedan distintas sin quedar cortas. Verás avisos en ediciones hoy silenciosas.
-- **Solo con la holgura vertical.** Menos avisos, pero añadir un nivel puede dejar corta una cabecera sin decirlo. Cambiaría la decisión 5.
+2. *Aceptaste que RackCad avise cuando la holgura vertical deja mal la altura de una cabecera de alto fijo. ¿Avisa también con otros cambios a mano
+   que mueven las alturas, como añadir un nivel?*
+   - **Sí, con cualquier cambio que las mueva (recomendado).** No se te pasa una cabecera corta. Verás avisos en cambios que hoy no dicen nada,
+     también si la cabecera queda distinta sin quedar corta. Avisa solo de lo nuevo o peor y nunca bloquea.
+   - **Solo con la holgura vertical.** Menos avisos. Añadir un nivel puede dejar corta una cabecera sin decirlo, como hoy.
 
 ## Contexto
 
@@ -71,12 +73,14 @@ incluido, aún sin integrar):
    - La fila contiene datos. No contiene reglas, servicios, interfaz ni fórmulas (I-48 R-02).
 
 2. **La medida vive en el rack o en una familia.** Una sola pieza del programa lee y escribe esos valores.
-   - Si hay varios elementos de la familia, manda el primero guardado, como hoy. Escribir nunca crea un elemento ni cambia de elemento.
+   - Escribir nunca crea un elemento ni cambia de elemento.
    - **Quitar el elemento quita también su vínculo**, en una sola operación. La pregunta de la ventana lo dice antes.
-   - Sin catálogo de productos, o si el catálogo no conoce un elemento y no se puede saber cuál manda, un rack con un vínculo de familia falla
-     cerrado. Un rack sin esos vínculos no nota nada.
+   - Si un rack guarda dos elementos de la misma familia, se dibuja como hoy, con el primero. Pero esa medida no se puede vincular, porque no se
+     sabría a cuál de los dos pertenece.
+   - Si RackCad no puede leer el catálogo de productos, o falta en él una pieza del rack y no se sabe cuál manda, no abre un rack con estos
+     vínculos. Los demás siguen igual.
 
-3. **Los números válidos se juzgan con una sola regla por medida**, que falla cerrada.
+3. **Cada medida tiene una sola regla de qué números valen. Si un número nuevo no cumple, no entra.**
    - Las medidas del desviador admiten enteros pares mayores de 8, con la regla que ya existe y sin redondear.
    - Un número heredado de un dibujo antiguo sigue dibujando como hoy (18 en el desviador). Eso vale solo para el número escrito: un **vínculo**
      que da un valor no válido se dice y nunca se dibuja con 18.
@@ -95,29 +99,27 @@ incluido, aún sin integrar):
    - Hay dos avisos: el **severo**, cuando la cabecera queda por debajo del nivel de carga más alto, y el **informativo**, cuando queda distinta de
      la altura que le toca sin quedar corta. Son los que ya existen.
    - Solo se dice lo nuevo o lo que empeora. Si el cambio no se escribe, no se da por hecho. Si no se puede comprobar, se dice y se escribe.
+   - Se dice una vez: en la barra del editor, al editar, y en la respuesta de la página Variables o de «Actualizar todo», al cambiar una variable.
    - Por variable se avisa también de dos cosas que a mano ya avisa el panel: desviadores sin espacio y lugares donde no cabe ninguna parrilla.
 
 6. **Un rack nuevo se inserta con sus vínculos comprobados, o no se inserta.**
-   - Antes de colocar la primera vista se comprueban las variables. Si un valor cambió desde que se veía en la ventana, no se inserta nada y se
-     dice el valor de antes y el de ahora. El borrador no se actualiza solo.
+   - Antes de colocar la primera vista se comprueban las variables y el catálogo de productos. Si algo cambió desde que se veía en la ventana, no
+     se inserta nada y se dice qué; si es un valor, el de antes y el de ahora. El borrador no se actualiza solo.
+   - Para seguir hay dos salidas. **«Volver a abrir»** cambia ese borrador por uno al día, en su mismo sitio y con sus vínculos, su nombre y sus
+     propiedades; el botón aparece solo cuando hace falta. La otra es desvincular el campo y quedarse con el número.
    - Todas las vistas llevan el mismo documento completo. Si se cancela a mitad, las vistas ya colocadas quedan bien.
-   - Después se vuelve a leer el dibujo. El rack se da por bueno solo si el documento, los vínculos **y los valores** son exactamente los
-     comprobados. Si no, el rack queda en el dibujo y la ventana dice qué hacer.
-   - **«Duplicar» conserva cada vínculo**, y cada copia tiene los suyos. Usa los valores vigentes, y no duplica si con ellos dejara de caber un medio
-     frente que cabía.
-   - **Si un vínculo no se puede comprobar, no duplica y dice por qué** (**pendiente del Owner, pregunta 1**).
+   - Después se relee el dibujo. Si algo no coincide con lo comprobado, el rack queda dibujado y la ventana dice qué hacer.
+   - **«Duplicar» conserva cada vínculo**, y cada copia tiene los suyos.
+   - «Duplicar» y «Volver a abrir» usan los valores vigentes. No siguen si con ellos dejara de caber un medio frente que cabía, y entonces el
+     original queda como estaba.
+   - **Si la variable de un vínculo ya no existe o no se pudo leer, no se duplica ni se inserta**, y se dice por qué. Para seguir, se desvincula ese
+     campo (**pendiente del Owner, pregunta 1**).
    - Cada vista se coloca en su propia transacción, como fijó I-55. ADR-0034 §7 (una sola transacción) sigue rigiendo el cambio de una variable, que
      escribe las variables y varios racks a la vez.
 
 7. **El editor clásico no gana funciones** ([ADR-0052](0052-editor-clasico-legacy-ventana-rackcad-soportada.md)). Puede abrir y guardar un rack
    con estos vínculos, y los conserva. **Si se intenta cambiar una medida vinculada o quitar su elemento, rechaza todo el guardado** y remite a
    la ventana RackCad. El diálogo «Editar seguridad…» de la ventana sigue la misma regla.
-
-8. **Un vínculo sin elemento se puede quitar.** Amplía la reparación de ADR-0043 D18 con un solo caso: el dibujo guarda un vínculo del tope y el
-   rack no tiene tope.
-   - El rack no abre y se dice. La página Variables ofrece quitar ese vínculo, con confirmación. No hay número que pase a mandar, y se dice.
-   - Si al confirmar el elemento ha reaparecido, o no se puede comprobar, no se escribe nada.
-   - Lo que D18 ya bloquea entero, como una referencia que no se entiende, sigue mandando sobre esta reparación.
 
 ## Alternativas consideradas
 
@@ -129,7 +131,10 @@ incluido, aún sin integrar):
 - **Tratar «el rack no tiene tope» como si la medida no existiera.** Impediría vincular el saque de un tope recién añadido.
 - **Colocar todas las vistas en una transacción.** Sustituye la inserción de I-55, que coloca vista a vista con el usuario.
 - **Insertar con números y vincular después, en automático.** Deja un estado intermedio en el dibujo y dos escrituras que pueden separarse.
-- **Actualizar el borrador cuando cambia una variable.** Adopta en silencio un valor que nadie comprobó. «Duplicar» ya da esa salida, comprobada.
+- **Actualizar el borrador solo, cuando cambia una variable.** Adopta en silencio un valor que nadie comprobó. «Volver a abrir» hace lo mismo, pero
+  comprobado y cuando el usuario lo pide.
+- **Ofrecer quitar un vínculo cuyo elemento ya no está.** Ningún cambio hecho con RackCad dejará un rack así. Si pasa por un cambio en el catálogo, se
+  arregla en el catálogo.
 
 ## Consecuencias
 
@@ -139,10 +144,10 @@ incluido, aún sin integrar):
   - La misma regla a mano y por variable, en un solo sitio.
   - Un rack nuevo nace paramétrico, y duplicar no pierde nada.
 - Negativas / costos aceptados:
-  - El catálogo de productos pasa a ser necesario para abrir, medir o actualizar un rack con un vínculo de familia.
-  - **Si se retira del catálogo de productos una variante que un rack usa**, un rack con vínculo de familia puede dejar de abrir hasta que se
-    devuelva. No se arregla quitando el vínculo: RackCad no puede saber a qué elemento pertenecía. El mensaje dice qué variante falta.
-  - Crear o duplicar un Selectivo en la ventana espera una lectura del dibujo, la misma que hace abrir un rack.
+  - El catálogo de productos pasa a ser necesario para abrir, medir o actualizar un rack con un vínculo del tope o del desviador.
+  - **Si quitas del catálogo una pieza que usa un rack con estos vínculos, ese rack puede no abrir, no sale el BOM total del dibujo y no se puede
+    cambiar el valor de las variables que usa. Se arregla devolviendo la pieza.** El mensaje dice cuál falta.
+  - Crear, duplicar o volver a abrir un Selectivo en la ventana espera una lectura del dibujo, la misma que hace abrir un rack.
   - Una versión anterior de RackCad no abre un rack con los vínculos nuevos. Es lo que ya hace ante un vínculo que no conoce.
   - Aparecerán avisos de altura en cambios que hoy son silenciosos.
   - Vincular por fondo, frente o celda necesitará otra decisión.
@@ -150,8 +155,8 @@ incluido, aún sin integrar):
 ## Referencias
 
 - [Discovery delta de I-74-L03](../initiatives/I-74-L03-discovery-delta.md), revisiones 1 a 3 (mediciones y contradicciones).
-- Architect: [consulta 1](../automation/evidence/I-74-L03-architect-q1.md), [consulta 2](../automation/evidence/I-74-L03-architect-q2.md) y
-  [revisión R1](../automation/evidence/I-74-L03-architect-r1.md).
-- Decisiones del Owner y del Coordinador: CD-L03-01, 17, 23, 24, 36, 37, 45 a 50 y 51 a 64 ([decisiones](../automation/decisions/I-74-L03.md)).
+- Architect: [consulta 1](../automation/evidence/I-74-L03-architect-q1.md), [consulta 2](../automation/evidence/I-74-L03-architect-q2.md),
+  [revisión R1](../automation/evidence/I-74-L03-architect-r1.md) y [revisión R2](../automation/evidence/I-74-L03-architect-r2.md).
+- Decisiones del Owner y del Coordinador: CD-L03-01, 17, 23, 24, 36, 37 y 45 a 70 ([decisiones](../automation/decisions/I-74-L03.md)).
 - [I-48, R-02](../initiatives/I-48-proposal-v2.md); [I-55, INV-TX-1](../initiatives/I-55-proposal-v5.md);
   [I-74 Lote 01](../initiatives/I-74-proposal-v5.md); [I-74 Lote 02](../initiatives/I-74-L02-proposal-v3.md).
