@@ -112,9 +112,8 @@ namespace RackCad.Application.ProjectVariables
     public static class LinkedPropertyReconciler
     {
         public static LinkedPropertyReconciliation Reconcile(SelectivePalletDesignDocument initialAuthored, SelectivePalletDesign editedDesign,
-            IReadOnlyDictionary<PropertyId, LinkedPropertyEditState> finalStates, ProjectVariablesReadResult read, string id, string name,
-            SelectiveLinkedContext context)
-            => Reconcile(initialAuthored, editedDesign, finalStates, read, id, name);
+            IReadOnlyDictionary<PropertyId, LinkedPropertyEditState> finalStates, ProjectVariablesReadResult read, string id = null, string name = null)
+            => Reconcile(initialAuthored, editedDesign, finalStates, read, id, name, SelectiveLinkedContext.WithoutProducts);
 
         /// <summary>
         /// The closed table of the properties whose UNDECLARED value may also be the value of the box of the classic
@@ -150,8 +149,7 @@ namespace RackCad.Application.ProjectVariables
             SelectivePalletDesign editedDesign,
             IReadOnlyDictionary<PropertyId, LinkedPropertyEditState> finalStates,
             ProjectVariablesReadResult read,
-            string id = null,
-            string name = null)
+            string id, string name, SelectiveLinkedContext context)
         {
             if (initialAuthored == null)
             {
@@ -174,7 +172,6 @@ namespace RackCad.Application.ProjectVariables
             }
 
             var registry = accreditation.Registry;
-            var descriptors = SelectiveLinkedProperties.All;
 
             // Site 6 of the formed-only rule (V5 §5.1): it is decided on the INCOMING document, before the carrier and
             // before any final state. A literal final would remove the entry before resolving, and the check of the
@@ -189,12 +186,12 @@ namespace RackCad.Application.ProjectVariables
             // The authored carrier is UPDATED, never rebuilt: the trip through the domain would drop the schema
             // version, the bindings and any field a later build wrote. It is an independent document: what is applied
             // below never reaches the one that was read.
-            var authored = initialAuthored.WithDesign(editedDesign, id, name);
+            var authored = initialAuthored.WithDesign(editedDesign, id, name, context);
             var finals = finalStates ?? new Dictionary<PropertyId, LinkedPropertyEditState>();
 
             foreach (var pair in finals)
             {
-                if (!descriptors.TryGetDescriptor(pair.Key, out var descriptor))
+                if (!context.Properties.TryGetDescriptor(pair.Key, out var descriptor))
                 {
                     return LinkedPropertyReconciliation.Failed(
                         LinkedPropertyReconcileOutcome.InvalidFinalState,
@@ -208,7 +205,7 @@ namespace RackCad.Application.ProjectVariables
                         "La propiedad '" + pair.Key + "' no declara un estado final.");
                 }
 
-                if (!Apply(authored, descriptor, pair.Value, out var error))
+                if (!Apply(authored, descriptor, pair.Value, context, out var error))
                 {
                     return LinkedPropertyReconciliation.Failed(
                         LinkedPropertyReconcileOutcome.InvalidFinalState, error);
@@ -217,7 +214,7 @@ namespace RackCad.Application.ProjectVariables
 
             // The rack has to resolve COMPLETELY. A property nobody edited can still make it unresolvable, and
             // then there is no design to draw and nothing to persist — no fallback to a frozen literal.
-            var resolution = Resolver.ResolveAgainst(authored, registry);
+            var resolution = Resolver.ResolveAgainst(authored, registry, context);
 
             if (!resolution.IsSuccess)
             {
@@ -225,7 +222,7 @@ namespace RackCad.Application.ProjectVariables
                     LinkedPropertyReconcileOutcome.NotResolvable, resolution.Error);
             }
 
-            var undeclared = CheckUndeclared(authored, editedDesign, finals, resolution.Design, descriptors);
+            var undeclared = CheckUndeclared(authored, editedDesign, finals, resolution.Design, context);
             return undeclared == null
                 ? LinkedPropertyReconciliation.Success(authored, resolution.Design)
                 : LinkedPropertyReconciliation.Failed(LinkedPropertyReconcileOutcome.IncompatibleUndeclaredEdit, undeclared);
@@ -246,17 +243,17 @@ namespace RackCad.Application.ProjectVariables
             SelectivePalletDesign editedDesign,
             IReadOnlyDictionary<PropertyId, LinkedPropertyEditState> finals,
             SelectivePalletDesign effective,
-            LinkedPropertyDescriptorSet descriptors)
+            SelectiveLinkedContext context)
         {
-            foreach (var descriptor in descriptors.Ordered())
+            foreach (var descriptor in context.Properties.Ordered())
             {
                 if (finals.ContainsKey(descriptor.PropertyId) || !authored.HasBindingEntry(descriptor.PropertyId))
                 {
                     continue;
                 }
 
-                var e = SelectiveLinkedValues.Value(descriptor, effective, SelectiveLinkedContext.WithoutProducts).Value;
-                var v = SelectiveLinkedValues.Value(descriptor, editedDesign, SelectiveLinkedContext.WithoutProducts).Value;
+                var e = SelectiveLinkedValues.Value(descriptor, effective, context).Value;
+                var v = SelectiveLinkedValues.Value(descriptor, editedDesign, context).Value;
                 if (v == e || (BoxValueProperties.Contains(descriptor.PropertyId) && TryBoxValue(e, out var boxValue) && v == boxValue))
                 {
                     continue;
@@ -307,12 +304,15 @@ namespace RackCad.Application.ProjectVariables
             SelectivePalletDesignDocument authored,
             SelectiveLinkedPropertyDescriptor descriptor,
             LinkedPropertyEditState state,
+            SelectiveLinkedContext context,
             out string error)
         {
             // The committed literal is the authority for this property, whatever the edited design carries: the
             // control shows the EFFECTIVE value of a bound property, so trusting the design here would copy a
             // variable's value over the literal the user froze.
-            if (!SelectiveLinkedValues.TryWrite(descriptor, authored, state.CommittedLiteral, SelectiveLinkedContext.WithoutProducts, out var problem))
+            // A literal that never was a link is already in the design: only a link, or its removal, needs the target.
+            if (!SelectiveLinkedValues.TryWrite(descriptor, authored, state.CommittedLiteral, context, out var problem)
+                && (state.Source.Kind != LinkedPropertySourceKind.Literal || authored.HasBindingEntry(descriptor.PropertyId)))
             {
                 error = problem + ".";
                 return false;

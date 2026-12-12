@@ -185,9 +185,9 @@ namespace RackCad.Application.ProjectVariables
         /// cannot be read" are different answers and only one of them invites creating the first variable.
         /// </summary>
         public static LinkedPropertyOptionsResult ForProperty(
-            PropertyId propertyId, Persistence.ProjectVariablesReadResult read)
+            PropertyId propertyId, Persistence.ProjectVariablesReadResult read, SelectiveLinkedContext context)
         {
-            if (!SelectiveLinkedProperties.All.TryGetDescriptor(propertyId, out var descriptor))
+            if (!context.Properties.TryGetDescriptor(propertyId, out var descriptor))
             {
                 return LinkedPropertyOptionsResult.Failed(
                     "La propiedad '" + propertyId + "' no es vinculable en esta version.");
@@ -204,8 +204,8 @@ namespace RackCad.Application.ProjectVariables
             return LinkedPropertyOptionsResult.Usable(authoring.DirectSelectionOptions(), authoring);
         }
 
-        public static LinkedPropertyOptionsResult ForProperty(PropertyId propertyId, Persistence.ProjectVariablesReadResult read, SelectiveLinkedContext context)
-            => ForProperty(propertyId, read);
+        public static LinkedPropertyOptionsResult ForProperty(PropertyId propertyId, Persistence.ProjectVariablesReadResult read)
+            => ForProperty(propertyId, read, SelectiveLinkedContext.WithoutProducts);
     }
 
     /// <summary>The options, or the visible reason there are none.</summary>

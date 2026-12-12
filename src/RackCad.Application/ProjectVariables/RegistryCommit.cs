@@ -434,8 +434,7 @@ namespace RackCad.Application.ProjectVariables
                     return SelectiveSplitFitGuard.StalePlanText;
                 }
 
-                var broken = SelectiveChangeReview.Of(StateOf(previous), effective, context).Findings
-                    .Where(finding => finding.Rule == SelectiveChangeRule.SplitFit).Select(finding => finding.Split.Value).ToList();
+                var broken = SelectiveChangeReview.Blocks(StateOf(previous), effective, context).Select(finding => finding.Split.Value).ToList();
                 if (broken.Count > 0)
                 {
                     return SelectiveSplitFitGuard.PropagationRefusal(
