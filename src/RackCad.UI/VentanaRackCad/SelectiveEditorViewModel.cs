@@ -806,7 +806,7 @@ namespace RackCad.UI.VentanaRackCad
             // I-74 (Proposal V5 §4; Lote 02, Proposal V3 §4.1): the session of each linkable field lives here, with the admission of the
             // draft for its property, when the read carried its options.
             var items = new Dictionary<PropertyId, SelectiveLinkedFieldItem>();
-            foreach (var field in _editor.RackFields)
+            foreach (var field in LinkedFields)
             {
                 var options = OptionsOf(opened ?? linked, field.Property);
                 if (options?.IsUsable != true) continue;

@@ -44,6 +44,10 @@
                     <TextBlock Text="{Binding Hint}" Style="{StaticResource OptionalText}" FontStyle="Italic" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
                 </StackPanel>
             </DataTemplate>
+            <!-- A measure that a project variable or a formula can govern (I-74 Lote 03): the control of «Lo esencial». -->
+            <DataTemplate DataType="{x:Type local:SelectiveLinkedFieldItem}">
+                <local:SelectiveLinkedFieldControl Margin="0,0,0,8" Failed="OnLinkedFieldFailed" />
+            </DataTemplate>
             <!-- A list: label, list, hint and the error. -->
             <DataTemplate DataType="{x:Type local:SelectiveChoiceItem}">
                 <StackPanel Margin="0,0,0,8">
