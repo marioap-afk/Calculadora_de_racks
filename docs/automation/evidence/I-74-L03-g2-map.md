@@ -461,7 +461,7 @@ Ampliaciones:
 - **C** · 01 · `AFieldOfTheContextTakesItsPlaceOrTheDefaultGroup`. La sintética en el sitio del fondo y otra sin sitio, al final. *S:* ninguna aparece.
 
 ### 4.4 WP-C — ventana
-Usan una puerta doble con Variables. `RackCadNewDraftsTests` sigue igual: su puerta no las tiene.
+Usan una puerta doble con Variables. `RackCadNewDraftsTests` solo cambia en los tres literales de A-2: su puerta no las tiene.
 
 `TU/Workspace/RackCadDraftWaitTests.cs`
 - **C** · 30 · `ANewSelectivoIsBornWithTheRead`. Nada hasta la respuesta; después, un borrador vinculable. *S:* nace en el acto.
@@ -561,7 +561,7 @@ Previstos por la Proposal:
   `VerticalClearanceIsLinked` y `PalletToleranceIsLinked`.
 - **`SelectiveNew`:** la línea `var authored = …From(design, rackId, rackName);` se conserva (`SelectiveBatchInsertedViewDesignTests.cs:210`).
 - **Nombres:** `T/I60BatchCreationNamingTests.cs` (un `RackNewRackName.Resolve(` en el caso del menú) y `PushBackEditAllNameWritersGuardTests.cs:177`.
-- **`TU/Workspace/RackCadNewDraftsTests.cs`:** ninguna aserción cambia (D-35). `TU/…/SelectiveHolguraLinkTests.cs:815-831` y los otros pines de cuenta son de
+- **`TU/Workspace/RackCadNewDraftsTests.cs`:** solo cambian tres literales esperados, por A-2 (`:602`, `:1096-1100`); ninguna otra aserción (D-35, CD-L03-95). `TU/…/SelectiveHolguraLinkTests.cs:815-831` y los otros pines de cuenta son de
   G3.
 - **Guarda de constantes** sobre `SelectiveChangeReview` (`T/SelectiveChangeReviewTests.cs:205-216`): ningún número propio.
 - **Ejecutor y lote:** `ProjectVariableMutationExecutorTests.cs:354-406`, `ProjectVariablesWorkspaceTests.cs:715-742`, `UpdateAllRunTests.cs:800-815`,
@@ -737,7 +737,7 @@ Numeración seguida de G1. «A-n»: si hace falta una enmienda.
   ventana no lleva vínculos. Desde G2 sí puede; lo cierto es que **la plantilla** nace sin ellos. La Proposal los conserva y tienen pines
   (`RackCadNewDraftsTests.cs:1096-1153, 1351-1352`). *Propuesta:* conservarlos y anotarlo para U3. Si se prefiere corregirlos, es un cambio de texto y de dos
   pines.
-- **D-35 · `RackCadNewDraftsTests` no cambia.** La Proposal preveía cambios ahí. Su puerta no tiene Variables, así que sigue la creación síncrona y literal,
+- **D-35 · `RackCadNewDraftsTests` no cambia,** salvo los tres literales de A-2 (CD-L03-95). La Proposal preveía cambios ahí. Su puerta no tiene Variables, así que sigue la creación síncrona y literal,
   que pasa a ser el caso «sin puerta» del criterio 30.
 - **D-36 · Sin puerta de Variables no hay mensaje nuevo ni «Volver a abrir».** Lo dicen las pistas de los campos (`LinkLaterText`). En AutoCAD la puerta
   siempre existe.

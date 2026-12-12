@@ -611,3 +611,25 @@ Revisado por lectura en `c8d69e54`; no ejecuté nada.
 3. CD-L03-89 y 91 a 94 estén en el mapa.
 
 No hace falta otra ronda: basta el SHA.
+
+---
+
+# Ronda 14 — enmienda A-2 (blob `a53c6013`, commit `b8fc7da7`)
+
+Subagente de Claude en rol Coordinador, el mismo de las rondas 5 a 13. Texto literal.
+
+**Dictamen:** A-2 CON CAMBIOS, sobre el blob `a53c6013e4fdfa62ffe7b8e1c41d0b7331e1c2c8`
+
+Los dos textos, el motivo, M-03 y la autoridad están bien. Falta un pin.
+
+**CD-L03-95 · corrige · A-2 §3:** `RackCadNewDraftsTests.cs:602` repite a mano el texto completo de las holguras, sin usar la constante. Con A-2 caería, y la enmienda dice que solo cambian las dos constantes. Busqué en `src` y `tests`: no hay más.
+
+Reemplazos literales en §3:
+1. «cambian **solo** las dos constantes esperadas de `RackCadNewDraftsTests.cs:1096-1100`, con esos textos. Sus aserciones no cambian.» → «cambian **solo** tres literales esperados de `RackCadNewDraftsTests.cs`: las dos constantes de `:1096-1100` y el texto de `:602`. Lo que afirma cada prueba no cambia.»
+2. «con las dos constantes en su commit RED» → «con los tres literales en su commit RED».
+
+Si el blob nuevo difiere solo en eso, **lo acuerdo**: registra su SHA, sin otra ronda.
+
+**Mapa:** CD-L03-89 y 91 a 94, bien aplicadas. Ajusta §4.7 y D-35: `RackCadNewDraftsTests` sí cambia en esos tres literales.
+
+S sigue.
