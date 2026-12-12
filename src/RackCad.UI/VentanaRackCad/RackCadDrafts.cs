@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using RackCad.Application.Persistence;
+using RackCad.Application.VentanaRackCad;
 using RackCad.Domain.Systems.Shared;
 
 namespace RackCad.UI.VentanaRackCad
@@ -31,7 +32,7 @@ namespace RackCad.UI.VentanaRackCad
         public RackProject Project { get; }
 
         /// <summary>The name of the rack the draft starts with; null = none, and at insertion it takes the automatic one of I-60.</summary>
-        public string Name { get; }
+        public string Name { get; internal init; }
 
         /// <summary>Where the design comes from, for the line of the editor when it opens (e.g. «del diseño «Nave A» de la biblioteca»).</summary>
         public string Origin { get; }
@@ -44,6 +45,15 @@ namespace RackCad.UI.VentanaRackCad
 
         /// <summary>A new draft with the defaults of the classic editor of the system: «Selectivo en esta ventana», «Dinámico en esta ventana».</summary>
         public static RackCadDraftSeed Defaults(RackSystemKind kind) => new RackCadDraftSeed(kind, null, null, null);
+
+        /// <summary>The Selectivo a copy is made of, as it was at the click, with its links (I-74 Lote 03, AR-L03-19); null for the rest.</summary>
+        internal SelectiveDraftSnapshot Photo { get; init; }
+
+        /// <summary>The rows of «Propiedades» a copy takes; null when there are none to take.</summary>
+        internal IReadOnlyList<(string Name, string Value)> Rows { get; init; }
+
+        /// <summary>What AutoCAD answered to the draft that waited for the variables; null for one that is born at once.</summary>
+        internal VariablesDoorRead Variables { get; init; }
 
         /// <summary>
         /// Any loaded project as a new draft. Its name is <paramref name="name"/> when given; otherwise the one its own document keeps (a
@@ -123,6 +133,17 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>The text after «Descartar» of a draft, or of a copy (T6 ui).</summary>
         public static string DiscardedTextOf(bool copy) => copy ? CopyDiscardedText : DiscardedText;
 
+        /// <summary>Where the design of a draft that was opened again comes from.</summary>
+        internal const string ReopenedOrigin = "abierto otra vez con las variables y los productos de ahora";
+
+        /// <summary>I-74 Lote 03 (Proposal V3 §4.2): what a Selectivo born without the variables of the drawing adds to its first message.</summary>
+        internal static string LiteralText(string why)
+            => "Sus campos solo admiten números: no se pudieron leer las variables del proyecto. " + why?.TrimEnd('.') + ". Para vincularlos, pulsa «Volver a abrir».";
+
+        /// <summary>The wait for the variables ended with no draft, or with the one <paramref name="reopened"/> names as it was.</summary>
+        internal static string NothingDoneText(string why, string reopened)
+            => why + ": " + (reopened == null ? "no se creó ningún borrador." : reopened + " sigue como estaba.");
+
         /// <summary>
         /// The number of a new draft of a drawing: the lowest one that no draft of that drawing uses now (supuesto ND-02), so a drawing
         /// with «Borrador 1» and «Borrador 3» gets «Borrador 2», and one with none starts again at «Borrador 1».
@@ -199,6 +220,7 @@ namespace RackCad.UI.VentanaRackCad
         private bool _isConfirmingDiscard;
         private bool _isWriting;
         private bool _isDirty;
+        private bool _offersReopen;
 
         internal RackCadDraftItem(int number, RackSystemKind kind, string rackId)
         {
@@ -261,7 +283,7 @@ namespace RackCad.UI.VentanaRackCad
         public bool CanDuplicate => !_isWriting;
 
         /// <summary>The editor of the draft offers «Volver a abrir» and AutoCAD does not write it.</summary>
-        public bool CanReopen => false;
+        public bool CanReopen => _offersReopen && !_isWriting;
 
         /// <summary>The question of «Descartar el borrador» when it has changes.</summary>
         public string DiscardQuestion => "¿Descartar " + Label + "? Tiene cambios y no está en el dibujo: se pierden.";
@@ -281,7 +303,7 @@ namespace RackCad.UI.VentanaRackCad
         public string CancelDiscardAccessibleName => "Cancelar el descarte de " + Label;
 
         // The state of its editor, refreshed in place.
-        internal void Refresh(string name, bool dirty, bool writing)
+        internal void Refresh(string name, bool dirty, bool writing, bool offersReopen = false)
         {
             var title = RackCadDraftNaming.Title(Number, name);
             var named = !string.Equals(title, Label, StringComparison.Ordinal);
@@ -297,11 +319,15 @@ namespace RackCad.UI.VentanaRackCad
             SetProperty(ref _statusKind, kind, nameof(StatusKind));
             SetProperty(ref _tag, tag, nameof(Tag));
             SetProperty(ref _isDirty, dirty, nameof(IsDirty));
+            var offered = CanReopen;
+            _offersReopen = offersReopen;
             if (SetProperty(ref _isWriting, writing, nameof(IsWriting)))
             {
                 OnPropertyChanged(nameof(CanDiscard));
                 OnPropertyChanged(nameof(CanDuplicate));
             }
+
+            if (offered != CanReopen) OnPropertyChanged(nameof(CanReopen));
 
             if (changed)
             {

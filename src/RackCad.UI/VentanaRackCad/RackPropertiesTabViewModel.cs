@@ -227,16 +227,10 @@ namespace RackCad.UI.VentanaRackCad
             Recompute();
         }
 
-        /// <summary>T6 pr: «Duplicar» of a draft of «Nuevo»: the copy takes the rows of its original as new rows of its own draft.</summary>
-        internal void CopyRowsOf(RackPropertiesTabViewModel original)
-        {
-            if (original != null && !ReferenceEquals(original, this)) TakeRows(original.CopiedRows());
-        }
-
         /// <summary>The rows as they are now, to take them in another tab later.</summary>
         internal IReadOnlyList<(string Name, string Value)> CopiedRows() => Properties.Select(row => (row.Name, row.Value)).ToList();
 
-        /// <summary>Takes <paramref name="rows"/> as new rows of the draft of a new rack.</summary>
+        /// <summary>T6 pr: the copy of a draft of «Nuevo» takes the rows of its original as new rows of its own draft.</summary>
         internal void TakeRows(IReadOnlyList<(string Name, string Value)> rows)
         {
             if (!IsNewRack || !IsEditable || _locked || rows.Count == 0) return;
