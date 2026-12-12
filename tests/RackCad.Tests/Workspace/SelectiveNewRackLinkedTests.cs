@@ -214,10 +214,12 @@ namespace RackCad.Tests
         [Theory]
         [InlineData("a property that is not linkable")]
         [InlineData("an unreadable register")]
+        [InlineData("a link of a later version")]
         public void WhatIsNotALinkOffersNoUnlinking(string cause)
         {
             var unknown = cause == "a property that is not linkable";
             var write = Write(Carrier(Racks.Design(), (ToleranceToken, H)), Register());
+            if (cause == "a link of a later version") write.Carrier.PropertyValues["selective.noExiste"] = write.Carrier.PropertyValues[ToleranceToken];
             if (unknown)
                 write = write with
                 {
@@ -225,7 +227,7 @@ namespace RackCad.Tests
                         { [PropertyId.Parse("selective.noExiste")] = LinkedPropertyEditState.Literal(1.0) },
                 };
 
-            var plan = Plan(write, unknown ? Register() : ProjectVariablesReadResult.Unreadable("El registro no se pudo leer."));
+            var plan = Plan(write, cause != "an unreadable register" ? Register() : ProjectVariablesReadResult.Unreadable("El registro no se pudo leer."));
 
             AssertNothingPlaced(plan, reopen: false);
             Assert.DoesNotContain("desvincula", plan.Reason);

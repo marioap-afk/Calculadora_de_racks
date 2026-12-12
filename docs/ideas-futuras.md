@@ -2504,8 +2504,10 @@ Ninguno está corregido. I-74 está pendiente de integración: las rutas de cód
 - **Sin medir:** si alguna comparación de documentos distingue los dos casos.
 - **Qué haría falta:** decidir si son el mismo estado y normalizarlo en un solo sitio.
 
-### «Creación paramétrica de racks nuevos»: vincular antes de insertar
+### «Creación paramétrica de racks nuevos»: vincular antes de insertar — corregido en I-74 Lote 03, salvo las plantillas
 
+- **Estado:** el Lote 03 ([Proposal V3](initiatives/I-74-L03-proposal-v3.md) §§4.2 y 6) vincula un rack nuevo y la copia de «Duplicar» antes de
+  insertarlos. Una plantilla de biblioteca se sigue abriendo sin vínculos: es la unidad U3.
 - **Fuente:** CD-I74-08 en las decisiones de I-74 §3 («la creación paramétrica de racks nuevos queda pendiente»); I-74 V5
   §§1, 4 y 6.3, invariante I-13.
 - **Hecho declarado:** un rack nuevo, el «Duplicar» del borrador y una plantilla de biblioteca solo admiten literal, con
@@ -2536,8 +2538,10 @@ Ninguno está corregido. I-74 está pendiente de integración: las rutas de cód
 - **Qué haría falta:** aplicar la guarda en las mitades compartidas o en el clásico. Toca archivos del clásico, legacy
   (ADR-0052), fuera del alcance del Lote 02.
 
-## I-74 Lote 03 — fondo de tarima y altura del larguero de piso vinculables (decidido por el Owner, 2026-12-10)
+## Fondo de tarima y altura del larguero de piso vinculables (decidido por el Owner, 2026-12-10)
 
+- **Estado:** pasa a la unidad U2 de I-74, vínculos por elemento ([decisiones de I-74-L03](automation/decisions/I-74-L03.md) §§3 y 7). El Lote 03 fueron los
+  cimientos. El Owner decidió después que cada elemento guarde su propio vínculo (CD-L03-24), así que ya no hace falta gobernar todos los fondos a la vez.
 - **Fuente:** [decisiones de I-74-L02](automation/decisions/I-74-L02.md) §5 (respuesta literal del Owner a CD-L02-13 y CD-L02-14) y la
   revisión 1 del [Discovery delta de I-74-L02](initiatives/I-74-L02-discovery-delta.md), Δ-2 y Δ-3.
 - **Decisión del Owner:** los dos salen del Lote 02 y van a un Lote 03. **Preferencia** del Owner, no decisión cerrada (CD-L02-19):
@@ -2554,8 +2558,9 @@ Ninguno está corregido. I-74 está pendiente de integración: las rutas de cód
   fondos y frentes; desvincular y reparar sin divergencias; fallo cerrado con un build anterior; aviso de plantilla; `R(e)`/X-1 en el
   clásico.
 
-### Holgura vertical: sin comprobación de alturas en el Selectivo
+### Holgura vertical: sin comprobación de alturas en el Selectivo — avisada desde I-74 Lote 03
 
+- **Estado:** desde el Lote 03, un cambio que deja una cabecera personalizada con otra altura que la de su poste lo avisa, a mano y por variable. No bloquea.
 - **Fuente:** I-74-L02, D-L02-05 aceptada por el Coordinador (CD-L02-16).
 - **Hecho, leído en el código:** la holgura vertical solo mueve la altura de los niveles y del vano y no entra en el encaje de los
   medios frentes (`SelectiveGeometryResolver.cs`); el Selectivo no tiene hoy una comprobación de alturas que una variable pudiera
