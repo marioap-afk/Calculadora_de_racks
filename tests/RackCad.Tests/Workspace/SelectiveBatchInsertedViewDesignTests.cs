@@ -208,7 +208,7 @@ public class SelectiveBatchInsertedViewDesignTests
         var products = WorkspaceHostSource.Code("src/RackCad.Plugin/Views/RackViewBatchProducts.cs");
         var selectiveNew = WorkspaceHostSource.BodyOf(products, @"internal\s+static\s+[\w<>,\s]+\s+SelectiveNew\s*\(");
         Assert.Contains("var authored = SelectivePalletDesignDocument.From(design, rackId, rackName);", selectiveNew, StringComparison.Ordinal);
-        Assert.Matches(@"RackSystemKind\.SelectiveRack,\s*facts,\s*preparer,\s*null,\s*null,\s*null,\s*authored,\s*rackId,\s*rackName,\s*new\s+SelectivePalletDesignStore\(\)\.Serialize\(authored\),", selectiveNew);
+        Assert.Matches(@"RackSystemKind\.SelectiveRack,\s*facts,\s*preparer,\s*null,\s*null,\s*null,\s*authored,\s*rackId,\s*rackName,\s*sealedDesignJson\s*\?\?\s*new\s+SelectivePalletDesignStore\(\)\.Serialize\(authored\),", selectiveNew);
         var session = WorkspaceHostSource.Code("src/RackCad.Plugin/Views/RackViewBatchProductSession.cs");
         Assert.Matches(@"if\s*\(source\s*==\s*null\)\s*creation\s*=\s*new\s+NewRackCreationContext<TAuthored>\(\s*authored,\s*rackName,\s*serializedDesign,", session);
 

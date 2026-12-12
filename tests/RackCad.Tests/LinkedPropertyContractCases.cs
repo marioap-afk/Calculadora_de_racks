@@ -153,6 +153,9 @@ namespace RackCad.Tests
 
         public static TheoryData<string> All => Data(ProductionTokens.Concat(SyntheticTokens));
 
+        /// <summary>Las que la ventana vincula: las de rack. Las de familia llegan con sus campos.</summary>
+        public static TheoryData<string> RackRows => Data(ProductionTokens.Append(PalletDepthToken));
+
         private static TheoryData<string> Data(IEnumerable<string> tokens)
         {
             var data = new TheoryData<string>();

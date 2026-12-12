@@ -437,7 +437,7 @@ namespace RackCad.Tests
                 "RackCommandSupport.FindRackBlocks(document, pending.RackId).Count > 0",
                 "if (!plan.CanInsert)",
                 "RackMenuCommands.DispatchInsertion(document,",
-                "SelectiveDraftOutcome.NewRackRequest(write.RackId, write.Name, write.Design, write.System, plan.Views)",
+                "SelectiveDraftOutcome.NewRackRequest(write.RackId, name, write.Design, write.System, plan.Views, plan.SealedJson, products)",
                 "RackCommandSupport.FindRackBlocks(document, pending.RackId)",
                 "SelectiveDoorInsertion.AnswerForNewRack(");
             // The dispatch of «Nuevo» warns about the units itself; the command does not warn twice.
@@ -521,7 +521,8 @@ namespace RackCad.Tests
                 "return;",
                 "var after = RackCommandSupport.FindRackBlocks(document, pending.RackId);",
                 "SelectiveDoorInsertion.AnswerForInsert(",
-                "RackDoorRules.ConfirmSelectiveWrite(pending.RequestId, pending.RackId, report.PersistedJson, report.RedrawConfirmed, Views(after), registry)",
+                "RackDoorRules.ConfirmSelectiveWrite(pending.RequestId, pending.RackId, report.PersistedJson, report.RedrawConfirmed, Views(after), registry,",
+                "SelectiveLinkedContext.Of(catalog))",
                 "door?.AnswerWrite(answer);");
             Assert.Matches(@"RackSelectivoCommands\.InsertSelectiveViews\([^;]*,\s*views,\s*report\);", command);
             Assert.Matches(@"answer\s*=\s*answer\s+with\s*\{\s*Confirmed\s*=\s*RackDoorRules\.ConfirmSelectiveWrite\(", command);
@@ -552,10 +553,11 @@ namespace RackCad.Tests
                 "RackMenuCommands.DispatchInsertion(document,",
                 "var placed = RackCommandSupport.FindRackBlocks(document, pending.RackId);",
                 "var registry = RackSelectivoCommands.ReadProjectVariables(document, out _);",
-                "door?.AnswerWrite(RackPropertiesDoorData.WithNewRackProperties(document, pending.RackId, write.Properties,",
+                "door?.AnswerWrite(SelectiveDoorInsertion.WithMovedValue(RackPropertiesDoorData.WithNewRackProperties(document, pending.RackId, write.Properties,",
                 "SelectiveDoorInsertion.AnswerForNewRack(",
                 "Confirmed = RackDoorRules.ConfirmSelectiveInsertion(pending.RequestId, pending.RackId,",
-                "Views(RackCommandSupport.FindRackBlocks(document, pending.RackId)), registry)");
+                "Views(RackCommandSupport.FindRackBlocks(document, pending.RackId)), registry, context, plan)",
+                "}, plan, registry, context));");
             Assert.Matches(@"\{\s*Written:\s*true\s*\}\s*\w+\s*=>\s*\w+\s+with", command);
             Assert.Equal(1, WorkspaceHostSource.Count(command, @"RackDoorRules\.ConfirmSelectiveInsertion\("));
             Assert.DoesNotContain("ConfirmSelectiveWrite", command, StringComparison.Ordinal);
@@ -583,10 +585,12 @@ namespace RackCad.Tests
         {
             var half = WorkspaceHostSource.BodyOf(WorkspaceHostSource.Code("src/RackCad.Plugin/RackSelectivoCommands.cs"), @"internal static int InsertSelectiveViews\(");
 
-            Assert.Matches(@"SelectiveReconciledSystem\.For\(\s*design,\s*system,\s*insertReconciled\.Effective,\s*LateralHeaderDrawService\.LoadCatalog\(\),\s*out\s+", half);
+            Assert.Matches(@"SelectiveReconciledSystem\.For\(\s*design,\s*system,\s*insertReconciled\.Effective,\s*catalog,\s*out\s+", half);
             Assert.Matches(@"if\s*\(\s*!insertReconciled\.IsSuccess\s*\|\|\s*drawn\s*==\s*null\s*\)\s*\{[^}]*return\s+-1;\s*\}", half);
             InOrder(half,
+                "var catalog = LateralHeaderDrawService.LoadCatalog();",
                 "LinkedPropertyReconciler.Reconcile(",
+                "SelectiveLinkedContext.Of(catalog));",
                 "SelectiveReconciledSystem.For(",
                 "system = drawn;",
                 "SerializeSelectiveAuthored(insertReconciled.Authored)",
