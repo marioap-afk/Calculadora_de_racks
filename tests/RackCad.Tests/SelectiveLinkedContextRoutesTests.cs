@@ -146,6 +146,27 @@ namespace RackCad.Tests
             Assert.Equal(con, Pasa(ruta, rack, Fixture.PeralteToken, 3.5, Sin));
         }
 
+        /// <summary>Quitar el vinculo escribe en la pieza que gobierna, y sin productos no se sabe cual es: no se quita en silencio.</summary>
+        [Fact]
+        public void SIN_PRODUCTOS_TAMPOCO_SE_QUITA_UN_VINCULO_DE_FAMILIA()
+        {
+            var caso = LinkedPropertyContractCases.Of(Parrilla);
+            var rack = caso.Linked();
+            var abierto = SelectiveEditorOpen.Resolve(rack, Leido(caso.Valid), Con);
+            var finales = abierto.LinkedPropertyStates.ToDictionary(par => par.Key, par => par.Value);
+            finales[PropertyId.Parse(Parrilla)] = LinkedPropertyEditState.Literal(caso.Valid);
+            LinkedPropertyReconciliation Quita(SelectiveLinkedContext contexto)
+                => LinkedPropertyReconciler.Reconcile(rack, abierto.Design, finales, Leido(caso.Valid), rack.Id, rack.Name, contexto);
+
+            var con = Quita(Con);
+            Assert.True(con.IsSuccess, con.Error);
+            Assert.False(con.Authored.HasBindingEntry(PropertyId.Parse(Parrilla)));
+
+            var sin = Quita(Sin);
+            Assert.False(sin.IsSuccess);
+            Assert.Contains(SinPiezas, sin.Error);
+        }
+
         [Fact]
         public void EL_CATALOGO_DEL_CONTEXTO_DECIDE_QUE_OPCIONES_HAY()
         {
