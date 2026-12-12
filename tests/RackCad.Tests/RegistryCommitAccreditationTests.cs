@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using RackCad.Application.Catalogs;
+using RackCad.Application.Expressions;
 using RackCad.Application.Persistence;
 using RackCad.Application.ProjectVariables;
 using RackCad.Application.Systems.Selective;
@@ -894,6 +895,46 @@ namespace RackCad.Tests
             Assert.Null(commit.Changed);
             Assert.Equal(0, commit.RegistryWrites);
             Assert.Equal(before, Snapshot(blocked));
+        }
+
+        // ================================================================ I-74 Lote 03 (P-L03-17): a mano y por variable, lo mismo
+
+        /// <summary>
+        /// Los valores de cada medida de seguridad que el borrador admite escritos a mano son los que el commit deja escribir por variable.
+        /// Una variable siempre es mayor que cero: el rack lee «=X-100» para llegar también a los que no lo son.
+        /// </summary>
+        [Theory]
+        [InlineData("selective.safety.topeSaque")]
+        [InlineData("selective.safety.desviadorLongitud")]
+        [InlineData("selective.safety.desviadorPrimerNivel")]
+        public void LO_QUE_SE_ADMITE_A_MANO_ES_LO_QUE_SE_ADMITE_POR_VARIABLE(string token)
+        {
+            var caso = LinkedPropertyContractCases.Of(token);
+            var (admitidos, rechazados) = caso.Domain == LinkedPropertyDomain.EvenIntegerAbove8
+                ? (new[] { 10.0, 18.0, 18.0000005, 24.0 }, new[] { -1.0, 0.0, 8.0, 9.0, 10.5, 11.0 })
+                : (new[] { 0.5, 3.14159, 10.5 }, new[] { -1.0, 0.0 });
+
+            bool AMano(double value)
+            {
+                var draft = new SelectiveDraftEditor(caso.Context);
+                var states = new Dictionary<PropertyId, LinkedPropertyEditState> { [caso.Property] = LinkedPropertyEditState.Literal(caso.Valid) };
+                Assert.True(draft.LoadFrom(caso.Design(caso.Valid), states, "Rack"), draft.LastError);
+                return draft.AdmitLinked(caso.Property, LinkedPropertyEditState.Literal(value), value) == null;
+            }
+
+            bool PorVariable(double value)
+            {
+                var source = BoundExpression.Binary(BoundBinaryOperator.Subtract,
+                    BoundExpression.Reference(SymbolId.ProjectVariable(X)), BoundExpression.Number(100.0));
+                var entries = new List<ProjectVariableScanEntry> { View(caso.Linked(SelectivePropertyValueDocument.FromExpression(source))) };
+                var registry = Registry(100.0 + caso.Valid);
+                var plan = ProjectVariableMutationPreflight.ChangeDefinition(registry, VariableId.Parse(X), VariableDefinition.Literal(100.0 + value), entries, caso.Context);
+                return plan.IsSuccess && new CommitCase(plan.Plan, Read(registry), entries, LinkedPropertyContractCases.Catalog).Prepare().IsReady;
+            }
+
+            var valores = admitidos.Concat(rechazados).ToArray();
+            Assert.Equal(admitidos, valores.Where(AMano));
+            Assert.Equal(admitidos, valores.Where(PorVariable));
         }
 
         /// <summary>La raiz del repo desde el directorio de ejecucion de la suite.</summary>

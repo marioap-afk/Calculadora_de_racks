@@ -313,8 +313,8 @@ namespace RackCad.Tests
 
         // ------------------------------------------------------------------ P-L03-43: the clear and the parrillas
 
-        private static string ClearText(int clear)
-            => "Nota: el claro mínimo entre niveles con desviador es de " + clear + " in en F1 · intermedio 1, menor que la longitud de 42 in. "
+        private static string ClearText(int clear, int length = 42)
+            => "Nota: el claro mínimo entre niveles con desviador es de " + clear + " in en F1 · intermedio 1, menor que la longitud de " + length + " in. "
                + "Prueba " + clear + " in o menos, o quita ese nivel en la tabla.";
 
         [Theory]
@@ -340,6 +340,63 @@ namespace RackCad.Tests
 
             if (expected == null) Assert.Empty(notices);
             else Assert.Equal(new VariablesRackNotice(RackA, expected, NameA), Assert.Single(notices));
+        }
+
+        private const string LengthToken = "selective.safety.desviadorLongitud";
+        private const string FirstToken = "selective.safety.desviadorPrimerNivel";
+
+        /// <summary>
+        /// The two measures of the desviador by variable (V holds the one of the case). With 42 in of length and a first level of 18 in, the
+        /// two lowest of <see cref="WithDeflectors"/> are 42 in apart; each inch of the first level takes one away.
+        /// </summary>
+        [Theory]
+        [InlineData("a new short clear", LengthToken, 42.0, 44.0)]
+        [InlineData("a shorter clear", FirstToken, 20.0, 22.0)]
+        [InlineData("what there was before", LengthToken, 46.0, 44.0)]
+        [InlineData("no products to check it with", LengthToken, 42.0, 44.0)]
+        [InlineData("the shortest clear in another post, lacking less", FirstToken, 62.0, 58.0)]
+        public void TheMeasuresOfTheDeflectorByVariableAreNoticedWhenTheyLeaveSomethingNewOrWorse(string change, string token, double before, double after)
+        {
+            LinkedPropertyContractCases.Of(token);
+            var design = WithDeflectors(Design());
+            var context = Context;
+            VariablesRackNotice expected = null;
+            switch (change)
+            {
+                case "a new short clear":
+                    expected = new VariablesRackNotice(RackA, ClearText(42, length: 44), NameA);
+                    break;
+                case "a shorter clear":
+                    expected = new VariablesRackNotice(RackA, ClearText(38), NameA);
+                    break;
+                case "what there was before":
+                    WithParrillas(design); // the cells of F2 had none either
+                    break;
+                case "no products to check it with":
+                    context = SelectiveLinkedContext.Of(new RackCatalog { SafetyElements = Catalog.SafetyElements });
+                    expected = new VariablesRackNotice(null, SelectiveChangeReview.UnverifiedText);
+                    break;
+                default:
+                    // N1 and N3 in the intermediate post, 68 in apart before and 72 after; N2 and N3 in the last one, always 70.
+                    var deflector = Assert.Single(design.SafetySelections);
+                    deflector.DesviadorLongitud = 74.0;
+                    RackCadSafetyEdit.SetDesviadorAll(deflector, new[] { (1, 1), (1, 3) }, false);
+                    RackCadSafetyEdit.SetDesviadorAll(deflector, new[] { (3, 1), (3, 2) }, true);
+                    Assert.Equal((1, 3), (ShortestIn(design, before), ShortestIn(design, after)));
+                    break;
+            }
+
+            var plan = Plan(Register(before), new[] { Drawn(design, RackA, (token, V)) }, context, Array.Empty<string>(), Vertical(after));
+
+            Assert.Equal(expected == null ? Array.Empty<VariablesRackNotice>() : new[] { expected }, NoticesOf(plan));
+        }
+
+        /// <summary>The post (from 0, the intermediate one counts) with the shortest clear when the first level is at <paramref name="first"/>.</summary>
+        private static int ShortestIn(SelectivePalletDesign design, double first)
+        {
+            var deflector = Assert.Single(design.SafetySelections).DeepCopy();
+            deflector.DesviadorPrimerNivelAltura = first;
+            return SelectiveDesviadorPlan.Build(new SelectiveGeometryResolver().Resolve(design, Catalog), Catalog, deflector).NarrowestClearance.PostIndex;
         }
 
         // ------------------------------------------------------------------ P-L03-22: what was not written says nothing
