@@ -43,9 +43,9 @@ automation:
 # I-74-L03 — Ampliación del sistema paramétrico (ID22) — Lote 03, cimientos
 
 Estado: **CLAIMED** (reclamo `8df31cf3`, base `origin/main` `50bac487`, el merge de I-74 Lote 01). [Discovery delta](I-74-L03-discovery-delta.md)
-con revisión 1, aceptada con condiciones por el Coordinador (ronda 2, [decisiones](../automation/decisions/I-74-L03.md) §8). Siguiente:
-Architect AGREED en la consulta acotada (decisiones §10). Por orden del Owner (decisiones §11), el lote sigue apilado sobre el Lote 02 sin
-esperar su Owner Validation: revisión 2 del Discovery sobre esa base, luego la Proposal V1 y el ADR propuesto.
+con revisiones 1 a 3. Por orden del Owner ([decisiones](../automation/decisions/I-74-L03.md) §11) el lote va apilado sobre el Lote 02 sin esperar
+su Owner Validation. La Proposal y el [ADR-0055](../adr/0055-propiedades-vinculables-una-fila-validador-unico-e-insercion-acreditada.md)
+(propuesto) están en revisión; el historial y la versión vigente, en las decisiones. El ADR lo acepta el Owner antes del Freeze.
 IMPLEMENTATION AUTHORIZATION = NO hasta el Freeze del Coordinador con el Architect `AGREED`.
 
 ## 1. Identidad

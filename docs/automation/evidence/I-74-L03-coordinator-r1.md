@@ -143,3 +143,77 @@ escrituras. Respuesta final, sin cambios.
 - Aviso: `SelectiveCabeceraHeightReview.cs:89-129`, con llamadores `SelectiveDraftEditor.Cabecera.cs:129` y `SelectiveHeaderBatchPlanner.cs:188`; `RackCadVariablesDoor.cs:84-85, 94-118`; `VariablesPageViewModel.cs:960-972`; `RackCadUpdateAll.cs:241` (ya tiene `Warning`).
 - «Duplicar»: `RackCadWindowViewModel.Drafts.cs:468-471`; `SelectiveEditorViewModel.cs:1858-1864`.
 - I-75: `git diff origin/main...origin/feature/selectivo-mezzanine` (`a2a450cd`). La fusión de prueba con `f95da012` solo da conflicto en `docs/ROADMAP.md`.
+
+## Ronda 4 (literal)
+
+Transporte: subagente de Claude (`general-purpose`) nuevo, con contexto propio y solo lectura; no escribió la Proposal. Encargo: revisar la
+Proposal V1 (blob `b83facc2`), el ADR-0055 propuesto y la revisión 3 del Discovery sobre `486893b5`; comprobar las once condiciones de la
+ronda 3; cerrar o no C-R3-1 y C-R3-2; alcance y materias del Owner; gates y OV. Corrió en paralelo con la R1 del Architect, sin verla. Fin
+2026-12-12 (UTC), sin escrituras. Respuesta final, sin cambios.
+
+**Veredicto:** ACCEPTED WITH CONDITIONS
+
+La arquitectura se sostiene, pero la V1 no se congela: faltan una V2 con estas correcciones, el Architect `AGREED` y la respuesta del Owner.
+
+| ID | Severidad | Disposición |
+|---|---|---|
+| CD-L03-51 | Alta | **C-R3-1: cerrada por mi parte; falta el Architect.** Mi condición 5 pedía «una sola transacción» y eso no vale para insertar: ADR-0034 §7 rige el cambio de una variable e I-55 prohíbe una transacción externa. Queda así: una acreditación y un documento sellado, en la misma orden y antes de la primera vista; todas las vistas lo llevan y la confirmación lo relee. La V2 dirá cómo llega el sello a la confirmación: `DispatchInsertion` no devuelve nada y resuelve el nombre dentro |
+| CD-L03-52 | Media | **C-R3-2: cerrada, con una corrección.** Autorizo pasar los pines de cuenta de tres a seis en un commit RED propio. No son siete: el Lote 02 añadió tres que §13 no lista (`LinkedPropertyDomainTests:26`, `SelectiveWriteConfirmationTests:179`, `SelectiveHolguraLinkTests:820-831`). En el G10-Legacy cambian solo la cuenta y la lista, y sigue contando; `:113-141` queda intacto |
+| CD-L03-53 | Alta, **OWNER** | «Duplicar» e insertar se niegan si un vínculo no se puede acreditar. El Owner decidió «número y aviso» para la «plantilla o copia» que llega a un dibujo sin la variable (CD-L03-03, CD-L03-25). La plantilla es de U3; para la copia, la V1 hace lo contrario sin decirlo. Pregunta 1 |
+| CD-L03-54 | Alta | **Paridad de §4.5 incompleta**; U-09 y P-L03-17 no se cumplirían. La holgura vertical también mueve el claro entre desviadores, y la horizontal puede dejar celdas sin parrilla, que el panel avisa. Añadir ambos avisos; omitir el de parrillas recorta CD-L03-23 y sería del Owner |
+| CD-L03-55 | Media, **OWNER** | El aviso de alturas corre ante **cualquier** edición a mano que cambie el sistema resuelto; CD-L03-37 solo habló de la holgura vertical. Incluir `Informative` es fiel a D9, pero §4.1 dice solo «baja»: unificar con §8.3. Pregunta 2 |
+| CD-L03-56 | Media | **M-08 incompleto.** §6.3 renueva las opciones del editor de un rack nuevo y CD-I74-07 dice «sin refresco ni rebase semántico». Acepto la excepción solo para racks nuevos: no se pueden reabrir y nada se escribe solo. Añadir esa fila y la de CD-L03-03 |
+| CD-L03-57 | Media | Crear un borrador es hoy síncrono y «Duplicar» usa el resultado al momento; la V1 lo hace esperar una orden de AutoCAD. Definir la espera: segundo clic, cambio de dibujo, cancelar. Prueba en G2 |
+| CD-L03-58 | Media | **Allowlist.** El inspector de seguridad es otra vista, y su confirmación solo conoce `DynamicFieldItem`. Añadir `RackCadSafetyInspectorView.xaml`, su `.cs` y `SelectiveEditorView.xaml.cs`, o explicar por qué no hacen falta |
+| CD-L03-59 | Media | **Gates: acepto tres sesiones, con reserva.** El Lote 02 midió 5,7 líneas de prueba por línea de `src`; la V1 estima entre 2,4 y 3,3 sin justificarlo. El mapa ejecutable de G1 traerá la estimación revisada, y la regla de corte contará las pruebas. G3 medirá también la UI: P-L03-01 solo lleva por la ventana la fila de rack |
+| CD-L03-60 | Baja | **OV.** Añadir: claro del desviador por variable; copia cuya variable ya no existe; aviso informativo |
+| CD-L03-61 | Media | **ADR-0055: entendible y casi fiel; aún no se presenta.** (a) «Un defecto que ya estaba no bloquea» no vale para el dominio, que bloquea siempre. (b) «Las medidas de rack que faltan se activan con una fila» es falso para el ancho de parrilla, con reglas cruzadas. (c) Faltan: qué hace «Duplicar» sin acreditar, el aviso informativo, que quitar el elemento quita el vínculo y que el clásico rechaza esos cambios. (d) Retirar «Pendiente antes de aceptar» tras el acuerdo del Architect |
+| CD-L03-62 | — | **Dentro del alcance, sin Owner:** claro por variable (CD-L03-23), quitar un elemento se lleva su vínculo (CD-L03-24), rechazo del clásico (V5 I-15, ADR-0052). Los no-objetivos respetan el contrato §3 |
+| CD-L03-63 | — | **Discovery: puede cerrar** cuando el Architect acepte C-R3-1 y las clases B de R3-5, que confirmo. CD-L03-53 y 55 son de alcance: bloquean el Freeze, no el Discovery |
+| CD-L03-64 | Baja | **Decisiones §12: fieles.** El «Estado» del contrato está atrasado: aún anuncia la revisión 2 |
+
+**Condiciones de la ronda 3**
+
+| # | Estado | Evidencia |
+|---|---|---|
+| 1 | Parcial | §12 completa §11; el Discovery espera al Architect |
+| 2 | Cumplida | `extends` y `conflicts_with` del contrato; V1 §15 |
+| 3 | Cumplida | V1 §§2.2, 2.3 y 5; R3-4 coincide con el código |
+| 4 | Parcial | falta CD-L03-55 |
+| 5 | Cumplida, según CD-L03-51 | V1 §6.3 |
+| 6 | Parcial | falta CD-L03-56 |
+| 7 | Parcial | falta CD-L03-54 |
+| 8 | Cumplida | V1 §4.4; P-L03-11..14 |
+| 9 | Cumplida con reserva | CD-L03-59 |
+| 10 | Parcial | CD-L03-61 y aceptación del Owner |
+| 11 | Parcial | conformidad y `:508` intactos; CD-L03-51 y 52 |
+
+**Ronda 2:** la 1 la sustituyó la orden del Owner (§11); 2 a 4, 6 y 7, cumplidas; la 5 sigue a la 10, y la 8 a la 6 y la 11.
+
+**Para el Owner** (una sola ronda, con el ADR corregido)
+
+1. *Duplicas un rack nuevo que usa una variable, y esa variable ya no existe o no se pudo leer. ¿Qué hace RackCad?*
+   - **No seguir y decir por qué (recomendado).** Nunca pierdes un vínculo sin saberlo. Para continuar, desvinculas ese campo. Cambia, solo para estas copias, lo que dijiste antes.
+   - **Entrar con el número y avisar.** Es lo que dijiste antes. La copia queda sin vínculo y hay que ponerlo otra vez a mano. El ADR tendría que recogerlo como excepción: hoy un vínculo roto nunca cae solo al número.
+
+2. *Pediste el aviso de altura de cabeceras al cambiar la holgura vertical. ¿También con otros cambios a mano que muevan las alturas, como añadir un nivel?*
+   - **Con cualquier cambio que las mueva (recomendado).** Una sola regla: avisa solo de lo nuevo o peor, nunca bloquea, e incluye cabeceras que quedan distintas sin quedar cortas. Verás avisos en ediciones hoy silenciosas.
+   - **Solo con la holgura vertical.** Menos avisos, pero añadir un nivel puede dejar corta una cabecera sin decirlo.
+
+**Condiciones para el Freeze**
+1. V2 con CD-L03-51, 52, 54 y 56 a 61.
+2. Respuestas literales del Owner, llevadas a la V2 y al ADR.
+3. ADR-0055 aceptado por el Owner y Architect `AGREED` sobre el mismo blob.
+4. Revisión mía solo del delta, salvo una clase A nueva.
+
+**Verificado contra el código** (`486893b5`; `src` y `tests` iguales a `fb59d858`; no ejecuté pruebas)
+- Resolutor, 18 llamadas en 9 archivos: `RackMetricRequest.cs:87` (catálogo después, `:93`), `LinkedPropertyReconciler.cs:215`, `ProjectVariableMutationPreflight.cs:248, 392, 424, 504, 560, 577, 687`, `ProjectVariablesBatch.cs:432, 490`, `RegistryCommit.cs:412, 421, 440`, `SelectiveEditorOpen.cs:194`, `SelectiveLibraryExport.cs:69`, `SelectiveKindHandler.cs:70`, `RackProjectionKindSessions.cs:279`.
+- Accesores: 13 archivos, todos de Application. Clásico: `RackSelectivoCommands.cs:168, 311` reconcilia antes de cargar el catálogo (`:176, 320`).
+- Inserción: `SelectiveDoorInsertion.cs:126-130`; `RackCadRackDoorCommands.cs:556-582`; `RackMenuCommands.cs:153, 212`; `RackViewBatchProducts.cs:35, 47`; `RackViewBatchDriver.cs:52-53`; `RackCadRackDoor.cs:555-564`; `I-55-proposal-v5.md:557-560`.
+- Familia y dominio: `SelectiveSafetyFamilies.cs:37-61`; `LinkedPropertyDomains.cs:35, 42-45`; `SelectiveDesviadorPlan.cs:123-131, 325-326`.
+- Paridad: `SelectiveDesviadorPlan.cs:319-322`; `SelectiveParrillaPlan.cs:107`; `SelectiveGeometryResolver.cs:119-120`; `RackCadSafetyPanel.cs:795-805, 817-818`.
+- Alturas y ámbito: `SelectiveCabeceraHeightReview.cs:54, 115-125`; `RegistryCommit.cs:336-342, 482-495`.
+- Panel y borradores: `RackCadSafetyInspectorView.xaml:33` y `.xaml.cs:72-75`; `RackCadWindowViewModel.Drafts.cs:108-145, 361-370`.
+- Pines: `G10LegacyEditorCharacterizationTests.cs:98-106, 113-141`; commit `3401b3b0`. CD-I74-07: `decisions/I-74.md:46`.
+- I-75 (`a2a450cd`): RACKCABECERATIPO llama a `SelectiveEditorOpen.Resolve` sin catálogo (`RackSelectivoCabeceraTypeCommands.cs:49, 84`); cruce confirmado.
+- No comprobado: las cerca de 500 llamadas en pruebas ni los cruces con las demás ramas.

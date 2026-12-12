@@ -463,7 +463,7 @@ Las cláusulas V5 §§3, 4, 6.2, I-01, I-10 e I-13 no las nombró el Coordinador
 | I-74 Lote 02 | `d8d83d14` (Candidato `fb59d858`) | todos los de su diff (21) | es la base; reglas (a)-(k) de decisiones §12 |
 | I-75 | `origin/feature/selectivo-mezzanine` `a2a450cd` | ver R3-3 | `conflicts_with` en el contrato |
 | Largueros | `origin/architecture/workspace-persistente-rackcad-t6-lg` `e05c21cf` | ninguno que U1 necesite tocar | U1 evita `RackCadWindowViewModel.cs`, `.Utilities.cs` y `RackCadRackDoorPort.cs`. En pruebas, los conteos de órdenes: U1 no añade órdenes |
-| PR abiertos y otras ramas | `gh pr list` y ramas de `origin` sin fusionar, por archivos de la allowlist de la V1 (medido por la sesión) | sin PR abiertos. `portabilidad-coordinador-principal`, `rackmirror`, `selectivo-catalogo-componentes`, `placedclone-copia-anotaciones` y `push-back-dos-de-fondo`: ningún archivo en común. `workspace-persistente-rackcad-t6-lg`: `RackCadRackDoorPort.cs` y `RackCadWindowViewModel.cs` | MEASURED 2026-12-11; se repite al congelar |
+| PR abiertos y otras ramas | `gh pr list` y ramas de `origin` sin fusionar, por archivos de la allowlist de la V1 (medido por la sesión) | sin PR abiertos. `portabilidad-coordinador-principal`, `rackmirror`, `selectivo-catalogo-componentes`, `placedclone-copia-anotaciones` y `push-back-dos-de-fondo`: ningún archivo en común. `workspace-persistente-rackcad-t6-lg`: solo los archivos que la V1 nombra para evitarlos (fila anterior) | MEASURED 2026-12-11; se repite al congelar |
 
 **DC-08. Fundaciones consumidas, en HEAD.**
 
