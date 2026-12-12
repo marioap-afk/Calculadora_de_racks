@@ -28,9 +28,10 @@ namespace RackCad.Application.VentanaRackCad
             {
                 new DrawingTemplateFact("Tipo", CabeceraDraftEditor.ConstructionLabel(cabecera.Construction)),
                 new DrawingTemplateFact("Alto", DrawingTemplatesText.Height(template)),
-                new DrawingTemplateFact("Postes", BySide(Name(catalog, cabecera.LeftPost?.PostCatalogId), Name(catalog, cabecera.RightPost?.PostCatalogId))),
+                // In a structural cabecera the post is the one of each rack (SelectiveCabeceraTemplates.ForPlace).
+                new DrawingTemplateFact("Postes", structural ? "Los de cada rack" : BySide(Name(catalog, cabecera.LeftPost?.PostCatalogId), Name(catalog, cabecera.RightPost?.PostCatalogId))),
             };
-            if (!structural) facts.Add(new DrawingTemplateFact("Refuerzo", BySide(Reinforcement(cabecera.LeftPost), Reinforcement(cabecera.RightPost))));
+            if (!structural) facts.Add(new DrawingTemplateFact("Refuerzo", BySide(Reinforcement(template, cabecera.LeftPost), Reinforcement(template, cabecera.RightPost))));
             facts.Add(new DrawingTemplateFact("Paneles", Panels(cabecera)));
             facts.Add(new DrawingTemplateFact("Claros", string.Join(" · ", Runs(cabecera.BracingPanels.Select(p => CabeceraDraftEditor.Num(Math.Round(p.ClearHeight, 3)))
                 .ToList()).Select(r => r.Count > 1 ? Number(r.Count) + " de " + r.Text : r.Text)) + " in"));
@@ -46,10 +47,10 @@ namespace RackCad.Application.VentanaRackCad
         {
             var cabecera = template?.Cabecera;
             if (cabecera == null) return string.Empty;
-            var parts = new List<string> { DrawingTemplatesText.Height(template), Number(cabecera.BracingPanels.Count) + (cabecera.BracingPanels.Count == 1 ? " panel" : " paneles") };
+            var parts = new List<string> { DrawingTemplatesText.Height(template) };
+            if (!template.EachPostHeight) parts.Add(Number(cabecera.BracingPanels.Count) + (cabecera.BracingPanels.Count == 1 ? " panel" : " paneles")); // each height has its own
             if (cabecera.Construction == FrameConstruction.StructuralBolted) parts.Add("estructural");
-            var left = Reinforcement(cabecera.LeftPost);
-            if (left != NoReinforcement || Reinforcement(cabecera.RightPost) != NoReinforcement) parts.Add("con refuerzo");
+            if (cabecera.LeftPost?.HasReinforcement == true || cabecera.RightPost?.HasReinforcement == true) parts.Add("con refuerzo");
             return string.Join(" · ", parts);
         }
 
@@ -67,8 +68,11 @@ namespace RackCad.Application.VentanaRackCad
             return changes;
         }
 
-        private static string Reinforcement(PostAssembly post)
-            => post == null || !post.HasReinforcement ? NoReinforcement : "Hasta " + CabeceraDraftEditor.Inches(post.ReinforcementHeight);
+        // With the height of each post, a reinforcement as tall as the recipe is as tall as every post (CabeceraHeightFit).
+        private static string Reinforcement(DrawingCabeceraTemplate template, PostAssembly post)
+            => post == null || !post.HasReinforcement ? NoReinforcement
+                : template.EachPostHeight && post.ReinforcementHeight >= template.Cabecera.Height - 0.01 ? "Todo el poste"
+                : "Hasta " + CabeceraDraftEditor.Inches(post.ReinforcementHeight);
 
         private static string Panels(RackFrameConfiguration cabecera)
         {

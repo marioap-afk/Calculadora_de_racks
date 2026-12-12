@@ -1,4 +1,5 @@
 using System.Linq;
+using RackCad.Application.RackFrames;
 using RackCad.Application.Systems.Selective;
 using RackCad.Application.Systems.Shared;
 using RackCad.Application.VentanaRackCad;
@@ -220,6 +221,64 @@ namespace RackCad.Tests
             var preparation = editor.Prepare(SelectiveHeaderBatchFixtures.Distribute(new SelectiveHeaderAddress(0, 1), 3));
 
             Assert.Equal(HeaderRejectionCode.SourceUnusable, SelectiveHeaderBatchFixtures.RejectedCode(preparation));
+        }
+
+        [Fact]
+        public void TryingATemplateDoesNotLoseTheOwnCabecera_ItIsTakenBack()
+        {
+            var editor = Editor(SelectiveTemplateFixtures.Design());
+            var own = editor.CabeceraSeed(0, 2);
+            own.Horizontals[1].Quantity = 2;
+            var write = editor.WriteCabecera(0, 2, own, null, true);
+            Ok(editor, write.Edit);
+            Assert.False(editor.TakesBackOwnCabecera(0, 2)); // it has it
+
+            Ok(editor, editor.UseTemplate(Posts(1, 2), Template()));
+            Assert.Equal((false, true), (editor.TakesBackOwnCabecera(0, 1), editor.TakesBackOwnCabecera(0, 2)));
+            Ok(editor, editor.UseTemplate(Posts(2), null)); // and then the calculated one
+            Ok(editor, editor.SetPalletDepth(48.0));
+            Ok(editor, editor.MakeOwnCabecera(Posts(1, 2)));
+
+            Assert.Equal(1, editor.System.PostCabeceras[1].Horizontals[1].Quantity); // this one had none: a copy of the template
+            Assert.Equal(FixedHeight, editor.System.PostCabeceras[1].Height);
+            Assert.Equal(2, editor.System.PostCabeceras[2].Horizontals[1].Quantity);
+            Assert.Equal(42.0, editor.System.PostCabeceras[2].Depth); // with the depth its fondo has now
+
+            Ok(editor, editor.ResetCabeceraAt(0, 2));
+            Assert.True(editor.TakesBackOwnCabecera(0, 2));
+            Assert.True(editor.LoadFrom(editor.Design, null, "A"), editor.LastError);
+            Assert.False(editor.TakesBackOwnCabecera(0, 2)); // another opening
+        }
+
+        [Fact]
+        public void ReleasingATemplateKeepsWhatThePostDraws_NotAnOldOwnCabecera()
+        {
+            var editor = Editor(SelectiveTemplateFixtures.Design());
+            var own = editor.CabeceraSeed(0, 2);
+            own.Horizontals[1].Quantity = 2;
+            Ok(editor, editor.WriteCabecera(0, 2, own, null, true).Edit);
+            Ok(editor, editor.UseTemplate(Posts(2), Template()));
+
+            Ok(editor, editor.ReleaseTemplate("t1"));
+
+            Assert.Equal(1, editor.System.PostCabeceras[2].Horizontals[1].Quantity);
+            Assert.Equal(FixedHeight, editor.System.PostCabeceras[2].Height);
+        }
+
+        [Fact]
+        public void AStructuralCabeceraWithAnotherPostThanTheRackDoesNotBecomeATemplate()
+        {
+            var editor = Editor(SelectiveTemplateFixtures.StructuralDesign(4.0));
+            var own = editor.CabeceraSeed(0, 1);
+            StructuralPostRule.PutPost(own, SelectiveTemplateFixtures.StructuralPost(3.0), SelectiveTemplateFixtures.Catalog);
+            Ok(editor, editor.WriteCabecera(0, 1, own, null, true).Edit);
+
+            var refused = editor.MakeTemplate(0, 1, "x", "Otra", out var template);
+
+            Assert.True(refused.Refused);
+            Assert.Null(template);
+            Assert.Contains("el poste lo pone cada rack", refused.Error);
+            Ok(editor, editor.MakeTemplate(0, 0, "x", "Otra", out _));
         }
     }
 }

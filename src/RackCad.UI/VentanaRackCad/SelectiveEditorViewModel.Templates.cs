@@ -28,6 +28,10 @@ namespace RackCad.UI.VentanaRackCad
         private SelectiveHeaderAddress? _makingTemplate;
         private string _newTemplateName = string.Empty;
         private string _newTemplateError = string.Empty;
+        private string _ownNote = string.Empty;
+
+        // The button that writes this rack: a new one is inserted.
+        private string WriteWords => _isNewRack ? "con «Insertar en el dibujo…»" : "con «Actualizar»";
 
         /// <summary>«Ver plantilla»: the window shows that template in its page.</summary>
         public event Action<string> TemplateRequested;
@@ -68,7 +72,16 @@ namespace RackCad.UI.VentanaRackCad
             var own = string.Equals(key, OwnKey, StringComparison.Ordinal);
             var template = OfferedTemplates().FirstOrDefault(t => string.Equals(KeyOf(t), key, StringComparison.Ordinal));
             if (!own && template == null && !string.Equals(key, CalculatedKey, StringComparison.Ordinal)) return "Esa plantilla ya no está en la lista.";
-            return Apply(() => own ? _editor.MakeOwnCabecera(posts) : _editor.UseTemplate(posts, template));
+
+            // An own cabecera is not lost by trying another one: it is set aside, and «Propia, solo aquí» gives it back.
+            var changes = posts.Where(a => own ? _editor.TakesBackOwnCabecera(a.FondoIndex, a.PostIndex) : _editor.HasCustomCabecera(a.FondoIndex, a.PostIndex)).ToList();
+            var error = Apply(() => own ? _editor.MakeOwnCabecera(posts) : _editor.UseTemplate(posts, template));
+            if (error != null || changes.Count == 0) return error;
+            var where = changes.Count == 1 ? _editor.CabeceraWhere(changes[0].FondoIndex, changes[0].PostIndex) : changes.Count.ToString(CultureInfo.InvariantCulture) + " postes";
+            _ownNote = own ? where + (changes.Count == 1 ? " recupera" : " recuperan") + " la cabecera propia que tenía" + (changes.Count == 1 ? "." : "n.")
+                : where + " tenía" + (changes.Count == 1 ? string.Empty : "n") + " una cabecera propia. Hasta que cierres este rack, «Propia, solo aquí» la recupera.";
+            Say(_ownNote, error: false);
+            return null;
         }
 
         // ------------------------------------------------------------------ several posts at once
@@ -105,10 +118,11 @@ namespace RackCad.UI.VentanaRackCad
             }
 
             var label = _bulkCabecera.Options.FirstOrDefault(o => o.Value == _bulkKey)?.Label;
+            _ownNote = string.Empty;
             var error = UseCabecera(posts, _bulkKey);
             if (error != null) Say(error, error: true);
-            else Say((posts.Count == 1 ? "1 poste usa" : posts.Count.ToString(CultureInfo.InvariantCulture) + " postes usan") + " ahora: " + label
-                     + ". El dibujo cambia con «Actualizar».", error: false);
+            else Say(((posts.Count == 1 ? "1 poste usa" : posts.Count.ToString(CultureInfo.InvariantCulture) + " postes usan") + " ahora: " + label
+                     + ". El dibujo cambia " + WriteWords + ". " + _ownNote).Trim(), error: false);
         }
 
         private void OnMarkedChanged()
@@ -171,7 +185,7 @@ namespace RackCad.UI.VentanaRackCad
 
             SetMakingTemplate(null);
             Say("La cabecera de " + _editor.CabeceraWhere(at.FondoIndex, at.PostIndex) + " es ahora la plantilla «" + name
-                + "». Al «Actualizar» este rack queda en «Plantillas de dibujo», para usarla en los demás.", error: false);
+                + "». Al escribir este rack " + WriteWords + " queda en «Plantillas de dibujo», para usarla en los demás.", error: false);
         }
 
         private void SetMakingTemplate(SelectiveHeaderAddress? at)
@@ -189,7 +203,7 @@ namespace RackCad.UI.VentanaRackCad
             var template = _editor.CabeceraTemplateAt(fondo, post);
             if (template == null) return;
             if (SelectiveCabeceraTemplates.Find(_drawingTemplates, template.Id) == null)
-                Say("Esa plantilla todavía no está en el dibujo: aparece en «Plantillas de dibujo» cuando actualices este rack.", error: false);
+                Say("Esa plantilla todavía no está en el dibujo: aparece en «Plantillas de dibujo» cuando escribas este rack " + WriteWords + ".", error: false);
             else
                 TemplateRequested?.Invoke(template.Id);
         }

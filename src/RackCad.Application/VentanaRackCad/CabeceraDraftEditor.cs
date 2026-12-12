@@ -666,7 +666,7 @@ namespace RackCad.Application.VentanaRackCad
             }
 
             if (IsStructural && changed)
-                UpdateBracingAfterPostChange(id, hadFourInchPost);
+                StructuralPostRule.FollowPost(_config, id, hadFourInchPost, StructuralTemplate);
             return CabeceraEdit.Done();
         }
 
@@ -928,34 +928,11 @@ namespace RackCad.Application.VentanaRackCad
                 post.Description = DescriptionOf(id, post.Description);
             });
             if (IsStructural && changed)
-                UpdateBracingAfterPostChange(id, hadFourInchPost);
+                StructuralPostRule.FollowPost(_config, id, hadFourInchPost, StructuralTemplate);
             return edit;
         }
 
-        private bool HasFourInchPost
-            => Same(_config.LeftPost?.PostCatalogId, StructuralCabeceraIds.FourInchPost)
-                || Same(_config.RightPost?.PostCatalogId, StructuralCabeceraIds.FourInchPost);
-
-        private void UpdateBracingAfterPostChange(string postId, bool hadFourInchPost)
-        {
-            var fourInchAngle = StructuralCabeceraIds.TwoInchAngle;
-            if (Same(postId, StructuralCabeceraIds.FourInchPost))
-            {
-                SetBracingProfiles(fourInchAngle, fourInchAngle);
-            }
-            else if (hadFourInchPost && !HasFourInchPost && StructuralTemplate is { } template)
-            {
-                SetBracingProfiles(template.HorizontalProfile, template.DiagonalProfile, fourInchAngle);
-            }
-        }
-
-        private void SetBracingProfiles(string horizontalProfile, string diagonalProfile, string previousProfile = null)
-        {
-            foreach (var horizontal in _config.Horizontals.Where(item => previousProfile == null || Same(item.ProfileId, previousProfile)))
-                horizontal.ProfileId = horizontalProfile;
-            foreach (var panel in _config.BracingPanels.Where(item => previousProfile == null || Same(item.DiagonalProfileId, previousProfile)))
-                panel.DiagonalProfileId = diagonalProfile;
-        }
+        private bool HasFourInchPost => StructuralPostRule.HasFourInchPost(_config);
 
         public CabeceraEdit SetSideDescription(IEnumerable<PostSide> sides, string description)
             => EditSides(sides, (post, plate) => post.Description = (description ?? string.Empty).Trim());

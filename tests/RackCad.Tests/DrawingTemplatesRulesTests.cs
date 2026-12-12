@@ -327,5 +327,62 @@ namespace RackCad.Tests
             turned.Cabecera.BracingPanels[0].DiagonalDirection = DiagonalDirection.UpLeft;
             Assert.Equal("Detalles de la celosía, los perfiles o las conexiones", Assert.Single(DrawingTemplateFacts.Changes(Template(), turned, Catalog)));
         }
+
+        [Fact]
+        public void Facts_WithTheHeightOfEachPost_DoNotSayWhatIsOnlyOfTheRecipe()
+        {
+            var template = Template(eachPost: true);
+            foreach (var post in new[] { template.Cabecera.LeftPost, template.Cabecera.RightPost })
+            {
+                post.HasReinforcement = true;
+                post.ReinforcementHeight = 240.0;
+            }
+
+            Assert.Equal("Todo el poste", Fact(template, "Refuerzo"));
+            Assert.Equal("Alto de cada poste · con refuerzo", DrawingTemplateFacts.Summary(template));
+
+            template.EachPostHeight = false;
+            Assert.Equal("Hasta 240 in", Fact(template, "Refuerzo"));
+            Assert.Contains("paneles", DrawingTemplateFacts.Summary(template));
+
+            Assert.Equal("Los de cada rack", Fact(new DrawingCabeceraTemplate { Id = "s", Name = "S", Cabecera = SelectiveTemplateFixtures.Structural(240.0) }, "Postes"));
+        }
+
+        // ------------------------------------------------------------------ a rack that is written
+
+        [Fact]
+        public void TheTemplatesOfARackJoinTheRegisterWhenItIsWritten_SoTheyStayWhenNoPostUsesThem()
+        {
+            var made = SelectivePalletDesignDocument.From(With(Template()), "r1", "A");
+
+            var first = DrawingTemplatesRules.Adopt(DrawingTemplatesRegister.Empty, made, null);
+
+            var register = DrawingTemplatesRegister.Parse(first);
+            Assert.Equal("Reforzada", Assert.Single(register.Cabeceras).Name);
+            Assert.True(SelectiveCabeceraTemplates.SameVersion(Template(), register.Cabeceras[0]));
+            // The same rack again, and then with no template: nothing to write, and the template is still there.
+            var plain = SelectivePalletDesignDocument.From(SelectiveTemplateFixtures.Design(), "r1", "A");
+            Assert.Null(DrawingTemplatesRules.Adopt(register, made, made));
+            Assert.Null(DrawingTemplatesRules.Adopt(register, plain, made));
+            Assert.Single(DrawingTemplatesRules.Read(register, Array.Empty<TemplateRackSource>(), null, Catalog).Templates);
+        }
+
+        [Fact]
+        public void AdoptTakesWhatTheRackHadBefore_NeverChangesWhatIsThere_AndNeverWritesOverWhatCannotBeRead()
+        {
+            var before = SelectivePalletDesignDocument.From(With(Template()), "r1", "A");
+            var now = SelectivePalletDesignDocument.From(SelectiveTemplateFixtures.Design(), "r1", "A");
+
+            // A template only the rack carried (a drawing of I-75, a rack pasted from another drawing) is not lost by the write that stops using it.
+            Assert.Equal("Reforzada", Assert.Single(DrawingTemplatesRegister.Parse(DrawingTemplatesRules.Adopt(DrawingTemplatesRegister.Empty, now, before)).Cabeceras).Name);
+
+            // The register rules: a rack with another version does not change it.
+            var register = DrawingTemplatesRegister.Parse(DrawingTemplatesRegister.Empty.With(new[] { Template(name: "La del dibujo", height: 264.0) }));
+            Assert.Null(DrawingTemplatesRules.Adopt(register, before, null));
+
+            Assert.Null(DrawingTemplatesRules.Adopt(DrawingTemplatesRegister.Unreadable("x"), before, null));
+            Assert.False(DrawingTemplatesRules.CarriesTemplates(now));
+            Assert.False(DrawingTemplatesRules.CarriesTemplates(null));
+        }
     }
 }

@@ -59,7 +59,7 @@ namespace RackCad.Application.VentanaRackCad
             }
             else if (CabeceraTemplateAt(fondo, post) is DrawingCabeceraTemplate used)
             {
-                seed = SelectiveCabeceraTemplates.ForPlace(used, depth, PostPeralteOverride(post) ?? PostPeralte, CabeceraHeightAt(fondo, post), Catalog);
+                seed = SelectiveCabeceraTemplates.ForPlace(used, depth, PostPeralteOverride(post) ?? PostPeralte, CabeceraHeightAt(fondo, post), RackStructuralPost(post), Catalog);
             }
             else
             {
@@ -68,10 +68,7 @@ namespace RackCad.Application.VentanaRackCad
                                ?? RackFrameTemplateCatalog.FindStandardOrDefault();
                 var height = CabeceraHeightAt(fondo, post);
                 seed = HeaderConstruction == FrameConstruction.StructuralBolted
-                    ? SystemCabecera.BuildStructural(Catalog,
-                        SystemCabecera.StructuralPost(Catalog, PostPeralteOverride(post) ?? PostPeralte,
-                            PostPeralteOverride(post).HasValue ? null : PostId),
-                        height > 0.0 ? height : template.DefaultHeight, depth)
+                    ? SystemCabecera.BuildStructural(Catalog, RackStructuralPost(post), height > 0.0 ? height : template.DefaultHeight, depth)
                     : new RackFrameConfigurationFactory(Catalog).Build(template, PostId, height > 0.0 ? height : template.DefaultHeight, depth);
             }
 
@@ -79,6 +76,11 @@ namespace RackCad.Application.VentanaRackCad
             seed.PostPeralte = PostPeralteOverride(post) ?? PostPeralte;
             return seed;
         }
+
+        // The structural post the rack puts there: the channel of the peralte of the post, or the one of the rack. Null in a formed rack.
+        private string RackStructuralPost(int post)
+            => HeaderConstruction != FrameConstruction.StructuralBolted ? null
+                : SystemCabecera.StructuralPost(Catalog, PostPeralteOverride(post) ?? PostPeralte, PostPeralteOverride(post).HasValue ? null : PostId);
 
         /// <summary>The cabecera depth of a fondo (its override, else the pallet less 6 in), the authority of I-43 that the rack imposes.</summary>
         public double CabeceraDepthAt(int fondo)

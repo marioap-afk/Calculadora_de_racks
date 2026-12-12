@@ -63,6 +63,38 @@ namespace RackCad.Plugin
             }
         }
 
+        /// <summary>
+        /// After a Selectivo is written: its templates that the register lacks join it (<see cref="DrawingTemplatesRules.Adopt"/>), in the same
+        /// command, so the same «U» undoes it, and inside the transaction that is open, if any. The rack is already written: what fails here
+        /// is said and never undoes it.
+        /// </summary>
+        public static void Adopt(Document document, params SelectivePalletDesignDocument[] nowAndBefore)
+        {
+            if (!Array.Exists(nowAndBefore, DrawingTemplatesRules.CarriesTemplates)) return;
+            try
+            {
+                using (document.LockDocument())
+                using (var transaction = document.Database.TransactionManager.StartTransaction())
+                {
+                    var json = DrawingTemplatesRules.Adopt(Read(transaction, document.Database), nowAndBefore);
+                    if (json != null) Write(transaction, document.Database, json);
+                    transaction.Commit();
+                }
+            }
+            catch (System.Exception ex)
+            {
+                RackLog.Exception("Guardar en el dibujo las plantillas de un rack", ex);
+                document.Editor.WriteMessage("\nRackCad: el rack se escribio, pero sus plantillas nuevas no se guardaron en el dibujo: " + ex.Message);
+            }
+        }
+
+        /// <summary><see cref="Adopt"/> for a rack that was just inserted; nothing when it is not in the drawing (the insertion was cancelled).</summary>
+        public static void AdoptInserted(Document document, string rackId)
+        {
+            var blocks = RackCommandSupport.FindRackBlocks(document, rackId);
+            if (blocks.Count > 0 && blocks[0].Embed?.Design != null) Adopt(document, new SelectivePalletDesignStore().Deserialize(blocks[0].Embed.Design));
+        }
+
         private static void Write(Transaction transaction, Database database, string json)
         {
             var buffer = new ResultBuffer();
@@ -101,10 +133,12 @@ namespace RackCad.Plugin
                 var variables = ProjectVariablesRegistry.Read(transaction, document.Database);
                 var racks = new List<TemplateRackSource>();
                 var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                foreach (var envelope in RackBlockFinder.ScanEnvelopes(transaction, document.Database, includeReferenceCount: false))
+                foreach (var envelope in RackBlockFinder.ScanEnvelopes(transaction, document.Database, includeReferenceCount: true))
                 {
-                    // The views of a rack carry one design (the write checks it again before it touches them): the first one is read.
+                    // A rack that was erased stays in the table of blocks until a PURGE: only a view that is placed makes it a rack of the
+                    // drawing. The views of a rack carry one design (the write checks it again before it touches them): the first one is read.
                     var embed = envelope.Embed;
+                    if (envelope.DirectReferenceCount == 0) continue;
                     if (embed == null || string.IsNullOrEmpty(embed.Id) || !string.Equals(embed.Kind, RackEmbedDocument.KindSelective, StringComparison.Ordinal)) continue;
                     if (seen.Add(embed.Id)) racks.Add(new TemplateRackSource(embed.Id, embed.Name, embed.Design));
                 }

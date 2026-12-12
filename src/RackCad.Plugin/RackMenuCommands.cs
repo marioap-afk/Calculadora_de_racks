@@ -219,6 +219,7 @@ namespace RackCad.Plugin
                                 RackCad.Domain.Systems.Selective.SelectiveRackSystem,
                                 RackCad.Application.Drawing.HeaderRunPlan>.Request(
                                     RackProductSourceKind.NewRack, selective.Kind, selective.RackId, selective.Views));
+                        if (selective.Design?.CabeceraTemplates.Count > 0) DrawingTemplatesData.AdoptInserted(document, selective.RackId); // I-76
                         break;
                     // The component case comes FIRST: it is a loose piece, not a line, and it writes no envelope.
                     case CantileverComponentInsertionRequest component:

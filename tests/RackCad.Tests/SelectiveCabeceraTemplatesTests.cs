@@ -265,6 +265,40 @@ namespace RackCad.Tests
         }
     }
 
+    /// <summary>I-76: in a structural cabecera the peralte is the channel, so the post is the one of the rack.</summary>
+    public class SelectiveStructuralTemplatesTests
+    {
+        [Theory]
+        [InlineData(3.0, 4.0)]
+        [InlineData(4.0, 3.0)]
+        [InlineData(4.0, 4.0)]
+        public void AStructuralTemplateTakesThePostOfTheRack_AndTheFrontsKeepTheirPlace(double templatePeralte, double rackPeralte)
+        {
+            var catalog = SelectiveTemplateFixtures.Catalog;
+            var recipe = SelectiveTemplateFixtures.Structural(240.0);
+            StructuralPostRule.PutPost(recipe, SelectiveTemplateFixtures.StructuralPost(templatePeralte), catalog);
+            var design = SelectiveTemplateFixtures.StructuralDesign(rackPeralte);
+            var calculated = new SelectiveGeometryResolver().Resolve(design, catalog);
+            design.CabeceraTemplates.Add(new DrawingCabeceraTemplate { Id = "t1", Name = "Atornillada", EachPostHeight = true, Cabecera = recipe });
+            design.PostCabeceraTemplateIds.Add(new List<string> { "t1", "t1", "t1", "t1" });
+
+            var system = new SelectiveGeometryResolver().Resolve(design, catalog);
+
+            var post = SelectiveTemplateFixtures.StructuralPost(rackPeralte);
+            for (var p = 0; p < 4; p++)
+            {
+                var cabecera = system.PostCabeceras[p];
+                Assert.True(StructuralPostRule.IsPost(cabecera, post));
+                // The same cabecera the rack calculates there: post, celosía and all.
+                var standard = SystemCabecera.BuildStructural(catalog, post, cabecera.Height, cabecera.Depth);
+                Assert.Equal(standard.Horizontals.Select(h => h.ProfileId), cabecera.Horizontals.Select(h => h.ProfileId));
+                Assert.Equal(standard.BracingPanels.Select(b => b.DiagonalProfileId), cabecera.BracingPanels.Select(b => b.DiagonalProfileId));
+            }
+
+            Assert.Equal(SelectivePostGeometry.Compute(calculated, catalog).PostXs, SelectivePostGeometry.Compute(system, catalog).PostXs);
+        }
+    }
+
     /// <summary>The racks and templates of the tests of I-76.</summary>
     internal static class SelectiveTemplateFixtures
     {
@@ -312,6 +346,18 @@ namespace RackCad.Tests
             Assert.True(new RackFrameConfigurationFactory(Catalog).TryBuildStructural(Catalog.StructuralHeaderTemplates.First(), height, 36.0, out var frame, out var reason), reason);
             return frame;
         }
+
+        /// <summary>A rack of structural cabeceras with the channel of that peralte.</summary>
+        public static SelectivePalletDesign StructuralDesign(double peralte)
+        {
+            var design = Design();
+            design.HeaderConstruction = FrameConstruction.StructuralBolted;
+            design.PostId = StructuralPost(peralte);
+            design.PostPeralte = peralte;
+            return design;
+        }
+
+        public static string StructuralPost(double peralte) => Catalog.StructuralPostProfiles.Single(p => Math.Abs(p.Width - peralte) < 0.001).Id;
 
         public static DrawingCabeceraTemplate Template(string id = "t1", string name = "Reforzada", double height = FixedHeight, bool eachPost = false)
             => new DrawingCabeceraTemplate { Id = id, Name = name, EachPostHeight = eachPost, Cabecera = Recipe(height) };

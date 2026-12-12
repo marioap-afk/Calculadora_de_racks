@@ -92,6 +92,35 @@ namespace RackCad.UI.Tests
         }
 
         [Fact]
+        public void TryingATemplateOverAnOwnCabeceraSaysHowToTakeItBack()
+        {
+            var vm = Editor();
+            var use = vm.PostRows[1].Cabeceras[0].Use;
+            use.SelectedValue = "own";
+            var own = vm.Draft.System!.PostCabeceras[1]!.Height;
+            Assert.Empty(vm.Message); // a copy of the one it had: nothing to tell
+
+            use.SelectedValue = ReinforcedKey;
+            Assert.Contains("P2 tenía una cabecera propia", vm.Message);
+            Assert.Contains("«Propia, solo aquí» la recupera", vm.Message);
+            Assert.Equal(240.0, vm.Draft.System!.PostCabeceras[1]!.Height);
+
+            use.SelectedValue = "own";
+            Assert.Contains("P2 recupera la cabecera propia que tenía", vm.Message);
+            Assert.Equal(own, vm.Draft.System!.PostCabeceras[1]!.Height);
+
+            // «Aplicar a N» says it too, and how many.
+            vm.MarkPosts(SelectivePostMarks.All);
+            vm.BulkCabecera.SelectedValue = ReinforcedKey;
+            vm.ApplyToMarked();
+            Assert.Contains("3 postes usan ahora: Cabecera reforzada", vm.Message);
+            Assert.Contains("P2 tenía una cabecera propia", vm.Message);
+            vm.BulkCabecera.SelectedValue = "calc";
+            vm.ApplyToMarked();
+            Assert.DoesNotContain("propia", vm.Message); // none had one now
+        }
+
+        [Fact]
         public void ATemplateTooLowForAPostIsRefusedInItsListAndNothingChanges()
         {
             var vm = Editor(null, Reinforced(90.0));
@@ -186,6 +215,7 @@ namespace RackCad.UI.Tests
             vm.ConfirmMakeTemplate();
 
             Assert.False(vm.IsMakingTemplate);
+            Assert.Contains("con «Actualizar»", vm.Message);
             var made = Assert.Single(vm.Draft.CabeceraTemplates);
             Assert.Equal("Cabecera de la puerta", made.Name);
             Assert.True(vm.PostRows[0].Cabeceras[0].UsesTemplate);

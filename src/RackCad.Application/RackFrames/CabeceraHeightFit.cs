@@ -18,8 +18,9 @@ namespace RackCad.Application.RackFrames
     /// <list type="bullet">
     /// <item>Closing panels: the one or two last panels that together are shorter than a whole panel. They only fill the top, so they are
     /// redone for the new height; the panels below them keep their elevations, as many as fit.</item>
-    /// <item>A panel or a travesaño that stays keeps its values; one that is added above takes those of the last one that is not a closing; the
-    /// closings take those of the closings of the recipe.</item>
+    /// <item>A panel or a travesaño that stays keeps its values; one that is added above takes those of the last one that is not a closing.
+    /// The top is matched from the top down: the top travesaño takes the values of the top one of the recipe, and each closing those of the
+    /// closing that is as far from the top; a closing the recipe does not have takes those of the last one that is not a closing.</item>
     /// <item>A reinforcement as tall as the post stays as tall as the post; a shorter one keeps its height, up to the new post.</item>
     /// </list>
     /// Pure: the recipe is never touched, and what it answers is another instance.
@@ -54,12 +55,13 @@ namespace RackCad.Application.RackFrames
             elevations.AddRange(Above(copy, height, source[kept - 1].Elevation, clear, structural, plate, out var arrayCount));
             var regularNow = kept - 1 + arrayCount;
 
+            var top = source.Count - 1;
+            var lastRegular = Math.Max(0, Math.Min(regular, top) - 1);
             var horizontals = new List<FrameHorizontal>();
             for (var i = 0; i < elevations.Count; i++)
             {
-                var from = i < regularNow
-                    ? source[Math.Min(i, regular - 1)]
-                    : source[closings == 0 ? regular - 1 : Math.Min(regular + (i - regularNow), source.Count - 1)];
+                var down = elevations.Count - 1 - i; // how far from the top
+                var from = down == 0 || (i >= regularNow && down < closings) ? source[top - down] : source[Math.Min(i, lastRegular)];
                 horizontals.Add(Horizontal(from, i, elevations[i]));
             }
 
@@ -69,7 +71,7 @@ namespace RackCad.Application.RackFrames
                 var closing = i >= regularNow - 1;
                 var from = !closing
                     ? panels.Count == 0 ? null : panels[Math.Max(0, Math.Min(i, regular - 2))]
-                    : closings == 0 ? panels.LastOrDefault() : panels[Math.Min(regular - 1 + (i - (regularNow - 1)), panels.Count - 1)];
+                    : closings == 0 ? panels.LastOrDefault() : panels[panels.Count - 1 - Math.Min(elevations.Count - 2 - i, closings - 1)];
                 var panel = Panel(from, i, horizontals[i], horizontals[i + 1]);
                 if (closing && closings == 0) panel.Arrangement = BracingPattern.NoBracing; // the rule of the closings of every cabecera
                 braced.Add(panel);

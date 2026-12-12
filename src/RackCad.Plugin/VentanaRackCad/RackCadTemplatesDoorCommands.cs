@@ -109,15 +109,16 @@ namespace RackCad.Plugin.VentanaRackCad
         }
 
         /// <summary>
-        /// The host of «Actualizar todo» that also writes the register of the templates, with the first rack and in its same transaction: a
-        /// pass that is discarded discards it too, and the next one writes it again.
+        /// The host of «Actualizar todo» that also writes the register of the templates, in the transaction of the racks: a pass that is
+        /// discarded discards it too, and the next one writes it again. It goes after each rack, because the write of a rack puts in the
+        /// register the templates the rack had (<see cref="DrawingTemplatesData.Adopt"/>), and here the register is the one of the page: a
+        /// template that is deleted must not come back with the rack that stops using it.
         /// </summary>
         private sealed class TemplatesUnits : IUpdateAllUnitPort
         {
             private readonly IUpdateAllUnitPort _racks;
             private readonly Document _document;
             private readonly string _registerJson;
-            private bool _registerWritten;
 
             public TemplatesUnits(IUpdateAllUnitPort racks, Document document, string registerJson)
             {
@@ -126,11 +127,7 @@ namespace RackCad.Plugin.VentanaRackCad
                 _registerJson = registerJson;
             }
 
-            public void Begin()
-            {
-                _racks.Begin();
-                _registerWritten = false;
-            }
+            public void Begin() => _racks.Begin();
 
             public UpdateAllCheck Preflight(UpdateAllItem item) => _racks.Preflight(item);
 
@@ -138,13 +135,9 @@ namespace RackCad.Plugin.VentanaRackCad
 
             public UpdateAllApplied Apply(UpdateAllItem item, UpdateAllCheck check)
             {
-                if (!_registerWritten)
-                {
-                    DrawingTemplatesData.Write(_document, _registerJson);
-                    _registerWritten = true;
-                }
-
-                return _racks.Apply(item, check);
+                var applied = _racks.Apply(item, check);
+                if (applied.Written) DrawingTemplatesData.Write(_document, _registerJson);
+                return applied;
             }
 
             public void Commit() => _racks.Commit();

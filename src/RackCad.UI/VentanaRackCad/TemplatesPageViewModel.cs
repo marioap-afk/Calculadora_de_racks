@@ -246,7 +246,13 @@ namespace RackCad.UI.VentanaRackCad
 
         public IReadOnlyList<DrawingTemplateFact> Facts => DrawingTemplateFacts.Of(Selected, _catalog());
 
-        public string FactsNote => "El fondo y el peralte los pone cada rack. Lo demás, refuerzo y paneles incluidos, viene de la plantilla.";
+        public string FactsNote => Selected?.Cabecera == null ? string.Empty
+            : (Selected.Cabecera.Construction == FrameConstruction.StructuralBolted
+                  ? "El fondo y el poste los pone cada rack; con poste de 4 in, la celosía es de ángulo de 2 in. Lo demás viene de la plantilla."
+                  : "El fondo y el peralte los pone cada rack. Lo demás, refuerzo y paneles incluidos, viene de la plantilla.")
+              + (Selected.EachPostHeight
+                  ? " Los paneles que ves son los de " + CabeceraDraftEditor.Inches(Selected.Cabecera.Height) + "; en cada poste se ajustan a su alto."
+                  : string.Empty);
 
         public TemplatePreview Preview => TemplatePreview.Of(Selected?.Cabecera);
 
@@ -288,8 +294,16 @@ namespace RackCad.UI.VentanaRackCad
             {
                 var entry = Entry(_selectedId);
                 return entry == null ? Array.Empty<TemplateUseItem>()
-                    : entry.Uses.Select(u => new TemplateUseItem(u.RackId, u.RackName, u.Where, entry.IsCurrent(u) ? "Al día" : "Con otra versión", !entry.IsCurrent(u))).ToList();
+                    : entry.Uses.Select(u => UseItemOf(entry, u)).ToList();
             }
+        }
+
+        // A level added to the rack after the template was chosen can leave its post short: the list of racks says it.
+        private static TemplateUseItem UseItemOf(DrawingTemplateEntry entry, TemplateRackUse use)
+        {
+            var low = use.TooLow(use.Version);
+            var state = !entry.IsCurrent(use) ? "Con otra versión" : low.Count > 0 ? "No llega al último nivel en " + DrawingTemplatesText.Posts(low, use.FondoCount) : "Al día";
+            return new TemplateUseItem(use.RackId, use.RackName, use.Where, state, !entry.IsCurrent(use) || low.Count > 0);
         }
 
         public string UnusedText => Selected == null || UsesOf(Selected.Id).Count > 0 ? string.Empty

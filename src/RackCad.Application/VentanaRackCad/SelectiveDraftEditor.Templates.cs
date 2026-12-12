@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using RackCad.Application.Persistence;
+using RackCad.Application.RackFrames;
 using RackCad.Application.Systems.Selective;
 using RackCad.Domain.RackFrames;
 using RackCad.Domain.Systems.Selective;
@@ -18,6 +20,9 @@ namespace RackCad.Application.VentanaRackCad
     {
         private const string NoSystemText = "No se cambió nada: el rack todavía no tiene geometría resuelta. Corrige primero los datos del rack.";
 
+        // The own cabeceras that a template or the calculated one replaced while this rack is open: «Propia, solo aquí» gives them back.
+        private readonly Dictionary<SelectiveHeaderAddress, RackFrameConfiguration> _ownSetAside = new Dictionary<SelectiveHeaderAddress, RackFrameConfiguration>();
+
         /// <summary>The templates some post of the rack uses, as the rack has them.</summary>
         public IReadOnlyList<DrawingCabeceraTemplate> CabeceraTemplates => _state.CabeceraTemplates.Where(t => PostsOfTemplate(t.Id).Count > 0).ToList();
 
@@ -31,7 +36,7 @@ namespace RackCad.Application.VentanaRackCad
 
         /// <summary>
         /// The posts <paramref name="posts"/> use <paramref name="template"/> (null = the calculated cabecera), and stop having one of their
-        /// own. A rack has ONE version of a template: if it already used it with another recipe, the one given here takes its place in every
+        /// own; the one they had is set aside (<see cref="TakesBackOwnCabecera"/>). A rack has ONE version of a template: if it already used it with another recipe, the one given here takes its place in every
         /// post that uses it.
         /// </summary>
         public SelectiveDraftEdit UseTemplate(IReadOnlyList<SelectiveHeaderAddress> posts, DrawingCabeceraTemplate template)
@@ -47,7 +52,12 @@ namespace RackCad.Application.VentanaRackCad
                 if (refusal != null) return SelectiveDraftEdit.Refuse(refusal);
             }
 
-            foreach (var address in chosen) Point(address, template?.Id, custom: null);
+            foreach (var address in chosen)
+            {
+                SetAside(address);
+                Point(address, template?.Id, custom: null);
+            }
+
             return new SelectiveDraftEdit(chosen.Count, 0, null);
         }
 
@@ -67,24 +77,52 @@ namespace RackCad.Application.VentanaRackCad
         }
 
         /// <summary>
-        /// The posts stop using what they use and keep it as a cabecera of their own, just as each one has it now (its height, the depth of its
-        /// fondo, its peralte): the drawing does not change. A post that already has its own keeps it.
+        /// The posts have a cabecera of their own: the one that was set aside when a template or the calculated one took its place
+        /// (<see cref="TakesBackOwnCabecera"/>); else what each one uses now, just as it is (its height, the depth of its fondo, its peralte),
+        /// and then the drawing does not change. A post that already has its own keeps it.
         /// </summary>
-        public SelectiveDraftEdit MakeOwnCabecera(IReadOnlyList<SelectiveHeaderAddress> posts)
+        public SelectiveDraftEdit MakeOwnCabecera(IReadOnlyList<SelectiveHeaderAddress> posts) => MakeOwn(posts, takeBack: true);
+
+        /// <summary>«Propia, solo aquí» would give that post back the cabecera of its own it had before, in this opening of the rack.</summary>
+        public bool TakesBackOwnCabecera(int fondo, int post) => SetAsideAt(new SelectiveHeaderAddress(fondo, post)) != null;
+
+        private RackFrameConfiguration SetAsideAt(SelectiveHeaderAddress address)
+            => !HasCustomCabecera(address.FondoIndex, address.PostIndex) && _ownSetAside.TryGetValue(address, out var own) && own.Construction == HeaderConstruction
+                ? own : null;
+
+        // The cabecera of its own a post is about to lose; what it uses next is not its own.
+        private void SetAside(SelectiveHeaderAddress address)
+        {
+            var own = _state.CabeceraAt(address.FondoIndex, address.PostIndex);
+            if (own != null) _ownSetAside[address] = new RackFrameProjectStore().DeepCopy(own);
+        }
+
+        // The one that was set aside, with the depth its fondo and the peralte its post have now.
+        private RackFrameConfiguration TakeBack(SelectiveHeaderAddress address)
+        {
+            var own = SetAsideAt(address);
+            if (own == null) return null;
+            own = new RackFrameProjectStore().DeepCopy(own);
+            own.PostPeralte = PostPeralteOverride(address.PostIndex) ?? PostPeralte;
+            SelectiveCabeceraAuthority.ImposeFondoDepth(own, CabeceraDepthAt(address.FondoIndex));
+            return own;
+        }
+
+        private SelectiveDraftEdit MakeOwn(IReadOnlyList<SelectiveHeaderAddress> posts, bool takeBack)
         {
             if (System == null) return SelectiveDraftEdit.Refuse(NoSystemText);
             var chosen = (posts ?? Array.Empty<SelectiveHeaderAddress>()).Distinct().ToList();
-            var copies = chosen.Select(a => (Address: a, Own: CabeceraSeed(a.FondoIndex, a.PostIndex))).ToList();
+            var copies = chosen.Select(a => (Address: a, Own: (takeBack ? TakeBack(a) : null) ?? CabeceraSeed(a.FondoIndex, a.PostIndex))).ToList();
             if (copies.Count == 0 || copies.Any(c => c.Own == null)) return SelectiveDraftEdit.Refuse("Ese poste no existe en ese fondo.");
             foreach (var (address, own) in copies) Point(address, null, own);
             return new SelectiveDraftEdit(copies.Count, 0, null);
         }
 
-        /// <summary>The rack leaves the template and every post that used it keeps its cabecera as its own (<see cref="MakeOwnCabecera"/>).</summary>
+        /// <summary>The rack leaves the template and every post that used it keeps, as its own, the cabecera it has now: the drawing does not change.</summary>
         public SelectiveDraftEdit ReleaseTemplate(string id)
         {
             var posts = PostsOfTemplate(id);
-            return posts.Count == 0 ? SelectiveDraftEdit.Refuse("Ningún poste del rack usa esa plantilla.") : MakeOwnCabecera(posts);
+            return posts.Count == 0 ? SelectiveDraftEdit.Refuse("Ningún poste del rack usa esa plantilla.") : MakeOwn(posts, takeBack: false);
         }
 
         /// <summary>
@@ -99,9 +137,14 @@ namespace RackCad.Application.VentanaRackCad
             if (string.IsNullOrWhiteSpace(id)) return SelectiveDraftEdit.Refuse("La plantilla necesita un identificador.");
             var seed = CabeceraSeed(fondo, post);
             if (seed == null) return SelectiveDraftEdit.Refuse("Ese poste no existe en ese fondo.");
+            var rackPost = RackStructuralPost(post);
+            if (rackPost != null && !StructuralPostRule.IsPost(seed, rackPost))
+                return SelectiveDraftEdit.Refuse("La cabecera de " + CabeceraWhere(fondo, post) + " lleva un poste distinto del que el rack tiene ahí, y en una plantilla "
+                    + "estructural el poste lo pone cada rack. Ponle antes el poste del rack.");
             var made = new DrawingCabeceraTemplate { Id = id.Trim(), Name = name.Trim(), Cabecera = seed };
             var posts = AllPosts()
-                .Where(a => (a.FondoIndex == fondo && a.PostIndex == post) || SelectiveCabeceraTemplates.SameRecipe(_state.CabeceraAt(a.FondoIndex, a.PostIndex), seed))
+                .Where(a => (a.FondoIndex == fondo && a.PostIndex == post) || (RackStructuralPost(a.PostIndex) == rackPost
+                    && SelectiveCabeceraTemplates.SameRecipe(_state.CabeceraAt(a.FondoIndex, a.PostIndex), seed)))
                 .ToList();
             var edit = UseTemplate(posts, made);
             if (!edit.Refused) template = SelectiveCabeceraTemplates.CopyOf(made);

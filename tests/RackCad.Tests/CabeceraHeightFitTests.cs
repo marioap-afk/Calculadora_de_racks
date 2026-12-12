@@ -132,5 +132,25 @@ namespace RackCad.Tests
 
             Assert.Contains("no cabe en el poste", error.Message);
         }
+
+        [Theory]
+        [InlineData(240.0)]
+        [InlineData(252.0)]
+        [InlineData(260.0)]
+        [InlineData(340.0)]
+        public void TheDoubledTopStaysAtTheTop_AndOnlyThere(double from)
+        {
+            var recipe = Standard(from);
+            recipe.Horizontals[recipe.Horizontals.Count - 1].Quantity = 2;
+
+            foreach (var height in new[] { 120.0, 144.0, 200.0, 240.0, 252.0, 260.0, 264.0, 300.0, 340.0 })
+            {
+                var fitted = CabeceraHeightFit.At(recipe, height, Catalog);
+
+                Assert.Equal(Standard(height).Horizontals.Select(h => h.Elevation), fitted.Horizontals.Select(h => h.Elevation));
+                Assert.Equal(2, fitted.Horizontals[fitted.Horizontals.Count - 1].Quantity);
+                Assert.All(fitted.Horizontals.Take(fitted.Horizontals.Count - 1), h => Assert.Equal(1, h.Quantity));
+            }
+        }
     }
 }

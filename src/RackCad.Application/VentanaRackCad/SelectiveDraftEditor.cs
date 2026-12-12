@@ -552,6 +552,7 @@ namespace RackCad.Application.VentanaRackCad
         {
             if (post < 0 || post >= _state.PostPeraltes.Count) return SelectiveDraftEdit.Refuse("Ese poste no existe.");
             AimAtScope();
+            for (var k = 0; k < FondoCount; k++) SetAside(new SelectiveHeaderAddress(k, post)); // I-76: «Propia, solo aquí» gives it back
             var result = _state.ApplyCabeceraToTargets(post, null, configuration => configuration);
             return new SelectiveDraftEdit(result.AppliedFondos.Count, result.OmittedFondos.Count, null);
         }
@@ -979,6 +980,7 @@ namespace RackCad.Application.VentanaRackCad
             Name = name;
             Design = null;
             System = null;
+            _ownSetAside.Clear(); // I-76
             LoadState(effective);
 
             // A domain design IS the unbound case; the states read from the authored document come on top (I-48 G4C): their literal is

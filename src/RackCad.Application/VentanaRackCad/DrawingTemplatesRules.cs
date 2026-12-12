@@ -80,6 +80,26 @@ namespace RackCad.Application.VentanaRackCad
             return Effective(register, uses);
         }
 
+        /// <summary>
+        /// The text of the register after a rack is written: the templates it has now, and those it had before, that the register lacks join
+        /// it. So a template is of the drawing from then on, and a post that goes back to «Calculada» does not erase it. Null when there is
+        /// nothing to add, or when the register cannot be read (it is never written over).
+        /// </summary>
+        public static string Adopt(DrawingTemplatesRegister register, params SelectivePalletDesignDocument[] nowAndBefore)
+        {
+            if (register == null || !register.IsReadable) return null;
+            var templates = register.Cabeceras.ToList();
+            foreach (var template in (nowAndBefore ?? Array.Empty<SelectivePalletDesignDocument>()).Where(CarriesTemplates).SelectMany(d => d.ToDomain().CabeceraTemplates))
+            {
+                if (SelectiveCabeceraTemplates.IsUsable(template) && SelectiveCabeceraTemplates.Find(templates, template.Id) == null) templates.Add(template);
+            }
+
+            return templates.Count == register.Cabeceras.Count ? null : register.With(templates);
+        }
+
+        /// <summary>The design carries templates, or the «cabecera tipo» of I-75 that is read as one.</summary>
+        public static bool CarriesTemplates(SelectivePalletDesignDocument design) => design?.CabeceraTemplates?.Count > 0 || design?.CabeceraType?.Cabecera != null;
+
         private static string NameOf(TemplateRackSource rack) => string.IsNullOrWhiteSpace(rack.Name) ? "Rack sin nombre" : rack.Name.Trim();
 
         // Cheap: only the designs that can carry a template are read (what SelectivePalletDesignDocument writes only with one).

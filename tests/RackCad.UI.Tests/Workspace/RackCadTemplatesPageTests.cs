@@ -353,6 +353,7 @@ namespace RackCad.UI.Tests
 
             Assert.False(page.IsFixedHeight);
             Assert.Contains("Alto: 240 in → Alto de cada poste", page.ChangesText);
+            Assert.Contains("Los paneles que ves son los de 240 in", page.FactsNote); // each post has its own
             page.AskUpdate();
             page.Confirm();
             rig.Door.AnswerWrite();
@@ -483,6 +484,21 @@ namespace RackCad.UI.Tests
             Assert.Equal(string.Empty, page.QuestionError);
             Assert.Equal("Estructural atornillada", page.Facts.Single(f => f.Label == "Tipo").Value);
             Assert.DoesNotContain(page.Facts, f => f.Label == "Refuerzo");
+            Assert.Equal("Los de cada rack", page.Facts.Single(f => f.Label == "Postes").Value);
+            Assert.Contains("El fondo y el poste los pone cada rack", page.FactsNote);
+        }
+
+        [Fact]
+        public void ARackThatGrewAboveItsTemplateSaysSo()
+        {
+            var template = Reinforced();
+            var design = With(template);
+            foreach (var bay in design.Bays)
+                while (bay.Levels.Count < 8) bay.Levels.Add(bay.Levels[bay.Levels.Count - 1]);
+            var page = new Rig(("SEL-1", "Selectivo A", design), ("SEL-2", "Selectivo B", With(template))).ShowTemplate();
+
+            Assert.Equal(new[] { "No llega al último nivel en P1 a P3", "Al día" }, page.Uses.Select(u => u.State));
+            Assert.Equal(new[] { true, false }, page.Uses.Select(u => u.IsOld));
         }
 
         [Fact]
@@ -684,6 +700,10 @@ namespace RackCad.UI.Tests
 
             var editor = rig.Window.NewSelectiveEditor!;
             Assert.Contains("Cabecera reforzada", editor.PostRows[0].Cabeceras[0].Use.Options.Select(o => o.Label));
+            editor.AskMakeTemplate(0, 0);
+            editor.NewTemplateName = "Nueva";
+            editor.ConfirmMakeTemplate();
+            Assert.Contains("«Insertar en el dibujo…»", editor.Message); // a rack that is not in the drawing has no «Actualizar»
             Assert.Empty(rig.Window.ActionMessage);
             rig.Window.StartNewSelective();
             Assert.Single(rig.Door.Reads);

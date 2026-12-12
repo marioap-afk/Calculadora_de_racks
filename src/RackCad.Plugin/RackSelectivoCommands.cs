@@ -253,6 +253,7 @@ namespace RackCad.Plugin
                 (_, product) => RackViewPlacement.PlaceSelective(document, product, regen: false));
             var batch = driver.Execute(request);
             if (batch.Report.PlacedCount > 0) editor.Regen();
+            if (redrawConfirmed || batch.Report.PlacedCount > 0) DrawingTemplatesData.Adopt(document, insertReconciled.Authored, saved); // I-76
             editor.WriteMessage("\nRackCad ID18: " + batch.Outcome + " ("
                 + batch.Report.PlacedCount + "/" + batch.Report.RequestedCount + ").");
             return batch.Report.PlacedCount;
@@ -458,6 +459,8 @@ namespace RackCad.Plugin
                 document.Editor.Regen(); // ONE regeneration refreshes every redefined (and drops every erased) view-block
             }
 
+            if (updatedFrontal + updatedLateral + updatedPlanta > 0) DrawingTemplatesData.Adopt(document, reconciled.Authored, saved); // I-76
+
             // "Actualizar" inserts nothing: the refresh above is the whole action. (The branch that placed a NEW view here after the
             // refresh was unreachable from RACKEDITAR, whose "Insertar" returns through its own path, and left with the extraction.)
             editor.WriteMessage(updatedFrontal + updatedLateral + updatedPlanta + erasedPhantoms > 0
@@ -632,6 +635,7 @@ namespace RackCad.Plugin
             name = Systems.Shared.RackNewRackName.Resolve(
                 AcApplication.DocumentManager.MdiActiveDocument, RackCad.Domain.Systems.Shared.RackSystemKind.SelectiveRack, name);
             DrawSelectiveViewFromAuthored(view, system, SerializeSelectiveDesign(design, id, name), id, name, source);
+            if (design?.CabeceraTemplates.Count > 0) DrawingTemplatesData.AdoptInserted(AcApplication.DocumentManager.MdiActiveDocument, id); // I-76
         }
 
         /// <summary>
