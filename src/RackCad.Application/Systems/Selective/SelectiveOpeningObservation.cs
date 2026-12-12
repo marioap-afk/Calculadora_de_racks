@@ -11,7 +11,11 @@ namespace RackCad.Application.Systems.Selective
     /// <see cref="VariableId"/> or a bound tree — and the authored literal) and its effective value, the full double. No names, no
     /// text, no dependencies: a rename that keeps the <see cref="VariableId"/> is not a change.
     /// </summary>
-    public sealed record SelectiveObservedProperty(LinkedPropertyEditState State, double Effective);
+    public sealed record SelectiveObservedProperty(LinkedPropertyEditState State, double? Effective)
+    {
+        /// <summary>What the row applies to: the rack, one element, none, or it cannot be known.</summary>
+        internal (SelectiveLinkedTargetState State, string ElementId) Target { get; init; } = (SelectiveLinkedTargetState.Present, null);
+    }
 
     /// <summary>
     /// What a Selectivo was, for every property of the catalogue, when it was opened (I-74, Proposal V5 §6.1): the base the window
