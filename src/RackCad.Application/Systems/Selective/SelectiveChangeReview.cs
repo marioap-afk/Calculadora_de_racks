@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using RackCad.Application.Catalogs;
 using RackCad.Application.ProjectVariables;
@@ -92,8 +91,8 @@ namespace RackCad.Application.Systems.Selective
             foreach (var key in SelectiveSplitFitGuard.Broken(SelectiveSplitFitGuard.Fit(before, products), fit))
             {
                 fit.TryGet(key, out var entry);
-                findings.Add(new SelectiveChangeFinding(SelectiveChangeRule.SplitFit, SelectiveChangeSeverity.Block, FrontName(key, fit.FondoCount), false,
-                    SelectiveSegmentFit.RefusalOf(entry.Result, severalFondos: false), key));
+                findings.Add(new SelectiveChangeFinding(SelectiveChangeRule.SplitFit, SelectiveChangeSeverity.Block,
+                    SelectiveSplitFitGuard.FrontName(key, fit.FondoCount), false, SelectiveSegmentFit.RefusalOf(entry.Result, severalFondos: false), key));
             }
         }
 
@@ -155,10 +154,5 @@ namespace RackCad.Application.Systems.Selective
 
         private static SelectiveChangeFinding Notice(SelectiveChangeRule rule, string place, bool worse, string text)
             => new SelectiveChangeFinding(rule, SelectiveChangeSeverity.Notice, place, worse, text);
-
-        // As SelectiveSplitFitGuard names it: the fondo only when there are several.
-        private static string FrontName(SelectiveSplitKey key, int fondos)
-            => "F" + (key.Front + 1).ToString(CultureInfo.InvariantCulture)
-               + (fondos > 1 ? " del fondo " + (key.Fondo + 1).ToString(CultureInfo.InvariantCulture) : string.Empty);
     }
 }

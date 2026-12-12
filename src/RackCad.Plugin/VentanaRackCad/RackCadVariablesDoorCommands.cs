@@ -84,7 +84,8 @@ namespace RackCad.Plugin.VentanaRackCad
                 var write = pending.Write;
                 var registry = RackSelectivoCommands.ReadProjectVariables(document, out var entries);
                 var properties = CustomPropertiesExecutor.ReadProject(document).Collection;
-                var plan = VariablesDoorRules.PlanWrite(registry, entries, properties, write);
+                var products = RackCatalogLoader.Load();
+                var plan = VariablesDoorRules.PlanWrite(registry, entries, properties, write, SelectiveLinkedContext.Of(products));
                 if (!plan.CanWrite)
                 {
                     door?.AnswerVariablesWrite(new VariablesDoorWritten(pending.RequestId, false, plan.Reason));
@@ -95,7 +96,7 @@ namespace RackCad.Plugin.VentanaRackCad
                 var views = 0;
                 if (!plan.Variables.IsEmpty)
                 {
-                    var execution = ProjectVariableMutationExecutor.Execute(document, plan.Variables);
+                    var execution = ProjectVariableMutationExecutor.Execute(document, plan.Variables, products);
                     if (!execution.IsApplied)
                     {
                         door?.AnswerVariablesWrite(new VariablesDoorWritten(pending.RequestId, false,
@@ -126,7 +127,7 @@ namespace RackCad.Plugin.VentanaRackCad
 
                 var answer = VariablesDoorRules.AnswerForWrite(pending.RequestId, variablesWritten,
                     variablesWritten ? plan.RedrawnRackIds : new List<string>(), views, plan.ProjectProperties != null && propertiesError == null,
-                    propertiesError);
+                    propertiesError, plan.Notices);
                 document.Editor.WriteMessage("\nRackCad: " + answer.Message);
                 door?.AnswerVariablesWrite(answer);
             }

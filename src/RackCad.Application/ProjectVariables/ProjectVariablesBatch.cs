@@ -133,18 +133,16 @@ namespace RackCad.Application.ProjectVariables
     {
         private static readonly SelectiveEffectiveDesignResolver Resolver = new SelectiveEffectiveDesignResolver();
 
-        /// <summary>The same plan, with the context of the decision (I-74 Lote 03, Proposal V3 §2.3).</summary>
-        public static ProjectVariablesBatchResult Plan(
-            ProjectVariablesReadResult registry,
-            IReadOnlyList<ProjectVariableScanEntry> entries,
-            ProjectVariablesBatchRequest request,
-            SelectiveLinkedContext context)
-            => Plan(registry, entries, request);
-
         public static ProjectVariablesBatchResult Plan(
             ProjectVariablesReadResult registry,
             IReadOnlyList<ProjectVariableScanEntry> entries,
             ProjectVariablesBatchRequest request)
+            => Plan(registry, entries, request, SelectiveLinkedContext.WithoutProducts);
+
+        /// <summary>The same plan, with the context of the decision (I-74 Lote 03, Proposal V3 §2.3).</summary>
+        public static ProjectVariablesBatchResult Plan(
+            ProjectVariablesReadResult registry, IReadOnlyList<ProjectVariableScanEntry> entries, ProjectVariablesBatchRequest request,
+            SelectiveLinkedContext context)
         {
             var errors = new List<ProjectVariableDraftError>();
             var finalValues = new Dictionary<string, double?>(StringComparer.OrdinalIgnoreCase);
@@ -341,7 +339,7 @@ namespace RackCad.Application.ProjectVariables
                 {
                     // On the sweep of NOW (the command plans again on a fresh read): a rack linked after the page read it, or a «U» that
                     // undid an unlink, would be left with a broken reference (correction 1 of the review).
-                    var discovery = ProjectVariableConsumerDiscovery.DiscoverConsumers(entries, idOf[row.Key]);
+                    var discovery = ProjectVariableConsumerDiscovery.DiscoverConsumers(entries, new[] { idOf[row.Key] }, context);
                     if (!discovery.IsSuccess)
                     {
                         errors.Add(new ProjectVariableDraftError(row.Key, ProjectVariableDraftField.Removal, discovery.Error));
@@ -397,7 +395,7 @@ namespace RackCad.Application.ProjectVariables
             var decisions = new List<RepairDecisionObservation>();
             foreach (var rack in repairs)
             {
-                var repair = ProjectVariableMutationPreflight.RepairBrokenRack(baseDocument, rack, entries, true);
+                var repair = ProjectVariableMutationPreflight.RepairBrokenRack(baseDocument, rack, entries, true, context);
                 if (!repair.IsSuccess || repair.Plan.RackMutations.Count != 1)
                 {
                     errors.Add(new ProjectVariableDraftError(rack, ProjectVariableDraftField.Repair,
@@ -416,7 +414,7 @@ namespace RackCad.Application.ProjectVariables
             {
                 var id = idOf[row.Key];
                 kept[row.Key] = baseValues.TryGetValue(row.Key, out var value) ? value : null;
-                var discovery = ProjectVariableConsumerDiscovery.DiscoverConsumers(entries, id);
+                var discovery = ProjectVariableConsumerDiscovery.DiscoverConsumers(entries, new[] { id }, context);
                 if (!discovery.IsSuccess)
                 {
                     errors.Add(new ProjectVariableDraftError(row.Key, ProjectVariableDraftField.Removal, discovery.Error));
@@ -439,7 +437,7 @@ namespace RackCad.Application.ProjectVariables
                     // The value of NOW, against the register as it is, as the single unlink-all-and-delete. A rack this draft also repairs is
                     // read as repaired: its broken references would leave it without a value to keep (correction 5 of the review).
                     var source = authored.TryGetValue(consumer.RackId, out var repaired) ? repaired : consumer.Authored;
-                    var current = Resolver.ResolveAgainst(source, baseUsable);
+                    var current = Resolver.ResolveAgainst(source, baseUsable, context);
                     if (!current.IsSuccess)
                     {
                         errors.Add(new ProjectVariableDraftError(consumer.RackId, ProjectVariableDraftField.Rack,
@@ -456,8 +454,14 @@ namespace RackCad.Application.ProjectVariables
 
                     foreach (var property in SelectiveLinkedPropertyKernel.PropertiesBoundTo(consumer.Authored, id))
                     {
-                        if (!SelectiveLinkedProperties.All.TryGetDescriptor(property, out var descriptor)) continue;
-                        descriptor.WriteAuthored(design, descriptor.ReadEffective(current.Design));
+                        if (!context.Properties.TryGetDescriptor(property, out var descriptor)) continue;
+                        if (!ProjectVariableMutationPreflight.TryMaterialize(descriptor, design, current.Design, context, out var problem))
+                        {
+                            errors.Add(new ProjectVariableDraftError(consumer.RackId, ProjectVariableDraftField.Rack,
+                                RackLabel(consumer.Authored?.Name) + " no tiene un valor que conservar: " + problem));
+                            continue;
+                        }
+
                         design.PropertyValues?.Remove(property.Value);
                     }
                 }
@@ -476,7 +480,7 @@ namespace RackCad.Application.ProjectVariables
 
                 if (changed.Count > 0)
                 {
-                    var discovery = ProjectVariableConsumerDiscovery.DiscoverConsumers(entries, changed);
+                    var discovery = ProjectVariableConsumerDiscovery.DiscoverConsumers(entries, changed, context);
                     if (!discovery.IsSuccess)
                     {
                         errors.Add(new ProjectVariableDraftError(null, ProjectVariableDraftField.None, discovery.Error));
@@ -497,7 +501,7 @@ namespace RackCad.Application.ProjectVariables
             var racks = new List<RackMutation>();
             foreach (var rack in authored.Keys.OrderBy(k => k, StringComparer.OrdinalIgnoreCase))
             {
-                var effective = Resolver.ResolveAgainst(authored[rack], finalUsable);
+                var effective = Resolver.ResolveAgainst(authored[rack], finalUsable, context);
                 if (!effective.IsSuccess)
                 {
                     errors.Add(new ProjectVariableDraftError(rack, ProjectVariableDraftField.Rack,
