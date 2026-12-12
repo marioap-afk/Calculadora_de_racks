@@ -346,6 +346,7 @@ namespace RackCad.UI.Tests
             {
                 Assert.StartsWith(start, editor.Message);
                 Assert.DoesNotContain("Cabeceras ", editor.Message);
+                Assert.DoesNotContain(SelectiveChangeReview.UnverifiedText, editor.Message);
                 Assert.DoesNotContain("Cabeceras ", rig.Window.ActionMessage ?? string.Empty);
                 Assert.Equal("Limpio", editor.StatusText);
             }
