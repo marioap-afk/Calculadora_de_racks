@@ -11,13 +11,13 @@ using static RackCad.Tests.PostPeralteCommitFixture;
 namespace RackCad.Tests
 {
     /// <summary>
-    /// I-74 Lote 03 (P-L03-01): la parte de la batería por catálogo que va por la ventana. Cada fila de rack, también la sintética, se abre, se
-    /// vincula, se escribe, se inserta y se copia con las mismas reglas de la puerta, sin una línea por fila.
+    /// I-74 Lote 03 (P-L03-01): la parte de la batería por catálogo que va por la ventana. Cada fila, de rack o de familia, también las sintéticas,
+    /// se abre, se vincula, se escribe, se inserta y se copia con las mismas reglas de la puerta, sin una línea por fila.
     /// </summary>
     public partial class LinkedPropertyContractTests
     {
         [Theory]
-        [MemberData(nameof(LinkedPropertyContractCases.RackRows), MemberType = typeof(LinkedPropertyContractCases))]
+        [MemberData(nameof(LinkedPropertyContractCases.All), MemberType = typeof(LinkedPropertyContractCases))]
         public void POR_LA_PUERTA_SE_ABRE_SE_VINCULA_SE_ESCRIBE_Y_SE_DESVINCULA(string token)
         {
             var caso = LinkedPropertyContractCases.Of(token);
@@ -43,7 +43,7 @@ namespace RackCad.Tests
         }
 
         [Theory]
-        [MemberData(nameof(LinkedPropertyContractCases.RackRows), MemberType = typeof(LinkedPropertyContractCases))]
+        [MemberData(nameof(LinkedPropertyContractCases.All), MemberType = typeof(LinkedPropertyContractCases))]
         public void SE_INSERTA_CON_SU_VINCULO(string token)
         {
             var caso = LinkedPropertyContractCases.Of(token);
@@ -64,7 +64,7 @@ namespace RackCad.Tests
         }
 
         [Theory]
-        [MemberData(nameof(LinkedPropertyContractCases.RackRows), MemberType = typeof(LinkedPropertyContractCases))]
+        [MemberData(nameof(LinkedPropertyContractCases.All), MemberType = typeof(LinkedPropertyContractCases))]
         public void SE_DUPLICA_Y_SE_VUELVE_A_ABRIR_CON_SU_VINCULO(string token)
         {
             var caso = LinkedPropertyContractCases.Of(token);
@@ -124,7 +124,9 @@ namespace RackCad.Tests
             {
                 Assert.True(Leido(caso, texto, caso.Valid).LinkedOptions.TryGetValue(caso.Property, out var opciones), "La puerta no ofrece " + caso.Token);
                 var estado = LinkedPropertyEditState.Reference(caso.Frozen, Assert.Single(opciones.Options).VariableId);
-                Assert.Null(borrador.SetLinkedSource(caso.Property, estado, caso.Valid).Error);
+                string motivo = null;
+                var fallo = Record.Exception(() => motivo = borrador.SetLinkedSource(caso.Property, estado, caso.Valid).Error);
+                Assert.True(fallo == null && motivo == null, "El borrador no vincula " + caso.Token + ": " + (fallo?.Message ?? motivo));
                 Assert.Equal(caso.Valid, caso.Effective(borrador.Design));
             }
 

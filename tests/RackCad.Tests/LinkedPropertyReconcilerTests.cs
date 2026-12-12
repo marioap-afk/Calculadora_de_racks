@@ -349,6 +349,19 @@ namespace RackCad.Tests
         }
 
         [Fact]
+        public void UNA_FILA_DE_RACK_NO_PUEDE_QUEDAR_AUSENTE()
+        {
+            // «Ausente» es de un elemento que se quitó (I-74 Lote 03 G3): una medida del rack siempre está.
+            var authored = Authored(4.0, boundTo: IdX);
+
+            var result = Reconcile(authored, editedClearance: 10.0, LinkedPropertyEditState.Absent);
+
+            Assert.Equal(LinkedPropertyReconcileOutcome.InvalidFinalState, result.Outcome);
+            Assert.Null(result.Authored);
+            Assert.Equal((4.0, IdX), (authored.VerticalClearance, authored.PropertyValues[Token].VariableId));
+        }
+
+        [Fact]
         public void SIN_ESTADOS_FINALES_RECONCILIAR_ES_EL_CAMINO_NORMAL_DEL_EDITOR()
         {
             // Un rack sin ninguna propiedad vinculable editada: el reconciler no puede ser un camino aparte que
