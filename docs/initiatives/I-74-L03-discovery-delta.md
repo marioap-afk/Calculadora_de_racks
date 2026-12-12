@@ -408,3 +408,181 @@ Ninguna otra conclusión de R1 ni de las decisiones §10 queda contradicha por l
 
 DC-01..06 repetidos sobre la base apilada. Quedan abiertas dos contradicciones clase A (C-R2-1 y C-R2-2), que se llevan al Architect en una
 consulta acotada, y la revisión del Coordinador de esta revisión y de las decisiones §11. Sin ellas el Discovery no cierra.
+
+## Revisión 3 (addendum de cierre, CD-L03-41 y CD-L03-48) (2026-12-11)
+
+Base: HEAD `f2cb60f1`. MEASURED: `git diff fb59d858 f2cb60f1 -- src tests` vacío. `origin/main` = `50bac487`. Todo lo de esta revisión es
+MEASURED en HEAD por la sesión, salvo lo marcado. Rutas abreviadas: `A/` = `src/RackCad.Application/`, `U/` = `src/RackCad.UI/`,
+`P/` = `src/RackCad.Plugin/`, `T/` = `tests/`. Donde contradice a lo de arriba, lo sustituye.
+
+### R3-1. Inserción con vínculos y cláusulas que faltaban (CD-L03-41 (a) y (b))
+
+**Recorrido de un rack nuevo de la ventana.**
+
+| Paso | Dónde | Qué pasa con un vínculo |
+|---|---|---|
+| Decisión | `SelectiveDoorInsertion.PlanNewRack` (`A/VentanaRackCad/SelectiveDoorInsertion.cs:117-137`) | rechaza todo estado final no literal (`:126-130`, `LinkedNewRackText` `:104-106`) |
+| Petición | `SelectiveDraftOutcome.NewRackRequest` (`U/Systems/Selective/ISelectiveEditOutcome.cs:54-61`) → `SelectiveInsertionRequest` (`U/Editor/RackInsertionRequest.cs:263`) | solo lleva el diseño de dominio: no hay sitio para un vínculo |
+| Nombre | `RackNewRackName.Resolve` dentro de `DispatchInsertion` (`P/RackMenuCommands.cs:210-222`) | el nombre definitivo se conoce aquí, después del plan (I-60) |
+| Documento | `RackViewBatchProducts.SelectiveNew` (`P/Views/RackViewBatchProducts.cs:28-48`) con `From(design, rackId, rackName)` | el mapa de vínculos no existe; un solo JSON para todas las vistas |
+| Colocación | `RackViewBatchDriver.Place` (`P/Views/RackViewBatchDriver.cs:50-54`) | cada vista, con su propia transacción |
+| Registro | se lee **después** de colocar (`P/VentanaRackCad/RackCadRackDoorCommands.cs:566-572`) | no hay acreditación previa |
+| Confirmación | `RackDoorRules.ConfirmSelectiveInsertion` (`A/VentanaRackCad/RackCadRackDoor.cs:555-564`) | exige vista colocada, autoridad única, apertura y **todos los estados literales** |
+
+Consecuencias para U1:
+- Hoy un rack nuevo con vínculos se rechaza entero. Si solo se levantara el rechazo, el dibujo perdería el vínculo y, si lo conservara, la
+  confirmación devolvería `null`: insertado y sin confirmar (CD-L03-41 (a)).
+- La regla nueva no puede ser «todos literales» ni «cualquier cosa»: debe comparar lo releído con lo que se envió.
+- El registro tiene que leerse **antes** de colocar, para acreditar, y también después, para confirmar.
+- El clásico y la biblioteca clásica usan el mismo `DispatchInsertion` (R1-2). Su camino sin documento adjunto debe quedar idéntico.
+- «Duplicar»: la copia sale de `From(selectiveCopy.Design, null, null)` (`U/VentanaRackCad/RackCadWindowViewModel.Drafts.cs:463-471`).
+  Los estados finales existen en la instantánea (`SelectiveDraftEditor.FinalStatesFor`, `A/VentanaRackCad/SelectiveDraftEditor.cs:1246-1264`),
+  pero no se pasan. La INFERENCE de R1-2 pasa a MEASURED.
+
+**Cláusulas congeladas que R2-4 no traía.** Se suman a la tabla de R2-4. La sustitución literal va en el M-08 de la Proposal V1.
+
+| Cláusula | Texto vigente (resumen) | Qué le pide U1 |
+|---|---|---|
+| V5 §6.3 (`I-74-proposal-v5.md:294, 333`) | la primera inserción se confirma con vista colocada, autoridad única, apertura y todos los estados literales | con vínculos, los estados leídos son los enviados |
+| V5 §§3, 4 y 6.2 (`:74, 109-111, 263`) | «Duplicar» nace sin vínculo y con el efectivo como literal | la copia conserva sus vínculos (CD-L03-01; ADR-0043 P24.8) |
+| V5 I-13 (`:522`) | un rack no insertado no se vincula; `PlanNewRack` rechaza lo no literal | se sustituye |
+| V5 I-01 (`:510`) e I-10 (`:519`) | una sola entrada nueva en el catálogo; «Duplicar» de la ventana exporta el efectivo | tres filas más; «Duplicar» conserva la fuente |
+| V3 del Lote 02 §1 (`I-74-L02-proposal-v3.md:45`) | no-objetivo: guarda de alturas para la holgura vertical | hay aviso, nunca guarda (CD-L03-37) |
+| V3 §1 (`:46`) | no-objetivo: vincular un rack no insertado | se sustituye |
+| V3 §4.2 (`:134-140`) | rack nuevo, «Duplicar» y plantilla: campo literal con «Se vincula una vez insertado el rack.» | solo queda para la plantilla (U3) y para un registro que no se pudo leer |
+| V3 §4.6 (`:198`) | la holgura vertical no dispara nada | texto de AR-L03-05 |
+
+Las cláusulas V5 §§3, 4, 6.2, I-01, I-10 e I-13 no las nombró el Coordinador: las encontró esta sesión al preparar el M-08.
+
+### R3-2. DC-07..DC-09 sobre la base apilada (CD-L03-41 (c))
+
+**DC-07. Archivos calientes e intersecciones activas.**
+
+| Unidad | Rama y punta | Archivos de `src` que cruzan con U1 | Resultado |
+|---|---|---|---|
+| I-74 Lote 02 | `d8d83d14` (Candidato `fb59d858`) | todos los de su diff (21) | es la base; reglas (a)-(k) de decisiones §12 |
+| I-75 | `origin/feature/selectivo-mezzanine` `a2a450cd` | ver R3-3 | `conflicts_with` en el contrato |
+| Largueros | `origin/architecture/workspace-persistente-rackcad-t6-lg` `e05c21cf` | ninguno que U1 necesite tocar | U1 evita `RackCadWindowViewModel.cs`, `.Utilities.cs` y `RackCadRackDoorPort.cs`. En pruebas, los conteos de órdenes: U1 no añade órdenes |
+| PR abiertos y otras ramas | `gh pr list` y ramas de `origin` sin fusionar, por archivos de la allowlist de la V1 (medido por la sesión) | sin PR abiertos. `portabilidad-coordinador-principal`, `rackmirror`, `selectivo-catalogo-componentes`, `placedclone-copia-anotaciones` y `push-back-dos-de-fondo`: ningún archivo en común. `workspace-persistente-rackcad-t6-lg`: `RackCadRackDoorPort.cs` y `RackCadWindowViewModel.cs` | MEASURED 2026-12-11; se repite al congelar |
+
+**DC-08. Fundaciones consumidas, en HEAD.**
+
+| Fundación | Estado | Nota para U1 |
+|---|---|---|
+| Linked Properties (I-47, I-48) | integrada | su entrada dice que `PropertyValues` guarda el literal y la referencia. El literal vive en su campo tipado y el mapa guarda solo la fuente (`VariableId` o expresión). Clase B, AR-L03-04: se corrige antes de READY-04 |
+| Fórmulas (I-49, ADR-0043) | integrada | sin entrada propia en FOUNDATIONS (AR-L03-04) |
+| Extensión I-74 Lote 01 | integrada en `50bac487` | su entrada dice «pendiente de integración» (C-R2-4) |
+| Extensión I-74 Lote 02 | **no integrada** | consumida desde su rama por orden del Owner (§11). FOUNDATIONS no puede darla por integrada (CD-L03-43 (i)) |
+| Vistas e inserción (I-55, ADR-0042, ADR-0044) | integrada | U1 consume su contrato de colocación sin cambiarlo: ver C-R3-1 |
+| Nombre automático (I-60) | integrada | el nombre se decide dentro del despacho: el documento con vínculos se sella ahí |
+| Veredicto de salida (ADR-0054 D4) | integrada | se consume sin cambio |
+
+**DC-09. Materialidad y arquetipo.** Sin cambio: M-01..M-08 y NEW ARCHITECTURE (CD-L03-50). Evidencia que se suma: M-02 por el documento
+adjunto a la petición de inserción; M-05 por el contexto que recibe el resolutor (R3-4) y por las respuestas de las puertas, que llevan aviso.
+
+### R3-3. EXP-07: cruce con `feature/selectivo-mezzanine` (I-75)
+
+`git diff origin/main...a2a450cd`: 36 archivos, +2506/−71, 5 commits; 28 de `src`. La fusión de prueba con `f95da012` solo da conflicto en
+`docs/ROADMAP.md` (Coordinador, ronda 3). **Que Git no choque no significa que no haya cruce**: los tres primeros puntos son de significado.
+
+| Autoridad o archivo | Qué hace I-75 | Qué debe cubrir cada unidad |
+|---|---|---|
+| Cabecera tipo: `SelectiveGeometryResolver` (`:61-70, 262, 284` en su rama) | pone una copia de la receta del rack en cada poste sin cabecera propia | **U1**: la revisión de alturas lee las cabeceras **efectivas del sistema resuelto** (`SelectiveCabeceraAuthority.UsableCustomAt`), no las del documento. Una receta compartida daría un aviso por poste: se agrupa por altura |
+| `SelectiveDraftEditor.SetCabeceraType` (`:73-97` en su rama) | la altura severa **rechaza** su propio gesto | no contradice a U1. Aplicar una receta a mano no es «el mismo valor» que subir una holgura, que a mano avisa. Por variable rige ADR-0032 D9 |
+| `P/RackSelectivoCabeceraTypeCommands.cs` (`:49, 84` en su rama) | abre y reescribe racks con `SelectiveEditorOpen.Resolve(documento, registro)`, sin catálogo, y con `ApplySelectiveEdit` | **la que integre segunda**: pasar el contexto con catálogo. Si no, un rack con vínculo de seguridad se salta con error (falla cerrado). La guarda de fuente de U1 lo detecta al fusionar |
+| `SelectivePalletDesignDocument.cs` | añade `CabeceraType`, `PostFrontExtensions`, `PostBackExtensions` y `SelectiveCellDocument.BackBeamId` | U1 no añade campos al documento. Sin cruce de formato |
+| `SelectiveDraftEditor.cs` (+105), `SelectiveEditorViewModel.cs` (+65), `SelectiveEditorView.xaml` | campos nuevos del borrador y de la ventana | la que integre segunda repite DC-01..06 en lo cruzado (contrato, condición 2) |
+| Poste de barandal y larguero trasero | medidas nuevas por poste y por celda | no son por rack: candidatas a U2, fuera de U1 |
+| Conteo de órdenes (`T/RackCad.Tests/SelectiveEditorOpenTests.cs:662`) | 74 → 75 | U1 no añade órdenes |
+
+### R3-4. EXP-04: de dónde sale el catálogo de productos (CD-L03-46 y CD-L03-48)
+
+**Confirmado: 18 llamadas al resolutor efectivo en 9 archivos.** «Sin catálogo hoy» dice qué hace ese consumidor si no lo tiene.
+
+| Consumidor | Llamadas | ¿Le llega el catálogo hoy? | Sin catálogo hoy | Lo que U1 necesita |
+|---|---|---|---|---|
+| Métricas, `A/ComputedParameters/RackMetricRequest.cs` | `:87` | sí, pero lo comprueba **después** de resolver (`:93`) | `CatalogUnavailable` | pasarlo al resolutor; un rack con vínculo de familia y sin catálogo da `CatalogUnavailable`, no un fallo de efectivo |
+| `A/ProjectVariables/LinkedPropertyReconciler.cs` | `:215` | no | no aplica | desde la puerta (`RackCadRackDoor.cs:413`, que lo recibe opcional) y el clásico (`P/RackSelectivoCommands.cs:168, 311`, que lo cargan en `:176, 320`, **después**) |
+| `A/ProjectVariables/ProjectVariableMutationPreflight.cs` | `:248, 392, 424, 504, 560, 577, 687` | no | no aplica | desde `ProjectVariableIntent.cs:159-194` (ventana clásica de variables, que hoy no carga catálogo), `SelectiveBindingIntent.cs:156-157` y `ProjectVariablesBatch.cs:391` |
+| `A/ProjectVariables/ProjectVariablesBatch.cs` | `:432, 490` | no | no aplica | desde `RackCadVariablesDoor.PlanWrite` (`:94-121`), llamada por `P/VentanaRackCad/RackCadVariablesDoorCommands.cs:87` y `RackCadUpdateAllCommands.cs:261`, y desde la vista previa (`U/VentanaRackCad/VariablesPageViewModel.cs:969`) |
+| `A/ProjectVariables/RegistryCommit.cs` | `:412, 421, 440` | sí, del ejecutor (`P/ProjectVariableMutationExecutor.cs:144`) | si el rack está en ámbito, rechaza con `MissingCatalogText`; si no, escribe | pasarlo al resolutor |
+| `A/Systems/Selective/SelectiveEditorOpen.cs` | `:194` | no | no aplica | desde `RackCadRackDoor.cs:315, 383` y `P/RackSelectivoCommands.cs:77` |
+| `A/Systems/Selective/SelectiveLibraryExport.cs` | `:69` | no | no aplica | sin llamadores de producción (INFERENCE: solo pruebas); se adapta igual |
+| BOM, `P/KindHandlers/SelectiveKindHandler.cs` | `:70` | sí | lo decide el BOM | pasarlo; un rack con vínculo de familia que no resuelve aborta el total (ADR-0034 §10) |
+| Proyección de vistas, `P/Views/RackProjectionKindSessions.cs` | `:279` | sí (`facts.Catalog`) | lo decide la proyección | pasarlo |
+
+**Recorridos del catálogo de propiedades (los ocho de CD-L03-46).**
+
+| Sitio | Qué hace con cada propiedad | Catálogo de productos hoy | Si la familia no está |
+|---|---|---|---|
+| `WithDesign`, `A/Persistence/SelectivePalletDesignDocument.cs:387-393` | congela el literal de las vinculadas | no | no hay campo que congelar |
+| `CheckUndeclared`, `LinkedPropertyReconciler.cs:246-254` | rechaza un cambio no declarado de una vinculada | no | compararía contra nada |
+| `SameEffectives`, `RegistryCommit.cs:500` | compara efectivos del candidato y del plan | sí | ausente en ambos = igual |
+| `SelectiveEditorOpen.cs:213` | estados de apertura | no | hay que observar «ausente» |
+| `A/Systems/Selective/SelectiveOpeningObservation.cs:60` | observación R0..R3 | no | igual |
+| `RackCadRackDoor.cs:337` | opciones por propiedad | no | opciones disponibles aunque la familia no esté |
+| `A/VentanaRackCad/SelectiveDraftEditor.cs:910` | carga el borrador | no | campo no disponible hasta que haya familia |
+| `A/VentanaRackCad/SelectiveReconciledSystem.cs:71` | compara borrador y reconciliado | no | ausente en ambos = igual |
+
+**Accesos directos por accesor, sin recorrer.** Ninguno recibe hoy el catálogo, salvo `RegistryCommit`.
+
+| Sitio | Para qué | Riesgo con una familia |
+|---|---|---|
+| `A/Systems/Selective/SelectiveEffectiveDesignResolver.cs:184` | escribe el efectivo | escribir en una selección que no gobierna, o en ninguna |
+| `LinkedPropertyReconciler.cs:312` | escribe el literal comprometido que declara el editor | escribirlo en otra selección, o perder un literal crudo que nadie tocó |
+| `ProjectVariableMutationPreflight.cs:420, 574, 663` | materializa al eliminar la variable, al desvincular y al reparar | fabricar una selección; en `:663` mostrar 0 donde el dibujo usa 3 o 18 |
+| `ProjectVariablesBatch.cs:450` | materializa en el lote | igual |
+| `A/ProjectVariables/ProjectVariablesWorkspace.cs:575` (`LiteralOf`) | nombra el literal de un vínculo roto | mostrar 0 donde gobierna el centinela |
+| `RegistryCommit.cs:488` | lee efectivos para el disparo | solo propiedades de `Inputs` |
+| `RackCadRackDoor.cs:421, 439-440` | pertinencia R2/R3 | comparar contra nada |
+| `SelectiveDraftEditor.AllPosts.cs:223`; `SelectiveDraftEditor.cs:1258` | admisión y estados finales del borrador | crear familia sin querer |
+
+**Hallazgos de EXP-04:**
+- `SelectiveSafetyFamilies.SelectedOfType` (`:37-61`) devuelve `null` en dos casos distintos: no hay selección de la familia, o el catálogo no
+  trae ninguna variante de ese tipo. El lector debe separarlos. Sin variantes no se puede afirmar «ausente»: es catálogo indisponible.
+- `SelectiveSplitFitGuard.HasCatalog` (`A/VentanaRackCad/SelectiveSplitFitGuard.cs:125-129`) no mira los elementos de seguridad. Un catálogo
+  que la satisface puede no servir para el lector.
+- El orden importa en el clásico y en métricas: el catálogo se carga o se comprueba después de resolver.
+- El efectivo **anterior** de un rack no viaja en el plan de Variables. Se obtiene del authored del consumidor contra el registro base
+  (`ProjectVariablesBatch.cs:432` ya lo resuelve en un caso). Lo necesita el aviso de alturas.
+- **Costo del cambio de firmas en pruebas** (conteo de texto): unas 500 llamadas en `tests/`, entre ellas 115 a
+  `ProjectVariableMutationPreflight`, 72 a `Reconcile`, 60 al constructor del resolutor y 34 a `SelectiveEditorOpen.Resolve`. Romper las firmas
+  de una vez no cabe en el presupuesto. La V1 conserva las actuales y prohíbe su uso en `src/` con una guarda.
+
+### R3-5. EXP-01: contradicciones de este addendum
+
+**C-R3-1, clase A por la regla de duda (LIFECYCLE §4, `INITIATIVE_LIFECYCLE.md:116, 134`). ABIERTA.**
+- La condición 5 de la ronda 3 pide la inserción vinculada como «escritura acreditada en **una sola transacción**», por ADR-0034 §7.
+- El Freeze de I-55 coloca **cada vista con su propia transacción**, elegida por el usuario en pantalla, y prohíbe una transacción externa
+  abierta: `INV-TX-1` (`I-55-proposal-v5.md:557-560`) y `RackViewBatchDriver.cs:52-53`, que lanza `TOP_TRANSACTION_OPEN`. Esc a mitad deja las
+  vistas ya colocadas.
+- Cumplir la condición al pie de la letra obliga a sustituir la inserción de I-55, que es una fundación de otra iniciativa y queda fuera de U1.
+- **Propuesta de la sesión:** una sola **acreditación** y un solo **documento**.
+  - El documento se genera en Application contra el registro releído en la misma orden, antes de la primera colocación.
+  - Todas las vistas llevan ese documento, byte a byte. La inserción no escribe el registro ni ningún otro rack.
+  - Cada colocación conserva la transacción de I-55. La confirmación relee vistas y registro, y exige la misma autoridad que el documento.
+  - ADR-0034 §7 sigue intacto para la propagación, que es su objeto. «Insertar vista…» de un rack ya vinculado funciona hoy así:
+    reconcilia una vez, genera un JSON y después coloca (`P/RackSelectivoCommands.cs:168-186`).
+- **Qué falta:** el acuerdo del Coordinator y del Architect sobre esa lectura.
+
+**C-R3-2, clase A por la misma regla. ABIERTA, con salida de una línea.**
+- CD-L03-20 y la condición 11 dicen que los pines G10-Legacy no cambian.
+- `T/RackCad.Tests/G10LegacyEditorCharacterizationTests.cs:99-108` lleva el trait `G10-Legacy` y fija el catálogo en exactamente tres tokens.
+  Añadir tope y desviador (CD-L03-36, del Owner) lo lleva a seis: esa prueba **no puede** quedar igual.
+- Hay precedente: el Lote 01 ya cambió ese mismo pin de dos a tres, con otros seis, en un commit RED propio (`3401b3b0`, «los siete pines
+  cuentan tres entradas»). La garantía del clásico es otra prueba, `:114-141`, que no cambia.
+- **Propuesta:** en U1 cambian los mismos siete, de tres a seis, y nada más de ellos: este y los de `LinkedPropertyFoundationTests`,
+  `LinkedPropertyKernelTests`, `MultiPropertyRealProofTests`, `PalletToleranceRealProofTests` y, en UI, `SelectiveDraftEditorEquivalenceTests`.
+  Todo lo demás con el trait G10-Legacy queda intacto.
+- **Qué falta:** que el Coordinator confirme esa lectura de su condición 11.
+
+**Clase B, propuesta de la sesión (la confirman Coordinator y Architect):** los hallazgos de R3-4; las cláusulas V5 §§3, 4, 6.2, I-01, I-10 e
+I-13 que faltaban en R2-4, porque las cubre la misma decisión del Owner (CD-L03-01); y la ventana clásica de variables, que deberá cargar el
+catálogo sin ganar función (ADR-0052).
+
+### R3-6. Estado
+
+- Cumplidos: CD-L03-41 (a), (b) y (c); EXP-07 y EXP-04 con sus tablas.
+- CD-L03-50 cierra el Discovery «salvo que el addendum descubra otra clase A». **Ha descubierto dos.** Por tanto el Discovery **no queda
+  cerrado** con esta revisión: falta el acuerdo sobre C-R3-1 (Coordinator y Architect) y la confirmación de C-R3-2 (Coordinator).
+- La Proposal V1 se escribe con las dos propuestas puestas y marcadas. Si alguna no se acepta, cambia la V1; no se congela antes.
