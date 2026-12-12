@@ -101,7 +101,7 @@
                             <TextBlock Foreground="#617080" FontSize="11">
                                 <Run Text="variable " />
                                 <Run Text="{Binding VariableId, Mode=OneWay}" />
-                                <Run Text=" · literal almacenado " />
+                                <Run Text=" · valor tras reparar " />
                                 <Run Text="{Binding StoredLiteral, Mode=OneWay}" />
                             </TextBlock>
                         </StackPanel>

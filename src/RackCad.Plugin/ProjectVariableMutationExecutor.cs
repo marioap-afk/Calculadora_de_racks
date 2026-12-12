@@ -243,14 +243,14 @@ namespace RackCad.Plugin
                                 var lateral = new LateralHeaderDrawService();
                                 prepared.Add(new PreparedDestination(
                                     lateral.PrepareCorteRedraw(
-                                        database, view.BlockId, corte.Cabecera, payload, corte.Largueros),
+                                        database, view.BlockId, corte.Cabecera, payload, corte.Largueros, catalog),
                                     lateral.RedrawInTransaction));
                             }
                             else if (isPlanta)
                             {
                                 var planta = new SelectivePlantaDrawService();
                                 prepared.Add(new PreparedDestination(
-                                    planta.PrepareRedraw(database, view.BlockId, system, payload),
+                                    planta.PrepareRedraw(database, view.BlockId, system, payload, catalog),
                                     planta.RedrawInTransaction));
                             }
                             else
@@ -259,7 +259,7 @@ namespace RackCad.Plugin
                                 var fondoView = SelectiveDepthLayout.FondoSystemView(system, fondo);
                                 fondoView.Name = name;
                                 prepared.Add(new PreparedDestination(
-                                    frontal.PrepareRedraw(database, view.BlockId, fondoView, payload),
+                                    frontal.PrepareRedraw(database, view.BlockId, fondoView, payload, catalog),
                                     frontal.RedrawInTransaction));
                             }
                         }

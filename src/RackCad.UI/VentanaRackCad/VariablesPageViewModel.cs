@@ -559,7 +559,7 @@ namespace RackCad.UI.VentanaRackCad
         public string RepairText => _askingRepair == null ? string.Empty
             : "Reparar actúa sobre todo el rack: se quitan todos sus vínculos rotos (" + _askingRepair.Bindings.Count + "), no solo una fila. "
               + string.Join("; ", _askingRepair.Bindings.Select(b => "Su " + b.Label.ToLower(CultureInfo.CurrentCulture)
-                  + " deja de apuntar a la variable que falta y queda en " + Format(b.Literal) + " in, el valor que guardaba"))
+                  + " deja de apuntar a la variable que falta y queda en " + Format(b.Literal) + " in"))
               + ". No hay un valor de variable que conservar, así que la geometría puede cambiar. Va al borrador: el dibujo no cambia hasta «Actualizar».";
 
         // ------------------------------------------------------------------ the project properties (VA-06)
@@ -656,7 +656,7 @@ namespace RackCad.UI.VentanaRackCad
                 var bindings = group.Select(b => (PropertyLabel(b.PropertyId), b.StoredLiteral)).ToList();
                 Broken.Add(new BrokenRackItem(first.RackId, RackName(first.RackId, first.RackName),
                     string.Join(", ", bindings.Select(b => b.Item1)),
-                    string.Join(", ", bindings.Select(b => Format(b.StoredLiteral) + " in (el valor que guardaba)")),
+                    string.Join(", ", bindings.Select(b => Format(b.StoredLiteral) + " in")),
                     first.RackCanRepair, first.RackBlockingReason, bindings));
             }
 

@@ -180,7 +180,7 @@ namespace RackCad.Plugin.Drawing
         /// the loose formed cabecera and refuses the cut of a rack that is not formed, so the lateral view of such a
         /// rack kept its old drawing while its other views changed.
         /// </summary>
-        public HeaderPlacementResult RedrawCorteInPlace(Document document, ObjectId blockId, RackFrameConfiguration cabecera, string payloadJson, IReadOnlyList<HeaderBlockInstance> largueros, bool regen = true)
+        public HeaderPlacementResult RedrawCorteInPlace(Document document, ObjectId blockId, RackFrameConfiguration cabecera, string payloadJson, IReadOnlyList<HeaderBlockInstance> largueros, bool regen = true, RackCatalog products = null)
             => ViewBlockDraw.RedrawInPlace(
                 document,
                 blockId,
@@ -189,14 +189,14 @@ namespace RackCad.Plugin.Drawing
                 drawer,
                 catalog => CortePlan(cabecera, largueros, catalog, ReadBlockName(document.Database, blockId)),
                 payloadJson,
-                regen);
+                regen, products);
 
         /// <summary>
         /// I-72 A-9 (H-4) — PREPARE of the lateral corte of a rack, for a transaction the caller owns: the same plan
         /// <see cref="RedrawCorteInPlace"/> draws, imported before that transaction opens. The MUTATE step is
         /// <see cref="RedrawInTransaction"/>, the one of every view.
         /// </summary>
-        internal PreparedViewRedraw PrepareCorteRedraw(Database database, ObjectId blockId, RackFrameConfiguration cabecera, string payloadJson, IReadOnlyList<HeaderBlockInstance> largueros)
+        internal PreparedViewRedraw PrepareCorteRedraw(Database database, ObjectId blockId, RackFrameConfiguration cabecera, string payloadJson, IReadOnlyList<HeaderBlockInstance> largueros, RackCatalog products = null)
             => ViewBlockDraw.PrepareRedraw(
                 database,
                 blockId,
@@ -204,7 +204,7 @@ namespace RackCad.Plugin.Drawing
                 "No hay cabecera para actualizar.",
                 drawer,
                 catalog => CortePlan(cabecera, largueros, catalog, ReadBlockName(database, blockId)),
-                payloadJson);
+                payloadJson, products);
 
         /// <summary>The plan of the corte of a rack: its cabecera, by the builder of the systems, and its largueros, grouped as every view is.</summary>
         private HeaderRunPlan CortePlan(RackFrameConfiguration cabecera, IReadOnlyList<HeaderBlockInstance> largueros, RackCatalog catalog, string blockName)

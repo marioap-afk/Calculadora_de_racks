@@ -712,13 +712,13 @@ namespace RackCad.Application.ProjectVariables
 
                     detalle.Add(
                         "'" + missing.PropertyId + "' -> '" + missing.RawVariableId +
-                        "' (literal almacenado " + literal + ")");
+                        "' (valor tras reparar " + literal + ")");
                 }
 
                 return VariableMutationPreflightResult.Failed(
                     "El rack " + rackId + " tiene " + assessment.Missing.Count + " vinculo(s) roto(s): " +
                     string.Join("; ", detalle) + ". NO hay valor efectivo que materializar; reparar usara esos " +
-                    "literales almacenados y la geometria puede cambiar. Requiere confirmacion explicita del " +
+                    "valores y la geometria puede cambiar. Requiere confirmacion explicita del " +
                     "conjunto completo.");
             }
 

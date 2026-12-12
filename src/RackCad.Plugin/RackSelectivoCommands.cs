@@ -188,7 +188,7 @@ namespace RackCad.Plugin
             var designJson = SerializeSelectiveAuthored(insertReconciled.Authored);
             var firstSyntax = RackViewCodec.Encode(RackSystemKind.SelectiveRack, requested[0]);
             var port = new SelectiveInsertPort(document, blockId, embed, system, designJson, insertId, name,
-                firstSyntax.View, requested[0]);
+                firstSyntax.View, requested[0], catalog);
             var membership = port.ScanAndClassifyOnce();
             var properties = port.CheckCustomProperties(membership);
             if (!properties.Accepted)
@@ -367,7 +367,7 @@ namespace RackCad.Plugin
                 var fondoView = SelectiveDepthLayout.FondoSystemView(system, fondo);
                 fondoView.Name = name;
                 var payload = WrapSelectivePayload(updateDesignJson, id, name, RackEmbedDocument.ViewFrontal, fondo, fb.Embed);
-                var r = new SelectiveFrontalDrawService().RedrawInPlace(document, fb.BlockId, fondoView, payload, regen: false);
+                var r = new SelectiveFrontalDrawService().RedrawInPlace(document, fb.BlockId, fondoView, payload, regen: false, products: catalog);
                 if (r != null && r.Success)
                 {
                     RackBlockRenamer.SyncName(
@@ -409,7 +409,7 @@ namespace RackCad.Plugin
                     var payload = WrapSelectivePayload(updateDesignJson, id, name, RackEmbedDocument.ViewLateral, corte.PostIndex, lat.Embed);
                     // The corte of the RACK, of the type of cabecera the rack has (I-72 A-9, H-4): not the redraw of the loose formed
                     // cabecera, which refuses the cut of a structural rack.
-                    var r = lateralService.RedrawCorteInPlace(document, lat.BlockId, corte.Cabecera, payload, corte.Largueros, regen: false);
+                    var r = lateralService.RedrawCorteInPlace(document, lat.BlockId, corte.Cabecera, payload, corte.Largueros, regen: false, products: catalog);
                     if (r != null && r.Success)
                     {
                         RackBlockRenamer.SyncName(
@@ -430,7 +430,7 @@ namespace RackCad.Plugin
             foreach (var pb in plantaBlocks)
             {
                 var payload = WrapSelectivePayload(updateDesignJson, id, name, RackEmbedDocument.ViewPlanta, source: pb.Embed);
-                var r = new SelectivePlantaDrawService().RedrawInPlace(document, pb.BlockId, system, payload, regen: false);
+                var r = new SelectivePlantaDrawService().RedrawInPlace(document, pb.BlockId, system, payload, regen: false, products: catalog);
                 if (r != null && r.Success)
                 {
                     RackBlockRenamer.SyncName(document, pb.BlockId, RackViewBaseName.LinkedPlanta(baseName));

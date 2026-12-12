@@ -53,7 +53,8 @@ al retirar el vínculo.
   recorta el resultado y no reemplaza silenciosamente la última definición confirmada.
 - **Referencias rotas** en `RACKVARIABLES` (en la ventana RackCad o en su ventana clásica de `RACKMENU`) permite reparar
   explícitamente quitando los vínculos reparables del rack.
-  La acción exige confirmación y deja gobernando el literal almacenado; la geometría puede cambiar.
+  La acción exige confirmación y dice, por cada vínculo, con qué valor queda: el guardado en el rack, o el habitual de la
+  pieza si el guardado no vale. La geometría puede cambiar.
 
 Las referencias entre propiedades de racks distintos, la transferencia o fusión de variables entre dibujos y
 las fórmulas de Custom BOM no forman parte de esta capacidad.
