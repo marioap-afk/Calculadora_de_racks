@@ -363,3 +363,60 @@ Lectura, sin ejecutar pruebas. `src` y `tests` son idénticos a los de `09b501e2
 - **CD-L03-72:** las opciones del campo son las de su apertura (`SelectiveLinkedFieldItem.cs:71, 160`); enganche en `RackCadWindowViewModel.Variables.cs:184-202`.
 - **Una selección por familia:** tope y desviador son familias exclusivas (`SelectiveSafetyFamilies.cs:18-24`), y el panel cambia la variante sin crear otra (`RackCadSafetyEdit.cs:92-101`).
 - **Fila sintética:** `SelectivePalletDesign.cs:38`; `SelectiveEditorViewModel.cs:2531`.
+
+## Ronda 7 (literal)
+
+Transporte: el mismo subagente de las rondas 5 y 6, con su contexto y solo lectura; no escribió la Proposal. Encargo: el delta de la V3 a la
+V3-R1 (blob `11c3b193`) sobre `74869f76`, el ADR-0055 aceptado y la autorización del Freeze y de G1. Corrió en paralelo con la R4 del Architect,
+sin verla. Fin 2026-12-12 (UTC), sin escrituras. Respuesta final, sin cambios.
+
+**Veredicto:** ACCEPTED WITH CONDITIONS
+
+La conducta es correcta. Quedan dos frases que corregir antes de que el texto sea inmutable.
+
+**1. CD-L03-71 y 72: cumplidas** (§4.2, P-L03-46, OV-14, R-13).
+
+**2. AR-L03-22, 23 y 24: la salida es correcta.**
+- **22 y 23.** La orden lee, planifica y ejecuta en la misma llamada, sin gesto ni diálogo (`RackCadVariablesDoorCommands.cs:85-98`). «Actualizar todo» lo hace en una transacción y vuelve a comprobar en cada pasada.
+  - Una causa fatal bloquea el rack entero, y el documento reparado es un clon de esa lectura (`ProjectVariableMutationPreflight.cs:635-645, 679-685`): un vínculo sano nuevo no se pierde.
+  - D19 excluye el authored de los racks (ADR-0043:1803-1811). No hay delta para el Owner.
+- **24.** Una orden ajena que cambia el dibujo marca el editor (`RackCadWindowViewModel.DrawingChange.cs:55, 78-84`). «Actualizar» pregunta antes de escribir (`SelectiveEditorViewModel.cs:1707`) y «Actualizar todo» también (`RackCadWindowViewModel.UpdateAll.cs:61, 517`). No hace falta portador.
+
+**3. ADR-0055 (`f01725e7`).** Solo cambiaron el estado, los decisores, las marcas de «pendiente», las respuestas y la frase sobre cuándo empieza la implementación. No hay que volver a preguntar al Owner.
+
+**4. Nuevo**
+
+| ID | Clase | Hallazgo |
+|---|---|---|
+| CD-L03-73 | REQUIRED | §9 (línea 607) aún dice «`RegistryCommit` compara también la fuente». Contradice §8.2 y reabre AR-L03-22 |
+| CD-L03-74 | REQUIRED | §8.2, paso 3, perdió «uno por símbolo». Conservar tal cual el `PlanReadSet` de cada reparación falla en dos casos. Dos reparaciones que leen la misma variable lanzan una excepción (`PlanReadSet.cs:317-320`). Y una reparación combinada con un cambio de una variable que el rack sigue usando se rechazaría sin motivo, porque sus resultados se midieron con el registro anterior (`ProjectVariableMutationPreflight.cs:691-693`) |
+
+Texto exacto para §8.2, paso 3:
+
+```
+3. **El plan del lote conserva las observaciones** de cada reparación: todas sus decisiones y, de los vínculos que quedan, un resultado por símbolo,
+   medido contra el registro que el lote dejará. `RegistryCommit` las comprueba también cuando el registro se reemplaza. Es la comprobación de hoy,
+   la de la causa (D20), que el lote se saltaba.
+```
+
+Y para §9:
+
+```
+- `VariablesDoorWrite`: reparaciones confirmadas, opcional; la orden las compara, fuente incluida (§8.2). `RegistryCommit` no compara fuentes.
+```
+
+Con solo esos dos reemplazos, el blob resultante es **`a98a7b20dc4a384c182ac7318c6e2a79ca25b148`** (calculado sin escribir nada).
+
+**Al mapa de G1:** una prueba con RED para cada caso de CD-L03-74.
+
+**5. Freeze y G1**
+- **No autorizo el Freeze sobre `11c3b193`. Sí sobre `a98a7b20`**, sin otra ronda mía, si el Architect da `AGREED` sobre ese mismo blob. Cualquier otro cambio vuelve a mí, solo como delta.
+- El commit del Freeze cambia **solo la línea 3**, que queda así; la 4 no se toca:
+
+```
+Estado: **FROZEN** — Consensus Freeze de la V3-R1, sobre el blob acordado `a98a7b20`. IMPLEMENTATION AUTHORIZATION = G1 (decisiones §17). Sustituye a la [V2](I-74-L03-proposal-v2.md) (blob
+```
+
+- **Autorizo G1 a continuación**, con su mapa ejecutable versionado y la regla de corte de §16.1. G2 y G3 se abren cada uno con la revisión del gate anterior.
+
+Solo lectura, sin ejecutar pruebas. `src` y `tests` no cambian desde la ronda 6.

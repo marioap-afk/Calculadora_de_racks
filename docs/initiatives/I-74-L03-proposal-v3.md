@@ -567,8 +567,9 @@ Lo usan la ventana (admisión, recomposición, «Duplicar» y «Volver a abrir»
    dibujo desde que se leyó la página» (`A/VentanaRackCad/RackCadVariablesDoor.cs:81`). Si apareció una causa fatal, `RepairBrokenRack` ya bloquea el
    rack **entero** (D18). Un vínculo sano añadido después no se pierde: el documento que se escribe sale de esa misma lectura. «Actualizar todo» usa la
    misma petición y queda cubierto.
-3. **El plan del lote conserva el `PlanReadSet`** de cada reparación, y `RegistryCommit` lo comprueba también cuando el registro se reemplaza. Es la
-   comprobación de hoy, la de la causa (D20), que el lote se saltaba.
+3. **El plan del lote conserva las observaciones** de cada reparación: todas sus decisiones y, de los vínculos que quedan, un resultado por símbolo,
+   medido contra el registro que el lote dejará. `RegistryCommit` las comprueba también cuando el registro se reemplaza. Es la comprobación de hoy,
+   la de la causa (D20), que el lote se saltaba.
 
 - **Por qué no hace falta más en el commit.** Entre el paso 2 y la escritura no hay gesto, diálogo ni espera: es la misma orden, en la misma llamada
   (`RackCadVariablesDoorCommands.cs:85-98`). D19 excluye a propósito el authored de los racks y los cerrojos adicionales (ADR-0043:1803-1811), y D20
@@ -604,7 +605,7 @@ Lo usan la ventana (admisión, recomposición, «Duplicar» y «Volver a abrir»
 - Observación: destino con identidad. Estados finales: «ausente» es un valor propio.
 - `SelectiveDesviadorPlan` y `SelectiveParrillaPlan`: exponen el hallazgo agregado y su texto. Sus criterios no cambian.
 - `VariablesWritePlan` y `VariablesDoorWritten`: avisos opcionales al final. Ningún otro plan ni respuesta los lleva.
-- `VariablesDoorWrite`: reparaciones confirmadas, opcional. El plan del lote lleva su `PlanReadSet`; `RegistryCommit` compara también la fuente.
+- `VariablesDoorWrite`: reparaciones confirmadas, opcional; la orden las compara, fuente incluida (§8.2). `RegistryCommit` no compara fuentes.
 - `PlanNewRack` y `ConfirmSelectiveInsertion`: reciben registro, contexto, nombre y lo acreditado.
 - `SelectiveDoorWrite`: portador y productos opcionales de un rack nuevo. `RackDesignWritten`: marca opcional de «borrador anticuado».
 - `SelectiveInsertionRequest`, `NewRackRequest` y `SelectiveNew`: documento opaco y productos opcionales. Nulo = hoy.
