@@ -433,6 +433,8 @@ namespace RackCad.UI.VentanaRackCad
                 field.PropertyChanged -= OnFieldChanged;
                 if (drawn) field.PropertyChanged += OnFieldChanged;
             }
+
+            if (drawn) SayState(); // a field that goes on from the previous row brings its problem
         }
 
         public int Fondo { get; }
@@ -469,7 +471,11 @@ namespace RackCad.UI.VentanaRackCad
 
         private void OnFieldChanged(object sender, System.ComponentModel.PropertyChangedEventArgs e)
         {
-            if (e.PropertyName != nameof(DynamicFieldItem.Error)) return;
+            if (e.PropertyName == nameof(DynamicFieldItem.Error)) SayState();
+        }
+
+        private void SayState()
+        {
             var errors = Fields.Select(f => f.Error).Where(t => !string.IsNullOrWhiteSpace(t)).ToList();
             HasProblem = errors.Count > 0;
             State = errors.Count == 0 ? "Correcto" : (errors.Count == 1 ? "1 problema: " : errors.Count + " problemas: ") + string.Join(" ", errors);

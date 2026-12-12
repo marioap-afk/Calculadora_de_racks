@@ -251,6 +251,12 @@ namespace RackCad.UI.Tests
             field.Linked.Type("nada");
             Assert.False(field.Linked.CommitByEnter());
             Assert.True(vm.FondoRows[1].HasProblem);
+
+            // The row that comes next says the problem of the field it goes on with.
+            Write(Field(All(vm), "fondos"), "3");
+            Assert.Equal(3, vm.FondoRows.Count);
+            Assert.True(vm.FondoRows[1].HasProblem);
+            Assert.Equal("1 problema: " + Element(vm, "fondo1Depth").Error, vm.FondoRows[1].State);
         }
 
         // «Claro debajo» is not written in N1, but a whole front linked at once holds it there too: it is undone where it is seen.
