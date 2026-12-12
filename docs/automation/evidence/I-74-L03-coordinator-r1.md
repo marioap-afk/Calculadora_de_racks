@@ -217,3 +217,80 @@ La arquitectura se sostiene, pero la V1 no se congela: faltan una V2 con estas c
 - Pines: `G10LegacyEditorCharacterizationTests.cs:98-106, 113-141`; commit `3401b3b0`. CD-I74-07: `decisions/I-74.md:46`.
 - I-75 (`a2a450cd`): RACKCABECERATIPO llama a `SelectiveEditorOpen.Resolve` sin catálogo (`RackSelectivoCabeceraTypeCommands.cs:49, 84`); cruce confirmado.
 - No comprobado: las cerca de 500 llamadas en pruebas ni los cruces con las demás ramas.
+
+## Ronda 5 (literal)
+
+Transporte: subagente de Claude (`general-purpose`) nuevo, con contexto propio y solo lectura; no escribió la Proposal. Encargo: revisar la
+Proposal V2 (blob `f7cc5421`) y el ADR-0055 propuesto sobre `09b501e2`; disposición de CD-L03-51..64; decisiones nuevas del autor; gates;
+redacción final de las preguntas al Owner. Corrió en paralelo con la R2 del Architect, sin verla. Fin 2026-12-12 (UTC), sin escrituras.
+Respuesta final, sin cambios.
+
+**Veredicto:** ACCEPTED WITH CONDITIONS
+
+La V2 cumple la ronda 4. No se congela todavía: faltan las respuestas del Owner, el ADR aceptado, el Architect `AGREED` y los ajustes de abajo. Ninguno cambia la arquitectura.
+
+| ID | Estado | Evidencia |
+|---|---|---|
+| CD-L03-51 | Cumplida | §6.3, pasos 2 a 6: nombre antes, sello dentro de la orden. Falta el cierre formal del Architect |
+| CD-L03-52 | Cumplida | Son diez pines, comprobados; commit RED propio en G3 |
+| CD-L03-53 | Parcial | La pregunta solo habla de duplicar; U-13 aplica lo mismo al insertar (CD-L03-69) |
+| CD-L03-54 | Cumplida | §§4.5 y 8.1; P-L03-17 y 43; OV-11 |
+| CD-L03-55 | Cumplida, pendiente del Owner | §§4.1 y 8.3 ya dicen lo mismo |
+| CD-L03-56 | Cumplida | Las dos filas están en §11. Retiro mi excepción |
+| CD-L03-57 | Cumplida | §4.2; P-L03-44 |
+| CD-L03-58 | Cumplida | §14 |
+| CD-L03-59 | Cumplida | Calibración repetida por mí: coincide |
+| CD-L03-60 | Cumplida | OV-03, 11 y 12 |
+| CD-L03-61 | Cumplida | Las cuatro correcciones; hay otras nuevas (CD-L03-66 y 69) |
+| CD-L03-62, 63 | Conformes | El Discovery cierra cuando el Architect cierre C-R3-1 |
+| CD-L03-64 | Cumplida | «Estado» del contrato |
+
+| ID | Severidad | Disposición |
+|---|---|---|
+| CD-L03-65 | Media | **(a) Ningún borrador se refresca: aceptada.** No es del Owner: es CD-I74-07 con menos código. Falta el caso más natural: con un rack nuevo abierto, creas la variable, vuelves, y el campo dice que «no existe», lo cual es falso. El texto dirá «si la acabas de crear, duplica el borrador» y que la copia nace sin nombre. OV-13 añade ese caso y recorre las dos salidas hasta insertar |
+| CD-L03-66 | Alta | **(b) Variante retirada: aceptada; el Owner la decide al aceptar el ADR**, que hoy la cuenta a medias. Ese rack, además de no abrir, deja sin BOM total al dibujo e impide cambiar el valor de las variables que usa, también para otros racks. El ADR debe decirlo. Además, si el catálogo se leyó pero no trae variantes de ese tipo, el texto no puede ser «No se pudo leer el catálogo» |
+| CD-L03-67 | Media | **(d) Reparación «sin destino»: nadie la pidió; quitarla.** AR-L03-06 exige diagnóstico, no reparación. U-20 garantiza que ninguna escritura deja ese estado; solo lo veo posible si una pieza cambia de tipo en el catálogo, y se arregla devolviéndola. Sobran el delta de D18, la decisión 8 del ADR, P-L03-40 y la razón nueva. Quedan el diagnóstico y el fallo cerrado. Si alguien muestra una escritura de U1 que lo produzca, se queda. La identidad de familia en G3 está bien: ninguna fila real la usa antes |
+| CD-L03-68 | Media | **Avisos repetidos: quitarlos** de Actualizar, Insertar vista, rack nuevo y la fase de racks de «Actualizar todo». R1 y R2 rechazan todo efectivo que cambió, así que esas rutas solo escriben lo que la barra ya avisó. En un rack nuevo repetirían todo, contra «solo lo nuevo o peor». Quedan la barra, la respuesta de Variables y la fase de Variables de «Actualizar todo»: se cumplen CD-L03-37 y AR-L03-05. El aviso en la vista previa también puede salir, y con él R-12 |
+| CD-L03-69 | Alta, **OWNER** | La pregunta 1 debe cubrir **duplicar e insertar**. Con la otra opción cambian también §6.3, U-13 y P-L03-23. En la 2, el Owner no «pidió» el aviso: aceptó una recomendación. Redacción final abajo |
+| CD-L03-70 | Media | **(c) La espera al crear: aceptada.** No es del Owner: cuesta lo que abrir un rack, y el ADR lo dice. **Gates: autorizaría G1 tras el Freeze**, con su mapa ejecutable. La regla de corte sirve con tres añadidos: medir también el diff real al llegar a GREEN focal; «sesión» es una noche como las medidas, de 7 a 8 horas; las ~13.100 líneas de prueba son techo, no meta |
+
+**Alcance.** Fuera de CD-L03-67 y 68, no sobra nada. La fila sintética, el control compartido y el portador sostienen garantías pedidas.
+
+**Para el Owner**
+
+El ADR está casi listo. Frases que cambian:
+- **Lo que notará**, añadir: «Si creas o cambias una variable con un rack nuevo abierto, ese rack no la ve: se duplica para seguir».
+- **Decisión 2**, último punto: «Si RackCad no puede leer el catálogo de productos, o falta en él una pieza del rack y no se sabe cuál manda, no abre un rack con estos vínculos. Los demás siguen igual».
+- **Decisión 3**, título: «Cada medida tiene una sola regla de qué números valen. Si un número nuevo no cumple, no entra».
+- **Decisión 6**, tercer punto: «Después se relee el dibujo. Si algo no coincide con lo comprobado, el rack queda dibujado y la ventana dice qué hacer».
+- **Consecuencias**, variante retirada: «Si quitas del catálogo una pieza que usa un rack con estos vínculos, ese rack puede no abrir, no sale el BOM total del dibujo y no se puede cambiar el valor de las variables que usa. Se arregla devolviendo la pieza».
+
+Se le pide que acepte el ADR y que responda dos preguntas. No hace falta una tercera.
+
+1. *Vas a duplicar o a insertar un rack nuevo que usa una variable, y esa variable ya no existe o no se pudo leer. ¿Qué hace RackCad?*
+   - **No seguir y decir por qué (recomendado).** Nunca pierdes un vínculo sin saberlo. Para continuar, desvinculas ese campo y se queda con el número que mostraba. Cambia lo que aceptaste antes para las copias; las plantillas de la biblioteca siguen igual.
+   - **Seguir con el número y avisar.** Es lo que aceptaste antes. No te detiene, pero ese rack queda sin vínculo y hay que ponerlo otra vez a mano.
+
+2. *Aceptaste que RackCad avise cuando la holgura vertical deja mal la altura de una cabecera de alto fijo. ¿Avisa también con otros cambios a mano que mueven las alturas, como añadir un nivel?*
+   - **Sí, con cualquier cambio que las mueva (recomendado).** No se te pasa una cabecera corta. Verás avisos en cambios que hoy no dicen nada, también si la cabecera queda distinta sin quedar corta. Avisa solo de lo nuevo o peor y nunca bloquea.
+   - **Solo con la holgura vertical.** Menos avisos. Añadir un nivel puede dejar corta una cabecera sin decirlo, como hoy.
+
+**Condiciones para el Freeze**
+1. Versión final con CD-L03-65, 66, 69 y 70.
+2. CD-L03-67 y 68 aplicadas, con el acuerdo del Architect, o la garantía concreta que se perdería.
+3. ADR corregido **antes** de presentarlo. Después, respuestas literales del Owner, llevadas a la Proposal y al ADR sin ningún «pendiente», y aceptación explícita.
+4. Architect `AGREED` sobre ese mismo blob, con C-R3-1 cerrada; con eso cierra el Discovery.
+5. Revisión mía solo del delta.
+
+**Verificado contra el código** (`09b501e2`; no ejecuté pruebas)
+- Calibración: Lote 01 +2485/−214 y +8540/−75; Lote 02 +852/−200 y +4889/−36. Las sumas de §16.1 cuadran.
+- R1 y R2: `RackCadRackDoor.cs:386-425`. Fase de racks replanificada: `RackCadUpdateAllCommands.cs:302-312`.
+- Un rack sin resolver bloquea el lote: `ProjectVariablesBatch.cs:487-506`. Aborta el BOM: `SelectiveKindHandler.cs:70-78`; ADR-0034 §10.
+- Texto «no existe»: `SelectiveLinkedFieldItem.cs:397`. Desvincular deja el efectivo: `LinkedPropertyEditSession.cs:463-482`.
+- Abrir ya hace la lectura completa: `RackSelectivoCommands.cs:496-517`; `RackCadRackDoorCommands.cs:304`.
+- Nombre: `RackNewRackName.cs:17-25`. Registro leído tras colocar: `RackCadRackDoorCommands.cs:566-572`.
+- La copia nace sin nombre: `RackCadWindowViewModel.Drafts.cs:347-370`.
+- Catálogo ilegible da uno vacío, sin excepción: `RackCatalogLoader.cs:17-43`. Hay dos variantes de tope en `seguridad.csv`.
+- Claro más corto: `SelectiveSafetyView.cs:363`. Textos en el panel: `RackCadSafetyPanel.cs:650-657, 817-818`. El BOM usa la longitud del desviador: `SelectiveBomBuilder.cs:236`.
+- Pines: `G10LegacyEditorCharacterizationTests.cs:102`, `LinkedPropertyDomainTests.cs:26`, `SelectiveWriteConfirmationTests.cs:179`, `SelectiveHolguraLinkTests.cs:820`; los seis del Lote 01, en `3401b3b0`.
+- Largueros (`e05c21cf`) toca `RackCadWindowViewModel.cs`: cruce confirmado.
