@@ -582,7 +582,7 @@ namespace RackCad.Plugin.VentanaRackCad
                 // I-74 (Proposal V5 §6.3): the register is read after the dispatch. Once the answer (with its tab «Propiedades», the last
                 // write) says the rack was placed, the first insertion is confirmed on the views of the fresh identity read again then.
                 var registry = RackSelectivoCommands.ReadProjectVariables(document, out _);
-                door?.AnswerWrite(SelectiveDoorInsertion.WithMovedValue(RackPropertiesDoorData.WithNewRackProperties(document, pending.RackId, write.Properties,
+                door?.AnswerWrite(RackPropertiesDoorData.WithNewRackProperties(document, pending.RackId, write.Properties,
                     SelectiveDoorInsertion.AnswerForNewRack(pending.RequestId, pending.RackId, placed.Count, placed.Count > 0 ? placed[0].Embed?.Name : null)) switch // T6 pr: and its properties (VA-S9)
                 {
                     { Written: true } inserted => inserted with
@@ -591,7 +591,7 @@ namespace RackCad.Plugin.VentanaRackCad
                             Views(RackCommandSupport.FindRackBlocks(document, pending.RackId)), registry, context, plan),
                     },
                     var answer => answer,
-                }, plan, registry, context));
+                } switch { var answer => SelectiveDoorInsertion.WithMovedValue(answer, plan, registry, context) });
             }
             catch (System.Exception ex)
             {

@@ -552,11 +552,11 @@ namespace RackCad.Tests
                 "RackMenuCommands.DispatchInsertion(document,",
                 "var placed = RackCommandSupport.FindRackBlocks(document, pending.RackId);",
                 "var registry = RackSelectivoCommands.ReadProjectVariables(document, out _);",
-                "door?.AnswerWrite(SelectiveDoorInsertion.WithMovedValue(RackPropertiesDoorData.WithNewRackProperties(document, pending.RackId, write.Properties,",
+                "door?.AnswerWrite(RackPropertiesDoorData.WithNewRackProperties(document, pending.RackId, write.Properties,",
                 "SelectiveDoorInsertion.AnswerForNewRack(",
                 "Confirmed = RackDoorRules.ConfirmSelectiveInsertion(pending.RequestId, pending.RackId,",
                 "Views(RackCommandSupport.FindRackBlocks(document, pending.RackId)), registry, context, plan)",
-                "}, plan, registry, context));");
+                "SelectiveDoorInsertion.WithMovedValue(answer, plan, registry, context)");
             Assert.Matches(@"\{\s*Written:\s*true\s*\}\s*\w+\s*=>\s*\w+\s+with", command);
             Assert.Equal(1, WorkspaceHostSource.Count(command, @"RackDoorRules\.ConfirmSelectiveInsertion\("));
             Assert.DoesNotContain("ConfirmSelectiveWrite", command, StringComparison.Ordinal);
