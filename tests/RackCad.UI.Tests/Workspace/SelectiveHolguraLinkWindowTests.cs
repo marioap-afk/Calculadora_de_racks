@@ -127,14 +127,14 @@ namespace RackCad.UI.Tests
         // ------------------------------------------------------------------ the window (as SelectivePostPeralteLinkWindowTests)
 
         // What is waiting in the dispatcher runs, as between two actions of the user.
-        private static void Pump()
+        internal static void Pump()
         {
             var frame = new DispatcherFrame();
             Dispatcher.CurrentDispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() => frame.Continue = false));
             Dispatcher.PushFrame(frame);
         }
 
-        private static IEnumerable<T> Descendants<T>(DependencyObject root) where T : DependencyObject
+        internal static IEnumerable<T> Descendants<T>(DependencyObject root) where T : DependencyObject
         {
             for (var i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(root); i++)
             {
@@ -145,14 +145,14 @@ namespace RackCad.UI.Tests
         }
 
         // A key of the user on the box of the field: the control reads it in PreviewKeyDown.
-        private static void Press(TextBox box, Key key)
+        internal static void Press(TextBox box, Key key)
         {
             box.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(box)!, 0, key) { RoutedEvent = Keyboard.PreviewKeyDownEvent });
             Pump();
         }
 
         // The user types in the box (the text replaced at once, as a paste or a selection typed over).
-        private static void Type(TextBox box, string text)
+        internal static void Type(TextBox box, string text)
         {
             box.Focus();
             box.Text = text;
@@ -160,7 +160,7 @@ namespace RackCad.UI.Tests
         }
 
         // A click on the option of that variable in the list of the field: the mouse selects it and its button goes up on it.
-        private static void Click(LinkedPropertyEditor editor, string variableId)
+        internal static void Click(LinkedPropertyEditor editor, string variableId)
         {
             var list = editor.Candidates;
             Pump();

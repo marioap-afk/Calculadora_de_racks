@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using RackCad.Application.Catalogs;
 using RackCad.Application.CustomProperties;
 using RackCad.Application.Persistence;
 using RackCad.Application.ProjectVariables;
@@ -24,7 +25,8 @@ namespace RackCad.UI.Tests
     {
         public static readonly SessionId Session = new(7);
 
-        public DraftRig()
+        /// <param name="catalog">The products the window loads; the ones of the tests when none is given.</param>
+        public DraftRig(Func<RackCatalog>? catalog = null)
         {
             Host = new WorkspacePortDouble { Snapshot = WorkspacePanelFixtures.Ready(session: 7) };
             var summary = new WorkspaceBrowserSummaryPortDouble
@@ -32,7 +34,7 @@ namespace RackCad.UI.Tests
                 ListResponder = (_, _) => BrowserRackList.Ready(new[] { new BrowserRackListEntry("SEL-1", "Selectivo A", "selective", new[] { "frontal" }) }),
             };
             var panel = new WorkspacePanelViewModel(Host, _ => { }, new WorkspaceNavigationPortDouble(), summary, new WorkspacePilotEditPortDouble());
-            Window = new RackCadWindowViewModel(panel, null, null, Door, UiSupport.LoadCatalogSafe);
+            Window = new RackCadWindowViewModel(panel, null, null, Door, catalog ?? UiSupport.LoadCatalogSafe);
             Window.Refresh();
         }
 
@@ -61,6 +63,16 @@ namespace RackCad.UI.Tests
             Window.StartNewSelective();
             Door.AnswerTheRead(register ?? Holguras());
             return Active();
+        }
+
+        /// <summary>«Editar aquí» of SEL-1, answered with what RACKSELECTIVOABRIR gives for that document.</summary>
+        public SelectiveEditorViewModel Edit(string authoredJson, ProjectVariablesReadResult register, SelectiveLinkedContext context)
+        {
+            Window.OpenRack(RackId);
+            Window.EditSelectiveHere();
+            Door.AnswerTheOpening(RackDoorRules.AnswerForSelectiveOpen(Door.Openings.Last().RequestId, RackId, RackEmbedDocument.KindSelective, authoredJson, register, context));
+            Assert.True(Window.ActiveSelectiveEditor != null, "La ventana no muestra el rack del dibujo. " + Window.ActionMessage);
+            return Window.ActiveSelectiveEditor!;
         }
 
         /// <summary>A design of the library as a draft: it is born at once, whatever the register.</summary>
@@ -124,6 +136,8 @@ namespace RackCad.UI.Tests
 
         public List<VariablesDoorRequest> Reads { get; } = new();
 
+        public List<RackDoorRequest> Openings { get; } = new();
+
         public List<SelectiveDoorWrite> Writes { get; } = new();
 
         public List<VariablesDoorWrite> VariablesWrites { get; } = new();
@@ -144,7 +158,7 @@ namespace RackCad.UI.Tests
 
         public event Action<long>? RequestStarted { add { } remove { } }
 
-        public event Action<SelectiveDesignRead>? SelectiveRead { add { } remove { } }
+        public event Action<SelectiveDesignRead>? SelectiveRead;
 
         public event Action<VariablesDoorRead>? VariablesRead;
 
@@ -156,7 +170,11 @@ namespace RackCad.UI.Tests
 
         public RackCadClassicResult RequestDynamicUpdate(RackDoorWrite write) => RackCadClassicResult.Started();
 
-        public RackCadClassicResult RequestSelectiveDesign(RackDoorRequest request) => RackCadClassicResult.Started();
+        public RackCadClassicResult RequestSelectiveDesign(RackDoorRequest request)
+        {
+            Openings.Add(request);
+            return RackCadClassicResult.Started();
+        }
 
         public RackCadClassicResult RequestSelectiveUpdate(SelectiveDoorWrite write)
         {
@@ -201,6 +219,13 @@ namespace RackCad.UI.Tests
         }
 
         public void AnswerWith(VariablesDoorRead read) => VariablesRead?.Invoke(read);
+
+        public void AnswerTheOpening(SelectiveDesignRead read) => SelectiveRead?.Invoke(read);
+
+        /// <summary>What a command answers to a write of a Selectivo, or to a write of «Variables».</summary>
+        public void Respond(RackDesignWritten written) => DesignWritten?.Invoke(written);
+
+        public void Respond(VariablesDoorWritten written) => VariablesWritten?.Invoke(written);
 
         /// <summary>AutoCAD did not insert the last new rack.</summary>
         public void RefuseTheInsertion(string reason, bool stale)
