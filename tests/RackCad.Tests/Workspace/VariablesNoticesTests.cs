@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using RackCad.Application.Catalogs;
+using RackCad.Application.CustomProperties;
 using RackCad.Application.Expressions;
 using RackCad.Application.Persistence;
 using RackCad.Application.ProjectVariables;
@@ -32,6 +33,9 @@ namespace RackCad.Tests
     {
         private const string RackA = Fixture.RackA;
         private const string RackB = Fixture.RackB;
+
+        /// <summary>The name <see cref="Fixture.Rack"/> gives it.</summary>
+        private static readonly string NameA = "Rack " + RackA.Substring(0, 4);
 
         /// <summary>The variable of the vertical clearance.</summary>
         private const string V = IdA;
@@ -335,7 +339,7 @@ namespace RackCad.Tests
             var notices = NoticesOf(plan);
 
             if (expected == null) Assert.Empty(notices);
-            else Assert.Equal(new VariablesRackNotice(RackA, expected), Assert.Single(notices));
+            else Assert.Equal(new VariablesRackNotice(RackA, expected, NameA), Assert.Single(notices));
         }
 
         // ------------------------------------------------------------------ P-L03-22: what was not written says nothing
@@ -401,6 +405,70 @@ namespace RackCad.Tests
             var now = Noticed(WithCabecera(Design(), height: 250.0, post: 2));
             Assert.Contains("F1, Poste 3 (250 in", now.Text);
             Assert.DoesNotContain("Poste 2", now.Text);
+        }
+
+        // ------------------------------------------------------------------ I-74 Lote 03 G2: what the answer says of the register
+
+        /// <summary>AR-L03-26. The order passes «variables written, and the plan changes the register», also when the properties fail.</summary>
+        [Theory]
+        [InlineData("a variable changed", true)]
+        [InlineData("a variable nobody uses changed", true)]
+        [InlineData("only the project properties", false)]
+        [InlineData("only a repair", false)]
+        public void TheAnswerSaysIfTheRegisterWasWritten(string written, bool expected)
+        {
+            var register = Register(6.0);
+            var drawing = written switch
+            {
+                "a variable changed" => new[] { Drawn(Design(), RackA, (ClearanceToken, V)) },
+                "only a repair" => new[] { Drawn(Design(), RackA, (ClearanceToken, Fixture.Missing)) },
+                _ => new[] { Drawn(Design(), RackA) },
+            };
+            var repairs = written == "only a repair" ? new[] { RackA } : Array.Empty<string>();
+            var rows = expected ? new[] { Vertical(7.0) } : Array.Empty<ProjectVariableDraftRow>();
+            var plan = Plan(register, drawing, Context, repairs, rows);
+            if (written == "only the project properties")
+            {
+                var none = CustomPropertiesReadResult.Readable(CustomPropertiesDocument.CreateNew(), Array.Empty<CustomPropertyId>());
+                plan = VariablesDoorRules.PlanWrite(Read(register), drawing, none,
+                    new VariablesDoorWrite(1, new SessionId(7), VariablesDoorRules.RegistryFingerprint(Read(register)), new ProjectVariablesBatchRequest(rows, repairs),
+                        VariablesDoorRules.PropertiesFingerprint(none), new[] { new CustomPropertyDraftEntry(null, "Zona", "A") }),
+                    Context);
+            }
+
+            Assert.True(plan.CanWrite, plan.Reason);
+            Assert.Equal(expected, plan.ChangesRegistry);
+            foreach (var propertiesError in new[] { null, "No caben." })
+            {
+                var variables = !plan.Variables.IsEmpty;
+                var answer = VariablesDoorRules.AnswerForWrite(1, variables, plan.RedrawnRackIds, 1, propertiesError == null && plan.ProjectProperties != null,
+                    propertiesError, plan.Notices, variables && plan.ChangesRegistry);
+                Assert.Equal(expected, answer.RegistryWritten);
+            }
+        }
+
+        /// <summary>D-18: what «Actualizar todo» says of the variables, as the page says it: the name of the rack and its notice.</summary>
+        [Fact]
+        public void TheNoticesBecomeTheWarningOfUpdateAll()
+        {
+            var design = WithCabecera(Design());
+            var unnamed = Fixture.Rack(design, RackB, (ClearanceToken, V));
+            unnamed.Name = " ";
+            var one = new[] { Drawn(design, RackA, (ClearanceToken, V)) };
+            var two = one.Append(Fixture.View(unnamed)).ToArray();
+
+            var low = Assert.Single(NoticesOf(Plan(Register(6.0), one, Vertical(24.0)))).Text;
+            Assert.StartsWith(LowCabecera, low);
+            Assert.Equal(NameA + ": " + low, VariablesDoorRules.WarningOf(NoticesOf(Plan(Register(6.0), one, Vertical(24.0)))));
+            Assert.Equal(NameA + ": " + low + " un rack sin nombre: " + low,
+                VariablesDoorRules.WarningOf(NoticesOf(Plan(Register(6.0), two, Vertical(24.0)))));
+
+            // Nothing could be checked: it is of no rack.
+            Assert.Equal(SelectiveChangeReview.UnverifiedText, VariablesDoorRules.WarningOf(
+                NoticesOf(Plan(Register(6.0), one, SelectiveLinkedContext.WithoutProducts, Array.Empty<string>(), Vertical(24.0)))));
+
+            Assert.Null(VariablesDoorRules.WarningOf(NoticesOf(Plan(Register(6.0), one, Vertical(6.5)))));
+            Assert.Null(VariablesDoorRules.WarningOf(null));
         }
 
         // ------------------------------------------------------------------ P-L03-17: by hand and by variable, the same
@@ -482,7 +550,7 @@ namespace RackCad.Tests
                 ? Plan(Register(before), new[] { Drawn(With(before), RackA, (token, variable)) }, Vertical(after))
                 : Plan(Register(6.0, before), new[] { Drawn(With(before), RackA, (token, variable)) }, Horizontal(after));
 
-            Assert.Equal(new[] { new VariablesRackNotice(RackA, byHand) }, NoticesOf(plan));
+            Assert.Equal(new[] { new VariablesRackNotice(RackA, byHand, NameA) }, NoticesOf(plan));
         }
     }
 }
