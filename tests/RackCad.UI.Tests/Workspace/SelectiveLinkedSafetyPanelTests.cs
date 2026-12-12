@@ -177,6 +177,31 @@ namespace RackCad.UI.Tests
             Assert.Contains(WidthToken, read.Reason);
         }
 
+        /// <summary>
+        /// CD-L03-124 (U-05): a rack where nothing says which piece a link would follow keeps the number of always, and it writes the first
+        /// piece, as it did. Only a rack that can be linked has the linkable field.
+        /// </summary>
+        [Theory]
+        [InlineData("one tope", true)]
+        [InlineData("a piece the catalogue no longer has, and a tope", false)]
+        [InlineData("two topes", false)]
+        public void ARackThatCannotBeLinkedKeepsItsNumber(string carries, bool linkable)
+        {
+            var design = Carrying(Tope);
+            if (carries.StartsWith("a piece", StringComparison.Ordinal)) design.SafetySelections.Insert(0, new SelectiveSafetySelection { ElementId = "RETIRADA" });
+            if (carries == "two topes") Carrying(Tope, design);
+            var rig = new DraftRig();
+            var vm = rig.Edit(Authored(design), Widths(), ContextOf(rig));
+
+            var field = Assert.Single(Inspect(vm, Tope).Fields, item => KeyOf(item) == "saque");
+            Assert.Equal(linkable, field is SelectiveLinkedFieldItem);
+            if (field is SelectiveLinkedFieldItem linked) Enter(linked, "5");
+            else Write(Assert.IsType<DynamicFieldItem>(field), "5");
+
+            var topes = vm.Draft.CopySafety().Where(piece => piece.ElementId == Piece(Tope)).Select(piece => piece.TopeSaque).ToList();
+            Assert.Equal(carries == "two topes" ? new[] { 5.0, 3.0 } : new[] { 5.0 }, topes);
+        }
+
         // ------------------------------------------------------------------ linking
 
         /// <summary>The parrilla of the drawing, and one added in this draft: it can be linked before anything is written.</summary>
