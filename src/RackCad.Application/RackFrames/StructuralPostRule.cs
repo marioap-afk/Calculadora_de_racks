@@ -27,10 +27,13 @@ namespace RackCad.Application.RackFrames
                 SetBracing(cabecera, template.HorizontalProfile, template.DiagonalProfile, StructuralCabeceraIds.TwoInchAngle);
         }
 
-        /// <summary>The two posts of the cabecera are <paramref name="postId"/>, with its celosía. Nothing changes when they already are.</summary>
+        /// <summary>
+        /// The two posts of a structural cabecera are <paramref name="postId"/>, with its celosía. Nothing changes when they already are, nor in
+        /// a formed cabecera: its post is its own, and its peralte is a parameter.
+        /// </summary>
         public static void PutPost(RackFrameConfiguration cabecera, string postId, RackCatalog catalog)
         {
-            if (cabecera == null || IsPost(cabecera, postId)) return;
+            if (cabecera?.Construction != FrameConstruction.StructuralBolted || IsPost(cabecera, postId)) return;
             var profile = catalog?.StructuralPostProfiles.FindProfile(postId);
             if (profile == null) return;
             var hadFourInchPost = HasFourInchPost(cabecera);

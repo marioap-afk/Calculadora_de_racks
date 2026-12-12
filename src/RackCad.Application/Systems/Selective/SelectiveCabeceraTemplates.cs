@@ -80,8 +80,8 @@ namespace RackCad.Application.Systems.Selective
         /// <summary>
         /// The cabecera a template gives a place: the recipe with the depth of the fondo and the peralte of the post (a template owns neither),
         /// fitted to the height of the post when the template says so (<see cref="CabeceraHeightFit"/>). In a structural cabecera the peralte
-        /// IS the channel, so the post is the one the rack has there (<paramref name="structuralPost"/>; null in a formed one), with the
-        /// celosía it takes (<see cref="StructuralPostRule"/>): otherwise the template would change the width of the fronts of the rack.
+        /// IS the channel, so the post is the one the rack has there (<paramref name="structuralPost"/>; a formed one ignores it), with
+        /// the celosía it takes (<see cref="StructuralPostRule"/>): otherwise the template would change the width of the fronts of the rack.
         /// </summary>
         public static RackFrameConfiguration ForPlace(DrawingCabeceraTemplate template, double depth, double peralte, double postHeight, string structuralPost,
             RackCatalog catalog)
@@ -89,7 +89,7 @@ namespace RackCad.Application.Systems.Selective
             var copy = template.EachPostHeight && postHeight > 0.0
                 ? CabeceraHeightFit.At(template.Cabecera, postHeight, catalog)
                 : new RackFrameProjectStore().DeepCopy(template.Cabecera);
-            if (copy.Construction == FrameConstruction.StructuralBolted) StructuralPostRule.PutPost(copy, structuralPost, catalog);
+            StructuralPostRule.PutPost(copy, structuralPost, catalog);
             copy.PostPeralte = peralte;
             SelectiveCabeceraAuthority.ImposeFondoDepth(copy, depth);
             return copy;
