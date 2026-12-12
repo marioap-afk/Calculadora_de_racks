@@ -37,8 +37,8 @@ namespace RackCad.Application.VentanaRackCad
 
         /// <summary>
         /// The cabecera «Editar cabecera…» opens on the post <paramref name="post"/> of the fondo <paramref name="fondo"/> (the seed of the
-        /// classic «Personalizar»): a copy of its custom cabecera; I-75: else, when the rack has a «cabecera tipo», a copy of it (it is what
-        /// that post draws); else the standard one resolved with the height of that post in that fondo; always with the cabecera depth of that
+        /// classic «Personalizar»): a copy of its custom cabecera; I-76: else, when the post uses a template, a copy of what it gives there (it
+        /// is what that post draws); else the standard one resolved with the height of that post in that fondo; always with the cabecera depth of that
         /// fondo and, as peralte, the own one of the post or the one of the rack. Null when the post is not there.
         /// <para>
         /// <paramref name="templates"/> are the templates of the editor that will open it (correction 6 of the review): the standard one
@@ -57,9 +57,9 @@ namespace RackCad.Application.VentanaRackCad
             {
                 seed = new RackFrameProjectStore().DeepCopy(custom);
             }
-            else if (HasCabeceraType)
+            else if (CabeceraTemplateAt(fondo, post) is DrawingCabeceraTemplate used)
             {
-                seed = new RackFrameProjectStore().DeepCopy(_state.CabeceraType.Cabecera);
+                seed = SelectiveCabeceraTemplates.ForPlace(used, depth, PostPeralteOverride(post) ?? PostPeralte, CabeceraHeightAt(fondo, post), Catalog);
             }
             else
             {
@@ -92,11 +92,7 @@ namespace RackCad.Application.VentanaRackCad
         /// <summary>The height of a post in a fondo as the last valid system resolves it (the tallest front it touches); 0 with no system.</summary>
         public double CabeceraHeightAt(int fondo, int post)
         {
-            if (System == null) return 0.0;
-            var bays = SelectiveDepthLayout.BaysOfFondo(System, fondo);
-            if (bays == null || post < 0 || post > bays.Count) return 0.0;
-            var height = SelectivePostGeometry.PostHeight(bays, post, SelectivePostGeometry.FallbackHeight(bays, System.Height));
-            return height > 0.0 ? height : System.Height;
+            return System == null ? 0.0 : SelectiveCabeceraTemplates.PostHeight(System, fondo, post);
         }
 
         /// <summary>
@@ -221,10 +217,6 @@ namespace RackCad.Application.VentanaRackCad
             {
                 SetFondoScope(view);
             }
-
-            // I-75: a cabecera written that is the recipe of the «cabecera tipo» (applied without a change from a post that followed it, or
-            // copied from one) is the type: the post follows it again, so the next change of the type reaches it.
-            if (HasCabeceraType) ReleaseCopiesOf(_state.CabeceraType.Cabecera);
 
             var informative = warnings.Where(w => w.Severity == HeaderWarningSeverity.Informative).Select(w => Flat(w.Message)).Distinct().ToList();
             return new SelectiveCabeceraWrite(new SelectiveDraftEdit(destinations.Count, 0, null), null, informative.Count == 0 ? null : "Aviso: " + string.Join(" ", informative));

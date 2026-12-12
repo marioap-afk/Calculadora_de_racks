@@ -1033,8 +1033,10 @@ namespace RackCad.UI.VentanaRackCad
             get
             {
                 var (cabeceras, peraltes) = Kept();
+                var templates = _editor.CabeceraTemplates.Sum(t => _editor.PostsOfTemplate(t.Id).Count); // I-76
                 return Count(_editor.PostCount, "poste", "postes") + " · " + Count(peraltes, "peralte propio", "peraltes propios") + " · "
-                       + Count(cabeceras, "cabecera personalizada", "cabeceras personalizadas");
+                       + Count(cabeceras, "cabecera personalizada", "cabeceras personalizadas")
+                       + (templates > 0 ? " · " + templates.ToString(CultureInfo.InvariantCulture) + " con plantilla" : string.Empty);
             }
         }
 
@@ -2808,7 +2810,7 @@ namespace RackCad.UI.VentanaRackCad
                     }, !CanEdit);
                 var reach = Enumerable.Range(0, _editor.FondoCount).Where(k => post <= _editor.FrontCount(k)).ToList();
                 var cabeceras = reach.Select(k => (_editor.FondoCount > 1 ? "Fondo " + (k + 1) + ": " : string.Empty)
-                    + (_editor.HasCustomCabecera(k, post) ? "personalizada" : _editor.FollowsCabeceraType(k, post) ? "tipo «" + _editor.CabeceraTypeName + "»" : "calculada"));
+                    + (_editor.HasCustomCabecera(k, post) ? "personalizada" : _editor.CabeceraTemplateAt(k, post) != null ? "de plantilla" : "calculada"));
                 var heights = string.Join(" / ", reach.Select(k => PostHeight(k, post)).Where(h => h > 0.0).Select(h => Num(h) + " in")); // T4 seg, SD-14: exact, no «≈»
                 rows.Add(new SelectivePostRow(post, field, "Cabecera " + string.Join(" · ", cabeceras), heights,
                     RailingField(post, back: false), RailingField(post, back: true)));

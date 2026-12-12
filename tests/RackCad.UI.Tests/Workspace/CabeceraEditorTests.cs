@@ -339,7 +339,7 @@ namespace RackCad.UI.Tests
 
             var p1 = vm.PostRows[0];
             Assert.Equal(new[] { "Fondo 1", "Fondo 2" }, p1.Cabeceras.Select(c => c.FondoLabel).ToArray());
-            Assert.All(p1.Cabeceras, c => Assert.Equal("Calculada", c.Status));
+            Assert.All(p1.Cabeceras, c => Assert.Equal("calc", c.Use.SelectedValue));
             Assert.Equal("Editar la cabecera de P1 en el fondo 2", p1.Cabeceras[1].EditName);
             Assert.Single(vm.PostRows[3].Cabeceras); // P4 only exists in fondo 2
 
@@ -382,7 +382,7 @@ namespace RackCad.UI.Tests
             Assert.True(vm.Draft.HasCustomCabecera(0, 1));
             Assert.True(vm.IsDirty);
             Assert.Contains("Cabecera de P2 aplicada al borrador", vm.Message);
-            Assert.Equal("Personalizada", vm.PostRows[1].Cabeceras[0].Status);
+            Assert.Equal("own", vm.PostRows[1].Cabeceras[0].Use.SelectedValue);
 
             // «Volver a la calculada» puts it back, and the rack is clean again.
             vm.ResetCabecera(0, 1);

@@ -49,22 +49,31 @@ namespace RackCad.UI.VentanaRackCad
         }
     }
 
-    /// <summary>The cabecera of one post in one fondo, in the table «Postes y cabeceras» of «Avanzado» (CB-10: «Editar cabecera…», «Volver a la calculada»).</summary>
+    /// <summary>
+    /// The cabecera of one post in one fondo, in the table «Postes y cabeceras» of «Avanzado»: what it uses (I-76: the calculated one, a
+    /// template or its own), the mark that changes several posts at once, and its buttons (CB-10: «Editar cabecera…», «Volver a la calculada»).
+    /// </summary>
     public sealed class SelectiveCabeceraCell : ObservableObject
     {
-        private string _status = string.Empty;
+        private readonly Action _marked;
         private bool _isCustom;
+        private bool _usesTemplate;
         private bool _canEdit;
+        private bool _isMarked;
 
-        public SelectiveCabeceraCell(int fondo, int post, string fondoLabel)
+        internal SelectiveCabeceraCell(int fondo, int post, string fondoLabel, SelectiveChoiceItem use, Action marked)
         {
             Fondo = fondo;
             Post = post;
             FondoLabel = fondoLabel ?? string.Empty;
+            Use = use;
+            _marked = marked;
             var where = "P" + (post + 1).ToString(CultureInfo.InvariantCulture) + (FondoLabel.Length > 0 ? " en el " + FondoLabel.ToLowerInvariant() : string.Empty);
             EditName = "Editar la cabecera de " + where;
             CalculatedName = "Volver a la calculada la cabecera de " + where;
-            MakeTypeName = "Hacer cabecera tipo con la de " + where; // I-75
+            MarkName = "Marcar " + where;
+            MakeTemplateName = "Hacer una plantilla con la cabecera de " + where;
+            SeeTemplateName = "Ver la plantilla de " + where;
         }
 
         public int Fondo { get; }
@@ -74,9 +83,31 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>«Fondo 1» with several fondos; empty with one.</summary>
         public string FondoLabel { get; }
 
-        public string Status { get => _status; private set => SetProperty(ref _status, value); }
+        /// <summary>The list «Calculada», «Propia, solo aquí» and the templates; it lives as long as the cell.</summary>
+        public SelectiveChoiceItem Use { get; }
+
+        public bool IsMarked
+        {
+            get => _isMarked;
+            set
+            {
+                if (SetProperty(ref _isMarked, value)) _marked?.Invoke();
+            }
+        }
 
         public bool IsCustom { get => _isCustom; private set => SetProperty(ref _isCustom, value); }
+
+        public bool UsesTemplate
+        {
+            get => _usesTemplate;
+            private set
+            {
+                if (SetProperty(ref _usesTemplate, value)) OnPropertyChanged(nameof(UsesNoTemplate));
+            }
+        }
+
+        /// <summary>The cabecera can be edited here: one of a template is changed in its page, for every rack.</summary>
+        public bool UsesNoTemplate => !_usesTemplate;
 
         public bool CanEdit { get => _canEdit; private set => SetProperty(ref _canEdit, value); }
 
@@ -85,17 +116,17 @@ namespace RackCad.UI.VentanaRackCad
 
         public string CalculatedName { get; }
 
-        /// <summary>I-75: «Hacer cabecera tipo con la de P2 en el fondo 1».</summary>
-        public string MakeTypeName { get; }
+        public string MarkName { get; }
 
-        /// <summary>I-75: the name of the cabecera tipo the post follows, when it follows one (it has no custom of its own).</summary>
-        public string TypeName { get; private set; }
+        public string MakeTemplateName { get; }
 
-        internal void Set(bool custom, bool canEdit, string typeName = null)
+        public string SeeTemplateName { get; }
+
+        internal void Set(SelectiveChoiceItem use, bool custom, bool template, bool canEdit)
         {
+            Use.Refresh(use);
             IsCustom = custom;
-            TypeName = custom ? null : typeName;
-            Status = custom ? "Personalizada" : TypeName != null ? "Tipo «" + TypeName + "»" : "Calculada";
+            UsesTemplate = template;
             CanEdit = canEdit;
         }
     }
@@ -209,171 +240,13 @@ namespace RackCad.UI.VentanaRackCad
                 var cells = row.Cabeceras;
                 if (cells.Count != reach.Count || cells.Where((c, i) => c.Fondo != reach[i]).Any())
                 {
-                    cells = reach.Select(k => new SelectiveCabeceraCell(k, row.PostIndex, _editor.FondoCount > 1 ? "Fondo " + (k + 1).ToString(CultureInfo.InvariantCulture) : string.Empty)).ToList();
+                    cells = reach.Select(k => new SelectiveCabeceraCell(k, row.PostIndex, _editor.FondoCount > 1 ? "Fondo " + (k + 1).ToString(CultureInfo.InvariantCulture) : string.Empty,
+                        UseItem(k, row.PostIndex, Array.Empty<SelectiveChoiceOption>()), OnMarkedChanged)).ToList();
                     row.SetCabeceras(cells);
                 }
-
-                foreach (var cell in cells)
-                    cell.Set(_editor.HasCustomCabecera(cell.Fondo, cell.Post), CanEdit, _editor.FollowsCabeceraType(cell.Fondo, cell.Post) ? _editor.CabeceraTypeName : null);
             }
 
-            // I-75: the group «Cabecera tipo» follows the draft.
-            OnPropertyChanged(nameof(CabeceraTypeSummary));
-            OnPropertyChanged(nameof(HasCabeceraType));
-            if (_editor.HasCabeceraType && !string.Equals(_cabeceraTypeNameText, _editor.CabeceraTypeName, StringComparison.Ordinal) && !_cabeceraTypeNameEdited)
-            {
-                _cabeceraTypeNameText = _editor.CabeceraTypeName;
-                OnPropertyChanged(nameof(CabeceraTypeNameText));
-            }
-        }
-
-        // ---- I-75: «Cabecera tipo» ----
-
-        private string _cabeceraTypeNameText = string.Empty;
-        private bool _cabeceraTypeNameEdited;
-
-        /// <summary>I-75: «Cabecera tipo «X» · 340 in», or «Sin cabecera tipo».</summary>
-        public string CabeceraTypeSummary => _editor.CabeceraTypeSummary();
-
-        /// <summary>I-75: whether the rack has a cabecera tipo.</summary>
-        public bool HasCabeceraType => _editor.HasCabeceraType;
-
-        /// <summary>I-75: the name «Hacer tipo» gives the new type, or the new name «Renombrar» gives the one of the rack.</summary>
-        public string CabeceraTypeNameText
-        {
-            get => _cabeceraTypeNameText;
-            set
-            {
-                if (SetProperty(ref _cabeceraTypeNameText, value ?? string.Empty)) _cabeceraTypeNameEdited = true;
-            }
-        }
-
-        private string CabeceraTypeNameOrDefault()
-            => !string.IsNullOrWhiteSpace(_cabeceraTypeNameText) ? _cabeceraTypeNameText.Trim()
-                : _editor.HasCabeceraType ? _editor.CabeceraTypeName
-                : DefaultCabeceraTypeName;
-
-        /// <summary>I-75: the name of a type made without writing one.</summary>
-        public const string DefaultCabeceraTypeName = "Cabecera tipo";
-
-        private const string PropagateText = "Para llevarla a los demás racks del dibujo que usan el mismo tipo: «Actualizar» este rack y luego la orden RACKCABECERATIPO.";
-
-        /// <summary>I-75: «Hacer tipo» of the cabecera of a post in a fondo (its custom or its calculated one).</summary>
-        public void MakeCabeceraType(int fondo, int post)
-        {
-            if (!CanEdit)
-            {
-                Say(BlockedEditText, error: true);
-                return;
-            }
-
-            var name = CabeceraTypeNameOrDefault();
-            var where = _editor.CabeceraWhere(fondo, post);
-            var error = Apply(() => _editor.MakeCabeceraType(fondo, post, name));
-            if (error != null) return;
-            _cabeceraTypeNameEdited = false;
-            _cabeceraTypeNameText = name;
-            OnPropertyChanged(nameof(CabeceraTypeNameText));
-            Say("La cabecera de " + where + " es ahora la cabecera tipo «" + name + "»: la usan todos los postes sin cabecera propia. " + PropagateText, error: false);
-        }
-
-        /// <summary>I-75: «Renombrar» the cabecera tipo with the name written.</summary>
-        public void RenameCabeceraType()
-        {
-            if (!CanEdit)
-            {
-                Say(BlockedEditText, error: true);
-                return;
-            }
-
-            var name = (_cabeceraTypeNameText ?? string.Empty).Trim();
-            var error = Apply(() => _editor.RenameCabeceraType(name));
-            if (error != null) return;
-            _cabeceraTypeNameEdited = false;
-            Say("La cabecera tipo se llama ahora «" + name + "». Los racks del dibujo la reconocen por su nombre.", error: false);
-        }
-
-        /// <summary>I-75: «Quitar cabecera tipo»: the posts that followed it go back to the calculated one.</summary>
-        public void ClearCabeceraType()
-        {
-            if (!CanEdit)
-            {
-                Say(BlockedEditText, error: true);
-                return;
-            }
-
-            var error = Apply(() => _editor.ClearCabeceraType());
-            if (error == null) Say("El rack ya no tiene cabecera tipo: sus postes sin cabecera propia vuelven a la calculada.", error: false);
-        }
-
-        /// <summary>I-75: «Editar cabecera tipo…»: the editor of cabeceras, here, on a copy of the recipe of the type.</summary>
-        public void EditCabeceraType()
-        {
-            if (!CanEdit)
-            {
-                Say(BlockedEditText, error: true);
-                return;
-            }
-
-            var seed = _editor.CabeceraTypeSeed();
-            if (seed == null)
-            {
-                Say("El rack no tiene cabecera tipo: hazla primero con «Hacer tipo» en la cabecera de un poste.", error: true);
-                return;
-            }
-
-            var title = "Cabecera tipo «" + _editor.CabeceraTypeName + "»";
-            CabeceraDraftEditor draft;
-            try
-            {
-                draft = new CabeceraDraftEditor(seed, _editor.Catalog, CabeceraTemplates.Load(), _editor.CabeceraContext(0, 0, Name) with { Where = title });
-            }
-            catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException)
-            {
-                Say("No se pudo abrir la " + title + ": " + ex.Message, error: true);
-                return;
-            }
-
-            OpenCabecera(CabeceraEditorViewModel.Embedded(draft, new SelectiveCabeceraTypeHost(this, title), wasCustom: true));
-        }
-
-        private CabeceraHostAnswer WriteCabeceraType(RackFrameConfiguration cabecera)
-        {
-            if (!CanEdit) return CabeceraHostAnswer.Refuse(BlockedEditText);
-            var name = _editor.CabeceraTypeName;
-            var error = Apply(() => _editor.SetCabeceraType(name, cabecera));
-            if (error != null) return CabeceraHostAnswer.Refuse(error);
-            var text = "Cabecera tipo «" + name + "» aplicada al borrador: cambia en todos los postes que la usan. " + PropagateText;
-            CloseCabecera();
-            Say(text, error: false);
-            return CabeceraHostAnswer.Done(text);
-        }
-
-        /// <summary>I-75: the rack that holds the cabecera tipo open in the embedded editor of cabeceras.</summary>
-        private sealed class SelectiveCabeceraTypeHost : ICabeceraEditorHost
-        {
-            private readonly SelectiveEditorViewModel _owner;
-
-            public SelectiveCabeceraTypeHost(SelectiveEditorViewModel owner, string title)
-            {
-                _owner = owner;
-                Title = title;
-            }
-
-            public string HostName => _owner.RackLabel() == "el rack" ? "Selectivo" : _owner.RackLabel();
-
-            public string Title { get; }
-
-            public string CopyLabel => "Copiar a otros postes…";
-
-            public IReadOnlyList<CabeceraCopyTarget> CopyTargets => Array.Empty<CabeceraCopyTarget>();
-
-            public CabeceraHostAnswer Apply(RackFrameConfiguration cabecera, bool force) => _owner.WriteCabeceraType(cabecera);
-
-            public CabeceraHostAnswer Copy(RackFrameConfiguration cabecera, IReadOnlyList<CabeceraCopyTarget> targets, bool force)
-                => CabeceraHostAnswer.Refuse("La cabecera tipo ya está en todos los postes sin cabecera propia: no se copia.");
-
-            public void Back() => _owner.CloseCabecera();
+            RefreshTemplates(); // I-76
         }
 
         private CabeceraHostAnswer WriteCabecera(int fondo, int post, RackFrameConfiguration cabecera, IReadOnlyList<SelectiveHeaderAddress> copies, bool force)

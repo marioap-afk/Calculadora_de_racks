@@ -1,0 +1,348 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
+using RackCad.Application.Catalogs;
+using RackCad.Application.Persistence;
+using RackCad.Application.ProjectVariables;
+using RackCad.Application.Systems.Selective;
+using RackCad.Domain.RackFrames;
+using RackCad.Domain.Systems.Selective;
+
+namespace RackCad.Application.VentanaRackCad
+{
+    /// <summary>One Selectivo of the drawing: its id, the name of its envelope and its inner design as it is stored.</summary>
+    public sealed record TemplateRackSource(string RackId, string Name, string DesignJson);
+
+    /// <summary>
+    /// What a write of the page does: the text of the register and the racks to redraw, each with the write its own «Actualizar» would make.
+    /// </summary>
+    public sealed record TemplatesWritePlan(string Reason, string RegisterJson, IReadOnlyList<UpdateAllItem> Racks, string DoneText)
+    {
+        public bool CanWrite => Reason == null;
+
+        internal static TemplatesWritePlan Refused(string reason) => new TemplatesWritePlan(reason, null, Array.Empty<UpdateAllItem>(), null);
+    }
+
+    /// <summary>
+    /// I-76: the pure rules of the templates of a drawing: which there are, where each is used, and what a change writes. The register rules;
+    /// a template only the racks carry (made in the editor of a rack, or a drawing of I-75) takes the version most racks have. A change goes
+    /// to every rack through the draft editor of the window, so each one is written as its own «Actualizar» would write it.
+    /// </summary>
+    public static class DrawingTemplatesRules
+    {
+        public const string ChangedText = "Las plantillas del dibujo cambiaron desde que se leyó esta página: no se escribió nada. Revisa la página e inténtalo de nuevo.";
+
+        // ------------------------------------------------------------------ the read
+
+        /// <summary>The templates of the drawing with their racks, posts and top load levels (the page).</summary>
+        public static DrawingTemplatesSnapshot Read(DrawingTemplatesRegister register, IEnumerable<TemplateRackSource> racks, ProjectVariablesReadResult variables, RackCatalog catalog)
+        {
+            if (register == null || !register.IsReadable) return DrawingTemplatesSnapshot.Unreadable(register?.Error);
+            var uses = new List<TemplateRackUse>();
+            var unread = new List<string>();
+            foreach (var rack in racks ?? Enumerable.Empty<TemplateRackSource>())
+            {
+                if (!MayUseTemplates(rack)) continue;
+                var name = NameOf(rack);
+                var open = Open(rack, variables, out _, out _);
+                if (open == null)
+                {
+                    unread.Add(name);
+                    continue;
+                }
+
+                uses.AddRange(UsesOf(rack.RackId, name, open.Design, Resolve(open.Design, catalog)));
+            }
+
+            var templates = Effective(register, uses)
+                .Select(t => new DrawingTemplateEntry(t, uses.Where(u => SelectiveCabeceraTemplates.SameId(u.Version.Id, t.Id))
+                    .OrderBy(u => u.RackName, StringComparer.CurrentCultureIgnoreCase).ThenBy(u => u.RackId, StringComparer.OrdinalIgnoreCase).ToList()))
+                .ToList();
+            var notice = unread.Count == 0 ? null
+                : "No se pudo leer " + UpdateAllText.List(unread.Select(UpdateAllText.Quoted)) + ": si usan una plantilla, aquí no aparecen y no se actualizan.";
+            return new DrawingTemplatesSnapshot(null, templates, notice, FingerprintOf(register, templates, unread));
+        }
+
+        /// <summary>The templates of the drawing without where they are used (the list the editor of a rack offers); none when the register cannot be read.</summary>
+        public static IReadOnlyList<DrawingCabeceraTemplate> Offered(DrawingTemplatesRegister register, IEnumerable<TemplateRackSource> racks, ProjectVariablesReadResult variables)
+        {
+            if (register == null || !register.IsReadable) return Array.Empty<DrawingCabeceraTemplate>();
+            var uses = new List<TemplateRackUse>();
+            foreach (var rack in (racks ?? Enumerable.Empty<TemplateRackSource>()).Where(MayUseTemplates))
+            {
+                var open = Open(rack, variables, out _, out _);
+                if (open != null) uses.AddRange(UsesOf(rack.RackId, NameOf(rack), open.Design, null));
+            }
+
+            return Effective(register, uses);
+        }
+
+        private static string NameOf(TemplateRackSource rack) => string.IsNullOrWhiteSpace(rack.Name) ? "Rack sin nombre" : rack.Name.Trim();
+
+        // Cheap: only the designs that can carry a template are read (what SelectivePalletDesignDocument writes only with one).
+        private static bool MayUseTemplates(TemplateRackSource rack)
+            => rack?.DesignJson != null && !string.IsNullOrWhiteSpace(rack.RackId)
+               && (rack.DesignJson.Contains("\"" + nameof(SelectivePalletDesignDocument.CabeceraTemplates) + "\"", StringComparison.OrdinalIgnoreCase)
+                   || rack.DesignJson.Contains("\"" + nameof(SelectivePalletDesignDocument.CabeceraType) + "\"", StringComparison.OrdinalIgnoreCase));
+
+        private static SelectiveEditorOpenResult Open(TemplateRackSource rack, ProjectVariablesReadResult variables, out SelectivePalletDesignDocument saved, out string reason)
+        {
+            saved = null;
+            try
+            {
+                saved = new SelectivePalletDesignStore().Deserialize(rack.DesignJson);
+            }
+            catch (Exception ex) when (!(ex is OutOfMemoryException))
+            {
+                reason = "No se pudieron leer sus datos: " + ex.Message;
+                return null;
+            }
+
+            if (saved == null)
+            {
+                reason = "No se pudieron leer sus datos.";
+                return null;
+            }
+
+            var open = SelectiveEditorOpen.Resolve(saved, variables);
+            reason = open.IsOpen ? null : open.Error;
+            return open.IsOpen ? open : null;
+        }
+
+        private static SelectiveRackSystem Resolve(SelectivePalletDesign design, RackCatalog catalog)
+        {
+            try
+            {
+                return new SelectiveGeometryResolver().Resolve(design, catalog);
+            }
+            catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException)
+            {
+                return null; // the rack is listed all the same; its write says why it cannot be drawn
+            }
+        }
+
+        private static IEnumerable<TemplateRackUse> UsesOf(string rackId, string name, SelectivePalletDesign design, SelectiveRackSystem system)
+        {
+            var posts = new List<(DrawingCabeceraTemplate Template, TemplatePostUse Use)>();
+            var rows = design.PostCabeceraTemplateIds;
+            for (var k = 0; k < rows.Count; k++)
+            {
+                for (var p = 0; p < (rows[k]?.Count ?? 0); p++)
+                {
+                    var template = SelectiveCabeceraTemplates.At(design, k, p);
+                    if (template == null) continue;
+                    var bays = system == null ? null : SelectiveDepthLayout.BaysOfFondo(system, k);
+                    posts.Add((template, new TemplatePostUse(k, p, bays == null || p > bays.Count ? 0.0 : SelectivePostGeometry.TopLevelYAtPost(bays, p))));
+                }
+            }
+
+            return posts.GroupBy(p => p.Template).Select(g => new TemplateRackUse(rackId, name, Math.Max(1, design.DepthCount),
+                SelectiveCabeceraTemplates.CopyOf(g.Key), g.Select(p => p.Use).ToList()));
+        }
+
+        private static IReadOnlyList<DrawingCabeceraTemplate> Effective(DrawingTemplatesRegister register, IReadOnlyList<TemplateRackUse> uses)
+        {
+            var templates = register.Cabeceras.Select(SelectiveCabeceraTemplates.CopyOf).ToList();
+            foreach (var group in uses.GroupBy(u => u.Version.Id, StringComparer.OrdinalIgnoreCase))
+            {
+                if (SelectiveCabeceraTemplates.Find(templates, group.Key) != null) continue;
+                var versions = new List<(DrawingCabeceraTemplate Version, int Racks)>();
+                foreach (var use in group)
+                {
+                    var at = versions.FindIndex(v => SelectiveCabeceraTemplates.SameVersion(v.Version, use.Version));
+                    if (at < 0) versions.Add((use.Version, 1));
+                    else versions[at] = (versions[at].Version, versions[at].Racks + 1);
+                }
+
+                templates.Add(SelectiveCabeceraTemplates.CopyOf(versions.OrderByDescending(v => v.Racks).First().Version)); // stable: the first rack on a tie
+            }
+
+            return templates.OrderBy(t => t.Name, StringComparer.CurrentCultureIgnoreCase).ThenBy(t => t.Id, StringComparer.OrdinalIgnoreCase).ToList();
+        }
+
+        private static string FingerprintOf(DrawingTemplatesRegister register, IEnumerable<DrawingTemplateEntry> templates, IEnumerable<string> unread)
+        {
+            var text = new StringBuilder(register.Json);
+            foreach (var entry in templates)
+            {
+                text.Append('\n').Append(register.With(new[] { entry.Template }));
+                foreach (var use in entry.Uses)
+                {
+                    text.Append('\n').Append(use.RackId.ToUpperInvariant()).Append('|').Append(register.With(new[] { use.Version })).Append('|');
+                    foreach (var post in use.Posts) text.Append(FormattableString.Invariant($"{post.Fondo}:{post.Post}:{post.TopLoadLevel:R};"));
+                }
+            }
+
+            foreach (var name in unread) text.Append("\n!").Append(name);
+            return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text.ToString())));
+        }
+
+        // ------------------------------------------------------------------ the write
+
+        /// <summary>
+        /// What a write of the page does on the drawing as it is NOW. Nothing is planned when the templates or where they are used are not what
+        /// the page showed, or when one rack cannot take the change: all or none, and every rack that cannot says why.
+        /// </summary>
+        public static TemplatesWritePlan PlanWrite(DrawingTemplatesRegister register, IReadOnlyList<TemplateRackSource> racks, ProjectVariablesReadResult variables,
+            RackCatalog catalog, TemplatesDoorWrite write)
+        {
+            if (write == null) return TemplatesWritePlan.Refused("No hay ningún cambio que escribir.");
+            var now = Read(register, racks, variables, catalog);
+            if (!now.IsReadable) return TemplatesWritePlan.Refused(now.Error + " No se escribió nada.");
+            if (!string.Equals(now.Fingerprint, write.Fingerprint, StringComparison.Ordinal)) return TemplatesWritePlan.Refused(ChangedText);
+            return write.DeleteId != null
+                ? PlanDelete(register, racks, variables, catalog, write, now)
+                : PlanSave(register, racks, variables, catalog, write, now);
+        }
+
+        /// <summary>Why a template with that name cannot be saved among the others of the drawing; null when it can.</summary>
+        public static string NameProblem(string name, string id, IEnumerable<DrawingCabeceraTemplate> templates)
+        {
+            if (string.IsNullOrWhiteSpace(name)) return "Escribe un nombre para la plantilla.";
+            return (templates ?? Enumerable.Empty<DrawingCabeceraTemplate>())
+                .Any(t => !SelectiveCabeceraTemplates.SameId(t.Id, id) && string.Equals(t.Name?.Trim(), name.Trim(), StringComparison.CurrentCultureIgnoreCase))
+                ? "Ya hay una plantilla con ese nombre en el dibujo. Escribe otro."
+                : null;
+        }
+
+        private static TemplatesWritePlan PlanSave(DrawingTemplatesRegister register, IReadOnlyList<TemplateRackSource> racks, ProjectVariablesReadResult variables,
+            RackCatalog catalog, TemplatesDoorWrite write, DrawingTemplatesSnapshot now)
+        {
+            var template = SelectiveCabeceraTemplates.CopyOf(write.Template);
+            if (!SelectiveCabeceraTemplates.IsUsable(template)) return TemplatesWritePlan.Refused("La plantilla no tiene una cabecera con altura: no se escribió nada.");
+            var others = now.Templates.Select(t => t.Template).Where(t => !SelectiveCabeceraTemplates.SameId(t.Id, template.Id)).ToList();
+            var problem = NameProblem(template.Name, template.Id, others);
+            if (problem != null) return TemplatesWritePlan.Refused(problem);
+
+            template.Name = template.Name.Trim();
+            var keep = new HashSet<string>(write.KeepOwnRackIds ?? Array.Empty<string>(), StringComparer.OrdinalIgnoreCase);
+            // A rack that already carries the recipe is not redrawn: a change of name only writes the register, where the window reads the names.
+            var uses = (now.Find(template.Id)?.Uses ?? Array.Empty<TemplateRackUse>())
+                .Where(u => keep.Contains(u.RackId) || !SelectiveCabeceraTemplates.SameVersion(u.Version, template)).ToList();
+            var items = Edit(uses, racks, variables, catalog, write,
+                (use, draft) => keep.Contains(use.RackId) ? draft.ReleaseTemplate(template.Id) : draft.UpdateTemplate(template), out var refusal);
+            if (refusal != null) return TemplatesWritePlan.Refused(refusal);
+
+            others.Add(template);
+            var updated = uses.Count(u => !keep.Contains(u.RackId));
+            var kept = uses.Count - updated;
+            var done = "Plantilla «" + template.Name + "» guardada en el dibujo"
+                       + (updated > 0 ? "; se actualiz" + (updated == 1 ? "ó " : "aron ") + DrawingTemplatesText.Racks(updated) : string.Empty)
+                       + (kept > 0 ? "; " + DrawingTemplatesText.Racks(kept) + (kept == 1 ? " se quedó" : " se quedaron") + " con su cabecera como propia" : string.Empty) + ".";
+            return new TemplatesWritePlan(null, register.With(others), items, done);
+        }
+
+        private static TemplatesWritePlan PlanDelete(DrawingTemplatesRegister register, IReadOnlyList<TemplateRackSource> racks, ProjectVariablesReadResult variables,
+            RackCatalog catalog, TemplatesDoorWrite write, DrawingTemplatesSnapshot now)
+        {
+            var entry = now.Find(write.DeleteId);
+            if (entry == null) return TemplatesWritePlan.Refused("Esa plantilla ya no está en el dibujo: no se escribió nada.");
+            DrawingCabeceraTemplate other = null;
+            if (write.ReplacementId != null)
+            {
+                other = SelectiveCabeceraTemplates.SameId(write.ReplacementId, write.DeleteId) ? null : now.Find(write.ReplacementId)?.Template;
+                if (other == null) return TemplatesWritePlan.Refused("La plantilla que la sustituiría ya no está en el dibujo: no se escribió nada.");
+            }
+
+            var items = Edit(entry.Uses, racks, variables, catalog, write,
+                (_, draft) => other == null ? draft.ReleaseTemplate(write.DeleteId) : draft.ReplaceTemplate(write.DeleteId, other), out var refusal);
+            if (refusal != null) return TemplatesWritePlan.Refused(refusal);
+
+            var count = entry.Uses.Count;
+            var done = "Plantilla «" + entry.Template.Name + "» eliminada"
+                       + (count == 0 ? "."
+                           : other != null ? ": " + DrawingTemplatesText.Racks(count) + (count == 1 ? " usa ahora «" : " usan ahora «") + other.Name + "»."
+                           : ": " + DrawingTemplatesText.Racks(count) + (count == 1 ? " se quedó" : " se quedaron") + " con su cabecera como propia.");
+            return new TemplatesWritePlan(null, register.With(now.Templates.Select(t => t.Template).Where(t => !SelectiveCabeceraTemplates.SameId(t.Id, write.DeleteId))), items, done);
+        }
+
+        // Every rack through its own draft: opened as the window opens it, changed, recomposed and handed as its «Actualizar» hands it.
+        private static IReadOnlyList<UpdateAllItem> Edit(IReadOnlyList<TemplateRackUse> uses, IReadOnlyList<TemplateRackSource> racks, ProjectVariablesReadResult variables,
+            RackCatalog catalog, TemplatesDoorWrite write, Func<TemplateRackUse, SelectiveDraftEditor, SelectiveDraftEdit> change, out string refusal)
+        {
+            var items = new List<UpdateAllItem>();
+            var problems = new List<string>();
+            foreach (var use in uses)
+            {
+                var source = racks.First(r => string.Equals(r.RackId, use.RackId, StringComparison.OrdinalIgnoreCase));
+                var reason = EditOne(use, source, variables, catalog, write, change, out var item);
+                if (reason == null) items.Add(item);
+                else problems.Add(UpdateAllText.Quoted(use.RackName) + ": " + reason.Trim());
+            }
+
+            refusal = problems.Count == 0 ? null : "No se escribió nada. " + string.Join(" ", problems);
+            return items;
+        }
+
+        private static string EditOne(TemplateRackUse use, TemplateRackSource source, ProjectVariablesReadResult variables, RackCatalog catalog, TemplatesDoorWrite write,
+            Func<TemplateRackUse, SelectiveDraftEditor, SelectiveDraftEdit> change, out UpdateAllItem item)
+        {
+            item = null;
+            var open = Open(source, variables, out var saved, out var reason);
+            if (open == null) return reason;
+            var draft = new SelectiveDraftEditor(catalog);
+            if (!draft.LoadFrom(open.Design, open.LinkedPropertyStates, saved.Name)) return draft.LastError ?? "No se pudo resolver el rack.";
+            draft.SetOpening(SelectiveOpeningObservation.Observe(open));
+            var edit = change(use, draft);
+            if (edit.Refused) return edit.Error;
+            if (!draft.Recompose()) return draft.LastError;
+            if (draft.OutputBlockReason != null) return draft.OutputBlockReason;
+            var snapshot = draft.SnapshotForWrite();
+            if (snapshot == null) return "No hay un diseño válido que escribir.";
+            item = new UpdateAllItem(UpdateAllSystem.Selective, source.RackId, use.RackName, Selective: new SelectiveDoorWrite(write.RequestId, write.Session, source.RackId,
+                snapshot.Name, snapshot.Design, snapshot.System, snapshot.LinkedPropertyFinalStates, Opening: snapshot.Opening));
+            return null;
+        }
+
+        /// <summary>The answer of the page after the racks were written, or not, in their one operation.</summary>
+        public static TemplatesDoorWritten AnswerForWrite(long requestId, TemplatesWritePlan plan, UpdateAllWritten run)
+        {
+            if (run == null || !run.Committed)
+            {
+                var failed = (run?.Items ?? Array.Empty<UpdateAllItemResult>()).Where(i => i.Outcome == UpdateAllOutcome.Failed)
+                    .Select(i => UpdateAllText.Quoted(i.Name) + ": " + UpdateAllText.Sentence(i.Cause)).ToList();
+                return new TemplatesDoorWritten(requestId, false, failed.Count > 0 ? "No se escribió nada. " + string.Join(" ", failed)
+                    : run?.Message ?? "No se escribió nada.");
+            }
+
+            var warned = run.Items.Where(i => i.Outcome == UpdateAllOutcome.AppliedWithWarnings)
+                .Select(i => " " + UpdateAllText.Quoted(i.Name) + ": " + UpdateAllText.Sentence(i.Cause));
+            return new TemplatesDoorWritten(requestId, true, plan.DoneText + " Un «U» en AutoCAD lo deshace todo." + string.Concat(warned),
+                run.Items.Select(i => i.RackId).ToList());
+        }
+
+        // ------------------------------------------------------------------ the words
+
+        /// <summary>«P1, P3 a P6» with one fondo; «Fondo 1: P1 · Fondo 2: P1 a P4» with several.</summary>
+        public static string Places(IEnumerable<TemplatePostUse> posts, int fondoCount)
+            => string.Join(" · ", (posts ?? Enumerable.Empty<TemplatePostUse>()).GroupBy(p => p.Fondo).OrderBy(g => g.Key)
+                .Select(g => (fondoCount > 1 ? "Fondo " + Number(g.Key) + ": " : string.Empty) + Runs(g.Select(p => p.Post).Distinct().OrderBy(p => p).ToList())));
+
+        private static string Runs(IReadOnlyList<int> posts)
+        {
+            var parts = new List<string>();
+            for (var i = 0; i < posts.Count;)
+            {
+                var last = i;
+                while (last + 1 < posts.Count && posts[last + 1] == posts[last] + 1) last++;
+                if (last - i >= 2)
+                {
+                    parts.Add("P" + Number(posts[i]) + " a P" + Number(posts[last]));
+                    i = last + 1;
+                }
+                else
+                {
+                    parts.Add("P" + Number(posts[i]));
+                    i++;
+                }
+            }
+
+            return string.Join(", ", parts);
+        }
+
+        private static string Number(int index) => (index + 1).ToString(CultureInfo.InvariantCulture);
+    }
+}

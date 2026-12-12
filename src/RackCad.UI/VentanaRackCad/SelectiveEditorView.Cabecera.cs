@@ -1,5 +1,7 @@
+using System;
 using System.ComponentModel;
 using System.Windows;
+using System.Windows.Input;
 
 namespace RackCad.UI.VentanaRackCad
 {
@@ -55,29 +57,44 @@ namespace RackCad.UI.VentanaRackCad
             if ((sender as FrameworkElement)?.DataContext is SelectiveCabeceraCell cell) _viewModel.ResetCabecera(cell.Fondo, cell.Post);
         });
 
-        // I-75: «Cabecera tipo».
-        private void OnMakeCabeceraTypeClick(object sender, RoutedEventArgs e) => Contained(() =>
+        // I-76: the cabecera templates of the drawing.
+        private void OnMarkPostsClick(object sender, RoutedEventArgs e) => Contained(() =>
         {
-            CommitFocusedText();
-            if ((sender as FrameworkElement)?.DataContext is SelectiveCabeceraCell cell) _viewModel.MakeCabeceraType(cell.Fondo, cell.Post);
+            if (Enum.TryParse<SelectivePostMarks>((sender as FrameworkElement)?.Tag as string, out var marks)) _viewModel.MarkPosts(marks);
         });
 
-        private void OnEditCabeceraTypeClick(object sender, RoutedEventArgs e) => Contained(() =>
+        private void OnApplyMarkedClick(object sender, RoutedEventArgs e) => Contained(() =>
         {
             CommitFocusedText();
-            _viewModel.EditCabeceraType();
+            _viewModel.ApplyToMarked();
         });
 
-        private void OnRenameCabeceraTypeClick(object sender, RoutedEventArgs e) => Contained(() =>
+        private void OnMakeTemplateClick(object sender, RoutedEventArgs e) => Contained(() =>
         {
             CommitFocusedText();
-            _viewModel.RenameCabeceraType();
+            if (!((sender as FrameworkElement)?.DataContext is SelectiveCabeceraCell cell)) return;
+            _viewModel.AskMakeTemplate(cell.Fondo, cell.Post);
+            if (!_viewModel.IsMakingTemplate) return;
+            MakeTemplatePanel.BringIntoView();
+            NewTemplateNameBox.Focus();
         });
 
-        private void OnClearCabeceraTypeClick(object sender, RoutedEventArgs e) => Contained(() =>
+        private void OnSeeTemplateClick(object sender, RoutedEventArgs e) => Contained(() =>
         {
             CommitFocusedText();
-            _viewModel.ClearCabeceraType();
+            if ((sender as FrameworkElement)?.DataContext is SelectiveCabeceraCell cell) _viewModel.SeeTemplate(cell.Fondo, cell.Post);
+        });
+
+        private void OnConfirmTemplateClick(object sender, RoutedEventArgs e) => Contained(_viewModel.ConfirmMakeTemplate);
+
+        private void OnCancelTemplateClick(object sender, RoutedEventArgs e) => Contained(_viewModel.CancelMakeTemplate);
+
+        private void OnNewTemplateKeyDown(object sender, KeyEventArgs e) => Contained(() =>
+        {
+            if (e.Key != Key.Enter && e.Key != Key.Escape) return;
+            e.Handled = true;
+            if (e.Key == Key.Enter) _viewModel.ConfirmMakeTemplate();
+            else _viewModel.CancelMakeTemplate();
         });
     }
 }

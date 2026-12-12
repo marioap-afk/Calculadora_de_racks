@@ -1249,7 +1249,7 @@ namespace RackCad.Application.VentanaRackCad
             _state.PostFrontExtensions.AddRange(design.PostFrontExtensions); // I-75
             _state.PostBackExtensions.Clear();
             _state.PostBackExtensions.AddRange(design.PostBackExtensions);
-            _state.CabeceraType = SelectiveEditorState.CopyOf(design.CabeceraType);
+            _state.LoadTemplates(design.CabeceraTemplates, design.PostCabeceraTemplateIds); // I-76
 
             DrawBasePlate = design.DrawBasePlate;
             NumberFronts = design.NumberFronts;

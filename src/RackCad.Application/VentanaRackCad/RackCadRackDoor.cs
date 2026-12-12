@@ -7,6 +7,7 @@ using RackCad.Application.ProjectVariables;
 using RackCad.Application.Systems.Selective;
 using RackCad.Application.Systems.Shared;
 using RackCad.Application.Workspace;
+using RackCad.Domain.RackFrames;
 using RackCad.Domain.Systems.Dynamic;
 using RackCad.Domain.Systems.Selective;
 
@@ -135,7 +136,8 @@ namespace RackCad.Application.VentanaRackCad
         IReadOnlyList<string> DimensionStyles = null,
         RackPropertiesRead Properties = null, // T4 va: the tab «Propiedades» (VA-07)
         SelectiveOpeningObservation Opening = null, // I-74: the observation of the opening (Proposal V5 §6.1)
-        LinkedPropertyOptionsResult PostPeralteOptions = null) // I-74: the options of the post peralte (Proposal V5 §4)
+        LinkedPropertyOptionsResult PostPeralteOptions = null, // I-74: the options of the post peralte (Proposal V5 §4)
+        IReadOnlyList<DrawingCabeceraTemplate> Templates = null) // I-76: the cabecera templates of the drawing
     {
         /// <summary>A read that does not open the editor, with its reason.</summary>
         public static SelectiveDesignRead Refused(long requestId, string rackId, string kind, string name, string reason)

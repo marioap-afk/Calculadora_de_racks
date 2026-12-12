@@ -1,0 +1,100 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using RackCad.Application.Systems.Selective;
+using RackCad.Application.Workspace;
+using RackCad.Domain.RackFrames;
+using RackCad.Domain.Systems.Selective;
+
+namespace RackCad.Application.VentanaRackCad
+{
+    // I-76: the page «Plantillas» of the RackCad window and its door, with the rules of the page «Variables»: a read and a write, one request
+    // at a time, each with its number and the drawing it was made for.
+
+    /// <summary>One post that uses a template, with the top load level it must reach (0 = none).</summary>
+    public sealed record TemplatePostUse(int Fondo, int Post, double TopLoadLevel);
+
+    /// <summary>One rack that uses a template: the version it carries and its posts. One entry per rack and template.</summary>
+    public sealed record TemplateRackUse(string RackId, string RackName, int FondoCount, DrawingCabeceraTemplate Version, IReadOnlyList<TemplatePostUse> Posts)
+    {
+        /// <summary>«P1, P3 a P6», or «Fondo 1: P1 · Fondo 2: P1 a P4».</summary>
+        public string Where => DrawingTemplatesRules.Places(Posts, FondoCount);
+
+        /// <summary>The posts where a template would end below their top load level; none with the height of each post, which always reaches.</summary>
+        public IReadOnlyList<TemplatePostUse> TooLow(DrawingCabeceraTemplate template)
+            => template?.Cabecera == null || template.EachPostHeight
+                ? Array.Empty<TemplatePostUse>()
+                : Posts.Where(p => SelectiveCabeceraHeightReview.IsBelowTopLoad(template.Cabecera.Height, p.TopLoadLevel)).ToList();
+    }
+
+    /// <summary>One template of the drawing, as it is now, and the racks that use it.</summary>
+    public sealed record DrawingTemplateEntry(DrawingCabeceraTemplate Template, IReadOnlyList<TemplateRackUse> Uses)
+    {
+        /// <summary>The rack carries the template as it is now (a rack copied from another time carries an older version).</summary>
+        public bool IsCurrent(TemplateRackUse use) => SelectiveCabeceraTemplates.SameVersion(Template, use?.Version);
+    }
+
+    /// <summary>
+    /// The templates of the drawing: those of its register and those its racks carry. <paramref name="Notice"/> names the racks that could not
+    /// be read; <paramref name="Fingerprint"/> is what a write compares with the drawing of its moment.
+    /// </summary>
+    public sealed record DrawingTemplatesSnapshot(string Error, IReadOnlyList<DrawingTemplateEntry> Templates, string Notice, string Fingerprint)
+    {
+        public bool IsReadable => Error == null;
+
+        public DrawingTemplateEntry Find(string id) => Templates.FirstOrDefault(t => SelectiveCabeceraTemplates.SameId(t.Template.Id, id));
+
+        public static DrawingTemplatesSnapshot Unreadable(string error)
+            => new DrawingTemplatesSnapshot(string.IsNullOrWhiteSpace(error) ? "No se pudieron leer las plantillas." : error.Trim(), Array.Empty<DrawingTemplateEntry>(), null, null);
+    }
+
+    /// <summary>The page asks AutoCAD to read the templates of the drawing of the session.</summary>
+    public sealed record TemplatesDoorRequest(long RequestId, SessionId Session);
+
+    public sealed record TemplatesDoorRead(long RequestId, DrawingTemplatesSnapshot Snapshot);
+
+    /// <summary>
+    /// One write of the page, with the fingerprint of what it showed. Either <paramref name="Template"/> is saved (new or changed) and the racks
+    /// that use it take it, but those of <paramref name="KeepOwnRackIds"/>, which keep the cabecera they have as their own; or the template
+    /// <paramref name="DeleteId"/> is deleted, and the racks that used it take <paramref name="ReplacementId"/>, or keep theirs as their own.
+    /// </summary>
+    public sealed record TemplatesDoorWrite(
+        long RequestId,
+        SessionId Session,
+        string Fingerprint,
+        DrawingCabeceraTemplate Template,
+        IReadOnlyList<string> KeepOwnRackIds = null,
+        string DeleteId = null,
+        string ReplacementId = null);
+
+    /// <summary>The answer of a write: whether it was written, what to tell, and the racks it redrew.</summary>
+    public sealed record TemplatesDoorWritten(long RequestId, bool Written, string Message, IReadOnlyList<string> RedrawnRackIds = null);
+
+    /// <summary>The door of the page «Plantillas»; a window has the page only when its door to the racks also implements it.</summary>
+    public interface IRackCadTemplatesDoorPort : IRackCadRackDoorPort
+    {
+        /// <summary>Asks AutoCAD to read the templates (RACKPLANTILLASLEER); the answer arrives with <see cref="TemplatesRead"/>.</summary>
+        RackCadClassicResult RequestTemplates(TemplatesDoorRequest request);
+
+        /// <summary>Asks AutoCAD to write (RACKPLANTILLASAPLICAR): the template and every rack that changes, all or none; the answer arrives with <see cref="TemplatesWritten"/>.</summary>
+        RackCadClassicResult RequestTemplatesWrite(TemplatesDoorWrite write);
+
+        event Action<TemplatesDoorRead> TemplatesRead;
+
+        event Action<TemplatesDoorWritten> TemplatesWritten;
+    }
+
+    /// <summary>The words of the templates the window and the command share.</summary>
+    public static class DrawingTemplatesText
+    {
+        public static string Height(DrawingCabeceraTemplate template)
+            => template?.Cabecera == null ? string.Empty
+                : template.EachPostHeight ? "Alto de cada poste"
+                : template.Cabecera.Height.ToString("0.###", CultureInfo.InvariantCulture) + " in";
+
+        public static string Posts(IEnumerable<TemplatePostUse> posts, int fondoCount) => DrawingTemplatesRules.Places(posts, fondoCount);
+
+        public static string Racks(int count) => count.ToString(CultureInfo.InvariantCulture) + (count == 1 ? " rack" : " racks");
+    }
+}

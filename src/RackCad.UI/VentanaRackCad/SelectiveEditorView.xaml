@@ -98,6 +98,16 @@
                                Foreground="{DynamicResource ShellStatusErrorBrush}" />
                 </StackPanel>
             </DataTemplate>
+            <!-- I-76: a list in a row of a table or of buttons: the list and its error; its label is only for a screen reader. -->
+            <DataTemplate x:Key="CompactChoice" DataType="{x:Type local:SelectiveChoiceItem}">
+                <StackPanel Width="190" Margin="0,0,8,0">
+                    <ComboBox ItemsSource="{Binding Options}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                              SelectedValue="{Binding SelectedValue, Mode=TwoWay}" IsEnabled="{Binding IsEnabled}"
+                              AutomationProperties.Name="{Binding Label}" />
+                    <TextBlock Text="{Binding Error}" Style="{StaticResource OptionalText}" FontSize="11"
+                               Foreground="{DynamicResource ShellStatusErrorBrush}" />
+                </StackPanel>
+            </DataTemplate>
             <!-- One value chosen from a list of the catalog: label, list, «Varía» and the error. -->
             <DataTemplate DataType="{x:Type local:SelectiveChoiceItem}">
                 <StackPanel Width="190" Margin="0,0,12,10">
@@ -1094,29 +1104,40 @@
                             </StackPanel>
                         </GroupBox>
                         <!-- T5 pp (end) -->
-                        <!-- I-75: the «cabecera tipo» of the rack: every post without its own custom uses it; RACKCABECERATIPO takes it to
-                             the racks of the drawing with the same type. -->
-                        <TextBlock Text="Cabecera tipo" Style="{StaticResource GroupTitle}" />
-                        <StackPanel Margin="0,0,0,6">
-                            <TextBlock x:Name="CabeceraTypeSummaryText" Text="{Binding CabeceraTypeSummary}" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource ShellTextPrimaryBrush}" />
-                            <WrapPanel Margin="0,4,0,0">
-                                <TextBlock Text="Nombre" Margin="0,4,6,0" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
-                                <TextBox x:Name="CabeceraTypeNameBox" Width="180" Margin="0,0,6,0" AutomationProperties.Name="Nombre de la cabecera tipo"
-                                         Text="{Binding CabeceraTypeNameText, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CanEdit}" />
-                                <Button x:Name="RenameCabeceraTypeButton" Content="Renombrar" Margin="0,0,6,0" Padding="8,2" Style="{StaticResource SecondaryButtonStyle}"
-                                        IsEnabled="{Binding CanEdit}" Visibility="{Binding HasCabeceraType, Converter={StaticResource FlagToVisibility}}"
-                                        AutomationProperties.Name="Renombrar la cabecera tipo" Click="OnRenameCabeceraTypeClick" />
-                                <Button x:Name="EditCabeceraTypeButton" Content="Editar cabecera tipo…" Margin="0,0,6,0" Padding="8,2" Style="{StaticResource SecondaryButtonStyle}"
-                                        IsEnabled="{Binding CanEdit}" Visibility="{Binding HasCabeceraType, Converter={StaticResource FlagToVisibility}}"
-                                        AutomationProperties.Name="Editar la cabecera tipo" Click="OnEditCabeceraTypeClick" />
-                                <Button x:Name="ClearCabeceraTypeButton" Content="Quitar cabecera tipo" Padding="8,2" Style="{StaticResource SecondaryButtonStyle}"
-                                        IsEnabled="{Binding CanEdit}" Visibility="{Binding HasCabeceraType, Converter={StaticResource FlagToVisibility}}"
-                                        AutomationProperties.Name="Quitar la cabecera tipo" Click="OnClearCabeceraTypeClick" />
-                            </WrapPanel>
-                            <TextBlock TextWrapping="Wrap" Margin="0,4,0,0" MaxWidth="560" HorizontalAlignment="Left" Foreground="{DynamicResource ShellTextSecondaryBrush}"
-                                       Text="«Hacer tipo» en la cabecera de un poste la vuelve la cabecera tipo del rack: la usan todos los postes sin cabecera propia, y editarla los cambia a todos. Para llevarla a los demás racks del dibujo con el mismo nombre de tipo: «Actualizar» y luego la orden RACKCABECERATIPO." />
-                        </StackPanel>
+                        <!-- I-76: the cabecera templates of the drawing. Several posts are marked and take one at once; «Hacer plantilla…» asks its name here. -->
+                        <TextBlock Text="Cabecera de cada poste" Style="{StaticResource GroupTitle}" />
+                        <WrapPanel x:Name="MarkPostsRow" Margin="0,0,0,4">
+                            <TextBlock Text="Marcar" Margin="0,4,8,4" VerticalAlignment="Center" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
+                            <Button x:Name="MarkAllPostsButton" Content="Todos" Tag="All" Margin="0,0,6,4" Padding="8,2" Style="{StaticResource SecondaryButtonStyle}"
+                                    AutomationProperties.Name="Marcar todos los postes" Click="OnMarkPostsClick" />
+                            <Button x:Name="MarkEndPostsButton" Content="Extremos" Tag="Ends" Margin="0,0,6,4" Padding="8,2" Style="{StaticResource SecondaryButtonStyle}"
+                                    AutomationProperties.Name="Marcar los postes de los extremos" Click="OnMarkPostsClick" />
+                            <Button x:Name="MarkMiddlePostsButton" Content="Intermedios" Tag="Middle" Margin="0,0,6,4" Padding="8,2" Style="{StaticResource SecondaryButtonStyle}"
+                                    AutomationProperties.Name="Marcar los postes intermedios" Click="OnMarkPostsClick" />
+                            <Button x:Name="MarkNoPostsButton" Content="Ninguno" Tag="None" Margin="0,0,12,4" Padding="8,2" Style="{StaticResource SecondaryButtonStyle}"
+                                    AutomationProperties.Name="Desmarcar todos los postes" Click="OnMarkPostsClick" />
+                            <TextBlock Text="y poner" Margin="0,4,8,4" VerticalAlignment="Center" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
+                            <ContentControl x:Name="BulkCabeceraHost" Content="{Binding BulkCabecera}" ContentTemplate="{StaticResource CompactChoice}" Focusable="False" Margin="0,0,0,4" />
+                            <Button x:Name="ApplyMarkedButton" Content="{Binding ApplyMarkedLabel}" Margin="0,0,0,4" Padding="10,2" Style="{StaticResource SecondaryButtonStyle}"
+                                    IsEnabled="{Binding CanApplyMarked}" AutomationProperties.Name="Aplicar a los postes marcados" Click="OnApplyMarkedClick" />
+                        </WrapPanel>
+                        <Border x:Name="MakeTemplatePanel" Margin="0,2,0,6" Padding="10,8" BorderThickness="1" CornerRadius="6" HorizontalAlignment="Left"
+                                BorderBrush="{DynamicResource ShellBorderBrush}" Background="{DynamicResource ShellSurfaceBrush}"
+                                Visibility="{Binding IsMakingTemplate, Converter={StaticResource FlagToVisibility}}">
+                            <StackPanel>
+                                <TextBlock Text="{Binding MakeTemplateTitle}" FontWeight="SemiBold" TextWrapping="Wrap" Foreground="{DynamicResource ShellTextPrimaryBrush}" />
+                                <WrapPanel Margin="0,6,0,0">
+                                    <TextBlock Text="Nombre" Margin="0,0,6,0" VerticalAlignment="Center" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
+                                    <TextBox x:Name="NewTemplateNameBox" Width="240" Padding="4,3" Margin="0,0,8,0" AutomationProperties.Name="Nombre de la plantilla nueva"
+                                             Text="{Binding NewTemplateName, UpdateSourceTrigger=PropertyChanged}" KeyDown="OnNewTemplateKeyDown" />
+                                    <Button x:Name="ConfirmTemplateButton" Content="Crear plantilla" Margin="0,0,6,0" Padding="10,3" Style="{StaticResource PrimaryButtonStyle}"
+                                            IsEnabled="{Binding CanEdit}" Click="OnConfirmTemplateClick" />
+                                    <Button x:Name="CancelTemplateButton" Content="Cancelar" Padding="10,3" Style="{StaticResource SecondaryButtonStyle}" Click="OnCancelTemplateClick" />
+                                </WrapPanel>
+                                <TextBlock Text="{Binding NewTemplateError}" Style="{StaticResource OptionalText}" Margin="0,4,0,0" MaxWidth="560"
+                                           Foreground="{DynamicResource ShellStatusErrorBrush}" />
+                            </StackPanel>
+                        </Border>
                         <Grid Margin="0,6,0,2">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="48" />
@@ -1159,16 +1180,23 @@
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate DataType="{x:Type local:SelectiveCabeceraCell}">
                                                     <WrapPanel Margin="0,0,0,2">
+                                                        <CheckBox IsChecked="{Binding IsMarked, Mode=TwoWay}" Margin="0,0,6,0" VerticalAlignment="Center"
+                                                                  AutomationProperties.Name="{Binding MarkName}" />
                                                         <TextBlock Text="{Binding FondoLabel}" Style="{StaticResource OptionalText}" Width="56" Margin="0,4,6,0"
                                                                    Foreground="{DynamicResource ShellTextSecondaryBrush}" />
-                                                        <TextBlock Text="{Binding Status}" Width="90" Margin="0,4,6,0" Foreground="{DynamicResource ShellTextPrimaryBrush}" />
+                                                        <ContentControl Content="{Binding Use}" ContentTemplate="{StaticResource CompactChoice}" Focusable="False" />
                                                         <Button Content="Editar cabecera…" Margin="0,0,6,0" Padding="8,2" Style="{StaticResource SecondaryButtonStyle}"
-                                                                IsEnabled="{Binding CanEdit}" AutomationProperties.Name="{Binding EditName}" Click="OnEditCabeceraClick" />
+                                                                IsEnabled="{Binding CanEdit}" AutomationProperties.Name="{Binding EditName}"
+                                                                Visibility="{Binding UsesNoTemplate, Converter={StaticResource FlagToVisibility}}" Click="OnEditCabeceraClick" />
                                                         <Button Content="Volver a la calculada" Margin="0,0,6,0" Padding="8,2" Style="{StaticResource SecondaryButtonStyle}"
                                                                 IsEnabled="{Binding CanEdit}" AutomationProperties.Name="{Binding CalculatedName}"
                                                                 Visibility="{Binding IsCustom, Converter={StaticResource FlagToVisibility}}" Click="OnCabeceraToCalculatedClick" />
-                                                        <Button Content="Hacer tipo" Padding="8,2" Style="{StaticResource SecondaryButtonStyle}"
-                                                                IsEnabled="{Binding CanEdit}" AutomationProperties.Name="{Binding MakeTypeName}" Click="OnMakeCabeceraTypeClick" />
+                                                        <Button Content="Hacer plantilla…" Padding="8,2" Style="{StaticResource SecondaryButtonStyle}"
+                                                                IsEnabled="{Binding CanEdit}" AutomationProperties.Name="{Binding MakeTemplateName}"
+                                                                Visibility="{Binding UsesNoTemplate, Converter={StaticResource FlagToVisibility}}" Click="OnMakeTemplateClick" />
+                                                        <Button Content="Ver plantilla" Padding="8,2" Style="{StaticResource SecondaryButtonStyle}"
+                                                                AutomationProperties.Name="{Binding SeeTemplateName}"
+                                                                Visibility="{Binding UsesTemplate, Converter={StaticResource FlagToVisibility}}" Click="OnSeeTemplateClick" />
                                                     </WrapPanel>
                                                 </DataTemplate>
                                             </ItemsControl.ItemTemplate>
@@ -1180,7 +1208,7 @@
                         <TextBlock TextWrapping="Wrap" Margin="0,6,0,0" Foreground="{DynamicResource ShellTextSecondaryBrush}"
                                    Text="Peralte propio vacío = el del rack («Rack» › «Lo esencial» › «Peralte de poste», o «Todos los postes» arriba). Uno igual al del rack se guarda como «el del rack»." /> <!-- T5 pp: where the peralte of the rack is now -->
                         <TextBlock x:Name="CabeceraNoteText" TextWrapping="Wrap" Margin="0,8,0,0" Foreground="{DynamicResource ShellTextSecondaryBrush}"
-                                   Text="«Editar cabecera…» abre aquí mismo el editor de cabeceras, sobre una copia: «Aplicar al borrador» la pasa a este rack y el dibujo cambia con «Actualizar». «Copiar a otros postes…» está dentro de ese editor; «Volver a la calculada» quita la personalizada." />
+                                   Text="Una plantilla es una cabecera con nombre, la misma para todos los postes que la usan: se cambia en «Plantillas» y se actualizan todos sus racks. «Editar cabecera…» abre aquí mismo el editor de cabeceras, sobre una copia: «Aplicar al borrador» la pasa a este poste, como cabecera propia, y el dibujo cambia con «Actualizar»." />
                         <!-- T4 cb (end) -->
                         <TextBlock Text="Medio frente" Style="{StaticResource GroupTitle}" />
                         <TextBlock x:Name="HalfFrontsText" Text="{Binding HalfFrontsText}" TextWrapping="Wrap"

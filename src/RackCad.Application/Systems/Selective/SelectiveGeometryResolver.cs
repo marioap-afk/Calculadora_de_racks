@@ -39,39 +39,47 @@ namespace RackCad.Application.Systems.Selective
         public static void RequireOneHeaderType(SelectivePalletDesign design)
         {
             if (design == null) return;
-            var type = design.CabeceraType;
-            if (type?.Cabecera != null && type.Cabecera.Construction != design.HeaderConstruction)
+            foreach (var template in TemplatesInUse(design))
             {
-                throw new RackOutputBlockedException("La cabecera tipo «" + type.Name + "» es de otro tipo de cabecera que el rack. "
-                    + "Quítala («Avanzado» › «Cabecera tipo») para cambiar el tipo del rack.");
+                if (template.Cabecera.Construction == design.HeaderConstruction) continue;
+                throw new RackOutputBlockedException("La plantilla de cabecera «" + template.Name + "» es de otro tipo de cabecera que el rack. "
+                    + "Cambia antes los postes que la usan («Avanzado» › «Postes y cabeceras»).");
             }
 
             RackHeaderType.Require(design.HeaderConstruction,
-                design.PostCabeceras.Concat(design.ExtraFondoPostCabeceras.Where(row => row != null).SelectMany(row => row))
-                    .Concat(new[] { design.CabeceraType?.Cabecera })); // I-75: the cabecera tipo is of the rack's type too
+                design.PostCabeceras.Concat(design.ExtraFondoPostCabeceras.Where(row => row != null).SelectMany(row => row)));
+        }
+
+        // The templates some post of the design names and has (a post with its own custom cabecera uses none).
+        private static IEnumerable<DrawingCabeceraTemplate> TemplatesInUse(SelectivePalletDesign design)
+        {
+            for (var k = 0; k < design.PostCabeceraTemplateIds.Count; k++)
+            {
+                for (var i = 0; i < (design.PostCabeceraTemplateIds[k]?.Count ?? 0); i++)
+                {
+                    var template = SelectiveCabeceraTemplates.At(design, k, i);
+                    if (template != null) yield return template;
+                }
+            }
         }
 
         /// <summary>
-        /// I-75: the cabecera a post without its own custom takes from the «cabecera tipo» of the design, or null when the design has no
-        /// usable type. A copy carries what is of each place, as an own custom does when it is written (SelectiveHeaderBatchPlanner): the
-        /// cabecera depth of ITS fondo and the peralte of ITS post. The posts that would carry the same copy share ONE instance
-        /// (<paramref name="copies"/>, by depth and peralte): it is the same cabecera, the depth imposed on it where it is read is the one it
-        /// already has, and the planta draws them as one group, so editing the type moves them all.
+        /// I-76: the cabecera the template of a post gives it (<see cref="SelectiveCabeceraTemplates"/>), or null when the post has none. The
+        /// posts that would carry the same copy — the same template, depth, peralte and height — share ONE instance
+        /// (<paramref name="copies"/>): it is the same cabecera, and the planta draws them as one group.
         /// </summary>
-        private static RackFrameConfiguration FromCabeceraType(
-            SelectivePalletDesign design, SelectiveRackSystem system, int fondo, int post, IDictionary<(double, double), RackFrameConfiguration> copies)
+        private static RackFrameConfiguration FromTemplate(SelectivePalletDesign design, SelectiveRackSystem system, RackCatalog catalog, int fondo, int post,
+            IDictionary<(string, double, double, double), RackFrameConfiguration> copies)
         {
-            if (design.CabeceraType?.Cabecera == null || !(design.CabeceraType.Cabecera.Height > 0.0)) return null;
+            var template = SelectiveCabeceraTemplates.At(design, fondo, post);
+            if (template == null) return null;
             var depth = SelectiveDepthLayout.CabeceraDepthOfFondo(system, fondo);
             var peralte = SelectivePostGeometry.PostPeralteAt(system, post);
-            var key = (Math.Round(depth, 6), Math.Round(peralte, 6));
-            if (copies.TryGetValue(key, out var shared)) return shared;
-
-            var copy = new Persistence.RackFrameProjectStore().DeepCopy(design.CabeceraType.Cabecera);
-            copy.PostPeralte = peralte;
-            SelectiveCabeceraAuthority.ImposeFondoDepth(copy, depth);
-            copies[key] = copy;
-            return copy;
+            var height = template.EachPostHeight ? SelectiveCabeceraTemplates.PostHeight(system, fondo, post) : 0.0;
+            var key = (template.Id.Trim().ToUpperInvariant(), Math.Round(depth, 6), Math.Round(peralte, 6), Math.Round(height, 6));
+            if (!copies.TryGetValue(key, out var shared))
+                copies[key] = shared = SelectiveCabeceraTemplates.ForPlace(template, depth, peralte, height, catalog);
+            return shared;
         }
 
         public SelectiveRackSystem Resolve(SelectivePalletDesign design, RackCatalog catalog)
@@ -255,11 +263,11 @@ namespace RackCad.Application.Systems.Selective
             // null so absent ones fall back to the run default.
             var postCount = master.Count + 1;
             var fondoZeroPosts = SelectiveDepthLayout.BaysOfFondo(system, 0).Count + 1;
-            var typeCopies = new Dictionary<(double, double), RackFrameConfiguration>();
+            var templateCopies = new Dictionary<(string, double, double, double), RackFrameConfiguration>(); // I-76
             for (var i = 0; i < postCount; i++)
             {
                 var own = i < design.PostCabeceras.Count ? design.PostCabeceras[i] : null;
-                system.PostCabeceras.Add(own ?? (i < fondoZeroPosts ? FromCabeceraType(design, system, 0, i, typeCopies) : null));
+                system.PostCabeceras.Add(own ?? (i < fondoZeroPosts ? FromTemplate(design, system, catalog, 0, i, templateCopies) : null));
             }
 
             // The other fondos' rows travel as they are (I-43). Each row is only as long as ITS fondo's posts, and a
@@ -275,14 +283,13 @@ namespace RackCad.Application.Systems.Selective
                     row.Add(stored[i]);
                 }
 
-                // I-75: the posts of this fondo without their own custom take the cabecera tipo, when the rack has one.
-                if (design.CabeceraType?.Cabecera != null)
+                // I-76: the posts of this fondo without their own custom take the template they use, when they use one.
+                for (var i = 0; i < posts; i++)
                 {
-                    for (var i = 0; i < posts; i++)
-                    {
-                        if (i == row.Count) row.Add(null);
-                        if (row[i] == null) row[i] = FromCabeceraType(design, system, k, i, typeCopies);
-                    }
+                    var given = i < row.Count && row[i] != null ? null : FromTemplate(design, system, catalog, k, i, templateCopies);
+                    if (given == null) continue;
+                    while (row.Count <= i) row.Add(null);
+                    row[i] = given;
                 }
 
                 system.ExtraFondoPostCabeceras.Add(row);

@@ -25,8 +25,19 @@ namespace RackCad.Domain.Systems.Selective
 
         public FrameConstruction HeaderConstruction { get; set; }
 
-        /// <summary>I-75: the «cabecera tipo» of the rack (null = none): every post without its own custom cabecera uses it.</summary>
-        public SelectiveCabeceraType CabeceraType { get; set; }
+        /// <summary>
+        /// I-76: the cabecera templates of the drawing this rack uses, its own copies (<see cref="PostCabeceraTemplateIds"/> says where). A
+        /// template no post uses does not belong here: the register of the drawing keeps it.
+        /// </summary>
+        public IList<DrawingCabeceraTemplate> CabeceraTemplates { get; } = new List<DrawingCabeceraTemplate>();
+
+        /// <summary>
+        /// I-76: the template each post uses: entry <c>k</c> is fondo <c>k</c> (fondo 0 included), and inside it one id per post of THAT fondo.
+        /// Null, empty, a short row or a missing row mean «calculated». A post with its own custom cabecera
+        /// (<see cref="PostCabeceras"/>, <see cref="ExtraFondoPostCabeceras"/>) uses the custom: an id never hides it. Read through
+        /// <c>SelectiveCabeceraTemplates</c>, the one rule.
+        /// </summary>
+        public IList<IList<string>> PostCabeceraTemplateIds { get; } = new List<IList<string>>();
 
         /// <summary>Horizontal tolerance per gap between/around pallets (in). Editable; default 4".</summary>
         public double PalletTolerance { get; set; } = 4.0;

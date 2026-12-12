@@ -307,6 +307,7 @@ namespace RackCad.Plugin.VentanaRackCad
                 // The dimension styles of the drawing, as RACKEDITAR gives them to its list (S-27): only for a rack that opens.
                 if (answer.Opens) answer = answer with { DimensionStyles = RackCommandSupport.ReadDimensionStyleNames(document) };
                 if (answer.Opens) answer = answer with { Properties = RackPropertiesDoorData.Read(document, blocks[0].BlockId) }; // T4 va (VA-07)
+                if (answer.Opens) answer = answer with { Templates = DrawingTemplatesData.Offered(document) }; // I-76
                 door?.AnswerSelectiveRead(answer);
             }
             catch (System.Exception ex)

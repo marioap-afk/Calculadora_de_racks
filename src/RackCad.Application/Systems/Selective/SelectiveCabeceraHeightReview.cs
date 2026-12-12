@@ -65,6 +65,9 @@ namespace RackCad.Application.Systems.Selective
             Height = height;
         }
 
+        /// <summary>I-76: the severe rule alone, for who knows the top load level of a post and not its system (the page «Plantillas»).</summary>
+        public static bool IsBelowTopLoad(double height, double topLoadLevel) => topLoadLevel > 0.0 && height < topLoadLevel - Tolerance;
+
         public IReadOnlyList<SelectiveCabeceraHeightFinding> Findings { get; }
 
         /// <summary>Fondos destino que NO tienen ese poste, por lo que no se revisaron.</summary>
@@ -112,7 +115,7 @@ namespace RackCad.Application.Systems.Selective
                 }
 
                 var top = SelectivePostGeometry.TopLevelYAtPost(bays, postIndex);
-                if (top > 0.0 && height < top - Tolerance)
+                if (IsBelowTopLoad(height, top))
                 {
                     findings.Add(new SelectiveCabeceraHeightFinding(k, SelectiveCabeceraHeightIssue.Severe, top));
                     continue; // una severa absorbe a la informativa del mismo fondo: es el mismo problema, peor

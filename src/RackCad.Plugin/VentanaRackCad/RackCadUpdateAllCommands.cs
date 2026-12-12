@@ -86,13 +86,15 @@ namespace RackCad.Plugin.VentanaRackCad
     {
         private readonly Document _document;
         private readonly long _requestId;
+        private readonly string _label;
         private RackUpdateAllTransaction _transaction;
         private ProgressMeter _meter;
 
-        internal RackCadUpdateAllUnits(Document document, long requestId)
+        internal RackCadUpdateAllUnits(Document document, long requestId, string label = "Actualizar todo") // I-76: «Plantillas» writes its racks here too
         {
             _document = document;
             _requestId = requestId;
+            _label = label;
         }
 
         // What the re-read of a rack keeps for its write: the views of the rack and the plan of its system.
@@ -126,11 +128,11 @@ namespace RackCad.Plugin.VentanaRackCad
             {
                 _meter = new ProgressMeter();
                 _meter.SetLimit(total * 2 + 1);
-                _meter.Start("RackCad: Actualizar todo");
+                _meter.Start("RackCad: " + _label);
             }
 
             if (done == 0 && item != null)
-                _document.Editor.WriteMessage("\nRackCad «Actualizar todo»: " + step.ToLowerInvariant() + " " + UpdateAllText.Count(total, "borrador", "borradores") + "…");
+                _document.Editor.WriteMessage("\nRackCad «" + _label + "»: " + step.ToLowerInvariant() + " " + UpdateAllText.Count(total, "borrador", "borradores") + "…");
             _meter.MeterProgress();
         }
 
