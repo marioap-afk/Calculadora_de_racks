@@ -571,3 +571,43 @@ De acuerdo con §4.4: el dominio de una fila de familia debe juzgarse sobre el v
 **G2:** se abre. El mapa puede empezar ya. Su primer commit de producto es A-1, después de cumplirse las dos condiciones. El mapa debe traer el `InternalsVisibleTo` (CD-L03-76), el contexto en `WithDesign`, CD-L03-83 y los avisos de «Actualizar todo».
 
 Las ejecuciones se hicieron en un worktree desacoplado propio, ya borrado.
+
+---
+
+# Ronda 13 — mapa de G2 (`c8d69e54`)
+
+Subagente de Claude en rol Coordinador, el mismo de las rondas 5 a 12. Texto literal. Entre la 12 y esta respondió «Conforme» al aviso de cierre de G1.
+
+**Dictamen:** MAPA DE G2 ACEPTADO CON CONDICIONES
+
+Revisado por lectura en `c8d69e54`; no ejecuté nada.
+
+**A-1:** conforme. La precisión de P-L03-49 también: la entrada de un vínculo a variable cumple «en la entrada». Si cae un pin en Core sin Legacy, se para, como dice A-1 §4.
+
+**Decisiones**
+- **CD-L03-86 (D-22):** sí, las tres líneas, sin A-n.
+- **CD-L03-87 (D-23):** sí, sin A-n. Lo exige AR-L03-26.
+- **CD-L03-88 (D-24):** sí, en bloque. Si hace falta un octavo pin, se consulta.
+- **CD-L03-89 (D-25):** sí, pero no «hasta G3»: la Proposal tampoco deja cambiar ese pin en G3. Dura mientras viva el pin. G-3 la limita a un archivo, una llamada y `SelectiveVerticalClearance`.
+- **CD-L03-90 (D-34):** se corrige, con **A-2**. No cabe por decisión mía: la Proposal fija esos avisos (`:233`) y sus pines (`:837`). Activa M-03, así que piden Architect y Coordinador. Texto que acepto para los dos finales: «un diseño de la biblioteca se abre sin vínculos.» No frena nada: entra en WP-C si está acordada antes de su GREEN; si no, pasa a U3.
+- **D-26 a D-33 y D-35 a D-38:** conformes.
+
+**Correcciones al mapa, antes del RED del paquete que toque**
+- **CD-L03-91 · corrige · §3.7 regla 11(a) y §4.3 `ARackPlacedWithAnOlderValue…`:** ofrecen «Volver a abrir» en un rack **ya colocado**. Proposal §6.3 manda cerrarlo y usar RACKEDITAR. `OffersReopen` exige rack nuevo; la prueba debe afirmar que, colocado, no se ofrece.
+- **CD-L03-92 · corrige · §3.6 paso 1 y §3.7 regla 3:** la copia **sin** vínculos debe nacer aunque el registro no sirva, pero `Reconcile` lo rechaza siempre (`RegistryNotUsable`). `PlanCopy` sin vínculos no debe pedir registro, y sí conservar el portador y pasar la guarda. Añadir su caso, con fallo de lectura y con registro no usable.
+- **CD-L03-93 · corrige · `RackCadWindowViewModel.Variables.cs:278`:** la espera de un borrador va con `IsVariables`, y la página Variables la tomaría por suya. Debe contar como petición ajena. Un caso en `RackCadDraftWaitTests`.
+
+**Tus añadidos**
+- **CD-L03-94 · catálogo vacío:** sí. `HasCatalog` va antes de comparar instancias, con `MissingCatalogText` y sin `StaleDraft`. Lo mismo en `PlanCopy` con los productos vigentes: sin catálogo, `Fit` no se consulta (`SelectiveSplitFitGuard.cs:114`). Una prueba en cada uno.
+- **Mismo proveedor:** conforme. La ventana vuelve a pedir el catálogo en cada borrador, así que «Volver a abrir» toma el vigente. Quedan G-6 y el smoke.
+
+**Presupuesto:** acepto ~935 y parar en 920. Se para también si, al integrar la ola 1, la proyección pasa de 1.000.
+
+**Orden:** WP-0 → S → WP-R → A/B/C → D, conforme.
+
+**El RED puede empezar con S** cuando:
+1. Core sin Legacy de A-1 salga limpio.
+2. Largueros tenga el aviso con las líneas exactas.
+3. CD-L03-89 y 91 a 94 estén en el mapa.
+
+No hace falta otra ronda: basta el SHA.

@@ -3,7 +3,8 @@
 **Estimación: ~935 líneas de `src` y ~3.650 de pruebas.** Cabe en el tope (1.000 / 5.750), pero `src` queda un 17 % por encima de lo estimado (800), con un
 margen de 65 líneas. §6 fija un control intermedio al integrar la ola 1.
 
-**Antes del RED hacen falta tres decisiones: D-22, D-23 y D-24.** El resto son confirmaciones que no frenan.
+**Aceptado por el Coordinador con condiciones** (ronda 13, CD-L03-86 a 94; decisiones §22). Este texto ya lleva sus correcciones, marcadas con su ID. §7 conserva la
+pregunta tal como se hizo; la respuesta está en §7.4.
 
 ## 1. Cabecera
 - **Base del mapa:** `2aefb463` de `architecture/ampliacion-sistema-parametrico-l03` (G1 completo). Todas las líneas se midieron ahí.
@@ -137,7 +138,8 @@ G1 dejó sobrecargas de una línea que pasan `WithoutProducts`. Al cerrar G2 **n
 | `AnswerForSelectiveOpen`, `ConfirmSelectiveWrite`, `ConfirmSelectiveInsertion` | las órdenes de la puerta y «Actualizar todo» | WP-D |
 | `Materialize`, `Assess`, `SelectiveBindingIntentPreflight.Run` | nadie o el clásico | WP-A; WP-D |
 
-Las sobrecargas se conservan: las usan ~220 llamadas de pruebas. G-3 las prohíbe en `src/` (§4.6).
+Las sobrecargas se conservan: las usan ~220 llamadas de pruebas. G-3 las prohíbe en `src/` (§4.6). Su única excepción (CD-L03-89) es **un archivo**
+(`RackSelectivoCommands.cs`), **una llamada** (`ForProperty`) y **una propiedad** (`SelectiveVerticalClearance`), y dura mientras viva el pin G10-Legacy, no «hasta G3».
 
 ## 3. Contratos entre paquetes
 Las firmas son literales y S las deja compilando. Cambiar una exige avisar a la sesión antes.
@@ -234,7 +236,8 @@ internal void WriteRefused(RackDesignWritten written);               // dice el 
    (`SelectiveLinkedFieldItem.cs:395-396`).
 10. `ReopenBlockedText` reutiliza las comprobaciones de `InsertViewBlockedText` (`.Insert.cs:103-109`) y añade `CabeceraPending` (`.Cabecera.cs:127`).
 11. Tras `MarkInserted` sin confirmación y con `StaleDraft`, el editor queda como hoy queda una colocación sin confirmar (`.Insert.cs:170-171`), con el texto
-    del valor anterior, y **no** queda limpio.
+    del valor anterior, y **no** queda limpio. **No ofrece «Volver a abrir»**: ya está colocado, y Proposal §6.3 manda cerrarlo y usar RACKEDITAR (CD-L03-91).
+    `OffersReopen` exige un rack nuevo.
 
 ### 3.4 Peticiones y respuestas (WP-A → WP-C, WP-D)
 ```csharp
@@ -249,7 +252,8 @@ public static VariablesDoorWritten AnswerForWrite(/* los de hoy */, IReadOnlyLis
 public static string VariablesDoorRules.WarningOf(IReadOnlyList<VariablesRackNotice> notices);               // nulo sin avisos
 ```
 
-- `StaleDraft`: el rechazo se arregla volviendo a abrir (valor movido o productos cambiados), o el rack quedó colocado con un valor anterior.
+- `StaleDraft`: el rechazo se arregla volviendo a abrir (valor movido o productos cambiados), o el rack quedó colocado con un valor anterior. En el segundo caso el
+  editor solo lo dice: ya no es un rack nuevo y no ofrece reabrir (CD-L03-91).
 - `RegistryWritten`: verdadero solo si el plan cambia el registro **y** se aplicó. Con solo propiedades del proyecto, o solo reparaciones, es falso
   (AR-L03-26). Las dos órdenes pasan `variablesWritten && plan.ChangesRegistry` a `AnswerForWrite` (`RackCadVariablesDoor.cs:196` (778)), que hoy solo recibe
   si se escribió.
@@ -277,7 +281,8 @@ public static RackDesignWritten WithMovedValue(RackDesignWritten answer, Selecti
 
 1. Las comprobaciones de hoy (`SelectiveDoorInsertion.cs:119-124`).
 2. Sin vínculos: el camino de hoy, byte a byte. `SealedJson` y `Accredited` nulos. Fin.
-3. Registro no usable: rechaza con su causa. Sin productos: rechaza con el texto que ya usa la puerta (`RackCadRackDoor.cs:486-511`).
+3. Registro no usable: rechaza con su causa. Sin productos, o con un catálogo vacío (`HasCatalog`): rechaza con `MissingCatalogText`, **sin** `StaleDraft` y antes de
+   comparar instancias (CD-L03-94). Con un catálogo que no cargó, la ventana y la orden crean uno vacío cada una y nunca serían la misma instancia.
 4. `write.Products` no es **la misma instancia** que los del contexto: rechaza, `StaleDraft`, y solo ofrece «Volver a abrir».
 5. `Reconcile` sobre `write.Carrier` con la identidad y el nombre ya resuelto. Una variable que ya no existe: solo ofrece desvincular.
 6. Cada efectivo reconciliado es **exactamente** el del diseño enviado. Si no, rechaza, `StaleDraft`, y nombra los dos valores y las dos salidas: «Volver a
@@ -308,9 +313,12 @@ public static SelectiveCopyPlan PlanCopy(SelectiveDraftSnapshot original, string
     ProjectVariablesReadResult registry, SelectiveLinkedContext context);
 ```
 
-1. `Reconcile(original.Carrier, original.Design, original.LinkedPropertyFinalStates, registry, rackId, name, context)`. Conserva las entradas con la misma
-   fuente, los datos desconocidos y el literal congelado crudo. Es la **misma** ayuda privada que usa `PlanNewRack` (D-24, censo).
-2. Abre ese documento con `AnswerForSelectiveOpen`. Un vínculo ilegible o que no se acredita: no se copia y dice por qué.
+0. **Sin catálogo** (`HasCatalog` falso en los productos vigentes): rechaza con `MissingCatalogText` (CD-L03-94). `Fit` no se consulta sin catálogo.
+1. **Con vínculos:** `Reconcile(original.Carrier, original.Design, original.LinkedPropertyFinalStates, registry, rackId, name, context)`. Conserva las entradas con la
+   misma fuente, los datos desconocidos y el literal congelado crudo. Es la **misma** ayuda privada que usa `PlanNewRack` (D-24, censo).
+   **Sin vínculos** (CD-L03-92): no pide registro. El documento sale de `original.Carrier` con el diseño, la identidad y el nombre, por `WithDesign` con el contexto;
+   conserva los datos desconocidos y pasa la guarda del paso 3. Nace aunque la lectura falle o el registro no se pueda usar; `Read` es entonces nulo.
+2. Con registro utilizable, abre ese documento con `AnswerForSelectiveOpen`. Un vínculo ilegible o que no se acredita: no se copia y dice por qué.
 3. Guarda: `Blocks` entre el original tal como se resolvió, con `original.System` y `original.Products`, y la copia con `context.Products`. Si un medio frente
    que cabía deja de caber, no se copia y nombra cuál (`SelectiveSplitFitGuard.cs:307`) y por qué. Si no se puede medir, rechaza.
 4. `Notice`: las filas cuyo valor cambió, antes y ahora, y los avisos de la revisión, dentro de `Contained`.
@@ -329,7 +337,7 @@ internal void RackPropertiesTabViewModel.TakeRows(IReadOnlyList<(string Name, st
 
 1. **Una sola ruta.** Crear, duplicar y reabrir un Selectivo piden RACKVARIABLESLEER (`RequestVariables`) con `IsVariables: true` y un pendiente propio:
    número de petición, gesto, dibujo y semilla o foto. `OnVariablesRead` (`Window.Variables:123-133`) y `StopWaitingVariables` (`:262-267`) miran antes si la
-   petición es del pendiente.
+   petición es del pendiente. **La página Variables la cuenta como ajena** (`Window.Variables:278`, CD-L03-93): no la toma por suya ni se queda esperándola.
 2. **Nacer con la lectura.** `CreateNew` da el diseño por defecto; su documento pasa por `AnswerForSelectiveOpen` con el registro leído y el contexto; después
    `SetCarrier`, `LoadFrom` con los estados y `ForNewRack(…, linked: lectura)`. Es la misma ruta que abre un rack del dibujo.
 3. **Sin registro usable, ocupado o fallo:** lo nuevo y la copia de un original **sin** vínculos nacen literales y lo dicen; el editor ofrece reabrir. La
@@ -345,7 +353,7 @@ internal void RackPropertiesTabViewModel.TakeRows(IReadOnlyList<(string Name, st
 10. **«Volver a abrir».** `ReopenBlockedText` se mira al pulsar y al llegar. La copia sale de lo que hay **al llegar**. Si `PlanCopy` rechaza, el borrador
     queda intacto y se dice. Si acepta, el editor nuevo sustituye al anterior en el mismo puesto: mismo `RackCadDraftItem`, misma identidad, número y nombre,
     mismas filas de «Propiedades» y misma base de «Modificado».
-11. **Quién ofrece reabrir:** (a) `WriteRefused` o la colocación con `StaleDraft`; (b) `VariablesWrittenFor` (`Window.Variables:202-225`) sobre los borradores
+11. **Quién ofrece reabrir**, siempre en un rack nuevo, nunca en uno ya colocado (CD-L03-91): (a) `WriteRefused` con `StaleDraft`; (b) `VariablesWrittenFor` (`Window.Variables:202-225`) sobre los borradores
     Selectivo nuevos de ese dibujo, **solo si `RegistryWritten`**, aunque no se redibujara ningún rack; (c) la variable desconocida; (d) el nacimiento literal
     de la regla 3.
 12. (b) sirve igual para «Actualizar», «Actualizar todo» (`Window.UpdateAll:338` llama al mismo método) y una variable sin consumidores. La salida temprana de
@@ -384,6 +392,7 @@ Formato: **tipo** · criterio · método. Qué afirma. *S:* qué se espera ver e
 - **C** · 23 · `AVariableThatNoLongerExistsOffersOnlyToUnlink`. Sin «Volver a abrir» ni marca. *S:* otro texto.
 - **C** · 23 · `ALinkOutOfItsDomainPlacesNothing`. El texto del dominio de su fila. *S:* otro texto.
 - **C\*** · 47 · `TheSameEffectivesWithOtherProductsPlaceNothingAndOfferToReopen`. Otra instancia de catálogo con el mismo contenido. RED: S-02.
+- **C** · 23 · `AnEmptyCatalogSaysSoAndDoesNotOfferToReopen` (CD-L03-94). Dos catálogos vacíos distintos: `MissingCatalogText`, sin `StaleDraft`. *S:* otro texto.
 - **C** · 23 · `AHalfFrontThatAlreadyDidNotFitDoesNotBlock`. *S:* rechaza por el vínculo.
 - **K** · 26, 47 · `ANewRackWithoutLinksKeepsThePathOfToday`. Mismas vistas y textos, sello nulo, aunque la instancia de productos sea otra.
 - **C ×2** · 25 · `TheInsertionIsConfirmedWhenTheReReadIsTheSealedOne`. Referencia y fórmula. *S:* nulo con cualquier vínculo.
@@ -404,6 +413,9 @@ Formato: **tipo** · criterio · método. Qué afirma. *S:* qué se espera ver e
 - **C\*** · 47 · `TheOriginalIsMeasuredWithItsProductsAndTheCopyWithTheOnesInForce`. Catálogo nuevo que rompe el encaje de los dos lados: no se copia. RED:
   S-07 (AR-L03-25).
 - **C\*** · 41 · `TheCopyKeepsUnknownDataAndTheRawFrozenLiteral`. RED: S-08.
+- **C ×2** · 29 · `ACopyWithoutLinksIsBornWithoutARegister` (CD-L03-92). Lectura fallida y registro no usable; conserva los datos desconocidos del portador y pasa la
+  guarda. *S:* pierde los datos desconocidos.
+- **C** · 29 · `WithoutACatalogNothingIsCopied` (CD-L03-94). `MissingCatalogText`. *S:* copia.
 - **C ×2** · 21 · `TheNoticesOfACopyNeverStopIt`. Cabecera baja: se copia y se dice. Medir lanza: se copia con `UnverifiedText`. *S:* sin aviso.
 
 `T/SelectiveLinkedContextRoutesTests.cs`, con la fila sintética de familia de G1
@@ -445,7 +457,7 @@ Ampliaciones:
 - **C ×2** · 48 · `AVariableJustCreatedIsExplained`. Rack nuevo: texto nuevo y oferta. Rack del dibujo: el de hoy (control). *S:* cae el primero.
 - **C ×4** · 46 · `ReopeningSaysWhyItCannot`. Texto vivo, tramos sin aplicar, cabecera con cambios, sin diseño válido. *S:* nulo.
 - **C** · 46 · `TheOfferStaysAfterTheTextIsWithdrawn`. *S:* nunca se ofrece.
-- **C** · 36 · `ARackPlacedWithAnOlderValueIsNotClean`. Insertado, sin confirmar, con su texto y su oferta de abrir de nuevo. *S:* texto de hoy.
+- **C** · 36 · `ARackPlacedWithAnOlderValueIsNotClean`. Insertado, sin confirmar, con su texto; **no** ofrece «Volver a abrir» (CD-L03-91). *S:* texto de hoy.
 - **C** · 01 · `AFieldOfTheContextTakesItsPlaceOrTheDefaultGroup`. La sintética en el sitio del fondo y otra sin sitio, al final. *S:* ninguna aparece.
 
 ### 4.4 WP-C — ventana
@@ -458,6 +470,7 @@ Usan una puerta doble con Variables. `RackCadNewDraftsTests` sigue igual: su pue
 - **C** · 44 · `AnotherDrawingInFrontCreatesNothingAndSaysIt`. *S:* ya nació.
 - **C** · 44 · `TheLimitIsCheckedAtTheClickAndAtTheAnswer`. *S:* el segundo control no existe.
 - **C ×3** · 30 · `WithoutAUsableRegisterItIsBornLiteralAndSaysWhy`. Fallo, ocupado, registro no usable; ofrece reabrir. *S:* nace callado.
+- **C** · 44 · `TheVariablesPageDoesNotTakeTheWaitOfADraftAsItsOwn` (CD-L03-93). *S:* no hay espera que confundir.
 - **K** · 44 · `TemplatesAndOtherSystemsAreBornAtOnce`. Sin petición a la puerta.
 - **C\* ×3** · 44 · `TheCopyIsTheDraftAtTheClick`. Diseño, vínculo y filas de «Propiedades» cambiados durante la espera no entran. RED: S-09.
 
@@ -561,11 +574,11 @@ Previstos por la Proposal:
 |---|---|---|---|---|
 | WP-0 | 5 | 2 | 0 | 3 (0) |
 | WP-R | 3 | 3 | 0 | 0 (0) |
-| WP-A | 30 | 22 | 6 | 2 (0) |
+| WP-A | 33 | 25 | 6 | 2 (0) |
 | WP-B | 18 | 15 | 0 | 3 (1) |
-| WP-C | 22 | 16 | 4 | 2 (1) |
+| WP-C | 23 | 17 | 4 | 2 (1) |
 | WP-D | 19 | 10 | 3 | 6 (4) |
-| **Total** | **97** | **68** | **13** | **16 (6)** |
+| **Total** | **101** | **72** | **13** | **16 (6)** |
 
 Cobertura de la columna G = 2: 01, 08, 09, 10 (§5.2), 21, 22, 23, 24, 25, 26, 29, 30, 36, 37, 41, 44, 46, 47, 48 y 49.
 
@@ -673,8 +686,8 @@ Por dueño: WP-0 5 (real: 6) · S 23 · WP-R 35 · WP-A 299 · WP-B 208 · WP-C 
 
 - Pruebas: 97 métodos a ~34 líneas, la media medida en G1, más las puertas dobles, los pines y las guardas.
 - **S adelanta unas 170 líneas** de los demás paquetes. Están dentro de las filas de arriba: no se suman otra vez.
-- **Control intermedio** al integrar la ola 1, con A-1, S y R ya contadas: **~857**. Si el diff real pasa de **920**, se para y se vuelve al Coordinador:
-  faltan ~78 del Plugin.
+- **Control intermedio** al integrar la ola 1, con A-1, S y R ya contadas: **~857**. Si el diff real pasa de **920**, o la proyección del gate pasa de **1.000**, se
+  para y se vuelve al Coordinador: faltan ~78 del Plugin.
 - Los dos archivos que pueden crecer son `Window.Drafts` y `SelectiveDoorInsertion`: suman un 37 %. WP-A y WP-C dicen su diff al llegar a la mitad.
 - Las correcciones que pida la revisión se cuentan aparte (CD-L03-80).
 
@@ -749,6 +762,15 @@ Numeración seguida de G1. «A-n»: si hace falta una enmienda.
 | A-1 primero, propio y separable | WP-0; S-01 |
 | Un aviso nunca impide escribir (CD-L03-82) | §3.2; tres pruebas, G-8 y S-12 |
 | La pregunta «¿Escribir el borrador encima…?» (AR-L03-24) | `TheDraftAsksBeforeWritingOver…`; S-22 |
+
+### 7.4 Respuesta del Coordinador (ronda 13)
+| | Decisión |
+|---|---|
+| D-22 · D-23 · D-24 | sí, sin A-n (CD-L03-86, 87, 88). Un octavo pin se consulta |
+| D-25 | sí, con los límites de §2.3 (CD-L03-89) |
+| D-34 | se corrige con la [enmienda A-2](../../initiatives/I-74-L03-A-2.md) (CD-L03-90): los dos finales pasan a «un diseño de la biblioteca se abre sin vínculos.». Entra en WP-C si está acordada antes de su GREEN; si no, pasa a U3 |
+| D-26 a D-33, D-35 a D-38 | conformes |
+| Correcciones al mapa | CD-L03-91 (no reabrir lo colocado), 92 (copia sin vínculos sin registro), 93 (la espera no es de la página Variables), 94 (catálogo vacío) |
 
 ## 8. Nota para G3 (sin desarrollar)
 - **CD-L03-84** · `PV/ProjectVariablesWorkspace.cs:574-580`: un literal de familia vacío enseña 0 y debe enseñar el respaldo que gobernará. Con prueba.
