@@ -2568,13 +2568,13 @@ Ninguno está corregido. I-74 está pendiente de integración: las rutas de cód
 - **Qué haría falta:** si se quiere, una guarda de alturas propia (niveles contra la altura del poste) que cubra también los cambios de
   variable. El Lote 02 no la añade.
 
-## I-74 Lote 03 — los servicios de dibujo vuelven a cargar los productos
+## I-74 Lote 03 — los otros sistemas vuelven a cargar los productos al dibujar
 
-- **Fuente:** AR-L03-30 y su límite, [decisiones de I-74-L03](automation/decisions/I-74-L03.md) §29.
-- **Hecho, leído en el código:** `ViewBlockDraw.cs` y `SelectiveInsertPort` (`RackSelectivoInsertIntegration.cs`) piden el catálogo al proveedor y calculan con él planes y cortes. El proveedor
-  devuelve la misma instancia mientras los archivos no cambien.
-- **Riesgo:** si alguien guarda un archivo de productos en mitad de una orden, una vista podría dibujarse con los nuevos. El documento guardado no cambia. Vale para todos los sistemas.
-- **Qué haría falta:** que los servicios reciban los productos de la orden.
+- **Fuente:** AR-L03-30, [decisiones de I-74-L03](automation/decisions/I-74-L03.md) §§29-30.
+- **Hecho, leído en el código:** al redibujar, el Selectivo usa los productos de la orden. Dinámico, Push Back, cabecera y cama los piden otra vez en `ViewBlockDraw.cs`, igual que el primer
+  dibujo de un Selectivo por la vía clásica. El proveedor devuelve la misma instancia mientras los archivos no cambien.
+- **Riesgo:** si alguien guarda un archivo de productos en mitad de una orden, una vista podría dibujarse con los nuevos. El documento guardado no cambia.
+- **Qué haría falta:** pasar los productos de la orden, con el parámetro que ya existe.
 
 ### Los motivos de «Variables» muestran nombres internos
 

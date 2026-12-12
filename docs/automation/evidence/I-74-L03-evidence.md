@@ -389,9 +389,9 @@ sesión leyó los diffs completos.
 | WP-A, núcleo, puerta y borrador | `0884d2f5` | `4f560bb3`; caracterización `f985595c` | `76626be0`, `26725af7` | 171 | 908 |
 | WP-B, ventana | `2e271618` | `88ff4882` | `0ef0e4c9` | 235 | 618 |
 | WP-C, pines, casos reales, guía y catálogo | `2896c202`, `0cbd43d8`, `ced9984d` | `26731a8f`, **`9c600c3f`** | `f511b89d` | 50 | 837 |
-| Revisión final (§6.4) | `796a909a`, `9dfbf36f` | `70f3bfd3` | rama | 19 | 64 |
+| Revisión final (§6.4) | `796a909a`, `9dfbf36f`, `1661e2e3` | `70f3bfd3`, **`8a5fb2ab`** | rama | 57 | 98 |
 
-**Tamaño** contra `31cacf4f`, con las correcciones de §6.4: `src` **+514 / −198** en 30 archivos, tope 550; pruebas **+2.525 / −90** en 35, tope 3.125. Control de la ola 1: 452, límite 495.
+**Tamaño** contra `31cacf4f`, con las correcciones de §6.4: `src` **+552 / −235** en 38 archivos, tope 550, ampliado a 570 por el Coordinador para AR-L03-30; pruebas **+2.558 / −98** en 38, tope 3.125. Control de la ola 1: 452, límite 495.
 
 **La medida de los cimientos:** `9c600c3f` activa las tres propiedades tocando **un archivo** de `src`, `SelectiveLinkedProperties.cs`, **+49 / −0**.
 
@@ -459,6 +459,11 @@ Cada una, reproducida antes de corregirla.
 | AR-L03-32 | FOUNDATIONS atribuía al motor un límite del registro | — | Corregido |
 
 Cinco pines de texto del Lote 01 siguen el cambio de AR-L03-30, sin aflojarse (autorizados, decisiones §29).
+
+**Segunda vuelta, sobre `8f052192`.** El Architect ([R11](I-74-L03-architect-r6.md)) no aceptó dejar fuera el dibujo de las vistas: con otro catálogo, la inserción podía clasificar mal una vista
+y borrarla. También pidió que ningún texto llame «almacenado» al número que gobernará. 9 casos en rojo (`1661e2e3`), corregidos en `8a5fb2ab`: los productos de la orden llegan a la
+clasificación, la preparación y los nueve redibujos del Selectivo. El Coordinador repitió S-13 en un clon propio sobre `8f052192`: caen 12 casos, y lo que ese sabotaje toca no ha
+cambiado desde entonces.
 
 ### 6.5 No verificado
 

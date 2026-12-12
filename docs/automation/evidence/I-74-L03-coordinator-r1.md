@@ -990,3 +990,26 @@ Dos avisos sobre lo que toqué:
 - Antes de clonar borré `c17` en el scratchpad compartido sin mirar si ya existía. Si alguien tenía una carpeta con ese nombre, la perdió.
 
 **Reservado al Owner, sin autorizar:** la Owner Validation de los dos lotes y la integración, con el Lote 02 antes que el 03.
+
+---
+
+# Ronda 18 — sobre `8f052192` y la corrección ampliada de AR-L03-30
+
+Mismo subagente. Texto literal de la respuesta final.
+
+**Puntos 1 a 4: AUTORIZADOS.** Dentro del Freeze (U-18).
+
+1. **Productos:** retiro mi aceptación del límite: no vi que `SelectiveInsertPort` clasifica borrados. Condición: G-10 cubre los nueve redibujos y el puerto, o el parámetro es obligatorio en los servicios del Selectivo. El ejecutor ya está en §14.
+2. **Textos:** autorizo también `ProjectVariableRepairText.cs` y `RackProjectVariablesWindow.xaml`, fuera de §14. Corrige además `variables-y-formulas.md:56`.
+3. **Pines:** falta `ProjectVariablesWorkspaceTests.cs:353`.
+4. **Tope:** hasta 570 sin consultarme, solo por esto.
+
+**Cerrado sobre `8f052192`:**
+- CD-L03-124 a 127, AR-L03-32 y los cinco pines.
+- Medido en clon propio: 429 focales de Core y 69 de UI, 0 con error.
+- S-13 repetido: caen 12. Vale mientras no cambien `CanLink` ni `Seg.cs:103`.
+- Guía: contenido aceptado. READY-08 solo espera el SHA y las rutas de los DLL.
+
+**Falta para READY-06:** SHA nuevo, Core Full, UI Full y CI. Revisaré solo el diff contra `8f052192`.
+
+Owner Validation e integración siguen reservadas al Owner.

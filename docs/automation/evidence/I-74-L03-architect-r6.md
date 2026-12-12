@@ -86,3 +86,21 @@ Veredicto: NON-CONFORMING — `de8631b30c0afac7fa4aa483ecafb5e69e7ee55b`
 **FOUNDATIONS.** AR-L03-04 queda cumplida: se corrigió dónde vive el literal, se registró I-49 y el Lote 01 figura integrado. Contrasté las extensiones de los tres lotes y `Selectivo Change Review`. La precisión sobre las unidades del motor queda como nota.
 
 SEPARATE SESSION. Revisor = autor: NO.
+
+---
+
+# R11 — confirmación sobre `8f052192`
+
+Mismo hilo, solo lectura, 2026-12-12 15:13:48Z a 15:18:43Z, código de salida 0, árbol limpio antes y después. Texto literal.
+
+Veredicto: NON-CONFORMING — `8f052192b5c15326747e62943c48e8897e07264c`
+
+| ID | Estado |
+|---|---|
+| AR-L03-30 | **ABIERTO.** El plan, las dos mitades y la confirmación ya comparten catálogo. `RackSelectivoInsertIntegration.cs:61-85,147-158` todavía recalcula con otro catálogo qué vistas existen y cuáles admite la inserción. Esa clasificación puede ordenar el borrado de una vista (`:203-205`). Además, si el catálogo pierde un tope entre la acreditación y el redibujo, `ViewBlockDraw.cs:84-88,136-137` puede dibujar sin él mientras el documento conserva el vínculo y la confirmación usa el catálogo anterior. Corrección: «Pasar el catálogo acreditado a la clasificación, preparación y redibujo de las vistas del Selectivo, y ampliar G-10 hasta esos consumidores». |
+| AR-L03-31 | **PARCIAL.** La prueba `10.5 → 18` fija la cifra correcta y el crudo se conserva. Los mensajes todavía llaman a `18` «el valor que guardaba» o «literal almacenado» (`VariablesPageViewModel.cs:562,659`, `ProjectVariableMutationPreflight.cs:715-722`). Usar «valor tras reparar» y «Tras reparar gobernarán los valores indicados». |
+| AR-L03-32 | **RESUELTO.** `FOUNDATIONS.md:168` distingue el tipo de variable de los números sin unidad que admite el motor. |
+
+**Límite: rechazado.** La primera frase de U-18 alcanza las decisiones de disponibilidad y preparación de vistas. La corrección puede acotarse a los llamadores del Selectivo.
+
+SEPARATE SESSION. Revisor = autor: NO.
