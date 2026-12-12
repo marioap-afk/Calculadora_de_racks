@@ -228,7 +228,9 @@ internal static class SelectiveFamilyDraftFixture
                 new SelectiveLinkedText("Primer nivel de prueba", "el primer nivel de prueba", "su primer nivel de prueba", "un primer nivel de prueba", false, 91),
                 new SelectiveLinkedField(First, "primero-de-prueba", "Primer nivel", "in", null, 91)), // before the length, against the order of their tokens
         };
-        Assert.True(LinkedPropertyDescriptorSet.TryCreate(SelectiveLinkedProperties.All.Ordered().Concat(rows), out var set, out var error), error);
+        // Only the rows of the rack of the catalogue: its rows of a family have these same fields, and a field has one row.
+        var rack = SelectiveLinkedProperties.All.Ordered().Where(row => row.Target is SelectiveLinkedTarget.Rack);
+        Assert.True(LinkedPropertyDescriptorSet.TryCreate(rack.Concat(rows), out var set, out var error), error);
         return new SelectiveLinkedContext(set, products);
     }
 
