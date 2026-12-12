@@ -330,6 +330,28 @@ namespace RackCad.Tests
             Assert.Equal(6.0, conocida.StoredLiteral);
         }
 
+        /// <summary>CD-L03-84 y D-53: sin literal guardado detras del vinculo gobernara el respaldo de la familia, y eso es lo que se enseña.</summary>
+        [Theory]
+        [InlineData(null, 18.0)]
+        [InlineData(24.0, 24.0)]
+        public void UN_LITERAL_DE_FAMILIA_VACIO_ENSENA_EL_RESPALDO(double? guardado, double esperado)
+        {
+            var fila = SelectiveLinkedFamilyFixture.Longitud;
+            var context = SelectiveLinkedFamilyFixture.Context(fila);
+            var rack = SelectiveLinkedFamilyFixture.Rack(SelectiveLinkedFamilyFixture.Desviador);
+            rack.Id = RackA;
+            rack.SafetySelections[0].DesviadorLongitud = guardado;
+            SelectiveLinkedFamilyFixture.Link(rack, fila, VarId);
+            var registry = ProjectVariablesReadResult.Readable(Registro(10.0, id: Otra));
+
+            var workspace = ProjectVariablesWorkspace.Build(registry, new[] { Vista(rack) }, context);
+            Assert.Equal(esperado, Assert.Single(workspace.BrokenBindings).StoredLiteral);
+            Assert.Equal(esperado, Assert.Single(Assert.Single(workspace.BrokenBindings).RepairBatch.Bindings).StoredLiteral);
+
+            var pregunta = ProjectVariableMutationPreflight.RepairBrokenRack(Registro(10.0, id: Otra), RackA, new[] { Vista(rack) }, confirmed: false, context);
+            Assert.Contains("(literal almacenado " + esperado.ToString(System.Globalization.CultureInfo.InvariantCulture) + ")", pregunta.Error);
+        }
+
         [Fact]
         public void UN_REGISTRO_CON_VARIABLEID_DUPLICADO_BLOQUEA_LA_VENTANA()
         {

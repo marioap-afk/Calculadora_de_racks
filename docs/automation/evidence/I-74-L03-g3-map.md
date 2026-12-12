@@ -383,6 +383,8 @@ vuelve a tocar. Solo quedan **dos** listas a mano: la batería y el clásico.
 | `T/Workspace/SelectiveDraftValuesTests.cs:25` | sus filas de rack salen de `ProductionTokens` | filas con destino de rack |
 | `T/BindingInspectionTargetTests.cs:155-157` (CD-L03-109) | recorre toda la lista de producción: caen sus tres casos de familia (medido) | solo filas con destino de rack |
 | `T/LinkedPropertyContractCases.cs:157`, `RackRows` | deriva de esa lista | filas de rack de verdad, o se retira si nadie la usa |
+| `T/Workspace/SelectiveCopyPlanTests.cs:146`, ×3 (autorizado aparte por CD-L03-106) | exige la causa exacta, y CD-L03-104 le añade la salida | la misma causa exacta más « Para seguir, desvincula «Holgura horizontal».». **Va en el RED de WP-0** |
+| `T/SelectiveEditorOpenTests.cs:395-396` (autorizado aparte por CD-L03-106) | no compila con `Effective` como `double?` | los tres usos con `.Value`; ninguna aserción cambia. **Va en S** |
 | `T/SelectiveLinkedValuesTests.cs:102` | fija que un congelado vacío se guarda como 18 | vacío sigue vacío (D-41). **Este va en el RED de WP-A**, no en el de los pines |
 
 Para que las teorías de la batería fallen por aserción y no por la excepción de una fila desconocida, cada una empieza afirmando que su token está en el contexto del caso:

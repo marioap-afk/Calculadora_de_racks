@@ -191,6 +191,46 @@ namespace RackCad.Tests
                 LinkedPropertyDomains.Requirement(LinkedPropertyDomain.NonNegative), "desvincula");
         }
 
+        /// <summary>CD-L03-104: the way out names the field, as the window does, and not «ese campo».</summary>
+        [Theory]
+        [InlineData("a variable that is gone")]
+        [InlineData("a value out of its domain")]
+        public void ARefusedLinkNamesTheFieldToUnlink(string cause)
+        {
+            var gone = cause == "a variable that is gone";
+            var carrier = Carrier(Racks.Design(), (ClearanceToken, V), (ToleranceToken, H));
+            if (!gone) carrier.PropertyValues[ToleranceToken] = Formula(H, 100.0);
+            var now = gone
+                ? ProjectVariablesReadResult.Readable(ReadRegistry(RegistryJson(VariableJson(V, "Holgura entre niveles", LiteralDefinition(6.0)))))
+                : Register(h: 99.0);
+
+            var plan = Plan(Write(carrier, Register(h: gone ? 4.0 : 104.0)), now);
+
+            AssertNothingPlaced(plan, reopen: false);
+            Assert.EndsWith(" Para insertarlo, desvincula «Holgura horizontal». No se insertó nada.", plan.Reason);
+        }
+
+        /// <summary>CD-L03-104: what is not the fault of a link has another way out.</summary>
+        [Theory]
+        [InlineData("a property that is not linkable")]
+        [InlineData("an unreadable register")]
+        public void WhatIsNotALinkOffersNoUnlinking(string cause)
+        {
+            var unknown = cause == "a property that is not linkable";
+            var write = Write(Carrier(Racks.Design(), (ToleranceToken, H)), Register());
+            if (unknown)
+                write = write with
+                {
+                    LinkedPropertyFinalStates = new Dictionary<PropertyId, LinkedPropertyEditState>(write.LinkedPropertyFinalStates)
+                        { [PropertyId.Parse("selective.noExiste")] = LinkedPropertyEditState.Literal(1.0) },
+                };
+
+            var plan = Plan(write, unknown ? Register() : ProjectVariablesReadResult.Unreadable("El registro no se pudo leer."));
+
+            AssertNothingPlaced(plan, reopen: false);
+            Assert.DoesNotContain("desvincula", plan.Reason);
+        }
+
         [Fact]
         public void TheSameEffectivesWithOtherProductsPlaceNothingAndOfferToReopen()
         {

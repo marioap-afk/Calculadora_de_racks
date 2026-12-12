@@ -57,6 +57,9 @@ namespace RackCad.UI.VentanaRackCad
         /// </summary>
         bool SafetyVariantOffered(string type, string elementId) => true;
 
+        /// <summary>The fields of the family <paramref name="type"/> that accept a project variable (I-74 Lote 03); none outside the Selectivo.</summary>
+        IReadOnlyList<SelectiveLinkedFieldItem> SafetyLinkedFields(string type) => Array.Empty<SelectiveLinkedFieldItem>();
+
         /// <summary>«En todas las celdas» / «En ninguna» of a family of the cells.</summary>
         string SetCellFamilyEverywhere(string type, bool on);
 

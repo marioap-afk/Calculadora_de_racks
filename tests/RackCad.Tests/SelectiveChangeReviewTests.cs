@@ -53,6 +53,27 @@ namespace RackCad.Tests
             Assert.Empty(Review(WithPeralte(4.0), WithPeralte(4.5)).Findings); // ya no cabia: es historico
         }
 
+        /// <summary>CD-L03-85: 10.5 in no es un largo de desviador. El dibujo usa el respaldo, pero el valor juzgado es el guardado.</summary>
+        [Theory]
+        [InlineData(10.5, true, true)]
+        [InlineData(18.0, true, false)]
+        [InlineData(10.5, false, false)]
+        public void UNA_FILA_DE_FAMILIA_SE_JUZGA_POR_SU_VALOR_CRUDO(double guardado, bool judged, bool blocks)
+        {
+            var fila = SelectiveLinkedFamilyFixture.Longitud;
+            var candidate = State(WithDesviador(Rack(), guardado), judged ? new[] { fila.PropertyId } : null);
+
+            var findings = SelectiveChangeReview.Of(null, candidate, SelectiveLinkedFamilyFixture.Context(fila)).Findings
+                .Where(finding => finding.Rule == SelectiveChangeRule.Domain).ToList();
+
+            Assert.Equal(blocks ? 1 : 0, findings.Count);
+            Assert.All(findings, finding =>
+            {
+                Assert.Equal(SelectiveChangeSeverity.Block, finding.Severity);
+                Assert.EndsWith(LinkedPropertyDomains.Requirement(LinkedPropertyDomain.EvenIntegerAbove8), finding.Text);
+            });
+        }
+
         [Theory]
         [InlineData(true, true, true)]    // juzgado, aunque el anterior ya lo tuviera
         [InlineData(true, false, true)]   // juzgado, sin anterior

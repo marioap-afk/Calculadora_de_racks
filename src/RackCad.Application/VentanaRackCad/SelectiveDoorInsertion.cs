@@ -147,7 +147,7 @@ namespace RackCad.Application.VentanaRackCad
                 return Refused("Los productos cambiaron desde que se abrió el borrador. Pulsa «Volver a abrir» para seguir con los de ahora.", stale: true);
 
             var reconciled = ReconcileNew(write.Carrier, write.Design, write.LinkedPropertyFinalStates, registry, write.RackId, name, context);
-            if (!reconciled.IsSuccess) return Refused(reconciled.Error + " Para insertarlo, desvincula ese campo.");
+            if (!reconciled.IsSuccess) return Refused(reconciled.Error + WayOut(reconciled, write.LinkedPropertyFinalStates, "insertarlo"));
 
             var moved = Moved(write.Design, reconciled.Effective, context);
             var titles = RackDoorRules.Enumerate(moved.Select(row => row.Title));
@@ -192,7 +192,7 @@ namespace RackCad.Application.VentanaRackCad
             var finals = original.LinkedPropertyFinalStates;
             var reconciled = ReconcileNew(original.Carrier, original.Design, finals, HasLinks(finals) ? registry : ProjectVariablesReadResult.Absent(),
                 rackId, name, context);
-            if (!reconciled.IsSuccess) return Refused(reconciled.Error);
+            if (!reconciled.IsSuccess) return Refused(reconciled.Error + WayOut(reconciled, finals, "seguir"));
 
             var read = !UsableProjectVariablesRegistry.Accredit(registry).IsUsable ? null : RackDoorRules.AnswerForSelectiveOpen(0, rackId,
                 RackEmbedDocument.KindSelective, new SelectivePalletDesignStore().Serialize(reconciled.Authored), registry, context);
@@ -226,6 +226,11 @@ namespace RackCad.Application.VentanaRackCad
 
         private static bool HasLinks(IReadOnlyDictionary<PropertyId, LinkedPropertyEditState> finals)
             => finals != null && finals.Values.Any(state => state != null && state.Source.Kind != LinkedPropertySourceKind.Literal);
+
+        // Only when what fails is a link of the draft, and with the name the window gives its field (CD-L03-104).
+        private static string WayOut(LinkedPropertyReconciliation refused, IReadOnlyDictionary<PropertyId, LinkedPropertyEditState> finals, string to)
+            => refused.Property is PropertyId property && finals.TryGetValue(property, out var state) && state.Source.Kind != LinkedPropertySourceKind.Literal
+                ? " Para " + to + ", desvincula " + TitleOf(property) + "." : null;
 
         // Over the document the draft carries. For the reconciler a null name is the one of the carrier; here it is none.
         private static LinkedPropertyReconciliation ReconcileNew(SelectivePalletDesignDocument carrier, SelectivePalletDesign design,

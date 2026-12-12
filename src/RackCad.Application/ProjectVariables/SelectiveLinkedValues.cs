@@ -56,6 +56,16 @@ namespace RackCad.Application.ProjectVariables
                 _ => null,
             };
 
+        /// <summary>The same over a design.</summary>
+        internal static double? Raw(SelectiveLinkedPropertyDescriptor row, SelectivePalletDesign design, SelectiveLinkedContext context)
+            => row.Target switch
+            {
+                SelectiveLinkedTarget.Rack rack => rack.ReadEffective(design),
+                SelectiveLinkedTarget.Family family when Locate(row, design, context).Index is >= 0 and var index
+                    => family.ReadEffective(design.SafetySelections[index]),
+                _ => null,
+            };
+
         /// <summary>The value that governs: the stored one, or the fallback of the family when the domain does not admit it.</summary>
         internal static double? Value(
             SelectiveLinkedPropertyDescriptor row, SelectivePalletDesignDocument authored, SelectiveLinkedContext context)

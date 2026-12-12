@@ -143,8 +143,26 @@ namespace RackCad.Tests
             // The cause is the one the copy itself would give when it is opened, without an identity the user has never seen.
             (carrier.Id, carrier.Name) = (CopyId, null);
             AssertNotCopied(plan);
-            Assert.Equal(SelectiveEditorOpen.Resolve(carrier, now).Error.Replace("El rack " + CopyId, "El rack"), plan.Reason);
+            Assert.Equal(SelectiveEditorOpen.Resolve(carrier, now).Error.Replace("El rack " + CopyId, "El rack")
+                + " Para seguir, desvincula «Holgura horizontal».", plan.Reason);
             Assert.DoesNotContain(CopyId, plan.Reason);
+        }
+
+        /// <summary>CD-L03-104: with two links, the way out names the one that fails.</summary>
+        [Theory]
+        [InlineData(true, "«Holgura horizontal»")]
+        [InlineData(false, "«Holgura vertical»")]
+        public void ARefusedLinkOfACopyNamesTheFieldToUnlink(bool horizontal, string field)
+        {
+            var carrier = Fixture.Rack(Racks.Design(), Fixture.RackA, (ToleranceToken, H), (ClearanceToken, V));
+            var now = ProjectVariablesReadResult.Readable(ReadRegistry(RegistryJson(horizontal
+                ? VariableJson(V, "Holgura entre niveles", LiteralDefinition(6.0))
+                : VariableJson(H, "Holgura de tarima", LiteralDefinition(4.0)))));
+
+            var plan = Copy(Draft(carrier, Register()), now);
+
+            AssertNotCopied(plan);
+            Assert.EndsWith(" Para seguir, desvincula " + field + ".", plan.Reason);
         }
 
         [Fact]

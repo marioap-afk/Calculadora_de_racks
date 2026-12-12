@@ -128,6 +128,9 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>A project variable or a formula governs the property.</summary>
         public bool IsLinked => _session.Committed.Source.Kind != LinkedPropertySourceKind.Literal;
 
+        /// <summary>«el vínculo del saque del tope a «X»», for the question of «Sin variante»; null when it is not linked.</summary>
+        internal string LossText => null; // G3 S
+
         /// <summary>«Desvincular» is offered.</summary>
         public bool CanUnlink => IsEditable && IsLinked;
 

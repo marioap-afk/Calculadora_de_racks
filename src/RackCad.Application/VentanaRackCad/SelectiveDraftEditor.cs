@@ -221,6 +221,12 @@ namespace RackCad.Application.VentanaRackCad
         /// <summary>The fields of the window that edit a rack row of the context, in their order.</summary>
         public IReadOnlyList<SelectiveLinkedField> RackFields => _rackRows.Where(row => row.Field != null).Select(row => row.Field).OrderBy(field => field.Order).ToList();
 
+        /// <summary>The fields of the window that edit a row of the family <paramref name="type"/>, in their order.</summary>
+        public IReadOnlyList<SelectiveLinkedField> FamilyFields(string type) => Array.Empty<SelectiveLinkedField>(); // G3 S
+
+        /// <summary>What governs <paramref name="property"/> now; null when its element is not in the rack.</summary>
+        public double? EffectiveOf(PropertyId property) => _values.TryGetValue(property, out var value) ? value : null; // G3 S
+
         /// <summary>The name of the rack (trimmed when written).</summary>
         public string Name { get; set; }
 
@@ -859,6 +865,9 @@ namespace RackCad.Application.VentanaRackCad
             _safety.Clear();
             _safety.AddRange(copies);
         }
+
+        /// <summary>Why the safety of «Editar seguridad…» cannot be applied: it changes or removes what a link governs. Null when it can.</summary>
+        public string SafetyEditRefusal(IEnumerable<SelectiveSafetySelection> result) => null; // G3 S
 
         // ------------------------------------------------------------------ what the last recomposition produced
 

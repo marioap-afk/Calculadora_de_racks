@@ -48,6 +48,11 @@ namespace RackCad.Application.ProjectVariables
         public static LinkedPropertyEditState Expression(double frozenLiteral, RackCad.Application.Expressions.BoundExpression expression)
             => Create(frozenLiteral, LinkedPropertySource.FromExpression(expression));
 
+        /// <summary>The element of the row is not in the rack: its link, if any, goes with it.</summary>
+        public static LinkedPropertyEditState Absent => Literal(0.0); // G3 S
+
+        public bool IsAbsent => false; // G3 S
+
         public static LinkedPropertyEditState Create(double committedLiteral, LinkedPropertySource source)
         {
             if (source == null)

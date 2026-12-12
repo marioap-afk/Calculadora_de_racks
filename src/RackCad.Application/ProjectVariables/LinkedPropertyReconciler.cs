@@ -61,6 +61,9 @@ namespace RackCad.Application.ProjectVariables
 
         public string Error { get; }
 
+        /// <summary>The property whose link cannot be resolved; null when the failure is another one (CD-L03-104).</summary>
+        internal PropertyId? Property { get; private init; }
+
         public bool IsSuccess => Outcome == LinkedPropertyReconcileOutcome.Reconciled;
 
         internal static LinkedPropertyReconciliation Success(
@@ -68,8 +71,8 @@ namespace RackCad.Application.ProjectVariables
             => new LinkedPropertyReconciliation(
                 LinkedPropertyReconcileOutcome.Reconciled, authored, effective, null);
 
-        internal static LinkedPropertyReconciliation Failed(LinkedPropertyReconcileOutcome outcome, string error)
-            => new LinkedPropertyReconciliation(outcome, null, null, error);
+        internal static LinkedPropertyReconciliation Failed(LinkedPropertyReconcileOutcome outcome, string error, PropertyId? property = null)
+            => new LinkedPropertyReconciliation(outcome, null, null, error) { Property = property };
     }
 
     /// <summary>
@@ -219,7 +222,7 @@ namespace RackCad.Application.ProjectVariables
             if (!resolution.IsSuccess)
             {
                 return LinkedPropertyReconciliation.Failed(
-                    LinkedPropertyReconcileOutcome.NotResolvable, resolution.Error);
+                    LinkedPropertyReconcileOutcome.NotResolvable, resolution.Error, resolution.PropertyId);
             }
 
             var undeclared = CheckUndeclared(authored, editedDesign, finals, resolution.Design, context);
