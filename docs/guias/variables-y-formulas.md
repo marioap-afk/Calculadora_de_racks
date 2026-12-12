@@ -160,7 +160,8 @@ Limitaciones:
 ## Saque del tope y medidas del desviador en el Selectivo
 
 Desde el Lote 03 de I-74, tres medidas de seguridad del Selectivo también se vinculan en la ventana RackCad, en la pestaña
-«Seguridad», al elegir el tope o el desviador ([Proposal V3 del Lote 03](../initiatives/I-74-L03-proposal-v3.md) §§4 y 7):
+«Extremos y seguridad», al elegir el tope o el desviador
+([Proposal V3 del Lote 03](../initiatives/I-74-L03-proposal-v3.md) §§4 y 7):
 
 | Campo | Nombre en los avisos | Qué valores admite | Qué cambia |
 |---|---|---|---|
@@ -184,8 +185,8 @@ de seguridad…».
   con 18, como siempre, y el campo muestra 18. Si no tocas el campo, el rack conserva su 10.5.
 - **Cambiar de variante** conserva la medida y su vínculo.
 - **Aviso de claro.** Si entre dos desviadores queda menos claro que su longitud, RackCad lo avisa, pero escribe. Lo dice en
-  la pestaña «Seguridad» y, cuando lo provoca un cambio de variable, en la respuesta de «Variables», con el nombre del rack
-  y solo si el problema es nuevo o ha empeorado. También puede causarlo la holgura vertical.
+  la pestaña «Extremos y seguridad» y, cuando lo provoca un cambio de variable, en la respuesta de «Variables», con el
+  nombre del rack y solo si el problema es nuevo o ha empeorado. También puede causarlo la holgura vertical.
 
 ### Quitar el tope o el desviador
 
