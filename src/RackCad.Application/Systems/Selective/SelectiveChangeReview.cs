@@ -129,7 +129,8 @@ namespace RackCad.Application.Systems.Selective
             {
                 // A judged property with no row, or with no value to read, cannot be accepted.
                 var known = context.Properties.TryGetDescriptor(property, out var row);
-                var value = known ? SelectiveLinkedValues.Value(row, candidate.Design, context) : null;
+                // As it is stored: the fallback of a family always fits its domain, and would hide what was written (CD-L03-85).
+                var value = known ? SelectiveLinkedValues.Raw(row, candidate.Design, context) : null;
                 if (value.HasValue && LinkedPropertyDomains.Accepts(row.Domain, value.Value)) continue;
                 var title = SelectiveLinkedPropertyLabels.Title(property) ?? property.ToString();
                 findings.Add(new SelectiveChangeFinding(SelectiveChangeRule.Domain, SelectiveChangeSeverity.Block, title, false,
