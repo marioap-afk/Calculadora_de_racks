@@ -165,7 +165,7 @@ Mutation contract: el motor es puro. Una expresion que no se puede evaluar es un
 Extension point: funciones por `FunctionRegistry`. Sintaxis, operadores e identidad textual solo cambian por Proposal.
 Decision source: [ADR-0043](adr/0043-motor-expresiones-parametricas-causas-multiples-y-recuperacion-segura.md), aceptado por el Owner sobre Proposal V6 y sus enmiendas A1, A2 y A3-R2 (consenso correctivo) de [I-49](initiatives/I-49-motor-expresiones-parametricas.md); reemplaza a ADR-0041.
 Protecting tests: `ExpressionSyntaxGrammarTests`, `ExpressionBinderTests`, `ExpressionEvaluatorTests`, `ExpressionRoundTripTests`, `ExpressionCoreGuardTests`, `LinkedPropertyExpressionAuthoringTests`.
-Known limitations: los valores son longitudes; una escala, un conteo o un si/no no tienen tipo de variable.
+Known limitations: `Length` es el unico tipo de variable; una escala, un conteo o un si/no no lo tienen. El motor si admite numeros sin unidad dentro de una formula.
 Last changed by: I-49
 
 Name: Agent Execution Protocol

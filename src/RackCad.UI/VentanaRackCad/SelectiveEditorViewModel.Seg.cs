@@ -100,7 +100,7 @@ namespace RackCad.UI.VentanaRackCad
             var items = new List<SelectiveLinkedFieldItem>();
             foreach (var field in _editor.FamilyFields(type))
             {
-                if (!_linkedItems.TryGetValue(field.Property, out var item)) continue; // no options: the literal field stays
+                if (!_linkedItems.TryGetValue(field.Property, out var item) || !_editor.CanLink(field.Property)) continue; // no options, or no one piece to follow: the literal field stays
                 item.Refresh(null, _editor.EffectiveOf(field.Property) ?? 0.0, field.Hint, !CanEdit ? BlockedEditText : null);
                 items.Add(item);
             }

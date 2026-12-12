@@ -523,7 +523,7 @@ namespace RackCad.Tests
                 "RackDoorRules.ConfirmSelectiveWrite(pending.RequestId, pending.RackId, report.PersistedJson, report.RedrawConfirmed, Views(after), registry,",
                 "SelectiveLinkedContext.Of(catalog))",
                 "door?.AnswerWrite(answer);");
-            Assert.Matches(@"RackSelectivoCommands\.InsertSelectiveViews\([^;]*,\s*views,\s*report\);", command);
+            Assert.Matches(@"RackSelectivoCommands\.InsertSelectiveViews\([^;]*,\s*views,\s*report,\s*catalog\);", command);
             Assert.Matches(@"answer\s*=\s*answer\s+with\s*\{\s*Confirmed\s*=\s*RackDoorRules\.ConfirmSelectiveWrite\(", command);
             Assert.DoesNotContain("blocks.Count - erased", command, StringComparison.Ordinal);
             Assert.DoesNotMatch(@"\bSerialize\w*\(|\bReconcile\w*\(", command);
@@ -587,7 +587,7 @@ namespace RackCad.Tests
             Assert.Matches(@"SelectiveReconciledSystem\.For\(\s*design,\s*system,\s*insertReconciled\.Effective,\s*catalog,\s*out\s+", half);
             Assert.Matches(@"if\s*\(\s*!insertReconciled\.IsSuccess\s*\|\|\s*drawn\s*==\s*null\s*\)\s*\{[^}]*return\s+-1;\s*\}", half);
             InOrder(half,
-                "var catalog = LateralHeaderDrawService.LoadCatalog();",
+                "var catalog = products ?? LateralHeaderDrawService.LoadCatalog();",
                 "LinkedPropertyReconciler.Reconcile(",
                 "SelectiveLinkedContext.Of(catalog));",
                 "SelectiveReconciledSystem.For(",

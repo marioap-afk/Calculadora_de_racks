@@ -1241,7 +1241,7 @@ public class SelectiveRackDoorTests
             at = next;
         }
 
-        Assert.Matches(@"RackSelectivoCommands\.ApplySelectiveEdit\([^;]*,\s*report\);", write);
+        Assert.Matches(@"RackSelectivoCommands\.ApplySelectiveEdit\([^;]*,\s*report,\s*catalog\);", write);
         Assert.Matches(@"answer\s*=\s*answer\s+with\s*\{\s*Confirmed\s*=\s*RackDoorRules\.ConfirmSelectiveWrite\(", write);
         Assert.DoesNotMatch(@"\bSerialize\w*\(|\bReconcile\w*\(", write);
 
@@ -1291,7 +1291,7 @@ public class SelectiveRackDoorTests
 
         Assert.Matches(@"SelectiveReconciledSystem\.For\(\s*design,\s*system,\s*reconciled\.Effective,\s*catalog,\s*out\s+", half);
         Assert.Equal(1, WorkspaceHostSource.Count(half, @"LateralHeaderDrawService\.LoadCatalog\(\)")); // one load, before the reconciliation
-        Assert.True(At(half, "var catalog = LateralHeaderDrawService.LoadCatalog();") < At(half, "LinkedPropertyReconciler.Reconcile("));
+        Assert.True(At(half, "var catalog = products ?? LateralHeaderDrawService.LoadCatalog();") < At(half, "LinkedPropertyReconciler.Reconcile("));
         Assert.Matches(@"if\s*\(\s*!reconciled\.IsSuccess\s*\|\|\s*drawn\s*==\s*null\s*\)\s*\{[^}]*return\s*\(0,\s*0\);\s*\}", half);
         Assert.True(At(half, "LinkedPropertyReconciler.Reconcile(") < At(half, "SelectiveReconciledSystem.For("));
         Assert.True(At(half, "SelectiveReconciledSystem.For(") < At(half, "system = drawn;"));

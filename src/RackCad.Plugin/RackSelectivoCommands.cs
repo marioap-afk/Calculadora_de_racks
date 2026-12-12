@@ -156,7 +156,8 @@ namespace RackCad.Plugin
             ProjectVariablesReadResult registry,
             ISelectiveEditOutcome window,
             System.Collections.Generic.IReadOnlyList<RackViewAddress> requested,
-            RackCad.Application.VentanaRackCad.SelectiveWriteReport report = null) // I-74: what the half persisted and whether its redraw was confirmed (Proposal V5 §6.3)
+            RackCad.Application.VentanaRackCad.SelectiveWriteReport report = null, // I-74: what the half persisted and whether its redraw was confirmed (Proposal V5 §6.3)
+            RackCad.Application.Catalogs.RackCatalog products = null) // I-74 Lote 03 (U-18): the ones the caller planned and confirms with; null = load them
         {
             var editor = document.Editor;
             var design = window.DesignToInsert;
@@ -166,7 +167,7 @@ namespace RackCad.Plugin
 
             // G9b keeps Insertar's whitespace cure entirely outside Actualizar's historical identity path.
             var insertId = string.IsNullOrWhiteSpace(embed.Id) ? window.RackId : embed.Id;
-            var catalog = LateralHeaderDrawService.LoadCatalog();
+            var catalog = products ?? LateralHeaderDrawService.LoadCatalog();
             var insertReconciled = LinkedPropertyReconciler.Reconcile(
                 saved, design, window.LinkedPropertyFinalStates, registry, insertId, name, SelectiveLinkedContext.Of(catalog));
 
@@ -278,7 +279,8 @@ namespace RackCad.Plugin
             SelectivePalletDesignDocument saved,
             ProjectVariablesReadResult registry,
             ISelectiveEditOutcome window,
-            RackCad.Application.VentanaRackCad.SelectiveWriteReport report = null) // I-74: what the half persisted and whether its redraw was confirmed (Proposal V5 §6.3)
+            RackCad.Application.VentanaRackCad.SelectiveWriteReport report = null, // I-74: what the half persisted and whether its redraw was confirmed (Proposal V5 §6.3)
+            RackCad.Application.Catalogs.RackCatalog products = null) // I-74 Lote 03 (U-18): the ones the caller planned and confirms with; null = load them
         {
             var editor = document.Editor;
             var design = window.DesignToInsert;
@@ -310,7 +312,7 @@ namespace RackCad.Plugin
             // I-48 G4C: el documento final lo produce el RECONCILER de Application a partir del estado final
             // declarado por el editor. Ni esta capa ni la ventana escriben vinculos, y no se transporta una
             // secuencia Unlink -> SetLiteral -> Link: lo que el usuario expreso es donde TERMINO.
-            var catalog = LateralHeaderDrawService.LoadCatalog();
+            var catalog = products ?? LateralHeaderDrawService.LoadCatalog();
             var reconciled = LinkedPropertyReconciler.Reconcile(
                 saved, design, window.LinkedPropertyFinalStates, registry, id, name, SelectiveLinkedContext.Of(catalog));
 

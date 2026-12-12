@@ -569,14 +569,15 @@ namespace RackCad.Application.ProjectVariables
 
         /// <summary>
         /// The authored literal of the inspected property, read through ITS descriptor. A property this build
-        /// does not declare has no descriptor and therefore no literal to promise. With none stored, the one that will govern (CD-L03-84).
+        /// does not declare has no descriptor and therefore no literal to promise.
+        /// It is the one that will govern: with none stored, or one out of its domain, the fallback of the family (CD-L03-84, AR-L03-31).
         /// </summary>
         private static double LiteralOf(
             BindingInspection inspection,
             SelectivePalletDesignDocument authored,
             SelectiveLinkedContext context)
             => context.Properties.TryGetDescriptor(inspection.PropertyId, out var descriptor)
-                ? SelectiveLinkedValues.Raw(descriptor, authored, context) ?? SelectiveLinkedValues.Value(descriptor, authored, context) ?? 0.0
+                ? SelectiveLinkedValues.Value(descriptor, authored, context) ?? 0.0
                 : 0.0;
     }
 }

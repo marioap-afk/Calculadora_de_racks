@@ -706,8 +706,7 @@ namespace RackCad.Application.ProjectVariables
                 foreach (var missing in assessment.Missing)
                 {
                     var literal = context.Properties.TryGetDescriptor(missing.PropertyId, out var descriptor)
-                        ? (SelectiveLinkedValues.Raw(descriptor, consumer.Authored, context)
-                            ?? SelectiveLinkedValues.Value(descriptor, consumer.Authored, context))?.ToString(
+                        ? SelectiveLinkedValues.Value(descriptor, consumer.Authored, context)?.ToString(
                             System.Globalization.CultureInfo.InvariantCulture) ?? "?"
                         : "?";
 

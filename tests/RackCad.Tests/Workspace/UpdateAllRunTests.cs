@@ -909,7 +909,7 @@ public sealed class UpdateAllRunTests
             "var report = new SelectiveWriteReport();",
             "RackSelectivoCommands.ApplySelectiveEdit(",
             "return RackWritten(write.RackId, views, redrawn, erased, write.Properties,");
-        Assert.Matches(@"RackSelectivoCommands\.ApplySelectiveEdit\([^;]*,\s*report\);", selective);
+        Assert.Matches(@"RackSelectivoCommands\.ApplySelectiveEdit\([^;]*,\s*report,\s*catalog\);", selective);
         Assert.Matches(@"return RackWritten\(write\.RackId, views, redrawn, erased, write\.Properties,\s*RackDoorRules\.AnswerForApply\(_requestId, write\.RackId, redrawn, erased\),\s*report,\s*registry\);",
             selective);
 

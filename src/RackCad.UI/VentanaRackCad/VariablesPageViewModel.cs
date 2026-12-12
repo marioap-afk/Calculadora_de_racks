@@ -481,7 +481,7 @@ namespace RackCad.UI.VentanaRackCad
 
         public string NoConsumersText => _selected == null ? string.Empty
             : _selected.IsNew
-                ? "Una variable nueva no la usa ningún rack. Hoy un rack se vincula en el editor clásico de Selectivo (RACKEDITAR), con «=»."
+                ? "Una variable nueva no la usa ningún rack. Escríbela con «Actualizar» y vincúlala en un rack Selectivo, con «=»."
                 : "Ningún rack la usa todavía.";
 
         public string DependentsText

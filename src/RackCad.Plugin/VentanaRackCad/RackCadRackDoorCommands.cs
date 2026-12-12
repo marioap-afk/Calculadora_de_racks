@@ -381,7 +381,7 @@ namespace RackCad.Plugin.VentanaRackCad
                     document, blockId, embed, plan.Saved, registry,
                     new RackCad.UI.Systems.Selective.SelectiveDraftOutcome(write.RackId, write.Name, write.Design, write.System,
                         write.LinkedPropertyFinalStates),
-                    report);
+                    report, catalog);
                 var answer = RackPropertiesDoorData.WithRackProperties(document, pending.RackId, write.Properties,
                     RackDoorRules.AnswerForApply(pending.RequestId, pending.RackId, redrawn, erased)); // T4 va: and its properties (VA-07)
                 if (answer.Written)
@@ -491,7 +491,7 @@ namespace RackCad.Plugin.VentanaRackCad
                     document, blockId, embed, plan.Saved, registry,
                     new RackCad.UI.Systems.Selective.SelectiveDraftOutcome(write.RackId, write.Name, write.Design, write.System,
                         write.LinkedPropertyFinalStates),
-                    views, report);
+                    views, report, catalog);
 
                 // I-74 (Proposal V5 §6.3): «written» follows the redraw of the views that existed as the half measured it (committed in its
                 // one transaction before placing, or the mutation deferred to the first placement applied), not the views counted after.

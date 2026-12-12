@@ -234,6 +234,10 @@ namespace RackCad.Application.VentanaRackCad
             => _values.TryGetValue(property, out var value) ? value
                 : LinkedContext.Properties.TryGetDescriptor(property, out var row) ? SelectiveLinkedValues.Value(row, Holding(_safety), LinkedContext) : null;
 
+        /// <summary>Whether a link of that property has one piece to follow in this rack; without it, only its number can be written (CD-L03-124).</summary>
+        public bool CanLink(PropertyId property)
+            => LinkedContext.Properties.TryGetDescriptor(property, out var row) && SelectiveLinkedValues.Locate(row, Holding(_safety), LinkedContext).State == SelectiveLinkedTargetState.Present;
+
         /// <summary>The name of the rack (trimmed when written).</summary>
         public string Name { get; set; }
 
