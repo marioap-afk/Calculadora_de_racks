@@ -166,8 +166,10 @@ namespace RackCad.Application.VentanaRackCad
         private readonly List<double> _separators = new List<double>();
         private readonly List<SelectiveSafetySelection> _safety = new List<SelectiveSafetySelection>();
 
-        // I-74 Lote 03 (Proposal V3 §2): the rack rows of the context and the value of each one, the only place that holds it.
+        // I-74 Lote 03 (Proposal V3 §2): the rack rows of the context and the value of each one, the only place that holds it. The value of
+        // a family row lives in the selection that governs, in _safety.
         private readonly IReadOnlyList<SelectiveLinkedPropertyDescriptor> _rackRows;
+        private readonly IReadOnlyList<SelectiveLinkedPropertyDescriptor> _familyRows;
         private readonly Dictionary<PropertyId, double> _values = new Dictionary<PropertyId, double>();
         private SelectivePalletDesignDocument _carrier;
         private readonly Dictionary<PropertyId, LinkedPropertyEditState> _linkedStates = new Dictionary<PropertyId, LinkedPropertyEditState>();
@@ -195,6 +197,7 @@ namespace RackCad.Application.VentanaRackCad
             LinkedContext = context ?? throw new ArgumentNullException(nameof(context));
             Catalog = context.Products ?? throw new ArgumentNullException(nameof(context));
             _rackRows = context.Properties.Ordered().Where(row => row.Target is SelectiveLinkedTarget.Rack).ToList();
+            _familyRows = context.Properties.Ordered().Except(_rackRows).ToList();
 
             // The defaults of the classic editor's constructor: the first larguero of its list, 2 fronts × 4 levels, one fondo of 48 in.
             _state.DefaultBeamId = BeamChoices.FirstOrDefault()?.Id?.Trim();
@@ -222,10 +225,14 @@ namespace RackCad.Application.VentanaRackCad
         public IReadOnlyList<SelectiveLinkedField> RackFields => _rackRows.Where(row => row.Field != null).Select(row => row.Field).OrderBy(field => field.Order).ToList();
 
         /// <summary>The fields of the window that edit a row of the family <paramref name="type"/>, in their order.</summary>
-        public IReadOnlyList<SelectiveLinkedField> FamilyFields(string type) => Array.Empty<SelectiveLinkedField>(); // G3 S
+        public IReadOnlyList<SelectiveLinkedField> FamilyFields(string type)
+            => _familyRows.Where(row => row.Field != null && SelectiveSafetyDefaults.IsType(((SelectiveLinkedTarget.Family)row.Target).Type, type))
+                .Select(row => row.Field).OrderBy(field => field.Order).ToList();
 
         /// <summary>What governs <paramref name="property"/> now; null when its element is not in the rack.</summary>
-        public double? EffectiveOf(PropertyId property) => _values.TryGetValue(property, out var value) ? value : null; // G3 S
+        public double? EffectiveOf(PropertyId property)
+            => _values.TryGetValue(property, out var value) ? value
+                : LinkedContext.Properties.TryGetDescriptor(property, out var row) ? SelectiveLinkedValues.Value(row, Holding(_safety), LinkedContext) : null;
 
         /// <summary>The name of the rack (trimmed when written).</summary>
         public string Name { get; set; }
@@ -315,10 +322,11 @@ namespace RackCad.Application.VentanaRackCad
         public string LinkedReadOnlyReason(PropertyId property)
         {
             if (!IsLinked(property)) return null;
-            if (_linkedStates[property].IsExpression) return "La gobierna una fórmula del dibujo: en esta ventana es de solo lectura.";
-            return _linkedNames.TryGetValue(property, out var name) && !string.IsNullOrWhiteSpace(name)
-                ? "La gobierna la variable de proyecto «" + name.Trim() + "»: en esta ventana es de solo lectura."
-                : "La gobierna una variable de proyecto: en esta ventana es de solo lectura.";
+            var governs = LinkedContext.Properties.TryGetDescriptor(property, out var row) && row.Text?.Feminine == false ? "Lo gobierna " : "La gobierna ";
+            if (_linkedStates[property].IsExpression) return governs + "una fórmula del dibujo: en esta ventana es de solo lectura.";
+            return governs + (_linkedNames.TryGetValue(property, out var name) && !string.IsNullOrWhiteSpace(name)
+                ? "la variable de proyecto «" + name.Trim() + "»: en esta ventana es de solo lectura."
+                : "una variable de proyecto: en esta ventana es de solo lectura.");
         }
 
         /// <summary>
@@ -858,16 +866,44 @@ namespace RackCad.Application.VentanaRackCad
         /// <summary>Copies of the safety of the draft.</summary>
         public IReadOnlyList<SelectiveSafetySelection> CopySafety() => _safety.Select(s => s.DeepCopy()).ToList();
 
-        /// <summary>The safety of the draft becomes copies of these selections (only those that draw or count, as in the classic editor).</summary>
+        /// <summary>
+        /// The safety of the draft becomes copies of these selections (only those that draw or count, as in the classic editor). It is the one
+        /// place where the link of a family leaves with its element (I-74 Lote 03, Proposal V3 §6.1): put back, the element has no link.
+        /// </summary>
         public void ReplaceSafety(IEnumerable<SelectiveSafetySelection> selections)
         {
             var copies = (selections ?? Enumerable.Empty<SelectiveSafetySelection>()).Where(Draws).Select(s => s.DeepCopy()).ToList();
             _safety.Clear();
             _safety.AddRange(copies);
+            foreach (var property in _familyRows.Select(row => row.PropertyId).Where(_linkedStates.ContainsKey))
+            {
+                var value = EffectiveOf(property);
+                if (value.HasValue != _linkedStates[property].IsAbsent) continue; // still there, whatever its variant, or still out
+                _linkedStates[property] = value.HasValue ? LinkedPropertyEditState.Literal(value.Value) : LinkedPropertyEditState.Absent;
+                _linkedEffective.Remove(property);
+                _linkedNames.Remove(property);
+            }
         }
 
         /// <summary>Why the safety of «Editar seguridad…» cannot be applied: it changes or removes what a link governs. Null when it can.</summary>
-        public string SafetyEditRefusal(IEnumerable<SelectiveSafetySelection> result) => null; // G3 S
+        public string SafetyEditRefusal(IEnumerable<SelectiveSafetySelection> result)
+        {
+            var after = Holding((result ?? Enumerable.Empty<SelectiveSafetySelection>()).Where(Draws));
+            var touched = _familyRows
+                .Where(row => IsLinked(row.PropertyId) && SelectiveLinkedValues.Value(row, after, LinkedContext) != EffectiveOf(row.PropertyId))
+                .Select(row => row.Text?.WithArticle ?? TitleOf(row)).ToList();
+            return touched.Count == 0 ? null
+                : "No se aplicó nada de «Editar seguridad…»: cambia o quita algo vinculado (" + RackDoorRules.Enumerate(touched)
+                  + "). Eso se hace en el panel de «Seguridad».";
+        }
+
+        // A design with only those selections, the same objects: what is written in it is written in them.
+        private static SelectivePalletDesign Holding(IEnumerable<SelectiveSafetySelection> safety)
+        {
+            var design = new SelectivePalletDesign();
+            foreach (var selection in safety) design.SafetySelections.Add(selection);
+            return design;
+        }
 
         // ------------------------------------------------------------------ what the last recomposition produced
 
@@ -930,7 +966,11 @@ namespace RackCad.Application.VentanaRackCad
             }
 
             // I-74: the effective a source of each property gives (the design opened is the effective).
-            foreach (var pair in _values) _linkedEffective[pair.Key] = pair.Value;
+            foreach (var row in _rackRows.Concat(_familyRows))
+            {
+                if (EffectiveOf(row.PropertyId) is { } governs) _linkedEffective[row.PropertyId] = governs;
+            }
+
             foreach (var pair in linkedVariableNames ?? new Dictionary<PropertyId, string>())
             {
                 _linkedNames[pair.Key] = pair.Value;
@@ -981,7 +1021,8 @@ namespace RackCad.Application.VentanaRackCad
                 return false;
             }
 
-            LastError = _rackRows.Where(row => row.PropertyId != Peralte).Select(ProblemOf).FirstOrDefault(problem => problem != null);
+            LastError = _rackRows.Where(row => row.PropertyId != Peralte).Concat(_familyRows.Where(row => IsLinked(row.PropertyId)))
+                .Select(ProblemOf).FirstOrDefault(problem => problem != null);
             if (LastError != null) return false;
 
             try
@@ -1254,10 +1295,13 @@ namespace RackCad.Application.VentanaRackCad
             foreach (var property in _carrier == null ? Holguras : _values.Keys.ToArray()) _linkedStates[property] = LinkedPropertyEditState.Literal(ValueOf(property));
         }
 
-        // Why the value of a row cannot be composed: out of its domain, or not the one its source gives; null when it can.
+        // Why the value of a row cannot be composed: its link has no element, it is out of its domain, or it is not the one its source
+        // gives; null when it can. The literal of a family is not asked: a sentinel draws its fallback.
         private string ProblemOf(SelectiveLinkedPropertyDescriptor row)
         {
-            var value = ValueOf(row.PropertyId);
+            var missing = SelectiveLinkedValues.Locate(row, Holding(_safety), LinkedContext).Problem;
+            if (missing != null) return missing + ".";
+            var value = EffectiveOf(row.PropertyId).Value;
             var label = row.PropertyId == Tolerance ? "Tolerancia horizontal" : TitleOf(row);
             if (!LinkedPropertyDomains.Accepts(row.Domain, value)) return label + (row.Text?.Feminine == false ? " inválido." : " inválida.");
             return IsLinked(row.PropertyId) && _linkedEffective.TryGetValue(row.PropertyId, out var effective) && value != effective
@@ -1268,12 +1312,14 @@ namespace RackCad.Application.VentanaRackCad
         // The final state of every property the draft declares (I-74, Proposal V5 §6.2, I-12): a linked one is its state; the literal of one
         // of the rack is read from the design by its descriptor, so a literal written in the draft (the peralte of «Lo esencial» included)
         // is the one that reaches the document, never the literal committed when it opened. With no design yet, the value the draft holds.
+        // A row without its element stays «absent». And the link of a family the document of a new rack brings is always answered, or a copy
+        // that was discarded would be written with a link nobody sees (CD-L03-107).
         private IReadOnlyDictionary<PropertyId, LinkedPropertyEditState> FinalStatesFor(SelectivePalletDesign design)
         {
             var states = new Dictionary<PropertyId, LinkedPropertyEditState>();
             foreach (var pair in _linkedStates)
             {
-                if (pair.Value.Source.Kind != LinkedPropertySourceKind.Literal)
+                if (pair.Value.IsAbsent || pair.Value.Source.Kind != LinkedPropertySourceKind.Literal)
                 {
                     states[pair.Key] = pair.Value;
                     continue;
@@ -1283,6 +1329,12 @@ namespace RackCad.Application.VentanaRackCad
                     : design != null ? SelectiveLinkedValues.Value(descriptor, design, LinkedContext) ?? pair.Value.CommittedLiteral
                     : _values.TryGetValue(pair.Key, out var held) ? held : pair.Value.CommittedLiteral;
                 states[pair.Key] = LinkedPropertyEditState.Literal(value);
+            }
+
+            foreach (var row in _familyRows.Where(row => _carrier?.HasBindingEntry(row.PropertyId) == true && !states.ContainsKey(row.PropertyId)))
+            {
+                var value = design == null ? EffectiveOf(row.PropertyId) : SelectiveLinkedValues.Value(row, design, LinkedContext);
+                states[row.PropertyId] = value.HasValue ? LinkedPropertyEditState.Literal(value.Value) : LinkedPropertyEditState.Absent;
             }
 
             return states;

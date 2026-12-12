@@ -192,6 +192,12 @@ namespace RackCad.Application.ProjectVariables
             var authored = initialAuthored.WithDesign(editedDesign, id, name, context);
             var finals = finalStates ?? new Dictionary<PropertyId, LinkedPropertyEditState>();
 
+            var retired = Retire(authored, finals, context);
+            if (retired != null)
+            {
+                return retired;
+            }
+
             foreach (var pair in finals)
             {
                 if (!context.Properties.TryGetDescriptor(pair.Key, out var descriptor))
@@ -208,7 +214,7 @@ namespace RackCad.Application.ProjectVariables
                         "La propiedad '" + pair.Key + "' no declara un estado final.");
                 }
 
-                if (!Apply(authored, descriptor, pair.Value, context, out var error))
+                if (!pair.Value.IsAbsent && !Apply(authored, descriptor, pair.Value, context, out var error))
                 {
                     return LinkedPropertyReconciliation.Failed(
                         LinkedPropertyReconcileOutcome.InvalidFinalState, error);
@@ -230,6 +236,45 @@ namespace RackCad.Application.ProjectVariables
                 ? LinkedPropertyReconciliation.Success(authored, resolution.Design)
                 : LinkedPropertyReconciliation.Failed(LinkedPropertyReconcileOutcome.IncompatibleUndeclaredEdit, undeclared);
         }
+
+        /// <summary>
+        /// Taking an element out is ONE operation with its link (I-74 Lote 03, Proposal V3 §6.1): the entry goes only when the element is gone
+        /// AND its final state is <see cref="LinkedPropertyEditState.Absent"/>. Any half alone is refused, with its reason; null when there
+        /// is none. An editor that does not declare the row cannot take it out either (§7). Absent with no link and no element does nothing.
+        /// </summary>
+        private static LinkedPropertyReconciliation Retire(
+            SelectivePalletDesignDocument authored, IReadOnlyDictionary<PropertyId, LinkedPropertyEditState> finals, SelectiveLinkedContext context)
+        {
+            foreach (var row in context.Properties.Ordered())
+            {
+                var declared = finals.TryGetValue(row.PropertyId, out var final);
+                var at = SelectiveLinkedValues.Locate(row, authored, context);
+                if (at.Index >= 0 || row.Target is not SelectiveLinkedTarget.Family family)
+                {
+                    if (final?.IsAbsent != true) continue;
+                    return LinkedPropertyReconciliation.Failed(LinkedPropertyReconcileOutcome.InvalidFinalState,
+                        "Se declaró ausente " + Of(row) + ", pero su elemento sigue en el diseño editado.");
+                }
+
+                // Without products nothing says that the element is gone: the resolver refuses the link with that reason.
+                if (!authored.HasBindingEntry(row.PropertyId) || at.State == SelectiveLinkedTargetState.NoProducts) continue;
+                if (!declared)
+                {
+                    return LinkedPropertyReconciliation.Failed(LinkedPropertyReconcileOutcome.IncompatibleUndeclaredEdit,
+                        "El rack del dibujo tiene vinculad" + (row.Text?.Feminine == false ? "o " : "a ") + Of(row) + " y el diseño editado ya no tiene "
+                        + (family.Feminine ? "ninguna " : "ningún ") + family.Noun + ". Para quitarl" + (family.Feminine ? "a" : "o")
+                        + ", edita el rack en la ventana RackCad.");
+                }
+
+                if (final?.IsAbsent != true) return LinkedPropertyReconciliation.Failed(LinkedPropertyReconcileOutcome.InvalidFinalState, at.Problem + ".");
+                authored.PropertyValues.Remove(row.PropertyId.Value);
+            }
+
+            return null;
+        }
+
+        // «el saque del tope», as the row itself names it.
+        private static string Of(SelectiveLinkedPropertyDescriptor row) => row.Text?.WithArticle ?? "la propiedad «" + row.PropertyId + "»";
 
         private static readonly Systems.Selective.SelectiveEffectiveDesignResolver Resolver =
             new Systems.Selective.SelectiveEffectiveDesignResolver();
@@ -313,11 +358,17 @@ namespace RackCad.Application.ProjectVariables
             // The committed literal is the authority for this property, whatever the edited design carries: the
             // control shows the EFFECTIVE value of a bound property, so trusting the design here would copy a
             // variable's value over the literal the user froze.
+            // The same source with the literal that already governs is a row nobody touched: what is stored, a sentinel or an empty field
+            // too, stays as it is (I-74 Lote 03, Proposal V3 §3).
             // A literal that never was a link is already in the design: only a link, or its removal, needs the target.
-            if (!SelectiveLinkedValues.TryWrite(descriptor, authored, state.CommittedLiteral, context, out var problem)
-                && (state.Source.Kind != LinkedPropertySourceKind.Literal || authored.HasBindingEntry(descriptor.PropertyId)))
+            error = null;
+            var bound = authored.HasBindingEntry(descriptor.PropertyId);
+            var sameSource = state.Source.Equals(bound ? SourceOf(authored.PropertyValues[descriptor.PropertyId.Value]) : LinkedPropertySource.Literal);
+            var untouched = sameSource && SelectiveLinkedValues.Value(descriptor, authored, context) == state.CommittedLiteral;
+            if (!untouched && !SelectiveLinkedValues.TryWrite(descriptor, authored, state.CommittedLiteral, context, out error)
+                && (bound || state.Source.Kind != LinkedPropertySourceKind.Literal))
             {
-                error = problem + ".";
+                error += ".";
                 return false;
             }
 
@@ -332,10 +383,9 @@ namespace RackCad.Application.ProjectVariables
             // The same final source keeps its entry AS IT IS, with the fields a later build wrote in it (V5 §3); a
             // different source replaces it.
             authored.PropertyValues ??= new Dictionary<string, SelectivePropertyValueDocument>();
-            var token = descriptor.PropertyId.Value;
-            if (!authored.PropertyValues.TryGetValue(token, out var entry) || !state.Source.Equals(SourceOf(entry)))
+            if (!sameSource)
             {
-                authored.PropertyValues[token] =
+                authored.PropertyValues[descriptor.PropertyId.Value] =
                     state.IsReference
                         ? SelectivePropertyValueDocument.ToProjectVariable(state.Source.VariableId.Value)
                         : SelectivePropertyValueDocument.FromExpression(state.Source.Expression);

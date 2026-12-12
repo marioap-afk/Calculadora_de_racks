@@ -355,7 +355,8 @@ namespace RackCad.Application.VentanaRackCad
         /// (<see cref="SelectiveDoorWrite.Opening"/>) and the observation of the drawing now (the same pure
         /// <see cref="SelectiveOpeningObservation.Observe"/>), over the PERTINENT properties (a source that is not literal at the opening,
         /// in the drawing now or in the final):
-        /// R0, the write carries no observation, or none for a pertinent property; R1, the source of a pertinent property is not the one
+        /// R0, the write carries no observation, or none for a pertinent property; R1, the source of a pertinent property, or what it
+        /// applies to (I-74 Lote 03, V3 §6.1: the element that another one replaced, also with the same number), is not the one
         /// the window opened with (rebound: written through the window, the opened state would silently undo it); the reconciliation of
         /// the classic path fails; R1 and R2, the value that governs a pertinent property is not the one the window saw, or the reconciled
         /// value of a linked final is not the one of the draft (revalued, in ONE message: the draft was drawn with the old one, and the
@@ -401,13 +402,13 @@ namespace RackCad.Application.VentanaRackCad
             var pertinent = Pertinent(observed, now, finals);
             if (pertinent.Any(property => !observed.TryGet(property, out _))) return new SelectiveApplyPlan(false, null, NoOpeningText);
 
-            // R1: the drawing against the opening. Another source is a rebound; the same source with another value, a revalued.
+            // R1: the drawing against the opening. Another source or target is a rebound; the same ones with another value, a revalued.
             var rebound = new List<PropertyId>();
             var revalued = new List<PropertyId>();
             foreach (var property in pertinent)
             {
                 observed.TryGet(property, out var then);
-                if (!now.TryGet(property, out var current) || !Equals(then.State, current.State)) rebound.Add(property);
+                if (!now.TryGet(property, out var current) || !Equals(then.State, current.State) || then.Target != current.Target) rebound.Add(property);
                 else if (!then.Effective.Equals(current.Effective)) revalued.Add(property);
             }
 
