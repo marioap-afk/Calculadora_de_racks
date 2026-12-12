@@ -136,7 +136,10 @@ namespace RackCad.Tests
 
             var plan = Copy(Draft(carrier, then), now);
 
-            AssertNotCopied(plan, SelectiveEditorOpen.Resolve(carrier, now).Error);
+            // The cause is the one the copy itself would give when it is opened.
+            (carrier.Id, carrier.Name) = (CopyId, null);
+            AssertNotCopied(plan);
+            Assert.Equal(SelectiveEditorOpen.Resolve(carrier, now).Error, plan.Reason);
         }
 
         [Fact]
@@ -234,6 +237,14 @@ namespace RackCad.Tests
                 AssertNotCopied(plan);
                 Assert.Equal(SelectiveSplitFitGuard.MissingCatalogText, plan.Reason);
             }
+        }
+
+        [Fact]
+        public void AnOriginalWithNoProductsToMeasureItIsNotCopied()
+        {
+            var original = Draft(Fixture.Rack(Racks.Design(), Fixture.RackA), Register()) with { Products = new RackCatalog() };
+
+            AssertNotCopied(Copy(original, Register()), "No se pudo comprobar que los medios frentes sigan cabiendo: ");
         }
 
         /// <summary>CD-L03-82. With no profile for its separator, only the name of the post of a short clear cannot be built.</summary>
