@@ -356,7 +356,7 @@ public class SelectiveLinkedFamilyDraftTests
         if (!refused) return;
         Assert.Contains("el saque de prueba", refusal);
         Assert.Contains("No se aplicó nada", refusal);
-        Assert.Contains("«Seguridad»", refusal);
+        Assert.EndsWith("Eso se hace en «Extremos y seguridad».", refusal);
 
         // Without its link the dialog writes as always.
         Assert.Null(Refusal(draft, Family.Saque, LinkedPropertyEditState.Literal(6.0), 6.0));
