@@ -126,3 +126,86 @@ son opcionales («vacío = automático»), que un vínculo debe poder expresar.
 Dinámico, Push Back, Cama y Cantilever no tienen vínculos (`PropertyValues`, `LinkedProperty`, `PropertyId` no aparecen en sus archivos), la
 proyección de variables solo lee Selectivos y el descriptor está tipado sobre `SelectivePalletDesignDocument`/`SelectivePalletDesign`.
 `SystemDescriptor` solo cubre persistencia, nombre de biblioteca y validación.
+
+## 4. G1 — superficie S y ola 1
+
+[Mapa](I-74-L03-g1-map.md) en `aa7cab01`. Cada paquete trabajó en un worktree desacoplado sobre S, con archivos exclusivos. RED medido con las pruebas
+confirmadas antes que el código. MEASURED por cada autor; la sesión leyó los diffs completos.
+
+| Paquete | RED | GREEN | Integrado en | `src` añadidas |
+|---|---|---|---|---|
+| S (firmas con la conducta de hoy) | — | `595fba53` | base | 582 |
+| WP-A núcleo, resolutor, BOM, tablas derivadas | `0559ea0c` | `65e916e4` | `ab9c04b5` | 521 con su parte de S |
+| WP-B validador y dueños de las reglas | `13bf7b2c` | `7113dab1` | `bcf8bf85` | 277 con su parte de S |
+| WP-C1 reparaciones acreditadas, y RED de toda la ruta de Variables | `9ec5a4f2` | `60c18c3e` | `f4d76b6d` | 200 con su parte de S |
+
+**S** (`595fba53`): solución compilada, 0 errores. Core focal 704/704, UI focal 161/161. Core sin Legacy: 20.991 superadas, 403 omitidas, 0 con error, antes de dos
+retoques de comentarios. Ninguna prueba editada. CI en verde.
+
+### 4.1 RED medido
+
+**WP-A: 62 casos de 115, en los 24 métodos que debían caer.** Todos por aserción.
+
+| Método | Caen | Por qué |
+|---|---|---|
+| `RESOLVER_…VARIABLE`, `RESOLVER_…FORMULA`, `IDA_Y_VUELTA…`, `EL_BOM_…` | 2 de 5 cada uno | las filas sintéticas no resuelven |
+| `CONGELAR_…` | 2 de 5 | guarda el efectivo |
+| `UN_VALOR_FUERA_DEL_DOMINIO_…` | 5 de 5 | producción: el detalle no dice el dominio; sintéticas: propiedad desconocida |
+| `LOS_CUATRO_DESTINOS` | 7 de 7 | siempre presente, índice 0 |
+| `EL_CRUDO_ADMITIDO_…` | 5 de 5 | 10.5 se admite; los otros cuatro no congelan el crudo |
+| `CON_DOS_…_UN_LITERAL_…`, `DOCUMENTO_Y_DISENO_…` | 1, 3 | lee la selección 0 |
+| `CON_DOS_…_UN_VINCULO_…` | 2 de 2 | propiedad desconocida |
+| `ESCRIBIR_SIN_DESTINO_…` | 3 de 3 | escribe y devuelve `true` |
+| los cinco C de `BindingInspectionTargetTests` | 4, 1, 4, 1, 3 | propiedad desconocida |
+| `ENTERO_PAR_MAYOR_DE_8` | 5 de 14 | admite 8, 9, 10.5 y 10±2e-6 |
+| `UN_DOMINIO_DESCONOCIDO_…`, `EL_MISMO_DOMINIO_…`, `UN_SOLO_TEXTO_…` | 1, 3 de 4, 1 | se juzga «mayor que cero» |
+| los tres censos de tablas | 1 cada uno | filas sin metadatos |
+
+**WP-B: 17 casos de 11 métodos.** Todos por aserción. El mensaje de `13bf7b2c` dice 10 métodos: es un error, corregido en `7113dab1`.
+
+| Método | Caen |
+|---|---|
+| `UN_MEDIO_FRENTE_…`, `SIN_ANTERIOR_…`, `EL_AVISO_…`, `OfSystem_…`, `DescribeChanged_…`, `EmptyCells_…` | 1 cada uno |
+| `UN_JUZGADO_…` · `LAS_ALTURAS_…` · `EL_CLARO_…` · `LAS_PARRILLAS_…` | 2 de 3 · 4 de 7 · 2 de 5 · 1 de 3 (el resto son controles) |
+| `ElClaroMasCorto…` | 2 de 2 |
+
+La caracterización de UI (2/2) se vio verde **antes** de mover ningún texto. **Cambio después del RED:** el caso «otro poste» de `EL_CLARO_…` comparaba en el sentido
+que no vigilaba la regla; se le dio la vuelta en `7113dab1`. Es un caso de control.
+
+**WP-C: 46 casos en Core y 3 en UI**, para C1 y C2 juntos.
+
+| Grupo | Caen |
+|---|---|
+| reparaciones: `ASourceChanged…`, `ACauseThatChanged…`, `AnotherBrokenLink…` | 2 cada uno: escribe |
+| `ARepairWithoutItsConfirmedSet…`, `TheBatchKeeps…`, `TheDecisionKeeps…` | 1 cada uno |
+| `TwoSourcesAreTheSame…` | 4 de 5: solo mira la causa |
+| `TheCommitChecksTheCause…` | 2 de 2 |
+| **CD-L03-74 a y b** | 1 y 1: ninguna observación |
+| aserción de `RegistryCommitAccreditationTests.cs:673` | 1 |
+| avisos, batería de Variables y guardas G-1 a G-5 | 14, 9 y 5 |
+| UI | 3: no avisa, no manda las reparaciones, escribe |
+
+### 4.2 Cierre de cada paquete
+
+| Paquete | Focal Core | Focal UI | Core sin Legacy |
+|---|---|---|---|
+| WP-A (`65e916e4`) | 421, 0 con error, justo antes del commit y con el mismo código | 102, 0 con error | 21.087 superadas, 403 omitidas, 0 con error |
+| WP-B (`7113dab1`) | 70, 0 con error | 35, 0 con error | 21.019 superadas, 403 omitidas, 0 con error |
+| WP-C1 (`60c18c3e`) | 592 superadas, 21 en rojo de la ola 2 | 53 superadas, 1 en rojo de la ola 2 | 21.050 superadas, 403 omitidas, 28 en rojo de la ola 2 |
+
+**En rojo a propósito hasta la ola 2** (28 en Core y 1 en UI): batería de Variables, 9; guardas, 5; avisos, 14; y `TheWrittenPageNamesTheCabecera…`. El filtro focal de
+§5.2 del mapa no recogía 7 de los 9 de la batería: se le añade `LinkedPropertyContract`.
+
+### 4.3 Lo que decidieron los paquetes y el mapa no fijaba
+
+- **Destino:** con dos piezas de la familia y además una desconocida, gana el texto de «dos». Un campo congelado vacío se escribe como su respaldo.
+- **Claro:** «falta más» se compara en su dueño, con la tolerancia de 1e-6 que ya usaba.
+- **Validador:** los bloqueos van antes que los avisos; una propiedad juzgada sin fila o sin valor bloquea. Quien trae un anterior comprueba antes `HasCatalog`.
+- **`RegistryCommit`:** un solo camino. La rama `Replace` ya no repite la acreditación.
+- **Comparación de reparaciones:** en el `PlanWrite` de cuatro argumentos; cubre las dos formas.
+
+### 4.4 Para G2 y G3
+
+- `WithDesign` sin contexto no congela filas de familia y no avisa: G2 pasa el contexto antes de que G3 añada esas filas.
+- `SelectiveLinkedValues.Value` sobre un diseño devuelve el respaldo cuando el valor guardado está fuera de dominio. El validador no puede ver ese valor en una fila de
+  familia. Se resuelve antes de G3.

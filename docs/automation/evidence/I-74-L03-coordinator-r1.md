@@ -498,3 +498,23 @@ Revisé el delta completo desde `30af29a9`:
 El Architect declaró solo M-04. Mantener también M-03 es lo prudente y no cambia quién decide.
 
 A-1 rige cuando el Architect la acuerde sobre este mismo blob. No condiciona G1; debe regir antes del RED de G2. CD-L03-78 sigue igual.
+
+---
+
+# Ronda 11 — control intermedio de G1 (`f4d76b6d`)
+
+Subagente de Claude en rol Coordinador, el mismo de las rondas 5 a 10. Texto literal.
+
+**Dictamen:** LA OLA 2 SIGUE
+
+Medí lo mismo en `f4d76b6d`: +998/−181 en `src` (521 + 277 + 200) y +2.830 en pruebas. La proyección de ~1.210 cabe en 1.250. El exceso viene casi todo de WP-C, que acabaría en ~410 contra 373.
+
+- **CD-L03-79 (D-21): sin A-n.** `IsKnown` ya se deriva del catálogo de producción (`ProjectPropertyIds.cs`), así que la conducta no cambia. Los archivos son orientativos (Proposal `:22`) y estos dos no están en «Fuera» de §14. Condición: G-3 añade las formas sin contexto de `DiscoverConsumers` y `Probe` a `FormasViejas` (`SelectiveLinkedSourceGuardTests.cs`). Hasta G2 solo se admite `RecoveryAssessment.cs`, que no tiene llamadores. Sin eso, un llamador olvidado usaría el catálogo de producción sin que nada lo avise.
+
+- **CD-L03-80 (tope):** 1.250 se mide al llegar a GREEN focal, como dice §16.1. Si se pasa, se para y vuelve a mí. Las correcciones posteriores de mi revisión se informan aparte y no se recortan para caber.
+
+- **`RegistryCommit`:** sin objeción. `Replace` sigue exigiendo primero el registro esperado (`:215-224`), y «After» va detrás del ámbito, según CD-L03-75.
+
+- **CD-L03-81 (`EL_CLARO_…`):** acepto el cambio. Ese caso espera «no avisa» y no puede dar RED: su prueba es un sabotaje. WP-X pone `ClearTolerance` a 0 en `LacksMore` (`SelectiveDesviadorPlan.cs`) y el caso debe caer. Si no cae, vuelve a mí.
+
+La suite Core del integrado debe dar solo los rojos previstos en el mapa. Cualquier otro se resuelve antes de la ola 2.
