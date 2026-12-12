@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -153,10 +154,11 @@ namespace RackCad.UI.VentanaRackCad
         private IEnumerable<SelectiveLinkedFieldItem> LinkedItemsInOrder
             => LinkedFields
                 .Select(field => _linkedItems.TryGetValue(field.Property, out var item) ? item : null)
-                .Where(item => item != null);
+                .Where(item => item != null)
+                .Concat(_elementItems.Values.Select(item => item.Linked));
 
         /// <summary>The text of a linkable field is not confirmed: «Modificado», and no write of the editor runs.</summary>
-        private bool LinkedPending => _linkedItems.Values.Any(item => item.IsPending);
+        private bool LinkedPending => LinkedItemsInOrder.Any(item => item.IsPending);
 
         // «<Título>: » + why of the first linkable field with a live text, in the order of the window: what every write boundary says while
         // it is live; null when nothing is pending.
@@ -165,17 +167,19 @@ namespace RackCad.UI.VentanaRackCad
         // A state the session committed goes to the draft, atomically (SetLinkedSource asks the admission again and recomposes); a refusal
         // leaves source, literal, design and system of the property as they were, and the field shows what the draft holds.
         private string WriteLinked(PropertyId property, LinkedPropertyEditState state, double effective)
+            => CanEdit && Equals(LinkedState(property), state) ? null // Enter on the committed text, or the reference already chosen: nothing changes
+                : WriteLinked(() => _editor.SetLinkedSource(property, state, effective));
+
+        private string WriteLinked(Func<SelectiveDraftEdit> write, int omitted = 0)
         {
             if (!CanEdit) return BlockedEditText;
-            if (Equals(LinkedState(property), state)) return null; // Enter on the committed text, or the reference already chosen: nothing changes
-
             var before = _editor.System;
-            var edit = _editor.SetLinkedSource(property, state, effective);
+            var edit = write();
             Rebuild();
             if (edit.Refused) return edit.Error;
             UpdateDirty();
             _heights = _editor.HeightsNotice(before);
-            SayChange(null);
+            SayChange((edit with { Omitted = omitted }).Notice);
             return null;
         }
 

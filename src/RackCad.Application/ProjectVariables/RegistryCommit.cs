@@ -332,8 +332,10 @@ namespace RackCad.Application.ProjectVariables
                && (HasInputEntry(rack.AuthoredOutput)
                    || (rack.Destinations != null && rack.Destinations.Any(destination => HasInputEntry(destination?.Authored))));
 
+        // The width of the parrilla is guarded too, by its own rule (I-74 Lote 04, ADR-0056).
         private static bool HasInputEntry(SelectivePalletDesignDocument authored)
-            => authored != null && SelectiveSplitFitGuard.Inputs.Any(authored.HasBindingEntry);
+            => authored?.PropertyValues != null
+               && authored.PropertyValues.Keys.Any(token => SelectiveSplitFitGuard.Enters(token) || token == SelectiveLinkedProperties.ParrillaWidth.Value);
 
         /// <summary>
         /// The accreditation of every rack in scope (Proposal V5 §8), in order of <see cref="RackMutation.RackId"/>; the first failure
@@ -417,8 +419,9 @@ namespace RackCad.Application.ProjectVariables
                 }
 
                 // 5. The trigger: some property of Inputs, in its order, would get an effective value that is not the one it has.
-                var changed = ChangedInputs(previous, candidateDesign.Design, context);
-                if (changed.Count == 0)
+                var changed = ChangedInputs(previous, candidateDesign.Design, context, context.Properties.RowsFor(drawn, rack.AuthoredOutput));
+                var width = SelectiveChangeReview.ParrillaWidthMoved(previous, rack.EffectiveOutput, context);
+                if (changed.Count == 0 && !width)
                 {
                     continue;
                 }
@@ -439,6 +442,14 @@ namespace RackCad.Application.ProjectVariables
                 {
                     return SelectiveSplitFitGuard.PropagationRefusal(
                         rack.RackId, rack.AuthoredOutput.Name, broken, effectiveFit, changed, retired);
+                }
+
+                var parrillas = width ? SelectiveChangeReview.ParrillaWidthRefusal(StateOf(previous), effective, context) : null;
+                if (parrillas != null)
+                {
+                    var name = rack.AuthoredOutput.Name;
+                    return "El rack " + rack.RackId + (string.IsNullOrWhiteSpace(name) ? string.Empty : " (" + name.Trim() + ")")
+                           + " no admite el cambio de variables: " + parrillas + " No se escribió nada.";
                 }
             }
 
@@ -487,34 +498,15 @@ namespace RackCad.Application.ProjectVariables
         /// <paramref name="previous"/> and <paramref name="candidate"/>, each read through its descriptor.
         /// </summary>
         private static IReadOnlyList<PropertyId> ChangedInputs(
-            SelectivePalletDesign previous, SelectivePalletDesign candidate, SelectiveLinkedContext context)
-        {
-            var changed = new List<PropertyId>();
-            foreach (var input in SelectiveSplitFitGuard.Inputs)
-            {
-                if (context.Properties.TryGetDescriptor(input, out var descriptor) &&
-                    !SelectiveLinkedValues.Value(descriptor, previous, context).Equals(SelectiveLinkedValues.Value(descriptor, candidate, context)))
-                {
-                    changed.Add(input);
-                }
-            }
-
-            return changed;
-        }
+            SelectivePalletDesign previous, SelectivePalletDesign candidate, SelectiveLinkedContext context,
+            IReadOnlyList<SelectiveLinkedPropertyDescriptor> rows)
+            => SelectiveSplitFitGuard.InputsOf(rows)
+                .Where(row => !SelectiveLinkedValues.Value(row, previous, context).Equals(SelectiveLinkedValues.Value(row, candidate, context)))
+                .Select(row => row.PropertyId).ToList();
 
         /// <summary>Exactly the same value of every effective field of the property catalogue.</summary>
         internal static bool SameEffectives(SelectivePalletDesign candidate, SelectivePalletDesign effective, SelectiveLinkedContext context)
-        {
-            foreach (var descriptor in context.Properties.Ordered())
-            {
-                if (!SelectiveLinkedValues.Value(descriptor, candidate, context).Equals(SelectiveLinkedValues.Value(descriptor, effective, context)))
-                {
-                    return false;
-                }
-            }
-
-            return true;
-        }
+            => SelectiveLinkedValues.SameValues(candidate, effective, context);
 
         /// <summary>A rack in scope whose current state has no previous one to measure against: it names the rack and sends to the repair.</summary>
         private static string Unresolvable(RackMutation rack, string reason)

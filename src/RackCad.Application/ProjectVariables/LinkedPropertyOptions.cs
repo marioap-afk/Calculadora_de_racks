@@ -187,7 +187,8 @@ namespace RackCad.Application.ProjectVariables
         public static LinkedPropertyOptionsResult ForProperty(
             PropertyId propertyId, Persistence.ProjectVariablesReadResult read, SelectiveLinkedContext context)
         {
-            if (!context.Properties.TryGetDescriptor(propertyId, out var descriptor))
+            // The measure of an element is asked with no place: every element has the same options (I-74 Lote 04, ADR-0056).
+            if (!context.Properties.TryGetRow(propertyId, out var descriptor))
             {
                 return LinkedPropertyOptionsResult.Failed(
                     "La propiedad '" + propertyId + "' no es vinculable en esta version.");

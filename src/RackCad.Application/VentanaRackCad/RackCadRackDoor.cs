@@ -336,7 +336,7 @@ namespace RackCad.Application.VentanaRackCad
             // each linkable property from one accreditation of the register.
             var opening = SelectiveOpeningObservation.Observe(open, context);
             var linkedOptions = new Dictionary<PropertyId, LinkedPropertyOptionsResult>();
-            foreach (var descriptor in context.Properties.Ordered())
+            foreach (var descriptor in context.Properties.Ordered().Concat(context.Properties.OfElements())) // Lote 04: one for the measure, for every element
                 linkedOptions[descriptor.PropertyId] = LinkedPropertyOptions.ForProperty(descriptor.PropertyId, registry, context);
 
             var json = new SelectivePalletDesignStore().Serialize(SelectivePalletDesignDocument.From(open.Design, saved.Id, saved.Name));
@@ -399,16 +399,20 @@ namespace RackCad.Application.VentanaRackCad
 
             // R0: a rack that is in the drawing is written only with what the window observed when it opened it.
             if (observed == null) return new SelectiveApplyPlan(false, null, NoOpeningText);
+            // The measure of an element is observed only while it is linked (I-74 Lote 04, ADR-0056): with no entry, it was a number.
+            bool WasNumber(PropertyId property) => context.Properties.TryGetDescriptor(property, out var row) && row.Place.HasValue;
             var pertinent = Pertinent(observed, now, finals);
-            if (pertinent.Any(property => !observed.TryGet(property, out _))) return new SelectiveApplyPlan(false, null, NoOpeningText);
+            if (pertinent.Any(property => !observed.TryGet(property, out _) && !WasNumber(property))) return new SelectiveApplyPlan(false, null, NoOpeningText);
 
             // R1: the drawing against the opening. Another source or target is a rebound; the same ones with another value, a revalued.
             var rebound = new List<PropertyId>();
             var revalued = new List<PropertyId>();
             foreach (var property in pertinent)
             {
-                observed.TryGet(property, out var then);
-                if (!now.TryGet(property, out var current) || !Equals(then.State, current.State) || then.Target != current.Target) rebound.Add(property);
+                var seen = observed.TryGet(property, out var then);
+                var there = now.TryGet(property, out var current);
+                if (!seen && !there) continue; // a number in both: the draft has just linked it
+                if (!seen || !there || !Equals(then.State, current.State) || then.Target != current.Target) rebound.Add(property);
                 else if (!then.Effective.Equals(current.Effective)) revalued.Add(property);
             }
 
@@ -416,7 +420,7 @@ namespace RackCad.Application.VentanaRackCad
             {
                 return new SelectiveApplyPlan(false, null,
                     (rebound.Count == 1 ? "El vínculo " : "Los vínculos ")
-                    + Enumerate(SelectiveLinkedPropertyLabels.Ordered(rebound).Select(p => Of(Named(p))))
+                    + Enumerate(SelectiveLinkedPropertyLabels.Grouped(SelectiveLinkedPropertyLabels.Ordered(rebound), p => Of(Named(p))))
                     + (rebound.Count == 1 ? " cambió" : " cambiaron") + " en el dibujo desde que se abrió el rack aquí: no se escribió nada." + ReopenText);
             }
 
@@ -437,18 +441,18 @@ namespace RackCad.Application.VentanaRackCad
             {
                 return new SelectiveApplyPlan(false, null,
                     (revalued.Count == 1 ? "El valor de lo que gobierna " : "Los valores de lo que gobierna ")
-                    + Enumerate(SelectiveLinkedPropertyLabels.Ordered(revalued).Select(Named))
+                    + Enumerate(SelectiveLinkedPropertyLabels.Grouped(SelectiveLinkedPropertyLabels.Ordered(revalued), Named))
                     + (revalued.Count == 1 ? " cambió" : " cambiaron") + " desde que se abrió el rack aquí: no se escribió nada." + ReopenText);
             }
 
             // R3 (I-05; Lote 02, V3 §6): the fit of the «medios frentes», only when a property of Inputs is pertinent and its value moves
             // against the drawing; what moved, in the order of Inputs, is what a refusal names.
             var changes = new List<SelectiveFitChange>();
-            foreach (var property in SelectiveSplitFitGuard.Inputs)
+            foreach (var input in SelectiveSplitFitGuard.InputsOf(context.Properties.RowsFor(pertinent.Select(property => property.Value))))
             {
-                if (!pertinent.Contains(property) || !context.Properties.TryGetDescriptor(property, out var input)) continue;
-                var candidate = ValueIn(reconciled.Effective, input);
-                if (ValueIn(open.Design, input) != candidate) changes.Add(new SelectiveFitChange(property, candidate.Value));
+                if (!pertinent.Contains(input.PropertyId)) continue;
+                if (ValueIn(reconciled.Effective, input) is double candidate && ValueIn(open.Design, input) != candidate)
+                    changes.Add(new SelectiveFitChange(input.PropertyId, candidate));
             }
 
             if (changes.Count > 0)
@@ -468,7 +472,7 @@ namespace RackCad.Application.VentanaRackCad
         // R3 (I-74, Proposal V5 §6.1; Lote 02, V3 §6): the system the draft would write is not the one its design draws with the values in
         // force of what changed, in the order of Inputs; with the peralte alone, «… con el peralte del poste vigente. …», the text of before.
         private static string StaleDraftText(IReadOnlyList<SelectiveFitChange> changes)
-            => "El borrador no coincide con lo que se dibujaría con " + Enumerate(changes.Select(change => Named(change.Property)))
+            => "El borrador no coincide con lo que se dibujaría con " + Enumerate(SelectiveLinkedPropertyLabels.Grouped(changes.Select(change => change.Property), Named))
                + (changes.Count == 1 ? " vigente" : " vigentes") + ". No se escribió nada.";
 
         // A property is pertinent when its source is not literal at the opening, in the drawing now or in the final.
@@ -476,9 +480,8 @@ namespace RackCad.Application.VentanaRackCad
             IReadOnlyDictionary<PropertyId, LinkedPropertyEditState> finals)
         {
             var properties = new List<PropertyId>();
-            foreach (var property in observed.Properties.Concat(now.Properties).Concat(finals.Keys))
+            foreach (var property in observed.Properties.Concat(now.Properties).Concat(finals.Keys).Distinct())
             {
-                if (properties.Contains(property)) continue;
                 var then = observed.TryGet(property, out var opened) ? opened.State : null;
                 var current = now.TryGet(property, out var drawing) ? drawing.State : null;
                 finals.TryGetValue(property, out var final);

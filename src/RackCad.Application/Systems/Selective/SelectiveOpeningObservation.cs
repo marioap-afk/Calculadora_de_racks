@@ -49,7 +49,8 @@ namespace RackCad.Application.Systems.Selective
 
         /// <summary>
         /// THE observation of an opening: one entry for EVERY row of the context, with the committed state the opening read, its value in
-        /// <c>open.Design</c> and its target there. Null when the opening did not open: there is nothing observed.
+        /// <c>open.Design</c> and its target there; the measure of an element, only when it is linked (I-74 Lote 04, ADR-0056). Null when
+        /// the opening did not open: there is nothing observed.
         /// </summary>
         public static SelectiveOpeningObservation Observe(SelectiveEditorOpenResult open, SelectiveLinkedContext context)
         {
@@ -64,7 +65,7 @@ namespace RackCad.Application.Systems.Selective
             }
 
             var entries = new List<KeyValuePair<PropertyId, SelectiveObservedProperty>>();
-            foreach (var descriptor in context.Properties.Ordered())
+            foreach (var descriptor in context.Properties.RowsFor(open.LinkedPropertyStates.Keys.Select(property => property.Value)))
             {
                 var at = SelectiveLinkedValues.Locate(descriptor, open.Design, context);
                 var observed = new SelectiveObservedProperty(LinkedPropertyEditState.Absent, null) { Target = (at.State, null) };

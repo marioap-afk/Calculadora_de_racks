@@ -45,6 +45,7 @@ namespace RackCad.UI.VentanaRackCad
         private readonly Func<LinkedPropertyEditState, double, string> _write;
         private readonly Action _changed;
         private readonly Func<string> _unknownVariable;
+        private readonly Func<string> _unlinkEach;
         private LinkedPropertyEditSession _session;
         private LinkedPropertyOptionsResult _options;
         private (LinkedPropertyEditState State, double Effective)? _admitted;
@@ -64,14 +65,16 @@ namespace RackCad.UI.VentanaRackCad
         /// <param name="changed">The text or the state changed: the editor measures «Modificado» again.</param>
         /// <param name="shortLabel">How its row calls the field; null = the title of its property.</param>
         /// <param name="unknownVariable">What the editor says of a variable that is not in the options (I-74 Lote 03); null = the text of always.</param>
+        /// <param name="unlinkEach">«Desvincular» of a field of several elements (Lote 04): each one keeps the value it has; null = a field of one property.</param>
         internal SelectiveLinkedFieldItem(PropertyId property, string key, string unit, LinkedPropertyEditState committed, LinkedPropertyOptionsResult options,
             LinkedPropertyAdmission admission, Func<LinkedPropertyEditState, double, string> write, Action changed,
-            string shortLabel = null, Func<string> unknownVariable = null)
+            string shortLabel = null, Func<string> unknownVariable = null, Func<string> unlinkEach = null)
         {
             _property = property;
             Key = key;
             Label = LabelOf(property, shortLabel);
             _unknownVariable = unknownVariable;
+            _unlinkEach = unlinkEach;
             Unit = unit;
             _options = options ?? throw new ArgumentNullException(nameof(options));
             _admission = admission ?? throw new ArgumentNullException(nameof(admission));
@@ -96,12 +99,16 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>The text of the field as it stands, committed or not.</summary>
         public string Text => _session.Text;
 
+        /// <summary>The text of the committed state.</summary>
+        internal string CommittedText => _session.DisplayOf(_session.Committed);
+
         /// <summary>What governs the property: «Literal», «Variable de proyecto «A»» or «Fórmula».</summary>
         public string SourceText
         {
             get
             {
                 var committed = _session.Committed;
+                if (committed.VariesLinked) return "Varía: parte sigue una variable o una fórmula";
                 if (committed.IsExpression) return "Fórmula";
                 if (!committed.IsReference) return "Literal";
                 var name = NameOf(committed.Source.VariableId);
@@ -113,7 +120,9 @@ namespace RackCad.UI.VentanaRackCad
         public string ExpressionText => _session.Committed.Source.Kind == LinkedPropertySourceKind.Literal ? string.Empty : _session.DisplayOf(_session.Committed);
 
         /// <summary>The value in force of the property in the draft, with its unit.</summary>
-        public string EffectiveText => _effective.ToString("0.###", CultureInfo.InvariantCulture) + (string.IsNullOrEmpty(Unit) ? string.Empty : " " + Unit);
+        public string EffectiveText => _session.Committed.IsVaried ? string.Empty
+            : _effective == 0.0 && _options.AuthoringContext?.EmptyIsAutomatic == true ? "automático"
+            : _effective.ToString("0.###", CultureInfo.InvariantCulture) + (string.IsNullOrEmpty(Unit) ? string.Empty : " " + Unit);
 
         public string Hint => _hint;
 
@@ -127,6 +136,9 @@ namespace RackCad.UI.VentanaRackCad
 
         /// <summary>A project variable or a formula governs the property.</summary>
         public bool IsLinked => _session.Committed.Source.Kind != LinkedPropertySourceKind.Literal;
+
+        /// <summary>The lines of the source and of the value in force are shown: always for the whole rack and a family, with a link for an element.</summary>
+        public bool ShowsSource => _unlinkEach == null || IsLinked || _session.Committed.VariesLinked;
 
         /// <summary>«el vínculo del saque del tope a «X»», for the question of «Sin variante»; null when it is not linked.</summary>
         internal string LossText
@@ -142,7 +154,7 @@ namespace RackCad.UI.VentanaRackCad
         }
 
         /// <summary>«Desvincular» is offered.</summary>
-        public bool CanUnlink => IsEditable && IsLinked;
+        public bool CanUnlink => IsEditable && (IsLinked || _session.Committed.VariesLinked);
 
         /// <summary>
         /// The name of automation of «Desvincular» (L02-OVP-01; L-03, Proposal V3 §4.5): the property it unlinks, in the words of the one table of
@@ -158,6 +170,7 @@ namespace RackCad.UI.VentanaRackCad
         /// </summary>
         public string UnlinkToolTip => _property == ProjectPropertyIds.SelectivePostPeralte
             ? "El peralte queda como un número: el valor en vigor, completo."
+            : _session.Committed.VariesLinked ? "Cada valor vinculado queda como un número: el que tiene en vigor, completo."
             : Capitalized(WithArticle()) + " queda como un número: el valor en vigor, completo.";
 
         /// <summary>The text is not confirmed: it counts for «Modificado» and stops every write of the editor.</summary>
@@ -215,6 +228,14 @@ namespace RackCad.UI.VentanaRackCad
         public bool Unlink()
         {
             if (Refuse()) return false;
+            if (_session.Committed.VariesLinked)
+            {
+                var refusal = _unlinkEach();
+                SetError(refusal);
+                _changed();
+                return refusal == null;
+            }
+
             return Conclude(_session.TryUnlink(out var error), error);
         }
 
@@ -469,6 +490,9 @@ namespace RackCad.UI.VentanaRackCad
             OnPropertyChanged(nameof(IsPending));
             OnPropertyChanged(nameof(PendingText));
             OnPropertyChanged(nameof(IsLinked));
+            OnPropertyChanged(nameof(ShowsSource));
+            OnPropertyChanged(nameof(EffectiveText));
+            OnPropertyChanged(nameof(UnlinkToolTip));
             OnPropertyChanged(nameof(CanUnlink));
         }
     }

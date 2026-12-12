@@ -176,6 +176,29 @@ namespace RackCad.Application.Systems.Selective
             return SelectiveParrillaPlan.EmptyText(changed, SelectiveCabeceraHeightReview.NoticePlaces);
         }
 
+        /// <summary>Whether the width of the parrilla is not the one it was: what asks for <see cref="ParrillaWidthRefusal"/>.</summary>
+        internal static bool ParrillaWidthMoved(SelectivePalletDesign before, SelectivePalletDesign after, SelectiveLinkedContext context)
+            => context.Properties.TryGetDescriptor(SelectiveLinkedProperties.ParrillaWidth, out var row)
+               && SelectiveLinkedValues.Value(row, after, context) is double width && SelectiveLinkedValues.Value(row, before, context) != width;
+
+        /// <summary>
+        /// Why the width of the parrilla of <paramref name="after"/> is refused (I-74 Lote 04, ADR-0056): the rule the panel applies to a
+        /// number written by hand, and only when <paramref name="before"/> did not break it already as much. Null when it is not.
+        /// </summary>
+        internal static string ParrillaWidthRefusal(SelectiveChangeState before, SelectiveChangeState after, SelectiveLinkedContext context)
+        {
+            (IReadOnlyList<SelectiveParrillaPlan.Cell> Cells, SelectiveSafetySelection Selection) Of(SelectiveChangeState side)
+                => (SelectiveParrillaPlan.Cells(side.System, ProductsOf(side, context)), SelectiveSafetyFamilies.SelectedOfType(
+                    side.System?.SafetySelections, ProductsOf(side, context)?.SafetyElements, SelectiveSafetyDefaults.ParrillaType));
+            var now = Of(after);
+            if (now.Selection == null) return null;
+            var refusal = SelectiveParrillaPlan.WidthRefusal(now.Cells, now.Selection, now.Selection.ParrillaFrente);
+            if (refusal == null || before == null) return refusal;
+            var then = Of(before);
+            if (then.Selection == null || SelectiveParrillaPlan.WidthRefusal(then.Cells, then.Selection, then.Selection.ParrillaFrente) == null) return refusal;
+            return SelectiveParrillaPlan.Lacking(now.Cells, now.Selection) > SelectiveParrillaPlan.Lacking(then.Cells, then.Selection) ? refusal : null;
+        }
+
         private static IReadOnlyList<SelectiveParrillaPlan.Cell> EmptyCells(SelectiveRackSystem system, RackCatalog products)
             => SelectiveParrillaPlan.EmptyCells(SelectiveParrillaPlan.Cells(system, products),
                 SelectiveSafetyFamilies.SelectedOfType(system?.SafetySelections, products?.SafetyElements, SelectiveSafetyDefaults.ParrillaType));

@@ -149,7 +149,7 @@ namespace RackCad.Application.VentanaRackCad
             var reconciled = ReconcileNew(write.Carrier, write.Design, write.LinkedPropertyFinalStates, registry, write.RackId, name, context);
             if (!reconciled.IsSuccess) return Refused(reconciled.Error + WayOut(reconciled, write.LinkedPropertyFinalStates, "insertarlo"));
 
-            var moved = Moved(write.Design, reconciled.Effective, context);
+            var moved = Moved(write.Design, reconciled, context);
             var titles = RackDoorRules.Enumerate(moved.Select(row => row.Title));
             if (moved.Count > 0)
                 return Refused(titles + (moved.Count == 1 ? " cambió" : " cambiaron") + " desde que se abrió el borrador. Pulsa «Volver a abrir» para seguir con "
@@ -170,8 +170,8 @@ namespace RackCad.Application.VentanaRackCad
             if (!answer.Written || answer.Confirmed != null || plan?.SealedJson == null) return answer;
             var sealedNow = SelectiveEditorOpen.Resolve(new SelectivePalletDesignStore().Deserialize(plan.SealedJson), registry, context);
             var now = SelectiveOpeningObservation.Observe(sealedNow, context);
-            var moved = plan.Accredited.Properties.Where(row => now != null && now.TryGet(row, out var current) && plan.Accredited.TryGet(row, out var then)
-                && current.Effective != then.Effective).Select(TitleOf).ToList();
+            var moved = SelectiveLinkedPropertyLabels.Grouped(plan.Accredited.Properties.Where(row => now != null && now.TryGet(row, out var current)
+                && plan.Accredited.TryGet(row, out var then) && current.Effective != then.Effective), NameOf).Select(Quoted).ToList();
             return moved.Count == 0 ? answer : answer with { StaleDraft = true, Message = answer.Message + " El rack está dibujado con el valor anterior de "
                 + RackDoorRules.Enumerate(moved) + ". Ciérralo aquí y ábrelo con RACKEDITAR: al guardar se redibuja con el vigente." };
         }
@@ -217,8 +217,10 @@ namespace RackCad.Application.VentanaRackCad
 
             if (broken.Count > 0)
                 return Refused(string.Join(" ", broken.Select(split => "El medio frente de " + split.Place + " dejaría de caber. " + split.Text)));
+            if (SelectiveChangeReview.ParrillaWidthMoved(original.Design, reconciled.Effective, context)
+                && SelectiveChangeReview.ParrillaWidthRefusal(before, after, context) is { } parrillas) return Refused(parrillas);
 
-            var notices = Moved(original.Design, reconciled.Effective, context).Select(row => row.Title + " pasó de " + row.Then + " a " + row.Now + " in.").ToList();
+            var notices = Moved(original.Design, reconciled, context).Select(row => row.Title + " pasó de " + row.Then + " a " + row.Now + " in.").ToList();
             notices.Add(SelectiveChangeReview.Contained(() => SelectiveChangeReview.Of(before, after, context).NoticeText()));
             var notice = string.Join(" ", notices.Where(text => !string.IsNullOrEmpty(text)));
             return new SelectiveCopyPlan(true, reconciled.Authored, read, notice.Length == 0 ? null : notice, null);
@@ -244,17 +246,22 @@ namespace RackCad.Application.VentanaRackCad
         }
 
         // The rows that are worth something else, with both values as the texts say them.
-        private static List<(string Title, string Then, string Now)> Moved(SelectivePalletDesign before, SelectivePalletDesign after, SelectiveLinkedContext context)
-            => (from row in context.Properties.Ordered()
+        // Several elements that moved the same way are one («Ancho de tarima (24 celdas)»; I-74 Lote 04, ADR-0056).
+        private static List<(string Title, string Then, string Now)> Moved(SelectivePalletDesign before, LinkedPropertyReconciliation after, SelectiveLinkedContext context)
+            => (from row in context.Properties.RowsFor(after.Authored)
                 let then = SelectiveLinkedValues.Value(row, before, context)
-                let now = SelectiveLinkedValues.Value(row, after, context)
+                let now = SelectiveLinkedValues.Value(row, after.Effective, context)
                 where then != now
-                select (TitleOf(row.PropertyId), Num(then), Num(now))).ToList();
+                group row.PropertyId by (Measure: SelectivePlace.BaseOf(row.PropertyId), then, now) into moved
+                from title in SelectiveLinkedPropertyLabels.Grouped(moved, NameOf)
+                select (Quoted(title), Num(moved.Key.then), Num(moved.Key.now))).ToList();
 
         // Nobody knows the identity of a rack that is not in the drawing.
         private static string WithoutId(string reason, string rackId) => reason?.Replace("El rack " + rackId, "El rack");
 
-        private static string TitleOf(PropertyId property) => "«" + (SelectiveLinkedPropertyLabels.Title(property) ?? property.ToString()) + "»";
+        private static string TitleOf(PropertyId property) => Quoted(NameOf(property));
+        private static string NameOf(PropertyId property) => SelectiveLinkedPropertyLabels.Title(property) ?? property.ToString();
+        private static string Quoted(string title) => "«" + title + "»";
         private static string Num(double? value) => value?.ToString("0.######", CultureInfo.InvariantCulture);
     }
 }

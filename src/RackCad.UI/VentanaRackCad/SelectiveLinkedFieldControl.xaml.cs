@@ -13,6 +13,10 @@ namespace RackCad.UI.VentanaRackCad
     /// </summary>
     public partial class SelectiveLinkedFieldControl : UserControl
     {
+        /// <summary>The field is a cell of a table: the row and the column name it, so it draws neither its label nor its unit (Lote 04).</summary>
+        public static readonly DependencyProperty IsCompactProperty =
+            DependencyProperty.Register(nameof(IsCompact), typeof(bool), typeof(SelectiveLinkedFieldControl), new PropertyMetadata(false));
+
         private SelectiveLinkedFieldItem _followed;
 
         public SelectiveLinkedFieldControl()
@@ -36,6 +40,8 @@ namespace RackCad.UI.VentanaRackCad
                 if (args.Key == Key.Escape && IsAttached) Item.CancelledInTheControl();
             })), handledEventsToo: true);
         }
+
+        public bool IsCompact { get => (bool)GetValue(IsCompactProperty); set => SetValue(IsCompactProperty, value); }
 
         /// <summary>A failure of the control: the view that shows it says it in its own line of messages.</summary>
         public event EventHandler<Exception> Failed;

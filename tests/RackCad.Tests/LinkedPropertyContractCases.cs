@@ -32,7 +32,14 @@ namespace RackCad.Tests
         Func<SelectivePalletDesignDocument, double?> Literal,
         Action<SelectivePalletDesign, double> Put)
     {
+        /// <summary>La propiedad que se vincula: la de la fila o, si es de un elemento, la de SU elemento (I-74 Lote 04, ADR-0056).</summary>
         internal PropertyId Property => PropertyId.Parse(Token);
+
+        /// <summary>La fila del catálogo: la medida, sin el lugar del elemento.</summary>
+        internal PropertyId Row => SelectivePlace.BaseOf(Property);
+
+        /// <summary>Los fondos del rack del caso.</summary>
+        internal int Fondos { get; init; } = 1;
 
         /// <summary>El tipo de la familia de seguridad donde vive; nulo si vive en el rack. La batería lo compara con el destino de la fila.</summary>
         internal string Familia { get; init; }
@@ -47,6 +54,7 @@ namespace RackCad.Tests
         internal SelectivePalletDesign Design(double value)
         {
             var draft = SelectiveDraftEditor.CreateNew(LinkedPropertyContractCases.Catalog);
+            if (Fondos > 1) Assert.True(draft.SetFondoCount(Fondos).Error == null && draft.Recompose(), draft.LastError);
             Assert.True(draft.Design != null, draft.LastError);
             Prepare(draft.Design);
             Put(draft.Design, value);
@@ -92,9 +100,31 @@ namespace RackCad.Tests
             "selective.postPeralte",
             "selective.safety.desviadorLongitud",
             "selective.safety.desviadorPrimerNivel",
+            "selective.safety.parrillaAncho",
             "selective.safety.topeSaque",
             "selective.verticalClearance",
         };
+
+        /// <summary>
+        /// Las medidas de un elemento (I-74 Lote 04, ADR-0056), en orden Ordinal, cada una en el elemento que su caso vincula: nunca el primero,
+        /// para que ninguna prueba pase escribiendo en el que no es. Con la anterior, la lista escrita a mano del catálogo entero.
+        /// </summary>
+        internal static readonly IReadOnlyList<string> ElementTokens = new[]
+        {
+            "selective.cell.beamLength@1.2.3",
+            "selective.cell.clear@1.2.3",
+            "selective.cell.palletFront@1.2.3",
+            "selective.cell.palletHeight@2.1.2",
+            "selective.fondo.cabeceraDepth@2",
+            "selective.fondo.palletDepth@2",
+            "selective.fondo.separator@2",
+            "selective.front.floorBeamRise@2.1",
+            "selective.front.headerHeight@1.2",
+            "selective.post.peralte@2",
+        };
+
+        /// <summary>Las mismas medidas, sin el elemento: las filas del catálogo.</summary>
+        internal static IReadOnlyList<string> ElementRows { get; } = ElementTokens.Select(token => token.Substring(0, token.IndexOf('@'))).ToList();
 
         internal static readonly IReadOnlyList<string> SyntheticTokens = new[] { PalletDepthToken, ParrillaFrenteToken };
 
@@ -169,6 +199,80 @@ namespace RackCad.Tests
                 Valid: 42.0, OtherValid: 54.0, OutOfDomain: 0.0, Frozen: 36.0,
                 design => design.PalletDepth, authored => authored.PalletDepth, (design, value) => design.PalletDepth = value),
             new LinkedPropertyContractCase(
+                "selective.safety.parrillaAncho", LinkedPropertyDomain.Positive, SelectiveLinkedContext.Of(Catalog),
+                Valid: 20.0, OtherValid: 30.0, OutOfDomain: 0.0, Frozen: 45.0,
+                design => Pieza(design, ParrillaId).ParrillaFrente, authored => Pieza(authored, ParrillaId).ParrillaFrente,
+                (design, value) => Pieza(design, ParrillaId).ParrillaFrente = value)
+            {
+                Familia = SelectiveSafetyDefaults.ParrillaType, Prepare = ConPieza(SelectiveSafetyDefaults.ParrillaType, ParrillaId),
+            },
+            // Las de un elemento. El congelado no es nunca lo que el rack nuevo trae, para que ninguna pase leyendo otro elemento en su lugar.
+            new LinkedPropertyContractCase(
+                "selective.cell.palletFront@1.2.3", LinkedPropertyDomain.Positive, SelectiveLinkedContext.Of(Catalog),
+                Valid: 50.0, OtherValid: 60.0, OutOfDomain: 0.0, Frozen: 46.0,
+                design => design.Bays[1].Levels[2].Pallet.Frente, authored => authored.Bays[1].Levels[2].Frente,
+                (design, value) => design.Bays[1].Levels[2].Pallet.Frente = value),
+            new LinkedPropertyContractCase(
+                "selective.cell.palletHeight@2.1.2", LinkedPropertyDomain.Positive, SelectiveLinkedContext.Of(Catalog),
+                Valid: 70.0, OtherValid: 90.0, OutOfDomain: 0.0, Frozen: 55.0,
+                design => design.ExtraFondoBays[0][0].Levels[1].Pallet.Alto, authored => authored.ExtraFondoBays[0][0].Levels[1].Alto,
+                (design, value) => design.ExtraFondoBays[0][0].Levels[1].Pallet.Alto = value) { Fondos = 2 },
+            new LinkedPropertyContractCase(
+                "selective.cell.beamLength@1.2.3", LinkedPropertyDomain.Positive, SelectiveLinkedContext.Of(Catalog),
+                Valid: 110.0, OtherValid: 120.0, OutOfDomain: 0.0, Frozen: 130.0,
+                design => design.Bays[1].Levels[2].BeamLengthOverride ?? 0.0, authored => authored.Bays[1].Levels[2].BeamLengthOverride,
+                (design, value) => design.Bays[1].Levels[2].BeamLengthOverride = value),
+            new LinkedPropertyContractCase(
+                "selective.cell.clear@1.2.3", LinkedPropertyDomain.Positive, SelectiveLinkedContext.Of(Catalog),
+                Valid: 80.0, OtherValid: 100.0, OutOfDomain: 0.0, Frozen: 62.0,
+                design => design.Bays[1].Levels[2].ClearOverride ?? 0.0, authored => authored.Bays[1].Levels[2].ClearOverride,
+                (design, value) => design.Bays[1].Levels[2].ClearOverride = value),
+            new LinkedPropertyContractCase(
+                "selective.fondo.palletDepth@2", LinkedPropertyDomain.Positive, SelectiveLinkedContext.Of(Catalog),
+                Valid: 42.0, OtherValid: 54.0, OutOfDomain: 0.0, Frozen: 36.0,
+                design => design.ExtraFondoDepths[0], authored => authored.ExtraFondoDepths[0],
+                (design, value) => design.ExtraFondoDepths[0] = value) { Fondos = 2 },
+            new LinkedPropertyContractCase(
+                "selective.fondo.cabeceraDepth@2", LinkedPropertyDomain.Positive, SelectiveLinkedContext.Of(Catalog),
+                Valid: 38.0, OtherValid: 44.0, OutOfDomain: 0.0, Frozen: 36.0,
+                design => design.CabeceraFondoOverrides[1], authored => authored.CabeceraFondoOverrides[1],
+                (design, value) => design.CabeceraFondoOverrides[1] = value) { Fondos = 2 },
+            new LinkedPropertyContractCase(
+                "selective.fondo.separator@2", LinkedPropertyDomain.Positive, SelectiveLinkedContext.Of(Catalog),
+                Valid: 12.0, OtherValid: 16.0, OutOfDomain: 0.0, Frozen: 9.0,
+                design => design.SeparatorLengths[1], authored => authored.SeparatorLengths[1],
+                (design, value) => design.SeparatorLengths[1] = value) { Fondos = 3 },
+            new LinkedPropertyContractCase(
+                "selective.front.floorBeamRise@2.1", LinkedPropertyDomain.NonNegative, SelectiveLinkedContext.Of(Catalog),
+                Valid: 8.0, OtherValid: 10.0, OutOfDomain: -1.0, Frozen: 6.0,
+                design => design.ExtraFondoBays[0][0].FloorBeamRiseOverride ?? -1.0, authored => authored.ExtraFondoBays[0][0].FloorBeamRiseOverride,
+                (design, value) => design.ExtraFondoBays[0][0].FloorBeamRiseOverride = value)
+            {
+                Fondos = 2, EntraEnElDespiece = false, Prepare = design => design.ExtraFondoBays[0][0].FloorBeam = true,
+            },
+            new LinkedPropertyContractCase(
+                "selective.front.headerHeight@1.2", LinkedPropertyDomain.Positive, SelectiveLinkedContext.Of(Catalog),
+                Valid: 300.0, OtherValid: 336.0, OutOfDomain: 0.0, Frozen: 360.0,
+                design => design.Bays[1].HeightOverride ?? 0.0, authored => authored.Bays[1].HeightOverride,
+                (design, value) => design.Bays[1].HeightOverride = value),
+            new LinkedPropertyContractCase(
+                "selective.post.peralte@2", LinkedPropertyDomain.Positive, SelectiveLinkedContext.Of(Catalog),
+                Valid: 3.5, OtherValid: 4.0, OutOfDomain: 0.0, Frozen: 5.0,
+                design => design.PostPeraltes[1], authored => authored.PostPeraltes[1],
+                (design, value) =>
+                {
+                    while (design.PostPeraltes.Count < 2) design.PostPeraltes.Add(0.0);
+                    design.PostPeraltes[1] = value;
+                })
+            {
+                // Como el del rack: solo cuenta en el despiece con un frente partido; este empieza en su poste.
+                Prepare = design =>
+                {
+                    design.Bays[1].Segments.Add(new SelectiveSegment { Length = 40.0, Loaded = true });
+                    design.Bays[1].Segments.Add(new SelectiveSegment { Loaded = true });
+                },
+            },
+            new LinkedPropertyContractCase(
                 ParrillaFrenteToken, LinkedPropertyDomain.Positive, ParrillaFrenteContext,
                 Valid: 20.0, OtherValid: 30.0, OutOfDomain: 0.0, Frozen: 45.0,
                 design => Pieza(design, ParrillaId).ParrillaFrente, authored => Pieza(authored, ParrillaId).ParrillaFrente,
@@ -193,7 +297,9 @@ namespace RackCad.Tests
 
         public static TheoryData<string> Synthetic => Data(SyntheticTokens);
 
-        public static TheoryData<string> All => Data(ProductionTokens.Concat(SyntheticTokens));
+        public static TheoryData<string> Elements => Data(ElementTokens);
+
+        public static TheoryData<string> All => Data(ProductionTokens.Concat(ElementTokens).Concat(SyntheticTokens));
 
         /// <summary>Las filas con destino de rack, también la sintética: las que el borrador guarda en el rack y la ventana enseña en su pestaña.</summary>
         internal static IReadOnlyList<string> RackTokens => DeRack(ProductionTokens.Concat(SyntheticTokens));

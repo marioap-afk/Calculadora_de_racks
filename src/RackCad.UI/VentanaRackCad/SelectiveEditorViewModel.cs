@@ -817,6 +817,7 @@ namespace RackCad.UI.VentanaRackCad
             }
 
             _linkedItems = items;
+            TakeElementOptions(opened ?? linked);
             _peralteItem = items.TryGetValue(PeralteProperty, out var peralteItem) ? peralteItem : null;
 
             _selection.Add(new SelectiveMatrixPosition(0, 0));
@@ -1680,7 +1681,7 @@ namespace RackCad.UI.VentanaRackCad
                 return;
             }
 
-            foreach (var pair in _linkedItems) pair.Value.Reset(LinkedState(pair.Key)); // I-74: the text of a linkable field that was live is dropped
+            ResetLinked(); // I-74: the text of a linkable field that was live is dropped
             TakeBaseline();
             _propertiesTab?.Reset(); // T4 va: «Descartar» drops the properties written in the tab too (VA-07)
             _confirmingClose = false;
@@ -1818,7 +1819,7 @@ namespace RackCad.UI.VentanaRackCad
             _baselineName = (_editor.Name ?? string.Empty).Trim();
             _baselineStates = FinalStates();
             // A variable renamed shows its new name: each linkable field takes the options of its property in the confirmation.
-            foreach (var pair in _linkedItems) pair.Value.Reset(LinkedState(pair.Key), OptionsOf(confirmed, pair.Key));
+            ResetLinked(confirmed);
             UpdateDirty();
 
             // What was written is what the draft holds (nothing can be edited while AutoCAD writes): the marks «Modificada» start from it.
@@ -1907,13 +1908,13 @@ namespace RackCad.UI.VentanaRackCad
 
         private static bool SameStates(IReadOnlyDictionary<PropertyId, LinkedPropertyEditState> a, IReadOnlyDictionary<PropertyId, LinkedPropertyEditState> b)
         {
-            if (a.Count != b.Count) return false;
-            foreach (var pair in a)
+            // A property only one of them names is the same when that one gives it no link: its number is in the design (Lote 04).
+            return a.Keys.Union(b.Keys).All(property =>
             {
-                if (!b.TryGetValue(pair.Key, out var other) || !Equals(pair.Value, other)) return false;
-            }
-
-            return true;
+                a.TryGetValue(property, out var one);
+                b.TryGetValue(property, out var other);
+                return one != null && other != null ? Equals(one, other) : (one ?? other).Source.Kind == LinkedPropertySourceKind.Literal;
+            });
         }
 
         // The state again with the design measured last and the tramos of the inspector measured now (each keystroke in a tramo comes here,
@@ -1948,9 +1949,10 @@ namespace RackCad.UI.VentanaRackCad
 
         private string TakeDropped()
         {
-            var dropped = _droppedSegments;
+            var dropped = string.Join(" ", new[] { _droppedSegments, _droppedField }.Where(text => !string.IsNullOrEmpty(text)));
             _droppedSegments = null;
-            return dropped;
+            _droppedField = null;
+            return dropped.Length == 0 ? null : dropped;
         }
 
         private void SetConfirmingClose(bool value)
@@ -2100,6 +2102,7 @@ namespace RackCad.UI.VentanaRackCad
         // mouse survive it (I-05 of Dinámico). Only a list whose fields change is replaced.
         private void Rebuild()
         {
+            _elementsDrawn.Clear();
             if (Merge(ref _essentials, BuildEssentials(), nameof(Essentials)))
             {
                 _essentialGroups = EssentialLayout
@@ -2150,6 +2153,7 @@ namespace RackCad.UI.VentanaRackCad
             OnPropertyChanged(nameof(DimensionsLateral));
             OnPropertyChanged(nameof(DimensionsPlanta));
             RebuildSelection();
+            ForgetElementsNotDrawn();
             RefreshRestore(); // E2 Restaurar: the open panel of «Restaurar layout…» follows the draft
             RefreshInsertPanel(); // T4 ins: the open panel of «Insertar vista…» follows the draft (DG-08)
             RaiseState();
@@ -2475,7 +2479,7 @@ namespace RackCad.UI.VentanaRackCad
 
         private void MergeFields(ref IReadOnlyList<DynamicFieldItem> current, IReadOnlyList<DynamicFieldItem> next, string propertyName)
         {
-            if (current.Count == next.Count && current.Select(f => f.Key).SequenceEqual(next.Select(f => f.Key), StringComparer.Ordinal))
+            if (current.Select(f => (f.Key, f.GetType())).SequenceEqual(next.Select(f => (f.Key, f.GetType()))))
             {
                 for (var i = 0; i < current.Count; i++) current[i].Refresh(next[i]);
                 return;
@@ -2530,9 +2534,12 @@ namespace RackCad.UI.VentanaRackCad
                 }, !CanEdit),
                 WholeInt("rCount", "Tarimas por nivel", count, "Lado a lado en cada nivel.",
                     "Las tarimas por nivel deben ser un entero mayor o igual que 1.", v => _editor.SetPalletCount(all, v)),
-                WholeNumber("rWidth", "Ancho", width, "Hoy «Frente tarima».", "El ancho de tarima debe ser un número mayor que cero.", v => _editor.SetPalletFront(all, v)),
-                WholeNumber("rHeight", "Alto", height, string.Empty, "El alto de tarima debe ser un número mayor que cero.", v => _editor.SetPalletHeight(all, v)),
-                WholeNumber("depth", "Profundidad", depth, "Hoy «Fondo de tarima».", "La profundidad de tarima debe ser un número mayor que cero.", v => _editor.SetPalletDepth(v)),
+                Linkable(WholeNumber("rWidth", "Ancho", width, "Hoy «Frente tarima».", "El ancho de tarima debe ser un número mayor que cero.", v => _editor.SetPalletFront(all, v)),
+                    SelectiveElementMeasures.PalletFront, CellPlaces(all, AllFondos), whole: true),
+                Linkable(WholeNumber("rHeight", "Alto", height, string.Empty, "El alto de tarima debe ser un número mayor que cero.", v => _editor.SetPalletHeight(all, v)),
+                    SelectiveElementMeasures.PalletHeight, CellPlaces(all, AllFondos), whole: true),
+                Linkable(WholeNumber("depth", "Profundidad", depth, "Hoy «Fondo de tarima».", "La profundidad de tarima debe ser un número mayor que cero.", v => _editor.SetPalletDepth(v)),
+                    SelectiveElementMeasures.PalletDepth, AllFondos.Select(SelectivePlace.Fondo)),
             };
 
             // With one fondo there is no table «Fondos»: the depth of the cabecera stays here, so a rack of one fondo can still have its own.
@@ -2540,13 +2547,13 @@ namespace RackCad.UI.VentanaRackCad
             {
                 var fondo = _editor.Fondo(0);
                 var own = fondo?.CabeceraDepthOverride;
-                list.Add(new DynamicFieldItem("cabecera", "Profundidad de cabecera", "in", own.HasValue ? Num(own.Value) : string.Empty,
+                list.Add(Linkable(new DynamicFieldItem("cabecera", "Profundidad de cabecera", "in", own.HasValue ? Num(own.Value) : string.Empty,
                     own.HasValue ? "Vacía = la de la tarima − 6 in." : "Auto: " + Num(fondo?.CabeceraDepth ?? 0.0) + " in (la de la tarima − 6 in).", text =>
                     {
                         if (string.IsNullOrWhiteSpace(text)) return Apply(() => _editor.SetCabeceraDepth(null));
                         if (!UiSupport.TryNum(text, out var value) || value <= 0.0) return "La profundidad de cabecera debe ser un número mayor que cero, o vacía.";
                         return Apply(() => _editor.SetCabeceraDepth(value));
-                    }, !CanEdit));
+                    }, !CanEdit), SelectiveElementMeasures.CabeceraDepth, new[] { SelectivePlace.Fondo(0) }));
             }
 
             list.Add(beam);
@@ -2596,22 +2603,22 @@ namespace RackCad.UI.VentanaRackCad
                     if (!UiSupport.TryInt(text, out var value) || value < 1) return "La cantidad de frentes debe ser un entero mayor o igual que 1.";
                     return Apply(() => _editor.WithinScope(fondo, () => _editor.SetFrontCount(value)), "los frentes");
                 }, !CanEdit);
-                var depth = new DynamicFieldItem("fondo" + fondo + "Depth", name + ": profundidad de tarima", "in", Num(data.PalletDepth), string.Empty, text =>
+                var depth = Linkable(new DynamicFieldItem("fondo" + fondo + "Depth", name + ": profundidad de tarima", "in", Num(data.PalletDepth), string.Empty, text =>
                 {
                     if (!UiSupport.TryNum(text, out var value) || value <= 0.0) return "La profundidad de tarima debe ser un número mayor que cero.";
                     return Apply(() => _editor.WithinScope(fondo, () => _editor.SetPalletDepth(value)));
-                }, !CanEdit);
-                var cabecera = new DynamicFieldItem("fondo" + fondo + "Cabecera", name + ": profundidad de cabecera", "in",
+                }, !CanEdit), SelectiveElementMeasures.PalletDepth, new[] { SelectivePlace.Fondo(fondo) });
+                var cabecera = Linkable(new DynamicFieldItem("fondo" + fondo + "Cabecera", name + ": profundidad de cabecera", "in",
                     data.CabeceraDepthOverride.HasValue ? Num(data.CabeceraDepthOverride.Value) : string.Empty,
                     data.CabeceraDepthOverride.HasValue ? string.Empty : "Auto: " + Num(data.CabeceraDepth), text =>
                     {
                         if (string.IsNullOrWhiteSpace(text)) return Apply(() => _editor.WithinScope(fondo, () => _editor.SetCabeceraDepth(null)));
                         if (!UiSupport.TryNum(text, out var value) || value <= 0.0) return "La profundidad de cabecera debe ser un número mayor que cero, o vacía.";
                         return Apply(() => _editor.WithinScope(fondo, () => _editor.SetCabeceraDepth(value)));
-                    }, !CanEdit);
+                    }, !CanEdit), SelectiveElementMeasures.CabeceraDepth, new[] { SelectivePlace.Fondo(fondo) });
                 var separator = fondo < separators.Count
-                    ? Number("sep" + fondo.ToString(CultureInfo.InvariantCulture), name + ": separación al fondo siguiente", "in", separators[fondo], v => v > 0.0,
-                        "La separación debe ser un número mayor que cero.", v => _editor.SetSeparator(fondo, v))
+                    ? Linkable(Number("sep" + fondo.ToString(CultureInfo.InvariantCulture), name + ": separación al fondo siguiente", "in", separators[fondo], v => v > 0.0,
+                        "La separación debe ser un número mayor que cero.", v => _editor.SetSeparator(fondo, v)), SelectiveElementMeasures.Separator, new[] { SelectivePlace.Separator(fondo) })
                     : null;
                 rows.Add(new SelectiveFondoRow(fondo, fronts, depth, cabecera, separator));
             }
@@ -2687,18 +2694,21 @@ namespace RackCad.UI.VentanaRackCad
                       : "Automático" + (automatic.Count == 1 ? ": " + Num(automatic[0]) + " in" : string.Empty) + ".")
                   + WidthRule(cells, length.HasValue && length.Value.HasValue);
 
+            DynamicFieldItem OfCells(DynamicFieldItem field, PropertyId measure) => Linkable(field, measure, CellPlaces(cells, _editor.ScopeFondos));
             return new object[]
             {
-                CellNumber("cFront", "Ancho de tarima", "in", cells, c => c.Frente, (p, v) => _editor.SetPalletFront(p, v), "El ancho de tarima debe ser un número mayor que cero."),
-                CellNumber("cHeight", "Alto de tarima", "in", cells, c => c.Alto, (p, v) => _editor.SetPalletHeight(p, v), "El alto de tarima debe ser un número mayor que cero."),
+                OfCells(CellNumber("cFront", "Ancho de tarima", "in", cells, c => c.Frente, (p, v) => _editor.SetPalletFront(p, v), "El ancho de tarima debe ser un número mayor que cero."),
+                    SelectiveElementMeasures.PalletFront),
+                OfCells(CellNumber("cHeight", "Alto de tarima", "in", cells, c => c.Alto, (p, v) => _editor.SetPalletHeight(p, v), "El alto de tarima debe ser un número mayor que cero."),
+                    SelectiveElementMeasures.PalletHeight),
                 CellInt("cCount", "Tarimas por nivel", cells),
                 BeamChoice("cBeam", cells, onFloor, write => write()),
                 PeralteChoice("cPeralte", cells, onFloor, string.Empty, write => write()),
-                CellOptional("cLength", "Largo de larguero", cells, c => c.BeamLength, (p, v) => _editor.SetBeamLengthOverride(p, v),
-                    "El largo del larguero debe ser un número mayor que cero, o vacío para automático.", hint: lengthHint),
-                CellOptional("cClear", "Claro debajo", cells, c => c.Clear, (p, v) => _editor.SetClearOverride(p, v),
+                OfCells(CellOptional("cLength", "Largo de larguero", cells, c => c.BeamLength, (p, v) => _editor.SetBeamLengthOverride(p, v),
+                    "El largo del larguero debe ser un número mayor que cero, o vacío para automático.", hint: lengthHint), SelectiveElementMeasures.BeamLength),
+                OfCells(CellOptional("cClear", "Claro debajo", cells, c => c.Clear, (p, v) => _editor.SetClearOverride(p, v),
                     "El claro debe ser un número mayor que cero, o vacío para automático.", onFloor ? NotInN1Text : null,
-                    "Vacío = automático. Hasta el larguero de abajo (en N2, desde el piso); al troquel de 2 in."),
+                    "Vacío = automático. Hasta el larguero de abajo (en N2, desde el piso); al troquel de 2 in."), SelectiveElementMeasures.Clear),
             };
         }
 
@@ -2783,6 +2793,7 @@ namespace RackCad.UI.VentanaRackCad
                       ? "Vacía = calculada" + (calculated.Count == 1 ? " (" + Num(calculated[0]) + " in)" : string.Empty) + "."
                       : "Calculada" + (calculated.Count == 1 ? ": " + Num(calculated[0]) + " in" : string.Empty) + ".")
                   + " Manda en los dos postes del frente.";
+            DynamicFieldItem OfFronts(DynamicFieldItem field, PropertyId measure) => Linkable(field, measure, FrontPlaces(fronts, _editor.ScopeFondos));
             return new[]
             {
                 new DynamicFieldItem("fLevels", "Niveles", string.Empty, levels.HasValue ? levels.Value.ToString(CultureInfo.InvariantCulture) : string.Empty,
@@ -2791,21 +2802,21 @@ namespace RackCad.UI.VentanaRackCad
                         if (!UiSupport.TryInt(text, out var count) || count < 1) return "El número de niveles debe ser un entero mayor o igual que 1.";
                         return Apply(() => _editor.SetLevelCount(fronts, count));
                     }, !CanEdit || levels.Count == 0),
-                new DynamicFieldItem("fRise", "Elevación del larguero a piso", "in", rise.HasValue ? Num(rise.Value) : string.Empty,
+                OfFronts(new DynamicFieldItem("fRise", "Elevación del larguero a piso", "in", rise.HasValue ? Num(rise.Value) : string.Empty,
                     rise.Varies ? Varies
                         : anyFloor ? "Sobre el primer troquel; un frente nuevo copia la del último."
                         : "Solo con «Larguero a piso».", text =>
                     {
                         if (!UiSupport.TryNum(text, out var value) || value < 0.0) return "La elevación del larguero a piso debe ser un número mayor o igual que cero.";
                         return Apply(() => _editor.SetFloorBeamRise(fronts, value));
-                    }, !CanEdit || rise.Count == 0 || !anyFloor),
-                new DynamicFieldItem("fHeight", "Altura manual de cabecera", "in", height.HasValue && height.Value.HasValue ? Num(height.Value.Value) : string.Empty,
+                    }, !CanEdit || rise.Count == 0 || !anyFloor), SelectiveElementMeasures.FloorBeamRise),
+                OfFronts(new DynamicFieldItem("fHeight", "Altura manual de cabecera", "in", height.HasValue && height.Value.HasValue ? Num(height.Value.Value) : string.Empty,
                     heightHint, text =>
                     {
                         if (string.IsNullOrWhiteSpace(text)) return Apply(() => _editor.SetHeightOverride(fronts, null));
                         if (!UiSupport.TryNum(text, out var value) || value <= 0.0) return "La altura manual debe ser un número mayor que cero, o vacía para calculada.";
                         return Apply(() => _editor.SetHeightOverride(fronts, value));
-                    }, !CanEdit || height.Count == 0),
+                    }, !CanEdit || height.Count == 0), SelectiveElementMeasures.HeaderHeight),
             };
         }
 
@@ -2819,13 +2830,13 @@ namespace RackCad.UI.VentanaRackCad
                 var post = p;
                 var own = _editor.PostPeralteOverride(post);
                 var name = "P" + (post + 1).ToString(CultureInfo.InvariantCulture);
-                var field = new DynamicFieldItem("post" + post.ToString(CultureInfo.InvariantCulture), name + ": peralte propio", "in", own.HasValue ? Num(own.Value) : string.Empty,
+                var field = Linkable(new DynamicFieldItem("post" + post.ToString(CultureInfo.InvariantCulture), name + ": peralte propio", "in", own.HasValue ? Num(own.Value) : string.Empty,
                     own.HasValue ? string.Empty : "Del rack: " + Num(_editor.PostPeralte), text =>
                     {
                         if (string.IsNullOrWhiteSpace(text)) return Apply(() => _editor.SetPostPeralte(post, null));
                         if (!UiSupport.TryNum(text, out var value) || value <= 0.0) return "Peralte de poste inválido (deja vacío para usar el peralte del rack).";
                         return Apply(() => _editor.SetPostPeralte(post, value));
-                    }, !CanEdit);
+                    }, !CanEdit), SelectiveElementMeasures.OwnPostPeralte, new[] { SelectivePlace.Post(post) });
                 var reach = Enumerable.Range(0, _editor.FondoCount).Where(k => post <= _editor.FrontCount(k)).ToList();
                 var cabeceras = reach.Select(k => (_editor.FondoCount > 1 ? "Fondo " + (k + 1) + ": " : string.Empty) + (_editor.HasCustomCabecera(k, post) ? "personalizada" : "calculada"));
                 var heights = string.Join(" / ", reach.Select(k => PostHeight(k, post)).Where(h => h > 0.0).Select(h => Num(h) + " in")); // T4 seg, SD-14: exact, no «≈»

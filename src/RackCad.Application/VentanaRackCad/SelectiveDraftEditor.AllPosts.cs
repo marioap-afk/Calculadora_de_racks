@@ -5,6 +5,7 @@ using System.Linq;
 using RackCad.Application.ProjectVariables;
 using RackCad.Application.Systems.Selective;
 using RackCad.Domain.RackFrames;
+using RackCad.Domain.Systems.Selective;
 
 namespace RackCad.Application.VentanaRackCad
 {
@@ -130,12 +131,15 @@ namespace RackCad.Application.VentanaRackCad
             var rackChanged = Math.Abs(PostPeralte - peralte) > 1e-9;
             var previousRack = PostPeralte;
             var previousOwn = _state.PostPeraltes.ToList();
+            var linked = new LinkedSnapshot(_linkedStates, _linkedEffective, _linkedNames);
             var refusal = KeepingTheSplits(peralte, () =>
             {
+                DropLinks(removed.Select(own => SelectivePlace.Post(own.Post).Of(SelectiveElementMeasures.OwnPostPeralte)));
                 PostPeralte = peralte;
                 for (var post = 0; post < _state.PostPeraltes.Count; post++) _state.PostPeraltes[post] = 0.0;
             }, () =>
             {
+                linked.RestoreInto(_linkedStates, _linkedEffective, _linkedNames);
                 PostPeralte = previousRack;
                 for (var post = 0; post < _state.PostPeraltes.Count && post < previousOwn.Count; post++) _state.PostPeraltes[post] = previousOwn[post];
             });
@@ -172,6 +176,13 @@ namespace RackCad.Application.VentanaRackCad
         // Puts the value of a row where the draft holds it: for a family, the selection that governs. Why it cannot; null when it did.
         private string Hold(SelectiveLinkedPropertyDescriptor row, double value)
         {
+            if (row.Place is { } place)
+            {
+                if (!ReadPlace(row).HasValue) return "No se aplicó nada: " + place.Missing + ".";
+                WritePlaces(new[] { (row, value) });
+                return null;
+            }
+
             if (row.Target is SelectiveLinkedTarget.Family)
                 return SelectiveLinkedValues.TryWrite(row, Holding(_safety), value, LinkedContext, out var problem) ? null : problem + ".";
             PutValue(row.PropertyId, value);
@@ -199,30 +210,56 @@ namespace RackCad.Application.VentanaRackCad
         /// <see cref="SetLinkedSource"/>.
         /// </summary>
         public string AdmitLinked(PropertyId property, LinkedPropertyEditState candidate, double effective)
+            => Admit(new[] { WriteOf(property, candidate ?? throw new ArgumentNullException(nameof(candidate)), effective) });
+
+        // One property of a confirmation: its row, the state it takes and the value that state puts in force.
+        private sealed record LinkedWrite(SelectiveLinkedPropertyDescriptor Row, LinkedPropertyEditState State, double Effective)
         {
-            if (candidate == null) throw new ArgumentNullException(nameof(candidate));
-            var descriptor = DescriptorOf(property);
+            internal PropertyId Property => Row.PropertyId;
 
-            var outOfDomain = DomainRefusal(property, effective);
-            if (outOfDomain != null) return outOfDomain;
+            internal bool IsLinked => State.Source.Kind != LinkedPropertySourceKind.Literal;
+        }
 
-            if (property == Peralte)
+        // An own peralte written by hand as the one of the rack is «the one of the rack», and follows it (the rule of SetPostPeralte).
+        private LinkedWrite WriteOf(PropertyId property, LinkedPropertyEditState state, double effective)
+        {
+            var row = DescriptorOf(property);
+            return state.Source.Kind == LinkedPropertySourceKind.Literal && SelectivePlace.BaseOf(property) == SelectiveElementMeasures.OwnPostPeralte
+                   && Math.Abs(effective - PostPeralte) < 1e-6
+                ? new LinkedWrite(row, LinkedPropertyEditState.Literal(0.0), 0.0)
+                : new LinkedWrite(row, state, effective);
+        }
+
+        private string Admit(IReadOnlyList<LinkedWrite> writes)
+        {
+            foreach (var write in writes)
             {
-                var formed = SelectiveFormedOnlyBinding.Refusal(HeaderConstruction, candidate.Source.Kind != LinkedPropertySourceKind.Literal);
+                var outOfDomain = DomainRefusal(write.Row, write.Effective, write.IsLinked);
+                if (outOfDomain != null) return outOfDomain;
+            }
+
+            var rackPeralte = writes.FirstOrDefault(write => write.Property == Peralte);
+            if (rackPeralte != null)
+            {
+                var formed = SelectiveFormedOnlyBinding.Refusal(HeaderConstruction, rackPeralte.IsLinked);
                 if (formed != null) return formed;
             }
 
             if (Design == null || System == null) return null;
-            if (property == Peralte && HeaderConstruction == FrameConstruction.StructuralBolted) return null;
-            if (!SelectiveSplitFitGuard.HasCatalog(Catalog)) return descriptor.Fit != null ? SelectiveSplitFitGuard.MissingCatalogText : null;
+            if (rackPeralte != null && HeaderConstruction == FrameConstruction.StructuralBolted) return null;
+            if (!SelectiveSplitFitGuard.HasCatalog(Catalog)) return writes.Any(write => write.Row.Fit != null) ? SelectiveSplitFitGuard.MissingCatalogText : null;
 
             try
             {
                 var copy = Copy(Design);
-                if (!SelectiveLinkedValues.TryWrite(descriptor, copy, effective, LinkedContext, out var problem)) return problem + ".";
+                foreach (var write in writes)
+                {
+                    if (!SelectiveLinkedValues.TryWrite(write.Row, copy, write.Effective, LinkedContext, out var problem)) return problem + ".";
+                }
+
                 var after = SelectiveSplitFitGuard.Fit(_resolver.Resolve(copy, Catalog), Catalog);
                 var broken = SelectiveSplitFitGuard.Broken(SelectiveSplitFitGuard.Fit(System, Catalog), after);
-                return SelectiveSplitFitGuard.DraftRefusal(new[] { new SelectiveFitChange(property, effective) }, broken, after);
+                return SelectiveSplitFitGuard.DraftRefusal(ChangesOf(writes), broken, after) ?? ParrillaRefusal(writes);
             }
             catch (Exception ex)
             {
@@ -230,12 +267,25 @@ namespace RackCad.Application.VentanaRackCad
             }
         }
 
-        /// <summary>«<Título>: debe ser un número mayor que cero.», by the domain of the row (V3 §4.1); null when it admits the value.</summary>
-        public string DomainRefusal(PropertyId property, double value)
+        private static IReadOnlyList<SelectiveFitChange> ChangesOf(IReadOnlyList<LinkedWrite> writes)
+            => writes.Select(write => new SelectiveFitChange(write.Property, write.Effective)).ToList();
+
+        // The width of the parrilla follows the rule of the panel for a number: one that fits, and as many as the rack asks for (Lote 04).
+        private string ParrillaRefusal(IReadOnlyList<LinkedWrite> writes)
         {
-            var row = DescriptorOf(property);
-            if (double.IsFinite(value) && LinkedPropertyDomains.Accepts(row.Domain, value)) return null;
-            return property == Peralte ? InvalidAllPostsPeralteText : TitleOf(row) + ": " + LinkedPropertyDomains.Requirement(row.Domain);
+            var width = writes.FirstOrDefault(write => write.Property == SelectiveLinkedProperties.ParrillaWidth);
+            var selection = width == null ? null : SelectiveSafetyFamilies.SelectedOfType(_safety, Catalog.SafetyElements, SelectiveSafetyDefaults.ParrillaType);
+            return selection == null ? null : SelectiveParrillaPlan.WidthRefusal(SelectiveParrillaPlan.Cells(System, Catalog), selection, width.Effective);
+        }
+
+        /// <summary>«<Título>: debe ser un número mayor que cero.», by the domain of the row (V3 §4.1); null when it admits the value.</summary>
+        public string DomainRefusal(PropertyId property, double value) => DomainRefusal(DescriptorOf(property), value, linked: false);
+
+        // An optional measure admits the empty field (0) by hand, and no link can give it (Lote 04, ADR-0056).
+        private static string DomainRefusal(SelectiveLinkedPropertyDescriptor row, double value, bool linked)
+        {
+            if (double.IsFinite(value) && (linked ? LinkedPropertyDomains.Accepts(row.Domain, value) : row.AdmitsLiteral(value))) return null;
+            return row.PropertyId == Peralte ? InvalidAllPostsPeralteText : TitleOf(row) + ": " + LinkedPropertyDomains.Requirement(row.Domain);
         }
 
         private static string TitleOf(SelectiveLinkedPropertyDescriptor row) => row.Text?.Title ?? row.Field?.ShortLabel ?? row.PropertyId.ToString();
@@ -250,16 +300,16 @@ namespace RackCad.Application.VentanaRackCad
         /// while the source is the same one.
         /// </summary>
         public SelectiveDraftEdit SetLinkedSource(PropertyId property, LinkedPropertyEditState state, double effective)
+            => Write(new[] { WriteOf(property, state ?? throw new ArgumentNullException(nameof(state)), effective) });
+
+        private SelectiveDraftEdit Write(IReadOnlyList<LinkedWrite> writes)
         {
-            if (state == null) throw new ArgumentNullException(nameof(state));
-            var admission = AdmitLinked(property, state, effective);
+            var admission = Admit(writes);
             if (admission != null) return SelectiveDraftEdit.Refuse(admission);
 
-            var hadState = _linkedStates.TryGetValue(property, out var previousState);
-            var hadEffective = _linkedEffective.TryGetValue(property, out var previousEffective);
-            var hadName = _linkedNames.TryGetValue(property, out var previousName);
-            var row = DescriptorOf(property);
-            var previousValue = _familyRows.Contains(row) ? SelectiveLinkedValues.Raw(row, Holding(_safety), LinkedContext) : ValueOf(property);
+            var linked = new LinkedSnapshot(_linkedStates, _linkedEffective, _linkedNames);
+            var elements = writes.Count > 0 && writes.All(write => write.Row.Place.HasValue);
+            var previousValues = writes.Select(write => (write.Row, HeldBy(write.Row))).ToList();
             var previousPeralte = PostPeralte;
             var previousPost = PostId;
             var previousDesign = Design;
@@ -268,27 +318,30 @@ namespace RackCad.Application.VentanaRackCad
             var previousBlock = OutputBlockReason;
             var previousError = LastError;
 
-            var missing = Hold(row, effective);
-            if (missing != null) return SelectiveDraftEdit.Refuse(missing);
-            _linkedStates[property] = state;
-            _linkedEffective[property] = effective;
-            if (!hadState || !state.IsReference || !Equals(previousState?.Source, state.Source)) _linkedNames.Remove(property);
+            // The links are put first, so no element that a write finds linked is asked with the value of before.
+            foreach (var write in writes)
+            {
+                var hadState = _linkedStates.TryGetValue(write.Property, out var previousState);
+                if (hadState || write.IsLinked || !write.Row.Place.HasValue) _linkedStates[write.Property] = write.State; // a number of an element is only of the design
+                if (write.IsLinked || !write.Row.Place.HasValue) _linkedEffective[write.Property] = write.Effective;
+                else _linkedEffective.Remove(write.Property);
+                if (!hadState || !write.State.IsReference || !Equals(previousState?.Source, write.State.Source)) _linkedNames.Remove(write.Property);
+            }
 
-            string refusal = null;
-            if (!Recompose()) refusal = LastError;
+            var refusal = HoldAll(writes.Select(write => (write.Row, write.Effective)), elements);
+            if (refusal != null) { /* said below, with everything put back */ }
+            else if (!Recompose()) refusal = LastError;
             else if (previousSystem != null && SelectiveSplitFitGuard.HasCatalog(Catalog))
             {
                 var after = SelectiveSplitFitGuard.Fit(System, Catalog);
                 var broken = SelectiveSplitFitGuard.Broken(SelectiveSplitFitGuard.Fit(previousSystem, Catalog), after);
-                refusal = SelectiveSplitFitGuard.DraftRefusal(new[] { new SelectiveFitChange(property, effective) }, broken, after);
+                refusal = SelectiveSplitFitGuard.DraftRefusal(ChangesOf(writes), broken, after);
             }
 
-            if (refusal == null) return new SelectiveDraftEdit(1, 0, null);
+            if (refusal == null) return new SelectiveDraftEdit(writes.Count, 0, null);
 
-            Put(_linkedStates, property, hadState, previousState);
-            Put(_linkedEffective, property, hadEffective, previousEffective);
-            Put(_linkedNames, property, hadName, previousName);
-            Hold(row, previousValue.Value);
+            HoldAll(previousValues, elements);
+            linked.RestoreInto(_linkedStates, _linkedEffective, _linkedNames);
             PostPeralte = previousPeralte; // a recomposition of a structural rack puts the peralte of its post
             PostId = previousPost;
             Design = previousDesign;
@@ -312,10 +365,21 @@ namespace RackCad.Application.VentanaRackCad
         /// </summary>
         public SelectiveDraftEdit SetPostPeralteSource(LinkedPropertyEditState state, double effective) => SetLinkedSource(Peralte, state, effective);
 
-        private static void Put<T>(IDictionary<PropertyId, T> target, PropertyId property, bool had, T value)
+        // The value a row holds, as it is stored: the one of a family may be out of its domain, and goes back as it was.
+        private double HeldBy(SelectiveLinkedPropertyDescriptor row)
+            => row.Place.HasValue ? ReadPlace(row) ?? 0.0
+                : (_familyRows.Contains(row) ? SelectiveLinkedValues.Raw(row, Holding(_safety), LinkedContext) : ValueOf(row.PropertyId)).Value;
+
+        // Puts every value, the ones of the elements in one go; why one cannot be put, or null.
+        private string HoldAll(IEnumerable<(SelectiveLinkedPropertyDescriptor Row, double Value)> values, bool elements)
         {
-            if (had) target[property] = value;
-            else target.Remove(property);
+            if (elements)
+            {
+                WritePlaces(values.Where(value => ReadPlace(value.Row).HasValue));
+                return null;
+            }
+
+            return values.Select(value => Hold(value.Row, value.Value)).FirstOrDefault(missing => missing != null);
         }
 
         // Writes, recomposes and checks the split fronts with the guard of the «medios frentes» (I-74, Proposal V5 §8: the same reading

@@ -197,7 +197,7 @@ namespace RackCad.Application.VentanaRackCad
             LinkedContext = context ?? throw new ArgumentNullException(nameof(context));
             Catalog = context.Products ?? throw new ArgumentNullException(nameof(context));
             _rackRows = context.Properties.Ordered().Where(row => row.Target is SelectiveLinkedTarget.Rack).ToList();
-            _familyRows = context.Properties.Ordered().Except(_rackRows).ToList();
+            _familyRows = context.Properties.Ordered().Where(row => row.Target is SelectiveLinkedTarget.Family).ToList();
 
             // The defaults of the classic editor's constructor: the first larguero of its list, 2 fronts × 4 levels, one fondo of 48 in.
             _state.DefaultBeamId = BeamChoices.FirstOrDefault()?.Id?.Trim();
@@ -232,11 +232,14 @@ namespace RackCad.Application.VentanaRackCad
         /// <summary>What governs <paramref name="property"/> now; null when its element is not in the rack.</summary>
         public double? EffectiveOf(PropertyId property)
             => _values.TryGetValue(property, out var value) ? value
-                : LinkedContext.Properties.TryGetDescriptor(property, out var row) ? SelectiveLinkedValues.Value(row, Holding(_safety), LinkedContext) : null;
+                : !LinkedContext.Properties.TryGetDescriptor(property, out var row) ? null
+                : row.Place.HasValue ? ReadPlace(row) : SelectiveLinkedValues.Value(row, Holding(_safety), LinkedContext);
 
         /// <summary>Whether a link of that property has one piece to follow in this rack; without it, only its number can be written (CD-L03-124).</summary>
         public bool CanLink(PropertyId property)
-            => LinkedContext.Properties.TryGetDescriptor(property, out var row) && SelectiveLinkedValues.Locate(row, Holding(_safety), LinkedContext).State == SelectiveLinkedTargetState.Present;
+            => LinkedContext.Properties.TryGetDescriptor(property, out var row)
+               && (row.Place.HasValue ? ReadPlace(row).HasValue
+                   : SelectiveLinkedValues.Locate(row, Holding(_safety), LinkedContext).State == SelectiveLinkedTargetState.Present);
 
         /// <summary>The name of the rack (trimmed when written).</summary>
         public string Name { get; set; }
@@ -616,7 +619,7 @@ namespace RackCad.Application.VentanaRackCad
 
             _state.SyncTargetFondos();
             Commit();
-            _state.SyncPostCabeceras();
+            SyncPosts();
             if (FondoScope is int f && f >= count) FondoScope = null;
             AimAtScope();
             return new SelectiveDraftEdit(1, 0, null);
@@ -630,7 +633,7 @@ namespace RackCad.Application.VentanaRackCad
             var result = _state.ApplyBayCountToTargets(fronts);
             _state.MaterializeFloorBeamRises(_legacyFloorBeamRise); // the fronts that just appeared get a direct value
             Commit();
-            _state.SyncPostCabeceras();
+            SyncPosts();
             return new SelectiveDraftEdit(result.AppliedFondos.Count, result.OmittedFondos.Count, null);
         }
 
@@ -879,14 +882,7 @@ namespace RackCad.Application.VentanaRackCad
             var copies = (selections ?? Enumerable.Empty<SelectiveSafetySelection>()).Where(Draws).Select(s => s.DeepCopy()).ToList();
             _safety.Clear();
             _safety.AddRange(copies);
-            foreach (var property in _familyRows.Select(row => row.PropertyId).Where(_linkedStates.ContainsKey))
-            {
-                var value = EffectiveOf(property);
-                if (value.HasValue != _linkedStates[property].IsAbsent) continue; // still there, whatever its variant, or still out
-                _linkedStates[property] = value.HasValue ? LinkedPropertyEditState.Literal(value.Value) : LinkedPropertyEditState.Absent;
-                _linkedEffective.Remove(property);
-                _linkedNames.Remove(property);
-            }
+            SyncLinks(_familyRows.Select(row => row.PropertyId));
         }
 
         /// <summary>Why the safety of «Editar seguridad…» cannot be applied: it changes or removes what a link governs. Null when it can.</summary>
@@ -970,7 +966,7 @@ namespace RackCad.Application.VentanaRackCad
             }
 
             // I-74: the effective a source of each property gives (the design opened is the effective).
-            foreach (var row in _rackRows.Concat(_familyRows))
+            foreach (var row in _rackRows.Concat(_familyRows).Concat(LinkedElements()))
             {
                 if (EffectiveOf(row.PropertyId) is { } governs) _linkedEffective[row.PropertyId] = governs;
             }
@@ -1026,7 +1022,7 @@ namespace RackCad.Application.VentanaRackCad
             }
 
             LastError = _rackRows.Where(row => row.PropertyId != Peralte).Concat(_familyRows.Where(row => IsLinked(row.PropertyId)))
-                .Select(ProblemOf).FirstOrDefault(problem => problem != null);
+                .Concat(LinkedElements()).Select(ProblemOf).FirstOrDefault(problem => problem != null);
             if (LastError != null) return false;
 
             try
@@ -1303,6 +1299,9 @@ namespace RackCad.Application.VentanaRackCad
         // gives; null when it can. The literal of a family is not asked: a sentinel draws its fallback.
         private string ProblemOf(SelectiveLinkedPropertyDescriptor row)
         {
+            if (row.Place.HasValue)
+                return ReadPlace(row) is not { } held ? "El vínculo de «" + TitleOf(row) + "» no tiene a qué aplicarse: " + row.Place.Value.Missing + "."
+                    : _linkedEffective.TryGetValue(row.PropertyId, out var given) && held != given ? LinkedElementReason(row) : null;
             var missing = SelectiveLinkedValues.Locate(row, Holding(_safety), LinkedContext).Problem;
             if (missing != null) return missing + ".";
             var value = EffectiveOf(row.PropertyId).Value;
@@ -1335,7 +1334,8 @@ namespace RackCad.Application.VentanaRackCad
                 states[pair.Key] = LinkedPropertyEditState.Literal(value);
             }
 
-            foreach (var row in _familyRows.Where(row => _carrier?.HasBindingEntry(row.PropertyId) == true && !states.ContainsKey(row.PropertyId)))
+            foreach (var row in LinkedContext.Properties.RowsFor(_carrier).Where(row => row.Target is not SelectiveLinkedTarget.Rack
+                && _carrier?.HasBindingEntry(row.PropertyId) == true && !states.ContainsKey(row.PropertyId)))
             {
                 var value = design == null ? EffectiveOf(row.PropertyId) : SelectiveLinkedValues.Value(row, design, LinkedContext);
                 states[row.PropertyId] = value.HasValue ? LinkedPropertyEditState.Literal(value.Value) : LinkedPropertyEditState.Absent;
@@ -1384,6 +1384,7 @@ namespace RackCad.Application.VentanaRackCad
         {
             var slot = _state.FondoMatrices.Count > 0 ? _state.FondoMatrices[0] : null;
             _state.SaveWorkingToSelected(slot?.Depth ?? SelectiveRackDefaults.DefaultPalletDepth, slot?.CabeceraOverride ?? 0.0);
+            SyncLinksOfElements(); // every write that takes fondos, fronts or levels away ends here
         }
 
         private void AimAtScope()

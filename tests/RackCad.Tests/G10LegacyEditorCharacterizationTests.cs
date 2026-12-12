@@ -100,11 +100,11 @@ namespace RackCad.Tests
         {
             // I-74 (P-02; Lote 03, Proposal V3 §13.2): the catalogue also holds the post peralte and the three measures of the safety; the
             // classic editor still declares only the two holguras. This pin keeps the count: the others compare with the battery.
-            Assert.Equal(6, SelectiveLinkedProperties.All.Count);
+            Assert.Equal(17, SelectiveLinkedProperties.All.Count); // Lote 04: the width of the parrilla and the ten measures of an element
             Assert.Equal(new[]
                 {
                     "selective.palletTolerance", "selective.postPeralte", "selective.safety.desviadorLongitud", "selective.safety.desviadorPrimerNivel",
-                    "selective.safety.topeSaque", "selective.verticalClearance",
+                    "selective.safety.parrillaAncho", "selective.safety.topeSaque", "selective.verticalClearance",
                 },
                 SelectiveLinkedProperties.All.Ordered()
                     .Select(item => item.PropertyId.Value).OrderBy(value => value).ToArray());

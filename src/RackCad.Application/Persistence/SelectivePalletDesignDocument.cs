@@ -391,7 +391,7 @@ namespace RackCad.Application.Persistence
             next.PropertyValues = CopyPropertyValues(PropertyValues);
             next.ExtensionData = CopyExtensionData(ExtensionData);
 
-            foreach (var row in context.Properties.Ordered())
+            foreach (var row in context.Properties.RowsFor(this))
             {
                 // As it is stored, empty or out of its domain too. If one of the two lacks the element, there is nothing to freeze: the entry
                 // stays, and the reconciler or the resolver says why it cannot.

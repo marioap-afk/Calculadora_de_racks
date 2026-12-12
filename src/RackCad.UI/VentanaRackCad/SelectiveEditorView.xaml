@@ -85,17 +85,27 @@
             </DataTemplate>
             <!-- The same field in a cell of a table: only the box (its name says the row and the column), the hint and the error under it. -->
             <DataTemplate x:Key="CompactField" DataType="{x:Type local:DynamicFieldItem}">
-                <StackPanel Margin="0,0,8,4">
-                    <TextBox Padding="4,3" Text="{Binding Text, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                             IsReadOnly="{Binding IsReadOnly}"
-                             AutomationProperties.Name="{Binding Label}"
-                             AutomationProperties.HelpText="{Binding Hint}"
-                             KeyDown="OnFieldKeyDown" LostFocus="OnFieldLostFocus" />
-                    <TextBlock Text="{Binding Hint}" Style="{StaticResource OptionalText}" FontStyle="Italic" FontSize="11"
-                               Foreground="{DynamicResource ShellTextSecondaryBrush}" />
-                    <TextBlock Text="{Binding Error}" Style="{StaticResource OptionalText}" FontSize="11"
-                               Foreground="{DynamicResource ShellStatusErrorBrush}" />
-                </StackPanel>
+                <ContentControl Content="{Binding}" Focusable="False">
+                    <ContentControl.Resources>
+                        <DataTemplate DataType="{x:Type local:DynamicFieldItem}">
+                            <StackPanel Margin="0,0,8,4">
+                                <TextBox Padding="4,3" Text="{Binding Text, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                         IsReadOnly="{Binding IsReadOnly}"
+                                         AutomationProperties.Name="{Binding Label}"
+                                         AutomationProperties.HelpText="{Binding Hint}"
+                                         KeyDown="OnFieldKeyDown" LostFocus="OnFieldLostFocus" />
+                                <TextBlock Text="{Binding Hint}" Style="{StaticResource OptionalText}" FontStyle="Italic" FontSize="11"
+                                           Foreground="{DynamicResource ShellTextSecondaryBrush}" />
+                                <TextBlock Text="{Binding Error}" Style="{StaticResource OptionalText}" FontSize="11"
+                                           Foreground="{DynamicResource ShellStatusErrorBrush}" />
+                            </StackPanel>
+                        </DataTemplate>
+                        <!-- I-74 Lote 04: the one a link can govern. -->
+                        <DataTemplate DataType="{x:Type local:SelectiveElementFieldItem}">
+                            <local:SelectiveLinkedFieldControl DataContext="{Binding Linked}" IsCompact="True" Margin="0,0,8,4" Failed="OnLinkedFieldFailed" />
+                        </DataTemplate>
+                    </ContentControl.Resources>
+                </ContentControl>
             </DataTemplate>
             <!-- One value chosen from a list of the catalog: label, list, «Varía» and the error. -->
             <DataTemplate DataType="{x:Type local:SelectiveChoiceItem}">
@@ -113,6 +123,10 @@
             <!-- I-74 (Proposal V5 §4; Lote 03): a linkable field of a rack of the drawing, the control the inspector of the safety shares. -->
             <DataTemplate DataType="{x:Type local:SelectiveLinkedFieldItem}">
                 <local:SelectiveLinkedFieldControl Width="190" Margin="0,0,12,10" Failed="OnLinkedFieldFailed" />
+            </DataTemplate>
+            <!-- Lote 04: the same control for the fondos, the fronts and the cells. -->
+            <DataTemplate DataType="{x:Type local:SelectiveElementFieldItem}">
+                <local:SelectiveLinkedFieldControl DataContext="{Binding Linked}" Width="190" Margin="0,0,12,10" Failed="OnLinkedFieldFailed" />
             </DataTemplate>
             <ItemsPanelTemplate x:Key="WrapItems">
                 <WrapPanel />

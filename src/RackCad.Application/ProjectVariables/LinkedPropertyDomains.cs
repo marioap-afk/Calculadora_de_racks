@@ -47,7 +47,7 @@ namespace RackCad.Application.ProjectVariables
 
         /// <summary>The domain the production catalogue declares for <paramref name="propertyId"/>; null for a property that is not in it.</summary>
         public static LinkedPropertyDomain? Of(PropertyId propertyId)
-            => SelectiveLinkedProperties.All.TryGetDescriptor(propertyId, out var descriptor) ? descriptor.Domain : null;
+            => SelectiveLinkedProperties.All.TryGetRow(propertyId, out var row) ? row.Domain : null;
 
         /// <summary>What <paramref name="domain"/> asks of a value: the fragment every text that refuses one ends with (I-74 Lote 03, Proposal V3 §4.4).</summary>
         public static string Requirement(LinkedPropertyDomain? domain)

@@ -28,13 +28,17 @@ namespace RackCad.Tests
             Assert.Equal(
                 LinkedPropertyContractCases.ProductionTokens,
                 SelectiveLinkedProperties.All.Ordered().Select(row => row.PropertyId.Value));
+            Assert.Equal(LinkedPropertyContractCases.ElementRows, SelectiveLinkedProperties.All.OfElements().Select(row => row.PropertyId.Value)
+                .OrderBy(token => token, System.StringComparer.Ordinal));
+            Assert.Equal(SelectiveLinkedProperties.All.Count, LinkedPropertyContractCases.ProductionTokens.Count + LinkedPropertyContractCases.ElementRows.Count);
             Assert.All(LinkedPropertyContractCases.SyntheticTokens, token => Assert.False(SelectiveLinkedProperties.IsKnown(PropertyId.Parse(token))));
-            Assert.All(LinkedPropertyContractCases.ProductionTokens.Concat(LinkedPropertyContractCases.SyntheticTokens), token =>
+            Assert.All(LinkedPropertyContractCases.ProductionTokens.Concat(LinkedPropertyContractCases.ElementTokens).Concat(LinkedPropertyContractCases.SyntheticTokens), token =>
             {
                 var caso = LinkedPropertyContractCases.Of(token);
                 Assert.True(caso.Context.Properties.TryGetDescriptor(caso.Property, out var row));
                 Assert.Equal(caso.Domain, row.Domain);
                 Assert.Equal(caso.Familia, (row.Target as SelectiveLinkedTarget.Family)?.Type);
+                Assert.Equal(caso.Property != caso.Row, row.Place.HasValue);
             });
         }
 

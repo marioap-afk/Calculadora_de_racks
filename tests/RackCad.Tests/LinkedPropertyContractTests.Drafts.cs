@@ -122,7 +122,7 @@ namespace RackCad.Tests
             /// <summary>Vincula la propiedad a la única variable que la puerta ofrece para ella.</summary>
             internal static void Vincular(LinkedPropertyContractCase caso, SelectiveDraftEditor borrador, string texto)
             {
-                Assert.True(Leido(caso, texto, caso.Valid).LinkedOptions.TryGetValue(caso.Property, out var opciones), "La puerta no ofrece " + caso.Token);
+                Assert.True(Leido(caso, texto, caso.Valid).LinkedOptions.TryGetValue(caso.Row, out var opciones), "La puerta no ofrece " + caso.Token);
                 var estado = LinkedPropertyEditState.Reference(caso.Frozen, Assert.Single(opciones.Options).VariableId);
                 string motivo = null;
                 var fallo = Record.Exception(() => motivo = borrador.SetLinkedSource(caso.Property, estado, caso.Valid).Error);

@@ -164,7 +164,7 @@ public class SelectiveWriteConfirmationTests
 
     // The properties of the catalogue of linked properties, in the order of their identity.
     private static List<PropertyId> Catalogue()
-        => SelectiveLinkedProperties.All.Ordered().Select(descriptor => descriptor.PropertyId).OrderBy(p => p.Value, StringComparer.Ordinal).ToList();
+        => SelectiveLinkedProperties.All.Ordered().Concat(SelectiveLinkedProperties.All.OfElements()).Select(descriptor => descriptor.PropertyId).OrderBy(p => p.Value, StringComparer.Ordinal).ToList();
 
     // P-L02-18 (I-74 Lote 02, Proposal V3 §4.1): the read of a Selectivo of the drawing — the opening and the confirmed one — carries the
     // options of the properties of the catalogue, those of the battery, each the one ForProperty gives from the same register.
@@ -176,7 +176,8 @@ public class SelectiveWriteConfirmationTests
         var confirmed = RackDoorRules.ConfirmSelectiveWrite(8, RackId, persisted, true, Views(persisted, 2), Register());
         Assert.True(opened.Opens, opened.Reason);
         Assert.NotNull(confirmed);
-        Assert.Equal(LinkedPropertyContractCases.ProductionTokens, Catalogue().Select(property => property.Value));
+        Assert.Equal(LinkedPropertyContractCases.ProductionTokens.Concat(LinkedPropertyContractCases.ElementRows).OrderBy(token => token, StringComparer.Ordinal),
+            Catalogue().Select(property => property.Value));
 
         foreach (var read in new[] { opened, confirmed! })
         {

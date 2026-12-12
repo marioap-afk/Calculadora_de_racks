@@ -102,12 +102,20 @@ namespace RackCad.Application.VentanaRackCad
             SelectiveLinkedProperties.All.Ordered().Where(row => row.Fit != null).OrderBy(row => row.Fit.Order).ToList();
 
         /// <summary>
-        /// The properties whose effective value enters the fit of the «medios frentes» (I-74 Lote 02, Proposal V3 §2): the only list, in
-        /// its order. A change of any of them is what triggers the guard in the draft, in R3 and in every plan of <c>RegistryCommit</c>.
-        /// The vertical clearance does not enter the fit and is not here (D-L02-05).
+        /// The properties of the whole rack whose effective value enters the fit of the «medios frentes» (I-74 Lote 02, Proposal V3 §2), in
+        /// their order. A change of any of them is what triggers the guard in the draft, in R3 and in every plan of <c>RegistryCommit</c>.
+        /// The vertical clearance does not enter the fit and is not here (D-L02-05). The measures of an element that enter it
+        /// (<see cref="Enters"/>) trigger it the same way (I-74 Lote 04, ADR-0056).
         /// </summary>
         public static IReadOnlyList<PropertyId> Inputs { get; } =
             new ReadOnlyCollection<PropertyId>(InputRows.Select(row => row.PropertyId).ToList());
+
+        /// <summary>Whether the value of the property <paramref name="token"/> names enters the fit, of the whole rack or of one element.</summary>
+        internal static bool Enters(string token) => PropertyId.TryParse(token, out var property) && FitOf(property) != null;
+
+        /// <summary>The rows of <paramref name="rows"/> that enter the fit, in the order of their causes and then by element.</summary>
+        internal static IReadOnlyList<SelectiveLinkedPropertyDescriptor> InputsOf(IEnumerable<SelectiveLinkedPropertyDescriptor> rows)
+            => rows.Where(row => row.Fit != null).OrderBy(row => row.Fit.Order).ThenBy(row => row.Place ?? default, SelectivePlace.ByPosition).ToList();
 
         /// <summary>
         /// Whether <paramref name="catalog"/> can decide a fit: present, with posts and largueros. With a catalog that cannot, the guard is
@@ -205,12 +213,13 @@ namespace RackCad.Application.VentanaRackCad
             if (changed == null) throw new ArgumentNullException(nameof(changed));
             if (after == null) throw new ArgumentNullException(nameof(after));
             if (broken == null || broken.Count == 0) return null;
-            var ordered = changed.OrderBy(change => InputIndex(change.Property)).ToList();
+            var ordered = changed.OrderBy(change => InputIndex(change.Property))
+                .ThenBy(change => SelectiveLinkedPropertyLabels.PlaceOf(change.Property) ?? default, SelectivePlace.ByPosition).ToList();
             if (ordered.Count == 0) throw new ArgumentException("Un rechazo del borrador nombra al menos una propiedad que cambió.", nameof(changed));
 
             var names = broken.Select(key => FrontName(key, after.FondoCount)).ToList();
-            return (ordered.Count == 1 ? "No se aplicó " : "No se aplicaron ")
-                   + Enumerate(ordered.Select(change => DraftNameOf(change.Property) + " de " + Num(change.Value) + " in").ToList()) + ": "
+            var said = ordered.GroupBy(change => (Measure: SelectivePlace.BaseOf(change.Property), change.Value)).SelectMany(NamesOf).ToList();
+            return (said.Count == 1 ? "No se aplicó " : "No se aplicaron ") + Enumerate(said) + ": "
                    + Fronts(names) + Causes(ordered.Select(change => change.Property)) + ". "
                    + (names.Count == 1 ? string.Empty : "En " + names[0] + ": ")
                    + SelectiveSegmentFit.RefusalOf(ResultOf(after, broken[0]), severalFondos: false)
@@ -240,14 +249,14 @@ namespace RackCad.Application.VentanaRackCad
             var names = broken.Select(key => FrontName(key, after.FondoCount)).ToList();
             var rack = string.IsNullOrWhiteSpace(rackName) ? "El rack " + rackId : "El rack " + rackId + " (" + rackName.Trim() + ")";
             var frozen = SelectiveLinkedPropertyLabels.Ordered((retired ?? Array.Empty<PropertyId>()).Distinct()).ToList();
-            return rack + " no admite el cambio de variables: con " + Enumerate(moved.Select(WithArticleOf).ToList()) + " que le daría, "
+            return rack + " no admite el cambio de variables: con " + Enumerate(SelectiveLinkedPropertyLabels.Grouped(moved, WithArticleOf)) + " que le daría, "
                    + Fronts(names) + Causes(moved) + ". "
                    + (names.Count == 1 ? string.Empty : "En " + names[0] + ": ")
                    + SelectiveSegmentFit.RefusalOf(ResultOf(after, broken[0]), severalFondos: false)
                    + " No se escribió nada: ajusta antes sus tramos."
                    + (frozen.Count == 0
                        ? string.Empty
-                       : " Reparar el rack deja gobernar el valor congelado de " + Enumerate(frozen.Select(PossessiveOf).ToList()) + ".");
+                       : " Reparar el rack deja gobernar el valor congelado de " + Enumerate(SelectiveLinkedPropertyLabels.Grouped(frozen, PossessiveOf)) + ".");
         }
 
         /// <summary>
@@ -261,18 +270,21 @@ namespace RackCad.Application.VentanaRackCad
                 new[] { ProjectPropertyIds.SelectivePostPeralte },
                 repairable ? new[] { ProjectPropertyIds.SelectivePostPeralte } : Array.Empty<PropertyId>());
 
-        /// <summary>The position of <paramref name="property"/> in <see cref="Inputs"/>; any other property goes after them.</summary>
-        private static int InputIndex(PropertyId property)
+        /// <summary>The position of <paramref name="property"/> among what enters the fit; any other property goes after them.</summary>
+        private static int InputIndex(PropertyId property) => FitOf(property)?.Order ?? int.MaxValue;
+
+        private static SelectiveLinkedFit FitOf(PropertyId property)
+            => SelectiveLinkedProperties.All.TryGetRow(property, out var row) ? row.Fit : null;
+
+        // «el ancho de tarima de F1 · N2 del fondo 1 de 48 in», or «el ancho de tarima de 48 in en 24 celdas» when several take the same value.
+        private static IEnumerable<string> NamesOf(IGrouping<(PropertyId Measure, double Value), SelectiveFitChange> group)
         {
-            for (var index = 0; index < Inputs.Count; index++)
-            {
-                if (Inputs[index] == property) return index;
-            }
-
-            return Inputs.Count;
+            var all = group.ToList();
+            var value = " de " + Num(group.Key.Value) + " in";
+            return all.Count > 2 && SelectiveLinkedPropertyLabels.PlaceOf(all[0].Property) is { } place
+                ? new[] { DraftNameOf(group.Key.Measure) + value + " en " + SelectivePlace.CountText(place.Kind, all.Count) }
+                : all.Select(change => DraftNameOf(change.Property) + value);
         }
-
-        private static SelectiveLinkedFit FitOf(PropertyId property) => InputRows.FirstOrDefault(row => row.PropertyId == property)?.Fit;
 
         private static string WithArticleOf(PropertyId property)
             => SelectiveLinkedPropertyLabels.WithArticle(property) ?? "la propiedad «" + property + "»";

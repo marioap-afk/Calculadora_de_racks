@@ -40,8 +40,7 @@ namespace RackCad.Application.VentanaRackCad
                 return null;
             }
 
-            if (edited != null && context.Properties.Ordered().All(row
-                => SelectiveLinkedValues.Value(row, edited, context).Equals(SelectiveLinkedValues.Value(row, reconciled, context)))) return editorSystem;
+            if (edited != null && SelectiveLinkedValues.SameValues(edited, reconciled, context)) return editorSystem;
 
             if (context.Products == null)
             {

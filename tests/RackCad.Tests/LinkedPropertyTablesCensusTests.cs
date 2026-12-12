@@ -25,10 +25,14 @@ namespace RackCad.Tests
         private static readonly PropertyId Horizontal = ProjectPropertyIds.SelectivePalletTolerance;
         private static readonly PropertyId Peralte = ProjectPropertyIds.SelectivePostPeralte;
 
+        // El catalogo entero: las filas del rack y de sus familias, y las de un elemento (I-74 Lote 04, ADR-0056).
+        private static readonly System.Collections.Generic.IReadOnlyList<SelectiveLinkedPropertyDescriptor> Filas =
+            SelectiveLinkedProperties.All.Ordered().Concat(SelectiveLinkedProperties.All.OfElements()).ToList();
+
         [Fact]
         public void CADA_FILA_DECLARA_SU_TEXTO_SU_CAMPO_Y_SU_DESTINO()
         {
-            var filas = SelectiveLinkedProperties.All.Ordered();
+            var filas = Filas;
 
             Assert.All(filas, fila =>
             {
@@ -37,16 +41,26 @@ namespace RackCad.Tests
                     new[] { fila.Text.Title, fila.Text.WithArticle, fila.Text.Possessive, fila.Text.Indefinite },
                     forma => Assert.False(string.IsNullOrWhiteSpace(forma)));
 
-                Assert.True(fila.Field != null, fila.PropertyId + " no declara su campo");
-                Assert.Equal(fila.PropertyId, fila.Field.Property);
-                Assert.False(string.IsNullOrWhiteSpace(fila.Field.Key));
-                Assert.False(string.IsNullOrWhiteSpace(fila.Field.Unit));
+                // La de un elemento no declara campo: la ventana le da el que ya tenia su medida.
+                Assert.True((fila.Field == null) == (fila.Target is SelectiveLinkedTarget.Place), fila.PropertyId + " no declara su campo");
+                if (fila.Field != null)
+                {
+                    Assert.Equal(fila.PropertyId, fila.Field.Property);
+                    Assert.False(string.IsNullOrWhiteSpace(fila.Field.Key));
+                    Assert.False(string.IsNullOrWhiteSpace(fila.Field.Unit));
+                }
 
                 // Vive en el rack o en una familia de seguridad, que dice su tipo, sus nombres y un respaldo que su dominio admite.
                 if (fila.Target is SelectiveLinkedTarget.Family familia)
                 {
                     Assert.All(new[] { familia.Type, familia.Noun, familia.Plural }, nombre => Assert.False(string.IsNullOrWhiteSpace(nombre)));
-                    Assert.True(LinkedPropertyDomains.Accepts(fila.Domain, familia.Fallback), fila.PropertyId + " tiene un respaldo fuera de su dominio");
+                    Assert.True(
+                        LinkedPropertyDomains.Accepts(fila.Domain, familia.Fallback) || (familia.EmptyIsAutomatic && familia.Fallback == 0.0),
+                        fila.PropertyId + " tiene un respaldo fuera de su dominio");
+                }
+                else if (fila.Target is SelectiveLinkedTarget.Place lugar)
+                {
+                    Assert.True(System.Enum.IsDefined(lugar.Kind));
                 }
                 else
                 {
@@ -58,8 +72,9 @@ namespace RackCad.Tests
 
             // Dos filas con el mismo orden o la misma clave se listarian al azar o chocarian en la ventana.
             Assert.Equal(Enumerable.Range(0, filas.Count), filas.Select(fila => fila.Text.Order).OrderBy(orden => orden));
-            Assert.Equal(Enumerable.Range(0, filas.Count), filas.Select(fila => fila.Field.Order).OrderBy(orden => orden));
-            Assert.Equal(filas.Count, filas.Select(fila => fila.Field.Key).Distinct().Count());
+            var campos = filas.Where(fila => fila.Field != null).Select(fila => fila.Field).ToList();
+            Assert.Equal(Enumerable.Range(0, campos.Count), campos.Select(campo => campo.Order).OrderBy(orden => orden));
+            Assert.Equal(campos.Count, campos.Select(campo => campo.Key).Distinct().Count());
         }
 
         [Fact]
@@ -81,7 +96,7 @@ namespace RackCad.Tests
         [Fact]
         public void LAS_ETIQUETAS_Y_LOS_INPUTS_SON_LOS_DE_LAS_FILAS()
         {
-            var filas = SelectiveLinkedProperties.All.Ordered();
+            var filas = Filas;
 
             Assert.All(filas, fila =>
             {
@@ -97,9 +112,11 @@ namespace RackCad.Tests
             Assert.Equal(filas.OrderBy(fila => fila.Text.Order).Select(fila => fila.PropertyId), SelectiveLinkedPropertyLabels.Known);
 
             Assert.Equal(
-                filas.Where(fila => fila.Fit != null).OrderBy(fila => fila.Fit.Order).Select(fila => fila.PropertyId),
-                SelectiveSplitFitGuard.Inputs);
-            Assert.Equal(new[] { Peralte, Horizontal }, SelectiveSplitFitGuard.Inputs);
+                new[] { Peralte, Horizontal, SelectiveElementMeasures.PalletFront, SelectiveElementMeasures.BeamLength, SelectiveElementMeasures.OwnPostPeralte },
+                filas.Where(fila => fila.Fit != null).OrderBy(fila => fila.Fit.Order).Select(fila => fila.PropertyId));
+            Assert.Equal(new[] { Peralte, Horizontal }, SelectiveSplitFitGuard.Inputs); // las del rack entero; las de un elemento, con su lugar
+            Assert.All(LinkedPropertyContractCases.ElementTokens, token =>
+                Assert.Equal(filas.Single(fila => token.StartsWith(fila.PropertyId.Value + "@", System.StringComparison.Ordinal)).Fit != null, SelectiveSplitFitGuard.Enters(token)));
         }
 
         [Fact]
@@ -145,7 +162,9 @@ namespace RackCad.Tests
             // El orden de enumeracion vigente: vertical, horizontal, peralte, las demas filas de la bateria y, despues, cualquier otra.
             var conocidas = SelectiveLinkedPropertyLabels.Known.ToArray();
             Assert.Equal(new[] { Vertical, Horizontal, Peralte }, conocidas.Take(3));
-            Assert.Equal(LinkedPropertyContractCases.ProductionTokens, conocidas.Select(id => id.Value).OrderBy(token => token, System.StringComparer.Ordinal));
+            Assert.Equal(
+                LinkedPropertyContractCases.ProductionTokens.Concat(LinkedPropertyContractCases.ElementRows).OrderBy(token => token, System.StringComparer.Ordinal),
+                conocidas.Select(id => id.Value).OrderBy(token => token, System.StringComparer.Ordinal));
             var otra = PropertyId.Parse("selective.otraCosa");
             Assert.Equal(conocidas.Append(otra), SelectiveLinkedPropertyLabels.Ordered(conocidas.Reverse().Prepend(otra)).ToArray());
         }

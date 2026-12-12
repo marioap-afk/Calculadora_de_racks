@@ -12,12 +12,13 @@ namespace RackCad.Application.ProjectVariables
     public static class SelectiveLinkedPropertyLabels
     {
         private static readonly IReadOnlyDictionary<PropertyId, SelectiveLinkedText> Entries =
-            SelectiveLinkedProperties.All.Ordered().Where(row => row.Text != null).ToDictionary(row => row.PropertyId, row => row.Text);
+            SelectiveLinkedProperties.All.Ordered().Concat(SelectiveLinkedProperties.All.OfElements())
+                .Where(row => row.Text != null).ToDictionary(row => row.PropertyId, row => row.Text);
 
         /// <summary>The order given to a property that is not in the table: after every known one.</summary>
         public const int OtherOrder = int.MaxValue;
 
-        /// <summary>The properties the table names, in its order.</summary>
+        /// <summary>The measures the table names, in its order; the one of an element with no place.</summary>
         public static IReadOnlyList<PropertyId> Known
             => Entries.OrderBy(pair => pair.Value.Order).Select(pair => pair.Key).ToList().AsReadOnly();
 
@@ -26,7 +27,7 @@ namespace RackCad.Application.ProjectVariables
             SelectiveLinkedProperties.All.Ordered().Where(row => row.Field != null).Select(row => row.Field).OrderBy(field => field.Order).ToList().AsReadOnly();
 
         /// <summary>True when the table names <paramref name="propertyId"/>.</summary>
-        public static bool IsKnown(PropertyId propertyId) => Entries.ContainsKey(propertyId);
+        public static bool IsKnown(PropertyId propertyId) => Find(propertyId) != null;
 
         /// <summary>«Holgura vertical», «Holgura horizontal», «Peralte del poste»; null for a property the table does not name.</summary>
         public static string Title(PropertyId propertyId) => Find(propertyId)?.Title;
@@ -50,8 +51,34 @@ namespace RackCad.Application.ProjectVariables
         public static IEnumerable<PropertyId> Ordered(IEnumerable<PropertyId> properties)
             => (properties ?? Enumerable.Empty<PropertyId>())
                 .OrderBy(Order)
-                .ThenBy(property => property.ToString(), StringComparer.Ordinal);
+                .ThenBy(property => SelectivePlace.BaseOf(property).ToString(), StringComparer.Ordinal)
+                .ThenBy(property => PlaceOf(property) ?? default, SelectivePlace.ByPosition);
 
-        private static SelectiveLinkedText Find(PropertyId propertyId) => Entries.TryGetValue(propertyId, out var entry) ? entry : null;
+        /// <summary>The element of the rack <paramref name="property"/> is about; null when it is of the whole rack or of a family.</summary>
+        public static SelectivePlace? PlaceOf(PropertyId property)
+            => SelectiveLinkedProperties.All.TryGetDescriptor(property, out var row) ? row.Place : null;
+
+        /// <summary>
+        /// <paramref name="properties"/> as a text lists them, in the order they come (I-74 Lote 04, ADR-0056): each one by its
+        /// <paramref name="name"/>, and the elements of one measure counted when there are more than two («Ancho de tarima (24 celdas)»).
+        /// </summary>
+        public static IReadOnlyList<string> Grouped(IEnumerable<PropertyId> properties, Func<PropertyId, string> name)
+        {
+            var names = new List<string>();
+            foreach (var measure in (properties ?? Enumerable.Empty<PropertyId>()).Distinct().GroupBy(SelectivePlace.BaseOf))
+            {
+                var all = Ordered(measure).ToList();
+                if (all.Count > 2 && PlaceOf(all[0]) is { } place) names.Add(name(measure.Key) + " (" + SelectivePlace.CountText(place.Kind, all.Count) + ")");
+                else names.AddRange(all.Select(name));
+            }
+
+            return names;
+        }
+
+        // The texts of an element carry its place; those of its measure alone are the ones of the row.
+        private static SelectiveLinkedText Find(PropertyId propertyId)
+            => propertyId.IsEmpty ? null
+                : Entries.TryGetValue(propertyId, out var entry) ? entry
+                : SelectiveLinkedProperties.All.TryGetDescriptor(propertyId, out var row) ? row.Text : null;
     }
 }

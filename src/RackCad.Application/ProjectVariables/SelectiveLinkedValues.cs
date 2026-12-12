@@ -39,11 +39,15 @@ namespace RackCad.Application.ProjectVariables
     {
         internal static SelectiveLinkedLocation Locate(
             SelectiveLinkedPropertyDescriptor row, SelectivePalletDesignDocument authored, SelectiveLinkedContext context)
-            => LocationOf(row, authored == null ? null : authored.SafetySelections?.Select(selection => selection?.ElementId) ?? NoIds, context);
+            => row.Target is SelectiveLinkedTarget.Place place
+                ? LocationOf(row, place, authored != null && place.At is { } at && SelectivePlaces.Exists(authored, at))
+                : LocationOf(row, authored == null ? null : authored.SafetySelections?.Select(selection => selection?.ElementId) ?? NoIds, context);
 
         internal static SelectiveLinkedLocation Locate(
             SelectiveLinkedPropertyDescriptor row, SelectivePalletDesign design, SelectiveLinkedContext context)
-            => LocationOf(row, design?.SafetySelections.Select(selection => selection?.ElementId), context);
+            => row.Target is SelectiveLinkedTarget.Place place
+                ? LocationOf(row, place, design != null && place.At is { } at && SelectivePlaces.Exists(design, at))
+                : LocationOf(row, design?.SafetySelections.Select(selection => selection?.ElementId), context);
 
         /// <summary>The stored value exactly as it was persisted; null when it is not there.</summary>
         internal static double? Raw(
@@ -53,6 +57,7 @@ namespace RackCad.Application.ProjectVariables
                 SelectiveLinkedTarget.Rack rack => rack.ReadAuthored(authored),
                 SelectiveLinkedTarget.Family family when Locate(row, authored, context).Index is >= 0 and var index
                     => family.ReadAuthored(authored.SafetySelections[index]),
+                SelectiveLinkedTarget.Place { At: { } at } place when SelectivePlaces.Exists(authored, at) => place.ReadAuthored(authored, at),
                 _ => null,
             };
 
@@ -63,10 +68,14 @@ namespace RackCad.Application.ProjectVariables
                 SelectiveLinkedTarget.Rack rack => rack.ReadEffective(design),
                 SelectiveLinkedTarget.Family family when Locate(row, design, context).Index is >= 0 and var index
                     => family.ReadEffective(design.SafetySelections[index]),
+                SelectiveLinkedTarget.Place { At: { } at } place when SelectivePlaces.Exists(design, at) => place.ReadEffective(design, at),
                 _ => null,
             };
 
-        /// <summary>The value that governs: the stored one, or the fallback of the family when the domain does not admit it.</summary>
+        /// <summary>
+        /// The value that governs: the stored one, or the fallback of the family when the domain does not admit it. The empty field of an
+        /// optional measure is 0, the number that says «automatic» (I-74 Lote 04, ADR-0056).
+        /// </summary>
         internal static double? Value(
             SelectiveLinkedPropertyDescriptor row, SelectivePalletDesignDocument authored, SelectiveLinkedContext context)
             => row.Target switch
@@ -74,6 +83,7 @@ namespace RackCad.Application.ProjectVariables
                 SelectiveLinkedTarget.Rack rack => rack.ReadAuthored(authored),
                 SelectiveLinkedTarget.Family family when Locate(row, authored, context).Index is >= 0 and var index
                     => Governing(row.Domain, family, family.ReadAuthored(authored.SafetySelections[index])),
+                SelectiveLinkedTarget.Place { At: { } at } place when SelectivePlaces.Exists(authored, at) => Governing(place, place.ReadAuthored(authored, at)),
                 _ => null,
             };
 
@@ -84,6 +94,7 @@ namespace RackCad.Application.ProjectVariables
                 SelectiveLinkedTarget.Rack rack => rack.ReadEffective(design),
                 SelectiveLinkedTarget.Family family when Locate(row, design, context).Index is >= 0 and var index
                     => Governing(row.Domain, family, family.ReadEffective(design.SafetySelections[index])),
+                SelectiveLinkedTarget.Place { At: { } at } place when SelectivePlaces.Exists(design, at) => Governing(place, place.ReadEffective(design, at)),
                 _ => null,
             };
 
@@ -98,6 +109,7 @@ namespace RackCad.Application.ProjectVariables
             problem = location.Problem;
             if (location.State != SelectiveLinkedTargetState.Present) return false;
             if (row.Target is SelectiveLinkedTarget.Family family) family.WriteAuthored(authored.SafetySelections[location.Index], value);
+            else if (row.Target is SelectiveLinkedTarget.Place place) place.WriteAuthored(authored, place.At.Value, Stored(place, value));
             else ((SelectiveLinkedTarget.Rack)row.Target).WriteAuthored(authored, value.Value);
             return true;
         }
@@ -111,11 +123,37 @@ namespace RackCad.Application.ProjectVariables
             problem = location.Problem;
             if (location.State != SelectiveLinkedTargetState.Present) return false;
             if (row.Target is SelectiveLinkedTarget.Family family) family.WriteEffective(design.SafetySelections[location.Index], value);
+            else if (row.Target is SelectiveLinkedTarget.Place place) place.WriteEffective(design, place.At.Value, Stored(place, value));
             else ((SelectiveLinkedTarget.Rack)row.Target).WriteEffective(design, value);
             return true;
         }
 
+        /// <summary>
+        /// Exactly the same value of every row in both designs, the measures of each element included (I-74 Lote 04, ADR-0056): another
+        /// element, or the same one with another number, is another value.
+        /// </summary>
+        internal static bool SameValues(SelectivePalletDesign a, SelectivePalletDesign b, SelectiveLinkedContext context)
+            => context.Properties.Ordered().All(row => Value(row, a, context).Equals(Value(row, b, context)))
+               && context.Properties.OfElements().Select(row => (SelectiveLinkedTarget.Place)row.Target).All(row =>
+               {
+                   var places = SelectivePlaces.All(a, row.Kind).ToList();
+                   return places.SequenceEqual(SelectivePlaces.All(b, row.Kind))
+                          && places.All(at => Governing(row, row.ReadEffective(a, at)).Equals(Governing(row, row.ReadEffective(b, at))));
+               });
+
         private static readonly string[] NoIds = new string[0];
+
+        // An element is there or it is not: nothing about it is uncertain, and the products have no say.
+        private static SelectiveLinkedLocation LocationOf(SelectiveLinkedPropertyDescriptor row, SelectiveLinkedTarget.Place place, bool exists)
+            => exists ? new SelectiveLinkedLocation(SelectiveLinkedTargetState.Present, -1, null, null)
+                : new SelectiveLinkedLocation(SelectiveLinkedTargetState.Absent, -1, null,
+                    "El vínculo de «" + (row.Text?.Title ?? row.PropertyId.ToString()) + "» no tiene a qué aplicarse: "
+                    + (place.At?.Missing ?? "no dice de qué elemento es"));
+
+        // The empty field of an optional measure is null where it is stored, and 0 here: the number no link can give.
+        private static double? Stored(SelectiveLinkedTarget.Place place, double? value) => place.EmptyIsAutomatic && !(value > 0.0) ? null : value;
+
+        private static double? Governing(SelectiveLinkedTarget.Place place, double? raw) => place.EmptyIsAutomatic ? Stored(place, raw) ?? 0.0 : raw;
 
         // Which selection governs is said by the products, with the families of SelectiveSafetyFamilies (the first one wins, as everywhere). A
         // piece they do not know could be of the family, so before the one that governs (or anywhere when none does) nothing is certain.

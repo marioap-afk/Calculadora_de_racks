@@ -535,7 +535,7 @@ namespace RackCad.UI.VentanaRackCad
                 var names = ConsumerNames(_selected.Key);
                 return (names.Count == 1 ? "El rack que la usa deja de seguirla y conserva su valor de ahora, " : "Los " + names.Count
                            + " racks que la usan dejan de seguirla y conservan su valor de ahora, ") + KeptText(_selected.Key) + ": "
-                       + string.Join(", ", consumers.Select(c => RackName(c.RackId, c.RackName) + " (" + string.Join(", ", c.PropertyIds.Select(PropertyLabel))
+                       + string.Join(", ", consumers.Select(c => RackName(c.RackId, c.RackName) + " (" + string.Join(", ", PropertyNames(c.PropertyIds))
                            .ToLower(CultureInfo.CurrentCulture) + ")"))
                        + ". Después se elimina la variable. Va al borrador: el dibujo no cambia hasta «Actualizar».";
             }
@@ -654,9 +654,11 @@ namespace RackCad.UI.VentanaRackCad
             {
                 var first = group.First();
                 var bindings = group.Select(b => (PropertyLabel(b.PropertyId), b.StoredLiteral)).ToList();
+                var names = PropertyNames(group.Select(b => b.PropertyId));
+                var literals = bindings.Select(b => Format(b.StoredLiteral) + " in");
                 Broken.Add(new BrokenRackItem(first.RackId, RackName(first.RackId, first.RackName),
-                    string.Join(", ", bindings.Select(b => b.Item1)),
-                    string.Join(", ", bindings.Select(b => Format(b.StoredLiteral) + " in")),
+                    string.Join(", ", names),
+                    string.Join(", ", names.Count == bindings.Count ? literals : literals.Distinct()), // counted elements: each value once
                     first.RackCanRepair, first.RackBlockingReason, bindings));
             }
 
@@ -1111,7 +1113,7 @@ namespace RackCad.UI.VentanaRackCad
             {
                 var name = RackName(consumer.RackId, consumer.RackName);
                 Consumers.Add(new VariableConsumerItem(consumer.RackId,
-                    name + " · " + string.Join(", ", consumer.PropertyIds.Select(PropertyLabel)), "Abrir " + name + " en su página"));
+                    name + " · " + string.Join(", ", PropertyNames(consumer.PropertyIds)), "Abrir " + name + " en su página"));
             }
         }
 
@@ -1170,11 +1172,15 @@ namespace RackCad.UI.VentanaRackCad
         // I-74 Lote 02 (Proposal V3 §4.5): a linked property is named with its title in the one table of labels, in every place of the page
         // that names it (Consumers, the question of «Desvincular todos y eliminar…» and the broken links).
         internal static string PropertyLabel(string propertyId)
-            => SelectiveLinkedPropertyLabels.Known
-                   .Where(property => string.Equals(property.Value, propertyId, StringComparison.Ordinal))
-                   .Select(SelectiveLinkedPropertyLabels.Title)
-                   .FirstOrDefault()
-               ?? "Otra propiedad";
+            => (PropertyId.TryParse(propertyId, out var property) ? SelectiveLinkedPropertyLabels.Title(property) : null) ?? "Otra propiedad";
+
+        // The names of the linked properties of a rack: the elements of one measure are counted when there are many (Lote 04, ADR-0056).
+        internal static IReadOnlyList<string> PropertyNames(IEnumerable<string> propertyIds)
+        {
+            var ids = propertyIds.ToList();
+            return SelectiveLinkedPropertyLabels.Grouped(ids.Where(id => PropertyId.TryParse(id, out _)).Select(PropertyId.Parse), id => PropertyLabel(id.Value))
+                .Concat(ids.Where(id => !PropertyId.TryParse(id, out _)).Select(PropertyLabel)).ToList();
+        }
 
         private static string ValueOf(double? value) => value.HasValue ? Format(value.Value) + " in" : "Sin valor";
 

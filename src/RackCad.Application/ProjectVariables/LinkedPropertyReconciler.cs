@@ -245,11 +245,12 @@ namespace RackCad.Application.ProjectVariables
         private static LinkedPropertyReconciliation Retire(
             SelectivePalletDesignDocument authored, IReadOnlyDictionary<PropertyId, LinkedPropertyEditState> finals, SelectiveLinkedContext context)
         {
-            foreach (var row in context.Properties.Ordered())
+            foreach (var row in context.Properties.RowsFor((authored.PropertyValues?.Keys ?? Enumerable.Empty<string>()).Concat(finals.Keys.Select(key => key.Value))))
             {
                 var declared = finals.TryGetValue(row.PropertyId, out var final);
                 var at = SelectiveLinkedValues.Locate(row, authored, context);
-                if (at.Index >= 0 || row.Target is not SelectiveLinkedTarget.Family family)
+                var family = row.Target as SelectiveLinkedTarget.Family;
+                if (at.Index >= 0 || (family == null && at.State == SelectiveLinkedTargetState.Present))
                 {
                     if (final?.IsAbsent != true) continue;
                     return LinkedPropertyReconciliation.Failed(LinkedPropertyReconcileOutcome.InvalidFinalState,
@@ -261,8 +262,9 @@ namespace RackCad.Application.ProjectVariables
                 if (!declared)
                 {
                     return LinkedPropertyReconciliation.Failed(LinkedPropertyReconcileOutcome.IncompatibleUndeclaredEdit,
-                        "El rack del dibujo tiene vinculad" + (row.Text?.Feminine == false ? "o " : "a ") + Of(row) + " y el diseño editado ya no tiene "
-                        + (family.Feminine ? "ninguna " : "ningún ") + family.Noun + ". Para quitarl" + (family.Feminine ? "a" : "o")
+                        "El rack del dibujo tiene vinculad" + (row.Text?.Feminine == false ? "o " : "a ") + Of(row) + " y el diseño editado ya no "
+                        + (family == null ? "lo tiene. Para quitarlo" : "tiene " + (family.Feminine ? "ninguna " : "ningún ") + family.Noun
+                           + ". Para quitarl" + (family.Feminine ? "a" : "o"))
                         + ", edita el rack en la ventana RackCad.");
                 }
 
@@ -293,16 +295,17 @@ namespace RackCad.Application.ProjectVariables
             SelectivePalletDesign effective,
             SelectiveLinkedContext context)
         {
-            foreach (var descriptor in context.Properties.Ordered())
+            foreach (var descriptor in context.Properties.RowsFor(authored))
             {
                 if (finals.ContainsKey(descriptor.PropertyId) || !authored.HasBindingEntry(descriptor.PropertyId))
                 {
                     continue;
                 }
 
+                // The boxes of the classic editor that edit an element show three decimals too, every one of them (I-74 Lote 04, ADR-0056).
                 var e = SelectiveLinkedValues.Value(descriptor, effective, context).Value;
                 var v = SelectiveLinkedValues.Value(descriptor, editedDesign, context).Value;
-                if (v == e || (BoxValueProperties.Contains(descriptor.PropertyId) && TryBoxValue(e, out var boxValue) && v == boxValue))
+                if (v == e || ((descriptor.Place.HasValue || BoxValueProperties.Contains(descriptor.PropertyId)) && TryBoxValue(e, out var boxValue) && v == boxValue))
                 {
                     continue;
                 }

@@ -214,7 +214,8 @@ namespace RackCad.Application.Systems.Selective
             // hecho de registrarse, que es exactamente lo que I-48 existe para conseguir.
             var states = new Dictionary<PropertyId, LinkedPropertyEditState>();
 
-            foreach (var descriptor in context.Properties.Ordered())
+            // Las medidas de un elemento solo aparecen si estan vinculadas (I-74 Lote 04): las demas son un numero del diseño.
+            foreach (var descriptor in context.Properties.RowsFor(authored))
             {
                 if (SelectiveLinkedValues.Value(descriptor, authored, context) is not { } literal) continue; // the rack lacks that element
 

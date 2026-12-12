@@ -50,7 +50,7 @@ arquitectura: [ADR-0056](../adr/0056-vinculos-por-elemento-del-selectivo.md), **
 ## 1. Objetivo
 
 Hasta el Lote 03 solo se vinculan medidas de todo el rack o de una familia de seguridad (6). Este lote permite que **cada fondo, separación,
-frente, celda y poste guarde su propio vínculo**, y activa de una vez las medidas numéricas que viven ahí (11) y el ancho de parrilla (1).
+frente, celda y poste guarde su propio vínculo**, y activa de una vez las medidas numéricas que viven ahí (10) y el ancho de parrilla (1).
 
 | # | Medida | Dónde vive | Números válidos | Vacío |
 |---|---|---|---|---|
@@ -65,7 +65,6 @@ frente, celda y poste guarde su propio vínculo**, y activa de una vez las medid
 | 9 | Largo de larguero | celda | mayor que cero | calculado |
 | 10 | Claro debajo | celda | mayor que cero | automático |
 | 11 | Peralte propio de un poste | poste | mayor que cero | el del rack |
-
 
 ## 2. Fuera
 
@@ -85,7 +84,9 @@ medidas de las cabeceras personalizadas; defensas por poste; peralte del larguer
 5. **Un campo de la ventana escribe en varios lugares a la vez** (la selección × los fondos de la vista, o todo el rack). Si coinciden, muestra el
    vínculo; si difieren, «Varía». Vincular con varias celdas elegidas da a cada una su propio vínculo. Desvincular deja a cada una con el valor
    que tenía.
-6. **Una medida vinculada no cambia por otro camino sin decirlo**: los cambios que la pisarían se rechazan con el motivo.
+6. **Una medida vinculada no cambia por otro camino sin decirlo**: los cambios que la pisarían se rechazan con el motivo. Los dos que quitan la
+   medida propia a propósito («Aplicar a todos» del peralte y «Restaurar layout…») quitan también su vínculo, y «Restaurar layout…» lo dice en
+   su lista antes de confirmar.
 7. **Las reglas son las mismas que a mano** (CD-L03 «Misma regla que a mano»): la guarda de medio frente se dispara también con las medidas por
    elemento que entran en ella, y el ancho de parrilla lleva su regla de «cuántas caben» al validador común.
 

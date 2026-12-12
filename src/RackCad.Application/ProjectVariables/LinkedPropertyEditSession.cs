@@ -114,6 +114,9 @@ namespace RackCad.Application.ProjectVariables
 
         /// <summary>The domain of the accredited property, or null for a session without accreditation.</summary>
         private readonly LinkedPropertyDomain? _domain;
+
+        /// <summary>The measure may be left empty, and then it is computed: its literal is 0, and an empty text is that literal (Lote 04).</summary>
+        private readonly bool _emptyIsAutomatic;
         private LinkedPropertyEditState _committed;
         private string _text;
         private bool _dirty;
@@ -150,6 +153,7 @@ namespace RackCad.Application.ProjectVariables
             _authoring = new LinkedPropertyExpressionAuthoring(
                 authoringContext ?? throw new ArgumentNullException(nameof(authoringContext)));
             _domain = authoringContext.Domain;
+            _emptyIsAutomatic = authoringContext.EmptyIsAutomatic;
             _text = DisplayOf(committed);
         }
 
@@ -212,7 +216,7 @@ namespace RackCad.Application.ProjectVariables
 
                     case LinkedPropertyDraftKind.DraftLiteral:
                         // Over a literal it is the same source; over a reference it would unlink.
-                        return _committed.Source.Kind != LinkedPropertySourceKind.Literal;
+                        return _committed.Source.Kind != LinkedPropertySourceKind.Literal || _committed.VariesLinked;
 
                     default:
                         return false;
@@ -312,7 +316,7 @@ namespace RackCad.Application.ProjectVariables
         public void Type(string text)
         {
             _text = text ?? string.Empty;
-            _dirty = true;
+            _dirty = !(_committed.IsVaried && string.IsNullOrWhiteSpace(_text)); // an empty box over «Varía» says nothing
             _staged = false;
             _diagnostics = Array.Empty<LinkedPropertyEditDiagnostic>();
         }
@@ -556,6 +560,7 @@ namespace RackCad.Application.ProjectVariables
 
             if (!state.IsReference)
             {
+                if (state.IsVaried || (_emptyIsAutomatic && state.CommittedLiteral == 0.0)) return string.Empty;
                 return state.CommittedLiteral.ToString("0.###", CultureInfo.InvariantCulture);
             }
 
@@ -660,10 +665,14 @@ namespace RackCad.Application.ProjectVariables
         /// clearance's admissible values are not every property's, and that rule already lives where the design
         /// is assembled.
         /// </summary>
-        private static bool TryParseLiteral(string text, out double value)
-            => double.TryParse(
+        private bool TryParseLiteral(string text, out double value)
+        {
+            value = 0.0;
+            if (_emptyIsAutomatic && string.IsNullOrWhiteSpace(text)) return true;
+            return double.TryParse(
                    text, NumberStyles.Float, CultureInfo.InvariantCulture, out value) &&
                !double.IsNaN(value) &&
                !double.IsInfinity(value);
+        }
     }
 }

@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using RackCad.Application.ProjectVariables;
 using RackCad.Application.Systems.Selective;
 
 namespace RackCad.Application.VentanaRackCad
@@ -186,6 +187,7 @@ namespace RackCad.Application.VentanaRackCad
             var losses = new List<SelectiveLayoutRestoreLoss>();
             var fondos = editor.ScopeFondos;
             var several = editor.FondoCount > 1;
+            string Linked(SelectivePlace place, PropertyId measure) => editor.IsLinked(place.Of(measure)) ? " in, con vínculo)" : " in)";
             string FondoPrefix(int fondo) => several ? "Fondo " + N(fondo + 1) + " · " : string.Empty;
 
             foreach (var fondo in fondos)
@@ -202,7 +204,7 @@ namespace RackCad.Application.VentanaRackCad
                     }
 
                     if (draftFront?.HeightOverride is double height)
-                        losses.Add(new SelectiveLayoutRestoreLoss(SelectiveLayoutRestoreBox.ManualHeight, "Altura manual de cabecera en " + where + " (" + Num(height) + " in)"));
+                        losses.Add(new SelectiveLayoutRestoreLoss(SelectiveLayoutRestoreBox.ManualHeight, "Altura manual de cabecera en " + where + " (" + Num(height) + Linked(SelectivePlace.Front(fondo, front), SelectiveElementMeasures.HeaderHeight)));
 
                     for (var level = 0; level < editor.LevelCount(fondo, front); level++)
                     {
@@ -210,9 +212,9 @@ namespace RackCad.Application.VentanaRackCad
                         if (cell == null) continue;
                         var at = where + " · N" + N(level + 1);
                         if (cell.BeamLength is double length)
-                            losses.Add(new SelectiveLayoutRestoreLoss(SelectiveLayoutRestoreBox.BeamLength, "Largo manual de larguero en " + at + " (" + Num(length) + " in)"));
+                            losses.Add(new SelectiveLayoutRestoreLoss(SelectiveLayoutRestoreBox.BeamLength, "Largo manual de larguero en " + at + " (" + Num(length) + Linked(SelectivePlace.Cell(fondo, front, level), SelectiveElementMeasures.BeamLength)));
                         if (cell.Clear is double clear)
-                            losses.Add(new SelectiveLayoutRestoreLoss(SelectiveLayoutRestoreBox.Clear, "Claro manual en " + at + " (" + Num(clear) + " in)"));
+                            losses.Add(new SelectiveLayoutRestoreLoss(SelectiveLayoutRestoreBox.Clear, "Claro manual en " + at + " (" + Num(clear) + Linked(SelectivePlace.Cell(fondo, front, level), SelectiveElementMeasures.Clear)));
                     }
                 }
             }
@@ -222,7 +224,7 @@ namespace RackCad.Application.VentanaRackCad
                 for (var post = 0; post < editor.PostCount; post++)
                 {
                     if (editor.PostPeralteOverride(post) is double peralte)
-                        losses.Add(new SelectiveLayoutRestoreLoss(SelectiveLayoutRestoreBox.PostPeralte, "Peralte propio en P" + N(post + 1) + " (" + Num(peralte) + " in)"));
+                        losses.Add(new SelectiveLayoutRestoreLoss(SelectiveLayoutRestoreBox.PostPeralte, "Peralte propio en P" + N(post + 1) + " (" + Num(peralte) + Linked(SelectivePlace.Post(post), SelectiveElementMeasures.OwnPostPeralte)));
                 }
             }
 
@@ -299,6 +301,15 @@ namespace RackCad.Application.VentanaRackCad
                     false),
             };
             if (!write) return result;
+
+            // What goes back to automatic stops following its variable (I-74 Lote 04, ADR-0056): the list said it was linked.
+            var fronts = fondos.SelectMany(fondo => heightFronts.Select(front => SelectivePlace.Front(fondo, front)));
+            IEnumerable<PropertyId> Of(PropertyId measure, IEnumerable<SelectiveMatrixPosition> cells)
+                => fondos.SelectMany(fondo => cells.Select(at => SelectivePlace.Cell(fondo, at.FrontIndex, at.LevelIndex).Of(measure)));
+            if (options.BeamLength) editor.DropLinks(Of(SelectiveElementMeasures.BeamLength, lengthCells));
+            if (options.Clear) editor.DropLinks(Of(SelectiveElementMeasures.Clear, clearCells));
+            if (options.ManualHeight) editor.DropLinks(fronts.Select(front => front.Of(SelectiveElementMeasures.HeaderHeight)));
+            if (options.PostPeraltes && allFondos) editor.DropLinks(peraltePosts.Select(post => SelectivePlace.Post(post).Of(SelectiveElementMeasures.OwnPostPeralte)));
 
             if (options.BeamLength && lengthCells.Count > 0) editor.SetBeamLengthOverride(lengthCells, null);
             if (options.Clear && clearCells.Count > 0) editor.SetClearOverride(clearCells, null);

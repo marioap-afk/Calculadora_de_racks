@@ -42,11 +42,13 @@ namespace RackCad.Application.ProjectVariables
         private LinkedPropertyAuthoringContext(
             ExpressionContext expressionContext,
             IReadOnlyList<LinkedPropertyAuthoringSymbol> symbols,
-            LinkedPropertyDomain domain)
+            LinkedPropertyDomain domain,
+            bool emptyIsAutomatic)
         {
             ExpressionContext = expressionContext ?? throw new ArgumentNullException(nameof(expressionContext));
             Symbols = symbols ?? throw new ArgumentNullException(nameof(symbols));
             Domain = domain;
+            EmptyIsAutomatic = emptyIsAutomatic;
         }
 
         public IReadOnlyList<LinkedPropertyAuthoringSymbol> Symbols { get; }
@@ -56,6 +58,9 @@ namespace RackCad.Application.ProjectVariables
         /// accreditation, and the session and the authoring read it from here.
         /// </summary>
         public LinkedPropertyDomain Domain { get; }
+
+        /// <summary>The measure may be left empty, and then it is computed (I-74 Lote 04, ADR-0056).</summary>
+        public bool EmptyIsAutomatic { get; }
 
         internal ExpressionContext ExpressionContext { get; }
 
@@ -96,7 +101,8 @@ namespace RackCad.Application.ProjectVariables
             return new LinkedPropertyAuthoringContext(
                 ExpressionContext.Create(SymbolTable.Create(authoringEntries)),
                 new ReadOnlyCollection<LinkedPropertyAuthoringSymbol>(symbols),
-                descriptor.Domain);
+                descriptor.Domain,
+                descriptor.EmptyIsAutomatic);
         }
 
         /// <summary>
