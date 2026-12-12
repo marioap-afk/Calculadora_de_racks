@@ -373,6 +373,13 @@ namespace RackCad.Application.Persistence
         /// </para>
         /// </summary>
         public SelectivePalletDesignDocument WithDesign(SelectivePalletDesign design, string id, string name)
+            => WithDesign(design, id, name, SelectiveLinkedContext.WithoutProducts);
+
+        /// <summary>
+        /// The same carrier with the context of the decision (I-74 Lote 03, Proposal V3 §2.3): its rows say where the frozen literal of
+        /// each linked property lives.
+        /// </summary>
+        public SelectivePalletDesignDocument WithDesign(SelectivePalletDesign design, string id, string name, SelectiveLinkedContext context)
         {
             var next = From(design, id ?? Id, name ?? Name);
 
@@ -384,23 +391,19 @@ namespace RackCad.Application.Persistence
             next.PropertyValues = CopyPropertyValues(PropertyValues);
             next.ExtensionData = CopyExtensionData(ExtensionData);
 
-            foreach (var descriptor in SelectiveLinkedProperties.All.Ordered())
+            foreach (var row in context.Properties.Ordered())
             {
-                if (HasBindingEntry(descriptor.PropertyId))
+                // As it is stored, out of its domain or not. The writer moves a number, so an EMPTY field is frozen as the fallback it draws.
+                // If the design no longer has the one element, there is nowhere to freeze it: the entry stays and the resolver refuses it.
+                if (HasBindingEntry(row.PropertyId) &&
+                    (SelectiveLinkedValues.Raw(row, this, context) ?? SelectiveLinkedValues.Value(row, this, context)) is { } frozen)
                 {
-                    descriptor.WriteAuthored(next, descriptor.ReadAuthored(this));
+                    SelectiveLinkedValues.TryWrite(row, next, frozen, context, out _);
                 }
             }
 
             return next;
         }
-
-        /// <summary>
-        /// The same carrier with the context of the decision (I-74 Lote 03, Proposal V3 §2.3): its rows say where the frozen literal of
-        /// each linked property lives.
-        /// </summary>
-        public SelectivePalletDesignDocument WithDesign(SelectivePalletDesign design, string id, string name, SelectiveLinkedContext context)
-            => WithDesign(design, id, name);
 
         // A new map with the same comparer, filled in the order of the original: a dictionary that was never
         // removed from enumerates in insertion order, so the copy enumerates like the original. An explicit null

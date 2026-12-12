@@ -649,7 +649,7 @@ namespace RackCad.UI.VentanaRackCad
 
         /// <summary>
         /// A field of the window that edits a property of the catalogue (I-74 Lote 02, Proposal V3 §2): its key, unit, hint and order in
-        /// the window, by <see cref="PropertyId"/>. The title is not its own: it is the one of <see cref="SelectiveLinkedPropertyLabels"/>.
+        /// the window, by <see cref="PropertyId"/>: those its row declares. The title is the one of <see cref="SelectiveLinkedPropertyLabels"/>.
         /// </summary>
         internal sealed record LinkableField(PropertyId Property, string Key, string Unit, string Hint, int Order)
         {
@@ -660,12 +660,8 @@ namespace RackCad.UI.VentanaRackCad
         /// The linkable fields of the window, in its order (I-74 Lote 02, Proposal V3 §2): «Holgura horizontal», «Holgura vertical» and
         /// «Peralte del poste», with the keys and the hints they had (the hint of the peralte is built with the posts that have their own).
         /// </summary>
-        internal static readonly IReadOnlyList<LinkableField> LinkableFields = new[]
-        {
-            new LinkableField(ProjectPropertyIds.SelectivePalletTolerance, "tolerance", "in", "A los lados de cada tarima.", 0),
-            new LinkableField(ProjectPropertyIds.SelectiveVerticalClearance, "clearance", "in", "Sobre cada tarima.", 1),
-            new LinkableField(ProjectPropertyIds.SelectivePostPeralte, "peralte", "in", null, 2),
-        };
+        internal static readonly IReadOnlyList<LinkableField> LinkableFields = SelectiveLinkedPropertyLabels.Fields
+            .Select(field => new LinkableField(field.Property, field.Key, field.Unit, field.Hint, field.Order)).ToList();
 
         // The linkable field of a property.
         private static LinkableField LinkableFieldOf(PropertyId property) => LinkableFields.First(field => field.Property == property);

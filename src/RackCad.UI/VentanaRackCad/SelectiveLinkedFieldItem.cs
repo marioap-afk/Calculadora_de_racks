@@ -369,8 +369,7 @@ namespace RackCad.UI.VentanaRackCad
         {
             var what = SelectiveLinkedPropertyLabels.Indefinite(_property) ?? "un valor";
             var valid = SelectiveLinkedPropertyLabels.IsFeminine(_property) ? " válida" : " válido";
-            var bound = LinkedPropertyDomains.Of(_property) == LinkedPropertyDomain.NonNegative ? "mayor o igual que cero." : "mayor que cero.";
-            return "La fórmula no da " + what + valid + ": debe ser un número " + bound;
+            return "La fórmula no da " + what + valid + ": " + LinkedPropertyDomains.Requirement(LinkedPropertyDomains.Of(_property));
         }
 
         // The reasons of the session, in the words of this field: a comma, a reference of the rack and a dependency with no value are named;

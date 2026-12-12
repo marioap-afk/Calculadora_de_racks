@@ -1,6 +1,10 @@
+using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
+using RackCad.Application.Catalogs;
 using RackCad.Application.Persistence;
+using RackCad.Application.Systems.Selective;
 using RackCad.Domain.Systems.Selective;
 
 namespace RackCad.Application.ProjectVariables
@@ -35,11 +39,11 @@ namespace RackCad.Application.ProjectVariables
     {
         internal static SelectiveLinkedLocation Locate(
             SelectiveLinkedPropertyDescriptor row, SelectivePalletDesignDocument authored, SelectiveLinkedContext context)
-            => LocationOf(row, First(authored?.SafetySelections)?.ElementId);
+            => LocationOf(row, authored == null ? null : authored.SafetySelections?.Select(selection => selection?.ElementId) ?? NoIds, context);
 
         internal static SelectiveLinkedLocation Locate(
             SelectiveLinkedPropertyDescriptor row, SelectivePalletDesign design, SelectiveLinkedContext context)
-            => LocationOf(row, First(design?.SafetySelections)?.ElementId);
+            => LocationOf(row, design?.SafetySelections.Select(selection => selection?.ElementId), context);
 
         /// <summary>The stored value exactly as it was persisted; null when it is not there.</summary>
         internal static double? Raw(
@@ -47,7 +51,8 @@ namespace RackCad.Application.ProjectVariables
             => row.Target switch
             {
                 SelectiveLinkedTarget.Rack rack => rack.ReadAuthored(authored),
-                SelectiveLinkedTarget.Family family when First(authored?.SafetySelections) is { } selection => family.ReadAuthored(selection),
+                SelectiveLinkedTarget.Family family when Locate(row, authored, context).Index is >= 0 and var index
+                    => family.ReadAuthored(authored.SafetySelections[index]),
                 _ => null,
             };
 
@@ -57,8 +62,8 @@ namespace RackCad.Application.ProjectVariables
             => row.Target switch
             {
                 SelectiveLinkedTarget.Rack rack => rack.ReadAuthored(authored),
-                SelectiveLinkedTarget.Family family when First(authored?.SafetySelections) is { } selection
-                    => Governing(row.Domain, family, family.ReadAuthored(selection)),
+                SelectiveLinkedTarget.Family family when Locate(row, authored, context).Index is >= 0 and var index
+                    => Governing(row.Domain, family, family.ReadAuthored(authored.SafetySelections[index])),
                 _ => null,
             };
 
@@ -67,8 +72,8 @@ namespace RackCad.Application.ProjectVariables
             => row.Target switch
             {
                 SelectiveLinkedTarget.Rack rack => rack.ReadEffective(design),
-                SelectiveLinkedTarget.Family family when First(design?.SafetySelections) is { } selection
-                    => Governing(row.Domain, family, family.ReadEffective(selection)),
+                SelectiveLinkedTarget.Family family when Locate(row, design, context).Index is >= 0 and var index
+                    => Governing(row.Domain, family, family.ReadEffective(design.SafetySelections[index])),
                 _ => null,
             };
 
@@ -77,16 +82,11 @@ namespace RackCad.Application.ProjectVariables
             SelectiveLinkedPropertyDescriptor row, SelectivePalletDesignDocument authored, double value, SelectiveLinkedContext context,
             out string problem)
         {
-            problem = null;
-            if (row.Target is SelectiveLinkedTarget.Rack rack)
-            {
-                rack.WriteAuthored(authored, value);
-            }
-            else if (row.Target is SelectiveLinkedTarget.Family family && First(authored?.SafetySelections) is { } selection)
-            {
-                family.WriteAuthored(selection, value);
-            }
-
+            var location = Locate(row, authored, context);
+            problem = location.Problem;
+            if (location.State != SelectiveLinkedTargetState.Present) return false;
+            if (row.Target is SelectiveLinkedTarget.Family family) family.WriteAuthored(authored.SafetySelections[location.Index], value);
+            else ((SelectiveLinkedTarget.Rack)row.Target).WriteAuthored(authored, value);
             return true;
         }
 
@@ -95,25 +95,68 @@ namespace RackCad.Application.ProjectVariables
             SelectiveLinkedPropertyDescriptor row, SelectivePalletDesign design, double value, SelectiveLinkedContext context,
             out string problem)
         {
-            problem = null;
-            if (row.Target is SelectiveLinkedTarget.Rack rack)
-            {
-                rack.WriteEffective(design, value);
-            }
-            else if (row.Target is SelectiveLinkedTarget.Family family && First(design?.SafetySelections) is { } selection)
-            {
-                family.WriteEffective(selection, value);
-            }
-
+            var location = Locate(row, design, context);
+            problem = location.Problem;
+            if (location.State != SelectiveLinkedTargetState.Present) return false;
+            if (row.Target is SelectiveLinkedTarget.Family family) family.WriteEffective(design.SafetySelections[location.Index], value);
+            else ((SelectiveLinkedTarget.Rack)row.Target).WriteEffective(design, value);
             return true;
         }
 
-        private static SelectiveLinkedLocation LocationOf(SelectiveLinkedPropertyDescriptor row, string elementId)
-            => row.Target is SelectiveLinkedTarget.Family
-                ? new SelectiveLinkedLocation(SelectiveLinkedTargetState.Present, 0, elementId, null)
-                : new SelectiveLinkedLocation(SelectiveLinkedTargetState.Present, -1, null, null);
+        private static readonly string[] NoIds = new string[0];
 
-        private static T First<T>(IEnumerable<T> selections) where T : class => selections?.FirstOrDefault();
+        // Which selection governs is said by the products, with the families of SelectiveSafetyFamilies (the first one wins, as everywhere). A
+        // piece they do not know could be of the family, so before the one that governs (or anywhere when none does) nothing is certain.
+        // ids are the ElementId of each selection in its order; null when there is no rack to look at.
+        private static SelectiveLinkedLocation LocationOf(SelectiveLinkedPropertyDescriptor row, IEnumerable<string> ids, SelectiveLinkedContext context)
+        {
+            if (row.Target is not SelectiveLinkedTarget.Family family)
+            {
+                return new SelectiveLinkedLocation(SelectiveLinkedTargetState.Present, -1, null, null);
+            }
+
+            if (ids == null || !context.HasProducts)
+            {
+                return new SelectiveLinkedLocation(SelectiveLinkedTargetState.NoProducts, -1, null,
+                    "El catálogo de productos no trae ninguna pieza de seguridad. Puede que no se haya podido leer");
+            }
+
+            var pieces = IdsOf(context.Products.SafetyElements);
+            var variants = IdsOf(SelectiveSafetyFamilies.VariantsOfType(context.Products.SafetyElements, family.Type));
+            var (position, index, count) = (-1, -1, 0);
+            string governing = null, unknown = null;
+            foreach (var id in ids)
+            {
+                position++;
+                if (string.IsNullOrWhiteSpace(id)) continue; // ToDomain skips it too: the document and its design choose the same selection
+                if (variants.Contains(id))
+                {
+                    if (count++ == 0) (index, governing) = (position, id);
+                }
+                else if (count == 0 && !pieces.Contains(id))
+                {
+                    unknown ??= id;
+                }
+            }
+
+            var problem = count > 1
+                ? "El rack guarda " + (count == 2 ? "dos" : count.ToString(CultureInfo.InvariantCulture)) + " " + family.Plural
+                  + " y no se puede saber a cuál corresponde el vínculo"
+                : unknown != null
+                    ? "El catálogo de productos no conoce la pieza «" + unknown + "»: devuélvela al catálogo para abrir este rack"
+                    : count == 0
+                        ? "El vínculo de «" + (row.Text?.Title ?? row.PropertyId.ToString()) + "» no tiene a qué aplicarse: el rack no tiene "
+                          + (family.Feminine ? "ninguna " : "ningún ") + family.Noun
+                        : null;
+            var state = problem == null ? SelectiveLinkedTargetState.Present
+                : count > 1 || unknown != null ? SelectiveLinkedTargetState.Undetermined
+                : SelectiveLinkedTargetState.Absent;
+            return new SelectiveLinkedLocation(state, index, governing, problem);
+        }
+
+        private static HashSet<string> IdsOf(IEnumerable<SafetyElementCatalogEntry> pieces)
+            => new HashSet<string>(
+                pieces.Where(piece => !string.IsNullOrWhiteSpace(piece?.Id)).Select(piece => piece.Id), StringComparer.OrdinalIgnoreCase);
 
         // A stored value the domain does not admit is a SENTINEL, as the drawing already reads it: the fallback of the family governs.
         private static double Governing(LinkedPropertyDomain domain, SelectiveLinkedTarget.Family family, double? raw)

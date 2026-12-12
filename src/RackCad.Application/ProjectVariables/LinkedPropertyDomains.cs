@@ -1,4 +1,4 @@
-using System;
+using RackCad.Application.Systems.Selective;
 
 namespace RackCad.Application.ProjectVariables
 {
@@ -25,8 +25,9 @@ namespace RackCad.Application.ProjectVariables
     {
         /// <summary>
         /// True when <paramref name="value"/> is admissible for a property of <paramref name="domain"/>: always finite, and greater than
-        /// zero for <see cref="LinkedPropertyDomain.Positive"/> or greater than or equal to zero (negative zero included) for
-        /// <see cref="LinkedPropertyDomain.NonNegative"/>.
+        /// zero for <see cref="LinkedPropertyDomain.Positive"/>, greater than or equal to zero (negative zero included) for
+        /// <see cref="LinkedPropertyDomain.NonNegative"/> or what the desviador itself accepts for
+        /// <see cref="LinkedPropertyDomain.EvenIntegerAbove8"/>. A domain this version does not know admits nothing.
         /// </summary>
         public static bool Accepts(LinkedPropertyDomain domain, double value)
         {
@@ -35,22 +36,27 @@ namespace RackCad.Application.ProjectVariables
                 return false;
             }
 
-            return domain == LinkedPropertyDomain.NonNegative ? value >= 0.0 : value > 0.0;
+            return domain switch
+            {
+                LinkedPropertyDomain.Positive => value > 0.0,
+                LinkedPropertyDomain.NonNegative => value >= 0.0,
+                LinkedPropertyDomain.EvenIntegerAbove8 => SelectiveDesviadorPlan.IsValidEvenAbove8(value),
+                _ => false,
+            };
         }
 
-        /// <summary>
-        /// The domain the production catalogue declares for <paramref name="propertyId"/>; <see cref="LinkedPropertyDomain.Positive"/>
-        /// for a property that is not in it, which is the behaviour every linked editor had before the domain was data.
-        /// </summary>
+        /// <summary>The domain the production catalogue declares for <paramref name="propertyId"/>; null for a property that is not in it.</summary>
         public static LinkedPropertyDomain? Of(PropertyId propertyId)
-            => SelectiveLinkedProperties.All.TryGetDescriptor(propertyId, out var descriptor)
-                ? descriptor.Domain
-                : LinkedPropertyDomain.Positive;
+            => SelectiveLinkedProperties.All.TryGetDescriptor(propertyId, out var descriptor) ? descriptor.Domain : null;
 
         /// <summary>What <paramref name="domain"/> asks of a value: the fragment every text that refuses one ends with (I-74 Lote 03, Proposal V3 §4.4).</summary>
         public static string Requirement(LinkedPropertyDomain? domain)
-            => domain == LinkedPropertyDomain.NonNegative
-                ? "debe ser un número mayor o igual que cero."
-                : "debe ser un número mayor que cero.";
+            => domain switch
+            {
+                LinkedPropertyDomain.Positive => "debe ser un número mayor que cero.",
+                LinkedPropertyDomain.NonNegative => "debe ser un número mayor o igual que cero.",
+                LinkedPropertyDomain.EvenIntegerAbove8 => "debe ser un entero par mayor de 8.",
+                _ => "no se puede comprobar en esta versión.",
+            };
     }
 }

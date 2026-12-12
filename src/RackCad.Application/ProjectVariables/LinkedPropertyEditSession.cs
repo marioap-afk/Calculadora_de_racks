@@ -593,8 +593,7 @@ namespace RackCad.Application.ProjectVariables
         private string OutOfDomainMessage(LinkedPropertyOption option)
             => "La variable «" + (string.IsNullOrWhiteSpace(option.Name) ? option.VariableId.ToString() : option.Name.Trim()) + "» vale "
                + option.LiteralValue.ToString("0.###", CultureInfo.InvariantCulture)
-               + ": el valor de esta propiedad debe ser un número mayor "
-               + (_domain == LinkedPropertyDomain.NonNegative ? "o igual que" : "que") + " cero.";
+               + ": el valor de esta propiedad " + LinkedPropertyDomains.Requirement(_domain);
 
         private bool TryFindOption(VariableId variableId, out LinkedPropertyOption found)
         {

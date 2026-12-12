@@ -96,19 +96,10 @@ namespace RackCad.Application.VentanaRackCad
         public const string MissingCatalogText =
             "No se pudo comprobar que los medios frentes sigan cabiendo, porque no hay catálogo de productos: no se escribió nada.";
 
-        /// <summary>
-        /// One property of <see cref="Inputs"/>: how the refusal of a draft names it with its value (null: its form with article, from
-        /// <see cref="SelectiveLinkedPropertyLabels"/>) and the cause it gives. Each cause is a rule of fit, and this guard is its authority.
-        /// </summary>
-        private sealed record InputEntry(PropertyId Property, string DraftName, string Cause);
-
-        private static readonly IReadOnlyList<InputEntry> InputEntries = new[]
-        {
-            // A larger peralte makes every intermediate post take more of its front; «el peralte de <v> in» is the text of the Lote 01.
-            new InputEntry(ProjectPropertyIds.SelectivePostPeralte, "el peralte", "porque cada poste intermedio ocupa más con más peralte"),
-            // The horizontal holgura enters the length of the larguero, so a smaller one leaves less room for the tramos.
-            new InputEntry(ProjectPropertyIds.SelectivePalletTolerance, null, "porque el largo del larguero depende de la holgura horizontal"),
-        };
+        // The rows that declare a fit, in its order: how the refusal of a draft names each one with its value (null: its form with article, from
+        // SelectiveLinkedPropertyLabels) and the cause it gives. Each cause is a rule of fit.
+        private static readonly IReadOnlyList<SelectiveLinkedPropertyDescriptor> InputRows =
+            SelectiveLinkedProperties.All.Ordered().Where(row => row.Fit != null).OrderBy(row => row.Fit.Order).ToList();
 
         /// <summary>
         /// The properties whose effective value enters the fit of the «medios frentes» (I-74 Lote 02, Proposal V3 §2): the only list, in
@@ -116,7 +107,7 @@ namespace RackCad.Application.VentanaRackCad
         /// The vertical clearance does not enter the fit and is not here (D-L02-05).
         /// </summary>
         public static IReadOnlyList<PropertyId> Inputs { get; } =
-            new ReadOnlyCollection<PropertyId>(InputEntries.Select(entry => entry.Property).ToList());
+            new ReadOnlyCollection<PropertyId>(InputRows.Select(row => row.PropertyId).ToList());
 
         /// <summary>
         /// Whether <paramref name="catalog"/> can decide a fit: present, with posts and largueros. With a catalog that cannot, the guard is
@@ -273,15 +264,15 @@ namespace RackCad.Application.VentanaRackCad
         /// <summary>The position of <paramref name="property"/> in <see cref="Inputs"/>; any other property goes after them.</summary>
         private static int InputIndex(PropertyId property)
         {
-            for (var index = 0; index < InputEntries.Count; index++)
+            for (var index = 0; index < Inputs.Count; index++)
             {
-                if (InputEntries[index].Property == property) return index;
+                if (Inputs[index] == property) return index;
             }
 
-            return InputEntries.Count;
+            return Inputs.Count;
         }
 
-        private static InputEntry EntryOf(PropertyId property) => InputEntries.FirstOrDefault(entry => entry.Property == property);
+        private static SelectiveLinkedFit FitOf(PropertyId property) => InputRows.FirstOrDefault(row => row.PropertyId == property)?.Fit;
 
         private static string WithArticleOf(PropertyId property)
             => SelectiveLinkedPropertyLabels.WithArticle(property) ?? "la propiedad «" + property + "»";
@@ -289,12 +280,12 @@ namespace RackCad.Application.VentanaRackCad
         private static string PossessiveOf(PropertyId property)
             => SelectiveLinkedPropertyLabels.Possessive(property) ?? "su propiedad «" + property + "»";
 
-        private static string DraftNameOf(PropertyId property) => EntryOf(property)?.DraftName ?? WithArticleOf(property);
+        private static string DraftNameOf(PropertyId property) => FitOf(property)?.DraftName ?? WithArticleOf(property);
 
         /// <summary>«, » and the cause of each property of <see cref="Inputs"/> among <paramref name="properties"/>, joined by « y ».</summary>
         private static string Causes(IEnumerable<PropertyId> properties)
         {
-            var causes = properties.Select(EntryOf).Where(entry => entry != null).Select(entry => entry.Cause).Distinct().ToList();
+            var causes = properties.Select(FitOf).Where(fit => fit != null).Select(fit => fit.Cause).Distinct().ToList();
             return causes.Count == 0 ? string.Empty : ", " + string.Join(" y ", causes);
         }
 

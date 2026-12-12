@@ -418,7 +418,7 @@ namespace RackCad.Application.VentanaRackCad
             {
                 if (pair.Value == null || pair.Value.Source.Kind == LinkedPropertySourceKind.Literal) continue;
                 if (!SelectiveLinkedProperties.All.TryGetDescriptor(pair.Key, out var descriptor)) continue;
-                if (descriptor.ReadEffective(reconciled.Effective) != descriptor.ReadEffective(write.Design) && !revalued.Contains(pair.Key))
+                if (ValueIn(reconciled.Effective, descriptor) != ValueIn(write.Design, descriptor) && !revalued.Contains(pair.Key))
                     revalued.Add(pair.Key);
             }
 
@@ -436,8 +436,8 @@ namespace RackCad.Application.VentanaRackCad
             foreach (var property in SelectiveSplitFitGuard.Inputs)
             {
                 if (!pertinent.Contains(property) || !SelectiveLinkedProperties.All.TryGetDescriptor(property, out var input)) continue;
-                var candidate = input.ReadEffective(reconciled.Effective);
-                if (input.ReadEffective(open.Design) != candidate) changes.Add(new SelectiveFitChange(property, candidate));
+                var candidate = ValueIn(reconciled.Effective, input);
+                if (ValueIn(open.Design, input) != candidate) changes.Add(new SelectiveFitChange(property, candidate));
             }
 
             if (changes.Count > 0)
@@ -448,6 +448,9 @@ namespace RackCad.Application.VentanaRackCad
 
             return new SelectiveApplyPlan(true, saved, null);
         }
+
+        private static double ValueIn(SelectivePalletDesign design, SelectiveLinkedPropertyDescriptor row)
+            => SelectiveLinkedValues.Value(row, design, SelectiveLinkedContext.WithoutProducts).Value;
 
         // R0 (I-74, Proposal V5 §6.1): what the window says when a write of a rack that is in the drawing does not carry what it observed
         // when it opened the rack.
