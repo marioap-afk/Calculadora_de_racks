@@ -190,6 +190,66 @@ namespace RackCad.Tests
         }
 
         [Fact]
+        public void LOS_BLOQUEOS_SE_PIDEN_SOLOS()
+        {
+            var design = WithDesviador(WithPeralte(4.0), 200.0);
+            design.VerticalClearance = -1.0;
+            var (previous, candidate) = (State(WithPeralte(3.0)), State(design, new[] { ProjectPropertyIds.SelectiveVerticalClearance }));
+
+            var review = SelectiveChangeReview.Of(previous, candidate, Context);
+            Assert.Equal(new[] { SelectiveChangeRule.SplitFit, SelectiveChangeRule.Domain, SelectiveChangeRule.DeflectorClearance },
+                review.Findings.Select(finding => finding.Rule));
+
+            // El medio frente, como lo da la revision entera; ni el dominio ni el aviso.
+            Assert.Equal(review.Findings.Take(1), SelectiveChangeReview.Blocks(previous, candidate, Context));
+            Assert.Empty(SelectiveChangeReview.Blocks(null, candidate, Context)); // sin anterior no hay con que comparar
+        }
+
+        [Fact]
+        public void LAS_ALTURAS_SE_PIDEN_SUELTAS()
+        {
+            var (before, after) = (Resolve(WithCabecera(Rack(4.0), 1, 132.0)), Resolve(WithCabecera(Rack(5.0), 1, 132.0)));
+
+            Assert.Equal(Distintas + "F1, Poste 2 (132 in; resuelto 144 in)" + NoCoinciden, SelectiveChangeReview.HeightsNotice(before, after));
+            Assert.Null(SelectiveChangeReview.HeightsNotice(after, before));
+        }
+
+        /// <summary>
+        /// AR-L03-25: el mismo rack en los dos lados. Con los productos de antes, sin saliente de mensula ni elementos, no tiene ningun defecto;
+        /// con los vigentes tiene tres. Medir los dos lados con unos mismos los daria por viejos.
+        /// </summary>
+        [Theory]
+        [InlineData(true)]  // el anterior trae los suyos
+        [InlineData(false)] // los trae el candidato
+        public void CADA_LADO_SE_MIDE_CON_SUS_PRODUCTOS(bool ofPrevious)
+        {
+            var old = new RackCatalog { PostProfiles = Catalog.PostProfiles, BeamProfiles = Catalog.BeamProfiles };
+            var side = State(WithParrilla(WithDesviador(WithPeralte(4.0), 200.0), 400.0));
+            var (previous, candidate, context) = ofPrevious
+                ? (side with { Products = old }, side, Context)
+                : (side, side with { Products = Catalog }, SelectiveLinkedContext.Of(old));
+
+            Assert.Equal(new[] { SelectiveChangeRule.SplitFit, SelectiveChangeRule.DeflectorClearance, SelectiveChangeRule.EmptyParrilla },
+                SelectiveChangeReview.Of(previous, candidate, context).Findings.Select(finding => finding.Rule).Distinct());
+            Assert.Single(SelectiveChangeReview.Blocks(previous, candidate, context));
+        }
+
+        [Fact]
+        public void MEDIR_QUE_LANZA_DA_LA_FRASE_SIN_COMPROBAR()
+        {
+            string text = null;
+            Assert.Null(Record.Exception(() => text = SelectiveChangeReview.Contained(() => throw new KeyNotFoundException("Al catalogo le falta una pieza."))));
+            Assert.Equal(SelectiveChangeReview.UnverifiedText, text);
+
+            Assert.Null(SelectiveChangeReview.Contained(() => null));
+            Assert.Equal("Aviso", SelectiveChangeReview.Contained(() => "Aviso"));
+
+            // Un bloqueo que no se puede medir no se calla: quien lo pide rechaza.
+            var state = State(WithPeralte(3.0));
+            Assert.Throws<ArgumentNullException>(() => SelectiveChangeReview.Blocks(state, state, SelectiveLinkedContext.WithoutProducts));
+        }
+
+        [Fact]
         public void REVISAR_NO_CAMBIA_NINGUNO_DE_LOS_DOS_LADOS()
         {
             var (previousDesign, candidateDesign) = EverythingWorse();
