@@ -40,7 +40,7 @@ namespace RackCad.Application.VentanaRackCad
     /// What a change of the variables leaves to check in a rack without refusing it (I-74 Lote 03, Proposal V3 §8.3). With no
     /// <see cref="RackId"/> it is for the whole batch.
     /// </summary>
-    public sealed record VariablesRackNotice(string RackId, string Text);
+    public sealed record VariablesRackNotice(string RackId, string Text, string Name = null);
 
     /// <summary>
     /// «Actualizar» of the page «Variables» (VA-02): the whole draft, and what it was read over. <see cref="ProjectProperties"/> is the
