@@ -282,5 +282,50 @@ namespace RackCad.Tests
 
             Assert.Equal(new[] { 288.0, 288.0, 288.0, 288.0 }, Heights(Assert.Single(Plan(DrawingTemplatesRegister.Empty, racks, changed).Racks)));
         }
+
+        // ------------------------------------------------------------------ what a template carries, in words
+
+        private static string Fact(DrawingCabeceraTemplate template, string label) => DrawingTemplateFacts.Of(template, Catalog).Single(f => f.Label == label).Value;
+
+        [Fact]
+        public void Facts_SayEachSideOnlyWhenTheyDiffer_AndNeverWhatTheRackPuts()
+        {
+            var template = Template();
+            Assert.Equal("Sin refuerzo", Fact(template, "Refuerzo"));
+            Assert.Equal("240 in", Fact(template, "Alto"));
+            Assert.DoesNotContain(Fact(template, "Postes"), c => c == '\n' || c == '\r');
+
+            template.EachPostHeight = true;
+            template.Cabecera.LeftPost.HasReinforcement = true;
+            template.Cabecera.LeftPost.ReinforcementHeight = 120.0;
+
+            Assert.Equal("Alto de cada poste", Fact(template, "Alto"));
+            Assert.Equal("Izquierdo: Hasta 120 in · Derecho: Sin refuerzo", Fact(template, "Refuerzo"));
+            Assert.EndsWith("con refuerzo", DrawingTemplateFacts.Summary(template));
+            Assert.DoesNotContain(DrawingTemplateFacts.Of(template, Catalog), f => f.Label.Contains("ondo") || f.Label.Contains("eralte"));
+
+            var structural = new DrawingCabeceraTemplate { Id = "s", Name = "S", Cabecera = SelectiveTemplateFixtures.Structural(240.0) };
+            Assert.Equal("Estructural atornillada", Fact(structural, "Tipo"));
+            Assert.DoesNotContain(DrawingTemplateFacts.Of(structural, Catalog), f => f.Label == "Refuerzo");
+        }
+
+        [Fact]
+        public void Changes_NameEachFactThatChanged_AndNeverHideOneThatHasNoFact()
+        {
+            Assert.Empty(DrawingTemplateFacts.Changes(Template(), Template(), Catalog));
+            Assert.Equal(new[] { "Nombre: Reforzada → Otra" }, DrawingTemplateFacts.Changes(Template(), Template(name: "Otra"), Catalog));
+            Assert.Contains("Alto: 240 in → 264 in", DrawingTemplateFacts.Changes(Template(), Template(height: 264.0), Catalog));
+
+            // The depth and the peralte are not of the template.
+            var other = Template();
+            other.Cabecera.Depth = 60.0;
+            other.Cabecera.PostPeralte = 5.0;
+            Assert.Empty(DrawingTemplateFacts.Changes(Template(), other, Catalog));
+
+            // A change without a line of its own is said all the same.
+            var turned = Template();
+            turned.Cabecera.BracingPanels[0].DiagonalDirection = DiagonalDirection.UpLeft;
+            Assert.Equal("Detalles de la celosía, los perfiles o las conexiones", Assert.Single(DrawingTemplateFacts.Changes(Template(), turned, Catalog)));
+        }
     }
 }

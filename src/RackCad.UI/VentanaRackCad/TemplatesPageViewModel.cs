@@ -1,0 +1,902 @@
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Globalization;
+using System.Linq;
+using System.Windows.Media;
+using RackCad.Application.Catalogs;
+using RackCad.Application.RackFrames;
+using RackCad.Application.Systems.Selective;
+using RackCad.Application.VentanaRackCad;
+using RackCad.Application.Workspace;
+using RackCad.Domain.RackFrames;
+
+namespace RackCad.UI.VentanaRackCad
+{
+    /// <summary>One template in the list of the page.</summary>
+    public sealed record TemplateRowItem(string Id, string Name, string What, string Uses, string State, bool IsPending);
+
+    /// <summary>One rack in «Dónde se usa».</summary>
+    public sealed record TemplateUseItem(string RackId, string Rack, string Where, string State, bool IsOld)
+    {
+        public string OpenName => "Abrir " + Rack;
+    }
+
+    /// <summary>The questions of the page; one at a time, inside the page (no modal window).</summary>
+    public enum TemplateQuestion
+    {
+        None,
+        New,
+        Rename,
+        Delete,
+        Update,
+    }
+
+    /// <summary>One rack in the question of «Actualizar N racks…»: what happens to it, and the way out when the template is too low there.</summary>
+    public sealed class TemplateUpdateRow : ObservableObject
+    {
+        private readonly Action _changed;
+        private bool _keepsOwn;
+
+        internal TemplateUpdateRow(TemplateRackUse use, string problem, Action changed)
+        {
+            RackId = use.RackId;
+            Rack = use.RackName;
+            Where = use.Where;
+            Problem = problem ?? string.Empty;
+            _changed = changed;
+        }
+
+        public string RackId { get; }
+
+        public string Rack { get; }
+
+        public string Where { get; }
+
+        /// <summary>Why the rack cannot take the template; empty when it can.</summary>
+        public string Problem { get; }
+
+        public bool HasProblem => Problem.Length > 0;
+
+        public string Result => !HasProblem ? "Se actualiza" : _keepsOwn ? "Se queda como está, con una cabecera propia" : "No se puede actualizar";
+
+        /// <summary>«Dejarlo como está, con una cabecera propia».</summary>
+        public bool KeepsOwn
+        {
+            get => _keepsOwn;
+            set
+            {
+                if (!SetProperty(ref _keepsOwn, value)) return;
+                OnPropertyChanged(nameof(Result));
+                _changed?.Invoke();
+            }
+        }
+
+        public string KeepName => "Dejar " + Rack + " como está, con una cabecera propia";
+    }
+
+    /// <summary>
+    /// I-76: the page «Plantillas de dibujo» of one drawing: the list of its cabecera templates, what each one carries and where it is used.
+    /// A change goes to the draft of the template (the drawing does not change) and «Actualizar N racks…» writes the template and every rack
+    /// that uses it, all or none, with one Undo. The page never writes AutoCAD: it hands the window one <see cref="TemplatesDoorWrite"/>.
+    /// The drafts are whole templates, so reading the drawing again never loses one.
+    /// </summary>
+    public sealed class TemplatesPageViewModel : ObservableObject
+    {
+        private const string StandardFormed = "std:formada";
+        private const string StandardStructural = "std:estructural";
+        private const string FromTemplate = "tpl:";
+
+        private readonly Func<RackCatalog> _catalog;
+        private readonly Func<IReadOnlyList<string>, IReadOnlyList<(string RackId, string Name)>> _conflictsOf;
+        private readonly Dictionary<string, DrawingCabeceraTemplate> _drafts = new(StringComparer.OrdinalIgnoreCase);
+        private DrawingTemplatesSnapshot _snapshot;
+        private string _readError = string.Empty;
+        private bool _needsRead = true;
+        private bool _drawingChanged;
+        private bool _reading;
+        private bool _writing;
+        private bool _writeTaken;
+        private bool _otherWaiting;
+        private TemplatesDoorWrite _pending;
+        private string _settledId;
+        private string _selectedId;
+        private string _search = string.Empty;
+        private CabeceraEditorViewModel _cabecera;
+        private TemplateQuestion _question;
+        private string _questionName = string.Empty;
+        private string _questionError = string.Empty;
+        private SelectiveChoiceItem _from;
+        private string _fromKey = StandardFormed;
+        private SelectiveChoiceItem _replacement;
+        private string _replacementKey;
+        private bool _deleteReplaces;
+        private IReadOnlyList<TemplateUpdateRow> _updateRows = Array.Empty<TemplateUpdateRow>();
+        private string _message = string.Empty;
+        private bool _messageIsError;
+
+        /// <param name="session">The drawing of the page.</param>
+        /// <param name="catalog">The catalog of the window.</param>
+        /// <param name="conflictsOf">Of those racks, the ones with changes not written in their editor of the window.</param>
+        public TemplatesPageViewModel(SessionId session, Func<RackCatalog> catalog, Func<IReadOnlyList<string>, IReadOnlyList<(string RackId, string Name)>> conflictsOf)
+        {
+            Session = session;
+            _catalog = catalog ?? (() => new RackCatalog());
+            _conflictsOf = conflictsOf ?? (_ => Array.Empty<(string, string)>());
+        }
+
+        public SessionId Session { get; }
+
+        public event Action<TemplatesPageViewModel> ReadRequested;
+
+        /// <summary>The page has a write to hand over (<see cref="BuildWrite"/>).</summary>
+        public event Action<TemplatesPageViewModel> WriteRequested;
+
+        public event Action<string> OpenRackRequested;
+
+        // ------------------------------------------------------------------ the state of the page
+
+        public bool IsLoaded => _snapshot != null;
+
+        public bool IsReading => _reading;
+
+        public bool IsWriting => _writing;
+
+        /// <summary>What the page shows is not what the drawing has now (a write just ended): nothing is changed until it is read again.</summary>
+        public bool NeedsRead => _needsRead;
+
+        public bool CanRead => !_reading && !_writing;
+
+        public string ReadText => _reading ? "Leyendo las plantillas del dibujo…"
+            : _readError.Length > 0 ? _readError
+            : _drawingChanged ? "El dibujo cambió desde que se leyó esta página." : string.Empty;
+
+        public bool ShowReadButton => !_reading && !_writing && (_needsRead || _drawingChanged || _readError.Length > 0);
+
+        /// <summary>Templates with changes not written, or a cabecera open with changes not applied: work not written of the drawing.</summary>
+        public bool IsDirty => _drafts.Count > 0 || _cabecera?.IsDirty == true;
+
+        public bool CanEdit => IsLoaded && !_writing && !_needsRead;
+
+        public string Notice => _snapshot?.Notice ?? string.Empty;
+
+        public string WritingText => !_writing ? string.Empty
+            : _writeTaken ? "AutoCAD ya está escribiendo: espera a que termine, o termina o cancela la orden en AutoCAD."
+            : "Esperando a que AutoCAD escriba la plantilla y sus racks.";
+
+        public string Message { get => _message; private set => SetProperty(ref _message, value ?? string.Empty); }
+
+        public bool MessageIsError { get => _messageIsError; private set => SetProperty(ref _messageIsError, value); }
+
+        public void Say(string text, bool error)
+        {
+            MessageIsError = error;
+            Message = text;
+        }
+
+        // ------------------------------------------------------------------ the list
+
+        public bool IsList => IsLoaded && !IsDetail;
+
+        public string Search
+        {
+            get => _search;
+            set
+            {
+                if (!SetProperty(ref _search, value ?? string.Empty)) return;
+                OnPropertyChanged(nameof(Rows));
+                OnPropertyChanged(nameof(EmptyText));
+            }
+        }
+
+        public IReadOnlyList<TemplateRowItem> Rows => Templates()
+            .Where(t => _search.Trim().Length == 0 || t.Name.Contains(_search.Trim(), StringComparison.CurrentCultureIgnoreCase))
+            .Select(t => new TemplateRowItem(t.Id, t.Name, DrawingTemplateFacts.Summary(t), UsesText(t.Id), StateOf(t), IsPending(t))).ToList();
+
+        public string EmptyText => !IsLoaded || Rows.Count > 0 ? string.Empty
+            : Templates().Count == 0
+                ? "El dibujo todavía no tiene plantillas. Crea una con «Nueva cabecera…», o abre un rack y pulsa «Hacer plantilla…» en uno de sus postes."
+                : "Ninguna plantilla coincide con la búsqueda.";
+
+        private IReadOnlyList<DrawingCabeceraTemplate> Templates()
+            => (_snapshot?.Templates ?? Array.Empty<DrawingTemplateEntry>()).Select(e => Shown(e.Template.Id))
+                .Concat(_drafts.Values.Where(d => Entry(d.Id) == null))
+                .OrderBy(t => t.Name, StringComparer.CurrentCultureIgnoreCase).ThenBy(t => t.Id, StringComparer.OrdinalIgnoreCase).ToList();
+
+        private DrawingTemplateEntry Entry(string id) => _snapshot?.Find(id);
+
+        // The template as the page shows it: its draft, or the one of the drawing.
+        private DrawingCabeceraTemplate Shown(string id) => id == null ? null : _drafts.TryGetValue(id, out var draft) ? draft : Entry(id)?.Template;
+
+        private IReadOnlyList<TemplateRackUse> UsesOf(string id) => Entry(id)?.Uses ?? Array.Empty<TemplateRackUse>();
+
+        // The racks that would change with the template as the page shows it.
+        private IReadOnlyList<TemplateRackUse> Outdated(DrawingCabeceraTemplate template)
+            => UsesOf(template?.Id).Where(u => !SelectiveCabeceraTemplates.SameVersion(u.Version, template)).ToList();
+
+        private string UsesText(string id)
+        {
+            var count = UsesOf(id).Count;
+            return count == 0 ? "Sin usar" : DrawingTemplatesText.Racks(count);
+        }
+
+        private string StateOf(DrawingCabeceraTemplate template)
+            => Entry(template.Id) == null ? "Nueva"
+                : _drafts.ContainsKey(template.Id) ? "Modificada"
+                : Outdated(template).Count is var old && old > 0 ? DrawingTemplatesText.Racks(old) + " con otra versión"
+                : "Al día";
+
+        private bool IsPending(DrawingCabeceraTemplate template) => _drafts.ContainsKey(template.Id) || Outdated(template).Count > 0;
+
+        // ------------------------------------------------------------------ one template
+
+        public bool IsDetail => Selected != null;
+
+        private DrawingCabeceraTemplate Selected => Shown(_selectedId);
+
+        public string SelectedId => Selected?.Id;
+
+        public string Name => Selected?.Name ?? string.Empty;
+
+        public string State => Selected == null ? string.Empty : StateOf(Selected);
+
+        public bool SelectedIsPending => Selected != null && IsPending(Selected);
+
+        public string Caption => Selected == null ? string.Empty : "Cabecera · " + UsesText(Selected.Id).ToLower(CultureInfo.CurrentCulture);
+
+        public IReadOnlyList<DrawingTemplateFact> Facts => DrawingTemplateFacts.Of(Selected, _catalog());
+
+        public string FactsNote => "El fondo y el peralte los pone cada rack. Lo demás, refuerzo y paneles incluidos, viene de la plantilla.";
+
+        public TemplatePreview Preview => TemplatePreview.Of(Selected?.Cabecera);
+
+        /// <summary>The template puts its own height in every post; off, each post keeps the height it calculates.</summary>
+        public bool IsFixedHeight
+        {
+            get => Selected != null && !Selected.EachPostHeight;
+            set
+            {
+                if (value) SetEachPostHeight(false);
+            }
+        }
+
+        public bool IsEachPostHeight
+        {
+            get => Selected?.EachPostHeight == true;
+            set
+            {
+                if (value) SetEachPostHeight(true);
+            }
+        }
+
+        public string FixedHeightLabel => "El mismo en todos los postes" + (Selected?.Cabecera == null ? string.Empty : ": " + CabeceraDraftEditor.Inches(Selected.Cabecera.Height));
+
+        public string ChangesText
+        {
+            get
+            {
+                if (Selected == null || !_drafts.ContainsKey(Selected.Id)) return string.Empty;
+                var drawn = Entry(Selected.Id)?.Template;
+                return drawn == null ? "Esta plantilla todavía no está en el dibujo."
+                    : "El dibujo todavía no cambia. Cambios: " + string.Join("; ", DrawingTemplateFacts.Changes(drawn, Selected, _catalog())) + ".";
+            }
+        }
+
+        public IReadOnlyList<TemplateUseItem> Uses
+        {
+            get
+            {
+                var entry = Entry(_selectedId);
+                return entry == null ? Array.Empty<TemplateUseItem>()
+                    : entry.Uses.Select(u => new TemplateUseItem(u.RackId, u.RackName, u.Where, entry.IsCurrent(u) ? "Al día" : "Con otra versión", !entry.IsCurrent(u))).ToList();
+            }
+        }
+
+        public string UnusedText => Selected == null || UsesOf(Selected.Id).Count > 0 ? string.Empty
+            : "Ningún rack la usa todavía. Guárdala, abre un rack en «Racks del dibujo» y elígela en sus postes («Avanzado»).";
+
+        public string UpdateLabel => Outdated(Selected).Count is var count && count > 0 ? "Actualizar " + DrawingTemplatesText.Racks(count) + "…" : "Guardar en el dibujo";
+
+        public bool CanUpdate => CanEdit && SelectedIsPending && UpdateBlockedText.Length == 0;
+
+        /// <summary>Why the template cannot be written now; empty when it can.</summary>
+        public string UpdateBlockedText
+        {
+            get
+            {
+                if (Selected == null || _writing || _needsRead || !SelectedIsPending) return string.Empty;
+                if (_otherWaiting) return "Hay otra petición esperando a AutoCAD: espera a que termine o pulsa «Dejar de esperar».";
+                return ConflictText(Outdated(Selected));
+            }
+        }
+
+        public bool CanDiscard => CanEdit && Selected != null && _drafts.ContainsKey(Selected.Id);
+
+        private string ConflictText(IEnumerable<TemplateRackUse> uses)
+        {
+            var names = _conflictsOf(uses.Select(u => u.RackId).ToList()).Select(c => c.Name).ToList();
+            return names.Count == 0 ? string.Empty
+                : string.Join(", ", names) + (names.Count == 1 ? " tiene" : " tienen") + " cambios sin escribir en su editor: actualízalo o descártalo primero.";
+        }
+
+        public void Open(string id)
+        {
+            if (Shown(id) == null)
+            {
+                Say("Esa plantilla ya no está en el dibujo.", true);
+                return;
+            }
+
+            _selectedId = id;
+            Say(string.Empty, false);
+            Ask(TemplateQuestion.None);
+        }
+
+        /// <summary>«Ver plantilla» of a rack: the page on that template, read or still to read. A cabecera open here keeps its place.</summary>
+        internal void Show(string id)
+        {
+            if (_cabecera != null) return;
+            _selectedId = id;
+            Ask(TemplateQuestion.None);
+        }
+
+        /// <summary>«‹ Plantillas de dibujo»: the list; the drafts stay.</summary>
+        public void ShowList()
+        {
+            _selectedId = null;
+            Say(string.Empty, false);
+            Ask(TemplateQuestion.None);
+        }
+
+        public void OpenRack(string rackId) => OpenRackRequested?.Invoke(rackId);
+
+        public void Discard()
+        {
+            if (!CanDiscard) return;
+            _drafts.Remove(_selectedId);
+            if (Entry(_selectedId) == null) _selectedId = null;
+            Say("Cambios descartados.", false);
+            Ask(TemplateQuestion.None);
+        }
+
+        private void SetEachPostHeight(bool each)
+        {
+            if (!CanEdit || Selected == null || Selected.EachPostHeight == each) return;
+            Change(t => t.EachPostHeight = each);
+        }
+
+        // The one write of a draft: a copy with the change; a template that is again as in the drawing has no draft.
+        private void Change(Action<DrawingCabeceraTemplate> change)
+        {
+            var next = SelectiveCabeceraTemplates.CopyOf(Selected);
+            change(next);
+            var drawn = Entry(next.Id)?.Template;
+            if (drawn != null && SelectiveCabeceraTemplates.SameVersion(drawn, next) && string.Equals(drawn.Name, next.Name, StringComparison.Ordinal)) _drafts.Remove(next.Id);
+            else _drafts[next.Id] = next;
+            RaiseAll();
+        }
+
+        // ------------------------------------------------------------------ «Modificar»: the editor of cabeceras over the recipe
+
+        public CabeceraEditorViewModel Cabecera => _cabecera;
+
+        public bool HasCabecera => _cabecera != null;
+
+        public void Modify()
+        {
+            var template = Selected;
+            if (!CanEdit || template == null) return;
+            CabeceraDraftEditor draft;
+            try
+            {
+                draft = new CabeceraDraftEditor(template.Cabecera, _catalog(), CabeceraTemplates.Load(), new CabeceraDraftContext(
+                    Embedded: true,
+                    LockedDepth: template.Cabecera.Depth,
+                    DepthOrigin: "La pone cada rack: la de su fondo. Aquí solo sirve para dibujar la plantilla.",
+                    LockedPostPeralte: template.Cabecera.PostPeralte,
+                    PostPeralteOrigin: "Lo pone cada rack: el de cada poste.",
+                    HeightReview: height => HeightNoteOf(template, height),
+                    Where: "«" + template.Name + "»",
+                    RackConstruction: template.Cabecera.Construction));
+            }
+            catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException)
+            {
+                Say("No se pudo abrir la cabecera de la plantilla: " + ex.Message, true);
+                return;
+            }
+
+            Ask(TemplateQuestion.None);
+            SetCabecera(CabeceraEditorViewModel.Embedded(draft, new TemplateHost(this, template.Name), wasCustom: false));
+        }
+
+        private CabeceraHeightNote HeightNoteOf(DrawingCabeceraTemplate template, double height)
+        {
+            if (template.EachPostHeight) return CabeceraHeightNote.None;
+            var low = UsesOf(template.Id).Select(u => (Use: u, Posts: u.Posts.Where(p => SelectiveCabeceraHeightReview.IsBelowTopLoad(height, p.TopLoadLevel)).ToList()))
+                .Where(u => u.Posts.Count > 0).Select(u => u.Use.RackName + " (" + DrawingTemplatesText.Posts(u.Posts, u.Use.FondoCount) + ")").ToList();
+            return low.Count == 0 ? CabeceraHeightNote.None : new CabeceraHeightNote(CabeceraHeightSeverity.Severe, "No llega al último nivel en " + string.Join(", ", low) + ".");
+        }
+
+        private void SetCabecera(CabeceraEditorViewModel cabecera)
+        {
+            if (_cabecera != null) _cabecera.PropertyChanged -= OnCabeceraChanged;
+            _cabecera = cabecera;
+            if (_cabecera != null) _cabecera.PropertyChanged += OnCabeceraChanged;
+            RaiseAll();
+        }
+
+        private void OnCabeceraChanged(object sender, PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName == nameof(CabeceraEditorViewModel.IsDirty)) OnPropertyChanged(nameof(IsDirty));
+        }
+
+        private CabeceraHostAnswer TakeRecipe(RackFrameConfiguration cabecera)
+        {
+            if (!CanEdit || Selected == null) return CabeceraHostAnswer.Refuse("Espera a que termine la petición a AutoCAD para aplicar los cambios.");
+            if (_cabecera?.Editor.OutputBlockedReason is string blocked) return CabeceraHostAnswer.Refuse("La plantilla no se puede usar así: " + blocked);
+            SetCabecera(null);
+            Change(t => t.Cabecera = cabecera);
+            Say(_drafts.ContainsKey(_selectedId) ? "Cambios aplicados a la plantilla. El dibujo cambia con «" + UpdateLabel + "»." : "La plantilla queda como está en el dibujo.", false);
+            return CabeceraHostAnswer.Done(Message);
+        }
+
+        /// <summary>The template that holds the cabecera open in the page.</summary>
+        private sealed class TemplateHost : ICabeceraEditorHost
+        {
+            private readonly TemplatesPageViewModel _owner;
+
+            public TemplateHost(TemplatesPageViewModel owner, string name)
+            {
+                _owner = owner;
+                HostName = name;
+            }
+
+            public bool IsTemplate => true;
+
+            public string HostName { get; }
+
+            public string Title => "Cabecera de la plantilla";
+
+            public string CopyLabel => string.Empty;
+
+            public IReadOnlyList<CabeceraCopyTarget> CopyTargets => Array.Empty<CabeceraCopyTarget>();
+
+            public CabeceraHostAnswer Apply(RackFrameConfiguration cabecera, bool force) => _owner.TakeRecipe(cabecera);
+
+            public CabeceraHostAnswer Copy(RackFrameConfiguration cabecera, IReadOnlyList<CabeceraCopyTarget> targets, bool force)
+                => CabeceraHostAnswer.Refuse("La cabecera de una plantilla no se copia a postes: cada rack la elige en los suyos.");
+
+            public void Back() => _owner.SetCabecera(null);
+        }
+
+        // ------------------------------------------------------------------ the questions
+
+        public TemplateQuestion Question => _question;
+
+        public bool IsAskingNew => _question == TemplateQuestion.New;
+
+        public bool IsAskingName => _question == TemplateQuestion.New || _question == TemplateQuestion.Rename;
+
+        public bool IsAskingRename => _question == TemplateQuestion.Rename;
+
+        public bool IsAskingDelete => _question == TemplateQuestion.Delete;
+
+        public bool IsAskingUpdate => _question == TemplateQuestion.Update;
+
+        public bool IsAsking => _question != TemplateQuestion.None;
+
+        public string QuestionTitle => _question switch
+        {
+            TemplateQuestion.New => "Nueva plantilla de cabecera",
+            TemplateQuestion.Rename => "Renombrar «" + Name + "»",
+            TemplateQuestion.Delete => "¿Eliminar «" + Name + "»?",
+            TemplateQuestion.Update => "Actualizar los racks que usan «" + Name + "»",
+            _ => string.Empty,
+        };
+
+        public string QuestionName
+        {
+            get => _questionName;
+            set
+            {
+                if (SetProperty(ref _questionName, value ?? string.Empty)) QuestionError = string.Empty;
+            }
+        }
+
+        public string QuestionError { get => _questionError; private set => SetProperty(ref _questionError, value ?? string.Empty); }
+
+        public SelectiveChoiceItem From => _from;
+
+        public SelectiveChoiceItem Replacement => _replacement;
+
+        public IReadOnlyList<TemplateUpdateRow> UpdateRows => _updateRows;
+
+        public string ConfirmLabel => _question switch
+        {
+            TemplateQuestion.New => "Crear plantilla",
+            TemplateQuestion.Rename => "Renombrar",
+            TemplateQuestion.Delete => "Eliminar",
+            TemplateQuestion.Update => "Actualizar " + DrawingTemplatesText.Racks(_updateRows.Count),
+            _ => string.Empty,
+        };
+
+        public bool CanConfirm => CanEdit && (_question != TemplateQuestion.Update || _updateRows.All(r => !r.HasProblem || r.KeepsOwn));
+
+        public string DeleteText => UsesOf(_selectedId).Count is var count && count == 0
+            ? "Ningún rack la usa."
+            : "La " + (count == 1 ? "usa " : "usan ") + DrawingTemplatesText.Racks(count) + ". ¿Qué hacemos con " + (count == 1 ? "él?" : "ellos?");
+
+        public bool DeleteIsInUse => UsesOf(_selectedId).Count > 0;
+
+        public bool CanReplace => _replacement != null && _replacement.Options.Count > 0;
+
+        /// <summary>«Cambiarla por otra plantilla y actualizar esos racks»; off, each rack keeps its own copy.</summary>
+        public bool DeleteReplaces
+        {
+            get => _deleteReplaces;
+            set
+            {
+                if (SetProperty(ref _deleteReplaces, value)) OnPropertyChanged(nameof(DeleteKeepsCopies));
+            }
+        }
+
+        public bool DeleteKeepsCopies { get => !_deleteReplaces; set => DeleteReplaces = !value; }
+
+        public void AskNew() => AskNew(StandardFormed, string.Empty);
+
+        /// <summary>«Duplicar»: the question of a new one, from this one.</summary>
+        public void AskDuplicate()
+        {
+            if (Selected != null) AskNew(FromTemplate + Selected.Id.ToUpperInvariant(), Selected.Name + " (copia)");
+        }
+
+        private void AskNew(string from, string name)
+        {
+            if (!CanEdit) return;
+            _fromKey = from;
+            var options = new List<SelectiveChoiceOption>
+            {
+                new SelectiveChoiceOption(StandardFormed, "Cabecera estándar formada"),
+                new SelectiveChoiceOption(StandardStructural, "Cabecera estándar estructural atornillada"),
+            };
+            options.AddRange(Templates().Select(t => new SelectiveChoiceOption(FromTemplate + t.Id.ToUpperInvariant(), t.Name)));
+            _from = new SelectiveChoiceItem("from", "Partir de", options, _fromKey, string.Empty, key =>
+            {
+                _fromKey = key;
+                return null;
+            });
+            Ask(TemplateQuestion.New, name);
+        }
+
+        public void AskRename()
+        {
+            if (CanEdit && Selected != null) Ask(TemplateQuestion.Rename, Selected.Name);
+        }
+
+        public void AskDelete()
+        {
+            if (!CanEdit || Selected == null) return;
+            var others = (_snapshot?.Templates ?? Array.Empty<DrawingTemplateEntry>()).Select(e => e.Template)
+                .Where(t => !SelectiveCabeceraTemplates.SameId(t.Id, _selectedId) && t.Cabecera.Construction == Selected.Cabecera.Construction)
+                .Select(t => new SelectiveChoiceOption(t.Id, t.Name)).ToList();
+            _replacementKey = others.FirstOrDefault()?.Value;
+            _replacement = new SelectiveChoiceItem("other", "Plantilla que la sustituye", others, _replacementKey, string.Empty, key =>
+            {
+                _replacementKey = key;
+                return null;
+            });
+            _deleteReplaces = false;
+            Ask(TemplateQuestion.Delete);
+        }
+
+        /// <summary>«Actualizar N racks…» asks first; with no rack to change, the template is written at once.</summary>
+        public void AskUpdate()
+        {
+            if (!CanUpdate) return;
+            var template = Selected;
+            var uses = Outdated(template);
+            if (uses.Count == 0)
+            {
+                Send(new TemplatesDoorWrite(0, Session, _snapshot.Fingerprint, SelectiveCabeceraTemplates.CopyOf(template)));
+                return;
+            }
+
+            _updateRows = uses.Select(u => new TemplateUpdateRow(u, TooLowText(u, template), () => OnPropertyChanged(nameof(CanConfirm)))).ToList();
+            Ask(TemplateQuestion.Update);
+        }
+
+        private static string TooLowText(TemplateRackUse use, DrawingCabeceraTemplate template)
+        {
+            var low = use.TooLow(template);
+            return low.Count == 0 ? null
+                : "La plantilla mide " + CabeceraDraftEditor.Inches(template.Cabecera.Height) + " y no llega al último nivel en " + DrawingTemplatesText.Posts(low, use.FondoCount)
+                  + " (" + CabeceraDraftEditor.Inches(Math.Round(low.Max(p => p.TopLoadLevel), 3)) + ").";
+        }
+
+        public void CancelQuestion() => Ask(TemplateQuestion.None);
+
+        public void Confirm()
+        {
+            if (!CanConfirm) return;
+            switch (_question)
+            {
+                case TemplateQuestion.New: ConfirmNew(); break;
+                case TemplateQuestion.Rename: ConfirmRename(); break;
+                case TemplateQuestion.Delete: ConfirmDelete(); break;
+                case TemplateQuestion.Update:
+                    Send(new TemplatesDoorWrite(0, Session, _snapshot.Fingerprint, SelectiveCabeceraTemplates.CopyOf(Selected),
+                        _updateRows.Where(r => r.KeepsOwn).Select(r => r.RackId).ToList()));
+                    break;
+            }
+        }
+
+        private void ConfirmNew()
+        {
+            var id = Guid.NewGuid().ToString("N");
+            var problem = DrawingTemplatesRules.NameProblem(QuestionName, id, Templates());
+            DrawingCabeceraTemplate template = null;
+            if (problem == null)
+            {
+                try
+                {
+                    template = Seed(_fromKey);
+                }
+                catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException)
+                {
+                    problem = "No se pudo crear la cabecera: " + ex.Message;
+                }
+            }
+
+            if (problem != null || template == null)
+            {
+                QuestionError = problem ?? "Esa plantilla ya no está en el dibujo.";
+                return;
+            }
+
+            template.Id = id;
+            template.Name = QuestionName.Trim();
+            template.Cabecera.Name = string.Empty;
+            _drafts[id] = template;
+            _selectedId = id;
+            Ask(TemplateQuestion.None);
+            Say("Plantilla nueva. Modifícala y guárdala en el dibujo.", false);
+        }
+
+        // A standard cabecera starts with the height of each post, as the calculated one it replaces; a copy, as its original.
+        private DrawingCabeceraTemplate Seed(string key)
+        {
+            if (key.StartsWith(FromTemplate, StringComparison.Ordinal)) return SelectiveCabeceraTemplates.CopyOf(Shown(key.Substring(FromTemplate.Length)));
+            var cabecera = new HardcodedStandardRackFrameService(_catalog()).CreateDefault();
+            if (key == StandardStructural)
+            {
+                var draft = new CabeceraDraftEditor(cabecera, _catalog(), CabeceraTemplates.Load(), CabeceraDraftContext.Standalone);
+                var edit = draft.SetConstruction(FrameConstruction.StructuralBolted);
+                if (!edit.Applied) throw new InvalidOperationException(edit.Error);
+                cabecera = draft.Snapshot();
+            }
+
+            return new DrawingCabeceraTemplate { EachPostHeight = true, Cabecera = cabecera };
+        }
+
+        private void ConfirmRename()
+        {
+            var problem = DrawingTemplatesRules.NameProblem(QuestionName, _selectedId, Templates());
+            if (problem != null)
+            {
+                QuestionError = problem;
+                return;
+            }
+
+            var name = QuestionName.Trim();
+            Ask(TemplateQuestion.None);
+            Change(t => t.Name = name);
+        }
+
+        private void ConfirmDelete()
+        {
+            if (Entry(_selectedId) == null)
+            {
+                Discard();
+                return;
+            }
+
+            var blocked = _otherWaiting ? "Hay otra petición esperando a AutoCAD: espera a que termine o pulsa «Dejar de esperar»." : ConflictText(UsesOf(_selectedId));
+            if (blocked.Length > 0)
+            {
+                QuestionError = blocked;
+                return;
+            }
+
+            var other = DeleteIsInUse && DeleteReplaces && CanReplace ? Entry(_replacementKey)?.Template : null;
+            var low = other == null ? Array.Empty<string>() : UsesOf(_selectedId).Where(u => u.TooLow(other).Count > 0)
+                .Select(u => u.RackName + " (" + DrawingTemplatesText.Posts(u.TooLow(other), u.FondoCount) + ")").ToArray();
+            if (low.Length > 0)
+            {
+                QuestionError = "«" + other.Name + "» mide " + CabeceraDraftEditor.Inches(other.Cabecera.Height) + " y no llega al último nivel en " + string.Join(", ", low)
+                                + ". Elige otra, o deja en cada rack su propia copia.";
+                return;
+            }
+
+            Send(new TemplatesDoorWrite(0, Session, _snapshot.Fingerprint, null, DeleteId: _selectedId, ReplacementId: other?.Id));
+        }
+
+        private void Ask(TemplateQuestion question, string name = "")
+        {
+            _question = question;
+            _questionName = name;
+            _questionError = string.Empty;
+            if (question != TemplateQuestion.Update) _updateRows = Array.Empty<TemplateUpdateRow>();
+            RaiseAll();
+        }
+
+        // ------------------------------------------------------------------ the read and the write (by the window)
+
+        public void RequestRead()
+        {
+            if (CanRead) ReadRequested?.Invoke(this);
+        }
+
+        private void Send(TemplatesDoorWrite write)
+        {
+            _pending = write;
+            WriteRequested?.Invoke(this);
+        }
+
+        /// <summary>What the page asked to write, with the number of the window; null when nothing waits to be written.</summary>
+        internal TemplatesDoorWrite BuildWrite(long requestId) => _pending == null ? null : _pending with { RequestId = requestId };
+
+        internal void BeginReading()
+        {
+            _reading = true;
+            RaiseAll();
+        }
+
+        /// <summary>The read did not reach AutoCAD (or the window stopped waiting); null = with no word, the page reads again when it can.</summary>
+        internal void EndReading(string failure)
+        {
+            _reading = false;
+            if (failure != null) Say(failure, true);
+            RaiseAll();
+        }
+
+        internal void Load(DrawingTemplatesSnapshot snapshot)
+        {
+            _reading = false;
+            _needsRead = false;
+            _drawingChanged = false;
+            _readError = snapshot == null ? "No se pudieron leer las plantillas." : snapshot.Error ?? string.Empty;
+            if (_readError.Length > 0)
+            {
+                _snapshot = null;
+                RaiseAll();
+                return;
+            }
+
+            _snapshot = snapshot;
+            var settled = _settledId;
+            if (settled != null) _drafts.Remove(settled);
+            _settledId = null;
+            foreach (var entry in snapshot.Templates)
+            {
+                if (_drafts.TryGetValue(entry.Template.Id, out var draft) && SelectiveCabeceraTemplates.SameVersion(draft, entry.Template)
+                    && string.Equals(draft.Name, entry.Template.Name, StringComparison.Ordinal)) _drafts.Remove(entry.Template.Id);
+            }
+
+            if (_selectedId != null && Selected == null)
+            {
+                if (!SelectiveCabeceraTemplates.SameId(_selectedId, settled)) Say("Esa plantilla ya no está en el dibujo.", true);
+                _selectedId = null;
+                SetCabecera(null);
+            }
+
+            Ask(TemplateQuestion.None); // what a question showed may have changed with the drawing
+        }
+
+        internal void BeginWriting()
+        {
+            _writing = true;
+            _writeTaken = false;
+            Ask(TemplateQuestion.None);
+        }
+
+        internal void WriteTaken()
+        {
+            _writeTaken = true;
+            OnPropertyChanged(nameof(WritingText));
+        }
+
+        /// <summary>
+        /// The answer of RACKPLANTILLASAPLICAR. Either way the page reads the drawing again: written, what it shows is the past; not written,
+        /// the drawing may be another than the one it showed. The draft goes only when it was written, once the drawing is read.
+        /// </summary>
+        internal void EndWriting(TemplatesDoorWritten written)
+        {
+            var done = written?.Written == true;
+            if (done) _settledId = _pending?.DeleteId ?? _pending?.Template?.Id;
+            _writing = false;
+            _writeTaken = false;
+            _pending = null;
+            _needsRead = true;
+            Say(string.IsNullOrWhiteSpace(written?.Message) ? "AutoCAD no escribió la plantilla." : written.Message.Trim(), !done);
+            RaiseAll();
+        }
+
+        /// <summary>The write never reached AutoCAD (it was busy, or the window stopped waiting): the drafts stay as they were.</summary>
+        internal void WriteNotSent(string why)
+        {
+            _writing = false;
+            _writeTaken = false;
+            _pending = null;
+            Say(why, true);
+            RaiseAll();
+        }
+
+        /// <summary>Something that is not this page changed the drawing: the page says so; the write still compares what it showed.</summary>
+        internal void DrawingChanged()
+        {
+            if (_drawingChanged || _snapshot == null || _needsRead) return;
+            _drawingChanged = true;
+            OnPropertyChanged(nameof(ReadText));
+            OnPropertyChanged(nameof(ShowReadButton));
+        }
+
+        internal void SetOtherRequestWaiting(bool waiting)
+        {
+            if (_otherWaiting == waiting) return;
+            _otherWaiting = waiting;
+            RefreshConflicts();
+        }
+
+        /// <summary>An editor of the window changed: whether «Actualizar N racks…» can be pressed may have changed.</summary>
+        internal void RefreshConflicts()
+        {
+            OnPropertyChanged(nameof(CanUpdate));
+            OnPropertyChanged(nameof(UpdateBlockedText));
+        }
+
+        private void RaiseAll() => OnPropertyChanged(string.Empty);
+    }
+
+    /// <summary>The elevation of a cabecera as the page shows it: three drawings in one box, with their own lines (they do not scale).</summary>
+    public sealed record TemplatePreview(Geometry Posts, Geometry Reinforcement, Geometry Bracing, double Width, double Height)
+    {
+        private const double BoxHeight = 260.0;
+
+        public static TemplatePreview Of(RackFrameConfiguration cabecera)
+        {
+            if (cabecera == null || !(cabecera.Height > 0.0) || !(cabecera.Depth > 0.0)) return null;
+            var scale = BoxHeight / cabecera.Height;
+            var width = cabecera.Depth * scale;
+            string At(double x, double elevation) => FormattableString.Invariant($"{x:0.##},{BoxHeight - (elevation * scale):0.##}");
+            string Line(double x1, double y1, double x2, double y2) => "M" + At(x1, y1) + " L" + At(x2, y2) + " ";
+
+            var posts = Line(0, 0, 0, cabecera.Height) + Line(width, 0, width, cabecera.Height);
+            var reinforcement = (cabecera.LeftPost?.HasReinforcement == true ? Line(0, 0, 0, cabecera.LeftPost.ReinforcementHeight) : string.Empty)
+                                + (cabecera.RightPost?.HasReinforcement == true ? Line(width, 0, width, cabecera.RightPost.ReinforcementHeight) : string.Empty);
+            var bracing = string.Concat(cabecera.Horizontals.Select(h => Line(0, h.Elevation, width, h.Elevation)));
+            foreach (var panel in cabecera.BracingPanels)
+            {
+                double low = panel.StartElevation, high = panel.EndElevation, middle = (low + high) / 2.0;
+                var right = panel.ResolveDiagonalDirection() != DiagonalDirection.UpLeft;
+                double from = right ? 0 : width, to = right ? width : 0;
+                bracing += panel.Arrangement switch
+                {
+                    BracingPattern.SingleDiagonal => Line(from, low, to, high),
+                    BracingPattern.DoubleDiagonal => Line(from, low, to, high - ((high - low) * 0.12)) + Line(from, low + ((high - low) * 0.12), to, high),
+                    BracingPattern.XBracing => Line(0, low, width, high) + Line(width, low, 0, high),
+                    BracingPattern.KBracing => Line(0, low, width, middle) + Line(width, middle, 0, high),
+                    _ => string.Empty,
+                };
+            }
+
+            return new TemplatePreview(Frozen(posts), Frozen(reinforcement), Frozen(bracing), width, BoxHeight);
+        }
+
+        private static Geometry Frozen(string data)
+        {
+            var geometry = Geometry.Parse(data.Length == 0 ? "M0,0" : data);
+            geometry.Freeze();
+            return geometry;
+        }
+    }
+}

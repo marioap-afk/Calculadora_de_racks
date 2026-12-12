@@ -204,6 +204,7 @@ namespace RackCad.UI.VentanaRackCad
             Contained(() =>
             {
                 if (written == null || !written.Written || !_variablesPages.TryGetValue(session, out var page)) return;
+                TemplatesDrawingChanged(session); // I-76: a rack may have another name or other levels now
                 var marked = new List<string>();
                 foreach (var rack in written.RedrawnRackIds ?? Array.Empty<string>())
                 {

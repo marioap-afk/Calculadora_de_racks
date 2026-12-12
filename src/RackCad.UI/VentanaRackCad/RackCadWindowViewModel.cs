@@ -31,6 +31,8 @@ namespace RackCad.UI.VentanaRackCad
         Almacen, // T5 al: «Almacén» (prototype «almacen», question 1)
 
         PerfilEstructural, // T7 per: «Nuevo › Perfil estructural», the inspector of RACKSECCION; under «Nuevo», not a section of the column
+
+        Plantillas, // I-76: «Plantillas de dibujo»; a section of the column only with the door of the page
     }
 
     /// <summary>One section of the side column as the window shows it: a plain value.</summary>
@@ -55,6 +57,7 @@ namespace RackCad.UI.VentanaRackCad
         {
             (RackCadWindowPage.Nuevo, "Nuevo"),
             (RackCadWindowPage.Variables, "Variables"),
+            (RackCadWindowPage.Plantillas, TemplatesName), // I-76
             (RackCadWindowPage.Bom, "BOM y lista de racks"),
             (RackCadWindowPage.Almacen, "Almacén"), // T5 al (question 1: between «BOM y lista de racks» and «Biblioteca de diseños»)
             (RackCadWindowPage.Biblioteca, "Biblioteca de diseños"),
@@ -116,7 +119,7 @@ namespace RackCad.UI.VentanaRackCad
         private sealed record DoorRequest(long Id, bool IsWrite, SessionId Session, string RackId, string SentJson, string SentName, bool Started = false,
             bool IsSelective = false, bool IsCabecera = false, bool IsVariables = false, bool IsBom = false,
             bool IsWarehouse = false, bool IsCama = false, bool IsCantilever = false, bool IsPushBack = false, bool IsReread = false,
-            bool IsSection = false); // T7 per: IsSection, «Insertar en el dibujo…» of the page «Perfil estructural». T6 st: IsReread, the read of «Volver a leer del dibujo», which replaces an editor with changes. T5 pb: IsPushBack, a Push Back of the window. T5 ct: IsCantilever, a Cantilever line. T5 cm: IsCama, a cama of its own. T5 al: IsWarehouse, the page «Almacén». T4 cb: IsCabecera, a cabecera of its own; T4 va: IsVariables, the page «Variables»; T4 bom: IsBom, the read of the page «BOM y lista de racks»
+            bool IsSection = false, bool IsTemplates = false); // I-76: IsTemplates, the page «Plantillas de dibujo». T7 per: IsSection, «Insertar en el dibujo…» of the page «Perfil estructural». T6 st: IsReread, the read of «Volver a leer del dibujo», which replaces an editor with changes. T5 pb: IsPushBack, a Push Back of the window. T5 ct: IsCantilever, a Cantilever line. T5 cm: IsCama, a cama of its own. T5 al: IsWarehouse, the page «Almacén». T4 cb: IsCabecera, a cabecera of its own; T4 va: IsVariables, the page «Variables»; T4 bom: IsBom, the read of the page «BOM y lista de racks»
 
         private sealed class DraftKeyComparer : IEqualityComparer<(SessionId Session, string RackId)>
         {
@@ -177,6 +180,7 @@ namespace RackCad.UI.VentanaRackCad
             WireCantileverDoor(door); // T5 ct: the door of a Cantilever line (RackCadWindowViewModel.Cantilever.cs)
             WirePushBackDoor(door); // T5 pb: the door of a Push Back
             InitializeVariables(); // T4 va: the door of the page «Variables» (RackCadWindowViewModel.Variables.cs)
+            InitializeTemplates(); // I-76: the door of the page «Plantillas de dibujo» (RackCadWindowViewModel.Templates.cs)
             WireUpdateAllDoor(door); // T6 at: «Actualizar todo» (RackCadWindowViewModel.UpdateAll.cs)
 
             RackList = new RackListViewModel(panel.BrowserSummaryPort, panel.PilotEditPort, panel.Browser, DraftStateOf);
@@ -374,8 +378,9 @@ namespace RackCad.UI.VentanaRackCad
                 if (_inFlight == null) return string.Empty;
                 if (_inFlight.IsSection) return StructuralSectionWaitingText; // T7 per: the page «Perfil estructural»
                 if (IsUpdateAllRequest(_inFlight)) return UpdateAllWaitingText; // T6 at
-                if (_inFlight.Started) return _inFlight.IsVariables ? VariablesWriteTakenText : _inFlight.IsBom ? BomTakenText : _inFlight.IsWarehouse ? WarehouseTakenText : WriteTakenText; // T4 va, bom; T5 al
+                if (_inFlight.Started) return _inFlight.IsVariables ? VariablesWriteTakenText : _inFlight.IsTemplates ? TemplatesWriteTakenText : _inFlight.IsBom ? BomTakenText : _inFlight.IsWarehouse ? WarehouseTakenText : WriteTakenText; // T4 va, bom; T5 al
                 var what = _inFlight.IsVariables ? (_inFlight.IsWrite ? "Esperando a que AutoCAD escriba las variables." : "Esperando a que AutoCAD lea las variables.")
+                    : _inFlight.IsTemplates ? (_inFlight.IsWrite ? "Esperando a que AutoCAD escriba la plantilla y sus racks." : "Esperando a que AutoCAD lea las plantillas.") // I-76
                     : _inFlight.IsWarehouse ? (_inFlight.IsWrite ? "Esperando a que AutoCAD coloque el layout." : "Esperando a que AutoCAD lea la planta y el sitio.") // T5 al
                     : _inFlight.IsBom ? "Esperando a que AutoCAD lea el dibujo para el BOM." // T4 bom
                     : _inFlight.IsWrite ? "Esperando a que AutoCAD escriba el rack." : "Esperando a que AutoCAD lea el rack.";
@@ -512,6 +517,8 @@ namespace RackCad.UI.VentanaRackCad
                 editor.LoadProperties(read.Properties); // T4 va: the tab «Propiedades» (VA-07)
                 WireSelective(editor); // E2 P3 and E2 seguridad: the same wiring as the new Selectivo of «Nuevo»
                 _selectiveDrafts[key] = new SelectiveDraftEntry(request.Session, editor, RackList.ListedNameOf(request.RackId));
+                WireTemplates(request.Session, editor); // I-76
+                RememberTemplates(request.Session, read.Templates);
                 _showPanel = false;
                 Say(string.Empty, failed: false);
                 RaiseDynamic();
@@ -525,6 +532,7 @@ namespace RackCad.UI.VentanaRackCad
             RackList.RefreshStates();
             OnPropertyChanged(nameof(HeaderText));
             RefreshVariablesConflicts(); // T4 va: VA-04
+            RefreshTemplatesConflicts(); // I-76
         }
 
         // «Actualizar» of the Selectivo editor: COPIES of the draft (SnapshotForWrite) with the final states of the linked properties go to
@@ -707,6 +715,7 @@ namespace RackCad.UI.VentanaRackCad
             else if (request.IsWrite && request.IsCama) StopCamaWrite(request, StoppedWrite); // T5 cm
             else if (request.IsWrite && request.IsCantilever) StopCantileverWrite(request, StoppedWrite); // T5 ct
             else if (request.IsVariables) StopWaitingVariables(request); // T4 va
+            else if (request.IsTemplates) StopWaitingTemplates(request); // I-76
             else if (request.IsPushBack) StopPushBackWrite(request, StoppedWrite); // T5 pb
             else if (request.IsSection) StructuralSectionStopped(StructuralSectionDoorRules.StoppedText); // T7 per: the page «Perfil estructural» says it
             else if (request.IsWrite && !request.IsSelective && _dynamicDrafts.TryGetValue((request.Session, request.RackId), out var entry))
@@ -912,6 +921,7 @@ namespace RackCad.UI.VentanaRackCad
 
                         // E2 P3: a new Selectivo that AutoCAD placed is a rack of the drawing now, as a new Dinámico.
                         if (written.Written && selective.Editor.IsNewRack) NewSelectiveInserted(selective.Editor, written);
+                        if (written.Written) SelectiveTemplatesWritten(request.Session, selective.Editor); // I-76
                     }
                 }
                 else if (_dynamicDrafts.TryGetValue((request.Session, request.RackId), out var entry))
@@ -933,6 +943,7 @@ namespace RackCad.UI.VentanaRackCad
                     }
                 }
 
+                if (written.Written) TemplatesDrawingChanged(request.Session); // I-76
                 RackList.RefreshStates();
                 OnPropertyChanged(nameof(HeaderText));
             });
@@ -971,6 +982,7 @@ namespace RackCad.UI.VentanaRackCad
                     .Where(p => p.Key.Session == session && (p.Value.Editor.IsDirty || p.Value.Editor.IsWriting))
                     .Select(p => SelectiveNameOf(p.Value)))
                 .Concat(UnwrittenVariablesNames(session)) // T4 va: the page «Variables» with changes
+                .Concat(UnwrittenTemplatesNames(session)) // I-76
                 .OrderBy(n => n, StringComparer.CurrentCultureIgnoreCase)
                 .ToList();
             return names.Count == 0 ? null : string.Join(", ", names);
@@ -1019,6 +1031,7 @@ namespace RackCad.UI.VentanaRackCad
             PruneCantileverDrafts(port); // T5 ct
             PrunePushBackDrafts(port); // T5 pb
             PruneVariables(port); // T4 va
+            PruneTemplates(port); // I-76
             if (_dynamicDrafts.Count == 0 && _selectiveDrafts.Count == 0) return;
 
             var dead = _dynamicDrafts.Where(p => !IsAlive(port, p.Key.Session)).ToList();
@@ -1135,6 +1148,7 @@ namespace RackCad.UI.VentanaRackCad
             OnPropertyChanged(nameof(CanStopWaiting));
             RefreshInsertPanels(); // T4 ins: an open panel says whether the door can take its write (DG-05)
             RaiseVariablesWaiting(); // T4 va
+            RaiseTemplatesWaiting(); // I-76
             RaiseUpdateAll(); // T6 at: «Actualizar todo» follows the one request of the door
         }
 
@@ -1149,6 +1163,7 @@ namespace RackCad.UI.VentanaRackCad
 
                 // The editor no longer says to press «Dejar de esperar»: the Selectivo (S-28) and the Dinámico, of the drawing or new (M-11).
                 if (_inFlight.IsVariables) VariablesWriteTaken(_inFlight); // T4 va
+                else if (_inFlight.IsTemplates) TemplatesWriteTaken(_inFlight); // I-76
                 else if (_inFlight.IsSelective && _selectiveDrafts.TryGetValue((_inFlight.Session, _inFlight.RackId), out var selective))
                     selective.Editor.WriteTaken();
                 else if (_inFlight.IsCabecera) CabeceraWriteTaken(_inFlight); // T4 cb
@@ -1255,12 +1270,14 @@ namespace RackCad.UI.VentanaRackCad
             _page = page;
             if (page == RackCadWindowPage.Configuracion) RaiseSettings();
             if (page == RackCadWindowPage.Variables) Contained(VariablesPageShown); // T4 va
+            if (page == RackCadWindowPage.Plantillas) Contained(TemplatesPageShown); // I-76
             RebuildSections();
             OnPropertyChanged(nameof(Page));
             OnPropertyChanged(nameof(IsRackPage));
             OnPropertyChanged(nameof(IsNuevoPage));
             RaiseNewDynamic();
             OnPropertyChanged(nameof(IsVariablesPage));
+            OnPropertyChanged(nameof(IsTemplatesPage));
             OnPropertyChanged(nameof(IsBomPage));
             OnPropertyChanged(nameof(IsBibliotecaPage));
             OnPropertyChanged(nameof(IsConfiguracionPage));
@@ -1361,6 +1378,7 @@ namespace RackCad.UI.VentanaRackCad
             Contained(PruneDeadSessionsAndSayLost); // T5 cm: the prunes, then ONE line with what they lost
             Contained(PresentDrawingChange); // T6 st: a command that is not of the window and changed the drawing marks the editors of its drawing
             Contained(PresentVariables); // T4 va
+            Contained(PresentTemplates); // I-76
             Contained(FollowSelectionOfTheActiveRack);
             Contained(PresentBom); // T4 bom
             Contained(PresentWarehouse); // T5 al
@@ -1412,7 +1430,7 @@ namespace RackCad.UI.VentanaRackCad
         private void RebuildSections()
         {
             var sections = new List<RackCadWindowSection>(SectionOrder.Count);
-            foreach (var (page, label) in SectionOrder) sections.Add(new RackCadWindowSection(page, label, page == _page || IsUnderNuevo(page))); // T5 lg, T7 per: «Nuevo» while «Larguero» or «Perfil estructural»
+            foreach (var (page, label) in SectionOrder.Where(s => s.Page != RackCadWindowPage.Plantillas || HasTemplatesDoor)) sections.Add(new RackCadWindowSection(page, label, page == _page || IsUnderNuevo(page))); // T5 lg, T7 per: «Nuevo» while «Larguero» or «Perfil estructural»
             _sections = sections;
             OnPropertyChanged(nameof(Sections));
         }

@@ -44,6 +44,7 @@ namespace RackCad.UI.VentanaRackCad
             SizeChanged += OnSizeChanged;
             ApplySideCollapsed();
             ShowVariablesPage(); // T4 va (RackCadWindowView.Variables.cs)
+            ShowTemplatesPage(); // I-76 (RackCadWindowView.Templates.cs)
             WireCamaView(); // T5 cm (RackCadWindowView.Cama.cs)
             BuildPushBackChrome(); // T5 pb (RackCadWindowView.PushBack.cs)
             BuildCabeceraChrome(); // T7 cab (RackCadWindowView.Cabecera.cs)
@@ -98,6 +99,7 @@ namespace RackCad.UI.VentanaRackCad
             if (e.PropertyName == nameof(RackCadWindowViewModel.NewSelectiveEditor)) ShowNewSelectiveContent();
             if (e.PropertyName == nameof(RackCadWindowViewModel.NewCantileverEditor)) ShowNewCantileverContent(); // T5 ct
             if (e.PropertyName == nameof(RackCadWindowViewModel.VariablesPage)) ShowVariablesPage(); // T4 va
+            if (e.PropertyName == nameof(RackCadWindowViewModel.TemplatesPage)) ShowTemplatesPage(); // I-76
             OnPushBackPropertyChanged(e.PropertyName); // T5 pb
         }
 

@@ -703,6 +703,8 @@
                             </MultiBinding>
                         </ContentControl.Visibility>
                     </ContentControl>
+                    <!-- I-76: the page «Plantillas de dibujo» of the drawing, hosted from the code (RackCadWindowView.Templates.cs). -->
+                    <ContentControl x:Name="TemplatesPageHost" Focusable="False" Visibility="{Binding IsTemplatesPage, Converter={StaticResource FlagToVisibility}}" />
                     <ScrollViewer x:Name="VariablesPage" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                         <ScrollViewer.Visibility>
                             <MultiBinding Converter="{x:Static local:RackCadWindowView.AllFlagsToVisibility}">

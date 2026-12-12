@@ -253,6 +253,9 @@ namespace RackCad.UI.VentanaRackCad
     /// </summary>
     public interface ICabeceraEditorHost
     {
+        /// <summary>I-76: the host is a template of the drawing (page «Plantillas»), not a post of a rack: there is nothing to copy to, and the words are others.</summary>
+        bool IsTemplate => false;
+
         string HostName { get; }
 
         string Title { get; }
@@ -409,7 +412,7 @@ namespace RackCad.UI.VentanaRackCad
         public bool IsCustom => _editor.Changes().Count > 0 || (_wasCustom && !IsDirty);
 
         public string StatusText => IsEmbedded
-            ? (IsDirty ? "Cambios sin aplicar" : IsCustom ? "Personalizada" : "Calculada")
+            ? (IsDirty ? "Cambios sin aplicar" : IsTemplate ? "Plantilla" : IsCustom ? "Personalizada" : "Calculada")
             : _writing ? "Escribiendo" : IsDirty ? "Modificado" : "Limpio";
 
         public string DiffText
@@ -418,13 +421,20 @@ namespace RackCad.UI.VentanaRackCad
             {
                 var changes = _editor.Changes().Count;
                 var head = IsDirty ? (IsEmbedded ? "Cambios sin aplicar al borrador" : "Cambios sin escribir") : (IsEmbedded ? "Sin cambios que aplicar." : "Sin cambios que escribir.");
-                return changes > 0 ? head + " · Personalizada: " + Count(changes, "cambio", "cambios") + " respecto al estándar" : head;
+                return changes > 0 ? head + (IsTemplate ? " · " : " · Personalizada: ") + Count(changes, "cambio", "cambios") + " respecto al estándar" : head;
             }
         }
 
         private string TemplateCaption => " · plantilla «" + (_editor.TemplateName ?? string.Empty) + "»";
 
-        public string SubLine => IsEmbedded
+        private bool IsTemplate => _host?.IsTemplate == true;
+
+        /// <summary>«Copiar a otros postes…» is for the cabecera of a post.</summary>
+        public bool OffersCopy => !IsTemplate;
+
+        public string SubLine => IsTemplate
+            ? "Editas una copia de la cabecera de «" + HostName + "». «Aplicar al borrador» la pasa a la plantilla; el dibujo cambia cuando la guardes y actualices sus racks."
+            : IsEmbedded
             ? "Editas una copia de la cabecera de " + (_editor.Context.Where ?? Title) + " de " + HostName + ". «Aplicar al borrador» la pasa al rack, que queda «Modificado»; el dibujo cambia con «Actualizar» de " + HostName + ". Nada aquí escribe en AutoCAD."
             : _isNewRack // T7 cab: a new cabecera of «Nuevo»
                 ? "Cabecera nueva" + TemplateCaption + ". Todavía no está en el dibujo: se coloca con «Insertar en el dibujo…», sin bloquear AutoCAD."
@@ -545,7 +555,7 @@ namespace RackCad.UI.VentanaRackCad
         public bool CanCopy => IsEmbedded && !_writing && (_host?.CopyTargets?.Count ?? 0) > 0 && (IsDirty || _wasCustom);
 
         /// <summary>Why «Copiar a otros postes…» is not offered now; empty when it is.</summary>
-        public string CopyBlockedText => !IsEmbedded || _writing || CanCopy ? string.Empty
+        public string CopyBlockedText => !IsEmbedded || !OffersCopy || _writing || CanCopy ? string.Empty
             : (_host?.CopyTargets?.Count ?? 0) == 0 ? "No hay otros postes a los que copiar la cabecera."
             : "Una cabecera calculada y sin cambios no se copia: cámbiala aquí primero (en el clásico, «Reutilizar» tampoco toma un origen estándar).";
 
@@ -559,7 +569,7 @@ namespace RackCad.UI.VentanaRackCad
             }
         }
 
-        public string BackQuestion => "La cabecera de " + (_editor.Context.Where ?? Title) + " tiene cambios que aún no están en el borrador de " + HostName + ".";
+        public string BackQuestion => "La cabecera de " + (_editor.Context.Where ?? Title) + " tiene cambios que aún no están en el borrador de " + (IsTemplate ? "la plantilla" : HostName) + ".";
 
         public bool IsConfirmingHeight
         {
@@ -747,7 +757,7 @@ namespace RackCad.UI.VentanaRackCad
             _sidesTogether = _editor.SidesAreEqual;
             CloseInlinePanels(except: null);
             CleanSelection();
-            Say(IsEmbedded ? "Cambios descartados: la copia vuelve a la cabecera de " + (_editor.Context.Where ?? Title) + " como está en el borrador del rack."
+            Say(IsEmbedded ? "Cambios descartados: la copia vuelve a la cabecera de " + (_editor.Context.Where ?? Title) + " como está en el borrador " + (IsTemplate ? "de la plantilla." : "del rack.")
                 : _isNewRack ? RackCadDraftNaming.DiscardedTextOf(_isCopy) // T7 cab: a draft of «Nuevo», as the other systems (T6 ui)
                 : "Borrador descartado: se muestra lo último que se leyó del dibujo o se escribió en él.", false);
             Rebuild();

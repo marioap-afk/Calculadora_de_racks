@@ -40,6 +40,9 @@ namespace RackCad.UI.VentanaRackCad
             OnPropertyChanged(nameof(PostsSummary));
         }
 
+        /// <summary>The templates the posts of this rack use: after a write of the rack, they are of the drawing.</summary>
+        internal IReadOnlyList<DrawingCabeceraTemplate> RackTemplates => _editor.CabeceraTemplates;
+
         // ------------------------------------------------------------------ what a post uses
 
         // The ones of the drawing and the ones only this rack has (made here and not written yet), by name. The one of the drawing goes first:
@@ -168,7 +171,7 @@ namespace RackCad.UI.VentanaRackCad
 
             SetMakingTemplate(null);
             Say("La cabecera de " + _editor.CabeceraWhere(at.FondoIndex, at.PostIndex) + " es ahora la plantilla «" + name
-                + "». Al «Actualizar» este rack queda en «Plantillas», para usarla en los demás.", error: false);
+                + "». Al «Actualizar» este rack queda en «Plantillas de dibujo», para usarla en los demás.", error: false);
         }
 
         private void SetMakingTemplate(SelectiveHeaderAddress? at)
@@ -186,7 +189,7 @@ namespace RackCad.UI.VentanaRackCad
             var template = _editor.CabeceraTemplateAt(fondo, post);
             if (template == null) return;
             if (SelectiveCabeceraTemplates.Find(_drawingTemplates, template.Id) == null)
-                Say("Esa plantilla todavía no está en el dibujo: aparece en «Plantillas» cuando actualices este rack.", error: false);
+                Say("Esa plantilla todavía no está en el dibujo: aparece en «Plantillas de dibujo» cuando actualices este rack.", error: false);
             else
                 TemplateRequested?.Invoke(template.Id);
         }

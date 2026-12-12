@@ -172,6 +172,7 @@
                             Style="{StaticResource PrimaryButtonStyle}" IsEnabled="{Binding CanApply}"
                             AutomationProperties.Name="Aplicar la cabecera al borrador del rack" Click="OnApplyClick" />
                     <Button x:Name="CopyButton" Content="{Binding CopyLabel}" Style="{StaticResource HeadButton}" IsEnabled="{Binding CanCopy}"
+                            Visibility="{Binding OffersCopy, Converter={StaticResource FlagToVisibility}}"
                             AutomationProperties.Name="{Binding CopyLabel}" Click="OnCopyClick" />
                     <Button x:Name="DiscardChangesButton" Content="Descartar cambios" Style="{StaticResource HeadButton}" IsEnabled="{Binding CanDiscard}"
                             AutomationProperties.Name="Descartar los cambios de la cabecera" Click="OnDiscardClick" />

@@ -249,6 +249,8 @@ namespace RackCad.UI.VentanaRackCad
 
             WireSelective(editor);
             _selectiveDrafts[(session, rackId)] = new SelectiveDraftEntry(session, editor);
+            WireTemplates(session, editor); // I-76
+            NeedTemplates(session);
             if (seed.Project != null) editor.Say(OpenedText(label, seed, draft.LoadNotice, linkedNote), error: false);
             return editor;
         }

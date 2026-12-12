@@ -1208,7 +1208,7 @@
                         <TextBlock TextWrapping="Wrap" Margin="0,6,0,0" Foreground="{DynamicResource ShellTextSecondaryBrush}"
                                    Text="Peralte propio vacío = el del rack («Rack» › «Lo esencial» › «Peralte de poste», o «Todos los postes» arriba). Uno igual al del rack se guarda como «el del rack»." /> <!-- T5 pp: where the peralte of the rack is now -->
                         <TextBlock x:Name="CabeceraNoteText" TextWrapping="Wrap" Margin="0,8,0,0" Foreground="{DynamicResource ShellTextSecondaryBrush}"
-                                   Text="Una plantilla es una cabecera con nombre, la misma para todos los postes que la usan: se cambia en «Plantillas» y se actualizan todos sus racks. «Editar cabecera…» abre aquí mismo el editor de cabeceras, sobre una copia: «Aplicar al borrador» la pasa a este poste, como cabecera propia, y el dibujo cambia con «Actualizar»." />
+                                   Text="Una plantilla es una cabecera con nombre, la misma para todos los postes que la usan: se cambia en «Plantillas de dibujo» y se actualizan todos sus racks. «Editar cabecera…» abre aquí mismo el editor de cabeceras, sobre una copia: «Aplicar al borrador» la pasa a este poste, como cabecera propia, y el dibujo cambia con «Actualizar»." />
                         <!-- T4 cb (end) -->
                         <TextBlock Text="Medio frente" Style="{StaticResource GroupTitle}" />
                         <TextBlock x:Name="HalfFrontsText" Text="{Binding HalfFrontsText}" TextWrapping="Wrap"

@@ -1,0 +1,287 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using RackCad.Application.Systems.Selective;
+using RackCad.Application.VentanaRackCad;
+using RackCad.Application.Workspace;
+using RackCad.Domain.RackFrames;
+
+namespace RackCad.UI.VentanaRackCad
+{
+    /// <summary>
+    /// I-76: the page «Plantillas de dibujo» in the RackCad window, with the rules of the page «Variables»: one page per drawing, the one
+    /// request of the door shared with everything else of the window (S-16), and a page with changes is work not written of its drawing (D-08).
+    /// The page reads the drawing every time it is shown, for its drafts survive a read. The window also keeps the templates of each drawing
+    /// as it last knew them and gives them to its Selectivo editors, so a post can choose one without reading again. Without a door that
+    /// implements <see cref="IRackCadTemplatesDoorPort"/> there is no section.
+    /// </summary>
+    public sealed partial class RackCadWindowViewModel
+    {
+        private const string TemplatesName = "Plantillas de dibujo";
+
+        private const string TemplatesWriteTakenText =
+            "AutoCAD ya está escribiendo la plantilla y sus racks. Termina o cancela la orden en AutoCAD: la ventana recibirá su respuesta.";
+
+        private readonly Dictionary<SessionId, TemplatesPageViewModel> _templatesPages = new();
+        private readonly Dictionary<SessionId, IReadOnlyList<DrawingCabeceraTemplate>> _templatesOfDrawing = new();
+        private IRackCadTemplatesDoorPort _templatesDoor;
+
+        private void InitializeTemplates()
+        {
+            _templatesDoor = _door as IRackCadTemplatesDoorPort;
+            if (_templatesDoor == null) return;
+            _templatesDoor.TemplatesRead += OnTemplatesRead;
+            _templatesDoor.TemplatesWritten += OnTemplatesWritten;
+        }
+
+        public bool HasTemplatesDoor => _templatesDoor != null;
+
+        public bool IsTemplatesPage => _page == RackCadWindowPage.Plantillas;
+
+        /// <summary>The page «Plantillas de dibujo» of the drawing of the window; null without a drawing or without the door of the page.</summary>
+        public TemplatesPageViewModel TemplatesPage =>
+            _templatesDoor != null && Panel.PresentedSession.HasValue ? TemplatesPageFor(Panel.PresentedSession.Value) : null;
+
+        private TemplatesPageViewModel TemplatesPageFor(SessionId session)
+        {
+            if (_templatesPages.TryGetValue(session, out var page)) return page;
+            page = new TemplatesPageViewModel(session, _catalog, racks => VariablesConflictsOf(session, racks));
+            page.ReadRequested += p => ReadTemplates(p, quiet: false);
+            page.WriteRequested += WriteTemplates;
+            page.OpenRackRequested += OpenRack;
+            page.SetOtherRequestWaiting(_inFlight != null);
+            _templatesPages[session] = page;
+            return page;
+        }
+
+        // ------------------------------------------------------------------ when it reads
+
+        private void TemplatesPageShown()
+        {
+            var page = TemplatesPage;
+            if (page != null && page.CanRead && _inFlight == null) ReadTemplates(page, quiet: false);
+        }
+
+        // The window follows the drawing of AutoCAD. The page reads by itself what it never read or what its own write changed; after any other
+        // change of the drawing it says so and the user asks for the read (no order leaves the window without a gesture).
+        private void PresentTemplates()
+        {
+            if (_templatesDoor == null) return;
+            OnPropertyChanged(nameof(TemplatesPage));
+            var page = TemplatesPage;
+            if (page == null || _shortcutAsking || !page.NeedsRead || !page.CanRead || _inFlight != null) return;
+            if (IsTemplatesPage) ReadTemplates(page, quiet: false);
+            else if (HasNewSelectiveWithoutTemplates(page.Session)) ReadTemplates(page, quiet: true);
+        }
+
+        // A new Selectivo was never read from the drawing, so nothing brought it the templates.
+        private bool HasNewSelectiveWithoutTemplates(SessionId session)
+            => !_templatesOfDrawing.ContainsKey(session) && _selectiveDrafts.Any(p => p.Key.Session == session && p.Value.Editor.IsNewRack);
+
+        // quiet: the refusal «Busy» is not the user's problem (the read follows an answer of the door, inside its command, or nobody asked for
+        // it): the page keeps what it says and reads when the window presents the drawing again.
+        private void ReadTemplates(TemplatesPageViewModel page, bool quiet)
+        {
+            Contained(() =>
+            {
+                if (_templatesDoor == null || page == null) return;
+                if (!Panel.PresentedSession.HasValue || page.Session != Panel.PresentedSession.Value)
+                {
+                    if (!quiet) page.Say("Esta página es de otro dibujo: vuelve a ese dibujo para leerla.", true);
+                    return;
+                }
+
+                if (_inFlight != null)
+                {
+                    if (!quiet) page.Say(DoorBusyText, true);
+                    return;
+                }
+
+                // The request waits BEFORE it is handed over: AutoCAD may run the command, and answer, during the call (M-22).
+                var id = ++_lastRequestId;
+                _inFlight = new DoorRequest(id, false, page.Session, null, null, null, IsTemplates: true);
+                page.BeginReading();
+                RaiseWaiting();
+                var result = AskTemplatesDoor(() => _templatesDoor.RequestTemplates(new TemplatesDoorRequest(id, page.Session)));
+                if (result.IsStarted) return;
+                if (_inFlight != null && _inFlight.Id == id) _inFlight = null;
+                RaiseWaiting();
+                page.EndReading(quiet && result.Status == RackCadClassicStatus.Busy ? null : RefusalText(result));
+            });
+        }
+
+        private static RackCadClassicResult AskTemplatesDoor(Func<RackCadClassicResult> ask)
+        {
+            try
+            {
+                return ask() ?? RackCadClassicResult.Without(RackCadClassicStatus.Failed, "sin respuesta.");
+            }
+            catch (Exception ex)
+            {
+                return RackCadClassicResult.Without(RackCadClassicStatus.Failed, ex.Message);
+            }
+        }
+
+        private void OnTemplatesRead(TemplatesDoorRead read)
+        {
+            Contained(() =>
+            {
+                var request = _inFlight;
+                if (read == null || request == null || request.IsWrite || !request.IsTemplates || read.RequestId != request.Id) return;
+                _inFlight = null;
+                RaiseWaiting();
+                if (_templatesPages.TryGetValue(request.Session, out var page)) page.Load(read.Snapshot);
+                if (read.Snapshot?.IsReadable == true) RememberTemplates(request.Session, read.Snapshot.Templates.Select(t => t.Template).ToList());
+                OnPropertyChanged(nameof(HeaderText));
+            });
+        }
+
+        // ------------------------------------------------------------------ the write
+
+        private void WriteTemplates(TemplatesPageViewModel page)
+        {
+            Contained(() =>
+            {
+                if (_templatesDoor == null || page == null) return;
+                if (!Panel.PresentedSession.HasValue || page.Session != Panel.PresentedSession.Value)
+                {
+                    page.WriteNotSent("Esta página es de otro dibujo: vuelve a ese dibujo para escribirla.");
+                    return;
+                }
+
+                if (_inFlight != null)
+                {
+                    page.WriteNotSent(DoorBusyText);
+                    return;
+                }
+
+                var id = ++_lastRequestId;
+                var write = page.BuildWrite(id);
+                if (write == null) return;
+                _inFlight = new DoorRequest(id, true, page.Session, null, null, null, IsTemplates: true);
+                page.BeginWriting();
+                RaiseWaiting();
+                var result = AskTemplatesDoor(() => _templatesDoor.RequestTemplatesWrite(write));
+                if (result.IsStarted) return;
+                if (_inFlight != null && _inFlight.Id == id) _inFlight = null;
+                RaiseWaiting();
+                page.WriteNotSent(RefusalText(result));
+            });
+        }
+
+        // The answer: written or not, the page reads the drawing again (a refusal may mean that the drawing is not what it showed). The clean
+        // editors of the racks it redrew are marked «El dibujo cambió», as after a write of «Variables».
+        private void OnTemplatesWritten(TemplatesDoorWritten written)
+        {
+            Contained(() =>
+            {
+                var request = _inFlight;
+                if (written == null || request == null || !request.IsWrite || !request.IsTemplates || written.RequestId != request.Id) return;
+                _inFlight = null;
+                RaiseWaiting();
+                if (!_templatesPages.TryGetValue(request.Session, out var page)) return;
+                page.EndWriting(written);
+                if (written.Written)
+                {
+                    var marked = (written.RedrawnRackIds ?? Array.Empty<string>())
+                        .Where(rack => MarkRedrawnByVariables(request.Session, rack) && _selectiveDrafts.ContainsKey((request.Session, rack)))
+                        .Select(rack => SelectiveNameOf(_selectiveDrafts[(request.Session, rack)])).ToList();
+                    if (marked.Count > 0)
+                    {
+                        page.Say(page.Message + " El editor de " + string.Join(", ", marked)
+                                 + " muestra lo que había antes: pulsa en él «Volver a leer del dibujo».", false);
+                        RaiseDynamic();
+                    }
+
+                    RackList.RefreshStates();
+                }
+
+                OnPropertyChanged(nameof(HeaderText));
+                ReadTemplates(page, quiet: true);
+            });
+        }
+
+        // ------------------------------------------------------------------ the templates of the Selectivo editors
+
+        private void RememberTemplates(SessionId session, IReadOnlyList<DrawingCabeceraTemplate> templates)
+        {
+            if (templates == null) return;
+            _templatesOfDrawing[session] = templates;
+            foreach (var pair in _selectiveDrafts.Where(p => p.Key.Session == session)) pair.Value.Editor.SetDrawingTemplates(templates);
+        }
+
+        // What every Selectivo editor of the window gets: the templates known of its drawing, and «Ver plantilla».
+        private void WireTemplates(SessionId session, SelectiveEditorViewModel editor)
+        {
+            if (_templatesDoor == null) return;
+            editor.TemplateRequested += id => Contained(() => ShowTemplate(session, id));
+            if (_templatesOfDrawing.TryGetValue(session, out var templates)) editor.SetDrawingTemplates(templates);
+        }
+
+        // «Nuevo» has a Selectivo and the window never knew the templates of the drawing: it asks for them without a word.
+        private void NeedTemplates(SessionId session)
+        {
+            if (_templatesDoor != null && !_templatesOfDrawing.ContainsKey(session) && _inFlight == null && !_shortcutAsking)
+                ReadTemplates(TemplatesPageFor(session), quiet: true);
+        }
+
+        private void ShowTemplate(SessionId session, string id)
+        {
+            if (Panel.PresentedSession != session) return;
+            TemplatesPage?.Show(id);
+            ShowPage(RackCadWindowPage.Plantillas);
+        }
+
+        // A Selectivo was written: the templates made in it are of the drawing now, and the other racks can choose them.
+        private void SelectiveTemplatesWritten(SessionId session, SelectiveEditorViewModel editor)
+        {
+            if (_templatesDoor == null) return;
+            var known = _templatesOfDrawing.TryGetValue(session, out var templates) ? templates : Array.Empty<DrawingCabeceraTemplate>();
+            var added = editor.RackTemplates.Where(t => SelectiveCabeceraTemplates.Find(known, t.Id) == null).ToList();
+            if (added.Count > 0) RememberTemplates(session, known.Concat(added).ToList());
+        }
+
+        // ------------------------------------------------------------------ the hooks of the window
+
+        private void TemplatesDrawingChanged(SessionId session)
+        {
+            if (_templatesPages.TryGetValue(session, out var page)) page.DrawingChanged();
+        }
+
+        private void RefreshTemplatesConflicts()
+        {
+            foreach (var page in _templatesPages.Values) page.RefreshConflicts();
+        }
+
+        private void RaiseTemplatesWaiting()
+        {
+            foreach (var page in _templatesPages.Values)
+                page.SetOtherRequestWaiting(_inFlight != null && !(_inFlight.IsTemplates && _inFlight.Session == page.Session));
+        }
+
+        private IEnumerable<string> UnwrittenTemplatesNames(SessionId session)
+            => _templatesPages.TryGetValue(session, out var page) && (page.IsDirty || page.IsWriting) ? new[] { TemplatesName } : Array.Empty<string>();
+
+        private void PruneTemplates(IWorkspaceBrowserSummaryPort port)
+        {
+            foreach (var session in _templatesOfDrawing.Keys.Where(s => !IsAlive(port, s)).ToList()) _templatesOfDrawing.Remove(session);
+            var dead = _templatesPages.Where(p => !IsAlive(port, p.Key)).ToList();
+            if (dead.Count == 0) return;
+            if (dead.Any(p => p.Value.IsDirty || p.Value.IsWriting)) LostOnPrune("«" + TemplatesName + "»");
+            foreach (var pair in dead) _templatesPages.Remove(pair.Key);
+            OnPropertyChanged(nameof(TemplatesPage));
+        }
+
+        private void StopWaitingTemplates(DoorRequest request)
+        {
+            if (!_templatesPages.TryGetValue(request.Session, out var page)) return;
+            if (request.IsWrite) page.WriteNotSent("Se dejó de esperar a AutoCAD: si la orden llega a correr, no escribirá nada. Los cambios siguen en la página.");
+            else page.EndReading("Se dejó de esperar la lectura: si la orden llega a correr, no mostrará nada.");
+        }
+
+        private void TemplatesWriteTaken(DoorRequest request)
+        {
+            if (_templatesPages.TryGetValue(request.Session, out var page)) page.WriteTaken();
+        }
+    }
+}

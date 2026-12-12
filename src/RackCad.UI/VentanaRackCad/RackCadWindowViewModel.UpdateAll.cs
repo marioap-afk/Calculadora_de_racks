@@ -716,6 +716,7 @@ namespace RackCad.UI.VentanaRackCad
         private void WrittenOf(UpdateAllSent item, UpdateAllItemResult result)
         {
             var request = item.Request;
+            if (result.IsWritten) TemplatesDrawingChanged(request.Session); // I-76
             if (request.IsVariables)
             {
                 if (!_variablesPages.TryGetValue(request.Session, out var page)) return;
@@ -734,6 +735,7 @@ namespace RackCad.UI.VentanaRackCad
                 selective.Editor.WriteHandedOver();
                 selective.Editor.EndWriting();
                 if (written.Written) selective.Editor.MarkWritten(written.Message, request.SentJson, request.SentName, written.Confirmed); // I-74 (§6.3)
+                if (written.Written) SelectiveTemplatesWritten(request.Session, selective.Editor); // I-76
                 else selective.Editor.Say(written.Message, error: true);
                 if (!written.Written) EchoHiddenDraft(selective.Editor, written.Message, failed: true);
                 selective.Editor.PropertiesWritten(written);

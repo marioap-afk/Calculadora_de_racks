@@ -1,0 +1,103 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using RackCad.Application.Catalogs;
+using RackCad.Application.Systems.Selective;
+using RackCad.Domain.RackFrames;
+
+namespace RackCad.Application.VentanaRackCad
+{
+    /// <summary>One line of «Qué lleva la plantilla».</summary>
+    public sealed record DrawingTemplateFact(string Label, string Value);
+
+    /// <summary>
+    /// I-76: what a cabecera template carries, in words, and what changed between two versions of it. The depth and the peralte are not here:
+    /// each rack puts its own.
+    /// </summary>
+    public static class DrawingTemplateFacts
+    {
+        private const string NoReinforcement = "Sin refuerzo";
+
+        public static IReadOnlyList<DrawingTemplateFact> Of(DrawingCabeceraTemplate template, RackCatalog catalog)
+        {
+            var cabecera = template?.Cabecera;
+            if (cabecera == null) return Array.Empty<DrawingTemplateFact>();
+            var structural = cabecera.Construction == FrameConstruction.StructuralBolted;
+            var facts = new List<DrawingTemplateFact>
+            {
+                new DrawingTemplateFact("Tipo", CabeceraDraftEditor.ConstructionLabel(cabecera.Construction)),
+                new DrawingTemplateFact("Alto", DrawingTemplatesText.Height(template)),
+                new DrawingTemplateFact("Postes", BySide(Name(catalog, cabecera.LeftPost?.PostCatalogId), Name(catalog, cabecera.RightPost?.PostCatalogId))),
+            };
+            if (!structural) facts.Add(new DrawingTemplateFact("Refuerzo", BySide(Reinforcement(cabecera.LeftPost), Reinforcement(cabecera.RightPost))));
+            facts.Add(new DrawingTemplateFact("Paneles", Panels(cabecera)));
+            facts.Add(new DrawingTemplateFact("Claros", string.Join(" · ", Runs(cabecera.BracingPanels.Select(p => CabeceraDraftEditor.Num(Math.Round(p.ClearHeight, 3)))
+                .ToList()).Select(r => r.Count > 1 ? Number(r.Count) + " de " + r.Text : r.Text)) + " in"));
+            var doubles = cabecera.Horizontals.Count(h => h.Quantity > 1);
+            facts.Add(new DrawingTemplateFact("Horizontales", Number(cabecera.Horizontals.Count)
+                + (doubles == 0 ? string.Empty : " (" + Number(doubles) + (doubles == 1 ? " doble)" : " dobles)"))));
+            facts.Add(new DrawingTemplateFact("Placas base", BySide(Name(catalog, cabecera.LeftBasePlate?.PlateCatalogId), Name(catalog, cabecera.RightBasePlate?.PlateCatalogId))));
+            return facts;
+        }
+
+        /// <summary>The one line of the list: «240 in · 5 paneles · refuerzo hasta 120 in».</summary>
+        public static string Summary(DrawingCabeceraTemplate template)
+        {
+            var cabecera = template?.Cabecera;
+            if (cabecera == null) return string.Empty;
+            var parts = new List<string> { DrawingTemplatesText.Height(template), Number(cabecera.BracingPanels.Count) + (cabecera.BracingPanels.Count == 1 ? " panel" : " paneles") };
+            if (cabecera.Construction == FrameConstruction.StructuralBolted) parts.Add("estructural");
+            var left = Reinforcement(cabecera.LeftPost);
+            if (left != NoReinforcement || Reinforcement(cabecera.RightPost) != NoReinforcement) parts.Add("con refuerzo");
+            return string.Join(" · ", parts);
+        }
+
+        /// <summary>What <paramref name="to"/> changes of <paramref name="from"/>, one line per fact; empty when they are the same template.</summary>
+        public static IReadOnlyList<string> Changes(DrawingCabeceraTemplate from, DrawingCabeceraTemplate to, RackCatalog catalog)
+        {
+            if (from == null || to == null) return Array.Empty<string>();
+            var changes = new List<string>();
+            if (!string.Equals(from.Name?.Trim(), to.Name?.Trim(), StringComparison.Ordinal)) changes.Add("Nombre: " + from.Name + " → " + to.Name);
+            if (SelectiveCabeceraTemplates.SameVersion(from, to)) return changes;
+            var before = Of(from, catalog);
+            var recipe = Of(to, catalog).Select(f => (f.Label, Was: before.FirstOrDefault(b => b.Label == f.Label)?.Value ?? "—", Is: f.Value))
+                .Where(f => !string.Equals(f.Was, f.Is, StringComparison.Ordinal)).Select(f => f.Label + ": " + f.Was + " → " + f.Is).ToList();
+            changes.AddRange(recipe.Count > 0 ? recipe : new List<string> { "Detalles de la celosía, los perfiles o las conexiones" });
+            return changes;
+        }
+
+        private static string Reinforcement(PostAssembly post)
+            => post == null || !post.HasReinforcement ? NoReinforcement : "Hasta " + CabeceraDraftEditor.Inches(post.ReinforcementHeight);
+
+        private static string Panels(RackFrameConfiguration cabecera)
+        {
+            var runs = cabecera.BracingPanels.GroupBy(p => p.Arrangement).Select(g => Number(g.Count()) + " " + Lower(CabeceraDraftEditor.ArrangementLabel(g.Key)));
+            return cabecera.BracingPanels.Count == 0 ? "—" : Number(cabecera.BracingPanels.Count) + ": " + string.Join(", ", runs);
+        }
+
+        private static string BySide(string left, string right) => string.Equals(left, right, StringComparison.Ordinal) ? left : "Izquierdo: " + left + " · Derecho: " + right;
+
+        private static string Name(RackCatalog catalog, string id)
+        {
+            if (string.IsNullOrWhiteSpace(id)) return "—";
+            var text = catalog?.DescribeId(id);
+            return string.IsNullOrWhiteSpace(text) ? id : string.Join(" ", text.Split((char[])null, StringSplitOptions.RemoveEmptyEntries)); // one line: the catalogue breaks some names
+        }
+
+        private static IEnumerable<(string Text, int Count)> Runs(IReadOnlyList<string> texts)
+        {
+            for (var i = 0; i < texts.Count;)
+            {
+                var last = i;
+                while (last + 1 < texts.Count && texts[last + 1] == texts[i]) last++;
+                yield return (texts[i], last - i + 1);
+                i = last + 1;
+            }
+        }
+
+        private static string Lower(string text) => text.Length == 0 ? text : char.ToLower(text[0], CultureInfo.CurrentCulture) + text.Substring(1);
+
+        private static string Number(int value) => value.ToString(CultureInfo.InvariantCulture);
+    }
+}
