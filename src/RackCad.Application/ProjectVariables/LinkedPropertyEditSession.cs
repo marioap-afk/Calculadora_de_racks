@@ -391,7 +391,7 @@ namespace RackCad.Application.ProjectVariables
                     }
 
                 default:
-                    error = "'" + _text + "' no es un numero valido.";
+                    error = InvalidLiteralMessage(_text);
                     return false;
             }
         }
@@ -590,7 +590,11 @@ namespace RackCad.Application.ProjectVariables
             "No se puede desvincular: el vínculo está roto y no hay valor efectivo que materializar. " +
             "Usa la reparación del rack en «Variables».";
 
-        private static string InvalidLiteralMessage(string text) => "'" + text + "' no es un numero valido.";
+        /// <summary>A 0 written in an optional measure (I-74 Lote 04): only the empty field means «automatic».</summary>
+        public const string ZeroIsNotEmptyMessage = "Debe ser un número mayor que cero, o vacío para automático.";
+
+        private string InvalidLiteralMessage(string text)
+            => _emptyIsAutomatic && IsNumber(text, out _) ? ZeroIsNotEmptyMessage : "'" + text + "' no es un numero valido.";
 
         /// <summary>The domain of an accredited session judges <paramref name="value"/>; a session without accreditation judges nothing.</summary>
         private bool AcceptsDomain(double value) => !_domain.HasValue || LinkedPropertyDomains.Accepts(_domain.Value, value);
@@ -663,16 +667,16 @@ namespace RackCad.Application.ProjectVariables
         /// <summary>
         /// A literal is a finite number in the invariant culture. It deliberately does NOT judge the range: a
         /// clearance's admissible values are not every property's, and that rule already lives where the design
-        /// is assembled.
+        /// is assembled. The empty field of an optional measure is 0, «automatic»; a 0 that was written is neither that nor a measure.
         /// </summary>
         private bool TryParseLiteral(string text, out double value)
         {
             value = 0.0;
             if (_emptyIsAutomatic && string.IsNullOrWhiteSpace(text)) return true;
-            return double.TryParse(
-                   text, NumberStyles.Float, CultureInfo.InvariantCulture, out value) &&
-               !double.IsNaN(value) &&
-               !double.IsInfinity(value);
+            return IsNumber(text, out value) && !(_emptyIsAutomatic && value == 0.0);
         }
+
+        private static bool IsNumber(string text, out double value)
+            => double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out value) && !double.IsNaN(value) && !double.IsInfinity(value);
     }
 }

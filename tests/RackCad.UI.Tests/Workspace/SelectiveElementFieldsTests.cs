@@ -118,7 +118,7 @@ namespace RackCad.UI.Tests
             var field = Element(vm, "cFront");
 
             Assert.Equal((string.Empty, string.Empty), (field.Text, field.Hint)); // the line of the source says that it varies
-            Assert.Equal("Varía: parte sigue una variable o una fórmula", field.Linked.SourceText);
+            Assert.Equal("Varía: hay valores con una variable o una fórmula", field.Linked.SourceText);
             Assert.True(field.Linked.CanUnlink);
 
             Enter(field.Linked, "=B");
@@ -187,6 +187,121 @@ namespace RackCad.UI.Tests
                 VariablesPageViewModel.PropertyNames(new[] { "selective.cell.palletFront@1.1.2", "selective.delFuturo" }));
         }
 
+        // Only the empty field means «automático»: a 0 is refused, as in the field of always, and loses nothing.
+        [Theory]
+        [InlineData("cLength", "120")]
+        [InlineData("cClear", "80")]
+        [InlineData("fHeight", "250")]
+        [InlineData("fondo1Cabecera", "39")]
+        [InlineData("post1", "5")]
+        public void AZeroWrittenInAnOptionalFieldIsNotAutomatic(string key, string held)
+        {
+            foreach (var zero in new[] { "0", "0.0", "-0" })
+            {
+                var plain = SelectiveEditor(TwoFondos());
+                Pick(plain, (1, 2));
+                Write(Field(All(plain), key), zero);
+                Assert.NotEqual(string.Empty, Field(All(plain), key).Error);
+
+                var vm = Editor(TwoFondos());
+                Pick(vm, (1, 2));
+                Write(Element(vm, key), held);
+                Assert.Equal(string.Empty, Element(vm, key).Error);
+                var design = vm.Draft.Design;
+                Write(Element(vm, key), zero);
+                Assert.Equal("Debe ser un número mayor que cero, o vacío para automático.", Element(vm, key).Error);
+                Assert.Same(design, vm.Draft.Design);
+                Element(vm, key).Linked.Cancel();
+                Assert.Equal(held, Element(vm, key).Text);
+            }
+        }
+
+        // A design of the library opens with no variables. Once inserted its fields go on being the ones it opened with, and they write.
+        [Fact]
+        public void AnEditorThatOpenedWithNoVariablesKeepsItsFieldsAliveAfterAConfirmedWrite()
+        {
+            var vm = SelectiveEditor(TwoFondos());
+            vm.MarkWritten("Listo.", Json(vm.Draft.Design), string.Empty, Confirmed(vm, Register(), linkable: true));
+            Assert.Empty(All(vm).OfType<SelectiveElementFieldItem>());
+
+            foreach (var (key, shown, text) in new[] { ("fondo1Depth", "40", "41"), ("fondo1Cabecera", "", "39"), ("sep0", "10", "14"), ("post1", "", "5") })
+            {
+                Assert.Equal(shown, Field(All(vm), key).Text);
+                Write(Field(All(vm), key), text);
+                Assert.Equal((text, string.Empty), (Field(All(vm), key).Text, Field(All(vm), key).Error));
+            }
+
+            Assert.Equal((41.0, 39.0, 14.0, 5.0), (vm.Draft.Fondo(1)!.PalletDepth, vm.Draft.Fondo(1)!.CabeceraDepthOverride, vm.Draft.Separators[0], vm.Draft.PostPeralteOverride(1)));
+        }
+
+        // The fields of a fondo outlive the rows the window builds in each redraw: only the row that is drawn listens to them.
+        [Fact]
+        public void TheFieldsOfAFondoAreHeardOnlyByTheRowThatIsDrawn()
+        {
+            var vm = Editor(TwoFondos());
+            var field = Element(vm, "fondo1Depth");
+            int Listeners() => ((Delegate?)typeof(ObservableObject).GetField("PropertyChanged", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+                .GetValue(field))?.GetInvocationList().Length ?? 0;
+            var before = Listeners();
+
+            for (var i = 0; i < 10; i++) Write(Element(vm, "fondo1Depth"), (41 + i).ToString());
+
+            Assert.Same(field, Element(vm, "fondo1Depth"));
+            Assert.Equal((1, 1), (before, Listeners()));
+            field.Linked.Type("nada");
+            Assert.False(field.Linked.CommitByEnter());
+            Assert.True(vm.FondoRows[1].HasProblem);
+        }
+
+        // «Claro debajo» is not written in N1, but a whole front linked at once holds it there too: it is undone where it is seen.
+        [Fact]
+        public void ALinkIsUndoneWhereItIsSeenAlthoughItsValueIsNotWrittenThere()
+        {
+            var vm = Editor();
+            Pick(vm, (2, 1), (2, 2));
+            Enter(Element(vm, "cClear").Linked, "=B");
+            Pick(vm, (2, 1));
+            var field = Element(vm, "cClear").Linked;
+            Assert.True(field.IsReadOnly);
+            Assert.True(field.CanUnlink);
+
+            Assert.True(field.Unlink());
+
+            Assert.Equal(new[] { "selective.cell.clear@1.2.2" }, Linked(vm));
+            Assert.False(field.CanUnlink);
+            field.Type("60");
+            Assert.False(field.IsPending);
+        }
+
+        // What a repair leaves behind, with the elements of one measure together and no «0 in» where the field is empty.
+        [Fact]
+        public void TheBrokenLinksOfManyElementsAreOneLineAndAnEmptyFieldIsAutomatic()
+        {
+            static BrokenBindingRow Row(string token, double literal, bool automatic = false)
+                => new BrokenBindingRow(RackId, "Selectivo A", token, VarA, literal, "detalle", null, null) { BecomesAutomatic = automatic };
+
+            Assert.Equal(new[]
+            {
+                ("Ancho de tarima (3 celdas)", "42 in"), ("Claro debajo de F1 · N2 del fondo 1", "automático"), ("Claro debajo de F1 · N3 del fondo 1", "80 in"),
+                ("Altura manual de cabecera (3 frentes)", "el valor de cada elemento (automático, 250 in)"), ("Holgura vertical", "6 in"),
+            }, VariablesPageViewModel.AfterRepair(new[]
+            {
+                Row("selective.cell.palletFront@1.1.1", 42), Row("selective.cell.palletFront@1.1.2", 42), Row("selective.cell.palletFront@1.1.3", 42),
+                Row("selective.cell.clear@1.1.2", 0, true), Row("selective.cell.clear@1.1.3", 80),
+                Row("selective.front.headerHeight@1.1", 0, true), Row("selective.front.headerHeight@1.2", 250), Row("selective.front.headerHeight@2.1", 0, true),
+                Row(Clearance.Value, 6),
+            }));
+        }
+
+        [Fact]
+        public void TheRowOfAllThePostsSaysWhichOwnPeralteHasALink()
+        {
+            var vm = Editor();
+            Write(Element(vm, "post0"), "5");
+            Enter(Element(vm, "post1").Linked, "=Corta * 1.5");
+            Assert.Contains("P1 (5 in), P2 (4.5 in, con vínculo)", vm.AllPostsHint);
+        }
+
         // ------------------------------------------------------------------ a number by hand, over a link
 
         [Fact]
@@ -242,6 +357,23 @@ namespace RackCad.UI.Tests
             Pick(vm, (1, 1));
             Assert.Equal("40", Element(vm, "cFront").Text);
             Assert.Empty(Linked(vm));
+        }
+
+        // What was refused goes with its reason, and each field that loses its text is named.
+        [Fact]
+        public void TheNoticeOfADroppedTextSaysWhyItWasRefusedAndNamesEveryField()
+        {
+            var vm = Editor(SplitSecondFront(2.0));
+            Pick(vm, (2, 1), (2, 2));
+            Element(vm, "cFront").Linked.Type("30");
+            Assert.False(Element(vm, "cFront").Linked.CommitByEnter());
+            var why = Element(vm, "cFront").Error;
+            Assert.Contains("el medio frente de F2 dejaría de caber", why);
+            Element(vm, "cHeight").Linked.Type("61");
+
+            Pick(vm, (1, 1));
+
+            Assert.Equal("Se descartó lo escrito sin confirmar en «Ancho de tarima»: " + why + " Se descartó lo escrito sin confirmar en «Alto de tarima».", vm.Message);
         }
 
         // The text of a fondo that leaves goes with it, and stops no write.

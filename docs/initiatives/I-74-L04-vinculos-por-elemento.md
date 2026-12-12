@@ -85,8 +85,8 @@ medidas de las cabeceras personalizadas; defensas por poste; peralte del larguer
    vínculo; si difieren, «Varía». Vincular con varias celdas elegidas da a cada una su propio vínculo. Desvincular deja a cada una con el valor
    que tenía.
 6. **Una medida vinculada no cambia por otro camino sin decirlo**: los cambios que la pisarían se rechazan con el motivo. Los dos que quitan la
-   medida propia a propósito («Aplicar a todos» del peralte y «Restaurar layout…») quitan también su vínculo, y «Restaurar layout…» lo dice en
-   su lista antes de confirmar.
+   medida propia a propósito («Aplicar a todos» del peralte y «Restaurar layout…») quitan también su vínculo, y los dos lo dicen
+   antes de hacerlo («con vínculo»).
 7. **Las reglas son las mismas que a mano** (CD-L03 «Misma regla que a mano»): la guarda de medio frente se dispara también con las medidas por
    elemento que entran en ella, y el ancho de parrilla lleva su regla de «cuántas caben» al validador común.
 

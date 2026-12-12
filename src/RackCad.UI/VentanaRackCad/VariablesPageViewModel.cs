@@ -114,7 +114,7 @@ namespace RackCad.UI.VentanaRackCad
         private bool _isQueued;
 
         internal BrokenRackItem(string rackId, string rackName, string propertiesText, string keepsText, bool canRepair, string blockingReason,
-            IReadOnlyList<(string Label, double Literal)> bindings)
+            int bindingCount, IReadOnlyList<(string Label, string After)> bindings)
         {
             RackId = rackId;
             RackName = rackName;
@@ -122,6 +122,7 @@ namespace RackCad.UI.VentanaRackCad
             KeepsText = keepsText;
             CanRepair = canRepair;
             BlockingReason = blockingReason ?? string.Empty;
+            BindingCount = bindingCount;
             Bindings = bindings;
         }
 
@@ -137,7 +138,10 @@ namespace RackCad.UI.VentanaRackCad
 
         public string BlockingReason { get; }
 
-        internal IReadOnlyList<(string Label, double Literal)> Bindings { get; }
+        internal int BindingCount { get; }
+
+        // What each measure is left with; the elements of one measure together when there are many (I-74 Lote 04).
+        internal IReadOnlyList<(string Label, string After)> Bindings { get; }
 
         public bool IsQueued
         {
@@ -535,8 +539,8 @@ namespace RackCad.UI.VentanaRackCad
                 var names = ConsumerNames(_selected.Key);
                 return (names.Count == 1 ? "El rack que la usa deja de seguirla y conserva su valor de ahora, " : "Los " + names.Count
                            + " racks que la usan dejan de seguirla y conservan su valor de ahora, ") + KeptText(_selected.Key) + ": "
-                       + string.Join(", ", consumers.Select(c => RackName(c.RackId, c.RackName) + " (" + string.Join(", ", PropertyNames(c.PropertyIds))
-                           .ToLower(CultureInfo.CurrentCulture) + ")"))
+                       + string.Join(", ", consumers.Select(c => RackName(c.RackId, c.RackName) + " (" + string.Join(", ", PropertyNames(c.PropertyIds)
+                           .Select(InSentence)) + ")"))
                        + ". Después se elimina la variable. Va al borrador: el dibujo no cambia hasta «Actualizar».";
             }
         }
@@ -557,9 +561,9 @@ namespace RackCad.UI.VentanaRackCad
         public string RepairYesLabel => _askingRepair == null ? string.Empty : "Reparar " + _askingRepair.RackName;
 
         public string RepairText => _askingRepair == null ? string.Empty
-            : "Reparar actúa sobre todo el rack: se quitan todos sus vínculos rotos (" + _askingRepair.Bindings.Count + "), no solo una fila. "
-              + string.Join("; ", _askingRepair.Bindings.Select(b => "Su " + b.Label.ToLower(CultureInfo.CurrentCulture)
-                  + " deja de apuntar a la variable que falta y queda en " + Format(b.Literal) + " in"))
+            : "Reparar actúa sobre todo el rack: se quitan todos sus vínculos rotos (" + _askingRepair.BindingCount + "), no solo una fila. "
+              + string.Join("; ", _askingRepair.Bindings.Select(b => "Su " + InSentence(b.Label)
+                  + " deja de apuntar a la variable que falta y queda en " + b.After))
               + ". No hay un valor de variable que conservar, así que la geometría puede cambiar. Va al borrador: el dibujo no cambia hasta «Actualizar».";
 
         // ------------------------------------------------------------------ the project properties (VA-06)
@@ -653,13 +657,10 @@ namespace RackCad.UI.VentanaRackCad
             foreach (var group in _workspace.BrokenBindings.GroupBy(b => b.RackId, StringComparer.OrdinalIgnoreCase))
             {
                 var first = group.First();
-                var bindings = group.Select(b => (PropertyLabel(b.PropertyId), b.StoredLiteral)).ToList();
-                var names = PropertyNames(group.Select(b => b.PropertyId));
-                var literals = bindings.Select(b => Format(b.StoredLiteral) + " in");
+                var bindings = AfterRepair(group.ToList());
                 Broken.Add(new BrokenRackItem(first.RackId, RackName(first.RackId, first.RackName),
-                    string.Join(", ", names),
-                    string.Join(", ", names.Count == bindings.Count ? literals : literals.Distinct()), // counted elements: each value once
-                    first.RackCanRepair, first.RackBlockingReason, bindings));
+                    string.Join(", ", bindings.Select(b => b.Label)), string.Join(", ", bindings.Select(b => b.After)),
+                    first.RackCanRepair, first.RackBlockingReason, group.Count(), bindings));
             }
 
             _baseProperties = read.ProjectProperties?.Document == null
@@ -1069,7 +1070,7 @@ namespace RackCad.UI.VentanaRackCad
             }
 
             foreach (var rack in Broken.Where(b => b.IsQueued))
-                changes.Add("Reparar " + rack.RackName + ": " + string.Join("; ", rack.Bindings.Select(b => b.Label.ToLower(CultureInfo.CurrentCulture) + " queda en " + Format(b.Literal) + " in")) + ".");
+                changes.Add("Reparar " + rack.RackName + ": " + string.Join("; ", rack.Bindings.Select(b => InSentence(b.Label) + " queda en " + b.After)) + ".");
 
             if (PropertiesChanged)
             {
@@ -1180,6 +1181,26 @@ namespace RackCad.UI.VentanaRackCad
             var ids = propertyIds.ToList();
             return SelectiveLinkedPropertyLabels.Grouped(ids.Where(id => PropertyId.TryParse(id, out _)).Select(PropertyId.Parse), id => PropertyLabel(id.Value))
                 .Concat(ids.Where(id => !PropertyId.TryParse(id, out _)).Select(PropertyLabel)).ToList();
+        }
+
+        // A label inside a sentence: only its first letter changes («ancho de tarima de F1 · N2»).
+        private static string InSentence(string label) => label.Length == 0 ? label : char.ToLower(label[0], CultureInfo.CurrentCulture) + label.Substring(1);
+
+        /// <summary>
+        /// What each broken link of a rack leaves behind when it is repaired: the number of its field, or «automático» when it is empty. The
+        /// elements of one measure go together when there are many, with each value once.
+        /// </summary>
+        internal static IReadOnlyList<(string Label, string After)> AfterRepair(IReadOnlyList<BrokenBindingRow> rows)
+        {
+            static string After(BrokenBindingRow row) => row.BecomesAutomatic ? "automático" : Format(row.StoredLiteral) + " in";
+            return rows.GroupBy(row => PropertyId.TryParse(row.PropertyId, out var property) ? SelectivePlace.BaseOf(property).Value : row.PropertyId, StringComparer.Ordinal)
+                .SelectMany(measure =>
+                {
+                    var names = PropertyNames(measure.Select(row => row.PropertyId));
+                    if (names.Count == measure.Count()) return measure.Select(row => (PropertyLabel(row.PropertyId), After(row)));
+                    var values = measure.Select(After).Distinct().ToList();
+                    return new[] { (names[0], values.Count == 1 ? values[0] : "el valor de cada elemento (" + string.Join(", ", values) + ")") };
+                }).ToList();
         }
 
         private static string ValueOf(double? value) => value.HasValue ? Format(value.Value) + " in" : "Sin valor";

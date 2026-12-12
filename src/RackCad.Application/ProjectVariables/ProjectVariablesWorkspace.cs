@@ -109,6 +109,9 @@ namespace RackCad.Application.ProjectVariables
 
         /// <summary>The frozen authored literal — what governs once this binding is removed.</summary>
         public double StoredLiteral { get; }
+
+        /// <summary>The field behind the binding is empty, so the measure is calculated again: there is no number to promise (I-74 Lote 04).</summary>
+        public bool BecomesAutomatic { get; internal init; }
     }
 
     /// <summary>
@@ -211,6 +214,9 @@ namespace RackCad.Application.ProjectVariables
 
         /// <summary>The frozen authored literal — what governs once the binding is removed.</summary>
         public double StoredLiteral { get; }
+
+        /// <summary><see cref="RepairBinding.BecomesAutomatic"/> of this binding.</summary>
+        public bool BecomesAutomatic { get; internal init; }
 
         public string Detail { get; }
 
@@ -536,7 +542,10 @@ namespace RackCad.Application.ProjectVariables
                         LiteralOf(inspection, authored, context),
                         inspection.Detail,
                         batch,
-                        assessment.CanRepair ? null : assessment.BlockingReason));
+                        assessment.CanRepair ? null : assessment.BlockingReason)
+                    {
+                        BecomesAutomatic = SelectiveLinkedValues.IsEmpty(inspection.PropertyId, authored, context),
+                    });
                 }
             }
 
@@ -561,7 +570,10 @@ namespace RackCad.Application.ProjectVariables
                 bindings.Add(new RepairBinding(
                     missing.PropertyToken,
                     missing.RawVariableId,
-                    LiteralOf(missing, authored, context)));
+                    LiteralOf(missing, authored, context))
+                {
+                    BecomesAutomatic = SelectiveLinkedValues.IsEmpty(missing.PropertyId, authored, context),
+                });
             }
 
             return new RackRepairBatch(rackId, authored.Name, bindings);

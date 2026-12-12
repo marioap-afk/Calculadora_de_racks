@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using RackCad.Application.Persistence;
+using RackCad.Application.ProjectVariables;
 using RackCad.Application.RackFrames;
 using RackCad.Application.Systems.Selective;
 using RackCad.Application.Systems.Shared;
@@ -210,6 +211,14 @@ namespace RackCad.Application.VentanaRackCad
                     var outcome = _state.ApplyHeaderBatch(preparation, resolution);
                     if (outcome is HeaderBatchOutcome<SelectiveHeaderAddress>.Rejected stale)
                         return SelectiveCabeceraWrite.Refuse("No se aplicó todo: " + Rejection(stale.Code) + " «Descartar» del rack vuelve a lo último que se leyó o se escribió.");
+                }
+
+                // The batch writes «the one of the rack» for a peralte that equals it. A linked post keeps its own number: what governs it is
+                // its link, equal to the rack or not (I-74 Lote 04); another peralte is refused when the draft is composed.
+                foreach (var (address, copy) in destinations)
+                {
+                    if (_linkedEffective.TryGetValue(SelectivePlace.Post(address.PostIndex).Of(SelectiveElementMeasures.OwnPostPeralte), out var governed)
+                        && Math.Abs(copy.PostPeralte - governed) < 1e-6) _state.PostPeraltes[address.PostIndex] = governed;
                 }
             }
             finally

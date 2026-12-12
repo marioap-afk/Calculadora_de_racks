@@ -53,6 +53,7 @@ namespace RackCad.UI.VentanaRackCad
         private string _error = string.Empty;
         private string _hint = string.Empty;
         private string _readOnlyReason;
+        private bool _canUnlink;
         private double _effective;
 
         /// <param name="property">The property of the catalogue the field edits: its title and its domain.</param>
@@ -108,7 +109,7 @@ namespace RackCad.UI.VentanaRackCad
             get
             {
                 var committed = _session.Committed;
-                if (committed.VariesLinked) return "Varía: parte sigue una variable o una fórmula";
+                if (committed.VariesLinked) return "Varía: hay valores con una variable o una fórmula";
                 if (committed.IsExpression) return "Fórmula";
                 if (!committed.IsReference) return "Literal";
                 var name = NameOf(committed.Source.VariableId);
@@ -154,7 +155,7 @@ namespace RackCad.UI.VentanaRackCad
         }
 
         /// <summary>«Desvincular» is offered.</summary>
-        public bool CanUnlink => IsEditable && (IsLinked || _session.Committed.VariesLinked);
+        public bool CanUnlink => (IsEditable || _canUnlink) && (IsLinked || _session.Committed.VariesLinked);
 
         /// <summary>
         /// The name of automation of «Desvincular» (L02-OVP-01; L-03, Proposal V3 §4.5): the property it unlinks, in the words of the one table of
@@ -227,7 +228,7 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>«Desvincular»: a healthy source becomes a literal of its full effective value; a broken one is refused (the repair).</summary>
         public bool Unlink()
         {
-            if (Refuse()) return false;
+            if (!_canUnlink && Refuse()) return false;
             if (_session.Committed.VariesLinked)
             {
                 var refusal = _unlinkEach();
@@ -277,8 +278,10 @@ namespace RackCad.UI.VentanaRackCad
         /// When the draft holds another state than the session committed (a change of the type of cabecera, a load), the session is
         /// opened again over it; a live text survives that.
         /// </summary>
-        internal void Refresh(LinkedPropertyEditState current, double effective, string hint, string readOnlyReason)
+        /// <param name="canUnlink">«Desvincular» stays where the value is not written («Claro debajo» in N1): a link is always undone where it is seen.</param>
+        internal void Refresh(LinkedPropertyEditState current, double effective, string hint, string readOnlyReason, bool canUnlink = false)
         {
+            _canUnlink = canUnlink;
             var wasReadOnly = IsReadOnly;
             _effective = effective;
             _hint = hint ?? string.Empty;
@@ -448,6 +451,7 @@ namespace RackCad.UI.VentanaRackCad
                 }
             }
 
+            if (error == LinkedPropertyEditSession.ZeroIsNotEmptyMessage) return error;
             if (_session.Draft == LinkedPropertyDraftKind.InvalidDraft)
                 return "«" + text + "» no es un número válido" + (text.IndexOf(',') >= 0 ? ": usa punto decimal." : ".");
 

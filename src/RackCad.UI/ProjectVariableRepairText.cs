@@ -217,7 +217,7 @@ namespace RackCad.UI
                 text.Append("' -> '");
                 text.Append(binding.VariableId);
                 text.Append("' (valor tras reparar ");
-                text.Append(binding.StoredLiteral.ToString("0.###", CultureInfo.InvariantCulture));
+                text.Append(binding.BecomesAutomatic ? "automático" : binding.StoredLiteral.ToString("0.###", CultureInfo.InvariantCulture));
                 text.Append(')');
             }
 

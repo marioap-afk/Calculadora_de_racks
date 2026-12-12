@@ -178,6 +178,55 @@ public class SelectiveElementLinksRoutesTests
         Assert.Null(Commit(drawn, 80.0, 79.0).Error);
     }
 
+    // The same width from another source, or unlinked, is not a new width: what the beams left without room was not left so by that gesture.
+    [Fact]
+    public void TheWidthOfTheParrillaThatStaysAsItIsIsNotRefusedWhenTheBeamsNoLongerHaveRoom()
+    {
+        var width = PropertyId.Parse("selective.safety.parrillaAncho");
+        var design = Design(1);
+        var parrilla = RackCadSafetyEdit.Fresh(SelectiveSafetyDefaults.ParrillaType, "PARRILLA_GENERICA", RackCadSafetySystem.Selective, design.Bays.Count + 1);
+        (parrilla.ParrillaFrente, parrilla.ParrillaCantidad) = (40.0, 2);
+        design.SafetySelections.Add(parrilla);
+        var draft = Open(Rack(design, RackA, (width.Value, X)), 40.0);
+        Assert.Null(draft.SetBeamLengthOverride(Enumerable.Range(0, draft.FrontCount(0)).SelectMany(front =>
+            Enumerable.Range(0, draft.LevelCount(0, front)).Select(level => new SelectiveMatrixPosition(front, level))), 60.0).Error);
+        Assert.True(draft.Recompose(), draft.LastError);
+
+        Assert.Null(draft.AdmitLinked(width, LinkedPropertyEditState.Reference(40.0, VariableId.Parse(Y)), 40.0));
+        Assert.StartsWith("No caben 2 por nivel", draft.AdmitLinked(width, LinkedPropertyEditState.Reference(40.0, VariableId.Parse(Y)), 39.0));
+        Assert.Null(draft.Unlink(new[] { width }).Error);
+        Assert.False(draft.IsLinked(width));
+        Assert.Equal(40.0, draft.EffectiveOf(width));
+    }
+
+    // With nothing written behind the link there is no number to promise: the measure is calculated again.
+    [Theory]
+    [InlineData("selective.cell.clear@1.1.2", true)]
+    [InlineData("selective.cell.beamLength@1.1.2", true)]
+    [InlineData("selective.front.headerHeight@1.1", true)]
+    [InlineData("selective.fondo.cabeceraDepth@1", true)]
+    [InlineData("selective.post.peralte@2", true)]
+    [InlineData("selective.safety.parrillaAncho", true)]
+    [InlineData("selective.cell.palletFront@1.1.2", false)]
+    [InlineData("selective.front.floorBeamRise@1.1", false)]
+    public void ABrokenLinkOverAnEmptyFieldSaysThatItGoesBackToAutomatic(string token, bool automatic)
+    {
+        const string gone = "5d0f5c1e-7b8a-4a53-9c60-1f2e3d4c5b6a";
+        var design = Design(1);
+        design.Bays[0].FloorBeam = true;
+        design.SafetySelections.Add(RackCadSafetyEdit.Fresh(
+            SelectiveSafetyDefaults.ParrillaType, "PARRILLA_GENERICA", RackCadSafetySystem.Selective, design.Bays.Count + 1));
+        var drawn = Rack(design, RackA, (token, gone));
+
+        var row = Assert.Single(ProjectVariablesWorkspace.Build(Read(Registry(50.0)), new[] { View(drawn) }, Context).BrokenBindings);
+
+        Assert.True(row.RackCanRepair, row.RackBlockingReason);
+        Assert.Equal((automatic, automatic), (row.BecomesAutomatic, Assert.Single(row.RepairBatch.Bindings).BecomesAutomatic));
+        Assert.Equal(automatic, row.StoredLiteral == 0.0);
+        var asked = ProjectVariableMutationPreflight.RepairBrokenRack(Registry(50.0), RackA, new[] { View(drawn) }, confirmed: false, Context);
+        Assert.Equal(automatic, asked.Error.Contains("(valor tras reparar automatico)"));
+    }
+
     private static RegistryCommitPreparation Commit(SelectivePalletDesignDocument drawn, double from, double to)
     {
         var rows = new[] { new ProjectVariableDraftRow(X, false, "Peralte", to.ToString(CultureInfo.InvariantCulture)) };

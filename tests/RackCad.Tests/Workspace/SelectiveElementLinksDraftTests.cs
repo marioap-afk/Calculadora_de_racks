@@ -358,12 +358,69 @@ public class SelectiveElementLinksDraftTests
         var draft = New();
         Link(draft, 4.0, At(SelectiveElementMeasures.OwnPostPeralte, 2), At(Front, 1, 1, 1));
 
+        Assert.Null(draft.SetPostPeralte(0, 5.0).Error);
+        Assert.True(draft.Recompose(), draft.LastError);
         var done = draft.SetPeralteForAllPosts(3.5);
 
         Assert.False(done.Refused, done.Edit?.Error);
+        Assert.Contains("se quitaron 2 peraltes propios (P1: 5 in, P2: 4 in con vínculo)", done.NoticeFor(newRack: false));
         Assert.True(draft.Recompose(), draft.LastError);
         Assert.Null(draft.PostPeralteOverride(1));
         Assert.Equal(new[] { At(Front, 1, 1, 1) }, Linked(draft));
+    }
+
+    // The cabecera of a post whose linked peralte is the one of the rack: it is applied and copied, and the link stays; a peralte that is not
+    // the one of the link is refused, and nothing is applied.
+    [Theory]
+    [InlineData(3.0)]
+    [InlineData(4.0)]
+    public void TheCabeceraOfAPostWithALinkedPeralteIsAppliedAndCopied(double linked)
+    {
+        var own = At(SelectiveElementMeasures.OwnPostPeralte, 2);
+        var draft = New();
+        Assert.Equal(3.0, draft.PostPeralte);
+        Link(draft, linked, own);
+        RackCad.Domain.RackFrames.RackFrameConfiguration Cabecera(int post)
+        {
+            var copy = draft.CabeceraSeed(0, post);
+            copy.Height += 12.0;
+            return copy;
+        }
+
+        var here = Cabecera(1);
+        Assert.Equal(linked, here.PostPeralte);
+        Assert.Null(draft.WriteCabecera(0, 1, here, null, force: true).Edit.Error);
+        Assert.True(draft.Recompose(), draft.LastError);
+        Assert.Equal((linked, true), (draft.PostPeralteOverride(1), draft.HasCustomCabecera(0, 1)));
+
+        Assert.Null(draft.WriteCabecera(0, 0, Cabecera(0), draft.CabeceraCopyTargets(0, 0), force: true).Edit.Error);
+        Assert.True(draft.Recompose(), draft.LastError);
+        Assert.Equal(linked, draft.PostPeralteOverride(1));
+        Assert.Equal(new[] { own }, Linked(draft));
+
+        var another = Cabecera(1);
+        another.PostPeralte = 5.0;
+        draft.WriteCabecera(0, 1, another, null, force: true);
+        Assert.False(draft.Recompose());
+        Assert.Contains("Peralte propio de P2: lo gobierna", draft.LastError);
+    }
+
+    // The refusal names the empty field as what it is.
+    [Fact]
+    public void AnEmptyFieldThatLeavesAHalfFrontWithNoRoomIsNotNamedAsAZero()
+    {
+        var text = SelectiveSplitFitGuard.DraftRefusal(new[] { new SelectiveFitChange(At(SelectiveElementMeasures.OwnPostPeralte, 2), 0.0) },
+            new[] { new SelectiveSplitKey(0, 0) }, NotFitting());
+        Assert.StartsWith("No se aplicó el peralte propio de P2 vacío (automático): el medio frente de F1", text);
+        Assert.StartsWith("No se aplicó la holgura horizontal de 0 in: ", SelectiveSplitFitGuard.DraftRefusal(
+            new[] { new SelectiveFitChange(ProjectPropertyIds.SelectivePalletTolerance, 0.0) }, new[] { new SelectiveSplitKey(0, 0) }, NotFitting()));
+    }
+
+    private static SelectiveSplitFitMap NotFitting()
+    {
+        var draft = new SelectiveDraftEditor(LinkedPropertyContractCases.Catalog);
+        Assert.True(draft.LoadFrom(SplitDesign(LinkedPropertyContractCases.Catalog), null, null), draft.LastError);
+        return SelectiveSplitFitGuard.Fit(draft.System, LinkedPropertyContractCases.Catalog);
     }
 
     [Fact]
@@ -421,6 +478,6 @@ public class SelectiveElementLinksDraftTests
         Assert.True(plan.IsSuccess);
         var commit = RegistryCommit.PrepareWith(plan.Plan, Read(Registry(fits)), new[] { View(drawn) }, SelectiveLinkedContext.Of(LinkedPropertyContractCases.Catalog));
         Assert.True(commit.IsBlocked);
-        Assert.Contains("F1", commit.Error);
+        Assert.Contains("F1 dejaría de caber", commit.Error);
     }
 }

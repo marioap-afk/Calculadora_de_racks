@@ -16,15 +16,17 @@ namespace RackCad.UI.VentanaRackCad
         private readonly Dictionary<PropertyId, LinkedPropertyOptionsResult> _elementOptions = new Dictionary<PropertyId, LinkedPropertyOptionsResult>();
         private readonly Dictionary<string, SelectiveElementFieldItem> _elementItems = new Dictionary<string, SelectiveElementFieldItem>();
         private readonly HashSet<string> _elementsDrawn = new HashSet<string>();
-        private string _droppedField;
+        private readonly List<string> _droppedFields = new List<string>();
 
         private IEnumerable<int> AllFondos => Enumerable.Range(0, _editor.FondoCount);
 
-        private void TakeElementOptions(SelectiveDesignRead read)
+        // «known»: only the measures that had options when the editor opened. A field keeps the kind it opened with, as the ones of «Lo esencial»:
+        // a design of the library, which opens with no variables, stays so after it is inserted.
+        private void TakeElementOptions(SelectiveDesignRead read, bool known = false)
         {
             foreach (var measure in _editor.ElementMeasures)
             {
-                if (OptionsOf(read, measure) is { IsUsable: true } options) _elementOptions[measure] = options;
+                if ((!known || _elementOptions.ContainsKey(measure)) && OptionsOf(read, measure) is { IsUsable: true } options) _elementOptions[measure] = options;
             }
         }
 
@@ -39,17 +41,19 @@ namespace RackCad.UI.VentanaRackCad
             _elementsDrawn.Add(field.Key);
             if (!_elementItems.TryGetValue(field.Key, out var item)) _elementItems[field.Key] = item = new SelectiveElementFieldItem(field);
             var omitted = whole ? 0 : asked.Count - elements.Count;
+            var refusal = item.Error;
             var dropped = item.Take(asked, elements, () => new SelectiveLinkedFieldItem(
                 elements.Count == 1 ? elements[0] : measure, field.Key, field.Unit, _editor.StateOf(elements), options,
                 (candidate, effective) => _editor.AdmitLinked(elements, candidate, effective),
                 (state, effective) => Equals(_editor.StateOf(elements), state) ? null : WriteLinked(() => _editor.SetLinkedSource(elements, state, effective), omitted),
                 LinkedChanged, field.Label, UnknownVariableText, () => WriteLinked(() => _editor.Unlink(elements))));
-            if (dropped) _droppedField = "Se descartó lo escrito sin confirmar en «" + field.Label + "».";
+            if (dropped) _droppedFields.Add("Se descartó lo escrito sin confirmar en «" + field.Label + "»" + (refusal.Length == 0 ? "." : ": " + refusal));
 
             // That it varies with links is said by the line of its source.
             var now = _editor.StateOf(elements);
             item.Linked.Refresh(now, _editor.EffectiveOf(elements[0]) ?? 0.0, now.VariesLinked ? string.Empty : now.IsVaried ? Varies : field.Hint,
-                !field.IsReadOnly ? null : !CanEdit ? BlockedEditText : string.IsNullOrWhiteSpace(field.Hint) ? "No se puede cambiar aquí." : field.Hint);
+                !field.IsReadOnly ? null : !CanEdit ? BlockedEditText : string.IsNullOrWhiteSpace(field.Hint) ? "No se puede cambiar aquí." : field.Hint,
+                canUnlink: CanEdit);
             return item;
         }
 
@@ -69,7 +73,7 @@ namespace RackCad.UI.VentanaRackCad
         private void ResetLinked(SelectiveDesignRead confirmed = null)
         {
             foreach (var pair in _linkedItems) pair.Value.Reset(LinkedState(pair.Key), OptionsOf(confirmed, pair.Key));
-            TakeElementOptions(confirmed);
+            TakeElementOptions(confirmed, known: true);
             foreach (var item in _elementItems.Values)
             {
                 item.Linked.Reset(_editor.StateOf(item.Elements), OptionsOf(confirmed, SelectivePlace.BaseOf(item.Elements[0])));

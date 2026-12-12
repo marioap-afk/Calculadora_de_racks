@@ -87,6 +87,10 @@ namespace RackCad.Application.ProjectVariables
                 _ => null,
             };
 
+        /// <summary>The stored field of an optional measure is empty: with no link it is automatic, and 0 is not a number to show (Lote 04).</summary>
+        internal static bool IsEmpty(PropertyId property, SelectivePalletDesignDocument authored, SelectiveLinkedContext context)
+            => context.Properties.TryGetDescriptor(property, out var row) && row.EmptyIsAutomatic && Value(row, authored, context) == 0.0;
+
         /// <summary>The same over a design.</summary>
         internal static double? Value(SelectiveLinkedPropertyDescriptor row, SelectivePalletDesign design, SelectiveLinkedContext context)
             => row.Target switch

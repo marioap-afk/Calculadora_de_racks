@@ -61,7 +61,7 @@ namespace RackCad.UI.VentanaRackCad
                 var hint = own.Count == 0
                     ? "Pone este peralte como el del rack, para todos los postes. Ningún poste tiene peralte propio."
                     : "Pone este peralte como el del rack y quita " + (own.Count == 1 ? "el peralte propio de " : "los " + own.Count.ToString(CultureInfo.InvariantCulture) + " peraltes propios: ")
-                      + string.Join(", ", own.Select(o => "P" + (o.Post + 1).ToString(CultureInfo.InvariantCulture) + " (" + Num(o.Peralte) + " in)")) + ".";
+                      + string.Join(", ", own.Select(o => "P" + (o.Post + 1).ToString(CultureInfo.InvariantCulture) + " (" + Num(o.Peralte) + (o.Linked ? " in, con vínculo)" : " in)"))) + ".";
                 return WithPlates(hint); // correction 3 of the review
             }
         }

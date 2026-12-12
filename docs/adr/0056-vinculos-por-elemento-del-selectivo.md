@@ -22,8 +22,8 @@
 
 ## Decisión
 
-1. **El vínculo lleva el lugar de su elemento**: `medida@fondo`, `medida@fondo.frente`, `medida@fondo.frente.nivel` o `medida@poste`, contados desde
-   uno como los muestra la ventana. Hay una sola forma de escribir cada lugar; cualquier otra es una propiedad desconocida.
+1. **El vínculo lleva el lugar de su elemento**: `medida@fondo`, `medida@separación`, `medida@fondo.frente`, `medida@fondo.frente.nivel` o
+   `medida@poste`, contados desde uno como los muestra la ventana. Hay una sola forma de escribir cada lugar; cualquier otra es una propiedad desconocida.
 2. **La posición es la identidad del elemento.** Vale porque un rack Selectivo solo agrega y quita fondos, frentes, niveles y postes por el final.
    Si un día se puede insertar o reordenar en medio, esa función deberá mover los vínculos en la misma operación.
 3. **Una medida sigue siendo una fila del catálogo** (ADR-0055 §1). La fila dice en qué tipo de elemento vive; de ella salen todos sus lugares.
@@ -33,7 +33,8 @@
    vacíos. Un vínculo en ellos debe dar un número mayor que cero: un vínculo nunca significa «automático».
 6. **Un campo escribe en todos los lugares que muestra, o en ninguno.** Desvincular deja a cada lugar con el valor que tenía en ese momento.
 7. **Ningún cambio pisa un vínculo en silencio.** Escribir un número en el campo lo sustituye, porque es lo que se pidió. Un cambio hecho por otro
-   camino que modificaría una medida vinculada se rechaza y dice cuál.
+   camino que modificaría una medida vinculada se rechaza y dice cuál. Las dos excepciones son los gestos que quitan la medida propia a propósito,
+   «Aplicar a todos» del peralte y «Restaurar layout…»: quitan también su vínculo y lo dicen.
 8. **El formato guardado no cambia de versión.** Los vínculos con lugar van en el mismo mapa; una versión anterior no los conoce y no abre el rack.
 
 ## Alternativas consideradas
@@ -47,5 +48,5 @@
 ## Consecuencias
 
 - Activar otra medida por elemento cuesta una fila y su acceso en el borrador.
-- Un rack con muchas celdas vinculadas guarda un vínculo por celda; los textos los agrupan («Ancho de tarima, 24 celdas»).
+- Un rack con muchas celdas vinculadas guarda un vínculo por celda; los textos los agrupan («Ancho de tarima (24 celdas)»).
 - La longitud de los tramos de «Medio frente» queda fuera: se escriben juntas y deben sumar el ancho del frente.

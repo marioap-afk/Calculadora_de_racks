@@ -9,8 +9,8 @@ using RackCad.Domain.Systems.Selective;
 
 namespace RackCad.Application.VentanaRackCad
 {
-    /// <summary>The own peralte one post had before «Aplicar a todos» took it away (T5 pp).</summary>
-    public sealed record SelectiveOwnPostPeralte(int Post, double Peralte);
+    /// <summary>The own peralte one post had before «Aplicar a todos» took it away (T5 pp), and whether a link governed it (I-74 Lote 04).</summary>
+    public sealed record SelectiveOwnPostPeralte(int Post, double Peralte, bool Linked = false);
 
     /// <summary>
     /// What «Aplicar a todos» of «Avanzado» › «Postes y cabeceras» did in the draft of a Selectivo (I-64, fifth batch, part pp; the request of
@@ -47,7 +47,7 @@ namespace RackCad.Application.VentanaRackCad
             var removed = Removed.Count == 0
                 ? "ningún poste tenía peralte propio"
                 : "se " + (Removed.Count == 1 ? "quitó 1 peralte propio" : "quitaron " + Removed.Count.ToString(CultureInfo.InvariantCulture) + " peraltes propios")
-                  + " (" + string.Join(", ", Removed.Select(r => "P" + (r.Post + 1).ToString(CultureInfo.InvariantCulture) + ": " + Num(r.Peralte) + " in")) + ")";
+                  + " (" + string.Join(", ", Removed.Select(r => "P" + (r.Post + 1).ToString(CultureInfo.InvariantCulture) + ": " + Num(r.Peralte) + " in" + (r.Linked ? " con vínculo" : string.Empty))) + ")";
             return "Peralte de " + peralte + " en todos los postes del borrador: " + removed + "." + plates
                    + (canDiscard ? " " + SelectiveLayoutRestoreResult.DiscardTextOf(newRack, copy) : string.Empty);
         }
@@ -81,7 +81,7 @@ namespace RackCad.Application.VentanaRackCad
         public IReadOnlyList<SelectiveOwnPostPeralte> OwnPostPeraltes()
             => Enumerable.Range(0, PostCount)
                 .Where(post => PostPeralteOverride(post).HasValue)
-                .Select(post => new SelectiveOwnPostPeralte(post, PostPeralteOverride(post).Value))
+                .Select(post => new SelectiveOwnPostPeralte(post, PostPeralteOverride(post).Value, IsLinked(SelectivePlace.Post(post).Of(SelectiveElementMeasures.OwnPostPeralte))))
                 .ToList();
 
         /// <summary>
@@ -270,11 +270,12 @@ namespace RackCad.Application.VentanaRackCad
         private static IReadOnlyList<SelectiveFitChange> ChangesOf(IReadOnlyList<LinkedWrite> writes)
             => writes.Select(write => new SelectiveFitChange(write.Property, write.Effective)).ToList();
 
-        // The width of the parrilla follows the rule of the panel for a number: one that fits, and as many as the rack asks for (Lote 04).
+        // The width of the parrilla follows the rule of the panel for a number: one that fits, and as many as the rack asks for (Lote 04). The
+        // same width from another source, or unlinked, is not a new one: what no longer fits was not left so by this write.
         private string ParrillaRefusal(IReadOnlyList<LinkedWrite> writes)
         {
             var width = writes.FirstOrDefault(write => write.Property == SelectiveLinkedProperties.ParrillaWidth);
-            var selection = width == null ? null : SelectiveSafetyFamilies.SelectedOfType(_safety, Catalog.SafetyElements, SelectiveSafetyDefaults.ParrillaType);
+            var selection = width == null || EffectiveOf(width.Property) == width.Effective ? null : SelectiveSafetyFamilies.SelectedOfType(_safety, Catalog.SafetyElements, SelectiveSafetyDefaults.ParrillaType);
             return selection == null ? null : SelectiveParrillaPlan.WidthRefusal(SelectiveParrillaPlan.Cells(System, Catalog), selection, width.Effective);
         }
 

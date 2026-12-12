@@ -423,7 +423,16 @@ namespace RackCad.UI.VentanaRackCad
             Depth = depth;
             Cabecera = cabecera;
             Separator = separator;
-            foreach (var field in Fields) field.PropertyChanged += OnFieldChanged;
+        }
+
+        /// <summary>The row is drawn, or it is not any more: only a drawn one listens to its fields, which outlive it (I-74 Lote 04).</summary>
+        internal void Follow(bool drawn)
+        {
+            foreach (var field in Fields)
+            {
+                field.PropertyChanged -= OnFieldChanged;
+                if (drawn) field.PropertyChanged += OnFieldChanged;
+            }
         }
 
         public int Fondo { get; }
@@ -1949,9 +1958,9 @@ namespace RackCad.UI.VentanaRackCad
 
         private string TakeDropped()
         {
-            var dropped = string.Join(" ", new[] { _droppedSegments, _droppedField }.Where(text => !string.IsNullOrEmpty(text)));
+            var dropped = string.Join(" ", _droppedFields.Prepend(_droppedSegments).Where(text => !string.IsNullOrEmpty(text)));
             _droppedSegments = null;
-            _droppedField = null;
+            _droppedFields.Clear();
             return dropped.Length == 0 ? null : dropped;
         }
 
@@ -2472,6 +2481,8 @@ namespace RackCad.UI.VentanaRackCad
                 return;
             }
 
+            foreach (var row in _fondoRows) row.Follow(false);
+            foreach (var row in next) row.Follow(true);
             _fondoRows = next;
             OnPropertyChanged(nameof(FondoRows));
             OnPropertyChanged(nameof(SeparatorFields));
