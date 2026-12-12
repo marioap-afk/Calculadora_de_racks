@@ -1229,7 +1229,8 @@ public class SelectiveRackDoorTests
             "RackPropertiesDoorData.WithRackProperties(document, pending.RackId, write.Properties,",
             "RackDoorRules.AnswerForApply(pending.RequestId, pending.RackId, redrawn, erased)",
             "var after = RackCommandSupport.FindRackBlocks(document, pending.RackId);",
-            "RackDoorRules.ConfirmSelectiveWrite(pending.RequestId, pending.RackId, report.PersistedJson, report.RedrawConfirmed, Views(after), registry)",
+            "RackDoorRules.ConfirmSelectiveWrite(pending.RequestId, pending.RackId, report.PersistedJson, report.RedrawConfirmed, Views(after), registry,",
+            "SelectiveLinkedContext.Of(catalog))",
             "door?.AnswerWrite(answer);",
         };
         var at = -1;
@@ -1288,7 +1289,9 @@ public class SelectiveRackDoorTests
         const string Selectivo = "src/RackCad.Plugin/RackSelectivoCommands.cs";
         var half = Method(WorkspaceHostSource.Code(Selectivo), "internal static (int Redrawn, int Erased) ApplySelectiveEdit(");
 
-        Assert.Matches(@"SelectiveReconciledSystem\.For\(\s*design,\s*system,\s*reconciled\.Effective,\s*LateralHeaderDrawService\.LoadCatalog\(\),\s*out\s+", half);
+        Assert.Matches(@"SelectiveReconciledSystem\.For\(\s*design,\s*system,\s*reconciled\.Effective,\s*catalog,\s*out\s+", half);
+        Assert.Equal(1, WorkspaceHostSource.Count(half, @"LateralHeaderDrawService\.LoadCatalog\(\)")); // one load, before the reconciliation
+        Assert.True(At(half, "var catalog = LateralHeaderDrawService.LoadCatalog();") < At(half, "LinkedPropertyReconciler.Reconcile("));
         Assert.Matches(@"if\s*\(\s*!reconciled\.IsSuccess\s*\|\|\s*drawn\s*==\s*null\s*\)\s*\{[^}]*return\s*\(0,\s*0\);\s*\}", half);
         Assert.True(At(half, "LinkedPropertyReconciler.Reconcile(") < At(half, "SelectiveReconciledSystem.For("));
         Assert.True(At(half, "SelectiveReconciledSystem.For(") < At(half, "system = drawn;"));

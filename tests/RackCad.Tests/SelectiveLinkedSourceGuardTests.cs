@@ -2,15 +2,16 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
+using RackCad.Application.Catalogs;
 using Xunit;
 using Src = RackCad.Tests.WorkspaceHostSource;
 
 namespace RackCad.Tests
 {
     /// <summary>
-    /// I-74 Lote 03 (P-L03-03, 08, 10, 19, 22; mapa de G1, G-1 a G-5): las guardas de fuente de la propiedad vinculada. Una fila se declara en
-    /// un solo archivo, sus accesores los llama un solo lector y cada decisión pasa el contexto con que se tomó. Leen el código como texto
-    /// porque ninguna de las cinco cosas se ve en un resultado: se ve en quién llama a quién.
+    /// I-74 Lote 03 (P-L03-03, 08, 10, 19, 22, 23 y 47; mapas de G1 y G2, G-1 a G-8): las guardas de fuente de la propiedad vinculada. Una fila
+    /// se declara en un solo archivo, sus accesores los llama un solo lector y cada decisión pasa el contexto con que se tomó. Leen el código
+    /// como texto porque nada de eso se ve en un resultado: se ve en quién llama a quién.
     /// </summary>
     public class SelectiveLinkedSourceGuardTests
     {
@@ -19,7 +20,8 @@ namespace RackCad.Tests
         private const string Vr = "src/RackCad.Application/VentanaRackCad/";
         private const string Plugin = "src/RackCad.Plugin/";
         private const string Catalogo = Pv + "SelectiveLinkedProperties.cs";
-        private const string EditorDelSelectivo = "src/RackCad.UI/VentanaRackCad/SelectiveEditorViewModel.cs";
+        private const string MitadesDelSelectivo = Plugin + "RackSelectivoCommands.cs";
+        private const string OrdenDeRacks = Plugin + "VentanaRackCad/RackCadRackDoorCommands.cs";
         private const string OrdenDeVariables = Plugin + "VentanaRackCad/RackCadVariablesDoorCommands.cs";
         private const string OrdenDeActualizarTodo = Plugin + "VentanaRackCad/RackCadUpdateAllCommands.cs";
         private const string OrdenClasica = Plugin + "RackVariablesCommands.cs";
@@ -102,21 +104,16 @@ namespace RackCad.Tests
                 => Regex.Matches(code, @"\bProjectPropertyIds\.(Selective\w+)").Select(match => match.Groups[1].Value)
                     .Where(name => !name.EndsWith("Token", StringComparison.Ordinal)).ToList();
 
-            // El catálogo; el borrador y el editor, hasta que G2 quite sus pares por propiedad; y dos que no son tablas de metadatos: la
-            // entrada de la ventana y el clásico.
+            // El catálogo y tres que no son tablas de metadatos: lo que el borrador hace con cada medida, la entrada de la ventana y el clásico.
             var allowed = new[]
             {
                 Catalogo,
                 Vr + "SelectiveDraftEditor.cs",
-                EditorDelSelectivo,
                 "src/RackCad.UI/VentanaRackCad/RackCadWindowViewModel.Drafts.cs",
                 "src/RackCad.UI/Systems/Selective/RackSelectiveWindow.xaml.cs",
             };
             var tables = Src.AllProduct().Where(file => Nombradas(file.Code).Distinct().Count() >= 2).Select(file => file.Path);
             MismaLista(allowed, tables);
-
-            var repeated = Nombradas(Src.Code(EditorDelSelectivo)).GroupBy(name => name).Where(group => group.Count() > 1).Select(group => group.Key);
-            MismaLista(Array.Empty<string>(), repeated);
 
             // La fila declara: no resuelve, no carga productos y no pinta.
             Assert.DoesNotMatch(@"\bRackCatalog\b|\bSelective\w*Resolver\b|\bSystem\.Windows\b", Src.Code(Catalogo));
@@ -124,27 +121,36 @@ namespace RackCad.Tests
 
         // ------------------------------------------------------------------ G-3
 
-        /// <summary>Una forma sin contexto: cómo se la llama, con cuántos argumentos, y quién puede seguir llamándola hasta G2 (mapa §2.3).</summary>
+        /// <summary>Una forma sin contexto: cómo se la llama, con cuántos argumentos, y quién puede seguir llamándola (mapa de G2, §2.3).</summary>
         private sealed record FormaVieja(string Nombre, string Callee, int[] Arguments, params string[] Allowed);
 
         private static readonly FormaVieja[] FormasViejas =
         {
-            new("Resolve", @"(?:\bSelectiveEffectiveDesignResolver\(\)|\b[Rr]esolver)\s*\.Resolve", new[] { 2 }, Ss + "SelectiveLibraryExport.cs"),
-            new("ResolveAccredited", @"\.ResolveAccredited", new[] { 2 },
-                "src/RackCad.Application/ComputedParameters/RackMetricRequest.cs", Plugin + "Views/RackProjectionKindSessions.cs"),
-            new("ResolveAgainst", @"\.ResolveAgainst", new[] { 2 }, Pv + "LinkedPropertyReconciler.cs", Ss + "SelectiveEditorOpen.cs"),
+            new("Resolve", @"(?:\bSelectiveEffectiveDesignResolver\(\)|\b[Rr]esolver)\s*\.Resolve", new[] { 2 }),
+            new("ResolveAccredited", @"\.ResolveAccredited", new[] { 2 }),
+            new("ResolveAgainst", @"\.ResolveAgainst", new[] { 2 }),
             new("ResolveWith", @"\.ResolveWith", new[] { 3 }),
-            new("WithDesign", @"\.WithDesign", new[] { 3 }, Pv + "LinkedPropertyReconciler.cs", Plugin + "RackSelectivoCommands.cs"),
-            new("Link", @"\bProjectVariableMutationPreflight\.Link", new[] { 5 }, Pv + "SelectiveBindingIntent.cs"),
-            new("Unlink", @"\bProjectVariableMutationPreflight\.Unlink", new[] { 4 }, Pv + "SelectiveBindingIntent.cs"),
-            new("Execute", @"\bProjectVariableMutationExecutor\.Execute", new[] { 2 }, Plugin + "RackSelectivoCommands.cs"),
-            new("InspectBinding", @"\bLinkedPropertyInspection\.InspectBinding", new[] { 4, 5 }, Pv + "RecoveryAssessment.cs"),
+            new("WithDesign", @"\.WithDesign", new[] { 3 }),
+            new("Reconcile", @"\bLinkedPropertyReconciler\.Reconcile", new[] { 4, 5, 6 }),
+            new("SelectiveEditorOpen", @"\bSelectiveEditorOpen\.Resolve", new[] { 2 }),
+            new("Observe", @"\bSelectiveOpeningObservation\.Observe", new[] { 1 }),
+            new("ForProperty", @"\bLinkedPropertyOptions\.ForProperty", new[] { 2 }, MitadesDelSelectivo),
+            new("AnswerForSelectiveOpen", @"(?<!\bSelectiveDesignRead )\bAnswerForSelectiveOpen", new[] { 5 }),
+            new("ConfirmSelectiveWrite", @"(?<!\bSelectiveDesignRead )\bConfirmSelectiveWrite", new[] { 6 }),
+            new("ConfirmSelectiveInsertion", @"(?<!\bSelectiveDesignRead )\bConfirmSelectiveInsertion", new[] { 4 }),
+            new("Materialize", @"\bSelectiveLibraryExport\.Materialize", new[] { 2 }),
+            new("AssessRecovery", @"\bRecoveryAssessment\.Assess", new[] { 4 }),
+            new("RunBinding", @"\bSelectiveBindingIntentPreflight\.Run", new[] { 3 }),
+            new("Link", @"\bProjectVariableMutationPreflight\.Link", new[] { 5 }),
+            new("Unlink", @"\bProjectVariableMutationPreflight\.Unlink", new[] { 4 }),
+            new("Execute", @"\bProjectVariableMutationExecutor\.Execute", new[] { 2 }),
+            new("InspectBinding", @"\bLinkedPropertyInspection\.InspectBinding", new[] { 4, 5 }),
             new("ChangeValue", @"\bProjectVariableMutationPreflight\.ChangeValue", new[] { 4 }),
             new("ChangeDefinition", @"\bProjectVariableMutationPreflight\.ChangeDefinition", new[] { 4 }),
             new("UnlinkAllAndDelete", @"\bProjectVariableMutationPreflight\.UnlinkAllAndDelete", new[] { 3 }),
             new("Delete", @"\bProjectVariableMutationPreflight\.Delete", new[] { 3 }),
-            new("DiscoverConsumers", @"\bProjectVariableConsumerDiscovery\.DiscoverConsumers", new[] { 2 }, Pv + "RecoveryAssessment.cs"),
-            new("Probe", @"\bProjectVariableConsumerProbe\.Probe", new[] { 2 }, Pv + "RecoveryAssessment.cs"),
+            new("DiscoverConsumers", @"\bProjectVariableConsumerDiscovery\.DiscoverConsumers", new[] { 2 }),
+            new("Probe", @"\bProjectVariableConsumerProbe\.Probe", new[] { 2 }),
             new("RepairBrokenRack", @"\bProjectVariableMutationPreflight\.RepairBrokenRack", new[] { 4 }),
             new("Run", @"\bProjectVariableIntentPreflight\.Run", new[] { 3 }),
             new("Plan", @"\bProjectVariablesBatch\.Plan", new[] { 3 }),
@@ -174,32 +180,33 @@ namespace RackCad.Tests
             var expected = FormasViejas.SelectMany(form => form.Allowed.Select(path => form.Nombre + ": " + path));
             MismaLista(expected, actual);
 
-            // Quien declara una forma sin contexto y los ocho que leen «sin productos» hasta que G2 les pase el suyo (D-07). Nadie más.
+            // La única excepción (CD-L03-89), mientras viva el pin G10-Legacy que la fija: una llamada del clásico, para una propiedad.
+            var classic = Llamadas(Src.Code(MitadesDelSelectivo), @"\bLinkedPropertyOptions\.ForProperty").Where(arguments => arguments.Count == 2);
+            Assert.Equal("ProjectPropertyIds.SelectiveVerticalClearance", Assert.Single(classic)[0]);
+
+            // «Sin productos» solo lo dice quien declara una forma sin contexto, que es de las pruebas. Nadie decide con él.
             var withoutProducts = new[]
             {
-                Pv + "SelectiveLinkedContext.cs",
-                Pv + "BindingInspection.cs",
-                Pv + "SelectiveLinkedPropertyKernel.cs",
-                Pv + "ProjectVariableConsumerProbe.cs",
+                Pv + "LinkedPropertyOptions.cs",
+                Pv + "LinkedPropertyReconciler.cs",
                 Pv + "ProjectVariableConsumerDiscovery.cs",
-                Pv + "ProjectVariableMutationPreflight.cs",
+                Pv + "ProjectVariableConsumerProbe.cs",
                 Pv + "ProjectVariableIntent.cs",
+                Pv + "ProjectVariableMutationPreflight.cs",
                 Pv + "ProjectVariablesBatch.cs",
                 Pv + "ProjectVariablesWorkspace.cs",
-                Pv + "RegistryCommit.cs",
-                Ss + "SelectiveEffectiveDesignResolver.cs",
-                Vr + "RackCadVariablesDoor.cs",
-                "src/RackCad.Application/Persistence/SelectivePalletDesignDocument.cs",
-                Pv + "LinkedPropertyReconciler.cs",
+                Pv + "RecoveryAssessment.cs",
+                Pv + "SelectiveBindingIntent.cs",
+                Pv + "SelectiveLinkedContext.cs",
                 Ss + "SelectiveEditorOpen.cs",
+                Ss + "SelectiveEffectiveDesignResolver.cs",
+                Ss + "SelectiveLibraryExport.cs",
                 Ss + "SelectiveOpeningObservation.cs",
                 Vr + "RackCadRackDoor.cs",
-                Vr + "SelectiveDraftEditor.cs",
-                Vr + "SelectiveDraftEditor.AllPosts.cs",
-                Vr + "SelectiveReconciledSystem.cs",
+                Vr + "RackCadVariablesDoor.cs",
+                "src/RackCad.Application/Persistence/SelectivePalletDesignDocument.cs",
             };
-            MismaLista(Array.Empty<string>(),
-                product.Where(file => Regex.IsMatch(file.Code, @"\bWithoutProducts\b")).Select(file => file.Path).Except(withoutProducts));
+            MismaLista(withoutProducts, product.Where(file => Regex.IsMatch(file.Code, @"\bWithoutProducts\b")).Select(file => file.Path));
         }
 
         // ------------------------------------------------------------------ G-4
@@ -213,13 +220,16 @@ namespace RackCad.Tests
             {
                 var code = Src.Code(path);
 
-                // Los productos con que se hace el contexto del plan son los mismos, por su nombre, que recibe el ejecutor: una sola carga.
-                var planned = Llamadas(code, @"\bSelectiveLinkedContext\.Of").Select(arguments => arguments.Single()).Distinct().ToList();
-                Assert.True(planned.Count == 1, path + ": contextos hechos con «" + string.Join("», «", planned) + "»");
+                // Los productos del contexto con que se planean las variables son, por su nombre, los que recibe el ejecutor: una sola carga.
+                // Los racks de «Actualizar todo» tienen el suyo, que no es este.
+                var context = Assert.Single(Llamadas(code, @"\b(?:VariablesDoorRules\.PlanWrite|ProjectVariableIntentPreflight\.Run)"))[^1];
+                var local = Regex.Match(code, @"\bvar " + Regex.Escape(context) + @" = ([^;]+);");
+                var planned = Regex.Match(local.Success ? local.Groups[1].Value : context, @"^SelectiveLinkedContext\.Of\((\w+)\)$");
+                Assert.True(planned.Success, path + ": las variables se planean con «" + context + "»");
                 var executions = Llamadas(code, @"\bProjectVariableMutationExecutor\.Execute").ToList();
                 Assert.NotEmpty(executions);
                 Assert.All(executions, arguments => Assert.Equal(3, arguments.Count));
-                Assert.All(executions, arguments => Assert.Equal(planned[0], arguments[2]));
+                Assert.All(executions, arguments => Assert.Equal(planned.Groups[1].Value, arguments[2]));
             }
         }
 
@@ -234,8 +244,93 @@ namespace RackCad.Tests
             Assert.Equal(1, passed);
             Assert.Equal(passed, Src.Count(code, @"\bNotices\b"));
 
-            // «Actualizar todo» los dirá en su resumen, con los demás avisos del rack: eso es de G2.
-            Assert.Equal(0, Src.Count(Src.Code(OrdenDeActualizarTodo), @"\bNotices\b"));
+            // «Actualizar todo» los dice una vez, en el aviso de lo aplicado, y no en la respuesta de Variables (mapa de G2, §3.4).
+            var all = Src.Code(OrdenDeActualizarTodo);
+            Assert.Equal(1, Llamadas(all, @"\bnew UpdateAllApplied").Count(arguments => arguments.Count > 2 && arguments[2] == "VariablesDoorRules.WarningOf(plan.Notices)"));
+            Assert.Equal(1, Src.Count(all, @"\bNotices\b"));
+
+            // Y las dos dicen si se escribió el registro: lo aplicado que además lo cambia (AR-L03-26).
+            foreach (var order in new[] { code, all })
+            {
+                var answer = Assert.Single(Llamadas(order, @"\bVariablesDoorRules\.AnswerForWrite"));
+                Assert.Contains(answer, argument => Regex.IsMatch(argument, @"^(?:registryWritten: )?variablesWritten && plan\.ChangesRegistry$"));
+            }
+        }
+
+        // ------------------------------------------------------------------ G-6
+
+        /// <summary>La ventana y las órdenes comparan sus productos por instancia: los dos lados los piden al mismo proveedor, que los guarda.</summary>
+        [Fact]
+        public void LA_VENTANA_Y_LAS_ORDENES_CARGAN_LOS_PRODUCTOS_DEL_MISMO_PROVEEDOR()
+        {
+            const string Provider = "JsonRackCatalogProvider.FromBaseDirectory().Load()";
+            Assert.Matches(@"_catalog = catalog \?\? UiSupport\.LoadCatalogSafe;", Src.Code("src/RackCad.UI/VentanaRackCad/RackCadWindowViewModel.cs"));
+            Assert.Contains("return " + Provider + ";", Src.BodyOf(Src.Code("src/RackCad.UI/UiSupport.cs"), @"public static RackCatalog LoadCatalogSafe\(\)"));
+            Assert.Contains("catalog = " + Provider + ";", Src.BodyOf(Src.Code(Plugin + "RackCatalogLoader.cs"), @"internal static RackCatalog Load\(\)"));
+            Assert.Contains("public static RackCatalog LoadCatalog() => RackCatalogLoader.Load();", Src.Code(Plugin + "Drawing/LateralHeaderDrawService.cs"));
+            Assert.Same(JsonRackCatalogProvider.FromBaseDirectory().Load(), JsonRackCatalogProvider.FromBaseDirectory().Load());
+        }
+
+        // ------------------------------------------------------------------ G-7
+
+        /// <summary>RACKSELECTIVONUEVO decide con una sola carga y coloca el documento que selló, que el menú lleva sin leerlo.</summary>
+        [Fact]
+        public void LA_ORDEN_DE_RACK_NUEVO_CARGA_UNA_VEZ_Y_SELLA_ANTES_DE_COLOCAR()
+        {
+            var command = Src.BodyOf(Src.Code(OrdenDeRacks), @"public void InsertNewSelective\(\)");
+            Assert.Equal(1, Src.Count(command, @"\bLoadCatalog\("));
+
+            var at = -1;
+            foreach (var step in new[]
+            {
+                "LateralHeaderDrawService.LoadCatalog();",
+                "var context = SelectiveLinkedContext.Of(products);",
+                "var linked = SelectiveDoorInsertion.IsLinked(write);",
+                "RackNewRackName.Resolve(",
+                "SelectiveDoorInsertion.PlanNewRack(",
+                "linked ? RackSelectivoCommands.ReadProjectVariables(document, out _) : null",
+                "StaleDraft: plan.StaleDraft",
+                "RackMenuCommands.DispatchInsertion(",
+                "var registry = RackSelectivoCommands.ReadProjectVariables(document, out _);",
+                "RackDoorRules.ConfirmSelectiveInsertion(",
+            })
+            {
+                var next = command.IndexOf(step, at + 1, StringComparison.Ordinal);
+                Assert.True(next > at, "Falta, o va fuera de orden: " + step);
+                at = next;
+            }
+
+            Assert.Equal("products", Assert.Single(Llamadas(command, @"\bSelectiveDoorInsertion\.PlanNewRack"))[2]);
+            Assert.Equal(new[] { "plan.SealedJson", "products" }, Assert.Single(Llamadas(command, @"\bSelectiveDraftOutcome\.NewRackRequest")).Skip(5));
+            Assert.Equal(new[] { "registry", "context", "plan" }, Assert.Single(Llamadas(command, @"\bRackDoorRules\.ConfirmSelectiveInsertion")).Skip(3));
+            Assert.Equal(new[] { "plan", "registry", "context" }, Assert.Single(Llamadas(command, @"\bSelectiveDoorInsertion\.WithMovedValue")).Skip(1));
+
+            var menu = Assert.Single(Llamadas(Src.Code(Plugin + "RackMenuCommands.cs"), @"\bRackViewBatchProducts\.SelectiveNew"));
+            Assert.Equal(new[] { "selective.SealedDesignJson", "selective.Products" }, menu.Skip(5));
+        }
+
+        // ------------------------------------------------------------------ G-8
+
+        /// <summary>Un aviso informa y nunca detiene una escritura (CD-L03-82): quien lo mide contiene lo que la medida lance.</summary>
+        [Fact]
+        public void UN_AVISO_SE_MIDE_SIEMPRE_CONTENIDO()
+        {
+            var asking = Src.AllProduct().Where(file => file.Path != Ss + "SelectiveChangeReview.cs")
+                .Where(file => Regex.IsMatch(file.Code, @"\bSelectiveChangeReview\.(?:Of|HeightsNotice)\(")).ToDictionary(file => file.Path, file => file.Code);
+            MismaLista(new[] { Vr + "RackCadVariablesDoor.cs", Vr + "SelectiveDoorInsertion.cs", Vr + "SelectiveDraftEditor.Splits.cs" }, asking.Keys);
+
+            // La puerta de Variables lo mide dentro de su captura; el borrador y la copia, dentro de Contained, y no hay otra llamada.
+            Assert.Matches(@"(?s)\btry\b.*\bSelectiveChangeReview\.Of\(.*\.NoticeText\(\);\s*\}\s*catch \(Exception\)",
+                Src.BodyOf(asking[Vr + "RackCadVariablesDoor.cs"], @"IReadOnlyList<VariablesRackNotice> NoticesOf\("));
+            foreach (var path in new[] { Vr + "SelectiveDoorInsertion.cs", Vr + "SelectiveDraftEditor.Splits.cs" })
+            {
+                var contained = Assert.Single(Assert.Single(Llamadas(asking[path], @"\bSelectiveChangeReview\.Contained")));
+                Assert.Matches(@"\bSelectiveChangeReview\.(?:Of|HeightsNotice)\(", contained);
+                Assert.Equal(1, Src.Count(asking[path], @"\bSelectiveChangeReview\.(?:Of|HeightsNotice)\("));
+            }
+
+            // Y es la copia quien lo pide: insertar un rack nuevo no mide ningún aviso.
+            Assert.Contains("SelectiveChangeReview.Contained(", Src.BodyOf(asking[Vr + "SelectiveDoorInsertion.cs"], @"SelectiveCopyPlan PlanCopy\("));
         }
     }
 }

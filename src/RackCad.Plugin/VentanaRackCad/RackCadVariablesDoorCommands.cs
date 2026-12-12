@@ -127,7 +127,7 @@ namespace RackCad.Plugin.VentanaRackCad
 
                 var answer = VariablesDoorRules.AnswerForWrite(pending.RequestId, variablesWritten,
                     variablesWritten ? plan.RedrawnRackIds : new List<string>(), views, plan.ProjectProperties != null && propertiesError == null,
-                    propertiesError, plan.Notices);
+                    propertiesError, plan.Notices, variablesWritten && plan.ChangesRegistry);
                 document.Editor.WriteMessage("\nRackCad: " + answer.Message);
                 door?.AnswerVariablesWrite(answer);
             }

@@ -920,7 +920,8 @@ public sealed class UpdateAllRunTests
             "var after = RackCommandSupport.FindRackBlocks(_document, rackId);",
             "UpdateAllVerification.AfterRackWrite(",
             "if (broken != null) return UpdateAllApplied.Failed(broken);",
-            "RackDoorRules.ConfirmSelectiveWrite(_requestId, rackId, selective.PersistedJson, selective.RedrawConfirmed, Views(after), registry)",
+            "RackDoorRules.ConfirmSelectiveWrite(_requestId, rackId, selective.PersistedJson, selective.RedrawConfirmed, Views(after), registry,",
+            "SelectiveLinkedContext.Of(",
             "return new UpdateAllApplied(true, null, null, withProperties);");
         Assert.Matches(@"withProperties\s*=\s*withProperties\s+with\s*\{\s*Confirmed\s*=\s*RackDoorRules\.ConfirmSelectiveWrite\(", written);
 
