@@ -1272,7 +1272,7 @@ namespace RackCad.Application.VentanaRackCad
 
                 var value = !LinkedContext.Properties.TryGetDescriptor(pair.Key, out var descriptor) ? pair.Value.CommittedLiteral
                     : design != null ? SelectiveLinkedValues.Value(descriptor, design, LinkedContext) ?? pair.Value.CommittedLiteral
-                    : ValueOf(pair.Key);
+                    : _values.TryGetValue(pair.Key, out var held) ? held : pair.Value.CommittedLiteral;
                 states[pair.Key] = LinkedPropertyEditState.Literal(value);
             }
 
