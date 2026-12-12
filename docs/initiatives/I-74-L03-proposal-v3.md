@@ -1,21 +1,22 @@
 # I-74-L03 — Proposal V3 (Lote 03, U1: cimientos del sistema paramétrico, editor Selectivo de la ventana RackCad)
 
-Estado: **PROPUESTA**. Sin Freeze. IMPLEMENTATION AUTHORIZATION = NO. Sustituye a la [V2](I-74-L03-proposal-v2.md) (blob `f7cc5421`), que no se
-edita. Lo que cambió respecto a ella se lee en §18, por identificador.
+Estado: **PROPUESTA**, revisión V3-R1. Sin Freeze. IMPLEMENTATION AUTHORIZATION = NO. Sustituye a la [V2](I-74-L03-proposal-v2.md) (blob
+`f7cc5421`), que no se edita. Lo que cambió respecto a ella se lee en §18, por identificador; lo que cambió de la V3 (blob `d61c94e4`) a la V3-R1, en §19.
 
 Arquetipo **NEW ARCHITECTURE**, materialidad **M-01..M-08** (CD-L03-13, CD-L03-50). Base: HEAD `30cef8ff`, cuyo `src` y `tests` son los de
 `f2cb60f1`: `origin/main` `50bac487` (Lote 01) y el Lote 02 apilado por orden del Owner (merge `8ba58229`; Candidato `fb59d858`, **no integrado**;
 decisiones §§11-12).
 - Fuentes:
-  - [contrato](I-74-L03-cimientos-sistema-parametrico.md) §2 y [decisiones](../automation/decisions/I-74-L03.md), hasta §14;
+  - [contrato](I-74-L03-cimientos-sistema-parametrico.md) §2 y [decisiones](../automation/decisions/I-74-L03.md), hasta §16;
   - [Discovery delta](I-74-L03-discovery-delta.md), revisiones 1 a 3, cerrado (decisiones §14);
-  - [Coordinador](../automation/evidence/I-74-L03-coordinator-r1.md), rondas 2 a 5;
+  - [Coordinador](../automation/evidence/I-74-L03-coordinator-r1.md), rondas 2 a 6;
   - Architect: [consulta 1](../automation/evidence/I-74-L03-architect-q1.md), [consulta 2](../automation/evidence/I-74-L03-architect-q2.md),
-    [revisión R1](../automation/evidence/I-74-L03-architect-r1.md) y [revisión R2](../automation/evidence/I-74-L03-architect-r2.md);
+    y revisiones [R1](../automation/evidence/I-74-L03-architect-r1.md), [R2](../automation/evidence/I-74-L03-architect-r2.md) y
+    [R3](../automation/evidence/I-74-L03-architect-r3.md);
   - Freeze del Lote 01: `d598b519`, [V5](I-74-proposal-v5.md). Freeze del Lote 02: `7e138a66`, [V3 del Lote 02](I-74-L02-proposal-v3.md): blob
     acordado `4c7052b3`; el congelado, `277e0727`, solo cambia su línea de estado;
-  - [ADR-0055](../adr/0055-propiedades-vinculables-una-fila-validador-unico-e-insercion-acreditada.md), **propuesto**: lo acepta el Owner
-    antes del Freeze (condición 10).
+  - [ADR-0055](../adr/0055-propiedades-vinculables-una-fila-validador-unico-e-insercion-acreditada.md), **aceptado** por el Owner
+    (decisiones §15, CD-L03-O3).
 - En este texto, «V5» es la del Lote 01 y «V3», con § o L-, la del Lote 02. A las versiones anteriores de este documento se las llama «V1 de U1» y
   «V2 de U1».
 - Lo congelable es lo de LIFECYCLE §6. Los nombres de helpers y archivos son orientativos, salvo donde una guarda vigente los fija.
@@ -31,12 +32,12 @@ decisiones §§11-12).
 previa y un documento por orden, con una transacción por vista (§6.3). C-R3-2, también: los diez pines de cuenta pasan de 3 a 6 en un commit RED
 propio, en G3 (§13). Esta versión no reabre ni añade otra.
 
-**Dos preguntas del Owner, pendientes.** El texto va escrito con la opción recomendada por el Coordinador. El literal está en el ADR-0055.
+**Dos preguntas, respondidas por el Owner** el 2026-12-11 (decisiones §15; las preguntas completas están en el ADR-0055):
 
-| Pregunta | Opción escrita aquí (**pendiente del Owner**) | Qué cambiaría con la otra |
+| Pregunta | Respuesta literal | Qué fija |
 |---|---|---|
-| 1 (CD-L03-53, 69): **duplicar o insertar** un rack nuevo cuya variable ya no existe o no se pudo leer | No se sigue y se dice por qué. Para continuar, se desvincula ese campo | El rack seguiría con el número y un aviso. Cambian §§4.2, 5 y 6.3, U-12, U-13, P-L03-23, P-L03-29, OV-12 y la decisión 6 del ADR |
-| 2 (CD-L03-55): aviso de alturas a mano | Con cualquier cambio a mano que mueva las alturas | Solo con la holgura vertical. Cambian el disparo de §8.3, P-L03-20, OV-03 y la decisión 5 del ADR |
+| CD-L03-O1: **duplicar o insertar** un rack nuevo cuya variable ya no existe o no se pudo leer | «No seguir y avisar (Recomendado)» | No se sigue y se dice por qué. Para continuar, se desvincula ese campo (§§4.2, 6.3) |
+| CD-L03-O2: aviso de alturas a mano | «Con cualquier cambio (Recomendado)» | Corre con cualquier cambio a mano que mueva las alturas (§8.3) |
 
 ## 1. Alcance y no-objetivos
 
@@ -206,7 +207,7 @@ que detecta RACKCABECERATIPO cuando I-75 y U1 se encuentren (§15).
 - **Campo genérico.** Donde el editor dibuja un campo cuya clave está en el catálogo, pone el campo vinculable de esa fila. Una fila nueva de
   rack sin sitio asignado cae en un grupo por defecto, al final de «Lo esencial»; una de familia, al final de los campos de su familia.
 - Un cambio aceptado que deja una cabecera personalizada **baja o distinta** de la altura que le toca lo dice en la barra del editor. No
-  bloquea (§8.3). Pendiente del Owner: si vale para cualquier cambio a mano o solo para la holgura vertical (pregunta 2).
+  bloquea (§8.3). Vale para cualquier cambio a mano que mueva las alturas (CD-L03-O2).
 
 ### 4.2 Ventana, rack nuevo, «Duplicar» y «Volver a abrir»
 
@@ -243,7 +244,7 @@ ADR-0043 P24.8).
 - Si el valor vigente dejara sin caber un medio frente que en el original cabía, **no se duplica** y se dice cuál.
 - Si un vínculo no se puede leer o acreditar (la variable ya no existe, la fórmula falla, no hay registro), **no se duplica** y se dice por
   qué. Para seguir, se desvincula ese campo en el original: su editor conserva las opciones con que se abrió, así que desvincular deja el
-  número que mostraba (`A/ProjectVariables/LinkedPropertyEditSession.cs:463-482`). **Pendiente del Owner** (pregunta 1).
+  número que mostraba (`A/ProjectVariables/LinkedPropertyEditSession.cs:463-482`). CD-L03-O1.
 - El texto vivo sigue igual: se copia lo comprometido. «Descartar» en la copia vuelve a la base de su original, que nunca lleva vínculos: un
   borrador nuevo nace de los valores por defecto o de una plantilla literal.
 
@@ -252,11 +253,11 @@ rack sin insertar, lo que cerrar y reabrir es para uno del dibujo: por eso CD-I7
 
 | Regla | Detalle |
 |---|---|
-| Cuándo aparece | solo cuando hace falta: la inserción rechazó ese borrador porque cambió un valor o el catálogo de productos, o un campo nombró una variable que no estaba al abrirlo. Sigue ahí aunque se retire ese texto |
+| Cuándo aparece | solo cuando hace falta: (a) la inserción rechazó ese borrador porque cambió un valor o el catálogo de productos; (b) la ventana **escribió variables** con ese borrador abierto (`VariablesWrittenFor`, `U/VentanaRackCad/RackCadWindowViewModel.Variables.cs:184-202`), se haya escrito ya su nombre en un campo o no; (c) un campo nombró una variable que no estaba al abrirlo; (d) el borrador nació con campos literales porque la lectura falló. Sigue ahí aunque se retire ese texto |
 | Dónde | un botón junto a «Duplicar», en la franja del borrador abierto (`U/VentanaRackCad/RackCadWindowView.xaml:493-507`) |
 | Qué conserva | número, puesto, identidad, nombre escrito, filas de «Propiedades» y base de «Modificado». El límite de ocho no cuenta |
 | Cambios durante la espera | no se pierden: la copia se hace con lo que el borrador tiene **cuando llega** la lectura |
-| Con texto vivo | no actúa y dice en qué campo está. Se mira al pulsar y al llegar la lectura |
+| Con algo que la copia no llevaría | no actúa y dice qué es: texto vivo en un campo vinculable, tramos escritos sin aplicar, una cabecera abierta con cambios, un borrador con error o sin diseño válido. Reutiliza las comprobaciones de «Insertar» (`U/VentanaRackCad/SelectiveEditorViewModel.Insert.cs:103-109`) y añade la cabecera (`CabeceraPending`). Se mira al pulsar y al llegar la lectura |
 | Si la guarda o la acreditación rechazan | el borrador queda intacto y se dice por qué |
 | Al terminar | dice qué valores cambiaron, con el de antes y el de ahora, y los avisos nuevos (§8.3) |
 
@@ -486,6 +487,11 @@ dos, pasos 1 y 6, y las dos se acreditan.
   que cambió (`A/VentanaRackCad/RackCadRackDoor.cs:386-425`; la fase de racks se planifica otra vez con el registro de ese momento,
   `P/VentanaRackCad/RackCadUpdateAllCommands.cs:302-312`). Esas rutas solo escriben lo que el borrador ya avisó. La inserción de un rack nuevo, igual
   (§6.3).
+- **Si otro editor cambió el rack en el dibujo** (AR-L03-24), ese caso ya tiene su propio aviso, más fuerte, y es una decisión del Owner («Avisar y ofrecer
+  releer»): la ventana marca el editor «El dibujo cambió», y «Actualizar» con cambios **pregunta antes** «¿Escribir el borrador encima de lo que hay ahora en
+  el dibujo? Si la orden que corrió cambió este rack, ese cambio se pierde» (`U/VentanaRackCad/RackEditorDrawingChange.cs:23-36, 85-92`;
+  `U/VentanaRackCad/SelectiveEditorViewModel.cs:1707`). «Insertar vista…» se bloquea (`SelectiveEditorViewModel.Insert.cs:105`) y «Actualizar todo» hace la misma
+  pregunta antes (`U/VentanaRackCad/RackCadWindowViewModel.UpdateAll.cs:48-53`). U1 conserva esa frontera y la prueba con el caso de la cabecera (P-L03-21).
 - Solo `VariablesDoorWritten` gana un miembro, opcional y al final: la página compone su propio texto al escribir
   (`U/VentanaRackCad/VariablesPageViewModel.cs:716-723`).
 - El aviso de Variables se calcula una vez por plan, sobre lo que se escribe. Si se vuelve a planificar, se vuelve a calcular (AR-L03-05).
@@ -553,16 +559,23 @@ Lo usan la ventana (admisión, recomposición, «Duplicar» y «Volver a abrir»
   confirmar, repara otra cosa sin decirlo;
 - y la comprobación que existe compara la causa, no la fuente: `=X` cambiada por `=X+1`, con la misma X ausente, pasa (`PlanReadSet.cs:272-298`).
 
-Cambia en tres sitios:
-1. **El plan del lote conserva** la decisión de cada reparación: rack, propiedad, fuente y causa. Si el registro no cambia, conserva también los
-   resultados que el rack seguirá leyendo, uno por símbolo.
-2. **La petición de la página lleva las decisiones que el usuario confirmó**, las del plan que la página ya calculó. Si el plan nuevo no da
-   exactamente las mismas, se rechaza con el texto que ya existe para «cambió en el dibujo desde que se leyó la página»
-   (`A/VentanaRackCad/RackCadVariablesDoor.cs:81`). «Actualizar todo» usa la misma petición y queda cubierto.
-3. **El commit las comprueba antes de cualquier escritura**, con el registro reemplazado o no, y compara **fuente y causa**.
+**La fuente se compara al planificar, en la orden; el commit sigue con la regla de D19 y D20, sin ampliarla** (AR-L03-22, 23). Cambia en tres sitios:
+1. **La petición de la página lleva el conjunto que el usuario confirmó**, el del plan que la página ya calculó: por cada reparación, rack, propiedad,
+   fuente completa por contenido canónico (con sus datos desconocidos) y causa.
+2. **La orden planifica de nuevo con el dibujo que acaba de leer** (hoy ya lo hace, `P/VentanaRackCad/RackCadVariablesDoorCommands.cs:85-87`) y exige que el
+   conjunto nuevo sea **exactamente** el confirmado. Si falta, sobra o difiere una reparación, se rechaza con el texto que ya existe para «cambió en el
+   dibujo desde que se leyó la página» (`A/VentanaRackCad/RackCadVariablesDoor.cs:81`). Si apareció una causa fatal, `RepairBrokenRack` ya bloquea el
+   rack **entero** (D18). Un vínculo sano añadido después no se pierde: el documento que se escribe sale de esa misma lectura. «Actualizar todo» usa la
+   misma petición y queda cubierto.
+3. **El plan del lote conserva el `PlanReadSet`** de cada reparación, y `RegistryCommit` lo comprueba también cuando el registro se reemplaza. Es la
+   comprobación de hoy, la de la causa (D20), que el lote se saltaba.
 
-El **ámbito de encaje no se amplía**: que un plan con observaciones se relea ya es la regla de hoy (`:163-165`). La ventana clásica de variables usa
-el mismo commit y gana la comparación de la fuente, sin función nueva.
+- **Por qué no hace falta más en el commit.** Entre el paso 2 y la escritura no hay gesto, diálogo ni espera: es la misma orden, en la misma llamada
+  (`RackCadVariablesDoorCommands.cs:85-98`). D19 excluye a propósito el authored de los racks y los cerrojos adicionales (ADR-0043:1803-1811), y D20
+  excluye «cobertura implícita de sus carreras» (`:1894-1899`). U1 no cambia ninguna de las dos, así que el ADR-0055 no necesita otro punto. La ventana
+  donde sí puede cambiar el dibujo, entre la confirmación en la página y la orden, la cierra el paso 2.
+- La ventana clásica de variables no cambia: su bucle es modal y relee en cada vuelta (D19).
+- El **ámbito de encaje no se amplía**: que un plan con observaciones se relea ya es la regla de hoy (`:163-165`).
 
 ### 8.3 Los avisos
 
@@ -573,7 +586,7 @@ el mismo commit y gana la comparación de la fuente, sin función nueva.
 - **Solo lo nuevo o peor**, según la tabla de §8.1. «Le falta más» usa la tolerancia de 0.5 in de la propia revisión.
 - **Un solo mensaje por rack**, con las alturas severas primero, hasta seis lugares por regla y «y N más».
 - **Dónde**, solo en los cuatro portadores de §6.5.
-- **Disparo:** por variable, cambia el efectivo exacto de alguna fila; a mano, cambia el sistema resuelto (pendiente del Owner, pregunta 2).
+- **Disparo:** por variable, cambia el efectivo exacto de alguna fila; a mano, cambia el sistema resuelto (CD-L03-O2).
   Sin cambio, no hay aviso. Escribir una cabecera a mano conserva su aviso de hoy y no lo repite.
 - **Nunca bloquean ni entran en el ámbito** de `RegistryCommit`.
 - Sin productos, o si el anterior no se puede acreditar: «No se pudo comprobar la altura de las cabeceras, el claro de los desviadores ni las
@@ -651,8 +664,8 @@ Lo que esta unidad cambia. Lo que la tabla no nombra sigue vigente.
 | **CD-I74-05**, según V3 §11 | La guarda cubre `Inputs`; `SelectiveSegmentFit` único dueño; anterior contra candidato; sin defectos ajenos; rechazo total | Los cuatro invariantes, iguales. La guarda es una de las reglas que compone el validador, e `Inputs` sale de las filas con encaje. Cubre también «Duplicar» y «Volver a abrir» |
 | **CD-I74-07** (`decisions/I-74.md:46`) | Rechazar y reabrir ante borradores desactualizados; sin refresco ni rebase semántico | **No cambia.** Un rack sin insertar no se puede cerrar y reabrir sin perderlo: «Volver a abrir» es ese mismo gesto, hecho por el usuario y con la guarda (§4.2). Nada se refresca solo. El Coordinador retiró la excepción de CD-L03-56 |
 | **CD-I74-08** (`decisions/I-74.md:47`) | Vincular después de la primera inserción; ninguna expresión que se pierda al insertar; comunicar la limitación; la creación paramétrica queda pendiente | Se vincula **desde el borrador** en un rack nuevo y en «Duplicar» (CD-L03-01). «Ninguna expresión que se pierda al insertar» sigue y es U-13. La limitación solo se comunica cuando el registro no se pudo leer y en plantillas |
-| **CD-L03-03 y CD-L03-25** (`decisions/I-74-L03.md:66, 156`) | «Plantilla o copia» que llega a un dibujo sin la variable: número y aviso | Para la **plantilla**, igual (U3). Para **duplicar o insertar un rack nuevo**: no se sigue y se dice por qué. **Pendiente del Owner**, pregunta 1 |
-| **CD-L03-37** (`decisions/I-74-L03.md:212`) | El aviso de alturas corre al cambiar la holgura vertical, a mano o por variable | Corre con cualquier cambio que mueva las alturas. **Pendiente del Owner**, pregunta 2 |
+| **CD-L03-03 y CD-L03-25** (`decisions/I-74-L03.md:66, 156`) | «Plantilla o copia» que llega a un dibujo sin la variable: número y aviso | Para la **plantilla**, igual (U3). Para **duplicar o insertar un rack nuevo**: no se sigue y se dice por qué (CD-L03-O1) |
+| **CD-L03-37** (`decisions/I-74-L03.md:212`) | El aviso de alturas corre al cambiar la holgura vertical, a mano o por variable | Corre con cualquier cambio que mueva las alturas (CD-L03-O2) |
 | **V5 §1**, no-objetivos | Vincular un rack no insertado | Retirado: es alcance de U1 |
 | **V5 §3** (`:74`) | «Duplicar» del borrador nace sin vínculo y con el efectivo como literal | La copia conserva cada vínculo, propio |
 | **V5 §4** (`:109-111`) | Rack nuevo y «Duplicar», solo literal; tras la primera inserción, el mismo editor sigue solo literal | Vinculables si el registro se leyó al crear el borrador; tras insertar, siguen igual |
@@ -711,7 +724,7 @@ Queda fuera, y se deja dicho, la INFERENCE de R1-5 (hallazgo 3): la puerta de la
 | U-18 | Cada decisión mide y confirma con un solo contexto. Un rack nuevo con vínculos se dibuja con los mismos productos con que se acreditó y con que lo mostró el borrador |
 | U-19 | Ningún borrador adopta un valor ni unos productos distintos de los que mostraba sin un gesto del usuario y sin pasar la guarda contra su último diseño válido. Si la guarda rechaza, el original queda intacto |
 | U-20 | Elemento y vínculo se retiran en una sola operación. Ninguna escritura deja una entrada cuyo destino no esté presente |
-| U-21 | Una reparación de Variables se escribe solo si rack, propiedad, fuente y causa son los que el usuario confirmó. Si no, no se escribe nada del lote |
+| U-21 | Una reparación de Variables se escribe solo si el conjunto completo que la orden encuentra en el dibujo (rack, propiedad, fuente y causa) es el que el usuario confirmó, sin faltar ni sobrar. Si no, o si aparece una causa fatal, no se escribe nada del lote |
 
 De V5 siguen vigentes I-01..I-17 con los cambios de V3 §11 y §11 de aquí; de V3, L-02, L-03 y L-05 tal cual, y L-04, L-06 y L-07 con lo de §11.
 
@@ -780,7 +793,7 @@ Cada ruta corre con tres conjuntos de filas:
 | P-L03-18 | U-10 | Pruebas del Lote 02 de guarda, ámbito, disparo, `A₀` y textos, sin editar | — | K | 1 |
 | P-L03-19 | U-11 | **Alturas por variable, de extremo a extremo**: rack vinculado solo por la holgura vertical; la variable sube en la página Variables, **se escribe** y la página muestra el aviso. La vista previa no lo adelanta | la base escribe sin avisar | C | 1 |
 | P-L03-20 | U-11 | Alturas, controles: mismo efectivo → sin aviso; defecto previo igual → sin aviso; informativa nueva → aviso; informativa → severa → aviso; sin productos → «No se pudo comprobar» y se escribe | quitar la comparación repite avisos | C\* | 1 |
-| P-L03-21 | U-11 | El aviso llega por cada portador de §6.5: borrador, copia, Variables y la fase de Variables de «Actualizar todo». Actualizar, Insertar vista y rack nuevo **no** lo repiten | ninguno lo lleva | C | 1, 2 |
+| P-L03-21 | U-11 | El aviso llega por cada portador de §6.5: borrador, copia, Variables y la fase de Variables de «Actualizar todo». Actualizar, Insertar vista y rack nuevo **no** lo repiten. Control (AR-L03-24): un borrador abierto con una cabecera baja; otro editor la corrige en el dibujo; «Actualizar» no escribe sin la pregunta «¿Escribir el borrador encima…?» | ninguno lo lleva | C | 1, 2 |
 | P-L03-22 | U-11 | Plan descartado (R3, registro que cambió, otro rack del lote): cero escrituras, sin aviso confirmado, borrador en su estado confirmado. Al replanificar, el aviso se recalcula | adjuntar el aviso al plan lo filtra | C\* | 1, 2 |
 | P-L03-23 | U-13, U-19 | `PlanNewRack` con vínculos: documento con las entradas, Id y nombre; rechazo con cero colocaciones si el registro no se puede usar, la variable ya no existe, o el efectivo difiere o está fuera del dominio. El borrador sigue igual y el texto da sus salidas. Un medio frente que ya no cabía no bloquea | la base rechaza siempre | C | 2 |
 | P-L03-24 | U-13 | Dos vistas llevan el mismo JSON, el sellado. **Colocación parcial**: la vista colocada lleva el documento y el mapa completos, y se confirma. Cero vistas: nada escrito y borrador nuevo. Un nombre resuelto dos veces no cambia | la base escribe sin mapa | C | 2 |
@@ -803,8 +816,8 @@ Cada ruta corre con tres conjuntos de filas:
 | **P-L03-42** | U-16 | «Editar seguridad…»: cambiar otra cosa o la variante conserva vínculo y congelado; cambiar la medida o quitar la familia no aplica nada y lo dice; con texto vivo no abre; «Descartar» recupera. Un efectivo de muchos decimales sobrevive a abrir y aceptar | reemplazar sin comparar acepta el cambio | C\* | 3 |
 | **P-L03-43** | U-09, U-11 | Claro y parrillas por variable: aviso nuevo, agravado, previo que no se repite e imposible de comprobar; el claro más corto que cambia de poste sin faltar más no avisa | la base no avisa | C | 1, 3 |
 | **P-L03-44** | U-12 | La espera: segundo clic, cambio de dibujo, «Dejar de esperar» y respuesta tardía no crean nada o crean uno solo; plantillas y otros sistemas nacen en el acto. **Foto:** si el original cambia su diseño o sus «Propiedades» durante la espera, o se cierra, la copia lleva lo que había al pulsar, y eso llega a su inserción | la base crea en el acto; copiar las filas al final lleva las nuevas | C / K | 2 |
-| **P-L03-45** | U-21 | **Reparaciones, desde la página Variables**: una sola, y una combinada con un cambio de variables. Después de confirmar, en el dibujo la fuente pasa a otra también rota con la misma causa, la causa cambia, o el destino deja de estar presente → cero escrituras, variables incluidas. Igual si cambia entre el plan y el commit. Control: sin cambios, repara | la base repara lo que encuentra | C | 1 |
-| **P-L03-46** | U-12, U-19 | **«Volver a abrir»**: no se ofrece si no hace falta; aparece tras el rechazo por valor, tras el rechazo por productos y al nombrar una variable recién creada, y sigue ahí al retirar el texto. Con los ocho puestos ocupados funciona. Conserva número, puesto, identidad, nombre, «Propiedades» y base. Con texto vivo no actúa y lo dice. Lo editado durante la espera entra en la copia. Después, el borrador se inserta | no existe | C | 2 |
+| **P-L03-45** | U-21 | **Reparaciones, desde la página Variables**: una sola, y una combinada con un cambio de variables; las dos con un rack fuera de `Inputs` (solo holgura vertical). Entre la confirmación y la orden, en el dibujo: la fuente pasa a otra también rota con la misma causa; cambia la causa; aparece otra reparación; aparece un vínculo con **causa fatal** → cero escrituras, variables incluidas. Aparece un vínculo **sano** en otra propiedad → se repara y ese vínculo **queda** en el documento escrito. En `RegistryCommit`: la causa cambia entre plan y commit, con `Replace` y sin él → cero escrituras. Control: sin cambios, repara | la base repara lo que encuentra, y con `Replace` no mira las reparaciones | C | 1 |
+| **P-L03-46** | U-12, U-19 | **«Volver a abrir»**: no se ofrece si no hace falta; aparece tras el rechazo por valor, tras el rechazo por productos, al escribir variables desde la ventana con el borrador abierto, al nombrar una variable recién creada y en un borrador que nació literal porque la lectura falló, y sigue ahí al retirar el texto. Con los ocho puestos ocupados funciona. Conserva número, puesto, identidad, nombre, «Propiedades» y base. No actúa, y dice por qué, con texto vivo, con tramos sin aplicar, con una cabecera abierta con cambios y con un borrador con error: un caso por cada uno, al pulsar y al llegar la lectura. Lo editado durante la espera entra en la copia. Después, el borrador se inserta | no existe | C | 2 |
 | **P-L03-47** | U-18 | **Mismo efectivo, otros productos**: la inserción hace cero colocaciones y ofrece «Volver a abrir», que pasa la guarda con los productos nuevos. Sin vínculos, lo de hoy (K). Guarda de fuente: la orden carga los productos una vez y `SelectiveNew` usa esos | comparar solo efectivos inserta | C\* / K | 2 |
 | **P-L03-48** | U-12 | El texto de una variable que no está entre las opciones: en un rack nuevo no dice que «no existe»; en un rack del dibujo, el de hoy | la base dice que no existe | C / K | 2 |
 
@@ -938,11 +951,17 @@ dos. No se descuenta nada por la batería común: no hay un número medido que l
 | **Queda para después** | avisos del borrador y de «Actualizar todo» | familias: hasta G3 ninguna fila real usa una y sus tokens se rechazan como desconocidos, igual que hoy | nada |
 | **Cierre, igual en los tres** | mapa → RED medido → implementación → GREEN focal → diff real contra la regla de corte → builds Debug de UI y Plugin → sabotaje de sus fronteras (§13.1) → commit con árbol limpio → Core Full y UI Full sobre ese SHA → CI exacto → revisión del Coordinador | igual | igual, y además: medida del costo en todo `src/`, guías, FOUNDATIONS, READY-01..05 y guía de la OV |
 
+**Obligaciones fijadas para el mapa ejecutable de cada gate** (Coordinador, ronda 6; Architect R3):
+- **G1:** la fuente de una reparación se compara por contenido canónico, con sus datos desconocidos: `SelectivePropertyValueDocument` no define igualdad.
+- **G2:** al duplicar o volver a abrir, el anterior se mide con **sus** productos y el candidato con los vigentes; P-L03-47 debe fallar si se usa el catálogo
+  nuevo en los dos lados (AR-L03-25). Guarda de fuente: ventana y órdenes cargan los productos del mismo proveedor. Se mide el costo de la lectura al crear.
+  Antes de tocar `RackCadWindowView.xaml` y `RackCadWindowViewModel.cs` se avisa a Largueros.
+
 **G3 mide el costo.** Se separa en dos commits: primero la maquinaria de familias (observación, retirada, panel, diálogo); después, las tres
 filas. El segundo debe tocar en `src/` **solo el catálogo**. Cualquier otro archivo es un fallo de U-01 y se explica.
 
-**Antes del Freeze:** las dos respuestas del Owner llevadas a un texto final, ADR-0055 aceptado, Architect `AGREED` y revisión del Coordinador
-sobre el mismo blob.
+**Antes del Freeze:** Architect `AGREED` y revisión del Coordinador sobre el mismo blob. Las respuestas del Owner y la aceptación del ADR-0055 ya están
+(decisiones §15).
 
 ### 16.2 Matriz de Owner Validation
 
@@ -962,9 +981,9 @@ antes de que esta OV se repetirá (CD-L03-43, CD-L03-44).
 | OV-09 | Medio frente sensible: rack nuevo cuya holgura horizontal por variable lo rompe. Después, uno que cabe; la variable cambia a un valor que lo rompe; «Duplicar» | U-09, U-19 | Selectivo | Nuevo | Rechazo en el campo, con frente y causa. La copia no se crea y se dice el frente | I-74-L03 | no |
 | OV-10 | Panel de seguridad de un Dinámico y de un Push Back | P-L03-32 | Dinámico, Push Back | Legacy | Sin cambios | I-74-L03 | no |
 | OV-11 | Desviadores justos y holgura vertical `=HV`: bajar HV. Parrilla de ancho fijo y holgura horizontal `=HOLG`: bajar HOLG | U-09, U-11 | Selectivo | Nuevo | Los dos escriben y avisan: el claro entre desviadores con su poste; las celdas donde no cabe ninguna parrilla | I-74-L03 | no |
-| OV-12 | Rack nuevo con `=HOLG`; borrar HOLG en Variables. «Duplicar» e «Insertar»; desvincular el campo; repetir los dos | U-12, U-13 | Selectivo | Nuevo | Antes de desvincular no se duplica ni se inserta, y se dice por qué. Después, sí, con el número que mostraba (**pendiente del Owner**, pregunta 1) | I-74-L03 | no |
+| OV-12 | Rack nuevo con `=HOLG`; borrar HOLG en Variables. «Duplicar» e «Insertar»; desvincular el campo; repetir los dos | U-12, U-13 | Selectivo | Nuevo | Antes de desvincular no se duplica ni se inserta, y se dice por qué. Después, sí, con el número que mostraba (CD-L03-O1) | I-74-L03 | no |
 | OV-13 | Dos racks nuevos con `=HOLG` y nombre escrito. Cambiar HOLG e insertar. En uno, «Volver a abrir» e insertar; en el otro, desvincular e insertar | U-13, U-19 | Selectivo | Nuevo | Los dos primeros intentos no insertan nada y dicen el valor de antes y el de ahora. El primero entra con el valor nuevo y conserva su nombre; el segundo, con su número | I-74-L03 | G2 |
-| OV-14 | Con un rack nuevo abierto, crear la variable NUEVA en Variables; volver y escribir `=NUEVA`; Esc; «Volver a abrir»; vincular; insertar | U-12 | Selectivo | Nuevo | El campo no dice que no existe. El borrador sigue en su puesto, ofrece NUEVA y se inserta vinculado | I-74-L03 | G2 |
+| OV-14 | Con un rack nuevo abierto, crear la variable NUEVA en Variables; volver: el botón «Volver a abrir» **ya está**, sin escribir nada. Escribir `=NUEVA`; Esc; «Volver a abrir»; vincular; insertar. Repetir con una cabecera abierta con cambios | U-12 | Selectivo | Nuevo | El campo no dice que no existe. El borrador sigue en su puesto, ofrece NUEVA y se inserta vinculado. Con la cabecera a medias, el botón no actúa y lo dice | I-74-L03 | G2 |
 | OV-15 | Rack nuevo con `=HOLG`; insertar dos vistas, con Esc antes de la segunda | U-13, U-14 | Selectivo | Nuevo | Queda una vista, vinculada; al cambiar HOLG se redibuja | I-74-L03 | G2 |
 
 ### 16.3 Riesgos
@@ -982,7 +1001,7 @@ antes de que esta OV se repetirá (CD-L03-43, CD-L03-44).
 | R-9: retirar del catálogo una variante que usa un rack con vínculo de familia deja ese rack sin abrir, el dibujo sin BOM total y sus variables sin poder cambiar | Es a propósito: no se puede saber a qué elemento era. El texto nombra la pieza, y devolverla lo arregla. **Lo acepta el Owner con el ADR** (CD-L03-66). Un rack sin esos vínculos no lo nota |
 | R-10: el Lote 02 cambia antes de integrarse | Decisiones §12 (g) y (h) |
 | R-11: una variable creada o cambiada después de abrir un borrador nuevo no sale en él | El texto lo dice y «Volver a abrir» relee el registro, también con los ocho puestos ocupados |
-| R-13: «Volver a abrir» sustituye el editor y podría perder trabajo | Se copia lo que hay al llegar la lectura; con texto vivo no actúa; si algo falla, el borrador queda intacto (P-L03-46) |
+| R-13: «Volver a abrir» sustituye el editor y podría perder trabajo | Se copia lo que hay al llegar la lectura; con cualquier cambio que la copia no llevaría no actúa y dice cuál; si algo falla, el borrador queda intacto (P-L03-46) |
 
 R-12 (avisos de la vista previa) queda retirado, con esos avisos (CD-L03-68).
 
@@ -999,7 +1018,7 @@ R-12 (avisos de la vista previa) queda retirado, con esos avisos (CD-L03-68).
 | 7 | §§4.5, 8.1; P-L03-15..17, 43 |
 | 8 | §4.4; P-L03-11..14 |
 | 9 | §16.1 |
-| 10 | ADR-0055, propuesto, con las frases de la ronda 5 |
+| 10 | ADR-0055, aceptado por el Owner (decisiones §15) |
 | 11 | `G10LegacyEditorCharacterizationTests.cs:113-141`, la conformidad del mapa y `:508-522` no cambian |
 | AR-L03-01, 06 | §§2.2, 4.3, 5; P-L03-04..07, 31, 33, 34 |
 | AR-L03-02 | §§6.3, 6.5, 8; P-L03-15, 19..23 |
@@ -1008,8 +1027,8 @@ R-12 (avisos de la vista previa) queda retirado, con esos avisos (CD-L03-68).
 | AR-L03-05 | §§6.5, 8.3, 11 |
 | AR-L03-07 | §4.4; P-L03-11..14 |
 | Ronda 5: 1 | §§2.2, 4.2, 4.6, 5, 6.3 y 16.1; ADR-0055 |
-| Ronda 5: 2 | §§5 y 6.5; falta el acuerdo del Architect con CD-L03-67 y 68 |
-| Ronda 5: 3 a 5 | las respuestas del Owner, la aceptación del ADR y las dos revisiones sobre el mismo blob |
+| Ronda 5: 2 | §§5 y 6.5; el Architect aceptó CD-L03-67 y, para lo repetido, CD-L03-68 (R3) |
+| Ronda 5: 3 a 5; ronda 6 | respuestas del Owner y ADR aceptado, en decisiones §15; las dos revisiones, sobre el blob de la V3-R1 |
 
 ## 18. Qué cambió respecto a la V2 de U1, por identificador
 
@@ -1022,7 +1041,7 @@ R-12 (avisos de la vista previa) queda retirado, con esos avisos (CD-L03-68).
 | **AR-L03-11** | Ya no aplica: la reparación de «sin destino» sale (CD-L03-67). Quedan el diagnóstico y el fallo cerrado. D18 no cambia y el Owner no tiene que aceptar esa extensión | §5; §11 (D18) |
 | **AR-L03-13** | La fila sintética de rack es la profundidad de tarima, una longitud real. Tabla de rutas por gate y adaptador. El sabotaje se reserva para cuatro fronteras | §13.1 |
 | **AR-L03-17** | El contexto del BOM (`SelectiveKindHandler.cs:70`) pasa a G1, con su prueba. Presupuesto y mapa rehechos | §§13.1, 16.1; P-L03-08 |
-| **AR-L03-18** | El plan del lote conserva las observaciones de cada reparación; la petición lleva las que el usuario confirmó; el commit las comprueba antes de escribir, también con el registro reemplazado, y compara la fuente además de la causa. El ámbito de encaje no cambia | §8.2; §11 (V3 §8, L-06); U-21; P-L03-45 |
+| **AR-L03-18** | El plan del lote conserva las observaciones de cada reparación; la petición lleva las que el usuario confirmó y la orden exige el mismo conjunto, fuente incluida; el commit comprueba la causa también con el registro reemplazado (§19). El ámbito de encaje no cambia | §8.2; §11 (V3 §8, L-06); U-21; P-L03-45 |
 | **AR-L03-19** | Las filas de «Propiedades» entran en la foto tomada al pulsar | §§4.2, 6.4; P-L03-44 |
 | **AR-L03-20** | «Volver a abrir»: reemplaza el borrador en su puesto, con el mismo plan que «Duplicar» y sin contar para el límite de ocho | §§4.2, 6.3, 6.4; U-12, U-19; P-L03-46; OV-13, 14 |
 | **AR-L03-21** | La orden carga los productos una vez y los usa para acreditar y para preparar las vistas. Si no son los mismos con que se resolvió el borrador, rechaza antes de colocar | §6.3; U-18; P-L03-47 |
@@ -1047,3 +1066,17 @@ R-12 (avisos de la vista previa) queda retirado, con esos avisos (CD-L03-68).
 - **La petición de la página lleva las reparaciones confirmadas.** Conservarlas solo en el plan no bastaba: la orden planifica otra vez con lo que
   lee.
 - `RackCadWindowView.xaml` entra en la allowlist por un botón, y lo toca también Largueros.
+
+## 19. Qué cambió de la V3 a la V3-R1
+
+El Architect (R3) cerró AR-L03-09, 10, 11, 13, 17, 19, 20 y 21. El Coordinador (ronda 6) dio por cumplidas CD-L03-65 a 70. Cambia esto:
+
+| ID | Qué cambió | Dónde |
+|---|---|---|
+| **AR-L03-18, 22** | La fuente se compara en la orden, contra lo confirmado en la página. El commit deja de comparar fuentes: hace solo la comprobación de D20, también con `Replace`. D19 y D20 **no cambian** y no hay delta que aceptar | §8.2; U-21; P-L03-45 |
+| **AR-L03-23** | La orden exige el conjunto completo de reparaciones del rack releído; una causa fatal nueva bloquea el rack entero y un vínculo sano nuevo no se pierde. RED fuera de `Inputs`, sola y combinada. No se amplía el commit: D19 lo excluye y en esa ventana no hay espera | §8.2; U-21; P-L03-45 |
+| **AR-L03-24** | Sin portador nuevo: el escenario ya pasa por «El dibujo cambió» y la pregunta «¿Escribir encima…?». Se añade la prueba | §6.5; P-L03-21 |
+| **AR-L03-25** | Al mapa de G2, con su prueba | §16.1 |
+| **CD-L03-71** | «Volver a abrir» no actúa con ningún cambio que la copia no llevaría | §4.2; P-L03-46; OV-14; R-13 |
+| **CD-L03-72** | El botón aparece también al escribir variables desde la ventana y en un borrador que nació literal porque la lectura falló | §4.2; P-L03-46; OV-14 |
+| **CD-L03-O1, O2, O3** | Respuestas del Owner en lugar de los «pendiente»; ADR-0055 aceptado | Cabecera; §§4.1, 4.2, 8.3, 11, 16.2 |

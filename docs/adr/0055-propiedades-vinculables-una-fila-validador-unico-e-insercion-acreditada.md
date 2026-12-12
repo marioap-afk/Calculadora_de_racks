@@ -1,8 +1,8 @@
 # ADR-0055: Una propiedad vinculable del Selectivo es una fila de catálogo; un solo validador compara antes y después, y un rack nuevo se inserta con sus vínculos acreditados
 
-- **Estado:** propuesto
+- **Estado:** aceptado (2026-12-11, por el Owner en el chat; literal en [decisiones](../automation/decisions/I-74-L03.md) §15)
 - **Fecha:** 2026-12-11 (redacción; corregido con las dos rondas de revisión del Coordinador y del Architect)
-- **Decisores:** Owner del repositorio (**pendiente**: lo acepta o lo rechaza antes del Freeze de I-74-L03). Redactado por la sesión de
+- **Decisores:** Owner del repositorio. Redactado por la sesión de
   I-74-L03 (Claude) por la condición 10 del Coordinador ([ronda 3](../automation/evidence/I-74-L03-coordinator-r1.md)).
 - **Iniciativa relacionada:** I-74-L03 — `architecture/ampliacion-sistema-parametrico-l03`
   ([contrato](../initiatives/I-74-L03-cimientos-sistema-parametrico.md), [Proposal V3](../initiatives/I-74-L03-proposal-v3.md),
@@ -11,7 +11,7 @@
   [ADR-0043](0043-motor-expresiones-parametricas-causas-multiples-y-recuperacion-segura.md) (expresiones). No los reemplaza.
 
 > Alcance: solo el editor Selectivo de la ventana RackCad y las medidas **de todo el rack**. Los vínculos por fondo, frente, celda o poste y las
-> plantillas de biblioteca con vínculos tendrán su propia decisión. Mientras este ADR esté `propuesto`, no autoriza implementación.
+> plantillas de biblioteca con vínculos tendrán su propia decisión. La implementación empieza con el Freeze de I-74-L03.
 
 ## En pocas palabras
 
@@ -34,8 +34,8 @@ Cuatro palabras que se usan abajo:
 
 ## Preguntas al Owner
 
-Se responden junto con la aceptación. El texto de abajo está escrito con la opción recomendada en las dos. Con la otra, cambiaría la decisión 6
-(pregunta 1) o la decisión 5 (pregunta 2).
+El Owner las respondió junto con la aceptación y eligió la opción recomendada en las dos: «No seguir y avisar (Recomendado)» y «Con cualquier
+cambio (Recomendado)». Fijan la decisión 6 (pregunta 1) y la decisión 5 (pregunta 2).
 
 1. *Vas a duplicar o a insertar un rack nuevo que usa una variable, y esa variable ya no existe o no se pudo leer. ¿Qué hace RackCad?*
    - **No seguir y decir por qué (recomendado).** Nunca pierdes un vínculo sin saberlo. Para continuar, desvinculas ese campo y se queda con el
@@ -94,7 +94,7 @@ incluido, aún sin integrar):
    - Decide si un cambio se escribe. **No** decide si un rack puede salir a BOM, cotización o dibujo: eso sigue siendo `RackOutputVerdict`
      ([ADR-0054](0054-rack-con-cabeceras-estructurales-linea-de-esquema-y-entradas.md), decisión 4).
 
-5. **La altura de cabecera se avisa con cualquier cambio que la mueva**, a mano o por variable (**pendiente del Owner, pregunta 2**).
+5. **La altura de cabecera se avisa con cualquier cambio que la mueva**, a mano o por variable (pregunta 2).
    [ADR-0032](0032-selectivo-pendiente-comprometido-y-autoridades-por-fondo.md) D9 no cambia: se avisa, no se corrige ni se bloquea.
    - Hay dos avisos: el **severo**, cuando la cabecera queda por debajo del nivel de carga más alto, y el **informativo**, cuando queda distinta de
      la altura que le toca sin quedar corta. Son los que ya existen.
@@ -113,7 +113,7 @@ incluido, aún sin integrar):
    - «Duplicar» y «Volver a abrir» usan los valores vigentes. No siguen si con ellos dejara de caber un medio frente que cabía, y entonces el
      original queda como estaba.
    - **Si la variable de un vínculo ya no existe o no se pudo leer, no se duplica ni se inserta**, y se dice por qué. Para seguir, se desvincula ese
-     campo (**pendiente del Owner, pregunta 1**).
+     campo (pregunta 1).
    - Cada vista se coloca en su propia transacción, como fijó I-55. ADR-0034 §7 (una sola transacción) sigue rigiendo el cambio de una variable, que
      escribe las variables y varios racks a la vez.
 

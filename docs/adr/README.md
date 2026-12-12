@@ -90,7 +90,7 @@ en una sesión. Esas van en comentarios de código o en el cuerpo del commit.
 | [0052](0052-editor-clasico-legacy-ventana-rackcad-soportada.md) | El editor clásico queda como legacy; la ventana RackCad es el editor soportado | aceptado |
 | [0053](0053-cabecera-estructural-construccion-catalogo-y-frontera-de-persistencia.md) | La cabecera declara su construcción; el catálogo legado reparte por `construccion` y una estructural se rechaza por defecto | aceptado |
 | [0054](0054-rack-con-cabeceras-estructurales-linea-de-esquema-y-entradas.md) | Un rack con cabeceras estructurales vive en una línea de esquema propia; las entradas que no lo conocen lo rechazan o avisan | aceptado |
-| [0055](0055-propiedades-vinculables-una-fila-validador-unico-e-insercion-acreditada.md) | Una propiedad vinculable del Selectivo es una fila de catálogo; un solo validador compara antes y después, y un rack nuevo se inserta con sus vínculos acreditados | propuesto |
+| [0055](0055-propiedades-vinculables-una-fila-validador-unico-e-insercion-acreditada.md) | Una propiedad vinculable del Selectivo es una fila de catálogo; un solo validador compara antes y después, y un rack nuevo se inserta con sus vínculos acreditados | aceptado |
 
 Iniciativa `docs/adr-retroactivos` (I-07): los ADR-0006…0018 retro-documentan las trece decisiones de la
 antigua tabla de HANDOFF §7, una por ADR, y fueron **aceptados por el dueño el 2026-07-22** («Sí,

@@ -294,3 +294,72 @@ Se le pide que acepte el ADR y que responda dos preguntas. No hace falta una ter
 - Claro más corto: `SelectiveSafetyView.cs:363`. Textos en el panel: `RackCadSafetyPanel.cs:650-657, 817-818`. El BOM usa la longitud del desviador: `SelectiveBomBuilder.cs:236`.
 - Pines: `G10LegacyEditorCharacterizationTests.cs:102`, `LinkedPropertyDomainTests.cs:26`, `SelectiveWriteConfirmationTests.cs:179`, `SelectiveHolguraLinkTests.cs:820`; los seis del Lote 01, en `3401b3b0`.
 - Largueros (`e05c21cf`) toca `RackCadWindowViewModel.cs`: cruce confirmado.
+
+## Ronda 6 (literal)
+
+Transporte: el mismo subagente de la ronda 5, con su contexto y solo lectura; no escribió la Proposal. Encargo: el delta de la V3 (blob
+`d61c94e4`) respecto de la V2 y el ADR-0055, sobre `e3174b54`; los cuatro puntos de decisiones §14; autorización de G1. Corrió en paralelo con la
+R3 del Architect, sin verla. Fin 2026-12-12 (UTC), sin escrituras. Respuesta final, sin cambios.
+
+**Veredicto:** ACCEPTED WITH CONDITIONS
+
+Revisé la V3 (blob `d61c94e4`) y el ADR-0055 (blob `48337167`) en `e3174b54`. El commit posterior `021bc0c4` solo añade decisiones §15: las dos respuestas del Owner y la aceptación del ADR.
+
+## CD-L03-65..70
+
+| ID | Estado | Evidencia |
+|---|---|---|
+| 65 | Cumplida | V3 §4.2; P-L03-46, 48; OV-13, 14. «Volver a abrir» mejora lo que pedí |
+| 66 | Cumplida | §§2.2, 4.6, 5; R-9; ADR, «Consecuencias» |
+| 67 | Cumplida | Fuera de §§5, 9 y 11; P-L03-40 y la decisión 8 del ADR, retirados |
+| 68 | Cumplida | §§6.5, 8.3; P-L03-21; R-12 retirado |
+| 69 | Cumplida | Las dos preguntas, con la redacción acordada; respondidas (§15) |
+| 70 | Cumplida | §16.1: dos medidas, sesión de 7 a 8 horas, pruebas como techo |
+
+## Los cuatro puntos de §14
+
+Los acepto todos.
+- **Reparar «sin destino»:** quitarla.
+- **Observaciones de una reparación:** conservarlas y acreditarlas. El hueco existe hoy: el plan del lote descarta el `PlanReadSet`, y con `Replace` la ruta termina antes de mirar las reparaciones. Cuesta poco y debe ir en G1.
+- **«Volver a abrir»:** correcto. Es un gesto del usuario, con la misma guarda y en el mismo puesto. CD-I74-07 no cambia. Le faltan CD-L03-71 y 72.
+- **Avisos repetidos:** quitarlos.
+
+## Nuevo
+
+| ID | Clase | Hallazgo | Salida |
+|---|---|---|---|
+| CD-L03-71 | REQUIRED | «Volver a abrir» puede perder trabajo. V3 §4.2 solo lo detiene con «texto vivo», que es el de los campos vinculables. La copia sale del último diseño válido, así que no lleva los tramos escritos sin aplicar, una cabecera abierta con cambios ni un borrador con error. En «Duplicar» no importa, porque el original sigue ahí; aquí se sustituye. El ADR promete «sin perder nada de lo que llevas» | No actúa si hay **cualquier** cambio pendiente que la copia no llevaría, y dice cuál. Se mira al pulsar y al llegar la lectura. Reutilizar las comprobaciones de «Insertar» y añadir la cabecera abierta. Ampliar P-L03-46 |
+| CD-L03-72 | REQUIRED | El botón aparece menos de lo que promete el ADR («si creas o cambias una variable con un rack nuevo abierto… un botón lo hace»). Quien elige de la lista no ve la variable nueva ni el botón: tendría que escribir un nombre que la lista no ofrece. Un borrador que nació literal porque AutoCAD estaba ocupado tampoco lo tiene | Ofrecerlo también cuando la ventana escribió variables con ese borrador abierto, y cuando el borrador nació literal por fallar la lectura. El punto de enganche ya existe (`VariablesWrittenFor`). OV-14: mirar el botón **antes** de escribir `=NUEVA` |
+
+Ninguno cambia lo que dice el ADR; los dos hacen que la V3 lo cumpla.
+
+## ADR-0055
+
+La redacción sirve para el Owner: es clara, dice los costos y las frases de la ronda 5 están corregidas. Ya lo aceptó, y esta revisión **no obliga a volver a preguntarle**. El aviso que da la copia al abrirse sale en la barra del editor, como dice la decisión 5. En el commit del Freeze solo cambian el estado y las marcas de «pendiente».
+
+## Presupuesto
+
+Las sumas y proporciones cuadran. **Autorizo G1 tras el Freeze**, con su mapa ejecutable versionado y la regla de corte: parar por encima de ~1.250 líneas de `src` o ~7.125 de pruebas. G2 y G3 se abren cada uno con la revisión del gate anterior.
+
+## **Condiciones para el Freeze**
+
+1. Versión final con CD-L03-71 y 72, y con las respuestas del Owner en lugar de los «pendiente».
+2. Architect `AGREED` sobre ese mismo blob.
+3. ADR-0055 en `aceptado`, sin cambiar su contenido. Si alguna revisión lo cambia, se vuelve a preguntar al Owner.
+4. Revisión mía solo de ese delta.
+
+**Pueden fijarse en el mapa de cada gate:**
+- **G1:** la fuente de una reparación se compara por contenido canónico, incluidos los datos desconocidos. `SelectivePropertyValueDocument` no define igualdad por valor.
+- **G2:** guarda de fuente de que ventana y órdenes cargan los productos del mismo proveedor; medida del costo de la lectura; aviso previo a Largueros.
+- **G3:** lo ya escrito en §16.1.
+
+## **Verificado contra el código**
+
+Lectura, sin ejecutar pruebas. `src` y `tests` son idénticos a los de `09b501e2`.
+
+- **Misma instancia de productos:** confirmada. La caché es estática, por carpeta, y entrega el mismo objeto mientras no cambien los archivos (`JsonRackCatalogProvider.cs:51-52, 75-92`). La usan la ventana (`UiSupport.cs:84-94`) y las órdenes (`RackCatalogLoader.cs:22`). Si la carga falla, cada lado recibe un catálogo vacío distinto, y lo rechaza antes `HasCatalog`.
+- **Hueco de las reparaciones:** `ProjectVariablesBatch.cs:389-403, 505`; `RegistryCommit.cs:157-166, 204-229, 252-267`; `PlanReadSet.cs:295-298`. «Actualizar todo» usa la misma petición (`RackCadUpdateAllCommands.cs:257-263`).
+- **CD-L03-71:** `RackCadWindowViewModel.Drafts.cs:351-352, 464-469`; `SelectiveDraftEditor.cs:1045-1057`; `SelectiveEditorViewModel.cs:1925-1929`; `.Insert.cs:103-107`; `.Cabecera.cs:127`.
+- **CD-L03-72:** las opciones del campo son las de su apertura (`SelectiveLinkedFieldItem.cs:71, 160`); enganche en `RackCadWindowViewModel.Variables.cs:184-202`.
+- **Una selección por familia:** tope y desviador son familias exclusivas (`SelectiveSafetyFamilies.cs:18-24`), y el panel cambia la variante sin crear otra (`RackCadSafetyEdit.cs:92-101`).
+- **Fila sintética:** `SelectivePalletDesign.cs:38`; `SelectiveEditorViewModel.cs:2531`.
