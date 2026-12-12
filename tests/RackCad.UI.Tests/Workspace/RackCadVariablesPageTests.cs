@@ -8,8 +8,10 @@ using System.Windows.Controls;
 using RackCad.Application.CustomProperties;
 using RackCad.Application.Persistence;
 using RackCad.Application.ProjectVariables;
+using RackCad.Application.Systems.Selective;
 using RackCad.Application.VentanaRackCad;
 using RackCad.Application.Workspace;
+using RackCad.Domain.Systems.Selective;
 using RackCad.UI.VentanaRackCad;
 using RackCad.UI.Workspace;
 using Xunit;
@@ -477,6 +479,122 @@ namespace RackCad.UI.Tests
             Assert.True(page.IsDirty);
             Assert.True(page.MessageIsError);
             Assert.Equal("El registro de variables cambió en el dibujo…", page.Message);
+        }
+
+        // ------------------------------------------------------------------ I-74 Lote 03: what each rack is left to check, and the repairs confirmed
+
+        /// <summary>The answer of RACKVARIABLESAPLICAR to that request over the drawing of that moment, with the real functions of the command.</summary>
+        private static VariablesDoorWritten AnswerOver(VariablesDoorWrite write, VariablesDoorRead now)
+        {
+            var catalog = UiSupport.LoadCatalogSafe();
+            var plan = VariablesDoorRules.PlanWrite(now.Registry, now.Entries, now.ProjectProperties, write, SelectiveLinkedContext.Of(catalog));
+            if (!plan.CanWrite) return new VariablesDoorWritten(write.RequestId, false, plan.Reason);
+            var commit = RegistryCommit.Prepare(plan.Variables, now.Registry, now.Entries, catalog);
+            return commit.IsBlocked
+                ? new VariablesDoorWritten(write.RequestId, false, "No se escribió nada: " + commit.Error)
+                : VariablesDoorRules.AnswerForWrite(write.RequestId, true, plan.RedrawnRackIds, 1, false, null, plan.Notices);
+        }
+
+        /// <summary>
+        /// The Selectivo A linked to «Holgura estándar» with a custom cabecera of 180 in on P2 of F1: with 10 in it is the height its levels ask
+        /// for, and with 24 in the last level is at 180.61.
+        /// </summary>
+        private static VariablesDoorRead ReadWithACabecera(double value = 10.0)
+        {
+            var design = Structure();
+            design.PostCabeceras.Add(null);
+            design.PostCabeceras.Add(Custom(180.0));
+            var authored = Store.Deserialize(Authored(design, bound: true));
+            return ReadOf(1, value) with { Entries = new[] { ProjectVariableScanEntry.Selective("D1", RackId, authored, 1) } };
+        }
+
+        [Fact]
+        public void TheWrittenPageNamesTheCabeceraThatRanShortAndThePreviewDoesNot()
+        {
+            var rig = new Rig();
+            var page = rig.ShowAndRead(ReadWithACabecera());
+            Define(page, "24");
+
+            // The preview says what changes, not what is left to check: that is only known of what was written.
+            Assert.Single(page.Changes);
+            foreach (var text in page.Changes.Concat(new[] { page.DiffText, page.RedrawText, page.UpdateBlockedText, page.Message ?? string.Empty }))
+                Assert.DoesNotContain("abecera", text);
+
+            page.RequestWrite();
+            var answer = AnswerOver(rig.Door.VariablesWrites.Single(), ReadWithACabecera());
+            Assert.True(answer.Written, answer.Message);
+            rig.Door.AnswerVariablesWrite(answer);
+
+            Assert.StartsWith("Variables escritas en el dibujo: 1 cambio; se redibujó Selectivo A. Un «U» en AutoCAD lo deshace todo.", page.Message);
+            const string notice = "Selectivo A: Cabeceras por debajo del nivel de carga superior: F1, Poste 2 (180 in; nivel a 180.61 in).";
+            Assert.Contains(notice, page.Message);
+            Assert.Equal(page.Message.IndexOf("Cabeceras", StringComparison.Ordinal), page.Message.LastIndexOf("Cabeceras", StringComparison.Ordinal));
+            Assert.EndsWith(Assert.Single(answer.Notices).Text, page.Message);
+            Assert.False(page.MessageIsError);
+        }
+
+        [Fact]
+        public void ARefusedWriteKeepsTheDraftAndSaysNoNotice()
+        {
+            var rig = new Rig();
+            var page = rig.ShowAndRead(ReadWithACabecera());
+            Define(page, "24");
+            page.RequestWrite();
+
+            // Another command changed the register between the read of the page and the write.
+            var answer = AnswerOver(rig.Door.VariablesWrites.Single(), ReadWithACabecera(value: 11.0));
+            Assert.False(answer.Written);
+            rig.Door.AnswerVariablesWrite(answer);
+
+            Assert.Equal("Modificado", page.StatusText);
+            Assert.True(page.MessageIsError);
+            Assert.Equal("El registro de variables" + VariablesDoorRules.ChangedSinceRead, page.Message);
+            Assert.DoesNotContain("abecera", page.Message);
+        }
+
+        [Fact]
+        public void TheRepairThatWasConfirmedTravelsInTheRequest()
+        {
+            var page = Page(ReadOf(1, broken: true));
+            page.AskRepair(Assert.Single(page.Broken));
+            page.ConfirmRepair();
+
+            var confirmed = page.BuildWrite(9)!.ConfirmedRepairs;
+
+            Assert.NotNull(confirmed);
+            var decision = Assert.Single(confirmed);
+            Assert.Equal((RackId, Clearance), (decision.RackId, decision.PropertyId));
+            Assert.Equal((SelectivePropertyValueDocument.ProjectVariableKind, VarId), (decision.Source.Kind, decision.Source.VariableId));
+            Assert.Equal("MissingTarget", decision.ExpectedRepairReason.Kind);
+
+            // Without repairs there is nothing confirmed.
+            var other = Page();
+            Define(other, "12");
+            var none = other.BuildWrite(10)!.ConfirmedRepairs;
+            Assert.NotNull(none);
+            Assert.Empty(none);
+        }
+
+        [Fact]
+        public void ARepairWhoseSourceChangedIsRefusedAndTheDraftStays()
+        {
+            var rig = new Rig();
+            var page = rig.ShowAndRead(ReadOf(1, broken: true));
+            page.AskRepair(Assert.Single(page.Broken));
+            page.ConfirmRepair();
+            page.RequestWrite();
+
+            // The link was broken by the same missing variable, but it is another formula now: the user did not confirm removing that one.
+            var authored = Store.Deserialize(Authored(Structure(), clearance: SelectivePropertyValueDocument.FromExpression(TimesOne(VarId))));
+            var now = ReadOf(1, broken: true) with { Entries = new[] { ProjectVariableScanEntry.Selective("D1", RackId, authored, 1) } };
+            var answer = AnswerOver(rig.Door.VariablesWrites.Single(), now);
+            rig.Door.AnswerVariablesWrite(answer);
+
+            Assert.False(answer.Written, "A refusal was expected and it was written: " + answer.Message);
+            Assert.Equal("Los vínculos por reparar" + VariablesDoorRules.ChangedSinceRead.Replace("cambió", "cambiaron"), page.Message);
+            Assert.True(page.MessageIsError);
+            Assert.Equal("Modificado", page.StatusText);
+            Assert.True(Assert.Single(page.Broken).IsQueued);
         }
 
         [Fact]

@@ -394,6 +394,7 @@ namespace RackCad.Application.ProjectVariables
             var siblings = new Dictionary<string, IReadOnlyList<ProjectVariableScanEntry>>(StringComparer.OrdinalIgnoreCase);
             var rackNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
+            var decisions = new List<RepairDecisionObservation>();
             foreach (var rack in repairs)
             {
                 var repair = ProjectVariableMutationPreflight.RepairBrokenRack(baseDocument, rack, entries, true);
@@ -405,6 +406,7 @@ namespace RackCad.Application.ProjectVariables
                 }
 
                 var mutation = repair.Plan.RackMutations[0];
+                decisions.AddRange(repair.Plan.PlanReadSet.RepairDecisionObservations);
                 authored[rack] = mutation.AuthoredOutput;
                 siblings[rack] = mutation.Destinations;
                 rackNames[rack] = mutation.AuthoredOutput?.Name;
@@ -510,7 +512,13 @@ namespace RackCad.Application.ProjectVariables
 
             var registryChanges = !string.Equals(
                 ProjectVariableCloning.Canonical(document), ProjectVariableCloning.Canonical(baseDocument), StringComparison.Ordinal);
-            var plan = MutationPlan.Of(registryChanges ? RegistryMutation.Replace(document, baseDocument) : RegistryMutation.None, racks);
+
+            // I-74 Lote 03 (Proposal V3 §8.2): the commit looks again at each repair of the batch and at the variables its racks keep. Those
+            // are measured here, once each, over the register the batch leaves: a repair measured its own over the one it found.
+            var retained = repairs.SelectMany(rack => ProjectVariableMutationPreflight.ReadSymbols(authored[rack])).Distinct()
+                .Select(symbol => SymbolResultObservation.Capture(symbol, SymbolObservationPhase.After, finalEvaluation.Result(symbol)));
+            var plan = MutationPlan.Of(registryChanges ? RegistryMutation.Replace(document, baseDocument) : RegistryMutation.None, racks,
+                new PlanReadSet(retained, decisions));
             return Done(plan, racks.Select(r => r.RackId).ToList());
         }
 

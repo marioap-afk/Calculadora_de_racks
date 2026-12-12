@@ -127,6 +127,13 @@ namespace RackCad.Application.VentanaRackCad
             var batch = ProjectVariablesBatch.Plan(registry, entries, write.Batch);
             if (!batch.IsSuccess)
                 return VariablesWritePlan.Refused(batch.Errors[0].Text + " No se escribió nada.");
+
+            // The repairs are the ones the user confirmed, with their sources and their causes, or nothing is written (I-74 Lote 03,
+            // Proposal V3 §8.2). Both lists come in the order of their rack and their property.
+            var confirmed = write.ConfirmedRepairs ?? Array.Empty<RepairDecisionObservation>();
+            var planned = batch.Plan.PlanReadSet.RepairDecisionObservations;
+            if (planned.Count != confirmed.Count || planned.Where((decision, i) => !decision.IsSameDecision(confirmed[i])).Any())
+                return VariablesWritePlan.Refused("Los vínculos por reparar" + ChangedSinceRead.Replace("cambió", "cambiaron"));
             if (batch.Plan.IsEmpty && properties == null) return VariablesWritePlan.Refused("El borrador no cambia nada del dibujo.");
             return new VariablesWritePlan(true, batch.Plan, properties, batch.RedrawnRackIds, null);
         }
