@@ -22,10 +22,10 @@ consumes: [I-74 Lote 01 (Proposal V5, Freeze d598b519, integrado en 50bac487), I
 extends: [Linked Properties, Linked Properties — extension de I-74 (`selective.postPeralte`), Linked Properties — extension de I-74 Lote 02 (la reemplaza como punto de extension)]
 introduces: [validador genérico antes/después del Selectivo (el nombre de la entrada lo fija la Proposal)]
 discovery_ref: docs/initiatives/I-74-L03-discovery-delta.md
-freeze_ref:
+freeze_ref: docs/initiatives/I-74-L03-proposal-v3.md (Freeze 9b907794; acordada 2be7c388, blob a98a7b20)
 freeze_delta_ref:
 amendment_refs: []
-ov_assignment_ref:
+ov_assignment_ref: docs/initiatives/I-74-L03-proposal-v3.md §16.2
 decision_refs: [docs/automation/decisions/I-74-L03.md]
 evidence_ref: docs/automation/evidence/I-74-L03-evidence.md
 automation_state_path:
@@ -42,11 +42,12 @@ automation:
 
 # I-74-L03 — Ampliación del sistema paramétrico (ID22) — Lote 03, cimientos
 
-Estado: **CLAIMED** (reclamo `8df31cf3`, base `origin/main` `50bac487`, el merge de I-74 Lote 01). [Discovery delta](I-74-L03-discovery-delta.md)
-con revisiones 1 a 3. Por orden del Owner ([decisiones](../automation/decisions/I-74-L03.md) §11) el lote va apilado sobre el Lote 02 sin esperar
-su Owner Validation. La Proposal y el [ADR-0055](../adr/0055-propiedades-vinculables-una-fila-validador-unico-e-insercion-acreditada.md)
-(propuesto) están en revisión; el historial y la versión vigente, en las decisiones. El ADR lo acepta el Owner antes del Freeze.
-IMPLEMENTATION AUTHORIZATION = NO hasta el Freeze del Coordinador con el Architect `AGREED`.
+Estado: **FROZEN — G1 AUTORIZADO, SIN EMPEZAR** ([Proposal V3-R1](I-74-L03-proposal-v3.md) congelada en `9b907794`; Architect `AGREED` en R4 y
+R5; Coordinador en su ronda 7; [ADR-0055](../adr/0055-propiedades-vinculables-una-fila-validador-unico-e-insercion-acreditada.md) aceptado por el Owner;
+[decisiones](../automation/decisions/I-74-L03.md) §§15-17). [Discovery delta](I-74-L03-discovery-delta.md) cerrado. Por orden del Owner (decisiones §11)
+el lote va apilado sobre el Lote 02 sin esperar su Owner Validation, y se integra después de él. Todo cambio congelable va por A-n
+([INITIATIVE_LIFECYCLE](../INITIATIVE_LIFECYCLE.md) §6).
+IMPLEMENTATION AUTHORIZATION = G1. G2 y G3 se abren cada uno con la revisión del gate anterior.
 
 ## 1. Identidad
 
