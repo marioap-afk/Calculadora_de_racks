@@ -169,6 +169,15 @@ namespace RackCad.Application.VentanaRackCad
             _values[property] = value;
         }
 
+        // Puts the value of a row where the draft holds it: for a family, the selection that governs. Why it cannot; null when it did.
+        private string Hold(SelectiveLinkedPropertyDescriptor row, double value)
+        {
+            if (row.Target is SelectiveLinkedTarget.Family)
+                return SelectiveLinkedValues.TryWrite(row, Holding(_safety), value, LinkedContext, out var problem) ? null : problem + ".";
+            PutValue(row.PropertyId, value);
+            return null;
+        }
+
         private static string NotOfTheDraft(PropertyId property) => "La propiedad '" + property + "' no es del borrador del Selectivo.";
 
         // The descriptor of a property of the catalogue; a property that is not one is not of the draft (as ValueOf).
@@ -249,7 +258,8 @@ namespace RackCad.Application.VentanaRackCad
             var hadState = _linkedStates.TryGetValue(property, out var previousState);
             var hadEffective = _linkedEffective.TryGetValue(property, out var previousEffective);
             var hadName = _linkedNames.TryGetValue(property, out var previousName);
-            var previousValue = ValueOf(property);
+            var row = DescriptorOf(property);
+            var previousValue = _familyRows.Contains(row) ? SelectiveLinkedValues.Raw(row, Holding(_safety), LinkedContext) : ValueOf(property);
             var previousPeralte = PostPeralte;
             var previousPost = PostId;
             var previousDesign = Design;
@@ -258,10 +268,11 @@ namespace RackCad.Application.VentanaRackCad
             var previousBlock = OutputBlockReason;
             var previousError = LastError;
 
+            var missing = Hold(row, effective);
+            if (missing != null) return SelectiveDraftEdit.Refuse(missing);
             _linkedStates[property] = state;
             _linkedEffective[property] = effective;
             if (!hadState || !state.IsReference || !Equals(previousState?.Source, state.Source)) _linkedNames.Remove(property);
-            PutValue(property, effective);
 
             string refusal = null;
             if (!Recompose()) refusal = LastError;
@@ -277,7 +288,7 @@ namespace RackCad.Application.VentanaRackCad
             Put(_linkedStates, property, hadState, previousState);
             Put(_linkedEffective, property, hadEffective, previousEffective);
             Put(_linkedNames, property, hadName, previousName);
-            PutValue(property, previousValue);
+            Hold(row, previousValue.Value);
             PostPeralte = previousPeralte; // a recomposition of a structural rack puts the peralte of its post
             PostId = previousPost;
             Design = previousDesign;

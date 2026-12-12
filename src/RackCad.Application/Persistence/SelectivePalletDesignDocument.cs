@@ -393,12 +393,11 @@ namespace RackCad.Application.Persistence
 
             foreach (var row in context.Properties.Ordered())
             {
-                // As it is stored, out of its domain or not. The writer moves a number, so an EMPTY field is frozen as the fallback it draws.
-                // If the design no longer has the one element, there is nowhere to freeze it: the entry stays and the resolver refuses it.
-                if (HasBindingEntry(row.PropertyId) &&
-                    (SelectiveLinkedValues.Raw(row, this, context) ?? SelectiveLinkedValues.Value(row, this, context)) is { } frozen)
+                // As it is stored, empty or out of its domain too. If one of the two lacks the element, there is nothing to freeze: the entry
+                // stays, and the reconciler or the resolver says why it cannot.
+                if (HasBindingEntry(row.PropertyId) && SelectiveLinkedValues.Value(row, this, context).HasValue)
                 {
-                    SelectiveLinkedValues.TryWrite(row, next, frozen, context, out _);
+                    SelectiveLinkedValues.TryWrite(row, next, SelectiveLinkedValues.Raw(row, this, context), context, out _);
                 }
             }
 

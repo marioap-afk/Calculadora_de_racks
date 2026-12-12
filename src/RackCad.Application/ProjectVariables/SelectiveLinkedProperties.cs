@@ -49,7 +49,7 @@ namespace RackCad.Application.ProjectVariables
             bool Feminine,
             double Fallback,
             Func<SafetySelectionDocument, double?> ReadAuthored,
-            Action<SafetySelectionDocument, double> WriteAuthored,
+            Action<SafetySelectionDocument, double?> WriteAuthored,
             Func<SelectiveSafetySelection, double> ReadEffective,
             Action<SelectiveSafetySelection, double> WriteEffective) : SelectiveLinkedTarget;
     }

@@ -87,16 +87,18 @@ namespace RackCad.Application.ProjectVariables
                 _ => null,
             };
 
-        /// <summary>Writes the literal in the document; false, with its reason and nothing written, when the target is not present.</summary>
+        /// <summary>
+        /// Writes the literal in the document; false, with its reason and nothing written, when the target is not present. Null empties the field of a family.
+        /// </summary>
         internal static bool TryWrite(
-            SelectiveLinkedPropertyDescriptor row, SelectivePalletDesignDocument authored, double value, SelectiveLinkedContext context,
+            SelectiveLinkedPropertyDescriptor row, SelectivePalletDesignDocument authored, double? value, SelectiveLinkedContext context,
             out string problem)
         {
             var location = Locate(row, authored, context);
             problem = location.Problem;
             if (location.State != SelectiveLinkedTargetState.Present) return false;
             if (row.Target is SelectiveLinkedTarget.Family family) family.WriteAuthored(authored.SafetySelections[location.Index], value);
-            else ((SelectiveLinkedTarget.Rack)row.Target).WriteAuthored(authored, value);
+            else ((SelectiveLinkedTarget.Rack)row.Target).WriteAuthored(authored, value.Value);
             return true;
         }
 

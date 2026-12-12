@@ -20,10 +20,11 @@ namespace RackCad.Application.ProjectVariables
     /// </summary>
     public sealed class LinkedPropertyEditState : IEquatable<LinkedPropertyEditState>
     {
-        private LinkedPropertyEditState(double committedLiteral, LinkedPropertySource source)
+        private LinkedPropertyEditState(double committedLiteral, LinkedPropertySource source, bool isAbsent = false)
         {
             CommittedLiteral = committedLiteral;
             Source = source;
+            IsAbsent = isAbsent;
         }
 
         /// <summary>The last literal COMMITTED — active when the source is a literal, frozen when it is a reference.</summary>
@@ -48,10 +49,10 @@ namespace RackCad.Application.ProjectVariables
         public static LinkedPropertyEditState Expression(double frozenLiteral, RackCad.Application.Expressions.BoundExpression expression)
             => Create(frozenLiteral, LinkedPropertySource.FromExpression(expression));
 
-        /// <summary>The element of the row is not in the rack: its link, if any, goes with it.</summary>
-        public static LinkedPropertyEditState Absent => Literal(0.0); // G3 S
+        /// <summary>The element of the row is not in the rack: its link, if any, goes with it. Its number means nothing.</summary>
+        public static LinkedPropertyEditState Absent { get; } = new LinkedPropertyEditState(0.0, LinkedPropertySource.Literal, isAbsent: true);
 
-        public bool IsAbsent => false; // G3 S
+        public bool IsAbsent { get; }
 
         public static LinkedPropertyEditState Create(double committedLiteral, LinkedPropertySource source)
         {
@@ -70,12 +71,12 @@ namespace RackCad.Application.ProjectVariables
         }
 
         public bool Equals(LinkedPropertyEditState other)
-            => other != null && other.CommittedLiteral.Equals(CommittedLiteral) && other.Source.Equals(Source);
+            => other != null && other.IsAbsent == IsAbsent && other.CommittedLiteral.Equals(CommittedLiteral) && other.Source.Equals(Source);
 
         public override bool Equals(object obj) => Equals(obj as LinkedPropertyEditState);
 
-        public override int GetHashCode() => CommittedLiteral.GetHashCode() ^ Source.GetHashCode();
+        public override int GetHashCode() => CommittedLiteral.GetHashCode() ^ Source.GetHashCode() ^ (IsAbsent ? 1 : 0);
 
-        public override string ToString() => Source + " / frozen " + CommittedLiteral;
+        public override string ToString() => IsAbsent ? "Absent" : Source + " / frozen " + CommittedLiteral;
     }
 }
