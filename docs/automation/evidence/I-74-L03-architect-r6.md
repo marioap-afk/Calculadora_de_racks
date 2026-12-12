@@ -64,3 +64,25 @@ Veredicto: AGREED — blob `183b3741c2bbc9e91f9fb292f3d4778c78dff937`
 El delta incorpora únicamente la tercera expectativa de texto al alcance de A-2 y a su commit RED. Verifiqué que `RackCadNewDraftsTests.cs:602` usa `Assert.EndsWith` con el aviso anterior escrito a mano. Se conserva la aserción y se actualiza el final esperado.
 
 SEPARATE SESSION. Revisor = autor: NO.
+
+---
+
+# R10 — conformidad final (READY-06) sobre `de8631b3`
+
+Codex, hilo `01a2588f`, el mismo de R4 a R9; solo lectura sobre `D:/i74-l03-arch`, 2026-12-12 14:31Z a 14:51Z, árbol limpio antes y después. Texto literal.
+
+Veredicto: NON-CONFORMING — `de8631b30c0afac7fa4aa483ecafb5e69e7ee55b`
+
+| ID | BLOQUEA o NOTA | Hecho con archivo:línea | Qué falla, con un caso concreto | Corrección mínima |
+|---|---|---|---|---|
+| AR-L03-30 | BLOQUEA | `RackCadRackDoorCommands.cs:368,380,392,472,490,514` y `RackCadUpdateAllCommands.cs:315-323` acreditan y confirman con un catálogo, pero las mitades de escritura vuelven a cargarlo en `RackSelectivoCommands.cs:169,313`. `JsonRackCatalogProvider.cs:75-90` devuelve otra instancia si cambia la firma. | Viola U-18. Si un CSV cambia después de R3, «Actualizar», «Insertar vista» o la fase de racks de «Actualizar todo» pueden reconciliar y dibujar con productos distintos de los acreditados. La confirmación sigue usando los primeros. | Pasar la misma instancia de productos desde la planificación a las mitades de escritura, al redibujo y a la confirmación. Extender P-L03-10 a las tres rutas. La guarda actual comprueba el cableado de Variables y la carga única del rack nuevo, pero deja estas mitades fuera. |
+| AR-L03-31 | BLOQUEA | `ProjectVariablesWorkspace.cs:574-579` entrega el crudo y `VariablesPageViewModel.cs:559-563,1069-1070` lo presenta como el número en que quedará la medida. `SelectiveLinkedValues.cs:173-175` aplica el respaldo cuando el crudo está fuera de dominio. | Un desviador con `10.5` congelado y una referencia rota se confirma como «queda en 10.5 in». La reparación conserva ese crudo, pero el rack pasa a dibujar con `18 in`. La confirmación y la vista previa anuncian un resultado distinto del que el usuario autoriza. | Mostrar el valor que gobernará al quitar el vínculo y conservar intacto el literal almacenado. Añadir el caso `10.5 → 18` a la prueba de reparación, que hoy cubre vacío y `24` en `ProjectVariablesWorkspaceTests.cs:333-352`. |
+| AR-L03-32 | NOTA | `FOUNDATIONS.md:168` dice que los valores del motor son longitudes. `ExpressionEvaluator.cs:241-242` evalúa un número sin unidad directamente. `VariableType.cs:19-22` limita a `Length` el tipo de variable. | En `=X*2`, el motor acepta `2` sin unidad. La entrada atribuye al motor una limitación del registro. | Registrar que solo `Length` es un tipo de variable y que el motor admite números sin unidad. |
+
+**Conducta.** Contrasté retirada y reposición de familias, R0–R3, escritura e inserción sellada, duplicación, reapertura, reparación, avisos y conservación de vínculos en el clásico. Las dos divergencias de escritura son las de la tabla.
+
+**Invariantes, pruebas y allowlist.** Verifiqué las identidades del Freeze y A-1 a A-3, la batería por fila, las pruebas WPF, los pines y los archivos modificados contra §14 y las decisiones versionadas. La brecha de P-L03-10 queda identificada arriba. La revisión se basa en Git y en la evidencia disponible de §§4–5 y el mapa de G3.
+
+**FOUNDATIONS.** AR-L03-04 queda cumplida: se corrigió dónde vive el literal, se registró I-49 y el Lote 01 figura integrado. Contrasté las extensiones de los tres lotes y `Selectivo Change Review`. La precisión sobre las unidades del motor queda como nota.
+
+SEPARATE SESSION. Revisor = autor: NO.

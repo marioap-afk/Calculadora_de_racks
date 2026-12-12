@@ -2567,3 +2567,18 @@ Ninguno está corregido. I-74 está pendiente de integración: las rutas de cód
   romper.
 - **Qué haría falta:** si se quiere, una guarda de alturas propia (niveles contra la altura del poste) que cubra también los cambios de
   variable. El Lote 02 no la añade.
+
+## I-74 Lote 03 — los servicios de dibujo vuelven a cargar los productos
+
+- **Fuente:** AR-L03-30 y su límite, [decisiones de I-74-L03](automation/decisions/I-74-L03.md) §29.
+- **Hecho, leído en el código:** `ViewBlockDraw.cs` y `SelectiveInsertPort` (`RackSelectivoInsertIntegration.cs`) piden el catálogo al proveedor y calculan con él planes y cortes. El proveedor
+  devuelve la misma instancia mientras los archivos no cambien.
+- **Riesgo:** si alguien guarda un archivo de productos en mitad de una orden, una vista podría dibujarse con los nuevos. El documento guardado no cambia. Vale para todos los sistemas.
+- **Qué haría falta:** que los servicios reciban los productos de la orden.
+
+### Los motivos de «Variables» muestran nombres internos
+
+- **Fuente:** I-74-L03, al preparar la guía de la Owner Validation (OV-05 y OV-12).
+- **Hecho:** el motivo de un valor que no vale, o de una variable que ya no existe, nombra la propiedad por su clave (`selective.safety.desviadorLongitud`) y el rack o la variable por su
+  identificador. Es texto compartido y anterior al lote.
+- **Qué haría falta:** que el resolutor use los nombres de la fila y del rack.

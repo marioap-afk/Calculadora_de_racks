@@ -376,3 +376,92 @@ El cálculo no justifica otra estrategia. La espera real, con AutoCAD atendiendo
 - Los rechazos del resolutor nombran la propiedad por su identificador (`selective.palletTolerance`). Es texto compartido y anterior a U1; no se toca aquí.
 
 **No verificado en G2:** nada en AutoCAD; es obligación del smoke técnico y de la Owner Validation.
+
+## 6. G3 — las tres filas de seguridad (2026-12-12)
+
+[Mapa](I-74-L03-g3-map.md); [A-3](../../initiatives/I-74-L03-A-3.md) acordada. Base del conteo: `31cacf4f`. Misma forma de trabajo que G2 (§5). MEASURED por cada autor; la
+sesión leyó los diffs completos.
+
+| Paquete | RED | GREEN | Integrado en | `src` añadidas | Pruebas añadidas |
+|---|---|---|---|---|---|
+| WP-0, condiciones de entrada | `804fe2ae` | `655005f7` | rama | 29 | 102 |
+| S, firmas con la conducta de hoy | — | `9de16a46` | rama | 25 | 2 |
+| WP-A, núcleo, puerta y borrador | `0884d2f5` | `4f560bb3`; caracterización `f985595c` | `76626be0`, `26725af7` | 171 | 908 |
+| WP-B, ventana | `2e271618` | `88ff4882` | `0ef0e4c9` | 235 | 618 |
+| WP-C, pines, casos reales, guía y catálogo | `2896c202`, `0cbd43d8`, `ced9984d` | `26731a8f`, **`9c600c3f`** | `f511b89d` | 50 | 837 |
+| Revisión final (§6.4) | `796a909a`, `9dfbf36f` | `70f3bfd3` | rama | 19 | 64 |
+
+**Tamaño** contra `31cacf4f`, con las correcciones de §6.4: `src` **+514 / −198** en 30 archivos, tope 550; pruebas **+2.525 / −90** en 35, tope 3.125. Control de la ola 1: 452, límite 495.
+
+**La medida de los cimientos:** `9c600c3f` activa las tres propiedades tocando **un archivo** de `src`, `SelectiveLinkedProperties.cs`, **+49 / −0**.
+
+### 6.1 RED medido
+
+Todos por aserción. El detalle está en el mensaje de cada commit RED.
+
+| Paquete | Caen | En verde a propósito |
+|---|---|---|
+| WP-0 | 10 de 125 | los dos valores válidos, el 24 y el registro ilegible |
+| WP-A | 36 de 176 | quitar una pieza nunca vinculada, el congelado 24, descartar y volver atrás |
+| WP-B | 17 de 24 | la fila que falta, «Lo esencial», Dinámico y Push Back |
+| WP-C sobre la ola 1, con tres filas | 62 de 430 en Core y 11 de 29 en UI | el 10,5 heredado que dibuja 18 y el rack sin vínculos |
+| WP-C, texto de «Editar seguridad…» | 1 | — |
+
+### 6.2 Cierre
+
+| Qué | SHA | Resultado |
+|---|---|---|
+| Core sin Legacy | `4f560bb3` (WP-A) | 21.373 superadas, 0 con error |
+| Core sin Legacy | `9c600c3f` | 21.432 superadas, 403 omitidas, 0 con error |
+| Core Full, con Legacy | `f511b89d` | **21.467 superadas, 403 omitidas, 0 con error** |
+| UI Full | `f511b89d` | **3.844 superadas, 48 omitidas, 0 con error** |
+| CI | `f511b89d` | **PASS**, corrida 48983694921 |
+
+Árbol limpio antes y después de las suites. Build Debug: 0 errores. Build Release de la solución: sin advertencias `CS`, `MC`, `MSB`, `NU` ni `NETSDK`.
+
+**Lo que destapó la unión:** seis pruebas de `SelectiveLinkedFamilyDraftTests` cayeron al entrar las filas reales, porque su fixture añadía filas sintéticas sobre los mismos
+campos. Era de la prueba, no del producto: `900081ac` toma del catálogo solo las filas del rack, sin cambiar ninguna aserción (autorizado, decisiones §26).
+
+### 6.3 Sabotajes (WP-X)
+
+Uno a uno; ninguno confirmado; árbol limpio al final. Los midió el autor de cada paquete con su código ya en verde, y la sesión los que pedían el catálogo real.
+
+**Los 22 detectados**; uno, S-20a, solo después de añadir el caso que faltaba.
+
+| Sabotajes | Dónde se midieron | Qué cae |
+|---|---|---|
+| S-01, S-02 | sesión, `f511b89d` | lo previsto en el mapa §5.3, 1 caso cada uno |
+| S-03 a S-11, S-19, S-21, S-22 | WP-A, `4f560bb3` | lo previsto, más dos ediciones de más que también caen |
+| S-12 | sesión, `de8631b3` | `TheSafetyDialogAppliesNothingWhenItChangesALink` (2) |
+| S-13, frontera obligatoria: el panel | sesión, `de8631b3` | 16 casos de UI, entre ellos `LinkingInThePanelGovernsTheDraftAndIsWritten` |
+| S-14 | sesión, `de8631b3` | 11 casos de los paneles de los otros dos sistemas y de sus rejillas |
+| S-15 | sesión, `de8631b3` | 7 casos, entre ellos `ChangingWhereTheTopeGoesKeepsTheLinkedFieldAndItsList` |
+| S-16 | sesión, `de8631b3` | `RemovingTheElementDropsItsLiveTextAndTheWriteIsFree` (2) |
+| S-17 | sesión, `f511b89d` | 30 casos; `UN_DESVIADOR_VINCULADO_A_10_5…` (2) entre ellos |
+| S-18, respaldo y clave | sesión, `de8631b3` | `LAS_TRES_FILAS_DECLARAN_LO_DECIDIDO`; la clave, también en UI |
+| S-20b, «ese campo» | sesión, `f511b89d` | 7 casos |
+| **S-20a, la salida se ofrece siempre** | sesión, `f511b89d` | **nada: 998 en verde** |
+
+**S-20a era un hueco de las pruebas, no del producto.** La condición solo importa con un vínculo que esta versión no conoce, y ningún caso lo tenía. `de8631b3` añade «a link of
+a later version» a `WhatIsNotALinkOffersNoUnlinking`: con el sabotaje cae, sin él pasa.
+
+### 6.4 Lo que encontró la revisión final
+
+Coordinador, [ronda 17](I-74-L03-coordinator-r1.md), y Architect, [R10](I-74-L03-architect-r6.md), en paralelo sobre `de8631b3`. Los dos, `NON-CONFORMING`, por cosas distintas.
+Cada una, reproducida antes de corregirla.
+
+| ID | Qué pasaba | Medido en rojo | Corregido en `70f3bfd3` |
+|---|---|---|---|
+| CD-L03-124 | Un rack **sin vínculos**, con dos topes o con una pieza retirada del catálogo, ya no dejaba cambiar el saque a mano | `ARackThatCannotBeLinkedKeepsItsNumber`, 2 de 3 | El campo vinculable solo se ofrece donde hay una pieza única a la que seguir |
+| AR-L03-30 | «Actualizar», «Insertar vistas» y «Actualizar todo» volvían a cargar los productos entre acreditar y escribir (U-18) | G-10, 1 | Las mitades reciben los del plan; RACKEDITAR carga los suyos |
+| AR-L03-31 | Reparar un vínculo roto con un 10,5 guardado prometía 10,5 y dibujaba 18 | `UN_LITERAL_DE_FAMILIA_VACIO…(10.5)`, 1 de 3 | Se promete el número que gobernará; el guardado no se toca |
+| CD-L03-125 | «Variables» decía que solo se vincula con RACKEDITAR; falso desde el Lote 01 | `ANewVariableFollowsTheOther…`, 1 | Texto nuevo |
+| AR-L03-32 | FOUNDATIONS atribuía al motor un límite del registro | — | Corregido |
+
+Cinco pines de texto del Lote 01 siguen el cambio de AR-L03-30, sin aflojarse (autorizados, decisiones §29).
+
+### 6.5 No verificado
+
+- **Nada en AutoCAD:** la instancia de productos que reciben la ventana y las órdenes (D-38), la espera real al abrir (R-6) y OV-01..15. Es del smoke técnico y de la Owner Validation.
+- «Editar seguridad…» se prueba en la ventana de pruebas, no en el producto: su botón no se muestra (A-3).
+- Una selección de seguridad con campos que esta versión no conoce los pierde al guardar. Es anterior a U1 y está en `docs/ideas-futuras.md`.

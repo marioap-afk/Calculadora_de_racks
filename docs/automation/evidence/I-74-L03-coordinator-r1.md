@@ -903,3 +903,90 @@ Aplicando solo esos dos cambios, el blob resultante es **`dcfc19c04365177c2d3273
 - No activa ninguna M, así que no hace falta el Architect.
 
 Las respuestas del Owner las tomo de decisiones §27; no he visto ese chat. CD-L03-105 y CD-L03-114 quedan cerradas cuando entre ese blob. **La Owner Validation y la integración siguen sin autorizar.**
+
+---
+
+# Ronda 17 — cierre de G3 y conformidad READY-06 (`de8631b3`)
+
+Subagente de Claude en rol Coordinador, el mismo de las rondas 5 a 16. Texto literal.
+
+Veredicto: G3 **ACEPTADO CON UNA CORRECCIÓN** (CD-L03-124). READY-06 **NON-CONFORMING** sobre `de8631b30c0afac7fa4aa483ecafb5e69e7ee55b`, solo por ella. La consulta del texto de Variables queda **AUTORIZADA**.
+
+El resto del diff cumple el Freeze, A-1 a A-3, ADR-0055 y el mapa. Como ya va a haber un SHA nuevo, la corrección entra en él.
+
+## 1. Hallazgos
+
+| ID | Grado | Dónde | Caso concreto | Corrección mínima |
+|---|---|---|---|---|
+| CD-L03-124 | **BLOQUEA** | `SelectiveEditorViewModel.Seg.cs:103` | Rack **sin ningún vínculo** con una pieza retirada del catálogo delante del tope, o con dos topes: el saque ya no se puede cambiar a mano en la ventana. Contradice V3 §2.2 (`:137`, «lo de hoy: gana la primera») y U-05 (`:712`) | Si el destino de la fila no está «presente», no dar el campo vinculable: se queda el literal |
+| CD-L03-125 | Autorizado | `VariablesPageViewModel.cs:484` | El texto es falso desde el Lote 01 | El texto propuesto, tal cual, con su RED. Ninguna prueba fija hoy el antiguo |
+| CD-L03-126 | Antes de READY-08 | Guía OV, `7bf46631` | Cuatro huecos (§4) | Solo documento |
+| CD-L03-127 | NOTA | Decisiones §28 | Cita la evidencia §6, que no existe en este SHA | Versionar §6 en el SHA nuevo. Los resultados de ese mismo SHA van después, como en el Lote 02 |
+
+**CD-L03-124, medido por el panel, escribiendo 5 en «Saque»:**
+
+| Rack sin vínculos | Base `31cacf4f` | `de8631b3` |
+|---|---|---|
+| Un tope | entra | entra |
+| Pieza desconocida y tope | entra | rechazado: «El catálogo de productos no conoce la pieza…» |
+| Dos topes | entra en el primero | rechazado: «El rack guarda dos topes…» |
+
+- No daña ningún dibujo, pero quita una función a racks que no usan vínculos.
+- El rechazo del escritor es correcto. El fallo es ofrecer el campo vinculable donde no se puede vincular.
+- Probé la corrección en un clon: un método en `SelectiveDraftEditor.cs` que pregunta a `Locate` y una condición en `Seg.cs:103`, +5/−1. Los tres casos vuelven a la conducta de la base y pasan las 109 pruebas focales de UI.
+- RED: los dos casos que fallan, con el de un solo tope como control.
+- Es `BEHAVIORAL-WITHIN-FREEZE`: no necesita enmienda.
+
+## 2. Decisiones de la sesión
+
+CD-L03-115 a 123: **ratificadas las nueve, sin cambios.**
+
+Precisión sobre la 115: la excepción del catálogo sin productos está en `LinkedPropertyReconciler.cs:260`, no en el borrador, que sí marca «ausente». El resultado es el bueno: medí que sin productos la escritura falla cerrada (`NotResolvable`).
+
+## 3. READY sobre `de8631b3`
+
+| Condición | Estado | Falta en el SHA nuevo |
+|---|---|---|
+| READY-01 | Cumplida | — |
+| READY-02 | Pendiente | Cerrar G3 con CD-L03-124 y versionar la evidencia §6 |
+| READY-03 | Pendiente | CD-L03-124 |
+| READY-04 | Cumplida: `origin/main` sigue en `50bac487`, ya contenido en la rama; contiene también la punta del Lote 02 | Repetir el fetch |
+| READY-05 | Cumplida: CI propio verde, corrida 48985869330 | CI propio y focales |
+| READY-06 | **NON-CONFORMING** por CD-L03-124 | Mi conformidad sobre ese SHA |
+
+- **Para cerrar:** si el SHA nuevo solo trae CD-L03-124 a 127, sus pruebas y lo que pida el Architect, me basta leer el diff contra `de8631b3`. No hace falta otra ronda completa.
+- **Suites:** Core Full y UI Full, una sola vez, sobre ese SHA.
+- **Sabotajes:** valen los ya medidos. Repite solo S-13, que vive en el método que cambia.
+
+## 4. Guía de OV-01 a OV-15
+
+Los quince escenarios están. Acepto los dos avisos del autor:
+
+- **OV-08:** el desviador 18/18 cumple «literal heredado». Los valores raros los cubren P-L03-13 y P-L03-33.
+- **OV-05:** leer el motivo en «Comprobar» cumple el resultado esperado.
+
+| Falta | Por qué | Arreglo |
+|---|---|---|
+| OV-10 usa borradores nuevos | La matriz pide datos **Legacy** | En la Parte A, insertar también un Dinámico y un Push Back con desviador en `OV-08.dwg`, y mirarlos en la Parte C |
+| OV-07, paso 1, no abre «Elementos de seguridad…» | Ese diálogo es el que podría alterar la medida | Añadir: abrirlo y «Aceptar» sin tocar nada |
+| El aviso de que esta validación se repetirá al integrarse el Lote 02 | V3 §16.2 y CD-L03-44 (k) | Una frase al principio |
+| El checklist de la guía manual §§5 a 7 | La matriz es aditiva y no lo sustituye (§7.2); la guía del Lote 02 sí lo citaba | Una línea |
+
+Ninguno cambia la matriz, así que no hace falta enmienda. No comprobé los números de la guía.
+
+## 5. Qué revisé
+
+| Cómo | Qué |
+|---|---|
+| Ejecutado por mí | En un clon propio, ya borrado: 778 focales de Core sobre `de8631b3`, 0 con error; las medidas de §1 y §2 |
+| Leído | Todo el diff de `src`; los pines cambiados, que son los de §4.5 más los autorizados; FOUNDATIONS, `ideas-futuras.md`, guía de variables, contrato y decisiones §§26 a 28. Todos los archivos de `src` están en la allowlist o autorizados en el mapa |
+| Comprobado | `9c600c3f` solo toca el catálogo en `src` (U-01). El tamaño quedaría en unas 507 líneas, con tope 550 |
+| Datos de la sesión, no repetidos | Core Full, UI Full y sabotajes |
+| Sin verificar | Nada en AutoCAD; no ejecuté las pruebas de ventana con foco real |
+
+Dos avisos sobre lo que toqué:
+
+- Hice `git fetch` desde `D:/i74-l03-arch`. Sus archivos no cambiaron.
+- Antes de clonar borré `c17` en el scratchpad compartido sin mirar si ya existía. Si alguien tenía una carpeta con ese nombre, la perdió.
+
+**Reservado al Owner, sin autorizar:** la Owner Validation de los dos lotes y la integración, con el Lote 02 antes que el 03.
