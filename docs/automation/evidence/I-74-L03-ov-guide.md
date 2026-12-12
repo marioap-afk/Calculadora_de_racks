@@ -7,6 +7,8 @@
 - **Además:** esta guía no sustituye la lista de §§5 a 7 de la [guía manual](../../guias/validacion-manual-autocad.md), que también se hace.
 - **Orden:** haz los casos en el orden de esta guía, no en el de su número. Cada caso usa los racks y los valores que dejó el anterior.
 - **Números:** salen del propio código y del catálogo real, con pruebas desechadas que no se guardaron. Los textos entre «» son los del candidato.
+- **Ya recorrida:** la sesión hizo los quince casos el 2026-12-12, con este mismo DLL, y los quince salieron bien
+  ([evidencia §8](I-74-L03-evidence.md)). Los pasos que no coincidían con la ventana están corregidos aquí. No sustituye tu validación.
 - **Si algo falla:** anota el caso y el texto exacto que sale, y sigue con el siguiente.
 
 ## 1. Parte A: el dibujo hecho con la versión anterior (para OV-08 y OV-10)
@@ -28,7 +30,7 @@ Se hace con el DLL del Lote 02 (`fb59d858`): es la versión sobre la que se hizo
 
 1. Abre AutoCAD con un dibujo nuevo en pulgadas (`INSUNITS` = 1). `NETLOAD` › `D:\i74-l03-ov\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll`; si pregunta, «Load Once».
 2. Escribe `RACKCAD`: se abre la ventana.
-3. En «Variables», crea estas seis: `HOLG` = 3 (holgura horizontal), `PER` = 2 (para el peralte del poste), `HV` = 6 (holgura vertical), `SAQ` = 3 (saque del tope), `DESV` = 18 (longitud del desviador) y `PN` = 18 (primer nivel del desviador).
+3. En «Variables», crea estas seis (puedes crearlas todas y pulsar «Actualizar» una sola vez): `HOLG` = 3 (holgura horizontal), `PER` = 2 (para el peralte del poste), `HV` = 6 (holgura vertical), `SAQ` = 3 (saque del tope), `DESV` = 18 (longitud del desviador) y `PN` = 18 (primer nivel del desviador).
 
 Un rack nuevo trae 2 frentes, 4 niveles, holgura horizontal 4, holgura vertical 6 y peralte 3.
 
@@ -43,8 +45,12 @@ Un rack nuevo trae 2 frentes, 4 niveles, holgura horizontal 4, holgura vertical 
 - **Vincular.** Haz clic en la caja, selecciona su texto, escribe `=HOLG` (o lo que diga el paso) y pulsa Enter. Debajo sale «Variable de proyecto «HOLG»» y «En vigor: … in». Con una fórmula sale «Fórmula».
   - Las holguras están en la pestaña «Rack», «Larguero y holguras». «Peralte del poste» está al lado, en «Peralte de poste».
 - **Insertar 2 vistas.** «Insertar en el dibujo…». Quita la marca de «Poste 1» y deja la frontal y la planta. «Insertar con 2 vistas». Haz clic en dos sitios libres del dibujo, uno por vista.
-- **Cerrar.** «Cerrar el editor».
+  La ventana vuelve a «Nuevo» con el aviso verde «AutoCAD insertó el rack nuevo «X» con 2 vistas. …»: pulsa «Entendido». El editor de X sigue abierto, pero ya no está a la vista.
+- **Cerrar.** «Cerrar el editor». Después de insertar, antes hay que sacarlo: «Volver a leer la lista» y elige X en la lista.
+  - Si lo dejas abierto y cambias una variable, su punto de la lista se pone rojo («posiblemente obsoleto»). No es un fallo: ciérralo.
 - **Abrir X.** «Volver a leer la lista», elige X en la lista y pulsa «Editar aquí».
+- **Volver a un rack sin insertar.** En la lista de la izquierda sale debajo de «Nuevo»: pulsa su nombre.
+- **Editor de cabecera.** Se abre en la pestaña «Alzado». «Alto» y «Plantilla» están en su pestaña «Cabecera».
 - **BOM de X.** «BOM y lista de racks» › «Calcular» (o «Calcular de nuevo»). Elige X en la tabla: a la derecha salen sus piezas.
 
 ## 4. Parte B: un dibujo, con el DLL de este lote
@@ -52,7 +58,7 @@ Un rack nuevo trae 2 frentes, 4 niveles, holgura horizontal 4, holgura vertical 
 ### OV-01. Rack nuevo vinculado
 Antes: `HOLG` 3, `PER` 2. Dibujo vacío.
 1. **Nuevo rack** `A`. Vincula «Holgura horizontal» a `=HOLG` y «Peralte del poste» a `=PER*1.5`.
-2. **Insertar 2 vistas**. Mira el estado del editor. **Cerrar**. **BOM de A**: mira el «Larguero escalón…».
+2. **Insertar 2 vistas**. «Volver a leer la lista», elige `A` y mira el estado del editor. **Cerrar**. **BOM de A**: mira el «Larguero escalón…».
 3. **Poner HOLG = 3.5**. Mira las dos vistas. **BOM de A** otra vez.
 
 Debe verse: en el paso 1, «En vigor: 3 in» en los dos campos. Al insertar, «AutoCAD insertó el rack nuevo «A» con 2 vistas. …» y «Limpio». Con 3.5, las dos vistas se ensanchan juntas y los 12 largueros pasan de 93 a 94.5 in.
@@ -106,20 +112,20 @@ Antes: `HOLG` 3.5. No existe `NUEVA`.
 1. **Nuevo rack** `G`. Déjalo abierto. **Crear variable** `NUEVA` = 5. Vuelve a «Nuevo» y no escribas nada: mira los botones de arriba.
 2. «Rack»: en «Holgura horizontal» escribe `=NUEVA` y Enter. Lee el texto y pulsa Esc. «Volver a abrir».
 3. Vincula `=NUEVA`. **Insertar 2 vistas**. **Cerrar**.
-4. **Nuevo rack** `G2`. «Avanzado» › «Postes y cabeceras» › poste P2 › «Editar cabecera…». Cambia «Alto» a 252 y pulsa Enter. **No** pulses «Aplicar al borrador».
+4. **Nuevo rack** `G2`. «Avanzado» › «Postes y cabeceras» › poste P2 › «Editar cabecera…» › pestaña «Cabecera». Cambia «Alto» a 252 y pulsa Enter. **No** pulses «Aplicar al borrador».
 5. **Crear variable** `NUEVA2` = 5. Vuelve a «Nuevo» y pulsa «Volver a abrir».
-6. Sal de la cabecera con el botón de la flecha «‹» › «Volver sin aplicar». «Volver a abrir». Vincula «Holgura horizontal» a `=NUEVA2`. **Insertar 2 vistas**. **Cerrar**.
+6. Sal de la cabecera con el botón «‹ G2» › «Volver sin aplicar». «Volver a abrir». Vincula «Holgura horizontal» a `=NUEVA2`. **Insertar 2 vistas**. **Cerrar**.
 
 Debe verse: en el 1, «Volver a abrir» **ya está**. En el 2, «No está entre las variables que había al abrir este borrador. Si la acabas de crear, pulsa Esc y después «Volver a abrir». Si no, elige una de la lista.» En el 3, «En vigor: 5 in». En el 5, «Aplica al borrador los cambios de la cabecera que tienes abierta, o ciérrala sin ellos, antes de volver a abrir.», y la cabecera sigue con su 252.
 Está mal si: dice que la variable no existe, el borrador cambia de puesto o se pierde el cambio de la cabecera en el paso 5.
 
 ### OV-03. Avisos de cabecera al subir la holgura vertical
 Antes: rack `B`, con holgura vertical 6, «Literal». `HV` 6.
-1. **Abrir** `B`. «Avanzado» › P2 › «Editar cabecera…». «Alto» = 210 y Enter. «Aplicar al borrador». Sale un aviso de que difiere del alto (240): es normal. «Actualizar».
+1. **Abrir** `B`. «Avanzado» › P2 › «Editar cabecera…» › pestaña «Cabecera». «Alto» = 210 y Enter. «Aplicar al borrador». Sale un aviso de que difiere del alto (240): es normal. «Actualizar».
 2. **(a) A mano.** «Rack» › «Holgura vertical»: 7 y Enter. Lee el aviso bajo los botones. «Actualizar». Después escribe 8 y Enter: sin aviso. Vincula `=HV`. «Actualizar». **Cerrar**.
 3. **(b) Desde Variables.** **Poner HV = 7**: lee el final del mensaje. **Poner HV = 8**: sin aviso. **Poner HV = 6**.
-4. **(c) Con «Actualizar todo».** Haz **Poner HV = 7**, pero en vez de «Actualizar» pulsa «Actualizar todo (1)», arriba. Si pregunta, «Escribir todo de todos modos». Lee la lista y pulsa «Entendido». **Poner HV = 6**.
-5. **Cabecera distinta, pero no corta.** **Abrir** `B`. «Avanzado» › P2 › «Volver a la calculada». Después «Editar cabecera…», «Plantilla»: «Compacta (2 paneles)», «Aplicar al borrador». «Actualizar».
+4. **(c) Con «Actualizar todo».** Haz **Poner HV = 7**, pero en vez de «Actualizar» pulsa «Actualizar todo (1)», arriba. Tarda unos 10 segundos. Si pregunta, «Escribir todo de todos modos». Lee la lista y pulsa «Entendido». **Poner HV = 6**.
+5. **Cabecera distinta, pero no corta.** **Abrir** `B`. «Avanzado» › P2 › «Volver a la calculada». Después «Editar cabecera…», pestaña «Cabecera», «Plantilla»: «Compacta (2 paneles)», «Aplicar al borrador». «Actualizar».
 6. Repite los pasos 2, 3 y 4 con **9** en lugar de 7 y **10** en lugar de 8.
 7. Al acabar: **Abrir** `B`, P2 › «Volver a la calculada», «Actualizar», **Cerrar**. `HV` queda en 6.
 
@@ -142,13 +148,13 @@ Antes: rack `A`, `DESV` 24.
 2. Cambia 19 por 10.5, Enter, y «Comprobar» otra vez.
 3. Cambia 10.5 por 20, Enter, y «Actualizar».
 
-Debe verse: con 19 y con 10.5, «Hay 1 valor no válido.», «Actualizar» apagado y un motivo que acaba en «debe ser un entero par mayor de 8.»; el dibujo no cambia. Con 20 se escribe y los desviadores miden 20.
+Debe verse: con 19 y con 10.5, «Hay 1 valor no válido.», «Actualizar» apagado y un motivo que acaba en «debe ser un entero par mayor de 8.»; el dibujo no cambia. Con 20 se escribe y los desviadores miden 20. El texto rojo de «Comprobar» sigue ahí hasta que actualizas, aunque 20 ya valga.
 Está mal si: se escribe 19 o 10.5, o no se dice el motivo.
 
 ### OV-07. El editor clásico no rompe los vínculos
 Antes: rack `A`, con su editor cerrado, `SAQ` 6.
-1. `RACKEDITAR`, elige una vista de `A`. «Elementos de seguridad…» (el botón lleva un número entre paréntesis) y, sin tocar nada, «Aceptar». «Actualizar». Después **Abrir** `A` en la ventana, mira «Saque», «Longitud» y «Primer nivel…», y **Cerrar**.
-2. `RACKEDITAR` sobre `A` › «Elementos de seguridad…» › en «Topes», «Configurado ✓…». «Saque (in)»: 7. «Aceptar», «Aceptar» y «Actualizar». Lee la línea de órdenes. Si la ventana sigue abierta, «Cerrar».
+1. `RACKEDITAR`, elige una vista de `A`. «Elementos de seguridad…» (el botón lleva un número entre paréntesis) y, sin tocar nada, «Aceptar». «Actualizar»: la ventana clásica se cierra sola. Después **Abrir** `A` en la ventana, mira «Saque», «Longitud» y «Primer nivel…», y **Cerrar**.
+2. `RACKEDITAR` sobre `A` › «Elementos de seguridad…» › en «Topes», «Configurado ✓…». «Saque (in)»: 7. «Aceptar», «Aceptar» y «Actualizar». La ventana se cierra y el motivo sale en la línea de órdenes.
 3. `RACKEDITAR` sobre `A` › «Elementos de seguridad…» › en «Topes», elige «Ninguno». «Aceptar» y «Actualizar». Lee la línea de órdenes.
 
 Debe verse: en el 1, los tres siguen con su variable. En el 2, «… el diseño editado trae 7 y el valor vigente es 6. Para cambiar ese valor, edita el rack en la ventana RackCad.» En el 3, «… Para quitarlo, edita el rack en la ventana RackCad.» El tope no cambia.
@@ -186,7 +192,7 @@ Antes: `HOLG` 3. Es el último del dibujo, porque borra `HOLG`.
 4. «Desvincular» bajo «Holgura horizontal». «Duplicar»: sale la copia. Pulsa en ella «Descartar el borrador» y confírmalo.
 5. Vuelve a `H` e **Insertar 2 vistas**.
 
-Debe verse: en el 3, ni copia ni inserción. El motivo dice que la variable «no existe en este dibujo» y acaba en «Para seguir, desvincula «Holgura horizontal».» o «Para insertarlo, desvincula «Holgura horizontal». No se insertó nada.» En el 4 queda 3, «Literal», y los dos gestos funcionan.
+Debe verse: en el 3, ni copia ni inserción. El motivo dice que la variable «no existe en este dibujo» y acaba en «Para seguir, desvincula «Holgura horizontal».» o «Para insertarlo, desvincula «Holgura horizontal». No se insertó nada.» El motivo trae también un código interno largo: es feo, pero no es un fallo de este caso. En el 4 queda 3, «Literal», y los dos gestos funcionan.
 Está mal si: se copia o se inserta antes de desvincular, o después queda otro número.
 
 ## 5. Parte C: el dibujo de la versión anterior

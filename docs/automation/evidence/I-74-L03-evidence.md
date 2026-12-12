@@ -513,3 +513,72 @@ Biblioteca de bloques: D:\Base_de_datos_AutoCAD_V.0.dwg
 - **La guía no se ha recorrido en AutoCAD.** La sesión pidió permiso al Owner para un smoke técnico y, al cerrar este documento, no hay respuesta. Lo que solo se ve allí está en §6.5.
 - La evidencia vale mientras no cambien el SDK, la versión de AutoCAD ni la biblioteca de bloques.
 - **Si el Lote 02 no está integrado cuando se haga esta Owner Validation, habrá que repetirla** (CD-L03-43 y 44). La integración de los dos lotes sigue sin autorizar, el 02 antes que el 03.
+
+## 8. Smoke técnico de la sesión: OV-01..OV-15 en AutoCAD sobre `cd50e3af` (2026-12-12)
+
+Clasificación T4: `MEASURED`. **No es la Owner Validation.**
+
+**Orden.** La sesión preguntó en el chat «¿Quieres que recorra yo antes los 15 casos en tu AutoCAD?» y el Owner respondió: «Sí, recórrelos». §7 dice que la guía no se
+había recorrido: era cierto al cerrarlo, y esta sección lo añade después. El smoke no cambia `FINAL_CANDIDATE_SHA` ni READY-01..09. La Owner Validation sigue pendiente.
+
+```text
+Fecha y zona:          2026-12-12, 10:07-11:47 -06:00
+Validador:             sesion Claude (smoke tecnico; no es la Owner Validation)
+Commit (Candidato):    cd50e3af16f66ebd9f77c5a3c30b12f0e54ee08b
+Worktree del DLL:      D:\i74-l03-ov en cd50e3af, limpio al terminar
+SHA-256 del DLL:       8D309262B902566BA0768F7E1949B48BAA6BB9A647C15B0F79F65D07DDCB3F7E (= seccion 7; comprobado otra vez al terminar)
+DLL de la Parte A:     D:\i74-l02-ov (fb59d858), SHA-256 561DCF0287C5079240B4CE39CF6078748B2D871ABF4135EDF6821623DD80BF0C (= seccion 7)
+Version de AutoCAD:    AutoCAD 2025, acad.exe R25.0.171.0.0. Abierto por la sesion, un proceso por DLL: uno para la Parte A, otro para la B y la C
+Biblioteca de bloques: SHA-256 2AE197D09E7B82F47DA609908BA556AB97E8835A98E9358BEBD20548858E35A1 (= seccion 7, sin cambio al terminar)
+settings.json:         SHA-256 9E04B9647F4D33E19EF5661B04DC598AA5421AF9B691504DC3064CABDC28AA4A antes y despues (identico)
+DWG / escenario:       Parte A: dibujo nuevo -> OV-08.dwg, SHA-256 B546306194E237819AEF6667FDB21F1186F3167B37DD520025ECBB35B14F94C8, sin cambio al
+                       terminar. Parte B: dibujo nuevo (INSUNITS = 1), sin guardar. Parte C: copia de OV-08.dwg, cerrada sin guardar.
+                       Todo en D:\l03-smoke, fuera del repositorio
+Metodo:                clics y teclado por control de pantalla; puntos de insercion tecleados en la linea de ordenes. Las medidas del dibujo se leen por
+                       COM (parametros y posicion de los bloques de cada vista), no a ojo. Capturas locales, no versionadas (repositorio publico)
+```
+
+| OV | Resultado | Lo medido, en breve |
+|---|---|---|
+| OV-01 | PASS | `A` entra con `=HOLG` y `=PER*1.5`. `HOLG` 3 → 3.5: largueros de 93 a 94.5 in en las dos vistas y en el BOM (×12) |
+| OV-02 | PASS | La copia nace con los dos vínculos. `HOLG` 4: `A` y `B` 96, `C` 94.5. `PER` 3: peralte 4.5 en las seis vistas |
+| OV-03 | PASS | Las tres vías con 7 y con 9 avisan una vez, con el texto de la guía, y escriben; con 8 y con 10, sin aviso |
+| OV-04 | PASS | `SAQ`: solo cambia el saque de los 4 topes de la planta. `DESV`: solo la longitud de los 12 desviadores de la frontal. `PN`: solo el primero de cada poste, 6 in más arriba. El BOM solo cambia con `DESV` |
+| OV-05 | PASS | 19 y 10.5 no se escriben y el dibujo queda idéntico; 20 sí |
+| OV-06 | PASS | La pregunta nombra el vínculo; «Descartar» lo recupera; la otra variante lo conserva; al final no hay topes y `SAQ` queda sin racks |
+| OV-07 | PASS | Sin tocar nada, el clásico reescribe un dibujo idéntico y los tres vínculos siguen. Con 7 y con «Ninguno» no escribe y lo dice |
+| OV-08 | PASS | Las 8 vistas, idénticas a la Parte A al abrir; `L2`, idéntico a `L` tras reescribirlo. `HL`, `VL` y `PL` gobiernan; desviadores, siempre 18 |
+| OV-09 | PASS | El motivo nombra F1; con el tramo en 90 entra; la copia se rechaza y no nace |
+| OV-10 | PASS | `DIN` y `PB` idénticos. 18, 18 y saque 3, sin «Literal», «En vigor» ni «Desvincular» |
+| OV-11 | PASS | Los dos avisos con el texto de la guía, y los dos cambios escritos |
+| OV-12 | PASS | Ni copia ni inserción hasta desvincular; después queda 3, «Literal», y funcionan las dos (largueros 93) |
+| OV-13 | PASS | Los dos se rechazan sin insertar nada. `E1` «pasó de 4 a 3.5 in» y conserva el nombre; `E2` entra con 4 |
+| OV-14 | PASS | «Volver a abrir» ya está al volver; la variable nueva entra; la cabecera abierta conserva su 252 |
+| OV-15 | PASS | Una sola vista, que sigue a `HOLG` (94.5) |
+
+### 8.1 Lo que estaba pendiente de §6.5
+
+- **D-38, confirmado por sus efectos.** Si la ventana y las órdenes no recibieran la misma instancia de productos, toda inserción con vínculos se rechazaría por productos.
+  Entraron siete racks con vínculos (`A`, `B`, `C`, `E1`, `F`, `G`, `G2`) y ninguno se rechazó por eso. No se comparó la instancia en memoria.
+- **R-6, sin cronómetro.** Crear, duplicar, volver a abrir y abrir un rack del dibujo estaban listos en la captura tomada entre 3 y 5 segundos después del clic. No hay una cifra más fina.
+- **Guía manual §§5 a 7, cubierto:** carga del DLL, colocación, cola de vistas con Esc (OV-15), actualización en sitio, vistas ligadas, BOM, editor clásico, dibujo de la versión anterior,
+  Dinámico y Push Back.
+- **Guía manual, sin hacer:** guardar, cerrar y reabrir un dibujo que tenga los tres vínculos nuevos; `RACKDUPLICAR` de un rack con ellos; `RACKPROYECTAR`; exportar a Excel o CSV.
+
+### 8.2 Observaciones
+
+Ninguna es un FAIL. No se ha tocado el producto.
+
+1. **«Racks que la usan» sin nombre de campo.** Si la variable entra por una fórmula (`=PER*1.5`), la fila dice «A ·» y nada más. El código solo mira el vínculo directo
+   (`ProjectVariableMutationPreflight.Summarize`). Ya pasa en `main` (`50bac487`).
+2. **Códigos internos en los motivos** (OV-05 y OV-12): el identificador del rack o de la variable y la clave de la propiedad. Ya estaba anotado en `docs/ideas-futuras.md`.
+3. **El texto rojo de «Comprobar» se queda** después de corregir el valor (OV-05), hasta «Actualizar».
+4. **Una pausa de AutoCAD** (OV-12). Al escribir `=HOLG` en un rack recién creado, Windows dio la ventana por ocupada y la herramienta no mandó el Enter. Ocho segundos después respondía y
+   el Enter entró. No se repitió en los demás vínculos, y no se sabe la causa: la otra sesión de este equipo corría pruebas a la vez.
+
+### 8.3 La guía, corregida
+
+Los casos, los valores y los resultados esperados no cambian. La [guía](I-74-L03-ov-guide.md) dice ahora que, tras insertar, la ventana vuelve a «Nuevo»; cómo sacar de nuevo el editor para cerrarlo;
+que el editor de cabecera abre en «Alzado» y «Alto» y «Plantilla» están en «Cabecera»; y que la ventana clásica se cierra sola.
+
+**Incidencias del operador** (no del producto): algún clic cayó en la fila de al lado cuando la lista o los avisos movieron los renglones; se vio en la captura y se repitió. Ninguno escribió en el dibujo.

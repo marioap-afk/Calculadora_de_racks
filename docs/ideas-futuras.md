@@ -2582,3 +2582,15 @@ Ninguno está corregido. I-74 está pendiente de integración: las rutas de cód
 - **Hecho:** el motivo de un valor que no vale, o de una variable que ya no existe, nombra la propiedad por su clave (`selective.safety.desviadorLongitud`) y el rack o la variable por su
   identificador. Es texto compartido y anterior al lote.
 - **Qué haría falta:** que el resolutor use los nombres de la fila y del rack.
+
+### «Racks que la usan» no nombra el campo si entra por una fórmula
+
+- **Fuente:** I-74-L03, smoke técnico ([evidencia §8.2](automation/evidence/I-74-L03-evidence.md)).
+- **Hecho:** con `=PER*1.5` en el peralte del poste, la fila de `PER` dice «A ·» sin campo. `ProjectVariableMutationPreflight.Summarize` solo compara el vínculo directo. Es anterior al lote.
+- **Qué haría falta:** que mire también las variables que lee la fórmula.
+
+### El motivo de «Comprobar» se queda después de corregir el valor
+
+- **Fuente:** I-74-L03, smoke técnico (OV-05).
+- **Hecho:** tras cambiar un valor rechazado por uno bueno, el texto rojo «Comprobado: 1 problema. …» sigue hasta «Actualizar».
+- **Qué haría falta:** borrarlo al cambiar el borrador de «Variables».
