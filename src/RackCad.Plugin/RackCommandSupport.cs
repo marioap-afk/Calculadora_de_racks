@@ -126,8 +126,13 @@ namespace RackCad.Plugin
             using (var transaction = document.Database.TransactionManager.StartTransaction())
             {
                 // FindRackBlocks keeps its own filter: match by GUID and tolerate a missing Kind (unlike RACKLISTA /
-                // RACKBOMTOTAL). It needs no reference count, so the scan skips it.
-                foreach (var envelope in RackBlockFinder.ScanEnvelopes(transaction, document.Database, includeReferenceCount: false))
+                // RACKBOMTOTAL). It needs no reference count, so the scan skips it. Inside «Actualizar todo» the drawing is scanned once per
+                // pass, and then only the definitions of the rack are read again (I-76).
+                var known = RackUpdateAllScope.ViewsOf(
+                    rackId, () => RackBlockFinder.ScanEnvelopes(transaction, document.Database, includeReferenceCount: false));
+                foreach (var envelope in known != null
+                             ? RackBlockFinder.ReadEnvelopes(transaction, known, includeReferenceCount: false)
+                             : RackBlockFinder.ScanEnvelopes(transaction, document.Database, includeReferenceCount: false))
                 {
                     if (envelope.Embed != null && string.Equals(envelope.Embed.Id, rackId, System.StringComparison.OrdinalIgnoreCase))
                     {

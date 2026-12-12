@@ -208,7 +208,7 @@ namespace RackCad.Plugin.VentanaRackCad
                     return PreflightRack(item.RackId, "El rack ya no está en el dibujo.", blocks =>
                     {
                         var embed = blocks[0].Embed;
-                        var registry = RackSelectivoCommands.ReadProjectVariables(_document, out _);
+                        var registry = RackSelectivoCommands.ReadProjectVariables(_document);
                         var catalog = LateralHeaderDrawService.LoadCatalog(); // I-74 (Proposal V5 §6.1): R3, with what the Plugin draws with
                         var plan = RackDoorRules.PlanSelectiveApply(embed?.Kind, embed?.Design, registry, item.Selective, catalog);
                         return plan.CanWrite ? Ready(blocks, null) : UpdateAllCheck.Refused(plan.Reason);
@@ -308,7 +308,7 @@ namespace RackCad.Plugin.VentanaRackCad
                     // I-74 (Proposal V5 §§6.1, 6.3): R3 with the catalogue the Plugin draws with; the half reports what it persisted and
                     // whether its redraw was confirmed, and the rack is confirmed in RackWritten, inside the transaction, with this register.
                     var write = item.Selective;
-                    var registry = RackSelectivoCommands.ReadProjectVariables(_document, out _);
+                    var registry = RackSelectivoCommands.ReadProjectVariables(_document);
                     var catalog = LateralHeaderDrawService.LoadCatalog();
                     var plan = RackDoorRules.PlanSelectiveApply(embed?.Kind, embed?.Design, registry, write, catalog);
                     if (!plan.CanWrite) return UpdateAllApplied.Failed(plan.Reason);

@@ -62,32 +62,56 @@ namespace RackCad.Plugin
             var blockTable = (BlockTable)transaction.GetObject(database.BlockTableId, OpenMode.ForRead);
             foreach (ObjectId id in blockTable)
             {
-                var record = (BlockTableRecord)transaction.GetObject(id, OpenMode.ForRead);
-                if (record.IsLayout || record.IsAnonymous || record.IsFromExternalReference)
-                {
-                    continue;
-                }
-
-                var json = RackBlockData.Read(transaction, id);
-                if (string.IsNullOrEmpty(json))
-                {
-                    continue;
-                }
-
-                var embed = store.Deserialize(json);
-
-                // The count comes from the RECORD and never from the payload (I-47 G8). It used to be gated on
-                // the envelope deserializing, which meant a definition that IS placed but whose envelope this
-                // build cannot interpret reported zero references — and read downstream as "not in the
-                // drawing". Whether a definition is placed is a physical fact; whether its payload can be
-                // understood is a separate one, and conflating them hid the case that matters most.
-                var referenceCount = includeReferenceCount
-                    ? record.GetBlockReferenceIds(directOnly: true, forceValidity: false).Count
-                    : 0;
-                results.Add(new RackEnvelopeScan(id, embed, referenceCount, record.Name));
+                if (TryReadEnvelope(transaction, store, id, includeReferenceCount, out var envelope)) results.Add(envelope);
             }
 
             return results;
+        }
+
+        /// <summary>
+        /// The envelopes of some definitions, read from the drawing exactly as <see cref="ScanEnvelopes"/> reads every one; a definition that
+        /// was erased is not in the drawing. For «Actualizar todo», which already knows where the views of each rack are
+        /// (<see cref="RackUpdateAllScope.ViewsOf"/>).
+        /// </summary>
+        public static List<RackEnvelopeScan> ReadEnvelopes(Transaction transaction, IReadOnlyList<ObjectId> definitionIds, bool includeReferenceCount)
+        {
+            var results = new List<RackEnvelopeScan>();
+            var store = new RackEmbedStore();
+            foreach (var id in definitionIds)
+            {
+                if (!id.IsNull && !id.IsErased && TryReadEnvelope(transaction, store, id, includeReferenceCount, out var envelope)) results.Add(envelope);
+            }
+
+            return results;
+        }
+
+        private static bool TryReadEnvelope(Transaction transaction, RackEmbedStore store, ObjectId id, bool includeReferenceCount, out RackEnvelopeScan envelope)
+        {
+            envelope = default;
+            var record = (BlockTableRecord)transaction.GetObject(id, OpenMode.ForRead);
+            if (record.IsLayout || record.IsAnonymous || record.IsFromExternalReference)
+            {
+                return false;
+            }
+
+            var json = RackBlockData.Read(transaction, id);
+            if (string.IsNullOrEmpty(json))
+            {
+                return false;
+            }
+
+            var embed = store.Deserialize(json);
+
+            // The count comes from the RECORD and never from the payload (I-47 G8). It used to be gated on
+            // the envelope deserializing, which meant a definition that IS placed but whose envelope this
+            // build cannot interpret reported zero references — and read downstream as "not in the
+            // drawing". Whether a definition is placed is a physical fact; whether its payload can be
+            // understood is a separate one, and conflating them hid the case that matters most.
+            var referenceCount = includeReferenceCount
+                ? record.GetBlockReferenceIds(directOnly: true, forceValidity: false).Count
+                : 0;
+            envelope = new RackEnvelopeScan(id, embed, referenceCount, record.Name);
+            return true;
         }
     }
 

@@ -8,6 +8,7 @@ using RackCad.Application.Systems.Shared;
 using RackCad.Domain.RackFrames;
 using RackCad.Domain.Systems.Shared;
 using RackCad.Plugin.Drawing;
+using RackCad.Plugin.Systems.Shared;
 using RackCad.Plugin.Views; // T7 cab: the queue of ID18 of «Insertar vista…»
 
 namespace RackCad.Plugin
@@ -84,7 +85,7 @@ namespace RackCad.Plugin
 
             if (updated > 0)
             {
-                document.Editor.Regen(); // ONE regeneration refreshes every redefined view-block
+                if (!RackUpdateAllScope.IsActive) document.Editor.Regen(); // ONE regeneration refreshes every redefined view-block
             }
 
             editor.WriteMessage(updated > 0
@@ -191,7 +192,7 @@ namespace RackCad.Plugin
 
             if (updated > 0)
             {
-                document.Editor.Regen(); // ONE regeneration refreshes every redefined view-block
+                if (!RackUpdateAllScope.IsActive) document.Editor.Regen(); // ONE regeneration refreshes every redefined view-block
             }
 
             // T6 b1 (I-02 of the review of B-1): the queue places the new view only when every view of the cabecera was redrawn (a

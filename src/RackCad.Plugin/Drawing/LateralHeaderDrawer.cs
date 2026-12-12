@@ -315,6 +315,14 @@ namespace RackCad.Plugin.Drawing
             var definitionId = blockTable[instance.BlockName];
             referencedDefs?.Add(definitionId);
 
+            // I-76: inside «Actualizar todo» a dynamic piece is configured once and the ones that are equal are copies of it.
+            var configuredKey = RackCad.Plugin.Systems.Shared.RackUpdateAllScope.IsActive ? ConfiguredPieceKey.Of(instance) : null;
+            if (RackCad.Plugin.Systems.Shared.RackUpdateAllScope.TryGetConfigured(configuredKey, out var configuredId)
+                && AppendConfiguredCopy(space, tr, configuredId, instance))
+            {
+                return true;
+            }
+
             var reference = new BlockReference(
                 new Point3d(instance.Insertion.X, instance.Insertion.Y, 0.0),
                 definitionId)
@@ -327,6 +335,25 @@ namespace RackCad.Plugin.Drawing
             tr.AddNewlyCreatedDBObject(reference, true);
 
             ApplyDynamicParameters(reference, instance.DynamicParameters);
+            if (reference.IsDynamicBlock) RackCad.Plugin.Systems.Shared.RackUpdateAllScope.RememberConfigured(configuredKey, reference.ObjectId);
+            return true;
+        }
+
+        /// <summary>
+        /// I-76: the piece as a copy of one that is already configured with the same values, as the COPY of AutoCAD does it: the copy is a
+        /// dynamic reference with the same parameters and the same geometry, without evaluating the dynamic block again. Only its insertion,
+        /// rotation and mirror are its own. False when AutoCAD did not copy it: the piece is then configured as always.
+        /// </summary>
+        private static bool AppendConfiguredCopy(BlockTableRecord space, Transaction tr, ObjectId configuredId, HeaderBlockInstance instance)
+        {
+            var mapping = new IdMapping();
+            space.Database.DeepCloneObjects(new ObjectIdCollection { configuredId }, space.ObjectId, mapping, false);
+            if (!mapping.Contains(configuredId) || !mapping[configuredId].IsCloned) return false;
+
+            var copy = (BlockReference)tr.GetObject(mapping[configuredId].Value, OpenMode.ForWrite);
+            copy.Position = new Point3d(instance.Insertion.X, instance.Insertion.Y, 0.0);
+            copy.Rotation = instance.RotationRadians;
+            copy.ScaleFactors = new Scale3d(instance.MirroredX ? -1.0 : 1.0, instance.MirroredY ? -1.0 : 1.0, 1.0);
             return true;
         }
 

@@ -17,6 +17,7 @@ using RackCad.Domain.Systems.Selective;
 using RackCad.Domain.Systems.Shared;
 using RackCad.Plugin.Drawing;
 using RackCad.Plugin.Systems.Selective;
+using RackCad.Plugin.Systems.Shared;
 using RackCad.Plugin.Views;
 using RackCad.UI;
 using RackCad.UI.Systems.Selective;
@@ -456,7 +457,7 @@ namespace RackCad.Plugin
 
             if (updatedFrontal + updatedLateral + updatedPlanta + erasedPhantoms > 0)
             {
-                document.Editor.Regen(); // ONE regeneration refreshes every redefined (and drops every erased) view-block
+                if (!RackUpdateAllScope.IsActive) document.Editor.Regen(); // ONE regeneration refreshes every redefined (and drops every erased) view-block
             }
 
             if (updatedFrontal + updatedLateral + updatedPlanta > 0) DrawingTemplatesData.Adopt(document, reconciled.Authored, saved); // I-76
@@ -515,6 +516,18 @@ namespace RackCad.Plugin
 
                 transaction.Commit();
                 entries = swept;
+                return read;
+            }
+        }
+
+        /// <summary>The register of project variables alone, for who needs no sweep: «Actualizar todo» reads it for every Selectivo (I-76).</summary>
+        internal static ProjectVariablesReadResult ReadProjectVariables(Document document)
+        {
+            using (document.LockDocument())
+            using (var transaction = document.Database.TransactionManager.StartTransaction())
+            {
+                var read = ProjectVariablesRegistry.Read(transaction, document.Database);
+                transaction.Commit();
                 return read;
             }
         }

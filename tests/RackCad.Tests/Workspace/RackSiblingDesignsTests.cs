@@ -278,7 +278,10 @@ public class RackSiblingDesignsTests
 
         var finder = WorkspaceHostSource.BodyOf(WorkspaceHostSource.Code("src/RackCad.Plugin/RackBlockFinder.cs"),
             @"public\s+static\s+List<RackEnvelopeScan>\s+ScanEnvelopes\s*\(");
-        Assert.Matches(@"if\s*\(\s*record\.IsLayout\s*\|\|\s*record\.IsAnonymous\s*\|\|\s*record\.IsFromExternalReference\s*\)\s*\{\s*continue;\s*\}", finder);
+        Assert.Matches(@"foreach\s*\(ObjectId\s+id\s+in\s+blockTable\)\s*\{\s*if\s*\(TryReadEnvelope\(", finder);
+        var reader = WorkspaceHostSource.BodyOf(WorkspaceHostSource.Code("src/RackCad.Plugin/RackBlockFinder.cs"),
+            @"private\s+static\s+bool\s+TryReadEnvelope\s*\(");
+        Assert.Matches(@"if\s*\(\s*record\.IsLayout\s*\|\|\s*record\.IsAnonymous\s*\|\|\s*record\.IsFromExternalReference\s*\)\s*\{\s*return false;\s*\}", reader);
 
         var traverse = WorkspaceHostSource.BodyOf(WorkspaceHostSource.Code("src/RackCad.Plugin/Views/RackSiblingScan.cs"),
             @"internal\s+static\s+RackSiblingDrawingScan\s+TraverseCore\s*\(");

@@ -236,7 +236,7 @@ namespace RackCad.Plugin
             var changedInPlace = updatedLateral + updatedFrontal + updatedPlanta + erasedPhantoms > 0;
             if (changedInPlace)
             {
-                document.Editor.Regen();
+                if (!RackUpdateAllScope.IsActive) document.Editor.Regen();
             }
 
             if (!updateOnly)

@@ -14,6 +14,7 @@ using RackCad.Domain.Systems.Dynamic;
 using RackCad.Domain.Systems.Shared;
 using RackCad.Plugin.Drawing;
 using RackCad.Plugin.Systems.Dynamic;
+using RackCad.Plugin.Systems.Shared;
 using RackCad.Plugin.Views;
 using RackCad.UI;
 using RackCad.UI.Systems.Dynamic;
@@ -327,7 +328,7 @@ namespace RackCad.Plugin
 
             if (updatedLateral + updatedFrontal + updatedPlanta + erasedPhantoms > 0)
             {
-                document.Editor.Regen();
+                if (!RackUpdateAllScope.IsActive) document.Editor.Regen();
             }
 
             if (!window.UpdateOnly)
