@@ -95,11 +95,11 @@ namespace RackCad.Tests
             Assert.Equal(gobierna, SelectiveLinkedValues.Value(fila, rack.ToDomain(), contexto));
             Assert.Equal(crudo, SelectiveLinkedValues.Raw(fila, rack, contexto));
 
-            // Congelado detras de un vinculo se guarda CRUDO (§3). Solo el campo vacio pasa al respaldo, que dibuja lo mismo.
+            // Congelado detras de un vinculo se guarda CRUDO (§3), tambien el campo vacio (D-41).
             SelectiveLinkedFamilyFixture.Link(rack, fila, PostPeralteCommitFixture.X);
             var editado = rack.ToDomain();
             editado.SafetySelections[0].DesviadorLongitud = 24.0;
-            Assert.Equal(crudo ?? gobierna, rack.WithDesign(editado, null, null, contexto).SafetySelections[0].DesviadorLongitud);
+            Assert.Equal(crudo, rack.WithDesign(editado, null, null, contexto).SafetySelections[0].DesviadorLongitud);
         }
 
         [Fact]

@@ -10,8 +10,8 @@ using RackCad.Application.VentanaRackCad;
 namespace RackCad.UI.VentanaRackCad
 {
     /// <summary>
-    /// A linkable field of «Lo esencial» of a Selectivo of the drawing in the editor of the window (I-74, Proposal V5 §4; I-74 Lote 02,
-    /// Proposal V3 §4.1): «Holgura horizontal», «Holgura vertical» or «Peralte del poste», a field that a literal, a project variable or a
+    /// A linkable field of a Selectivo of the drawing in the editor of the window, in «Lo esencial» or in «Variante y medidas» of a family of
+    /// the safety (I-74, Proposal V5 §4; Lote 02, V3 §4.1; Lote 03, V3 §4.3): a field that a literal, a project variable or a
     /// formula can govern. Its title and the words of its texts are the ones of <see cref="SelectiveLinkedPropertyLabels"/>, and the domain
     /// it says is the one its property declares (<see cref="LinkedPropertyDomains"/>). Its only authority of edition is a <see cref="LinkedPropertyEditSession"/> that
     /// lives here, in the view model, with the admission of the draft; the view attaches the same session to its
@@ -55,7 +55,7 @@ namespace RackCad.UI.VentanaRackCad
         private double _effective;
 
         /// <param name="property">The property of the catalogue the field edits: its title and its domain.</param>
-        /// <param name="key">The key of the field in «Lo esencial».</param>
+        /// <param name="key">The key of the field, the one of the literal field it takes the place of.</param>
         /// <param name="unit">Its unit.</param>
         /// <param name="committed">The committed state of the property in the draft.</param>
         /// <param name="options">The options and the authoring context of the property, from the accreditation of the read.</param>
@@ -129,7 +129,17 @@ namespace RackCad.UI.VentanaRackCad
         public bool IsLinked => _session.Committed.Source.Kind != LinkedPropertySourceKind.Literal;
 
         /// <summary>«el vínculo del saque del tope a «X»», for the question of «Sin variante»; null when it is not linked.</summary>
-        internal string LossText => null; // G3 S
+        internal string LossText
+        {
+            get
+            {
+                if (!IsLinked) return null;
+                var what = SelectiveLinkedPropertyLabels.WithArticle(_property) ?? "«" + Label + "»";
+                var name = _session.Committed.IsReference ? NameOf(_session.Committed.Source.VariableId) : null;
+                return "el vínculo " + (what.StartsWith("el ", StringComparison.Ordinal) ? "d" : "de ") + what + " a «"
+                       + (string.IsNullOrWhiteSpace(name) ? ExpressionText : name.Trim()) + "»";
+            }
+        }
 
         /// <summary>«Desvincular» is offered.</summary>
         public bool CanUnlink => IsEditable && IsLinked;

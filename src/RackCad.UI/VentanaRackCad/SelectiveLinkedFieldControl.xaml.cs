@@ -1,0 +1,96 @@
+using System;
+using System.ComponentModel;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+
+namespace RackCad.UI.VentanaRackCad
+{
+    /// <summary>
+    /// A linkable field of the Selectivo (I-74, Proposal V5 §4), shared by «Lo esencial» and the inspector of «Extremos y seguridad» (Lote 03,
+    /// Proposal V3 §4.3). The events of its editor are subscribed once, and the item is followed while the control is loaded, so a new session
+    /// of the item («Descartar», a confirmed write) is attached to the same control. A failure is contained and handed to the view.
+    /// </summary>
+    public partial class SelectiveLinkedFieldControl : UserControl
+    {
+        private SelectiveLinkedFieldItem _followed;
+
+        public SelectiveLinkedFieldControl()
+        {
+            InitializeComponent();
+            Loaded += (_, _) => Contained(Wire);
+            DataContextChanged += (_, _) => Contained(Wire);
+            Unloaded += (_, _) => Contained(Unfollow);
+            Editor.Committed += (_, _) => Contained(() => Item?.CommittedInTheControl());
+            Editor.Refused += (_, reason) => Contained(() => Item?.RefusedInTheControl(reason));
+            Editor.Box.TextChanged += (_, _) => Contained(() =>
+            {
+                if (IsAttached) Item.TextChangedInTheControl();
+            });
+
+            // I-74 (Proposal V5 §§4, 6.2, AR-I74-13): Escape. The control puts the committed text back in its own PreviewKeyDown (added
+            // before this one, and it marks the key handled); with the committed text typed again no TextChanged follows, so the field
+            // is told here that it was cancelled, and the pending and «Modificado» go away without asking the admission.
+            Editor.Box.AddHandler(PreviewKeyDownEvent, new KeyEventHandler((_, args) => Contained(() =>
+            {
+                if (args.Key == Key.Escape && IsAttached) Item.CancelledInTheControl();
+            })), handledEventsToo: true);
+        }
+
+        /// <summary>A failure of the control: the view that shows it says it in its own line of messages.</summary>
+        public event EventHandler<Exception> Failed;
+
+        private SelectiveLinkedFieldItem Item => DataContext as SelectiveLinkedFieldItem;
+
+        private bool IsAttached => Item != null && ReferenceEquals(Editor.Session, Item.Session);
+
+        private void Wire()
+        {
+            if (!ReferenceEquals(_followed, Item))
+            {
+                Unfollow();
+                _followed = Item;
+                if (_followed != null) _followed.PropertyChanged += OnItemChanged;
+            }
+
+            if (Item == null) return;
+            Editor.Label = Item.Label;
+            if (!IsAttached) Editor.Attach(Item.Session);
+        }
+
+        private void Unfollow()
+        {
+            if (_followed != null) _followed.PropertyChanged -= OnItemChanged;
+            _followed = null;
+        }
+
+        // The item opened another session: the control takes it. The item committed a gesture of the view model: the control shows it.
+        private void OnItemChanged(object sender, PropertyChangedEventArgs args) => Contained(() =>
+        {
+            var session = ((SelectiveLinkedFieldItem)sender).Session;
+            if (args.PropertyName == nameof(SelectiveLinkedFieldItem.Session))
+            {
+                if (!ReferenceEquals(Editor.Session, session)) Editor.Attach(session);
+            }
+            else if (args.PropertyName == nameof(SelectiveLinkedFieldItem.Text) && ReferenceEquals(Editor.Session, session) && !session.IsDirty
+                     && !string.Equals(Editor.Box.Text, session.Text, StringComparison.Ordinal))
+            {
+                Editor.ShowCommitted();
+            }
+        });
+
+        private void OnUnlinkClick(object sender, RoutedEventArgs e) => Contained(() => Item?.Unlink());
+
+        private void Contained(Action action)
+        {
+            try
+            {
+                action();
+            }
+            catch (Exception ex)
+            {
+                Failed?.Invoke(this, ex);
+            }
+        }
+    }
+}
