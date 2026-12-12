@@ -42,9 +42,9 @@ automation:
 
 # I-74-L03 — Ampliación del sistema paramétrico (ID22) — Lote 03, cimientos
 
-Estado: **G1 y G2 CERRADOS; G3 ACEPTADO con una corrección, ya hecha (`70f3bfd3`, `8a5fb2ab`); conformidad final pendiente** ([Proposal V3-R1](I-74-L03-proposal-v3.md) congelada en `9b907794`; Architect `AGREED` en R4 y
+Estado: **READY FOR OWNER VALIDATION: `FINAL_CANDIDATE_SHA` = `cd50e3af`; G1, G2 y G3 cerrados** ([Proposal V3-R1](I-74-L03-proposal-v3.md) congelada en `9b907794`; Architect `AGREED` en R4 y
 R5; Coordinador en su ronda 7; [ADR-0055](../adr/0055-propiedades-vinculables-una-fila-validador-unico-e-insercion-acreditada.md) aceptado por el Owner;
-[decisiones](../automation/decisions/I-74-L03.md) §§15-30; enmiendas [A-1](I-74-L03-A-1.md), [A-2](I-74-L03-A-2.md) y [A-3](I-74-L03-A-3.md) acordadas; [evidencia](../automation/evidence/I-74-L03-evidence.md)). [Discovery delta](I-74-L03-discovery-delta.md) cerrado. Por orden del Owner (decisiones §11)
+[decisiones](../automation/decisions/I-74-L03.md) §§15-31; enmiendas [A-1](I-74-L03-A-1.md), [A-2](I-74-L03-A-2.md) y [A-3](I-74-L03-A-3.md) acordadas; [evidencia](../automation/evidence/I-74-L03-evidence.md)). [Discovery delta](I-74-L03-discovery-delta.md) cerrado. Por orden del Owner (decisiones §11)
 el lote va apilado sobre el Lote 02 sin esperar su Owner Validation, y se integra después de él. Todo cambio congelable va por A-n
 ([INITIATIVE_LIFECYCLE](../INITIATIVE_LIFECYCLE.md) §6).
 IMPLEMENTATION AUTHORIZATION = G3.

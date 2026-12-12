@@ -1,6 +1,6 @@
 # I-74 Lote 03: guía de la Owner Validation
 
-- **Candidato:** `<SHA del candidato>`.
+- **Candidato:** `cd50e3af16f66ebd9f77c5a3c30b12f0e54ee08b`.
 - **Qué se prueba:** quince casos (OV-01 a OV-15). Son los de la [Proposal V3-R1](../../initiatives/I-74-L03-proposal-v3.md), §16.2, con la [corrección A-3](../../initiatives/I-74-L03-A-3.md).
 - **Quién:** el Owner, en AutoCAD 2025, en una sola sesión y con un solo DLL. Otra persona puede hacer antes la Parte A.
 - **Aviso:** si el Lote 02 no está integrado cuando se haga esta prueba, habrá que repetirla después (Proposal §16.2, CD-L03-44).
@@ -13,7 +13,7 @@
 
 Se hace con el DLL del Lote 02 (`fb59d858`): es la versión sobre la que se hizo este lote y ya deja vincular las holguras en la ventana.
 
-1. Cierra AutoCAD. Ábrelo con un dibujo nuevo en pulgadas. `NETLOAD` › `<ruta del DLL de fb59d858>`. Escribe `RACKCAD`.
+1. Cierra AutoCAD. Ábrelo con un dibujo nuevo en pulgadas. `NETLOAD` › `D:\i74-l02-ov\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll`. Escribe `RACKCAD`.
 2. En «Variables», crea `HL` = 4, `VL` = 6 y `PL` = 3 (gesto **Crear variable**, §3).
 3. **Nuevo rack** `L`, sin vincular nada. **Insertar 2 vistas**. **Cerrar**. **Abrir** `L`.
 4. Pestaña «Rack»: vincula «Holgura horizontal» a `=HL`, «Holgura vertical» a `=VL` y «Peralte del poste» a `=PL`.
@@ -26,7 +26,7 @@ Se hace con el DLL del Lote 02 (`fb59d858`): es la versión sobre la que se hizo
 
 ## 2. Preparación (una sola vez)
 
-1. Abre AutoCAD con un dibujo nuevo en pulgadas (`INSUNITS` = 1). `NETLOAD` › `<ruta del DLL>`; si pregunta, «Load Once».
+1. Abre AutoCAD con un dibujo nuevo en pulgadas (`INSUNITS` = 1). `NETLOAD` › `D:\i74-l03-ov\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll`; si pregunta, «Load Once».
 2. Escribe `RACKCAD`: se abre la ventana.
 3. En «Variables», crea estas seis: `HOLG` = 3 (holgura horizontal), `PER` = 2 (para el peralte del poste), `HV` = 6 (holgura vertical), `SAQ` = 3 (saque del tope), `DESV` = 18 (longitud del desviador) y `PN` = 18 (primer nivel del desviador).
 

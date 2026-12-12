@@ -1013,3 +1013,33 @@ Mismo subagente. Texto literal de la respuesta final.
 **Falta para READY-06:** SHA nuevo, Core Full, UI Full y CI. Revisaré solo el diff contra `8f052192`.
 
 Owner Validation e integración siguen reservadas al Owner.
+
+---
+
+# Ronda 19 — G3 y conformidad final (READY-06) sobre `cd50e3af`
+
+Mismo subagente. Texto literal.
+
+Veredicto: **G3 ACCEPTED** y **CONFORMING** (READY-06) sobre `cd50e3af16f66ebd9f77c5a3c30b12f0e54ee08b`, con una condición: Core Full y UI Full con 0 errores sobre este SHA. El CI ya está en verde (corrida 48991780253).
+
+Sin hallazgos nuevos. AR-L03-30 y AR-L03-31 quedan cerrados por mi parte.
+
+**Medido en clon propio, ya borrado:**
+- El Plugin compila con 0 errores.
+- 440 focales de Core, 0 con error.
+
+**Leído:**
+- El diff completo contra `8f052192`; todo está dentro de lo autorizado.
+- `origin/main` sigue en `50bac487`, contenido en la rama.
+
+**Sin verificar:** nada en AutoCAD.
+
+**Aviso:** una corrida mía demasiado amplia compitió unos 10 minutos con vuestras suites. La paré. Si algo falla solo por tiempo, repetid ese caso aislado.
+
+**Falta, todo en documentos:**
+1. Versionar los resultados de las suites y del CI.
+2. Poner en la guía el SHA y las rutas de los dos DLL (READY-08).
+
+Si una suite falla o cambia `src` o `tests`, esta conformidad decae.
+
+**Reservado al Owner:** la Owner Validation y la integración.

@@ -104,3 +104,19 @@ Veredicto: NON-CONFORMING — `8f052192b5c15326747e62943c48e8897e07264c`
 **Límite: rechazado.** La primera frase de U-18 alcanza las decisiones de disponibilidad y preparación de vistas. La corrección puede acotarse a los llamadores del Selectivo.
 
 SEPARATE SESSION. Revisor = autor: NO.
+
+---
+
+# R12 — conformidad final (READY-06) sobre `cd50e3af`
+
+Mismo hilo, solo lectura, 2026-12-12 15:30:38Z a 15:35:22Z, código de salida 0, árbol limpio antes y después. Texto literal.
+
+Veredicto: CONFORMING — `cd50e3af16f66ebd9f77c5a3c30b12f0e54ee08b`
+
+- **AR-L03-30 cerrado.** El catálogo acreditado llega a la clasificación, la preparación y los nueve puntos de redibujo del Selectivo. G-10 protege ese recorrido. La carga propia del primer dibujo clásico queda dentro de U-18.
+- **AR-L03-31 cerrado.** La orden y ambas ventanas anuncian el valor que gobernará tras reparar. El caso `10.5 → 18` conserva el crudo y la guía describe el respaldo.
+- **AR-L03-32 sigue cerrado.** `FOUNDATIONS.md` distingue el tipo de variable de los números sin unidad que admite el motor.
+
+Verifiqué en Git el Freeze `9b907794`, A-1 a A-3 y ADR-0055. Las suites y el CI quedan fuera de esta confirmación.
+
+SEPARATE SESSION. Revisor = autor: NO.

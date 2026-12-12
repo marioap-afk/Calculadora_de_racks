@@ -470,3 +470,46 @@ cambiado desde entonces.
 - **Nada en AutoCAD:** la instancia de productos que reciben la ventana y las órdenes (D-38), la espera real al abrir (R-6) y OV-01..15. Es del smoke técnico y de la Owner Validation.
 - «Editar seguridad…» se prueba en la ventana de pruebas, no en el producto: su botón no se muestra (A-3).
 - Una selección de seguridad con campos que esta versión no conoce los pierde al guardar. Es anterior a U1 y está en `docs/ideas-futuras.md`.
+
+## 7. READY-01..09 y `FINAL_CANDIDATE_SHA` (2026-12-12)
+
+Clasificación T4: `MEASURED`. Fetch de `origin` a las 16:02Z: `origin/main` = `50bac487`, ancestro de `cd50e3af`, y `merge-tree` sale limpio. Sin rebase.
+
+| ID | Estado |
+|---|---|
+| READY-01 | Cumplido. Alcance de la Proposal V3-R1 completo, con A-1, A-2 y A-3. «Editar seguridad…» sigue sin mostrarse y OV-07 se prueba solo con RACKEDITAR: decisión del Owner (CD-L03-114) |
+| READY-02 | Cumplido. G1, G2 y G3 aceptados (decisiones §§21, 23 y 31). Decisiones, enmiendas, mapas, FOUNDATIONS, guía de usuario e ideas futuras, versionados |
+| READY-03 | Cumplido. CD-L03-124 a 127 y AR-L03-30 a 32, cerrados por los dos revisores. Sin discrepancia A ni decisión del Owner pendiente |
+| READY-04 | Cumplido: lo de arriba. El lote va **apilado sobre el Lote 02**, que tampoco está integrado |
+| READY-05 | Cumplido: focales en §6; CI del SHA exacto abajo |
+| READY-06 | Cumplido: Architect `CONFORMING` ([R12](I-74-L03-architect-r6.md)) y Coordinador `CONFORMING` ([ronda 19](I-74-L03-coordinator-r1.md)), con las dos suites como condición, satisfecha abajo |
+| READY-07 | Cumplido: árbol limpio antes y después de cada suite y de cada build. Los commits posteriores solo tocan documentos |
+| READY-08 | Cumplido: OV-01 a OV-15 (V3-R1 §16.2 y A-3), todas asignadas a I-74-L03 para este SHA. Ninguna retirada. [Guía](I-74-L03-ov-guide.md), con el SHA y las dos rutas |
+| READY-09 | Cumplido: Freeze `9b907794`, blob `3f579da0`, sin ningún commit desde entonces sobre V3-R1 ni sobre los ADR. Enmiendas A-1 `f6c1b808`, A-2 `183b3741` y A-3 `dcfc19c0`. 0 líneas borradas en `docs/automation` desde el Freeze |
+
+```text
+FINAL_CANDIDATE_SHA:   cd50e3af16f66ebd9f77c5a3c30b12f0e54ee08b
+Owner validation:      required; pending
+SDK resuelto:          8.0.423
+Core Full (Legacy):    PASS  21471 superadas, 0 fallos, 403 omitidas, 21874 total (18 m 22 s, fin 15:51Z)
+UI Full:               PASS  3847 superadas, 0 fallos, 48 omitidas, 3895 total (27 m 56 s, fin 16:00Z)
+Builds:                PASS  Debug y Release de la solucion, 0 errores, sin advertencias CS, MC, MSB, NU ni NETSDK
+CI exact SHA:          GREEN run 48991780253, event=push, ref=refs/heads/architecture/ampliacion-sistema-parametrico-l03,
+                       4 jobs success (Tests, UI Tests, Build UI, Build Plugin)
+DLL de la OV:          D:\i74-l03-ov\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll
+                       InformationalVersion 1.0.0+cd50e3af16f66ebd9f77c5a3c30b12f0e54ee08b
+                       503296 bytes, 2026-12-12 10:01:37 -06:00, worktree desacoplado y limpio
+                       SHA-256 Plugin      8D309262B902566BA0768F7E1949B48BAA6BB9A647C15B0F79F65D07DDCB3F7E
+                       SHA-256 UI          0648170A4788F3A016AA2EE8B6418639E37D5F182D8CA62108A88AB47CF5ABB7
+                       SHA-256 Application B312D0EFAA6215180C5192378FF831EF92311EDD0116CA7D3D4F33A3072930BA
+                       SHA-256 Domain      1996EFF479C539CF4E7AB18BF0EABA09157B8382A0BA315421CC66DC111A2FD1
+DLL de la Parte A:     D:\i74-l02-ov\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll
+                       InformationalVersion 1.0.0+fb59d8588d61fcc764f775e21a3234e2e5fcd5a6
+                       SHA-256 561DCF0287C5079240B4CE39CF6078748B2D871ABF4135EDF6821623DD80BF0C
+Biblioteca de bloques: D:\Base_de_datos_AutoCAD_V.0.dwg
+                       SHA-256 2AE197D09E7B82F47DA609908BA556AB97E8835A98E9358BEBD20548858E35A1
+```
+
+- **La guía no se ha recorrido en AutoCAD.** La sesión pidió permiso al Owner para un smoke técnico y, al cerrar este documento, no hay respuesta. Lo que solo se ve allí está en §6.5.
+- La evidencia vale mientras no cambien el SDK, la versión de AutoCAD ni la biblioteca de bloques.
+- **Si el Lote 02 no está integrado cuando se haga esta Owner Validation, habrá que repetirla** (CD-L03-43 y 44). La integración de los dos lotes sigue sin autorizar, el 02 antes que el 03.
