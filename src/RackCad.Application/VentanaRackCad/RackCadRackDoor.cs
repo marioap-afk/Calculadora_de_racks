@@ -296,7 +296,8 @@ namespace RackCad.Application.VentanaRackCad
         /// register that cannot be used block it, with no fallback to the frozen literal) and the options of the linked holgura must be
         /// usable. The name is the one of the inner document, as the classic editor shows it.
         /// </summary>
-        public static SelectiveDesignRead AnswerForSelectiveOpen(long requestId, string rackId, string kind, string designJson, ProjectVariablesReadResult registry)
+        public static SelectiveDesignRead AnswerForSelectiveOpen(long requestId, string rackId, string kind, string designJson, ProjectVariablesReadResult registry,
+            SelectiveLinkedContext context)
         {
             if (!string.Equals(kind, RackEmbedDocument.KindSelective, StringComparison.Ordinal))
                 return SelectiveDesignRead.Refused(requestId, rackId, kind, null, "El rack no es un Selectivo: este editor no lo abre.");
@@ -313,10 +314,10 @@ namespace RackCad.Application.VentanaRackCad
 
             if (saved == null) return SelectiveDesignRead.Refused(requestId, rackId, kind, null, "No se pudieron leer los datos del rack.");
 
-            var open = SelectiveEditorOpen.Resolve(saved, registry);
+            var open = SelectiveEditorOpen.Resolve(saved, registry, context);
             if (!open.IsOpen) return SelectiveDesignRead.Refused(requestId, rackId, kind, saved.Name, open.Error);
 
-            var options = LinkedPropertyOptions.ForProperty(ProjectPropertyIds.SelectiveVerticalClearance, registry);
+            var options = LinkedPropertyOptions.ForProperty(ProjectPropertyIds.SelectiveVerticalClearance, registry, context);
             if (!options.IsUsable) return SelectiveDesignRead.Refused(requestId, rackId, kind, saved.Name, options.Error);
 
             // The names are for display only, read from the same accredited register that resolved the values.
@@ -333,19 +334,18 @@ namespace RackCad.Application.VentanaRackCad
 
             // I-74 (Proposal V5 §§4, 6.1; Lote 02, V3 §4.1): the observation of this opening, and the options and the authoring context of
             // each linkable property from one accreditation of the register.
-            var opening = SelectiveOpeningObservation.Observe(open);
+            var opening = SelectiveOpeningObservation.Observe(open, context);
             var linkedOptions = new Dictionary<PropertyId, LinkedPropertyOptionsResult>();
-            foreach (var descriptor in SelectiveLinkedProperties.All.Ordered())
-                linkedOptions[descriptor.PropertyId] = LinkedPropertyOptions.ForProperty(descriptor.PropertyId, registry);
+            foreach (var descriptor in context.Properties.Ordered())
+                linkedOptions[descriptor.PropertyId] = LinkedPropertyOptions.ForProperty(descriptor.PropertyId, registry, context);
 
             var json = new SelectivePalletDesignStore().Serialize(SelectivePalletDesignDocument.From(open.Design, saved.Id, saved.Name));
             return new SelectiveDesignRead(requestId, rackId, true, kind, saved.Name, json, open.LinkedPropertyStates, names, null,
                 Opening: opening, LinkedOptions: linkedOptions);
         }
 
-        public static SelectiveDesignRead AnswerForSelectiveOpen(long requestId, string rackId, string kind, string designJson, ProjectVariablesReadResult registry,
-            SelectiveLinkedContext context)
-            => AnswerForSelectiveOpen(requestId, rackId, kind, designJson, registry);
+        public static SelectiveDesignRead AnswerForSelectiveOpen(long requestId, string rackId, string kind, string designJson, ProjectVariablesReadResult registry)
+            => AnswerForSelectiveOpen(requestId, rackId, kind, designJson, registry, SelectiveLinkedContext.WithoutProducts);
 
         /// <summary>
         /// What RACKSELECTIVOAPLICAR decides before the drawing half of RACKEDITAR runs (Selectivo E1-A), from the rack and the register
@@ -368,6 +368,10 @@ namespace RackCad.Application.VentanaRackCad
         /// </summary>
         public static SelectiveApplyPlan PlanSelectiveApply(string kind, string designJson, ProjectVariablesReadResult registry, SelectiveDoorWrite write,
             RackCatalog catalog = null)
+            => PlanSelectiveApply(kind, designJson, registry, write, SelectiveLinkedContext.Of(catalog));
+
+        internal static SelectiveApplyPlan PlanSelectiveApply(string kind, string designJson, ProjectVariablesReadResult registry, SelectiveDoorWrite write,
+            SelectiveLinkedContext context)
         {
             const string NotReadable = "El rack del dibujo no es un Selectivo legible: no se escribió nada.";
             if (write?.Design == null) return new SelectiveApplyPlan(false, null, "No hay un borrador válido que escribir.");
@@ -385,12 +389,12 @@ namespace RackCad.Application.VentanaRackCad
 
             if (saved == null) return new SelectiveApplyPlan(false, null, NotReadable);
 
-            var open = SelectiveEditorOpen.Resolve(saved, registry);
+            var open = SelectiveEditorOpen.Resolve(saved, registry, context);
             if (!open.IsOpen) return new SelectiveApplyPlan(false, null, open.Error + " No se escribió nada.");
 
             var finals = write.LinkedPropertyFinalStates ?? new Dictionary<PropertyId, LinkedPropertyEditState>();
             var observed = write.Opening;
-            var now = SelectiveOpeningObservation.Observe(open);
+            var now = SelectiveOpeningObservation.Observe(open, context);
 
             // R0: a rack that is in the drawing is written only with what the window observed when it opened it.
             if (observed == null) return new SelectiveApplyPlan(false, null, NoOpeningText);
@@ -415,14 +419,15 @@ namespace RackCad.Application.VentanaRackCad
                     + (rebound.Count == 1 ? " cambió" : " cambiaron") + " en el dibujo desde que se abrió el rack aquí: no se escribió nada." + ReopenText);
             }
 
-            var reconciled = LinkedPropertyReconciler.Reconcile(saved, write.Design, finals, registry, write.RackId, write.Name);
+            var reconciled = LinkedPropertyReconciler.Reconcile(saved, write.Design, finals, registry, write.RackId, write.Name, context);
             if (!reconciled.IsSuccess) return new SelectiveApplyPlan(false, null, reconciled.Error + " No se escribió nada.");
 
             // R2: the register now against the draft, for every linked final.
+            double? ValueIn(SelectivePalletDesign design, SelectiveLinkedPropertyDescriptor row) => SelectiveLinkedValues.Value(row, design, context);
             foreach (var pair in finals)
             {
                 if (pair.Value == null || pair.Value.Source.Kind == LinkedPropertySourceKind.Literal) continue;
-                if (!SelectiveLinkedProperties.All.TryGetDescriptor(pair.Key, out var descriptor)) continue;
+                if (!context.Properties.TryGetDescriptor(pair.Key, out var descriptor)) continue;
                 if (ValueIn(reconciled.Effective, descriptor) != ValueIn(write.Design, descriptor) && !revalued.Contains(pair.Key))
                     revalued.Add(pair.Key);
             }
@@ -440,26 +445,19 @@ namespace RackCad.Application.VentanaRackCad
             var changes = new List<SelectiveFitChange>();
             foreach (var property in SelectiveSplitFitGuard.Inputs)
             {
-                if (!pertinent.Contains(property) || !SelectiveLinkedProperties.All.TryGetDescriptor(property, out var input)) continue;
+                if (!pertinent.Contains(property) || !context.Properties.TryGetDescriptor(property, out var input)) continue;
                 var candidate = ValueIn(reconciled.Effective, input);
-                if (ValueIn(open.Design, input) != candidate) changes.Add(new SelectiveFitChange(property, candidate));
+                if (ValueIn(open.Design, input) != candidate) changes.Add(new SelectiveFitChange(property, candidate.Value));
             }
 
             if (changes.Count > 0)
             {
-                var refusal = FitRefusal(open.Design, write, reconciled.Effective, changes, catalog);
+                var refusal = FitRefusal(open.Design, write, reconciled.Effective, changes, context);
                 if (refusal != null) return new SelectiveApplyPlan(false, null, refusal);
             }
 
             return new SelectiveApplyPlan(true, saved, null);
         }
-
-        internal static SelectiveApplyPlan PlanSelectiveApply(string kind, string designJson, ProjectVariablesReadResult registry, SelectiveDoorWrite write,
-            SelectiveLinkedContext context)
-            => PlanSelectiveApply(kind, designJson, registry, write, context.Products);
-
-        private static double ValueIn(SelectivePalletDesign design, SelectiveLinkedPropertyDescriptor row)
-            => SelectiveLinkedValues.Value(row, design, SelectiveLinkedContext.WithoutProducts).Value;
 
         // R0 (I-74, Proposal V5 §6.1): what the window says when a write of a rack that is in the drawing does not carry what it observed
         // when it opened the rack.
@@ -493,12 +491,13 @@ namespace RackCad.Application.VentanaRackCad
 
         // R3: the drawing before (anterior), the accredited candidate (the reconciled effective), what changed and what would be drawn (§7.3).
         private static string FitRefusal(SelectivePalletDesign anterior, SelectiveDoorWrite write, SelectivePalletDesign candidate,
-            IReadOnlyList<SelectiveFitChange> changes, RackCatalog catalog)
+            IReadOnlyList<SelectiveFitChange> changes, SelectiveLinkedContext context)
         {
+            var catalog = context.Products;
             if (!SelectiveSplitFitGuard.HasCatalog(catalog)) return SelectiveSplitFitGuard.MissingCatalogText;
             try
             {
-                var drawn = SelectiveReconciledSystem.For(write.Design, write.System, candidate, catalog, out var error);
+                var drawn = SelectiveReconciledSystem.For(write.Design, write.System, candidate, out var error, context);
                 if (drawn == null) return error ?? StaleDraftText(changes) + ReopenText;
 
                 var drawnFit = SelectiveSplitFitGuard.Fit(drawn, catalog);
@@ -541,7 +540,7 @@ namespace RackCad.Application.VentanaRackCad
         /// re-read of the document of before the write is not bound to it, and views that agree confirm nothing by themselves.
         /// </summary>
         public static SelectiveDesignRead ConfirmSelectiveWrite(long requestId, string rackId, string persistedJson, bool redrawConfirmed,
-            IReadOnlyList<RackSiblingView> after, ProjectVariablesReadResult registry)
+            IReadOnlyList<RackSiblingView> after, ProjectVariablesReadResult registry, SelectiveLinkedContext context)
         {
             if (!redrawConfirmed) return null;
 
@@ -560,13 +559,13 @@ namespace RackCad.Application.VentanaRackCad
 
             if (persisted == null || !SelectiveAuthoredAuthority.IsSameAuthority(new[] { reRead, persisted })) return null;
 
-            var read = AnswerForSelectiveOpen(requestId, rackId, envelope.Kind, envelope.Design, registry);
+            var read = AnswerForSelectiveOpen(requestId, rackId, envelope.Kind, envelope.Design, registry, context);
             return read.Opens ? read : null;
         }
 
         public static SelectiveDesignRead ConfirmSelectiveWrite(long requestId, string rackId, string persistedJson, bool redrawConfirmed,
-            IReadOnlyList<RackSiblingView> after, ProjectVariablesReadResult registry, SelectiveLinkedContext context)
-            => ConfirmSelectiveWrite(requestId, rackId, persistedJson, redrawConfirmed, after, registry);
+            IReadOnlyList<RackSiblingView> after, ProjectVariablesReadResult registry)
+            => ConfirmSelectiveWrite(requestId, rackId, persistedJson, redrawConfirmed, after, registry, SelectiveLinkedContext.WithoutProducts);
 
         /// <summary>
         /// The confirmed read of the first insertion of a new Selectivo (I-74, Proposal V5 §6.3): the fresh identity is the bond, so it
