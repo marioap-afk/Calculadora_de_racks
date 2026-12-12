@@ -220,7 +220,7 @@ namespace RackCad.Application.VentanaRackCad
             try
             {
                 var copy = Copy(Design);
-                descriptor.WriteEffective(copy, effective);
+                if (!SelectiveLinkedValues.TryWrite(descriptor, copy, effective, SelectiveLinkedContext.WithoutProducts, out var problem)) return problem + ".";
                 var after = SelectiveSplitFitGuard.Fit(_resolver.Resolve(copy, Catalog), Catalog);
                 var broken = SelectiveSplitFitGuard.Broken(SelectiveSplitFitGuard.Fit(System, Catalog), after);
                 return SelectiveSplitFitGuard.DraftRefusal(new[] { new SelectiveFitChange(property, effective) }, broken, after);
@@ -233,8 +233,7 @@ namespace RackCad.Application.VentanaRackCad
 
         // «<Título>: debe ser un número mayor que cero.» or «… mayor o igual que cero.», by the domain of the descriptor (V3 §4.1).
         private static string DomainText(PropertyId property, LinkedPropertyDomain domain)
-            => (SelectiveLinkedPropertyLabels.Title(property) ?? property.ToString()) + ": debe ser un número mayor"
-               + (domain == LinkedPropertyDomain.NonNegative ? " o igual" : string.Empty) + " que cero.";
+            => (SelectiveLinkedPropertyLabels.Title(property) ?? property.ToString()) + ": " + LinkedPropertyDomains.Requirement(domain);
 
         /// <summary>
         /// Puts <paramref name="state"/> as the source and the committed literal of <paramref name="property"/> and

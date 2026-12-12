@@ -70,7 +70,8 @@ namespace RackCad.Application.VentanaRackCad
         {
             foreach (var descriptor in SelectiveLinkedProperties.All.Ordered())
             {
-                if (!descriptor.ReadEffective(edited).Equals(descriptor.ReadEffective(reconciled))) return true;
+                if (!SelectiveLinkedValues.Value(descriptor, edited, SelectiveLinkedContext.WithoutProducts)
+                        .Equals(SelectiveLinkedValues.Value(descriptor, reconciled, SelectiveLinkedContext.WithoutProducts))) return true;
             }
 
             return false;

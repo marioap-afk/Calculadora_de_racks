@@ -5,33 +5,25 @@ using System.Linq;
 namespace RackCad.Application.ProjectVariables
 {
     /// <summary>
-    /// The one table of how a linkable property of the Selectivo is named (I-74 Lote 02, Proposal V3 §§2, 4.5): its title, its form
-    /// with article, its possessive form and its order in an enumeration. It replaces the three tables there were (the reconciler, the
-    /// door of the window and the page «Variables»). It is data: no rule, no AutoCAD, no WPF.
+    /// How a linkable property of the Selectivo is named (I-74 Lote 02, Proposal V3 §§2, 4.5) and which field of the window edits it:
+    /// a read-only view of the rows of <see cref="SelectiveLinkedProperties"/>, which declare it (Lote 03, Proposal V3 §2.1). It is the
+    /// one authority of those words for the reconciler, the door of the window and the page «Variables», and it holds no data of its own.
     /// </summary>
     public static class SelectiveLinkedPropertyLabels
     {
-        private sealed record Entry(string Title, string WithArticle, string Possessive, string Indefinite, bool Feminine, int Order);
-
-        private static readonly IReadOnlyDictionary<PropertyId, Entry> Entries = new Dictionary<PropertyId, Entry>
-        {
-            [ProjectPropertyIds.SelectiveVerticalClearance] =
-                new Entry("Holgura vertical", "la holgura vertical", "su holgura vertical", "una holgura vertical", true, 0),
-            [ProjectPropertyIds.SelectivePalletTolerance] =
-                new Entry("Holgura horizontal", "la holgura horizontal", "su holgura horizontal", "una holgura horizontal", true, 1),
-            [ProjectPropertyIds.SelectivePostPeralte] =
-                new Entry("Peralte del poste", "el peralte del poste", "su peralte", "un peralte", false, 2),
-        };
+        private static readonly IReadOnlyDictionary<PropertyId, SelectiveLinkedText> Entries =
+            SelectiveLinkedProperties.All.Ordered().Where(row => row.Text != null).ToDictionary(row => row.PropertyId, row => row.Text);
 
         /// <summary>The order given to a property that is not in the table: after every known one.</summary>
-        public const int OtherOrder = 3;
+        public const int OtherOrder = int.MaxValue;
 
         /// <summary>The properties the table names, in its order.</summary>
         public static IReadOnlyList<PropertyId> Known
             => Entries.OrderBy(pair => pair.Value.Order).Select(pair => pair.Key).ToList().AsReadOnly();
 
         /// <summary>The fields of the window that edit a linkable property, in the order of the window (I-74 Lote 03, Proposal V3 §2.1).</summary>
-        public static IReadOnlyList<SelectiveLinkedField> Fields { get; } = Array.Empty<SelectiveLinkedField>();
+        public static IReadOnlyList<SelectiveLinkedField> Fields { get; } =
+            SelectiveLinkedProperties.All.Ordered().Where(row => row.Field != null).Select(row => row.Field).OrderBy(field => field.Order).ToList().AsReadOnly();
 
         /// <summary>True when the table names <paramref name="propertyId"/>.</summary>
         public static bool IsKnown(PropertyId propertyId) => Entries.ContainsKey(propertyId);
@@ -60,6 +52,6 @@ namespace RackCad.Application.ProjectVariables
                 .OrderBy(Order)
                 .ThenBy(property => property.ToString(), StringComparer.Ordinal);
 
-        private static Entry Find(PropertyId propertyId) => Entries.TryGetValue(propertyId, out var entry) ? entry : null;
+        private static SelectiveLinkedText Find(PropertyId propertyId) => Entries.TryGetValue(propertyId, out var entry) ? entry : null;
     }
 }

@@ -58,9 +58,10 @@ namespace RackCad.Application.ProjectVariables
     /// What a Selective property must declare to be bindable (I-48 G4A, Proposal V8 R-02/V6-R02).
     ///
     /// <para>
-    /// It is deliberately NOT a bag of behaviour. It declares identity and the type it EXPECTS of a variable,
-    /// and nothing else: no WPF label, no AutoCAD, no parsing, no formula, no arbitrary business callback. A
-    /// descriptor that accepted a general delegate would BE the service locator the design says it is not.
+    /// It is deliberately NOT a bag of behaviour. It declares DATA: identity, the type it EXPECTS of a variable, its
+    /// domain, where its value lives and how the texts and the window name it (I-74 Lote 03), and nothing else: no WPF,
+    /// no AutoCAD, no parsing, no formula, no arbitrary business callback. A descriptor that accepted a general
+    /// delegate would BE the service locator the design says it is not.
     /// </para>
     /// <para>
     /// The four accessors are MECHANICAL: each moves exactly one value. They decide nothing — not whether a
@@ -289,10 +290,13 @@ namespace RackCad.Application.ProjectVariables
                     ProjectPropertyIds.SelectiveVerticalClearance,
                     VariableType.Length,
                     LinkedPropertyDomain.NonNegative, // the domain of its literal in the window (I-74 Lote 02, V3 §4.4)
-                    authored => authored.VerticalClearance,
-                    (authored, value) => authored.VerticalClearance = value,
-                    design => design.VerticalClearance,
-                    (design, value) => design.VerticalClearance = value),
+                    new SelectiveLinkedTarget.Rack(
+                        authored => authored.VerticalClearance,
+                        (authored, value) => authored.VerticalClearance = value,
+                        design => design.VerticalClearance,
+                        (design, value) => design.VerticalClearance = value),
+                    new SelectiveLinkedText("Holgura vertical", "la holgura vertical", "su holgura vertical", "una holgura vertical", true, 0),
+                    new SelectiveLinkedField(ProjectPropertyIds.SelectiveVerticalClearance, "clearance", null, "in", "Sobre cada tarima.", 1)),
 
                 // I-48 G4E. The SECOND real property, and the point of the whole initiative: activating it is a
                 // catalogue entry, not an architecture change. Same shape as the first, four accessors, zero
@@ -305,10 +309,15 @@ namespace RackCad.Application.ProjectVariables
                     ProjectPropertyIds.SelectivePalletTolerance,
                     VariableType.Length,
                     LinkedPropertyDomain.NonNegative, // the domain of its literal in the window (I-74 Lote 02, V3 §4.4)
-                    authored => authored.PalletTolerance,
-                    (authored, value) => authored.PalletTolerance = value,
-                    design => design.PalletTolerance,
-                    (design, value) => design.PalletTolerance = value),
+                    new SelectiveLinkedTarget.Rack(
+                        authored => authored.PalletTolerance,
+                        (authored, value) => authored.PalletTolerance = value,
+                        design => design.PalletTolerance,
+                        (design, value) => design.PalletTolerance = value),
+                    new SelectiveLinkedText("Holgura horizontal", "la holgura horizontal", "su holgura horizontal", "una holgura horizontal", true, 1),
+                    new SelectiveLinkedField(ProjectPropertyIds.SelectivePalletTolerance, "tolerance", null, "in", "A los lados de cada tarima.", 0),
+                    // It enters the length of the larguero, so a smaller one leaves less room for the tramos.
+                    new SelectiveLinkedFit(1, null, "porque el largo del larguero depende de la holgura horizontal")),
 
                 // I-74. The THIRD property: the general peralte of the post of a Selectivo. Mechanical like the other two; the
                 // rule that only a formed rack admits the binding is not here (SelectiveFormedOnlyBinding): a descriptor decides nothing.
@@ -316,10 +325,15 @@ namespace RackCad.Application.ProjectVariables
                     ProjectPropertyIds.SelectivePostPeralte,
                     VariableType.Length,
                     LinkedPropertyDomain.Positive,
-                    authored => authored.PostPeralte,
-                    (authored, value) => authored.PostPeralte = value,
-                    design => design.PostPeralte,
-                    (design, value) => design.PostPeralte = value),
+                    new SelectiveLinkedTarget.Rack(
+                        authored => authored.PostPeralte,
+                        (authored, value) => authored.PostPeralte = value,
+                        design => design.PostPeralte,
+                        (design, value) => design.PostPeralte = value),
+                    new SelectiveLinkedText("Peralte del poste", "el peralte del poste", "su peralte", "un peralte", false, 2),
+                    new SelectiveLinkedField(ProjectPropertyIds.SelectivePostPeralte, "peralte", null, "in", null, 2),
+                    // A larger one makes every intermediate post take more of its front; «el peralte de <v> in» is the text of the Lote 01.
+                    new SelectiveLinkedFit(0, "el peralte", "porque cada poste intermedio ocupa más con más peralte")),
             };
 
             if (!TryCreate(descriptors, out var set, out var error))

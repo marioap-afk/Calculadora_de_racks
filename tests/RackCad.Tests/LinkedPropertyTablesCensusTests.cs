@@ -14,6 +14,10 @@ namespace RackCad.Tests
     /// <c>ValueOf</c>/<c>PutValue</c> del borrador, y que <c>SelectiveSplitFitGuard.Inputs</c> es un subconjunto suyo con el peralte y la
     /// tolerancia, en ese orden. La tabla de etiquetas es la unica: titulo, forma con articulo, forma posesiva y orden de enumeracion.
     /// </para>
+    /// <para>
+    /// I-74 Lote 03 (Proposal V3 §2.1; P-L03-02) — esas tablas ya no se escriben aparte: cada dato es de su FILA del catalogo, y las
+    /// etiquetas, los campos de la ventana y los <c>Inputs</c> se derivan de ella con el contenido y el orden de siempre.
+    /// </para>
     /// </summary>
     public class LinkedPropertyTablesCensusTests
     {
@@ -25,20 +29,68 @@ namespace RackCad.Tests
             => SelectiveLinkedProperties.All.Ordered().Select(descriptor => descriptor.PropertyId).ToArray();
 
         [Fact]
-        public void LAS_ETIQUETAS_CUBREN_EXACTAMENTE_EL_CATALOGO()
+        public void CADA_FILA_DECLARA_SU_TEXTO_SU_CAMPO_Y_SU_DESTINO()
         {
-            var catalogo = Catalogo();
+            var filas = SelectiveLinkedProperties.All.Ordered();
+
+            Assert.All(filas, fila =>
+            {
+                Assert.True(fila.Text != null, fila.PropertyId + " no declara su texto");
+                Assert.All(
+                    new[] { fila.Text.Title, fila.Text.WithArticle, fila.Text.Possessive, fila.Text.Indefinite },
+                    forma => Assert.False(string.IsNullOrWhiteSpace(forma)));
+
+                Assert.True(fila.Field != null, fila.PropertyId + " no declara su campo");
+                Assert.Equal(fila.PropertyId, fila.Field.Property);
+                Assert.False(string.IsNullOrWhiteSpace(fila.Field.Key));
+                Assert.False(string.IsNullOrWhiteSpace(fila.Field.Unit));
+
+                Assert.IsType<SelectiveLinkedTarget.Rack>(fila.Target); // las tres de hoy; la primera de familia es de G3
+                Assert.True(fila.Fit == null || !string.IsNullOrWhiteSpace(fila.Fit.Cause));
+            });
+
+            // Dos filas con el mismo orden o la misma clave se listarian al azar o chocarian en la ventana.
+            Assert.Equal(Enumerable.Range(0, filas.Count), filas.Select(fila => fila.Text.Order).OrderBy(orden => orden));
+            Assert.Equal(Enumerable.Range(0, filas.Count), filas.Select(fila => fila.Field.Order).OrderBy(orden => orden));
+            Assert.Equal(filas.Count, filas.Select(fila => fila.Field.Key).Distinct().Count());
+        }
+
+        [Fact]
+        public void LOS_CAMPOS_DE_LA_VENTANA_SALEN_DE_LAS_FILAS()
+        {
+            Assert.Equal(
+                new[]
+                {
+                    new SelectiveLinkedField(Horizontal, "tolerance", null, "in", "A los lados de cada tarima.", 0),
+                    new SelectiveLinkedField(Vertical, "clearance", null, "in", "Sobre cada tarima.", 1),
+                    new SelectiveLinkedField(Peralte, "peralte", null, "in", null, 2),
+                },
+                SelectiveLinkedPropertyLabels.Fields);
+            Assert.All(SelectiveLinkedProperties.All.Ordered(), fila => Assert.Contains(fila.Field, SelectiveLinkedPropertyLabels.Fields));
+        }
+
+        [Fact]
+        public void LAS_ETIQUETAS_Y_LOS_INPUTS_SON_LOS_DE_LAS_FILAS()
+        {
+            var filas = SelectiveLinkedProperties.All.Ordered();
+
+            Assert.All(filas, fila =>
+            {
+                var id = fila.PropertyId;
+                Assert.True(SelectiveLinkedPropertyLabels.IsKnown(id));
+                Assert.Equal(fila.Text?.Title, SelectiveLinkedPropertyLabels.Title(id));
+                Assert.Equal(fila.Text?.WithArticle, SelectiveLinkedPropertyLabels.WithArticle(id));
+                Assert.Equal(fila.Text?.Possessive, SelectiveLinkedPropertyLabels.Possessive(id));
+                Assert.Equal(fila.Text?.Indefinite, SelectiveLinkedPropertyLabels.Indefinite(id));
+                Assert.Equal(fila.Text?.Feminine, SelectiveLinkedPropertyLabels.IsFeminine(id));
+                Assert.Equal(fila.Text?.Order, SelectiveLinkedPropertyLabels.Order(id));
+            });
+            Assert.Equal(filas.OrderBy(fila => fila.Text.Order).Select(fila => fila.PropertyId), SelectiveLinkedPropertyLabels.Known);
 
             Assert.Equal(
-                catalogo.OrderBy(id => id.Value, System.StringComparer.Ordinal),
-                SelectiveLinkedPropertyLabels.Known.OrderBy(id => id.Value, System.StringComparer.Ordinal));
-            Assert.All(catalogo, id =>
-            {
-                Assert.True(SelectiveLinkedPropertyLabels.IsKnown(id));
-                Assert.False(string.IsNullOrWhiteSpace(SelectiveLinkedPropertyLabels.Title(id)));
-                Assert.False(string.IsNullOrWhiteSpace(SelectiveLinkedPropertyLabels.WithArticle(id)));
-                Assert.False(string.IsNullOrWhiteSpace(SelectiveLinkedPropertyLabels.Possessive(id)));
-            });
+                filas.Where(fila => fila.Fit != null).OrderBy(fila => fila.Fit.Order).Select(fila => fila.PropertyId),
+                SelectiveSplitFitGuard.Inputs);
+            Assert.Equal(new[] { Peralte, Horizontal }, SelectiveSplitFitGuard.Inputs);
         }
 
         [Fact]
@@ -63,15 +115,6 @@ namespace RackCad.Tests
                     Assert.Equal(antes[otra], borrador.ValueOf(otra));
                 }
             }
-        }
-
-        [Fact]
-        public void INPUTS_ESTA_EN_EL_CATALOGO_Y_ES_EL_PERALTE_Y_LA_TOLERANCIA()
-        {
-            var catalogo = Catalogo();
-
-            Assert.All(SelectiveSplitFitGuard.Inputs, input => Assert.Contains(input, catalogo));
-            Assert.Equal(new[] { Peralte, Horizontal }, SelectiveSplitFitGuard.Inputs.ToArray());
         }
 
         [Fact]

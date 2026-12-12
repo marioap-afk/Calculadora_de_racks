@@ -42,7 +42,7 @@ namespace RackCad.Application.Systems.Selective
 
         /// <summary>
         /// THE observation of an opening: for every property of the catalogue, the committed state the opening read and
-        /// <c>ReadEffective(open.Design)</c>. Null when the opening did not open: there is nothing observed.
+        /// its value in <c>open.Design</c>. Null when the opening did not open: there is nothing observed.
         /// </summary>
         public static SelectiveOpeningObservation Observe(SelectiveEditorOpenResult open)
         {
@@ -64,8 +64,9 @@ namespace RackCad.Application.Systems.Selective
                     continue;
                 }
 
+                var effective = SelectiveLinkedValues.Value(descriptor, open.Design, SelectiveLinkedContext.WithoutProducts).Value;
                 entries.Add(new KeyValuePair<PropertyId, SelectiveObservedProperty>(
-                    descriptor.PropertyId, new SelectiveObservedProperty(state, descriptor.ReadEffective(open.Design))));
+                    descriptor.PropertyId, new SelectiveObservedProperty(state, effective)));
             }
 
             return new SelectiveOpeningObservation(entries);

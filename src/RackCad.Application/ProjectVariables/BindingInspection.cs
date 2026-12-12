@@ -180,6 +180,10 @@ namespace RackCad.Application.ProjectVariables
             => new BindingInspection(
                 BindingInspectionOutcome.FatalUnknownProperty, token, propertyId, null, default, null, detail);
 
+        internal static BindingInspection UnusableTarget(string token, PropertyId propertyId, string rawVariableId, string detail)
+            => new BindingInspection(
+                BindingInspectionOutcome.FatalUnusableTarget, token, propertyId, rawVariableId, default, null, detail);
+
         internal static BindingInspection MalformedReference(
             string token,
             PropertyId propertyId,
@@ -233,10 +237,25 @@ namespace RackCad.Application.ProjectVariables
             LinkedPropertyDescriptorSet descriptors,
             UsableProjectVariablesRegistry registry,
             RegistryEvaluation evaluation)
+            => InspectBinding(
+                rawPropertyToken, rawReference, null, new SelectiveLinkedContext(descriptors, null), registry, evaluation);
+
+        /// <summary>
+        /// The inspection with the document that carries the binding and the context of the decision (I-74 Lote 03, Proposal V3 §2.3). The
+        /// target is looked at before the source: without the one element the value applies to, the rack is not repairable whatever its source
+        /// says. A null <paramref name="authored"/> leaves a row of a family with no target to find.
+        /// </summary>
+        internal static BindingInspection InspectBinding(
+            string rawPropertyToken,
+            SelectivePropertyValueDocument rawReference,
+            SelectivePalletDesignDocument authored,
+            SelectiveLinkedContext context,
+            UsableProjectVariablesRegistry registry,
+            RegistryEvaluation evaluation)
         {
-            if (descriptors == null)
+            if (context == null)
             {
-                throw new ArgumentNullException(nameof(descriptors));
+                throw new ArgumentNullException(nameof(context));
             }
 
             if (registry == null)
@@ -245,13 +264,20 @@ namespace RackCad.Application.ProjectVariables
             }
 
             if (!PropertyId.TryParse(rawPropertyToken, out var propertyId) ||
-                !descriptors.TryGetDescriptor(propertyId, out var descriptor))
+                !context.Properties.TryGetDescriptor(propertyId, out var descriptor))
             {
                 return BindingInspection.UnknownProperty(
                     rawPropertyToken,
                     propertyId,
                     "declara un vinculo sobre una propiedad que esta version no conoce ('" +
                     (rawPropertyToken ?? "<null>") + "').");
+            }
+
+            var location = SelectiveLinkedValues.Locate(descriptor, authored, context);
+            if (location.State != SelectiveLinkedTargetState.Present)
+            {
+                return BindingInspection.UnusableTarget(
+                    rawPropertyToken, propertyId, rawReference?.VariableId, "propiedad '" + propertyId + "': " + location.Problem + ".");
             }
 
             if (rawReference == null)
@@ -336,23 +362,11 @@ namespace RackCad.Application.ProjectVariables
                     propertyId,
                     RepairDecisionReason.Domain(),
                     new[] { symbol },
-                    "propiedad '" + propertyId + "': el valor queda fuera de dominio.");
+                    "propiedad '" + propertyId + "': el valor queda fuera de dominio: " + LinkedPropertyDomains.Requirement(descriptor.Domain));
             }
 
             return BindingInspection.Healthy(rawPropertyToken, propertyId, variableId, target, variableResult.Value, new[] { symbol });
         }
-
-        /// <summary>
-        /// The inspection with the document that carries the binding and the context of the decision (I-74 Lote 03, Proposal V3 §2.3).
-        /// </summary>
-        internal static BindingInspection InspectBinding(
-            string rawPropertyToken,
-            SelectivePropertyValueDocument rawReference,
-            SelectivePalletDesignDocument authored,
-            SelectiveLinkedContext context,
-            UsableProjectVariablesRegistry registry,
-            RegistryEvaluation evaluation)
-            => InspectBinding(rawPropertyToken, rawReference, SelectiveLinkedProperties.All, registry, evaluation);
 
         private static BindingInspection InspectExpression(
             string token,
@@ -465,7 +479,7 @@ namespace RackCad.Application.ProjectVariables
                     propertyId,
                     RepairDecisionReason.Domain(),
                     reads,
-                    "propiedad '" + propertyId + "': el valor queda fuera de dominio.");
+                    "propiedad '" + propertyId + "': el valor queda fuera de dominio: " + LinkedPropertyDomains.Requirement(descriptor.Domain));
             }
 
             return BindingInspection.Healthy(token, propertyId, default, null, numeric.Value, reads);

@@ -212,7 +212,7 @@ namespace RackCad.Application.Systems.Selective
 
             foreach (var descriptor in SelectiveLinkedProperties.All.Ordered())
             {
-                var literal = descriptor.ReadAuthored(authored);
+                var literal = SelectiveLinkedValues.Value(descriptor, authored, SelectiveLinkedContext.WithoutProducts).Value;
 
                 if (authored.TryGetBinding(descriptor.PropertyId, out var variableId))
                 {

@@ -250,8 +250,8 @@ namespace RackCad.Application.ProjectVariables
                     continue;
                 }
 
-                var e = descriptor.ReadEffective(effective);
-                var v = descriptor.ReadEffective(editedDesign);
+                var e = SelectiveLinkedValues.Value(descriptor, effective, SelectiveLinkedContext.WithoutProducts).Value;
+                var v = SelectiveLinkedValues.Value(descriptor, editedDesign, SelectiveLinkedContext.WithoutProducts).Value;
                 if (v == e || (BoxValueProperties.Contains(descriptor.PropertyId) && TryBoxValue(e, out var boxValue) && v == boxValue))
                 {
                     continue;
@@ -304,12 +304,16 @@ namespace RackCad.Application.ProjectVariables
             LinkedPropertyEditState state,
             out string error)
         {
-            error = null;
-
             // The committed literal is the authority for this property, whatever the edited design carries: the
             // control shows the EFFECTIVE value of a bound property, so trusting the design here would copy a
             // variable's value over the literal the user froze.
-            descriptor.WriteAuthored(authored, state.CommittedLiteral);
+            if (!SelectiveLinkedValues.TryWrite(descriptor, authored, state.CommittedLiteral, SelectiveLinkedContext.WithoutProducts, out var problem))
+            {
+                error = problem + ".";
+                return false;
+            }
+
+            error = null;
 
             if (state.Source.Kind == LinkedPropertySourceKind.Literal)
             {
