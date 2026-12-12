@@ -233,6 +233,29 @@ public class SelectiveLinkedFamilyDraftTests
         Assert.Empty(written.SafetySelections);
     }
 
+    // A piece the catalogue does not know behind the tope does not hinder its link, and the rack opens. Without the tope nobody can say whether
+    // the rack has one (undetermined, with no piece of the family): the user took it out here, so its link leaves with it.
+    [Fact]
+    public void RemovingItBeforeAPieceTheCatalogueDoesNotKnowRetiresItsLink()
+    {
+        var drawn = Family.Linked(Family.Design(saque: 4.0, Family.Tope, Family.Bota));
+        var unknown = drawn.SafetySelections[1];
+        (unknown.ElementId, unknown.Quantity, unknown.Side, unknown.DesviadorLongitud) = ("PIEZA_QUE_SALIO_DEL_CATALOGO", 7, (int)SafetySide.Left, 10.5);
+        var asItWas = System.Text.Json.JsonSerializer.Serialize(unknown);
+        var draft = Open(drawn);
+        Assert.Equal(6.0, draft.EffectiveOf(Family.Saque));
+
+        SetVariant(draft, null);
+        Assert.True(draft.Recompose(), draft.LastError);
+
+        var at = SelectiveLinkedValues.Locate(Family.Context.Properties.Ordered().Single(row => row.PropertyId == Family.Saque), draft.Design, Family.Context);
+        Assert.Equal((SelectiveLinkedTargetState.Undetermined, -1), (at.State, at.Index));
+        Assert.True(draft.LinkedPropertyFinalStates[Family.Saque].IsAbsent);
+        var written = Written(draft, drawn);
+        Assert.False(written.HasBindingEntry(Family.Saque));
+        Assert.Equal(asItWas, System.Text.Json.JsonSerializer.Serialize(written.SafetySelections.Single()));
+    }
+
     [Fact]
     public void PuttingItBackGivesTheDefaultsWithoutALink()
     {

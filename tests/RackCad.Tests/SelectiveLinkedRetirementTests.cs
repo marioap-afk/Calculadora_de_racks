@@ -95,6 +95,30 @@ namespace RackCad.Tests
             Assert.Equal(new[] { Familia.Bota, Familia.Desconocida }, hecho.Authored.SafetySelections.Select(pieza => pieza.ElementId));
         }
 
+        [Theory]
+        [InlineData("vinculado")]
+        [InlineData("literal")] // el que perdería el vínculo sin decirlo
+        [InlineData("sin declarar")]
+        public void JUNTO_A_ESA_PIEZA_SOLO_LO_RETIRA_UN_FINAL_AUSENTE(string final)
+        {
+            var rack = ConTope(vinculado: true);
+            rack.SafetySelections.Add(new SafetySelectionDocument { ElementId = Familia.Desconocida, Quantity = 1 });
+            var antes = Familia.Json(rack);
+
+            var hecho = Reconciliar(rack, SinTope(rack), final switch
+            {
+                "vinculado" => Final(LinkedPropertyEditState.Reference(4.0, VariableId.Parse(X))),
+                "literal" => Final(LinkedPropertyEditState.Literal(4.0)),
+                _ => new Dictionary<PropertyId, LinkedPropertyEditState>(),
+            }, Saque);
+
+            Assert.Equal(final == "sin declarar" ? LinkedPropertyReconcileOutcome.IncompatibleUndeclaredEdit : LinkedPropertyReconcileOutcome.InvalidFinalState, hecho.Outcome);
+            Assert.Null(hecho.Authored);
+            Assert.Null(hecho.Effective);
+            Assert.Contains(final == "sin declarar" ? Remite : "no conoce la pieza «" + Familia.Desconocida + "»", hecho.Error);
+            Assert.Equal(antes, Familia.Json(rack));
+        }
+
         [Fact]
         public void AUSENTE_CON_EL_ELEMENTO_PUESTO_SE_RECHAZA()
         {
