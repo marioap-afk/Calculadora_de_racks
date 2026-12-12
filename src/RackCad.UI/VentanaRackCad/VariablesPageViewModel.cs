@@ -240,8 +240,10 @@ namespace RackCad.UI.VentanaRackCad
             "Valores del dibujo. Un rack vinculado toma su valor de aquí. Lo que cambies va al borrador de esta página: el dibujo no cambia hasta «Actualizar».";
 
         private readonly Func<IReadOnlyList<string>, IReadOnlyList<(string RackId, string Name)>> _conflictsOf;
+        private readonly Func<RackCatalog> _products;
         private readonly Dictionary<string, string> _rackNames = new(StringComparer.OrdinalIgnoreCase);
         private VariablesDoorRead _read;
+        private SelectiveLinkedContext _context; // of the read: what it shows and what the draft plans are judged with the same products
         private ProjectVariablesWorkspace _workspace;
         private ProjectVariablesBatchResult _analysis;
         private IReadOnlyList<CustomPropertyDraftProblem> _propertyProblems = Array.Empty<CustomPropertyDraftProblem>();
@@ -274,6 +276,7 @@ namespace RackCad.UI.VentanaRackCad
         {
             Session = session;
             _conflictsOf = conflictsOf;
+            _products = products;
         }
 
         public SessionId Session { get; }
@@ -631,7 +634,8 @@ namespace RackCad.UI.VentanaRackCad
             }
 
             _read = read;
-            _workspace = read.Workspace();
+            _context = SelectiveLinkedContext.Of(_products?.Invoke());
+            _workspace = read.Workspace(_context);
             _rackNames.Clear();
             foreach (var entry in read.Entries ?? Array.Empty<ProjectVariableScanEntry>())
             {
@@ -725,9 +729,11 @@ namespace RackCad.UI.VentanaRackCad
                 var said = "Variables escritas en el dibujo: " + Count(count, "cambio", "cambios")
                            + (names.Count == 0 ? "; no se redibujó ningún rack" : (names.Count == 1 ? "; se redibujó " : "; se redibujaron ") + ProjectVariablesBatch.List(names))
                            + ". Un «U» en AutoCAD lo deshace todo.";
-                Say(propertiesFailed
+                var notices = string.Concat((written.Notices ?? Array.Empty<VariablesRackNotice>())
+                    .Select(notice => " " + (notice.RackId == null ? string.Empty : NameOfRack(notice.RackId) + ": ") + notice.Text));
+                Say((propertiesFailed
                     ? said + " Pero las propiedades del proyecto no se escribieron: " + written.PropertiesError.Trim() + " Siguen en el borrador."
-                    : said, propertiesFailed);
+                    : said) + notices, propertiesFailed);
             }
             else
             {
@@ -975,7 +981,7 @@ namespace RackCad.UI.VentanaRackCad
             _analysis = IsNotBlocked || Broken.Any(b => b.IsQueued)
                 ? ProjectVariablesBatch.Plan(_read.Registry, _read.Entries, IsBlocked
                     ? new ProjectVariablesBatchRequest(Array.Empty<ProjectVariableDraftRow>(), Broken.Where(b => b.IsQueued).Select(b => b.RackId).ToList())
-                    : BatchRequest())
+                    : BatchRequest(), _context)
                 : null;
             _propertyProblems = ProjectPropertiesWritable
                 ? CustomPropertiesBatch.Check(_read.ProjectProperties, Properties.Select(p => p.ToDraft()).ToList())

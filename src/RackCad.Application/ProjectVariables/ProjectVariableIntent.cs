@@ -143,18 +143,16 @@ namespace RackCad.Application.ProjectVariables
     /// </summary>
     public static class ProjectVariableIntentPreflight
     {
-        /// <summary>The same, with the context of the decision (I-74 Lote 03, Proposal V3 §2.3).</summary>
-        public static VariableMutationPreflightResult Run(
-            ProjectVariableIntent intent,
-            ProjectVariablesDocument registry,
-            IReadOnlyList<ProjectVariableScanEntry> entries,
-            SelectiveLinkedContext context)
-            => Run(intent, registry, entries);
-
         public static VariableMutationPreflightResult Run(
             ProjectVariableIntent intent,
             ProjectVariablesDocument registry,
             IReadOnlyList<ProjectVariableScanEntry> entries)
+            => Run(intent, registry, entries, SelectiveLinkedContext.WithoutProducts);
+
+        /// <summary>The same, with the context of the decision (I-74 Lote 03, Proposal V3 §2.3).</summary>
+        public static VariableMutationPreflightResult Run(
+            ProjectVariableIntent intent, ProjectVariablesDocument registry, IReadOnlyList<ProjectVariableScanEntry> entries,
+            SelectiveLinkedContext context)
         {
             if (intent == null)
             {
@@ -175,14 +173,14 @@ namespace RackCad.Application.ProjectVariables
 
                 case ProjectVariableIntentKind.ChangeValue:
                     return ProjectVariableMutationPreflight.ChangeValue(
-                        registry, intent.VariableId, VariableDefinition.Literal(intent.Value), entries);
+                        registry, intent.VariableId, VariableDefinition.Literal(intent.Value), entries, context);
 
                 case ProjectVariableIntentKind.ChangeDefinition:
                     return ProjectVariableMutationPreflight.ChangeDefinition(
-                        registry, intent.VariableId, intent.Definition, entries);
+                        registry, intent.VariableId, intent.Definition, entries, context);
 
                 case ProjectVariableIntentKind.Delete:
-                    return ProjectVariableMutationPreflight.Delete(registry, intent.VariableId, entries);
+                    return ProjectVariableMutationPreflight.Delete(registry, intent.VariableId, entries, context);
 
                 case ProjectVariableIntentKind.UnlinkAllAndDelete:
                     if (!intent.Confirmed)
@@ -192,7 +190,7 @@ namespace RackCad.Application.ProjectVariables
                             "variable y después la borra. Hace falta confirmarlo explícitamente.");
                     }
 
-                    return ProjectVariableMutationPreflight.UnlinkAllAndDelete(registry, intent.VariableId, entries);
+                    return ProjectVariableMutationPreflight.UnlinkAllAndDelete(registry, intent.VariableId, entries, context);
 
                 case ProjectVariableIntentKind.RepairBroken:
                     // RACK-SCOPED (I-48 G4B). The PropertyId a diagnostic row happens to carry is provenance
@@ -200,7 +198,7 @@ namespace RackCad.Application.ProjectVariables
                     // rack, because a partial repair cannot produce the complete effective design the executor
                     // redraws from.
                     return ProjectVariableMutationPreflight.RepairBrokenRack(
-                        registry, intent.RackId, entries, intent.Confirmed);
+                        registry, intent.RackId, entries, intent.Confirmed, context);
 
                 default:
                     return VariableMutationPreflightResult.Failed("Operación no reconocida.");

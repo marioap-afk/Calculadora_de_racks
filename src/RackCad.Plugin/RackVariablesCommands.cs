@@ -68,7 +68,9 @@ namespace RackCad.Plugin
                 while (true)
                 {
                     // Re-read every round: the drawing is the authority, and the previous operation changed it.
-                    var workspace = Read(document);
+                    var products = RackCatalogLoader.Load();
+                    var context = SelectiveLinkedContext.Of(products);
+                    var workspace = Read(document, context);
                     var window = new RackProjectVariablesWindow(workspace);
                     AcApplication.ShowModalWindow(window);
 
@@ -78,7 +80,7 @@ namespace RackCad.Plugin
                     }
 
                     var preflight = ProjectVariableIntentPreflight.Run(
-                        window.Intent, LastRegistry, LastEntries);
+                        window.Intent, LastRegistry, LastEntries, context);
 
                     if (!preflight.IsSuccess)
                     {
@@ -94,7 +96,7 @@ namespace RackCad.Plugin
                         continue;
                     }
 
-                    var execution = ProjectVariableMutationExecutor.Execute(document, preflight.Plan);
+                    var execution = ProjectVariableMutationExecutor.Execute(document, preflight.Plan, products);
 
                     editor.WriteMessage(execution.IsApplied
                         ? "\nRackCad: operación aplicada (racks redibujados: "
@@ -119,7 +121,7 @@ namespace RackCad.Plugin
         /// window never sees a <c>Database</c>, a <c>Transaction</c> or an <c>ObjectId</c> — and it cannot,
         /// because what leaves here is already a value.
         /// </summary>
-        private ProjectVariablesWorkspace Read(Autodesk.AutoCAD.ApplicationServices.Document document)
+        private ProjectVariablesWorkspace Read(Autodesk.AutoCAD.ApplicationServices.Document document, SelectiveLinkedContext context)
         {
             ProjectVariablesReadResult registry;
             var entries = new List<ProjectVariableScanEntry>();
@@ -142,7 +144,7 @@ namespace RackCad.Plugin
             LastRegistry = registry.Document;
             LastEntries = entries;
 
-            return ProjectVariablesWorkspace.Build(registry, entries);
+            return ProjectVariablesWorkspace.Build(registry, entries, context);
         }
     }
 }

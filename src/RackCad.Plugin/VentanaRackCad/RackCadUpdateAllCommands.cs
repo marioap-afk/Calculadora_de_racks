@@ -2,8 +2,10 @@ using System.Collections.Generic;
 using Autodesk.AutoCAD.ApplicationServices;
 using Autodesk.AutoCAD.DatabaseServices;
 using Autodesk.AutoCAD.Runtime;
+using RackCad.Application.Catalogs;
 using RackCad.Application.Diagnostics;
 using RackCad.Application.Persistence;
+using RackCad.Application.ProjectVariables;
 using RackCad.Application.VentanaRackCad;
 using RackCad.Plugin.Drawing;
 using RackCad.Plugin.Systems.Shared;
@@ -88,6 +90,7 @@ namespace RackCad.Plugin.VentanaRackCad
         private readonly long _requestId;
         private RackUpdateAllTransaction _transaction;
         private ProgressMeter _meter;
+        private RackCatalog _variablesProducts; // what «Variables» was planned with; its write draws with the same
 
         internal RackCadUpdateAllUnits(Document document, long requestId)
         {
@@ -258,7 +261,8 @@ namespace RackCad.Plugin.VentanaRackCad
         {
             var registry = RackSelectivoCommands.ReadProjectVariables(_document, out var entries);
             var properties = CustomPropertiesExecutor.ReadProject(_document).Collection;
-            var plan = VariablesDoorRules.PlanWrite(registry, entries, properties, write);
+            _variablesProducts = LateralHeaderDrawService.LoadCatalog();
+            var plan = VariablesDoorRules.PlanWrite(registry, entries, properties, write, SelectiveLinkedContext.Of(_variablesProducts));
             return plan.CanWrite ? UpdateAllCheck.Ready(plan, plan.RedrawnRackIds) : UpdateAllCheck.Refused(plan.Reason);
         }
 
@@ -398,7 +402,7 @@ namespace RackCad.Plugin.VentanaRackCad
             var views = 0;
             if (!plan.Variables.IsEmpty)
             {
-                var execution = ProjectVariableMutationExecutor.Execute(_document, plan.Variables);
+                var execution = ProjectVariableMutationExecutor.Execute(_document, plan.Variables, _variablesProducts);
                 if (!execution.IsApplied) return UpdateAllApplied.Failed(execution.Error ?? "No había nada que aplicar.");
                 variablesWritten = true;
                 views = execution.ViewsRedrawn;

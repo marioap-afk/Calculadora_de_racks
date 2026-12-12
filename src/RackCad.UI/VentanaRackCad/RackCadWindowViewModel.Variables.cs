@@ -44,7 +44,7 @@ namespace RackCad.UI.VentanaRackCad
         private VariablesPageViewModel PageFor(SessionId session)
         {
             if (_variablesPages.TryGetValue(session, out var page)) return page;
-            page = new VariablesPageViewModel(session, racks => VariablesConflictsOf(session, racks));
+            page = new VariablesPageViewModel(session, racks => VariablesConflictsOf(session, racks), _catalog);
             page.ReadRequested += ReadVariables;
             page.UpdateRequested += UpdateVariables;
             page.OpenRackRequested += OpenRack;

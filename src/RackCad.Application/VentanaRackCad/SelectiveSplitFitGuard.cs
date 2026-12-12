@@ -303,7 +303,8 @@ namespace RackCad.Application.VentanaRackCad
                 ? "el medio frente de " + names[0] + " dejaría de caber"
                 : "los medios frentes de " + string.Join(", ", names.Take(names.Count - 1)) + " y " + names[names.Count - 1] + " dejarían de caber";
 
-        private static string FrontName(SelectiveSplitKey key, int fondoCount)
+        /// <summary>The split front as every text names it: with its fondo only when there are several.</summary>
+        internal static string FrontName(SelectiveSplitKey key, int fondoCount)
             => "F" + (key.Front + 1).ToString(CultureInfo.InvariantCulture)
                + (fondoCount > 1 ? " del fondo " + (key.Fondo + 1).ToString(CultureInfo.InvariantCulture) : string.Empty);
 

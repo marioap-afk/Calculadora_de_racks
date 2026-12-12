@@ -4,7 +4,9 @@ using System.Linq;
 using RackCad.Application.CustomProperties;
 using RackCad.Application.Persistence;
 using RackCad.Application.ProjectVariables;
+using RackCad.Application.Systems.Selective;
 using RackCad.Application.Workspace;
+using RackCad.Domain.Systems.Selective;
 
 namespace RackCad.Application.VentanaRackCad
 {
@@ -27,7 +29,7 @@ namespace RackCad.Application.VentanaRackCad
             => new VariablesDoorRead(requestId, false, null, Array.Empty<ProjectVariableScanEntry>(), null, reason);
 
         /// <summary>The workspace RACKVARIABLES shows, from this same read.</summary>
-        public ProjectVariablesWorkspace Workspace() => ProjectVariablesWorkspace.Build(Registry, Entries ?? Array.Empty<ProjectVariableScanEntry>());
+        public ProjectVariablesWorkspace Workspace() => Workspace(SelectiveLinkedContext.WithoutProducts);
 
         /// <summary>The same, with the context of the decision (I-74 Lote 03, Proposal V3 §2.3).</summary>
         public ProjectVariablesWorkspace Workspace(SelectiveLinkedContext context)
@@ -109,6 +111,15 @@ namespace RackCad.Application.VentanaRackCad
             IReadOnlyList<ProjectVariableScanEntry> entries,
             CustomPropertiesReadResult projectProperties,
             VariablesDoorWrite write)
+            => PlanWrite(registry, entries, projectProperties, write, SelectiveLinkedContext.WithoutProducts);
+
+        /// <summary>
+        /// The same plan, with the context of the decision (I-74 Lote 03, Proposal V3 §8.2): the repairs must be the ones the user confirmed,
+        /// and the plan brings what each rack leaves to check.
+        /// </summary>
+        public static VariablesWritePlan PlanWrite(
+            ProjectVariablesReadResult registry, IReadOnlyList<ProjectVariableScanEntry> entries, CustomPropertiesReadResult projectProperties,
+            VariablesDoorWrite write, SelectiveLinkedContext context)
         {
             if (write == null) return VariablesWritePlan.Refused("No hay un borrador que escribir.");
             if (!string.Equals(RegistryFingerprint(registry), write.RegistryFingerprint, StringComparison.Ordinal))
@@ -124,7 +135,7 @@ namespace RackCad.Application.VentanaRackCad
                 properties = applied.Document;
             }
 
-            var batch = ProjectVariablesBatch.Plan(registry, entries, write.Batch);
+            var batch = ProjectVariablesBatch.Plan(registry, entries, write.Batch, context);
             if (!batch.IsSuccess)
                 return VariablesWritePlan.Refused(batch.Errors[0].Text + " No se escribió nada.");
 
@@ -135,38 +146,65 @@ namespace RackCad.Application.VentanaRackCad
             if (planned.Count != confirmed.Count || planned.Where((decision, i) => !decision.IsSameDecision(confirmed[i])).Any())
                 return VariablesWritePlan.Refused("Los vínculos por reparar" + ChangedSinceRead.Replace("cambió", "cambiaron"));
             if (batch.Plan.IsEmpty && properties == null) return VariablesWritePlan.Refused("El borrador no cambia nada del dibujo.");
-            return new VariablesWritePlan(true, batch.Plan, properties, batch.RedrawnRackIds, null);
+            return new VariablesWritePlan(true, batch.Plan, properties, batch.RedrawnRackIds, null, NoticesOf(batch.Plan, registry, context));
         }
 
         /// <summary>
-        /// The same plan, with the context of the decision (I-74 Lote 03, Proposal V3 §8.2): the repairs must be the ones the user confirmed,
-        /// and the plan brings what each rack leaves to check.
+        /// What each rack of the plan leaves to check (I-74 Lote 03, Proposal V3 §8.3). Both sides are resolved again from their documents,
+        /// never from what the plan carries to draw: the rows that name the posts impose the depth of the fondo on the cabeceras of the
+        /// system they get (ARQ-43-10), so they get one of their own.
         /// </summary>
-        public static VariablesWritePlan PlanWrite(
-            ProjectVariablesReadResult registry,
-            IReadOnlyList<ProjectVariableScanEntry> entries,
-            CustomPropertiesReadResult projectProperties,
-            VariablesDoorWrite write,
-            SelectiveLinkedContext context)
-            => PlanWrite(registry, entries, projectProperties, write);
+        private static IReadOnlyList<VariablesRackNotice> NoticesOf(MutationPlan plan, ProjectVariablesReadResult registry, SelectiveLinkedContext context)
+        {
+            var read = UsableProjectVariablesRegistry.Accredit(registry);
+            var written = plan.RegistryMutation.Kind == RegistryMutationKind.None
+                ? read.Registry
+                : UsableProjectVariablesRegistry.Accredit(ProjectVariablesReadResult.Readable(plan.RegistryMutation.ApplyTo(read.Document))).Registry;
+            var notices = new List<VariablesRackNotice>();
+            foreach (var rack in plan.RackMutations)
+            {
+                SelectivePalletDesign Candidate() => new SelectiveEffectiveDesignResolver().ResolveAgainst(rack.AuthoredOutput, written, context).Design;
+                SelectiveRackSystem SystemOf(SelectivePalletDesign design) => new SelectiveGeometryResolver().Resolve(design, context.Products);
+
+                var previous = RegistryCommit.PreviousOf(rack.Destinations[0].Authored, read.Registry, context, out _, out _);
+                var candidate = Candidate();
+                if (previous != null && RegistryCommit.SameEffectives(previous, candidate, context)) continue;
+                if (!context.HasProducts || !SelectiveSplitFitGuard.HasCatalog(context.Products))
+                    return new[] { new VariablesRackNotice(null, SelectiveChangeReview.UnverifiedText) };
+
+                var text = SelectiveChangeReview.UnverifiedText;
+                if (previous != null)
+                {
+                    var posts = SelectiveSafetyRows.Build(SystemOf(Candidate()), context.Products).Where(row => row.DeflectorKey.HasValue)
+                        .GroupBy(row => row.DeflectorKey.Value).ToDictionary(group => group.Key, group => group.First().Post);
+                    text = SelectiveChangeReview.Of(new SelectiveChangeState(previous, SystemOf(previous)),
+                        new SelectiveChangeState(candidate, SystemOf(candidate), DeflectorPosts: posts), context).NoticeText();
+                }
+
+                if (text != null) notices.Add(new VariablesRackNotice(rack.RackId, text));
+            }
+
+            return notices;
+        }
 
         /// <summary>The answer to a write: the racks it redrew, by number, and that one «U» undoes it all.</summary>
         public static VariablesDoorWritten AnswerForWrite(long requestId, bool variablesWritten, IReadOnlyList<string> redrawnRacks, int viewsRedrawn,
             bool propertiesWritten, string propertiesError, IReadOnlyList<VariablesRackNotice> notices = null)
         {
             var racks = redrawnRacks ?? Array.Empty<string>();
+            var written = variablesWritten ? notices : null; // of what was not written there is nothing to check
             if (propertiesError != null)
             {
                 return new VariablesDoorWritten(requestId, variablesWritten, variablesWritten
                     ? "AutoCAD escribió las variables, pero no las propiedades del proyecto: " + propertiesError + " Las propiedades siguen sin escribir."
-                    : "No se escribió nada: " + propertiesError, variablesWritten ? racks : Array.Empty<string>(), viewsRedrawn, propertiesError);
+                    : "No se escribió nada: " + propertiesError, variablesWritten ? racks : Array.Empty<string>(), viewsRedrawn, propertiesError, written);
             }
 
             return new VariablesDoorWritten(requestId, variablesWritten || propertiesWritten,
                 "AutoCAD escribió el borrador de «Variables»" + (racks.Count == 0
                     ? " sin redibujar ningún rack"
                     : " y redibujó " + racks.Count + (racks.Count == 1 ? " rack" : " racks") + " (" + viewsRedrawn + (viewsRedrawn == 1 ? " vista" : " vistas") + ")")
-                + ". Un «U» en AutoCAD lo deshace todo.", racks, viewsRedrawn);
+                + ". Un «U» en AutoCAD lo deshace todo.", racks, viewsRedrawn, Notices: written);
         }
     }
 }

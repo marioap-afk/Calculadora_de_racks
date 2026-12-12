@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Autodesk.AutoCAD.ApplicationServices;
 using Autodesk.AutoCAD.DatabaseServices;
+using RackCad.Application.Catalogs;
 using RackCad.Application.Diagnostics;
 using RackCad.Application.Drawing;
 using RackCad.Application.Persistence;
@@ -123,6 +124,13 @@ namespace RackCad.Plugin
 
         internal static MutationExecutionResult Execute(Document document, MutationPlan plan)
         {
+            var catalog = RackCatalogLoader.Load();
+            return Execute(document, plan, catalog);
+        }
+
+        /// <summary>The same with the products the plan was made with: the order loads them once (I-74 Lote 03, Proposal V3 §2.3).</summary>
+        internal static MutationExecutionResult Execute(Document document, MutationPlan plan, RackCatalog catalog)
+        {
             if (document == null)
             {
                 return MutationExecutionResult.Aborted("No hay un dibujo activo en AutoCAD.");
@@ -141,8 +149,6 @@ namespace RackCad.Plugin
                 using (document.LockDocument())
                 {
                     // ==================================================== PREPARE
-                    var catalog = RackCatalogLoader.Load();
-
                     foreach (var rack in plan.RackMutations)
                     {
                         var views = RackCommandSupport.FindRackBlocks(document, rack.RackId);
@@ -280,7 +286,7 @@ namespace RackCad.Plugin
 
                             // The re-read is a DIFFERENT document from the one the plan was decided against, so
                             // it gets its own accreditation. Application owns that order — the raw result never
-                            // becomes the thing a change is applied to. It gets the product catalog PREPARE loaded
+                            // becomes the thing a change is applied to. It gets the product catalog PREPARE used
                             // to draw: the guard of the «medios frentes» measures the racks in scope with it.
                             var commit = RegistryCommit.Prepare(plan, lastRead, currentEntries, catalog);
 
