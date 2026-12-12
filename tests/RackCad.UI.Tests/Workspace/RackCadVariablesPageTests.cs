@@ -525,11 +525,12 @@ namespace RackCad.UI.Tests
             Assert.True(answer.Written, answer.Message);
             rig.Door.AnswerVariablesWrite(answer);
 
-            Assert.StartsWith("Variables escritas en el dibujo: 1 cambio; se redibujó Selectivo A. Un «U» en AutoCAD lo deshace todo.", page.Message);
+            var said = page.Message ?? string.Empty;
+            Assert.StartsWith("Variables escritas en el dibujo: 1 cambio; se redibujó Selectivo A. Un «U» en AutoCAD lo deshace todo.", said);
             const string notice = "Selectivo A: Cabeceras por debajo del nivel de carga superior: F1, Poste 2 (180 in; nivel a 180.61 in).";
-            Assert.Contains(notice, page.Message);
-            Assert.Equal(page.Message.IndexOf("Cabeceras", StringComparison.Ordinal), page.Message.LastIndexOf("Cabeceras", StringComparison.Ordinal));
-            Assert.EndsWith(Assert.Single(answer.Notices).Text, page.Message);
+            Assert.Contains(notice, said);
+            Assert.Equal(said.IndexOf("Cabeceras", StringComparison.Ordinal), said.LastIndexOf("Cabeceras", StringComparison.Ordinal));
+            Assert.EndsWith(Assert.Single(answer.Notices).Text, said);
             Assert.False(page.MessageIsError);
         }
 
