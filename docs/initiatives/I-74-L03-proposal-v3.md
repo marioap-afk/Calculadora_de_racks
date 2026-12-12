@@ -1,6 +1,6 @@
 # I-74-L03 — Proposal V3 (Lote 03, U1: cimientos del sistema paramétrico, editor Selectivo de la ventana RackCad)
 
-Estado: **PROPUESTA**, revisión V3-R1. Sin Freeze. IMPLEMENTATION AUTHORIZATION = NO. Sustituye a la [V2](I-74-L03-proposal-v2.md) (blob
+Estado: **FROZEN** — Consensus Freeze de la V3-R1, sobre el blob acordado `a98a7b20`. IMPLEMENTATION AUTHORIZATION = G1 (decisiones §17). Sustituye a la [V2](I-74-L03-proposal-v2.md) (blob
 `f7cc5421`), que no se edita. Lo que cambió respecto a ella se lee en §18, por identificador; lo que cambió de la V3 (blob `d61c94e4`) a la V3-R1, en §19.
 
 Arquetipo **NEW ARCHITECTURE**, materialidad **M-01..M-08** (CD-L03-13, CD-L03-50). Base: HEAD `30cef8ff`, cuyo `src` y `tests` son los de
