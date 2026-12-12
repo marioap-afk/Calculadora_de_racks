@@ -156,6 +156,10 @@ namespace RackCad.Application.Systems.Selective
         }
 
         public static SelectiveEditorOpenResult Resolve(
+            SelectivePalletDesignDocument authored, ProjectVariablesReadResult registry, SelectiveLinkedContext context)
+            => Resolve(authored, registry);
+
+        public static SelectiveEditorOpenResult Resolve(
             SelectivePalletDesignDocument authored, ProjectVariablesReadResult registry)
         {
             if (authored == null)

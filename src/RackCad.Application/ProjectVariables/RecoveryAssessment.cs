@@ -78,6 +78,10 @@ namespace RackCad.Application.ProjectVariables
         public bool HasRepairPlan { get; }
         public string SourceClassification { get; }
 
+        public static RecoveryAssessment Assess(ProjectVariablesDocument registry, IReadOnlyList<ProjectVariableScanEntry> entries, string rackId,
+            string propertyId, SelectiveLinkedContext context)
+            => Assess(registry, entries, rackId, propertyId);
+
         public static RecoveryAssessment Assess(
             ProjectVariablesDocument registry,
             IReadOnlyList<ProjectVariableScanEntry> entries,

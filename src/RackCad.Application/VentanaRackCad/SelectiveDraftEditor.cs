@@ -19,7 +19,7 @@ namespace RackCad.Application.VentanaRackCad
     /// reader of the system, such as the cuts, never changes the design that is written), the trimmed name and the
     /// final state of every linked property, which the drawing half of RACKEDITAR reconciles onto the authored document so a binding the
     /// user did not touch is kept exactly as it was read. <paramref name="Opening"/> (I-74, Proposal V5 §6.1) is the observation of the
-    /// opening the draft carries, untouched; null for a new rack.
+    /// opening the draft carries, untouched; null for a new rack, which brings its document (<paramref name="Carrier"/>) and its products.
     /// </summary>
     public sealed record SelectiveDraftSnapshot(
         string DesignJson,
@@ -27,7 +27,8 @@ namespace RackCad.Application.VentanaRackCad
         SelectivePalletDesign Design,
         SelectiveRackSystem System,
         IReadOnlyDictionary<PropertyId, LinkedPropertyEditState> LinkedPropertyFinalStates,
-        SelectiveOpeningObservation Opening = null);
+        SelectiveOpeningObservation Opening = null,
+        SelectivePalletDesignDocument Carrier = null, RackCatalog Products = null);
 
     /// <summary>
     /// The outcome of one write of the draft: how many cells, fronts or fondos it wrote, how many of the asked ones do not exist in a fondo
@@ -182,9 +183,12 @@ namespace RackCad.Application.VentanaRackCad
         // The dimension views as loaded: the choice of the user keeps its unknown bits (I-50, ADR-0035).
         private DimensionViewVisibility? _loadedDimensionViews;
 
-        public SelectiveDraftEditor(RackCatalog catalog)
+        public SelectiveDraftEditor(RackCatalog catalog) : this(SelectiveLinkedContext.Of(catalog)) { }
+
+        public SelectiveDraftEditor(SelectiveLinkedContext context)
         {
-            Catalog = catalog ?? throw new ArgumentNullException(nameof(catalog));
+            LinkedContext = context ?? throw new ArgumentNullException(nameof(context));
+            Catalog = context.Products ?? throw new ArgumentNullException(nameof(context));
 
             // The defaults of the classic editor's constructor: the first larguero of its list, 2 fronts × 4 levels, one fondo of 48 in.
             _state.DefaultBeamId = BeamChoices.FirstOrDefault()?.Id?.Trim();
@@ -195,7 +199,7 @@ namespace RackCad.Application.VentanaRackCad
             _state.MaterializeFloorBeamRises(_legacyFloorBeamRise);
             _state.SyncPostCabeceras();
 
-            PostId = ChoosePost(catalog.Defaults?.Post, out _);
+            PostId = ChoosePost(Catalog.Defaults?.Post, out _);
             var defaults = new SelectivePalletDesign();
             PalletTolerance = defaults.PalletTolerance;
             VerticalClearance = defaults.VerticalClearance;
@@ -206,6 +210,9 @@ namespace RackCad.Application.VentanaRackCad
         // ------------------------------------------------------------------ the rack-wide inputs
 
         public RackCatalog Catalog { get; }
+
+        /// <summary>The rows and the products the draft decides with.</summary>
+        public SelectiveLinkedContext LinkedContext { get; }
 
         /// <summary>The name of the rack (trimmed when written).</summary>
         public string Name { get; set; }
@@ -1033,6 +1040,9 @@ namespace RackCad.Application.VentanaRackCad
         /// the opening, not of a load: <see cref="LoadFrom"/> («Descartar», a design taken as an edit) and the edits of the draft keep it.
         /// </summary>
         public void SetOpening(SelectiveOpeningObservation opening) => _opening = opening;
+
+        /// <summary>The document a new rack is written over (I-74 Lote 03): handed before <see cref="LoadFrom"/>.</summary>
+        public void SetCarrier(SelectivePalletDesignDocument authored) { }
 
         /// <summary>
         /// Copies for «Actualizar»: the design through its JSON, the system resolved again from ANOTHER copy of that JSON, the trimmed name

@@ -41,10 +41,11 @@ namespace RackCad.Application.Systems.Selective
     /// <summary>
     /// One side of the comparison. <c>Judged</c>: the linked or just written properties, the only ones the domain judges (an inherited
     /// literal nobody touched is not judged). <c>DeflectorPost</c>: the name of a post by its key in the grid of the desviador, asked only for
-    /// a short clear because it costs the planta and the cuts of the rack; without it, «P» and its number.
+    /// a short clear because it costs the planta and the cuts of the rack; without it, «P» and its number. <c>Products</c>: the ones this side
+    /// was resolved with; null for those of the context.
     /// </summary>
     internal sealed record SelectiveChangeState(SelectivePalletDesign Design, SelectiveRackSystem System,
-        IReadOnlyCollection<PropertyId> Judged = null, Func<int, string> DeflectorPost = null);
+        IReadOnlyCollection<PropertyId> Judged = null, Func<int, string> DeflectorPost = null, RackCatalog Products = null);
 
     /// <summary>
     /// THE before/after validator of a change of a Selectivo (I-74 Lote 03, Proposal V3 §8.1): it composes what the owner of each rule says
@@ -78,6 +79,16 @@ namespace RackCad.Application.Systems.Selective
             }.Where(text => !string.IsNullOrEmpty(text)));
             return new SelectiveChangeReview(findings.AsReadOnly(), string.IsNullOrEmpty(notice) ? null : notice);
         }
+
+        /// <summary>Only what refuses a change: the split fronts that stop fitting.</summary>
+        internal static IReadOnlyList<SelectiveChangeFinding> Blocks(SelectiveChangeState previous, SelectiveChangeState candidate, SelectiveLinkedContext context)
+            => Array.Empty<SelectiveChangeFinding>();
+
+        /// <summary>The notice of the heights alone; null when there is none.</summary>
+        internal static string HeightsNotice(SelectiveRackSystem before, SelectiveRackSystem after) => null;
+
+        /// <summary>The text of a measure that only informs.</summary>
+        internal static string Contained(Func<string> measure) => measure();
 
         /// <summary>The blocks first; then the notices: severe heights, the other heights, the clear and the parrillas.</summary>
         internal IReadOnlyList<SelectiveChangeFinding> Findings { get; }

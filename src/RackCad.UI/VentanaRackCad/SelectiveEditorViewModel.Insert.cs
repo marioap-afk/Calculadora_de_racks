@@ -30,10 +30,10 @@ namespace RackCad.UI.VentanaRackCad
         /// The editor of a new Selectivo made in the window: <paramref name="rackId"/> is the identity the window gave it, and it is not in
         /// the drawing until «Insertar en el dibujo…» places it. <paramref name="update"/> is what «Actualizar» does once it is.
         /// <paramref name="dimensionStyles"/> are the styles of its drawing the window knows (M-3 of the review of the entrega 2: those of the
-        /// last Selectivo read from it); null = none, and «Estilo de cota» offers «(Automático)» only.
+        /// last Selectivo read from it); null = none, and «Estilo de cota» offers «(Automático)» only. <paramref name="linked"/> only gives options.
         /// </summary>
         public static SelectiveEditorViewModel ForNewRack(SelectiveDraftEditor editor, string rackId, Action<SelectiveEditorViewModel> update = null,
-            IReadOnlyList<string> dimensionStyles = null)
+            IReadOnlyList<string> dimensionStyles = null, SelectiveDesignRead linked = null)
         {
             var created = new SelectiveEditorViewModel(editor, rackId, update, dimensionStyles: dimensionStyles) { _isNewRack = true };
             created.Rebuild(); // I-74: the fields of a new rack (its peralte says when it can be linked)

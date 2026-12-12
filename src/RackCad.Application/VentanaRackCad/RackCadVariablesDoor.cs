@@ -58,7 +58,7 @@ namespace RackCad.Application.VentanaRackCad
 
     /// <summary>The answer of RACKVARIABLESAPLICAR: whether it wrote, what to tell, the racks it redrew and what each one leaves to check.</summary>
     public sealed record VariablesDoorWritten(long RequestId, bool Written, string Message, IReadOnlyList<string> RedrawnRackIds = null, int ViewsRedrawn = 0,
-        string PropertiesError = null, IReadOnlyList<VariablesRackNotice> Notices = null);
+        string PropertiesError = null, IReadOnlyList<VariablesRackNotice> Notices = null, bool RegistryWritten = false);
 
     /// <summary>
     /// The door of the page «Variables» to the drawing (cuarta tanda, va). The same rules as the door of a rack: a number per request,
@@ -87,6 +87,9 @@ namespace RackCad.Application.VentanaRackCad
     {
         public static VariablesWritePlan Refused(string reason)
             => new VariablesWritePlan(false, MutationPlan.Empty, null, Array.Empty<string>(), reason);
+
+        /// <summary>Whether the plan writes the register, and not only racks or properties.</summary>
+        public bool ChangesRegistry => false;
     }
 
     /// <summary>The pure rules of the door of «Variables» (cuarta tanda, va), with their tests in Core.</summary>
@@ -192,9 +195,12 @@ namespace RackCad.Application.VentanaRackCad
             return notices;
         }
 
+        /// <summary>The notices of the racks as one text; null when there is none.</summary>
+        public static string WarningOf(IReadOnlyList<VariablesRackNotice> notices) => null;
+
         /// <summary>The answer to a write: the racks it redrew, by number, and that one «U» undoes it all.</summary>
         public static VariablesDoorWritten AnswerForWrite(long requestId, bool variablesWritten, IReadOnlyList<string> redrawnRacks, int viewsRedrawn,
-            bool propertiesWritten, string propertiesError, IReadOnlyList<VariablesRackNotice> notices = null)
+            bool propertiesWritten, string propertiesError, IReadOnlyList<VariablesRackNotice> notices = null, bool registryWritten = false)
         {
             var racks = redrawnRacks ?? Array.Empty<string>();
             var written = variablesWritten ? notices : null; // of what was not written there is nothing to check

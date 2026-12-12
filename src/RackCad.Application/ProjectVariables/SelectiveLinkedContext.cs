@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using RackCad.Application.Catalogs;
 
@@ -19,6 +20,7 @@ namespace RackCad.Application.ProjectVariables
         {
             Properties = properties ?? throw new ArgumentNullException(nameof(properties));
             Products = products;
+            Fields = properties.Ordered().Where(row => row.Field != null).Select(row => row.Field).OrderBy(field => field.Order).ToList().AsReadOnly();
         }
 
         /// <summary>The production rows with no products: what a caller that has no catalogue at hand passes.</summary>
@@ -28,6 +30,9 @@ namespace RackCad.Application.ProjectVariables
         public static SelectiveLinkedContext Of(RackCatalog products) => new SelectiveLinkedContext(SelectiveLinkedProperties.All, products);
 
         internal LinkedPropertyDescriptorSet Properties { get; }
+
+        /// <summary>The fields of the window that edit a row, in the order of the window.</summary>
+        public IReadOnlyList<SelectiveLinkedField> Fields { get; }
 
         /// <summary>The product catalogue of the decision; null when the caller had none.</summary>
         public RackCatalog Products { get; }

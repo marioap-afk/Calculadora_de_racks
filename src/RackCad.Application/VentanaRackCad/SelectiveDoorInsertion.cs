@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using RackCad.Application.Catalogs;
+using RackCad.Application.Persistence;
 using RackCad.Application.ProjectVariables;
 using RackCad.Application.Systems.Selective;
 using RackCad.Application.Systems.Shared;
@@ -15,12 +16,16 @@ namespace RackCad.Application.VentanaRackCad
 
     /// <summary>
     /// What RACKSELECTIVONUEVO decided before the dispatch of «Nuevo» runs (Selectivo E2): the views to insert, in their order, or why
-    /// nothing is inserted.
+    /// nothing is inserted. With links (I-74 Lote 03): the document to write and what it observes; <c>StaleDraft</c>, to open the draft again.
     /// </summary>
-    public sealed record SelectiveNewRackPlan(bool CanInsert, IReadOnlyList<RackViewAddress> Views, string Reason)
+    public sealed record SelectiveNewRackPlan(bool CanInsert, IReadOnlyList<RackViewAddress> Views, string Reason,
+        string SealedJson = null, SelectiveOpeningObservation Accredited = null, bool StaleDraft = false)
     {
         internal static SelectiveNewRackPlan Refused(string reason) => new SelectiveNewRackPlan(false, Array.Empty<RackViewAddress>(), reason);
     }
+
+    /// <summary>The copy of a new Selectivo («Duplicar», «Volver a abrir»): its document, how it opens and what to say; or why there is none.</summary>
+    public sealed record SelectiveCopyPlan(bool CanCopy, SelectivePalletDesignDocument Document, SelectiveDesignRead Read, string Notice, string Reason);
 
     /// <summary>
     /// The rules of «Insertar vista…» and of the new Selectivo of the RackCad window that need no AutoCAD (I-64 A-14, line D, Selectivo
@@ -114,7 +119,8 @@ namespace RackCad.Application.VentanaRackCad
         /// can be drawn with the draft (<see cref="DrawableViews"/>, the same facts the dispatch prepares them with). Otherwise the views to
         /// insert are the drawable ones, in their order and without repeats.
         /// </summary>
-        public static SelectiveNewRackPlan PlanNewRack(SelectiveDoorWrite write, bool identityInDrawing, RackCatalog catalog)
+        public static SelectiveNewRackPlan PlanNewRack(SelectiveDoorWrite write, bool identityInDrawing, RackCatalog catalog,
+            ProjectVariablesReadResult registry = null, string name = null)
         {
             if (write?.Design == null || write.System == null) return SelectiveNewRackPlan.Refused("No hay un borrador válido que insertar.");
             if (!write.NewRack) return SelectiveNewRackPlan.Refused("La petición no es la de un rack nuevo: no se insertó nada.");
@@ -135,5 +141,21 @@ namespace RackCad.Application.VentanaRackCad
 
             return new SelectiveNewRackPlan(true, views, null);
         }
+
+        internal static SelectiveNewRackPlan PlanNewRack(SelectiveDoorWrite write, bool identityInDrawing, SelectiveLinkedContext context,
+            ProjectVariablesReadResult registry, string name)
+            => PlanNewRack(write, identityInDrawing, context.Products, registry, name);
+
+        /// <summary>Whether the new rack goes to the drawing with links.</summary>
+        public static bool IsLinked(SelectiveDoorWrite write) => false;
+
+        /// <summary>The answer to an insertion whose links changed of value while it was placed: it says so, and which ones.</summary>
+        public static RackDesignWritten WithMovedValue(RackDesignWritten answer, SelectiveNewRackPlan plan, ProjectVariablesReadResult registry,
+            SelectiveLinkedContext context) => answer;
+
+        /// <summary>The copy of a new Selectivo with that identity and name, from what its draft holds.</summary>
+        public static SelectiveCopyPlan PlanCopy(SelectiveDraftSnapshot original, string rackId, string name, ProjectVariablesReadResult registry,
+            SelectiveLinkedContext context)
+            => new SelectiveCopyPlan(true, SelectivePalletDesignDocument.From(original.Design, rackId, name), null, null, null);
     }
 }

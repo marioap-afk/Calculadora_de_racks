@@ -203,6 +203,9 @@ namespace RackCad.Application.ProjectVariables
             var authoring = LinkedPropertyAuthoringContext.For(descriptor, accreditation.Registry);
             return LinkedPropertyOptionsResult.Usable(authoring.DirectSelectionOptions(), authoring);
         }
+
+        public static LinkedPropertyOptionsResult ForProperty(PropertyId propertyId, Persistence.ProjectVariablesReadResult read, SelectiveLinkedContext context)
+            => ForProperty(propertyId, read);
     }
 
     /// <summary>The options, or the visible reason there are none.</summary>
