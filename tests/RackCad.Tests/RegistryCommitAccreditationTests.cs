@@ -670,7 +670,10 @@ namespace RackCad.Tests
             var repair = RepairOnlyWithConcurrentX();
 
             Assert.Equal(RegistryMutationKind.None, repair.Plan.RegistryMutation.Kind);
-            Assert.True(repair.Plan.PlanReadSet.IsEmpty);
+            // I-74 Lote 03 (CD-L03-75): el lote conserva lo que acredito la reparacion, su decision y la variable que el rack sigue usando.
+            Assert.Equal(ProjectPropertyIds.SelectiveVerticalClearance, Assert.Single(repair.Plan.PlanReadSet.RepairDecisionObservations).PropertyId);
+            var retained = Assert.Single(repair.Plan.PlanReadSet.SymbolResultObservations);
+            Assert.Equal((X, SymbolObservationPhase.After), (retained.SymbolId, retained.Phase));
             Assert.True(RegistryCommit.RequiresReread(repair.Plan));
 
             var commit = repair.Prepare();
