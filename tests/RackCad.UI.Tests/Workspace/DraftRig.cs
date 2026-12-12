@@ -206,6 +206,10 @@ namespace RackCad.UI.Tests
         public void RefuseTheInsertion(string reason, bool stale)
             => DesignWritten?.Invoke(new RackDesignWritten(Writes.Last().RequestId, Writes.Last().RackId, false, reason, StaleDraft: stale));
 
+        /// <summary>The last new rack was placed, and a variable changed meanwhile: there is no confirmed read.</summary>
+        public void PlaceWithAnOlderValue(string text)
+            => DesignWritten?.Invoke(new RackDesignWritten(Writes.Last().RequestId, Writes.Last().RackId, true, text, "Selectivo 1", StaleDraft: true));
+
         /// <summary>The answer to a write of «Variables»: whether it changed the register, and the racks it redrew.</summary>
         public static VariablesDoorWritten WrittenOf(long requestId, bool register, params string[] racks)
             => VariablesDoorRules.AnswerForWrite(requestId, register, racks, racks.Length, !register, null) with { RegistryWritten = register };
