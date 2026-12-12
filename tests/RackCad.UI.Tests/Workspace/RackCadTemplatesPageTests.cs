@@ -308,6 +308,7 @@ namespace RackCad.UI.Tests
             Assert.True(page.IsDirty);
             Assert.StartsWith("El dibujo todavía no cambia. Cambios: Alto: 240 in → 250 in", page.ChangesText);
             Assert.Equal("Actualizar 2 racks…", page.UpdateLabel);
+            Assert.All(page.Uses, u => Assert.Equal(("Por actualizar", true), (u.State, u.IsOld)));
             Assert.Equal("Plantillas de dibujo", rig.Window.UnwrittenWorkOf(page.Session));
             Assert.Empty(rig.Door.Writes);
 
@@ -340,6 +341,52 @@ namespace RackCad.UI.Tests
             Assert.All(new[] { "SEL-1", "SEL-2" }, id => Assert.Equal(250.0, rig.Door.Design(id).CabeceraTemplates.Single().Cabecera.Height));
             Assert.Equal(new string?[] { ReinforcedId, null, ReinforcedId }, rig.Door.Design("SEL-2").PostCabeceraTemplateIds[0].Select(id => string.IsNullOrEmpty(id) ? null : id));
             Assert.Contains("se actualizaron 2 racks", page.Message); // the answer is still there after the read
+            Assert.All(page.Uses, u => Assert.Equal(("Al día", false), (u.State, u.IsOld)));
+        }
+
+        [Fact]
+        public void WhatTheLastWriteSaidGoesWithTheNextChangeAndWithTheNextReadTheUserAsksFor()
+        {
+            var rig = TwoRacks();
+            var page = rig.ShowTemplate();
+            void Update()
+            {
+                page.AskUpdate();
+                page.Confirm();
+                rig.Door.AnswerWrite();
+                rig.Door.AnswerRead();
+                Assert.Contains("se actualizaron 2 racks", page.Message);
+            }
+
+            page.IsEachPostHeight = true;
+            Update();
+            page.IsFixedHeight = true; // a new change: the message was about the one before
+            Assert.Empty(page.Message);
+
+            Update();
+            page.RequestRead(); // after a «U», the drawing is not the one the message tells
+            Assert.Empty(page.Message);
+            rig.Door.AnswerRead();
+            Assert.Empty(page.Message);
+        }
+
+        [Fact]
+        public void WhyThePageCouldNotReadGoesWhenItReads()
+        {
+            var rig = TwoRacks();
+            rig.Door.Answer = RackCadClassicResult.Without(RackCadClassicStatus.Busy, "AutoCAD está ocupado.");
+            rig.Window.ShowPage(RackCadWindowPage.Plantillas);
+            var page = rig.Window.TemplatesPage!;
+            Assert.True(page.MessageIsError);
+            Assert.NotEmpty(page.Message);
+
+            rig.Door.Answer = RackCadClassicResult.Started();
+            rig.Window.Refresh(); // the window reads by itself when AutoCAD is free
+            rig.Door.AnswerRead();
+
+            Assert.Single(page.Rows);
+            Assert.Empty(page.Message);
+            Assert.False(page.MessageIsError);
         }
 
         [Fact]
@@ -460,7 +507,7 @@ namespace RackCad.UI.Tests
             rig.Door.AnswerRead();
 
             Assert.Equal("Al día", page.State);
-            Assert.Contains("Ningún rack la usa todavía", page.UnusedText);
+            Assert.StartsWith("Ningún rack la usa todavía. Abre un rack", page.UnusedText); // it is saved: the next step is the rack
             Assert.Equal(new[] { "Calculada", "Cabecera doble", "Propia, solo aquí" }, editor.PostRows[0].Cabeceras[0].Use.Options.Select(o => o.Label));
 
             // And a rack uses it: its own «Actualizar» writes it.

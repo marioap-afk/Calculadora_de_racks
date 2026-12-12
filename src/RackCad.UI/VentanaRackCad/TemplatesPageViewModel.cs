@@ -114,6 +114,7 @@ namespace RackCad.UI.VentanaRackCad
         private IReadOnlyList<TemplateUpdateRow> _updateRows = Array.Empty<TemplateUpdateRow>();
         private string _message = string.Empty;
         private bool _messageIsError;
+        private bool _messageIsOfRead; // the message says why the page could not be read
 
         /// <param name="session">The drawing of the page.</param>
         /// <param name="catalog">The catalog of the window.</param>
@@ -170,6 +171,7 @@ namespace RackCad.UI.VentanaRackCad
 
         public void Say(string text, bool error)
         {
+            _messageIsOfRead = false;
             MessageIsError = error;
             Message = text;
         }
@@ -294,20 +296,24 @@ namespace RackCad.UI.VentanaRackCad
             {
                 var entry = Entry(_selectedId);
                 return entry == null ? Array.Empty<TemplateUseItem>()
-                    : entry.Uses.Select(u => UseItemOf(entry, u)).ToList();
+                    : entry.Uses.Select(u => UseItemOf(entry, u, Selected)).ToList();
             }
         }
 
-        // A level added to the rack after the template was chosen can leave its post short: the list of racks says it.
-        private static TemplateUseItem UseItemOf(DrawingTemplateEntry entry, TemplateRackUse use)
+        // A level added to the rack after the template was chosen can leave its post short: the list of racks says it. With changes of the
+        // template not written, a rack that has the version of the drawing is not «Al día» next to «Actualizar N racks…».
+        private static TemplateUseItem UseItemOf(DrawingTemplateEntry entry, TemplateRackUse use, DrawingCabeceraTemplate shown)
         {
             var low = use.TooLow(use.Version);
-            var state = !entry.IsCurrent(use) ? "Con otra versión" : low.Count > 0 ? "No llega al último nivel en " + DrawingTemplatesText.Posts(low, use.FondoCount) : "Al día";
-            return new TemplateUseItem(use.RackId, use.RackName, use.Where, state, !entry.IsCurrent(use) || low.Count > 0);
+            var state = !entry.IsCurrent(use) ? "Con otra versión"
+                : low.Count > 0 ? "No llega al último nivel en " + DrawingTemplatesText.Posts(low, use.FondoCount)
+                : !SelectiveCabeceraTemplates.SameVersion(use.Version, shown) ? "Por actualizar"
+                : "Al día";
+            return new TemplateUseItem(use.RackId, use.RackName, use.Where, state, state != "Al día");
         }
 
         public string UnusedText => Selected == null || UsesOf(Selected.Id).Count > 0 ? string.Empty
-            : "Ningún rack la usa todavía. Guárdala, abre un rack en «Racks del dibujo» y elígela en sus postes («Avanzado»).";
+            : "Ningún rack la usa todavía. " + (Entry(Selected.Id) == null ? "Guárdala, abre" : "Abre") + " un rack en «Racks del dibujo» y elígela en sus postes («Avanzado»).";
 
         public string UpdateLabel => Outdated(Selected).Count is var count && count > 0 ? "Actualizar " + DrawingTemplatesText.Racks(count) + "…" : "Guardar en el dibujo";
 
@@ -387,6 +393,7 @@ namespace RackCad.UI.VentanaRackCad
             var drawn = Entry(next.Id)?.Template;
             if (drawn != null && SelectiveCabeceraTemplates.SameVersion(drawn, next) && string.Equals(drawn.Name, next.Name, StringComparison.Ordinal)) _drafts.Remove(next.Id);
             else _drafts[next.Id] = next;
+            Say(string.Empty, false); // what the last write said is not about this change
             RaiseAll();
         }
 
@@ -747,7 +754,9 @@ namespace RackCad.UI.VentanaRackCad
 
         public void RequestRead()
         {
-            if (CanRead) ReadRequested?.Invoke(this);
+            if (!CanRead) return;
+            Say(string.Empty, false); // the drawing read again is another one: what the last write said of it may be undone
+            ReadRequested?.Invoke(this);
         }
 
         private void Send(TemplatesDoorWrite write)
@@ -769,7 +778,12 @@ namespace RackCad.UI.VentanaRackCad
         internal void EndReading(string failure)
         {
             _reading = false;
-            if (failure != null) Say(failure, true);
+            if (failure != null)
+            {
+                Say(failure, true);
+                _messageIsOfRead = true;
+            }
+
             RaiseAll();
         }
 
@@ -778,6 +792,7 @@ namespace RackCad.UI.VentanaRackCad
             _reading = false;
             _needsRead = false;
             _drawingChanged = false;
+            if (_messageIsOfRead) Say(string.Empty, false); // why the page could not read: it just did
             _readError = snapshot == null ? "No se pudieron leer las plantillas." : snapshot.Error ?? string.Empty;
             if (_readError.Length > 0)
             {
