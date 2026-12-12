@@ -91,6 +91,7 @@ namespace RackCad.Plugin.VentanaRackCad
         private RackUpdateAllTransaction _transaction;
         private ProgressMeter _meter;
         private RackCatalog _variablesProducts; // what «Variables» was planned with; its write draws with the same
+        private RackCatalog _rackProducts; // what the Selectivo being written was planned with; it is confirmed with the same
 
         internal RackCadUpdateAllUnits(Document document, long requestId)
         {
@@ -314,6 +315,7 @@ namespace RackCad.Plugin.VentanaRackCad
                     var catalog = LateralHeaderDrawService.LoadCatalog();
                     var plan = RackDoorRules.PlanSelectiveApply(embed?.Kind, embed?.Design, registry, write, catalog);
                     if (!plan.CanWrite) return UpdateAllApplied.Failed(plan.Reason);
+                    _rackProducts = catalog;
                     var report = new SelectiveWriteReport();
                     var (redrawn, erased) = RackSelectivoCommands.ApplySelectiveEdit(_document, blockId, embed, plan.Saved, registry,
                         new RackCad.UI.Systems.Selective.SelectiveDraftOutcome(write.RackId, write.Name, write.Design, write.System, write.LinkedPropertyFinalStates), report);
@@ -387,7 +389,8 @@ namespace RackCad.Plugin.VentanaRackCad
             {
                 withProperties = withProperties with
                 {
-                    Confirmed = RackDoorRules.ConfirmSelectiveWrite(_requestId, rackId, selective.PersistedJson, selective.RedrawConfirmed, Views(after), registry),
+                    Confirmed = RackDoorRules.ConfirmSelectiveWrite(_requestId, rackId, selective.PersistedJson, selective.RedrawConfirmed, Views(after), registry,
+                        SelectiveLinkedContext.Of(_rackProducts)),
                 };
             }
 
@@ -417,8 +420,8 @@ namespace RackCad.Plugin.VentanaRackCad
             }
 
             var answer = VariablesDoorRules.AnswerForWrite(_requestId, variablesWritten, variablesWritten ? plan.RedrawnRackIds : new List<string>(), views,
-                plan.ProjectProperties != null, null);
-            return new UpdateAllApplied(true, null, null, VariablesAnswer: answer);
+                plan.ProjectProperties != null, null, registryWritten: variablesWritten && plan.ChangesRegistry);
+            return new UpdateAllApplied(true, null, VariablesDoorRules.WarningOf(plan.Notices), VariablesAnswer: answer);
         }
 
         // The views of the rack for RackSiblingDesigns: each block definition by its handle, with its envelope.

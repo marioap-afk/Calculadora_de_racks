@@ -135,7 +135,7 @@ namespace RackCad.Application.ProjectVariables
     /// </summary>
     public static class SelectiveBindingIntentPreflight
     {
-        internal static VariableMutationPreflightResult Run(
+        public static VariableMutationPreflightResult Run(
             SelectiveBindingIntent intent,
             ProjectVariablesDocument registry,
             IReadOnlyList<ProjectVariableScanEntry> entries, SelectiveLinkedContext context)
