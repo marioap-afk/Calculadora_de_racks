@@ -62,9 +62,9 @@ las fórmulas de Custom BOM no forman parte de esta capacidad.
 
 Desde I-74, el peralte general del poste de un Selectivo **formado** (`selective.postPeralte`, longitud en
 pulgadas) también es vinculable ([Proposal V5](../initiatives/I-74-proposal-v5.md) §§4, 5.1, 7 y 8). Se vincula
-**solo en la ventana RackCad**, en «Lo esencial» › «Peralte del poste», de un rack ya insertado y abierto desde el
-dibujo. Admite las tres fuentes de la tabla anterior y muestra la fuente, la expresión y el valor efectivo. Los
-postes que heredan siguen al efectivo; un peralte propio de poste o de placa y las cabeceras personalizadas no cambian.
+**solo en la ventana RackCad**, en «Lo esencial» › «Peralte del poste». Admite las tres fuentes de la tabla anterior y
+muestra la fuente, la expresión y el valor efectivo. Los postes que heredan siguen al efectivo; un peralte propio de
+poste o de placa y las cabeceras personalizadas no cambian.
 
 - **Confirmar.** Enter confirma un literal, una referencia o una fórmula; un número con Enter sobre una fuente es
   una edición literal. Perder el foco confirma solo un literal sobre otro literal y nunca cambia la fuente. Elegir
@@ -89,10 +89,10 @@ postes que heredan siguen al efectivo; un peralte propio de poste o de placa y l
 
 Limitaciones:
 
-- **Rack nuevo o duplicado: solo literal.** Un rack nuevo, el «Duplicar» del borrador o una plantilla de
-  biblioteca dicen «Se vincula una vez insertado el rack». Tras la primera inserción, el mismo editor sigue literal
-  y dice «Para vincularlo, ciérralo y vuelve a abrirlo». Una plantilla con el peralte vinculado abre con su literal
-  guardado y un aviso.
+- **Plantilla de biblioteca: solo literal.** Desde el Lote 03, un rack nuevo y la copia de «Duplicar» también se
+  vinculan antes de insertarlos. Una plantilla no, ni un rack creado cuando no se pudieron leer las variables: el campo
+  dice «Se vincula una vez insertado el rack» y, tras la primera inserción, «Para vincularlo, ciérralo y vuelve a
+  abrirlo». Una plantilla con el peralte vinculado abre con su literal guardado y un aviso.
 - **Estructural: solo lectura.** En un rack de cabeceras estructurales el campo dice «Lo da el poste
   seleccionado». Pasar a estructural con el peralte vinculado se rechaza: hay que desvincular primero.
 - **R-4, precisión.** El campo muestra el efectivo redondeado (por ejemplo, 3.142 para 3.14159). Teclear de nuevo
@@ -113,10 +113,10 @@ E-1 y X-1 son excepciones aceptadas por el Coordinador ([decisiones de I-74](../
 ## Holguras del Selectivo en la ventana RackCad
 
 Desde el Lote 02 de I-74, «Holgura horizontal» (`selective.palletTolerance`) y «Holgura vertical»
-(`selective.verticalClearance`) también se vinculan en la ventana RackCad, en «Lo esencial» › «Larguero y holguras», de
-un rack ya insertado y abierto desde el dibujo ([Proposal V3 del Lote 02](../initiatives/I-74-L02-proposal-v3.md) §§4,
-6 y 8). Funcionan como el peralte de la sección anterior: las mismas tres fuentes, Enter y Escape, «Desvincular» con el
-efectivo completo y ninguna escritura mientras quede texto sin confirmar.
+(`selective.verticalClearance`) también se vinculan en la ventana RackCad, en «Lo esencial» › «Larguero y holguras»
+([Proposal V3 del Lote 02](../initiatives/I-74-L02-proposal-v3.md) §§4, 6 y 8). Funcionan como el peralte de la sección
+anterior: las mismas tres fuentes, Enter y Escape, «Desvincular» con el efectivo completo y ninguna escritura mientras
+quede texto sin confirmar.
 
 - **Cero vale.** Una holgura admite cualquier número mayor o igual que cero, como su literal. Una fórmula o una
   variable que da 0 es un vínculo sano con efectivo 0; antes era un vínculo roto. Un valor negativo se rechaza, con un
@@ -129,12 +129,11 @@ efectivo completo y ninguna escritura mientras quede texto sin confirmar.
   El peralte sigue exigiendo un número mayor que cero, con sus textos de siempre. La lista de variables no se filtra:
   `=X+3` con X = 0 vale para el peralte.
 - **Sintaxis.** El campo vinculable usa punto decimal invariante y, ante una coma, pide usar punto decimal. Antes el
-  campo de holgura de la ventana aceptaba el formato regional. El campo literal de un rack nuevo lo sigue aceptando.
+  campo de holgura de la ventana aceptaba el formato regional. El campo literal de una plantilla lo sigue aceptando.
 - **Texto sin confirmar.** «Actualizar», «Insertar vista», «Actualizar todo» y el cambio de tipo de cabecera se
   bloquean con el título del campo y el motivo, por ejemplo «Holgura horizontal: …». «Guardar en biblioteca»,
-  «Reemplazar», «Restaurar layout» y «Editar seguridad» se bloquean con «… «Holgura horizontal» tiene un valor sin
-  confirmar: confírmalo con Enter o cancélalo con Escape.». Esto vale ahora también para el peralte. «Duplicar» copia
-  lo confirmado.
+  «Reemplazar» y «Restaurar layout» se bloquean con «… «Holgura horizontal» tiene un valor sin confirmar: confírmalo con
+  Enter o cancélalo con Escape.». Esto vale ahora también para el peralte. «Duplicar» copia lo confirmado.
 - **Guarda de medios frentes con la holgura horizontal.** La holgura horizontal cambia el largo de cada larguero. Un
   cambio que deja sin caber un medio frente que cabía se rechaza entero:
   - en el campo, que no confirma la edición;
@@ -150,11 +149,68 @@ efectivo completo y ninguna escritura mientras quede texto sin confirmar.
 
 Limitaciones:
 
-- **Rack nuevo, duplicado o plantilla: solo literal.** Las holguras siguen siendo campo literal y su pista termina en
-  «Se vincula una vez insertado el rack.» o, tras la primera inserción, «Para vincularlo, ciérralo y vuelve a abrirlo.».
+- **Plantilla de biblioteca: solo literal.** Como el peralte de la sección anterior.
 - **X-L02-1: el clásico no aplica la guarda.** En `RACKEDITAR`, «Actualizar» e «Insertar» escriben la holgura
   horizontal, literal o vinculada, sin comprobar los medios frentes, como siempre: el clásico solo avisa al abrir de los
   que no caben. Los cambios de variables posteriores sí pasan por la guarda. Seguimiento en
   [ideas-futuras.md](../ideas-futuras.md).
 - **Clásico: mismo dominio, mismos rótulos.** En `RACKEDITAR` las dos holguras también admiten un vínculo que da 0, y
   una variable histórica negativa se rechaza al elegirla en la lista. Sus rótulos («Tolerancia horizontal») no cambian.
+
+## Saque del tope y medidas del desviador en el Selectivo
+
+Desde el Lote 03 de I-74, tres medidas de seguridad del Selectivo también se vinculan en la ventana RackCad, en la pestaña
+«Seguridad», al elegir el tope o el desviador ([Proposal V3 del Lote 03](../initiatives/I-74-L03-proposal-v3.md) §§4 y 7):
+
+| Campo | Nombre en los avisos | Qué valores admite | Qué cambia |
+|---|---|---|---|
+| «Saque» (`selective.safety.topeSaque`) | «Saque del tope» | mayor que cero | Cuánto sobresale el tope en el dibujo. El BOM no cambia. |
+| «Longitud» (`selective.safety.desviadorLongitud`) | «Longitud del desviador» | entero par mayor de 8 | El largo del desviador, en el dibujo y en el BOM. |
+| «Primer nivel sobre el primer troquel» (`selective.safety.desviadorPrimerNivel`) | «Primer nivel del desviador» | entero par mayor de 8 | La altura del primer desviador en el dibujo. El BOM no cambia. |
+
+Funcionan como los campos anteriores: las mismas tres fuentes, Enter y Escape, «Desvincular» con el efectivo completo y
+ninguna escritura mientras quede texto sin confirmar. El campo existe mientras el rack lleva ese elemento. Dinámico y Push
+Back siguen con sus medidas literales.
+
+La seguridad se edita en esa pestaña: la ventana ya no ofrece «Editar seguridad…». `RACKEDITAR` conserva su botón «Elementos
+de seguridad…».
+
+- **Valor no admitido.** Si el número escrito, la variable o el resultado de la fórmula no cumple, el campo lo rechaza y
+  dice qué admite. Solo cuenta el resultado: `=X+10` con X = 2 da 12 y vale para el desviador. Un cambio de variable que
+  dejaría un valor no admitido en algún rack tampoco se escribe.
+- **Vínculo guardado con un valor no admitido.** Es un vínculo roto: el rack no abre y no se dibuja con el valor por
+  defecto. Se repara en «Variables», como cualquier otro.
+- **Medidas antiguas.** Un desviador sin vínculo con una medida antigua que hoy no se admite, por ejemplo 10.5, se dibuja
+  con 18, como siempre, y el campo muestra 18. Si no tocas el campo, el rack conserva su 10.5.
+- **Cambiar de variante** conserva la medida y su vínculo.
+- **Aviso de claro.** Si entre dos desviadores queda menos claro que su longitud, RackCad lo avisa, pero escribe. Lo dice en
+  la pestaña «Seguridad» y, cuando lo provoca un cambio de variable, en la respuesta de «Variables», con el nombre del rack
+  y solo si el problema es nuevo o ha empeorado. También puede causarlo la holgura vertical.
+
+### Quitar el tope o el desviador
+
+Elegir «Sin variante (no se dibuja)» en «Variante» pregunta antes y enumera lo que se pierde, incluido el vínculo, por
+ejemplo «el vínculo del saque del tope a «X»». Al confirmar, el elemento y su vínculo salen juntos. La variable no cambia.
+
+- **«Descartar»** recupera el elemento y su vínculo.
+- **Volver a ponerlo** empieza con los valores por defecto y sin vínculo.
+
+### En `RACKEDITAR`
+
+El editor clásico abre el rack con los valores vigentes, pero no muestra estos vínculos ni permite crearlos, cambiarlos o
+quitarlos.
+
+- Guardar sin tocar esas medidas, o cambiar solo la variante, conserva el vínculo y el literal congelado.
+- Cambiar una medida vinculada, o quitar el tope o el desviador que la lleva, rechaza la escritura entera. El mensaje dice
+  qué medida lo impide y que el cambio se hace en la ventana RackCad.
+
+### Cuando el vínculo no tiene a qué aplicarse
+
+En estos cuatro casos el rack no abre, la página «Variables» lo muestra bloqueado, con su causa, y no ofrece repararlo:
+
+- el rack no tiene ese tope o ese desviador;
+- el catálogo de productos no conoce la pieza: devuélvela al catálogo;
+- el rack guarda dos piezas de la misma familia y no se sabe a cuál corresponde el vínculo;
+- el catálogo no trae ninguna pieza de seguridad: puede que no se haya podido leer.
+
+Mientras siga así, tampoco se puede obtener el BOM total del dibujo ni cambiar las variables que usa ese rack.
