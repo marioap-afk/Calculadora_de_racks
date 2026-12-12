@@ -46,8 +46,9 @@ namespace RackCad.UI.VentanaRackCad
                 LinkedChanged, field.Label, UnknownVariableText, () => WriteLinked(() => _editor.Unlink(elements))));
             if (dropped) _droppedField = "Se descartó lo escrito sin confirmar en «" + field.Label + "».";
 
+            // That it varies with links is said by the line of its source.
             var now = _editor.StateOf(elements);
-            item.Linked.Refresh(now, _editor.EffectiveOf(elements[0]) ?? 0.0, now.IsVaried ? Varies : field.Hint,
+            item.Linked.Refresh(now, _editor.EffectiveOf(elements[0]) ?? 0.0, now.VariesLinked ? string.Empty : now.IsVaried ? Varies : field.Hint,
                 !field.IsReadOnly ? null : !CanEdit ? BlockedEditText : string.IsNullOrWhiteSpace(field.Hint) ? "No se puede cambiar aquí." : field.Hint);
             return item;
         }

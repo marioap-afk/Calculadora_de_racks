@@ -102,7 +102,10 @@
                         </DataTemplate>
                         <!-- I-74 Lote 04: the one a link can govern. -->
                         <DataTemplate DataType="{x:Type local:SelectiveElementFieldItem}">
-                            <local:SelectiveLinkedFieldControl DataContext="{Binding Linked}" IsCompact="True" Margin="0,0,8,4" Failed="OnLinkedFieldFailed" />
+                            <ContentControl Content="{Binding Linked}" Focusable="False" />
+                        </DataTemplate>
+                        <DataTemplate DataType="{x:Type local:SelectiveLinkedFieldItem}">
+                            <local:SelectiveLinkedFieldControl IsCompact="True" Margin="0,0,8,4" Failed="OnLinkedFieldFailed" />
                         </DataTemplate>
                     </ContentControl.Resources>
                 </ContentControl>
@@ -126,7 +129,7 @@
             </DataTemplate>
             <!-- Lote 04: the same control for the fondos, the fronts and the cells. -->
             <DataTemplate DataType="{x:Type local:SelectiveElementFieldItem}">
-                <local:SelectiveLinkedFieldControl DataContext="{Binding Linked}" Width="190" Margin="0,0,12,10" Failed="OnLinkedFieldFailed" />
+                <ContentControl Content="{Binding Linked}" Focusable="False" />
             </DataTemplate>
             <ItemsPanelTemplate x:Key="WrapItems">
                 <WrapPanel />
