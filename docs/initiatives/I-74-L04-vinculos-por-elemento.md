@@ -113,4 +113,17 @@ Guía: [I-74-L04-ov-guide](../automation/evidence/I-74-L04-ov-guide.md) (se escr
 
 ## 8. Resultado
 
-Pendiente.
+**READY FOR OWNER VALIDATION** (2026-12-12). `FINAL_CANDIDATE_SHA` = `922308c35fcac10575f971b19f24e5ac4b73b776`. ADR-0056 sigue **propuesto**:
+lo acepta el Owner.
+
+- **Entregado:** las 11 medidas del §1, en la ventana RackCad, desde el borrador y desde un rack ya dibujado. El formato guardado no cambia.
+- **Comprobado sobre ese SHA, en una copia limpia:** Core Full 21.685 superadas, 0 fallos, 403 omitidas; UI Full 3.880 superadas, 0 fallos, 48
+  omitidas; solución en Release y Plugin en Debug sin advertencias CS, MSB, NU ni NETSDK; CI 49023837937 correcto.
+- **Sensibilidad:** nueve sabotajes sobre `1f3fa275`, todos detectados; y las pruebas de las correcciones del Coordinator fallan sin ellas.
+- **Tamaño** (medido en `1f3fa275`): en un rack de 480 celdas con 1.923 vínculos, cada gesto tarda como mucho 0,11 s y confirmar, 0,2 s.
+- **Revisión única:** Architect APPROVE WITH COMMENTS y Coordinator CHANGES REQUIRED sobre `1f3fa275`; corregido, y el Coordinator da APPROVE
+  sobre `92940662`. Después solo cambiaron dos cosas, sin revisión aparte: su comentario menor (`3dd180cd`) y una prueba antigua que suponía que
+  la profundidad de tarima no se vincula (`922308c3`). Detalle en [decisiones §4](../automation/decisions/I-74-L04.md).
+- **Cambio de uso:** los once campos, cuando se pueden vincular, piden punto decimal, como los demás vinculables; antes admitían también la coma.
+- **Sin hacer:** nadie ha recorrido el lote en AutoCAD. La guía sale del código y del catálogo reales, no de una sesión en pantalla.
+- **Fuera de este lote:** la Owner Validation de los Lotes 02, 03 y 04, y la integración, que va en ese orden.

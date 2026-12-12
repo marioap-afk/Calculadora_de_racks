@@ -1,6 +1,6 @@
 # I-74 Lote 04: guía de la Owner Validation
 
-- **Candidato:** `@@SHA@@`.
+- **Candidato:** `922308c35fcac10575f971b19f24e5ac4b73b776`.
 - **Qué se prueba:** que cada fondo, frente, celda y poste puede seguir su propia variable o fórmula, y también el ancho de la parrilla. Son diez casos.
 - **Quién:** el Owner, en AutoCAD 2025, en una sola sesión y con un solo DLL.
 - **Antes:** los Lotes 02 y 03 tienen su propia validación. Este DLL los incluye, pero esta guía no los sustituye.
@@ -16,6 +16,8 @@
 
 Los **gestos que se repiten** (Crear variable, Poner X = …, Nuevo rack, Vincular, Insertar 2 vistas, Cerrar, Abrir y BOM) son los del §3 de la [guía del Lote 03](I-74-L03-ov-guide.md).
 Lo nuevo: **vincular** funciona igual en las cajas de la tabla «Fondos», del inspector de «Matriz» y de la tabla «Postes y cabeceras».
+
+Los decimales se escriben con punto (`42.5`): con coma, el campo lo rechaza y lo dice.
 
 Un rack nuevo trae 2 frentes, 4 niveles, 1 fondo, tarima de 42 × 60 × 48 y largueros de 96 in.
 
