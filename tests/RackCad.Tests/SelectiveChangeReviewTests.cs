@@ -219,7 +219,7 @@ namespace RackCad.Tests
         private static SelectiveRackSystem Resolve(SelectivePalletDesign design) => new SelectiveGeometryResolver().Resolve(design, Catalog);
 
         private static SelectiveChangeState State(SelectivePalletDesign design, PropertyId[] judged = null, IReadOnlyDictionary<int, string> posts = null)
-            => new SelectiveChangeState(design, Resolve(design), judged, posts);
+            => new SelectiveChangeState(design, Resolve(design), judged, key => posts?.GetValueOrDefault(key));
 
         private static SelectiveChangeReview Review(SelectivePalletDesign previous, SelectivePalletDesign candidate)
             => SelectiveChangeReview.Of(State(previous), State(candidate), Context);

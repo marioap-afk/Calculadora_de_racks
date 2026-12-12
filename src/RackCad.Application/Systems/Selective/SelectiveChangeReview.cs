@@ -40,11 +40,11 @@ namespace RackCad.Application.Systems.Selective
 
     /// <summary>
     /// One side of the comparison. <c>Judged</c>: the linked or just written properties, the only ones the domain judges (an inherited
-    /// literal nobody touched is not judged). <c>DeflectorPosts</c>: the name of each post by its key in the grid of the desviador; without
-    /// it, «P» and its number.
+    /// literal nobody touched is not judged). <c>DeflectorPost</c>: the name of a post by its key in the grid of the desviador, asked only for
+    /// a short clear because it costs the planta and the cuts of the rack; without it, «P» and its number.
     /// </summary>
     internal sealed record SelectiveChangeState(SelectivePalletDesign Design, SelectiveRackSystem System,
-        IReadOnlyCollection<PropertyId> Judged = null, IReadOnlyDictionary<int, string> DeflectorPosts = null);
+        IReadOnlyCollection<PropertyId> Judged = null, Func<int, string> DeflectorPost = null);
 
     /// <summary>
     /// THE before/after validator of a change of a Selectivo (I-74 Lote 03, Proposal V3 §8.1): it composes what the owner of each rule says
@@ -133,7 +133,7 @@ namespace RackCad.Application.Systems.Selective
             var previous = SelectiveDesviadorPlan.Build(before, products);
             var existed = previous.NarrowestClearance != null;
             if (existed && !SelectiveDesviadorPlan.LacksMore(previous, plan)) return null;
-            var post = after.DeflectorPosts?.GetValueOrDefault(issue.PostIndex) ?? SelectiveDesviadorPlan.PostName(issue);
+            var post = after.DeflectorPost?.Invoke(issue.PostIndex) ?? SelectiveDesviadorPlan.PostName(issue);
             var text = SelectiveDesviadorPlan.ClearanceText(issue, plan.Longitud, post);
             findings.Add(Notice(SelectiveChangeRule.DeflectorClearance, post, existed, text));
             return text;

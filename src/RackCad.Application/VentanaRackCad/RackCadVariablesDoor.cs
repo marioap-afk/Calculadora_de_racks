@@ -150,9 +150,9 @@ namespace RackCad.Application.VentanaRackCad
         }
 
         /// <summary>
-        /// What each rack of the plan leaves to check (I-74 Lote 03, Proposal V3 §8.3). Both sides are resolved again from their documents,
-        /// never from what the plan carries to draw: the rows that name the posts impose the depth of the fondo on the cabeceras of the
-        /// system they get (ARQ-43-10), so they get one of their own.
+        /// What each rack of the plan leaves to check (I-74 Lote 03, Proposal V3 §8.3); it never refuses the write. Both sides are resolved
+        /// again from their documents, never from what the plan carries to draw: the rows that name the posts impose the depth of the fondo
+        /// on the cabeceras of the system they get (ARQ-43-10), so they get one of their own.
         /// </summary>
         private static IReadOnlyList<VariablesRackNotice> NoticesOf(MutationPlan plan, ProjectVariablesReadResult registry, SelectiveLinkedContext context)
         {
@@ -166,19 +166,24 @@ namespace RackCad.Application.VentanaRackCad
                 SelectivePalletDesign Candidate() => new SelectiveEffectiveDesignResolver().ResolveAgainst(rack.AuthoredOutput, written, context).Design;
                 SelectiveRackSystem SystemOf(SelectivePalletDesign design) => new SelectiveGeometryResolver().Resolve(design, context.Products);
 
-                var previous = RegistryCommit.PreviousOf(rack.Destinations[0].Authored, read.Registry, context, out _, out _);
-                var candidate = Candidate();
-                if (previous != null && RegistryCommit.SameEffectives(previous, candidate, context)) continue;
-                if (!context.HasProducts || !SelectiveSplitFitGuard.HasCatalog(context.Products))
-                    return new[] { new VariablesRackNotice(null, SelectiveChangeReview.UnverifiedText) };
+                string PostOf(int key) => SelectiveSafetyRows.Build(SystemOf(Candidate()), context.Products).FirstOrDefault(row => row.DeflectorKey == key)?.Post;
 
                 var text = SelectiveChangeReview.UnverifiedText;
-                if (previous != null)
+                try
                 {
-                    var posts = SelectiveSafetyRows.Build(SystemOf(Candidate()), context.Products).Where(row => row.DeflectorKey.HasValue)
-                        .GroupBy(row => row.DeflectorKey.Value).ToDictionary(group => group.Key, group => group.First().Post);
-                    text = SelectiveChangeReview.Of(new SelectiveChangeState(previous, SystemOf(previous)),
-                        new SelectiveChangeState(candidate, SystemOf(candidate), DeflectorPosts: posts), context).NoticeText();
+                    var previous = RegistryCommit.PreviousOf(rack.Destinations[0].Authored, read.Registry, context, out _, out _);
+                    var candidate = Candidate();
+                    if (previous != null && RegistryCommit.SameEffectives(previous, candidate, context)) continue;
+                    if (!context.HasProducts || !SelectiveSplitFitGuard.HasCatalog(context.Products))
+                        return new[] { new VariablesRackNotice(null, SelectiveChangeReview.UnverifiedText) };
+                    if (previous != null)
+                        text = SelectiveChangeReview.Of(new SelectiveChangeState(previous, SystemOf(previous)),
+                            new SelectiveChangeState(candidate, SystemOf(candidate), DeflectorPost: PostOf), context).NoticeText();
+                }
+                catch (Exception)
+                {
+                    // The plan is already decided, and a piece the catalogue lacks stops a measure with whatever the builder of that piece
+                    // throws: the rack keeps the text of what could not be checked and the write goes on.
                 }
 
                 if (text != null) notices.Add(new VariablesRackNotice(rack.RackId, text));

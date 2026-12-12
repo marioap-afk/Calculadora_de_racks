@@ -471,9 +471,8 @@ namespace RackCad.Tests
             {
                 // The rows of the panel impose the depth of the fondo on the custom cabeceras of the system they get: they have their own.
                 SelectiveRackSystem Resolved() => new SelectiveGeometryResolver().Resolve(With(value), Catalog);
-                var posts = SelectiveSafetyRows.Build(Resolved(), Catalog).Where(row => row.DeflectorKey.HasValue)
-                    .GroupBy(row => row.DeflectorKey.Value).ToDictionary(group => group.Key, group => group.First().Post);
-                return new SelectiveChangeState(With(value), Resolved(), new[] { PropertyId.Parse(token) }, posts);
+                return new SelectiveChangeState(With(value), Resolved(), new[] { PropertyId.Parse(token) },
+                    key => SelectiveSafetyRows.Build(Resolved(), Catalog).FirstOrDefault(row => row.DeflectorKey == key)?.Post);
             }
 
             var byHand = SelectiveChangeReview.Of(State(before), State(after), Context).NoticeText();
