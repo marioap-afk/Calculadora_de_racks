@@ -102,26 +102,20 @@ namespace RackCad.Application.VentanaRackCad
         public const string IdentityInDrawingText = "Ya hay un rack con esa identidad en el dibujo: no se insertó nada.";
 
         /// <summary>
-        /// The refusal of RACKSELECTIVONUEVO when a linked property of the new rack is not literal (a holgura or the post peralte, bound to a
-        /// project variable or governed by a formula): the dispatch of «Nuevo» writes the authored document from the design alone (as the
-        /// classic editor opened from RACKNUEVO, which offers no binding), so the binding would be lost without a word. I-74 (Proposal V5
-        /// §6.1 R0): the text is neutral, it names no property.
-        /// </summary>
-        public const string LinkedNewRackText =
-            "El Selectivo nuevo tiene una propiedad vinculada a una variable del proyecto o a una fórmula, y un rack nuevo se inserta sin "
-            + "vínculos: no se insertó nada.";
-
-        /// <summary>
         /// What RACKSELECTIVONUEVO decides before it hands the new Selectivo to the dispatch of «Nuevo» (<c>RackMenuCommands.DispatchInsertion</c>,
         /// the one the classic editor opened from RACKNUEVO uses), from the write the window sent, whether the drawing already holds a rack
         /// with its identity, and the catalog AutoCAD draws with. Nothing is inserted when: there is no draft (design and system); the write
         /// is not the one of a new rack; <see cref="RefusalOf"/> refuses it (no view, no identity); the identity is already in the drawing (the
-        /// rack would be a copy of another one); a linked property is not literal (<see cref="LinkedNewRackText"/>); or none of the chosen views
+        /// rack would be a copy of another one); it has links and cannot be sealed (<see cref="Seal"/>); or none of the chosen views
         /// can be drawn with the draft (<see cref="DrawableViews"/>, the same facts the dispatch prepares them with). Otherwise the views to
         /// insert are the drawable ones, in their order and without repeats.
         /// </summary>
         public static SelectiveNewRackPlan PlanNewRack(SelectiveDoorWrite write, bool identityInDrawing, RackCatalog catalog,
             ProjectVariablesReadResult registry = null, string name = null)
+            => PlanNewRack(write, identityInDrawing, SelectiveLinkedContext.Of(catalog), registry, name);
+
+        internal static SelectiveNewRackPlan PlanNewRack(SelectiveDoorWrite write, bool identityInDrawing, SelectiveLinkedContext context,
+            ProjectVariablesReadResult registry, string name)
         {
             if (write?.Design == null || write.System == null) return SelectiveNewRackPlan.Refused("No hay un borrador válido que insertar.");
             if (!write.NewRack) return SelectiveNewRackPlan.Refused("La petición no es la de un rack nuevo: no se insertó nada.");
@@ -130,29 +124,57 @@ namespace RackCad.Application.VentanaRackCad
             if (refusal != null) return SelectiveNewRackPlan.Refused(refusal);
             if (identityInDrawing) return SelectiveNewRackPlan.Refused(IdentityInDrawingText);
 
-            foreach (var pair in write.LinkedPropertyFinalStates ?? new Dictionary<PropertyId, LinkedPropertyEditState>())
-            {
-                if (pair.Value != null && pair.Value.Source.Kind != LinkedPropertySourceKind.Literal)
-                    return SelectiveNewRackPlan.Refused(LinkedNewRackText);
-            }
+            var plan = IsLinked(write) ? Seal(write, context, registry, name) : new SelectiveNewRackPlan(true, null, null);
+            if (!plan.CanInsert) return plan;
 
-            var views = DrawableViews(write.InsertViews, write.System, catalog);
+            var views = DrawableViews(write.InsertViews, write.System, context.Products);
             if (views.Count == 0)
                 return SelectiveNewRackPlan.Refused("Ninguna de las vistas elegidas se puede dibujar con el borrador: no se insertó nada.");
 
-            return new SelectiveNewRackPlan(true, views, null);
+            return plan with { Views = views };
         }
 
-        internal static SelectiveNewRackPlan PlanNewRack(SelectiveDoorWrite write, bool identityInDrawing, SelectiveLinkedContext context,
-            ProjectVariablesReadResult registry, string name)
-            => PlanNewRack(write, identityInDrawing, context.Products, registry, name);
+        // With links (Proposal V3 §6.3): one document, only with the products and the exact values the draft shows, so no half front is judged again.
+        private static SelectiveNewRackPlan Seal(SelectiveDoorWrite write, SelectiveLinkedContext context, ProjectVariablesReadResult registry, string name)
+        {
+            SelectiveNewRackPlan Refused(string reason, bool stale = false)
+                => SelectiveNewRackPlan.Refused(WithoutId(reason, write.RackId) + " No se insertó nada.") with { StaleDraft = stale };
+
+            var accreditation = UsableProjectVariablesRegistry.Accredit(registry);
+            if (!accreditation.IsUsable) return Refused(accreditation.Error);
+            if (!SelectiveSplitFitGuard.HasCatalog(context.Products)) return SelectiveNewRackPlan.Refused(SelectiveSplitFitGuard.MissingCatalogText);
+            if (!ReferenceEquals(write.Products, context.Products))
+                return Refused("Los productos cambiaron desde que se abrió el borrador. Pulsa «Volver a abrir» para seguir con los de ahora.", stale: true);
+
+            var reconciled = ReconcileNew(write.Carrier, write.Design, write.LinkedPropertyFinalStates, registry, write.RackId, name, context);
+            if (!reconciled.IsSuccess) return Refused(reconciled.Error + " Para insertarlo, desvincula ese campo.");
+
+            var moved = Moved(write.Design, reconciled.Effective, context);
+            var titles = RackDoorRules.Enumerate(moved.Select(row => row.Title));
+            if (moved.Count > 0)
+                return Refused(titles + (moved.Count == 1 ? " cambió" : " cambiaron") + " desde que se abrió el borrador. Pulsa «Volver a abrir» para seguir con "
+                    + RackDoorRules.Enumerate(moved.Select(row => row.Now)) + ", o desvincula " + titles + " para quedarte con "
+                    + RackDoorRules.Enumerate(moved.Select(row => row.Then)) + ".", stale: true);
+
+            return new SelectiveNewRackPlan(true, null, null, new SelectivePalletDesignStore().Serialize(reconciled.Authored),
+                SelectiveOpeningObservation.Observe(SelectiveEditorOpen.Resolve(reconciled.Authored, registry, context), context));
+        }
 
         /// <summary>Whether the new rack goes to the drawing with links.</summary>
-        public static bool IsLinked(SelectiveDoorWrite write) => false;
+        public static bool IsLinked(SelectiveDoorWrite write) => HasLinks(write?.LinkedPropertyFinalStates);
 
         /// <summary>The answer to an insertion whose links changed of value while it was placed: it says so, and which ones.</summary>
         public static RackDesignWritten WithMovedValue(RackDesignWritten answer, SelectiveNewRackPlan plan, ProjectVariablesReadResult registry,
-            SelectiveLinkedContext context) => answer;
+            SelectiveLinkedContext context)
+        {
+            if (!answer.Written || answer.Confirmed != null || plan?.SealedJson == null) return answer;
+            var sealedNow = SelectiveEditorOpen.Resolve(new SelectivePalletDesignStore().Deserialize(plan.SealedJson), registry, context);
+            var now = SelectiveOpeningObservation.Observe(sealedNow, context);
+            var moved = plan.Accredited.Properties.Where(row => now != null && now.TryGet(row, out var current) && plan.Accredited.TryGet(row, out var then)
+                && current.Effective != then.Effective).Select(TitleOf).ToList();
+            return moved.Count == 0 ? answer : answer with { StaleDraft = true, Message = answer.Message + " El rack está dibujado con el valor anterior de "
+                + RackDoorRules.Enumerate(moved) + ". Ciérralo aquí y ábrelo con RACKEDITAR: al guardar se redibuja con el vigente." };
+        }
 
         /// <summary>
         /// The copy of a new Selectivo with that identity and name (null: none), from what its draft holds (I-74 Lote 03, Proposal V3 §6.4): its
@@ -162,7 +184,7 @@ namespace RackCad.Application.VentanaRackCad
         public static SelectiveCopyPlan PlanCopy(SelectiveDraftSnapshot original, string rackId, string name, ProjectVariablesReadResult registry,
             SelectiveLinkedContext context)
         {
-            static SelectiveCopyPlan Refused(string reason) => new SelectiveCopyPlan(false, null, null, null, reason);
+            SelectiveCopyPlan Refused(string reason) => new SelectiveCopyPlan(false, null, null, null, WithoutId(reason, rackId));
             if (!SelectiveSplitFitGuard.HasCatalog(context.Products)) return Refused(SelectiveSplitFitGuard.MissingCatalogText);
             if (original.Products != null && !SelectiveSplitFitGuard.HasCatalog(original.Products))
                 return Refused(RackDoorRules.UnmeasuredFitText("el borrador se resolvió sin catálogo de productos"));
@@ -172,13 +194,9 @@ namespace RackCad.Application.VentanaRackCad
                 rackId, name, context);
             if (!reconciled.IsSuccess) return Refused(reconciled.Error);
 
-            SelectiveDesignRead read = null;
-            if (UsableProjectVariablesRegistry.Accredit(registry).IsUsable)
-            {
-                read = RackDoorRules.AnswerForSelectiveOpen(0, rackId, RackEmbedDocument.KindSelective,
-                    new SelectivePalletDesignStore().Serialize(reconciled.Authored), registry, context);
-                if (!read.Opens) return Refused(read.Reason);
-            }
+            var read = !UsableProjectVariablesRegistry.Accredit(registry).IsUsable ? null : RackDoorRules.AnswerForSelectiveOpen(0, rackId,
+                RackEmbedDocument.KindSelective, new SelectivePalletDesignStore().Serialize(reconciled.Authored), registry, context);
+            if (read?.Opens == false) return Refused(read.Reason);
 
             // The rows that name the posts change the cabeceras of the system they get: they get one of their own.
             SelectiveRackSystem Resolved() => RackDoorRules.ResolveCopy(reconciled.Effective, context.Products);
@@ -200,13 +218,7 @@ namespace RackCad.Application.VentanaRackCad
             if (broken.Count > 0)
                 return Refused(string.Join(" ", broken.Select(split => "El medio frente de " + split.Place + " dejaría de caber. " + split.Text)));
 
-            var notices = new List<string>();
-            foreach (var row in context.Properties.Ordered())
-            {
-                var (then, now) = (SelectiveLinkedValues.Value(row, original.Design, context), SelectiveLinkedValues.Value(row, reconciled.Effective, context));
-                if (then != now) notices.Add(TitleOf(row.PropertyId) + " pasó de " + Num(then) + " a " + Num(now) + " in.");
-            }
-
+            var notices = Moved(original.Design, reconciled.Effective, context).Select(row => row.Title + " pasó de " + row.Then + " a " + row.Now + " in.").ToList();
             notices.Add(SelectiveChangeReview.Contained(() => SelectiveChangeReview.Of(before, after, context).NoticeText()));
             var notice = string.Join(" ", notices.Where(text => !string.IsNullOrEmpty(text)));
             return new SelectiveCopyPlan(true, reconciled.Authored, read, notice.Length == 0 ? null : notice, null);
@@ -215,8 +227,7 @@ namespace RackCad.Application.VentanaRackCad
         private static bool HasLinks(IReadOnlyDictionary<PropertyId, LinkedPropertyEditState> finals)
             => finals != null && finals.Values.Any(state => state != null && state.Source.Kind != LinkedPropertySourceKind.Literal);
 
-        // The document of a rack that is not in the drawing, over the one its draft carries. For the reconciler a null name is the one of the
-        // carrier; here it is none.
+        // Over the document the draft carries. For the reconciler a null name is the one of the carrier; here it is none.
         private static LinkedPropertyReconciliation ReconcileNew(SelectivePalletDesignDocument carrier, SelectivePalletDesign design,
             IReadOnlyDictionary<PropertyId, LinkedPropertyEditState> finals, ProjectVariablesReadResult registry, string rackId, string name,
             SelectiveLinkedContext context)
@@ -227,8 +238,18 @@ namespace RackCad.Application.VentanaRackCad
             return reconciled;
         }
 
-        private static string TitleOf(PropertyId property) => "«" + (SelectiveLinkedPropertyLabels.Title(property) ?? property.ToString()) + "»";
+        // The rows that are worth something else, with both values as the texts say them.
+        private static List<(string Title, string Then, string Now)> Moved(SelectivePalletDesign before, SelectivePalletDesign after, SelectiveLinkedContext context)
+            => (from row in context.Properties.Ordered()
+                let then = SelectiveLinkedValues.Value(row, before, context)
+                let now = SelectiveLinkedValues.Value(row, after, context)
+                where then != now
+                select (TitleOf(row.PropertyId), Num(then), Num(now))).ToList();
 
+        // Nobody knows the identity of a rack that is not in the drawing.
+        private static string WithoutId(string reason, string rackId) => reason?.Replace("El rack " + rackId, "El rack");
+
+        private static string TitleOf(PropertyId property) => "«" + (SelectiveLinkedPropertyLabels.Title(property) ?? property.ToString()) + "»";
         private static string Num(double? value) => value?.ToString("0.######", CultureInfo.InvariantCulture);
     }
 }

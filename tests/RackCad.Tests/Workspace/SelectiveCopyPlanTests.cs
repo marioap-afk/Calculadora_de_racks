@@ -140,10 +140,11 @@ namespace RackCad.Tests
 
             var plan = Copy(Draft(carrier, then), now);
 
-            // The cause is the one the copy itself would give when it is opened.
+            // The cause is the one the copy itself would give when it is opened, without an identity the user has never seen.
             (carrier.Id, carrier.Name) = (CopyId, null);
             AssertNotCopied(plan);
-            Assert.Equal(SelectiveEditorOpen.Resolve(carrier, now).Error, plan.Reason);
+            Assert.Equal(SelectiveEditorOpen.Resolve(carrier, now).Error.Replace("El rack " + CopyId, "El rack"), plan.Reason);
+            Assert.DoesNotContain(CopyId, plan.Reason);
         }
 
         [Fact]

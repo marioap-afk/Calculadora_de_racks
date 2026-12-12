@@ -23,12 +23,12 @@ namespace RackCad.UI.VentanaRackCad
         /// draft is then left without a valid design, and the window drops this editor (it is not registered yet). The rest is of the copy.
         /// </summary>
         internal bool TakeDesignAsEdit(SelectivePalletDesign design, IReadOnlyDictionary<PropertyId, LinkedPropertyEditState> states = null,
-            string name = null, IReadOnlyDictionary<PropertyId, string> variableNames = null)
+            string name = null, IReadOnlyDictionary<PropertyId, string> variableNames = null, bool copy = true)
         {
             if (design == null || !CanEdit) return false;
             if (!_editor.LoadFrom(design, states ?? _confirmation?.LinkedPropertyStates, name ?? _editor.Name, variableNames ?? _confirmation?.LinkedVariableNames)) return false; // I-74: its states
 
-            _isCopy = true; // T6 ui (correction 1 of the review): only a copy of «Duplicar» takes a design as an edit
+            _isCopy = copy; // T6 ui (correction 1 of the review): a copy of «Duplicar»; «Volver a abrir» passes what the draft was
             UpdateDirty();
             Rebuild();
             return true;
@@ -71,5 +71,6 @@ namespace RackCad.UI.VentanaRackCad
 
         // T6 ui: a copy of «Duplicar»: its «Descartar» goes back to how its original opened, and its texts say so.
         private bool _isCopy;
+        internal bool IsCopy => _isCopy;
     }
 }

@@ -504,6 +504,16 @@ namespace RackCad.Tests
             Assert.Equal(before, Snapshot(lowered));
         }
 
+        /// <summary>CD-L03-83: lo que solo se avisa no se mide en el commit. La causa del medio frente la fija el metodo de arriba.</summary>
+        [Fact]
+        public void EL_COMMIT_SOLO_PIDE_LOS_BLOQUEOS()
+        {
+            var code = WorkspaceHostSource.Code("src/RackCad.Application/ProjectVariables/RegistryCommit.cs");
+
+            Assert.Single(System.Text.RegularExpressions.Regex.Matches(code, @"\bSelectiveChangeReview\.Blocks\("));
+            Assert.DoesNotMatch(@"\bSelectiveChangeReview\.Of\(", code);
+        }
+
         [Fact]
         public void UN_RACK_SOLO_CON_LA_HOLGURA_VERTICAL_QUEDA_FUERA_DE_AMBITO()
         {

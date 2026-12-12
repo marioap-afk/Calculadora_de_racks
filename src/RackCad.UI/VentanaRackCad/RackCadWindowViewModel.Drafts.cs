@@ -359,7 +359,7 @@ namespace RackCad.UI.VentanaRackCad
             }
 
             var editor = SelectiveEditorViewModel.ForNewRack(draft, rackId, UpdateSelective, DimensionStylesOf(session), read);
-            if (seed.Photo != null && !editor.TakeDesignAsEdit(read?.EffectiveDesign() ?? seed.Photo.Design, read?.LinkedPropertyStates, name, read?.LinkedVariableNames))
+            if (seed.Photo != null && !editor.TakeDesignAsEdit(read?.EffectiveDesign() ?? seed.Photo.Design, read?.LinkedPropertyStates, name, read?.LinkedVariableNames, before?.Editor.IsCopy ?? true))
             {
                 failure = refused + (string.IsNullOrWhiteSpace(draft.LastError) ? "sin detalle." : draft.LastError);
                 return null;

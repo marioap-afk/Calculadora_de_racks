@@ -189,7 +189,7 @@ namespace RackCad.Tests
         }
 
         [Fact]
-        public void PlanNewRack_RefusesAHolguraBoundToAVariable_BecauseTheDispatchOfNuevoWritesNoBinding()
+        public void PlanNewRack_AsksTheRegisterOnlyForALink()
         {
             var catalog = Catalog;
             var system = Selective(DimensionDetail.Standard, twoFondos: false, catalog);
@@ -201,7 +201,7 @@ namespace RackCad.Tests
 
             var refused = SelectiveDoorInsertion.PlanNewRack(NewWrite(system, views, bound), false, catalog);
             Assert.False(refused.CanInsert);
-            Assert.Equal(SelectiveDoorInsertion.LinkedNewRackText, refused.Reason);
+            Assert.Equal(UsableProjectVariablesRegistry.Accredit(null).Error + " No se insertó nada.", refused.Reason);
 
             // Literal states, or none, are what a new draft of the window carries: they pass.
             Assert.True(SelectiveDoorInsertion.PlanNewRack(NewWrite(system, views), false, catalog).CanInsert);
@@ -210,14 +210,14 @@ namespace RackCad.Tests
                 false, catalog).CanInsert);
         }
 
-        // P-32 (I-13, Proposal V5 §6.1 R0): a new rack is inserted without links, so RACKSELECTIVONUEVO refuses any state that is not
-        // literal — of the post peralte as of a holgura, a reference as a formula — with ONE neutral text that names no property.
+        // P-32 (I-13), as I-74 Lote 03 leaves it (Proposal V3 §6.3): a new rack goes with its links, so any state that is not literal — of the
+        // post peralte as of a holgura, a reference as a formula — needs a register that can be used, and the refusal is the cause of it.
         [Theory]
         [InlineData("peralte", "referencia")]
         [InlineData("peralte", "formula")]
         [InlineData("holgura", "referencia")]
         [InlineData("holgura", "formula")]
-        public void PlanNewRack_RefusesThePeralteLinkedOrAnyNonLiteralState_WithTheNeutralText(string property, string source)
+        public void PlanNewRack_RefusesThePeralteLinkedOrAnyNonLiteralState_WithTheCauseOfTheRegister(string property, string source)
         {
             var catalog = Catalog;
             var system = Selective(DimensionDetail.Standard, twoFondos: false, catalog);
@@ -231,13 +231,12 @@ namespace RackCad.Tests
                 [property == "peralte" ? ProjectPropertyIds.SelectivePostPeralte : Clearance] = state,
             };
 
-            var refused = SelectiveDoorInsertion.PlanNewRack(NewWrite(system, new[] { RackViewAddress.Fondo(0) }, finals), false, catalog);
+            var refused = SelectiveDoorInsertion.PlanNewRack(NewWrite(system, new[] { RackViewAddress.Fondo(0) }, finals), false, catalog,
+                ProjectVariablesReadResult.IncompatibleMajor("El registro es de otra versión."));
 
             Assert.False(refused.CanInsert);
             Assert.Empty(refused.Views);
-            Assert.Equal("El Selectivo nuevo tiene una propiedad vinculada a una variable del proyecto o a una fórmula, y un rack nuevo se "
-                         + "inserta sin vínculos: no se insertó nada.", refused.Reason);
-            Assert.Equal(SelectiveDoorInsertion.LinkedNewRackText, refused.Reason);
+            Assert.Equal("El registro es de otra versión. No se insertó nada.", refused.Reason);
         }
 
         // P-46 (I-05, Proposal V5 §6.1 R3) by «Insertar vista…»: the same plan as «Actualizar» (RACKSELECTIVOINSERTAR plans with
