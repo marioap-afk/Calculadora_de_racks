@@ -63,32 +63,44 @@ namespace RackCad.Application.Systems.Selective
 
         /// <summary>
         /// What is new or worse in <paramref name="candidate"/>; with no <paramref name="previous"/> there is nothing to compare with and only
-        /// the domain is judged. Both sides are measured with the same products: whoever brings a previous state checks first that they can
-        /// decide a fit, as <see cref="SelectiveSplitFitGuard.HasCatalog"/> already asks of every caller.
+        /// the domain is judged. Each side is measured with its products: whoever brings a previous state checks first that they can decide a
+        /// fit, as <see cref="SelectiveSplitFitGuard.HasCatalog"/> already asks of every caller.
         /// </summary>
         internal static SelectiveChangeReview Of(SelectiveChangeState previous, SelectiveChangeState candidate, SelectiveLinkedContext context)
         {
             var findings = new List<SelectiveChangeFinding>();
-            if (previous != null) AddSplits(findings, previous.System, candidate.System, context.Products);
+            AddSplits(findings, previous, candidate, context);
             AddDomains(findings, candidate, context);
             var notice = previous == null ? null : string.Join(" ", new[]
             {
                 AddHeights(findings, previous.System, candidate.System),
-                AddClearance(findings, previous.System, candidate, context.Products),
-                AddParrillas(findings, previous.System, candidate.System, context.Products),
+                AddClearance(findings, previous, candidate, context),
+                AddParrillas(findings, previous, candidate, context),
             }.Where(text => !string.IsNullOrEmpty(text)));
             return new SelectiveChangeReview(findings.AsReadOnly(), string.IsNullOrEmpty(notice) ? null : notice);
         }
 
-        /// <summary>Only what refuses a change: the split fronts that stop fitting.</summary>
+        /// <summary>Only what refuses a change: the split fronts that stop fitting. Nothing else is measured, and a measure that throws is not contained.</summary>
         internal static IReadOnlyList<SelectiveChangeFinding> Blocks(SelectiveChangeState previous, SelectiveChangeState candidate, SelectiveLinkedContext context)
-            => Array.Empty<SelectiveChangeFinding>();
+        {
+            var findings = new List<SelectiveChangeFinding>();
+            AddSplits(findings, previous, candidate, context);
+            return findings.AsReadOnly();
+        }
 
         /// <summary>The notice of the heights alone; null when there is none.</summary>
-        internal static string HeightsNotice(SelectiveRackSystem before, SelectiveRackSystem after) => null;
+        internal static string HeightsNotice(SelectiveRackSystem before, SelectiveRackSystem after)
+        {
+            var text = AddHeights(new List<SelectiveChangeFinding>(), before, after);
+            return string.IsNullOrEmpty(text) ? null : text;
+        }
 
-        /// <summary>The text of a measure that only informs.</summary>
-        internal static string Contained(Func<string> measure) => measure();
+        /// <summary>The text of a measure that only informs: one that throws stops nothing, and says that it could not be checked.</summary>
+        internal static string Contained(Func<string> measure)
+        {
+            try { return measure(); }
+            catch (Exception) { return UnverifiedText; }
+        }
 
         /// <summary>The blocks first; then the notices: severe heights, the other heights, the clear and the parrillas.</summary>
         internal IReadOnlyList<SelectiveChangeFinding> Findings { get; }
@@ -96,10 +108,14 @@ namespace RackCad.Application.Systems.Selective
         /// <summary>One text for the rack, with the notices only; null when there is none.</summary>
         internal string NoticeText() => _notice;
 
-        private static void AddSplits(List<SelectiveChangeFinding> findings, SelectiveRackSystem before, SelectiveRackSystem after, RackCatalog products)
+        // The products of a side: the ones it was resolved with, or those of the context.
+        private static RackCatalog ProductsOf(SelectiveChangeState side, SelectiveLinkedContext context) => side.Products ?? context.Products;
+
+        private static void AddSplits(List<SelectiveChangeFinding> findings, SelectiveChangeState before, SelectiveChangeState after, SelectiveLinkedContext context)
         {
-            var fit = SelectiveSplitFitGuard.Fit(after, products);
-            foreach (var key in SelectiveSplitFitGuard.Broken(SelectiveSplitFitGuard.Fit(before, products), fit))
+            if (before == null) return;
+            var fit = SelectiveSplitFitGuard.Fit(after.System, ProductsOf(after, context));
+            foreach (var key in SelectiveSplitFitGuard.Broken(SelectiveSplitFitGuard.Fit(before.System, ProductsOf(before, context)), fit))
             {
                 fit.TryGet(key, out var entry);
                 findings.Add(new SelectiveChangeFinding(SelectiveChangeRule.SplitFit, SelectiveChangeSeverity.Block,
@@ -136,12 +152,12 @@ namespace RackCad.Application.Systems.Selective
             return SelectiveCabeceraHeightReview.DescribeChanged(changed, SelectiveCabeceraHeightReview.NoticePlaces);
         }
 
-        private static string AddClearance(List<SelectiveChangeFinding> findings, SelectiveRackSystem before, SelectiveChangeState after, RackCatalog products)
+        private static string AddClearance(List<SelectiveChangeFinding> findings, SelectiveChangeState before, SelectiveChangeState after, SelectiveLinkedContext context)
         {
-            var plan = SelectiveDesviadorPlan.Build(after.System, products);
+            var plan = SelectiveDesviadorPlan.Build(after.System, ProductsOf(after, context));
             var issue = plan.NarrowestClearance;
             if (issue == null) return null;
-            var previous = SelectiveDesviadorPlan.Build(before, products);
+            var previous = SelectiveDesviadorPlan.Build(before.System, ProductsOf(before, context));
             var existed = previous.NarrowestClearance != null;
             if (existed && !SelectiveDesviadorPlan.LacksMore(previous, plan)) return null;
             var post = after.DeflectorPost?.Invoke(issue.PostIndex) ?? SelectiveDesviadorPlan.PostName(issue);
@@ -150,10 +166,10 @@ namespace RackCad.Application.Systems.Selective
             return text;
         }
 
-        private static string AddParrillas(List<SelectiveChangeFinding> findings, SelectiveRackSystem before, SelectiveRackSystem after, RackCatalog products)
+        private static string AddParrillas(List<SelectiveChangeFinding> findings, SelectiveChangeState before, SelectiveChangeState after, SelectiveLinkedContext context)
         {
-            var known = EmptyCells(before, products).Select(cell => (cell.Frente, cell.Level)).ToHashSet();
-            var changed = EmptyCells(after, products).Where(cell => !known.Contains((cell.Frente, cell.Level))).ToList();
+            var known = EmptyCells(before.System, ProductsOf(before, context)).Select(cell => (cell.Frente, cell.Level)).ToHashSet();
+            var changed = EmptyCells(after.System, ProductsOf(after, context)).Where(cell => !known.Contains((cell.Frente, cell.Level))).ToList();
             findings.AddRange(changed.Select(cell => Notice(SelectiveChangeRule.EmptyParrilla, SelectiveParrillaPlan.CellName(cell), false,
                 SelectiveParrillaPlan.EmptyText(new[] { cell }))));
             return SelectiveParrillaPlan.EmptyText(changed, SelectiveCabeceraHeightReview.NoticePlaces);
