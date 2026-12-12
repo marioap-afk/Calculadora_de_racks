@@ -1,0 +1,13 @@
+diff --git a/src/RackCad.Application/ProjectVariables/LinkedPropertyEditSession.cs b/src/RackCad.Application/ProjectVariables/LinkedPropertyEditSession.cs
+index 31d5e3ca..f9f87ad6 100644
+--- a/src/RackCad.Application/ProjectVariables/LinkedPropertyEditSession.cs
++++ b/src/RackCad.Application/ProjectVariables/LinkedPropertyEditSession.cs
+@@ -596,6 +596,8 @@ namespace RackCad.Application.ProjectVariables
+                + ": el valor de esta propiedad debe ser un número mayor "
+                + (_domain == LinkedPropertyDomain.NonNegative ? "o igual que" : "que") + " cero.";
+ 
++        private string AnotherReason(LinkedPropertyOption option) => OutOfDomainMessage(option);
++
+         private bool TryFindOption(VariableId variableId, out LinkedPropertyOption found)
+         {
+             foreach (var option in _options)

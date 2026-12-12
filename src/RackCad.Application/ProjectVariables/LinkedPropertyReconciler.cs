@@ -61,6 +61,9 @@ namespace RackCad.Application.ProjectVariables
 
         public string Error { get; }
 
+        /// <summary>The property whose link cannot be resolved; null when the failure is another one (CD-L03-104).</summary>
+        internal PropertyId? Property { get; private init; }
+
         public bool IsSuccess => Outcome == LinkedPropertyReconcileOutcome.Reconciled;
 
         internal static LinkedPropertyReconciliation Success(
@@ -68,8 +71,8 @@ namespace RackCad.Application.ProjectVariables
             => new LinkedPropertyReconciliation(
                 LinkedPropertyReconcileOutcome.Reconciled, authored, effective, null);
 
-        internal static LinkedPropertyReconciliation Failed(LinkedPropertyReconcileOutcome outcome, string error)
-            => new LinkedPropertyReconciliation(outcome, null, null, error);
+        internal static LinkedPropertyReconciliation Failed(LinkedPropertyReconcileOutcome outcome, string error, PropertyId? property = null)
+            => new LinkedPropertyReconciliation(outcome, null, null, error) { Property = property };
     }
 
     /// <summary>
@@ -111,6 +114,10 @@ namespace RackCad.Application.ProjectVariables
     /// </summary>
     public static class LinkedPropertyReconciler
     {
+        public static LinkedPropertyReconciliation Reconcile(SelectivePalletDesignDocument initialAuthored, SelectivePalletDesign editedDesign,
+            IReadOnlyDictionary<PropertyId, LinkedPropertyEditState> finalStates, ProjectVariablesReadResult read, string id = null, string name = null)
+            => Reconcile(initialAuthored, editedDesign, finalStates, read, id, name, SelectiveLinkedContext.WithoutProducts);
+
         /// <summary>
         /// The closed table of the properties whose UNDECLARED value may also be the value of the box of the classic
         /// editor, <c>R(e)</c> (Proposal V5 §7.2). One entry, named: the classic shows the effective peralte in its box
@@ -145,8 +152,7 @@ namespace RackCad.Application.ProjectVariables
             SelectivePalletDesign editedDesign,
             IReadOnlyDictionary<PropertyId, LinkedPropertyEditState> finalStates,
             ProjectVariablesReadResult read,
-            string id = null,
-            string name = null)
+            string id, string name, SelectiveLinkedContext context)
         {
             if (initialAuthored == null)
             {
@@ -169,7 +175,6 @@ namespace RackCad.Application.ProjectVariables
             }
 
             var registry = accreditation.Registry;
-            var descriptors = SelectiveLinkedProperties.All;
 
             // Site 6 of the formed-only rule (V5 §5.1): it is decided on the INCOMING document, before the carrier and
             // before any final state. A literal final would remove the entry before resolving, and the check of the
@@ -184,12 +189,18 @@ namespace RackCad.Application.ProjectVariables
             // The authored carrier is UPDATED, never rebuilt: the trip through the domain would drop the schema
             // version, the bindings and any field a later build wrote. It is an independent document: what is applied
             // below never reaches the one that was read.
-            var authored = initialAuthored.WithDesign(editedDesign, id, name);
+            var authored = initialAuthored.WithDesign(editedDesign, id, name, context);
             var finals = finalStates ?? new Dictionary<PropertyId, LinkedPropertyEditState>();
+
+            var retired = Retire(authored, finals, context);
+            if (retired != null)
+            {
+                return retired;
+            }
 
             foreach (var pair in finals)
             {
-                if (!descriptors.TryGetDescriptor(pair.Key, out var descriptor))
+                if (!context.Properties.TryGetDescriptor(pair.Key, out var descriptor))
                 {
                     return LinkedPropertyReconciliation.Failed(
                         LinkedPropertyReconcileOutcome.InvalidFinalState,
@@ -203,7 +214,7 @@ namespace RackCad.Application.ProjectVariables
                         "La propiedad '" + pair.Key + "' no declara un estado final.");
                 }
 
-                if (!Apply(authored, descriptor, pair.Value, out var error))
+                if (!pair.Value.IsAbsent && !Apply(authored, descriptor, pair.Value, context, out var error))
                 {
                     return LinkedPropertyReconciliation.Failed(
                         LinkedPropertyReconcileOutcome.InvalidFinalState, error);
@@ -212,19 +223,58 @@ namespace RackCad.Application.ProjectVariables
 
             // The rack has to resolve COMPLETELY. A property nobody edited can still make it unresolvable, and
             // then there is no design to draw and nothing to persist — no fallback to a frozen literal.
-            var resolution = Resolver.ResolveAgainst(authored, registry);
+            var resolution = Resolver.ResolveAgainst(authored, registry, context);
 
             if (!resolution.IsSuccess)
             {
                 return LinkedPropertyReconciliation.Failed(
-                    LinkedPropertyReconcileOutcome.NotResolvable, resolution.Error);
+                    LinkedPropertyReconcileOutcome.NotResolvable, resolution.Error, resolution.PropertyId);
             }
 
-            var undeclared = CheckUndeclared(authored, editedDesign, finals, resolution.Design, descriptors);
+            var undeclared = CheckUndeclared(authored, editedDesign, finals, resolution.Design, context);
             return undeclared == null
                 ? LinkedPropertyReconciliation.Success(authored, resolution.Design)
                 : LinkedPropertyReconciliation.Failed(LinkedPropertyReconcileOutcome.IncompatibleUndeclaredEdit, undeclared);
         }
+
+        /// <summary>
+        /// Taking an element out is ONE operation with its link (I-74 Lote 03, Proposal V3 §6.1): the entry goes only when the element is gone
+        /// AND its final state is <see cref="LinkedPropertyEditState.Absent"/>. Any half alone is refused, with its reason; null when there
+        /// is none. An editor that does not declare the row cannot take it out either (§7). Absent with no link and no element does nothing.
+        /// </summary>
+        private static LinkedPropertyReconciliation Retire(
+            SelectivePalletDesignDocument authored, IReadOnlyDictionary<PropertyId, LinkedPropertyEditState> finals, SelectiveLinkedContext context)
+        {
+            foreach (var row in context.Properties.Ordered())
+            {
+                var declared = finals.TryGetValue(row.PropertyId, out var final);
+                var at = SelectiveLinkedValues.Locate(row, authored, context);
+                if (at.Index >= 0 || row.Target is not SelectiveLinkedTarget.Family family)
+                {
+                    if (final?.IsAbsent != true) continue;
+                    return LinkedPropertyReconciliation.Failed(LinkedPropertyReconcileOutcome.InvalidFinalState,
+                        "Se declaró ausente " + Of(row) + ", pero su elemento sigue en el diseño editado.");
+                }
+
+                // Without products nothing says that the element is gone: the resolver refuses the link with that reason.
+                if (!authored.HasBindingEntry(row.PropertyId) || at.State == SelectiveLinkedTargetState.NoProducts) continue;
+                if (!declared)
+                {
+                    return LinkedPropertyReconciliation.Failed(LinkedPropertyReconcileOutcome.IncompatibleUndeclaredEdit,
+                        "El rack del dibujo tiene vinculad" + (row.Text?.Feminine == false ? "o " : "a ") + Of(row) + " y el diseño editado ya no tiene "
+                        + (family.Feminine ? "ninguna " : "ningún ") + family.Noun + ". Para quitarl" + (family.Feminine ? "a" : "o")
+                        + ", edita el rack en la ventana RackCad.");
+                }
+
+                if (final?.IsAbsent != true) return LinkedPropertyReconciliation.Failed(LinkedPropertyReconcileOutcome.InvalidFinalState, at.Problem + ".");
+                authored.PropertyValues.Remove(row.PropertyId.Value);
+            }
+
+            return null;
+        }
+
+        // «el saque del tope», as the row itself names it.
+        private static string Of(SelectiveLinkedPropertyDescriptor row) => row.Text?.WithArticle ?? "la propiedad «" + row.PropertyId + "»";
 
         private static readonly Systems.Selective.SelectiveEffectiveDesignResolver Resolver =
             new Systems.Selective.SelectiveEffectiveDesignResolver();
@@ -241,17 +291,17 @@ namespace RackCad.Application.ProjectVariables
             SelectivePalletDesign editedDesign,
             IReadOnlyDictionary<PropertyId, LinkedPropertyEditState> finals,
             SelectivePalletDesign effective,
-            LinkedPropertyDescriptorSet descriptors)
+            SelectiveLinkedContext context)
         {
-            foreach (var descriptor in descriptors.Ordered())
+            foreach (var descriptor in context.Properties.Ordered())
             {
                 if (finals.ContainsKey(descriptor.PropertyId) || !authored.HasBindingEntry(descriptor.PropertyId))
                 {
                     continue;
                 }
 
-                var e = descriptor.ReadEffective(effective);
-                var v = descriptor.ReadEffective(editedDesign);
+                var e = SelectiveLinkedValues.Value(descriptor, effective, context).Value;
+                var v = SelectiveLinkedValues.Value(descriptor, editedDesign, context).Value;
                 if (v == e || (BoxValueProperties.Contains(descriptor.PropertyId) && TryBoxValue(e, out var boxValue) && v == boxValue))
                 {
                     continue;
@@ -275,11 +325,17 @@ namespace RackCad.Application.ProjectVariables
             => Formatting.LocalizedNumberParser.TryDouble(
                 effective.ToString("0.###", CultureInfo.InvariantCulture), CultureInfo.InvariantCulture, out boxValue);
 
+        /// <summary>
+        /// The property as the subject of a sentence, from the one table of labels (I-74 Lote 02, Proposal V3 §4.5): «La holgura
+        /// vertical», «La holgura horizontal», «El peralte del poste»; «La propiedad «…»» for one the table does not name.
+        /// </summary>
         private static string Label(PropertyId property)
-            => property == ProjectPropertyIds.SelectiveVerticalClearance ? "La holgura vertical"
-                : property == ProjectPropertyIds.SelectivePalletTolerance ? "La tolerancia horizontal"
-                : property == ProjectPropertyIds.SelectivePostPeralte ? "El peralte del poste"
-                : "La propiedad «" + property + "»";
+        {
+            var withArticle = SelectiveLinkedPropertyLabels.WithArticle(property);
+            return string.IsNullOrEmpty(withArticle)
+                ? "La propiedad «" + property + "»"
+                : char.ToUpperInvariant(withArticle[0]) + withArticle.Substring(1);
+        }
 
         private static string Number(double value) => value.ToString("0.######", CultureInfo.InvariantCulture);
 
@@ -296,14 +352,27 @@ namespace RackCad.Application.ProjectVariables
             SelectivePalletDesignDocument authored,
             SelectiveLinkedPropertyDescriptor descriptor,
             LinkedPropertyEditState state,
+            SelectiveLinkedContext context,
             out string error)
         {
-            error = null;
-
             // The committed literal is the authority for this property, whatever the edited design carries: the
             // control shows the EFFECTIVE value of a bound property, so trusting the design here would copy a
             // variable's value over the literal the user froze.
-            descriptor.WriteAuthored(authored, state.CommittedLiteral);
+            // The same source with the literal that already governs is a row nobody touched: what is stored, a sentinel or an empty field
+            // too, stays as it is (I-74 Lote 03, Proposal V3 §3).
+            // A literal that never was a link is already in the design: only a link, or its removal, needs the target.
+            error = null;
+            var bound = authored.HasBindingEntry(descriptor.PropertyId);
+            var sameSource = state.Source.Equals(bound ? SourceOf(authored.PropertyValues[descriptor.PropertyId.Value]) : LinkedPropertySource.Literal);
+            var untouched = sameSource && SelectiveLinkedValues.Value(descriptor, authored, context) == state.CommittedLiteral;
+            if (!untouched && !SelectiveLinkedValues.TryWrite(descriptor, authored, state.CommittedLiteral, context, out error)
+                && (bound || state.Source.Kind != LinkedPropertySourceKind.Literal))
+            {
+                error += ".";
+                return false;
+            }
+
+            error = null;
 
             if (state.Source.Kind == LinkedPropertySourceKind.Literal)
             {
@@ -314,10 +383,9 @@ namespace RackCad.Application.ProjectVariables
             // The same final source keeps its entry AS IT IS, with the fields a later build wrote in it (V5 §3); a
             // different source replaces it.
             authored.PropertyValues ??= new Dictionary<string, SelectivePropertyValueDocument>();
-            var token = descriptor.PropertyId.Value;
-            if (!authored.PropertyValues.TryGetValue(token, out var entry) || !state.Source.Equals(SourceOf(entry)))
+            if (!sameSource)
             {
-                authored.PropertyValues[token] =
+                authored.PropertyValues[descriptor.PropertyId.Value] =
                     state.IsReference
                         ? SelectivePropertyValueDocument.ToProjectVariable(state.Source.VariableId.Value)
                         : SelectivePropertyValueDocument.FromExpression(state.Source.Expression);

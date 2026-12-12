@@ -2,8 +2,10 @@ using System.Collections.Generic;
 using Autodesk.AutoCAD.ApplicationServices;
 using Autodesk.AutoCAD.DatabaseServices;
 using Autodesk.AutoCAD.Runtime;
+using RackCad.Application.Catalogs;
 using RackCad.Application.Diagnostics;
 using RackCad.Application.Persistence;
+using RackCad.Application.ProjectVariables;
 using RackCad.Application.VentanaRackCad;
 using RackCad.Plugin.Drawing;
 using RackCad.Plugin.Systems.Shared;
@@ -88,6 +90,8 @@ namespace RackCad.Plugin.VentanaRackCad
         private readonly long _requestId;
         private RackUpdateAllTransaction _transaction;
         private ProgressMeter _meter;
+        private RackCatalog _variablesProducts; // what «Variables» was planned with; its write draws with the same
+        private RackCatalog _rackProducts; // what the Selectivo being written was planned with; it is confirmed with the same
 
         internal RackCadUpdateAllUnits(Document document, long requestId)
         {
@@ -258,7 +262,8 @@ namespace RackCad.Plugin.VentanaRackCad
         {
             var registry = RackSelectivoCommands.ReadProjectVariables(_document, out var entries);
             var properties = CustomPropertiesExecutor.ReadProject(_document).Collection;
-            var plan = VariablesDoorRules.PlanWrite(registry, entries, properties, write);
+            _variablesProducts = LateralHeaderDrawService.LoadCatalog();
+            var plan = VariablesDoorRules.PlanWrite(registry, entries, properties, write, SelectiveLinkedContext.Of(_variablesProducts));
             return plan.CanWrite ? UpdateAllCheck.Ready(plan, plan.RedrawnRackIds) : UpdateAllCheck.Refused(plan.Reason);
         }
 
@@ -310,9 +315,10 @@ namespace RackCad.Plugin.VentanaRackCad
                     var catalog = LateralHeaderDrawService.LoadCatalog();
                     var plan = RackDoorRules.PlanSelectiveApply(embed?.Kind, embed?.Design, registry, write, catalog);
                     if (!plan.CanWrite) return UpdateAllApplied.Failed(plan.Reason);
+                    _rackProducts = catalog;
                     var report = new SelectiveWriteReport();
                     var (redrawn, erased) = RackSelectivoCommands.ApplySelectiveEdit(_document, blockId, embed, plan.Saved, registry,
-                        new RackCad.UI.Systems.Selective.SelectiveDraftOutcome(write.RackId, write.Name, write.Design, write.System, write.LinkedPropertyFinalStates), report);
+                        new RackCad.UI.Systems.Selective.SelectiveDraftOutcome(write.RackId, write.Name, write.Design, write.System, write.LinkedPropertyFinalStates), report, catalog);
                     return RackWritten(write.RackId, views, redrawn, erased, write.Properties, RackDoorRules.AnswerForApply(_requestId, write.RackId, redrawn, erased),
                         report, registry);
                 }
@@ -383,7 +389,8 @@ namespace RackCad.Plugin.VentanaRackCad
             {
                 withProperties = withProperties with
                 {
-                    Confirmed = RackDoorRules.ConfirmSelectiveWrite(_requestId, rackId, selective.PersistedJson, selective.RedrawConfirmed, Views(after), registry),
+                    Confirmed = RackDoorRules.ConfirmSelectiveWrite(_requestId, rackId, selective.PersistedJson, selective.RedrawConfirmed, Views(after), registry,
+                        SelectiveLinkedContext.Of(_rackProducts)),
                 };
             }
 
@@ -398,7 +405,7 @@ namespace RackCad.Plugin.VentanaRackCad
             var views = 0;
             if (!plan.Variables.IsEmpty)
             {
-                var execution = ProjectVariableMutationExecutor.Execute(_document, plan.Variables);
+                var execution = ProjectVariableMutationExecutor.Execute(_document, plan.Variables, _variablesProducts);
                 if (!execution.IsApplied) return UpdateAllApplied.Failed(execution.Error ?? "No había nada que aplicar.");
                 variablesWritten = true;
                 views = execution.ViewsRedrawn;
@@ -413,8 +420,8 @@ namespace RackCad.Plugin.VentanaRackCad
             }
 
             var answer = VariablesDoorRules.AnswerForWrite(_requestId, variablesWritten, variablesWritten ? plan.RedrawnRackIds : new List<string>(), views,
-                plan.ProjectProperties != null, null);
-            return new UpdateAllApplied(true, null, null, VariablesAnswer: answer);
+                plan.ProjectProperties != null, null, registryWritten: variablesWritten && plan.ChangesRegistry);
+            return new UpdateAllApplied(true, null, VariablesDoorRules.WarningOf(plan.Notices), VariablesAnswer: answer);
         }
 
         // The views of the rack for RackSiblingDesigns: each block definition by its handle, with its envelope.

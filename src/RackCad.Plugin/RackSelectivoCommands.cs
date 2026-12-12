@@ -74,7 +74,8 @@ namespace RackCad.Plugin
             // future or a register this build cannot read do NOT fall back to the frozen literal: falling back
             // would change the geometry in silence. Repairing is an explicit operation and it is not this one.
             var registry = ReadProjectVariables(document, out var entries);
-            var open = SelectiveEditorOpen.Resolve(saved, registry);
+            var catalog = LateralHeaderDrawService.LoadCatalog();
+            var open = SelectiveEditorOpen.Resolve(saved, registry, SelectiveLinkedContext.Of(catalog));
 
             if (!open.IsOpen)
             {
@@ -105,7 +106,7 @@ namespace RackCad.Plugin
             {
                 // Vincular no es dibujar: no pasa por el camino de redibujo del editor, pasa por la semantica
                 // que ya sabe congelar el literal, materializar el efectivo y negarse ante un vinculo roto.
-                ApplyBinding(document, editor, window.BindingIntent, registry, entries);
+                ApplyBinding(document, editor, window.BindingIntent, registry, entries, catalog);
                 return;
             }
 
@@ -155,7 +156,8 @@ namespace RackCad.Plugin
             ProjectVariablesReadResult registry,
             ISelectiveEditOutcome window,
             System.Collections.Generic.IReadOnlyList<RackViewAddress> requested,
-            RackCad.Application.VentanaRackCad.SelectiveWriteReport report = null) // I-74: what the half persisted and whether its redraw was confirmed (Proposal V5 §6.3)
+            RackCad.Application.VentanaRackCad.SelectiveWriteReport report = null, // I-74: what the half persisted and whether its redraw was confirmed (Proposal V5 §6.3)
+            RackCad.Application.Catalogs.RackCatalog products = null) // I-74 Lote 03 (U-18): the ones the caller planned and confirms with; null = load them
         {
             var editor = document.Editor;
             var design = window.DesignToInsert;
@@ -165,15 +167,16 @@ namespace RackCad.Plugin
 
             // G9b keeps Insertar's whitespace cure entirely outside Actualizar's historical identity path.
             var insertId = string.IsNullOrWhiteSpace(embed.Id) ? window.RackId : embed.Id;
+            var catalog = products ?? LateralHeaderDrawService.LoadCatalog();
             var insertReconciled = LinkedPropertyReconciler.Reconcile(
-                saved, design, window.LinkedPropertyFinalStates, registry, insertId, name);
+                saved, design, window.LinkedPropertyFinalStates, registry, insertId, name, SelectiveLinkedContext.Of(catalog));
 
             // I-74 (Proposal V5 §7.3): the views that exist and the ones placed draw the system of the RECONCILED effective design, derived
             // again when it differs from the edited one in a linked property; one that cannot be derived refuses here, as the reconciliation.
             string drawError = null;
             var drawn = insertReconciled.IsSuccess
                 ? RackCad.Application.VentanaRackCad.SelectiveReconciledSystem.For(
-                    design, system, insertReconciled.Effective, LateralHeaderDrawService.LoadCatalog(), out drawError)
+                    design, system, insertReconciled.Effective, catalog, out drawError)
                 : null;
             if (!insertReconciled.IsSuccess || drawn == null)
             {
@@ -185,7 +188,7 @@ namespace RackCad.Plugin
             var designJson = SerializeSelectiveAuthored(insertReconciled.Authored);
             var firstSyntax = RackViewCodec.Encode(RackSystemKind.SelectiveRack, requested[0]);
             var port = new SelectiveInsertPort(document, blockId, embed, system, designJson, insertId, name,
-                firstSyntax.View, requested[0]);
+                firstSyntax.View, requested[0], catalog);
             var membership = port.ScanAndClassifyOnce();
             var properties = port.CheckCustomProperties(membership);
             if (!properties.Accepted)
@@ -276,7 +279,8 @@ namespace RackCad.Plugin
             SelectivePalletDesignDocument saved,
             ProjectVariablesReadResult registry,
             ISelectiveEditOutcome window,
-            RackCad.Application.VentanaRackCad.SelectiveWriteReport report = null) // I-74: what the half persisted and whether its redraw was confirmed (Proposal V5 §6.3)
+            RackCad.Application.VentanaRackCad.SelectiveWriteReport report = null, // I-74: what the half persisted and whether its redraw was confirmed (Proposal V5 §6.3)
+            RackCad.Application.Catalogs.RackCatalog products = null) // I-74 Lote 03 (U-18): the ones the caller planned and confirms with; null = load them
         {
             var editor = document.Editor;
             var design = window.DesignToInsert;
@@ -308,8 +312,9 @@ namespace RackCad.Plugin
             // I-48 G4C: el documento final lo produce el RECONCILER de Application a partir del estado final
             // declarado por el editor. Ni esta capa ni la ventana escriben vinculos, y no se transporta una
             // secuencia Unlink -> SetLiteral -> Link: lo que el usuario expreso es donde TERMINO.
+            var catalog = products ?? LateralHeaderDrawService.LoadCatalog();
             var reconciled = LinkedPropertyReconciler.Reconcile(
-                saved, design, window.LinkedPropertyFinalStates, registry, id, name);
+                saved, design, window.LinkedPropertyFinalStates, registry, id, name, SelectiveLinkedContext.Of(catalog));
 
             // I-74 (Proposal V5 §7.3): every view draws the system of the RECONCILED effective design, derived again when it differs from
             // the edited one in a linked property (a binding the editor does not declare, such as the post peralte for the classic editor);
@@ -317,7 +322,7 @@ namespace RackCad.Plugin
             string drawError = null;
             var drawn = reconciled.IsSuccess
                 ? RackCad.Application.VentanaRackCad.SelectiveReconciledSystem.For(
-                    design, system, reconciled.Effective, LateralHeaderDrawService.LoadCatalog(), out drawError)
+                    design, system, reconciled.Effective, catalog, out drawError)
                 : null;
             if (!reconciled.IsSuccess || drawn == null)
             {
@@ -362,7 +367,7 @@ namespace RackCad.Plugin
                 var fondoView = SelectiveDepthLayout.FondoSystemView(system, fondo);
                 fondoView.Name = name;
                 var payload = WrapSelectivePayload(updateDesignJson, id, name, RackEmbedDocument.ViewFrontal, fondo, fb.Embed);
-                var r = new SelectiveFrontalDrawService().RedrawInPlace(document, fb.BlockId, fondoView, payload, regen: false);
+                var r = new SelectiveFrontalDrawService().RedrawInPlace(document, fb.BlockId, fondoView, payload, regen: false, products: catalog);
                 if (r != null && r.Success)
                 {
                     RackBlockRenamer.SyncName(
@@ -381,7 +386,7 @@ namespace RackCad.Plugin
             var updatedLateral = 0;
             if (lateralBlocks.Count > 0)
             {
-                var cortes = new SelectiveLateralBuilder().Cortes(system, LateralHeaderDrawService.LoadCatalog());
+                var cortes = new SelectiveLateralBuilder().Cortes(system, catalog);
                 var lateralService = new LateralHeaderDrawService();
                 var availabilityFacts = new SelectiveViewAvailabilityFacts(
                     fondoCount, cortes.Select(item => item.PostIndex));
@@ -404,7 +409,7 @@ namespace RackCad.Plugin
                     var payload = WrapSelectivePayload(updateDesignJson, id, name, RackEmbedDocument.ViewLateral, corte.PostIndex, lat.Embed);
                     // The corte of the RACK, of the type of cabecera the rack has (I-72 A-9, H-4): not the redraw of the loose formed
                     // cabecera, which refuses the cut of a structural rack.
-                    var r = lateralService.RedrawCorteInPlace(document, lat.BlockId, corte.Cabecera, payload, corte.Largueros, regen: false);
+                    var r = lateralService.RedrawCorteInPlace(document, lat.BlockId, corte.Cabecera, payload, corte.Largueros, regen: false, products: catalog);
                     if (r != null && r.Success)
                     {
                         RackBlockRenamer.SyncName(
@@ -425,7 +430,7 @@ namespace RackCad.Plugin
             foreach (var pb in plantaBlocks)
             {
                 var payload = WrapSelectivePayload(updateDesignJson, id, name, RackEmbedDocument.ViewPlanta, source: pb.Embed);
-                var r = new SelectivePlantaDrawService().RedrawInPlace(document, pb.BlockId, system, payload, regen: false);
+                var r = new SelectivePlantaDrawService().RedrawInPlace(document, pb.BlockId, system, payload, regen: false, products: catalog);
                 if (r != null && r.Success)
                 {
                     RackBlockRenamer.SyncName(document, pb.BlockId, RackViewBaseName.LinkedPlanta(baseName));
@@ -526,9 +531,10 @@ namespace RackCad.Plugin
             Editor editor,
             SelectiveBindingIntent intent,
             ProjectVariablesReadResult registry,
-            System.Collections.Generic.IReadOnlyList<ProjectVariableScanEntry> entries)
+            System.Collections.Generic.IReadOnlyList<ProjectVariableScanEntry> entries,
+            RackCad.Application.Catalogs.RackCatalog catalog)
         {
-            var preflight = SelectiveBindingIntentPreflight.Run(intent, registry.Document, entries);
+            var preflight = SelectiveBindingIntentPreflight.Run(intent, registry.Document, entries, SelectiveLinkedContext.Of(catalog));
 
             if (!preflight.IsSuccess)
             {
@@ -536,7 +542,7 @@ namespace RackCad.Plugin
                 return;
             }
 
-            var execution = ProjectVariableMutationExecutor.Execute(document, preflight.Plan);
+            var execution = ProjectVariableMutationExecutor.Execute(document, preflight.Plan, catalog);
 
             editor.WriteMessage(execution.IsApplied
                 ? "\nRackCad: vinculo actualizado; se redibujaron " + execution.ViewsRedrawn.ToString(
@@ -591,7 +597,7 @@ namespace RackCad.Plugin
 
             var document = authored == null
                 ? SelectivePalletDesignDocument.From(design, id, name)
-                : authored.WithDesign(design, id, name);
+                : authored.WithDesign(design, id, name, SelectiveLinkedContext.Of(LateralHeaderDrawService.LoadCatalog()));
 
             return new SelectivePalletDesignStore().Serialize(document);
         }

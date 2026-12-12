@@ -2,7 +2,6 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="clr-namespace:RackCad.UI.VentanaRackCad"
-             xmlns:controls="clr-namespace:RackCad.UI.Controls"
              AutomationProperties.Name="Editor de Selectivo"
              FontFamily="Segoe UI"
              FontSize="12"
@@ -111,37 +110,9 @@
                                Foreground="{DynamicResource ShellStatusErrorBrush}" />
                 </StackPanel>
             </DataTemplate>
-            <!-- I-74 (Proposal V5 §4): «Peralte del poste» of a rack of the drawing, linkable. The control works on the session of the item
-                 (the code behind attaches it and forwards what the control did; no element binds its DataContext): a number, «=» and a variable
-                 of the list, or a formula; Enter confirms, Escape cancels. Under it, what governs it and the value in force. -->
+            <!-- I-74 (Proposal V5 §4; Lote 03): a linkable field of a rack of the drawing, the control the inspector of the safety shares. -->
             <DataTemplate DataType="{x:Type local:SelectiveLinkedFieldItem}">
-                <StackPanel Width="190" Margin="0,0,12,10">
-                    <TextBlock Text="{Binding Label}" TextWrapping="Wrap" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
-                    <DockPanel Margin="0,2,0,0">
-                        <TextBlock DockPanel.Dock="Right" Text="{Binding Unit}" Margin="6,0,0,0" VerticalAlignment="Center"
-                                   Foreground="{DynamicResource ShellTextSecondaryBrush}" />
-                        <controls:LinkedPropertyEditor IsEnabled="{Binding IsEditable}"
-                                                       AutomationProperties.Name="{Binding Label}"
-                                                       AutomationProperties.HelpText="{Binding Hint}"
-                                                       ToolTip="Escribe un número, o «=» para gobernarlo con una variable de proyecto o una fórmula. Enter confirma; Escape cancela."
-                                                       Loaded="OnLinkedFieldLoaded" Unloaded="OnLinkedFieldUnloaded"
-                                                       DataContextChanged="OnLinkedFieldDataContextChanged" />
-                    </DockPanel>
-                    <TextBlock Text="{Binding SourceText}" Style="{StaticResource OptionalText}"
-                               Foreground="{DynamicResource ShellTextSecondaryBrush}" />
-                    <TextBlock Text="{Binding EffectiveText, StringFormat='En vigor: {0}'}" Style="{StaticResource OptionalText}"
-                               Foreground="{DynamicResource ShellTextSecondaryBrush}" />
-                    <Button Content="Desvincular" HorizontalAlignment="Left" Margin="0,2,0,0" Padding="8,2"
-                            Style="{StaticResource SecondaryButtonStyle}"
-                            Visibility="{Binding CanUnlink, Converter={StaticResource FlagToVisibility}}"
-                            AutomationProperties.Name="Desvincular el peralte del poste"
-                            ToolTip="El peralte queda como un número: el valor en vigor, completo."
-                            Click="OnUnlinkClick" />
-                    <TextBlock Text="{Binding Hint}" Style="{StaticResource OptionalText}" FontStyle="Italic"
-                               Foreground="{DynamicResource ShellTextSecondaryBrush}" />
-                    <TextBlock Text="{Binding Error}" Style="{StaticResource OptionalText}"
-                               Foreground="{DynamicResource ShellStatusErrorBrush}" />
-                </StackPanel>
+                <local:SelectiveLinkedFieldControl Width="190" Margin="0,0,12,10" Failed="OnLinkedFieldFailed" />
             </DataTemplate>
             <ItemsPanelTemplate x:Key="WrapItems">
                 <WrapPanel />

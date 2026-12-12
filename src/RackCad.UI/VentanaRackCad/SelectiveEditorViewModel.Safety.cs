@@ -443,6 +443,13 @@ namespace RackCad.UI.VentanaRackCad
 
             var result = _safetyEditor(_editor);
             if (result == null) return;
+            var refusal = _editor.SafetyEditRefusal(result); // I-74 Lote 03: a link is changed in «Variante y medidas», never here
+            if (refusal != null)
+            {
+                Say(refusal, error: true);
+                return;
+            }
+
             Apply(() =>
             {
                 _editor.ReplaceSafety(result);
@@ -488,7 +495,7 @@ namespace RackCad.UI.VentanaRackCad
             SelectiveSafetyEdit outcome = null;
             var error = Apply(() => (outcome = write()).ToDraftEdit());
             if (error != null) Say(error, error: true);
-            else if (outcome?.Notice != null) Say(outcome.Notice, error: false);
+            else if (outcome?.Notice != null) SayChange(outcome.Notice);
             OnSafetyChanged();
             return error;
         }
@@ -642,6 +649,7 @@ namespace RackCad.UI.VentanaRackCad
 
         private void OnSafetyChanged()
         {
+            ReturnFamilyFields();
             OnPropertyChanged(nameof(SelectionTope));
             OnPropertyChanged(nameof(SelectionParrilla));
             OnPropertyChanged(nameof(SelectionTopeCheck));

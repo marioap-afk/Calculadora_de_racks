@@ -1,0 +1,24 @@
+# I-74-L03 — Segunda consulta acotada del Architect antes de la Proposal V1 (C-R2-1, C-R2-2 y dominio) (literal)
+
+Transporte: `codex exec resume` del hilo del Lote 01 `01a2588f-0525-72a0-8014-876c5b715237` (el mismo de la consulta 1), con
+`-c sandbox_mode=read-only` (codex-cli 0.167.0-alpha.3.2; `config.toml` sin tocar).
+- Lo lanzó la sesión del Implementador desde el worktree desacoplado `D:/i74-l03-arch`, en `f95da012`. La sesión no lo leyó ni lo escribió
+  durante la revisión.
+- Inicio 2026-12-12T01:29:54Z, fin 2026-12-12T01:37:02Z, salida 0. Registro de errores vacío.
+- Worktree limpio antes y después.
+- Órdenes de lectura: 55, de ellas 7 con salida distinta de 0.
+- Prompt: consulta acotada a tres puntos: C-R2-1 (A), C-R2-2 (A) y la forma de dominio «entero par > 8».
+
+Lo que sigue es el último mensaje de Codex, sin cambios.
+
+---
+
+Veredicto: AGREED
+
+| ID | Clase | Decisión | Evidencia (archivo:línea) | Condición para la Proposal V1 |
+|---|---|---|---|---|
+| AR-L03-05 | A | **C-R2-1.** Acepto el aviso como observación no bloqueante, con `SelectiveCabeceraHeightReview` como autoridad. La V3 §8 conserva el ámbito y el disparo de la guarda de encaje. Un rack con solo la holgura vertical sigue fuera de esa guarda. Una vista previa por sí sola es insuficiente. El aviso debe corresponder a la escritura que se confirma. Basta calcularlo una vez si se usan el anterior y el candidato de esa misma ejecución y siguen vigentes al escribir. Si se vuelve a planificar, se vuelve a calcular. Puede hacerse bajo el bloqueo existente, antes de escribir, sin añadir una condición de rechazo a la transacción. | V3 L02 §§4.6 y 8 (`:193–198,246–269`), `RegistryCommitAccreditationTests.cs:508`, `ProjectVariablesBatch.cs:487–506`, `ProjectVariableMutationExecutor.cs:141–168,266–325`, `SelectiveCabeceraHeightReview.cs:89–121,187–214`, `ADR-0032:138–145`. | Registrar en el delta de U1 la sustitución de «no dispara nada» de L02 §4.6 por «La holgura vertical no dispara la guarda de encaje. Si cambia su efectivo, se revisan las alturas de cabecera y se avisa conforme a D9, sin bloquear la escritura». El plan actual lleva el candidato, así que V1 debe identificar de dónde sale el efectivo anterior y cómo llega el aviso al usuario en la edición manual y en las rutas de Variables, incluido «Actualizar todo». Exigir RED con un rack vinculado solo por la holgura vertical que escriba y avise, un control sin cambio efectivo y un plan descartado cuyo aviso no se presente como confirmado. |
+| AR-L03-06 | A | **C-R2-2.** Acepto el lector puro de Application con el catálogo de productos como argumento. La clave de familia identifica el destino del acceso tipado. El lector usa `SelectiveSafetyFamilies` y conserva la primera selección persistida que coincide. Esto respeta R-02 y CD-I74-04. La presencia de campos en el DTO no acredita la familia. | `I-48-proposal-v2.md:120–151`, `decisions/I-74.md:46`, `SelectiveLinkedProperties.cs:37–88`, `SelectiveSafetyFamilies.cs:37–61`, `SelectivePalletDesignDocument.cs:375–392,733–750`, `SelectiveEffectiveDesignResolver.cs:151–185`, `ProjectVariablesBatch.cs:429–451`. | Distinguir familia ausente, catálogo indisponible y literal presente con centinela. Cubrir lecturas **y escrituras**. Los seis sitios de R2-6 son el mínimo. El censo debe incluir el resolvedor, `WithDesign`, reconciliación, diagnóstico y la materialización al desvincular y eliminar una variable. Una familia ausente sin entrada se omite. Una entrada persistida sin destino debe tener diagnóstico explícito, sin fabricar una selección ni descartar el vínculo en silencio. Probar la ida y vuelta del authored y que solo recibe el efectivo la selección que gobierna. |
+| AR-L03-07 | M-06 | **Dominio.** Acepto ampliar el enum y centralizar el juicio en `LinkedPropertyDomains`, con una sola tabla para la descripción del dominio. Para las dos medidas del desviador, comprobar finitud y delegar en `IsValidEvenAbove8` sin modificarlo. Conservar el orden del umbral y la tolerancia de `1e-6`, y aplicar el valor aceptado sin redondearlo. El respaldo a 18 sigue disponible para el literal legacy. Un vínculo inválido debe diagnosticarse antes de llegar al plano. | `LinkedPropertyDomains.cs:9–45`, `SelectiveDesviadorPlan.cs:123–130,325–326`, `RackCadSafetyPanel.cs:848–852`, `BindingInspection.cs:324–330,441–447`, `DynamicSafetyLateralBuilder.cs:253–256`, `PushBackDiverterPlan.cs:258–261`. | Aplicar el mismo dominio a referencias, resultados de fórmulas e inspección de vínculos persistidos. Probar 8, un valor válido, un impar, `10.5`, ambos lados de la tolerancia y valores no finitos. Acreditar que un vínculo inválido no dibuja 18 y que el respaldo legacy permanece. Conservar `Length`, los dominios existentes y la posibilidad de usar en una fórmula un operando cuyo valor aislado esté fuera del dominio de la propiedad. |
+
+SEPARATE SESSION. Revisor = autor: NO.

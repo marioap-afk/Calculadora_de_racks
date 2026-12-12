@@ -322,6 +322,33 @@ namespace RackCad.Tests
         }
 
         [Fact]
+        public void AReplacementThatMovesTheToleranceAndLeavesASplitThatFittedWithNoRoomIsRefusedWholeNamingTheHorizontalHolgura()
+        {
+            // I-74 Lote 02 (V3 §8, P-L02-14): a rack with only the entry of the tolerance (Y) is in scope. Lowering Y shortens the
+            // larguero and the F1 that fitted no longer fits: the commit refuses the whole replacement, naming the rack, the front and the
+            // horizontal holgura. No register and no view to write.
+            var catalog = Fixture.Catalog();
+            var design = Fixture.SplitDesign(catalog);
+            var tolerance = design.PalletTolerance;
+            var entries = new List<ProjectVariableScanEntry> { Fixture.View(Fixture.Rack(design, RackA, (Fixture.ToleranceToken, Fixture.Y))) };
+            var registry = Fixture.Registry(Fixture.Peralte, y: tolerance);
+            var lowered = (tolerance - 0.5).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            var result = Plan(registry, entries, new ProjectVariableDraftRow(Fixture.Y, false, "Holgura de tarima", lowered));
+            Assert.True(result.IsSuccess, string.Join(" | ", result.Errors.Select(e => e.Text)));
+            Assert.Equal(RegistryMutationKind.Replace, result.Plan.RegistryMutation.Kind);
+
+            var commit = RegistryCommit.Prepare(result.Plan, Read(Fixture.Registry(Fixture.Peralte, y: tolerance)), entries, catalog);
+
+            Assert.True(commit.IsBlocked, "Expected a refusal and the outcome was " + commit.Outcome);
+            Assert.Null(commit.Changed);
+            Assert.Equal(0, commit.RegistryWrites);
+            Assert.Equal(0, commit.RackWrites);
+            Assert.StartsWith("El rack " + RackA + " (Rack " + RackA.Substring(0, 4) + ") no admite el cambio de variables", commit.Error);
+            Assert.Contains("el medio frente de F1 dejaría de caber", commit.Error);
+            Assert.Contains("la holgura horizontal", commit.Error);
+        }
+
+        [Fact]
         public void RepairingAndChangingXInTheSameBatchIsMeasuredAgainstTheFrozenLiteralsAndTheSameRepairAlonePasses()
         {
             // P-23 (i): the rack has its vertical clearance broken, so its previous state is the one the repair leaves (A0, its frozen
@@ -341,7 +368,7 @@ namespace RackCad.Tests
             Assert.True(refused.IsBlocked, "Expected a refusal and the outcome was " + refused.Outcome);
             Assert.Null(refused.Changed);
             Assert.Contains("el medio frente de F1 dejaría de caber", refused.Error);
-            Assert.EndsWith(" Reparar el rack deja gobernar el valor congelado de su peralte.", refused.Error);
+            Assert.EndsWith(" Reparar el rack deja gobernar el valor congelado de su holgura vertical.", refused.Error);
 
             var alone = ProjectVariablesBatch.Plan(Read(Fixture.Registry(Fixture.Peralte)), entries,
                 new ProjectVariablesBatchRequest(Array.Empty<ProjectVariableDraftRow>(), new[] { RackA }));

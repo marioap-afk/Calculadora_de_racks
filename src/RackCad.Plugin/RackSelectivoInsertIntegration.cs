@@ -33,6 +33,7 @@ namespace RackCad.Plugin
             private readonly ObjectId selected;
             private readonly RackEmbedDocument source;
             private readonly SelectiveRackSystem system;
+            private readonly RackCad.Application.Catalogs.RackCatalog products; // the ones the half reconciles with (U-18): classification, preparation and redraw
             private readonly string authoredJson;
             private readonly string rackId;
             private readonly string rackName;
@@ -46,7 +47,7 @@ namespace RackCad.Plugin
 
             internal SelectiveInsertPort(Document document, ObjectId selected, RackEmbedDocument source,
                 SelectiveRackSystem system, string authoredJson, string rackId, string rackName, string requestedView,
-                RackViewAddress? requestedAddress = null)
+                RackViewAddress? requestedAddress, RackCad.Application.Catalogs.RackCatalog catalog)
             {
                 this.document = document;
                 this.selected = selected;
@@ -58,7 +59,7 @@ namespace RackCad.Plugin
                 this.requestedView = requestedView;
                 this.requestedAddress = requestedAddress;
                 baseName = string.IsNullOrWhiteSpace(rackName) ? null : rackName.Trim();
-                var catalog = LateralHeaderDrawService.LoadCatalog();
+                products = catalog;
                 availability = new SelectiveViewAvailabilityFacts(
                     SelectiveDepthLayout.Count(system),
                     new SelectiveLateralBuilder().Cortes(system, catalog).Select(cut => cut.PostIndex));
@@ -104,7 +105,7 @@ namespace RackCad.Plugin
 
                 if (string.Equals(requestedView, RackEmbedDocument.ViewLateral, StringComparison.OrdinalIgnoreCase))
                 {
-                    var cuts = new SelectiveLateralBuilder().Cortes(system, LateralHeaderDrawService.LoadCatalog());
+                    var cuts = new SelectiveLateralBuilder().Cortes(system, products);
                     if (cuts.Count == 0) { variant = default; return false; }
                     var maximum = cuts.Max(cut => cut.PostIndex) + 1;
                     var pick = document.Editor.GetInteger(new PromptIntegerOptions("\nQue corte lateral insertar (numero de poste)?")
@@ -217,15 +218,15 @@ namespace RackCad.Plugin
                 string targetName;
                 if (decoded.Address.Kind == DimensionViewKind.Planta)
                 {
-                    redraw = new SelectivePlantaDrawService().PrepareRedraw(document.Database, id, system, payload);
+                    redraw = new SelectivePlantaDrawService().PrepareRedraw(document.Database, id, system, payload, products);
                     targetName = RackViewBaseName.LinkedPlanta(baseName);
                 }
                 else if (decoded.Address.Kind == DimensionViewKind.Lateral)
                 {
-                    var cut = new SelectiveLateralBuilder().Cortes(system, LateralHeaderDrawService.LoadCatalog())
+                    var cut = new SelectiveLateralBuilder().Cortes(system, products)
                         .FirstOrDefault(item => item.PostIndex == decoded.Address.Variant.Index);
                     if (cut == null) return RackSiblingUnitPreparation<SiblingRedrawUnit>.Failed("VIEW_VARIANT_NOT_PRESENT");
-                    redraw = new LateralHeaderDrawService().PrepareCorteRedraw(document.Database, id, cut.Cabecera, payload, cut.Largueros);
+                    redraw = new LateralHeaderDrawService().PrepareCorteRedraw(document.Database, id, cut.Cabecera, payload, cut.Largueros, products);
                     targetName = RackViewBaseName.LinkedLateral(baseName, cut.PostIndex);
                 }
                 else
@@ -233,7 +234,7 @@ namespace RackCad.Plugin
                     var fondo = decoded.Address.Variant.Kind == RackViewVariantKind.Fondo ? decoded.Address.Variant.Index : 0;
                     var view = SelectiveDepthLayout.FondoSystemView(system, fondo);
                     view.Name = rackName;
-                    redraw = new SelectiveFrontalDrawService().PrepareRedraw(document.Database, id, view, payload);
+                    redraw = new SelectiveFrontalDrawService().PrepareRedraw(document.Database, id, view, payload, products);
                     targetName = RackViewBaseName.LinkedSelectiveFrontal(baseName, fondo, SelectiveDepthLayout.Count(system));
                 }
 

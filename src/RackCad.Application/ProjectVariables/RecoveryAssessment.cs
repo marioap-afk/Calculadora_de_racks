@@ -78,11 +78,15 @@ namespace RackCad.Application.ProjectVariables
         public bool HasRepairPlan { get; }
         public string SourceClassification { get; }
 
+        public static RecoveryAssessment Assess(ProjectVariablesDocument registry, IReadOnlyList<ProjectVariableScanEntry> entries, string rackId,
+            string propertyId)
+            => Assess(registry, entries, rackId, propertyId, SelectiveLinkedContext.WithoutProducts);
+
         public static RecoveryAssessment Assess(
             ProjectVariablesDocument registry,
             IReadOnlyList<ProjectVariableScanEntry> entries,
             string rackId,
-            string propertyId)
+            string propertyId, SelectiveLinkedContext context)
         {
             var accreditation = UsableProjectVariablesRegistry.Accredit(
                 registry == null ? ProjectVariablesReadResult.Absent() : ProjectVariablesReadResult.Readable(registry));
@@ -108,7 +112,7 @@ namespace RackCad.Application.ProjectVariables
             var recoveryRank = (registry.Variables ?? new List<ProjectVariableDocument>())
                 .Select((item, index) => (Id: SymbolId.ProjectVariable(item.VariableId), Index: index))
                 .ToDictionary(item => item.Id, item => item.Index);
-            var inspections = Inspect(targetAuthority.Authored, accreditation.Registry, evaluation);
+            var inspections = Inspect(targetAuthority.Authored, accreditation.Registry, evaluation, context);
             var source = inspections.FirstOrDefault(item =>
                 string.Equals(item.PropertyToken, propertyId, StringComparison.Ordinal));
             if (source == null)
@@ -120,14 +124,14 @@ namespace RackCad.Application.ProjectVariables
             var roots = GetSourceRoots(source);
             var units = RecoveryUnitsOf(roots, recoveryRank);
             var unitNames = units.Select(item => item.Name).ToArray();
-            var aborts = Discover(entries, evaluation.DependencyGraph, units);
+            var aborts = Discover(entries, evaluation.DependencyGraph, units, context);
             var reasonData = new List<string>();
             reasonData.AddRange(DescribeReason(source));
             reasonData.AddRange(aborts.Select(cause => cause.ToString()));
 
             var otherInvalid = FindBlockingSources(
                 entries, targetGroup.Key, source.PropertyToken, accreditation.Registry, evaluation, recoveryRank,
-                units, aborts, reasonData);
+                units, aborts, reasonData, context);
 
             var reasons = new List<RecoveryBlockingReason>();
             if (otherInvalid || source.Outcome != BindingInspectionOutcome.RepairableUpstream)
@@ -172,7 +176,7 @@ namespace RackCad.Application.ProjectVariables
         internal static IReadOnlyList<BindingInspection> Inspect(
             SelectivePalletDesignDocument authored,
             UsableProjectVariablesRegistry registry,
-            RegistryEvaluation evaluation)
+            RegistryEvaluation evaluation, SelectiveLinkedContext context)
         {
             var result = new List<BindingInspection>();
             if (authored?.PropertyValues == null)
@@ -183,7 +187,7 @@ namespace RackCad.Application.ProjectVariables
             foreach (var token in authored.PropertyValues.Keys.OrderBy(value => value, StringComparer.Ordinal))
             {
                 result.Add(LinkedPropertyInspection.InspectBinding(
-                    token, authored.PropertyValues[token], SelectiveLinkedProperties.All, registry, evaluation));
+                    token, authored.PropertyValues[token], authored, context, registry, evaluation));
             }
             return result;
         }
@@ -218,7 +222,7 @@ namespace RackCad.Application.ProjectVariables
         private static List<RecoveryDiscoveryAbortCause> Discover(
             IReadOnlyList<ProjectVariableScanEntry> entries,
             DependencyGraph graph,
-            IReadOnlyList<RecoveryUnit> units)
+            IReadOnlyList<RecoveryUnit> units, SelectiveLinkedContext context)
         {
             var envelopes = (entries ?? Array.Empty<ProjectVariableScanEntry>())
                 .Where(entry => entry != null && !entry.OuterEnvelopeInterpretable)
@@ -240,7 +244,7 @@ namespace RackCad.Application.ProjectVariables
                 {
                     var rack = group.Value.Select(view => view.RackId).Where(value => value != null)
                         .OrderBy(value => value, StringComparer.Ordinal).FirstOrDefault() ?? group.Key;
-                    var probes = group.Value.Select(view => ProjectVariableConsumerProbe.Probe(view, closure)).ToArray();
+                    var probes = group.Value.Select(view => ProjectVariableConsumerProbe.Probe(view, closure, context)).ToArray();
                     if (probes.Any(probe => probe == ConsumerProbeOutcome.Indeterminate))
                     {
                         causes.Add(new RecoveryDiscoveryAbortCause(
@@ -281,7 +285,7 @@ namespace RackCad.Application.ProjectVariables
             IReadOnlyDictionary<SymbolId, int> recoveryRank,
             IReadOnlyList<RecoveryUnit> targetUnits,
             IReadOnlyList<RecoveryDiscoveryAbortCause> aborts,
-            List<string> reasonData)
+            List<string> reasonData, SelectiveLinkedContext context)
         {
             var targetNames = new HashSet<string>(targetUnits.Select(unit => unit.Name), StringComparer.OrdinalIgnoreCase);
             var relevantRacks = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { targetRack };
@@ -290,7 +294,7 @@ namespace RackCad.Application.ProjectVariables
                 var closure = unit.Members.Select(member => VariableId.Parse(member.Key))
                     .Concat(unit.Members.SelectMany(evaluation.DependencyGraph.TransitiveDependents)
                         .Select(id => VariableId.Parse(id.Key))).Distinct().ToArray();
-                var discovery = ProjectVariableConsumerDiscovery.DiscoverConsumers(entries, closure);
+                var discovery = ProjectVariableConsumerDiscovery.DiscoverConsumers(entries, closure, context);
                 if (discovery.IsSuccess)
                 {
                     foreach (var consumer in discovery.Consumers)
@@ -310,7 +314,7 @@ namespace RackCad.Application.ProjectVariables
                 {
                     continue;
                 }
-                foreach (var inspection in Inspect(authority.Authored, registry, evaluation))
+                foreach (var inspection in Inspect(authority.Authored, registry, evaluation, context))
                 {
                     if (string.Equals(group.Key, targetRack, StringComparison.OrdinalIgnoreCase) &&
                         string.Equals(inspection.PropertyToken, targetProperty, StringComparison.Ordinal))

@@ -213,7 +213,7 @@ namespace RackCad.Plugin
                             document, global::RackCad.Domain.Systems.Shared.RackSystemKind.SelectiveRack, selective.RackName);
                         if (selective.System != null) selective.System.Name = selectiveName;
                         var selectiveProducts = RackViewBatchProducts.SelectiveNew(document, selective.System,
-                            selective.Design, selective.RackId, selectiveName);
+                            selective.Design, selective.RackId, selectiveName, selective.SealedDesignJson, selective.Products);
                         RackViewBatchExecution.Run(document, selectiveProducts,
                             RackViewBatchProductSession<RackCad.Application.Persistence.SelectivePalletDesignDocument,
                                 RackCad.Domain.Systems.Selective.SelectiveRackSystem,

@@ -105,7 +105,7 @@ namespace RackCad.UI.VentanaRackCad
             _allPostsShown = null;
             AllPostsError = string.Empty;
             RaiseAllPosts();
-            Say(result.NoticeFor(_isNewRack, CanDiscard, _isCopy), error: false); // T6 ui (point 8): «Descartar» only while it is on; a copy
+            SayChange(result.NoticeFor(_isNewRack, CanDiscard, _isCopy)); // T6 ui (point 8): «Descartar» only while it is on; a copy
         }
 
         // «Lo esencial» › «Peralte de poste»: the peralte of the rack, the same write as the box of «Poste y anotaciones» had (the own peraltes
@@ -116,7 +116,7 @@ namespace RackCad.UI.VentanaRackCad
             var structural = _editor.HeaderConstruction == RackCad.Domain.RackFrames.FrameConstruction.StructuralBolted;
             if (_peralteItem != null)
             {
-                _peralteItem.Refresh(PeralteState(), _editor.PostPeralte, structural ? PostGivesPeralteText : RackPeralteHint(),
+                _peralteItem.Refresh(LinkedState(PeralteProperty), _editor.PostPeralte, structural ? PostGivesPeralteText : RackPeralteHint(),
                     !CanEdit ? BlockedEditText : structural ? PostGivesPeralteText : null);
                 return _peralteItem;
             }
@@ -129,41 +129,58 @@ namespace RackCad.UI.VentanaRackCad
 
         private const string PostGivesPeralteText = "Lo da el poste seleccionado.";
 
-        // I-74 (Proposal V5 §4): a new rack, a copy of «Duplicar» and a template of the library take only a literal; once AutoCAD placed the
-        // rack, the same editor stays literal (its field does not change of type) and says how to link it.
+        // I-74 (Proposal V5 §4; Lote 02, Proposal V3 §4.2): a new rack, a copy of «Duplicar» and a template of the library take only a literal
+        // of the peralte and of the holguras; once AutoCAD placed the rack, the same editor stays literal (its fields do not change of type)
+        // and says how to link them.
         private string LinkLaterText()
             => _isNewRack ? " Se vincula una vez insertado el rack." : _placedHere ? " Para vincularlo, ciérralo y vuelve a abrirlo." : string.Empty;
 
-        // ------------------------------------------------------------------ I-74: the linkable peralte (Proposal V5 §§4, 6.2)
+        // ------------------------------------------------------------------ I-74: the linkable fields (Proposal V5 §§4, 6.2; Lote 02, V3 §4.1)
 
-        // The committed state of the peralte in the draft (its final state; a literal of its value when the draft holds none).
-        private LinkedPropertyEditState PeralteState()
-            => _editor.LinkedPropertyFinalStates.TryGetValue(PeralteProperty, out var state) && state != null
+        // The committed state of a linkable property in the draft (its final state; a literal of its value when the draft holds none;
+        // absent when its element is not in the rack).
+        private LinkedPropertyEditState LinkedState(PropertyId property)
+            => _editor.LinkedPropertyFinalStates.TryGetValue(property, out var state) && state != null
                 ? state
-                : LinkedPropertyEditState.Literal(_editor.PostPeralte);
+                : _editor.EffectiveOf(property) is double value ? LinkedPropertyEditState.Literal(value) : LinkedPropertyEditState.Absent;
 
-        /// <summary>The text of «Peralte del poste» is not confirmed: «Modificado», and no write of the editor runs.</summary>
-        private bool PeraltePending => _peralteItem?.IsPending == true;
+        // The fields of the rows in the order of the window: the ones of the rack, then each family of the safety in the order of its panel.
+        private IEnumerable<SelectiveLinkedField> LinkedFields => _editor.RackFields.Concat(FamilyFields);
 
-        // «Peralte del poste: » + why, what every write boundary says while the text is live; null when nothing is pending.
-        private string PeraltePendingText => _peralteItem?.PendingText;
+        private IEnumerable<SelectiveLinkedField> FamilyFields => RackCadSafetyEdit.FamiliesOf(RackCadSafetySystem.Selective).SelectMany(_editor.FamilyFields);
 
-        // A state the session committed goes to the draft, atomically (SetPostPeralteSource asks the admission again and recomposes); a
-        // refusal leaves source, literal, design and system as they were, and the field shows what the draft holds.
-        private string WritePeralte(LinkedPropertyEditState state, double effective)
+        // The linkable fields in the order of the window.
+        private IEnumerable<SelectiveLinkedFieldItem> LinkedItemsInOrder
+            => LinkedFields
+                .Select(field => _linkedItems.TryGetValue(field.Property, out var item) ? item : null)
+                .Where(item => item != null);
+
+        /// <summary>The text of a linkable field is not confirmed: «Modificado», and no write of the editor runs.</summary>
+        private bool LinkedPending => _linkedItems.Values.Any(item => item.IsPending);
+
+        // «<Título>: » + why of the first linkable field with a live text, in the order of the window: what every write boundary says while
+        // it is live; null when nothing is pending.
+        private string LinkedPendingText => LinkedItemsInOrder.FirstOrDefault(item => item.IsPending)?.PendingText;
+
+        // A state the session committed goes to the draft, atomically (SetLinkedSource asks the admission again and recomposes); a refusal
+        // leaves source, literal, design and system of the property as they were, and the field shows what the draft holds.
+        private string WriteLinked(PropertyId property, LinkedPropertyEditState state, double effective)
         {
             if (!CanEdit) return BlockedEditText;
-            if (Equals(PeralteState(), state)) return null; // Enter on the committed text, or the reference already chosen: nothing changes
+            if (Equals(LinkedState(property), state)) return null; // Enter on the committed text, or the reference already chosen: nothing changes
 
-            var edit = _editor.SetPostPeralteSource(state, effective);
+            var before = _editor.System;
+            var edit = _editor.SetLinkedSource(property, state, effective);
             Rebuild();
             if (edit.Refused) return edit.Error;
             UpdateDirty();
+            _heights = _editor.HeightsNotice(before);
+            SayChange(null);
             return null;
         }
 
-        // The text or the state of the field changed: «Modificado» and the reasons of the boundaries follow it.
-        private void PeralteChanged()
+        // The text or the state of a linkable field changed: «Modificado» and the reasons of the boundaries follow it.
+        private void LinkedChanged()
         {
             RefreshDirty();
             RaiseState();

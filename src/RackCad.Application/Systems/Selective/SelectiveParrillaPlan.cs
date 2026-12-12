@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
 using RackCad.Application.Catalogs;
 using RackCad.Domain.Systems.Selective;
 
@@ -169,6 +171,30 @@ namespace RackCad.Application.Systems.Selective
 
             return max;
         }
+
+        /// <summary>The cells that are on in <paramref name="selection"/> and draw no deck at all (I-74 Lote 03, Proposal V3 §8.1).</summary>
+        public static IReadOnlyList<Cell> EmptyCells(IReadOnlyList<Cell> cells, SelectiveSafetySelection selection)
+        {
+            if (cells == null || selection == null) return Array.Empty<Cell>();
+            var off = SelectiveSafetyGrid.OffCellKeys(selection.ParrillaOffCells);
+            return cells.Where(cell => !off.Contains((cell.Frente, cell.Level))
+                                       && CountIn(cell, selection.ParrillaFrente, selection.ParrillaCantidad) <= 0).ToList();
+        }
+
+        /// <summary>The note that names those cells, <paramref name="maximum"/> of them at most; null without any.</summary>
+        public static string EmptyText(IReadOnlyList<Cell> cells, int maximum = 4)
+            => cells == null || cells.Count == 0
+                ? null
+                : "No cabe ninguna parrilla en " + string.Join(", ", cells.Take(maximum).Select(CellName))
+                  + (cells.Count > maximum ? " y " + (cells.Count - maximum).ToString(CultureInfo.InvariantCulture) + " más" : string.Empty)
+                  + ": ahí no se dibuja ninguna.";
+
+        /// <summary>
+        /// The name of a cell in a note: «F1 · larguero 2». By its larguero (its grid), not by the level of the matrix: the same larguero is
+        /// N1 in a front with «Larguero a piso» and N2 in one without it.
+        /// </summary>
+        public static string CellName(Cell cell)
+            => "F" + (cell.Frente + 1).ToString(CultureInfo.InvariantCulture) + " · larguero " + (cell.Level + 1).ToString(CultureInfo.InvariantCulture);
 
         /// <summary>The (fondo, frente, level) cells that draw AT LEAST ONE deck for the given manual width/count — i.e.
         /// <see cref="CountIn"/> &gt; 0 on that fondo's cell. Resolved per fondo (so the aggregation across fondos does

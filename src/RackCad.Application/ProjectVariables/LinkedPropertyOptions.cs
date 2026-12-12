@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.Globalization;
 using RackCad.Application.Expressions;
 
@@ -20,10 +21,26 @@ namespace RackCad.Application.ProjectVariables
     /// person to tell the options apart. Without a visible fragment of the identity, a list of two
     /// "Holgura General = 10" entries asks the user to pick blind.
     /// </para>
+    /// <para>
+    /// An option that comes out of an accreditation (<see cref="LinkedPropertyOptions.ForProperty"/>) carries the domain of the
+    /// accredited property (I-74 Lote 02, Proposal V3 §§4.4, 9), and the authoring and the session built over it apply that domain. One
+    /// built with the public constructor has no accreditation and carries none: it keeps the behaviour it always had.
+    /// </para>
     /// </summary>
     public sealed class LinkedPropertyOption
     {
         public LinkedPropertyOption(VariableId variableId, string name, VariableType variableType, double literalValue)
+            : this(variableId, name, variableType, literalValue, accreditedDomain: null)
+        {
+        }
+
+        /// <summary>An option of an accreditation, with the domain of its property (see <see cref="AccreditedDomain"/>).</summary>
+        internal LinkedPropertyOption(
+            VariableId variableId,
+            string name,
+            VariableType variableType,
+            double literalValue,
+            LinkedPropertyDomain? accreditedDomain)
         {
             if (variableId.IsEmpty)
             {
@@ -34,6 +51,7 @@ namespace RackCad.Application.ProjectVariables
             Name = name;
             VariableType = variableType;
             LiteralValue = literalValue;
+            AccreditedDomain = accreditedDomain;
         }
 
         /// <summary>The authority. A selection travels by this and by nothing else.</summary>
@@ -67,6 +85,61 @@ namespace RackCad.Application.ProjectVariables
                + "  [" + Disambiguator + "]";
 
         public override string ToString() => DisplayText;
+
+        /// <summary>
+        /// The domain of the property this option was accredited for, or null when it was not built by an accreditation (the public
+        /// constructor). It is not presentation: a list never shows nor filters by it.
+        /// </summary>
+        internal LinkedPropertyDomain? AccreditedDomain { get; }
+
+        /// <summary>
+        /// The domain the options of one accreditation carry, or null when <paramref name="options"/> does not come from an
+        /// accreditation. The list of an accreditation carries it even when it is empty (AR-L02-22); otherwise every option of one
+        /// accreditation carries the same, so the first one that carries it answers.
+        /// </summary>
+        internal static LinkedPropertyDomain? AccreditedDomainOf(IEnumerable<LinkedPropertyOption> options)
+        {
+            if (options == null)
+            {
+                return null;
+            }
+
+            if (options is AccreditedLinkedPropertyOptions accredited)
+            {
+                return accredited.Domain;
+            }
+
+            foreach (var option in options)
+            {
+                if (option?.AccreditedDomain != null)
+                {
+                    return option.AccreditedDomain;
+                }
+            }
+
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// The options of one accreditation, as <see cref="LinkedPropertyOptionsResult.Options"/> holds them (I-74 Lote 02, AR-L02-22).
+    ///
+    /// <para>
+    /// A usable accreditation may offer no option at all (the register has no compatible variable), and it is still the projection
+    /// of the accredited property: this list carries the domain of that property even when it is empty, so the authoring and the
+    /// session built over these options alone apply it. A list a caller builds is not one of these and carries no domain.
+    /// </para>
+    /// </summary>
+    internal sealed class AccreditedLinkedPropertyOptions : ReadOnlyCollection<LinkedPropertyOption>
+    {
+        internal AccreditedLinkedPropertyOptions(IList<LinkedPropertyOption> options, LinkedPropertyDomain domain)
+            : base(options)
+        {
+            Domain = domain;
+        }
+
+        /// <summary>The domain of the accredited property; not presentation.</summary>
+        internal LinkedPropertyDomain Domain { get; }
     }
 
     /// <summary>
@@ -112,9 +185,9 @@ namespace RackCad.Application.ProjectVariables
         /// cannot be read" are different answers and only one of them invites creating the first variable.
         /// </summary>
         public static LinkedPropertyOptionsResult ForProperty(
-            PropertyId propertyId, Persistence.ProjectVariablesReadResult read)
+            PropertyId propertyId, Persistence.ProjectVariablesReadResult read, SelectiveLinkedContext context)
         {
-            if (!SelectiveLinkedProperties.All.TryGetDescriptor(propertyId, out var descriptor))
+            if (!context.Properties.TryGetDescriptor(propertyId, out var descriptor))
             {
                 return LinkedPropertyOptionsResult.Failed(
                     "La propiedad '" + propertyId + "' no es vinculable en esta version.");
@@ -130,6 +203,9 @@ namespace RackCad.Application.ProjectVariables
             var authoring = LinkedPropertyAuthoringContext.For(descriptor, accreditation.Registry);
             return LinkedPropertyOptionsResult.Usable(authoring.DirectSelectionOptions(), authoring);
         }
+
+        public static LinkedPropertyOptionsResult ForProperty(PropertyId propertyId, Persistence.ProjectVariablesReadResult read)
+            => ForProperty(propertyId, read, SelectiveLinkedContext.WithoutProducts);
     }
 
     /// <summary>The options, or the visible reason there are none.</summary>
@@ -156,6 +232,12 @@ namespace RackCad.Application.ProjectVariables
         /// deliberately distinct from <see cref="Options"/>, whose entries are healthy direct-reference choices.
         /// </summary>
         public LinkedPropertyAuthoringContext AuthoringContext { get; }
+
+        /// <summary>
+        /// The domain of the accredited property (I-74 Lote 02, Proposal V3 §2), from its authoring context;
+        /// <see cref="LinkedPropertyDomain.Positive"/> when there is none, the behaviour of a session without accreditation.
+        /// </summary>
+        public LinkedPropertyDomain Domain => AuthoringContext?.Domain ?? LinkedPropertyDomain.Positive;
 
         public string Error { get; }
 

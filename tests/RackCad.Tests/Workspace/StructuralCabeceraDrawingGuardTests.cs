@@ -216,17 +216,17 @@ public class StructuralCabeceraDrawingGuardTests
     {
         // «Actualizar» (RACKEDITAR, the door of the window and «Actualizar todo» share this half).
         var edit = Body(Code(SelectivoEdit), "internal static (int Redrawn, int Erased) ApplySelectiveEdit(");
-        Assert.Contains("lateralService.RedrawCorteInPlace(document, lat.BlockId, corte.Cabecera, payload, corte.Largueros, regen: false)", edit);
+        Assert.Contains("lateralService.RedrawCorteInPlace(document, lat.BlockId, corte.Cabecera, payload, corte.Largueros, regen: false, products: catalog)", edit);
         Assert.DoesNotContain("lateralService.RedrawInPlace(", edit);
 
         // The redraw of the sibling views when a new view is inserted.
         var insert = Code(SelectivoInsert);
-        Assert.Contains("new LateralHeaderDrawService().PrepareCorteRedraw(document.Database, id, cut.Cabecera, payload, cut.Largueros)", insert);
+        Assert.Contains("new LateralHeaderDrawService().PrepareCorteRedraw(document.Database, id, cut.Cabecera, payload, cut.Largueros, products)", insert);
         Assert.DoesNotContain("LateralHeaderDrawService().PrepareRedraw(", insert);
 
         // The propagation of a project variable.
         var variables = Code(Variables);
-        Assert.Contains("lateral.PrepareCorteRedraw( database, view.BlockId, corte.Cabecera, payload, corte.Largueros)", variables);
+        Assert.Contains("lateral.PrepareCorteRedraw( database, view.BlockId, corte.Cabecera, payload, corte.Largueros, catalog)", variables);
         Assert.DoesNotContain("lateral.PrepareRedraw(", variables);
     }
 

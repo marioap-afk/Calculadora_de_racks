@@ -237,7 +237,7 @@ namespace RackCad.UI.VentanaRackCad
             });
             // A new Selectivo of «Nuevo» was never read nor written: its «Descartar» goes back to the defaults (M-4 of the review of E2).
             // T6 ui (point 8): a restore that leaves the draft as the drawing has it does not name «Descartar», which is then off.
-            if (error == null && result != null) Say(result.NoticeFor(_isNewRack, CanDiscard, _isCopy), error: false); // T6 ui: and a copy
+            if (error == null && result != null) SayChange(result.NoticeFor(_isNewRack, CanDiscard, _isCopy)); // T6 ui: and a copy
 
             // T6 bom (point 3 of the review of 9dd5baa5): what the user can do when the restore would leave a «medio frente» with no room.
             if (error != null && error.StartsWith(SelectiveDraftEditor.BrokenSplitsRefusalStart, StringComparison.Ordinal))
@@ -325,7 +325,8 @@ namespace RackCad.UI.VentanaRackCad
 
         // A field that holds a value written and refused (its error is shown under it): a recomposition would put the value of the draft back
         // in the box, so «Restaurar» stops and names it (spec §5: the frontier of CommitPendingEditors of the classic editor). «Editar
-        // seguridad…» stops the same way, with its own lead (M-2 of the review of the entrega 2).
+        // seguridad…» stops the same way, with its own lead (M-2 of the review of the entrega 2). I-74 Lote 02 (Proposal V3 §4.1): a linkable
+        // field with a text not confirmed stops them too, and is named with its title.
         private string PendingFieldError(string refused = "No se puede restaurar el layout")
         {
             var fields = _essentials
@@ -337,10 +338,18 @@ namespace RackCad.UI.VentanaRackCad
                 .Concat(_manualFields)
                 .Concat(_frontFields)
                 .Concat(_postRows.Select(row => row.Field))
+                .Concat(LinkedItemsInOrder) // I-74 Lote 03: and the ones of «Variante y medidas», whatever family it shows
                 .Where(item => item != null)
                 .Distinct();
             foreach (var item in fields)
             {
+                if (item is SelectiveLinkedFieldItem linked)
+                {
+                    if (linked.IsPending)
+                        return refused + ": «" + linked.Label + "» tiene un valor sin confirmar: confírmalo con Enter o cancélalo con Escape.";
+                    continue;
+                }
+
                 var (label, error) = item switch
                 {
                     DynamicFieldItem field => (field.Label, field.Error),

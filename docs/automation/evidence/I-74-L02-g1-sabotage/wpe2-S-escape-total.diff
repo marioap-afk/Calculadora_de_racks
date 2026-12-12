@@ -1,0 +1,22 @@
+diff --git a/src/RackCad.UI/VentanaRackCad/SelectiveEditorView.xaml.cs b/src/RackCad.UI/VentanaRackCad/SelectiveEditorView.xaml.cs
+index 3aae882c..dd30ac03 100644
+--- a/src/RackCad.UI/VentanaRackCad/SelectiveEditorView.xaml.cs
++++ b/src/RackCad.UI/VentanaRackCad/SelectiveEditorView.xaml.cs
+@@ -113,7 +113,7 @@ namespace RackCad.UI.VentanaRackCad
+                 editor.Box.TextChanged += (_, _) => Contained(() =>
+                 {
+                     var item = ItemOf(editor);
+-                    if (item != null && ReferenceEquals(editor.Session, item.Session)) item.TextChangedInTheControl();
++                    if (item != null && (item.Key == "peralte" || item.Session.IsDirty) && ReferenceEquals(editor.Session, item.Session)) item.TextChangedInTheControl();
+                 });
+ 
+                 // I-74 (Proposal V5 §§4, 6.2, AR-I74-13): Escape. The control puts the committed text back in its own PreviewKeyDown (added
+@@ -123,7 +123,7 @@ namespace RackCad.UI.VentanaRackCad
+                 {
+                     if (args.Key != Key.Escape) return;
+                     var item = ItemOf(editor);
+-                    if (item != null && ReferenceEquals(editor.Session, item.Session)) item.CancelledInTheControl();
++                    if (item != null && item.Key == "peralte" && ReferenceEquals(editor.Session, item.Session)) item.CancelledInTheControl();
+                 })), handledEventsToo: true);
+             }
+ 

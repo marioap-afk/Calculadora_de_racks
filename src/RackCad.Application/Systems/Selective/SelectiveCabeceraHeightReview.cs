@@ -53,6 +53,9 @@ namespace RackCad.Application.Systems.Selective
         /// <summary>Pulgadas por debajo de las cuales dos alturas se consideran la misma. Criterio preexistente.</summary>
         private const double Tolerance = 0.5;
 
+        /// <summary>Lugares que el aviso de un cambio nombra como máximo por regla; el resto se cuenta («y N más»).</summary>
+        internal const int NoticePlaces = 6;
+
         private SelectiveCabeceraHeightReview(
             IReadOnlyList<SelectiveCabeceraHeightFinding> findings,
             IReadOnlyList<int> skippedFondos,
@@ -162,6 +165,57 @@ namespace RackCad.Application.Systems.Selective
             return text;
         }
 
+        /// <summary>
+        /// La MISMA revisión para todas las cabeceras personalizadas efectivas de un sistema resuelto, en todos sus fondos y postes
+        /// (I-74 Lote 03, Proposal V3 §8.3): cada una con su propia altura.
+        /// </summary>
+        public static IReadOnlyList<SelectiveCabeceraHeightDestinationFinding> OfSystem(SelectiveRackSystem system)
+        {
+            var findings = new List<SelectiveCabeceraHeightDestinationFinding>();
+            for (var fondo = 0; system != null && fondo < SelectiveDepthLayout.Count(system); fondo++)
+            {
+                var fronts = SelectiveDepthLayout.BaysOfFondo(system, fondo)?.Count ?? 0;
+                for (var post = 0; post <= fronts; post++) // un fondo de C frentes tiene postes 0..C
+                {
+                    var custom = SelectiveCabeceraAuthority.UsableCustomAt(system, fondo, post);
+                    if (custom != null) findings.AddRange(OfDestinations(system, new[] { new SelectiveHeaderAddress(fondo, post) }, custom.Height));
+                }
+            }
+
+            return findings;
+        }
+
+        /// <summary>Si el hallazgo de un mismo (fondo, poste) empeora: pasa a severo, o sigue severo y le falta más.</summary>
+        internal static bool IsWorse(SelectiveCabeceraHeightDestinationFinding before, SelectiveCabeceraHeightDestinationFinding after)
+            => after.Issue == SelectiveCabeceraHeightIssue.Severe
+               && (before.Issue != SelectiveCabeceraHeightIssue.Severe
+                   || after.Reference - after.Height > before.Reference - before.Height + Tolerance);
+
+        /// <summary>El texto de los hallazgos que un cambio provoca, las severas primero y hasta <paramref name="maximum"/> lugares por regla.</summary>
+        internal static string DescribeChanged(IReadOnlyList<SelectiveCabeceraHeightDestinationFinding> findings, int maximum)
+        {
+            string Group(SelectiveCabeceraHeightIssue issue, string title, string reference, string consequence)
+            {
+                var places = findings.Where(f => f.Issue == issue)
+                    .Select(f => Place(f) + " (" + Inches(f.Height) + "; " + reference + Inches(f.Reference) + ")").ToList();
+                if (places.Count == 0) return null;
+                var more = places.Count > maximum ? " y " + (places.Count - maximum).ToString(CultureInfo.InvariantCulture) + " más" : string.Empty;
+                return title + string.Join(", ", places.Take(maximum)) + more + ". " + consequence;
+            }
+
+            return string.Join(" ", new[]
+            {
+                Group(SelectiveCabeceraHeightIssue.Severe, "Cabeceras por debajo del nivel de carga superior: ", "nivel a ",
+                    "El larguero o la tarima superiores sobresaldrían por encima del poste."),
+                Group(SelectiveCabeceraHeightIssue.Informative, "Cabeceras que difieren del alto resuelto: ", "resuelto ",
+                    "El corte lateral y el frontal pueden dejar de coincidir.")
+            }.Where(text => text != null));
+        }
+
+        /// <summary>El lugar de un hallazgo: «F1, Poste 2».</summary>
+        internal static string Place(SelectiveCabeceraHeightDestinationFinding finding)
+            => One(finding.Address.FondoIndex) + ", " + Post(finding.Address.PostIndex);
+
         private static string Where(SelectiveCabeceraHeightFinding f) => One(f.FondoIndex) + " (" + Inches(f.Reference) + ")";
 
         /// <summary>Los FONDOS se numeran desde 1 y llevan la F del editor: F1, F2, F3.</summary>
@@ -206,7 +260,7 @@ namespace RackCad.Application.Systems.Selective
         /// <summary>Una frase para UN destino, con la numeración del editor: F de fondo, Poste sin F.</summary>
         internal static string DescribeDestination(SelectiveCabeceraHeightDestinationFinding finding)
         {
-            var where = One(finding.Address.FondoIndex) + ", " + Post(finding.Address.PostIndex) + ": altura " + Inches(finding.Height);
+            var where = Place(finding) + ": altura " + Inches(finding.Height);
             return finding.Issue == SelectiveCabeceraHeightIssue.Severe
                 ? where + ", por debajo del nivel de carga superior (" + Inches(finding.Reference) + "). "
                   + "El larguero o la tarima superiores sobresaldrían por encima del poste."

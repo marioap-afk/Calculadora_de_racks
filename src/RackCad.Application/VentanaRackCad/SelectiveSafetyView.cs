@@ -360,7 +360,7 @@ namespace RackCad.Application.VentanaRackCad
                 // T4 seg: the editable table and what its inspector checks, on the same system as the BOM.
                 Rows = SelectiveSafetyRows.Build(system, editor.Catalog, posts),
                 ParrillaPlan = SelectiveParrillaPlan.Cells(system, editor.Catalog),
-                DesviadorClearance = SelectiveDesviadorPlan.Build(system, editor.Catalog).ClearanceIssues.OrderBy(i => i.Clear).FirstOrDefault(),
+                DesviadorClearance = SelectiveDesviadorPlan.Build(system, editor.Catalog).NarrowestClearance,
             };
         }
 

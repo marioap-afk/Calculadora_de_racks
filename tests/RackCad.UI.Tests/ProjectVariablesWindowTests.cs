@@ -297,7 +297,7 @@ namespace RackCad.UI.Tests
 
             Assert.Equal(1, count);
             Assert.Equal(6.0, literal);
-            Assert.Contains("literal almacenado", warning);
+            Assert.Contains("valor tras reparar", warning);
             Assert.Contains("geometría puede cambiar", warning);
         }
 
@@ -402,7 +402,7 @@ namespace RackCad.UI.Tests
             Assert.Contains("(1)", warning);
             Assert.Contains(Token, warning);
             Assert.Contains(VarId, warning);
-            Assert.Contains("literal almacenado 6", warning);
+            Assert.Contains("valor tras reparar 6", warning);
             Assert.DoesNotContain("test.betaDepth", warning);
         }
 
@@ -417,7 +417,7 @@ namespace RackCad.UI.Tests
 
             Assert.Contains("no se puede reparar", warning);
             Assert.Contains("motivo del bloqueo", warning);
-            Assert.DoesNotContain("literal almacenado", warning);
+            Assert.DoesNotContain("valor tras reparar", warning);
         }
 
         [Fact]
@@ -505,7 +505,7 @@ namespace RackCad.UI.Tests
 
             Assert.Contains("no se puede reparar", warning);
             Assert.Contains("diagnóstico", warning);
-            Assert.DoesNotContain("literal almacenado", warning);
+            Assert.DoesNotContain("valor tras reparar", warning);
         }
 
         // ================================================================ 11, 12: el registro que no se lee

@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using RackCad.Application.Catalogs;
 using RackCad.Application.Persistence;
 using RackCad.Application.ProjectVariables;
@@ -27,6 +28,10 @@ namespace RackCad.Application.VentanaRackCad
         /// </summary>
         public static SelectiveRackSystem For(SelectivePalletDesign edited, SelectiveRackSystem editorSystem, SelectivePalletDesign reconciled,
             RackCatalog catalog, out string error)
+            => For(edited, editorSystem, reconciled, out error, SelectiveLinkedContext.Of(catalog));
+
+        internal static SelectiveRackSystem For(SelectivePalletDesign edited, SelectiveRackSystem editorSystem, SelectivePalletDesign reconciled,
+            out string error, SelectiveLinkedContext context)
         {
             error = null;
             if (reconciled == null)
@@ -35,9 +40,10 @@ namespace RackCad.Application.VentanaRackCad
                 return null;
             }
 
-            if (edited != null && !DiffersInALinkedProperty(edited, reconciled)) return editorSystem;
+            if (edited != null && context.Properties.Ordered().All(row
+                => SelectiveLinkedValues.Value(row, edited, context).Equals(SelectiveLinkedValues.Value(row, reconciled, context)))) return editorSystem;
 
-            if (catalog == null)
+            if (context.Products == null)
             {
                 error = CannotDerive + ", porque no hay catálogo de productos." + NothingWritten;
                 return null;
@@ -47,7 +53,7 @@ namespace RackCad.Application.VentanaRackCad
             {
                 var store = new SelectivePalletDesignStore();
                 var copy = store.Deserialize(store.Serialize(SelectivePalletDesignDocument.From(reconciled, null, null)))?.ToDomain();
-                var system = copy == null ? null : new SelectiveGeometryResolver().Resolve(copy, catalog);
+                var system = copy == null ? null : new SelectiveGeometryResolver().Resolve(copy, context.Products);
                 if (system == null || system.Height <= 0.0)
                 {
                     error = CannotDerive + " (revisa tarima/niveles)." + NothingWritten;
@@ -64,16 +70,6 @@ namespace RackCad.Application.VentanaRackCad
                 error = CannotDerive + (reason.Length == 0 ? "." : ": " + (reason.EndsWith(".", StringComparison.Ordinal) ? reason : reason + ".")) + NothingWritten;
                 return null;
             }
-        }
-
-        private static bool DiffersInALinkedProperty(SelectivePalletDesign edited, SelectivePalletDesign reconciled)
-        {
-            foreach (var descriptor in SelectiveLinkedProperties.All.Ordered())
-            {
-                if (!descriptor.ReadEffective(edited).Equals(descriptor.ReadEffective(reconciled))) return true;
-            }
-
-            return false;
         }
     }
 }

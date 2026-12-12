@@ -373,6 +373,13 @@ namespace RackCad.Application.Persistence
         /// </para>
         /// </summary>
         public SelectivePalletDesignDocument WithDesign(SelectivePalletDesign design, string id, string name)
+            => WithDesign(design, id, name, SelectiveLinkedContext.WithoutProducts);
+
+        /// <summary>
+        /// The same carrier with the context of the decision (I-74 Lote 03, Proposal V3 §2.3): its rows say where the frozen literal of
+        /// each linked property lives.
+        /// </summary>
+        public SelectivePalletDesignDocument WithDesign(SelectivePalletDesign design, string id, string name, SelectiveLinkedContext context)
         {
             var next = From(design, id ?? Id, name ?? Name);
 
@@ -384,11 +391,13 @@ namespace RackCad.Application.Persistence
             next.PropertyValues = CopyPropertyValues(PropertyValues);
             next.ExtensionData = CopyExtensionData(ExtensionData);
 
-            foreach (var descriptor in SelectiveLinkedProperties.All.Ordered())
+            foreach (var row in context.Properties.Ordered())
             {
-                if (HasBindingEntry(descriptor.PropertyId))
+                // As it is stored, empty or out of its domain too. If one of the two lacks the element, there is nothing to freeze: the entry
+                // stays, and the reconciler or the resolver says why it cannot.
+                if (HasBindingEntry(row.PropertyId) && SelectiveLinkedValues.Value(row, this, context).HasValue)
                 {
-                    descriptor.WriteAuthored(next, descriptor.ReadAuthored(this));
+                    SelectiveLinkedValues.TryWrite(row, next, SelectiveLinkedValues.Raw(row, this, context), context, out _);
                 }
             }
 

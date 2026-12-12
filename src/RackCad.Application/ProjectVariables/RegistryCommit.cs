@@ -99,8 +99,8 @@ namespace RackCad.Application.ProjectVariables
     /// A plan with <see cref="RegistryMutationKind.None"/> returns <see cref="RegistryCommitOutcome.Unchanged"/>
     /// without touching the read. A rack-only operation must not acquire a new failure mode — and must not force
     /// a re-read it has no use for. The exception is a rack in scope of the guard of the «medios frentes» (I-74,
-    /// <see cref="RequiresReread"/>): the peralte it would get depends on the register as it is now, so it is
-    /// accredited against the re-read like any other.
+    /// <see cref="RequiresReread"/>): the values of <see cref="SelectiveSplitFitGuard.Inputs"/> it would get depend on the register
+    /// as it is now, so it is accredited against the re-read like any other.
     /// </para>
     /// </summary>
     public static class RegistryCommit
@@ -147,9 +147,11 @@ namespace RackCad.Application.ProjectVariables
         ///
         /// <para>
         /// True when the plan changes the register, when it carries semantic reads, or when any of its racks is IN SCOPE: its authored
-        /// output, or the authored of any of its destinations, has the entry of <c>selective.postPeralte</c> (by presence). A plan that
-        /// only touches racks (the batch that only repairs, link and unlink from the classic window) is accredited too when a rack in
-        /// scope is in it, because the peralte that rack would get depends on the register as it is now.
+        /// output, or the authored of any of its destinations, has the entry of some property of
+        /// <see cref="SelectiveSplitFitGuard.Inputs"/> (by presence; I-74 Lote 02, Proposal V3 §8: the post peralte or the horizontal
+        /// holgura). A plan that only touches racks (the batch that only repairs, link and unlink from the classic window) is
+        /// accredited too when a rack in scope is in it, because the values of the inputs that rack would get depend on the register as
+        /// it is now.
         /// </para>
         /// </summary>
         public static bool RequiresReread(MutationPlan plan)
@@ -179,6 +181,15 @@ namespace RackCad.Application.ProjectVariables
             ProjectVariablesReadResult lastRead,
             IReadOnlyList<ProjectVariableScanEntry> currentRacks,
             RackCatalog catalog)
+            => PrepareWith(plan, lastRead, currentRacks, SelectiveLinkedContext.Of(catalog));
+
+        /// <summary>
+        /// The same accreditation with ONE context (I-74 Lote 03, Proposal V3 §8.2): the products the executor loaded to draw are the ones
+        /// every step of the commit judges with.
+        /// </summary>
+        internal static RegistryCommitPreparation PrepareWith(
+            MutationPlan plan, ProjectVariablesReadResult lastRead, IReadOnlyList<ProjectVariableScanEntry> currentRacks,
+            SelectiveLinkedContext context)
         {
             if (plan == null)
             {
@@ -208,23 +219,6 @@ namespace RackCad.Application.ProjectVariables
                     return RegistryCommitPreparation.Blocked(
                         "El registro de variables cambió en el dibujo desde que se planeó el cambio: no se escribió nada.");
                 }
-
-                var replaced = plan.RegistryMutation.ApplyTo(current);
-                var replacedAccreditation = UsableProjectVariablesRegistry.Accredit(ProjectVariablesReadResult.Readable(replaced));
-                if (!replacedAccreditation.IsUsable)
-                {
-                    return RegistryCommitPreparation.Blocked(replacedAccreditation.Error);
-                }
-
-                var replacedRefusal = AccreditRacksInScope(
-                    plan, accreditation.Registry, replacedAccreditation.Registry, currentRacks, catalog);
-                if (replacedRefusal != null)
-                {
-                    return RegistryCommitPreparation.Blocked(replacedRefusal);
-                }
-
-                return RegistryCommitPreparation.Completed(
-                    RegistryCommitOutcome.Ready, replaced, 1, plan.RackMutations.Count, 0);
             }
 
             if (plan.RegistryMutation.Kind == RegistryMutationKind.ChangeValue &&
@@ -236,6 +230,8 @@ namespace RackCad.Application.ProjectVariables
                     "La definicion objetivo cambio despues de crear el plan.");
             }
 
+            // From here on, the same for every plan (I-74 Lote 03, Proposal V3 §8.2): the causes of the repairs and the results the plan
+            // started from, over the register as it is; then the racks in scope and the results it arrives at, over the one it will write.
             var repairObservations = plan.PlanReadSet.RepairDecisionObservations;
             var beforeObservations = plan.PlanReadSet.SymbolResultObservations
                 .Where(observation => observation.Phase == SymbolObservationPhase.Before).ToArray();
@@ -257,7 +253,7 @@ namespace RackCad.Application.ProjectVariables
                     return RegistryCommitPreparation.Blocked("El origen reparado cambio antes del commit.");
                 }
                 var inspection = LinkedPropertyInspection.InspectBinding(
-                    observation.PropertyId.Value, source, SelectiveLinkedProperties.All, accreditation.Registry, before);
+                    observation.PropertyId.Value, source, target.Consumers[0].Authored, context, accreditation.Registry, before);
                 if (inspection.RepairReason == null || !observation.Matches(inspection.RepairReason))
                 {
                     return RegistryCommitPreparation.Blocked("La razon de reparacion cambio antes del commit.");
@@ -286,6 +282,14 @@ namespace RackCad.Application.ProjectVariables
                 afterRegistry = afterAccreditation.Registry;
             }
 
+            // The candidate is the register the commit will write: the accredited product of the mutation, or the re-read itself for
+            // None (nothing is written and TryWrite is not called).
+            var refusal = AccreditRacksInScope(plan, accreditation.Registry, afterRegistry, currentRacks, context);
+            if (refusal != null)
+            {
+                return RegistryCommitPreparation.Blocked(refusal);
+            }
+
             if (afterObservations.Length > 0)
             {
                 var after = plan.RegistryMutation.Kind == RegistryMutationKind.None && before != null
@@ -299,14 +303,6 @@ namespace RackCad.Application.ProjectVariables
                             "El estado semantico observado cambio antes del commit: " + observation.SymbolId + ".");
                     }
                 }
-            }
-
-            // The candidate is the register the commit will write: the accredited product of the mutation, or the re-read itself for
-            // None (nothing is written and TryWrite is not called).
-            var refusal = AccreditRacksInScope(plan, accreditation.Registry, afterRegistry, currentRacks, catalog);
-            if (refusal != null)
-            {
-                return RegistryCommitPreparation.Blocked(refusal);
             }
 
             var registryWrites = plan.RegistryMutation.Kind == RegistryMutationKind.None ? 0 : 1;
@@ -327,16 +323,17 @@ namespace RackCad.Application.ProjectVariables
             => Prepare(plan, lastRead, currentRacks, (RackCatalog)null);
 
         /// <summary>
-        /// Whether <paramref name="rack"/> is in scope of the guard: its authored output, or the authored of any of its destinations, has
-        /// the entry of the peralte, by presence (an entry this build cannot resolve counts too).
+        /// Whether <paramref name="rack"/> is in scope of the guard (I-74 Lote 02, Proposal V3 §8): its authored output, or the authored
+        /// of any of its destinations, has the entry of some property of <see cref="SelectiveSplitFitGuard.Inputs"/>, by presence (an
+        /// entry this build cannot resolve counts too). The same for every plan, whatever its <see cref="RegistryMutationKind"/>.
         /// </summary>
         private static bool IsInScope(RackMutation rack)
             => rack != null
-               && (HasPeralteEntry(rack.AuthoredOutput)
-                   || (rack.Destinations != null && rack.Destinations.Any(destination => HasPeralteEntry(destination?.Authored))));
+               && (HasInputEntry(rack.AuthoredOutput)
+                   || (rack.Destinations != null && rack.Destinations.Any(destination => HasInputEntry(destination?.Authored))));
 
-        private static bool HasPeralteEntry(SelectivePalletDesignDocument authored)
-            => authored != null && authored.HasBindingEntry(ProjectPropertyIds.SelectivePostPeralte);
+        private static bool HasInputEntry(SelectivePalletDesignDocument authored)
+            => authored != null && SelectiveSplitFitGuard.Inputs.Any(authored.HasBindingEntry);
 
         /// <summary>
         /// The accreditation of every rack in scope (Proposal V5 §8), in order of <see cref="RackMutation.RackId"/>; the first failure
@@ -349,10 +346,12 @@ namespace RackCad.Application.ProjectVariables
         /// <item><c>A</c>, the re-read resolved against the re-read register. When it does not resolve and the rack is repairable, the
         /// previous state is <c>A₀</c>: the re-read without its failing repairable sources, the frozen literals the repair would let
         /// govern (ADR-0043 D18). A rack that is not repairable, or an <c>A₀</c> that does not resolve, refuses.</item>
-        /// <item>The trigger is a different peralte between the previous state and <c>C</c>, compared exactly. With no trigger the rack
-        /// passes: a change that only moves the pallet tolerance does not trigger (EXP-08).</item>
+        /// <item>The trigger (I-74 Lote 02, Proposal V3 §8): for each property of <see cref="SelectiveSplitFitGuard.Inputs"/>, in its
+        /// order, the effective value of the previous state and that of <c>C</c>, compared exactly through its descriptor. With no change
+        /// the rack passes; the vertical clearance does not enter the fit and never triggers.</item>
         /// <item>With the trigger, <c>E</c> and <c>C</c> must fit the same (otherwise stale), and no split that fitted in the previous
-        /// state may stop fitting in <c>E</c> (otherwise <see cref="SelectiveSplitFitGuard.PropagationRefusal"/>).</item>
+        /// state may stop fitting in <c>E</c> (otherwise <see cref="SelectiveSplitFitGuard.PropagationRefusal(string, string, IReadOnlyList{SelectiveSplitKey}, SelectiveSplitFitMap, IReadOnlyList{PropertyId}, IReadOnlyList{PropertyId})"/>,
+        /// which names what changed and, from <c>A₀</c>, the sources the repair would retire).</item>
         /// </list>
         /// Every system is resolved with <see cref="SelectiveGeometryResolver"/> and the catalog of the executor. Nothing it reads is
         /// changed: the re-read is cloned before its sources are removed.
@@ -362,7 +361,7 @@ namespace RackCad.Application.ProjectVariables
             UsableProjectVariablesRegistry reread,
             UsableProjectVariablesRegistry candidate,
             IReadOnlyList<ProjectVariableScanEntry> currentRacks,
-            RackCatalog catalog)
+            SelectiveLinkedContext context)
         {
             var inScope = plan.RackMutations.Where(IsInScope)
                 .OrderBy(rack => rack.RackId ?? string.Empty, StringComparer.Ordinal)
@@ -372,7 +371,7 @@ namespace RackCad.Application.ProjectVariables
                 return null;
             }
 
-            if (!SelectiveSplitFitGuard.HasCatalog(catalog))
+            if (!SelectiveSplitFitGuard.HasCatalog(context.Products))
             {
                 return SelectiveSplitFitGuard.MissingCatalogText;
             }
@@ -404,76 +403,111 @@ namespace RackCad.Application.ProjectVariables
                     return SelectiveSplitFitGuard.StalePlanText;
                 }
 
-                var candidateDesign = resolver.ResolveAgainst(rack.AuthoredOutput, candidate);
-                if (!candidateDesign.IsSuccess || !SameEffectives(candidateDesign.Design, rack.EffectiveOutput))
+                var candidateDesign = resolver.ResolveAgainst(rack.AuthoredOutput, candidate, context);
+                if (!candidateDesign.IsSuccess || !SameEffectives(candidateDesign.Design, rack.EffectiveOutput, context))
                 {
                     return SelectiveSplitFitGuard.StalePlanText;
                 }
 
                 // 4. A, from the same re-read; A₀ when A does not resolve and the rack is repairable.
-                var repairable = false;
-                SelectivePalletDesign previous;
-                var current = resolver.ResolveAgainst(drawn, reread);
-                if (current.IsSuccess)
+                var previous = PreviousOf(drawn, reread, context, out var retired, out var reason);
+                if (previous == null)
                 {
-                    previous = current.Design;
-                }
-                else
-                {
-                    var assessment = SelectiveLinkedPropertyKernel.Assess(drawn, SelectiveLinkedProperties.All, reread);
-                    if (!assessment.CanRepair)
-                    {
-                        return Unresolvable(rack, assessment.BlockingReason ?? current.Error);
-                    }
-
-                    var frozen = ProjectVariableCloning.Clone(drawn);
-                    foreach (var missing in assessment.Missing)
-                    {
-                        frozen.PropertyValues?.Remove(missing.PropertyToken);
-                    }
-
-                    var governed = resolver.ResolveAgainst(frozen, reread);
-                    if (!governed.IsSuccess)
-                    {
-                        return Unresolvable(rack, governed.Error);
-                    }
-
-                    previous = governed.Design;
-                    repairable = true;
+                    return Unresolvable(rack, reason);
                 }
 
-                // 5. The trigger: the peralte the rack would get is not the one it has.
-                if (previous.PostPeralte.Equals(candidateDesign.Design.PostPeralte))
+                // 5. The trigger: some property of Inputs, in its order, would get an effective value that is not the one it has.
+                var changed = ChangedInputs(previous, candidateDesign.Design, context);
+                if (changed.Count == 0)
                 {
                     continue;
                 }
 
                 // 6. E fits as C does, and nothing that fitted before stops fitting in E.
-                var effectiveFit = SelectiveSplitFitGuard.Fit(new SelectiveGeometryResolver().Resolve(rack.EffectiveOutput, catalog), catalog);
-                var candidateFit = SelectiveSplitFitGuard.Fit(new SelectiveGeometryResolver().Resolve(candidateDesign.Design, catalog), catalog);
+                SelectiveChangeState StateOf(SelectivePalletDesign design)
+                    => new SelectiveChangeState(design, new SelectiveGeometryResolver().Resolve(design, context.Products));
+                var effective = StateOf(rack.EffectiveOutput);
+                var effectiveFit = SelectiveSplitFitGuard.Fit(effective.System, context.Products);
+                var candidateFit = SelectiveSplitFitGuard.Fit(StateOf(candidateDesign.Design).System, context.Products);
                 if (!SelectiveSplitFitGuard.SameFit(effectiveFit, candidateFit))
                 {
                     return SelectiveSplitFitGuard.StalePlanText;
                 }
 
-                var previousFit = SelectiveSplitFitGuard.Fit(new SelectiveGeometryResolver().Resolve(previous, catalog), catalog);
-                var broken = SelectiveSplitFitGuard.Broken(previousFit, effectiveFit);
+                var broken = SelectiveChangeReview.Blocks(StateOf(previous), effective, context).Select(finding => finding.Split.Value).ToList();
                 if (broken.Count > 0)
                 {
                     return SelectiveSplitFitGuard.PropagationRefusal(
-                        rack.RackId, rack.AuthoredOutput.Name, broken, effectiveFit, repairable);
+                        rack.RackId, rack.AuthoredOutput.Name, broken, effectiveFit, changed, retired);
                 }
             }
 
             return null;
         }
 
-        /// <summary>Exactly the same value of every effective field of the property catalogue.</summary>
-        private static bool SameEffectives(SelectivePalletDesign candidate, SelectivePalletDesign effective)
+        /// <summary>
+        /// The previous state of a rack (I-74 Lote 03, Proposal V3 §8.2), the one the commit and the notices of the batch compare against:
+        /// <paramref name="drawn"/> resolved against <paramref name="registry"/> or, when it does not resolve and the rack can be repaired,
+        /// without its failing sources, which go in <paramref name="retired"/>. Null, with its <paramref name="reason"/>, when there is none.
+        /// </summary>
+        internal static SelectivePalletDesign PreviousOf(
+            SelectivePalletDesignDocument drawn, UsableProjectVariablesRegistry registry, SelectiveLinkedContext context,
+            out IReadOnlyList<PropertyId> retired, out string reason)
         {
-            foreach (var descriptor in SelectiveLinkedProperties.All.Ordered())
+            retired = Array.Empty<PropertyId>();
+            var resolver = new SelectiveEffectiveDesignResolver();
+            var current = resolver.ResolveAgainst(drawn, registry, context);
+            reason = current.Error;
+            if (current.IsSuccess)
             {
-                if (!descriptor.ReadEffective(candidate).Equals(descriptor.ReadEffective(effective)))
+                return current.Design;
+            }
+
+            var assessment = SelectiveLinkedPropertyKernel.Assess(drawn, context, registry);
+            if (!assessment.CanRepair)
+            {
+                reason = assessment.BlockingReason ?? current.Error;
+                return null;
+            }
+
+            var frozen = ProjectVariableCloning.Clone(drawn);
+            foreach (var missing in assessment.Missing)
+            {
+                frozen.PropertyValues?.Remove(missing.PropertyToken);
+            }
+
+            retired = assessment.Missing.Select(missing => missing.PropertyId).Distinct().ToList();
+            var governed = resolver.ResolveAgainst(frozen, registry, context);
+            reason = governed.Error;
+            return governed.IsSuccess ? governed.Design : null;
+        }
+
+        /// <summary>
+        /// The properties of <see cref="SelectiveSplitFitGuard.Inputs"/>, in its order, whose effective value differs EXACTLY between
+        /// <paramref name="previous"/> and <paramref name="candidate"/>, each read through its descriptor.
+        /// </summary>
+        private static IReadOnlyList<PropertyId> ChangedInputs(
+            SelectivePalletDesign previous, SelectivePalletDesign candidate, SelectiveLinkedContext context)
+        {
+            var changed = new List<PropertyId>();
+            foreach (var input in SelectiveSplitFitGuard.Inputs)
+            {
+                if (context.Properties.TryGetDescriptor(input, out var descriptor) &&
+                    !SelectiveLinkedValues.Value(descriptor, previous, context).Equals(SelectiveLinkedValues.Value(descriptor, candidate, context)))
+                {
+                    changed.Add(input);
+                }
+            }
+
+            return changed;
+        }
+
+        /// <summary>Exactly the same value of every effective field of the property catalogue.</summary>
+        internal static bool SameEffectives(SelectivePalletDesign candidate, SelectivePalletDesign effective, SelectiveLinkedContext context)
+        {
+            foreach (var descriptor in context.Properties.Ordered())
+            {
+                if (!SelectiveLinkedValues.Value(descriptor, candidate, context).Equals(SelectiveLinkedValues.Value(descriptor, effective, context)))
                 {
                     return false;
                 }

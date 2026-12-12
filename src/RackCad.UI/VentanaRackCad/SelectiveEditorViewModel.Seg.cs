@@ -88,9 +88,39 @@ namespace RackCad.UI.VentanaRackCad
                 _editor.ReplaceSafety(copy);
                 return Done;
             });
-            if (error == null && !string.IsNullOrWhiteSpace(notice)) Say(notice, error: false);
+            if (error == null && !string.IsNullOrWhiteSpace(notice)) SayChange(notice);
             OnSafetyChanged();
             return error;
+        }
+
+        // I-74 Lote 03 (Proposal V3 §4.3): the linkable fields of a family, the same instances in every refresh. Their state is not touched here:
+        // the panel is also refreshed while the control commits, before the draft has the state (ReturnFamilyFields gives it back).
+        IReadOnlyList<SelectiveLinkedFieldItem> IRackCadSafetyPanelHost.SafetyLinkedFields(string type)
+        {
+            var items = new List<SelectiveLinkedFieldItem>();
+            foreach (var field in _editor.FamilyFields(type))
+            {
+                if (!_linkedItems.TryGetValue(field.Property, out var item) || !_editor.CanLink(field.Property)) continue; // no options, or no one piece to follow: the literal field stays
+                item.Refresh(null, _editor.EffectiveOf(field.Property) ?? 0.0, field.Hint, !CanEdit ? BlockedEditText : null);
+                items.Add(item);
+            }
+
+            return items;
+        }
+
+        // After every write: a field of a family whose state changed (its element came or went) starts again on what the draft holds, so the
+        // live text of an element that is not in the rack stops no write. The others keep theirs.
+        private void ReturnFamilyFields()
+        {
+            var changed = false;
+            foreach (var field in FamilyFields)
+            {
+                if (!_linkedItems.TryGetValue(field.Property, out var item) || Equals(item.Session.Committed, LinkedState(field.Property))) continue;
+                item.Reset(LinkedState(field.Property));
+                changed = true;
+            }
+
+            if (changed) LinkedChanged();
         }
 
         (int On, int Total, int Pieces) IRackCadSafetyPanelHost.CellFamily(string type)

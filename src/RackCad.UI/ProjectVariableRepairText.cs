@@ -167,7 +167,7 @@ namespace RackCad.UI
             return "Reparar actúa sobre el RACK " + batch.RackId + " completo: se retirarán TODOS los vínculos "
                    + "rotos reparables que tiene (" + batch.Count.ToString(CultureInfo.InvariantCulture) + "), "
                    + "no solo la fila seleccionada. " + Enumerate(batch)
-                   + " No hay valor efectivo que materializar: gobernarán esos literales almacenados, así que la "
+                   + " No hay valor efectivo que materializar: tras reparar gobernarán los valores indicados, así que la "
                    + "geometría puede cambiar.";
         }
 
@@ -216,7 +216,7 @@ namespace RackCad.UI
                 text.Append(binding.PropertyId);
                 text.Append("' -> '");
                 text.Append(binding.VariableId);
-                text.Append("' (literal almacenado ");
+                text.Append("' (valor tras reparar ");
                 text.Append(binding.StoredLiteral.ToString("0.###", CultureInfo.InvariantCulture));
                 text.Append(')');
             }

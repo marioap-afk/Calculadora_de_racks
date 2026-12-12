@@ -157,6 +157,10 @@ namespace RackCad.Application.Systems.Selective
 
         public static SelectiveEditorOpenResult Resolve(
             SelectivePalletDesignDocument authored, ProjectVariablesReadResult registry)
+            => Resolve(authored, registry, SelectiveLinkedContext.WithoutProducts);
+
+        public static SelectiveEditorOpenResult Resolve(
+            SelectivePalletDesignDocument authored, ProjectVariablesReadResult registry, SelectiveLinkedContext context)
         {
             if (authored == null)
             {
@@ -191,7 +195,7 @@ namespace RackCad.Application.Systems.Selective
                 return SelectiveEditorOpenResult.Blocked(accreditation.Error);
             }
 
-            var resolution = Resolver.ResolveAgainst(authored, accreditation.Registry);
+            var resolution = Resolver.ResolveAgainst(authored, accreditation.Registry, context);
 
             if (!resolution.IsSuccess)
             {
@@ -210,9 +214,9 @@ namespace RackCad.Application.Systems.Selective
             // hecho de registrarse, que es exactamente lo que I-48 existe para conseguir.
             var states = new Dictionary<PropertyId, LinkedPropertyEditState>();
 
-            foreach (var descriptor in SelectiveLinkedProperties.All.Ordered())
+            foreach (var descriptor in context.Properties.Ordered())
             {
-                var literal = descriptor.ReadAuthored(authored);
+                if (SelectiveLinkedValues.Value(descriptor, authored, context) is not { } literal) continue; // the rack lacks that element
 
                 if (authored.TryGetBinding(descriptor.PropertyId, out var variableId))
                 {

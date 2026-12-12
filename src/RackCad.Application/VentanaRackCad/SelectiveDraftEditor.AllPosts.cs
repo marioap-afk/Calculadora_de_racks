@@ -157,30 +157,72 @@ namespace RackCad.Application.VentanaRackCad
         }
 
         /// <summary>
-        /// The ATOMIC admission of a confirmation of «Peralte del poste» (I-74, Proposal V5 §4), the one the linked session of the window
-        /// asks (<see cref="LinkedPropertyAdmission"/>): <paramref name="candidate"/> is the state that would be committed and
-        /// <paramref name="effective"/> the value it would put in force. It checks, in this order, that the value is a number greater than
-        /// zero, that the rack is formed when the candidate is linked (<see cref="SelectiveFormedOnlyBinding"/>) and that no «medio frente»
-        /// stops fitting (<see cref="SelectiveSplitFitGuard"/>, over a copy of the last valid design); it answers null, or the reason. It
-        /// changes nothing: the write is <see cref="SetPostPeralteSource"/>. On a structural rack the peralte is the one of its post
-        /// (<see cref="Recompose"/> puts it), so a literal there leaves the medios frentes as they are.
+        /// The value of <paramref name="property"/> in the draft (I-74 Lote 02, Proposal V3 §2; Lote 03: one for each rack row of its context).
         /// </summary>
-        public string AdmitPostPeralte(LinkedPropertyEditState candidate, double effective)
+        public double ValueOf(PropertyId property)
+            => _values.TryGetValue(property, out var value) ? value : throw new ArgumentException(NotOfTheDraft(property), nameof(property));
+
+        /// <summary>Puts <paramref name="value"/> as the value of <paramref name="property"/> in the draft (the pair of <see cref="ValueOf"/>).</summary>
+        public void PutValue(PropertyId property, double value)
+        {
+            if (!_values.ContainsKey(property)) throw new ArgumentException(NotOfTheDraft(property), nameof(property));
+            _values[property] = value;
+        }
+
+        // Puts the value of a row where the draft holds it: for a family, the selection that governs. Why it cannot; null when it did.
+        private string Hold(SelectiveLinkedPropertyDescriptor row, double value)
+        {
+            if (row.Target is SelectiveLinkedTarget.Family)
+                return SelectiveLinkedValues.TryWrite(row, Holding(_safety), value, LinkedContext, out var problem) ? null : problem + ".";
+            PutValue(row.PropertyId, value);
+            return null;
+        }
+
+        private static string NotOfTheDraft(PropertyId property) => "La propiedad '" + property + "' no es del borrador del Selectivo.";
+
+        // The descriptor of a property of the catalogue; a property that is not one is not of the draft (as ValueOf).
+        private SelectiveLinkedPropertyDescriptor DescriptorOf(PropertyId property)
+            => LinkedContext.Properties.TryGetDescriptor(property, out var descriptor)
+                ? descriptor
+                : throw new ArgumentException(NotOfTheDraft(property), nameof(property));
+
+        /// <summary>
+        /// The ATOMIC admission of a confirmation of a linkable property of the window (I-74 Lote 02, Proposal V3 §4.1), the one the linked
+        /// session of its item asks (<see cref="LinkedPropertyAdmission"/>): <paramref name="candidate"/> is the state that would be committed
+        /// and <paramref name="effective"/> the value it would put in force. It checks, in this order: the domain of the descriptor of
+        /// <paramref name="property"/> (<see cref="LinkedPropertyDomains.Accepts"/>, a finite number; for the peralte with the text of the
+        /// Lote 01, <see cref="InvalidAllPostsPeralteText"/>); for the peralte, that the rack is formed when the candidate is linked
+        /// (<see cref="SelectiveFormedOnlyBinding"/>); and, for every row (Lote 03: what it enters is not asked by name), that no «medio
+        /// frente» stops fitting (<see cref="SelectiveSplitFitGuard"/>, over a copy of the last valid design with the value put). On a
+        /// structural rack the peralte is the one of its post (<see cref="Recompose"/> puts it), so a peralte there leaves the medios frentes
+        /// as they are; the horizontal holgura is guarded there too. It answers null, or the reason; it changes nothing: the write is
+        /// <see cref="SetLinkedSource"/>.
+        /// </summary>
+        public string AdmitLinked(PropertyId property, LinkedPropertyEditState candidate, double effective)
         {
             if (candidate == null) throw new ArgumentNullException(nameof(candidate));
-            if (!(effective > 0.0) || double.IsInfinity(effective)) return InvalidAllPostsPeralteText;
-            var formed = SelectiveFormedOnlyBinding.Refusal(HeaderConstruction, candidate.Source.Kind != LinkedPropertySourceKind.Literal);
-            if (formed != null) return formed;
-            if (Design == null || System == null || HeaderConstruction == FrameConstruction.StructuralBolted) return null;
-            if (!SelectiveSplitFitGuard.HasCatalog(Catalog)) return SelectiveSplitFitGuard.MissingCatalogText;
+            var descriptor = DescriptorOf(property);
+
+            var outOfDomain = DomainRefusal(property, effective);
+            if (outOfDomain != null) return outOfDomain;
+
+            if (property == Peralte)
+            {
+                var formed = SelectiveFormedOnlyBinding.Refusal(HeaderConstruction, candidate.Source.Kind != LinkedPropertySourceKind.Literal);
+                if (formed != null) return formed;
+            }
+
+            if (Design == null || System == null) return null;
+            if (property == Peralte && HeaderConstruction == FrameConstruction.StructuralBolted) return null;
+            if (!SelectiveSplitFitGuard.HasCatalog(Catalog)) return descriptor.Fit != null ? SelectiveSplitFitGuard.MissingCatalogText : null;
 
             try
             {
                 var copy = Copy(Design);
-                copy.PostPeralte = effective;
+                if (!SelectiveLinkedValues.TryWrite(descriptor, copy, effective, LinkedContext, out var problem)) return problem + ".";
                 var after = SelectiveSplitFitGuard.Fit(_resolver.Resolve(copy, Catalog), Catalog);
                 var broken = SelectiveSplitFitGuard.Broken(SelectiveSplitFitGuard.Fit(System, Catalog), after);
-                return SelectiveSplitFitGuard.PeralteRefusal(effective, broken, after);
+                return SelectiveSplitFitGuard.DraftRefusal(new[] { new SelectiveFitChange(property, effective) }, broken, after);
             }
             catch (Exception ex)
             {
@@ -188,22 +230,36 @@ namespace RackCad.Application.VentanaRackCad
             }
         }
 
+        /// <summary>«<Título>: debe ser un número mayor que cero.», by the domain of the row (V3 §4.1); null when it admits the value.</summary>
+        public string DomainRefusal(PropertyId property, double value)
+        {
+            var row = DescriptorOf(property);
+            if (double.IsFinite(value) && LinkedPropertyDomains.Accepts(row.Domain, value)) return null;
+            return property == Peralte ? InvalidAllPostsPeralteText : TitleOf(row) + ": " + LinkedPropertyDomains.Requirement(row.Domain);
+        }
+
+        private static string TitleOf(SelectiveLinkedPropertyDescriptor row) => row.Text?.Title ?? row.Field?.ShortLabel ?? row.PropertyId.ToString();
+
         /// <summary>
-        /// Puts <paramref name="state"/> as the source and the committed literal of the post peralte and <paramref name="effective"/> as
-        /// its value in the draft, atomically: source, literal, design and system change together or not at all (I-74, Proposal V5
-        /// P-43). It asks <see cref="AdmitPostPeralte"/> first and recomposes; a refusal, a recomposition that fails or a «medio frente»
-        /// that the recomposition leaves with no room puts everything back as it was (the same objects of design and system) and says
-        /// why. The name of the variable that is shown stays only while the source is the same one.
+        /// Puts <paramref name="state"/> as the source and the committed literal of <paramref name="property"/> and
+        /// <paramref name="effective"/> as its value in the draft, atomically (I-74 Lote 02, Proposal V3 §4.1; the P-43 of the Lote 01 for
+        /// every property): source, literal, design, system and the name shown of THAT property change together or not at all, and the other
+        /// properties are not touched. It asks <see cref="AdmitLinked"/> first and recomposes; a refusal, a recomposition that fails or
+        /// a «medio frente» that the recomposition leaves with no room puts
+        /// everything back as it was (the same objects of design and system) and says why. The name of the variable that is shown stays only
+        /// while the source is the same one.
         /// </summary>
-        public SelectiveDraftEdit SetPostPeralteSource(LinkedPropertyEditState state, double effective)
+        public SelectiveDraftEdit SetLinkedSource(PropertyId property, LinkedPropertyEditState state, double effective)
         {
             if (state == null) throw new ArgumentNullException(nameof(state));
-            var admission = AdmitPostPeralte(state, effective);
+            var admission = AdmitLinked(property, state, effective);
             if (admission != null) return SelectiveDraftEdit.Refuse(admission);
 
-            var hadState = _linkedStates.TryGetValue(Peralte, out var previousState);
-            var hadEffective = _linkedEffective.TryGetValue(Peralte, out var previousEffective);
-            var hadName = _linkedNames.TryGetValue(Peralte, out var previousName);
+            var hadState = _linkedStates.TryGetValue(property, out var previousState);
+            var hadEffective = _linkedEffective.TryGetValue(property, out var previousEffective);
+            var hadName = _linkedNames.TryGetValue(property, out var previousName);
+            var row = DescriptorOf(property);
+            var previousValue = _familyRows.Contains(row) ? SelectiveLinkedValues.Raw(row, Holding(_safety), LinkedContext) : ValueOf(property);
             var previousPeralte = PostPeralte;
             var previousPost = PostId;
             var previousDesign = Design;
@@ -212,25 +268,28 @@ namespace RackCad.Application.VentanaRackCad
             var previousBlock = OutputBlockReason;
             var previousError = LastError;
 
-            _linkedStates[Peralte] = state;
-            _linkedEffective[Peralte] = effective;
-            if (!hadState || !state.IsReference || !Equals(previousState?.Source, state.Source)) _linkedNames.Remove(Peralte);
-            PostPeralte = effective;
+            var missing = Hold(row, effective);
+            if (missing != null) return SelectiveDraftEdit.Refuse(missing);
+            _linkedStates[property] = state;
+            _linkedEffective[property] = effective;
+            if (!hadState || !state.IsReference || !Equals(previousState?.Source, state.Source)) _linkedNames.Remove(property);
 
             string refusal = null;
             if (!Recompose()) refusal = LastError;
-            else if (previousSystem != null)
+            else if (previousSystem != null && SelectiveSplitFitGuard.HasCatalog(Catalog))
             {
                 var after = SelectiveSplitFitGuard.Fit(System, Catalog);
-                refusal = SelectiveSplitFitGuard.PeralteRefusal(effective, SelectiveSplitFitGuard.Broken(SelectiveSplitFitGuard.Fit(previousSystem, Catalog), after), after);
+                var broken = SelectiveSplitFitGuard.Broken(SelectiveSplitFitGuard.Fit(previousSystem, Catalog), after);
+                refusal = SelectiveSplitFitGuard.DraftRefusal(new[] { new SelectiveFitChange(property, effective) }, broken, after);
             }
 
             if (refusal == null) return new SelectiveDraftEdit(1, 0, null);
 
-            Put(_linkedStates, hadState, previousState);
-            Put(_linkedEffective, hadEffective, previousEffective);
-            Put(_linkedNames, hadName, previousName);
-            PostPeralte = previousPeralte;
+            Put(_linkedStates, property, hadState, previousState);
+            Put(_linkedEffective, property, hadEffective, previousEffective);
+            Put(_linkedNames, property, hadName, previousName);
+            Hold(row, previousValue.Value);
+            PostPeralte = previousPeralte; // a recomposition of a structural rack puts the peralte of its post
             PostId = previousPost;
             Design = previousDesign;
             System = previousSystem;
@@ -240,10 +299,23 @@ namespace RackCad.Application.VentanaRackCad
             return SelectiveDraftEdit.Refuse(refusal);
         }
 
-        private static void Put<T>(IDictionary<PropertyId, T> target, bool had, T value)
+        /// <summary>
+        /// The ATOMIC admission of a confirmation of «Peralte del poste» (I-74, Proposal V5 §4): <see cref="AdmitLinked"/> of the post
+        /// peralte (I-74 Lote 02, Proposal V3 §4.1), with its behaviour and its texts of the Lote 01.
+        /// </summary>
+        public string AdmitPostPeralte(LinkedPropertyEditState candidate, double effective) => AdmitLinked(Peralte, candidate, effective);
+
+        /// <summary>
+        /// Puts <paramref name="state"/> as the source and the committed literal of the post peralte and <paramref name="effective"/> as
+        /// its value in the draft, atomically (I-74, Proposal V5 P-43): <see cref="SetLinkedSource"/> of the post peralte (I-74 Lote 02,
+        /// Proposal V3 §4.1), with its behaviour and its texts of the Lote 01.
+        /// </summary>
+        public SelectiveDraftEdit SetPostPeralteSource(LinkedPropertyEditState state, double effective) => SetLinkedSource(Peralte, state, effective);
+
+        private static void Put<T>(IDictionary<PropertyId, T> target, PropertyId property, bool had, T value)
         {
-            if (had) target[Peralte] = value;
-            else target.Remove(Peralte);
+            if (had) target[property] = value;
+            else target.Remove(property);
         }
 
         // Writes, recomposes and checks the split fronts with the guard of the «medios frentes» (I-74, Proposal V5 §8: the same reading

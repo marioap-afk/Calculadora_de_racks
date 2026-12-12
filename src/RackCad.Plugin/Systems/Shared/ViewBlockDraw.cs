@@ -69,7 +69,7 @@ namespace RackCad.Plugin.Systems.Shared
             string emptyMessage,
             LateralHeaderDrawer drawer,
             Func<RackCatalog, HeaderRunPlan> plan,
-            string payloadJson)
+            string payloadJson, RackCatalog products = null)
         {
             if (database == null)
             {
@@ -81,7 +81,7 @@ namespace RackCad.Plugin.Systems.Shared
                 throw new InvalidOperationException(emptyMessage);
             }
 
-            var catalog = RackCatalogLoader.Load();
+            var catalog = products ?? RackCatalogLoader.Load();
             var built = plan(catalog);
             BlockLibraryImporter.EnsureForPlan(database, built);
 
@@ -119,7 +119,7 @@ namespace RackCad.Plugin.Systems.Shared
             LateralHeaderDrawer drawer,
             Func<RackCatalog, HeaderRunPlan> plan,
             string payloadJson,
-            bool regen)
+            bool regen, RackCatalog products = null)
         {
             if (document == null)
             {
@@ -133,7 +133,7 @@ namespace RackCad.Plugin.Systems.Shared
 
             try
             {
-                var catalog = RackCatalogLoader.Load();
+                var catalog = products ?? RackCatalogLoader.Load();
                 return SystemBlockWriter.RedrawInPlace(document, drawer, blockId, plan(catalog), payloadJson, catalog, regen);
             }
             catch (Exception ex)

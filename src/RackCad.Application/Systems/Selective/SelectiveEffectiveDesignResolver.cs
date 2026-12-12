@@ -19,8 +19,9 @@ namespace RackCad.Application.Systems.Selective
     /// function of Application. This is that function.
     /// </para>
     /// <para>
-    /// It is PURE: two documents in, one domain design out. No AutoCAD, no I/O, no catalog. That is what
-    /// makes the whole semantics of binding, breakage and precedence verifiable in the Core suite.
+    /// It is PURE: two documents and the context of the decision in, one domain design out. No AutoCAD, no I/O: the
+    /// products are a value somebody else loaded, and only say which safety selection a linked value applies to
+    /// (I-74 Lote 03). That is what makes the whole semantics of binding, breakage and precedence verifiable in the Core suite.
     /// </para>
     /// <para>
     /// The property that makes it work is that NOBODY ELSE resolves. Geometry, BOM and preview receive a
@@ -40,11 +41,19 @@ namespace RackCad.Application.Systems.Selective
         public SelectiveEffectiveResolution Resolve(
             SelectivePalletDesignDocument authored,
             ProjectVariablesDocument projectVariables)
+            => Resolve(authored, projectVariables, SelectiveLinkedContext.WithoutProducts);
+
+        /// <summary>The same, with the context of the decision (I-74 Lote 03, Proposal V3 §2.3).</summary>
+        public SelectiveEffectiveResolution Resolve(
+            SelectivePalletDesignDocument authored,
+            ProjectVariablesDocument projectVariables,
+            SelectiveLinkedContext context)
             => ResolveAccredited(
                 authored,
                 projectVariables == null
                     ? ProjectVariablesReadResult.Absent()
-                    : ProjectVariablesReadResult.Readable(projectVariables));
+                    : ProjectVariablesReadResult.Readable(projectVariables),
+                context);
 
         /// <summary>
         /// Resolves against a READ, so the accreditation belongs to THAT read. An unreadable register, an
@@ -52,6 +61,11 @@ namespace RackCad.Application.Systems.Selective
         /// </summary>
         public SelectiveEffectiveResolution ResolveAccredited(
             SelectivePalletDesignDocument authored, ProjectVariablesReadResult read)
+            => ResolveAccredited(authored, read, SelectiveLinkedContext.WithoutProducts);
+
+        /// <summary>The same, with the context of the decision (I-74 Lote 03, Proposal V3 §2.3).</summary>
+        public SelectiveEffectiveResolution ResolveAccredited(
+            SelectivePalletDesignDocument authored, ProjectVariablesReadResult read, SelectiveLinkedContext context)
         {
             if (authored == null)
             {
@@ -61,7 +75,7 @@ namespace RackCad.Application.Systems.Selective
             var accreditation = UsableProjectVariablesRegistry.Accredit(read);
 
             return accreditation.IsUsable
-                ? ResolveAgainst(authored, accreditation.Registry)
+                ? ResolveAgainst(authored, accreditation.Registry, context)
                 : SelectiveEffectiveResolution.Failure(
                     SelectiveEffectiveOutcome.BrokenProjectVariableReference,
                     default,
@@ -94,12 +108,11 @@ namespace RackCad.Application.Systems.Selective
         /// </summary>
         internal SelectiveEffectiveResolution ResolveAgainst(
             SelectivePalletDesignDocument authored, UsableProjectVariablesRegistry registry)
-            => ResolveWith(authored, registry, SelectiveLinkedProperties.All);
+            => ResolveAgainst(authored, registry, SelectiveLinkedContext.WithoutProducts);
 
         /// <summary>
-        /// The same resolution over an EXPLICIT descriptor set. Pure-function seam, not runtime extensibility
-        /// (V4-R02/V4-R04): it is internal, it is never populated from configuration, and production has exactly
-        /// one caller, which passes <see cref="SelectiveLinkedProperties.All"/>.
+        /// The same resolution over an EXPLICIT descriptor set and no products. Pure-function seam, not runtime extensibility
+        /// (V4-R02/V4-R04): it is internal, it is never populated from configuration, and only tests call it.
         ///
         /// <para>
         /// It exists because genericity is not observable through a catalogue of one. With a single registered
@@ -113,6 +126,11 @@ namespace RackCad.Application.Systems.Selective
             SelectivePalletDesignDocument authored,
             UsableProjectVariablesRegistry registry,
             LinkedPropertyDescriptorSet descriptors)
+            => ResolveAgainst(authored, registry, new SelectiveLinkedContext(descriptors, null));
+
+        /// <summary>The same, with the context of the decision (I-74 Lote 03, Proposal V3 §2.3): its rows and its products.</summary>
+        internal SelectiveEffectiveResolution ResolveAgainst(
+            SelectivePalletDesignDocument authored, UsableProjectVariablesRegistry registry, SelectiveLinkedContext context)
         {
             if (authored == null)
             {
@@ -124,9 +142,9 @@ namespace RackCad.Application.Systems.Selective
                 throw new ArgumentNullException(nameof(registry));
             }
 
-            if (descriptors == null)
+            if (context == null)
             {
-                throw new ArgumentNullException(nameof(descriptors));
+                throw new ArgumentNullException(nameof(context));
             }
 
             var rack = Describe(authored);
@@ -146,8 +164,7 @@ namespace RackCad.Application.Systems.Selective
                     PersistedVariableId(authored, ProjectPropertyIds.SelectivePostPeralteToken));
             }
 
-            var context = ProjectVariablesExpressionAdapter.From(registry);
-            var evaluation = RegistryEvaluation.Evaluate(context);
+            var evaluation = RegistryEvaluation.Evaluate(ProjectVariablesExpressionAdapter.From(registry));
             var effectiveValues = new List<(SelectiveLinkedPropertyDescriptor Descriptor, double Value)>();
             var tokens = authored.PropertyValues == null
                 ? new List<string>()
@@ -156,7 +173,7 @@ namespace RackCad.Application.Systems.Selective
             foreach (var token in tokens)
             {
                 if (!PropertyId.TryParse(token, out var propertyId) ||
-                    !descriptors.TryGetDescriptor(propertyId, out var descriptor))
+                    !context.Properties.TryGetDescriptor(propertyId, out var descriptor))
                 {
                     return SelectiveEffectiveResolution.Failure(
                         SelectiveEffectiveOutcome.UnknownPropertyId,
@@ -166,7 +183,7 @@ namespace RackCad.Application.Systems.Selective
 
                 var source = authored.PropertyValues[token];
                 var inspection = LinkedPropertyInspection.InspectBinding(
-                    token, source, descriptors, registry, evaluation);
+                    token, source, authored, context, registry, evaluation);
                 if (!inspection.IsHealthy || !inspection.EffectiveValue.HasValue)
                 {
                     return SelectiveEffectiveResolution.Failure(
@@ -181,7 +198,12 @@ namespace RackCad.Application.Systems.Selective
 
             foreach (var effective in effectiveValues)
             {
-                effective.Descriptor.WriteEffective(design, effective.Value);
+                if (!SelectiveLinkedValues.TryWrite(effective.Descriptor, design, effective.Value, context, out var problem))
+                {
+                    // The inspection found the target in the document and the design carries the same selections: not reachable, and never silent.
+                    return SelectiveEffectiveResolution.Failure(
+                        SelectiveEffectiveOutcome.UnusableTarget, effective.Descriptor.PropertyId, rack + ": " + problem + ".");
+                }
             }
 
             return SelectiveEffectiveResolution.Success(design);
@@ -203,6 +225,9 @@ namespace RackCad.Application.Systems.Selective
             {
                 case BindingInspectionOutcome.FatalUnknownProperty:
                     return SelectiveEffectiveOutcome.UnknownPropertyId;
+
+                case BindingInspectionOutcome.FatalUnusableTarget:
+                    return SelectiveEffectiveOutcome.UnusableTarget;
 
                 case BindingInspectionOutcome.FatalMalformedReference:
                     return inspection.Malformed == MalformedReferenceReason.UnknownKind

@@ -5,12 +5,15 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using RackCad.Application.Expressions;
 using RackCad.Application.ProjectVariables;
+using RackCad.Application.VentanaRackCad;
 
 namespace RackCad.UI.VentanaRackCad
 {
     /// <summary>
-    /// «Lo esencial» › «Peralte del poste» of a Selectivo of the drawing in the editor of the window (I-74, Proposal V5 §4): a field that a
-    /// literal, a project variable or a formula can govern. Its only authority of edition is a <see cref="LinkedPropertyEditSession"/> that
+    /// A linkable field of a Selectivo of the drawing in the editor of the window, in «Lo esencial» or in «Variante y medidas» of a family of
+    /// the safety (I-74, Proposal V5 §4; Lote 02, V3 §4.1; Lote 03, V3 §4.3): a field that a literal, a project variable or a
+    /// formula can govern. Its title and the words of its texts are the ones of <see cref="SelectiveLinkedPropertyLabels"/>, and the domain
+    /// it says is the one its property declares (<see cref="LinkedPropertyDomains"/>). Its only authority of edition is a <see cref="LinkedPropertyEditSession"/> that
     /// lives here, in the view model, with the admission of the draft; the view attaches the same session to its
     /// <c>LinkedPropertyEditor</c> and forwards what the control did (<see cref="TextChangedInTheControl"/>,
     /// <see cref="CommittedInTheControl"/>, <see cref="RefusedInTheControl"/>), and the gestures of the view model go to the same session.
@@ -18,40 +21,57 @@ namespace RackCad.UI.VentanaRackCad
     /// A confirmation the admission refuses changes nothing and leaves the text live: it is pending (<see cref="IsPending"/>), it counts for
     /// «Modificado» and it stops every write boundary with <see cref="PendingText"/>. Escape puts the committed text back without asking the
     /// admission. The item lives as long as its editor, and its type does not change in that life (the rule of I-73): a structural rack
-    /// shows it read only, with the peralte its post gives.
+    /// shows the peralte read only, with the peralte its post gives.
+    /// </para>
+    /// <para>
+    /// The reason of a choice of the list is the one of that choice (I-74 Lote 02, AR-L02-21), never what a previous gesture left in the
+    /// session: a variable out of the domain of the property is said with the reason of the session — for the peralte, with the text of the
+    /// Lote 01 (<see cref="SelectiveDraftEditor.InvalidAllPostsPeralteText"/>, L-06) — and a refusal of the admission as it is. Telling a
+    /// refusal opens no session and asks nothing of the other variables of the list (AR-L02-25): a choice of the view model is told from the
+    /// gesture done, and a refusal the control forwards by the start of its own reason.
     /// </para>
     /// </summary>
     public sealed class SelectiveLinkedFieldItem : ObservableObject
     {
-        private const string PendingLead = "Peralte del poste: ";
-
         // «=Rack.Frentes»: a reference of the rack, which this field does not take (the field only binds project variables).
         private static readonly Regex RackReference = new Regex(@"(?<![\p{L}\p{N}_])rack\s*\.", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
+        // The start of the reason LinkedPropertyEditSession.TrySelect gives to a variable out of the domain (AR-L02-25), and of no other reason
+        // of the session.
+        private const string OutOfTheDomainStart = "La variable «";
+
+        private readonly PropertyId _property;
         private readonly LinkedPropertyAdmission _admission;
         private readonly Func<LinkedPropertyEditState, double, string> _write;
         private readonly Action _changed;
+        private readonly Func<string> _unknownVariable;
         private LinkedPropertyEditSession _session;
         private LinkedPropertyOptionsResult _options;
         private (LinkedPropertyEditState State, double Effective)? _admitted;
+        private string _refusedByAdmission;
         private string _error = string.Empty;
         private string _hint = string.Empty;
         private string _readOnlyReason;
         private double _effective;
 
-        /// <param name="key">The key of the field in «Lo esencial».</param>
-        /// <param name="label">What the field is called.</param>
+        /// <param name="property">The property of the catalogue the field edits: its title and its domain.</param>
+        /// <param name="key">The key of the field, the one of the literal field it takes the place of.</param>
         /// <param name="unit">Its unit.</param>
         /// <param name="committed">The committed state of the property in the draft.</param>
         /// <param name="options">The options and the authoring context of the property, from the accreditation of the read.</param>
-        /// <param name="admission">The atomic admission of the draft (<c>SelectiveDraftEditor.AdmitPostPeralte</c>).</param>
+        /// <param name="admission">The atomic admission of the draft (<c>SelectiveDraftEditor.AdmitLinked</c> of the property).</param>
         /// <param name="write">What a committed state does to the draft: null, or why it was not written.</param>
         /// <param name="changed">The text or the state changed: the editor measures «Modificado» again.</param>
-        internal SelectiveLinkedFieldItem(string key, string label, string unit, LinkedPropertyEditState committed, LinkedPropertyOptionsResult options,
-            LinkedPropertyAdmission admission, Func<LinkedPropertyEditState, double, string> write, Action changed)
+        /// <param name="shortLabel">How its row calls the field; null = the title of its property.</param>
+        /// <param name="unknownVariable">What the editor says of a variable that is not in the options (I-74 Lote 03); null = the text of always.</param>
+        internal SelectiveLinkedFieldItem(PropertyId property, string key, string unit, LinkedPropertyEditState committed, LinkedPropertyOptionsResult options,
+            LinkedPropertyAdmission admission, Func<LinkedPropertyEditState, double, string> write, Action changed,
+            string shortLabel = null, Func<string> unknownVariable = null)
         {
+            _property = property;
             Key = key;
-            Label = label;
+            Label = LabelOf(property, shortLabel);
+            _unknownVariable = unknownVariable;
             Unit = unit;
             _options = options ?? throw new ArgumentNullException(nameof(options));
             _admission = admission ?? throw new ArgumentNullException(nameof(admission));
@@ -62,7 +82,11 @@ namespace RackCad.UI.VentanaRackCad
 
         public string Key { get; }
 
+        /// <summary>What the field is called: <see cref="LabelOf"/>.</summary>
         public string Label { get; }
+
+        /// <summary>The short label of the row, else the title of its property in <see cref="SelectiveLinkedPropertyLabels"/>, else its token.</summary>
+        internal static string LabelOf(PropertyId property, string shortLabel) => shortLabel ?? SelectiveLinkedPropertyLabels.Title(property) ?? property.ToString();
 
         public string Unit { get; }
 
@@ -72,7 +96,7 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>The text of the field as it stands, committed or not.</summary>
         public string Text => _session.Text;
 
-        /// <summary>What governs the peralte: «Literal», «Variable de proyecto «A»» or «Fórmula».</summary>
+        /// <summary>What governs the property: «Literal», «Variable de proyecto «A»» or «Fórmula».</summary>
         public string SourceText
         {
             get
@@ -88,7 +112,7 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>The reference or the formula that governs it, as it is written («=A», «=A * 1.5»); empty for a literal.</summary>
         public string ExpressionText => _session.Committed.Source.Kind == LinkedPropertySourceKind.Literal ? string.Empty : _session.DisplayOf(_session.Committed);
 
-        /// <summary>The value in force of the peralte in the draft, with its unit.</summary>
+        /// <summary>The value in force of the property in the draft, with its unit.</summary>
         public string EffectiveText => _effective.ToString("0.###", CultureInfo.InvariantCulture) + (string.IsNullOrEmpty(Unit) ? string.Empty : " " + Unit);
 
         public string Hint => _hint;
@@ -101,23 +125,55 @@ namespace RackCad.UI.VentanaRackCad
 
         public bool IsEditable => !IsReadOnly;
 
-        /// <summary>A project variable or a formula governs the peralte.</summary>
+        /// <summary>A project variable or a formula governs the property.</summary>
         public bool IsLinked => _session.Committed.Source.Kind != LinkedPropertySourceKind.Literal;
+
+        /// <summary>«el vínculo del saque del tope a «X»», for the question of «Sin variante»; null when it is not linked.</summary>
+        internal string LossText
+        {
+            get
+            {
+                if (!IsLinked) return null;
+                var what = SelectiveLinkedPropertyLabels.WithArticle(_property) ?? "«" + Label + "»";
+                var name = _session.Committed.IsReference ? NameOf(_session.Committed.Source.VariableId) : null;
+                return "el vínculo " + (what.StartsWith("el ", StringComparison.Ordinal) ? "d" : "de ") + what + " a «"
+                       + (string.IsNullOrWhiteSpace(name) ? ExpressionText : name.Trim()) + "»";
+            }
+        }
 
         /// <summary>«Desvincular» is offered.</summary>
         public bool CanUnlink => IsEditable && IsLinked;
 
+        /// <summary>
+        /// The name of automation of «Desvincular» (L02-OVP-01; L-03, Proposal V3 §4.5): the property it unlinks, in the words of the one table of
+        /// labels, «Desvincular la holgura horizontal»; the peralte keeps the one of the Lote 01 (L-06).
+        /// </summary>
+        public string UnlinkName => _property == ProjectPropertyIds.SelectivePostPeralte
+            ? "Desvincular el peralte del poste"
+            : "Desvincular " + WithArticle();
+
+        /// <summary>
+        /// The tooltip of «Desvincular» (L02-OVP-01): the property becomes a number, the value in force, in full, «La holgura horizontal queda
+        /// como un número: …»; the peralte keeps the one of the Lote 01 (L-06).
+        /// </summary>
+        public string UnlinkToolTip => _property == ProjectPropertyIds.SelectivePostPeralte
+            ? "El peralte queda como un número: el valor en vigor, completo."
+            : Capitalized(WithArticle()) + " queda como un número: el valor en vigor, completo.";
+
         /// <summary>The text is not confirmed: it counts for «Modificado» and stops every write of the editor.</summary>
         public bool IsPending => _session.IsDirty;
 
-        /// <summary>What a write boundary says while the text is live («Peralte del poste: » + why); null when nothing is pending.</summary>
+        /// <summary>
+        /// What a write boundary says while the text is live: «<Título>: » + why (I-74 Lote 02, Proposal V3 §4.1, «Peralte del poste: » for
+        /// the peralte as in the Lote 01); null when nothing is pending.
+        /// </summary>
         public string PendingText
         {
             get
             {
                 if (!_session.IsDirty) return null;
                 var stage = _session.TryStage();
-                return stage.Outcome == LinkedPropertyStageOutcome.Blocked ? PendingLead + stage.Error : null;
+                return stage.Outcome == LinkedPropertyStageOutcome.Blocked ? Label + ": " + stage.Error : null;
             }
         }
 
@@ -151,7 +207,8 @@ namespace RackCad.UI.VentanaRackCad
         public bool Select(VariableId variable)
         {
             if (Refuse()) return false;
-            return Conclude(_session.TrySelect(variable, out var error), error);
+            var committed = _session.TrySelect(variable, out var error);
+            return Conclude(committed, error, choice: true, byTheDomain: !committed && IsOutOfTheDomain(variable));
         }
 
         /// <summary>«Desvincular»: a healthy source becomes a literal of its full effective value; a broken one is refused (the repair).</summary>
@@ -182,7 +239,7 @@ namespace RackCad.UI.VentanaRackCad
         public void CommittedInTheControl() => Conclude(true, null);
 
         /// <summary>The control refused a gesture, with the reason of the session.</summary>
-        public void RefusedInTheControl(string reason) => Conclude(false, reason);
+        public void RefusedInTheControl(string reason) => Conclude(false, reason, byTheDomain: IsTheReasonOfAChoiceOutOfTheDomain(reason));
 
         /// <summary>The control put the committed text back (Escape).</summary>
         public void CancelledInTheControl()
@@ -234,17 +291,20 @@ namespace RackCad.UI.VentanaRackCad
         private LinkedPropertyEditSession NewSession(LinkedPropertyEditState committed)
         {
             _admitted = null;
+            _refusedByAdmission = null;
             return new LinkedPropertyEditSession(committed ?? throw new ArgumentNullException(nameof(committed)), _options.Options, _options.AuthoringContext)
             {
                 Admission = Admit,
             };
         }
 
-        // The admission is asked once per confirmation; what it admitted is what the draft takes, with the same effective value.
+        // The admission is asked once per confirmation; what it admitted is what the draft takes, with the same effective value, and what it
+        // refused is the reason of that gesture, which the field says as it is.
         private string Admit(LinkedPropertyEditState candidate, double effective)
         {
             var reason = _admission(candidate, effective);
             if (reason == null) _admitted = (candidate, effective);
+            _refusedByAdmission = reason;
             return reason;
         }
 
@@ -265,12 +325,15 @@ namespace RackCad.UI.VentanaRackCad
         }
 
         // After a gesture: a committed state goes to the draft (atomically: a refusal of the draft puts the field back on what the draft
-        // holds, with the reason); a refusal of the session is said in the words of the field and the text stays live.
-        private bool Conclude(bool committed, string error)
+        // holds, with the reason); a refusal is said as RefusalText says it and the text stays live. A choice of the view model says so
+        // (choice), and whether the domain refused it (byTheDomain); the control does not say which gesture it refused.
+        private bool Conclude(bool committed, string error, bool choice = false, bool byTheDomain = false)
         {
+            var byTheAdmission = error != null && ReferenceEquals(error, _refusedByAdmission);
+            _refusedByAdmission = null;
             if (!committed)
             {
-                SetError(Words(error));
+                SetError(RefusalText(error, choice, byTheAdmission, byTheDomain));
                 RaiseText();
                 _changed();
                 return false;
@@ -288,6 +351,48 @@ namespace RackCad.UI.VentanaRackCad
 
         private double Effective() => _session.TryGetEffectiveValue(out var value) ? value : _effective;
 
+        // What the field says of a refusal (I-74 Lote 02, AR-L02-21). A variable of the list out of the domain of the property: the reason of
+        // the session, «La variable «X» vale -1: …», and for the peralte the text of the Lote 01 (L-06). The reason of a choice and the one of
+        // the admission go as they are: a diagnostic or a text that a previous gesture left in the session is never the reason of this one.
+        // The other reasons of the session go in the words of this field.
+        private string RefusalText(string error, bool choice, bool byTheAdmission, bool byTheDomain)
+        {
+            if (string.IsNullOrWhiteSpace(error)) return string.Empty;
+            if (byTheDomain)
+                return _property == ProjectPropertyIds.SelectivePostPeralte ? SelectiveDraftEditor.InvalidAllPostsPeralteText : error;
+            return choice || byTheAdmission ? error : Words(error);
+        }
+
+        // A choice of the view model the session refused was refused by the domain when the variable is one of the list that the domain of
+        // the accreditation does not accept (AR-L02-25): LinkedPropertyEditSession.TrySelect asks the domain right after finding the variable,
+        // and the variable that is already the committed reference is no refusal (it answers true). Told from the gesture already done:
+        // no other session is asked.
+        private bool IsOutOfTheDomain(VariableId variable)
+        {
+            foreach (var option in Options)
+            {
+                if (option.VariableId.Equals(variable)) return !LinkedPropertyDomains.Accepts(_options.AuthoringContext.Domain, option.LiteralValue);
+            }
+
+            return false;
+        }
+
+        // The control does not say which gesture it refused: a refusal by the domain is told by its own reason, in O(1) (AR-L02-25, R3). Only
+        // LinkedPropertyEditSession.TrySelect gives a reason that starts «La variable «» (its branch of the domain, OutOfDomainMessage; no
+        // reason of an Enter, a lost focus or «Desvincular» starts so: the guard of the sources of SelectiveHolguraLinkTests holds it), and the
+        // admission, which could say anything, is told apart by its identity. Nothing is asked of the other variables.
+        private bool IsTheReasonOfAChoiceOutOfTheDomain(string reason)
+            => !string.IsNullOrEmpty(reason) && reason.StartsWith(OutOfTheDomainStart, StringComparison.Ordinal) && !ReferenceEquals(reason, _refusedByAdmission);
+
+        // «La fórmula no da un peralte válido: debe ser un número mayor que cero.» or «… una holgura horizontal válida: … mayor o igual que
+        // cero.»: the indefinite form and the gender of the table, and the domain the property declares (I-74 Lote 02, Proposal V3 §4.1).
+        private string OutOfDomainText()
+        {
+            var what = SelectiveLinkedPropertyLabels.Indefinite(_property) ?? "un valor";
+            var valid = SelectiveLinkedPropertyLabels.IsFeminine(_property) ? " válida" : " válido";
+            return "La fórmula no da " + what + valid + ": " + LinkedPropertyDomains.Requirement(_options.Domain);
+        }
+
         // The reasons of the session, in the words of this field: a comma, a reference of the rack and a dependency with no value are named;
         // the reasons of the admission and of «Desvincular» go as they are.
         private string Words(string error)
@@ -298,7 +403,8 @@ namespace RackCad.UI.VentanaRackCad
             if (diagnostics.Count > 0)
             {
                 if (RackReference.IsMatch(text))
-                    return "Las referencias «Rack.…» no se admiten: el peralte del poste solo se vincula a variables de proyecto.";
+                    return "Las referencias «Rack.…» no se admiten: " + (SelectiveLinkedPropertyLabels.WithArticle(_property) ?? Label)
+                           + " solo se vincula a variables de proyecto.";
                 var first = diagnostics[0];
                 switch (first.Code)
                 {
@@ -308,14 +414,14 @@ namespace RackCad.UI.VentanaRackCad
                             ? "La fórmula depende de una variable que no tiene un valor válido: corrígela en «Variables»."
                             : "La fórmula depende de «" + failed.Trim() + "», que no tiene un valor válido: corrígela en «Variables».";
                     case LinkedPropertyEditDiagnosticCode.UnknownSymbol:
-                        return "La fórmula nombra una variable que no existe: elige una de la lista.";
+                        return _unknownVariable?.Invoke() ?? "La fórmula nombra una variable que no existe: elige una de la lista.";
                     case LinkedPropertyEditDiagnosticCode.AmbiguousName:
                         return "Hay más de una variable con ese nombre: elígela en la lista.";
                     case LinkedPropertyEditDiagnosticCode.ResourceLimit:
                         return "La fórmula es demasiado grande.";
                     case LinkedPropertyEditDiagnosticCode.Domain:
                     case LinkedPropertyEditDiagnosticCode.Evaluation:
-                        return "La fórmula no da un peralte válido: debe ser un número mayor que cero.";
+                        return OutOfDomainText();
                     default:
                         return "La fórmula no es válida: revisa lo escrito.";
                 }
@@ -340,6 +446,12 @@ namespace RackCad.UI.VentanaRackCad
             return _options.AuthoringContext?.Symbols.FirstOrDefault(s => SymbolId.ProjectVariable(s.VariableId.Value).Equals(symbol))?.Name
                    ?? Options.FirstOrDefault(o => SymbolId.ProjectVariable(o.VariableId.Value).Equals(symbol))?.Name;
         }
+
+        // «la holgura horizontal»: the property with its article, from the one table of labels (its title when the table does not name it).
+        private string WithArticle() => SelectiveLinkedPropertyLabels.WithArticle(_property) ?? Label;
+
+        private static string Capitalized(string text)
+            => string.IsNullOrEmpty(text) ? text ?? string.Empty : char.ToUpperInvariant(text[0]) + text.Substring(1);
 
         private void SetError(string value)
         {

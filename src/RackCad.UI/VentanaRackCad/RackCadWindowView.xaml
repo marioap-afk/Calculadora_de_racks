@@ -500,6 +500,10 @@
                                             Style="{StaticResource SecondaryButtonStyle}" IsEnabled="{Binding CanDuplicate}"
                                             AutomationProperties.Name="Duplicar el borrador abierto"
                                             ToolTip="Un borrador nuevo con una copia de este diseño, sin nombre." Click="OnDuplicateDraftClick" />
+                                    <Button x:Name="ReopenActiveDraftButton" Content="Volver a abrir" Padding="8,2" Margin="6,0,0,0"
+                                            Style="{StaticResource SecondaryButtonStyle}" Visibility="{Binding CanReopen, Converter={StaticResource FlagToVisibility}}"
+                                            AutomationProperties.Name="Volver a abrir el borrador abierto"
+                                            ToolTip="Este mismo borrador, con las variables y los productos de ahora." Click="OnReopenDraftClick" />
                                     <Button x:Name="DiscardActiveDraftButton" Content="Descartar el borrador" Padding="8,2" Margin="6,0,0,0"
                                             Style="{StaticResource SecondaryButtonStyle}" IsEnabled="{Binding CanDiscard}"
                                             AutomationProperties.Name="Descartar el borrador abierto" Click="OnDiscardDraftClick" />

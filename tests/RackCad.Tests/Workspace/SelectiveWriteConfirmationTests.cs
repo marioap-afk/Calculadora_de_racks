@@ -1,4 +1,5 @@
 #nullable enable
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using RackCad.Application.Persistence;
@@ -143,13 +144,55 @@ public class SelectiveWriteConfirmationTests
         Assert.Equal(expected.Properties, confirmed.Properties);
         Assert.NotNull(confirmed.Opening);
         Assert.Equal(expected.Opening, confirmed.Opening);
-        Assert.NotNull(confirmed.PostPeralteOptions);
-        Assert.Equal(expected.PostPeralteOptions!.IsUsable, confirmed.PostPeralteOptions!.IsUsable);
-        Assert.Equal(expected.PostPeralteOptions.Error, confirmed.PostPeralteOptions.Error);
-        Assert.Equal(expected.PostPeralteOptions.Options.Select(o => (o.VariableId, o.Name, o.LiteralValue)),
-            confirmed.PostPeralteOptions.Options.Select(o => (o.VariableId, o.Name, o.LiteralValue)));
+        Assert.NotNull(confirmed.LinkedOptions);
+        Assert.Equal(Catalogue(), expected.LinkedOptions!.Keys.OrderBy(p => p.Value, StringComparer.Ordinal));
+        Assert.Equal(Catalogue(), confirmed.LinkedOptions!.Keys.OrderBy(p => p.Value, StringComparer.Ordinal));
+        foreach (var property in Catalogue())
+        {
+            var expectedOptions = expected.LinkedOptions[property];
+            var confirmedOptions = confirmed.LinkedOptions[property];
+            Assert.Equal(expectedOptions.IsUsable, confirmedOptions.IsUsable);
+            Assert.Equal(expectedOptions.Error, confirmedOptions.Error);
+            Assert.Equal(expectedOptions.Options.Select(o => (o.VariableId, o.Name, o.LiteralValue)),
+                confirmedOptions.Options.Select(o => (o.VariableId, o.Name, o.LiteralValue)));
+            Assert.Equal(expectedOptions.Domain, confirmedOptions.Domain);
+        }
+
         Assert.True(confirmed.IsLinked(ProjectPropertyIds.SelectiveVerticalClearance));
         Assert.True(confirmed.IsLinked(ProjectPropertyIds.SelectivePostPeralte));
+    }
+
+    // The properties of the catalogue of linked properties, in the order of their identity.
+    private static List<PropertyId> Catalogue()
+        => SelectiveLinkedProperties.All.Ordered().Select(descriptor => descriptor.PropertyId).OrderBy(p => p.Value, StringComparer.Ordinal).ToList();
+
+    // P-L02-18 (I-74 Lote 02, Proposal V3 §4.1): the read of a Selectivo of the drawing — the opening and the confirmed one — carries the
+    // options of the properties of the catalogue, those of the battery, each the one ForProperty gives from the same register.
+    [Fact]
+    public void TheReadOfASelectivoOfTheDrawingCarriesLinkedOptionsWithTheThreePropertiesOfTheCatalog()
+    {
+        var persisted = New();
+        var opened = RackDoorRules.AnswerForSelectiveOpen(8, RackId, RackEmbedDocument.KindSelective, persisted, Register());
+        var confirmed = RackDoorRules.ConfirmSelectiveWrite(8, RackId, persisted, true, Views(persisted, 2), Register());
+        Assert.True(opened.Opens, opened.Reason);
+        Assert.NotNull(confirmed);
+        Assert.Equal(LinkedPropertyContractCases.ProductionTokens, Catalogue().Select(property => property.Value));
+
+        foreach (var read in new[] { opened, confirmed! })
+        {
+            Assert.NotNull(read.LinkedOptions);
+            Assert.Equal(Catalogue(), read.LinkedOptions!.Keys.OrderBy(p => p.Value, StringComparer.Ordinal));
+            foreach (var property in Catalogue())
+            {
+                var expected = LinkedPropertyOptions.ForProperty(property, Register());
+                var options = read.LinkedOptions[property];
+                Assert.True(options.IsUsable, options.Error);
+                Assert.Equal(expected.IsUsable, options.IsUsable);
+                Assert.Equal(expected.Error, options.Error);
+                Assert.Equal(expected.Options.Select(o => (o.VariableId, o.Name, o.LiteralValue)), options.Options.Select(o => (o.VariableId, o.Name, o.LiteralValue)));
+                Assert.Equal(expected.Domain, options.Domain);
+            }
+        }
     }
 
     // P-34d (I-08, K): views that disagree, a view that cannot be read, or a re-read that does not open confirm nothing.

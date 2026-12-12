@@ -8,10 +8,15 @@ namespace RackCad.Application.Systems.Selective
 {
     /// <summary>
     /// What one opening observed of ONE linked property (I-74, Proposal V5 §6.1): its state (the source by identity — a
-    /// <see cref="VariableId"/> or a bound tree — and the authored literal) and its effective value, the full double. No names, no
-    /// text, no dependencies: a rename that keeps the <see cref="VariableId"/> is not a change.
+    /// <see cref="VariableId"/> or a bound tree — and the authored literal), its effective value, the full double, and what it applies
+    /// to (I-74 Lote 03, Proposal V3 §6.1). No names, no text, no dependencies: a rename that keeps the <see cref="VariableId"/> is not a
+    /// change. With nothing it can apply to, the state is <see cref="LinkedPropertyEditState.Absent"/> and there is no effective value.
     /// </summary>
-    public sealed record SelectiveObservedProperty(LinkedPropertyEditState State, double Effective);
+    public sealed record SelectiveObservedProperty(LinkedPropertyEditState State, double? Effective)
+    {
+        /// <summary>What the row applies to: the rack, one element, none, or it cannot be known. Not its place: another piece before it changes nothing.</summary>
+        internal (SelectiveLinkedTargetState State, string ElementId) Target { get; init; } = (SelectiveLinkedTargetState.Present, null);
+    }
 
     /// <summary>
     /// What a Selectivo was, for every property of the catalogue, when it was opened (I-74, Proposal V5 §6.1): the base the window
@@ -40,11 +45,13 @@ namespace RackCad.Application.Systems.Selective
         /// <summary>What was observed of <paramref name="property"/>; false when the observation has no entry for it.</summary>
         public bool TryGet(PropertyId property, out SelectiveObservedProperty observed) => _byProperty.TryGetValue(property, out observed);
 
+        public static SelectiveOpeningObservation Observe(SelectiveEditorOpenResult open) => Observe(open, SelectiveLinkedContext.WithoutProducts);
+
         /// <summary>
-        /// THE observation of an opening: for every property of the catalogue, the committed state the opening read and
-        /// <c>ReadEffective(open.Design)</c>. Null when the opening did not open: there is nothing observed.
+        /// THE observation of an opening: one entry for EVERY row of the context, with the committed state the opening read, its value in
+        /// <c>open.Design</c> and its target there. Null when the opening did not open: there is nothing observed.
         /// </summary>
-        public static SelectiveOpeningObservation Observe(SelectiveEditorOpenResult open)
+        public static SelectiveOpeningObservation Observe(SelectiveEditorOpenResult open, SelectiveLinkedContext context)
         {
             if (open == null)
             {
@@ -57,15 +64,17 @@ namespace RackCad.Application.Systems.Selective
             }
 
             var entries = new List<KeyValuePair<PropertyId, SelectiveObservedProperty>>();
-            foreach (var descriptor in SelectiveLinkedProperties.All.Ordered())
+            foreach (var descriptor in context.Properties.Ordered())
             {
-                if (!open.LinkedPropertyStates.TryGetValue(descriptor.PropertyId, out var state) || state == null)
+                var at = SelectiveLinkedValues.Locate(descriptor, open.Design, context);
+                var observed = new SelectiveObservedProperty(LinkedPropertyEditState.Absent, null) { Target = (at.State, null) };
+                if (at.State == SelectiveLinkedTargetState.Present)
                 {
-                    continue;
+                    if (!open.LinkedPropertyStates.TryGetValue(descriptor.PropertyId, out var state) || state == null) continue; // opened with other rows
+                    observed = new SelectiveObservedProperty(state, SelectiveLinkedValues.Value(descriptor, open.Design, context)) { Target = (at.State, at.ElementId) };
                 }
 
-                entries.Add(new KeyValuePair<PropertyId, SelectiveObservedProperty>(
-                    descriptor.PropertyId, new SelectiveObservedProperty(state, descriptor.ReadEffective(open.Design))));
+                entries.Add(new KeyValuePair<PropertyId, SelectiveObservedProperty>(descriptor.PropertyId, observed));
             }
 
             return new SelectiveOpeningObservation(entries);

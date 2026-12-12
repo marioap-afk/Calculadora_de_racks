@@ -2480,16 +2480,18 @@ Ninguno está corregido. I-74 está pendiente de integración: las rutas de cód
 - **Qué haría falta:** un aviso en el clásico o retirar esa ruta. Los dos tocan archivos del clásico, que CD-I74-01 y
   ADR-0052 excluyen.
 
-### EXP-08: corregir `PalletTolerance`
+### EXP-08: corregir `PalletTolerance` — corregido en I-74 Lote 02
 
+- **Estado:** corregido por el Lote 02 ([Proposal V3](initiatives/I-74-L02-proposal-v3.md) §§6 y 8): la guarda de medios
+  frentes cubre también la holgura horizontal (`SelectiveSplitFitGuard.Inputs`), en la ventana, en R3 y en la propagación.
+  Queda un residual en el clásico, X-L02-1 (abajo).
 - **Fuente:** I-74 V5 §1 (no-objetivo), §8 paso 5 y §10 («EXP-08: seguimiento»); CD-I74-05 en las
   [decisiones de I-74](automation/decisions/I-74.md) §3; [Discovery](initiatives/I-74-discovery.md), EXP-08.
-- **Hecho:** la guarda de medios frentes de I-74 se dispara solo cuando cambia el peralte efectivo. Un cambio que solo toca
-  `PalletTolerance` no la dispara (P-23 (c)).
-- **Inferencia del Discovery, sin medir:** la holgura horizontal vinculada cambia el largo de los frentes y podría dejar sin
-  caber un medio frente en silencio por la misma vía.
-- **Qué haría falta:** medirlo y, si se confirma, decidir si la guarda (`SelectiveSplitFitGuard`) cubre también la holgura
-  horizontal. D-05 lo dejó fuera de I-74.
+- **Antecedente (Lote 01, ya corregido):** la guarda de medios frentes de I-74 se disparaba solo cuando cambiaba el peralte
+  efectivo. Un cambio que solo tocaba `PalletTolerance` no la disparaba (P-23 (c)).
+- **Inferencia del Discovery, confirmada por el Lote 02:** la holgura horizontal vinculada cambia el largo de los frentes y
+  podía dejar sin caber un medio frente en silencio por la misma vía. D-05 lo dejó fuera del Lote 01; el Lote 02 lo
+  corrige.
 
 ### El mapa vacío `{}` de `PropertyValues`
 
@@ -2502,8 +2504,10 @@ Ninguno está corregido. I-74 está pendiente de integración: las rutas de cód
 - **Sin medir:** si alguna comparación de documentos distingue los dos casos.
 - **Qué haría falta:** decidir si son el mismo estado y normalizarlo en un solo sitio.
 
-### «Creación paramétrica de racks nuevos»: vincular antes de insertar
+### «Creación paramétrica de racks nuevos»: vincular antes de insertar — corregido en I-74 Lote 03, salvo las plantillas
 
+- **Estado:** el Lote 03 ([Proposal V3](initiatives/I-74-L03-proposal-v3.md) §§4.2 y 6) vincula un rack nuevo y la copia de «Duplicar» antes de
+  insertarlos. Una plantilla de biblioteca se sigue abriendo sin vínculos: es la unidad U3.
 - **Fuente:** CD-I74-08 en las decisiones de I-74 §3 («la creación paramétrica de racks nuevos queda pendiente»); I-74 V5
   §§1, 4 y 6.3, invariante I-13.
 - **Hecho declarado:** un rack nuevo, el «Duplicar» del borrador y una plantilla de biblioteca solo admiten literal, con
@@ -2522,3 +2526,71 @@ Ninguno está corregido. I-74 está pendiente de integración: las rutas de cód
 - **Inferencia:** el rechazo de la propagación nombra ese rack y remite a la reparación (V5 §8), y allí no aparece.
 - **Qué haría falta:** una fila o un aviso para un rack bloqueado sin inspecciones rotas. `ProjectVariablesWorkspace.cs`
   está fuera de la allowlist de I-74 (V5 §13).
+
+## I-74 Lote 02 — residual X-L02-1: el clásico escribe la holgura horizontal sin la guarda
+
+- **Fuente:** [Proposal V3 de I-74-L02](initiatives/I-74-L02-proposal-v3.md) §§4.3 y 7 (X-L02-1, aceptado por el Coordinador
+  con el Architect en las [decisiones](automation/decisions/I-74-L02.md) §13).
+- **Hecho declarado:** «Actualizar» e «Insertar» de `RACKEDITAR` escriben por las mitades compartidas
+  (`RackSelectivoCommands.cs`) sin pasar por `SelectiveSplitFitGuard`. Una holgura horizontal, literal o vinculada desde esos
+  controles, puede dejar sin caber un medio frente que cabía. El clásico solo avisa al abrir. Es la conducta de siempre
+  para la misma holgura literal, no una regresión. La propagación posterior de un cambio de variables sí la guarda.
+- **Qué haría falta:** aplicar la guarda en las mitades compartidas o en el clásico. Toca archivos del clásico, legacy
+  (ADR-0052), fuera del alcance del Lote 02.
+
+## Fondo de tarima y altura del larguero de piso vinculables (decidido por el Owner, 2026-12-10)
+
+- **Estado:** pasa a la unidad U2 de I-74, vínculos por elemento ([decisiones de I-74-L03](automation/decisions/I-74-L03.md) §§3 y 7). El Lote 03 fueron los
+  cimientos. El Owner decidió después que cada elemento guarde su propio vínculo (CD-L03-24), así que ya no hace falta gobernar todos los fondos a la vez.
+- **Fuente:** [decisiones de I-74-L02](automation/decisions/I-74-L02.md) §5 (respuesta literal del Owner a CD-L02-13 y CD-L02-14) y la
+  revisión 1 del [Discovery delta de I-74-L02](initiatives/I-74-L02-discovery-delta.md), Δ-2 y Δ-3.
+- **Decisión del Owner:** los dos salen del Lote 02 y van a un Lote 03. **Preferencia** del Owner, no decisión cerrada (CD-L02-19):
+  «todos», es decir, vinculado, el fondo de tarima gobernaría todos los fondos del rack, y la altura del larguero de piso todos los
+  frentes de todos los fondos. La pregunta no le mostró las consecuencias: mientras haya vínculo, la edición por fondo y por frente
+  quedaría bloqueada, y vincular aplanaría los fondos o frentes distintos; tampoco le ofreció la opción (d), gobernar solo los fondos
+  que heredan. El Discovery del Lote 03 se las presenta antes de su Freeze.
+- **Hecho, leído en el código:** ADR-0032 (aceptado, inmutable) da la autoridad del fondo de tarima a `FondoMatrices[k].Depth` (D10) y
+  la de la elevación a cada `(fondo, frente)` (D8); el global de la elevación ya no es autoridad de escritura. Un descriptor vinculable
+  lee y escribe un solo `double`, y la regla de propiedad no declarada solo compara ese escalar (`LinkedPropertyReconciler.CheckUndeclared`).
+- **Qué haría falta:** un ADR que supere ADR-0032 en parte para los racks vinculados, y las coberturas que pidió el Coordinador del
+  Lote 02 (CD-L02-07 y su condición 5): una sola autoridad del efectivo; rechazar a cualquier escritor no declarado que cambie un valor
+  gobernado, también en los fondos 2 a 4 y en cada frente; observación y acreditación de todo lo gobernado; regla para las altas de
+  fondos y frentes; desvincular y reparar sin divergencias; fallo cerrado con un build anterior; aviso de plantilla; `R(e)`/X-1 en el
+  clásico.
+
+### Holgura vertical: sin comprobación de alturas en el Selectivo — avisada desde I-74 Lote 03
+
+- **Estado:** desde el Lote 03, un cambio que deja una cabecera personalizada con otra altura que la de su poste lo avisa, a mano y por variable. No bloquea.
+- **Fuente:** I-74-L02, D-L02-05 aceptada por el Coordinador (CD-L02-16).
+- **Hecho, leído en el código:** la holgura vertical solo mueve la altura de los niveles y del vano y no entra en el encaje de los
+  medios frentes (`SelectiveGeometryResolver.cs`); el Selectivo no tiene hoy una comprobación de alturas que una variable pudiera
+  romper.
+- **Qué haría falta:** si se quiere, una guarda de alturas propia (niveles contra la altura del poste) que cubra también los cambios de
+  variable. El Lote 02 no la añade.
+
+## I-74 Lote 03 — los otros sistemas vuelven a cargar los productos al dibujar
+
+- **Fuente:** AR-L03-30, [decisiones de I-74-L03](automation/decisions/I-74-L03.md) §§29-30.
+- **Hecho, leído en el código:** al redibujar, el Selectivo usa los productos de la orden. Dinámico, Push Back, cabecera y cama los piden otra vez en `ViewBlockDraw.cs`, igual que el primer
+  dibujo de un Selectivo por la vía clásica. El proveedor devuelve la misma instancia mientras los archivos no cambien.
+- **Riesgo:** si alguien guarda un archivo de productos en mitad de una orden, una vista podría dibujarse con los nuevos. El documento guardado no cambia.
+- **Qué haría falta:** pasar los productos de la orden, con el parámetro que ya existe.
+
+### Los motivos de «Variables» muestran nombres internos
+
+- **Fuente:** I-74-L03, al preparar la guía de la Owner Validation (OV-05 y OV-12).
+- **Hecho:** el motivo de un valor que no vale, o de una variable que ya no existe, nombra la propiedad por su clave (`selective.safety.desviadorLongitud`) y el rack o la variable por su
+  identificador. Es texto compartido y anterior al lote.
+- **Qué haría falta:** que el resolutor use los nombres de la fila y del rack.
+
+### «Racks que la usan» no nombra el campo si entra por una fórmula
+
+- **Fuente:** I-74-L03, smoke técnico ([evidencia §8.2](automation/evidence/I-74-L03-evidence.md)).
+- **Hecho:** con `=PER*1.5` en el peralte del poste, la fila de `PER` dice «A ·» sin campo. `ProjectVariableMutationPreflight.Summarize` solo compara el vínculo directo. Es anterior al lote.
+- **Qué haría falta:** que mire también las variables que lee la fórmula.
+
+### El motivo de «Comprobar» se queda después de corregir el valor
+
+- **Fuente:** I-74-L03, smoke técnico (OV-05).
+- **Hecho:** tras cambiar un valor rechazado por uno bueno, el texto rojo «Comprobado: 1 problema. …» sigue hasta «Actualizar».
+- **Qué haría falta:** borrarlo al cambiar el borrador de «Variables».

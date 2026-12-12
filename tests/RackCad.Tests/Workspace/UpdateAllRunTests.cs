@@ -2,8 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using RackCad.Application.Catalogs;
 using RackCad.Application.Persistence;
 using RackCad.Application.ProjectVariables;
+using RackCad.Application.Systems.Selective;
 using RackCad.Application.VentanaRackCad;
 using RackCad.Application.Workspace;
 using RackCad.Domain.RackFrames;
@@ -566,6 +568,204 @@ public sealed class UpdateAllRunTests
         Assert.Null(SelectivoOf(none).Written.Confirmed);
     }
 
+    // ------------------------------------------------------------------ I-74 Lote 02: the rules of the Selectivo and of «Variables» in the set
+
+    private const string HolguraVariable = "6b3e9d1a-2c84-4f75-a0e6-8d1f3b5c7a92";
+
+    private static readonly Lazy<RackCatalog> ProductCatalog = new(() => JsonRackCatalogProvider.FromBaseDirectory().Load());
+
+    /// <summary>
+    /// I-74 Lote 02 (P-L02-13, P-L02-14; R-7 of the map of G1): the host as <c>RackCadUpdateAllCommands</c> is for what these rows measure. The
+    /// re-read and the write of a Selectivo answer with the plan of the door (<see cref="RackDoorRules.PlanSelectiveApply"/>, with the product
+    /// catalogue), each over the drawing it finds then; the write of «Variables» answers with <c>RegistryCommit.Prepare</c>.
+    /// Nothing is refused or failed by hand, so taking a rule away makes the row fail.
+    /// </summary>
+    private sealed class RulesHost : IUpdateAllUnitPort
+    {
+        public List<string> Calls { get; } = new();
+
+        public RackCatalog Catalog { get; init; }
+
+        public ProjectVariablesReadResult Registry { get; init; }
+
+        /// <summary>The drawing of each Selectivo as its re-read before the writes finds it.</summary>
+        public Dictionary<string, string> CheckedDrawing { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>The drawing of each Selectivo as its write finds it.</summary>
+        public Dictionary<string, string> WrittenDrawing { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>The commit of the register that the write of «Variables» prepares inside the transaction.</summary>
+        public Func<RegistryCommitPreparation> VariablesCommit { get; init; }
+
+        private static string Key(UpdateAllItem item) => item.RackId ?? "Variables";
+
+        public string ImportOutside(IReadOnlyCollection<string> blocks)
+        {
+            Calls.Add("import " + string.Join(",", blocks));
+            return null;
+        }
+
+        public void Begin() => Calls.Add("begin");
+
+        public UpdateAllCheck Preflight(UpdateAllItem item)
+        {
+            Calls.Add("check " + Key(item));
+            if (item.System != UpdateAllSystem.Selective) return UpdateAllCheck.Ready(Key(item));
+            var plan = RackDoorRules.PlanSelectiveApply(RackEmbedDocument.KindSelective, CheckedDrawing[item.RackId], Registry, item.Selective, Catalog);
+            return plan.CanWrite ? UpdateAllCheck.Ready(Key(item)) : UpdateAllCheck.Refused(plan.Reason);
+        }
+
+        public bool CancelRequested() => false;
+
+        public UpdateAllApplied Apply(UpdateAllItem item, UpdateAllCheck check)
+        {
+            Calls.Add("apply " + Key(item));
+            if (item.System == UpdateAllSystem.Variables)
+            {
+                var commit = VariablesCommit();
+                if (commit.IsBlocked) return UpdateAllApplied.Failed(commit.Error);
+                return new UpdateAllApplied(true, null, VariablesAnswer: VariablesDoorRules.AnswerForWrite(1, true, new List<string>(), 0, false, null));
+            }
+
+            if (item.System == UpdateAllSystem.Selective)
+            {
+                var plan = RackDoorRules.PlanSelectiveApply(RackEmbedDocument.KindSelective, WrittenDrawing[item.RackId], Registry, item.Selective, Catalog);
+                if (!plan.CanWrite) return UpdateAllApplied.Failed(plan.Reason);
+            }
+
+            return new UpdateAllApplied(true, null, null, RackDoorRules.AnswerForApply(1, item.RackId, 2, 0));
+        }
+
+        public void Commit() => Calls.Add("commit");
+
+        public void Rollback() => Calls.Add("rollback");
+
+        public void Progress(string step, int done, int total, UpdateAllItem item)
+        {
+        }
+
+        public void Finish(bool committed) => Calls.Add("finish " + (committed ? "committed" : "discarded"));
+    }
+
+    private static SelectivePalletDesign CopyOf(SelectivePalletDesign design)
+    {
+        var store = new SelectivePalletDesignStore();
+        return store.Deserialize(store.Serialize(SelectivePalletDesignDocument.From(design, null, null))).ToDomain();
+    }
+
+    // A Selectivo of the product catalogue with the horizontal holgura at 2 in and F1 split in two tramos that leave 0.6 in for the last one:
+    // with two pallets the larguero is 1.5 in shorter at 1.5 in, so F1 fits at 2 in and not at 1.5 in.
+    private static SelectivePalletDesign ToleranceSplit()
+    {
+        var draft = SelectiveDraftEditor.CreateNew(ProductCatalog.Value);
+        draft.PalletTolerance = 2.0;
+        Assert.True(draft.Recompose(), draft.LastError);
+        var probe = SelectiveSegmentFit.Of(draft.System, draft.Catalog, new[] { 0 }, 0, new[] { 10.0 }, 2);
+        Assert.False(draft.SetSegments(0, new[]
+        {
+            new SelectiveSegment { Length = probe.Width - probe.PostOverhead - 0.6, Loaded = true },
+            new SelectiveSegment { Loaded = true },
+        }).Refused);
+        Assert.True(draft.Recompose(), draft.LastError);
+        return CopyOf(draft.Design);
+    }
+
+    private static string SelectiveDrawing(SelectivePalletDesign design)
+        => new SelectivePalletDesignStore().Serialize(SelectivePalletDesignDocument.From(design, "S-1", "Selectivo 1"));
+
+    private static bool F1Fits(SelectivePalletDesign design)
+        => SelectiveSplitFitGuard.Fit(new SelectiveGeometryResolver().Resolve(CopyOf(design), ProductCatalog.Value), ProductCatalog.Value).Entries.Single().Fits;
+
+    // P-L02-13 (Proposal V3 §6): a refusal of R3 in «Actualizar todo» refuses the set, in the re-read before the writes and in the write. The
+    // drawing has F1 split in tramos that fit at 2 in and not at 1.5 in; the draft bound the horizontal holgura to W = 1.5 with its opening.
+    // In the re-read the drawing has F1 so (R3 refuses there); in the write phase the re-read finds it already not fitting (a defect that does
+    // not count, so R3 lets it pass) and the write finds it fitting again (R3 refuses there, after the drafts written before it).
+    [Theory]
+    [InlineData("comprobación previa")]
+    [InlineData("aplicación")]
+    public void TheRefusalOfR3OfASelectivoComesFromItsPlanInEachPhaseAndTheSetWritesNothing(string phase)
+    {
+        var catalog = ProductCatalog.Value;
+        var variables = ProjectVariablesDocument.CreateNew();
+        variables.Variables = new List<ProjectVariableDocument>
+        {
+            new ProjectVariableDocument
+            {
+                VariableId = HolguraVariable, Name = "Holgura horizontal", Type = VariableType.Length.ToString(),
+                Definition = new ProjectVariableDefinitionDocument { Kind = "literal", Value = 1.5 },
+            },
+        };
+        var registry = ProjectVariablesReadResult.Readable(variables);
+        var fits = ToleranceSplit();
+        var defect = CopyOf(fits);
+        defect.Bays[0].Segments[0].Length += 5.0;
+        Assert.True(F1Fits(fits));
+        Assert.False(F1Fits(defect));
+        var drawing = SelectiveDrawing(fits);
+        var read = RackDoorRules.AnswerForSelectiveOpen(5, "S-1", RackEmbedDocument.KindSelective, drawing, registry);
+        Assert.True(read.Opens, read.Reason);
+        var design = read.EffectiveDesign();
+        design.PalletTolerance = 1.5;
+        var finals = read.LinkedPropertyStates.ToDictionary(pair => pair.Key, pair => pair.Value);
+        finals[ProjectPropertyIds.SelectivePalletTolerance] = LinkedPropertyEditState.Reference(2.0, VariableId.Parse(HolguraVariable));
+        var selective = new SelectiveDoorWrite(1, Session, "S-1", "Selectivo 1", design, new SelectiveGeometryResolver().Resolve(CopyOf(design), catalog), finals,
+            Opening: read.Opening);
+        var host = new RulesHost { Catalog = catalog, Registry = registry };
+        host.CheckedDrawing["S-1"] = phase == "comprobación previa" ? drawing : SelectiveDrawing(defect);
+        host.WrittenDrawing["S-1"] = drawing;
+
+        var answer = UpdateAllRun.Execute(
+            Write(Dynamic("D-1", "DIN 1"), new UpdateAllItem(UpdateAllSystem.Selective, "S-1", "Selectivo 1", Selective: selective), Cama("C-1")), host);
+
+        Assert.Equal(0, host.Calls.Count(c => c == "commit"));
+        Assert.False(answer.Committed);
+        Assert.Equal(phase == "comprobación previa" ? Array.Empty<string>() : new[] { "apply D-1", "apply S-1" },
+            host.Calls.Where(c => c.StartsWith("apply", StringComparison.Ordinal)).ToArray());
+        var refused = answer.Items.Single(r => r.RackId == "S-1");
+        Assert.Equal(UpdateAllOutcome.Failed, refused.Outcome);
+        Assert.StartsWith("No se aplicó la holgura horizontal de 1.5 in: el medio frente de F1 dejaría de caber", refused.Cause, StringComparison.Ordinal);
+        Assert.All(answer.Items.Where(r => r.RackId != "S-1"), r => Assert.Equal(UpdateAllOutcome.NotAppliedOtherFailed, r.Outcome));
+        Assert.All(answer.Items, r => Assert.False(r.IsWritten));
+    }
+
+    // P-L02-14 (Proposal V3 §8; §5 D-09 and D-16 of the map): «Variables» changes the variable of the horizontal holgura of a rack that only
+    // links that holgura, so F1 stops fitting; its write answers with the real commit of the register, which the guard blocks: «Variables»
+    // fails with its text, every other draft is «No aplicado» and nothing is confirmed.
+    [Fact]
+    public void AVariablesStepThatTheGuardOfTheToleranceBlocksFailsAndLeavesEveryOtherItemNotApplied()
+    {
+        var catalog = PostPeralteCommitFixture.Catalog();
+        var design = PostPeralteCommitFixture.SplitDesign(catalog);
+        var tolerance = design.PalletTolerance;
+        var rack = PostPeralteCommitFixture.Rack(design, PostPeralteCommitFixture.RackA, (PostPeralteCommitFixture.ToleranceToken, PostPeralteCommitFixture.Y));
+        Assert.False(rack.HasBindingEntry(ProjectPropertyIds.SelectivePostPeralte));
+        var entries = new List<ProjectVariableScanEntry> { PostPeralteCommitFixture.View(rack) };
+        var registry = PostPeralteCommitFixture.Registry(PostPeralteCommitFixture.Peralte, y: tolerance);
+        var plan = ProjectVariableMutationPreflight.ChangeDefinition(registry, VariableId.Parse(PostPeralteCommitFixture.Y), VariableDefinition.Literal(tolerance - 0.5), entries);
+        Assert.True(plan.IsSuccess, plan.Error);
+        Assert.Contains(new SelectiveSplitKey(0, 0), SelectiveSplitFitGuard.NotFitting(PostPeralteCommitFixture.FitOf(plan.Plan.RackMutations[0].EffectiveOutput, catalog)));
+        var host = new RulesHost
+        {
+            Catalog = catalog,
+            VariablesCommit = () => RegistryCommit.Prepare(plan.Plan, PostPeralteCommitFixture.Read(registry), entries, catalog),
+        };
+
+        var answer = UpdateAllRun.Execute(Write(Variables(), Dynamic("D-1", "DIN 1"), Cama("C-1")), host);
+
+        Assert.Equal(0, host.Calls.Count(c => c == "commit"));
+        Assert.False(answer.Committed);
+        Assert.Equal(new[] { "apply Variables" }, host.Calls.Where(c => c.StartsWith("apply", StringComparison.Ordinal)).ToArray());
+        Assert.Equal(UpdateAllOutcome.Failed, answer.Items[0].Outcome);
+        Assert.False(answer.Items[0].VariablesWritten.Written);
+        var cause = answer.Items[0].Cause;
+        var name = "Rack " + PostPeralteCommitFixture.RackA.Substring(0, 4);
+        Assert.StartsWith("El rack " + PostPeralteCommitFixture.RackA + " (" + name + ") no admite el cambio de variables", cause, StringComparison.Ordinal);
+        Assert.Contains("el medio frente de F1 dejaría de caber", cause, StringComparison.Ordinal);
+        Assert.Contains("porque el largo del larguero depende de la holgura horizontal", cause, StringComparison.Ordinal);
+        Assert.All(answer.Items.Skip(1), r => Assert.Equal(UpdateAllOutcome.NotAppliedOtherFailed, r.Outcome));
+        Assert.All(answer.Items.Skip(1), r => Assert.False(r.IsWritten));
+    }
+
     // ------------------------------------------------------------------ the command, by its source (AutoCAD code)
 
     private static string Source(params string[] relative)
@@ -709,7 +909,7 @@ public sealed class UpdateAllRunTests
             "var report = new SelectiveWriteReport();",
             "RackSelectivoCommands.ApplySelectiveEdit(",
             "return RackWritten(write.RackId, views, redrawn, erased, write.Properties,");
-        Assert.Matches(@"RackSelectivoCommands\.ApplySelectiveEdit\([^;]*,\s*report\);", selective);
+        Assert.Matches(@"RackSelectivoCommands\.ApplySelectiveEdit\([^;]*,\s*report,\s*catalog\);", selective);
         Assert.Matches(@"return RackWritten\(write\.RackId, views, redrawn, erased, write\.Properties,\s*RackDoorRules\.AnswerForApply\(_requestId, write\.RackId, redrawn, erased\),\s*report,\s*registry\);",
             selective);
 
@@ -720,7 +920,8 @@ public sealed class UpdateAllRunTests
             "var after = RackCommandSupport.FindRackBlocks(_document, rackId);",
             "UpdateAllVerification.AfterRackWrite(",
             "if (broken != null) return UpdateAllApplied.Failed(broken);",
-            "RackDoorRules.ConfirmSelectiveWrite(_requestId, rackId, selective.PersistedJson, selective.RedrawConfirmed, Views(after), registry)",
+            "RackDoorRules.ConfirmSelectiveWrite(_requestId, rackId, selective.PersistedJson, selective.RedrawConfirmed, Views(after), registry,",
+            "SelectiveLinkedContext.Of(",
             "return new UpdateAllApplied(true, null, null, withProperties);");
         Assert.Matches(@"withProperties\s*=\s*withProperties\s+with\s*\{\s*Confirmed\s*=\s*RackDoorRules\.ConfirmSelectiveWrite\(", written);
 

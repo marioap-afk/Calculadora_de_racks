@@ -76,6 +76,10 @@ namespace RackCad.Application.ProjectVariables
     /// situation that must not be resolved blindly.
     /// </para>
     /// <para>
+    /// The converter of formulas is mandatory (I-74 Lote 03, A-1): without it a formula is written as the shape of its tree, and two
+    /// different formulas of the same shape would read as the same authority.
+    /// </para>
+    /// <para>
     /// What is excluded is only what legitimately belongs to the VIEW rather than to the rack — the
     /// envelope's view and section — and neither of them lives in this document, so nothing has to be
     /// filtered out here.
@@ -88,6 +92,8 @@ namespace RackCad.Application.ProjectVariables
             WriteIndented = false,
             DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull,
         };
+
+        static SelectiveAuthoredAuthority() => PersistedBoundExpressionJson.AddConverter(ComparisonOptions);
 
         /// <summary>
         /// True when every document describes the same authored state. A single document is trivially its own

@@ -222,14 +222,11 @@ namespace RackCad.Tests
         [Fact]
         public void EL_CATALOGO_PRODUCTIVO_ES_EXACTAMENTE_LAS_DOS_PROPIEDADES()
         {
-            // I-74 (P-02): el peralte general del poste es la tercera propiedad declarada.
-            var declarados = new[] { VcToken, PtToken, "selective.postPeralte" };
+            // Las declaradas son las de la bateria (I-74 Lote 03, Proposal V3 §13.2); las otras dos candidatas, campos que ninguna fila nombra.
+            var declarados = LinkedPropertyContractCases.ProductionTokens;
 
-            var conocidos = new[]
-            {
-                VcToken, PtToken,
-                "selective.palletDepth", "selective.floorBeamRise", "selective.postPeralte",
-            }.Where(token => ProjectPropertyIds.IsKnown(PropertyId.Parse(token))).ToArray();
+            var conocidos = declarados.Concat(new[] { "selective.palletDepth", "selective.floorBeamRise" })
+                .Where(token => ProjectPropertyIds.IsKnown(PropertyId.Parse(token))).ToArray();
 
             Assert.Equal(
                 declarados.OrderBy(t => t, System.StringComparer.Ordinal).ToArray(),
@@ -786,8 +783,10 @@ namespace RackCad.Tests
                 ProjectVariablesReadResult.Readable(Registro(x: 10.0, y: 9.0)));
 
             Assert.True(open.IsOpen);
-            // I-74 (P-02): el catálogo trae tres entradas; el peralte del poste, sin vínculo, abre como literal.
-            Assert.Equal(3, open.LinkedPropertyStates.Count);
+            // Un estado por fila de rack: este no lleva seguridad. El peralte del poste, sin vínculo, abre como literal.
+            Assert.Equal(
+                LinkedPropertyContractCases.ProductionRackTokens,
+                open.LinkedPropertyStates.Keys.Select(property => property.Value).OrderBy(token => token, System.StringComparer.Ordinal));
             Assert.False(open.LinkedPropertyStates[ProjectPropertyIds.SelectivePostPeralte].IsReference);
 
             var vc = open.LinkedPropertyStates[Vc];
@@ -1114,11 +1113,12 @@ namespace RackCad.Tests
         }
 
         /// <summary>
-        /// I-74 (P-23, caso c). La tolerancia la gobierna Y y el peralte X. Bajar Y acorta el larguero y el F1 deja de caber, pero el
-        /// peralte no cambia: la guarda no se dispara (EXP-08), y el commit esta listo.
+        /// I-74 (P-23, caso c), invertida por el Lote 02 (V3 §8, P-L02-14). La tolerancia la gobierna Y y el peralte X. Bajar Y acorta el
+        /// larguero y el F1 deja de caber. El peralte no cambia, pero la tolerancia es una de las Inputs de la guarda: el commit bloquea y
+        /// nombra la holgura horizontal (corrige EXP-08).
         /// </summary>
         [Fact]
-        public void MOVER_SOLO_LA_TOLERANCIA_CON_EL_PERALTE_VINCULADO_A_OTRA_VARIABLE_NO_DISPARA_LA_GUARDA()
+        public void MOVER_SOLO_LA_TOLERANCIA_CON_EL_PERALTE_VINCULADO_A_OTRA_VARIABLE_DISPARA_LA_GUARDA()
         {
             var catalog = Catalog;
             var design = PostPeralteCommitFixture.SplitDesign(catalog, peralte: 3.0, rest: 0.6, tolerance: 4.0);
@@ -1134,7 +1134,9 @@ namespace RackCad.Tests
 
             var commit = RegistryCommit.Prepare(plan.Plan, ProjectVariablesReadResult.Readable(Registro(x: 3.0, y: 4.0)), entries, catalog);
 
-            Assert.True(commit.IsReady, commit.Error);
+            Assert.True(commit.IsBlocked, "Se esperaba un bloqueo y el resultado fue " + commit.Outcome);
+            Assert.Contains("con la holgura horizontal que le daría", commit.Error);
+            Assert.Null(commit.Changed);
         }
     }
 }
