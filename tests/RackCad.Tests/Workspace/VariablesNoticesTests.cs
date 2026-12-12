@@ -43,7 +43,7 @@ namespace RackCad.Tests
         private const string ToleranceToken = ProjectPropertyIds.SelectivePalletToleranceToken;
         private const string ClearanceToken = ProjectPropertyIds.SelectiveVerticalClearanceToken;
 
-        private const string LowCabecera = "Cabeceras por debajo del nivel de carga superior: F1, Poste 2 (240 in; nivel a 260.61 in).";
+        internal const string LowCabecera = "Cabeceras por debajo del nivel de carga superior: F1, Poste 2 (240 in; nivel a 260.61 in).";
         private const string OtherHeight = "Cabeceras que difieren del alto resuelto: F1, Poste 2 (240 in; resuelto 252 in).";
 
         private static RackCatalog Catalog => LinkedPropertyContractCases.Catalog;
@@ -56,7 +56,7 @@ namespace RackCad.Tests
 
         // ------------------------------------------------------------------ the racks
 
-        private static SelectivePalletDesign Design(double vertical = 6.0, double horizontal = 4.0)
+        internal static SelectivePalletDesign Design(double vertical = 6.0, double horizontal = 4.0)
         {
             var draft = SelectiveDraftEditor.CreateNew(Catalog);
             Assert.True(draft.Design != null, draft.LastError);
@@ -66,7 +66,7 @@ namespace RackCad.Tests
         }
 
         /// <summary>A custom cabecera of <paramref name="height"/> in the post (from 0) of the only fondo.</summary>
-        private static SelectivePalletDesign WithCabecera(SelectivePalletDesign design, double height = 240.0, int post = 1)
+        internal static SelectivePalletDesign WithCabecera(SelectivePalletDesign design, double height = 240.0, int post = 1)
         {
             while (design.PostCabeceras.Count <= post) design.PostCabeceras.Add(null);
             design.PostCabeceras[post] = new RackFrameConfigurationFactory(Catalog)
@@ -78,7 +78,7 @@ namespace RackCad.Tests
         /// Desviadores of 42 in on the intermediate post of a split F1 only. The two lowest are 42 in apart with a vertical clearance of 6, 40
         /// with 3 or 4 and 38 with 2.
         /// </summary>
-        private static SelectivePalletDesign WithDeflectors(SelectivePalletDesign design)
+        internal static SelectivePalletDesign WithDeflectors(SelectivePalletDesign design)
         {
             design.Bays[0].Segments.Add(new SelectiveSegment { Length = 40.0, Loaded = true });
             design.Bays[0].Segments.Add(new SelectiveSegment { Loaded = true });
@@ -208,7 +208,7 @@ namespace RackCad.Tests
         }
 
         /// <summary>The real catalogue without the profile of the structural separator. The loaded one is shared, so this is another object.</summary>
-        private static RackCatalog WithoutStructuralSeparator()
+        internal static RackCatalog WithoutStructuralSeparator()
         {
             var copy = new RackCatalog();
             foreach (var list in typeof(RackCatalog).GetProperties().Where(property => property.CanRead && property.CanWrite)) list.SetValue(copy, list.GetValue(Catalog));
@@ -217,7 +217,7 @@ namespace RackCad.Tests
         }
 
         /// <summary>A structural rack of two fondos with a custom cabecera of 240 in in the post 2 of the first.</summary>
-        private static SelectivePalletDesign Structural()
+        internal static SelectivePalletDesign Structural()
         {
             var draft = SelectiveDraftEditor.CreateNew(Catalog);
             var post = RackHeaderPosts.Select(Catalog, FrameConstruction.StructuralBolted, null, draft.PostPeralte);

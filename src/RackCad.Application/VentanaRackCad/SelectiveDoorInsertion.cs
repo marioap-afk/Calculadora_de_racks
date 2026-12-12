@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using RackCad.Application.Catalogs;
 using RackCad.Application.Persistence;
@@ -153,9 +154,81 @@ namespace RackCad.Application.VentanaRackCad
         public static RackDesignWritten WithMovedValue(RackDesignWritten answer, SelectiveNewRackPlan plan, ProjectVariablesReadResult registry,
             SelectiveLinkedContext context) => answer;
 
-        /// <summary>The copy of a new Selectivo with that identity and name, from what its draft holds.</summary>
+        /// <summary>
+        /// The copy of a new Selectivo with that identity and name (null: none), from what its draft holds (I-74 Lote 03, Proposal V3 §6.4): its
+        /// document with the values in force, which the new editor carries. Without links it needs no register (CD-L03-92). Nothing is
+        /// adopted before the guard, where each side has its own products (AR-L03-25); a notice never stops the copy (CD-L03-82).
+        /// </summary>
         public static SelectiveCopyPlan PlanCopy(SelectiveDraftSnapshot original, string rackId, string name, ProjectVariablesReadResult registry,
             SelectiveLinkedContext context)
-            => new SelectiveCopyPlan(true, SelectivePalletDesignDocument.From(original.Design, rackId, name), null, null, null);
+        {
+            static SelectiveCopyPlan Refused(string reason) => new SelectiveCopyPlan(false, null, null, null, reason);
+            if (!SelectiveSplitFitGuard.HasCatalog(context.Products)) return Refused(SelectiveSplitFitGuard.MissingCatalogText);
+            if (original.Products != null && !SelectiveSplitFitGuard.HasCatalog(original.Products))
+                return Refused(RackDoorRules.UnmeasuredFitText("el borrador se resolvió sin catálogo de productos"));
+
+            var finals = original.LinkedPropertyFinalStates;
+            var reconciled = ReconcileNew(original.Carrier, original.Design, finals, HasLinks(finals) ? registry : ProjectVariablesReadResult.Absent(),
+                rackId, name, context);
+            if (!reconciled.IsSuccess) return Refused(reconciled.Error);
+
+            SelectiveDesignRead read = null;
+            if (UsableProjectVariablesRegistry.Accredit(registry).IsUsable)
+            {
+                read = RackDoorRules.AnswerForSelectiveOpen(0, rackId, RackEmbedDocument.KindSelective,
+                    new SelectivePalletDesignStore().Serialize(reconciled.Authored), registry, context);
+                if (!read.Opens) return Refused(read.Reason);
+            }
+
+            // The rows that name the posts change the cabeceras of the system they get: they get one of their own.
+            SelectiveRackSystem Resolved() => RackDoorRules.ResolveCopy(reconciled.Effective, context.Products);
+            string PostOf(int key) => SelectiveSafetyRows.Build(Resolved(), context.Products).FirstOrDefault(row => row.DeflectorKey == key)?.Post;
+
+            var before = new SelectiveChangeState(original.Design, original.System, Products: original.Products);
+            SelectiveChangeState after;
+            IReadOnlyList<SelectiveChangeFinding> broken;
+            try
+            {
+                after = new SelectiveChangeState(reconciled.Effective, Resolved(), DeflectorPost: PostOf);
+                broken = SelectiveChangeReview.Blocks(before, after, context);
+            }
+            catch (Exception ex)
+            {
+                return Refused(RackDoorRules.UnmeasuredFitText(ex.Message));
+            }
+
+            if (broken.Count > 0)
+                return Refused(string.Join(" ", broken.Select(split => "El medio frente de " + split.Place + " dejaría de caber. " + split.Text)));
+
+            var notices = new List<string>();
+            foreach (var row in context.Properties.Ordered())
+            {
+                var (then, now) = (SelectiveLinkedValues.Value(row, original.Design, context), SelectiveLinkedValues.Value(row, reconciled.Effective, context));
+                if (then != now) notices.Add(TitleOf(row.PropertyId) + " pasó de " + Num(then) + " a " + Num(now) + " in.");
+            }
+
+            notices.Add(SelectiveChangeReview.Contained(() => SelectiveChangeReview.Of(before, after, context).NoticeText()));
+            var notice = string.Join(" ", notices.Where(text => !string.IsNullOrEmpty(text)));
+            return new SelectiveCopyPlan(true, reconciled.Authored, read, notice.Length == 0 ? null : notice, null);
+        }
+
+        private static bool HasLinks(IReadOnlyDictionary<PropertyId, LinkedPropertyEditState> finals)
+            => finals != null && finals.Values.Any(state => state != null && state.Source.Kind != LinkedPropertySourceKind.Literal);
+
+        // The document of a rack that is not in the drawing, over the one its draft carries. For the reconciler a null name is the one of the
+        // carrier; here it is none.
+        private static LinkedPropertyReconciliation ReconcileNew(SelectivePalletDesignDocument carrier, SelectivePalletDesign design,
+            IReadOnlyDictionary<PropertyId, LinkedPropertyEditState> finals, ProjectVariablesReadResult registry, string rackId, string name,
+            SelectiveLinkedContext context)
+        {
+            var reconciled = LinkedPropertyReconciler.Reconcile(carrier ?? SelectivePalletDesignDocument.From(design, rackId, name), design, finals,
+                registry, rackId, name ?? string.Empty, context);
+            if (reconciled.IsSuccess) reconciled.Authored.Name = name;
+            return reconciled;
+        }
+
+        private static string TitleOf(PropertyId property) => "«" + (SelectiveLinkedPropertyLabels.Title(property) ?? property.ToString()) + "»";
+
+        private static string Num(double? value) => value?.ToString("0.######", CultureInfo.InvariantCulture);
     }
 }
