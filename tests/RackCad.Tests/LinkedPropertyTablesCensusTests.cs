@@ -25,9 +25,6 @@ namespace RackCad.Tests
         private static readonly PropertyId Horizontal = ProjectPropertyIds.SelectivePalletTolerance;
         private static readonly PropertyId Peralte = ProjectPropertyIds.SelectivePostPeralte;
 
-        private static PropertyId[] Catalogo()
-            => SelectiveLinkedProperties.All.Ordered().Select(descriptor => descriptor.PropertyId).ToArray();
-
         [Fact]
         public void CADA_FILA_DECLARA_SU_TEXTO_SU_CAMPO_Y_SU_DESTINO()
         {
@@ -45,7 +42,17 @@ namespace RackCad.Tests
                 Assert.False(string.IsNullOrWhiteSpace(fila.Field.Key));
                 Assert.False(string.IsNullOrWhiteSpace(fila.Field.Unit));
 
-                Assert.IsType<SelectiveLinkedTarget.Rack>(fila.Target); // las tres de hoy; la primera de familia es de G3
+                // Vive en el rack o en una familia de seguridad, que dice su tipo, sus nombres y un respaldo que su dominio admite.
+                if (fila.Target is SelectiveLinkedTarget.Family familia)
+                {
+                    Assert.All(new[] { familia.Type, familia.Noun, familia.Plural }, nombre => Assert.False(string.IsNullOrWhiteSpace(nombre)));
+                    Assert.True(LinkedPropertyDomains.Accepts(fila.Domain, familia.Fallback), fila.PropertyId + " tiene un respaldo fuera de su dominio");
+                }
+                else
+                {
+                    Assert.IsType<SelectiveLinkedTarget.Rack>(fila.Target);
+                }
+
                 Assert.True(fila.Fit == null || !string.IsNullOrWhiteSpace(fila.Fit.Cause));
             });
 
@@ -65,7 +72,9 @@ namespace RackCad.Tests
                     new SelectiveLinkedField(Vertical, "clearance", null, "in", "Sobre cada tarima.", 1),
                     new SelectiveLinkedField(Peralte, "peralte", null, "in", null, 2),
                 },
-                SelectiveLinkedPropertyLabels.Fields);
+                SelectiveLinkedPropertyLabels.Fields.Take(3)); // las de «Rack»; detras, las demas filas en su orden
+            Assert.Equal(
+                SelectiveLinkedProperties.All.Ordered().Select(fila => fila.Field).OrderBy(campo => campo.Order), SelectiveLinkedPropertyLabels.Fields);
             Assert.All(SelectiveLinkedProperties.All.Ordered(), fila => Assert.Contains(fila.Field, SelectiveLinkedPropertyLabels.Fields));
         }
 
@@ -98,11 +107,12 @@ namespace RackCad.Tests
         {
             var catalog = JsonRackCatalogProvider.FromBaseDirectory().Load();
             var valores = new[] { (Id: Vertical, Valor: 5.25), (Id: Horizontal, Valor: 2.5), (Id: Peralte, Valor: 3.5) };
+            var deRack = SelectiveLinkedProperties.All.Ordered().Where(fila => fila.Target is SelectiveLinkedTarget.Rack).ToArray(); // las que ValueOf lleva
 
-            foreach (var descriptor in SelectiveLinkedProperties.All.Ordered())
+            foreach (var descriptor in deRack)
             {
                 var borrador = SelectiveDraftEditor.CreateNew(catalog);
-                var antes = Catalogo().ToDictionary(id => id, id => borrador.ValueOf(id));
+                var antes = deRack.ToDictionary(fila => fila.PropertyId, fila => borrador.ValueOf(fila.PropertyId));
                 var nuevo = valores.Single(par => par.Id == descriptor.PropertyId).Valor;
 
                 borrador.PutValue(descriptor.PropertyId, nuevo);
@@ -110,7 +120,7 @@ namespace RackCad.Tests
 
                 Assert.Equal(nuevo, borrador.ValueOf(descriptor.PropertyId));
                 Assert.Equal(descriptor.ReadEffective(borrador.Design), borrador.ValueOf(descriptor.PropertyId));
-                foreach (var otra in Catalogo().Where(id => id != descriptor.PropertyId))
+                foreach (var otra in antes.Keys.Where(id => id != descriptor.PropertyId))
                 {
                     Assert.Equal(antes[otra], borrador.ValueOf(otra));
                 }
@@ -132,12 +142,12 @@ namespace RackCad.Tests
             Assert.Equal("el peralte del poste", SelectiveLinkedPropertyLabels.WithArticle(Peralte));
             Assert.Equal("su peralte", SelectiveLinkedPropertyLabels.Possessive(Peralte));
 
-            // El orden de enumeracion vigente: vertical, horizontal, peralte; despues cualquier otra.
-            Assert.Equal(new[] { Vertical, Horizontal, Peralte }, SelectiveLinkedPropertyLabels.Known.ToArray());
+            // El orden de enumeracion vigente: vertical, horizontal, peralte, las demas filas de la bateria y, despues, cualquier otra.
+            var conocidas = SelectiveLinkedPropertyLabels.Known.ToArray();
+            Assert.Equal(new[] { Vertical, Horizontal, Peralte }, conocidas.Take(3));
+            Assert.Equal(LinkedPropertyContractCases.ProductionTokens, conocidas.Select(id => id.Value).OrderBy(token => token, System.StringComparer.Ordinal));
             var otra = PropertyId.Parse("selective.otraCosa");
-            Assert.Equal(
-                new[] { Vertical, Horizontal, Peralte, otra },
-                SelectiveLinkedPropertyLabels.Ordered(new[] { otra, Peralte, Horizontal, Vertical }).ToArray());
+            Assert.Equal(conocidas.Append(otra), SelectiveLinkedPropertyLabels.Ordered(conocidas.Reverse().Prepend(otra)).ToArray());
         }
     }
 }

@@ -222,14 +222,11 @@ namespace RackCad.Tests
         [Fact]
         public void EL_CATALOGO_PRODUCTIVO_ES_EXACTAMENTE_LAS_DOS_PROPIEDADES()
         {
-            // I-74 (P-02): el peralte general del poste es la tercera propiedad declarada.
-            var declarados = new[] { VcToken, PtToken, "selective.postPeralte" };
+            // Las declaradas son las de la bateria (I-74 Lote 03, Proposal V3 §13.2); las otras dos candidatas, campos que ninguna fila nombra.
+            var declarados = LinkedPropertyContractCases.ProductionTokens;
 
-            var conocidos = new[]
-            {
-                VcToken, PtToken,
-                "selective.palletDepth", "selective.floorBeamRise", "selective.postPeralte",
-            }.Where(token => ProjectPropertyIds.IsKnown(PropertyId.Parse(token))).ToArray();
+            var conocidos = declarados.Concat(new[] { "selective.palletDepth", "selective.floorBeamRise" })
+                .Where(token => ProjectPropertyIds.IsKnown(PropertyId.Parse(token))).ToArray();
 
             Assert.Equal(
                 declarados.OrderBy(t => t, System.StringComparer.Ordinal).ToArray(),
@@ -786,8 +783,10 @@ namespace RackCad.Tests
                 ProjectVariablesReadResult.Readable(Registro(x: 10.0, y: 9.0)));
 
             Assert.True(open.IsOpen);
-            // I-74 (P-02): el catálogo trae tres entradas; el peralte del poste, sin vínculo, abre como literal.
-            Assert.Equal(3, open.LinkedPropertyStates.Count);
+            // Un estado por fila de rack: este no lleva seguridad. El peralte del poste, sin vínculo, abre como literal.
+            Assert.Equal(
+                LinkedPropertyContractCases.ProductionRackTokens,
+                open.LinkedPropertyStates.Keys.Select(property => property.Value).OrderBy(token => token, System.StringComparer.Ordinal));
             Assert.False(open.LinkedPropertyStates[ProjectPropertyIds.SelectivePostPeralte].IsReference);
 
             var vc = open.LinkedPropertyStates[Vc];

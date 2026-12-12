@@ -29,8 +29,9 @@ namespace RackCad.Tests
             var declarados = SelectiveLinkedProperties.All.Ordered()
                 .ToDictionary(descriptor => descriptor.PropertyId, descriptor => descriptor.Domain);
 
-            // Los tres descriptores del catalogo, y solo ellos.
-            Assert.Equal(3, declarados.Count);
+            // Los descriptores del catalogo son los de la bateria, y solo ellos, cada uno con el dominio de su caso (I-74 Lote 03, Proposal V3 §13.2).
+            Assert.Equal(LinkedPropertyContractCases.ProductionTokens, declarados.Keys.Select(id => id.Value).OrderBy(token => token, StringComparer.Ordinal));
+            Assert.All(declarados, par => Assert.Equal(LinkedPropertyContractCases.Of(par.Key.Value).Domain, par.Value));
             Assert.Equal(LinkedPropertyDomain.Positive, declarados[ProjectPropertyIds.SelectivePostPeralte]);
             Assert.Equal(LinkedPropertyDomain.NonNegative, declarados[ProjectPropertyIds.SelectivePalletTolerance]);
             Assert.Equal(LinkedPropertyDomain.NonNegative, declarados[ProjectPropertyIds.SelectiveVerticalClearance]);

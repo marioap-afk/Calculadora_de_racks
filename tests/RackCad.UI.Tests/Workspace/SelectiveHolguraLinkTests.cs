@@ -807,24 +807,28 @@ namespace RackCad.UI.Tests
         // ------------------------------------------------------------------ P-L02-18: the linkable fields are the catalogue
 
         /// <summary>
-        /// <see cref="SelectiveEditorViewModel.LinkableFields"/> covers the catalogue of linkable properties (the states the opening reads, one
-        /// per descriptor), each title is the one of <see cref="SelectiveLinkedPropertyLabels"/>, and a rack of the drawing has the three
-        /// linkable fields (map, D-11).
+        /// <see cref="SelectiveEditorViewModel.LinkableFields"/> covers the catalogue of linkable properties, one per descriptor, each title is the
+        /// one of <see cref="SelectiveLinkedPropertyLabels"/>, and a rack of the drawing has the three linkable fields of «Rack» (map, D-11).
+        /// The opening reads one state per row of the rack: this one has no safety (I-74 Lote 03, Proposal V3 §13.2).
         /// </summary>
         [Fact]
         public void LinkableFieldsCoverTheCatalogWithTheTitleOfTheTableOfLabels()
         {
             var open = SelectiveEditorOpen.Resolve(Store.Deserialize(Authored(Structure()))!, Holguras());
             Assert.True(open.IsOpen, open.Error);
-            var catalogue = open.LinkedPropertyStates.Keys.Select(property => property.Value).OrderBy(value => value, StringComparer.Ordinal).ToArray();
-            Assert.Equal(3, catalogue.Length);
+            var rows = SelectiveLinkedProperties.All.Ordered();
+            Assert.Equal(rows.Where(row => row.Target is SelectiveLinkedTarget.Rack).Select(row => row.PropertyId.Value),
+                open.LinkedPropertyStates.Keys.Select(property => property.Value).OrderBy(value => value, StringComparer.Ordinal));
 
             var fields = SelectiveEditorViewModel.LinkableFields;
-            Assert.Equal(catalogue, fields.Select(field => field.Property.Value).OrderBy(value => value, StringComparer.Ordinal).ToArray());
+            Assert.Equal(rows.Select(row => row.PropertyId.Value), fields.Select(field => field.Property.Value).OrderBy(value => value, StringComparer.Ordinal));
             Assert.Equal(fields.Count, fields.Select(field => field.Key).Distinct(StringComparer.Ordinal).Count());
             Assert.All(fields, field => Assert.Equal(SelectiveLinkedPropertyLabels.Title(field.Property), field.Title));
             Assert.Equal(new[] { "clearance|Holgura vertical", "peralte|Peralte del poste", "tolerance|Holgura horizontal" },
-                fields.Select(field => field.Key + "|" + field.Title).OrderBy(text => text, StringComparer.Ordinal).ToArray());
+                fields.Where(field => open.LinkedPropertyStates.ContainsKey(field.Property))
+                    .Select(field => field.Key + "|" + field.Title).OrderBy(text => text, StringComparer.Ordinal).ToArray());
+            Assert.Equal(rows.Select(row => row.Field.Key + "|" + row.Text.Title).OrderBy(text => text, StringComparer.Ordinal),
+                fields.Select(field => field.Key + "|" + field.Title).OrderBy(text => text, StringComparer.Ordinal));
 
             var vm = Linkable(register: Holguras());
             var items = vm.Essentials.OfType<SelectiveLinkedFieldItem>().ToList();

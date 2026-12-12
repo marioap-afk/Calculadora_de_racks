@@ -153,7 +153,7 @@ namespace RackCad.Tests
         }
 
         [Theory]
-        [MemberData(nameof(LinkedPropertyContractCases.Production), MemberType = typeof(LinkedPropertyContractCases))]
+        [MemberData(nameof(LinkedPropertyContractCases.ProductionRackRows), MemberType = typeof(LinkedPropertyContractCases))]
         public void UnRackSinVinculosDeFamiliaResuelveIgualConYSinProductos(string token)
         {
             // Con dos topes y una pieza que el catalogo no conoce: sin un vinculo de familia, nada de eso importa.

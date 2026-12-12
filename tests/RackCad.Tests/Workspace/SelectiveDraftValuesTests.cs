@@ -22,7 +22,7 @@ public class SelectiveDraftValuesTests
     private const string VarX = "3d6b9f2e-8a41-4c57-b0e3-1f9a7c5d2e84";
     private const string FrontLengthToken = "selective.firstFrontLength";
 
-    private static readonly string[] RackTokens = LinkedPropertyContractCases.ProductionTokens.Append(LinkedPropertyContractCases.PalletDepthToken).ToArray();
+    private static readonly string[] RackTokens = LinkedPropertyContractCases.RackTokens.ToArray();
 
     private static SelectiveLinkedContext WithDepth => LinkedPropertyContractCases.PalletDepthContext;
 
