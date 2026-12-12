@@ -14,12 +14,12 @@ base_branch: main
 priority:
 size:
 depends_on: [I-74, I-74-L02]
-conflicts_with: [architecture/ampliacion-sistema-parametrico-l02, architecture/workspace-persistente-rackcad-t6-lg]
+conflicts_with: [architecture/ampliacion-sistema-parametrico-l02, architecture/workspace-persistente-rackcad-t6-lg, feature/selectivo-mezzanine]
 hot_files: [docs/ROADMAP.md]
 coordination_strategy: rama propia desde main (merge de I-74 Lote 01), apilada sobre la rama del Lote 02 por orden del Owner (merge 8ba58229, decisiones §11); se integra después del Lote 02; las intersecciones con la rama de Largueros se presentan antes de modificar; el editor clásico no gana funciones (ADR-0052)
 context_packs: [architecture-kernel, system-selective, ui-editors, persistence, autocad-plugin]
 consumes: [I-74 Lote 01 (Proposal V5, Freeze d598b519, integrado en 50bac487), I-74 Lote 02 (READY FOR OWNER VALIDATION, Candidato fb59d858; consumido desde su rama por orden del Owner, merge 8ba58229, decisiones §11)]
-extends: [Linked Properties, Linked Properties — extension de I-74 (`selective.postPeralte`)]
+extends: [Linked Properties, Linked Properties — extension de I-74 (`selective.postPeralte`), Linked Properties — extension de I-74 Lote 02 (la reemplaza como punto de extension)]
 introduces: [validador genérico antes/después del Selectivo (el nombre de la entrada lo fija la Proposal)]
 discovery_ref: docs/initiatives/I-74-L03-discovery-delta.md
 freeze_ref:
@@ -63,7 +63,8 @@ Una unidad no consume el Freeze de una hermana hasta que este sea alcanzable des
 desde el merge `50bac487`. **El Lote 02 no lo es**: está en READY FOR OWNER VALIDATION. Este lote reutiliza su campo vinculable genérico, el
 dominio por descriptor y la guarda en todas las rutas de escritura, así que su Freeze espera a que el Lote 02 se integre o a que el Owner
 decida otra cosa. **El Owner decidió otra cosa** (2026-12-11, decisiones §11): el lote consume el Lote 02 desde su rama (merge `8ba58229`)
-y se integra después de él.
+y se integra después de él. La rama `feature/selectivo-mezzanine` (I-75) cruza `SelectivePalletDesignDocument`, el borrador, el editor y la
+revisión de alturas: la unidad que integre segunda repite DC-01..06 en lo que se cruza (CD-L03-48).
 
 Arquetipo y materialidad: **NEW ARCHITECTURE**, M-01..M-08, confirmados por el Coordinador para U1 (CD-L03-13, CD-L03-35).
 

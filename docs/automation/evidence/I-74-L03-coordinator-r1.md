@@ -95,3 +95,51 @@ cambios.
 - R1-6: `SelectiveDraftEditor.cs:565, 663, 1100, 1166, 1211, 1217, 1390-1402`, `SelectiveDesviadorPlan.cs:326`.
 - Normas: ADR-0032:138-145, 151, 157; ADR-0043:791, 825-828; ADR-0054:76; `RackDesignValidation.cs:24`; `ProjectVariablesConformanceTests.cs:223-227`; `construido.md:421`.
 - El Lote 02 no es alcanzable desde `origin/main` (ref local). En `fb59d858`, `RegistryCommit` dispara por `Inputs` y la autoría usa `LinkedPropertyDomains.Accepts`.
+
+## Ronda 3 (literal)
+
+Transporte: subagente de Claude (`general-purpose`) nuevo, con contexto propio y solo lectura; no escribió el Discovery ni las decisiones.
+Encargo: revisar la revisión 2 del Discovery delta y las decisiones §11 sobre `f95da012`, clasificar C-R2-1..C-R2-4, la pregunta expresa de
+expansiones omitidas y si el Discovery puede cerrar. Corrió en paralelo con la consulta 2 del Architect, sin verla. Fin 2026-12-12 (UTC), sin
+escrituras. Respuesta final, sin cambios.
+
+**Veredicto:** ACCEPTED WITH CONDITIONS
+
+| ID | Disposición |
+|---|---|
+| CD-L03-41 | **Condición 1 y CD-L03-27..32: cumplidas, con correcciones.** R2-1, R2-3 y R2-5 coinciden con el código en la muestra de abajo. Faltan tres cosas. **(a)** `ConfirmSelectiveInsertion` solo confirma la primera inserción si todos los estados son literales. Un rack nuevo con vínculos quedaría insertado pero sin confirmar. R2 no lo nombra, y V5 §6.3 falta en R2-4. **(b)** R2-4 omite tres cláusulas de la V3 del Lote 02: el no-objetivo «guarda de alturas» (§1), el rack nuevo solo literal (§4.2) y «la holgura vertical… no dispara nada» (§4.6). **(c)** R2 repite DC-01..06, pero LIFECYCLE §2 pide DC-07..09 siempre actuales |
+| CD-L03-42 | **CD-L03-38: aceptada.** Es un cambio de política que podía decidir el Owner (CD-L03-21). El registro debe citar también LIFECYCLE §4.1 (una fundación solo es reutilizable si está integrada en `main`) y el Freeze que se consume: `7e138a66`, blob `4c7052b3` |
+| CD-L03-43 | **CD-L03-39: correcta, pero incompleta.** Faltan cinco consecuencias. **(e)** Al integrarse el Lote 02, `main` avanza. READY, conformidad, Full, CI y OV del Lote 03 se repiten sobre el SHA nuevo (LIFECYCLE §9, WORKFLOW §§6 y 11.5). El diff de (c) informa, pero no traslada evidencia. **(f)** El Lote 03 contiene al Lote 02: integrarlo antes metería el Lote 02 en `main` sin su OV, y cualquier «otra orden» debe decírselo al Owner. Si el Lote 02 se retira, el Lote 03 se rehace sobre `main`. **(g)** Tras el Freeze, un cambio del Lote 02 que toque algo consumido exige una A-n y repetir los gates afectados, no solo DC-01..06. **(h)** Un defecto del Lote 02 hallado aquí se corrige en la rama del Lote 02. **(i)** FOUNDATIONS no puede dar por integrado el Lote 02 hasta que lo esté |
+| CD-L03-44 | **CD-L03-40: lectura correcta, con límites.** Cubre solo esta unidad (U1), no U2, U3 ni las tandas. La implementación empieza tras el Freeze. Si se llega a READY FOR OWNER VALIDATION antes de integrar el Lote 02, hay que avisar al Owner de que esa OV se repetirá por (e) |
+| CD-L03-45 | **C-R2-1: clase A.** Acepto que el aviso no entre en el ámbito ni en el disparo de `RegistryCommit`. La V3 §8 y la prueba `:508` quedan intactas, pero §§1 y 4.6 cambian y van al M-08. **«Solo en vista previa» no basta:** la huella de `PlanWrite` cubre el registro, no los racks, que se releen al escribir. Una función pura de Application calcula el aviso sobre el plan que se va a escribir. La vista previa usa la misma función, y la respuesta de la orden lo lleva (ventana, inserción, «Variables», «Actualizar todo»). Hoy ni la página Variables ni `PlanWrite` reciben el catálogo de productos. Sin catálogo se dice «no se pudo comprobar», sin bloquear. «A mano» es la ventana; el clásico no cambia (ADR-0052) |
+| CD-L03-46 | **C-R2-2: clase A.** Acepto la clave de familia como dato y el lector de Application con el catálogo como argumento. **El censo está incompleto.** Son ocho recorridos del catálogo, no seis: faltan `WithDesign`, que congela el literal, y `CheckUndeclared`. También usan los accesores, sin recorrer, el resolutor, `Preflight`, `ProjectVariablesBatch`, `ProjectVariablesWorkspace`, la puerta y el borrador. **El costo no está medido:** el resolutor efectivo no recibe catálogo y tiene 18 llamadas en 9 archivos, dos de ellos del Plugin (BOM y proyección). **«Ausente» debe ser un estado observado, no una entrada omitida.** Si se omite, R0 rechaza vincular el saque de un tope añadido en el mismo borrador |
+| CD-L03-47 | **C-R2-3: B confirmada. C-R2-4: B confirmada**, con el límite de CD-L03-43 (i) |
+| CD-L03-48 | **EXP que debieron activarse (LIFECYCLE §4).** **EXP-07:** `feature/selectivo-mezzanine` (I-75, reclamada el 2026-12-11) no consta en la evidencia §2, en el contrato ni en R2. Toca `SelectivePalletDesignDocument`, `SelectiveDraftEditor`, `SelectiveEditorViewModel`, `SelectiveStructuralBeams` y los dos llamadores de la revisión de alturas. Añade además una «cabecera tipo» que esa revisión tendría que cubrir. **EXP-04, reabierta:** el lector con catálogo cambia el contrato del resolutor, que consumen BOM, métricas y proyección. Salida: tabla consumidor → de dónde sale el catálogo → qué hace sin él. Autorizo ambas, acotadas a eso |
+| CD-L03-49 | **Dominio nuevo: riesgo de fallo silencioso (M-04).** `Accepts` termina en un ternario: un tercer valor del enum se juzgaría como `> 0`. Tres textos tienen la misma forma binaria. La V1 exige una decisión exhaustiva que falle cerrada |
+| CD-L03-50 | **Cierre: sí, el Discovery puede cerrarse** cuando el Architect cierre C-R2-1 y C-R2-2 y un addendum breve registre CD-L03-41 (a)-(c) y CD-L03-48. No pido otra ronda: lo comprobaré al revisar la V1, salvo que el addendum descubra otra clase A. **Confirmo NEW ARCHITECTURE y M-01..M-08.** M-05 no queda acotado al predicado del desviador: incluye el resolutor |
+
+**Condiciones para la Proposal V1:**
+1. Cerrar el Discovery según CD-L03-50 y completar las decisiones §11 con CD-L03-42..44.
+2. Actualizar el contrato: `extends` con la extensión del Lote 02, que U1 reemplaza, y `conflicts_with` con I-75. La unidad que integre segunda repite DC-01..06 en lo que se cruza.
+3. Incluir la tabla de EXP-04. Para cada lector y escritor, distinguir familia ausente, catálogo indisponible, centinela y vínculo inválido (AR-L03-01). Sin catálogo, un rack con vínculo de seguridad falla cerrado.
+4. Especificar el aviso de alturas: función única, portador en cada camino, comparación antes y después, y si cubre solo la severidad `Severe` o también `Informative`. Mantener las obligaciones de AR-L03-02.
+5. Inserción vinculada: escritura acreditada en una sola transacción, documento opaco generado en Application y nueva regla de `ConfirmSelectiveInsertion`.
+6. M-08 completo: I-48 R-02, CD-I74-04, CD-I74-05 (según la V3 §11), CD-I74-08, V5 §§1, 6.1 y 6.3, V3 §§1, 4.2 y 4.6, y la decisión 12.
+7. El validador llama a los dueños de cada regla, nunca compone un `RackOutputDecision` y no crea bloqueos que la mano no tenga.
+8. Dominio exhaustivo (CD-L03-49), con su RED, y el mismo predicado manual del desviador.
+9. Plan de gates de **tres sesiones como máximo**, con presupuesto por sesión que incluya el paso del catálogo. Si no cabe, es CHANGES REQUIRED; reducir el consumidor es OWNER-RESERVED.
+10. ADR propuesto (autoridad del validador y descriptor con metadatos y familia), aceptado por el Owner **antes** del Freeze.
+11. Ninguna clase A abierta. Los pines G10-Legacy, el de conformidad del mapa y `RegistryCommitAccreditationTests:508` no cambian.
+
+**Verificado contra el código** (`f95da012`; `git diff fb59d858 f95da012 -- src tests` vacío; 21 archivos de `src` sobre `50bac487`):
+- Ámbito y disparo: `RegistryCommit.cs:157-167, 336-342, 372-383, 451-456, 482-509`; `SelectiveSplitFitGuard.cs:105-119, 169-175`; `RegistryCommitAccreditationTests.cs:508-522`; V3 §§1, 4.2, 4.6, 8 y 11.
+- Dominios: `LinkedPropertyDomains.cs:28-45`; textos binarios en `LinkedPropertyEditSession.cs:597`, `SelectiveDraftEditor.AllPosts.cs:237`, `SelectiveLinkedFieldItem.cs:372`.
+- Centinelas: `SafetySelectionDocuments.cs:71, 124-127`; `SelectiveTopePlacement.cs:30-31`; `SelectiveDesviadorPlan.cs:123-131, 145-146, 325-326`; `SelectiveRackDefaults.cs:98-104`; `PushBackDiverterPlan.cs:258-263`.
+- Familia: `SelectiveSafetyFamilies.cs:37-61`; `SelectivePalletDesignDocument.cs:630-652, 748-749`. `SafetyElements` no aparece en `ProjectVariables/` ni en `Persistence/`.
+- Recorridos del catálogo: los seis de C-R2-2, más `SelectivePalletDesignDocument.cs:387-393` y `LinkedPropertyReconciler.cs:246-254`.
+- Otros accesos: `SelectiveEffectiveDesignResolver.cs:95-97, 184`; `LinkedPropertyReconciler.cs:312`; `ProjectVariableMutationPreflight.cs:420, 574, 663`; `ProjectVariablesBatch.cs:450`; `ProjectVariablesWorkspace.cs:575`; `RackCadRackDoor.cs:421, 439`; `SelectiveDraftEditor.cs:1258`.
+- Resolutor sin catálogo: `RackMetricRequest.cs:87` (resuelve antes de comprobar el catálogo, `:93`), `SelectiveKindHandler.cs:70`, `RackProjectionKindSessions.cs:279`.
+- Puerta: R0 y pertinencia, `RackCadRackDoor.cs:390-393, 464-478`; confirmación de inserción, `:555-564`, llamada en `RackCadRackDoorCommands.cs:566-580`; `SelectiveDoorInsertion.cs:126-130`.
+- Aviso: `SelectiveCabeceraHeightReview.cs:89-129`, con llamadores `SelectiveDraftEditor.Cabecera.cs:129` y `SelectiveHeaderBatchPlanner.cs:188`; `RackCadVariablesDoor.cs:84-85, 94-118`; `VariablesPageViewModel.cs:960-972`; `RackCadUpdateAll.cs:241` (ya tiene `Warning`).
+- «Duplicar»: `RackCadWindowViewModel.Drafts.cs:468-471`; `SelectiveEditorViewModel.cs:1858-1864`.
+- I-75: `git diff origin/main...origin/feature/selectivo-mezzanine` (`a2a450cd`). La fusión de prueba con `f95da012` solo da conflicto en `docs/ROADMAP.md`.
