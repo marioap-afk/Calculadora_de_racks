@@ -44,6 +44,7 @@ namespace RackCad.UI.VentanaRackCad
         private readonly LinkedPropertyAdmission _admission;
         private readonly Func<LinkedPropertyEditState, double, string> _write;
         private readonly Action _changed;
+        private readonly Func<string> _unknownVariable;
         private LinkedPropertyEditSession _session;
         private LinkedPropertyOptionsResult _options;
         private (LinkedPropertyEditState State, double Effective)? _admitted;
@@ -61,12 +62,16 @@ namespace RackCad.UI.VentanaRackCad
         /// <param name="admission">The atomic admission of the draft (<c>SelectiveDraftEditor.AdmitLinked</c> of the property).</param>
         /// <param name="write">What a committed state does to the draft: null, or why it was not written.</param>
         /// <param name="changed">The text or the state changed: the editor measures «Modificado» again.</param>
+        /// <param name="shortLabel">How its row calls the field; null = the title of its property.</param>
+        /// <param name="unknownVariable">What the editor says of a variable that is not in the options (I-74 Lote 03); null = the text of always.</param>
         internal SelectiveLinkedFieldItem(PropertyId property, string key, string unit, LinkedPropertyEditState committed, LinkedPropertyOptionsResult options,
-            LinkedPropertyAdmission admission, Func<LinkedPropertyEditState, double, string> write, Action changed)
+            LinkedPropertyAdmission admission, Func<LinkedPropertyEditState, double, string> write, Action changed,
+            string shortLabel = null, Func<string> unknownVariable = null)
         {
             _property = property;
             Key = key;
-            Label = SelectiveLinkedPropertyLabels.Title(property) ?? property.ToString();
+            Label = LabelOf(property, shortLabel);
+            _unknownVariable = unknownVariable;
             Unit = unit;
             _options = options ?? throw new ArgumentNullException(nameof(options));
             _admission = admission ?? throw new ArgumentNullException(nameof(admission));
@@ -77,8 +82,11 @@ namespace RackCad.UI.VentanaRackCad
 
         public string Key { get; }
 
-        /// <summary>What the field is called: the title of its property in <see cref="SelectiveLinkedPropertyLabels"/>.</summary>
+        /// <summary>What the field is called: <see cref="LabelOf"/>.</summary>
         public string Label { get; }
+
+        /// <summary>The short label of the row, else the title of its property in <see cref="SelectiveLinkedPropertyLabels"/>, else its token.</summary>
+        internal static string LabelOf(PropertyId property, string shortLabel) => shortLabel ?? SelectiveLinkedPropertyLabels.Title(property) ?? property.ToString();
 
         public string Unit { get; }
 
@@ -369,7 +377,7 @@ namespace RackCad.UI.VentanaRackCad
         {
             var what = SelectiveLinkedPropertyLabels.Indefinite(_property) ?? "un valor";
             var valid = SelectiveLinkedPropertyLabels.IsFeminine(_property) ? " válida" : " válido";
-            return "La fórmula no da " + what + valid + ": " + LinkedPropertyDomains.Requirement(LinkedPropertyDomains.Of(_property));
+            return "La fórmula no da " + what + valid + ": " + LinkedPropertyDomains.Requirement(_options.Domain);
         }
 
         // The reasons of the session, in the words of this field: a comma, a reference of the rack and a dependency with no value are named;
@@ -393,7 +401,7 @@ namespace RackCad.UI.VentanaRackCad
                             ? "La fórmula depende de una variable que no tiene un valor válido: corrígela en «Variables»."
                             : "La fórmula depende de «" + failed.Trim() + "», que no tiene un valor válido: corrígela en «Variables».";
                     case LinkedPropertyEditDiagnosticCode.UnknownSymbol:
-                        return "La fórmula nombra una variable que no existe: elige una de la lista.";
+                        return _unknownVariable?.Invoke() ?? "La fórmula nombra una variable que no existe: elige una de la lista.";
                     case LinkedPropertyEditDiagnosticCode.AmbiguousName:
                         return "Hay más de una variable con ese nombre: elígela en la lista.";
                     case LinkedPropertyEditDiagnosticCode.ResourceLimit:

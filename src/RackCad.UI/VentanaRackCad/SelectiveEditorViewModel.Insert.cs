@@ -35,7 +35,7 @@ namespace RackCad.UI.VentanaRackCad
         public static SelectiveEditorViewModel ForNewRack(SelectiveDraftEditor editor, string rackId, Action<SelectiveEditorViewModel> update = null,
             IReadOnlyList<string> dimensionStyles = null, SelectiveDesignRead linked = null)
         {
-            var created = new SelectiveEditorViewModel(editor, rackId, update, dimensionStyles: dimensionStyles) { _isNewRack = true };
+            var created = new SelectiveEditorViewModel(editor, rackId, update, dimensionStyles: dimensionStyles, linked: linked) { _isNewRack = true };
             created.Rebuild(); // I-74: the fields of a new rack (its peralte says when it can be linked)
             if (!created.IsLoadFailed) created.Say(NewRackOpenedText, error: false);
             created.RaiseNewRack();
@@ -99,7 +99,15 @@ namespace RackCad.UI.VentanaRackCad
                 var drawing = OtherDrawingBlockedText;
                 if (!string.IsNullOrEmpty(drawing)) return drawing;
                 var other = OtherRequestBlockedText;
-                if (!string.IsNullOrEmpty(other)) return other;
+                return !string.IsNullOrEmpty(other) ? other : DraftBlockedText;
+            }
+        }
+
+        // Why the draft as it is cannot go to the drawing, nor to a copy of itself (I-74 Lote 03); empty when it can.
+        private string DraftBlockedText
+        {
+            get
+            {
                 if (LinkedPending) return LinkedPendingText; // I-74: the text of a linkable field is not confirmed (Proposal V5 §4; Lote 02, V3 §4.1)
                 if (_segmentsPending) return PendingSegmentsText;
                 if (_drawingChange?.IsChanged == true) return _drawingChange.InsertBlockedText; // T6 st: it would write the draft over the drawing
@@ -137,9 +145,9 @@ namespace RackCad.UI.VentanaRackCad
         /// I-60) becomes its name when the draft had none, and the baseline, the target of «Descartar» and the observation of the next write
         /// are renewed together. Without it nothing of that changes: the draft stays «Modificado» and says to open it again, and the next
         /// write has no observation (the door refuses it with that same text). <paramref name="name"/> is the name of the answer, used only
-        /// when the confirmation has none.
+        /// when the confirmation has none. <paramref name="staleText"/>: what to say when it was placed with an older value (I-74 Lote 03).
         /// </summary>
-        public void MarkInserted(string name = null, SelectiveDesignRead confirmed = null)
+        public void MarkInserted(string name = null, SelectiveDesignRead confirmed = null, string staleText = null)
         {
             if (!_isNewRack) return;
             _isNewRack = false;
@@ -158,7 +166,7 @@ namespace RackCad.UI.VentanaRackCad
             else
             {
                 _unconfirmed = true;
-                Say(UnconfirmedPlacementText, error: true);
+                Say(staleText ?? UnconfirmedPlacementText, error: true);
                 UpdateDirty();
                 Rebuild(); // the peralte says how to link it now
             }
@@ -173,6 +181,7 @@ namespace RackCad.UI.VentanaRackCad
         private void RaiseNewRack()
         {
             OnPropertyChanged(nameof(IsNewRack));
+            OnPropertyChanged(nameof(OffersReopen));
             OnPropertyChanged(nameof(InsertViewLabel));
             OnPropertyChanged(nameof(InsertViewAccessibleText));
             OnPropertyChanged(nameof(InsertViewToolTip));

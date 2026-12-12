@@ -88,7 +88,7 @@ namespace RackCad.UI.VentanaRackCad
                 _editor.ReplaceSafety(copy);
                 return Done;
             });
-            if (error == null && !string.IsNullOrWhiteSpace(notice)) Say(notice, error: false);
+            if (error == null && !string.IsNullOrWhiteSpace(notice)) SayChange(notice);
             OnSafetyChanged();
             return error;
         }

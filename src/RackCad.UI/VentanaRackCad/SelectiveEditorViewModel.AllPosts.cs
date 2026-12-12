@@ -105,7 +105,7 @@ namespace RackCad.UI.VentanaRackCad
             _allPostsShown = null;
             AllPostsError = string.Empty;
             RaiseAllPosts();
-            Say(result.NoticeFor(_isNewRack, CanDiscard, _isCopy), error: false); // T6 ui (point 8): «Descartar» only while it is on; a copy
+            SayChange(result.NoticeFor(_isNewRack, CanDiscard, _isCopy)); // T6 ui (point 8): «Descartar» only while it is on; a copy
         }
 
         // «Lo esencial» › «Peralte de poste»: the peralte of the rack, the same write as the box of «Poste y anotaciones» had (the own peraltes
@@ -145,7 +145,7 @@ namespace RackCad.UI.VentanaRackCad
 
         // The linkable fields in the order of the window: holgura horizontal, holgura vertical, peralte.
         private IEnumerable<SelectiveLinkedFieldItem> LinkedItemsInOrder
-            => LinkableFields.OrderBy(field => field.Order)
+            => _editor.RackFields
                 .Select(field => _linkedItems.TryGetValue(field.Property, out var item) ? item : null)
                 .Where(item => item != null);
 
@@ -163,10 +163,13 @@ namespace RackCad.UI.VentanaRackCad
             if (!CanEdit) return BlockedEditText;
             if (Equals(LinkedState(property), state)) return null; // Enter on the committed text, or the reference already chosen: nothing changes
 
+            var before = _editor.System;
             var edit = _editor.SetLinkedSource(property, state, effective);
             Rebuild();
             if (edit.Refused) return edit.Error;
             UpdateDirty();
+            _heights = _editor.HeightsNotice(before);
+            SayChange(null);
             return null;
         }
 

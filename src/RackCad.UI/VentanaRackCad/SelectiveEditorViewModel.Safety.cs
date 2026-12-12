@@ -488,7 +488,7 @@ namespace RackCad.UI.VentanaRackCad
             SelectiveSafetyEdit outcome = null;
             var error = Apply(() => (outcome = write()).ToDraftEdit());
             if (error != null) Say(error, error: true);
-            else if (outcome?.Notice != null) Say(outcome.Notice, error: false);
+            else if (outcome?.Notice != null) SayChange(outcome.Notice);
             OnSafetyChanged();
             return error;
         }
