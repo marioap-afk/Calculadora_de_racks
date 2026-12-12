@@ -157,31 +157,23 @@ namespace RackCad.Application.VentanaRackCad
         }
 
         /// <summary>
-        /// The value of <paramref name="property"/> in the draft (I-74 Lote 02, Proposal V3 §2): the one place that knows which member of
-        /// the draft holds each property of the catalogue.
+        /// The value of <paramref name="property"/> in the draft (I-74 Lote 02, Proposal V3 §2; Lote 03: one for each rack row of its context).
         /// </summary>
         public double ValueOf(PropertyId property)
-        {
-            if (property == Peralte) return PostPeralte;
-            if (property == Tolerance) return PalletTolerance;
-            if (property == Clearance) return VerticalClearance;
-            throw new ArgumentException(NotOfTheDraft(property), nameof(property));
-        }
+            => _values.TryGetValue(property, out var value) ? value : throw new ArgumentException(NotOfTheDraft(property), nameof(property));
 
         /// <summary>Puts <paramref name="value"/> as the value of <paramref name="property"/> in the draft (the pair of <see cref="ValueOf"/>).</summary>
         public void PutValue(PropertyId property, double value)
         {
-            if (property == Peralte) PostPeralte = value;
-            else if (property == Tolerance) PalletTolerance = value;
-            else if (property == Clearance) VerticalClearance = value;
-            else throw new ArgumentException(NotOfTheDraft(property), nameof(property));
+            if (!_values.ContainsKey(property)) throw new ArgumentException(NotOfTheDraft(property), nameof(property));
+            _values[property] = value;
         }
 
         private static string NotOfTheDraft(PropertyId property) => "La propiedad '" + property + "' no es del borrador del Selectivo.";
 
         // The descriptor of a property of the catalogue; a property that is not one is not of the draft (as ValueOf).
-        private static SelectiveLinkedPropertyDescriptor DescriptorOf(PropertyId property)
-            => SelectiveLinkedProperties.All.TryGetDescriptor(property, out var descriptor)
+        private SelectiveLinkedPropertyDescriptor DescriptorOf(PropertyId property)
+            => LinkedContext.Properties.TryGetDescriptor(property, out var descriptor)
                 ? descriptor
                 : throw new ArgumentException(NotOfTheDraft(property), nameof(property));
 
@@ -191,7 +183,7 @@ namespace RackCad.Application.VentanaRackCad
         /// and <paramref name="effective"/> the value it would put in force. It checks, in this order: the domain of the descriptor of
         /// <paramref name="property"/> (<see cref="LinkedPropertyDomains.Accepts"/>, a finite number; for the peralte with the text of the
         /// Lote 01, <see cref="InvalidAllPostsPeralteText"/>); for the peralte, that the rack is formed when the candidate is linked
-        /// (<see cref="SelectiveFormedOnlyBinding"/>); and, for the properties of <see cref="SelectiveSplitFitGuard.Inputs"/>, that no «medio
+        /// (<see cref="SelectiveFormedOnlyBinding"/>); and, for every row (Lote 03: what it enters is not asked by name), that no «medio
         /// frente» stops fitting (<see cref="SelectiveSplitFitGuard"/>, over a copy of the last valid design with the value put). On a
         /// structural rack the peralte is the one of its post (<see cref="Recompose"/> puts it), so a peralte there leaves the medios frentes
         /// as they are; the horizontal holgura is guarded there too. It answers null, or the reason; it changes nothing: the write is
@@ -202,10 +194,8 @@ namespace RackCad.Application.VentanaRackCad
             if (candidate == null) throw new ArgumentNullException(nameof(candidate));
             var descriptor = DescriptorOf(property);
 
-            // Every domain asks for a finite number (V3 §2): said here as well, so the admission of the peralte keeps refusing +∞ whatever
-            // the judgement is built with.
-            if (!double.IsFinite(effective) || !LinkedPropertyDomains.Accepts(descriptor.Domain, effective))
-                return property == Peralte ? InvalidAllPostsPeralteText : DomainText(property, descriptor.Domain);
+            var outOfDomain = DomainRefusal(property, effective);
+            if (outOfDomain != null) return outOfDomain;
 
             if (property == Peralte)
             {
@@ -213,14 +203,14 @@ namespace RackCad.Application.VentanaRackCad
                 if (formed != null) return formed;
             }
 
-            if (!SelectiveSplitFitGuard.Inputs.Contains(property) || Design == null || System == null) return null;
+            if (Design == null || System == null) return null;
             if (property == Peralte && HeaderConstruction == FrameConstruction.StructuralBolted) return null;
-            if (!SelectiveSplitFitGuard.HasCatalog(Catalog)) return SelectiveSplitFitGuard.MissingCatalogText;
+            if (!SelectiveSplitFitGuard.HasCatalog(Catalog)) return descriptor.Fit != null ? SelectiveSplitFitGuard.MissingCatalogText : null;
 
             try
             {
                 var copy = Copy(Design);
-                if (!SelectiveLinkedValues.TryWrite(descriptor, copy, effective, SelectiveLinkedContext.WithoutProducts, out var problem)) return problem + ".";
+                if (!SelectiveLinkedValues.TryWrite(descriptor, copy, effective, LinkedContext, out var problem)) return problem + ".";
                 var after = SelectiveSplitFitGuard.Fit(_resolver.Resolve(copy, Catalog), Catalog);
                 var broken = SelectiveSplitFitGuard.Broken(SelectiveSplitFitGuard.Fit(System, Catalog), after);
                 return SelectiveSplitFitGuard.DraftRefusal(new[] { new SelectiveFitChange(property, effective) }, broken, after);
@@ -231,16 +221,22 @@ namespace RackCad.Application.VentanaRackCad
             }
         }
 
-        // «<Título>: debe ser un número mayor que cero.» or «… mayor o igual que cero.», by the domain of the descriptor (V3 §4.1).
-        private static string DomainText(PropertyId property, LinkedPropertyDomain domain)
-            => (SelectiveLinkedPropertyLabels.Title(property) ?? property.ToString()) + ": " + LinkedPropertyDomains.Requirement(domain);
+        /// <summary>«<Título>: debe ser un número mayor que cero.», by the domain of the row (V3 §4.1); null when it admits the value.</summary>
+        public string DomainRefusal(PropertyId property, double value)
+        {
+            var row = DescriptorOf(property);
+            if (double.IsFinite(value) && LinkedPropertyDomains.Accepts(row.Domain, value)) return null;
+            return property == Peralte ? InvalidAllPostsPeralteText : TitleOf(row) + ": " + LinkedPropertyDomains.Requirement(row.Domain);
+        }
+
+        private static string TitleOf(SelectiveLinkedPropertyDescriptor row) => row.Text?.Title ?? row.Field?.ShortLabel ?? row.PropertyId.ToString();
 
         /// <summary>
         /// Puts <paramref name="state"/> as the source and the committed literal of <paramref name="property"/> and
         /// <paramref name="effective"/> as its value in the draft, atomically (I-74 Lote 02, Proposal V3 §4.1; the P-43 of the Lote 01 for
         /// every property): source, literal, design, system and the name shown of THAT property change together or not at all, and the other
-        /// properties are not touched. It asks <see cref="AdmitLinked"/> first and recomposes; a refusal, a recomposition that fails or, for a
-        /// property of <see cref="SelectiveSplitFitGuard.Inputs"/>, a «medio frente» that the recomposition leaves with no room puts
+        /// properties are not touched. It asks <see cref="AdmitLinked"/> first and recomposes; a refusal, a recomposition that fails or
+        /// a «medio frente» that the recomposition leaves with no room puts
         /// everything back as it was (the same objects of design and system) and says why. The name of the variable that is shown stays only
         /// while the source is the same one.
         /// </summary>
@@ -269,7 +265,7 @@ namespace RackCad.Application.VentanaRackCad
 
             string refusal = null;
             if (!Recompose()) refusal = LastError;
-            else if (previousSystem != null && SelectiveSplitFitGuard.Inputs.Contains(property))
+            else if (previousSystem != null && SelectiveSplitFitGuard.HasCatalog(Catalog))
             {
                 var after = SelectiveSplitFitGuard.Fit(System, Catalog);
                 var broken = SelectiveSplitFitGuard.Broken(SelectiveSplitFitGuard.Fit(previousSystem, Catalog), after);

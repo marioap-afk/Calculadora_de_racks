@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using RackCad.Application.Systems.Selective;
 using RackCad.Domain.Systems.Selective;
 
 namespace RackCad.Application.VentanaRackCad
@@ -43,7 +44,8 @@ namespace RackCad.Application.VentanaRackCad
         public const string BrokenSplitsRefusalStart = "No se aplicó el cambio: ";
 
         /// <summary>The cabeceras a change leaves at a height that is not the one of their post, against <paramref name="before"/>; null for none.</summary>
-        public string HeightsNotice(SelectiveRackSystem before) => null;
+        public string HeightsNotice(SelectiveRackSystem before)
+            => SelectiveChangeReview.Contained(() => SelectiveChangeReview.HeightsNotice(before, System));
 
         /// <summary>What a write must keep: call it BEFORE the write, with the draft recomposed (its last valid recomposition).</summary>
         public SelectiveSplitGuard GuardSplits()
