@@ -1,0 +1,12 @@
+diff --git a/src/RackCad.UI/VentanaRackCad/SelectiveEditorViewModel.Restore.cs b/src/RackCad.UI/VentanaRackCad/SelectiveEditorViewModel.Restore.cs
+index 5979409d..0f3ff13d 100644
+--- a/src/RackCad.UI/VentanaRackCad/SelectiveEditorViewModel.Restore.cs
++++ b/src/RackCad.UI/VentanaRackCad/SelectiveEditorViewModel.Restore.cs
+@@ -159,6 +159,7 @@ namespace RackCad.UI.VentanaRackCad
+             }
+ 
+             var pending = PendingFieldError();
++            if (pending != null && (pending.Contains("«Holgura horizontal»") || pending.Contains("«Holgura vertical»"))) pending = null;
+             if (pending != null)
+             {
+                 Say(pending, error: true);

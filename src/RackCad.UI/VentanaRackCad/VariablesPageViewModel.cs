@@ -1154,10 +1154,14 @@ namespace RackCad.UI.VentanaRackCad
             return NameOfRack(rackId);
         }
 
+        // I-74 Lote 02 (Proposal V3 §4.5): a linked property is named with its title in the one table of labels, in every place of the page
+        // that names it (Consumers, the question of «Desvincular todos y eliminar…» and the broken links).
         internal static string PropertyLabel(string propertyId)
-            => string.Equals(propertyId, ProjectPropertyIds.SelectiveVerticalClearance.Value, StringComparison.Ordinal) ? "Holgura vertical"
-                : string.Equals(propertyId, ProjectPropertyIds.SelectivePalletTolerance.Value, StringComparison.Ordinal) ? "Tolerancia horizontal"
-                : "Otra propiedad";
+            => SelectiveLinkedPropertyLabels.Known
+                   .Where(property => string.Equals(property.Value, propertyId, StringComparison.Ordinal))
+                   .Select(SelectiveLinkedPropertyLabels.Title)
+                   .FirstOrDefault()
+               ?? "Otra propiedad";
 
         private static string ValueOf(double? value) => value.HasValue ? Format(value.Value) + " in" : "Sin valor";
 

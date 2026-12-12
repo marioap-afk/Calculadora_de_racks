@@ -116,7 +116,7 @@ namespace RackCad.UI.VentanaRackCad
             var structural = _editor.HeaderConstruction == RackCad.Domain.RackFrames.FrameConstruction.StructuralBolted;
             if (_peralteItem != null)
             {
-                _peralteItem.Refresh(PeralteState(), _editor.PostPeralte, structural ? PostGivesPeralteText : RackPeralteHint(),
+                _peralteItem.Refresh(LinkedState(PeralteProperty), _editor.PostPeralte, structural ? PostGivesPeralteText : RackPeralteHint(),
                     !CanEdit ? BlockedEditText : structural ? PostGivesPeralteText : null);
                 return _peralteItem;
             }
@@ -129,41 +129,49 @@ namespace RackCad.UI.VentanaRackCad
 
         private const string PostGivesPeralteText = "Lo da el poste seleccionado.";
 
-        // I-74 (Proposal V5 §4): a new rack, a copy of «Duplicar» and a template of the library take only a literal; once AutoCAD placed the
-        // rack, the same editor stays literal (its field does not change of type) and says how to link it.
+        // I-74 (Proposal V5 §4; Lote 02, Proposal V3 §4.2): a new rack, a copy of «Duplicar» and a template of the library take only a literal
+        // of the peralte and of the holguras; once AutoCAD placed the rack, the same editor stays literal (its fields do not change of type)
+        // and says how to link them.
         private string LinkLaterText()
             => _isNewRack ? " Se vincula una vez insertado el rack." : _placedHere ? " Para vincularlo, ciérralo y vuelve a abrirlo." : string.Empty;
 
-        // ------------------------------------------------------------------ I-74: the linkable peralte (Proposal V5 §§4, 6.2)
+        // ------------------------------------------------------------------ I-74: the linkable fields (Proposal V5 §§4, 6.2; Lote 02, V3 §4.1)
 
-        // The committed state of the peralte in the draft (its final state; a literal of its value when the draft holds none).
-        private LinkedPropertyEditState PeralteState()
-            => _editor.LinkedPropertyFinalStates.TryGetValue(PeralteProperty, out var state) && state != null
+        // The committed state of a linkable property in the draft (its final state; a literal of its value when the draft holds none).
+        private LinkedPropertyEditState LinkedState(PropertyId property)
+            => _editor.LinkedPropertyFinalStates.TryGetValue(property, out var state) && state != null
                 ? state
-                : LinkedPropertyEditState.Literal(_editor.PostPeralte);
+                : LinkedPropertyEditState.Literal(_editor.ValueOf(property));
 
-        /// <summary>The text of «Peralte del poste» is not confirmed: «Modificado», and no write of the editor runs.</summary>
-        private bool PeraltePending => _peralteItem?.IsPending == true;
+        // The linkable fields in the order of the window: holgura horizontal, holgura vertical, peralte.
+        private IEnumerable<SelectiveLinkedFieldItem> LinkedItemsInOrder
+            => LinkableFields.OrderBy(field => field.Order)
+                .Select(field => _linkedItems.TryGetValue(field.Property, out var item) ? item : null)
+                .Where(item => item != null);
 
-        // «Peralte del poste: » + why, what every write boundary says while the text is live; null when nothing is pending.
-        private string PeraltePendingText => _peralteItem?.PendingText;
+        /// <summary>The text of a linkable field is not confirmed: «Modificado», and no write of the editor runs.</summary>
+        private bool LinkedPending => _linkedItems.Values.Any(item => item.IsPending);
 
-        // A state the session committed goes to the draft, atomically (SetPostPeralteSource asks the admission again and recomposes); a
-        // refusal leaves source, literal, design and system as they were, and the field shows what the draft holds.
-        private string WritePeralte(LinkedPropertyEditState state, double effective)
+        // «<Título>: » + why of the first linkable field with a live text, in the order of the window: what every write boundary says while
+        // it is live; null when nothing is pending.
+        private string LinkedPendingText => LinkedItemsInOrder.FirstOrDefault(item => item.IsPending)?.PendingText;
+
+        // A state the session committed goes to the draft, atomically (SetLinkedSource asks the admission again and recomposes); a refusal
+        // leaves source, literal, design and system of the property as they were, and the field shows what the draft holds.
+        private string WriteLinked(PropertyId property, LinkedPropertyEditState state, double effective)
         {
             if (!CanEdit) return BlockedEditText;
-            if (Equals(PeralteState(), state)) return null; // Enter on the committed text, or the reference already chosen: nothing changes
+            if (Equals(LinkedState(property), state)) return null; // Enter on the committed text, or the reference already chosen: nothing changes
 
-            var edit = _editor.SetPostPeralteSource(state, effective);
+            var edit = _editor.SetLinkedSource(property, state, effective);
             Rebuild();
             if (edit.Refused) return edit.Error;
             UpdateDirty();
             return null;
         }
 
-        // The text or the state of the field changed: «Modificado» and the reasons of the boundaries follow it.
-        private void PeralteChanged()
+        // The text or the state of a linkable field changed: «Modificado» and the reasons of the boundaries follow it.
+        private void LinkedChanged()
         {
             RefreshDirty();
             RaiseState();

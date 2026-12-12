@@ -41,13 +41,21 @@ namespace RackCad.Application.ProjectVariables
     {
         private LinkedPropertyAuthoringContext(
             ExpressionContext expressionContext,
-            IReadOnlyList<LinkedPropertyAuthoringSymbol> symbols)
+            IReadOnlyList<LinkedPropertyAuthoringSymbol> symbols,
+            LinkedPropertyDomain domain)
         {
             ExpressionContext = expressionContext ?? throw new ArgumentNullException(nameof(expressionContext));
             Symbols = symbols ?? throw new ArgumentNullException(nameof(symbols));
+            Domain = domain;
         }
 
         public IReadOnlyList<LinkedPropertyAuthoringSymbol> Symbols { get; }
+
+        /// <summary>
+        /// The domain of the accredited property this context authors for (I-74 Lote 02, Proposal V3 §2): it travels as data with the
+        /// accreditation, and the session and the authoring read it from here.
+        /// </summary>
+        public LinkedPropertyDomain Domain { get; }
 
         internal ExpressionContext ExpressionContext { get; }
 
@@ -87,9 +95,14 @@ namespace RackCad.Application.ProjectVariables
 
             return new LinkedPropertyAuthoringContext(
                 ExpressionContext.Create(SymbolTable.Create(authoringEntries)),
-                new ReadOnlyCollection<LinkedPropertyAuthoringSymbol>(symbols));
+                new ReadOnlyCollection<LinkedPropertyAuthoringSymbol>(symbols),
+                descriptor.Domain);
         }
 
+        /// <summary>
+        /// The healthy direct-reference choices, as a list that carries the domain of the accredited property even when it is empty
+        /// (AR-L02-22).
+        /// </summary>
         internal IReadOnlyList<LinkedPropertyOption> DirectSelectionOptions()
         {
             var options = new List<LinkedPropertyOption>();
@@ -100,14 +113,16 @@ namespace RackCad.Application.ProjectVariables
                     continue;
                 }
 
+                // The options of an accreditation carry the domain of its property (I-74 Lote 02, V3 §9).
                 options.Add(new LinkedPropertyOption(
                     symbol.VariableId,
                     symbol.Name,
                     symbol.VariableType,
-                    symbol.Evaluation.Value));
+                    symbol.Evaluation.Value,
+                    Domain));
             }
 
-            return new ReadOnlyCollection<LinkedPropertyOption>(options);
+            return new AccreditedLinkedPropertyOptions(options, Domain);
         }
     }
 }

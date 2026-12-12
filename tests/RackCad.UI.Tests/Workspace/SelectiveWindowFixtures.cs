@@ -146,21 +146,127 @@ namespace RackCad.UI.Tests
         /// <summary>The entry of the peralte that links it to that variable, as the drawing holds it.</summary>
         public static SelectivePropertyValueDocument LinkedTo(string variableId) => SelectivePropertyValueDocument.ToProjectVariable(variableId);
 
-        /// <summary>The editor of the window over a Selectivo of the drawing whose peralte can be linked (the register of the peralte by default).</summary>
+        /// <summary>
+        /// The editor of the window over a Selectivo of the drawing whose peralte can be linked (the register of the peralte by default).
+        /// I-74 Lote 02: tolerance and clearance = the entries of the two holguras, as the drawing holds them.
+        /// </summary>
         public static SelectiveEditorViewModel Linkable(SelectivePalletDesign? design = null, ProjectVariablesReadResult? register = null,
-            SelectivePropertyValueDocument? peralte = null, Action<SelectiveEditorViewModel>? update = null)
-            => SelectiveEditor(design, update, register: register ?? Peraltes(), linkable: true, peralte: peralte);
+            SelectivePropertyValueDocument? peralte = null, Action<SelectiveEditorViewModel>? update = null,
+            SelectivePropertyValueDocument? tolerance = null, SelectivePropertyValueDocument? clearance = null)
+            => SelectiveEditor(design, update, register: register ?? Peraltes(), linkable: true, peralte: peralte, tolerance: tolerance, clearance: clearance);
 
-        /// <summary>«Lo esencial» › «Peralte del poste» of the editor, as the linkable field of the window.</summary>
-        public static SelectiveLinkedFieldItem PeralteItem(SelectiveEditorViewModel editor)
-            => Assert.IsType<SelectiveLinkedFieldItem>(Assert.Single(editor.Essentials, f => f is SelectiveLinkedFieldItem || f is DynamicFieldItem { Key: "peralte" }));
+        /// <summary>«Lo esencial» › «Peralte del poste» of the editor, as the linkable field of the window (by its key: I-74 Lote 02).</summary>
+        public static SelectiveLinkedFieldItem PeralteItem(SelectiveEditorViewModel editor) => LinkableItem(editor, "peralte");
 
         /// <summary>«Lo esencial» › «Peralte del poste» of the editor, as a field that only takes a number.</summary>
         public static DynamicFieldItem LiteralPeralte(SelectiveEditorViewModel editor)
         {
-            Assert.Empty(editor.Essentials.OfType<SelectiveLinkedFieldItem>());
+            Assert.DoesNotContain(editor.Essentials.OfType<SelectiveLinkedFieldItem>(), item => item.Key == "peralte");
             return Field(editor.Essentials, "peralte");
         }
+
+        // ---- I-74 Lote 02: the two holguras linkable in the window (Proposal V3 §§2, 4.1, 4.2) -------------------------------------
+
+        /// <summary>The keys of the linkable fields of «Lo esencial»: «Holgura horizontal», «Holgura vertical» and «Peralte del poste».</summary>
+        public const string ToleranceKey = "tolerance";
+        public const string ClearanceKey = "clearance";
+        public const string PeralteKey = "peralte";
+
+        /// <summary>
+        /// The linkable field of «Lo esencial» with that key. Its type is ASSERTED, with a message, never cast (map of the Lote 02, R-1): where
+        /// the field is still the literal field of before, the row falls here, by an assertion that says so.
+        /// </summary>
+        public static SelectiveLinkedFieldItem LinkableItem(SelectiveEditorViewModel editor, string key)
+        {
+            var found = Assert.Single(editor.Essentials, f => f is SelectiveLinkedFieldItem linked && linked.Key == key || f is DynamicFieldItem field && field.Key == key);
+            Assert.True(found is SelectiveLinkedFieldItem, "«" + TitleOf(key) + "» (" + key + ") de «Lo esencial» no es un campo vinculable: es un " + found.GetType().Name + ".");
+            return Assert.IsType<SelectiveLinkedFieldItem>(found);
+        }
+
+        /// <summary>«Lo esencial» › «Holgura horizontal» (tolerance) or «Holgura vertical» (clearance), as the linkable field of the window.</summary>
+        public static SelectiveLinkedFieldItem HolguraItem(SelectiveEditorViewModel editor, string key)
+        {
+            Assert.Contains(key, new[] { ToleranceKey, ClearanceKey });
+            return LinkableItem(editor, key);
+        }
+
+        /// <summary>«Lo esencial» › that holgura, as the literal field of a new rack, a copy or a template (it only takes a number).</summary>
+        public static DynamicFieldItem LiteralHolgura(SelectiveEditorViewModel editor, string key)
+        {
+            Assert.Contains(key, new[] { ToleranceKey, ClearanceKey });
+            Assert.DoesNotContain(editor.Essentials.OfType<SelectiveLinkedFieldItem>(), item => item.Key == key);
+            return Field(editor.Essentials, key);
+        }
+
+        /// <summary>The property of the catalogue a linkable field of the window edits.</summary>
+        public static PropertyId PropertyOf(string key) => key switch
+        {
+            ToleranceKey => Tolerance,
+            ClearanceKey => Clearance,
+            PeralteKey => Peralte,
+            _ => throw new ArgumentOutOfRangeException(nameof(key), key, null),
+        };
+
+        /// <summary>The title of the field, as the sheet of texts of the Lote 02 gives it (the one table of labels).</summary>
+        public static string TitleOf(string key) => key switch
+        {
+            ToleranceKey => "Holgura horizontal",
+            ClearanceKey => "Holgura vertical",
+            PeralteKey => "Peralte del poste",
+            _ => throw new ArgumentOutOfRangeException(nameof(key), key, null),
+        };
+
+        /// <summary>The value of that property in a design.</summary>
+        public static double ValueOf(SelectivePalletDesign design, string key) => key switch
+        {
+            ToleranceKey => design.PalletTolerance,
+            ClearanceKey => design.VerticalClearance,
+            PeralteKey => design.PostPeralte,
+            _ => throw new ArgumentOutOfRangeException(nameof(key), key, null),
+        };
+
+        /// <summary>The value of that property in the draft of the editor.</summary>
+        public static double ValueOf(SelectiveEditorViewModel editor, string key) => ValueOf(editor.Draft.Design!, key);
+
+        /// <summary>The final state of that property the editor would send now.</summary>
+        public static LinkedPropertyEditState LinkedState(SelectiveEditorViewModel editor, string key)
+        {
+            var finals = editor.Draft.SnapshotForWrite()!.LinkedPropertyFinalStates;
+            Assert.True(finals.TryGetValue(PropertyOf(key), out var state), "El editor no envía un estado final para «" + TitleOf(key) + "».");
+            return state!;
+        }
+
+        /// <summary>
+        /// The register of the tests of the holguras: «Holgura estándar» (10 in), A (3 in) and B (4 in), all lengths, as
+        /// <see cref="Peraltes"/>; with <paramref name="historic"/>, also «Histórica», a variable of the register with that value (0 or a
+        /// negative one: the register admits any finite value, Proposal V3 §4.4).
+        /// </summary>
+        public static ProjectVariablesReadResult Holguras(double a = 3.0, double b = 4.0, string nameA = "A", string nameB = "B", double? historic = null)
+            => historic.HasValue
+                ? Variables(Length(VarId, "Holgura estándar", 10.0), Length(VarA, nameA, a), Length(VarB, nameB, b), Length(VarHistoric, "Histórica", historic.Value))
+                : Variables(Length(VarId, "Holgura estándar", 10.0), Length(VarA, nameA, a), Length(VarB, nameB, b));
+
+        /// <summary>The identity of «Histórica» in <see cref="Holguras"/>.</summary>
+        public const string VarHistoric = "3f6c1a20-5b7e-4c1d-9a2e-0c4b8d7e1f0c";
+
+        /// <summary>The editor of the window over a Selectivo of the drawing with that property linked by that entry.</summary>
+        public static SelectiveEditorViewModel LinkableWith(string key, SelectivePropertyValueDocument entry, SelectivePalletDesign? design = null,
+            ProjectVariablesReadResult? register = null) => key switch
+        {
+            ToleranceKey => Linkable(design, register ?? Holguras(), tolerance: entry),
+            ClearanceKey => Linkable(design, register ?? Holguras(), clearance: entry),
+            PeralteKey => Linkable(design, register ?? Holguras(), peralte: entry),
+            _ => throw new ArgumentOutOfRangeException(nameof(key), key, null),
+        };
+
+        /// <summary>The authored document of a rack with that property linked by that entry.</summary>
+        public static string AuthoredWith(SelectivePalletDesign design, string key, SelectivePropertyValueDocument entry) => key switch
+        {
+            ToleranceKey => Authored(design, tolerance: entry),
+            ClearanceKey => Authored(design, clearance: entry),
+            PeralteKey => Authored(design, peralte: entry),
+            _ => throw new ArgumentOutOfRangeException(nameof(key), key, null),
+        };
 
         /// <summary>Types the text in the linkable field and confirms it with Enter.</summary>
         public static void Enter(SelectiveLinkedFieldItem item, string text)
@@ -199,13 +305,16 @@ namespace RackCad.UI.Tests
         /// The authored document of the rack in the drawing; bound = the vertical clearance governed by the project variable; peralte = the
         /// entry of the post peralte (I-74), as the drawing holds it.
         /// </summary>
-        public static string Authored(SelectivePalletDesign design, bool bound = false, SelectivePropertyValueDocument? peralte = null)
+        public static string Authored(SelectivePalletDesign design, bool bound = false, SelectivePropertyValueDocument? peralte = null,
+            SelectivePropertyValueDocument? tolerance = null, SelectivePropertyValueDocument? clearance = null)
         {
             var document = SelectivePalletDesignDocument.From(design, RackId, "Selectivo A");
-            if (bound || peralte != null)
+            if (bound || peralte != null || tolerance != null || clearance != null)
             {
                 document.PropertyValues = new Dictionary<string, SelectivePropertyValueDocument>();
                 if (bound) document.PropertyValues[ProjectPropertyIds.SelectiveVerticalClearanceToken] = SelectivePropertyValueDocument.ToProjectVariable(VarId);
+                if (clearance != null) document.PropertyValues[ProjectPropertyIds.SelectiveVerticalClearanceToken] = clearance; // I-74 Lote 02
+                if (tolerance != null) document.PropertyValues[ProjectPropertyIds.SelectivePalletToleranceToken] = tolerance; // I-74 Lote 02
                 if (peralte != null) document.PropertyValues[ProjectPropertyIds.SelectivePostPeralteToken] = peralte;
                 if (document.SchemaVersion == SelectivePalletDesignDocument.CurrentSchemaVersion)
                     document.SchemaVersion = SelectivePalletDesignDocument.PromotedSchemaVersion;
@@ -219,18 +328,21 @@ namespace RackCad.UI.Tests
         /// the post peralte the door reads (Proposal V5 §4); without it the read carries none, and the editor offers the field as before.
         /// </summary>
         public static SelectiveDesignRead Read(long requestId, string rackId, SelectivePalletDesign? design = null, bool bound = false, ProjectVariablesReadResult? register = null,
-            bool linkable = false, SelectivePropertyValueDocument? peralte = null)
+            bool linkable = false, SelectivePropertyValueDocument? peralte = null, SelectivePropertyValueDocument? tolerance = null,
+            SelectivePropertyValueDocument? clearance = null)
         {
-            var read = RackDoorRules.AnswerForSelectiveOpen(requestId, rackId, RackEmbedDocument.KindSelective, Authored(design ?? Structure(), bound, peralte),
+            var read = RackDoorRules.AnswerForSelectiveOpen(requestId, rackId, RackEmbedDocument.KindSelective,
+                Authored(design ?? Structure(), bound, peralte, tolerance, clearance),
                 register ?? (bound ? Register(10.0) : ProjectVariablesReadResult.Absent()));
             Assert.True(read.Opens, read.Reason);
-            return linkable ? read : read with { PostPeralteOptions = null };
+            return linkable ? read : read with { LinkedOptions = null };
         }
 
         /// <summary>The editor of the window over that rack, opened as the window opens it.</summary>
         public static SelectiveEditorViewModel SelectiveEditor(SelectivePalletDesign? design = null, Action<SelectiveEditorViewModel>? update = null, bool bound = false,
-            IReadOnlyList<string>? dimensionStyles = null, bool linkable = false, ProjectVariablesReadResult? register = null, SelectivePropertyValueDocument? peralte = null)
-            => Editor(Read(1, RackId, design, bound, register, linkable, peralte), update, dimensionStyles);
+            IReadOnlyList<string>? dimensionStyles = null, bool linkable = false, ProjectVariablesReadResult? register = null, SelectivePropertyValueDocument? peralte = null,
+            SelectivePropertyValueDocument? tolerance = null, SelectivePropertyValueDocument? clearance = null)
+            => Editor(Read(1, RackId, design, bound, register, linkable, peralte, tolerance, clearance), update, dimensionStyles);
 
         /// <summary>The editor of the window over a read, opened as the window opens it (I-74: with the observation of the opening).</summary>
         public static SelectiveEditorViewModel Editor(SelectiveDesignRead read, Action<SelectiveEditorViewModel>? update = null, IReadOnlyList<string>? dimensionStyles = null)
@@ -264,7 +376,7 @@ namespace RackCad.UI.Tests
             var read = RackDoorRules.AnswerForSelectiveOpen(requestId, rackId, RackEmbedDocument.KindSelective,
                 Persisted(rackId, sentName, design, finals, registry, name), registry);
             Assert.True(read.Opens, read.Reason);
-            return linkable ? read : read with { PostPeralteOptions = null };
+            return linkable ? read : read with { LinkedOptions = null };
         }
 
         /// <summary>The authored JSON the drawing holds after that write: the reconciliation of what was sent (I-74).</summary>

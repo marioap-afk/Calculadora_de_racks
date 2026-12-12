@@ -321,7 +321,7 @@ namespace RackCad.Application.ProjectVariables
                     string.Join(", ", variableResult.RootCauses.Select(root => root.Code.ToString())) + ".");
             }
 
-            if (!AcceptsDomain(variableResult.Value))
+            if (!LinkedPropertyDomains.Accepts(descriptor.Domain, variableResult.Value))
             {
                 return BindingInspection.Semantic(
                     BindingInspectionOutcome.RepairableDomain,
@@ -438,7 +438,7 @@ namespace RackCad.Application.ProjectVariables
                     string.Join(", ", numeric.Diagnostics.Select(item => item.Code.ToString())) + ".");
             }
 
-            if (!AcceptsDomain(numeric.Value))
+            if (!LinkedPropertyDomains.Accepts(descriptor.Domain, numeric.Value))
             {
                 return BindingInspection.Semantic(
                     BindingInspectionOutcome.RepairableDomain,
@@ -489,7 +489,5 @@ namespace RackCad.Application.ProjectVariables
 
             return new ReadOnlyCollection<IntrinsicDiagnosticSignature>(failures.ToArray());
         }
-
-        private static bool AcceptsDomain(double value) => value > 0.0;
     }
 }

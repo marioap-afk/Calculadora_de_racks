@@ -168,6 +168,84 @@ namespace RackCad.UI.Tests
             Assert.Equal(3.0, vm.Draft.PostPeralte);
         }
 
+        /// <summary>
+        /// I-74 Lote 02 (AR-L02-21): a variable of the list that is not a valid peralte («Histórica», 0 in the register, which admits any finite
+        /// value) is offered and refused by the session before the admission; the field says it with the text of the Lote 01 (L-06), also right
+        /// after an Enter refused for another reason: the reason of a choice is the one of that choice, never what a previous gesture left.
+        /// Nothing changes.
+        /// </summary>
+        [Theory]
+        [InlineData("")] // nothing typed before
+        [InlineData("=Hist")] // an Enter refused: a name that does not exist
+        [InlineData("=Rack.Frentes")] // an Enter refused: a reference of the rack
+        [InlineData("3,5")] // an Enter refused: a comma
+        public void AVariableOfTheListThatIsNotAValidPeralteIsRefusedWithTheTextOfTodayEvenAfterARefusedEnter(string before)
+        {
+            var vm = Linkable(register: Holguras(historic: 0.0));
+            var item = PeralteItem(vm);
+            var design = Json(vm.Draft.Design);
+            Assert.Contains(item.Options, option => option.VariableId.Equals(Id(VarHistoric)));
+            if (before.Length > 0)
+            {
+                item.Type(before);
+                Assert.False(item.CommitByEnter());
+                Assert.NotEqual(SelectiveDraftEditor.InvalidAllPostsPeralteText, item.Error);
+            }
+
+            Assert.False(item.Select(Id(VarHistoric)));
+
+            Assert.Equal("El peralte de poste debe ser un número mayor que cero.", item.Error);
+            Assert.Equal(SelectiveDraftEditor.InvalidAllPostsPeralteText, item.Error);
+            Assert.Equal(LinkedPropertyEditState.Literal(3.0), PeralteState(vm));
+            Assert.Equal(3.0, vm.Draft.PostPeralte);
+            Assert.Equal(design, Json(vm.Draft.Design));
+            Assert.Equal(before.Length > 0 ? before : "3", item.Text);
+            Assert.Equal(before.Length > 0, item.IsPending);
+        }
+
+        /// <summary>
+        /// I-74 Lote 02 (AR-L02-21, characterization): a choice of the list that the guard of the medios frentes refuses (B = 4 in leaves the
+        /// «medio frente» of F2 with no room) says the text of the guard as it is, the one <see cref="SelectiveDraftEditor.AdmitLinked"/>
+        /// answers, also right after an Enter refused for another reason, whether the choice comes from the view model or from the control (its
+        /// click: the session refuses and the view forwards the reason). Nothing changes.
+        /// </summary>
+        [Theory]
+        [InlineData("", false)] // (control) nothing typed before
+        [InlineData("", true)]
+        [InlineData("=A +", false)] // an Enter refused: a formula that does not parse
+        [InlineData("=A +", true)]
+        [InlineData("3,5", false)] // an Enter refused: a comma
+        [InlineData("3,5", true)]
+        public void AChoiceOfThePeralteThatTheGuardRefusesSaysTheTextOfTheGuardEvenAfterARefusedEnter(string before, bool byTheControl)
+        {
+            var vm = Linkable(SplitSecondFront(rest: 0.6));
+            var item = PeralteItem(vm);
+            var design = Json(vm.Draft.Design);
+            var guard = vm.Draft.AdmitLinked(Peralte, LinkedPropertyEditState.Reference(3.0, Id(VarB)), 4.0);
+            Assert.StartsWith(TooBigFor, guard);
+            if (before.Length > 0)
+            {
+                item.Type(before);
+                Assert.False(item.CommitByEnter());
+                Assert.DoesNotContain("No se aplicó", item.Error);
+            }
+
+            if (byTheControl)
+            {
+                Assert.False(item.Session.TrySelect(Id(VarB), out var reason));
+                item.RefusedInTheControl(reason);
+            }
+            else
+            {
+                Assert.False(item.Select(Id(VarB)));
+            }
+
+            Assert.Equal(guard, item.Error);
+            Assert.Equal(LinkedPropertyEditState.Literal(3.0), PeralteState(vm));
+            Assert.Equal(3.0, vm.Draft.PostPeralte);
+            Assert.Equal(design, Json(vm.Draft.Design));
+        }
+
         [Fact]
         public void ARenameOfTheVariableKeepsTheLinkAndShowsTheNewName()
         {
@@ -326,8 +404,11 @@ namespace RackCad.UI.Tests
 
             // A link with no effective value (here the options of the field come from a register without A: the door does not open a
             // broken rack) is not unlinked: the reason points to the repair, and nothing changes.
-            var read = Read(1, RackId, register: Peraltes(), linkable: true, peralte: LinkedTo(VarA))
-                with { PostPeralteOptions = LinkedPropertyOptions.ForProperty(Peralte, Register(10.0)) };
+            // I-74 Lote 02: only the entry of the peralte is replaced; the others of the read stay as the door gave them.
+            var opened = Read(1, RackId, register: Peraltes(), linkable: true, peralte: LinkedTo(VarA));
+            var options = opened.LinkedOptions!.ToDictionary(pair => pair.Key, pair => pair.Value);
+            options[Peralte] = LinkedPropertyOptions.ForProperty(Peralte, Register(10.0));
+            var read = opened with { LinkedOptions = options };
             var broken = SelectiveWindowFixtures.Editor(read);
             var field = PeralteItem(broken);
             Assert.False(field.Unlink());

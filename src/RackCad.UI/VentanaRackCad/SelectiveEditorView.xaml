@@ -134,8 +134,8 @@
                     <Button Content="Desvincular" HorizontalAlignment="Left" Margin="0,2,0,0" Padding="8,2"
                             Style="{StaticResource SecondaryButtonStyle}"
                             Visibility="{Binding CanUnlink, Converter={StaticResource FlagToVisibility}}"
-                            AutomationProperties.Name="Desvincular el peralte del poste"
-                            ToolTip="El peralte queda como un número: el valor en vigor, completo."
+                            AutomationProperties.Name="{Binding UnlinkName}"
+                            ToolTip="{Binding UnlinkToolTip}"
                             Click="OnUnlinkClick" />
                     <TextBlock Text="{Binding Hint}" Style="{StaticResource OptionalText}" FontStyle="Italic"
                                Foreground="{DynamicResource ShellTextSecondaryBrush}" />

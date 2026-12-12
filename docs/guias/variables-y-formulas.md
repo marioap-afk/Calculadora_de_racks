@@ -109,3 +109,52 @@ Limitaciones:
   sale borrando el rack o deshaciendo. Seguimiento en [ideas-futuras.md](../ideas-futuras.md).
 
 E-1 y X-1 son excepciones aceptadas por el Coordinador ([decisiones de I-74](../automation/decisions/I-74.md) §11).
+
+## Holguras del Selectivo en la ventana RackCad
+
+Desde el Lote 02 de I-74, «Holgura horizontal» (`selective.palletTolerance`) y «Holgura vertical»
+(`selective.verticalClearance`) también se vinculan en la ventana RackCad, en «Lo esencial» › «Larguero y holguras», de
+un rack ya insertado y abierto desde el dibujo ([Proposal V3 del Lote 02](../initiatives/I-74-L02-proposal-v3.md) §§4,
+6 y 8). Funcionan como el peralte de la sección anterior: las mismas tres fuentes, Enter y Escape, «Desvincular» con el
+efectivo completo y ninguna escritura mientras quede texto sin confirmar.
+
+- **Cero vale.** Una holgura admite cualquier número mayor o igual que cero, como su literal. Una fórmula o una
+  variable que da 0 es un vínculo sano con efectivo 0; antes era un vínculo roto. Un valor negativo se rechaza, con un
+  motivo que depende del gesto:
+  - un número escrito: «Holgura horizontal: debe ser un número mayor o igual que cero.» (o «Holgura vertical: …»);
+  - una fórmula: «La fórmula no da una holgura horizontal válida: debe ser un número mayor o igual que cero.»;
+  - elegir en la lista una variable negativa: «La variable «X» vale -1: el valor de esta propiedad debe ser un número
+    mayor o igual que cero.».
+
+  El peralte sigue exigiendo un número mayor que cero, con sus textos de siempre. La lista de variables no se filtra:
+  `=X+3` con X = 0 vale para el peralte.
+- **Sintaxis.** El campo vinculable usa punto decimal invariante y, ante una coma, pide usar punto decimal. Antes el
+  campo de holgura de la ventana aceptaba el formato regional. El campo literal de un rack nuevo lo sigue aceptando.
+- **Texto sin confirmar.** «Actualizar», «Insertar vista», «Actualizar todo» y el cambio de tipo de cabecera se
+  bloquean con el título del campo y el motivo, por ejemplo «Holgura horizontal: …». «Guardar en biblioteca»,
+  «Reemplazar», «Restaurar layout» y «Editar seguridad» se bloquean con «… «Holgura horizontal» tiene un valor sin
+  confirmar: confírmalo con Enter o cancélalo con Escape.». Esto vale ahora también para el peralte. «Duplicar» copia
+  lo confirmado.
+- **Guarda de medios frentes con la holgura horizontal.** La holgura horizontal cambia el largo de cada larguero. Un
+  cambio que deja sin caber un medio frente que cabía se rechaza entero:
+  - en el campo, que no confirma la edición;
+  - en «Actualizar», «Insertar vista» y «Actualizar todo»;
+  - en la propagación de un cambio de variables (página «Variables», `RACKVARIABLESAPLICAR` y «Actualizar todo»).
+
+  El diagnóstico nombra el rack, los frentes y lo que cambió, y no se escribe nada. La holgura vertical no entra en el
+  encaje.
+- **Reparar.** Cuando el rechazo de una propagación ofrece reparar el rack, nombra las fuentes que la reparación
+  retiraría, por ejemplo «… el valor congelado de su holgura vertical.».
+- **Textos.** Los rechazos que decían «la tolerancia horizontal» dicen ahora «la holgura horizontal». La página
+  «Variables» nombra «Holgura horizontal» y «Peralte del poste»; antes decía «Tolerancia horizontal» y «Otra propiedad».
+
+Limitaciones:
+
+- **Rack nuevo, duplicado o plantilla: solo literal.** Las holguras siguen siendo campo literal y su pista termina en
+  «Se vincula una vez insertado el rack.» o, tras la primera inserción, «Para vincularlo, ciérralo y vuelve a abrirlo.».
+- **X-L02-1: el clásico no aplica la guarda.** En `RACKEDITAR`, «Actualizar» e «Insertar» escriben la holgura
+  horizontal, literal o vinculada, sin comprobar los medios frentes, como siempre: el clásico solo avisa al abrir de los
+  que no caben. Los cambios de variables posteriores sí pasan por la guarda. Seguimiento en
+  [ideas-futuras.md](../ideas-futuras.md).
+- **Clásico: mismo dominio, mismos rótulos.** En `RACKEDITAR` las dos holguras también admiten un vínculo que da 0, y
+  una variable histórica negativa se rechaza al elegirla en la lista. Sus rótulos («Tolerancia horizontal») no cambian.

@@ -647,6 +647,33 @@ namespace RackCad.UI.VentanaRackCad
             ("Peralte de poste", new[] { "peralte" }), // T5 pp: the peralte of every post, seen without unfolding «Poste y anotaciones»; not «Poste» (the list of the expander has that name)
         };
 
+        /// <summary>
+        /// A field of the window that edits a property of the catalogue (I-74 Lote 02, Proposal V3 §2): its key, unit, hint and order in
+        /// the window, by <see cref="PropertyId"/>. The title is not its own: it is the one of <see cref="SelectiveLinkedPropertyLabels"/>.
+        /// </summary>
+        internal sealed record LinkableField(PropertyId Property, string Key, string Unit, string Hint, int Order)
+        {
+            internal string Title => SelectiveLinkedPropertyLabels.Title(Property);
+        }
+
+        /// <summary>
+        /// The linkable fields of the window, in its order (I-74 Lote 02, Proposal V3 §2): «Holgura horizontal», «Holgura vertical» and
+        /// «Peralte del poste», with the keys and the hints they had (the hint of the peralte is built with the posts that have their own).
+        /// </summary>
+        internal static readonly IReadOnlyList<LinkableField> LinkableFields = new[]
+        {
+            new LinkableField(ProjectPropertyIds.SelectivePalletTolerance, "tolerance", "in", "A los lados de cada tarima.", 0),
+            new LinkableField(ProjectPropertyIds.SelectiveVerticalClearance, "clearance", "in", "Sobre cada tarima.", 1),
+            new LinkableField(ProjectPropertyIds.SelectivePostPeralte, "peralte", "in", null, 2),
+        };
+
+        // The linkable field of a property.
+        private static LinkableField LinkableFieldOf(PropertyId property) => LinkableFields.First(field => field.Property == property);
+
+        // The options of a linkable property in a read of the door (I-74 Lote 02, Proposal V3 §4.1); null when the read does not carry them.
+        private static LinkedPropertyOptionsResult OptionsOf(SelectiveDesignRead read, PropertyId property)
+            => read?.LinkedOptions != null && read.LinkedOptions.TryGetValue(property, out var options) ? options : null;
+
         private static readonly SelectivePalletDesignStore Store = new SelectivePalletDesignStore();
         private static readonly PropertyId Tolerance = ProjectPropertyIds.SelectivePalletTolerance;
         private static readonly PropertyId Clearance = ProjectPropertyIds.SelectiveVerticalClearance;
@@ -675,8 +702,12 @@ namespace RackCad.UI.VentanaRackCad
         // confirmed write.
         private bool _unconfirmed;
 
-        // I-74 (Proposal V5 §4): «Peralte del poste» of a rack of the drawing, linkable; null when the read did not carry its options (a new
-        // rack, a copy, a template of the library). Fixed for the life of the editor (the rule of I-73).
+        // I-74 (Proposal V5 §4; Lote 02, Proposal V3 §4.1): the linkable fields of a rack of the drawing, by property, one for each property
+        // whose options the read carried; none for a new rack, a copy or a template of the library (their fields are the literal ones). Fixed
+        // for the life of the editor (the rule of I-73): a field does not change of type.
+        private readonly IReadOnlyDictionary<PropertyId, SelectiveLinkedFieldItem> _linkedItems;
+
+        // «Peralte del poste» among them; null when it is not linkable.
         private readonly SelectiveLinkedFieldItem _peralteItem;
         private readonly List<SelectiveMatrixPosition> _selection = new List<SelectiveMatrixPosition>();
         private SelectiveMatrixPosition _primary;
@@ -749,8 +780,9 @@ namespace RackCad.UI.VentanaRackCad
         /// <param name="update">What «Actualizar» does with this editor (the host writes the drawing); null when it is not offered.</param>
         /// <param name="opened">
         /// The read the rack was opened with (I-74, Proposal V5 §§4, 6.3): the first confirmation, which «Descartar» loads again (design,
-        /// name, states of the linked properties and names of their variables), and the options of «Peralte del poste», which make it
-        /// linkable; null for a rack that is not in the drawing.
+        /// name, states of the linked properties and names of their variables), and the options of each linkable property («Holgura
+        /// horizontal», «Holgura vertical», «Peralte del poste»; Lote 02, Proposal V3 §4.1), which make its field linkable; null for a
+        /// rack that is not in the drawing.
         /// </param>
         /// <param name="dimensionStyles">The dimension styles of the drawing, for the list of «Estilo de cota» (S-27); null = none read.</param>
         public SelectiveEditorViewModel(
@@ -775,12 +807,21 @@ namespace RackCad.UI.VentanaRackCad
             // it is shown read only, with the reason (S-08).
             if (editor.Design == null) _loadError = string.IsNullOrWhiteSpace(editor.LastError) ? "sin detalle." : editor.LastError;
 
-            // I-74 (Proposal V5 §4): the session of the peralte lives here, with the admission of the draft.
-            if (opened?.PostPeralteOptions?.IsUsable == true)
+            // I-74 (Proposal V5 §4; Lote 02, Proposal V3 §4.1): the session of each linkable field lives here, with the admission of the
+            // draft for its property, when the read carried its options.
+            var items = new Dictionary<PropertyId, SelectiveLinkedFieldItem>();
+            foreach (var field in LinkableFields)
             {
-                _peralteItem = new SelectiveLinkedFieldItem("peralte", "Peralte del poste", "in", PeralteState(), opened.PostPeralteOptions,
-                    (candidate, effective) => _editor.AdmitPostPeralte(candidate, effective), WritePeralte, PeralteChanged);
+                var options = OptionsOf(opened, field.Property);
+                if (options?.IsUsable != true) continue;
+                var property = field.Property;
+                items[property] = new SelectiveLinkedFieldItem(property, field.Key, field.Unit, LinkedState(property), options,
+                    (candidate, effective) => _editor.AdmitLinked(property, candidate, effective),
+                    (state, effective) => WriteLinked(property, state, effective), LinkedChanged);
             }
+
+            _linkedItems = items;
+            _peralteItem = items.TryGetValue(PeralteProperty, out var peralteItem) ? peralteItem : null;
 
             _selection.Add(new SelectiveMatrixPosition(0, 0));
             TakeBaseline();
@@ -854,7 +895,7 @@ namespace RackCad.UI.VentanaRackCad
         public bool MessageIsError => _messageIsError;
 
         // E2 P3: a new Selectivo of the window is written with «Insertar en el dibujo…», never with «Actualizar».
-        public bool CanUpdate => _update != null && !_isNewRack && _loadError == null && _dirty && !_writing && !PeraltePending && !_segmentsPending && !PropertiesBlockUpdate
+        public bool CanUpdate => _update != null && !_isNewRack && _loadError == null && _dirty && !_writing && !LinkedPending && !_segmentsPending && !PropertiesBlockUpdate
                                  && _editor.Design != null && string.IsNullOrEmpty(_editor.LastError) && _editor.OutputBlockReason == null;
 
         public string UpdateBlockedText
@@ -865,7 +906,7 @@ namespace RackCad.UI.VentanaRackCad
                 if (_update == null) return "Aquí no se puede escribir el dibujo.";
                 if (_loadError != null) return LoadFailedText;
                 if (_writing) return WritingText;
-                if (PeraltePending) return PeraltePendingText; // I-74: the text of «Peralte del poste» is not confirmed (Proposal V5 §4)
+                if (LinkedPending) return LinkedPendingText; // I-74: the text of a linkable field is not confirmed (Proposal V5 §4; Lote 02, V3 §4.1)
                 if (_segmentsPending) return PendingSegmentsText;
                 if (!_dirty) return "Sin cambios que escribir.";
                 if (!string.IsNullOrEmpty(_editor.LastError)) return _editor.LastError;
@@ -1643,7 +1684,7 @@ namespace RackCad.UI.VentanaRackCad
                 return;
             }
 
-            _peralteItem?.Reset(PeralteState()); // I-74: the text of the peralte that was live is dropped
+            foreach (var pair in _linkedItems) pair.Value.Reset(LinkedState(pair.Key)); // I-74: the text of a linkable field that was live is dropped
             TakeBaseline();
             _propertiesTab?.Reset(); // T4 va: «Descartar» drops the properties written in the tab too (VA-07)
             _confirmingClose = false;
@@ -1780,7 +1821,8 @@ namespace RackCad.UI.VentanaRackCad
             _baselineJson = DesignJson();
             _baselineName = (_editor.Name ?? string.Empty).Trim();
             _baselineStates = FinalStates();
-            _peralteItem?.Reset(PeralteState(), confirmed.PostPeralteOptions); // a variable renamed shows its new name
+            // A variable renamed shows its new name: each linkable field takes the options of its property in the confirmation.
+            foreach (var pair in _linkedItems) pair.Value.Reset(LinkedState(pair.Key), OptionsOf(confirmed, pair.Key));
             UpdateDirty();
 
             // What was written is what the draft holds (nothing can be edited while AutoCAD writes): the marks «Modificada» start from it.
@@ -1884,7 +1926,7 @@ namespace RackCad.UI.VentanaRackCad
         {
             var pending = MeasurePendingSegments();
             var dirty = _designDirty || pending || CabeceraPending || PropertiesDirty // T4 cb: a cabecera with changes not applied (D-08); T4 va: the tab «Propiedades» (VA-07)
-                        || PeraltePending || _unconfirmed; // I-74 (Proposal V5 §§4, 6.3)
+                        || LinkedPending || _unconfirmed; // I-74 (Proposal V5 §§4, 6.3; Lote 02, V3 §4.1)
             if (dirty == _dirty && pending == _segmentsPending) return;
             _segmentsPending = pending;
             _dirty = dirty;
@@ -2505,14 +2547,15 @@ namespace RackCad.UI.VentanaRackCad
 
             list.Add(beam);
             list.Add(peralte);
-            list.Add(Holgura("tolerance", "Holgura horizontal", "A los lados de cada tarima.", Tolerance, _editor.PalletTolerance, v => _editor.PalletTolerance = v));
-            list.Add(Holgura("clearance", "Holgura vertical", "Sobre cada tarima.", Clearance, _editor.VerticalClearance, v => _editor.VerticalClearance = v));
+            list.Add(HolguraEssential(Tolerance));
+            list.Add(HolguraEssential(Clearance));
             list.AddRange(SystemCabeceraChoices.Rack(_editor.Catalog, _editor.HeaderConstruction, _editor.PostId, _editor.PostPeralte,
                 (construction, profile) =>
                 {
-                    // I-74 (Proposal V5 §§4, 5.1 site 5): a text of the peralte not confirmed stops the change, and the draft decides it
-                    // with the rule «bindable only on a formed rack»; a refusal leaves the type of the rack, and the list shows it again.
-                    var pending = PeraltePendingText;
+                    // I-74 (Proposal V5 §§4, 5.1 site 5; Lote 02, V3 §4.1): a text of a linkable field not confirmed stops the change, and
+                    // the draft decides it with the rule «bindable only on a formed rack»; a refusal leaves the type of the rack, and the list
+                    // shows it again.
+                    var pending = LinkedPendingText;
                     if (pending != null)
                     {
                         Rebuild();
@@ -2943,6 +2986,21 @@ namespace RackCad.UI.VentanaRackCad
                 if (!UiSupport.TryNum(text, out var value) || !(value > 0.0)) return invalid;
                 return Apply(() => InWholeRack(() => set(value)));
             }, !CanEdit || current.Count == 0);
+
+        // I-74 Lote 02 (Proposal V3 §§4.1, 4.2): a holgura of a rack of the drawing whose read carried its options is its linkable field, the
+        // same item in every mode; elsewhere (a new rack, a copy of «Duplicar», a template of the library, a read without options) the
+        // literal field of the base, whose hint says when it can be linked.
+        private object HolguraEssential(PropertyId property)
+        {
+            var field = LinkableFieldOf(property);
+            if (_linkedItems.TryGetValue(property, out var item))
+            {
+                item.Refresh(LinkedState(property), _editor.ValueOf(property), field.Hint, !CanEdit ? BlockedEditText : null);
+                return item;
+            }
+
+            return Holgura(field.Key, field.Title, field.Hint + LinkLaterText(), property, _editor.ValueOf(property), v => _editor.PutValue(property, v));
+        }
 
         // A holgura: its value while it belongs to the rack; the effective value, read only, with the reason and the name of the variable while
         // a project variable or a formula governs it. No «=» anywhere (decision 12).

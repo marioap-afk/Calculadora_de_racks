@@ -319,6 +319,35 @@ namespace RackCad.UI.Tests
             Assert.Single(page.BuildWrite(9)!.Batch.RepairRacks, RackId);
         }
 
+        /// <summary>
+        /// I-74 Lote 02 (Proposal V3 §4.5, P-L02-19; map D-07): a link of the rack is named with the title of the one table of labels in every
+        /// place of the page that names it: «Consumers», the question of «Desvincular todos y eliminar…» (in lower case) and the broken links.
+        /// The peralte was «Otra propiedad» and the holgura horizontal «Tolerancia horizontal»; the holgura vertical is the control.
+        /// </summary>
+        [Theory]
+        [InlineData(PeralteKey)]
+        [InlineData(ToleranceKey)]
+        [InlineData(ClearanceKey)]
+        public void ALinkOfThePeralteOrOfTheHorizontalHolguraIsNamedWithTheTitleOfTheTableInEveryPlaceOfThePage(string key)
+        {
+            VariablesDoorRead ReadLinking(bool broken)
+            {
+                var authored = Store.Deserialize(AuthoredWith(Structure(), key, SelectivePropertyValueDocument.ToProjectVariable(VarId)));
+                var entries = new List<ProjectVariableScanEntry> { ProjectVariableScanEntry.Selective("D1", RackId, authored, 1) };
+                return new VariablesDoorRead(1, true, broken ? ProjectVariablesReadResult.Absent() : Register(10.0), entries,
+                    new CustomPropertiesStore().Read(CustomPropertiesPayload.Absent()), null);
+            }
+
+            var title = TitleOf(key);
+            var page = Page(ReadLinking(broken: false));
+            Assert.Equal("Selectivo A · " + title, Assert.Single(page.Consumers).Text);
+            page.AskUnlink();
+            Assert.Contains("Selectivo A (" + title.ToLowerInvariant() + ")", page.UnlinkText);
+
+            var broken = Page(ReadLinking(broken: true));
+            Assert.Equal(title, Assert.Single(broken.Broken).PropertiesText);
+        }
+
         [Fact]
         public void ThePropertiesOfTheProjectAreTheSecondTabWithTheSameActualizar()
         {

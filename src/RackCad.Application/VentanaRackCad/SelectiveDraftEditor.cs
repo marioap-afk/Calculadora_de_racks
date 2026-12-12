@@ -156,6 +156,9 @@ namespace RackCad.Application.VentanaRackCad
         private static readonly PropertyId Clearance = ProjectPropertyIds.SelectiveVerticalClearance;
         private static readonly PropertyId Peralte = ProjectPropertyIds.SelectivePostPeralte;
 
+        // The two holguras: a draft has their literal state from the start, as the classic editor (the peralte has a state when one is read).
+        private static readonly PropertyId[] Holguras = { Clearance, Tolerance };
+
         private readonly SelectiveEditorState _state = new SelectiveEditorState();
         private readonly SelectiveGeometryResolver _resolver = new SelectiveGeometryResolver();
         private readonly SelectivePalletDesignStore _store = new SelectivePalletDesignStore();
@@ -196,8 +199,7 @@ namespace RackCad.Application.VentanaRackCad
             var defaults = new SelectivePalletDesign();
             PalletTolerance = defaults.PalletTolerance;
             VerticalClearance = defaults.VerticalClearance;
-            _linkedStates[Clearance] = LinkedPropertyEditState.Literal(defaults.VerticalClearance);
-            _linkedStates[Tolerance] = LinkedPropertyEditState.Literal(defaults.PalletTolerance);
+            foreach (var holgura in Holguras) _linkedStates[holgura] = LinkedPropertyEditState.Literal(ValueOf(holgura));
             AimAtScope();
         }
 
@@ -898,16 +900,14 @@ namespace RackCad.Application.VentanaRackCad
             _linkedStates.Clear();
             _linkedEffective.Clear();
             _linkedNames.Clear();
-            _linkedStates[Clearance] = LinkedPropertyEditState.Literal(VerticalClearance);
-            _linkedStates[Tolerance] = LinkedPropertyEditState.Literal(PalletTolerance);
+            foreach (var holgura in Holguras) _linkedStates[holgura] = LinkedPropertyEditState.Literal(ValueOf(holgura));
             foreach (var pair in linkedPropertyStates ?? new Dictionary<PropertyId, LinkedPropertyEditState>())
             {
                 if (pair.Value != null) _linkedStates[pair.Key] = pair.Value;
             }
 
-            _linkedEffective[Clearance] = VerticalClearance;
-            _linkedEffective[Tolerance] = PalletTolerance;
-            _linkedEffective[Peralte] = PostPeralte; // I-74: the effective a source of the peralte gives (the design opened is the effective)
+            // I-74: the effective a source of each property gives (the design opened is the effective).
+            foreach (var descriptor in SelectiveLinkedProperties.All.Ordered()) _linkedEffective[descriptor.PropertyId] = ValueOf(descriptor.PropertyId);
             foreach (var pair in linkedVariableNames ?? new Dictionary<PropertyId, string>())
             {
                 _linkedNames[pair.Key] = pair.Value;
@@ -1254,12 +1254,9 @@ namespace RackCad.Application.VentanaRackCad
                     continue;
                 }
 
-                var value = design != null && SelectiveLinkedProperties.All.TryGetDescriptor(pair.Key, out var descriptor)
-                    ? descriptor.ReadEffective(design)
-                    : pair.Key == Clearance ? VerticalClearance
-                    : pair.Key == Tolerance ? PalletTolerance
-                    : pair.Key == Peralte ? PostPeralte
-                    : pair.Value.CommittedLiteral;
+                var value = !SelectiveLinkedProperties.All.TryGetDescriptor(pair.Key, out var descriptor) ? pair.Value.CommittedLiteral
+                    : design != null ? descriptor.ReadEffective(design)
+                    : ValueOf(pair.Key);
                 states[pair.Key] = LinkedPropertyEditState.Literal(value);
             }
 
