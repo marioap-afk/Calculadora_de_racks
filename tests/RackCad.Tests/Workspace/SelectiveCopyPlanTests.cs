@@ -88,9 +88,13 @@ namespace RackCad.Tests
                 carrier.PropertyValues[ToleranceToken] = SelectivePropertyValueDocument.FromExpression(BoundExpression.Binary(BoundBinaryOperator.Add,
                     BoundExpression.Reference(SymbolId.ProjectVariable(H)), BoundExpression.Number(1.0)));
 
-            var plan = Copy(Draft(carrier, Register()), Register());
+            var original = Draft(carrier, Register());
+
+            var plan = Copy(original, Register());
 
             Assert.True(plan.CanCopy, plan.Reason);
+            if (source == "no link") // the document of before this lote
+                Assert.Equal(Store.Serialize(SelectivePalletDesignDocument.From(original.Design, CopyId, null)), Store.Serialize(plan.Document));
             Assert.Equal(CopyId, plan.Document.Id);
             Assert.Null(plan.Document.Name);
             Assert.Equal(Json(carrier.PropertyValues), Json(plan.Document.PropertyValues));

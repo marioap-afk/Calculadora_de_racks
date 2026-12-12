@@ -512,15 +512,20 @@ namespace RackCad.Application.VentanaRackCad
             }
             catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException)
             {
-                var reason = (ex.Message ?? string.Empty).Trim();
-                return "No se pudo comprobar que los medios frentes sigan cabiendo"
-                       + (reason.Length == 0 ? "." : ": " + (reason.EndsWith(".", StringComparison.Ordinal) ? reason : reason + "."))
-                       + " No se escribió nada.";
+                return UnmeasuredFitText(ex.Message) + " No se escribió nada.";
             }
         }
 
+        /// <summary>The refusal of a guard of the «medios frentes» that could not be measured.</summary>
+        internal static string UnmeasuredFitText(string cause)
+        {
+            var reason = (cause ?? string.Empty).Trim();
+            return "No se pudo comprobar que los medios frentes sigan cabiendo"
+                   + (reason.Length == 0 ? "." : ": " + (reason.EndsWith(".", StringComparison.Ordinal) ? reason : reason + "."));
+        }
+
         // The system a design draws, resolved on a copy: the resolver hands the custom cabeceras of the design to the system as they are.
-        private static SelectiveRackSystem ResolveCopy(SelectivePalletDesign design, RackCatalog catalog)
+        internal static SelectiveRackSystem ResolveCopy(SelectivePalletDesign design, RackCatalog catalog)
         {
             var store = new SelectivePalletDesignStore();
             var copy = store.Deserialize(store.Serialize(SelectivePalletDesignDocument.From(design, null, null)))?.ToDomain();
