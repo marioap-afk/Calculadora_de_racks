@@ -16,9 +16,9 @@ size:
 depends_on: [I-74, I-74-L02]
 conflicts_with: [architecture/ampliacion-sistema-parametrico-l02, architecture/workspace-persistente-rackcad-t6-lg]
 hot_files: [docs/ROADMAP.md]
-coordination_strategy: rama propia desde main (merge de I-74 Lote 01); el Freeze no consume el Lote 02 hasta que sea alcanzable desde origin/main; las intersecciones con la rama de Largueros se presentan antes de modificar; el editor clásico no gana funciones (ADR-0052)
+coordination_strategy: rama propia desde main (merge de I-74 Lote 01), apilada sobre la rama del Lote 02 por orden del Owner (merge 8ba58229, decisiones §11); se integra después del Lote 02; las intersecciones con la rama de Largueros se presentan antes de modificar; el editor clásico no gana funciones (ADR-0052)
 context_packs: [architecture-kernel, system-selective, ui-editors, persistence, autocad-plugin]
-consumes: [I-74 Lote 01 (Proposal V5, Freeze d598b519, integrado en 50bac487), I-74 Lote 02 (READY FOR OWNER VALIDATION, Candidato fb59d858; se consume cuando sea alcanzable desde origin/main)]
+consumes: [I-74 Lote 01 (Proposal V5, Freeze d598b519, integrado en 50bac487), I-74 Lote 02 (READY FOR OWNER VALIDATION, Candidato fb59d858; consumido desde su rama por orden del Owner, merge 8ba58229, decisiones §11)]
 extends: [Linked Properties, Linked Properties — extension de I-74 (`selective.postPeralte`)]
 introduces: [validador genérico antes/después del Selectivo (el nombre de la entrada lo fija la Proposal)]
 discovery_ref: docs/initiatives/I-74-L03-discovery-delta.md
@@ -44,7 +44,8 @@ automation:
 
 Estado: **CLAIMED** (reclamo `8df31cf3`, base `origin/main` `50bac487`, el merge de I-74 Lote 01). [Discovery delta](I-74-L03-discovery-delta.md)
 con revisión 1, aceptada con condiciones por el Coordinador (ronda 2, [decisiones](../automation/decisions/I-74-L03.md) §8). Siguiente:
-Architect AGREED en la consulta acotada (decisiones §10); la Proposal V1 espera al Lote 02 integrado.
+Architect AGREED en la consulta acotada (decisiones §10). Por orden del Owner (decisiones §11), el lote sigue apilado sobre el Lote 02 sin
+esperar su Owner Validation: revisión 2 del Discovery sobre esa base, luego la Proposal V1 y el ADR propuesto.
 IMPLEMENTATION AUTHORIZATION = NO hasta el Freeze del Coordinador con el Architect `AGREED`.
 
 ## 1. Identidad
@@ -61,7 +62,8 @@ presenta al Owner en esa tanda.
 Una unidad no consume el Freeze de una hermana hasta que este sea alcanzable desde `origin/main` (INITIATIVE_LIFECYCLE §2). El Lote 01 lo es
 desde el merge `50bac487`. **El Lote 02 no lo es**: está en READY FOR OWNER VALIDATION. Este lote reutiliza su campo vinculable genérico, el
 dominio por descriptor y la guarda en todas las rutas de escritura, así que su Freeze espera a que el Lote 02 se integre o a que el Owner
-decida otra cosa.
+decida otra cosa. **El Owner decidió otra cosa** (2026-12-11, decisiones §11): el lote consume el Lote 02 desde su rama (merge `8ba58229`)
+y se integra después de él.
 
 Arquetipo y materialidad: **NEW ARCHITECTURE**, M-01..M-08, confirmados por el Coordinador para U1 (CD-L03-13, CD-L03-35).
 
