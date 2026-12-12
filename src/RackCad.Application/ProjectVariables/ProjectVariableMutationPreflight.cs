@@ -176,6 +176,15 @@ namespace RackCad.Application.ProjectVariables
             IReadOnlyList<ProjectVariableScanEntry> entries)
             => ChangeDefinition(registry, variableId, definition, entries);
 
+        /// <summary>The same, with the context of the decision (I-74 Lote 03, Proposal V3 §2.3).</summary>
+        internal static VariableMutationPreflightResult ChangeValue(
+            ProjectVariablesDocument registry,
+            VariableId variableId,
+            VariableDefinition definition,
+            IReadOnlyList<ProjectVariableScanEntry> entries,
+            SelectiveLinkedContext context)
+            => ChangeValue(registry, variableId, definition, entries);
+
         /// <summary>Changes either a literal or expression definition and validates its complete dependent closure.</summary>
         public static VariableMutationPreflightResult ChangeDefinition(
             ProjectVariablesDocument registry,
@@ -270,6 +279,15 @@ namespace RackCad.Application.ProjectVariables
             return VariableMutationPreflightResult.Success(
                 MutationPlan.Of(mutation, racks, new PlanReadSet(observations, null)));
         }
+
+        /// <summary>The same, with the context of the decision (I-74 Lote 03, Proposal V3 §2.3).</summary>
+        internal static VariableMutationPreflightResult ChangeDefinition(
+            ProjectVariablesDocument registry,
+            VariableId variableId,
+            VariableDefinition definition,
+            IReadOnlyList<ProjectVariableScanEntry> entries,
+            SelectiveLinkedContext context)
+            => ChangeDefinition(registry, variableId, definition, entries);
 
         /// <summary>
         /// Deletes a variable, and REFUSES while anything still uses it - listing what does. Nothing broken is
@@ -443,6 +461,14 @@ namespace RackCad.Application.ProjectVariables
             return VariableMutationPreflightResult.Success(MutationPlan.Of(mutation, racks, reads));
         }
 
+        /// <summary>The same, with the context of the decision (I-74 Lote 03, Proposal V3 §2.3).</summary>
+        internal static VariableMutationPreflightResult UnlinkAllAndDelete(
+            ProjectVariablesDocument registry,
+            VariableId variableId,
+            IReadOnlyList<ProjectVariableScanEntry> entries,
+            SelectiveLinkedContext context)
+            => UnlinkAllAndDelete(registry, variableId, entries);
+
         // ------------------------------------------------------------------ target-rack (family B)
 
         /// <summary>
@@ -514,6 +540,16 @@ namespace RackCad.Application.ProjectVariables
                         linkReads))
                 : VariableMutationPreflightResult.Failed(effective.Error);
         }
+
+        /// <summary>The same, with the context of the decision (I-74 Lote 03, Proposal V3 §2.3).</summary>
+        internal static VariableMutationPreflightResult Link(
+            ProjectVariablesDocument registry,
+            string rackId,
+            PropertyId propertyId,
+            VariableId variableId,
+            IReadOnlyList<ProjectVariableScanEntry> entries,
+            SelectiveLinkedContext context)
+            => Link(registry, rackId, propertyId, variableId, entries);
 
         /// <summary>
         /// Unbinds a HEALTHY binding by writing the CURRENT EFFECTIVE value into THAT property's literal, which
@@ -597,6 +633,15 @@ namespace RackCad.Application.ProjectVariables
                         unlinkReads))
                 : VariableMutationPreflightResult.Failed(effective.Error);
         }
+
+        /// <summary>The same, with the context of the decision (I-74 Lote 03, Proposal V3 §2.3).</summary>
+        internal static VariableMutationPreflightResult Unlink(
+            ProjectVariablesDocument registry,
+            string rackId,
+            PropertyId propertyId,
+            IReadOnlyList<ProjectVariableScanEntry> entries,
+            SelectiveLinkedContext context)
+            => Unlink(registry, rackId, propertyId, entries);
 
         /// <summary>
         /// Repairs the BROKEN references of a RACK, all of them, as one unit (I-48 G4B, Proposal V8 V3-R01).
@@ -700,6 +745,15 @@ namespace RackCad.Application.ProjectVariables
                         new PlanReadSet(retainedObservations, decisions)))
                 : VariableMutationPreflightResult.Failed(effective.Error);
         }
+
+        /// <summary>The same, with the context of the decision (I-74 Lote 03, Proposal V3 §2.3).</summary>
+        internal static VariableMutationPreflightResult RepairBrokenRack(
+            ProjectVariablesDocument registry,
+            string rackId,
+            IReadOnlyList<ProjectVariableScanEntry> entries,
+            bool confirmed,
+            SelectiveLinkedContext context)
+            => RepairBrokenRack(registry, rackId, entries, confirmed);
 
         // ------------------------------------------------------------------ helpers
 

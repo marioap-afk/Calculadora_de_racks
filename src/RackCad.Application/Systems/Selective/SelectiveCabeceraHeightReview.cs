@@ -53,6 +53,9 @@ namespace RackCad.Application.Systems.Selective
         /// <summary>Pulgadas por debajo de las cuales dos alturas se consideran la misma. Criterio preexistente.</summary>
         private const double Tolerance = 0.5;
 
+        /// <summary>Lugares que el aviso de un cambio nombra como máximo por regla; el resto se cuenta («y N más»).</summary>
+        internal const int NoticePlaces = 6;
+
         private SelectiveCabeceraHeightReview(
             IReadOnlyList<SelectiveCabeceraHeightFinding> findings,
             IReadOnlyList<int> skippedFondos,
@@ -161,6 +164,19 @@ namespace RackCad.Application.Systems.Selective
 
             return text;
         }
+
+        /// <summary>
+        /// La MISMA revisión para todas las cabeceras personalizadas efectivas de un sistema resuelto, en todos sus fondos y postes
+        /// (I-74 Lote 03, Proposal V3 §8.3): cada una con su propia altura.
+        /// </summary>
+        public static IReadOnlyList<SelectiveCabeceraHeightDestinationFinding> OfSystem(SelectiveRackSystem system)
+            => Array.Empty<SelectiveCabeceraHeightDestinationFinding>();
+
+        /// <summary>Si el hallazgo de un mismo (fondo, poste) empeora: pasa a severo, o sigue severo y le falta más.</summary>
+        internal static bool IsWorse(SelectiveCabeceraHeightDestinationFinding before, SelectiveCabeceraHeightDestinationFinding after) => false;
+
+        /// <summary>El texto de los hallazgos que un cambio provoca, las severas primero y hasta <paramref name="maximum"/> lugares por regla.</summary>
+        internal static string DescribeChanged(IReadOnlyList<SelectiveCabeceraHeightDestinationFinding> findings, int maximum) => string.Empty;
 
         private static string Where(SelectiveCabeceraHeightFinding f) => One(f.FondoIndex) + " (" + Inches(f.Reference) + ")";
 

@@ -28,11 +28,22 @@ namespace RackCad.Application.VentanaRackCad
 
         /// <summary>The workspace RACKVARIABLES shows, from this same read.</summary>
         public ProjectVariablesWorkspace Workspace() => ProjectVariablesWorkspace.Build(Registry, Entries ?? Array.Empty<ProjectVariableScanEntry>());
+
+        /// <summary>The same, with the context of the decision (I-74 Lote 03, Proposal V3 §2.3).</summary>
+        public ProjectVariablesWorkspace Workspace(SelectiveLinkedContext context)
+            => ProjectVariablesWorkspace.Build(Registry, Entries ?? Array.Empty<ProjectVariableScanEntry>(), context);
     }
 
     /// <summary>
+    /// What a change of the variables leaves to check in a rack without refusing it (I-74 Lote 03, Proposal V3 §8.3). With no
+    /// <see cref="RackId"/> it is for the whole batch.
+    /// </summary>
+    public sealed record VariablesRackNotice(string RackId, string Text);
+
+    /// <summary>
     /// «Actualizar» of the page «Variables» (VA-02): the whole draft, and what it was read over. <see cref="ProjectProperties"/> is the
-    /// draft of the custom properties of the project (VA-06), or null when it does not change them.
+    /// draft of the custom properties of the project (VA-06), or null when it does not change them. <see cref="ConfirmedRepairs"/> are the
+    /// repairs the user confirmed, each with its source and its cause (I-74 Lote 03, Proposal V3 §8.2); null is the same as none.
     /// </summary>
     public sealed record VariablesDoorWrite(
         long RequestId,
@@ -40,11 +51,12 @@ namespace RackCad.Application.VentanaRackCad
         string RegistryFingerprint,
         ProjectVariablesBatchRequest Batch,
         string PropertiesFingerprint,
-        IReadOnlyList<CustomPropertyDraftEntry> ProjectProperties);
+        IReadOnlyList<CustomPropertyDraftEntry> ProjectProperties,
+        IReadOnlyList<RepairDecisionObservation> ConfirmedRepairs = null);
 
-    /// <summary>The answer of RACKVARIABLESAPLICAR: whether it wrote, what to tell, and the racks it redrew.</summary>
+    /// <summary>The answer of RACKVARIABLESAPLICAR: whether it wrote, what to tell, the racks it redrew and what each one leaves to check.</summary>
     public sealed record VariablesDoorWritten(long RequestId, bool Written, string Message, IReadOnlyList<string> RedrawnRackIds = null, int ViewsRedrawn = 0,
-        string PropertiesError = null);
+        string PropertiesError = null, IReadOnlyList<VariablesRackNotice> Notices = null);
 
     /// <summary>
     /// The door of the page «Variables» to the drawing (cuarta tanda, va). The same rules as the door of a rack: a number per request,
@@ -68,7 +80,8 @@ namespace RackCad.Application.VentanaRackCad
         MutationPlan Variables,
         CustomPropertiesDocument ProjectProperties,
         IReadOnlyList<string> RedrawnRackIds,
-        string Reason)
+        string Reason,
+        IReadOnlyList<VariablesRackNotice> Notices = null)
     {
         public static VariablesWritePlan Refused(string reason)
             => new VariablesWritePlan(false, MutationPlan.Empty, null, Array.Empty<string>(), reason);
@@ -118,9 +131,21 @@ namespace RackCad.Application.VentanaRackCad
             return new VariablesWritePlan(true, batch.Plan, properties, batch.RedrawnRackIds, null);
         }
 
+        /// <summary>
+        /// The same plan, with the context of the decision (I-74 Lote 03, Proposal V3 §8.2): the repairs must be the ones the user confirmed,
+        /// and the plan brings what each rack leaves to check.
+        /// </summary>
+        public static VariablesWritePlan PlanWrite(
+            ProjectVariablesReadResult registry,
+            IReadOnlyList<ProjectVariableScanEntry> entries,
+            CustomPropertiesReadResult projectProperties,
+            VariablesDoorWrite write,
+            SelectiveLinkedContext context)
+            => PlanWrite(registry, entries, projectProperties, write);
+
         /// <summary>The answer to a write: the racks it redrew, by number, and that one «U» undoes it all.</summary>
         public static VariablesDoorWritten AnswerForWrite(long requestId, bool variablesWritten, IReadOnlyList<string> redrawnRacks, int viewsRedrawn,
-            bool propertiesWritten, string propertiesError)
+            bool propertiesWritten, string propertiesError, IReadOnlyList<VariablesRackNotice> notices = null)
         {
             var racks = redrawnRacks ?? Array.Empty<string>();
             if (propertiesError != null)

@@ -45,6 +45,12 @@ namespace RackCad.Application.ProjectVariables
 
         /// <summary>Unknown reference kind, unreadable <see cref="VariableId"/>, or an absent payload.</summary>
         FatalMalformedReference = 5,
+
+        /// <summary>
+        /// The rack does not have the ONE element the value applies to: none, several, unknown pieces, or no products to tell (I-74 Lote
+        /// 03, Proposal V3 §5). Never offered for repair: taking the link out would not say which element was meant.
+        /// </summary>
+        FatalUnusableTarget = 9,
     }
 
     /// <summary>
@@ -137,7 +143,8 @@ namespace RackCad.Application.ProjectVariables
         internal bool IsFatal
             => Outcome == BindingInspectionOutcome.FatalIncompatibleTarget ||
                Outcome == BindingInspectionOutcome.FatalUnknownProperty ||
-               Outcome == BindingInspectionOutcome.FatalMalformedReference;
+               Outcome == BindingInspectionOutcome.FatalMalformedReference ||
+               Outcome == BindingInspectionOutcome.FatalUnusableTarget;
 
         internal static BindingInspection Healthy(
             string token, PropertyId propertyId, VariableId variableId, VariableTargetSnapshot target,
@@ -334,6 +341,18 @@ namespace RackCad.Application.ProjectVariables
 
             return BindingInspection.Healthy(rawPropertyToken, propertyId, variableId, target, variableResult.Value, new[] { symbol });
         }
+
+        /// <summary>
+        /// The inspection with the document that carries the binding and the context of the decision (I-74 Lote 03, Proposal V3 §2.3).
+        /// </summary>
+        internal static BindingInspection InspectBinding(
+            string rawPropertyToken,
+            SelectivePropertyValueDocument rawReference,
+            SelectivePalletDesignDocument authored,
+            SelectiveLinkedContext context,
+            UsableProjectVariablesRegistry registry,
+            RegistryEvaluation evaluation)
+            => InspectBinding(rawPropertyToken, rawReference, SelectiveLinkedProperties.All, registry, evaluation);
 
         private static BindingInspection InspectExpression(
             string token,

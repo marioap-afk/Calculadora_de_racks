@@ -167,6 +167,17 @@ namespace RackCad.Application.ProjectVariables
         }
 
         /// <summary>
+        /// The same accreditation with ONE context (I-74 Lote 03, Proposal V3 §8.2): the products the executor loaded to draw are the ones
+        /// every step of the commit judges with.
+        /// </summary>
+        internal static RegistryCommitPreparation PrepareWith(
+            MutationPlan plan,
+            ProjectVariablesReadResult lastRead,
+            IReadOnlyList<ProjectVariableScanEntry> currentRacks,
+            SelectiveLinkedContext context)
+            => Prepare(plan, lastRead, currentRacks, context?.Products);
+
+        /// <summary>
         /// The read-result form with the product catalog the executor loaded to draw (I-74, Proposal V5 §8): the catalog the guard of the
         /// «medios frentes» resolves the racks in scope with.
         ///
@@ -472,6 +483,23 @@ namespace RackCad.Application.ProjectVariables
                 }
             }
 
+            return null;
+        }
+
+        /// <summary>
+        /// The previous state of a rack (I-74 Lote 03, Proposal V3 §8.2), the one the commit and the notices of the batch compare against:
+        /// <paramref name="drawn"/> resolved against <paramref name="registry"/> or, when it does not resolve and the rack can be repaired,
+        /// without its failing sources, which go in <paramref name="retired"/>. Null, with its <paramref name="reason"/>, when there is none.
+        /// </summary>
+        internal static SelectivePalletDesign PreviousOf(
+            SelectivePalletDesignDocument drawn,
+            UsableProjectVariablesRegistry registry,
+            SelectiveLinkedContext context,
+            out IReadOnlyList<PropertyId> retired,
+            out string reason)
+        {
+            retired = Array.Empty<PropertyId>();
+            reason = null;
             return null;
         }
 

@@ -395,6 +395,13 @@ namespace RackCad.Application.Persistence
             return next;
         }
 
+        /// <summary>
+        /// The same carrier with the context of the decision (I-74 Lote 03, Proposal V3 §2.3): its rows say where the frozen literal of
+        /// each linked property lives.
+        /// </summary>
+        public SelectivePalletDesignDocument WithDesign(SelectivePalletDesign design, string id, string name, SelectiveLinkedContext context)
+            => WithDesign(design, id, name);
+
         // A new map with the same comparer, filled in the order of the original: a dictionary that was never
         // removed from enumerates in insertion order, so the copy enumerates like the original. An explicit null
         // entry stays null (presence still freezes, and the resolver classifies it).

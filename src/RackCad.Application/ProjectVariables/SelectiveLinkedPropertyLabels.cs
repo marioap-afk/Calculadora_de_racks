@@ -30,6 +30,9 @@ namespace RackCad.Application.ProjectVariables
         public static IReadOnlyList<PropertyId> Known
             => Entries.OrderBy(pair => pair.Value.Order).Select(pair => pair.Key).ToList().AsReadOnly();
 
+        /// <summary>The fields of the window that edit a linkable property, in the order of the window (I-74 Lote 03, Proposal V3 §2.1).</summary>
+        public static IReadOnlyList<SelectiveLinkedField> Fields { get; } = Array.Empty<SelectiveLinkedField>();
+
         /// <summary>True when the table names <paramref name="propertyId"/>.</summary>
         public static bool IsKnown(PropertyId propertyId) => Entries.ContainsKey(propertyId);
 

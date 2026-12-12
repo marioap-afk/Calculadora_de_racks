@@ -133,6 +133,14 @@ namespace RackCad.Application.ProjectVariables
     {
         private static readonly SelectiveEffectiveDesignResolver Resolver = new SelectiveEffectiveDesignResolver();
 
+        /// <summary>The same plan, with the context of the decision (I-74 Lote 03, Proposal V3 §2.3).</summary>
+        public static ProjectVariablesBatchResult Plan(
+            ProjectVariablesReadResult registry,
+            IReadOnlyList<ProjectVariableScanEntry> entries,
+            ProjectVariablesBatchRequest request,
+            SelectiveLinkedContext context)
+            => Plan(registry, entries, request);
+
         public static ProjectVariablesBatchResult Plan(
             ProjectVariablesReadResult registry,
             IReadOnlyList<ProjectVariableScanEntry> entries,

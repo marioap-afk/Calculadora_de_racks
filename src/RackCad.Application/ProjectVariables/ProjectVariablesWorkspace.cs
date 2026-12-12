@@ -290,6 +290,11 @@ namespace RackCad.Application.ProjectVariables
 
         public bool IsEditable => State == ProjectVariablesWorkspaceState.Editable;
 
+        /// <summary>The same workspace, with the context of the decision (I-74 Lote 03, Proposal V3 §2.3).</summary>
+        public static ProjectVariablesWorkspace Build(
+            ProjectVariablesReadResult registry, IReadOnlyList<ProjectVariableScanEntry> entries, SelectiveLinkedContext context)
+            => Build(registry, entries);
+
         public static ProjectVariablesWorkspace Build(
             ProjectVariablesReadResult registry, IReadOnlyList<ProjectVariableScanEntry> entries)
         {

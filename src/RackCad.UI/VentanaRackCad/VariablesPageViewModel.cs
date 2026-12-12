@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Linq;
+using RackCad.Application.Catalogs;
 using RackCad.Application.CustomProperties;
 using RackCad.Application.Persistence;
 using RackCad.Application.ProjectVariables;
@@ -267,7 +268,9 @@ namespace RackCad.UI.VentanaRackCad
 
         /// <param name="session">The drawing of the page.</param>
         /// <param name="conflictsOf">The racks, among the ones given, that have an unwritten draft in the window (VA-04); optional.</param>
-        public VariablesPageViewModel(SessionId session, Func<IReadOnlyList<string>, IReadOnlyList<(string RackId, string Name)>> conflictsOf = null)
+        /// <param name="products">The product catalogue of the window, to judge the draft with the same products as its racks (I-74 Lote 03, Proposal V3 §2.3); optional.</param>
+        public VariablesPageViewModel(SessionId session, Func<IReadOnlyList<string>, IReadOnlyList<(string RackId, string Name)>> conflictsOf = null,
+            Func<RackCatalog> products = null)
         {
             Session = session;
             _conflictsOf = conflictsOf;

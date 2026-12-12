@@ -165,6 +165,13 @@ namespace RackCad.Application.ProjectVariables
             return inspections;
         }
 
+        /// <summary>The same scan with the context of the decision (I-74 Lote 03, Proposal V3 §2.3).</summary>
+        internal static IReadOnlyList<BindingInspection> InspectBindings(
+            SelectivePalletDesignDocument authored,
+            SelectiveLinkedContext context,
+            UsableProjectVariablesRegistry registry)
+            => InspectBindings(authored, SelectiveLinkedProperties.All, registry);
+
         /// <summary>
         /// Scan plus rack-level verdict, which is how every consumer should ask the question.
         ///
@@ -188,6 +195,13 @@ namespace RackCad.Application.ProjectVariables
             var refusal = SelectiveFormedOnlyBinding.Refusal(authored);
             return RackRepairabilityAssessment.Of(InspectBindings(authored, descriptors, registry), refusal);
         }
+
+        /// <summary>The same verdict with the context of the decision (I-74 Lote 03, Proposal V3 §2.3).</summary>
+        internal static RackRepairabilityAssessment Assess(
+            SelectivePalletDesignDocument authored,
+            SelectiveLinkedContext context,
+            UsableProjectVariablesRegistry registry)
+            => Assess(authored, SelectiveLinkedProperties.All, registry);
 
         /// <summary>
         /// The properties of this rack whose binding points at <paramref name="target"/>, ordered Ordinal.

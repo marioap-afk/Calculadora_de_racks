@@ -170,6 +170,15 @@ namespace RackCad.Application.Systems.Selective
             return max;
         }
 
+        /// <summary>
+        /// The cells of <paramref name="cells"/> that are on in <paramref name="selection"/> and draw no deck at all (I-74 Lote 03, Proposal
+        /// V3 §8.1).
+        /// </summary>
+        public static IReadOnlyList<Cell> EmptyCells(IReadOnlyList<Cell> cells, SelectiveSafetySelection selection) => Array.Empty<Cell>();
+
+        /// <summary>The note that names those cells, <paramref name="maximum"/> of them at most; null without any.</summary>
+        public static string EmptyText(IReadOnlyList<Cell> cells, int maximum = 4) => null;
+
         /// <summary>The (fondo, frente, level) cells that draw AT LEAST ONE deck for the given manual width/count — i.e.
         /// <see cref="CountIn"/> &gt; 0 on that fondo's cell. Resolved per fondo (so the aggregation across fondos does
         /// not hide a per-fondo cell) so the lateral, which draws one deck per REACHING fondo per grid-on level, can

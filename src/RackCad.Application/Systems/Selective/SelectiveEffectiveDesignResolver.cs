@@ -46,6 +46,13 @@ namespace RackCad.Application.Systems.Selective
                     ? ProjectVariablesReadResult.Absent()
                     : ProjectVariablesReadResult.Readable(projectVariables));
 
+        /// <summary>The same, with the context of the decision (I-74 Lote 03, Proposal V3 §2.3).</summary>
+        public SelectiveEffectiveResolution Resolve(
+            SelectivePalletDesignDocument authored,
+            ProjectVariablesDocument projectVariables,
+            SelectiveLinkedContext context)
+            => Resolve(authored, projectVariables);
+
         /// <summary>
         /// Resolves against a READ, so the accreditation belongs to THAT read. An unreadable register, an
         /// incompatible major and an ambiguous identity all fail here, before a single field is written.
@@ -68,6 +75,11 @@ namespace RackCad.Application.Systems.Selective
                     Describe(authored) + ": " + accreditation.Error,
                     null);
         }
+
+        /// <summary>The same, with the context of the decision (I-74 Lote 03, Proposal V3 §2.3).</summary>
+        public SelectiveEffectiveResolution ResolveAccredited(
+            SelectivePalletDesignDocument authored, ProjectVariablesReadResult read, SelectiveLinkedContext context)
+            => ResolveAccredited(authored, read);
 
         /// <summary>
         /// THE resolution, now GENERIC (I-48 G4B).
@@ -95,6 +107,11 @@ namespace RackCad.Application.Systems.Selective
         internal SelectiveEffectiveResolution ResolveAgainst(
             SelectivePalletDesignDocument authored, UsableProjectVariablesRegistry registry)
             => ResolveWith(authored, registry, SelectiveLinkedProperties.All);
+
+        /// <summary>The same, with the context of the decision (I-74 Lote 03, Proposal V3 §2.3).</summary>
+        internal SelectiveEffectiveResolution ResolveAgainst(
+            SelectivePalletDesignDocument authored, UsableProjectVariablesRegistry registry, SelectiveLinkedContext context)
+            => ResolveAgainst(authored, registry);
 
         /// <summary>
         /// The same resolution over an EXPLICIT descriptor set. Pure-function seam, not runtime extensibility

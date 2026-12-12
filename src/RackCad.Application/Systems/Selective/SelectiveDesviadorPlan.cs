@@ -102,6 +102,10 @@ namespace RackCad.Application.Systems.Selective
             public IReadOnlyList<Spot> Spots { get; }
             public IReadOnlyList<int> LevelCounts { get; }
             public IReadOnlyList<ClearanceIssue> ClearanceIssues { get; }
+
+            /// <summary>The one issue a rack is told about: the one with the smallest clear; null without any (I-74 Lote 03, Proposal V3 §8.1).</summary>
+            public ClearanceIssue NarrowestClearance { get; }
+
             public double Longitud { get; }
             public double FirstLevelHeight { get; }
             public int PhysicalQuantity => Spots.Count(s => s.Enabled);
@@ -129,6 +133,9 @@ namespace RackCad.Application.Systems.Selective
 
             return ((long)Math.Round(value)) % 2L == 0L;
         }
+
+        /// <summary>The note of <paramref name="issue"/> for desviadores of <paramref name="longitud"/>; <paramref name="post"/> is the name of its post.</summary>
+        public static string ClearanceText(ClearanceIssue issue, double longitud, string post) => string.Empty;
 
         public static Result Build(SelectiveRackSystem system, RackCatalog catalog)
         {

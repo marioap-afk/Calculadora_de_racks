@@ -5,6 +5,55 @@ using RackCad.Domain.Systems.Selective;
 
 namespace RackCad.Application.ProjectVariables
 {
+    /// <summary>How the texts name a linkable property (I-74 Lote 03, Proposal V3 §2.1), and its order in an enumeration.</summary>
+    internal sealed record SelectiveLinkedText(string Title, string WithArticle, string Possessive, string Indefinite, bool Feminine, int Order);
+
+    /// <summary>
+    /// What makes a property an input of the fit of the «medios frentes»: its order among them, how the refusal of a draft names it beside
+    /// its value (null: its form with article) and the cause it gives.
+    /// </summary>
+    internal sealed record SelectiveLinkedFit(int Order, string DraftName, string Cause);
+
+    /// <summary>
+    /// The field of the window that edits a linkable property: its key, its short label (null: its title), its unit, its hint and its
+    /// order. Public because RackCad.UI does not see the internals of Application.
+    /// </summary>
+    public sealed record SelectiveLinkedField(PropertyId Property, string Key, string ShortLabel, string Unit, string Hint, int Order);
+
+    /// <summary>
+    /// Where the value of a linkable property lives: a field of the rack, or a field of the safety selection that governs a family. It is
+    /// a CLOSED union of those two cases (I-74 Lote 03, Proposal V3 §2.1), and its accessors are as mechanical as the row that declares
+    /// them: <see cref="SelectiveLinkedValues"/> finds the selection and calls them.
+    /// </summary>
+    internal abstract record SelectiveLinkedTarget
+    {
+        private SelectiveLinkedTarget()
+        {
+        }
+
+        /// <summary>One field of the whole rack.</summary>
+        internal sealed record Rack(
+            Func<SelectivePalletDesignDocument, double> ReadAuthored,
+            Action<SelectivePalletDesignDocument, double> WriteAuthored,
+            Func<SelectivePalletDesign, double> ReadEffective,
+            Action<SelectivePalletDesign, double> WriteEffective) : SelectiveLinkedTarget;
+
+        /// <summary>
+        /// One field of the selection of a safety family: its type in the catalogue, how the texts name its piece, and the value that
+        /// governs when the stored one is a sentinel (<c>Fallback</c>). The authored value is nullable because its DTO is.
+        /// </summary>
+        internal sealed record Family(
+            string Type,
+            string Noun,
+            string Plural,
+            bool Feminine,
+            double Fallback,
+            Func<SafetySelectionDocument, double?> ReadAuthored,
+            Action<SafetySelectionDocument, double> WriteAuthored,
+            Func<SelectiveSafetySelection, double> ReadEffective,
+            Action<SelectiveSafetySelection, double> WriteEffective) : SelectiveLinkedTarget;
+    }
+
     /// <summary>
     /// What a Selective property must declare to be bindable (I-48 G4A, Proposal V8 R-02/V6-R02).
     ///
@@ -42,6 +91,23 @@ namespace RackCad.Application.ProjectVariables
             Action<SelectivePalletDesignDocument, double> writeAuthored,
             Func<SelectivePalletDesign, double> readEffective,
             Action<SelectivePalletDesign, double> writeEffective)
+            : this(propertyId, variableType, domain, new SelectiveLinkedTarget.Rack(
+                readAuthored ?? throw new ArgumentNullException(nameof(readAuthored)),
+                writeAuthored ?? throw new ArgumentNullException(nameof(writeAuthored)),
+                readEffective ?? throw new ArgumentNullException(nameof(readEffective)),
+                writeEffective ?? throw new ArgumentNullException(nameof(writeEffective))))
+        {
+        }
+
+        /// <summary>The whole row (I-74 Lote 03, Proposal V3 §2.1). The metadata are optional: a set built for a test may do without them.</summary>
+        internal SelectiveLinkedPropertyDescriptor(
+            PropertyId propertyId,
+            VariableType variableType,
+            LinkedPropertyDomain domain,
+            SelectiveLinkedTarget target,
+            SelectiveLinkedText text = null,
+            SelectiveLinkedField field = null,
+            SelectiveLinkedFit fit = null)
         {
             if (propertyId.IsEmpty)
             {
@@ -52,16 +118,11 @@ namespace RackCad.Application.ProjectVariables
             PropertyId = propertyId;
             VariableType = variableType;
             Domain = domain;
-            _readAuthored = readAuthored ?? throw new ArgumentNullException(nameof(readAuthored));
-            _writeAuthored = writeAuthored ?? throw new ArgumentNullException(nameof(writeAuthored));
-            _readEffective = readEffective ?? throw new ArgumentNullException(nameof(readEffective));
-            _writeEffective = writeEffective ?? throw new ArgumentNullException(nameof(writeEffective));
+            Target = target ?? throw new ArgumentNullException(nameof(target));
+            Text = text;
+            Field = field;
+            Fit = fit;
         }
-
-        private readonly Func<SelectivePalletDesignDocument, double> _readAuthored;
-        private readonly Action<SelectivePalletDesignDocument, double> _writeAuthored;
-        private readonly Func<SelectivePalletDesign, double> _readEffective;
-        private readonly Action<SelectivePalletDesign, double> _writeEffective;
 
         /// <summary>The persisted identity of the property. Compared Ordinal, like <see cref="ProjectVariables.PropertyId"/>.</summary>
         internal PropertyId PropertyId { get; }
@@ -75,17 +136,32 @@ namespace RackCad.Application.ProjectVariables
         /// </summary>
         internal LinkedPropertyDomain Domain { get; }
 
+        /// <summary>Where the value lives.</summary>
+        internal SelectiveLinkedTarget Target { get; }
+
+        /// <summary>How the texts name the property; null when the row does not declare it.</summary>
+        internal SelectiveLinkedText Text { get; }
+
+        /// <summary>The field of the window that edits it; null when the row does not declare it.</summary>
+        internal SelectiveLinkedField Field { get; }
+
+        /// <summary>Its part in the fit of the «medios frentes»; null when its value does not enter it.</summary>
+        internal SelectiveLinkedFit Fit { get; }
+
+        // The four accessors below are those of a row of the RACK. A family has no such shortcut: its selection has to be found first.
+        private SelectiveLinkedTarget.Rack RackTarget => (SelectiveLinkedTarget.Rack)Target;
+
         /// <summary>The stored literal, verbatim. While a binding exists this is the FROZEN value.</summary>
-        internal double ReadAuthored(SelectivePalletDesignDocument authored) => _readAuthored(authored);
+        internal double ReadAuthored(SelectivePalletDesignDocument authored) => RackTarget.ReadAuthored(authored);
 
         /// <summary>Writes the stored literal. Freezing and materialising decide WHEN; this only moves the value.</summary>
-        internal void WriteAuthored(SelectivePalletDesignDocument authored, double value) => _writeAuthored(authored, value);
+        internal void WriteAuthored(SelectivePalletDesignDocument authored, double value) => RackTarget.WriteAuthored(authored, value);
 
         /// <summary>The effective field of the domain design this property governs.</summary>
-        internal double ReadEffective(SelectivePalletDesign design) => _readEffective(design);
+        internal double ReadEffective(SelectivePalletDesign design) => RackTarget.ReadEffective(design);
 
         /// <summary>Writes the effective field. The resolver decides WHAT; this only puts it in the right place.</summary>
-        internal void WriteEffective(SelectivePalletDesign design, double value) => _writeEffective(design, value);
+        internal void WriteEffective(SelectivePalletDesign design, double value) => RackTarget.WriteEffective(design, value);
     }
 
     /// <summary>

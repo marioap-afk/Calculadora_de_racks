@@ -288,6 +288,9 @@ namespace RackCad.Application.ProjectVariables
         public SelectivePropertyValueDocument Source { get; }
         public RepairDecisionReason ExpectedRepairReason { get; }
 
+        /// <summary>The source in the text of the persistence, taken when the decision is captured: its identity when two decisions are compared.</summary>
+        internal string SourceText { get; }
+
         internal static RepairDecisionObservation Capture(
             string rackId, PropertyId propertyId, SelectivePropertyValueDocument source, RepairDecisionReason expected)
             => new RepairDecisionObservation(rackId, propertyId, source, expected);
@@ -296,6 +299,16 @@ namespace RackCad.Application.ProjectVariables
             => ExpectedRepairReason.Equals(RepairDecisionReason.Upstream(actual.OrderBy(pair => pair.Key)));
 
         public bool Matches(RepairDecisionReason actual) => ExpectedRepairReason.Equals(actual);
+
+        /// <summary>
+        /// True when <paramref name="other"/> is the same repair of the same source for the same cause (I-74 Lote 03, Proposal V3 §8.2): what
+        /// tells the command whether the repair it is about to write is the one the user confirmed.
+        /// </summary>
+        public bool IsSameDecision(RepairDecisionObservation other)
+            => other != null &&
+               string.Equals(RackId, other.RackId, StringComparison.OrdinalIgnoreCase) &&
+               PropertyId == other.PropertyId &&
+               Equals(ExpectedRepairReason, other.ExpectedRepairReason);
     }
 
     /// <summary>The exact semantic reads a plan must reaccredit before its first physical write.</summary>

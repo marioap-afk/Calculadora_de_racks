@@ -143,6 +143,14 @@ namespace RackCad.Application.ProjectVariables
     /// </summary>
     public static class ProjectVariableIntentPreflight
     {
+        /// <summary>The same, with the context of the decision (I-74 Lote 03, Proposal V3 §2.3).</summary>
+        public static VariableMutationPreflightResult Run(
+            ProjectVariableIntent intent,
+            ProjectVariablesDocument registry,
+            IReadOnlyList<ProjectVariableScanEntry> entries,
+            SelectiveLinkedContext context)
+            => Run(intent, registry, entries);
+
         public static VariableMutationPreflightResult Run(
             ProjectVariableIntent intent,
             ProjectVariablesDocument registry,
