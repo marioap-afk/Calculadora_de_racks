@@ -91,6 +91,7 @@ en una sesión. Esas van en comentarios de código o en el cuerpo del commit.
 | [0053](0053-cabecera-estructural-construccion-catalogo-y-frontera-de-persistencia.md) | La cabecera declara su construcción; el catálogo legado reparte por `construccion` y una estructural se rechaza por defecto | aceptado |
 | [0054](0054-rack-con-cabeceras-estructurales-linea-de-esquema-y-entradas.md) | Un rack con cabeceras estructurales vive en una línea de esquema propia; las entradas que no lo conocen lo rechazan o avisan | aceptado |
 | [0055](0055-propiedades-vinculables-una-fila-validador-unico-e-insercion-acreditada.md) | Una propiedad vinculable del Selectivo es una fila de catálogo; un solo validador compara antes y después, y un rack nuevo se inserta con sus vínculos acreditados | aceptado |
+| [0056](0056-vinculos-por-elemento-del-selectivo.md) | Cada fondo, frente, celda o poste del Selectivo guarda su propio vínculo, identificado por su posición | propuesto |
 
 Iniciativa `docs/adr-retroactivos` (I-07): los ADR-0006…0018 retro-documentan las trece decisiones de la
 antigua tabla de HANDOFF §7, una por ADR, y fueron **aceptados por el dueño el 2026-07-22** («Sí,
@@ -287,3 +288,6 @@ acepto»). Antes de aceptarse se revisó con la enmienda A-8: un rack usa un sol
 decisiones 2, 4 y 6 de ADR-0053 para los racks de Selectivo, Dinámico y Push Back que llevan cabeceras estructurales: línea de
 esquema `3.0`, aviso de `RACKEDITAR`, frontera de la biblioteca de diseños y puerta de salida única. **No reemplaza a ADR-0053**,
 que recibió una nota posterior fechada. Registro en [`docs/automation/decisions/I-72.md`](../automation/decisions/I-72.md) §§21–23.
+
+**ADR-0056 nació `propuesto` el 2026-12-12** con el Lote 04 de I-74 y espera la decisión del Owner. Extiende ADR-0055 a las medidas que viven
+en un fondo, una separación, un frente, una celda o un poste. No reemplaza a ningún ADR.
