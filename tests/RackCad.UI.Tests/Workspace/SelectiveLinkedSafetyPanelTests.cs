@@ -344,7 +344,7 @@ namespace RackCad.UI.Tests
             Assert.Equal("5.5", item.Text);
         }
 
-        // ------------------------------------------------------------------ the other two systems of the panel
+        // ------------------------------------------------------------------ the rows of the catalogue, in the three systems of the panel
 
         // Every field of every family, as the panel of those systems has it: its type, its key, its label, what it shows and its note.
         private static string[] Fields(RackCadSafetyPanelViewModel panel)
@@ -357,12 +357,55 @@ namespace RackCad.UI.Tests
                 {
                     DynamicFieldItem number => "número " + number.Key + " · " + number.Label + " · " + number.Text + " " + number.Unit + " · " + number.Hint,
                     SelectiveChoiceItem list => "lista " + list.Key + " · " + list.Label + " · " + list.SelectedValue + " · " + list.Hint,
+                    SelectiveLinkedFieldItem linked => "vinculable " + linked.Key + " · " + linked.Label + " · " + linked.Text + " " + linked.Unit + " · " + linked.Hint,
+                    RackCadSafetyCheckField box => "casilla " + box.Key,
                     RackCadSafetyTextField text => "texto " + text.Key + " · " + text.Label + " · " + text.Text,
                     _ => field.GetType().Name,
                 }));
             }
 
             return lines.ToArray();
+        }
+
+        /// <summary>
+        /// The rows the window has by itself (Proposal V3 §2.1): in the Selectivo the saque of the tope and the two measures of the desviador
+        /// are linkable, each once, in the place of its literal and with its label, number and note; every other field is as it was.
+        /// </summary>
+        [Fact]
+        public void TheRowsOfTheCatalogueTakeThePlaceOfTheirLiteralsInTheSelective()
+        {
+            var rig = new DraftRig();
+            var context = ContextOf(rig);
+            var drawn = Authored(Carrying(SelectiveSafetyDefaults.DesviadorType, Carrying(Parrilla, Carrying(Tope))));
+            var vm = rig.Edit(drawn, Variables(Length(VarA, "A", 10.0)), context);
+
+            Assert.Equal(new[]
+            {
+                "TOPE vinculable saque · Saque · 3 in · Cuánto sobresale el bloque. Mayor que cero.",
+                "TOPE lista donde",
+                "TOPE casilla frontal",
+                "PARRILLA casilla frontal",
+                "PARRILLA casilla lateral",
+                "PARRILLA número width",
+                "PARRILLA número count",
+                "DESVIADOR lista side",
+                "DESVIADOR vinculable length · Longitud · 18 in · Entero par mayor de 8.",
+                "DESVIADOR vinculable first · Primer nivel sobre el primer troquel · 18 in · Entero par mayor de 8. N1 existe aunque no haya larguero a piso.",
+            }, Fields(vm.SafetyPanel).Select(line => line.Contains(" vinculable ", StringComparison.Ordinal) ? line : line.Split(" · ")[0]));
+
+            // The same three with a variable: what the draft draws, and what is written.
+            foreach (var (type, key) in new[] { (Tope, "saque"), (SelectiveSafetyDefaults.DesviadorType, "length"), (SelectiveSafetyDefaults.DesviadorType, "first") })
+            {
+                Enter(Item(vm, type, key), "=A");
+            }
+
+            var desviador = Selected(vm, SelectiveSafetyDefaults.DesviadorType)!;
+            Assert.Equal((10.0, 10.0, 10.0), (Selected(vm, Tope)!.TopeSaque, desviador.DesviadorLongitud, desviador.DesviadorPrimerNivelAltura));
+            vm.RequestWrite();
+            var document = Store.Deserialize(RackCadLinkedInsertionTests.Apply(rig, drawn, Variables(Length(VarA, "A", 10.0)), context))!;
+            Assert.Equal(
+                new[] { "selective.safety.desviadorLongitud", "selective.safety.desviadorPrimerNivel", "selective.safety.topeSaque" },
+                document.PropertyValues.Where(entry => entry.Value.VariableId == VarA).Select(entry => entry.Key).OrderBy(token => token, StringComparer.Ordinal));
         }
 
         [Theory]

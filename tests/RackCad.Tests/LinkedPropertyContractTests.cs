@@ -15,7 +15,7 @@ namespace RackCad.Tests
     /// I-74 Lote 03 (Proposal V3 §13; P-L03-01, P-L03-12) — la BATERIA por catalogo: cada ruta del nucleo, una vez por fila.
     ///
     /// <para>
-    /// Recorre las tres filas de produccion y dos sinteticas (una de rack y una de familia), cada una con su contexto. Las sinteticas son la
+    /// Recorre las filas de produccion y dos sinteticas (una de rack y una de familia), cada una con su contexto. Las sinteticas son la
     /// medida del lote: una fila mas no pide ni una linea fuera del catalogo. Los datos viven en <see cref="LinkedPropertyContractCases"/>; la
     /// ruta de Variables, en la otra mitad de esta clase.
     /// </para>
@@ -34,6 +34,7 @@ namespace RackCad.Tests
                 var caso = LinkedPropertyContractCases.Of(token);
                 Assert.True(caso.Context.Properties.TryGetDescriptor(caso.Property, out var row));
                 Assert.Equal(caso.Domain, row.Domain);
+                Assert.Equal(caso.Familia, (row.Target as SelectiveLinkedTarget.Family)?.Type);
             });
         }
 
@@ -133,7 +134,9 @@ namespace RackCad.Tests
             Assert.True(resuelto.IsSuccess, resuelto.Error);
 
             Assert.Equal(Nucleo.Despiece(caso.Unlinked(caso.Valid).ToDomain()), Nucleo.Despiece(resuelto.Design));
-            Assert.NotEqual(Nucleo.Despiece(caso.Unlinked(caso.Frozen).ToDomain()), Nucleo.Despiece(resuelto.Design));
+            var conElCongelado = Nucleo.Despiece(caso.Unlinked(caso.Frozen).ToDomain());
+            if (caso.EntraEnElDespiece) Assert.NotEqual(conElCongelado, Nucleo.Despiece(resuelto.Design));
+            else Assert.Equal(conElCongelado, Nucleo.Despiece(resuelto.Design)); // solo mueve el dibujo
         }
 
         [Theory]

@@ -9,7 +9,7 @@ using Src = RackCad.Tests.WorkspaceHostSource;
 namespace RackCad.Tests
 {
     /// <summary>
-    /// I-74 Lote 03 (P-L03-03, 08, 10, 19, 22, 23 y 47; mapas de G1 y G2, G-1 a G-8): las guardas de fuente de la propiedad vinculada. Una fila
+    /// I-74 Lote 03 (P-L03-03, 08, 10, 19, 22, 23, 28 y 47; mapas de G1 a G3, G-1 a G-9): las guardas de fuente de la propiedad vinculada. Una fila
     /// se declara en un solo archivo, sus accesores los llama un solo lector y cada decisión pasa el contexto con que se tomó. Leen el código
     /// como texto porque nada de eso se ve en un resultado: se ve en quién llama a quién.
     /// </summary>
@@ -331,6 +331,35 @@ namespace RackCad.Tests
 
             // Y es la copia quien lo pide: insertar un rack nuevo no mide ningún aviso.
             Assert.Contains("SelectiveChangeReview.Contained(", Src.BodyOf(asking[Vr + "SelectiveDoorInsertion.cs"], @"SelectiveCopyPlan PlanCopy\("));
+        }
+
+        // ------------------------------------------------------------------ G-9
+
+        /// <summary>
+        /// El clásico no gana nada con las medidas de seguridad (P-L03-28; Proposal V3 §7): ni su ventana, ni su diálogo, ni las dos rejillas
+        /// que las editan nombran sus filas, el contexto vinculado o el panel de la ventana RackCad.
+        /// </summary>
+        [Fact]
+        public void EL_CLASICO_NO_NOMBRA_LAS_FILAS_DE_SEGURIDAD_NI_EL_PANEL_NUEVO()
+        {
+            const string Ui = "src/RackCad.UI/";
+            var window = Src.AllProduct().Select(file => file.Path).Where(path => path.StartsWith(Ui + "Systems/Selective/RackSelectiveWindow", StringComparison.Ordinal)).ToList();
+            Assert.NotEmpty(window);
+
+            var safety = LinkedPropertyContractCases.ProductionTokens.Except(LinkedPropertyContractCases.ProductionRackTokens).ToList();
+            Assert.NotEmpty(safety);
+            var forbidden = string.Join("|", safety.Select(Regex.Escape)) + @"|\bSelectiveLinkedContext\b|\bRackCadSafety(?:Panel|Inspector)\w*";
+            foreach (var path in window.Concat(new[]
+            {
+                Ui + "Systems/Selective/RackSelectiveWindow.xaml",
+                Ui + "SelectiveSafetyWindow.cs",
+                Ui + "SafetyTopeGridWindow.cs",
+                Ui + "SafetyDesviadorGridWindow.cs",
+            }))
+            {
+                var found = Regex.Match(Src.Code(path), forbidden);
+                Assert.False(found.Success, path + " nombra «" + found.Value + "»");
+            }
         }
     }
 }

@@ -282,6 +282,10 @@ namespace RackCad.Application.ProjectVariables
 
         private static LinkedPropertyDescriptorSet BuildCatalogue()
         {
+            var topeSaque = PropertyId.Parse("selective.safety.topeSaque");
+            var desviadorLongitud = PropertyId.Parse("selective.safety.desviadorLongitud");
+            var desviadorPrimerNivel = PropertyId.Parse("selective.safety.desviadorPrimerNivel");
+
             var descriptors = new[]
             {
                 // Mechanical, one field each. A reviewer must be able to SEE that these move a value and
@@ -334,6 +338,51 @@ namespace RackCad.Application.ProjectVariables
                     new SelectiveLinkedField(ProjectPropertyIds.SelectivePostPeralte, "peralte", null, "in", null, 2),
                     // A larger one makes every intermediate post take more of its front; «el peralte de <v> in» is the text of the Lote 01.
                     new SelectiveLinkedFit(0, "el peralte", "porque cada poste intermedio ocupa más con más peralte")),
+
+                // I-74 Lote 03 (Proposal V3 §2.1). The first rows of a safety family: the saque of the tope and the two measures of the
+                // desviador. Each one takes, by its key, the place of the literal field of its panel, with its label, its domain and its note.
+                new SelectiveLinkedPropertyDescriptor(
+                    topeSaque,
+                    VariableType.Length,
+                    LinkedPropertyDomain.Positive,
+                    new SelectiveLinkedTarget.Family(
+                        SelectiveSafetyDefaults.TopeType, "tope", "topes", false, SelectiveSafetyDefaults.TopeSaque,
+                        authored => authored.TopeSaque,
+                        (authored, value) => authored.TopeSaque = value,
+                        selection => selection.TopeSaque,
+                        (selection, value) => selection.TopeSaque = value),
+                    new SelectiveLinkedText("Saque del tope", "el saque del tope", "su saque del tope", "un saque del tope", false, 3),
+                    new SelectiveLinkedField(topeSaque, "saque", "Saque", "in", "Cuánto sobresale el bloque. Mayor que cero.", 3)),
+
+                new SelectiveLinkedPropertyDescriptor(
+                    desviadorLongitud,
+                    VariableType.Length,
+                    LinkedPropertyDomain.EvenIntegerAbove8,
+                    new SelectiveLinkedTarget.Family(
+                        SelectiveSafetyDefaults.DesviadorType, "desviador", "desviadores", false, SelectiveSafetyDefaults.DesviadorLongitud,
+                        authored => authored.DesviadorLongitud,
+                        (authored, value) => authored.DesviadorLongitud = value,
+                        selection => selection.DesviadorLongitud,
+                        (selection, value) => selection.DesviadorLongitud = value),
+                    new SelectiveLinkedText(
+                        "Longitud del desviador", "la longitud del desviador", "su longitud del desviador", "una longitud del desviador", true, 4),
+                    new SelectiveLinkedField(desviadorLongitud, "length", "Longitud", "in", "Entero par mayor de 8.", 4)),
+
+                new SelectiveLinkedPropertyDescriptor(
+                    desviadorPrimerNivel,
+                    VariableType.Length,
+                    LinkedPropertyDomain.EvenIntegerAbove8,
+                    new SelectiveLinkedTarget.Family(
+                        SelectiveSafetyDefaults.DesviadorType, "desviador", "desviadores", false, SelectiveSafetyDefaults.DesviadorPrimerNivelAltura,
+                        authored => authored.DesviadorPrimerNivelAltura,
+                        (authored, value) => authored.DesviadorPrimerNivelAltura = value,
+                        selection => selection.DesviadorPrimerNivelAltura,
+                        (selection, value) => selection.DesviadorPrimerNivelAltura = value),
+                    new SelectiveLinkedText(
+                        "Primer nivel del desviador", "el primer nivel del desviador", "su primer nivel del desviador", "un primer nivel del desviador", false, 5),
+                    new SelectiveLinkedField(
+                        desviadorPrimerNivel, "first", "Primer nivel sobre el primer troquel", "in",
+                        "Entero par mayor de 8. N1 existe aunque no haya larguero a piso.", 5)),
             };
 
             if (!TryCreate(descriptors, out var set, out var error))

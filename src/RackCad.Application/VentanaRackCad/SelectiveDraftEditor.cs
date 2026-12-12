@@ -894,7 +894,7 @@ namespace RackCad.Application.VentanaRackCad
                 .Select(row => row.Text?.WithArticle ?? TitleOf(row)).ToList();
             return touched.Count == 0 ? null
                 : "No se aplicó nada de «Editar seguridad…»: cambia o quita algo vinculado (" + RackDoorRules.Enumerate(touched)
-                  + "). Eso se hace en el panel de «Seguridad».";
+                  + "). Eso se hace en «Extremos y seguridad».";
         }
 
         // A design with only those selections, the same objects: what is written in it is written in them.

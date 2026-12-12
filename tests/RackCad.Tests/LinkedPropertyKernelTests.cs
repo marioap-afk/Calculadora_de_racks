@@ -627,10 +627,9 @@ namespace RackCad.Tests
         {
             var ordered = SelectiveLinkedProperties.All.Ordered();
 
-            // I-74 (P-02): el peralte general del poste es la tercera entrada, entre las dos holguras en orden Ordinal.
-            Assert.Equal(3, ordered.Count);
+            // Las decididas son las de la bateria (I-74 Lote 03, Proposal V3 §13.2), aqui en orden Ordinal.
             Assert.Equal(
-                new[] { "selective.palletTolerance", "selective.postPeralte", ClearanceToken },
+                LinkedPropertyContractCases.ProductionTokens.OrderBy(token => token, System.StringComparer.Ordinal).ToArray(),
                 ordered.Select(d => d.PropertyId.Value).ToArray());
         }
 

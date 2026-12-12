@@ -167,7 +167,7 @@ public class SelectiveWriteConfirmationTests
         => SelectiveLinkedProperties.All.Ordered().Select(descriptor => descriptor.PropertyId).OrderBy(p => p.Value, StringComparer.Ordinal).ToList();
 
     // P-L02-18 (I-74 Lote 02, Proposal V3 §4.1): the read of a Selectivo of the drawing — the opening and the confirmed one — carries the
-    // options of the three properties of the catalogue, each the one ForProperty gives from the same register.
+    // options of the properties of the catalogue, those of the battery, each the one ForProperty gives from the same register.
     [Fact]
     public void TheReadOfASelectivoOfTheDrawingCarriesLinkedOptionsWithTheThreePropertiesOfTheCatalog()
     {
@@ -176,7 +176,7 @@ public class SelectiveWriteConfirmationTests
         var confirmed = RackDoorRules.ConfirmSelectiveWrite(8, RackId, persisted, true, Views(persisted, 2), Register());
         Assert.True(opened.Opens, opened.Reason);
         Assert.NotNull(confirmed);
-        Assert.Equal(3, Catalogue().Count);
+        Assert.Equal(LinkedPropertyContractCases.ProductionTokens, Catalogue().Select(property => property.Value));
 
         foreach (var read in new[] { opened, confirmed! })
         {

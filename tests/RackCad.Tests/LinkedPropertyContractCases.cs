@@ -13,7 +13,8 @@ namespace RackCad.Tests
 {
     /// <summary>
     /// Una fila de la batería por catálogo (I-74-L03 G1): su contexto, sus valores y cómo se prepara su rack. Los tres válidos
-    /// (<see cref="Valid"/>, <see cref="OtherValid"/> y <see cref="Frozen"/>) son distintos entre sí y dan despieces distintos.
+    /// (<see cref="Valid"/>, <see cref="OtherValid"/> y <see cref="Frozen"/>) son distintos entre sí y, si <see cref="EntraEnElDespiece"/>,
+    /// dan despieces distintos.
     /// <para>
     /// <see cref="Effective"/>, <see cref="Literal"/> y <see cref="Put"/> tocan el campo directamente, sin pasar por el descriptor ni por
     /// <see cref="SelectiveLinkedValues"/>: la batería mide esos dos, así que no puede leer con ellos lo que espera.
@@ -32,6 +33,12 @@ namespace RackCad.Tests
         Action<SelectivePalletDesign, double> Put)
     {
         internal PropertyId Property => PropertyId.Parse(Token);
+
+        /// <summary>El tipo de la familia de seguridad donde vive; nulo si vive en el rack. La batería lo compara con el destino de la fila.</summary>
+        internal string Familia { get; init; }
+
+        /// <summary>Si su valor cambia el despiece. El saque del tope y el primer nivel del desviador solo mueven el dibujo.</summary>
+        internal bool EntraEnElDespiece { get; init; } = true;
 
         /// <summary>Lo que el rack nuevo necesita para que la propiedad tenga dónde vivir. Una fila de rack no necesita nada.</summary>
         internal Action<SelectivePalletDesign> Prepare { get; init; } = _ => { };
@@ -63,7 +70,7 @@ namespace RackCad.Tests
     }
 
     /// <summary>
-    /// Los datos de la batería por catálogo (I-74-L03 G1, P-01 y P-12): las tres filas de producción y dos sintéticas, que prueban que una
+    /// Los datos de la batería por catálogo (I-74-L03 G1, P-01 y P-12): las filas de producción y dos sintéticas, que prueban que una
     /// fila más no pide nada más. Solo construye: ninguna regla ni ninguna prueba vive aquí. El registro que vincula estos racks es el de
     /// <see cref="PostPeralteCommitFixture.Registry"/>, con X = el valor del caso.
     /// </summary>
@@ -75,11 +82,17 @@ namespace RackCad.Tests
         /// <summary>Una fila de familia que el catálogo de producción no tiene: el ancho de cada parrilla.</summary>
         internal const string ParrillaFrenteToken = "selective.safety.parrillaFrente";
 
-        /// <summary>La lista exacta de las filas de producción. Una fila nueva del catálogo se añade aquí, con su caso.</summary>
+        /// <summary>
+        /// La lista exacta de las filas de producción, en orden Ordinal. Una fila nueva del catálogo se añade aquí, con su caso. Con la del editor
+        /// clásico, es la única escrita a mano: los demás pines del catálogo comparan con esta.
+        /// </summary>
         internal static readonly IReadOnlyList<string> ProductionTokens = new[]
         {
             "selective.palletTolerance",
             "selective.postPeralte",
+            "selective.safety.desviadorLongitud",
+            "selective.safety.desviadorPrimerNivel",
+            "selective.safety.topeSaque",
             "selective.verticalClearance",
         };
 
@@ -125,6 +138,32 @@ namespace RackCad.Tests
                 ProjectPropertyIds.SelectiveVerticalClearanceToken, LinkedPropertyDomain.NonNegative, SelectiveLinkedContext.Of(Catalog),
                 Valid: 10.0, OtherValid: 14.0, OutOfDomain: -1.0, Frozen: 5.0,
                 design => design.VerticalClearance, authored => authored.VerticalClearance, (design, value) => design.VerticalClearance = value),
+            // Las de familia. El congelado no es el respaldo, para que ninguna prueba pase leyendo el respaldo en su lugar.
+            new LinkedPropertyContractCase(
+                "selective.safety.topeSaque", LinkedPropertyDomain.Positive, SelectiveLinkedContext.Of(Catalog),
+                Valid: 6.0, OtherValid: 8.0, OutOfDomain: 0.0, Frozen: 5.0,
+                design => Pieza(design, TopeId).TopeSaque, authored => Pieza(authored, TopeId).TopeSaque,
+                (design, value) => Pieza(design, TopeId).TopeSaque = value)
+            {
+                Familia = SelectiveSafetyDefaults.TopeType, EntraEnElDespiece = false, Prepare = ConPieza(SelectiveSafetyDefaults.TopeType, TopeId),
+            },
+            new LinkedPropertyContractCase(
+                "selective.safety.desviadorLongitud", LinkedPropertyDomain.EvenIntegerAbove8, SelectiveLinkedContext.Of(Catalog),
+                Valid: 20.0, OtherValid: 24.0, OutOfDomain: 10.5, Frozen: 22.0,
+                design => Pieza(design, DesviadorId).DesviadorLongitud, authored => Pieza(authored, DesviadorId).DesviadorLongitud,
+                (design, value) => Pieza(design, DesviadorId).DesviadorLongitud = value)
+            {
+                Familia = SelectiveSafetyDefaults.DesviadorType, Prepare = ConPieza(SelectiveSafetyDefaults.DesviadorType, DesviadorId),
+            },
+            new LinkedPropertyContractCase(
+                "selective.safety.desviadorPrimerNivel", LinkedPropertyDomain.EvenIntegerAbove8, SelectiveLinkedContext.Of(Catalog),
+                Valid: 20.0, OtherValid: 24.0, OutOfDomain: 19.0, Frozen: 22.0,
+                design => Pieza(design, DesviadorId).DesviadorPrimerNivelAltura, authored => Pieza(authored, DesviadorId).DesviadorPrimerNivelAltura,
+                (design, value) => Pieza(design, DesviadorId).DesviadorPrimerNivelAltura = value)
+            {
+                Familia = SelectiveSafetyDefaults.DesviadorType, EntraEnElDespiece = false,
+                Prepare = ConPieza(SelectiveSafetyDefaults.DesviadorType, DesviadorId),
+            },
             new LinkedPropertyContractCase(
                 PalletDepthToken, LinkedPropertyDomain.Positive, PalletDepthContext,
                 Valid: 42.0, OtherValid: 54.0, OutOfDomain: 0.0, Frozen: 36.0,
@@ -132,29 +171,41 @@ namespace RackCad.Tests
             new LinkedPropertyContractCase(
                 ParrillaFrenteToken, LinkedPropertyDomain.Positive, ParrillaFrenteContext,
                 Valid: 20.0, OtherValid: 30.0, OutOfDomain: 0.0, Frozen: 45.0,
-                design => Parrilla(design).ParrillaFrente,
-                authored => authored.SafetySelections.Single(selection => selection.ElementId == ParrillaId).ParrillaFrente,
-                (design, value) => Parrilla(design).ParrillaFrente = value)
+                design => Pieza(design, ParrillaId).ParrillaFrente, authored => Pieza(authored, ParrillaId).ParrillaFrente,
+                (design, value) => Pieza(design, ParrillaId).ParrillaFrente = value)
             {
-                Prepare = design => design.SafetySelections.Add(RackCadSafetyEdit.Fresh(
-                    SelectiveSafetyDefaults.ParrillaType, ParrillaId, RackCadSafetySystem.Selective, design.Bays.Count + 1)),
+                Familia = SelectiveSafetyDefaults.ParrillaType, Prepare = ConPieza(SelectiveSafetyDefaults.ParrillaType, ParrillaId),
             },
         }.ToDictionary(one => one.Token, StringComparer.Ordinal);
 
         private const string ParrillaId = "PARRILLA_GENERICA";
+        private const string TopeId = SelectiveLinkedFamilyFixture.Tope;
+        private const string DesviadorId = SelectiveLinkedFamilyFixture.Desviador;
 
-        internal static LinkedPropertyContractCase Of(string token) => Cases[token];
+        /// <summary>El caso, con su fila en el contexto: si falta, la prueba cae aquí, por aserción, y no por la excepción que daría después.</summary>
+        internal static LinkedPropertyContractCase Of(string token)
+        {
+            Assert.True(Cases[token].Context.Properties.Contains(PropertyId.Parse(token)), "El catálogo no tiene la fila '" + token + "'.");
+            return Cases[token];
+        }
 
         // ------------------------------------------------------------------ los datos de las Theory: el token; el caso, con Of
-
-        public static TheoryData<string> Production => Data(ProductionTokens);
 
         public static TheoryData<string> Synthetic => Data(SyntheticTokens);
 
         public static TheoryData<string> All => Data(ProductionTokens.Concat(SyntheticTokens));
 
-        /// <summary>Las que la ventana vincula: las de rack. Las de familia llegan con sus campos.</summary>
-        public static TheoryData<string> RackRows => Data(ProductionTokens.Append(PalletDepthToken));
+        /// <summary>Las filas con destino de rack, también la sintética: las que el borrador guarda en el rack y la ventana enseña en su pestaña.</summary>
+        internal static IReadOnlyList<string> RackTokens => DeRack(ProductionTokens.Concat(SyntheticTokens));
+
+        /// <summary>Las de producción con destino de rack.</summary>
+        internal static IReadOnlyList<string> ProductionRackTokens => DeRack(ProductionTokens);
+
+        public static TheoryData<string> RackRows => Data(RackTokens);
+
+        public static TheoryData<string> ProductionRackRows => Data(ProductionRackTokens);
+
+        private static IReadOnlyList<string> DeRack(IEnumerable<string> tokens) => tokens.Where(token => Cases[token].Familia == null).ToList();
 
         private static TheoryData<string> Data(IEnumerable<string> tokens)
         {
@@ -163,8 +214,15 @@ namespace RackCad.Tests
             return data;
         }
 
-        private static SelectiveSafetySelection Parrilla(SelectivePalletDesign design)
-            => design.SafetySelections.Single(selection => selection.ElementId == ParrillaId);
+        private static SelectiveSafetySelection Pieza(SelectivePalletDesign design, string id)
+            => design.SafetySelections.Single(selection => selection.ElementId == id);
+
+        private static SafetySelectionDocument Pieza(SelectivePalletDesignDocument authored, string id)
+            => authored.SafetySelections.Single(selection => selection.ElementId == id);
+
+        /// <summary>Añade la pieza como la ventana al elegir su variante.</summary>
+        private static Action<SelectivePalletDesign> ConPieza(string type, string id)
+            => design => design.SafetySelections.Add(RackCadSafetyEdit.Fresh(type, id, RackCadSafetySystem.Selective, design.Bays.Count + 1));
 
         private static SelectiveLinkedContext WithRow(SelectiveLinkedPropertyDescriptor row)
         {
