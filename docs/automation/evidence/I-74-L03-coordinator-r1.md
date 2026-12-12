@@ -420,3 +420,29 @@ Estado: **FROZEN** — Consensus Freeze de la V3-R1, sobre el blob acordado `a98
 - **Autorizo G1 a continuación**, con su mapa ejecutable versionado y la regla de corte de §16.1. G2 y G3 se abren cada uno con la revisión del gate anterior.
 
 Solo lectura, sin ejecutar pruebas. `src` y `tests` no cambian desde la ronda 6.
+
+---
+
+# Ronda 8 — mapa ejecutable de G1 (`aa7cab01`)
+
+Subagente de Claude en rol Coordinador, el mismo de las rondas 5 a 7. Texto literal.
+
+**Dictamen:** G1 PUEDE EMPEZAR
+
+| Punto | ID | Decisión |
+|---|---|---|
+| 1. D-01 | CD-L03-75 | **Autorizado sin A-n.** §8.2 paso 3 está congelado y manda sobre esa aserción. Hay precedente: D-17 del Lote 02 (`decisions/I-74-L02.md:225`). Se cambia solo `:673`. «After» pasa detrás del ámbito en las dos ramas y siempre antes de escribir, así que D20 se respeta. En un rack en ámbito puede cambiar el texto del rechazo, no el rechazo. Si cae cualquier otro pin, se para y vuelve a mí |
+| 2. D-03 | CD-L03-76 | **Basta el mapa de G2, sin A-n.** La Proposal declara orientativos los archivos, y la línea no cambia conducta ni contrato. No veo vía más simple: hacer públicos esos tipos ampliaría la API solo para una prueba, y la reflexión es frágil. `RackCad.UI.csproj:13-15` ya hace lo mismo |
+| 3. D-04 | CD-L03-77 | **Cierto; lo ejecuté.** Con la DLL del Candidato del Lote 02, cuyo `src` es idéntico al de aquí, `IsSameAuthority` da `True` para `=A+1` y `=B+2`, aunque su JSON persistido es distinto. Con otra forma de árbol da `False`. **A-n dentro de U1 (A-1), antes del RED de G2**: sin el arreglo, U-14 y P-L03-25 no se cumplen con fórmulas. Aparte costaría otra integración, y el caso exige vistas escritas a medias: no es urgente en `main` |
+| 4. Resto | — | **Nada impide el RED.** La estimación cabe en el tope. El control de 980 líneas incluye S |
+
+**Qué debe llevar A-1**
+- Es M-04: exige al Architect y a mí. No es OWNER-RESERVED: restaura la regla vigente de que las vistas divergentes fallan cerrado.
+- Los consumidores son más de tres. `Resolve` también pasa por ahí (`SelectiveAuthoredAuthority.cs:152`): BOM (`BomAuthoredAuthority.cs:112`), descubrimiento de consumidores (`ProjectVariableConsumerDiscovery.cs:150, 185`), página Variables (`ProjectVariablesWorkspace.cs:492`) y `RackAuthoredComparator.cs:102`.
+- Efecto que hay que declarar: un rack cuyas vistas guarden fórmulas distintas pasará a rechazarse en esas rutas, donde hoy se toma la primera vista.
+- Pruebas: misma forma con otra variable, con otro número y con otro operador; la misma fórmula en memoria y releída sigue siendo igual.
+- Va en un commit propio, separable, por si hubiera que llevarlo a `main` antes.
+
+G1 no toca ese archivo. La fuente de las reparaciones se compara con su propia serialización (D-05), así que el defecto no la alcanza.
+
+No modifiqué el repositorio ni ejecuté sus pruebas. La comprobación del punto 3 se hizo con copias temporales, ya borradas.
