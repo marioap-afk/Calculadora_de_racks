@@ -453,6 +453,39 @@ namespace RackCad.UI.Tests
             Assert.True(vm.IsDirty);
         }
 
+        // I-74 Lote 03 (P-L03-15): the two notes of the inspector, whole, as they were before their words passed to the owner of each rule in
+        // Application. Each row writes two measures, one after the other. The desviador: first an even length fits in what is left, then none
+        // does; P1 is off, so the post is the intermediate one, with the name of its row. The parrilla: four cells at most, then the count.
+        [Theory]
+        [InlineData("DESVIADOR",
+            "length", "60", "Nota: el claro mínimo entre niveles con desviador es de 50 in en F1 · intermedio 1, menor que la longitud de 60 in. Prueba 50 in o menos, o quita ese nivel en la tabla.",
+            "first", "60", "Nota: el claro mínimo entre niveles con desviador es de 8 in en F1 · intermedio 1, menor que la longitud de 60 in. Quita ese nivel en la tabla.")]
+        [InlineData("PARRILLA",
+            "width", "94", "No cabe ninguna parrilla en F1 · larguero 1, F1 · larguero 2, F1 · larguero 3: ahí no se dibuja ninguna.",
+            "width", "98", "No cabe ninguna parrilla en F1 · larguero 1, F1 · larguero 2, F1 · larguero 3, F2 · larguero 1 y 1 más: ahí no se dibuja ninguna.")]
+        public void TheNotesOfTheClearanceAndOfTheEmptyParrillasKeepTheirText(string type, string field, string value, string text,
+            string secondField, string secondValue, string secondText)
+        {
+            var design = Structure();
+            design.Bays.Clear();
+            design.Bays.Add(Bay(3, floor: true, frente: 40.0));
+            design.Bays.Add(Bay(2, floor: true, frente: 42.0));
+            design.Bays.Add(Bay(3, floor: true, frente: 48.0));
+            design.Bays[0].Segments.Add(new SelectiveSegment { Length = 30.0, Loaded = true });
+            design.Bays[0].Segments.Add(new SelectiveSegment { Length = 0.0, Loaded = true });
+            With(design, type);
+            for (var level = 0; level < 3; level++) design.SafetySelections[0].DesviadorOffCells.Add(new SelectiveGridCell { Frente = 0, Level = level });
+            var vm = SelectiveEditor(design);
+            var panel = Shown(vm);
+            Assert.Equal(string.Empty, Inspect(panel, type).Warning);
+
+            Write(Number(panel.Inspector, field), value);
+            Assert.Equal(text, panel.Inspector.Warning);
+            Write(Number(panel.Inspector, secondField), secondValue);
+            Assert.Equal(secondText, panel.Inspector.Warning);
+            Assert.False(vm.MessageIsError, vm.Message);
+        }
+
         [Fact]
         public void Selectivo_without_a_variant_asks_first_what_is_lost_and_Descartar_brings_it_back()
         {
