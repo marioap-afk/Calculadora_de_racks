@@ -875,3 +875,31 @@ No hace falta otra ronda si las condiciones se aplican como están escritas. Se 
 El tope de 550 líneas y el control en 495 se mantienen. Lo que añade esta ronda en `src` son unas pocas líneas del borrador.
 
 La ejecución de Owner Validation y la integración siguen **sin autorizar**.
+
+---
+
+# Revisión de A-3 (blob `9de2d626`, commit `2fe63464`)
+
+Subagente de Claude en rol Coordinador, el mismo de las rondas 5 a 16. Texto literal.
+
+**A-3: dos cambios exactos de texto; con ellos queda ACORDADA.** El delta de §3 es correcto y no cambia: recoge las dos respuestas del Owner y no toca nada más de §16.2.
+
+1. **Cabecera, línea «Sin cambio».** Contradice el delta, porque cinco de esos catorce escenarios sí cambian de columna.
+   - Antes: «los otros catorce escenarios, ADR-0055»
+   - Queda: «el escenario y el resultado esperado de los otros catorce, ADR-0055»
+2. **§2, «El hito».** El motivo atribuye al Owner algo que no encuentro registrado en el repositorio. Lo que consta es que esa sesión no se hizo ni estaba autorizada (ronda 15, CD-L03-105).
+   - Antes: «porque el Owner no podía⏎  probar; separarlos»
+   - Queda: «que no estaba autorizada⏎  (CD-L03-105); separarlos»
+
+(⏎ es el salto de línea que ya tiene el archivo, con sus dos espacios.)
+
+Aplicando solo esos dos cambios, el blob resultante es **`dcfc19c04365177c2d327310a19b0a4b877d97a8`**. Lo calculé fuera del repositorio. **Sobre ese blob, A-3 queda ACORDADA** sin otra ronda. Si sale otro distinto, me lo devuelves.
+
+**Comprobado:**
+- El blob revisado es `9de2d626`, y el commit `2fe63464` solo toca documentos.
+- El commit y el blob del Freeze son los correctos.
+- Las celdas «Antes» coinciden con la Proposal.
+- El botón salió de la ventana en `7223d558`, del 2026-11-26.
+- No activa ninguna M, así que no hace falta el Architect.
+
+Las respuestas del Owner las tomo de decisiones §27; no he visto ese chat. CD-L03-105 y CD-L03-114 quedan cerradas cuando entre ese blob. **La Owner Validation y la integración siguen sin autorizar.**
