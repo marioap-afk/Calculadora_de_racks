@@ -165,6 +165,11 @@ namespace RackCad.Application.VentanaRackCad
         private readonly SelectivePalletDesignStore _store = new SelectivePalletDesignStore();
         private readonly List<double> _separators = new List<double>();
         private readonly List<SelectiveSafetySelection> _safety = new List<SelectiveSafetySelection>();
+
+        // I-74 Lote 03 (Proposal V3 §2): the rack rows of the context and the value of each one, the only place that holds it.
+        private readonly IReadOnlyList<SelectiveLinkedPropertyDescriptor> _rackRows;
+        private readonly Dictionary<PropertyId, double> _values = new Dictionary<PropertyId, double>();
+        private SelectivePalletDesignDocument _carrier;
         private readonly Dictionary<PropertyId, LinkedPropertyEditState> _linkedStates = new Dictionary<PropertyId, LinkedPropertyEditState>();
         private readonly Dictionary<PropertyId, double> _linkedEffective = new Dictionary<PropertyId, double>();
         private readonly Dictionary<PropertyId, string> _linkedNames = new Dictionary<PropertyId, string>();
@@ -189,6 +194,7 @@ namespace RackCad.Application.VentanaRackCad
         {
             LinkedContext = context ?? throw new ArgumentNullException(nameof(context));
             Catalog = context.Products ?? throw new ArgumentNullException(nameof(context));
+            _rackRows = context.Properties.Ordered().Where(row => row.Target is SelectiveLinkedTarget.Rack).ToList();
 
             // The defaults of the classic editor's constructor: the first larguero of its list, 2 fronts × 4 levels, one fondo of 48 in.
             _state.DefaultBeamId = BeamChoices.FirstOrDefault()?.Id?.Trim();
@@ -200,10 +206,8 @@ namespace RackCad.Application.VentanaRackCad
             _state.SyncPostCabeceras();
 
             PostId = ChoosePost(Catalog.Defaults?.Post, out _);
-            var defaults = new SelectivePalletDesign();
-            PalletTolerance = defaults.PalletTolerance;
-            VerticalClearance = defaults.VerticalClearance;
-            foreach (var holgura in Holguras) _linkedStates[holgura] = LinkedPropertyEditState.Literal(ValueOf(holgura));
+            ReadValues(new SelectivePalletDesign { PostPeralte = 3.0 });
+            DeclareLiterals();
             AimAtScope();
         }
 
@@ -214,6 +218,9 @@ namespace RackCad.Application.VentanaRackCad
         /// <summary>The rows and the products the draft decides with.</summary>
         public SelectiveLinkedContext LinkedContext { get; }
 
+        /// <summary>The fields of the window that edit a rack row of the context, in their order.</summary>
+        public IReadOnlyList<SelectiveLinkedField> RackFields => _rackRows.Where(row => row.Field != null).Select(row => row.Field).OrderBy(field => field.Order).ToList();
+
         /// <summary>The name of the rack (trimmed when written).</summary>
         public string Name { get; set; }
 
@@ -221,15 +228,15 @@ namespace RackCad.Application.VentanaRackCad
         public string PostId { get; set; }
 
         /// <summary>«Peralte poste», in inches.</summary>
-        public double PostPeralte { get; set; } = 3.0;
+        public double PostPeralte { get => ValueOf(Peralte); set => PutValue(Peralte, value); }
 
         public FrameConstruction HeaderConstruction { get; set; }
 
         /// <summary>The horizontal tolerance, in inches. Read only while a project variable or a formula governs it (<see cref="IsLinked"/>).</summary>
-        public double PalletTolerance { get; set; }
+        public double PalletTolerance { get => ValueOf(Tolerance); set => PutValue(Tolerance, value); }
 
         /// <summary>The vertical clearance, in inches. Read only while a project variable or a formula governs it (<see cref="IsLinked"/>).</summary>
-        public double VerticalClearance { get; set; }
+        public double VerticalClearance { get => ValueOf(Clearance); set => PutValue(Clearance, value); }
 
         public bool DrawBasePlate { get; set; } = true;
 
@@ -907,14 +914,14 @@ namespace RackCad.Application.VentanaRackCad
             _linkedStates.Clear();
             _linkedEffective.Clear();
             _linkedNames.Clear();
-            foreach (var holgura in Holguras) _linkedStates[holgura] = LinkedPropertyEditState.Literal(ValueOf(holgura));
+            DeclareLiterals();
             foreach (var pair in linkedPropertyStates ?? new Dictionary<PropertyId, LinkedPropertyEditState>())
             {
                 if (pair.Value != null) _linkedStates[pair.Key] = pair.Value;
             }
 
             // I-74: the effective a source of each property gives (the design opened is the effective).
-            foreach (var descriptor in SelectiveLinkedProperties.All.Ordered()) _linkedEffective[descriptor.PropertyId] = ValueOf(descriptor.PropertyId);
+            foreach (var pair in _values) _linkedEffective[pair.Key] = pair.Value;
             foreach (var pair in linkedVariableNames ?? new Dictionary<PropertyId, string>())
             {
                 _linkedNames[pair.Key] = pair.Value;
@@ -965,12 +972,8 @@ namespace RackCad.Application.VentanaRackCad
                 return false;
             }
 
-            if (!CheckHolgura(Tolerance, PalletTolerance, "Tolerancia horizontal", out var error)
-                || !CheckHolgura(Clearance, VerticalClearance, "Holgura vertical", out error))
-            {
-                LastError = error;
-                return false;
-            }
+            LastError = _rackRows.Where(row => row.PropertyId != Peralte).Select(ProblemOf).FirstOrDefault(problem => problem != null);
+            if (LastError != null) return false;
 
             try
             {
@@ -985,6 +988,7 @@ namespace RackCad.Application.VentanaRackCad
                 // I-72 A-8: asked here, before the copy through the document, so the editor says what to do (the read of that copy
                 // refuses the same design, with the words of a stored design that is not read).
                 SelectiveGeometryResolver.RequireOneHeaderType(built);
+                foreach (var row in _rackRows) SelectiveLinkedValues.TryWrite(row, built, ValueOf(row.PropertyId), LinkedContext, out _);
 
                 // The published design is a copy through its document, never the objects of the state (the custom cabeceras are shared
                 // with the state, and a later depth change imposes itself on them). The system is resolved from ANOTHER copy: the resolver
@@ -1042,7 +1046,7 @@ namespace RackCad.Application.VentanaRackCad
         public void SetOpening(SelectiveOpeningObservation opening) => _opening = opening;
 
         /// <summary>The document a new rack is written over (I-74 Lote 03): handed before <see cref="LoadFrom"/>.</summary>
-        public void SetCarrier(SelectivePalletDesignDocument authored) { }
+        public void SetCarrier(SelectivePalletDesignDocument authored) => _carrier = authored;
 
         /// <summary>
         /// Copies for «Actualizar»: the design through its JSON, the system resolved again from ANOTHER copy of that JSON, the trimmed name
@@ -1064,7 +1068,7 @@ namespace RackCad.Application.VentanaRackCad
             var name = Name?.Trim();
             var system = _resolver.Resolve(source, Catalog);
             system.Name = name;
-            return new SelectiveDraftSnapshot(json, name, design, system, FinalStatesFor(design), _opening);
+            return new SelectiveDraftSnapshot(json, name, design, system, FinalStatesFor(design), _opening, _carrier, LinkedContext.Products);
         }
 
         // ------------------------------------------------------------------ the load and the inputs of the classic editor
@@ -1085,7 +1089,7 @@ namespace RackCad.Application.VentanaRackCad
 
             HeaderConstruction = design.HeaderConstruction;
             SyncDefaultBeam();
-            PostPeralte = design.PostPeralte;
+            ReadValues(design);
             if (HeaderConstruction == FrameConstruction.StructuralBolted)
             {
                 var post = RackHeaderPosts.Select(Catalog, HeaderConstruction, design.PostId, PostPeralte);
@@ -1104,8 +1108,6 @@ namespace RackCad.Application.VentanaRackCad
                 PostId = ChoosePost(design.PostId, out var postNotice);
                 if (postNotice != null) notices.Add(postNotice);
             }
-            PalletTolerance = design.PalletTolerance;
-            VerticalClearance = design.VerticalClearance;
             // 0 is a legitimate rise ("no elevation at all"), so only a NEGATIVE value falls back to the default.
             _legacyFloorBeamRise = design.FloorBeamRise >= 0.0 ? design.FloorBeamRise : SelectiveRackDefaults.DefaultFloorBeamRise;
 
@@ -1232,22 +1234,26 @@ namespace RackCad.Application.VentanaRackCad
             };
         }
 
-        private bool CheckHolgura(PropertyId property, double value, string label, out string error)
+        private void ReadValues(SelectivePalletDesign design)
         {
-            error = null;
-            if (double.IsNaN(value) || double.IsInfinity(value) || value < 0.0)
-            {
-                error = label + " inválida.";
-                return false;
-            }
+            foreach (var row in _rackRows) _values[row.PropertyId] = SelectiveLinkedValues.Value(row, design, LinkedContext).Value;
+        }
 
-            if (IsLinked(property) && _linkedEffective.TryGetValue(property, out var effective) && value != effective)
-            {
-                error = label + ": " + LinkedReadOnlyReason(property);
-                return false;
-            }
+        // The literal state of every rack row of a draft that brings its document (a new rack); without it, the two holguras, as always.
+        private void DeclareLiterals()
+        {
+            foreach (var property in _carrier == null ? Holguras : _values.Keys.ToArray()) _linkedStates[property] = LinkedPropertyEditState.Literal(ValueOf(property));
+        }
 
-            return true;
+        // Why the value of a row cannot be composed: out of its domain, or not the one its source gives; null when it can.
+        private string ProblemOf(SelectiveLinkedPropertyDescriptor row)
+        {
+            var value = ValueOf(row.PropertyId);
+            var label = row.PropertyId == Tolerance ? "Tolerancia horizontal" : TitleOf(row);
+            if (!LinkedPropertyDomains.Accepts(row.Domain, value)) return label + (row.Text?.Feminine == false ? " inválido." : " inválida.");
+            return IsLinked(row.PropertyId) && _linkedEffective.TryGetValue(row.PropertyId, out var effective) && value != effective
+                ? label + ": " + LinkedReadOnlyReason(row.PropertyId)
+                : null;
         }
 
         // The final state of every property the draft declares (I-74, Proposal V5 §6.2, I-12): a linked one is its state; the literal of one
@@ -1264,9 +1270,9 @@ namespace RackCad.Application.VentanaRackCad
                     continue;
                 }
 
-                var value = !SelectiveLinkedProperties.All.TryGetDescriptor(pair.Key, out var descriptor) ? pair.Value.CommittedLiteral
-                    : design != null ? SelectiveLinkedValues.Value(descriptor, design, SelectiveLinkedContext.WithoutProducts).Value
-                    : ValueOf(pair.Key);
+                var value = !LinkedContext.Properties.TryGetDescriptor(pair.Key, out var descriptor) ? pair.Value.CommittedLiteral
+                    : design != null ? SelectiveLinkedValues.Value(descriptor, design, LinkedContext) ?? pair.Value.CommittedLiteral
+                    : _values.TryGetValue(pair.Key, out var held) ? held : pair.Value.CommittedLiteral;
                 states[pair.Key] = LinkedPropertyEditState.Literal(value);
             }
 

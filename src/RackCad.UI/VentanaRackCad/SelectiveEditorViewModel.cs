@@ -647,6 +647,9 @@ namespace RackCad.UI.VentanaRackCad
             ("Peralte de poste", new[] { "peralte" }), // T5 pp: the peralte of every post, seen without unfolding «Poste y anotaciones»; not «Poste» (the list of the expander has that name)
         };
 
+        // The group of a field of the catalogue that has no place in the layout (I-74 Lote 03).
+        private const string OtherEssentials = "Otras medidas";
+
         /// <summary>
         /// A field of the window that edits a property of the catalogue (I-74 Lote 02, Proposal V3 §2): its key, unit, hint and order in
         /// the window, by <see cref="PropertyId"/>: those its row declares. The title is the one of <see cref="SelectiveLinkedPropertyLabels"/>.
@@ -663,16 +666,11 @@ namespace RackCad.UI.VentanaRackCad
         internal static readonly IReadOnlyList<LinkableField> LinkableFields = SelectiveLinkedPropertyLabels.Fields
             .Select(field => new LinkableField(field.Property, field.Key, field.Unit, field.Hint, field.Order)).ToList();
 
-        // The linkable field of a property.
-        private static LinkableField LinkableFieldOf(PropertyId property) => LinkableFields.First(field => field.Property == property);
-
         // The options of a linkable property in a read of the door (I-74 Lote 02, Proposal V3 §4.1); null when the read does not carry them.
         private static LinkedPropertyOptionsResult OptionsOf(SelectiveDesignRead read, PropertyId property)
             => read?.LinkedOptions != null && read.LinkedOptions.TryGetValue(property, out var options) ? options : null;
 
         private static readonly SelectivePalletDesignStore Store = new SelectivePalletDesignStore();
-        private static readonly PropertyId Tolerance = ProjectPropertyIds.SelectivePalletTolerance;
-        private static readonly PropertyId Clearance = ProjectPropertyIds.SelectiveVerticalClearance;
         private static readonly PropertyId PeralteProperty = ProjectPropertyIds.SelectivePostPeralte;
         private static readonly SelectiveDraftEdit Done = new SelectiveDraftEdit(1, 0, null);
 
@@ -781,12 +779,14 @@ namespace RackCad.UI.VentanaRackCad
         /// rack that is not in the drawing.
         /// </param>
         /// <param name="dimensionStyles">The dimension styles of the drawing, for the list of «Estilo de cota» (S-27); null = none read.</param>
+        /// <param name="linked">For a rack that is not in the drawing (I-74 Lote 03): a read that only gives the options; it confirms nothing.</param>
         public SelectiveEditorViewModel(
             SelectiveDraftEditor editor,
             string rackId,
             Action<SelectiveEditorViewModel> update = null,
             SelectiveDesignRead opened = null,
-            IReadOnlyList<string> dimensionStyles = null)
+            IReadOnlyList<string> dimensionStyles = null,
+            SelectiveDesignRead linked = null)
         {
             _editor = editor ?? throw new ArgumentNullException(nameof(editor));
             RackId = rackId;
@@ -806,14 +806,14 @@ namespace RackCad.UI.VentanaRackCad
             // I-74 (Proposal V5 §4; Lote 02, Proposal V3 §4.1): the session of each linkable field lives here, with the admission of the
             // draft for its property, when the read carried its options.
             var items = new Dictionary<PropertyId, SelectiveLinkedFieldItem>();
-            foreach (var field in LinkableFields)
+            foreach (var field in _editor.RackFields)
             {
-                var options = OptionsOf(opened, field.Property);
+                var options = OptionsOf(opened ?? linked, field.Property);
                 if (options?.IsUsable != true) continue;
                 var property = field.Property;
                 items[property] = new SelectiveLinkedFieldItem(property, field.Key, field.Unit, LinkedState(property), options,
                     (candidate, effective) => _editor.AdmitLinked(property, candidate, effective),
-                    (state, effective) => WriteLinked(property, state, effective), LinkedChanged);
+                    (state, effective) => WriteLinked(property, state, effective), LinkedChanged, field.ShortLabel, UnknownVariableText);
             }
 
             _linkedItems = items;
@@ -1972,6 +1972,7 @@ namespace RackCad.UI.VentanaRackCad
                 return BlockedEditText;
             }
 
+            var before = _editor.System;
             var keptBefore = reduces == null ? default : Kept();
             var selection = (Cells: _selection.ToList(), Primary: _primary, Anchor: _anchor);
             var splits = _editor.GuardSplits(); // T6 bom (PP-S10)
@@ -2009,9 +2010,15 @@ namespace RackCad.UI.VentanaRackCad
 
             var dropped = TakeDropped();
             if (dropped != null) notices.Add(dropped);
-            Say(string.Join(" ", notices), error: false);
+            _heights = _editor.HeightsNotice(before);
+            SayChange(string.Join(" ", notices));
             return null;
         }
+
+        // What a change by hand says: its own notice and then the cabeceras it left at another height (I-74 Lote 03, CD-L03-O2).
+        private void SayChange(string notice) => Say(string.Join(" ", new[] { notice, _heights }.Where(t => !string.IsNullOrWhiteSpace(t))), error: false);
+
+        private string _heights;
 
         // The custom cabeceras and the own peraltes of the posts the draft holds now.
         private (int Cabeceras, int Peraltes) Kept()
@@ -2097,6 +2104,7 @@ namespace RackCad.UI.VentanaRackCad
             {
                 _essentialGroups = EssentialLayout
                     .Select(g => new SelectiveFieldGroup(g.Title, g.Keys.Select(key => _essentials.FirstOrDefault(f => KeyOf(f) == key)).Where(f => f != null).ToList()))
+                    .Append(new SelectiveFieldGroup(OtherEssentials, _essentials.Where(f => !EssentialLayout.Any(g => g.Keys.Contains(KeyOf(f)))).ToList()))
                     .Where(g => g.Fields.Count > 0)
                     .ToList();
                 OnPropertyChanged(nameof(EssentialGroups));
@@ -2543,8 +2551,6 @@ namespace RackCad.UI.VentanaRackCad
 
             list.Add(beam);
             list.Add(peralte);
-            list.Add(HolguraEssential(Tolerance));
-            list.Add(HolguraEssential(Clearance));
             list.AddRange(SystemCabeceraChoices.Rack(_editor.Catalog, _editor.HeaderConstruction, _editor.PostId, _editor.PostPeralte,
                 (construction, profile) =>
                 {
@@ -2563,7 +2569,14 @@ namespace RackCad.UI.VentanaRackCad
                     if (error != null && change == null) Rebuild();
                     return error;
                 }, !CanEdit));
-            list.Add(RackPeralteEssential()); // T5 pp: «Poste» › «Peralte del poste», para todos los postes
+            // I-74 Lote 03 (Proposal V3 §4.1): the field of a rack row goes where one with its key is drawn; with no place, at the end.
+            foreach (var field in _editor.RackFields)
+            {
+                var place = list.FindIndex(item => KeyOf(item) == field.Key);
+                if (place < 0) list.Add(RackRowEssential(field));
+                else list[place] = RackRowEssential(field);
+            }
+
             return list;
         }
 
@@ -2983,33 +2996,29 @@ namespace RackCad.UI.VentanaRackCad
                 return Apply(() => InWholeRack(() => set(value)));
             }, !CanEdit || current.Count == 0);
 
-        // I-74 Lote 02 (Proposal V3 §§4.1, 4.2): a holgura of a rack of the drawing whose read carried its options is its linkable field, the
-        // same item in every mode; elsewhere (a new rack, a copy of «Duplicar», a template of the library, a read without options) the
-        // literal field of the base, whose hint says when it can be linked.
-        private object HolguraEssential(PropertyId property)
+        // The field of a rack row of the catalogue (I-74 Lote 02, Proposal V3 §§4.1, 4.2; Lote 03: any row): its linkable field when the read
+        // carried its options, the same item in every mode; else a literal, whose hint says when it can be linked, or the value that a
+        // project variable or a formula gives it, read only with the reason. No «=» there (decision 12). The peralte has hints of its own.
+        private object RackRowEssential(SelectiveLinkedField field)
         {
-            var field = LinkableFieldOf(property);
+            var property = field.Property;
+            if (property == PeralteProperty) return RackPeralteEssential();
+            var current = _editor.ValueOf(property);
             if (_linkedItems.TryGetValue(property, out var item))
             {
-                item.Refresh(LinkedState(property), _editor.ValueOf(property), field.Hint, !CanEdit ? BlockedEditText : null);
+                item.Refresh(LinkedState(property), current, field.Hint, !CanEdit ? BlockedEditText : null);
                 return item;
             }
 
-            return Holgura(field.Key, field.Title, field.Hint + LinkLaterText(), property, _editor.ValueOf(property), v => _editor.PutValue(property, v));
-        }
-
-        // A holgura: its value while it belongs to the rack; the effective value, read only, with the reason and the name of the variable while
-        // a project variable or a formula governs it. No «=» anywhere (decision 12).
-        private DynamicFieldItem Holgura(string key, string label, string hint, PropertyId property, double current, Action<double> set)
-        {
+            var label = SelectiveLinkedFieldItem.LabelOf(property, field.ShortLabel);
             if (_editor.IsLinked(property))
-                return new DynamicFieldItem(key, label, "in", Num(current), _editor.LinkedReadOnlyReason(property), null, isReadOnly: true);
+                return new DynamicFieldItem(field.Key, label, field.Unit, Num(current), _editor.LinkedReadOnlyReason(property), null, isReadOnly: true);
 
-            return Number(key, label, "in", current, v => v >= 0.0, label + ": debe ser un número mayor o igual que cero.", v =>
+            return Number(field.Key, label, field.Unit, current, v => _editor.DomainRefusal(property, v) == null, _editor.DomainRefusal(property, double.NaN), v =>
             {
-                set(v);
+                _editor.PutValue(property, v);
                 return Done;
-            }, hint);
+            }, field.Hint + LinkLaterText());
         }
 
         private DynamicFieldItem CellNumber(string key, string label, string unit, IReadOnlyList<SelectiveMatrixPosition> cells, Func<SelectiveEditorCell, double> read,
