@@ -206,7 +206,7 @@ public string SafetyEditRefusal(IEnumerable<SelectiveSafetySelection> result); /
 5. `Recompose` falla cerrado si una fila de familia vinculada no tiene elemento o su valor no es el efectivo. Cubre también una selección que `Draws` (`:1428-1431`)
    descarte.
 6. `SafetyEditRefusal` compara, para cada fila de familia **vinculada**, el valor de `result` con el que está en vigor, exacto. Elemento quitado o valor distinto → el
-   texto dice qué medida, que no se aplicó nada y que se cambia en el panel de «Seguridad». Sin vínculos, nulo.
+   texto dice qué medida, que no se aplicó nada y que se cambia en «Extremos y seguridad», el nombre de la pestaña. Sin vínculos, nulo.
 7. **Con portador (CD-L03-107)**, los finales declaran también cada fila de familia cuya entrada esté en él: `Literal(Value)` si hay elemento, `Absent` si no. Sin esto, la
    entrada de una copia descartada sobrevive en el documento y el rack entra vinculado en silencio. Los racks sin esa entrada siguen sin declarar nada, y
    `WithACarrierEveryRowHasAState` no cambia.
@@ -385,6 +385,8 @@ vuelve a tocar. Solo quedan **dos** listas a mano: la batería y el clásico.
 | `T/LinkedPropertyContractCases.cs:157`, `RackRows` | deriva de esa lista | filas de rack de verdad, o se retira si nadie la usa |
 | `T/Workspace/SelectiveCopyPlanTests.cs:146`, ×3 (autorizado aparte por CD-L03-106) | exige la causa exacta, y CD-L03-104 le añade la salida | la misma causa exacta más « Para seguir, desvincula «Holgura horizontal».». **Va en el RED de WP-0** |
 | `T/SelectiveEditorOpenTests.cs:395-396` (autorizado aparte por CD-L03-106) | no compila con `Effective` como `double?` | los tres usos con `.Value`; ninguna aserción cambia. **Va en S** |
+| `T/Workspace/SelectiveTargetIdentityTests.cs:231`, fixture de WP-A (autorizado aparte por CD-L03-106) | suma sus filas sintéticas a `All`, que ya trae las reales sobre los mismos campos | toma de `All` solo las filas de rack; ninguna aserción cambia. **Va antes del catálogo** |
+| `T/Workspace/SelectiveLinkedFamilyDraftTests.cs:359` (autorizado aparte por CD-L03-106) | el texto nombraba una pestaña que no existe | «Eso se hace en «Extremos y seguridad».». **RED propio, antes del catálogo** |
 | `T/SelectiveLinkedValuesTests.cs:102` | fija que un congelado vacío se guarda como 18 | vacío sigue vacío (D-41). **Este va en el RED de WP-A**, no en el de los pines |
 
 Para que las teorías de la batería fallen por aserción y no por la excepción de una fila desconocida, cada una empieza afirmando que su token está en el contexto del caso:
