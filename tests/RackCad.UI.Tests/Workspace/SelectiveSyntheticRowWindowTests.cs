@@ -99,17 +99,22 @@ namespace RackCad.UI.Tests
             Assert.Equal(("=B", 46.0, "Limpio"), (DepthItem(again).Text, again.Draft.Design!.PalletDepth, again.StatusText));
         });
 
-        /// <summary>(control) Without the row the same window takes only a number there, and does not open a rack that links it.</summary>
+        /// <summary>
+        /// (control) Without the row the same window offers there the depth of the fondo, which is linked under its own token (I-74 Lote 04),
+        /// and does not open a rack that links the token of the row.
+        /// </summary>
         [Fact]
-        public void WithoutTheRowTheFieldIsLiteralAndItsTokenIsRefused() => StaTestRunner.Run(() =>
+        public void WithoutTheRowTheFieldIsTheOneOfTheFondoAndItsTokenIsRefused() => StaTestRunner.Run(() =>
         {
             var rig = new DraftRig();
             var vm = rig.Edit(Authored(Structure()), Depths(), ContextOf(rig));
-            Shown(vm, view => Assert.Equal(3, Descendants<LinkedPropertyEditor>(view).Count()));
+            Shown(vm, view => Assert.Equal(3, Descendants<LinkedPropertyEditor>(view)
+                .Count(e => vm.Essentials.OfType<SelectiveLinkedFieldItem>().Any(item => ReferenceEquals(item.Session, e.Session)))));
             var field = Field(vm.Essentials, "depth");
+            Assert.IsType<SelectiveElementFieldItem>(field);
             Write(field, "=A");
-            Assert.NotEqual(string.Empty, field.Error);
-            Assert.Equal(48.0, vm.Draft.Design!.PalletDepth);
+            Assert.Equal((string.Empty, 44.0), (field.Error, vm.Draft.Design!.PalletDepth));
+            Assert.Equal("selective.fondo.palletDepth@1", Assert.Single(vm.Draft.SnapshotForWrite()!.LinkedPropertyFinalStates, s => s.Value.IsReference).Key.Value);
             vm.Discard();
             vm.RequestClose();
 
