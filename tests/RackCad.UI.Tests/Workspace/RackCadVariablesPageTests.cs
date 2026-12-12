@@ -255,6 +255,7 @@ namespace RackCad.UI.Tests
             Define(page, "=Holgura estándar + 2");
             Assert.Equal("12 in", page.InspectorValueText);
             Assert.Equal("Nueva", page.Rows[1].Tag);
+            Assert.Equal("Una variable nueva no la usa ningún rack. Escríbela con «Actualizar» y vincúlala en un rack Selectivo, con «=».", page.NoConsumersText);
 
             page.Select(page.Rows[0]);
             Name(page, "Base");

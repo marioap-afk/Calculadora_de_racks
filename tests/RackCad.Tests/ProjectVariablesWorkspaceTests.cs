@@ -330,9 +330,10 @@ namespace RackCad.Tests
             Assert.Equal(6.0, conocida.StoredLiteral);
         }
 
-        /// <summary>CD-L03-84 y D-53: sin literal guardado detras del vinculo gobernara el respaldo de la familia, y eso es lo que se enseña.</summary>
+        /// <summary>CD-L03-84, D-53 y AR-L03-31: sin un literal que valga detras del vinculo gobernara el respaldo de la familia, y eso es lo que se enseña.</summary>
         [Theory]
         [InlineData(null, 18.0)]
+        [InlineData(10.5, 18.0)]
         [InlineData(24.0, 24.0)]
         public void UN_LITERAL_DE_FAMILIA_VACIO_ENSENA_EL_RESPALDO(double? guardado, double esperado)
         {

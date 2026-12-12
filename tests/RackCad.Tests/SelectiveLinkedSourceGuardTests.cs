@@ -9,7 +9,7 @@ using Src = RackCad.Tests.WorkspaceHostSource;
 namespace RackCad.Tests
 {
     /// <summary>
-    /// I-74 Lote 03 (P-L03-03, 08, 10, 19, 22, 23, 28 y 47; mapas de G1 a G3, G-1 a G-9): las guardas de fuente de la propiedad vinculada. Una fila
+    /// I-74 Lote 03 (P-L03-03, 08, 10, 19, 22, 23, 28 y 47; mapas de G1 a G3, G-1 a G-9; G-10, AR-L03-30): las guardas de fuente de la propiedad vinculada. Una fila
     /// se declara en un solo archivo, sus accesores los llama un solo lector y cada decisión pasa el contexto con que se tomó. Leen el código
     /// como texto porque nada de eso se ve en un resultado: se ve en quién llama a quién.
     /// </summary>
@@ -359,6 +359,33 @@ namespace RackCad.Tests
             {
                 var found = Regex.Match(Src.Code(path), forbidden);
                 Assert.False(found.Success, path + " nombra «" + found.Value + "»");
+            }
+        }
+
+        // ------------------------------------------------------------------ G-10
+
+        /// <summary>
+        /// «Actualizar», «Insertar vistas» y los racks de «Actualizar todo» reconcilian y derivan con los productos con que se acreditó el cambio y
+        /// con que se confirma (U-18): si un archivo de productos cambia a mitad de la orden, nadie escribe con otros. RACKEDITAR, que no planea, carga los suyos.
+        /// </summary>
+        [Fact]
+        public void LAS_MITADES_DEL_SELECTIVO_ESCRIBEN_CON_LOS_PRODUCTOS_DEL_PLAN()
+        {
+            var halves = Src.Code(MitadesDelSelectivo);
+            foreach (var half in new[] { @"internal static int InsertSelectiveViews\(", @"internal static \(int Redrawn, int Erased\) ApplySelectiveEdit\(" })
+            {
+                var body = Src.BodyOf(halves, half);
+                Assert.Contains("var catalog = products ?? LateralHeaderDrawService.LoadCatalog();", body);
+                Assert.Equal(1, Src.Count(body, @"\bLoadCatalog\("));
+            }
+
+            foreach (var (path, writes) in new[] { (OrdenDeRacks, 2), (OrdenDeActualizarTodo, 1) })
+            {
+                var code = Src.Code(path);
+                var calls = Llamadas(code, @"\bRackSelectivoCommands\.(?:ApplySelectiveEdit|InsertSelectiveViews)").ToList();
+                Assert.Equal(writes, calls.Count);
+                Assert.All(calls, arguments => Assert.Equal("catalog", arguments[^1]));
+                Assert.All(Llamadas(code, @"\bRackDoorRules\.PlanSelectiveApply"), arguments => Assert.Equal("catalog", arguments[^1]));
             }
         }
     }
