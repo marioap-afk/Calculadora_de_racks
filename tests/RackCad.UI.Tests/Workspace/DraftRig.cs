@@ -1,0 +1,228 @@
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using RackCad.Application.CustomProperties;
+using RackCad.Application.Persistence;
+using RackCad.Application.ProjectVariables;
+using RackCad.Application.VentanaRackCad;
+using RackCad.Application.Workspace;
+using RackCad.Domain.Systems.Selective;
+using RackCad.Domain.Systems.Shared;
+using RackCad.UI.VentanaRackCad;
+using RackCad.UI.Workspace;
+using Xunit;
+using static RackCad.UI.Tests.SelectiveWindowFixtures;
+
+namespace RackCad.UI.Tests
+{
+    /// <summary>
+    /// The window with a door that has Variables, for the drafts of a Selectivo that wait for their read (I-74 Lote 03, Proposal V3 §4.2).
+    /// The door hands nothing over by itself: every read waits until the test answers it.
+    /// </summary>
+    internal sealed class DraftRig
+    {
+        public static readonly SessionId Session = new(7);
+
+        public DraftRig()
+        {
+            Host = new WorkspacePortDouble { Snapshot = WorkspacePanelFixtures.Ready(session: 7) };
+            var summary = new WorkspaceBrowserSummaryPortDouble
+            {
+                ListResponder = (_, _) => BrowserRackList.Ready(new[] { new BrowserRackListEntry("SEL-1", "Selectivo A", "selective", new[] { "frontal" }) }),
+            };
+            var panel = new WorkspacePanelViewModel(Host, _ => { }, new WorkspaceNavigationPortDouble(), summary, new WorkspacePilotEditPortDouble());
+            Window = new RackCadWindowViewModel(panel, null, null, Door, UiSupport.LoadCatalogSafe);
+            Window.Refresh();
+        }
+
+        public WorkspacePortDouble Host { get; }
+
+        public DraftDoor Door { get; } = new();
+
+        public RackCadWindowViewModel Window { get; }
+
+        public void Present(long session)
+        {
+            Host.Snapshot = WorkspacePanelFixtures.Ready(session: session);
+            Window.Refresh();
+        }
+
+        /// <summary>The Selectivo that «Nuevo» shows.</summary>
+        public SelectiveEditorViewModel Active()
+        {
+            Assert.True(Window.NewSelectiveEditor != null, "«Nuevo» no muestra un Selectivo. " + Window.ActionMessage);
+            return Window.NewSelectiveEditor!;
+        }
+
+        /// <summary>«Selectivo en esta ventana», with that register («Holgura estándar», A = 3 and B = 4 when none is given).</summary>
+        public SelectiveEditorViewModel New(ProjectVariablesReadResult? register = null)
+        {
+            Window.StartNewSelective();
+            Door.AnswerTheRead(register ?? Holguras());
+            return Active();
+        }
+
+        /// <summary>A design of the library as a draft: it is born at once, whatever the register.</summary>
+        public SelectiveEditorViewModel Template(SelectivePalletDesign? design = null, string? name = null)
+        {
+            var document = SelectivePalletDesignDocument.From(design ?? Structure(), null, name);
+            var opening = Window.OpenAsNewDraft(RackCadDraftSeed.FromProject(RackProject.ForSelectiveRack(document), "de la biblioteca"));
+            Assert.True(opening.Opened, opening.Reason);
+            return Active();
+        }
+
+        /// <summary>«Duplicar» of that draft, answered with that register.</summary>
+        public SelectiveEditorViewModel Duplicate(RackCadDraftItem item, ProjectVariablesReadResult? register = null)
+        {
+            var before = Window.Drafts.Count;
+            Window.DuplicateDraft(item);
+            Door.AnswerTheRead(register ?? Holguras());
+            Assert.True(Window.Drafts.Count == before + 1, "No nació la copia. " + Window.ActionMessage);
+            return Active();
+        }
+
+        /// <summary>«Volver a abrir» of that draft, answered with that register.</summary>
+        public void Reopen(RackCadDraftItem item, ProjectVariablesReadResult? register = null)
+        {
+            var reads = Door.Reads.Count;
+            Window.ReopenDraft(item);
+            Assert.True(Door.Reads.Count == reads + 1, "«Volver a abrir» no pidió las variables. " + Window.ActionMessage);
+            Door.AnswerTheRead(register ?? Holguras());
+        }
+
+        /// <summary>The page «Variables» of the drawing, read, with its first variable changed to <paramref name="value"/>.</summary>
+        public VariablesPageViewModel ChangeAVariable(string value)
+        {
+            Window.ShowPage(RackCadWindowPage.Variables);
+            Door.AnswerTheRead(Holguras());
+            var page = Window.VariablesPage!;
+            Assert.True(page.IsLoaded, page.Message);
+            page.InspectorDefinition = value;
+            page.CommitInspectorDefinition();
+            Assert.True(page.IsDirty);
+            return page;
+        }
+
+        /// <summary>Writes a row in the tab «Propiedades» of the draft.</summary>
+        public static void AddProperty(SelectiveEditorViewModel editor, string name, string value)
+        {
+            editor.PropertiesTab.AddProperty();
+            var row = editor.PropertiesTab.Properties.Last();
+            row.Name = name;
+            row.Value = value;
+            editor.PropertiesTab.CommitProperties();
+        }
+
+        public static (string Name, string Value)[] Rows(SelectiveEditorViewModel editor)
+            => editor.PropertiesTab.Properties.Select(row => (row.Name, row.Value)).ToArray();
+    }
+
+    internal sealed class DraftDoor : IRackCadSelectiveDoorPort, IRackCadVariablesDoorPort, IRackCadUpdateAllDoorPort
+    {
+        private int _answered;
+
+        public List<VariablesDoorRequest> Reads { get; } = new();
+
+        public List<SelectiveDoorWrite> Writes { get; } = new();
+
+        public List<VariablesDoorWrite> VariablesWrites { get; } = new();
+
+        public List<UpdateAllWrite> UpdateAlls { get; } = new();
+
+        public List<long> Abandoned { get; } = new();
+
+        /// <summary>What the door says when the window asks for the variables.</summary>
+        public RackCadClassicResult ReadResult { get; set; } = RackCadClassicResult.Started();
+
+        /// <summary>AutoCAD runs the command, and answers with this register, before the call returns.</summary>
+        public ProjectVariablesReadResult? DuringTheCall { get; set; }
+
+        public event Action<RackDesignRead>? DesignRead { add { } remove { } }
+
+        public event Action<RackDesignWritten>? DesignWritten;
+
+        public event Action<long>? RequestStarted { add { } remove { } }
+
+        public event Action<SelectiveDesignRead>? SelectiveRead { add { } remove { } }
+
+        public event Action<VariablesDoorRead>? VariablesRead;
+
+        public event Action<VariablesDoorWritten>? VariablesWritten;
+
+        public event Action<UpdateAllWritten>? UpdateAllWritten;
+
+        public RackCadClassicResult RequestDesign(RackDoorRequest request) => RackCadClassicResult.Started();
+
+        public RackCadClassicResult RequestDynamicUpdate(RackDoorWrite write) => RackCadClassicResult.Started();
+
+        public RackCadClassicResult RequestSelectiveDesign(RackDoorRequest request) => RackCadClassicResult.Started();
+
+        public RackCadClassicResult RequestSelectiveUpdate(SelectiveDoorWrite write)
+        {
+            Writes.Add(write);
+            return RackCadClassicResult.Started();
+        }
+
+        public RackCadClassicResult RequestVariables(VariablesDoorRequest request)
+        {
+            Reads.Add(request);
+            if (DuringTheCall != null) AnswerTheRead(DuringTheCall);
+            return ReadResult;
+        }
+
+        public RackCadClassicResult RequestVariablesUpdate(VariablesDoorWrite write)
+        {
+            VariablesWrites.Add(write);
+            return RackCadClassicResult.Started();
+        }
+
+        public RackCadClassicResult RequestUpdateAll(UpdateAllWrite write)
+        {
+            UpdateAlls.Add(write);
+            return RackCadClassicResult.Started();
+        }
+
+        public void Abandon(long requestId) => Abandoned.Add(requestId);
+
+        /// <summary>Answers the last read of the variables with that register; nothing when it was answered already, or none was asked.</summary>
+        public void AnswerTheRead(ProjectVariablesReadResult register)
+            => Answer(id => new VariablesDoorRead(id, true, register, Array.Empty<ProjectVariableScanEntry>(),
+                new CustomPropertiesStore().Read(CustomPropertiesPayload.Absent()), null));
+
+        /// <summary>The command of the read could not read the drawing.</summary>
+        public void FailTheRead(string reason) => Answer(id => VariablesDoorRead.Refused(id, reason));
+
+        private void Answer(Func<long, VariablesDoorRead> read)
+        {
+            if (_answered == Reads.Count) return;
+            _answered = Reads.Count;
+            VariablesRead?.Invoke(read(Reads.Last().RequestId));
+        }
+
+        public void AnswerWith(VariablesDoorRead read) => VariablesRead?.Invoke(read);
+
+        /// <summary>AutoCAD did not insert the last new rack.</summary>
+        public void RefuseTheInsertion(string reason, bool stale)
+            => DesignWritten?.Invoke(new RackDesignWritten(Writes.Last().RequestId, Writes.Last().RackId, false, reason, StaleDraft: stale));
+
+        /// <summary>The last new rack was placed, and a variable changed meanwhile: there is no confirmed read.</summary>
+        public void PlaceWithAnOlderValue(string text)
+            => DesignWritten?.Invoke(new RackDesignWritten(Writes.Last().RequestId, Writes.Last().RackId, true, text, "Selectivo 1", StaleDraft: true));
+
+        /// <summary>The answer to a write of «Variables»: whether it changed the register, and the racks it redrew.</summary>
+        public static VariablesDoorWritten WrittenOf(long requestId, bool register, params string[] racks)
+            => VariablesDoorRules.AnswerForWrite(requestId, register, racks, racks.Length, !register, null) with { RegistryWritten = register };
+
+        public void AnswerTheVariablesWrite(bool register, params string[] racks)
+            => VariablesWritten?.Invoke(WrittenOf(VariablesWrites.Last().RequestId, register, racks));
+
+        public void AnswerUpdateAll(bool register)
+        {
+            var sent = UpdateAlls.Last();
+            var items = sent.Items.Select(item => new UpdateAllItemResult(item.System, item.RackId, item.Name, UpdateAllOutcome.Applied, null,
+                VariablesWritten: WrittenOf(sent.RequestId, register))).ToList();
+            UpdateAllWritten?.Invoke(new UpdateAllWritten(sent.RequestId, true, "Escrito.", items));
+        }
+    }
+}

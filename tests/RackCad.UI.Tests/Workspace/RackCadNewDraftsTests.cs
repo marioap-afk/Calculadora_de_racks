@@ -599,7 +599,7 @@ namespace RackCad.UI.Tests
             Assert.True(bound.HasPropertyValues);
             var linked = rig.Window.OpenAsNewDraft(RackCadDraftSeed.FromProject(RackProject.ForSelectiveRack(bound), "de la biblioteca"));
             Assert.True(linked.Opened, linked.Reason);
-            Assert.EndsWith("Las holguras vinculadas a variables se abren con el valor literal guardado en el diseño, no con el de la variable: un rack nuevo de la ventana no lleva vínculos.",
+            Assert.EndsWith("Las holguras vinculadas a variables se abren con el valor literal guardado en el diseño, no con el de la variable: un diseño de la biblioteca se abre sin vínculos.",
                 rig.Window.NewSelectiveEditor!.Message);
         }
 
@@ -1094,10 +1094,10 @@ namespace RackCad.UI.Tests
         // ------------------------------------------------------------------ I-74 (Proposal V5 §§4, 5.1): the peralte linked in a seed
 
         private const string LinkedPeralteText = "El peralte del poste vinculado se abre con el valor literal guardado en el diseño, no con el de su variable o su fórmula: "
-            + "un rack nuevo de la ventana no lleva vínculos.";
+            + "un diseño de la biblioteca se abre sin vínculos.";
 
         private const string LinkedHolgurasText = "Las holguras vinculadas a variables se abren con el valor literal guardado en el diseño, no con el de la variable: "
-            + "un rack nuevo de la ventana no lleva vínculos.";
+            + "un diseño de la biblioteca se abre sin vínculos.";
 
         // A seed of the nine cases of the rule «bindable only on a formed rack» (map of the gate, §1; assumption D-06): its construction
         // (absent, explicitly formed, structural bolted) × the entry of the post peralte (none, a healthy link, an entry this build cannot

@@ -136,6 +136,8 @@ namespace RackCad.UI.VentanaRackCad
             if (DraftOf(sender) is RackCadDraftItem item) _viewModel.DuplicateDraft(item);
         });
 
+        private void OnReopenDraftClick(object sender, RoutedEventArgs e) => Contained(() => _viewModel.ReopenDraft(DraftOf(sender)));
+
         private void OnDiscardDraftClick(object sender, RoutedEventArgs e) => Contained(() =>
         {
             if (DraftOf(sender) is RackCadDraftItem item) _viewModel.DiscardDraft(item);

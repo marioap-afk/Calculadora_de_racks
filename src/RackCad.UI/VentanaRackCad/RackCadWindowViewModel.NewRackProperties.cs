@@ -1,4 +1,4 @@
-using System.Linq;
+using System.Collections.Generic;
 using RackCad.Application.VentanaRackCad;
 
 namespace RackCad.UI.VentanaRackCad
@@ -31,15 +31,12 @@ namespace RackCad.UI.VentanaRackCad
         }
 
         // A new draft (the defaults, a design of the library or a copy) opens with the tab of a new rack: nothing was read, nothing is lost.
-        private static void LoadNewRackProperties(object editor) => PropertiesTabOf(editor)?.Load(RackPropertiesRules.ForNewRack());
-
-        // «Duplicar»: the copy that opened takes the rows of its original as rows of its own draft (they are not part of the design).
-        private RackCadDraftOpening WithPropertiesOf(object original, RackCadDraftOpening opening)
+        // A copy takes the rows of its original as rows of its own draft (they are not part of the design).
+        private static void LoadNewRackProperties(object editor, IReadOnlyList<(string Name, string Value)> rows)
         {
-            if (opening == null || !opening.Opened || opening.Draft == null) return opening;
-            var copy = _draftEntries.FirstOrDefault(e => ReferenceEquals(e.Item, opening.Draft));
-            if (copy != null) PropertiesTabOf(copy.Editor)?.CopyRowsOf(PropertiesTabOf(original));
-            return opening;
+            var tab = PropertiesTabOf(editor);
+            tab?.Load(RackPropertiesRules.ForNewRack());
+            if (rows != null) tab?.TakeRows(rows);
         }
     }
 }
