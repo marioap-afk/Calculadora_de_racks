@@ -46,9 +46,9 @@ namespace RackCad.UI.Tests
 
         private static SelectivePalletDesign WithCabecera(SelectivePalletDesign design)
         {
-            // The custom cabecera of P2 is as high as the rack resolves that post: any change that lifts its levels leaves it low.
+            // The custom cabecera of P2 ends at its top level: any change that lifts that level leaves it low.
             var system = SelectiveEditor(design).Draft.System!;
-            foreach (var cabecera in new RackFrameConfiguration?[] { null, Custom(system.Bays.Max(bay => bay.Height)), null }) design.PostCabeceras.Add(cabecera!);
+            foreach (var cabecera in new RackFrameConfiguration?[] { null, Custom(system.Bays.SelectMany(bay => bay.Levels).Max(level => level.Y)), null }) design.PostCabeceras.Add(cabecera!);
             return design;
         }
 
@@ -137,7 +137,7 @@ namespace RackCad.UI.Tests
             Assert.False(vm.MessageIsError);
             Assert.Contains("Cabeceras ", vm.Message);
             Assert.Contains("F1, Poste 2 (", vm.Message);
-            if (change == "restaurar") Assert.Contains("Claro manual", vm.Message);
+            if (change == "restaurar") Assert.StartsWith("Layout restaurado en el borrador: ", vm.Message, StringComparison.Ordinal);
 
             vm.DrawPallets = false;
             Assert.DoesNotContain("Cabeceras ", vm.Message); // said once, with the change that did it

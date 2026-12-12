@@ -143,7 +143,7 @@ public class SelectiveDraftValuesTests
         var property = PropertyId.Parse(FrontLengthToken);
         var row = new SelectiveLinkedPropertyDescriptor(property, VariableType.Length, LinkedPropertyDomain.Positive, new SelectiveLinkedTarget.Rack(
             authored => authored.Bays[0].Levels[0].BeamLengthOverride ?? 0.0, (authored, value) => authored.Bays[0].Levels.ForEach(level => level.BeamLengthOverride = value),
-            design => design.Bays[0].Levels[0].BeamLengthOverride ?? 0.0, (design, value) => design.Bays[0].Levels.ToList().ForEach(level => level.BeamLengthOverride = value)));
+            design => design.Bays.FirstOrDefault()?.Levels[0].BeamLengthOverride ?? 0.0, (design, value) => design.Bays[0].Levels.ToList().ForEach(level => level.BeamLengthOverride = value)));
         Assert.True(LinkedPropertyDescriptorSet.TryCreate(SelectiveLinkedProperties.All.Ordered().Append(row), out var rows, out var error), error);
         var catalog = LinkedPropertyContractCases.Catalog;
         var split = PostPeralteCommitFixture.SplitDesign(catalog);
