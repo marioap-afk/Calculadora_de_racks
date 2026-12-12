@@ -633,3 +633,105 @@ Si el blob nuevo difiere solo en eso, **lo acuerdo**: registra su SHA, sin otra 
 **Mapa:** CD-L03-89 y 91 a 94, bien aplicadas. Ajusta §4.7 y D-35: `RackCadNewDraftsTests` sí cambia en esos tres literales.
 
 S sigue.
+
+---
+
+# Ronda 15 — gate G2 (código `4d030d38`, documental `7bee293c`)
+
+Subagente de Claude en rol Coordinador, el mismo de las rondas 5 a 14. Texto literal.
+
+**Veredicto G2:** ACEPTADO CON CONDICIONES
+
+El código de `4d030d38` cumple el contrato congelado con A-1 y A-2 y las condiciones CD-L03-82 a 95 que tocan a G2. No hay hallazgos que bloqueen ni correcciones pendientes en G2. Las condiciones van a G3, salvo una pregunta que es del Owner (CD-L03-105).
+
+## Qué comprobé
+
+**MEASURED por mí**
+- **Código:** leí entero el diff de `src`, 46 archivos, +863 / −357. Coincide con la evidencia §5 y está bajo el tope de 1.000. En pruebas, +3.571, bajo el tope de 5.750.
+- **Pines:** revisé los siete de D-24, los literales de A-2, los dos de CD-L03-96, el octavo y las guardas G-2 a G-8.
+- **CI:** la corrida 48962927984 terminó en success sobre `4d030d38` exacto, con sus cuatro jobs. La del documental `7bee293c` (48967935677) también.
+- **Once casos desechables en `D:/l03-wb`**, todos en verde:
+  - Una fórmula con mm, in o ft explícitos se sella y se confirma.
+  - Un borrador formado que el usuario pasa a estructural se copia y se sella.
+  - Tras un rechazo, desvincular deja insertar con el número que se mostraba, con la variable borrada y con la variable cambiada.
+  - Un nombre vaciado sobrevive a «Volver a abrir».
+  - Escribir sin confirmar no ofrece reabrir.
+  - Dejar de esperar no deja el borrador atascado.
+- **Limpieza:** borré esos casos. `D:/l03-wb`, `D:/l03-wc` y `D:/i74-l03` están limpios y sin commits míos.
+
+**No comprobado por mí**
+- No repetí Core Full, UI Full ni los 22 sabotajes: son mediciones de la sesión.
+- No leí en detalle siete archivos de prueba: `RackCadDraftWaitTests`, `SelectiveSyntheticRowWindowTests`, `SelectiveNewRackLinkedFieldsTests`, `LinkedPropertyContractTests.Drafts`, `SelectiveLinkedContextRoutesTests`, `SelectiveDraftValuesTests` y el diff de `SelectiveDoorInsertionTests`.
+- Nada se ha probado en AutoCAD.
+
+## 1. Contrato y condiciones
+
+| Punto | Resultado |
+|---|---|
+| Inserción sin vínculos (§6.3) | Cumple. Es el camino de hoy: sin documento sellado, con el registro leído después y el mismo JSON |
+| Inserción con vínculos (§6.3) | Cumple. Acredita antes de planificar, exige la misma instancia de productos y el valor exacto, y sella un solo documento que no sale de la orden. Confirma con autoridad y observación |
+| Copia y «Volver a abrir» (§6.4, A-2) | Cumple. Usa el mismo reconciliador, cada lado se mide con sus productos, no adopta nada antes de la guarda y conserva los datos desconocidos |
+| A-1 | Cumple. Dos fórmulas distintas con el mismo valor ya no se confunden |
+| CD-L03-82, 83 | Cumple. Los avisos están contenidos. Un bloqueo que no se puede medir rechaza. El commit solo pide `Blocks` |
+| CD-L03-84, 85 | Son de G3 y siguen abiertas |
+| CD-L03-86 a 95 | Cumple. La única excepción es el procedimiento de CD-L03-88 (ver CD-L03-106) |
+
+## 2. CD-L03-96 a 103
+
+| ID | Dictamen |
+|---|---|
+| 96 | **Ratificada.** Los dos pines solo añaden el tercer miembro esperado (`NameA`). El texto y las demás aserciones no cambian, así que no se debilita nada |
+| 97 | **Ratificada** |
+| 98 | **Ratificada.** Rechazar lo que no se pudo medir es lo que pide CD-L03-82 para un bloqueo |
+| 99 | **Ratificada la salida**, no la redacción (ver CD-L03-104) |
+| 100 | **Ratificada** |
+| 101 | **Ratificada.** Sin vínculos, los productos que pasan son los que `SelectiveNew` ya cargaba |
+| 102 | **Ratificada.** Es mecánica interna, sin A-n |
+| 103 | **Ratificada.** Es la dirección correcta: el pin es de otra iniciativa y la conducta es la misma |
+
+## 3. S-03
+
+**No hace falta una prueba más fuerte.** El sello y la observación son dos defensas que se solapan, y cada una tiene un caso que solo ella ve:
+- **Solo el sello:** «another design» (`SelectiveNewRackLinkedTests.cs:275`). Cae con S-03.
+- **Solo la observación:** `ALinkAccreditedInThree…` (`:292`) y, en UI, `AValueThatMoved…` (`RackCadLinkedInsertionTests.cs:144`). Caen con S-04.
+
+Los otros tres casos cambian también lo observado, por eso siguen sin confirmarse. `TwoSisters…` (`:355`) depende de A-1 y cae con S-01. Lo equivocado era la previsión del mapa, no la cobertura, y la evidencia §5.3 ya lo explica bien. No añadáis nada.
+
+## Hallazgos
+
+**CD-L03-104 · menor · `src/RackCad.Application/VentanaRackCad/SelectiveDoorInsertion.cs:150` y `:195`**
+- **Escenario:** rack nuevo con `=HOLG`; se borra HOLG y se pulsa «Insertar». El texto medido es: «El rack (Selectivo 1), propiedad 'selective.palletTolerance': la variable de proyecto '1111…' no existe en este dibujo. […] Para insertarlo, desvincula ese campo.»
+- **Por qué importa:** quien lo lee no programa, y «ese campo» solo aparece con su identificador interno. Con seis filas habrá que adivinar cuál es. La copia (`:195`) da el mismo error y ni siquiera dice la salida. Ninguna prueba fija hoy esa frase.
+- **No bloquea:** no se inserta nada, el motivo se dice y la salida funciona.
+- **Cierra, en G3:**
+  - La inserción y la copia nombran el campo con `TitleOf`, por ejemplo «desvincula «Holgura horizontal»».
+  - La salida se ofrece solo cuando lo que falla es ese vínculo.
+  - Lleva RED para variable borrada y para valor fuera de dominio, en las dos rutas.
+  - El texto compartido del resolutor no se toca.
+
+**CD-L03-105 · media, OWNER-RESERVED · `docs/initiatives/I-74-L03-proposal-v3.md` §16.2**
+- **Hecho:** la matriz congelada marca «Hito intermedio adicional: G2» en OV-01, 02, 13, 14 y 15. Según INITIATIVE_LIFECYCLE, un hito así necesita su propio Candidato completo y no sustituye al final. No se ha hecho ni está autorizado, y ni la evidencia §5 ni las decisiones §23 lo mencionan.
+- **Riesgo:** llegar a READY-08 con una obligación congelada sin ejecutar ni retirar.
+- **No impide abrir G3:** el cierre de gate de §16.1 no incluye Owner Validation.
+- **Cierra:** una pregunta al Owner: ¿prueba ahora estos cinco casos, o todo junto al final?
+  - Si elige al final, se registra y una A-n corrige esa columna. Los cinco escenarios siguen en la matriz final.
+  - Si elige ahora, hace falta preparar un Candidato propio.
+  - Recomiendo al final: encaja con su petición de velocidad y no retira ningún escenario.
+
+**CD-L03-106 · proceso, sin acción en G2 · `tests/RackCad.Tests/Workspace/VariablesNoticesTests.cs:338` y `:485`**
+- **Hecho:** CD-L03-88 pedía consultar cualquier pin fuera de los siete, y estos dos se cambiaron sin consulta. El octavo sí siguió la regla.
+- **Cierra:** la ratificación de arriba. En G3, todo pin que no esté en la lista del mapa se consulta antes de tocarlo, aunque sea propio.
+
+## 4. G3
+
+**Puede abrirse el trabajo de mapa ya.** El código de producto espera a que yo revise el mapa confirmado. Condiciones:
+
+1. **CD-L03-84 y 85 entran primero**, cada una con su RED, antes de añadir filas reales.
+2. **Dos commits de producto**, como fija §16.1: primero la maquinaria de familias y después las tres filas. El segundo toca en `src/` solo el catálogo. Cualquier otro archivo se explica como fallo de U-01.
+3. **Los diez pines de cuenta** van en un commit RED propio y solo cambian cuenta y lista. `G10LegacyEditorCharacterizationTests.cs:113-141` no cambia.
+4. **CD-L03-104** se cierra dentro de G3.
+5. **Focales:** cada paquete incluye toda prueba que lea los archivos que toca. Es la lección de la evidencia §5.4 hecha regla.
+6. **Regla de corte:** si la estimación del mapa o el diff real pasan de unas 550 líneas de `src` o 3.125 de pruebas, se para y vuelve al Coordinador.
+7. **Smoke técnico antes de READY**, cuando esté autorizado el uso de AutoCAD. Lo primero es D-38, la misma instancia de productos en la ventana y en las órdenes: si fallara, se rechazaría toda inserción con vínculos. Después, la espera real al crear, duplicar y reabrir.
+
+**Sigue reservado al Owner y sin autorizar:** la Owner Validation, el hito de CD-L03-105 y la integración.
