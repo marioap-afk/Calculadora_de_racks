@@ -262,3 +262,117 @@ su aviso es el de «no se pudo comprobar», los demás racks conservan el suyo y
 construidas cae «no desviador». La firma `DeflectorPosts` de §3.4 del mapa pasa a `DeflectorPost`, una función.
 
 **No verificado en G1:** nada en AutoCAD; es obligación del smoke técnico y de la Owner Validation.
+
+## 5. G2 — borrador, inserción y copia (2026-12-12)
+
+[Mapa](I-74-L03-g2-map.md) en `b8fc7da7`; [A-2](../../initiatives/I-74-L03-A-2.md) acordada en `4afa7f2c`. Base del conteo: `274618d1`. Cada paquete trabajó en un
+worktree desacoplado, con archivos exclusivos y sus pruebas confirmadas en rojo antes que el código. MEASURED por cada autor; la sesión leyó los diffs completos.
+
+| Paquete | RED | GREEN | Integrado en | `src` añadidas | Pruebas añadidas |
+|---|---|---|---|---|---|
+| A-1, comparación de fórmulas | `8728b8fe` | `0671a06e` | rama | 6 | 154 |
+| S, firmas con la conducta de hoy | — | `082a2e1f` | `df9a9554` | 183 | 0 |
+| WP-R, revisión | `6c7eb002` | `7e0d8a64` | `9d12f51b` | 35 | 60 |
+| WP-A, puerta y núcleo | `532e0135`, `8ed9b360`, `ec448c5f`, `80cc5116` | `ac81bb00`, `6181259f`, `c07f5cda` | `e1f8cdd5` | 242 | 928 |
+| WP-B, borrador y campos | `8a13428f`, `ae86c601` | `65866819`, `83450648` | `0215f79a` | 172 | 602 |
+| WP-C, ventana | `bf9796d8`, `ee5b2c63`, `ff84a5ec` | `3f1114a7`, `a1a60e6a` | `275e7898` | 238 | 923 |
+| WP-D, Plugin y unión | `b0e9198b`, `0692bdb2` | `12946fa7`, `620e8bdd` | `b5ef9d9d` | 50 | 909 |
+| Octavo pin (§5.4) | `2bdd677d` | `6721b1da` | `4d030d38` | 2 | 2 |
+
+**Tamaño** contra `274618d1`: `src` **+863 / −357** en 46 archivos, tope 1.000; pruebas **+3.571 / −78** en 26, tope 5.750. Control de la ola 1: 816, límite 920. La
+columna suma más que el total porque unos paquetes reescriben líneas de otros.
+
+### 5.1 RED medido
+
+Todos por aserción. El detalle, método a método, está en el mensaje de cada commit RED.
+
+| Paquete | Caen | En verde a propósito |
+|---|---|---|
+| A-1 | 5 de 8 casos | controles de la misma fórmula |
+| WP-R | 5 de 28 | lo de G1 |
+| WP-A | copia 17 de 17; rutas 10 de 18; rack nuevo, respuesta y avisos 40 de 169 | `SIN_ENTRADAS_DE_FAMILIA_…` (8) y `ANewRackWithoutLinksKeepsThePathOfToday` |
+| WP-B | borrador 7 de 11; campos 15 de 18 | los cuatro controles del mapa |
+| WP-C | 43; más 1 de la colocación con valor anterior y 1 de «Descartar» tras reabrir | tres controles |
+| WP-D | 18 de Core (cuatro guardas, ocho pines y seis filas de la batería) y 9 de UI | los controles por fila |
+
+### 5.2 Cierre
+
+| Qué | SHA | Resultado |
+|---|---|---|
+| UI Full | `275e7898` (ola 1) | 3.793 superadas, 48 omitidas, 0 con error |
+| CI | `275e7898` | **FAIL** a propósito: G-2 y G-3, que cierra WP-D |
+| Core Full, con Legacy | `b5ef9d9d` | 21.344 superadas, **1 con error**: el octavo pin, §5.4 |
+| CI | `b5ef9d9d` | **FAIL** por la misma prueba |
+| Core Full, con Legacy | `4d030d38` | **21.345 superadas, 403 omitidas, 0 con error** |
+| UI Full | `4d030d38` | **3.808 superadas, 48 omitidas, 0 con error** |
+| CI | `4d030d38` | **PASS**, corrida 48962927984 |
+
+La UI Full de `b5ef9d9d` se detuvo al conocerse el fallo: no hay resultado suyo. Árbol limpio antes y después de las suites. Build Debug: 0 errores. Build Release de la
+solución: sin advertencias `CS`, `MSB`, `NU` ni `NETSDK`.
+
+### 5.3 Sabotajes (WP-X)
+
+Uno a uno sobre `4d030d38` los que tocan la ventana, y sobre `b5ef9d9d` los que solo tocan el núcleo o el Plugin; entre los dos SHA solo cambia la expresión de la respuesta de
+`RACKSELECTIVONUEVO`. Focales de §5.2 del mapa; ninguno confirmado; árbol limpio al final.
+
+**Los 22 detectados**, en 25 ediciones. Sin ninguno: 751 superadas en Core y 193 en UI. Entre paréntesis, los casos.
+
+| | Qué se rompe | Qué cae |
+|---|---|---|
+| S-01 | el conversor de A-1 | `TwoFormulasOfTheSameShape…` (3), `AViewWithAnotherFormula…` (2), `TwoSisters…` |
+| S-02 | `PlanNewRack` no compara la instancia de productos | `TheSameEffectivesWithOtherProducts…`; UI `ARefusedInsertionKeepsTheDraft…` |
+| S-03 | la confirmación no compara con el sello | `ALiteralAnotherVariable…`, **1 de 4 casos**: ver abajo |
+| S-04 | la confirmación no compara la observación | `ALinkAccreditedInThree…`; UI `AValueThatMoved…` |
+| S-05 | la orden no pasa el sello | G-7 y el pin del adaptador |
+| S-06 | `PlanCopy` sin guarda | `AHalfFrontThatStopsFitting…`, `TheOriginalIsMeasured…`, `ACopyWithoutLinks…` (2); UI `AHalfFrontThatStopsFittingIsNotDuplicated`, `ARefusalLeavesTheDraft…` |
+| S-07 | la guarda usa el catálogo nuevo en los dos lados | `TheOriginalIsMeasuredWithItsProducts…`, `ACopyWithoutLinks…` (2) |
+| S-08 | el documento se recrea sin portador | `TheSealedDocumentKeeps…`, `TheCopyKeepsUnknownData…`, `ACopyWithoutLinks…` (2); UI `UnknownDataSurvives…` |
+| S-09 | la foto se toma al llegar | UI `TheCopyIsTheDraftAtTheClick` (3) y `AHalfFront…` |
+| S-10a | la oferta no mira `RegistryWritten` | UI `OnlyAWrittenRegisterOffersIt`, «solo propiedades» |
+| S-10b | `ChangesRegistry` siempre verdadero | `TheAnswerSaysIfTheRegisterWasWritten` (2) |
+| S-11 | reabrir no vuelve a mirar al llegar | UI `PendingWorkStopsIt` (4) |
+| S-12 | `Contained` no captura | `MEDIR_QUE_LANZA…`, `AMeasureThatThrows…`, `TheNoticesOfACopy…` |
+| S-13 | `RegistryCommit` vuelve a pedir `Of` | `EL_COMMIT_SOLO_PIDE_LOS_BLOQUEOS`, `UN_AVISO_SE_MIDE_SIEMPRE_CONTENIDO` |
+| S-14 | el borrador no dice las alturas | UI `AHandChangeThatMovesHeights…` (4), `UpdateInsertViewAndNew…` |
+| S-15a | la orden de «Actualizar todo» sin avisos | G-5 |
+| S-15b | `WarningOf` no dice nada | `TheNoticesBecomeTheWarning…`; UI `TheNoticesOfVariablesAreInItsSummary` |
+| S-16a | la ventana ignora `LinkedContextOf` | UI `ASyntheticRackRow…` |
+| S-16b | a los controles «sin la fila» se les da la fila | `SIN_LA_FILA_LA_PUERTA…` (2); UI `WithoutTheRow…` |
+| S-17 | una ruta vuelve a la forma sin contexto | G-3 |
+| S-18 | la ventana carga los productos de otro proveedor | G-6 |
+| S-19 | replanificar conserva el aviso anterior | UI `ADiscardedPlan…`; 9 métodos de avisos de Core |
+| S-20 | la cabecera a mano y la respuesta de rack nuevo añaden el aviso | UI `WritingACabecera…`, `UpdateInsertViewAndNew…`, `TheAnswerToADraft…`; `AnswerForNewRack_…` (3) |
+| S-21 | `OffersReopen` siempre verdadero | UI, 9 métodos (13 casos), entre ellos los dos previstos |
+| S-22 | `AsksBeforeWrite` siempre falso | UI `TheDraftAsksBeforeWritingOver…` |
+
+**S-03 cae menos de lo previsto.** El mapa esperaba los cuatro casos de `ALiteralAnotherVariable…` y `TwoSisters…`. Con la observación todavía puesta, un literal distinto, otra
+variable u otra fórmula cambian también lo observado y siguen sin confirmar: las dos comparaciones se cubren entre sí. El caso que cae es el que solo el sello puede ver.
+`TwoSisters…` cae con S-01.
+
+### 5.4 El octavo pin
+
+WP-D envolvió en `WithMovedValue` la respuesta de `RACKSELECTIVONUEVO`, y con eso dejó de empezar por las propiedades de su petición:
+`NewRackPropertiesTests.EveryNuevoCommandWritesTheTab…`, un pin de otra iniciativa (I-64 T6) que ningún paquete tenía en sus focales. CD-L03-88 admite siete pines y pide consultar
+el octavo. **No se cambió el pin:** se devolvió a su texto el de `SelectiveDoorInsertionTests` que WP-D había movido, y `WithMovedValue` se aplica después, sobre la respuesta
+ya escrita. Los dos, en rojo por aserción antes; en verde después. La conducta es la misma.
+
+**Lección:** las focales de un paquete que toca el Plugin deben incluir toda prueba que lea sus archivos, no solo las de su unidad.
+
+### 5.5 Costo de leer las variables (R-6, parte pura)
+
+MEASURED en Release con una prueba desechada, sobre `b5ef9d9d`: 20 muestras tras 5 de calentamiento, catálogo de las pruebas, dos vínculos de rack.
+
+| Rack | Documento | Abrir o pedir variables (`AnswerForSelectiveOpen`) | Planificar la copia (`PlanCopy`) |
+|---|---|---|---|
+| 2 frentes, 1 fondo | 1 KB | 1,0 ms (máx. 4,1) | 2,2 ms (máx. 3,6) |
+| 30 frentes, 2 fondos | 30 KB | 3,8 ms (máx. 10,0) | 9,5 ms (máx. 13,0) |
+
+El cálculo no justifica otra estrategia. La espera real, con AutoCAD atendiendo la petición, se mide en el smoke técnico.
+
+### 5.6 Para el smoke técnico y G3
+
+- D-38: que la ventana y las órdenes reciben la **misma instancia** de productos en el AutoCAD real. La guarda G-6 lo vigila en el código, no en ejecución.
+- `SayChange` en `.AllPosts`, `.Safety` y `.Seg` es solo defensivo: 448 gestos probados por WP-B no movieron ninguna altura.
+- Los rechazos del resolutor nombran la propiedad por su identificador (`selective.palletTolerance`). Es texto compartido y anterior a U1; no se toca aquí.
+
+**No verificado en G2:** nada en AutoCAD; es obligación del smoke técnico y de la Owner Validation.
