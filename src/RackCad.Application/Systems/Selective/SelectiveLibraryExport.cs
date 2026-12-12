@@ -1,4 +1,5 @@
 using RackCad.Application.Persistence;
+using RackCad.Application.ProjectVariables;
 using RackCad.Domain.Systems.Selective;
 
 namespace RackCad.Application.Systems.Selective
@@ -76,6 +77,10 @@ namespace RackCad.Application.Systems.Selective
             return SelectiveLibraryExportResult.Success(
                 FromEffective(resolution.Design, authored.Id, authored.Name));
         }
+
+        public static SelectiveLibraryExportResult Materialize(
+            SelectivePalletDesignDocument authored, ProjectVariablesDocument projectVariables, SelectiveLinkedContext context)
+            => Materialize(authored, projectVariables);
 
         /// <summary>
         /// The form the editor uses: since G12 it already holds the EFFECTIVE design, so materialising is all

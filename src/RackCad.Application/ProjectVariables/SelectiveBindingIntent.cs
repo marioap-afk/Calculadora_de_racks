@@ -156,5 +156,9 @@ namespace RackCad.Application.ProjectVariables
                 ? ProjectVariableMutationPreflight.Link(registry, intent.RackId, propertyId, intent.VariableId, entries)
                 : ProjectVariableMutationPreflight.Unlink(registry, intent.RackId, propertyId, entries);
         }
+
+        internal static VariableMutationPreflightResult Run(SelectiveBindingIntent intent, ProjectVariablesDocument registry,
+            IReadOnlyList<ProjectVariableScanEntry> entries, SelectiveLinkedContext context)
+            => Run(intent, registry, entries);
     }
 }

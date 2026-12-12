@@ -111,6 +111,11 @@ namespace RackCad.Application.ProjectVariables
     /// </summary>
     public static class LinkedPropertyReconciler
     {
+        public static LinkedPropertyReconciliation Reconcile(SelectivePalletDesignDocument initialAuthored, SelectivePalletDesign editedDesign,
+            IReadOnlyDictionary<PropertyId, LinkedPropertyEditState> finalStates, ProjectVariablesReadResult read, string id, string name,
+            SelectiveLinkedContext context)
+            => Reconcile(initialAuthored, editedDesign, finalStates, read, id, name);
+
         /// <summary>
         /// The closed table of the properties whose UNDECLARED value may also be the value of the box of the classic
         /// editor, <c>R(e)</c> (Proposal V5 §7.2). One entry, named: the classic shows the effective peralte in its box

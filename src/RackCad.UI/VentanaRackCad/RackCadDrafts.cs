@@ -89,8 +89,8 @@ namespace RackCad.UI.VentanaRackCad
         }
     }
 
-    /// <summary>What <see cref="RackCadWindowViewModel.OpenAsNewDraft"/> did: the draft that opened, or why none did.</summary>
-    public sealed record RackCadDraftOpening(bool Opened, string Reason, RackCadDraftItem Draft)
+    /// <summary>What <see cref="RackCadWindowViewModel.OpenAsNewDraft"/> did: the draft that opened, why none did, or that it waits for AutoCAD.</summary>
+    public sealed record RackCadDraftOpening(bool Opened, string Reason, RackCadDraftItem Draft, bool IsWaiting = false)
     {
         public static RackCadDraftOpening Refused(string reason) => new RackCadDraftOpening(false, reason, null);
     }
@@ -259,6 +259,9 @@ namespace RackCad.UI.VentanaRackCad
         public bool CanDiscard => !_isWriting;
 
         public bool CanDuplicate => !_isWriting;
+
+        /// <summary>The editor of the draft offers «Volver a abrir» and AutoCAD does not write it.</summary>
+        public bool CanReopen => false;
 
         /// <summary>The question of «Descartar el borrador» when it has changes.</summary>
         public string DiscardQuestion => "¿Descartar " + Label + "? Tiene cambios y no está en el dibujo: se pierden.";

@@ -9,5 +9,6 @@
        the internal path overloads of UserSettingsStore, without touching the real %AppData%. -->
   <ItemGroup>
     <InternalsVisibleTo Include="RackCad.Tests" />
+    <InternalsVisibleTo Include="RackCad.UI.Tests" />
   </ItemGroup>
 </Project>

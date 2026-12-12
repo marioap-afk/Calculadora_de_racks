@@ -66,6 +66,10 @@ namespace RackCad.Application.VentanaRackCad
             }
         }
 
+        internal static SelectiveRackSystem For(SelectivePalletDesign edited, SelectiveRackSystem editorSystem, SelectivePalletDesign reconciled,
+            out string error, SelectiveLinkedContext context)
+            => For(edited, editorSystem, reconciled, context.Products, out error);
+
         private static bool DiffersInALinkedProperty(SelectivePalletDesign edited, SelectivePalletDesign reconciled)
         {
             foreach (var descriptor in SelectiveLinkedProperties.All.Ordered())

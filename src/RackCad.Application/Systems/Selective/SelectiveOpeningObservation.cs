@@ -40,6 +40,8 @@ namespace RackCad.Application.Systems.Selective
         /// <summary>What was observed of <paramref name="property"/>; false when the observation has no entry for it.</summary>
         public bool TryGet(PropertyId property, out SelectiveObservedProperty observed) => _byProperty.TryGetValue(property, out observed);
 
+        public static SelectiveOpeningObservation Observe(SelectiveEditorOpenResult open, SelectiveLinkedContext context) => Observe(open);
+
         /// <summary>
         /// THE observation of an opening: for every property of the catalogue, the committed state the opening read and
         /// its value in <c>open.Design</c>. Null when the opening did not open: there is nothing observed.

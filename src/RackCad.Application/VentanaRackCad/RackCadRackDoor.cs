@@ -43,11 +43,11 @@ namespace RackCad.Application.VentanaRackCad
     /// new rack, the name the drawing gave it (the automatic one of I-60 when it had none). <paramref name="Confirmed"/> (I-74, Selectivo
     /// only): the read of the rack as the drawing holds it after the write, bound to what this request persisted
     /// (<see cref="RackDoorRules.ConfirmSelectiveWrite"/>, <see cref="RackDoorRules.ConfirmSelectiveInsertion"/>); null when the write
-    /// could not be confirmed, and then the window renews nothing.
+    /// could not be confirmed, and then the window renews nothing. <paramref name="StaleDraft"/>: its values or products are no longer in force.
     /// </summary>
     public sealed record RackDesignWritten(long RequestId, string RackId, bool Written, string Message, string Name = null,
         string PropertiesError = null, RackPropertiesRead Properties = null, // T4 va: the properties of the rack after the write (VA-07)
-        SelectiveDesignRead Confirmed = null); // I-74: the confirmed read of a Selectivo (Proposal V5 §6.3)
+        SelectiveDesignRead Confirmed = null, bool StaleDraft = false); // I-74: the confirmed read of a Selectivo (Proposal V5 §6.3)
 
     /// <summary>
     /// The door of the RackCad window to ONE rack of the drawing (I-64 A-14, line D): reading its design to edit it in the window, and
@@ -88,7 +88,7 @@ namespace RackCad.Application.VentanaRackCad
     /// already trimmed; <paramref name="LinkedPropertyFinalStates"/> is the final state of every linked property (a linked holgura as it was
     /// read), which AutoCAD reconciles onto the authored document of the drawing so a binding nobody touched is kept.
     /// <paramref name="Opening"/> (I-74, Proposal V5 §6.1) is what the window observed when it opened the rack, carried untouched from the
-    /// read through the draft; null for a new rack.
+    /// read through the draft; null for a new rack, which brings its document (<paramref name="Carrier"/>) and the products it was measured with.
     /// </summary>
     public sealed record SelectiveDoorWrite(
         long RequestId,
@@ -101,7 +101,8 @@ namespace RackCad.Application.VentanaRackCad
         IReadOnlyList<RackViewAddress> InsertViews = null,
         bool NewRack = false,
         RackPropertiesWrite Properties = null, // T4 va: the tab «Propiedades» (VA-07)
-        SelectiveOpeningObservation Opening = null) // I-74: the observation of the opening (Proposal V5 §6.1)
+        SelectiveOpeningObservation Opening = null, // I-74: the observation of the opening (Proposal V5 §6.1)
+        SelectivePalletDesignDocument Carrier = null, RackCatalog Products = null)
     {
         /// <summary>
         /// Selectivo E2, part A: the write also inserts views (RACKSELECTIVOINSERTAR, «Insertar vista…»: first the draft in the views that
@@ -342,6 +343,10 @@ namespace RackCad.Application.VentanaRackCad
                 Opening: opening, LinkedOptions: linkedOptions);
         }
 
+        public static SelectiveDesignRead AnswerForSelectiveOpen(long requestId, string rackId, string kind, string designJson, ProjectVariablesReadResult registry,
+            SelectiveLinkedContext context)
+            => AnswerForSelectiveOpen(requestId, rackId, kind, designJson, registry);
+
         /// <summary>
         /// What RACKSELECTIVOAPLICAR decides before the drawing half of RACKEDITAR runs (Selectivo E1-A), from the rack and the register
         /// read AGAIN at write time. The classic editor is modal, so what it opened is what it writes on; the window is not, so the drawing
@@ -449,6 +454,10 @@ namespace RackCad.Application.VentanaRackCad
             return new SelectiveApplyPlan(true, saved, null);
         }
 
+        internal static SelectiveApplyPlan PlanSelectiveApply(string kind, string designJson, ProjectVariablesReadResult registry, SelectiveDoorWrite write,
+            SelectiveLinkedContext context)
+            => PlanSelectiveApply(kind, designJson, registry, write, context.Products);
+
         private static double ValueIn(SelectivePalletDesign design, SelectiveLinkedPropertyDescriptor row)
             => SelectiveLinkedValues.Value(row, design, SelectiveLinkedContext.WithoutProducts).Value;
 
@@ -550,13 +559,17 @@ namespace RackCad.Application.VentanaRackCad
             return read.Opens ? read : null;
         }
 
+        public static SelectiveDesignRead ConfirmSelectiveWrite(long requestId, string rackId, string persistedJson, bool redrawConfirmed,
+            IReadOnlyList<RackSiblingView> after, ProjectVariablesReadResult registry, SelectiveLinkedContext context)
+            => ConfirmSelectiveWrite(requestId, rackId, persistedJson, redrawConfirmed, after, registry);
+
         /// <summary>
         /// The confirmed read of the first insertion of a new Selectivo (I-74, Proposal V5 §6.3): the fresh identity is the bond, so it
         /// needs at least one placed view in <paramref name="after"/>, one authority, an opening with <paramref name="registry"/> (read
         /// after the dispatch) and every linked state literal. Otherwise null.
         /// </summary>
         public static SelectiveDesignRead ConfirmSelectiveInsertion(long requestId, string rackId, IReadOnlyList<RackSiblingView> after,
-            ProjectVariablesReadResult registry)
+            ProjectVariablesReadResult registry, SelectiveLinkedContext context = null, SelectiveNewRackPlan plan = null)
         {
             if (after == null || after.Count == 0) return null;
             if (SingleAuthority(rackId, after, out var envelope) == null) return null;

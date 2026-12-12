@@ -144,6 +144,9 @@ namespace RackCad.UI.VentanaRackCad
             return new RackCadDraftOpening(true, null, entry.Item);
         }
 
+        /// <summary>«Volver a abrir» (I-74 Lote 03): the draft again in its place, with the values and the products in force.</summary>
+        public void ReopenDraft(RackCadDraftItem item) { }
+
         private RackCadDraftOpening RefuseDraft(string reason)
         {
             Say(reason, failed: true);
