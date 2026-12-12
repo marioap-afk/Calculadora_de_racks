@@ -113,7 +113,7 @@ namespace RackCad.Tests
                 "agravado" => (WithDesviador(Rack(10.0), 40.0), WithDesviador(Rack(4.0), 40.0)),
                 "igual" => (WithDesviador(Rack(4.0), 40.0), WithDesviador(Rack(3.0), 40.0)),
                 "mejor" => (WithDesviador(Rack(4.0), 40.0), WithDesviador(Rack(10.0), 40.0)),
-                _ => (WithDesviador(Tall(), 80.0, (1, 5), (1, 6)), WithDesviador(Tall(), 80.0, (0, 6), (0, 7))),
+                _ => (WithDesviador(Tall(), 80.0, (0, 6), (0, 7)), WithDesviador(Tall(), 80.0, (1, 5), (1, 6))),
             };
 
             // Solo el primer caso trae el nombre del poste; sin el, «P» y su numero.

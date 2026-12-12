@@ -1,5 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using RackCad.Application.Catalogs;
 using RackCad.Application.ProjectVariables;
 using RackCad.Application.VentanaRackCad;
 using RackCad.Domain.Systems.Selective;
@@ -54,17 +57,108 @@ namespace RackCad.Application.Systems.Selective
         /// <summary>The one notice there is when the rules that only inform could not be measured.</summary>
         internal const string UnverifiedText = "No se pudo comprobar la altura de las cabeceras, el claro de los desviadores ni las parrillas.";
 
-        private SelectiveChangeReview(IReadOnlyList<SelectiveChangeFinding> findings)
+        private readonly string _notice;
+
+        private SelectiveChangeReview(IReadOnlyList<SelectiveChangeFinding> findings, string notice) => (Findings, _notice) = (findings, notice);
+
+        /// <summary>
+        /// What is new or worse in <paramref name="candidate"/>; with no <paramref name="previous"/> there is nothing to compare with and only
+        /// the domain is judged. Both sides are measured with the same products: whoever brings a previous state checks first that they can
+        /// decide a fit, as <see cref="SelectiveSplitFitGuard.HasCatalog"/> already asks of every caller.
+        /// </summary>
+        internal static SelectiveChangeReview Of(SelectiveChangeState previous, SelectiveChangeState candidate, SelectiveLinkedContext context)
         {
-            Findings = findings;
+            var findings = new List<SelectiveChangeFinding>();
+            if (previous != null) AddSplits(findings, previous.System, candidate.System, context.Products);
+            AddDomains(findings, candidate, context);
+            var notice = previous == null ? null : string.Join(" ", new[]
+            {
+                AddHeights(findings, previous.System, candidate.System),
+                AddClearance(findings, previous.System, candidate, context.Products),
+                AddParrillas(findings, previous.System, candidate.System, context.Products),
+            }.Where(text => !string.IsNullOrEmpty(text)));
+            return new SelectiveChangeReview(findings.AsReadOnly(), string.IsNullOrEmpty(notice) ? null : notice);
         }
 
-        internal static SelectiveChangeReview Of(SelectiveChangeState previous, SelectiveChangeState candidate, SelectiveLinkedContext context)
-            => new SelectiveChangeReview(Array.Empty<SelectiveChangeFinding>());
-
+        /// <summary>The blocks first; then the notices: severe heights, the other heights, the clear and the parrillas.</summary>
         internal IReadOnlyList<SelectiveChangeFinding> Findings { get; }
 
         /// <summary>One text for the rack, with the notices only; null when there is none.</summary>
-        internal string NoticeText() => null;
+        internal string NoticeText() => _notice;
+
+        private static void AddSplits(List<SelectiveChangeFinding> findings, SelectiveRackSystem before, SelectiveRackSystem after, RackCatalog products)
+        {
+            var fit = SelectiveSplitFitGuard.Fit(after, products);
+            foreach (var key in SelectiveSplitFitGuard.Broken(SelectiveSplitFitGuard.Fit(before, products), fit))
+            {
+                fit.TryGet(key, out var entry);
+                findings.Add(new SelectiveChangeFinding(SelectiveChangeRule.SplitFit, SelectiveChangeSeverity.Block, FrontName(key, fit.FondoCount), false,
+                    SelectiveSegmentFit.RefusalOf(entry.Result, severalFondos: false), key));
+            }
+        }
+
+        private static void AddDomains(List<SelectiveChangeFinding> findings, SelectiveChangeState candidate, SelectiveLinkedContext context)
+        {
+            foreach (var property in SelectiveLinkedPropertyLabels.Ordered(candidate.Judged).Distinct())
+            {
+                // A judged property with no row, or with no value to read, cannot be accepted.
+                var known = context.Properties.TryGetDescriptor(property, out var row);
+                var value = known ? SelectiveLinkedValues.Value(row, candidate.Design, context) : null;
+                if (value.HasValue && LinkedPropertyDomains.Accepts(row.Domain, value.Value)) continue;
+                var title = SelectiveLinkedPropertyLabels.Title(property) ?? property.ToString();
+                findings.Add(new SelectiveChangeFinding(SelectiveChangeRule.Domain, SelectiveChangeSeverity.Block, title, false,
+                    title + ": " + LinkedPropertyDomains.Requirement(row?.Domain)));
+            }
+        }
+
+        private static string AddHeights(List<SelectiveChangeFinding> findings, SelectiveRackSystem before, SelectiveRackSystem after)
+        {
+            var known = SelectiveCabeceraHeightReview.OfSystem(before).ToDictionary(finding => finding.Address);
+            var changed = new List<SelectiveCabeceraHeightDestinationFinding>();
+            foreach (var finding in SelectiveCabeceraHeightReview.OfSystem(after).OrderBy(finding => finding.Issue != SelectiveCabeceraHeightIssue.Severe))
+            {
+                var existed = known.TryGetValue(finding.Address, out var previous);
+                if (existed && !SelectiveCabeceraHeightReview.IsWorse(previous, finding)) continue;
+                changed.Add(finding);
+                findings.Add(Notice(SelectiveChangeRule.HeaderHeight, SelectiveCabeceraHeightReview.Place(finding), existed, finding.Describe()));
+            }
+
+            return SelectiveCabeceraHeightReview.DescribeChanged(changed, SelectiveCabeceraHeightReview.NoticePlaces);
+        }
+
+        private static string AddClearance(List<SelectiveChangeFinding> findings, SelectiveRackSystem before, SelectiveChangeState after, RackCatalog products)
+        {
+            var plan = SelectiveDesviadorPlan.Build(after.System, products);
+            var issue = plan.NarrowestClearance;
+            if (issue == null) return null;
+            var previous = SelectiveDesviadorPlan.Build(before, products);
+            var existed = previous.NarrowestClearance != null;
+            if (existed && !SelectiveDesviadorPlan.LacksMore(previous, plan)) return null;
+            var post = after.DeflectorPosts?.GetValueOrDefault(issue.PostIndex) ?? SelectiveDesviadorPlan.PostName(issue);
+            var text = SelectiveDesviadorPlan.ClearanceText(issue, plan.Longitud, post);
+            findings.Add(Notice(SelectiveChangeRule.DeflectorClearance, post, existed, text));
+            return text;
+        }
+
+        private static string AddParrillas(List<SelectiveChangeFinding> findings, SelectiveRackSystem before, SelectiveRackSystem after, RackCatalog products)
+        {
+            var known = EmptyCells(before, products).Select(cell => (cell.Frente, cell.Level)).ToHashSet();
+            var changed = EmptyCells(after, products).Where(cell => !known.Contains((cell.Frente, cell.Level))).ToList();
+            findings.AddRange(changed.Select(cell => Notice(SelectiveChangeRule.EmptyParrilla, SelectiveParrillaPlan.CellName(cell), false,
+                SelectiveParrillaPlan.EmptyText(new[] { cell }))));
+            return SelectiveParrillaPlan.EmptyText(changed, SelectiveCabeceraHeightReview.NoticePlaces);
+        }
+
+        private static IReadOnlyList<SelectiveParrillaPlan.Cell> EmptyCells(SelectiveRackSystem system, RackCatalog products)
+            => SelectiveParrillaPlan.EmptyCells(SelectiveParrillaPlan.Cells(system, products),
+                SelectiveSafetyFamilies.SelectedOfType(system?.SafetySelections, products?.SafetyElements, SelectiveSafetyDefaults.ParrillaType));
+
+        private static SelectiveChangeFinding Notice(SelectiveChangeRule rule, string place, bool worse, string text)
+            => new SelectiveChangeFinding(rule, SelectiveChangeSeverity.Notice, place, worse, text);
+
+        // As SelectiveSplitFitGuard names it: the fondo only when there are several.
+        private static string FrontName(SelectiveSplitKey key, int fondos)
+            => "F" + (key.Front + 1).ToString(CultureInfo.InvariantCulture)
+               + (fondos > 1 ? " del fondo " + (key.Fondo + 1).ToString(CultureInfo.InvariantCulture) : string.Empty);
     }
 }
