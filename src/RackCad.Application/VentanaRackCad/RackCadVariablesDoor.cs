@@ -89,7 +89,7 @@ namespace RackCad.Application.VentanaRackCad
             => new VariablesWritePlan(false, MutationPlan.Empty, null, Array.Empty<string>(), reason);
 
         /// <summary>Whether the plan writes the register, and not only racks or properties.</summary>
-        public bool ChangesRegistry => false;
+        public bool ChangesRegistry => Variables.RegistryMutation.Kind != RegistryMutationKind.None;
     }
 
     /// <summary>The pure rules of the door of «Variables» (cuarta tanda, va), with their tests in Core.</summary>
@@ -189,14 +189,16 @@ namespace RackCad.Application.VentanaRackCad
                     // throws: the rack keeps the text of what could not be checked and the write goes on.
                 }
 
-                if (text != null) notices.Add(new VariablesRackNotice(rack.RackId, text));
+                if (text != null) notices.Add(new VariablesRackNotice(rack.RackId, text, rack.AuthoredOutput.Name));
             }
 
             return notices;
         }
 
-        /// <summary>The notices of the racks as one text; null when there is none.</summary>
-        public static string WarningOf(IReadOnlyList<VariablesRackNotice> notices) => null;
+        /// <summary>The notices of the racks as one text, each as the page says it; null when there is none.</summary>
+        public static string WarningOf(IReadOnlyList<VariablesRackNotice> notices)
+            => notices is not { Count: > 0 } ? null : string.Join(" ", notices.Select(notice => notice.RackId == null ? notice.Text
+                : (string.IsNullOrWhiteSpace(notice.Name) ? "un rack sin nombre" : notice.Name.Trim()) + ": " + notice.Text));
 
         /// <summary>The answer to a write: the racks it redrew, by number, and that one «U» undoes it all.</summary>
         public static VariablesDoorWritten AnswerForWrite(long requestId, bool variablesWritten, IReadOnlyList<string> redrawnRacks, int viewsRedrawn,
@@ -208,14 +210,14 @@ namespace RackCad.Application.VentanaRackCad
             {
                 return new VariablesDoorWritten(requestId, variablesWritten, variablesWritten
                     ? "AutoCAD escribió las variables, pero no las propiedades del proyecto: " + propertiesError + " Las propiedades siguen sin escribir."
-                    : "No se escribió nada: " + propertiesError, variablesWritten ? racks : Array.Empty<string>(), viewsRedrawn, propertiesError, written);
+                    : "No se escribió nada: " + propertiesError, variablesWritten ? racks : Array.Empty<string>(), viewsRedrawn, propertiesError, written, registryWritten);
             }
 
             return new VariablesDoorWritten(requestId, variablesWritten || propertiesWritten,
                 "AutoCAD escribió el borrador de «Variables»" + (racks.Count == 0
                     ? " sin redibujar ningún rack"
                     : " y redibujó " + racks.Count + (racks.Count == 1 ? " rack" : " racks") + " (" + viewsRedrawn + (viewsRedrawn == 1 ? " vista" : " vistas") + ")")
-                + ". Un «U» en AutoCAD lo deshace todo.", racks, viewsRedrawn, Notices: written);
+                + ". Un «U» en AutoCAD lo deshace todo.", racks, viewsRedrawn, Notices: written, RegistryWritten: registryWritten);
         }
     }
 }

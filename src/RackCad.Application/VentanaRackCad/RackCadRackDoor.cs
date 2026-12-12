@@ -570,16 +570,19 @@ namespace RackCad.Application.VentanaRackCad
         /// <summary>
         /// The confirmed read of the first insertion of a new Selectivo (I-74, Proposal V5 §6.3): the fresh identity is the bond, so it
         /// needs at least one placed view in <paramref name="after"/>, one authority, an opening with <paramref name="registry"/> (read
-        /// after the dispatch) and every linked state literal. Otherwise null.
+        /// after the dispatch) and every linked state literal or, with links, the document and the observation the plan sealed. Otherwise null.
         /// </summary>
         public static SelectiveDesignRead ConfirmSelectiveInsertion(long requestId, string rackId, IReadOnlyList<RackSiblingView> after,
             ProjectVariablesReadResult registry, SelectiveLinkedContext context = null, SelectiveNewRackPlan plan = null)
         {
             if (after == null || after.Count == 0) return null;
-            if (SingleAuthority(rackId, after, out var envelope) == null) return null;
+            if (SingleAuthority(rackId, after, out var envelope) is not { } reRead) return null;
 
-            var read = AnswerForSelectiveOpen(requestId, rackId, envelope.Kind, envelope.Design, registry);
+            var read = AnswerForSelectiveOpen(requestId, rackId, envelope.Kind, envelope.Design, registry, context ?? SelectiveLinkedContext.WithoutProducts);
             if (!read.Opens || read.LinkedPropertyStates == null) return null;
+            if (plan?.SealedJson != null)
+                return SelectiveAuthoredAuthority.IsSameAuthority(new[] { reRead, new SelectivePalletDesignStore().Deserialize(plan.SealedJson) })
+                    && plan.Accredited.Equals(read.Opening) ? read : null;
             return read.LinkedPropertyStates.Values.All(state => state != null && state.Source.Kind == LinkedPropertySourceKind.Literal) ? read : null;
         }
 
@@ -608,7 +611,7 @@ namespace RackCad.Application.VentanaRackCad
             => label.StartsWith("el ", StringComparison.Ordinal) ? "del " + label.Substring(3) : "de " + label;
 
         // «A», «A y B», «A, B y C».
-        private static string Enumerate(IEnumerable<string> items)
+        internal static string Enumerate(IEnumerable<string> items)
         {
             var list = items.ToList();
             return list.Count <= 1 ? string.Concat(list) : string.Join(", ", list.Take(list.Count - 1)) + " y " + list[list.Count - 1];

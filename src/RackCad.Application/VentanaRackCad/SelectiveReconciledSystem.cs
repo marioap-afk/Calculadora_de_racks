@@ -40,7 +40,8 @@ namespace RackCad.Application.VentanaRackCad
                 return null;
             }
 
-            if (edited != null && !DiffersInALinkedProperty(edited, reconciled, context)) return editorSystem;
+            if (edited != null && context.Properties.Ordered().All(row
+                => SelectiveLinkedValues.Value(row, edited, context).Equals(SelectiveLinkedValues.Value(row, reconciled, context)))) return editorSystem;
 
             if (context.Products == null)
             {
@@ -69,12 +70,6 @@ namespace RackCad.Application.VentanaRackCad
                 error = CannotDerive + (reason.Length == 0 ? "." : ": " + (reason.EndsWith(".", StringComparison.Ordinal) ? reason : reason + ".")) + NothingWritten;
                 return null;
             }
-        }
-
-        private static bool DiffersInALinkedProperty(SelectivePalletDesign edited, SelectivePalletDesign reconciled, SelectiveLinkedContext context)
-        {
-            return context.Properties.Ordered().Any(row
-                => !SelectiveLinkedValues.Value(row, edited, context).Equals(SelectiveLinkedValues.Value(row, reconciled, context)));
         }
     }
 }
