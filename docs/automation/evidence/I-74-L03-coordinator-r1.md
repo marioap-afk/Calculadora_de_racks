@@ -478,3 +478,23 @@ Con solo estos cambios, el blob es `6d3b895c6fa1f0f02ff07eaeac249a305b2b507f`. *
 - la proyección total.
 
 Si la proyección no pasa de 1.250, la ola 2 sigue. El tope no cambia.
+
+---
+
+# Ronda 10 — enmienda A-1, delta sobre `f6c1b808`
+
+Subagente de Claude en rol Coordinador, el mismo de las rondas 5 a 9. Texto literal.
+
+**Dictamen:** A-1 ACORDADA sobre el blob f6c1b808
+
+Revisé el delta completo desde `30af29a9`:
+
+- **Mis cuatro cambios** están aplicados.
+- **P-L03-49 ya puede dar RED.** En la base, `ConfirmSelectiveWrite` confirma tanto si solo la segunda hermana trae otra fórmula (`RackCadRackDoor.cs:574`) como si la trae todo lo releído (`:544`).
+- **Los controles de la releída y del reordenado** son caracterización correcta: la comparación ignora el orden de los miembros.
+- **Las filas añadidas** coinciden con el código: `RackProjectionKindSessions.cs:276`, `RackSelectivoInsertIntegration.cs:65` y `ProjectVariableConsumerDiscovery.cs:135-155`.
+- **Alcance, Freeze y autoridad** no cambian.
+
+El Architect declaró solo M-04. Mantener también M-03 es lo prudente y no cambia quién decide.
+
+A-1 rige cuando el Architect la acuerde sobre este mismo blob. No condiciona G1; debe regir antes del RED de G2. CD-L03-78 sigue igual.

@@ -18,3 +18,19 @@ El defecto existe. `SelectiveAuthoredAuthority.cs:86–90,159–160` serializa e
 | AR-L03-29 | C nota | Precisar el control de releída: «Usar una fórmula con unidad explícita, esquema ya sellado y datos de extensión en raíz y entrada. Reordenar los miembros del JSON conserva autoridad». `SelectivePalletDesignStore.cs:23–35`; `SelectiveAuthoredAuthority.cs:177–198`. |
 
 SEPARATE SESSION. Revisor = autor: NO.
+
+---
+
+# R7: confirmación sobre el blob corregido
+
+Mismo hilo, solo lectura sobre `b0467490` (árbol limpio antes y después, rc 0; 2026-12-12T04:43:30Z a 04:44:24Z). Texto literal.
+
+---
+
+Veredicto: AGREED — blob `f6c1b808efd743b665ce00d2d7cb4c70bac6026b`
+
+AR-L03-27, 28 y 29 quedan cerrados. P-L03-49 separa el RED de `ConfirmSelectiveWrite` del control de inserción vinculada y exige que ambos detecten la divergencia al retirar el conversor. También incorpora los controles de unidad, datos de extensión y orden de miembros. La tabla identifica los consumidores afectados y precisa cuándo Variables ya rechazaba el rack.
+
+Acepto M-03 y M-04 con las mismas autoridades. El Coordinador dejó su acuerdo automático ligado al blob `6d3b895c`. Queda su confirmación del delta sobre `f6c1b808`.
+
+SEPARATE SESSION. Revisor = autor: NO.
