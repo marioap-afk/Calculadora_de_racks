@@ -177,6 +177,7 @@ namespace RackCad.UI.VentanaRackCad
                 SelectiveChoiceItem c => "c:" + c.Key,
                 RackCadSafetyCheckField k => "k:" + k.Key,
                 RackCadSafetyTextField t => "t:" + t.Key,
+                SelectiveLinkedFieldItem l => "l:" + l.Key,
                 _ => string.Empty,
             };
 
@@ -221,6 +222,7 @@ namespace RackCad.UI.VentanaRackCad
             return kept.SequenceEqual(next.Where(k => current.Contains(k, StringComparer.Ordinal)), StringComparer.Ordinal);
         }
 
+        // A linkable field is the same item in both lists, refreshed by its host: nothing to copy.
         private static void Refresh(object field, object next)
         {
             switch (field)
@@ -737,6 +739,18 @@ namespace RackCad.UI.VentanaRackCad
                           + Num(RackCad.Application.Systems.Dynamic.DynamicForkliftDefensePlan.IntermediateLength) + " in en los intermedios. Se recalcula al añadir o quitar frentes.");
                 notes.Add("Una medida escrita es propia y se queda, aunque coincida con la automática.");
                 notes.Add("Desmarca la casilla para quitar la defensa de ese extremo.");
+            }
+
+            // I-74 Lote 03 (Proposal V3 §4.3): the linkable field goes where the literal one with its key is; with no place, at the end.
+            if (selection != null)
+            {
+                foreach (var item in _host.SafetyLinkedFields(type))
+                {
+                    var place = fields.FindIndex(field => field is DynamicFieldItem literal && literal.Key == item.Key);
+                    if (place < 0) fields.Add(item);
+                    else fields[place] = item;
+                    if (item.LossText != null) loss.Add(item.LossText);
+                }
             }
 
             var asking = selection != null && string.Equals(_asking, type, StringComparison.Ordinal);

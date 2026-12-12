@@ -338,6 +338,7 @@ namespace RackCad.UI.VentanaRackCad
                 .Concat(_manualFields)
                 .Concat(_frontFields)
                 .Concat(_postRows.Select(row => row.Field))
+                .Concat(LinkedItemsInOrder) // I-74 Lote 03: and the ones of «Variante y medidas», whatever family it shows
                 .Where(item => item != null)
                 .Distinct();
             foreach (var item in fields)

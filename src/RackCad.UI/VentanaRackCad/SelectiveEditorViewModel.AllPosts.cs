@@ -137,15 +137,21 @@ namespace RackCad.UI.VentanaRackCad
 
         // ------------------------------------------------------------------ I-74: the linkable fields (Proposal V5 §§4, 6.2; Lote 02, V3 §4.1)
 
-        // The committed state of a linkable property in the draft (its final state; a literal of its value when the draft holds none).
+        // The committed state of a linkable property in the draft (its final state; a literal of its value when the draft holds none;
+        // absent when its element is not in the rack).
         private LinkedPropertyEditState LinkedState(PropertyId property)
             => _editor.LinkedPropertyFinalStates.TryGetValue(property, out var state) && state != null
                 ? state
-                : LinkedPropertyEditState.Literal(_editor.ValueOf(property));
+                : _editor.EffectiveOf(property) is double value ? LinkedPropertyEditState.Literal(value) : LinkedPropertyEditState.Absent;
 
-        // The linkable fields in the order of the window: holgura horizontal, holgura vertical, peralte.
+        // The fields of the rows in the order of the window: the ones of the rack, then each family of the safety in the order of its panel.
+        private IEnumerable<SelectiveLinkedField> LinkedFields => _editor.RackFields.Concat(FamilyFields);
+
+        private IEnumerable<SelectiveLinkedField> FamilyFields => RackCadSafetyEdit.FamiliesOf(RackCadSafetySystem.Selective).SelectMany(_editor.FamilyFields);
+
+        // The linkable fields in the order of the window.
         private IEnumerable<SelectiveLinkedFieldItem> LinkedItemsInOrder
-            => _editor.RackFields
+            => LinkedFields
                 .Select(field => _linkedItems.TryGetValue(field.Property, out var item) ? item : null)
                 .Where(item => item != null);
 
