@@ -1,0 +1,20 @@
+# I-74-L03 — Architect R6: enmienda A-1
+
+Codex CLI, mismo hilo que R1 a R5, solo lectura sobre `f4ea04b1` (árbol limpio antes y después, rc 0; 2026-12-12T04:35:35Z a 04:39:30Z).
+Texto literal.
+
+---
+
+Veredicto: CHANGES REQUIRED — blob `30af29a9e87667a6e70fe44b1ea96bfc73bb2647`
+
+El defecto existe. `SelectiveAuthoredAuthority.cs:86–90,159–160` serializa el tipo base del árbol, que expone clase, tamaño y profundidad (`BoundExpression.cs:50–67`). El conversor persistente es la corrección correcta y suficiente para documentos persistibles. Escribe operador, identidad, valor y unidad (`PersistedBoundExpressionJson.cs:216–258`, `BoundExpression.cs:417–425`). El mismo árbol en memoria y releído conserva su representación. Unidades explícitas distintas siguen siendo authored distinto aunque den el mismo efectivo. Los datos desconocidos del documento y de la entrada siguen en la comparación estructural, que ignora el orden de miembros. El lector vigente ya rechaza campos desconocidos dentro del árbol.
+
+**M-04 únicamente.** Se restablece el rechazo de divergencias exigido por ADR-0034 §10 y ADR-0043 P24.10. Se conservan la autoridad, la persistencia y la confirmación exigida por ADR-0055. No es OWNER-RESERVED.
+
+| ID | Clase | Evidencia y cambio literal |
+|---|---|---|
+| AR-L03-27 | A bloquea | P-L03-49 atribuye RED a una confirmación que ya devuelve nulo con cualquier vínculo. Además, `:544` corresponde a la confirmación de escritura, no a la primera inserción (`RackCadRackDoor.cs:526–563`). Sustituir esa obligación por: «En el commit separable, `ConfirmSelectiveWrite` confirma dos hermanas idénticas y rechaza si solo la segunda trae otra fórmula de igual forma y efectivo. Al habilitar la inserción vinculada, repetir el par con la primera hermana igual al sello. Retirar el conversor debe hacer fallar ambos controles de divergencia». |
+| AR-L03-28 | B corrige | La tabla agrupa rutas con efectos distintos. Añadir: «Proyección e Insertar vista (I-55) rechazan por autoridad divergente (`RackProjectionKindSessions.cs:276`; `RackSelectivoInsertIntegration.cs:65`). La recuperación clásica es guardar mediante Actualizar. Variables ya rechaza si solo algunas hermanas usan la variable; A-1 corrige el caso en que todas pasan la sonda pero divergen (`ProjectVariableConsumerDiscovery.cs:135–155`)». |
+| AR-L03-29 | C nota | Precisar el control de releída: «Usar una fórmula con unidad explícita, esquema ya sellado y datos de extensión en raíz y entrada. Reordenar los miembros del JSON conserva autoridad». `SelectivePalletDesignStore.cs:23–35`; `SelectiveAuthoredAuthority.cs:177–198`. |
+
+SEPARATE SESSION. Revisor = autor: NO.

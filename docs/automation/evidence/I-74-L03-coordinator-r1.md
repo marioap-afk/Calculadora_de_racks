@@ -446,3 +446,35 @@ Subagente de Claude en rol Coordinador, el mismo de las rondas 5 a 7. Texto lite
 G1 no toca ese archivo. La fuente de las reparaciones se compara con su propia serialización (D-05), así que el defecto no la alcanza.
 
 No modifiqué el repositorio ni ejecuté sus pruebas. La comprobación del punto 3 se hizo con copias temporales, ya borradas.
+
+---
+
+# Ronda 9 — enmienda A-1 (blob `30af29a9`) y control intermedio de G1
+
+Subagente de Claude en rol Coordinador, el mismo de las rondas 5 a 8. Texto literal.
+
+**Dictamen:** A-1 CON CAMBIOS
+
+**Conforme:** Freeze (`9b907794`, blob `3f579da0`), cláusulas anteriores, autoridad y alcance (no se amplía; no es OWNER-RESERVED). Las rutas y los llamadores de §4 existen.
+
+**Cambios literales** (cada texto aparece una sola vez):
+
+1. **P-L03-49.** El último caso no puede dar RED: `ConfirmSelectiveInsertion` ya rechaza hoy todo vínculo (`RackCadRackDoor.cs:563`).
+   - «y la confirmación de una inserción no confirma» → «y `ConfirmSelectiveWrite` no confirma si lo releído lleva otra fórmula que lo guardado»
+2. **§1.** `:544` confirma una escritura, no una inserción.
+   - «la confirmación de una inserción usa esta comparación (`RackCadRackDoor.cs:544`)» → «la confirmación de una inserción comparará así lo releído con el documento sellado (§6.3, paso 6), como ya hace la de una escritura (`RackCadRackDoor.cs:544`)»
+3. **Materialidad.** BOM, Variables y Duplicar cambian su trato de documentos existentes: M-03 también cuenta.
+   - «M-04 activado: dos vistas» → «M-03 y M-04 activados: dos vistas»
+   - «M-01, M-02, M-03, M-05 a M-08, no activados» → «M-01, M-02, M-05 a M-08, no activados»
+   - «por M-04 (» → «por M-03 y M-04 (»
+4. **§4.** Faltan la puerta y «Actualizar todo» (`RackSiblingDesigns.cs:97`, `RackCadUpdateAllCommands.cs:249`).
+   - «| Vistas y propiedades compartidas |» → «| Vistas, propiedades compartidas, abrir y aplicar en la ventana, «Actualizar todo» |»
+
+Con solo estos cambios, el blob es `6d3b895c6fa1f0f02ff07eaeac249a305b2b507f`. **Sobre ese blob, A-1 queda ACORDADA por mi parte sin otra ronda.** Si el Architect pide algo más, vuelve a mí solo ese delta.
+
+**Control intermedio de G1 (CD-L03-78):** conforme; 980 no cambia. El mapa esperaba ~910; con ~100 líneas adelantadas, pasar de 980 es probable y no es un fallo. Si pasa, se para antes de la ola 2 y vuelve a mí con:
+- líneas de la ola 1 y líneas adelantadas, por separado;
+- lo que falta, por archivo;
+- la proyección total.
+
+Si la proyección no pasa de 1.250, la ola 2 sigue. El tope no cambia.
