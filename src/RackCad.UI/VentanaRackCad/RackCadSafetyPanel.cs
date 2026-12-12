@@ -650,11 +650,8 @@ namespace RackCad.UI.VentanaRackCad
                     var issue = _host.SafetyDesviadorClearance;
                     if (issue != null)
                     {
-                        var at = rows.FirstOrDefault(r => r.DeflectorKey == issue.PostIndex)?.Post ?? "P" + N(issue.PostIndex + 1);
-                        var recommended = Math.Floor(issue.Clear / 2.0) * 2.0;
-                        warning = "Nota: el claro mínimo entre niveles con desviador es de " + Num(issue.Clear) + " in en " + at + ", menor que la longitud de "
-                                  + Num(plan.Longitud) + " in. "
-                                  + (recommended > 8.0 ? "Prueba " + Num(recommended) + " in o menos, o quita ese nivel en la tabla." : "Quita ese nivel en la tabla.");
+                        var at = rows.FirstOrDefault(r => r.DeflectorKey == issue.PostIndex)?.Post ?? SelectiveDesviadorPlan.PostName(issue);
+                        warning = SelectiveDesviadorPlan.ClearanceText(issue, plan.Longitud, at);
                     }
 
                     loss.Add("Lado «" + RackCadSafetyWords.DeflectorSide(system, side, _host.SafetyFondoCount) + "» · longitud " + Num(plan.Longitud) + " in · primer nivel a "
@@ -814,8 +811,7 @@ namespace RackCad.UI.VentanaRackCad
                 }, !edit));
             loss.Insert(1, ParrillaConfig(selection));
 
-            var empty = onCells.Where(c => SelectiveParrillaPlan.CountIn(c, selection.ParrillaFrente, selection.ParrillaCantidad) <= 0).Select(CellName).ToList();
-            return empty.Count == 0 ? string.Empty : "No cabe ninguna parrilla en " + Join(empty) + ": ahí no se dibuja ninguna.";
+            return SelectiveParrillaPlan.EmptyText(SelectiveParrillaPlan.EmptyCells(plan, selection)) ?? string.Empty;
         }
 
         private static string TooMany(IEnumerable<SelectiveParrillaPlan.Cell> cells, double width, int count)
@@ -823,13 +819,9 @@ namespace RackCad.UI.VentanaRackCad
             if (count <= 0) return null;
             var offenders = cells.Select(c => (Cell: c, Max: SelectiveParrillaPlan.MaxCountIn(c, width))).Where(x => x.Max > 0 && count > x.Max).ToList();
             if (offenders.Count == 0) return null;
-            return "No caben " + N(count) + " por nivel en " + Join(offenders.Select(o => CellName(o.Cell) + " (caben " + N(o.Max) + ")").ToList())
+            return "No caben " + N(count) + " por nivel en " + Join(offenders.Select(o => SelectiveParrillaPlan.CellName(o.Cell) + " (caben " + N(o.Max) + ")").ToList())
                    + ". Baja la cantidad o el ancho, o quita esas celdas.";
         }
-
-        // The cells of the parrilla by their larguero (its grid), not by the level of the matrix: the same larguero is N1 in a front with
-        // «Larguero a piso» and N2 in one without it.
-        private static string CellName(SelectiveParrillaPlan.Cell cell) => "F" + N(cell.Frente + 1) + " · larguero " + N(cell.Level + 1);
 
         private static string Join(IReadOnlyList<string> names)
             => string.Join(", ", names.Take(4)) + (names.Count > 4 ? " y " + N(names.Count - 4) + " más" : string.Empty);
