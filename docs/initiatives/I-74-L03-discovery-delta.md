@@ -324,3 +324,87 @@ D-L03-01 (forma de la clave con lugar) pasa a U2.
 Condiciones del Coordinator: 1 (esta revisión) y 2 (ronda al Owner, decisiones §7) cumplidas. **La 3 bloquea la Proposal V1**: se redacta
 sobre una base con el Lote 02 integrado, repitiendo DC-01..06, y el Lote 02 espera la Owner Validation. Siguiente: ronda 2 del Coordinator
 sobre esta revisión.
+
+## Revisión 2 (condición 1 de la ronda 2; base apilada, decisiones §11) (2026-12-11)
+
+Base: HEAD `01b0faf9`, que contiene `50bac487` (Lote 01) y el merge `8ba58229` de la punta del Lote 02 (`d8d83d14`, Candidato `fb59d858`).
+MEASURED: `git diff fb59d858 HEAD -- src tests` vacío; en código, la base es el Candidato del Lote 02, que cambió 21 archivos de `src` respecto
+a `50bac487`. El barrido de referencias fue una lectura delegada de solo lectura (RECONSTRUCTED); la sesión comprobó a mano lo marcado
+MEASURED. Los archivos que el Lote 02 no tocó son idénticos byte a byte a la base de R1, así que sus referencias siguen exactas.
+
+### R2-1. DC-01..06 sobre la base apilada
+
+| Sección | Qué cambia respecto de R1 | Referencias en HEAD |
+|---|---|---|
+| DC-01 ventana | Las tres propiedades (peralte y dos holguras) son vinculables en un rack del dibujo; las holguras solo quedan de solo lectura si la lectura no trae opciones | `SelectiveEditorViewModel.cs:663-668, 706-711, 810-824, 2993-3010` |
+| DC-01 rack nuevo | Igual que R1: sin lectura no hay campos vinculables; las tres propiedades dicen «Se vincula una vez insertado» | `SelectiveDoorInsertion.cs:104-130`; `SelectiveEditorViewModel.AllPosts.cs:135-136` |
+| DC-01 guarda | Se dispara por `SelectiveSplitFitGuard.Inputs` (peralte y holgura horizontal), no solo por el peralte | `SelectiveSplitFitGuard.cs:105-119, 165-176` |
+| DC-02 descriptor | Además de los accesores lleva `Domain` como dato | `SelectiveLinkedProperties.cs:37-59, 72-76` |
+| DC-02 registro | MEASURED: el disparo compara cada propiedad de `Inputs` (`ChangedInputs`); el ámbito es por entrada de alguna `Inputs` | `RegistryCommit.cs:157-167, 338-342, 451-456, 482-495` |
+| DC-03 | Igual: el Lote 02 no cambia la persistencia | `SelectivePalletDesignDocument.cs:63-67, 117, 151-152, 630-652` |
+| DC-04 | La admisión y la escritura pasan por `AdmitLinked` y `SetLinkedSource`; la lectura lleva `LinkedOptions` por propiedad | `SelectiveDraftEditor.AllPosts.cs:200-232, 248-294`; `RackCadRackDoor.cs:139, 333-342, 364-449` |
+| DC-05 | Varias ramas por propiedad pasaron a recorrer el catálogo, `Inputs` o `SelectiveLinkedPropertyLabels`. Persisten ramas en los sitios de abajo | `SelectiveDraftEditor.cs:155-157`; `RackCadRackDoor.cs:318`; `SelectiveEditorViewModel.cs:678-680, 2550-2551, 3007-3010`; `LinkedPropertyReconciler.cs:120-121`; `SelectiveEditorOpen.cs:152, 203`; `SelectiveEffectiveDesignResolver.cs:141-147`; `RackSelectivoCommands.cs:91` |
+| DC-06 | El Lote 02 añadió censos que recorren el catálogo (etiquetas, `ValueOf`/`PutValue`, `LinkableFields`, `LinkedOptions`). Sin prueba por descriptor: la ida y vuelta y el congelado | `LinkedPropertyTablesCensusTests.cs:28-98`; `LinkedPropertyDomainTests.cs:26`; `SelectiveWriteConfirmationTests.cs:179`; `SelectiveHolguraLinkTests.cs:815-833` |
+
+Comentarios obsoletos (`decision 12`) en `SelectiveEditorViewModel.cs:606-610, 2498-2500, 3005-3006`: clase B; U1 los corrige al tocar esas líneas.
+
+### R2-2. Lo que el Discovery no tenía (del Lote 02)
+
+- **Dominio como dato con solo dos formas.** `LinkedPropertyDomains.Accepts` (`LinkedPropertyDomains.cs:28-35`, MEASURED) admite `Positive` y
+  `NonNegative`; lo aplican la inspección, la autoría, la sesión acreditada y `AdmitLinked`. Los textos de cada dominio están escritos a mano
+  en cuatro sitios. «Entero par > 8» no cabe sin ampliar el enum y esos textos (M-06).
+- **Tablas por propiedad que los campos generados de U1 deben sustituir**: `SelectiveLinkedPropertyLabels`, `ValueOf`/`PutValue`
+  (`SelectiveDraftEditor.AllPosts.cs:163-180`), `LinkableFields` (`SelectiveEditorViewModel.cs:663-668`) e `Inputs` de la guarda.
+- **Excepciones del peralte dentro del campo genérico**: `SelectiveLinkedFieldItem.cs:130, 138, 341`; `SelectiveDraftEditor.AllPosts.cs:208, 210, 217`.
+- **Punto de extensión publicado en FOUNDATIONS** (entrada del Lote 02): hoy una propiedad nueva entra por descriptor, etiqueta,
+  `ValueOf`/`PutValue`, `LinkableFields` e `Inputs`. U1 reemplaza ese punto (M-06) y reescribe la entrada antes de READY-04.
+- **X-L02-1 (aceptada)**: el clásico escribe la holgura horizontal sin la guarda; por variable sí se bloquea. U1 no cambia el clásico (ADR-0052).
+
+### R2-3. Correcciones del Coordinador verificadas en HEAD
+
+- CD-L03-27 (a): exacta; la mención en comentario está ahora en `SelectiveLinkedProperties.cs:227` y el lector en `RackCadRackDoor.cs:574`.
+- CD-L03-27 (b) y (c): exactas (`RackCadWindowViewModel.Drafts.cs:468-471`; `SelectiveEditorViewModel.cs:1858, 1862-1864`).
+- CD-L03-32: exacta; las líneas `633-652` son de `SafetySelectionDocument` (clase en `:630`), no del documento raíz.
+
+### R2-4. M-08: cláusulas congeladas que toca U1, sobre esta base
+
+| Cláusula | Estado con el Lote 02 | Qué le pide U1 |
+|---|---|---|
+| I-48 R-02 (catálogo cerrado, accesores mecánicos, sin callbacks, servicios ni UI) | Se cumple; `Domain` es dato | Metadatos y clave de familia como datos (AR-L03-01) |
+| CD-I74-04 (aplicabilidad solo en formado, sin framework) | Se cumple | Familia como clave de datos, sin predicado en el descriptor |
+| CD-I74-05 | **Enmendada** por la V3 §11 del Lote 02: la guarda cubre `Inputs`; invariantes iguales (`SelectiveSegmentFit` dueño, anterior contra candidata, solo defectos nuevos, rechazo total) | El validador genérico absorbe la guarda sin debilitar los cuatro invariantes |
+| CD-I74-08 (vincular solo tras la primera inserción) | Se cumple; la V3 §1 la reafirma | Se revierte para rack nuevo y «Duplicar» (CD-L03-23..26) |
+| V5 §6.1 R0 (rack nuevo: solo literales) | Se cumple (`RackCadRackDoor.cs:390-393`; `PlanNewRack`) | Admite vínculos acreditados al insertar |
+| Decisión 12 (la ventana no ofrece «=Variable») | Superada para las tres propiedades | Superada para el resto de U1 |
+
+### R2-5. Primer consumidor de U1: medición en HEAD (MEASURED)
+
+| Parámetro | Campo | Dominio | Centinela |
+|---|---|---|---|
+| `TopeSaque` | `SafetySelectionDocument:640` | `> 0` | vacío o `<= 0` → 3.0, al leer (`SafetySelectionDocuments.cs:71`) y al dibujar (`SelectiveTopePlacement.cs:30-31`) |
+| `DesviadorLongitud` | `:644` | entero par `> 8` con tolerancia `1e-6` (`SelectiveDesviadorPlan.cs:123-132`) | al leer, vacío o `<= 0` → 18; al dibujar, **cualquier** valor que no cumpla → 18, sin aviso (`:325-326`) |
+| `DesviadorPrimerNivelAltura` | `:645` | igual | igual |
+
+- **El dominio vinculado del desviador excluye todo lo que el plano sustituiría**, no solo `<= 0`; si no, 10.5 se vincularía y se dibujaría 18
+  sin decirlo.
+- **La presencia del campo no indica la familia.** `SafetySelectionDocument.From` (`:748-750`) escribe `TopeSaque` y los `Desviador*` en toda
+  selección, también en una bota. La familia la decide el catálogo de productos por `ElementId`; gana la primera selección guardada
+  (`SelectiveSafetyFamilies.cs:37-61`).
+- El formato del documento y `IsValidEvenAbove8` también los usan Dinámico y Push Back (`PushBackDiverterPlan.cs:258-261`). U1 solo añade lectores
+  y dominio para el Selectivo: no cambia el predicado ni el DTO compartidos (M-05 acotado).
+
+### R2-6. EXP-01: contradicciones nuevas
+
+| # | Contradicción | Clase | Propuesta de la sesión |
+|---|---|---|---|
+| C-R2-1 | CD-L03-37 pide el aviso de alturas también por variable. La V3 §§4.6 y 8 del Lote 02 deja fuera de ámbito un rack con solo la holgura vertical, y lo fija `RegistryCommitAccreditationTests.cs:508` | **A, abierta: decide el Architect** | El aviso es una observación que no bloquea. El validador lo calcula en la vista previa del lote y de la ventana, desde el efectivo anterior y el candidato del plan, y no entra en el ámbito ni en el disparo de `RegistryCommit`. Así la V3 §8 queda intacta |
+| C-R2-2 | AR-L03-01 exige un lector que devuelva «ausente» cuando la familia no está. Los accesores del descriptor son `Func<SelectivePalletDesignDocument, double>` (`SelectiveLinkedProperties.cs:61-64`) y seis consumidores recorren el catálogo suponiendo que toda propiedad aplica (`SelectiveEditorOpen.cs:213`, `SelectiveOpeningObservation.cs:60`, `RackCadRackDoor.cs:337`, `RegistryCommit.cs:500`, `SelectiveDraftEditor.cs:910`, `SelectiveReconciledSystem.cs:71`) | **A, abierta: decide el Architect** | El descriptor lleva una clave de familia (dato). Un lector de Application recibe el diseño y el catálogo de productos, busca la selección de esa familia con `SelectiveSafetyFamilies` y devuelve valor o «ausente»; el descriptor sigue sin callbacks ni servicios. Los seis consumidores pasan por el lector |
+| C-R2-3 | R1-8 y AR-L03-02 citan CD-I74-05 como «guarda acotada al peralte»; la cláusula vigente es la V3 §11 del Lote 02 | B: cita | Corregir la cita en la Proposal V1 |
+| C-R2-4 | FOUNDATIONS dice que I-74 y el Lote 02 están pendientes de integración | B (AR-L03-04) | Se corrige antes de READY-04 |
+
+Ninguna otra conclusión de R1 ni de las decisiones §10 queda contradicha por lo medido.
+
+### R2-7. Estado
+
+DC-01..06 repetidos sobre la base apilada. Quedan abiertas dos contradicciones clase A (C-R2-1 y C-R2-2), que se llevan al Architect en una
+consulta acotada, y la revisión del Coordinador de esta revisión y de las decisiones §11. Sin ellas el Discovery no cierra.
