@@ -207,6 +207,61 @@ namespace RackCad.Tests
             Assert.Equal(new VariablesRackNotice(null, SelectiveChangeReview.UnverifiedText), Assert.Single(plan.Notices));
         }
 
+        /// <summary>The real catalogue without the profile of the structural separator. The loaded one is shared, so this is another object.</summary>
+        private static RackCatalog WithoutStructuralSeparator()
+        {
+            var copy = new RackCatalog();
+            foreach (var list in typeof(RackCatalog).GetProperties().Where(property => property.CanRead && property.CanWrite)) list.SetValue(copy, list.GetValue(Catalog));
+            copy.StructuralSpacerProfiles = Array.Empty<ProfileCatalogEntry>();
+            return copy;
+        }
+
+        /// <summary>A structural rack of two fondos with a custom cabecera of 240 in in the post 2 of the first.</summary>
+        private static SelectivePalletDesign Structural()
+        {
+            var draft = SelectiveDraftEditor.CreateNew(Catalog);
+            var post = RackHeaderPosts.Select(Catalog, FrameConstruction.StructuralBolted, null, draft.PostPeralte);
+            Assert.False(draft.ChangeHeaderType(FrameConstruction.StructuralBolted, post, null, out _).Refused);
+            Assert.False(draft.SetFondoCount(2).Refused);
+            Assert.True(draft.Recompose(), draft.LastError);
+            var design = draft.Design;
+            design.VerticalClearance = 6.0;
+            while (design.PostCabeceras.Count < 2) design.PostCabeceras.Add(null);
+            design.PostCabeceras[1] = StructuralHeaderFixtures.Build(240.0, 42.0, 3, StructuralHeaderFixtures.ReferenceElevations);
+            return design;
+        }
+
+        /// <summary>
+        /// A notice never refuses the write (CD-L03-82). With no profile for its separator, neither the planta nor the cuts of a structural
+        /// rack of two fondos can be built, and only the name of the post of a short clear needs them.
+        /// </summary>
+        [Theory]
+        [InlineData("no desviador", 24.0)]
+        [InlineData("a short clear", 4.0)]
+        public void ARackThatCannotBeMeasuredIsWrittenAndTheOthersKeepTheirNotice(string rack, double after)
+        {
+            var register = Register(6.0);
+            var context = SelectiveLinkedContext.Of(WithoutStructuralSeparator());
+            var low = rack == "no desviador";
+            var structural = Fixture.Rack(low ? Structural() : WithDeflectors(Structural()), RackA, (ClearanceToken, V));
+            structural.SchemaVersion = SelectivePalletDesignDocument.StructuralSchemaVersion;
+            var drawing = new[]
+            {
+                Fixture.View(structural),
+                Drawn(low ? WithCabecera(Design()) : WithDeflectors(Design()), RackB, (ClearanceToken, V)),
+            };
+
+            var plan = Plan(register, drawing, context, Array.Empty<string>(), Vertical(after));
+            Assert.True(plan.CanWrite, plan.Reason);
+            var commit = Commit(plan, register, drawing, context);
+            Assert.True(commit.IsReady, commit.Error);
+
+            Assert.Equal(new[] { RackA, RackB }, plan.Notices.Select(notice => notice.RackId));
+            if (low) Assert.StartsWith("Cabeceras por debajo del nivel de carga superior: F1, Poste 2 (240 in; nivel a ", plan.Notices[0].Text);
+            else Assert.Equal(SelectiveChangeReview.UnverifiedText, plan.Notices[0].Text);
+            Assert.StartsWith(low ? LowCabecera : ClearText(40), plan.Notices[1].Text);
+        }
+
         [Fact]
         public void ARepairIsMeasuredAgainstTheFrozenLiterals()
         {
