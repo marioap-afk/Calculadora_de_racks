@@ -34,3 +34,33 @@ AR-L03-27, 28 y 29 quedan cerrados. P-L03-49 separa el RED de `ConfirmSelectiveW
 Acepto M-03 y M-04 con las mismas autoridades. El Coordinador dejó su acuerdo automático ligado al blob `6d3b895c`. Queda su confirmación del delta sobre `f6c1b808`.
 
 SEPARATE SESSION. Revisor = autor: NO.
+
+---
+
+# R8 — enmienda A-2 (blob `a53c6013`, commit `b8fc7da7`)
+
+Mismo hilo, solo lectura. 2026-12-12T07:42:24Z a 07:45:05Z, código de salida 0, árbol limpio antes y después. Texto literal.
+
+Veredicto: AGREED — blob `a53c6013e4fdfa62ffe7b8e1c41d0b7331e1c2c8`
+
+M-03 es correcta. Cambia texto visible sin alterar la apertura de plantillas ni adelantar U3. La autoridad corresponde a Architect y Coordinador. No es OWNER-RESERVED.
+
+A-2 cita exactamente §4.2 y el pin de §13.2 del Freeze (`I-74-L03-proposal-v3.md:233,837`). Los textos coinciden con CD-L03-90. El delta de pruebas se limita a las dos constantes de `RackCadNewDraftsTests.cs:1096–1100`.
+
+La razón nueva es cierta en las rutas de usuario actuales. La biblioteca llama a `FromLibrary` (`RackCadWindowViewModel.Utilities.cs:142–147`). El borrador carga el diseño como dominio, sin resolver vínculos, y emite cada aviso según las entradas vinculadas del documento original (`RackCadWindowViewModel.Drafts.cs:220–240`). Los borradores por defecto y las copias actuales no disparan esos avisos.
+
+Sin hallazgos.
+
+SEPARATE SESSION. Revisor = autor: NO.
+
+---
+
+# R9 — confirmación de A-2 corregida (blob `183b3741`, commit `2a8bcaf8`)
+
+Mismo hilo, solo lectura. 2026-12-12T07:45:24Z a 07:46:16Z, código de salida 0, árbol limpio antes y después. Texto literal.
+
+Veredicto: AGREED — blob `183b3741c2bbc9e91f9fb292f3d4778c78dff937`
+
+El delta incorpora únicamente la tercera expectativa de texto al alcance de A-2 y a su commit RED. Verifiqué que `RackCadNewDraftsTests.cs:602` usa `Assert.EndsWith` con el aviso anterior escrito a mano. Se conserva la aserción y se actualiza el final esperado.
+
+SEPARATE SESSION. Revisor = autor: NO.
