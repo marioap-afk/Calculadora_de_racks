@@ -45,7 +45,7 @@ automation:
 Proceso corto (CD-L03-05, confirmado por el Owner: «Hay que terminar el lote 03, luego usamos el proceso corto»): **este es el único documento
 del lote**, con pruebas automáticas, una sola revisión al final y la validación del Owner. Riesgo declarado al Owner: un error puede aparecer
 más tarde que con rondas intermedias. Decisiones y literal de la orden: [decisiones](../automation/decisions/I-74-L04.md). Decisión de
-arquitectura: [ADR-0056](../adr/0056-vinculos-por-elemento-del-selectivo.md), **propuesto**; lo acepta o rechaza el Owner.
+arquitectura: [ADR-0056](../adr/0056-vinculos-por-elemento-del-selectivo.md), **aceptado** por el Owner el 2026-12-12.
 
 ## 1. Objetivo
 
@@ -113,8 +113,8 @@ Guía: [I-74-L04-ov-guide](../automation/evidence/I-74-L04-ov-guide.md) (se escr
 
 ## 8. Resultado
 
-**READY FOR OWNER VALIDATION** (2026-12-12). `FINAL_CANDIDATE_SHA` = `922308c35fcac10575f971b19f24e5ac4b73b776`. ADR-0056 sigue **propuesto**:
-lo acepta el Owner.
+**READY FOR OWNER VALIDATION** (2026-12-12). `FINAL_CANDIDATE_SHA` = `922308c35fcac10575f971b19f24e5ac4b73b776`. ADR-0056 **aceptado**
+por el Owner el 2026-12-12 ([decisiones §5](../automation/decisions/I-74-L04.md)).
 
 - **Entregado:** las 11 medidas del §1, en la ventana RackCad, desde el borrador y desde un rack ya dibujado. El formato guardado no cambia.
 - **Comprobado sobre ese SHA, en una copia limpia:** Core Full 21.685 superadas, 0 fallos, 403 omitidas; UI Full 3.880 superadas, 0 fallos, 48

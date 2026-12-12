@@ -1,8 +1,8 @@
 # ADR-0056: Cada fondo, frente, celda o poste del Selectivo guarda su propio vínculo, identificado por su posición
 
-- **Estado:** propuesto (2026-12-12)
+- **Estado:** aceptado (2026-12-12, por el Owner en el chat; literal en [decisiones](../automation/decisions/I-74-L04.md) §5)
 - **Fecha:** 2026-12-12
-- **Decisores:** Owner del repositorio (pendiente). Redactado por la sesión de I-74-L04 (Claude).
+- **Decisores:** Owner del repositorio. Redactado por la sesión de I-74-L04 (Claude).
 - **Iniciativa relacionada:** I-74-L04 — `architecture/ampliacion-sistema-parametrico-l04`
   ([contrato](../initiatives/I-74-L04-vinculos-por-elemento.md), [decisiones](../automation/decisions/I-74-L04.md)).
 - **Extiende a:** [ADR-0055](0055-propiedades-vinculables-una-fila-validador-unico-e-insercion-acreditada.md),
