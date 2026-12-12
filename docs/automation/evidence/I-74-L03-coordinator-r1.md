@@ -518,3 +518,56 @@ Medí lo mismo en `f4d76b6d`: +998/−181 en `src` (521 + 277 + 200) y +2.830 en
 - **CD-L03-81 (`EL_CLARO_…`):** acepto el cambio. Ese caso espera «no avisa» y no puede dar RED: su prueba es un sabotaje. WP-X pone `ClearTolerance` a 0 en `LacksMore` (`SelectiveDesviadorPlan.cs`) y el caso debe caer. Si no cae, vuelve a mí.
 
 La suite Core del integrado debe dar solo los rojos previstos en el mapa. Cualquier otro se resuelve antes de la ola 2.
+
+---
+
+# Ronda 12 — cierre de G1 (`2aefb463`)
+
+Subagente de Claude en rol Coordinador, el mismo de las rondas 5 a 11. Texto literal.
+
+**Dictamen:** G1 ACEPTADO CON CONDICIONES
+
+Revisado desde `2aefb463`. Comprobé por mi cuenta que su CI está en verde (4 de 4 trabajos). `src` queda en +1.184, dentro del tope.
+
+**Condiciones de cierre**
+1. Core Full y UI Full limpios sobre `2aefb463`.
+2. CD-L03-82 corregido, con focales y CI en verde. No hace falta repetir las suites completas ni abrir otra ronda: basta informarme del SHA.
+
+**CD-L03-82 · corrige · `RackCadVariablesDoor.cs:149, 177-182`**
+
+Un aviso puede impedir escribir. §8.3 dice «Nunca bloquean».
+- **Causa:** `NoticesOf` corre antes de escribir y construye siempre las filas de seguridad, que calculan la planta y los cortes. Si eso lanza, la orden responde «No se pudo escribir».
+- **EJECUTADO:** rack estructural de dos fondos, sin desviadores, con un catálogo sin el perfil del separador. El frontal se construye, el lote planea y el commit da `Ready`, pero `PlanWrite` lanza `StructuralSeparatorException`.
+- **Alcance:** es un caso raro, porque pide un catálogo incompleto. «Actualizar todo» planifica por el mismo camino.
+
+Cambio:
+- Construir las filas solo si hay hallazgo de claro, como dice D-14 del mapa.
+- Si medir un rack falla, su aviso es `UnverifiedText` y la escritura sigue.
+- RED primero, con dos casos sobre ese catálogo: sin desviador (se escribe y avisa de la cabecera baja) y con claro corto (se escribe con `UnverifiedText`).
+- Estas líneas se cuentan aparte (CD-L03-80).
+
+**CD-L03-83 · nota para G2 · `RegistryCommit.cs:437`**
+
+El commit calcula avisos que no usa. Hoy no encontré ningún `throw` propio en los planes de desviador y parrilla ni en la revisión de alturas. El mapa de G2 debe hacer que el commit pida solo los bloqueos, para que un aviso futuro no pueda frenarlo.
+
+**CD-L03-84 · nota para G3 · `ProjectVariablesWorkspace.cs:574-580`**
+
+Con un literal de familia vacío, la página enseñaría 0. Debe enseñar el respaldo que gobernará. Va en el mapa de G3, con prueba.
+
+**CD-L03-85 · nota para G3 · `SelectiveChangeReview.cs:99`**
+
+De acuerdo con §4.4: el dominio de una fila de familia debe juzgarse sobre el valor crudo. Es condición de entrada de G3, con RED. El contexto de `WithDesign` es condición de G2.
+
+**Conforme**
+- **`RegistryCommit`:** orden, textos y `PreviousOf` iguales a la base. Todo rechazo sale sin documento. La causa se relee y la fuente no se compara (D19, D20).
+- **ARQ-43-10, EJECUTADO:** una cabecera de 30 in de fondo sigue en 30 en el diseño que se dibuja, después de calcular los avisos.
+- **`Locate` y `WithDesign`:** conformes con §§2.2 y 3. Las pruebas cubren los cuatro destinos, el crudo y el centinela.
+- **Primera variable sin registro, EJECUTADO:** planifica bien.
+- **Coste, EJECUTADO:** unos 17 ms con 30 frentes y dos fondos.
+- **Guardas:** G-3 incluye `DiscoverConsumers` y `Probe`, con solo `RecoveryAssessment.cs`. CD-L03-79 y CD-L03-81, cumplidos.
+- **Ramas sin prueba directa:** aceptadas. No encontré forma de llegar a ellas desde un lote, y las dos fallan cerrado.
+- **D-18:** aceptado hasta G2.
+
+**G2:** se abre. El mapa puede empezar ya. Su primer commit de producto es A-1, después de cumplirse las dos condiciones. El mapa debe traer el `InternalsVisibleTo` (CD-L03-76), el contexto en `WithDesign`, CD-L03-83 y los avisos de «Actualizar todo».
+
+Las ejecuciones se hicieron en un worktree desacoplado propio, ya borrado.

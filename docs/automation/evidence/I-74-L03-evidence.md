@@ -209,3 +209,56 @@ que no vigilaba la regla; se le dio la vuelta en `7113dab1`. Es un caso de contr
 - `WithDesign` sin contexto no congela filas de familia y no avisa: G2 pasa el contexto antes de que G3 añada esas filas.
 - `SelectiveLinkedValues.Value` sobre un diseño devuelve el respaldo cuando el valor guardado está fuera de dominio. El validador no puede ver ese valor en una fila de
   familia. Se resuelve antes de G3.
+
+### 4.5 Ola 2 y cierre (2026-12-12)
+
+WP-C2 `122c279d`, integrado en `87a852c8`. Pone en verde los 27 de Core y el de UI que quedaban. Después del RED solo cambió `SelectiveLinkedSourceGuardTests.cs`
+(+5), por CD-L03-79.
+
+| Qué | SHA | Resultado |
+|---|---|---|
+| Core Full, con Legacy | `87a852c8` | 21.237 superadas, 403 omitidas, 0 con error |
+| UI Full | `87a852c8` | 3.729 superadas, 48 omitidas, 0 con error |
+| CI | `87a852c8` | **FAIL** en «Verify AutoCAD compile references»: CS8602 en una prueba, `RackCadVariablesPageTests.cs:531`. Los trabajos de pruebas, en verde |
+| CI | `5bc8e076` | FAIL; es la ola 1, con las pruebas de la ola 2 en rojo a propósito |
+| Core Full, con Legacy | `2aefb463` (quita la advertencia) | 21.237 superadas, 403 omitidas, 0 con error |
+| UI Full | `2aefb463` | 3.729 superadas, 48 omitidas, 0 con error |
+| CI | `2aefb463` | PASS, 4 de 4 trabajos |
+| Focales de CD-L03-82 | `778fa6ed` | Core 733 y UI 65 superadas, 0 con error; Release sin advertencias `CS`, `MSB`, `NU` ni `NETSDK` |
+| CI | `778fa6ed` | PASS, 4 de 4 trabajos |
+
+Árbol limpio antes y después de las suites. Build Debug de la solución: 0 errores.
+
+**Tamaño**, contra `aa7cab01`: `src` **+1.184 / −303** al llegar a GREEN, dentro de 1.250. Con CD-L03-82, que se cuenta aparte (+22 / −17), +1.189 / −303. Pruebas,
++2.890 / −18, dentro de 7.125.
+
+**Lección:** el build Debug local no mira las advertencias que rechaza el CI. Desde aquí cada paquete compila también en Release.
+
+### 4.6 Sabotajes (WP-X)
+
+Uno a uno sobre `87a852c8`, con las focales de Core y, donde toca, las de la página; ninguno confirmado; árbol limpio al final. **12 de 12 detectados.**
+
+| | Qué se rompe | Qué cae |
+|---|---|---|
+| S-1 | el mensaje escrito no añade los avisos | UI `TheWrittenPageNamesTheCabecera…` |
+| S-2 | el validador no compara con el anterior | 6 métodos, 12 casos: alturas, claro, parrillas y avisos |
+| S-3 | avisos aunque no se escribiera | `ARefusedWriteCarriesNoNotice` |
+| S-4 | `PlanWrite` no compara las reparaciones | 4 métodos de acreditación y UI `ARepairWhoseSourceChanged…` |
+| S-5 | `IsSameDecision` no mira la fuente | `ASourceChangedToAnotherBrokenOne…` y otros 2 |
+| S-6 | con `Replace` no se comprueban las causas | `TheCommitChecksTheCauseAlsoWhenTheRegisterIsReplaced` |
+| S-7 | el lote copia las «After» de cada reparación | los dos de CD-L03-74 y `TwoRepairedRacks…` |
+| S-8 | el localizador acepta la primera de dos | 5 métodos de destinos |
+| S-9 | el validador declara una constante numérica | su guarda de fuente |
+| S-10 | el BOM vuelve a la forma sin contexto | G-3 y la guarda del BOM |
+| S-11 | la página no manda las reparaciones confirmadas | UI `TheRepairThatWasConfirmed…` |
+| S-12 | `ClearTolerance` a 0 (CD-L03-81) | el caso «otro poste con la misma falta» |
+
+S-6 se adaptó: `RegistryCommit` tiene un solo camino, así que el sabotaje salta las causas cuando hay `Replace`.
+
+### 4.7 CD-L03-82
+
+RED `de3012f5`: 2 casos, los dos con `StructuralSeparatorException`. Corrección `778fa6ed`. El nombre del poste se pide solo con un claro corto; si medir un rack falla,
+su aviso es el de «no se pudo comprobar», los demás racks conservan el suyo y la escritura sigue. Sabotajes: sin el `try` cae «a short clear»; con las filas siempre
+construidas cae «no desviador». La firma `DeflectorPosts` de §3.4 del mapa pasa a `DeflectorPost`, una función.
+
+**No verificado en G1:** nada en AutoCAD; es obligación del smoke técnico y de la Owner Validation.

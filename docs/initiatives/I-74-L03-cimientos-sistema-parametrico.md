@@ -42,12 +42,12 @@ automation:
 
 # I-74-L03 — Ampliación del sistema paramétrico (ID22) — Lote 03, cimientos
 
-Estado: **FROZEN — G1 AUTORIZADO, SIN EMPEZAR** ([Proposal V3-R1](I-74-L03-proposal-v3.md) congelada en `9b907794`; Architect `AGREED` en R4 y
+Estado: **G1 CERRADO, G2 ABIERTO** ([Proposal V3-R1](I-74-L03-proposal-v3.md) congelada en `9b907794`; Architect `AGREED` en R4 y
 R5; Coordinador en su ronda 7; [ADR-0055](../adr/0055-propiedades-vinculables-una-fila-validador-unico-e-insercion-acreditada.md) aceptado por el Owner;
-[decisiones](../automation/decisions/I-74-L03.md) §§15-17). [Discovery delta](I-74-L03-discovery-delta.md) cerrado. Por orden del Owner (decisiones §11)
+[decisiones](../automation/decisions/I-74-L03.md) §§15-21; [enmienda A-1](I-74-L03-A-1.md) acordada; [evidencia](../automation/evidence/I-74-L03-evidence.md)). [Discovery delta](I-74-L03-discovery-delta.md) cerrado. Por orden del Owner (decisiones §11)
 el lote va apilado sobre el Lote 02 sin esperar su Owner Validation, y se integra después de él. Todo cambio congelable va por A-n
 ([INITIATIVE_LIFECYCLE](../INITIATIVE_LIFECYCLE.md) §6).
-IMPLEMENTATION AUTHORIZATION = G1. G2 y G3 se abren cada uno con la revisión del gate anterior.
+IMPLEMENTATION AUTHORIZATION = G2. G3 se abre con la revisión de G2.
 
 ## 1. Identidad
 
