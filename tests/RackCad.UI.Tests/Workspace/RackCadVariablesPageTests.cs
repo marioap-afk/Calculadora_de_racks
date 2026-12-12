@@ -312,6 +312,7 @@ namespace RackCad.UI.Tests
             Assert.True(page.IsAskingRepair);
             Assert.Equal("¿Reparar Selectivo A?", page.RepairTitle);
             Assert.StartsWith("Reparar actúa sobre todo el rack: se quitan todos sus vínculos rotos (1), no solo una fila.", page.RepairText);
+            Assert.DoesNotContain("guardaba", page.RepairText + rack.KeepsText); // AR-L03-31: the number is the one after the repair
             Assert.False(page.IsDirty);
 
             page.ConfirmRepair();

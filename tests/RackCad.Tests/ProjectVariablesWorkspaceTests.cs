@@ -350,7 +350,7 @@ namespace RackCad.Tests
             Assert.Equal(esperado, Assert.Single(Assert.Single(workspace.BrokenBindings).RepairBatch.Bindings).StoredLiteral);
 
             var pregunta = ProjectVariableMutationPreflight.RepairBrokenRack(Registro(10.0, id: Otra), RackA, new[] { Vista(rack) }, confirmed: false, context);
-            Assert.Contains("(literal almacenado " + esperado.ToString(System.Globalization.CultureInfo.InvariantCulture) + ")", pregunta.Error);
+            Assert.Contains("(valor tras reparar " + esperado.ToString(System.Globalization.CultureInfo.InvariantCulture) + ")", pregunta.Error);
         }
 
         [Fact]

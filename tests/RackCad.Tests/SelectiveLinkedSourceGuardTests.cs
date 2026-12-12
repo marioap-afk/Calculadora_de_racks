@@ -388,5 +388,29 @@ namespace RackCad.Tests
                 Assert.All(Llamadas(code, @"\bRackDoorRules\.PlanSelectiveApply"), arguments => Assert.Equal("catalog", arguments[^1]));
             }
         }
+
+        /// <summary>G-10, AR-L03-30 — las vistas del Selectivo se clasifican, se preparan y se redibujan con esos mismos productos: otro catálogo podría borrar una vista.</summary>
+        [Fact]
+        public void LAS_VISTAS_DEL_SELECTIVO_SE_CLASIFICAN_Y_SE_REDIBUJAN_CON_LOS_PRODUCTOS_DE_LA_ORDEN()
+        {
+            const string Puerto = Plugin + "RackSelectivoInsertIntegration.cs";
+            var halves = Src.Code(MitadesDelSelectivo);
+            Assert.Equal("catalog", Assert.Single(Llamadas(halves, @"\bnew\s+SelectiveInsertPort"))[^1]);
+            Assert.Equal(0, Src.Count(Src.Code(Puerto), @"\bLoadCatalog\(|\bRackCatalogLoader\b"));
+
+            // Frontal, lateral y planta, en las tres rutas que redibujan vistas que ya existen.
+            foreach (var (path, products) in new[]
+                     { (MitadesDelSelectivo, "products: catalog"), (Puerto, "products"), (Plugin + "ProjectVariableMutationExecutor.cs", "catalog") })
+            {
+                var draws = Llamadas(Src.Code(path), @"(?:\bnew\s+\w+DrawService\(\)|\blateralService|\blateral|\bplanta|\bfrontal)\s*\.(?:RedrawInPlace|RedrawCorteInPlace|PrepareRedraw|PrepareCorteRedraw)").ToList();
+                Assert.Equal(3, draws.Count);
+                Assert.All(draws, arguments => Assert.Equal(products, arguments[^1]));
+            }
+
+            // Los servicios los pasan al dibujo compartido, que solo carga los suyos cuando nadie se los da.
+            foreach (var service in new[] { "Systems/Selective/SelectiveFrontalDrawService.cs", "Systems/Selective/SelectivePlantaDrawService.cs", "Drawing/LateralHeaderDrawService.cs" })
+                Assert.Equal(2, Llamadas(Src.Code(Plugin + service), @"\bViewBlockDraw\.(?:RedrawInPlace|PrepareRedraw)").Count(arguments => arguments[^1] == "products"));
+            Assert.Equal(2, Src.Count(Src.Code(Plugin + "Systems/Shared/ViewBlockDraw.cs"), @"var catalog = products \?\? RackCatalogLoader\.Load\(\);"));
+        }
     }
 }

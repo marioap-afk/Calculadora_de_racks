@@ -743,7 +743,7 @@ namespace RackCad.Tests
             Assert.Contains("1 vinculo(s) roto(s)", r.Error);
             Assert.Contains(Token, r.Error);
             Assert.Contains(VarId, r.Error);
-            Assert.Contains("literal almacenado 6", r.Error);
+            Assert.Contains("valor tras reparar 6", r.Error);
         }
 
         [Fact]
