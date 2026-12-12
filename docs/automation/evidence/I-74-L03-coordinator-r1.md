@@ -735,3 +735,143 @@ Los otros tres casos cambian también lo observado, por eso siguen sin confirmar
 7. **Smoke técnico antes de READY**, cuando esté autorizado el uso de AutoCAD. Lo primero es D-38, la misma instancia de productos en la ventana y en las órdenes: si fallara, se rechazaría toda inserción con vínculos. Después, la espera real al crear, duplicar y reabrir.
 
 **Sigue reservado al Owner y sin autorizar:** la Owner Validation, el hito de CD-L03-105 y la integración.
+
+---
+
+# Ronda 16 — mapa de G3 (blob `e55ced4b`, commit `3eb90850`)
+
+Subagente de Claude en rol Coordinador, el mismo de las rondas 5 a 15. Texto literal.
+
+**Veredicto del mapa de G3: ACEPTADO CON CONDICIONES**
+
+Objeto revisado: `docs/automation/evidence/I-74-L03-g3-map.md`, blob `e55ced4b`, commit `3eb90850`. `src` y `tests` no cambian desde `4d030d38`.
+
+El diseño es correcto y la parte 2 puede quedarse en un archivo de `src/`. Hay un hueco de conducta en el borrador (CD-L03-107), un pin que falta (CD-L03-109) y dos problemas de orden de las pruebas (CD-L03-108 y 110). Todo se cierra en el propio mapa. **WP-0 y S pueden empezar ya.**
+
+## Qué se midió
+
+En una copia desechable en `4d030d38`, ya limpia y sin commits, añadí las tres filas al catálogo sin tocar nada más de `src/`.
+
+| Prueba | Resultado |
+|---|---|
+| Núcleo completo | 21.335 pasan y 10 caen. Las diez están previstas en §4.5: pines 1, 2, 3, 8 y 9, cuatro del censo de tablas y la lista de la batería |
+| UI, sin las cuatro clases de foco real | 3.764 pasan y 1 cae: el pin 10 |
+| Batería con seis filas y sus tres casos (focal) | 19 casos caen. Todos están previstos menos tres (CD-L03-109) |
+| Borrador con portador vinculado | confirma CD-L03-107 |
+
+No corrí las cuatro clases de ventana con foco real. La parte 1 no existe todavía, así que lo que digo de ella es lectura.
+
+## 1. Respuestas a D-39 a D-45 y D-53
+
+- **D-39: aceptada.** Se protege el puente dormido por la costura `SafetyEditor` y no se vuelve a mostrar el botón. P-L03-42 sigue en el gate. Recortar OV-07 es **OWNER-RESERVED** (CD-L03-114). Hasta que el Owner conteste, OV-07 rige como está escrito.
+- **D-40: aceptada.** Vale la marca `IsAbsent`, con CD-L03-112.
+- **D-41: aceptada.** Manda la Proposal. Autorizo cambiar `T/SelectiveLinkedValuesTests.cs:102` en el RED de WP-A.
+- **D-42: autorizada en bloque.** Cubre la segunda tabla de §4.5 más lo que añade CD-L03-109. Cualquier otro pin se consulta.
+- **D-43: aceptada.** La apertura omite y la observación completa. Los pines 5, 7 y 10 quedan como control. Medido: con solo las tres filas, el 5 y el 7 no caen. El 10 cae tal como está hoy, y por eso hay que reescribirlo.
+- **D-44: aceptada**, con el texto propuesto.
+- **D-45: aceptada.** Es orden de commits y no pide enmienda. Se completa con CD-L03-108.
+- **D-53: sí, en WP-0.**
+- **Resto de §7.2:** sin objeciones. D-47 se deja sin tocar.
+
+## 2. La parte 2 toca solo el catálogo
+
+**Se sostiene.** Busqué en todo `src/` quién recorre las filas, quién llama a sus accesores, quién nombra un token y quién usa las etiquetas o el mapa de vínculos. Todos derivan de la tabla o toleran una familia sin elemento.
+
+No encontré ningún sitio que el mapa no vea. D-47 y D-48 ya estaban recogidos. Las claves `saque`, `length` y `first` del panel coinciden con las de las filas.
+
+La prueba definitiva sigue siendo el `git diff --stat` de §5.2.
+
+## 3. Hallazgos
+
+**CD-L03-107 · Medio · antes de escribir el borrador de WP-A.** En una copia descartada sobrevive el vínculo de familia.
+- **Dónde:** `SelectiveDraftEditor.cs:1243-1246` declara solo filas de rack. El mapa lo mantiene: §3.1-3 dice que una fila sin estado no se declara.
+- **Camino:** rack nuevo con saque vinculado → «Duplicar» → «Descartar» en la copia. La base es literal, pero el portador conserva la entrada (`Window.Drafts:353-362`).
+- **Medido:**
+  - Si además se vincula otra medida y se inserta, el rack entra **con el saque vinculado en silencio**, mientras el borrador no declara ese vínculo.
+  - «Duplicar» esa copia se rechaza con «la variable no existe en este dibujo», y la variable sí existe.
+  - Sin tope en la base, insertar se rechaza. Con §3.4-2 remitiría a la ventana RackCad, donde el usuario ya está.
+- **Se cierra así:**
+  - Con portador, el borrador declara también cada fila de familia **cuya entrada esté en el portador**: `Literal(Value)` si hay elemento, `Absent` si no.
+  - Los racks sin esa entrada siguen sin declarar nada, y `WithACarrierEveryRowHasAState` no cambia.
+  - Prueba C: copiar, descartar e insertar, y copiar, descartar y duplicar, con y sin tope en la base.
+
+**CD-L03-108 · Medio · antes del commit del catálogo.** Los casos reales nacerían en verde.
+- **Dónde:** §4.4 los pone después del catálogo, pero marca como C los de producción, P-L03-17, P-L03-43 y los del clásico. En ese orden nunca se verían en rojo.
+- **Se cierra así:** se escriben y se miden en rojo con el catálogo en tres filas y la ola 1 integrada. Pueden ir en el commit RED de los pines o en otro de solo pruebas. Después va el catálogo.
+
+**CD-L03-109 · Medio · en el commit RED de pines.** Falta un pin.
+- **Dónde:** `T/BindingInspectionTargetTests.cs:155-157`, `UnRackSinVinculosDeFamiliaResuelveIgualConYSinProductos`. Recorre `LinkedPropertyContractCases.Production`, y al pasar la batería a seis filas caen sus tres casos de familia (medido).
+- **Se cierra así:** se añade a la tabla de D-42 y pasa a recorrer solo filas de rack. Queda autorizado.
+- **De paso:** `LinkedPropertyContractCases.RackRows` (`:157`) deriva de esa lista. Se corrige, o se retira si nadie la usa ya.
+
+**CD-L03-110 · Medio · antes del primer commit de WP-0.** Hay filas sintéticas que llevan tokens reales.
+- **Dónde:** `SelectiveLinkedFamilyFixture` usa `selective.safety.topeSaque` y `.desviadorLongitud` (`T/SelectiveLinkedValuesTests.cs:209-222`).
+- **Primer efecto:** la prueba de CD-L03-85 afirmaría que el sitio sale como token. `SelectiveChangeReview.cs:134` lee la tabla de producción, así que en la parte 2 saldrá el título y la prueba caerá. Lo mismo pasa con todo texto de `Label` en las pruebas nuevas del reconciliador.
+- **Segundo efecto:** una fila sintética de tope con ese token, añadida a `SelectiveLinkedProperties.All`, sería un duplicado. El conjunto no admite duplicados (`LinkedPropertyFoundationTests.cs:101-112`).
+- **Se cierra así:** ninguna prueba de la parte 1 afirma un texto que cambie al entrar las filas, ni añade a `All` un token o una clave reales. Se usan un contexto propio de una fila o un token que no exista.
+
+**CD-L03-111 · Menor · en la lista de RED de cada paquete.** Estos casos anunciados como C no darán rojo y van como control:
+- `WhatIsNotALinkOffersNoUnlinking`, «registro ilegible»: hoy ya no ofrece desvincular (`SelectiveDoorInsertion.cs:144`). El otro caso sí da RED (`:150`).
+- `ESCRIBIR_SIN_TOCAR…`, caso 24.
+- `TheSafetyDialogCannotChange…`, los tres casos que esperan nulo.
+- `UNA_FILA_DE_FAMILIA…`, los casos «18» y «sin juzgar».
+- `TheObservationHasOneEntry…`, caso rack.
+- `ChangingTheVariantKeepsTheLink` (WP-A), si el vínculo llega por `LoadFrom`. Solo es C si vincula con `SetLinkedSource`.
+
+Los demás RED son posibles por aserción, con CD-L03-108 aplicada.
+
+**CD-L03-112 · Menor · en WP-A.** «Ausente» tiene que llegar vivo a la escritura.
+- **Dónde:** `SelectiveDraftEditor.cs:1262-1276` rehace todo estado literal como `Literal(value)` y perdería la marca. §3.5 no lo dice.
+- **Se cierra así:**
+  - `FinalStatesFor` conserva `Absent`.
+  - §3.4 dice que «ausente», sin entrada y sin elemento, no hace nada. Es el caso más común: quitar un tope que nunca estuvo vinculado.
+  - Ese caso se suma a `QUITAR_EL_ELEMENTO_CON_FINAL_AUSENTE…`.
+
+**CD-L03-113 · Menor · en WP-A.** P-L03-33 no tiene prueba desde la ventana. Las del mapa son del reconciliador y del clásico. **Se cierra** con un caso borrador → puerta → reconciliación, con congelado 10.5 y vacío.
+
+**CD-L03-114 · OWNER-RESERVED.** Contenido y plazo de A-3: ver el punto 6.
+
+## 4. Pines
+
+Los diez son correctos. A los de D-42 solo les falta el de CD-L03-109.
+
+El resto de la segunda tabla queda confirmado por medida. La excepción es `SelectiveLinkedValuesTests.cs:102`, que depende de D-41 y no de las filas.
+
+## 5. CD-L03-104
+
+**Bien cerrada con lo escrito en §4.1:**
+- El resolutor ya devuelve la propiedad que falla, así que no hace falta otro archivo.
+- Cubre la inserción, la copia y volver a abrir.
+- Solo ofrece la salida cuando el problema es ese vínculo.
+- No cambia el texto del resolutor.
+
+Queda aplicar el matiz de CD-L03-111.
+
+## 6. La enmienda A-3
+
+**Acepto una A-3 única, y no tiene que ir antes del RED ni del código.** Corrijo el plazo: debe estar decidida y versionada **antes de declarar READY-01**, no READY-04. READY-01 y READY-02 piden las enmiendas versionadas, y READY-03 no admite una decisión del Owner pendiente.
+
+- **OWNER-RESERVED:** quitar «Editar seguridad…» de OV-07 recorta un escenario congelado, y CD-L03-105 también es del Owner.
+- **Texto del delta:** lo reviso yo. Solo necesita al Architect si activa alguna materialidad M.
+
+Pregunta sugerida para el Owner, en un solo mensaje junto con la de CD-L03-105:
+
+> «La ventana RackCad ya no tiene el botón "Editar seguridad…"; la seguridad se edita en su panel. ¿Te parece bien que la prueba OV-07 se haga solo con RACKEDITAR?»
+
+Si dice que no, se vuelve al Coordinador: mostrar otra vez el botón sería un cambio de alcance.
+
+## 7. Arranque
+
+| Trabajo | Cuándo |
+|---|---|
+| WP-0 | ya, con CD-L03-110 aplicada en su primera prueba |
+| S | ya, detrás de WP-0 |
+| WP-A y WP-B | detrás de S, con CD-L03-107, 110, 111, 112 y 113 incorporadas al mapa |
+| Pines de WP-C | ya, en su rama, con CD-L03-109 |
+| Catálogo | con la ola 1 integrada y CD-L03-108 cumplida |
+
+No hace falta otra ronda si las condiciones se aplican como están escritas. Se registran en decisiones y las compruebo contra el diff al cerrar el gate.
+
+El tope de 550 líneas y el control en 495 se mantienen. Lo que añade esta ronda en `src` son unas pocas líneas del borrador.
+
+La ejecución de Owner Validation y la integración siguen **sin autorizar**.

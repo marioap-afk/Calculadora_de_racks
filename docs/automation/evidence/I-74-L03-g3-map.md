@@ -1,10 +1,10 @@
 # I-74-L03 G3 — Mapa ejecutable: familias, tres filas y el clásico (Proposal V3-R1 §16.1)
 
-**Estimación: ~512 líneas de `src` y ~2.600 de pruebas.** Cabe en el tope (550 / 3.125). `src` queda un 16 % por encima de lo estimado (440), con 38 líneas de
+**Estimación: ~512 líneas de `src` y ~2.700 de pruebas.** Cabe en el tope (550 / 3.125). `src` queda un 16 % por encima de lo estimado (440), con 38 líneas de
 margen; ~125 de ellas se mueven de archivo, no son conducta nueva. §6 fija un control intermedio.
 
-**G3 ABIERTO para el mapa** por el Coordinador (ronda 15, decisiones §24). El código de producto espera su revisión de este documento. §7.1 tiene **siete** preguntas que
-hay que contestar antes del RED.
+**ACEPTADO CON CONDICIONES** por el Coordinador (ronda 16, decisiones §25). Sus condiciones, CD-L03-107 a 113, ya están incorporadas; §7.4 resume sus respuestas. WP-0 y S
+pueden empezar.
 
 ## 1. Cabecera
 - **Base del mapa:** `4d030d38` de `architecture/ampliacion-sistema-parametrico-l03` (G2 integrado). Todas las líneas se leyeron ahí.
@@ -18,6 +18,9 @@ hay que contestar antes del RED.
   «Editar seguridad…»; el catálogo sigue en **tres** filas. **Parte 2, las tres filas:** un commit que en `src/` toca **solo**
   `PV/SelectiveLinkedProperties.cs`. §2.3 lo comprueba lugar por lugar.
 - **Condición de entrada:** CD-L03-85, con su RED antes que nada; después CD-L03-84 y CD-L03-104 (§4.1).
+- **Regla de las filas sintéticas (CD-L03-110):** ninguna prueba de la parte 1 afirma un texto que cambie al entrar las filas reales, ni añade a `All` un token o una clave
+  reales. `SelectiveLinkedFamilyFixture` usa los tokens de producción del saque y la longitud: quien necesite una fila junto a las de `All` lleva un contexto propio de una
+  sola fila, o un token que no exista.
 - **Regla de pines (CD-L03-106):** todo pin que no esté en §4.5 se consulta antes de tocarlo, aunque sea de esta unidad.
 
 **Abreviaturas.** `A/`=`src/RackCad.Application/`, `P/`=`src/RackCad.Plugin/`, `U/`=`src/RackCad.UI/`, `T/`=`tests/RackCad.Tests/`, `TU/`=`tests/RackCad.UI.Tests/`;
@@ -145,7 +148,8 @@ public bool IsAbsent { get; }
 1. `Absent` tiene `Source` literal y `CommittedLiteral` 0. Los lectores que preguntan `Source.Kind != Literal` (`RackCadRackDoor.cs:429, 490`,
    `SelectiveDoorInsertion.cs:228`, `SelectiveLinkedFieldItem.cs:113, 129`) no cambian.
 2. `Equals` y `GetHashCode` lo distinguen de un literal 0. Nadie lee su número.
-3. Solo lo produce el borrador, y solo para una fila que **tenía estado** y cuyo elemento ya no está. Una fila que nunca tuvo elemento no se declara: lo fijan
+3. Solo lo produce el borrador, para una fila que **tenía estado** y cuyo elemento ya no está, o **cuya entrada está en el portador** y no tiene elemento (§3.5-7). Las demás
+   filas sin elemento no se declaran: lo fijan
    `T/Workspace/SelectiveDraftValuesTests.cs:180-200` y `TU/Workspace/SelectiveDraftEditorEquivalenceTests.cs:158`.
 
 ### 3.2 Observación con destino (S → WP-A)
@@ -173,7 +177,8 @@ Sin firmas nuevas. En `PlanSelectiveApply`:
 Sin firmas nuevas. `Reconcile`, por orden:
 1. `WithDesign` congela el crudo de cada fila con entrada. Vacío sigue vacío (D-41).
 2. **Antes de aplicar nada**, por cada fila de familia con entrada guardada y sin elemento en el diseño editado:
-   - final `Absent` → se quita la entrada;
+   - final `Absent` → se quita la entrada. Sin entrada guardada y sin elemento, «ausente» no hace nada: es el caso más común, quitar un tope que nunca se vinculó
+     (CD-L03-112);
    - final declarado y no ausente → rechazo, con el texto de `Locate`;
    - sin final (el clásico) → rechazo que remite a la ventana RackCad (D-44).
 3. Final `Absent` con el elemento puesto → rechazo `InvalidFinalState`. En los tres rechazos no se escribe nada: se devuelve el error y el documento leído no se tocó.
@@ -202,6 +207,10 @@ public string SafetyEditRefusal(IEnumerable<SelectiveSafetySelection> result); /
    descarte.
 6. `SafetyEditRefusal` compara, para cada fila de familia **vinculada**, el valor de `result` con el que está en vigor, exacto. Elemento quitado o valor distinto → el
    texto dice qué medida, que no se aplicó nada y que se cambia en el panel de «Seguridad». Sin vínculos, nulo.
+7. **Con portador (CD-L03-107)**, los finales declaran también cada fila de familia cuya entrada esté en él: `Literal(Value)` si hay elemento, `Absent` si no. Sin esto, la
+   entrada de una copia descartada sobrevive en el documento y el rack entra vinculado en silencio. Los racks sin esa entrada siguen sin declarar nada, y
+   `WithACarrierEveryRowHasAState` no cambia.
+8. `FinalStatesFor` (`:1262-1276`) rehace cada literal como `Literal(value)`: **conserva `Absent`** tal cual, o la marca se perdería antes de escribir (CD-L03-112).
 
 ### 3.6 Panel, inspector y control (WP-B)
 ```csharp
@@ -235,8 +244,8 @@ Formato: **tipo** · criterio · `método`. Qué afirma. *S:* qué se ve en S.
 ### 4.1 WP-0 — condición de entrada
 **CD-L03-85**, en `T/SelectiveChangeReviewTests.cs`. Es el **primer commit** de G3 y no necesita S: `Of` ya existe.
 - **C** · CD-85 · `UNA_FILA_DE_FAMILIA_SE_JUZGA_POR_SU_VALOR_CRUDO` ×3. Longitud 10.5 juzgada → un bloqueo con el texto del dominio; 18 → nada; 10.5 **sin** juzgar
-  → nada. Fila sintética `SelectiveLinkedFamilyFixture.Longitud`; el sitio sale como token, porque `:134` pregunta a la tabla de producción: el título se afirma en WP-C.
-  *S:* el primer caso da `Findings` vacío, porque `:132` lee el respaldo.
+  → nada. Fila sintética `SelectiveLinkedFamilyFixture.Longitud`; el sitio **no se afirma** (CD-L03-110): hoy sale como token y en la parte 2, como título. Se afirma en WP-C.
+  *S:* el primer caso da `Findings` vacío, porque `:132` lee el respaldo; los otros dos son control (CD-L03-111).
 
 **CD-L03-84**, en `T/ProjectVariablesWorkspaceTests.cs`.
 - **C** · CD-84 · `UN_LITERAL_DE_FAMILIA_VACIO_ENSENA_EL_RESPALDO` ×2. Vínculo roto con el congelado vacío → la reparación ofrece 18; con 24 → 24. *S:* el vacío enseña 0
@@ -247,24 +256,26 @@ Formato: **tipo** · criterio · `método`. Qué afirma. *S:* qué se ve en S.
 «Para insertarlo, desvincula «Holgura horizontal».» y, en la copia y al reabrir, «Para seguir, desvincula «Holgura horizontal».». El texto del resolutor no se toca.
 - **C** · CD-104 · `ARefusedLinkNamesTheFieldToUnlink` ×2 (variable borrada; valor fuera de dominio). *S:* dice «ese campo».
 - **C** · CD-104 · `ARefusedLinkOfACopyNamesTheFieldToUnlink` ×2. *S:* no da salida.
-- **C** · CD-104 · `WhatIsNotALinkOffersNoUnlinking` (registro ilegible, otro rechazo del reconciliador). *S:* la inserción ofrece desvincular por cualquier causa.
+- **C** · CD-104 · `WhatIsNotALinkOffersNoUnlinking` ×2. Otro rechazo del reconciliador: *S:* ofrece desvincular por cualquier causa. Registro ilegible: control, hoy ya no
+  lo ofrece (CD-L03-111).
 
 **D-53**, en `T/ProjectVariablesWorkspaceTests.cs`: el caso de varios racks se añade a la teoría de CD-L03-84.
 
 ### 4.2 WP-A — núcleo
 **Archivo nuevo `T/SelectiveLinkedRetirementTests.cs`** (reconciliador; filas sintéticas de saque y longitud).
-- **C** · P-L03-39 · `QUITAR_EL_ELEMENTO_CON_FINAL_AUSENTE_ENTRA_ENTERO`. Sin elemento y sin entrada; el resto del documento, igual byte a byte. *S:* `Absent` es un literal
-  con entrada y sin destino: se rechaza.
+- **C** · P-L03-39 · `QUITAR_EL_ELEMENTO_CON_FINAL_AUSENTE_ENTRA_ENTERO` ×2 (vinculado; nunca vinculado, CD-L03-112). Sin elemento y sin entrada; el resto del documento,
+  igual byte a byte. *S:* `Absent` es un literal con entrada y sin destino: se rechaza.
 - **C** · P-L03-39 · `AUSENTE_CON_EL_ELEMENTO_PUESTO_SE_RECHAZA`. *S:* entra, y escribe un 0.
 - **K** · P-L03-39 · `QUITARLO_SIN_DECLARARLO_AUSENTE_SE_RECHAZA`. Cero cambios en el documento leído.
 - **C** · P-L03-27 · `UN_EDITOR_QUE_NO_DECLARA_LA_FILA_NO_PUEDE_QUITAR_SU_ELEMENTO`. El texto remite a la ventana RackCad. *S:* se rechaza, pero con el texto del resolutor.
-- **C** · P-L03-33 · `ESCRIBIR_SIN_TOCAR_CONSERVA_EL_CONGELADO` ×3 (vacío, 10.5, 24). *S:* 10.5 y vacío pasan a 18 por `Apply` (`:314`).
+- **C** · P-L03-33 · `ESCRIBIR_SIN_TOCAR_CONSERVA_EL_CONGELADO` ×3 (vacío, 10.5, 24). *S:* 10.5 y vacío pasan a 18 por `Apply` (`:314`); 24 es control.
 - **C** · P-L03-13 · `UN_LITERAL_HEREDADO_FUERA_DEL_DOMINIO_SE_CONSERVA`. 10.5 sin vínculo, escrito sin tocar, sigue en 10.5 y dibuja 18. *S:* pasa a 18.
 - **K** · P-L03-33 · `SIN_VINCULO_EL_VACIO_SE_NORMALIZA_COMO_HOY`.
 - **K** · P-L03-33 · `LOS_DATOS_DESCONOCIDOS_DE_LA_ENTRADA_Y_DE_LA_PIEZA_SE_CONSERVAN`.
 
 **Archivo nuevo `T/Workspace/SelectiveTargetIdentityTests.cs`** (observación y puerta; P-L03-38).
-- **C** · `TheObservationHasOneEntryPerRowWithItsTarget` ×5 (rack, presente, ausente, indeterminado, sin productos). *S:* falta la entrada de las tres últimas.
+- **C** · `TheObservationHasOneEntryPerRowWithItsTarget` ×5 (rack, presente, ausente, indeterminado, sin productos). *S:* falta la entrada de las tres últimas; rack es
+  control.
 - **C** · `AnElementAddedInTheDraftIsLinkedAndWritten`. *S:* R0 rechaza con «No se puede comprobar…».
 - **K** · `ReplacingTheVariantInTheDraftWritesAndKeepsTheLink`.
 - **C** · `ReplacingTheElementInTheDrawingIsRefused`. A → B con el mismo efectivo. *S:* se escribe.
@@ -277,12 +288,16 @@ Formato: **tipo** · criterio · `método`. Qué afirma. *S:* qué se ve en S.
 **Archivo nuevo `T/Workspace/SelectiveLinkedFamilyDraftTests.cs`** (borrador; P-L03-31, 13, 42, núcleo).
 - **C** · P-31 · `AFamilyRowIsLinkedInTheDraftAndGovernsItsElement`. Vincular un tope añadido: valor, sistema y final. *S:* `Record.Exception` trae `ArgumentException`.
 - **C** · P-31 · `ARefusedSourceLeavesTheElementAsItWas` ×2 (fuera del dominio; recomposición que falla).
-- **C** · P-31 · `ChangingTheVariantKeepsTheLink`.
+- **C** · P-31 · `ChangingTheVariantKeepsTheLink`. El vínculo se hace con `SetLinkedSource`; si llegara por `LoadFrom` sería control (CD-L03-111).
+- **C** · CD-L03-107 · `ADiscardedCopyDoesNotKeepAHiddenLink` ×4: copiar, descartar e **insertar**, y copiar, descartar y **duplicar**, con y sin tope en la base. El documento
+  sellado o copiado no lleva la entrada. *S:* entra con el saque vinculado sin declararlo, o se rechaza con «la variable no existe».
+- **C** · P-L03-33, CD-L03-113 · `WritingWithoutTouchingKeepsTheFrozenValueFromTheWindow` ×2 (10.5, vacío): borrador → puerta → reconciliación.
 - **C** · P-39 · `RemovingTheElementRetiresItsLinkAtOnce`. Final ausente, sin nombre de variable. *S:* el estado vinculado sobrevive.
 - **C** · P-31 · `PuttingItBackGivesTheDefaultsWithoutALink`.
 - **C\*** · P-31 · `DiscardingOrRollingBackBringsTheLinkBack` ×2.
 - **C** · P-31 · `ALinkedElementThatDoesNotDrawFailsClosed`. INFERENCE: `Draws` la descarta; si al medirlo no ocurre, queda K.
-- **C** · P-42 · `TheSafetyDialogCannotChangeWhatALinkGoverns` ×5 (igual, otra cosa, variante → nulo; medida, quitar → texto que nombra la medida). *S:* siempre nulo.
+- **C** · P-42 · `TheSafetyDialogCannotChangeWhatALinkGoverns` ×5 (igual, otra cosa, variante → nulo, control; medida, quitar → texto que nombra la medida).
+  *S:* siempre nulo.
 - **(control)** · P-42 · `AnEffectiveOfManyDecimalsIsNotAChange`. Su sabotaje: S-11.
 - **K** · U-17 · `ARackThatNeverHadTheElementDeclaresNothing`.
 
@@ -312,7 +327,8 @@ Formato: **tipo** · criterio · `método`. Qué afirma. *S:* qué se ve en S.
 - **K** · P-35 · `AFailureOfTheControlIsSaidInItsOwnView` ×2.
 
 ### 4.4 WP-C — las tres filas y el clásico
-**Commit RED propio de los pines** (§4.5): solo pruebas. Después, el commit del catálogo. Después, los casos reales.
+**Orden (CD-L03-108):** 1) commit RED propio de los pines (§4.5); 2) commit RED de los **casos reales** de esta sección, medidos con el catálogo en tres filas y la ola 1
+integrada; 3) el commit del catálogo. Los dos primeros, solo de pruebas. Ningún caso real nace en verde salvo los marcados K.
 
 **Archivo nuevo `T/SelectiveSafetyRowsRealTests.cs`** (catálogo de producción).
 - **C** · P-L03-02 · `LAS_TRES_FILAS_DECLARAN_LO_DECIDIDO` ×3. Token, dominio, respaldo de `SelectiveSafetyDefaults`, clave, etiqueta y títulos, escritos a mano. *S:* el token no
@@ -365,6 +381,8 @@ vuelve a tocar. Solo quedan **dos** listas a mano: la batería y el clásico.
 | `T/LinkedPropertyContractCases.cs:79-84, 108-145` | la lista y los casos | tres tokens y tres casos con su elemento |
 | `T/LinkedPropertyContractTests.cs:127-137` | exige que el despiece **cambie**; saque y primer nivel no entran en el despiece | dato por caso `EntraEnElDespiece`; si es falso, exige igualdad |
 | `T/Workspace/SelectiveDraftValuesTests.cs:25` | sus filas de rack salen de `ProductionTokens` | filas con destino de rack |
+| `T/BindingInspectionTargetTests.cs:155-157` (CD-L03-109) | recorre toda la lista de producción: caen sus tres casos de familia (medido) | solo filas con destino de rack |
+| `T/LinkedPropertyContractCases.cs:157`, `RackRows` | deriva de esa lista | filas de rack de verdad, o se retira si nadie la usa |
 | `T/SelectiveLinkedValuesTests.cs:102` | fija que un congelado vacío se guarda como 18 | vacío sigue vacío (D-41). **Este va en el RED de WP-A**, no en el de los pines |
 
 Para que las teorías de la batería fallen por aserción y no por la excepción de una fila desconocida, cada una empieza afirmando que su token está en el contexto del caso:
@@ -414,12 +432,12 @@ La columna «Clase» es la de la Proposal. Donde S ya da RED por aserción, la p
 | Paquete | Métodos | C | C\* | K o control |
 |---|---|---|---|---|
 | WP-0 | 5 | 5 | 0 | 0 |
-| WP-A | 27 | 18 | 1 | 8 |
+| WP-A | 29 | 20 | 1 | 8 |
 | WP-B | 16 | 8 | 3 | 5 |
 | WP-C | 13 | 10 | 0 | 3 |
-| **Total** | **61** | **41** | **4** | **16** |
+| **Total** | **63** | **43** | **4** | **16** |
 
-Aparte: nueve pines reescritos (los diez menos el 7), ocho sitios fuera de los diez, tres casos nuevos en ~12 teorías de la batería y
+Aparte: nueve pines reescritos (los diez menos el 7), diez sitios fuera de los diez, tres casos nuevos en ~12 teorías de la batería y
 tres teorías que pasan de `RackRows` a `All`.
 
 ## 5. Paquetes
@@ -503,6 +521,8 @@ Cada uno se aplica solo, se mide y se retira. Si no cae nada, es un hallazgo.
 | S-17 | sin la comprobación de dominio del núcleo | `UN_DESVIADOR_VINCULADO_A_10_5…`: dibuja 18 |
 | S-18 | una fila nueva con otro respaldo o clave | `LAS_TRES_FILAS_DECLARAN…` |
 | S-19 | el paso 2 de §3.4 sin el caso del clásico | `UN_EDITOR_QUE_NO_DECLARA…`, `RemovingTheElementIsRefused…` |
+| S-21 | los finales no declaran las entradas del portador | `ADiscardedCopyDoesNotKeep…` |
+| S-22 | `FinalStatesFor` rehace «ausente» como literal | `QUITAR…` por la puerta, `RemovingTheElementRetires…` |
 | S-20 | la salida se ofrece siempre, o con «ese campo» | `WhatIsNotALink…`; los dos `ARefusedLink…` |
 
 Frontera obligatoria de la Proposal para G3: **panel** (S-13).
@@ -523,7 +543,7 @@ Por dueño en `src`: WP-0 27 (CD-L03-104 y D-53 suman 12) · WP-A 190 (S incluid
 | **`src`** | **440** | **~512** (+16 %; tope 550) |
 
 - El exceso viene de extraer el control: ~125 de sus 140 líneas ya existen en `SelectiveEditorView` y salen de ahí (~110 borradas). **Netas, el gate añade ~400.**
-- Pruebas: 61 métodos a ~34 líneas son ~2.070; pines, batería y guardas ~240; ventanas con ratón, ~300 más. Total **~2.600** (tope 3.125).
+- Pruebas: 63 métodos a ~34 líneas son ~2.140; pines, batería y guardas ~240; ventanas con ratón, ~300 más. Total **~2.700** (tope 3.125).
 - **Control intermedio** al integrar la ola 1: ~452. Si el diff real pasa de **495**, se para y se vuelve al Coordinador: faltan ~51 del catálogo y el tope es 550.
 - Lo más incierto es `SelectiveDraftEditor` (78 en dos archivos) y el control (140). A y B dicen su diff a mitad de camino.
 
@@ -587,3 +607,11 @@ Numeradas desde donde acabó G2 (D-38).
 | CD-L03-85 antes que nada | WP-0, primer commit |
 | CD-L03-84 con prueba | WP-0 |
 | Regla de I-73 con listas abiertas | §3.6-2; P-L03-35; S-15 |
+
+### 7.4 Respuesta del Coordinador (ronda 16)
+- **Aceptadas:** D-39 (el puente se protege; el botón no vuelve), D-40, D-41, D-42 en bloque más CD-L03-109, D-43, D-44, D-45 y D-53. El resto de §7.2, sin objeción.
+- **MEASURED por él** en una copia desechable de `4d030d38` con las tres filas puestas sin nada más: en Core caen 10, todas previstas en §4.5; en UI, sin las clases de foco
+  real, una, el pin 10. No encontró ningún sitio de `src/` que la parte 2 tenga que tocar además del catálogo.
+- **OV-07** sin «Editar seguridad…» y el hito de OV-01, 02, 13, 14 y 15 son del Owner (CD-L03-105, 114). Van juntos en una A-3 antes de **READY-01**. Hasta entonces, OV-07
+  rige como está escrito.
+- **Arranque:** WP-0 y S, ya; WP-A y WP-B, detrás de S; los pines de WP-C, ya en su rama; el catálogo, con la ola 1 integrada y los casos reales medidos en rojo.
