@@ -757,7 +757,7 @@ namespace RackCad.Application.ProjectVariables
 
         // ------------------------------------------------------------------ helpers
 
-        private static IReadOnlyList<SymbolId> ReadSymbols(SelectivePalletDesignDocument authored)
+        internal static IReadOnlyList<SymbolId> ReadSymbols(SelectivePalletDesignDocument authored)
         {
             var symbols = new SortedSet<SymbolId>();
             if (authored?.PropertyValues == null)

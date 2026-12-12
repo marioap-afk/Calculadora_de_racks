@@ -671,14 +671,18 @@ namespace RackCad.UI.VentanaRackCad
             return true;
         }
 
-        /// <summary>The request of «Actualizar», with what the page read: the batch of the whole draft and the project draft.</summary>
+        /// <summary>
+        /// The request of «Actualizar», with what the page read: the batch of the whole draft, the project draft and the repairs the user
+        /// confirmed, each with the source and the cause the page showed.
+        /// </summary>
         internal VariablesDoorWrite BuildWrite(long requestId)
         {
             if (_read == null) return null;
             return new VariablesDoorWrite(requestId, Session,
                 VariablesDoorRules.RegistryFingerprint(_read.Registry), BatchRequest(),
                 VariablesDoorRules.PropertiesFingerprint(_read.ProjectProperties),
-                PropertiesChanged ? Properties.Select(p => p.ToDraft()).ToList() : null);
+                PropertiesChanged ? Properties.Select(p => p.ToDraft()).ToList() : null,
+                _analysis?.Plan.PlanReadSet.RepairDecisionObservations ?? Array.Empty<RepairDecisionObservation>());
         }
 
         internal void BeginWriting()

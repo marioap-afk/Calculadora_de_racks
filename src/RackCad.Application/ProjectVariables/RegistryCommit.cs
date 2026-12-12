@@ -221,23 +221,6 @@ namespace RackCad.Application.ProjectVariables
                     return RegistryCommitPreparation.Blocked(
                         "El registro de variables cambió en el dibujo desde que se planeó el cambio: no se escribió nada.");
                 }
-
-                var replaced = plan.RegistryMutation.ApplyTo(current);
-                var replacedAccreditation = UsableProjectVariablesRegistry.Accredit(ProjectVariablesReadResult.Readable(replaced));
-                if (!replacedAccreditation.IsUsable)
-                {
-                    return RegistryCommitPreparation.Blocked(replacedAccreditation.Error);
-                }
-
-                var replacedRefusal = AccreditRacksInScope(
-                    plan, accreditation.Registry, replacedAccreditation.Registry, currentRacks, catalog);
-                if (replacedRefusal != null)
-                {
-                    return RegistryCommitPreparation.Blocked(replacedRefusal);
-                }
-
-                return RegistryCommitPreparation.Completed(
-                    RegistryCommitOutcome.Ready, replaced, 1, plan.RackMutations.Count, 0);
             }
 
             if (plan.RegistryMutation.Kind == RegistryMutationKind.ChangeValue &&
@@ -249,6 +232,8 @@ namespace RackCad.Application.ProjectVariables
                     "La definicion objetivo cambio despues de crear el plan.");
             }
 
+            // From here on, the same for every plan (I-74 Lote 03, Proposal V3 §8.2): the causes of the repairs and the results the plan
+            // started from, over the register as it is; then the racks in scope and the results it arrives at, over the one it will write.
             var repairObservations = plan.PlanReadSet.RepairDecisionObservations;
             var beforeObservations = plan.PlanReadSet.SymbolResultObservations
                 .Where(observation => observation.Phase == SymbolObservationPhase.Before).ToArray();
@@ -299,6 +284,14 @@ namespace RackCad.Application.ProjectVariables
                 afterRegistry = afterAccreditation.Registry;
             }
 
+            // The candidate is the register the commit will write: the accredited product of the mutation, or the re-read itself for
+            // None (nothing is written and TryWrite is not called).
+            var refusal = AccreditRacksInScope(plan, accreditation.Registry, afterRegistry, currentRacks, catalog);
+            if (refusal != null)
+            {
+                return RegistryCommitPreparation.Blocked(refusal);
+            }
+
             if (afterObservations.Length > 0)
             {
                 var after = plan.RegistryMutation.Kind == RegistryMutationKind.None && before != null
@@ -312,14 +305,6 @@ namespace RackCad.Application.ProjectVariables
                             "El estado semantico observado cambio antes del commit: " + observation.SymbolId + ".");
                     }
                 }
-            }
-
-            // The candidate is the register the commit will write: the accredited product of the mutation, or the re-read itself for
-            // None (nothing is written and TryWrite is not called).
-            var refusal = AccreditRacksInScope(plan, accreditation.Registry, afterRegistry, currentRacks, catalog);
-            if (refusal != null)
-            {
-                return RegistryCommitPreparation.Blocked(refusal);
             }
 
             var registryWrites = plan.RegistryMutation.Kind == RegistryMutationKind.None ? 0 : 1;
