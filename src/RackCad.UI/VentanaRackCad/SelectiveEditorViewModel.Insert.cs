@@ -137,9 +137,9 @@ namespace RackCad.UI.VentanaRackCad
         /// I-60) becomes its name when the draft had none, and the baseline, the target of «Descartar» and the observation of the next write
         /// are renewed together. Without it nothing of that changes: the draft stays «Modificado» and says to open it again, and the next
         /// write has no observation (the door refuses it with that same text). <paramref name="name"/> is the name of the answer, used only
-        /// when the confirmation has none.
+        /// when the confirmation has none. <paramref name="staleText"/>: what to say when it was placed with an older value (I-74 Lote 03).
         /// </summary>
-        public void MarkInserted(string name = null, SelectiveDesignRead confirmed = null)
+        public void MarkInserted(string name = null, SelectiveDesignRead confirmed = null, string staleText = null)
         {
             if (!_isNewRack) return;
             _isNewRack = false;
