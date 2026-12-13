@@ -325,7 +325,6 @@ namespace RackCad.UI.Tests
             var cabecera = Standard132();
             cabecera.BracingPanels[0].Arrangement = BracingPattern.KBracing; // 4..48: the node at 26
             cabecera.BracingPanels[0].DiagonalDirection = runs;
-            new BracingPanelMemberBuilder().RefreshPhysicalModel(cabecera); // the page shows a cabecera whose panels know their elevations
 
             var preview = TemplatePreview.Of(cabecera)!;
             var scale = preview.Height / cabecera.Height;
@@ -341,6 +340,24 @@ namespace RackCad.UI.Tests
         }
 
         [Fact]
+        public void ThePreviewOfTheTemplatesPageDrawsTheDiagonalsOfATemplateSeededFromTheStandardAtTheirPanels()
+        {
+            // I-76: a new template «from the standard formed cabecera» is the standard as the service creates it, whose panels have not
+            // derived their elevations from the horizontals yet (0..0). Its preview drew every diagonal flat at the bottom.
+            var cabecera = new HardcodedStandardRackFrameService(UiSupport.LoadCatalogSafe()).CreateDefault();
+            Assert.Equal(0.0, cabecera.BracingPanels[0].EndElevation);
+
+            var preview = TemplatePreview.Of(cabecera)!;
+            var scale = preview.Height / cabecera.Height;
+            var lines = System.Windows.Media.PathGeometry.CreateFromGeometry(preview.Bracing).Figures
+                .Select(f => (f.StartPoint, ((System.Windows.Media.LineSegment)f.Segments.Last()).Point)).ToList();
+
+            Assert.Contains(lines, l => Math.Abs(l.StartPoint.X) < 0.02 && Math.Abs(l.StartPoint.Y - (preview.Height - 4 * scale)) < 0.02
+                && Math.Abs(l.Point.X - preview.Width) < 0.02 && Math.Abs(l.Point.Y - (preview.Height - 48 * scale)) < 0.02);
+            Assert.Equal(0.0, cabecera.BracingPanels[0].EndElevation); // the page's template is not touched
+        }
+
+        [Fact]
         public void AStandaloneCabeceraUpdatesOnlyWithChangesIsLockedWhileItIsWrittenAndIsCleanOnceWritten()
         {
             var sent = 0;

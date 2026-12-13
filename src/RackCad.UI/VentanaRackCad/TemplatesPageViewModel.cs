@@ -5,6 +5,7 @@ using System.Globalization;
 using System.Linq;
 using System.Windows.Media;
 using RackCad.Application.Catalogs;
+using RackCad.Application.Persistence;
 using RackCad.Application.RackFrames;
 using RackCad.Application.Systems.Selective;
 using RackCad.Application.VentanaRackCad;
@@ -894,6 +895,9 @@ namespace RackCad.UI.VentanaRackCad
         public static TemplatePreview Of(RackFrameConfiguration cabecera)
         {
             if (cabecera == null || !(cabecera.Height > 0.0) || !(cabecera.Depth > 0.0)) return null;
+            // The panels' elevations are derived from the horizontals, and a template seeded from the standard cabecera has not derived
+            // them yet: the canonical copy rebuilds them (I-76), as the BOM and the drawing do, so its diagonals are not drawn at 0.
+            cabecera = new RackFrameProjectStore().DeepCopy(cabecera);
             var scale = BoxHeight / cabecera.Height;
             var width = cabecera.Depth * scale;
             string At(double x, double elevation) => FormattableString.Invariant($"{x:0.##},{BoxHeight - (elevation * scale):0.##}");
