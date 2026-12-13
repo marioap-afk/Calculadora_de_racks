@@ -157,11 +157,12 @@ Metodo:             la ventana, por automatizacion de Windows (UI Automation) y 
 | OV-09 | PASS | Sin tocar nada, el clásico reescribe un dibujo idéntico y los cuatro vínculos siguen. Con 60 no escribe: nombra «F1 · N2 del fondo 1» |
 | OV-10 | La guía estaba mal; corregida, PASS | `CLA` entra también por una fórmula (`=CLA * 3.5`), y entonces no se puede eliminar de una vez. Al desvincular antes la altura en los dos racks, se elimina: quedan 80 y 280, y el dibujo es idéntico |
 
-**Observaciones.** Ninguna nace en este lote y no se ha tocado el producto.
+**Observaciones.** Las tres primeras son anteriores a este lote; la cuarta, en parte, es suya. No se ha tocado el producto.
 
 1. **Eliminar una variable usada en una fórmula.** La regla es de I-64 (`ProjectVariablesBatch`, y la misma en el editor clásico). Pero la pregunta ofrece «conservan 80 in»,
    después «Actualizar» se apaga con «Hay 2 valores no válidos.» y el motivo solo sale con «Más…» › «Comprobar».
 2. **«Racks que la usan» calla las fórmulas.** `CLA` dice el claro de F1 · N3, no la altura de F1; `TAR` no dice el peralte de P2. Es la observación 1 del
    [smoke del Lote 03](../automation/evidence/I-74-L03-evidence.md). Con vínculos por elemento se nota más.
 3. **Motivos con el identificador interno del rack** delante de su nombre, y «No se escribió nada» dos veces (OV-07 y OV-08).
-4. **Lectores de pantalla:** las cajas vinculables no tienen nombre propio, y la lista de variantes de seguridad lee el nombre interno de cada opción.
+4. **Lectores de pantalla.** Los campos que este lote hizo vinculables tenían nombre accesible y lo han perdido: `SelectiveLinkedFieldControl` lo pone en el
+   control y no llega a su caja. A los campos vinculables de los Lotes 01 a 03 ya les pasaba. Aparte, la lista de variantes de seguridad da el nombre interno de cada opción.
