@@ -913,7 +913,7 @@ namespace RackCad.UI.VentanaRackCad
                     BracingPattern.SingleDiagonal => Line(from, low, to, high),
                     BracingPattern.DoubleDiagonal => Line(from, low, to, high - ((high - low) * 0.12)) + Line(from, low + ((high - low) * 0.12), to, high),
                     BracingPattern.XBracing => Line(0, low, width, high) + Line(width, low, 0, high),
-                    BracingPattern.KBracing => Line(0, low, width, middle) + Line(width, middle, 0, high),
+                    BracingPattern.KBracing => Line(from, low, to, middle) + Line(to, middle, from, high), // I-76: the node on the post the lower one rises to
                     _ => string.Empty,
                 };
             }

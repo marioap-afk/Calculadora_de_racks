@@ -295,6 +295,52 @@ namespace RackCad.UI.Tests
         }
 
         [Fact]
+        public void TheKFollowsTheDirectionItsTwoDiagonalsMeetOnThePostTheLowerOneRisesTo()
+        {
+            // I-76, decided by the Owner on 2026-12-13 («A: al centro del poste»): the K takes the «Dirección» as the diagonals do.
+            var vm = Standalone();
+            Choice(vm.PanelFields, "pArr").SelectedValue = BracingPattern.KBracing.ToString();
+            var direction = Choice(vm.PanelFields, "pDir");
+            Assert.False(direction.IsReadOnly);
+            Assert.Contains("En la K", direction.Hint);
+
+            System.Windows.Point[] Ends(DiagonalDirection runs)
+            {
+                Choice(vm.PanelFields, "pDir").SelectedValue = runs.ToString();
+                var row = vm.Rows.Single(r => r.IsPanel && r.IsSelected);
+                Assert.Contains(CabeceraDraftEditor.DirectionLabel(runs).ToLowerInvariant(), row.Text);
+                return System.Windows.Media.PathGeometry.CreateFromGeometry(row.Bracing).Figures
+                    .Select(f => ((System.Windows.Media.LineSegment)f.Segments.Last()).Point).ToArray();
+            }
+
+            Assert.Equal(new[] { new System.Windows.Point(100, 50), new System.Windows.Point(100, 50) }, Ends(DiagonalDirection.UpRight));
+            Assert.Equal(new[] { new System.Windows.Point(0, 50), new System.Windows.Point(0, 50) }, Ends(DiagonalDirection.UpLeft));
+        }
+
+        [Theory]
+        [InlineData(DiagonalDirection.UpRight)]
+        [InlineData(DiagonalDirection.UpLeft)]
+        public void ThePreviewOfTheTemplatesPageDrawsTheKOnThePostItsLowerDiagonalRisesTo(DiagonalDirection runs)
+        {
+            var cabecera = Standard132();
+            cabecera.BracingPanels[0].Arrangement = BracingPattern.KBracing; // 4..48: the node at 26
+            cabecera.BracingPanels[0].DiagonalDirection = runs;
+            new BracingPanelMemberBuilder().RefreshPhysicalModel(cabecera); // the page shows a cabecera whose panels know their elevations
+
+            var preview = TemplatePreview.Of(cabecera)!;
+            var scale = preview.Height / cabecera.Height;
+            double far = runs == DiagonalDirection.UpLeft ? preview.Width : 0.0, node = preview.Width - far;
+            var lines = System.Windows.Media.PathGeometry.CreateFromGeometry(preview.Bracing).Figures
+                .Select(f => (f.StartPoint, ((System.Windows.Media.LineSegment)f.Segments.Last()).Point)).ToList();
+
+            bool Has(double x1, double y1, double x2, double y2) => lines.Any(l =>
+                Math.Abs(l.StartPoint.X - x1) < 0.02 && Math.Abs(l.StartPoint.Y - (preview.Height - y1 * scale)) < 0.02
+                && Math.Abs(l.Point.X - x2) < 0.02 && Math.Abs(l.Point.Y - (preview.Height - y2 * scale)) < 0.02);
+            Assert.True(Has(far, 4, node, 26), "the lower diagonal rises to the node");
+            Assert.True(Has(node, 26, far, 48), "the upper diagonal goes from the node to the far post");
+        }
+
+        [Fact]
         public void AStandaloneCabeceraUpdatesOnlyWithChangesIsLockedWhileItIsWrittenAndIsCleanOnceWritten()
         {
             var sent = 0;

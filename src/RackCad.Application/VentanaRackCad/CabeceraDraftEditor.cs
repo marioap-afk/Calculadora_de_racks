@@ -1087,6 +1087,13 @@ namespace RackCad.Application.VentanaRackCad
             return CabeceraEdit.Done("Estándar restaurado en lo marcado.");
         }
 
+        /// <summary>
+        /// Whether a panel's drawing follows its «Dirección»: the single and the double diagonal, and the «Celosía en K», whose two
+        /// diagonals meet on the post its lower diagonal rises to (I-76). The X and the panels without diagonals have none.
+        /// </summary>
+        public static bool FollowsDirection(BracingPattern arrangement)
+            => arrangement == BracingPattern.SingleDiagonal || arrangement == BracingPattern.DoubleDiagonal || arrangement == BracingPattern.KBracing;
+
         // ------------------------------------------------------------------ labels (Spanish, CB-06 of the inventory: dolor 6)
 
         public static string ArrangementLabel(BracingPattern arrangement)

@@ -298,7 +298,8 @@ namespace RackCad.UI.VentanaRackCad
         private static readonly Geometry DoubleRight = Frozen("M0,100 L100,20 M0,80 L100,0");
         private static readonly Geometry DoubleLeft = Frozen("M100,100 L0,20 M100,80 L0,0");
         private static readonly Geometry Cross = Frozen("M0,100 L100,0 M0,0 L100,100");
-        private static readonly Geometry KBrace = Frozen("M0,100 L100,50 M0,0 L100,50");
+        private static readonly Geometry KBraceRight = Frozen("M0,100 L100,50 M0,0 L100,50");
+        private static readonly Geometry KBraceLeft = Frozen("M100,100 L0,50 M100,0 L0,50");
 
         private readonly CabeceraDraftEditor _editor;
         private readonly ICabeceraEditorHost _host;
@@ -1384,7 +1385,7 @@ namespace RackCad.UI.VentanaRackCad
                     var clear = p.EndElevation - p.StartElevation;
                     var value = CabeceraDraftEditor.Inches(clear);
                     var arrangement = CabeceraDraftEditor.ArrangementLabel(p.Arrangement);
-                    var diagonal = p.Arrangement == BracingPattern.SingleDiagonal || p.Arrangement == BracingPattern.DoubleDiagonal;
+                    var diagonal = CabeceraDraftEditor.FollowsDirection(p.Arrangement);
                     var text = Lower(arrangement) + (diagonal ? " · " + Lower(CabeceraDraftEditor.DirectionLabel(p.DiagonalDirection)) : string.Empty)
                                + (diagonal && _editor.IsStructural ? " · " + Lower(CabeceraDraftEditor.SideLabel(p.MountingFace)) : string.Empty);
                     // I-72 (A-8): ONE rule per construction. The structural one — the first panel starts at the RIGHT post — is the rule its
@@ -1396,7 +1397,7 @@ namespace RackCad.UI.VentanaRackCad
                         case BracingPattern.SingleDiagonal: geometry = runs == DiagonalDirection.UpLeft ? SingleLeft : SingleRight; break;
                         case BracingPattern.DoubleDiagonal: geometry = runs == DiagonalDirection.UpLeft ? DoubleLeft : DoubleRight; break;
                         case BracingPattern.XBracing: geometry = Cross; break;
-                        case BracingPattern.KBracing: geometry = KBrace; break;
+                        case BracingPattern.KBracing: geometry = runs == DiagonalDirection.UpLeft ? KBraceLeft : KBraceRight; break;
                     }
 
                     var none = geometry == null ? (p.Arrangement == BracingPattern.Custom ? "personalizado" : "sin celosía") : string.Empty;
@@ -1428,13 +1429,15 @@ namespace RackCad.UI.VentanaRackCad
                 .Select(a => new SelectiveChoiceOption(a.ToString(), CabeceraDraftEditor.ArrangementLabel(a))).ToList();
             var directions = Enum.GetValues(typeof(DiagonalDirection)).Cast<DiagonalDirection>()
                 .Select(d => new SelectiveChoiceOption(d.ToString(), CabeceraDraftEditor.DirectionLabel(d))).ToList();
-            var anyDiagonal = chosen.Any(p => p.Arrangement == BracingPattern.SingleDiagonal || p.Arrangement == BracingPattern.DoubleDiagonal);
+            var anyDiagonal = chosen.Any(p => CabeceraDraftEditor.FollowsDirection(p.Arrangement));
             var allNone = chosen.All(p => p.Arrangement == BracingPattern.NoBracing);
             var arrangement = Choice("pArr", "Arreglo", arrangements, chosen.Select(p => p.Arrangement.ToString()), "Hoy «Arreglo de panel».",
                 value => Apply(() => _editor.SetPanelArrangement(SelectedPanels, (BracingPattern)Enum.Parse(typeof(BracingPattern), value))), readOnly);
             var direction = Choice("pDir", "Dirección", directions, chosen.Select(p => p.DiagonalDirection.ToString()),
                 structural ? (anyDiagonal ? "Auto arranca el primer panel en el poste derecho y alterna." : "Solo con diagonal simple.")
-                    : anyDiagonal ? "Auto alterna de un panel al siguiente." : "Solo en diagonal simple o doble.",
+                    : anyDiagonal ? "Auto alterna de un panel al siguiente."
+                        + (chosen.Any(p => p.Arrangement == BracingPattern.KBracing) ? " En la K, las dos diagonales se juntan en el poste al que sube la de abajo." : string.Empty)
+                    : "Solo en diagonal simple, doble o en K.",
                 value => Apply(() => _editor.SetPanelDirection(SelectedPanels, (DiagonalDirection)Enum.Parse(typeof(DiagonalDirection), value))), readOnly || !anyDiagonal);
             var profile = Choice("pProf", "Perfil de la diagonal", Options(TrussChoices(), chosen.Select(p => p.DiagonalProfileId).ToArray()),
                 chosen.Select(p => p.DiagonalProfileId), string.Empty, value => Apply(() => _editor.SetPanelProfile(SelectedPanels, value)), readOnly || allNone);

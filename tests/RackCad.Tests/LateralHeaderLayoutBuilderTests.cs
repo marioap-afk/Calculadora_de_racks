@@ -290,6 +290,55 @@ namespace RackCad.Tests
             Assert.Equal(diagonals[0].RotationRadians, diagonals[1].RotationRadians, 6);
         }
 
+        [Theory]
+        [InlineData(DiagonalDirection.UpRight, 2.0, 40.0)]
+        [InlineData(DiagonalDirection.UpLeft, 40.0, 2.0)]
+        public void Build_KBracing_TwoDiagonalsFromTheEndsOfOnePostMeetAtMidHeightOfTheOther(DiagonalDirection direction, double farX, double nodeX)
+        {
+            // I-76, decided by the Owner on 2026-12-13 («A: al centro del poste»). P1 spans 4..48: the diagonals leave the far post set
+            // back 4" (8 and 44) and meet at mid-height of the post the lower one rises to, a troquel apart: 26 and 28.
+            var configuration = StandardConfiguration();
+            var panel = configuration.BracingPanels.First(p => p.PanelId == "P1");
+            panel.Arrangement = BracingPattern.KBracing;
+            panel.DiagonalDirection = direction;
+
+            var diagonals = Build(configuration).OfRole(HeaderBlockRole.Diagonal).Take(2).ToList();
+
+            Assert.Equal(3, Build(configuration).DiagonalCount);
+            var lower = diagonals[0];
+            var upper = diagonals[1];
+            Assert.Equal(farX, lower.ConnectionAnchor.X, 4);
+            Assert.Equal(8.0, lower.ConnectionAnchor.Y, 4);
+            Assert.Equal(Math.Sqrt(38.0 * 38.0 + 18.0 * 18.0), lower.DynamicParameters["LONGITUD"], 4); // to (nodeX, 26)
+            Assert.Equal(nodeX, upper.ConnectionAnchor.X, 4);
+            Assert.Equal(28.0, upper.ConnectionAnchor.Y, 4);
+            Assert.Equal(Math.Sqrt(38.0 * 38.0 + 16.0 * 16.0), upper.DynamicParameters["LONGITUD"], 4); // to (farX, 44)
+
+            // Both rise, as every diagonal of the lateral does: the upper one from the node back to the far post.
+            Assert.InRange(lower.RotationRadians, 0.0, Math.PI);
+            Assert.InRange(upper.RotationRadians, 0.0, Math.PI);
+            Assert.Equal(nodeX > farX, Math.Cos(lower.RotationRadians) > 0.0);
+            Assert.Equal(nodeX < farX, Math.Cos(upper.RotationRadians) > 0.0);
+        }
+
+        [Fact]
+        public void Build_KBracing_InAPanelTooShortForTwoDiagonals_IsItsSingleDiagonal()
+        {
+            // 4..14: set back 4" from each horizontal, the node (8..10) is not above the lower start (8).
+            var configuration = StandardConfiguration();
+            configuration.Horizontals.First(h => h.Id == "H2").Elevation = 14.0;
+            configuration.BracingPanels.First(p => p.PanelId == "P1").Arrangement = BracingPattern.KBracing;
+            var single = StandardConfiguration();
+            single.Horizontals.First(h => h.Id == "H2").Elevation = 14.0;
+
+            var k = Build(configuration).OfRole(HeaderBlockRole.Diagonal).ToList();
+            var expected = Build(single).OfRole(HeaderBlockRole.Diagonal).ToList();
+
+            Assert.Equal(2, k.Count);
+            Assert.Equal(expected[0].ConnectionAnchor, k[0].ConnectionAnchor);
+            Assert.Equal(expected[0].DynamicParameters["LONGITUD"], k[0].DynamicParameters["LONGITUD"], 6);
+        }
+
         [Fact]
         public void Build_TagsEachInstanceWithItsPieceId()
         {

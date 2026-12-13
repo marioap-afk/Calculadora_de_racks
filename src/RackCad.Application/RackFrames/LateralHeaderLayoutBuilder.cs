@@ -306,6 +306,21 @@ namespace RackCad.Application.RackFrames
                 yield break;
             }
 
+            if (panel.Arrangement == BracingPattern.KBracing)
+            {
+                // Two diagonals from the ends of one post to mid-height of the other (shared rule, BracingDiagonalGeometry.KBracing).
+                // The lower one rises in the panel's direction, so the node is on the post it rises to; the upper one rises from the
+                // node to the far post. A panel too short for both falls through to its single diagonal, as the BOM counts it.
+                var k = BracingDiagonalGeometry.KBracing(startBaseY, endBaseY, startOffset, endOffset, doubleSpacing, paso);
+                if (k.Fits)
+                {
+                    var back = direction == DiagonalDirection.UpLeft ? DiagonalDirection.UpRight : DiagonalDirection.UpLeft;
+                    yield return MakeDiagonal(p, trussId, block, celosia, k.LowerStart, k.LowerEnd, direction, leftXAt, rightXAt);
+                    yield return MakeDiagonal(p, trussId, block, celosia, k.UpperStart, k.UpperEnd, back, leftXAt, rightXAt);
+                    yield break;
+                }
+            }
+
             // SingleDiagonal (and any other single-line arrangement): one diagonal in the panel's direction.
             yield return MakeDiagonal(p, trussId, block, celosia,
                 startBaseY + startOffset, endBaseY - endOffset, direction, leftXAt, rightXAt);
