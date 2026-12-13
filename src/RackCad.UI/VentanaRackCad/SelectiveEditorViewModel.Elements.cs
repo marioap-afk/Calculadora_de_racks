@@ -1,0 +1,83 @@
+using System.Collections.Generic;
+using System.Linq;
+using RackCad.Application.ProjectVariables;
+using RackCad.Application.Systems.Selective;
+using RackCad.Application.VentanaRackCad;
+
+namespace RackCad.UI.VentanaRackCad
+{
+    /// <summary>
+    /// The fields of the fondos, the fronts, the cells and the posts that can be linked (I-74 Lote 04, ADR-0056). Each builder gives its field
+    /// as always and says which elements it writes (<see cref="Linkable"/>); when the read carried the options of that measure, the field is the
+    /// linkable one over those elements, all at once. It is the same item, by its key, while the window draws it.
+    /// </summary>
+    public sealed partial class SelectiveEditorViewModel
+    {
+        private readonly Dictionary<PropertyId, LinkedPropertyOptionsResult> _elementOptions = new Dictionary<PropertyId, LinkedPropertyOptionsResult>();
+        private readonly Dictionary<string, SelectiveElementFieldItem> _elementItems = new Dictionary<string, SelectiveElementFieldItem>();
+        private readonly HashSet<string> _elementsDrawn = new HashSet<string>();
+        private readonly List<string> _droppedFields = new List<string>();
+
+        private IEnumerable<int> AllFondos => Enumerable.Range(0, _editor.FondoCount);
+
+        // «known»: only the measures that had options when the editor opened. A field keeps the kind it opened with, as the ones of «Lo esencial»:
+        // a design of the library, which opens with no variables, stays so after it is inserted.
+        private void TakeElementOptions(SelectiveDesignRead read, bool known = false)
+        {
+            foreach (var measure in _editor.ElementMeasures)
+            {
+                if ((!known || _elementOptions.ContainsKey(measure)) && OptionsOf(read, measure) is { IsUsable: true } options) _elementOptions[measure] = options;
+            }
+        }
+
+        // The linkable field in the place of «field», which writes «measure» in those elements; «field» itself with no options or no element.
+        // «whole»: a field of the whole rack, where the elements a shorter fondo does not have are nothing to say.
+        private DynamicFieldItem Linkable(DynamicFieldItem field, PropertyId measure, IEnumerable<SelectivePlace> places, bool whole = false)
+        {
+            var asked = places.ToList();
+            var elements = _editor.ElementsOf(measure, asked);
+            if (elements.Count == 0 || !_elementOptions.TryGetValue(measure, out var options)) return field;
+
+            _elementsDrawn.Add(field.Key);
+            if (!_elementItems.TryGetValue(field.Key, out var item)) _elementItems[field.Key] = item = new SelectiveElementFieldItem(field);
+            var omitted = whole ? 0 : asked.Count - elements.Count;
+            var refusal = item.Error;
+            var dropped = item.Take(asked, elements, () => new SelectiveLinkedFieldItem(
+                elements.Count == 1 ? elements[0] : measure, field.Key, field.Unit, _editor.StateOf(elements), options,
+                (candidate, effective) => _editor.AdmitLinked(elements, candidate, effective),
+                (state, effective) => Equals(_editor.StateOf(elements), state) ? null : WriteLinked(() => _editor.SetLinkedSource(elements, state, effective), omitted),
+                LinkedChanged, field.Label, UnknownVariableText, () => WriteLinked(() => _editor.Unlink(elements))));
+            if (dropped) _droppedFields.Add("Se descartó lo escrito sin confirmar en «" + field.Label + "»" + (refusal.Length == 0 ? "." : ": " + refusal));
+
+            // That it varies with links is said by the line of its source.
+            var now = _editor.StateOf(elements);
+            item.Linked.Refresh(now, _editor.EffectiveOf(elements[0]) ?? 0.0, now.VariesLinked ? string.Empty : now.IsVaried ? Varies : field.Hint,
+                !field.IsReadOnly ? null : !CanEdit ? BlockedEditText : string.IsNullOrWhiteSpace(field.Hint) ? "No se puede cambiar aquí." : field.Hint,
+                canUnlink: CanEdit);
+            return item;
+        }
+
+        // The elements the window draws no more (a fondo or a post that left) are forgotten, with what was written in their fields.
+        private void ForgetElementsNotDrawn()
+        {
+            foreach (var key in _elementItems.Keys.Where(key => !_elementsDrawn.Contains(key)).ToList()) _elementItems.Remove(key);
+        }
+
+        private static IEnumerable<SelectivePlace> CellPlaces(IEnumerable<SelectiveMatrixPosition> cells, IEnumerable<int> fondos)
+            => fondos.SelectMany(fondo => cells.Select(at => SelectivePlace.Cell(fondo, at.FrontIndex, at.LevelIndex)));
+
+        private static IEnumerable<SelectivePlace> FrontPlaces(IEnumerable<int> fronts, IEnumerable<int> fondos)
+            => fondos.SelectMany(fondo => fronts.Select(front => SelectivePlace.Front(fondo, front)));
+
+        // Every linkable field starts again on what the draft holds («Descartar», a confirmed write), with the options of that read.
+        private void ResetLinked(SelectiveDesignRead confirmed = null)
+        {
+            foreach (var pair in _linkedItems) pair.Value.Reset(LinkedState(pair.Key), OptionsOf(confirmed, pair.Key));
+            TakeElementOptions(confirmed, known: true);
+            foreach (var item in _elementItems.Values)
+            {
+                item.Linked.Reset(_editor.StateOf(item.Elements), OptionsOf(confirmed, SelectivePlace.BaseOf(item.Elements[0])));
+            }
+        }
+    }
+}

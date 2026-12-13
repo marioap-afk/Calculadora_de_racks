@@ -262,12 +262,16 @@ namespace RackCad.Tests
                 .Where(item => item.Calls > 0)
                 .OrderBy(item => item.Name, StringComparer.Ordinal)
                 .ToList();
-            Assert.Equal(new[] { ("RackCadRackDoor.cs", 1), ("RackSelectivoCommands.cs", 2) }, callers.Select(item => (item.Name, item.Calls)));
+            Assert.Equal(new[] { ("RackCadRackDoor.cs", 1), ("RackSelectivoCommands.cs", 2), ("SelectiveDoorInsertion.cs", 1) }, callers.Select(item => (item.Name, item.Calls)));
 
             // La ventana: PlanSelectiveApply reconcilia los estados finales del borrador que viajan en la escritura.
             var door = Source("RackCad.Application", "VentanaRackCad", "RackCadRackDoor.cs");
             Assert.Contains("write.LinkedPropertyFinalStates", door);
             Assert.Matches(@"LinkedPropertyReconciler\.Reconcile\(\w+, write\.Design, \w+, registry", door);
+
+            // El rack que aun no esta en el dibujo (I-74 Lote 03 G2): su copia y su insercion declaran los estados finales del borrador.
+            var fresh = Source("RackCad.Application", "VentanaRackCad", "SelectiveDoorInsertion.cs");
+            Assert.Contains("original.LinkedPropertyFinalStates", fresh);
 
             // Las dos mitades: lo que declare el editor que les entrega su resultado.
             var halves = Source("RackCad.Plugin", "RackSelectivoCommands.cs");

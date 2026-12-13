@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using RackCad.Application.Catalogs;
 using RackCad.Application.Systems.Selective;
+using RackCad.Domain.RackFrames;
 using RackCad.Domain.Systems.Selective;
 using Xunit;
 
@@ -186,6 +187,64 @@ namespace RackCad.Tests
 
             Assert.True(review.IsClean);
             Assert.Empty(review.SkippedFondos);
+        }
+
+        // ---- Todas las de un sistema, y el texto de un cambio (I-74 Lote 03) ----
+
+        [Fact]
+        public void OfSystem_LeeLasPersonalizadasDeTodosLosFondos()
+        {
+            var system = SystemWith((48.0, 2), (48.0, 2));
+            var resolved = SelectivePostGeometry.PostHeight(SelectiveDepthLayout.BaysOfFondo(system, 0), 1, system.Height);
+            SetCustom(system, 0, 0, resolved);       // la que coincide no es un hallazgo
+            SetCustom(system, 0, 1, 20.0);           // baja
+            SetCustom(system, 1, 2, resolved + 12.0); // distinta, y en otro fondo
+            SetCustom(system, 1, 0, 0.0);            // sin altura no es un marco utilizable: no se juzga
+
+            var findings = SelectiveCabeceraHeightReview.OfSystem(system);
+
+            Assert.Equal(
+                new[] { (0, 1, SelectiveCabeceraHeightIssue.Severe, 20.0), (1, 2, SelectiveCabeceraHeightIssue.Informative, resolved + 12.0) },
+                findings.Select(f => (f.Address.FondoIndex, f.Address.PostIndex, f.Issue, f.Height)));
+            var expected = SelectiveCabeceraHeightReview.OfDestinations(system, new[] { new SelectiveHeaderAddress(0, 1) }, 20.0)
+                .Concat(SelectiveCabeceraHeightReview.OfDestinations(system, new[] { new SelectiveHeaderAddress(1, 2) }, resolved + 12.0));
+            Assert.Equal(expected.Select(f => (f.Address, f.Issue, f.Reference, f.Height)),
+                findings.Select(f => (f.Address, f.Issue, f.Reference, f.Height)));
+        }
+
+        [Fact]
+        public void DescribeChanged_AgrupaPorReglaYCortaAlMaximo()
+        {
+            SelectiveCabeceraHeightDestinationFinding Finding(int fondo, int post, SelectiveCabeceraHeightIssue issue, double reference)
+                => new SelectiveCabeceraHeightDestinationFinding(new SelectiveHeaderAddress(fondo, post), issue, reference, 120.0);
+
+            // Las severas primero, aunque la informativa venga antes.
+            var both = new[]
+            {
+                Finding(0, 1, SelectiveCabeceraHeightIssue.Informative, 126.0),
+                Finding(0, 1, SelectiveCabeceraHeightIssue.Severe, 130.0),
+                Finding(0, 2, SelectiveCabeceraHeightIssue.Severe, 130.5),
+                Finding(1, 0, SelectiveCabeceraHeightIssue.Severe, 140.0),
+            };
+
+            Assert.Equal(
+                "Cabeceras por debajo del nivel de carga superior: F1, Poste 2 (120 in; nivel a 130 in), F1, Poste 3 (120 in; nivel a 130.5 in) y 1 más. "
+                + "El larguero o la tarima superiores sobresaldrían por encima del poste. "
+                + "Cabeceras que difieren del alto resuelto: F1, Poste 2 (120 in; resuelto 126 in). El corte lateral y el frontal pueden dejar de coincidir.",
+                SelectiveCabeceraHeightReview.DescribeChanged(both, 2));
+            Assert.Equal(
+                "Cabeceras que difieren del alto resuelto: F1, Poste 2 (120 in; resuelto 126 in). El corte lateral y el frontal pueden dejar de coincidir.",
+                SelectiveCabeceraHeightReview.DescribeChanged(both.Take(1).ToList(), SelectiveCabeceraHeightReview.NoticePlaces));
+            Assert.Equal(string.Empty, SelectiveCabeceraHeightReview.DescribeChanged(both.Take(0).ToList(), 2));
+        }
+
+        /// <summary>Una personalizada en un sistema ya resuelto; aqui solo cuenta su altura.</summary>
+        private static void SetCustom(SelectiveRackSystem system, int fondo, int post, double height)
+        {
+            while (system.ExtraFondoPostCabeceras.Count < fondo) system.ExtraFondoPostCabeceras.Add(new List<RackFrameConfiguration>());
+            var row = fondo == 0 ? system.PostCabeceras : system.ExtraFondoPostCabeceras[fondo - 1];
+            while (row.Count <= post) row.Add(null);
+            row[post] = new RackFrameConfiguration { Height = height };
         }
     }
 }

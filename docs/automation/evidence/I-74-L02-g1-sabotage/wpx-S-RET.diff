@@ -1,0 +1,13 @@
+diff --git a/src/RackCad.Application/ProjectVariables/RegistryCommit.cs b/src/RackCad.Application/ProjectVariables/RegistryCommit.cs
+index 45f11a37..fe89816c 100644
+--- a/src/RackCad.Application/ProjectVariables/RegistryCommit.cs
++++ b/src/RackCad.Application/ProjectVariables/RegistryCommit.cs
+@@ -445,7 +445,7 @@ namespace RackCad.Application.ProjectVariables
+ 
+                     previous = governed.Design;
+                     // The failing repairable sources the repair would retire: the reminder of the refusal names these, not what changed.
+-                    retired = assessment.Missing.Select(missing => missing.PropertyId).Distinct().ToList();
++                    retired = new List<PropertyId> { ProjectPropertyIds.SelectivePostPeralte };
+                 }
+ 
+                 // 5. The trigger: some property of Inputs, in its order, would get an effective value that is not the one it has.

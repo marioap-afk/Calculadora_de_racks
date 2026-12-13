@@ -138,7 +138,7 @@ namespace RackCad.Application.ProjectVariables
         public static VariableMutationPreflightResult Run(
             SelectiveBindingIntent intent,
             ProjectVariablesDocument registry,
-            IReadOnlyList<ProjectVariableScanEntry> entries)
+            IReadOnlyList<ProjectVariableScanEntry> entries, SelectiveLinkedContext context)
         {
             if (intent == null)
             {
@@ -146,15 +146,19 @@ namespace RackCad.Application.ProjectVariables
             }
 
             if (!PropertyId.TryParse(intent.PropertyId, out var propertyId) ||
-                !ProjectPropertyIds.IsKnown(propertyId))
+                !context.Properties.Contains(propertyId))
             {
                 return VariableMutationPreflightResult.Failed(
                     "La propiedad '" + (intent.PropertyId ?? "<null>") + "' no es una que esta versión conozca.");
             }
 
             return intent.Kind == SelectiveBindingIntentKind.Link
-                ? ProjectVariableMutationPreflight.Link(registry, intent.RackId, propertyId, intent.VariableId, entries)
-                : ProjectVariableMutationPreflight.Unlink(registry, intent.RackId, propertyId, entries);
+                ? ProjectVariableMutationPreflight.Link(registry, intent.RackId, propertyId, intent.VariableId, entries, context)
+                : ProjectVariableMutationPreflight.Unlink(registry, intent.RackId, propertyId, entries, context);
         }
+
+        public static VariableMutationPreflightResult Run(SelectiveBindingIntent intent, ProjectVariablesDocument registry,
+            IReadOnlyList<ProjectVariableScanEntry> entries)
+            => Run(intent, registry, entries, SelectiveLinkedContext.WithoutProducts);
     }
 }

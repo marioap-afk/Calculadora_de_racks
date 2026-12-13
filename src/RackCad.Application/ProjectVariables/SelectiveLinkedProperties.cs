@@ -1,17 +1,93 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using RackCad.Application.Persistence;
+using RackCad.Application.Systems.Selective;
 using RackCad.Domain.Systems.Selective;
 
 namespace RackCad.Application.ProjectVariables
 {
+    /// <summary>How the texts name a linkable property (I-74 Lote 03, Proposal V3 §2.1), and its order in an enumeration.</summary>
+    internal sealed record SelectiveLinkedText(string Title, string WithArticle, string Possessive, string Indefinite, bool Feminine, int Order);
+
+    /// <summary>
+    /// What makes a property an input of the fit of the «medios frentes»: its order among them, how the refusal of a draft names it beside
+    /// its value (null: its form with article) and the cause it gives.
+    /// </summary>
+    internal sealed record SelectiveLinkedFit(int Order, string DraftName, string Cause);
+
+    /// <summary>
+    /// The field of the window that edits a linkable property: its key, its short label (null: its title), its unit, its hint and its
+    /// order. Public because RackCad.UI does not see the internals of Application.
+    /// </summary>
+    public sealed record SelectiveLinkedField(PropertyId Property, string Key, string ShortLabel, string Unit, string Hint, int Order);
+
+    /// <summary>
+    /// Where the value of a linkable property lives: a field of the rack, a field of the safety selection that governs a family, or a field
+    /// of one element of the rack. It is a CLOSED union of those three cases (I-74 Lote 03, Proposal V3 §2.1; Lote 04, ADR-0056), and its
+    /// accessors are as mechanical as the row that declares them: <see cref="SelectiveLinkedValues"/> finds the element and calls them.
+    /// </summary>
+    internal abstract record SelectiveLinkedTarget
+    {
+        private SelectiveLinkedTarget()
+        {
+        }
+
+        /// <summary>One field of the whole rack.</summary>
+        internal sealed record Rack(
+            Func<SelectivePalletDesignDocument, double> ReadAuthored,
+            Action<SelectivePalletDesignDocument, double> WriteAuthored,
+            Func<SelectivePalletDesign, double> ReadEffective,
+            Action<SelectivePalletDesign, double> WriteEffective) : SelectiveLinkedTarget;
+
+        /// <summary>
+        /// One field of the selection of a safety family: its type in the catalogue, how the texts name its piece, and the value that
+        /// governs when the stored one is a sentinel (<c>Fallback</c>). The authored value is nullable because its DTO is. With
+        /// <c>EmptyIsAutomatic</c> an empty field is a choice of the user (the measure is computed), and it is written 0.
+        /// </summary>
+        internal sealed record Family(
+            string Type,
+            string Noun,
+            string Plural,
+            bool Feminine,
+            double Fallback,
+            Func<SafetySelectionDocument, double?> ReadAuthored,
+            Action<SafetySelectionDocument, double?> WriteAuthored,
+            Func<SelectiveSafetySelection, double> ReadEffective,
+            Action<SelectiveSafetySelection, double> WriteEffective,
+            bool EmptyIsAutomatic = false) : SelectiveLinkedTarget;
+
+        /// <summary>
+        /// One field of one element (I-74 Lote 04, ADR-0056). The row of the catalogue has no <c>At</c>: it says the kind of element its
+        /// measure lives in, and each element has its own link, whose identity carries the place. With <c>EmptyIsAutomatic</c> null is a
+        /// choice of the user (the measure is computed); a number never means it.
+        /// </summary>
+        internal sealed record Place(
+            SelectivePlaceKind Kind,
+            bool EmptyIsAutomatic,
+            Func<SelectivePalletDesignDocument, SelectivePlace, double?> ReadAuthored,
+            Action<SelectivePalletDesignDocument, SelectivePlace, double?> WriteAuthored,
+            Func<SelectivePalletDesign, SelectivePlace, double?> ReadEffective,
+            Action<SelectivePalletDesign, SelectivePlace, double?> WriteEffective,
+            SelectivePlace? At = null) : SelectiveLinkedTarget
+        {
+            internal static Place OfCell(bool emptyIsAutomatic,
+                Func<SelectiveCellDocument, double?> readAuthored, Action<SelectiveCellDocument, double?> writeAuthored,
+                Func<SelectiveCell, double?> readEffective, Action<SelectiveCell, double?> writeEffective)
+                => new Place(SelectivePlaceKind.Cell, emptyIsAutomatic,
+                    (authored, at) => readAuthored(SelectivePlaces.Cell(authored, at)), (authored, at, value) => writeAuthored(SelectivePlaces.Cell(authored, at), value),
+                    (design, at) => readEffective(SelectivePlaces.Cell(design, at)), (design, at, value) => writeEffective(SelectivePlaces.Cell(design, at), value));
+        }
+    }
+
     /// <summary>
     /// What a Selective property must declare to be bindable (I-48 G4A, Proposal V8 R-02/V6-R02).
     ///
     /// <para>
-    /// It is deliberately NOT a bag of behaviour. It declares identity and the type it EXPECTS of a variable,
-    /// and nothing else: no WPF label, no AutoCAD, no parsing, no formula, no arbitrary business callback. A
-    /// descriptor that accepted a general delegate would BE the service locator the design says it is not.
+    /// It is deliberately NOT a bag of behaviour. It declares DATA: identity, the type it EXPECTS of a variable, its
+    /// domain, where its value lives and how the texts and the window name it (I-74 Lote 03), and nothing else: no WPF,
+    /// no AutoCAD, no parsing, no formula, no arbitrary business callback. A descriptor that accepted a general
+    /// delegate would BE the service locator the design says it is not.
     /// </para>
     /// <para>
     /// The four accessors are MECHANICAL: each moves exactly one value. They decide nothing — not whether a
@@ -22,6 +98,7 @@ namespace RackCad.Application.ProjectVariables
     /// </summary>
     internal sealed class SelectiveLinkedPropertyDescriptor
     {
+        /// <summary>A descriptor whose domain is <see cref="LinkedPropertyDomain.Positive"/>, the one every descriptor had before.</summary>
         internal SelectiveLinkedPropertyDescriptor(
             PropertyId propertyId,
             VariableType variableType,
@@ -29,6 +106,35 @@ namespace RackCad.Application.ProjectVariables
             Action<SelectivePalletDesignDocument, double> writeAuthored,
             Func<SelectivePalletDesign, double> readEffective,
             Action<SelectivePalletDesign, double> writeEffective)
+            : this(propertyId, variableType, LinkedPropertyDomain.Positive, readAuthored, writeAuthored, readEffective, writeEffective)
+        {
+        }
+
+        internal SelectiveLinkedPropertyDescriptor(
+            PropertyId propertyId,
+            VariableType variableType,
+            LinkedPropertyDomain domain,
+            Func<SelectivePalletDesignDocument, double> readAuthored,
+            Action<SelectivePalletDesignDocument, double> writeAuthored,
+            Func<SelectivePalletDesign, double> readEffective,
+            Action<SelectivePalletDesign, double> writeEffective)
+            : this(propertyId, variableType, domain, new SelectiveLinkedTarget.Rack(
+                readAuthored ?? throw new ArgumentNullException(nameof(readAuthored)),
+                writeAuthored ?? throw new ArgumentNullException(nameof(writeAuthored)),
+                readEffective ?? throw new ArgumentNullException(nameof(readEffective)),
+                writeEffective ?? throw new ArgumentNullException(nameof(writeEffective))))
+        {
+        }
+
+        /// <summary>The whole row (I-74 Lote 03, Proposal V3 §2.1). The metadata are optional: a set built for a test may do without them.</summary>
+        internal SelectiveLinkedPropertyDescriptor(
+            PropertyId propertyId,
+            VariableType variableType,
+            LinkedPropertyDomain domain,
+            SelectiveLinkedTarget target,
+            SelectiveLinkedText text = null,
+            SelectiveLinkedField field = null,
+            SelectiveLinkedFit fit = null)
         {
             if (propertyId.IsEmpty)
             {
@@ -38,16 +144,12 @@ namespace RackCad.Application.ProjectVariables
 
             PropertyId = propertyId;
             VariableType = variableType;
-            _readAuthored = readAuthored ?? throw new ArgumentNullException(nameof(readAuthored));
-            _writeAuthored = writeAuthored ?? throw new ArgumentNullException(nameof(writeAuthored));
-            _readEffective = readEffective ?? throw new ArgumentNullException(nameof(readEffective));
-            _writeEffective = writeEffective ?? throw new ArgumentNullException(nameof(writeEffective));
+            Domain = domain;
+            Target = target ?? throw new ArgumentNullException(nameof(target));
+            Text = text;
+            Field = field;
+            Fit = fit;
         }
-
-        private readonly Func<SelectivePalletDesignDocument, double> _readAuthored;
-        private readonly Action<SelectivePalletDesignDocument, double> _writeAuthored;
-        private readonly Func<SelectivePalletDesign, double> _readEffective;
-        private readonly Action<SelectivePalletDesign, double> _writeEffective;
 
         /// <summary>The persisted identity of the property. Compared Ordinal, like <see cref="ProjectVariables.PropertyId"/>.</summary>
         internal PropertyId PropertyId { get; }
@@ -55,17 +157,62 @@ namespace RackCad.Application.ProjectVariables
         /// <summary>The type this property REQUIRES of the variable that governs it.</summary>
         internal VariableType VariableType { get; }
 
+        /// <summary>
+        /// The domain of the value that governs this property (I-74 Lote 02, Proposal V3 §2; ADR-0043 D2). DATA, like the type: the
+        /// judgement is <see cref="LinkedPropertyDomains.Accepts"/>, not this descriptor.
+        /// </summary>
+        internal LinkedPropertyDomain Domain { get; }
+
+        /// <summary>Where the value lives.</summary>
+        internal SelectiveLinkedTarget Target { get; }
+
+        /// <summary>How the texts name the property; null when the row does not declare it.</summary>
+        internal SelectiveLinkedText Text { get; }
+
+        /// <summary>The field of the window that edits it; null when the row does not declare it.</summary>
+        internal SelectiveLinkedField Field { get; }
+
+        /// <summary>Its part in the fit of the «medios frentes»; null when its value does not enter it.</summary>
+        internal SelectiveLinkedFit Fit { get; }
+
+        /// <summary>True when the measure can be left empty, and then it is computed: its literal is 0, which no link can give.</summary>
+        internal bool EmptyIsAutomatic
+            => Target is SelectiveLinkedTarget.Place { EmptyIsAutomatic: true } or SelectiveLinkedTarget.Family { EmptyIsAutomatic: true };
+
+        /// <summary>Whether <paramref name="value"/> is a number a user may write: one of the domain, or the empty field of an optional measure.</summary>
+        internal bool AdmitsLiteral(double value) => LinkedPropertyDomains.Accepts(Domain, value) || (EmptyIsAutomatic && value == 0.0);
+
+        /// <summary>The element of the rack this descriptor is about; null for a row of the whole rack, of a family, or with no place yet.</summary>
+        internal SelectivePlace? Place => (Target as SelectiveLinkedTarget.Place)?.At;
+
+        /// <summary>This row for one element (I-74 Lote 04, ADR-0056): the same data, with its identity, its place and its name.</summary>
+        internal SelectiveLinkedPropertyDescriptor AtPlace(SelectivePlace place)
+        {
+            var target = (SelectiveLinkedTarget.Place)Target;
+            var text = Text == null ? null : Text with
+            {
+                Title = Text.Title + place.After,
+                WithArticle = Text.WithArticle + place.After,
+                Possessive = Text.Possessive + place.After,
+                Indefinite = Text.Indefinite + place.After,
+            };
+            return new SelectiveLinkedPropertyDescriptor(place.Of(PropertyId), VariableType, Domain, target with { At = place }, text, Field, Fit);
+        }
+
+        // The four accessors below are those of a row of the RACK. A family has no such shortcut: its selection has to be found first.
+        private SelectiveLinkedTarget.Rack RackTarget => (SelectiveLinkedTarget.Rack)Target;
+
         /// <summary>The stored literal, verbatim. While a binding exists this is the FROZEN value.</summary>
-        internal double ReadAuthored(SelectivePalletDesignDocument authored) => _readAuthored(authored);
+        internal double ReadAuthored(SelectivePalletDesignDocument authored) => RackTarget.ReadAuthored(authored);
 
         /// <summary>Writes the stored literal. Freezing and materialising decide WHEN; this only moves the value.</summary>
-        internal void WriteAuthored(SelectivePalletDesignDocument authored, double value) => _writeAuthored(authored, value);
+        internal void WriteAuthored(SelectivePalletDesignDocument authored, double value) => RackTarget.WriteAuthored(authored, value);
 
         /// <summary>The effective field of the domain design this property governs.</summary>
-        internal double ReadEffective(SelectivePalletDesign design) => _readEffective(design);
+        internal double ReadEffective(SelectivePalletDesign design) => RackTarget.ReadEffective(design);
 
         /// <summary>Writes the effective field. The resolver decides WHAT; this only puts it in the right place.</summary>
-        internal void WriteEffective(SelectivePalletDesign design, double value) => _writeEffective(design, value);
+        internal void WriteEffective(SelectivePalletDesign design, double value) => RackTarget.WriteEffective(design, value);
     }
 
     /// <summary>
@@ -92,6 +239,7 @@ namespace RackCad.Application.ProjectVariables
             _byProperty = byProperty;
         }
 
+        /// <summary>How many rows the set has, those of an element included.</summary>
         internal int Count => _byProperty.Count;
 
         /// <summary>
@@ -137,24 +285,89 @@ namespace RackCad.Application.ProjectVariables
             return true;
         }
 
-        /// <summary>The descriptor for a property, when this set knows it. A miss is what makes a token UNKNOWN.</summary>
+        /// <summary>
+        /// The descriptor for a property, when this set knows it. A miss is what makes a token UNKNOWN. The measure of an element is only
+        /// known with its place, in its canonical form (I-74 Lote 04, ADR-0056): its row alone governs nothing.
+        /// </summary>
         internal bool TryGetDescriptor(PropertyId propertyId, out SelectiveLinkedPropertyDescriptor descriptor)
-            => _byProperty.TryGetValue(propertyId, out descriptor);
+        {
+            descriptor = null;
+            if (propertyId.IsEmpty) return false;
+            if (_byProperty.TryGetValue(propertyId, out var row))
+            {
+                if (IsOfAnElement(row)) return false;
+                descriptor = row;
+                return true;
+            }
 
-        internal bool Contains(PropertyId propertyId) => _byProperty.ContainsKey(propertyId);
+            if (!TryGetRow(propertyId, out row) || row.Target is not SelectiveLinkedTarget.Place target
+                || !SelectivePlace.TryRead(propertyId, target.Kind, out var place)) return false;
+            descriptor = row.AtPlace(place);
+            return true;
+        }
+
+        /// <summary>The row of the catalogue a property comes from: itself, or the one of its measure when it has a place.</summary>
+        internal bool TryGetRow(PropertyId propertyId, out SelectiveLinkedPropertyDescriptor row)
+        {
+            row = null;
+            return !propertyId.IsEmpty && _byProperty.TryGetValue(SelectivePlace.BaseOf(propertyId), out row);
+        }
+
+        internal bool Contains(PropertyId propertyId) => TryGetDescriptor(propertyId, out _);
+
+        /// <summary>The rows whose measure lives in an element, in the order of their texts: each one gives a link to every element of its kind.</summary>
+        internal IReadOnlyList<SelectiveLinkedPropertyDescriptor> OfElements()
+            => _byProperty.Values.Where(IsOfAnElement).OrderBy(row => row.Text?.Order ?? int.MaxValue)
+                .ThenBy(row => row.PropertyId.Value, StringComparer.Ordinal).ToList();
 
         /// <summary>
-        /// The descriptors, ordered Ordinal by <see cref="PropertyId"/>. Deterministic on purpose: anything a
-        /// caller derives from the catalogue — a scan, a diagnostic, a plan — must not depend on the
-        /// enumeration order of a Dictionary.
+        /// The rows one rack has to be asked about: those of <see cref="Ordered"/>, then one for each element that <paramref name="tokens"/>
+        /// name, ordered Ordinal. A token this set does not know is not here: who reads the bindings refuses it.
+        /// </summary>
+        internal IReadOnlyList<SelectiveLinkedPropertyDescriptor> RowsFor(IEnumerable<string> tokens)
+        {
+            var rows = new List<SelectiveLinkedPropertyDescriptor>(Ordered());
+            foreach (var token in (tokens ?? Enumerable.Empty<string>()).Distinct(StringComparer.Ordinal).OrderBy(token => token, StringComparer.Ordinal))
+            {
+                if (PropertyId.TryParse(token, out var property) && TryGetDescriptor(property, out var row) && row.Place.HasValue) rows.Add(row);
+            }
+
+            return rows;
+        }
+
+        /// <summary>The rows of a rack whose bindings are those of <paramref name="authored"/>.</summary>
+        internal IReadOnlyList<SelectiveLinkedPropertyDescriptor> RowsFor(params SelectivePalletDesignDocument[] authored)
+            => RowsFor(authored.Where(document => document?.PropertyValues != null).SelectMany(document => document.PropertyValues.Keys));
+
+        private static bool IsOfAnElement(SelectiveLinkedPropertyDescriptor row) => row.Target is SelectiveLinkedTarget.Place;
+
+        /// <summary>
+        /// The descriptors of the whole rack and of its families, ordered Ordinal by <see cref="PropertyId"/>: the ones every rack has.
+        /// Deterministic on purpose: anything a caller derives from the catalogue — a scan, a diagnostic, a plan — must not depend on the
+        /// enumeration order of a Dictionary. The measures of an element are asked by rack (<see cref="RowsFor(IEnumerable{string})"/>).
         /// </summary>
         internal IReadOnlyList<SelectiveLinkedPropertyDescriptor> Ordered()
         {
-            var ordered = new List<SelectiveLinkedPropertyDescriptor>(_byProperty.Values);
+            var ordered = _byProperty.Values.Where(row => !IsOfAnElement(row)).ToList();
             ordered.Sort(static (left, right) =>
                 string.Compare(left.PropertyId.Value, right.PropertyId.Value, StringComparison.Ordinal));
             return ordered;
         }
+    }
+
+    /// <summary>The measures that live in an element of the rack (I-74 Lote 04, ADR-0056): their identity with no place.</summary>
+    public static class SelectiveElementMeasures
+    {
+        public static readonly PropertyId PalletFront = PropertyId.Parse("selective.cell.palletFront");
+        public static readonly PropertyId PalletHeight = PropertyId.Parse("selective.cell.palletHeight");
+        public static readonly PropertyId BeamLength = PropertyId.Parse("selective.cell.beamLength");
+        public static readonly PropertyId Clear = PropertyId.Parse("selective.cell.clear");
+        public static readonly PropertyId PalletDepth = PropertyId.Parse("selective.fondo.palletDepth");
+        public static readonly PropertyId CabeceraDepth = PropertyId.Parse("selective.fondo.cabeceraDepth");
+        public static readonly PropertyId Separator = PropertyId.Parse("selective.fondo.separator");
+        public static readonly PropertyId FloorBeamRise = PropertyId.Parse("selective.front.floorBeamRise");
+        public static readonly PropertyId HeaderHeight = PropertyId.Parse("selective.front.headerHeight");
+        public static readonly PropertyId OwnPostPeralte = PropertyId.Parse("selective.post.peralte");
     }
 
     /// <summary>
@@ -175,6 +388,9 @@ namespace RackCad.Application.ProjectVariables
     /// </summary>
     internal static class SelectiveLinkedProperties
     {
+        /// <summary>The width of the parrilla, named because it has a rule of its own (<c>SelectiveParrillaPlan.WidthRefusal</c>).</summary>
+        internal static readonly PropertyId ParrillaWidth = PropertyId.Parse("selective.safety.parrillaAncho");
+
         private static readonly LinkedPropertyDescriptorSet Catalogue = BuildCatalogue();
 
         /// <summary>The production authority. Every productive entry point passes THIS set and no other.</summary>
@@ -185,6 +401,10 @@ namespace RackCad.Application.ProjectVariables
 
         private static LinkedPropertyDescriptorSet BuildCatalogue()
         {
+            var topeSaque = PropertyId.Parse("selective.safety.topeSaque");
+            var desviadorLongitud = PropertyId.Parse("selective.safety.desviadorLongitud");
+            var desviadorPrimerNivel = PropertyId.Parse("selective.safety.desviadorPrimerNivel");
+
             var descriptors = new[]
             {
                 // Mechanical, one field each. A reviewer must be able to SEE that these move a value and
@@ -192,10 +412,14 @@ namespace RackCad.Application.ProjectVariables
                 new SelectiveLinkedPropertyDescriptor(
                     ProjectPropertyIds.SelectiveVerticalClearance,
                     VariableType.Length,
-                    authored => authored.VerticalClearance,
-                    (authored, value) => authored.VerticalClearance = value,
-                    design => design.VerticalClearance,
-                    (design, value) => design.VerticalClearance = value),
+                    LinkedPropertyDomain.NonNegative, // the domain of its literal in the window (I-74 Lote 02, V3 §4.4)
+                    new SelectiveLinkedTarget.Rack(
+                        authored => authored.VerticalClearance,
+                        (authored, value) => authored.VerticalClearance = value,
+                        design => design.VerticalClearance,
+                        (design, value) => design.VerticalClearance = value),
+                    new SelectiveLinkedText("Holgura vertical", "la holgura vertical", "su holgura vertical", "una holgura vertical", true, 0),
+                    new SelectiveLinkedField(ProjectPropertyIds.SelectiveVerticalClearance, "clearance", null, "in", "Sobre cada tarima.", 1)),
 
                 // I-48 G4E. The SECOND real property, and the point of the whole initiative: activating it is a
                 // catalogue entry, not an architecture change. Same shape as the first, four accessors, zero
@@ -207,20 +431,179 @@ namespace RackCad.Application.ProjectVariables
                 new SelectiveLinkedPropertyDescriptor(
                     ProjectPropertyIds.SelectivePalletTolerance,
                     VariableType.Length,
-                    authored => authored.PalletTolerance,
-                    (authored, value) => authored.PalletTolerance = value,
-                    design => design.PalletTolerance,
-                    (design, value) => design.PalletTolerance = value),
+                    LinkedPropertyDomain.NonNegative, // the domain of its literal in the window (I-74 Lote 02, V3 §4.4)
+                    new SelectiveLinkedTarget.Rack(
+                        authored => authored.PalletTolerance,
+                        (authored, value) => authored.PalletTolerance = value,
+                        design => design.PalletTolerance,
+                        (design, value) => design.PalletTolerance = value),
+                    new SelectiveLinkedText("Holgura horizontal", "la holgura horizontal", "su holgura horizontal", "una holgura horizontal", true, 1),
+                    new SelectiveLinkedField(ProjectPropertyIds.SelectivePalletTolerance, "tolerance", null, "in", "A los lados de cada tarima.", 0),
+                    // It enters the length of the larguero, so a smaller one leaves less room for the tramos.
+                    new SelectiveLinkedFit(1, null, "porque el largo del larguero depende de la holgura horizontal")),
 
                 // I-74. The THIRD property: the general peralte of the post of a Selectivo. Mechanical like the other two; the
                 // rule that only a formed rack admits the binding is not here (SelectiveFormedOnlyBinding): a descriptor decides nothing.
                 new SelectiveLinkedPropertyDescriptor(
                     ProjectPropertyIds.SelectivePostPeralte,
                     VariableType.Length,
-                    authored => authored.PostPeralte,
-                    (authored, value) => authored.PostPeralte = value,
-                    design => design.PostPeralte,
-                    (design, value) => design.PostPeralte = value),
+                    LinkedPropertyDomain.Positive,
+                    new SelectiveLinkedTarget.Rack(
+                        authored => authored.PostPeralte,
+                        (authored, value) => authored.PostPeralte = value,
+                        design => design.PostPeralte,
+                        (design, value) => design.PostPeralte = value),
+                    new SelectiveLinkedText("Peralte del poste", "el peralte del poste", "su peralte", "un peralte", false, 2),
+                    new SelectiveLinkedField(ProjectPropertyIds.SelectivePostPeralte, "peralte", null, "in", null, 2),
+                    // A larger one makes every intermediate post take more of its front; «el peralte de <v> in» is the text of the Lote 01.
+                    new SelectiveLinkedFit(0, "el peralte", "porque cada poste intermedio ocupa más con más peralte")),
+
+                // I-74 Lote 03 (Proposal V3 §2.1). The first rows of a safety family: the saque of the tope and the two measures of the
+                // desviador. Each one takes, by its key, the place of the literal field of its panel, with its label, its domain and its note.
+                new SelectiveLinkedPropertyDescriptor(
+                    topeSaque,
+                    VariableType.Length,
+                    LinkedPropertyDomain.Positive,
+                    new SelectiveLinkedTarget.Family(
+                        SelectiveSafetyDefaults.TopeType, "tope", "topes", false, SelectiveSafetyDefaults.TopeSaque,
+                        authored => authored.TopeSaque,
+                        (authored, value) => authored.TopeSaque = value,
+                        selection => selection.TopeSaque,
+                        (selection, value) => selection.TopeSaque = value),
+                    new SelectiveLinkedText("Saque del tope", "el saque del tope", "su saque del tope", "un saque del tope", false, 3),
+                    new SelectiveLinkedField(topeSaque, "saque", "Saque", "in", "Cuánto sobresale el bloque. Mayor que cero.", 3)),
+
+                new SelectiveLinkedPropertyDescriptor(
+                    desviadorLongitud,
+                    VariableType.Length,
+                    LinkedPropertyDomain.EvenIntegerAbove8,
+                    new SelectiveLinkedTarget.Family(
+                        SelectiveSafetyDefaults.DesviadorType, "desviador", "desviadores", false, SelectiveSafetyDefaults.DesviadorLongitud,
+                        authored => authored.DesviadorLongitud,
+                        (authored, value) => authored.DesviadorLongitud = value,
+                        selection => selection.DesviadorLongitud,
+                        (selection, value) => selection.DesviadorLongitud = value),
+                    new SelectiveLinkedText(
+                        "Longitud del desviador", "la longitud del desviador", "su longitud del desviador", "una longitud del desviador", true, 4),
+                    new SelectiveLinkedField(desviadorLongitud, "length", "Longitud", "in", "Entero par mayor de 8.", 4)),
+
+                new SelectiveLinkedPropertyDescriptor(
+                    desviadorPrimerNivel,
+                    VariableType.Length,
+                    LinkedPropertyDomain.EvenIntegerAbove8,
+                    new SelectiveLinkedTarget.Family(
+                        SelectiveSafetyDefaults.DesviadorType, "desviador", "desviadores", false, SelectiveSafetyDefaults.DesviadorPrimerNivelAltura,
+                        authored => authored.DesviadorPrimerNivelAltura,
+                        (authored, value) => authored.DesviadorPrimerNivelAltura = value,
+                        selection => selection.DesviadorPrimerNivelAltura,
+                        (selection, value) => selection.DesviadorPrimerNivelAltura = value),
+                    new SelectiveLinkedText(
+                        "Primer nivel del desviador", "el primer nivel del desviador", "su primer nivel del desviador", "un primer nivel del desviador", false, 5),
+                    new SelectiveLinkedField(
+                        desviadorPrimerNivel, "first", "Primer nivel sobre el primer troquel", "in",
+                        "Entero par mayor de 8. N1 existe aunque no haya larguero a piso.", 5)),
+
+                // I-74 Lote 04 (ADR-0056). The width of the parrilla: empty is the width of the pallet, so its fallback is «automatic».
+                new SelectiveLinkedPropertyDescriptor(
+                    ParrillaWidth,
+                    VariableType.Length,
+                    LinkedPropertyDomain.Positive,
+                    new SelectiveLinkedTarget.Family(
+                        SelectiveSafetyDefaults.ParrillaType, "parrilla", "parrillas", true, 0.0,
+                        authored => authored.ParrillaFrente,
+                        (authored, value) => authored.ParrillaFrente = value,
+                        selection => selection.ParrillaFrente,
+                        (selection, value) => selection.ParrillaFrente = value,
+                        EmptyIsAutomatic: true),
+                    new SelectiveLinkedText("Ancho de la parrilla", "el ancho de la parrilla", "su ancho de parrilla", "un ancho de parrilla", false, 6),
+                    new SelectiveLinkedField(ParrillaWidth, "width", "Ancho de cada parrilla", "in", "Vacío = el ancho de la tarima.", 6)),
+
+                // The measures of a cell.
+                OfElement(SelectiveElementMeasures.PalletFront, false,
+                    SelectiveLinkedTarget.Place.OfCell(false,
+                        cell => cell.Frente, (cell, value) => cell.Frente = value.Value,
+                        cell => cell.Pallet.Frente, (cell, value) => cell.Pallet.Frente = value.Value),
+                    "Ancho de tarima", "ancho de tarima", 7,
+                    new SelectiveLinkedFit(2, null, "porque el largo del larguero depende del ancho de la tarima")),
+                OfElement(SelectiveElementMeasures.PalletHeight, false,
+                    SelectiveLinkedTarget.Place.OfCell(false,
+                        cell => cell.Alto, (cell, value) => cell.Alto = value.Value,
+                        cell => cell.Pallet.Alto, (cell, value) => cell.Pallet.Alto = value.Value),
+                    "Alto de tarima", "alto de tarima", 8),
+                OfElement(SelectiveElementMeasures.BeamLength, false,
+                    SelectiveLinkedTarget.Place.OfCell(true,
+                        cell => cell.BeamLengthOverride, (cell, value) => cell.BeamLengthOverride = value,
+                        cell => cell.BeamLengthOverride, (cell, value) => cell.BeamLengthOverride = value),
+                    "Largo de larguero", "largo de larguero", 9,
+                    new SelectiveLinkedFit(3, null, "porque los tramos se reparten el largo del larguero")),
+                OfElement(SelectiveElementMeasures.Clear, false,
+                    SelectiveLinkedTarget.Place.OfCell(true,
+                        cell => cell.ClearOverride, (cell, value) => cell.ClearOverride = value,
+                        cell => cell.ClearOverride, (cell, value) => cell.ClearOverride = value),
+                    "Claro debajo", "claro debajo del larguero", 10),
+
+                // The measures of a fondo. The first one has a field of its own in the document, and an extra one with none takes that one.
+                OfElement(SelectiveElementMeasures.PalletDepth, true,
+                    new SelectiveLinkedTarget.Place(SelectivePlaceKind.Fondo, false,
+                        (authored, at) => SelectivePlaces.Depth(authored.PalletDepth, authored.ExtraFondoDepths, at.A),
+                        (authored, at, value) =>
+                        {
+                            if (at.A == 0) authored.PalletDepth = value.Value;
+                            else SelectivePlaces.Put(authored.ExtraFondoDepths ??= new List<double>(), at.A - 1, value.Value, SelectivePlaces.Zero);
+                        },
+                        (design, at) => SelectivePlaces.Depth(design.PalletDepth, design.ExtraFondoDepths, at.A),
+                        (design, at, value) =>
+                        {
+                            if (at.A == 0) design.PalletDepth = value.Value;
+                            else SelectivePlaces.Put(design.ExtraFondoDepths, at.A - 1, value.Value, SelectivePlaces.Zero);
+                        }),
+                    "Profundidad de tarima", "profundidad de tarima", 11),
+                OfElement(SelectiveElementMeasures.CabeceraDepth, true,
+                    new SelectiveLinkedTarget.Place(SelectivePlaceKind.Fondo, true,
+                        (authored, at) => SelectivePlaces.At(authored.CabeceraFondoOverrides, at.A),
+                        (authored, at, value) => SelectivePlaces.Put(
+                            authored.CabeceraFondoOverrides ??= new List<double>(), at.A, value ?? 0.0, SelectivePlaces.Zero),
+                        (design, at) => SelectivePlaces.At(design.CabeceraFondoOverrides, at.A),
+                        (design, at, value) => SelectivePlaces.Put(design.CabeceraFondoOverrides, at.A, value ?? 0.0, SelectivePlaces.Zero)),
+                    "Profundidad de cabecera", "profundidad de cabecera", 12),
+                OfElement(SelectiveElementMeasures.Separator, true,
+                    new SelectiveLinkedTarget.Place(SelectivePlaceKind.Separator, false,
+                        (authored, at) => SelectiveDepthLayout.Separator(authored.SeparatorLengths, at.A),
+                        (authored, at, value) =>
+                        {
+                            var all = authored.SeparatorLengths ??= new List<double>();
+                            SelectivePlaces.Put(all, at.A, value.Value, gap => SelectiveDepthLayout.Separator(all, gap));
+                        },
+                        (design, at) => SelectiveDepthLayout.Separator(design.SeparatorLengths, at.A),
+                        (design, at, value) => SelectivePlaces.Put(
+                            design.SeparatorLengths, at.A, value.Value, gap => SelectiveDepthLayout.Separator(design.SeparatorLengths, gap))),
+                    "Separación", "separación", 13),
+
+                // The measures of a front of a fondo. A front with no rise of its own takes the one of the rack (documents of before ID14).
+                OfElement(SelectiveElementMeasures.FloorBeamRise, true,
+                    new SelectiveLinkedTarget.Place(SelectivePlaceKind.Front, false,
+                        (authored, at) => SelectivePlaces.Bay(authored, at).FloorBeamRiseOverride ?? authored.FloorBeamRise,
+                        (authored, at, value) => SelectivePlaces.Bay(authored, at).FloorBeamRiseOverride = value,
+                        (design, at) => SelectivePlaces.Bay(design, at).FloorBeamRiseOverride ?? design.FloorBeamRise,
+                        (design, at, value) => SelectivePlaces.Bay(design, at).FloorBeamRiseOverride = value),
+                    "Elevación del larguero a piso", "elevación del larguero a piso", 14, domain: LinkedPropertyDomain.NonNegative),
+                OfElement(SelectiveElementMeasures.HeaderHeight, true,
+                    new SelectiveLinkedTarget.Place(SelectivePlaceKind.Front, true,
+                        (authored, at) => SelectivePlaces.Bay(authored, at).HeightOverride,
+                        (authored, at, value) => SelectivePlaces.Bay(authored, at).HeightOverride = value,
+                        (design, at) => SelectivePlaces.Bay(design, at).HeightOverride,
+                        (design, at, value) => SelectivePlaces.Bay(design, at).HeightOverride = value),
+                    "Altura manual de cabecera", "altura manual de cabecera", 15),
+
+                // The own peralte of a post, the same post in every fondo.
+                OfElement(SelectiveElementMeasures.OwnPostPeralte, false,
+                    new SelectiveLinkedTarget.Place(SelectivePlaceKind.Post, true,
+                        (authored, at) => SelectivePlaces.At(authored.PostPeraltes, at.A),
+                        (authored, at, value) => SelectivePlaces.Put(authored.PostPeraltes ??= new List<double>(), at.A, value ?? 0.0, SelectivePlaces.Zero),
+                        (design, at) => SelectivePlaces.At(design.PostPeraltes, at.A),
+                        (design, at, value) => SelectivePlaces.Put(design.PostPeraltes, at.A, value ?? 0.0, SelectivePlaces.Zero)),
+                    "Peralte propio", "peralte propio", 16,
+                    new SelectiveLinkedFit(4, null, "porque cada poste intermedio ocupa más con más peralte")),
             };
 
             if (!TryCreate(descriptors, out var set, out var error))
@@ -233,6 +616,13 @@ namespace RackCad.Application.ProjectVariables
 
             return set;
         }
+
+        // A row of the measure of an element: «la profundidad de tarima», «el ancho de tarima». Its place is added to these texts.
+        private static SelectiveLinkedPropertyDescriptor OfElement(
+            PropertyId property, bool feminine, SelectiveLinkedTarget.Place target, string title, string noun, int order, SelectiveLinkedFit fit = null,
+            LinkedPropertyDomain domain = LinkedPropertyDomain.Positive)
+            => new SelectiveLinkedPropertyDescriptor(property, VariableType.Length, domain, target,
+                new SelectiveLinkedText(title, (feminine ? "la " : "el ") + noun, "su " + noun, (feminine ? "una " : "un ") + noun, feminine, order), null, fit);
 
         private static bool TryCreate(
             IEnumerable<SelectiveLinkedPropertyDescriptor> descriptors,

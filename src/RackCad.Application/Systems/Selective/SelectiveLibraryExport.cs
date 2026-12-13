@@ -1,4 +1,5 @@
 using RackCad.Application.Persistence;
+using RackCad.Application.ProjectVariables;
 using RackCad.Domain.Systems.Selective;
 
 namespace RackCad.Application.Systems.Selective
@@ -59,14 +60,14 @@ namespace RackCad.Application.Systems.Selective
         /// that names one.
         /// </summary>
         public static SelectiveLibraryExportResult Materialize(
-            SelectivePalletDesignDocument authored, ProjectVariablesDocument projectVariables)
+            SelectivePalletDesignDocument authored, ProjectVariablesDocument projectVariables, SelectiveLinkedContext context)
         {
             if (authored == null)
             {
                 return SelectiveLibraryExportResult.Blocked("No hay diseño que exportar.");
             }
 
-            var resolution = Resolver.Resolve(authored, projectVariables);
+            var resolution = Resolver.Resolve(authored, projectVariables, context);
 
             if (!resolution.IsSuccess)
             {
@@ -76,6 +77,10 @@ namespace RackCad.Application.Systems.Selective
             return SelectiveLibraryExportResult.Success(
                 FromEffective(resolution.Design, authored.Id, authored.Name));
         }
+
+        public static SelectiveLibraryExportResult Materialize(
+            SelectivePalletDesignDocument authored, ProjectVariablesDocument projectVariables)
+            => Materialize(authored, projectVariables, SelectiveLinkedContext.WithoutProducts);
 
         /// <summary>
         /// The form the editor uses: since G12 it already holds the EFFECTIVE design, so materialising is all

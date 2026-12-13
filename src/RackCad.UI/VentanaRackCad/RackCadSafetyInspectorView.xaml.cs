@@ -83,6 +83,8 @@ namespace RackCad.UI.VentanaRackCad
 
         private void OnAskNoClick(object sender, RoutedEventArgs e) => Contained(() => Inspector?.CancelRemove());
 
+        private void OnLinkedFieldFailed(object sender, Exception ex) => SayFailure(ex);
+
         // A failure is contained and said in the line of messages of the editor.
         private void Contained(Action action)
         {
@@ -92,8 +94,10 @@ namespace RackCad.UI.VentanaRackCad
             }
             catch (Exception ex)
             {
-                Inspector?.SayAction?.Invoke("El editor tuvo un fallo contenido: " + ex.Message, true);
+                SayFailure(ex);
             }
         }
+
+        private void SayFailure(Exception ex) => Inspector?.SayAction?.Invoke("El editor tuvo un fallo contenido: " + ex.Message, true);
     }
 }
