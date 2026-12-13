@@ -1,6 +1,6 @@
 # ADR-0057: Las plantillas del Selectivo guardan sus vínculos, y al abrirlas cada uno busca su variable por el nombre
 
-- **Estado:** propuesto (2026-12-13). Lo acepta o lo rechaza el Owner.
+- **Estado:** aceptado (2026-12-13, por el Owner en el chat; literal en [decisiones](../automation/decisions/I-74-L05.md) §5)
 - **Fecha:** 2026-12-13
 - **Decisores:** Owner del repositorio. Redactado por la sesión de I-74-L05 (Claude).
 - **Iniciativa relacionada:** I-74-L05 — `architecture/ampliacion-sistema-parametrico-l05`

@@ -44,7 +44,7 @@ automation:
 
 Proceso corto (CD-L03-05): **este es el único documento del lote**, con pruebas automáticas, una sola revisión al final y la validación del
 Owner. Decisiones y literal de la orden: [decisiones](../automation/decisions/I-74-L05.md). Decisión de arquitectura:
-[ADR-0057](../adr/0057-plantillas-de-la-biblioteca-con-vinculos.md), **propuesto**; lo acepta o lo rechaza el Owner.
+[ADR-0057](../adr/0057-plantillas-de-la-biblioteca-con-vinculos.md), **aceptado** por el Owner el 2026-12-13.
 
 ## 1. Objetivo
 
@@ -96,8 +96,8 @@ Guía: `docs/automation/evidence/I-74-L05-ov-guide.md`, se escribe con el candid
 
 ## 8. Resultado
 
-**READY FOR OWNER VALIDATION** (2026-12-13). `FINAL_CANDIDATE_SHA` = `a1e4a08af281f3d78e4b2690a75830618d194d7e`. ADR-0057 sigue
-**propuesto**: aceptarlo es del Owner.
+**READY FOR OWNER VALIDATION** (2026-12-13). `FINAL_CANDIDATE_SHA` = `a1e4a08af281f3d78e4b2690a75830618d194d7e`. ADR-0057 **aceptado**
+por el Owner el 2026-12-13 ([decisiones §5](../automation/decisions/I-74-L05.md)).
 
 - **Entregado:** el §1 y el §3. «Guardar en biblioteca…» del Selectivo guarda cada vínculo con su fórmula escrita con nombres; al abrir la
   plantilla en la ventana, cada fórmula se vuelve a teclear en el dibujo, y lo que no vale entra con su número y se dice por qué. Nada de la
