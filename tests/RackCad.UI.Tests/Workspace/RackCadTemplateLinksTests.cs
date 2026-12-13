@@ -8,6 +8,7 @@ using RackCad.Application.ProjectVariables;
 using RackCad.Application.Systems.Shared;
 using RackCad.Application.VentanaRackCad;
 using RackCad.Domain.Systems.Shared;
+
 using RackCad.UI.VentanaRackCad;
 using Xunit;
 using static RackCad.UI.Tests.SelectiveWindowFixtures;
@@ -169,6 +170,45 @@ namespace RackCad.UI.Tests
             Assert.Contains("\"Futuro\"", System.IO.File.ReadAllText(path));
             Assert.Contains("conservado", System.IO.File.ReadAllText(path));
             Assert.Equal("=A", Projects.Load(path).SelectiveRack.TemplateFormulas![ProjectPropertyIds.SelectivePostPeralteToken]);
+        }
+
+        // ------------------------------------------------------------------ the texts of the guide of the Owner Validation
+
+        private static ProjectVariablesReadResult Guide(double? tar, double hol = 8.0)
+            => tar.HasValue ? Variables(Length(VarA, "TAR", tar.Value), Length(VarB, "HOL", hol)) : Variables(Length(VarB, "HOL", hol));
+
+        private static SelectiveElementFieldItem RackWidth(SelectiveEditorViewModel vm)
+            => Assert.IsType<SelectiveElementFieldItem>(Assert.Single(vm.Essentials.OfType<DynamicFieldItem>(), field => field.Key == "rWidth"));
+
+        /// <summary>OV-01, OV-02, OV-04 and OV-05 of the guide, with its variables and the catalog of the window.</summary>
+        [Fact]
+        public void TheCasesOfTheGuideSayWhatTheGuideSays()
+        {
+            var rig = new DraftRig(library: _folder);
+            var p = rig.New(Guide(42.0));
+            p.Name = "P";
+            Enter(RackWidth(p).Linked, "=TAR");
+            Enter(LinkableItem(p, ToleranceKey), "=HOL / 2");
+            p.SaveToLibrary();
+            rig.Window.Library.SaveName = "Plantilla L05";
+            rig.Window.Library.Save();
+            Assert.Equal("Guardado en la biblioteca: «Plantilla L05.rackcad.json», con lo que ves en el editor (borrador incluido). No toca el dibujo.",
+                rig.Window.ActionMessage);
+
+            var opened = OpenTheTemplate(rig, Guide(44.0));
+            Assert.Contains("Todavía no está en el dibujo.", opened.Message);
+            Assert.Contains("«Ancho de tarima (8 celdas)» pasó de 42 a 44 in.", opened.Message);
+            Assert.Equal(("=TAR", "44 in"), (RackWidth(opened).Linked.Text, RackWidth(opened).Linked.EffectiveText));
+            Assert.Equal(("=HOL / 2", "4 in"), (LinkableItem(opened, ToleranceKey).Text, LinkableItem(opened, ToleranceKey).EffectiveText));
+
+            Assert.Contains("«Ancho de tarima (8 celdas)» pasó de 42 a 40 in.", OpenTheTemplate(rig, Guide(40.0)).Message);
+
+            var missing = OpenTheTemplate(rig, Guide(null));
+            Assert.Contains("«Ancho de tarima (8 celdas)» queda con 42 in: su fórmula «=TAR» nombra una variable que no existe en este dibujo.", missing.Message);
+            Assert.Equal("42", RackWidth(missing).Linked.Text);
+            Assert.Equal("=HOL / 2", LinkableItem(missing, ToleranceKey).Text);
+            Enter(RackWidth(missing).Linked, "=HOL");
+            Assert.Equal("=HOL", RackWidth(missing).Linked.Text);
         }
 
         [Fact]
