@@ -408,7 +408,7 @@ namespace RackCad.Tests
             var commit = Breaking().Prepare();
 
             Assert.True(commit.IsBlocked, "Se esperaba un bloqueo y el resultado fue " + commit.Outcome);
-            Assert.StartsWith("El rack " + RackA + " (Rack " + RackA.Substring(0, 4) + ") no admite el cambio de variables", commit.Error);
+            Assert.StartsWith("El rack «Rack " + RackA.Substring(0, 4) + "» no admite el cambio de variables", commit.Error);
             Assert.Contains("el medio frente de F1 dejaría de caber", commit.Error);
             Assert.DoesNotContain("Reparar el rack", commit.Error);
             Assert.Null(commit.Changed);
@@ -498,7 +498,7 @@ namespace RackCad.Tests
             var commit = lowered.Prepare();
 
             Assert.True(commit.IsBlocked, "Se esperaba un bloqueo y el resultado fue " + commit.Outcome);
-            Assert.StartsWith("El rack " + RackA + " (Rack " + RackA.Substring(0, 4) + ") no admite el cambio de variables: con la holgura horizontal que le daría, ", commit.Error);
+            Assert.StartsWith("El rack «Rack " + RackA.Substring(0, 4) + "» no admite el cambio de variables: con la holgura horizontal que le daría, ", commit.Error);
             Assert.Contains("el medio frente de F1 dejaría de caber", commit.Error);
             Assert.Null(commit.Changed);
             Assert.Equal(0, commit.RegistryWrites);
@@ -543,7 +543,7 @@ namespace RackCad.Tests
             var commit = new CommitCase(plan, Read(Registry(Peralte)), entries, catalog).Prepare();
 
             Assert.True(commit.IsBlocked, "Se esperaba un bloqueo y el resultado fue " + commit.Outcome);
-            Assert.StartsWith("El rack " + RackA + " ", commit.Error);
+            Assert.StartsWith("El rack «Rack " + RackA.Substring(0, 4) + "» ", commit.Error);
             Assert.Contains("el medio frente de F1 dejaría de caber", commit.Error);
             Assert.EndsWith(" Reparar el rack deja gobernar el valor congelado de su holgura horizontal.", commit.Error);
         }
@@ -558,7 +558,7 @@ namespace RackCad.Tests
             var commit = linking.Prepare();
 
             Assert.True(commit.IsBlocked, "Se esperaba un bloqueo y el resultado fue " + commit.Outcome);
-            Assert.StartsWith("El rack " + RackA + " (Rack " + RackA.Substring(0, 4) + ") no admite el cambio de variables: con la holgura horizontal que le daría, ", commit.Error);
+            Assert.StartsWith("El rack «Rack " + RackA.Substring(0, 4) + "» no admite el cambio de variables: con la holgura horizontal que le daría, ", commit.Error);
             Assert.Contains("el medio frente de F1 dejaría de caber", commit.Error);
             Assert.Null(commit.Changed);
             Assert.Equal(0, commit.RegistryWrites);
@@ -643,7 +643,7 @@ namespace RackCad.Tests
             var commit = TwoBreakingInReverseOrder().Prepare();
 
             Assert.True(commit.IsBlocked, "Se esperaba un bloqueo y el resultado fue " + commit.Outcome);
-            Assert.StartsWith("El rack " + RackA + " ", commit.Error);
+            Assert.StartsWith("El rack «Rack " + RackA.Substring(0, 4) + "» ", commit.Error);
             Assert.DoesNotContain(RackB, commit.Error);
         }
 
@@ -699,7 +699,7 @@ namespace RackCad.Tests
             var commit = RepairAndChangeX(4.0).Prepare();
 
             Assert.True(commit.IsBlocked, "Se esperaba un bloqueo y el resultado fue " + commit.Outcome);
-            Assert.StartsWith("El rack " + RackA + " ", commit.Error);
+            Assert.StartsWith("El rack «Rack " + RackA.Substring(0, 4) + "» ", commit.Error);
             Assert.Contains("el medio frente de F1 dejaría de caber", commit.Error);
             Assert.EndsWith(" Reparar el rack deja gobernar el valor congelado de su holgura vertical.", commit.Error);
         }
@@ -762,7 +762,7 @@ namespace RackCad.Tests
             var commit = RecoveringX(4.0).Prepare();
 
             Assert.True(commit.IsBlocked, "Se esperaba un bloqueo y el resultado fue " + commit.Outcome);
-            Assert.StartsWith("El rack " + RackA + " ", commit.Error);
+            Assert.StartsWith("El rack «Rack " + RackA.Substring(0, 4) + "» ", commit.Error);
             Assert.Contains("el medio frente de F1 dejaría de caber", commit.Error);
             Assert.EndsWith(" Reparar el rack deja gobernar el valor congelado de su peralte.", commit.Error);
         }
@@ -846,7 +846,7 @@ namespace RackCad.Tests
             var commit = FatalRack().Prepare();
 
             Assert.True(commit.IsBlocked, "Se esperaba un bloqueo y el resultado fue " + commit.Outcome);
-            Assert.StartsWith("El rack " + RackA + " ", commit.Error);
+            Assert.StartsWith("El rack «Rack " + RackA.Substring(0, 4) + "» ", commit.Error);
             Assert.Contains("reparación", commit.Error);
         }
 

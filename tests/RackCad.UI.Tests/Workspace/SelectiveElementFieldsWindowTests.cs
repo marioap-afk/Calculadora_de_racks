@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
+using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Input;
 using RackCad.Application.Persistence;
@@ -96,5 +97,38 @@ namespace RackCad.UI.Tests
                 Assert.Equal(string.Empty, vm.MessageIsError ? vm.Message : string.Empty);
             });
         });
+
+        /// <summary>
+        /// After the smoke of the session (2026-12-12): a screen reader reads the box of a linkable field by the name of its field, in a table
+        /// and in the inspector, as it read the plain boxes these fields had before the Lote 04. The name was on the editor, which is not a control.
+        /// </summary>
+        [Fact]
+        public void TheBoxOfALinkableFieldIsReadByTheNameOfItsField() => StaTestRunner.Run(() =>
+        {
+            var vm = Linkable(TwoFondos(), Register());
+            Shown(vm, view =>
+            {
+                string ReadAs(string label)
+                    => UIElementAutomationPeer.CreatePeerForElement(Assert.Single(Descendants<LinkedPropertyEditor>(ControlOf(view, label))).Box).GetName();
+
+                view.Tabs.SelectedItem = view.RackTab;
+                Pump();
+                Assert.Equal("Fondo 2: profundidad de tarima", ReadAs("Fondo 2: profundidad de tarima"));
+
+                view.Tabs.SelectedItem = view.MatrixTab;
+                vm.ClickCell(0, 1, control: false, shift: false);
+                Pump();
+                Assert.Equal("Ancho de tarima", ReadAs("Ancho de tarima"));
+
+                view.Tabs.SelectedItem = view.AdvancedTab;
+                Pump();
+                Assert.Equal("P2: peralte propio", ReadAs("P2: peralte propio"));
+            });
+        });
+
+        /// <summary>After the smoke of the session: an option of a list says its label, not the shape of the record (the variants of the safety).</summary>
+        [Fact]
+        public void AnOptionOfAListSaysItsLabel()
+            => Assert.Equal("Parrilla", new SelectiveChoiceOption("PARRILLA_GENERICA", "Parrilla").ToString());
     }
 }

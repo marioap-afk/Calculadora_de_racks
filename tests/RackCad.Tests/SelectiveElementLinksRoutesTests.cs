@@ -172,7 +172,7 @@ public class SelectiveElementLinksRoutesTests
         Assert.Null(Commit(drawn, 20.0, 30.0).Error);
         var refused = Commit(drawn, 20.0, 80.0);
         Assert.True(refused.IsBlocked);
-        Assert.Equal("El rack " + RackA + " (" + drawn.Name + ") no admite el cambio de variables: " + many + " No se escribió nada.", refused.Error);
+        Assert.Equal("El rack «" + drawn.Name + "» no admite el cambio de variables: " + many + " No se escribió nada.", refused.Error);
 
         // A rack that already lacked them is not stopped by a change that does not make it worse.
         Assert.Null(Commit(drawn, 80.0, 79.0).Error);

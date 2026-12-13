@@ -95,6 +95,16 @@ namespace RackCad.Application.VentanaRackCad
     /// <summary>The pure rules of the door of «Variables» (cuarta tanda, va), with their tests in Core.</summary>
     public static class VariablesDoorRules
     {
+        /// <summary>
+        /// A refusal of the drawing to a write of the page, as the page says it: «No se escribió nada» once, at the start when the reason does
+        /// not already say it (smoke of I-74 Lote 04, OV-07: the reasons of the commit end with it, and the command added it again in front).
+        /// </summary>
+        public static string NothingWritten(string error)
+        {
+            var reason = string.IsNullOrWhiteSpace(error) ? "no había nada que aplicar." : error.Trim();
+            return reason.IndexOf("no se escribió nada", StringComparison.OrdinalIgnoreCase) >= 0 ? reason : "No se escribió nada: " + reason;
+        }
+
         public const string ChangedSinceRead =
             " cambió en el dibujo desde que se leyó la página (otra orden o un «U»): no se escribió nada. Descarta el borrador y vuelve a leer la página.";
 

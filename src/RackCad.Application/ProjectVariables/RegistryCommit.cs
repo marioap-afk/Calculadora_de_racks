@@ -447,8 +447,7 @@ namespace RackCad.Application.ProjectVariables
                 var parrillas = width ? SelectiveChangeReview.ParrillaWidthRefusal(StateOf(previous), effective, context) : null;
                 if (parrillas != null)
                 {
-                    var name = rack.AuthoredOutput.Name;
-                    return "El rack " + rack.RackId + (string.IsNullOrWhiteSpace(name) ? string.Empty : " (" + name.Trim() + ")")
+                    return RackReasonText.Subject(rack.RackId, rack.AuthoredOutput.Name)
                            + " no admite el cambio de variables: " + parrillas + " No se escribió nada.";
                 }
             }
@@ -511,8 +510,7 @@ namespace RackCad.Application.ProjectVariables
         /// <summary>A rack in scope whose current state has no previous one to measure against: it names the rack and sends to the repair.</summary>
         private static string Unresolvable(RackMutation rack, string reason)
         {
-            var name = rack.AuthoredOutput?.Name;
-            var who = string.IsNullOrWhiteSpace(name) ? "El rack " + rack.RackId : "El rack " + rack.RackId + " (" + name.Trim() + ")";
+            var who = RackReasonText.Subject(rack.RackId, rack.AuthoredOutput?.Name);
             var why = (reason ?? string.Empty).Trim().TrimEnd('.');
             return who + " no admite el cambio de variables: su estado actual no se puede resolver"
                    + (why.Length == 0 ? string.Empty : " (" + why + ")")

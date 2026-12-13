@@ -891,10 +891,12 @@ namespace RackCad.Application.ProjectVariables
             VariableId variableId)
         {
             var summaries = new List<VariableConsumerSummary>();
+            var symbol = SymbolId.ProjectVariable(variableId.Value);
 
             foreach (var consumer in consumers)
             {
                 var properties = new List<string>();
+                var formulas = new List<string>();
 
                 if (consumer.Authored.PropertyValues != null)
                 {
@@ -906,10 +908,17 @@ namespace RackCad.Application.ProjectVariables
                         {
                             properties.Add(entry.Key);
                         }
+                        else if (entry.Value != null
+                                 && string.Equals(entry.Value.Kind, SelectivePropertyValueDocument.ExpressionKind, StringComparison.Ordinal)
+                                 && entry.Value.Expression != null
+                                 && BoundExpressionDependencies.DirectDependencies(entry.Value.Expression).Contains(symbol))
+                        {
+                            formulas.Add(entry.Key);
+                        }
                     }
                 }
 
-                summaries.Add(new VariableConsumerSummary(consumer.RackId, consumer.Authored.Name, properties));
+                summaries.Add(new VariableConsumerSummary(consumer.RackId, consumer.Authored.Name, properties, formulas));
             }
 
             return summaries;

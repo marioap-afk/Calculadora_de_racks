@@ -18,7 +18,12 @@ using RackCad.Domain.RackFrames;
 namespace RackCad.UI.VentanaRackCad
 {
     /// <summary>One option of a list of the Selectivo editor: the value it writes and what it shows.</summary>
-    public sealed record SelectiveChoiceOption(string Value, string Label);
+    public sealed record SelectiveChoiceOption(string Value, string Label)
+    {
+        // What a list item says to a screen reader and to the search by typing: its label, never the shape of the record (smoke of I-74
+        // Lote 04, the variants of «Extremos y seguridad»).
+        public override string ToString() => Label;
+    }
 
     internal static class SystemCabeceraChoices
     {

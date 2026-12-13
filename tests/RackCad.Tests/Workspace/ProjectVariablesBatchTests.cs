@@ -317,7 +317,7 @@ namespace RackCad.Tests
             Assert.Null(commit.Changed);
             Assert.Equal(0, commit.RegistryWrites);
             Assert.Equal(0, commit.RackWrites);
-            Assert.StartsWith("El rack " + RackA + " (Rack " + RackA.Substring(0, 4) + ") no admite el cambio de variables", commit.Error);
+            Assert.StartsWith("El rack «Rack " + RackA.Substring(0, 4) + "» no admite el cambio de variables", commit.Error);
             Assert.Contains("el medio frente de F1 dejaría de caber", commit.Error);
         }
 
@@ -343,7 +343,7 @@ namespace RackCad.Tests
             Assert.Null(commit.Changed);
             Assert.Equal(0, commit.RegistryWrites);
             Assert.Equal(0, commit.RackWrites);
-            Assert.StartsWith("El rack " + RackA + " (Rack " + RackA.Substring(0, 4) + ") no admite el cambio de variables", commit.Error);
+            Assert.StartsWith("El rack «Rack " + RackA.Substring(0, 4) + "» no admite el cambio de variables", commit.Error);
             Assert.Contains("el medio frente de F1 dejaría de caber", commit.Error);
             Assert.Contains("la holgura horizontal", commit.Error);
         }

@@ -299,6 +299,33 @@ namespace RackCad.UI.Tests
             Assert.False(page.IsDirty);
         }
 
+        /// <summary>
+        /// After the smoke of the session in AutoCAD (I-74 Lote 04, 2026-12-12, OV-06 and OV-10): a field that reads the variable inside a
+        /// formula is named among its uses, and says so; «Desvincular todos y eliminar…» cannot keep the value of a formula (I-64), so it is not
+        /// offered, and the reason below the buttons says which field to unlink first. Before, the question was offered and the draft then
+        /// stopped with «Hay 1 valor no válido.».
+        /// </summary>
+        [Fact]
+        public void AFieldThatReadsTheVariableInAFormulaIsNamedAndUnlinkAllIsNotOfferedSayingWhatToUnlinkFirst()
+        {
+            var authored = Store.Deserialize(Authored(Structure(), clearance: LinkedTo(VarId),
+                peralte: SelectivePropertyValueDocument.FromExpression(TimesOne(VarId))));
+            var page = Page(new VariablesDoorRead(1, true, Register(10.0), new[] { ProjectVariableScanEntry.Selective("D1", RackId, authored, 1) },
+                new CustomPropertiesStore().Read(CustomPropertiesPayload.Absent()), null));
+
+            Assert.Equal("Selectivo A · Holgura vertical, Peralte del poste (en una fórmula)", Assert.Single(page.Consumers).Text);
+            Assert.True(page.ShowUnlink);
+            Assert.False(page.CanUnlink);
+            Assert.False(page.CanDelete);
+            Assert.Equal("La usa 1 rack, así que «Eliminar» no se ofrece. «Desvincular todos y eliminar…» tampoco, porque no cambia una fórmula: "
+                         + "Selectivo A (peralte del poste) la usa dentro de una fórmula. Desvincula antes ese campo en su rack; después podrás eliminarla.",
+                page.DeleteWhy);
+
+            page.AskUnlink();
+            Assert.False(page.IsAskingUnlink);
+            Assert.False(page.IsDirty);
+        }
+
         [Fact]
         public void ABrokenReferenceIsRepairedAfterAnInlineQuestionAndOnlyThenGoesToTheDraft()
         {

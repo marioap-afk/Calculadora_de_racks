@@ -100,7 +100,7 @@ namespace RackCad.Plugin.VentanaRackCad
                     if (!execution.IsApplied)
                     {
                         door?.AnswerVariablesWrite(new VariablesDoorWritten(pending.RequestId, false,
-                            "No se escribió nada: " + (execution.Error ?? "no había nada que aplicar.")));
+                            VariablesDoorRules.NothingWritten(execution.Error)));
                         return;
                     }
 

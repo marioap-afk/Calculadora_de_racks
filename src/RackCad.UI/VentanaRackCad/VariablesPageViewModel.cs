@@ -504,7 +504,10 @@ namespace RackCad.UI.VentanaRackCad
 
         public bool ShowUnlink => _selected != null && !_selected.IsNew && Consumers.Count > 0;
 
-        public bool CanUnlink => CanEditVariables && ShowUnlink && !_selected.IsRemoved && DependentsOf(_selected.Key).Count == 0;
+        // A formula cannot keep its value when its variable goes (I-64): «Desvincular todos y eliminar…» is not offered, and DeleteWhy
+        // says which racks and fields to unlink first (smoke of I-74 Lote 04, OV-10).
+        public bool CanUnlink => CanEditVariables && ShowUnlink && !_selected.IsRemoved && DependentsOf(_selected.Key).Count == 0
+                                 && InFormulas(_selected.Key).Count == 0;
 
         /// <summary>Why «Eliminar» (or «Desvincular todos y eliminar…») is not offered, said below the buttons (dolores 9 and 17).</summary>
         public string DeleteWhy
@@ -518,6 +521,18 @@ namespace RackCad.UI.VentanaRackCad
                     return "La usa la fórmula de " + ProjectVariablesBatch.List(users.Select(k => "«" + RowOf(k)?.DisplayName + "»"))
                            + ": cámbiala antes de eliminar esta variable."
                            + (racks == 0 ? string.Empty : racks == 1 ? " También la usa 1 rack." : " También la usan " + racks + " racks.");
+                var inFormulas = racks == 0 ? Array.Empty<VariableConsumerSummary>() : InFormulas(_selected.Key);
+                if (inFormulas.Count > 0)
+                {
+                    var fields = inFormulas.Sum(c => c.FormulaPropertyIds.Count);
+                    return (racks == 1 ? "La usa 1 rack" : "La usan " + racks + " racks") + ", así que «Eliminar» no se ofrece. "
+                           + "«Desvincular todos y eliminar…» tampoco, porque no cambia una fórmula: "
+                           + ProjectVariablesBatch.List(inFormulas.Select(c => RackName(c.RackId, c.RackName) + " ("
+                               + string.Join(", ", PropertyNames(c.FormulaPropertyIds).Select(InSentence)) + ")"))
+                           + (inFormulas.Count == 1 ? " la usa" : " la usan") + " dentro de una fórmula. Desvincula antes "
+                           + (fields == 1 ? "ese campo en su rack" : "esos campos en su rack") + "; después podrás eliminarla.";
+                }
+
                 if (racks > 0)
                     return (racks == 1 ? "La usa 1 rack" : "La usan " + racks + " racks")
                            + ", así que «Eliminar» no se ofrece. «Desvincular todos y eliminar…» los desvincula conservando su valor.";
@@ -1113,8 +1128,10 @@ namespace RackCad.UI.VentanaRackCad
             foreach (var consumer in row.Consumers)
             {
                 var name = RackName(consumer.RackId, consumer.RackName);
-                Consumers.Add(new VariableConsumerItem(consumer.RackId,
-                    name + " · " + string.Join(", ", PropertyNames(consumer.PropertyIds)), "Abrir " + name + " en su página"));
+                // A field that reads the variable inside a formula is named too, and says so (smoke of I-74 Lote 04, OV-06).
+                var fields = PropertyNames(consumer.PropertyIds)
+                    .Concat(PropertyNames(consumer.FormulaPropertyIds).Select(field => field + " (en una fórmula)"));
+                Consumers.Add(new VariableConsumerItem(consumer.RackId, name + " · " + string.Join(", ", fields), "Abrir " + name + " en su página"));
             }
         }
 
@@ -1140,6 +1157,12 @@ namespace RackCad.UI.VentanaRackCad
 
         private IReadOnlyList<string> DependentsOf(string key)
             => key != null && _analysis != null && _analysis.Dependents.TryGetValue(key, out var users) ? users : Array.Empty<string>();
+
+        // The racks that read the variable inside a formula of one of their properties.
+        private IReadOnlyList<VariableConsumerSummary> InFormulas(string key)
+            => _workspace?.Variables.FirstOrDefault(v => string.Equals(v.Id.Value, key, StringComparison.OrdinalIgnoreCase)) is { } row
+                ? row.Consumers.Where(c => c.UsesItInAFormula).ToList()
+                : Array.Empty<VariableConsumerSummary>();
 
         private IReadOnlyList<string> ConsumerNames(string key)
         {

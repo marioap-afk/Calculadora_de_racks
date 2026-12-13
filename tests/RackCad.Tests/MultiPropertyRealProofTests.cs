@@ -1108,7 +1108,7 @@ namespace RackCad.Tests
             Assert.True(commit.IsBlocked, "Se esperaba un bloqueo y el resultado fue " + commit.Outcome);
             Assert.Null(commit.Changed);
             Assert.Equal(0, commit.RegistryWrites);
-            Assert.StartsWith("El rack " + RackA + " ", commit.Error);
+            Assert.StartsWith("El rack «Rack " + RackA.Substring(0, 4) + "» ", commit.Error);
             Assert.Contains("el medio frente de F1 dejaría de caber", commit.Error);
         }
 

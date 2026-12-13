@@ -759,7 +759,7 @@ public sealed class UpdateAllRunTests
         Assert.False(answer.Items[0].VariablesWritten.Written);
         var cause = answer.Items[0].Cause;
         var name = "Rack " + PostPeralteCommitFixture.RackA.Substring(0, 4);
-        Assert.StartsWith("El rack " + PostPeralteCommitFixture.RackA + " (" + name + ") no admite el cambio de variables", cause, StringComparison.Ordinal);
+        Assert.StartsWith("El rack «" + name + "» no admite el cambio de variables", cause, StringComparison.Ordinal);
         Assert.Contains("el medio frente de F1 dejaría de caber", cause, StringComparison.Ordinal);
         Assert.Contains("porque el largo del larguero depende de la holgura horizontal", cause, StringComparison.Ordinal);
         Assert.All(answer.Items.Skip(1), r => Assert.Equal(UpdateAllOutcome.NotAppliedOtherFailed, r.Outcome));

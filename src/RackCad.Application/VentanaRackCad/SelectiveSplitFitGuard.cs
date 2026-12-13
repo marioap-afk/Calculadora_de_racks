@@ -247,7 +247,7 @@ namespace RackCad.Application.VentanaRackCad
             }
 
             var names = broken.Select(key => FrontName(key, after.FondoCount)).ToList();
-            var rack = string.IsNullOrWhiteSpace(rackName) ? "El rack " + rackId : "El rack " + rackId + " (" + rackName.Trim() + ")";
+            var rack = RackReasonText.Subject(rackId, rackName);
             var frozen = SelectiveLinkedPropertyLabels.Ordered((retired ?? Array.Empty<PropertyId>()).Distinct()).ToList();
             return rack + " no admite el cambio de variables: con " + Enumerate(SelectiveLinkedPropertyLabels.Grouped(moved, WithArticleOf)) + " que le daría, "
                    + Fronts(names) + Causes(moved) + ". "
