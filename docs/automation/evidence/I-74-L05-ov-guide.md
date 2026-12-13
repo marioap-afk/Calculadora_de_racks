@@ -1,6 +1,6 @@
 # I-74 Lote 05: guía de la Owner Validation
 
-- **Candidato:** `CANDIDATO`.
+- **Candidato:** `a1e4a08af281f3d78e4b2690a75830618d194d7e`.
 - **Qué se prueba:** que una plantilla del Selectivo guardada en la biblioteca conserva sus vínculos, y que al abrirla en un dibujo cada
   vínculo busca la variable del mismo nombre; si falta, la medida entra con el número de la plantilla y la ventana lo dice. Son seis casos.
 - **Quién:** el Owner, en AutoCAD 2025, en una sola sesión y con un solo DLL. Hacen falta tres dibujos nuevos.
@@ -10,9 +10,9 @@
 
 ## 1. Preparación
 
-1. Abre AutoCAD con un dibujo nuevo en pulgadas (`INSUNITS` = 1). `NETLOAD` › `DLL`; si pregunta, «Load Once». Si ya tenías cargado
+1. Abre AutoCAD con un dibujo nuevo en pulgadas (`INSUNITS` = 1). `NETLOAD` › `D:\i74-l05-ov\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll`; si pregunta, «Load Once». Si ya tenías cargado
    otro DLL de RackCad, cierra antes AutoCAD del todo.
-   Su SHA-256 es `SHA256`; si no coincide, el DLL no es el de este Candidato.
+   Su SHA-256 es `F5F0AF7815FDB6805D1667B8794BF836D6B9E12530F4EE08D6A54885FD554C9E`; si no coincide, el DLL no es el de este Candidato.
 2. Escribe `RACKCAD`: se abre la ventana.
 3. En «Variables» crea dos y pulsa «Actualizar» una sola vez: `TAR` = 42 (ancho de tarima) y `HOL` = 8.
 
@@ -80,7 +80,8 @@ Está mal si: alguna de las dos no abre.
 
 Las pruebas automáticas cubren lo que es difícil de montar a mano: una plantilla cuyo medio frente dejaría de caber con los valores del
 dibujo (abre con sus números y dice por qué), una fórmula que no da un valor válido, una medida de un elemento (fondo, frente, celda o poste),
-y que nada de la plantilla llega al dibujo.
+una fórmula que lee dos variables del mismo nombre (no deja guardar y dice cuál), «Descartar» y «Duplicar» sobre una plantilla abierta (como
+en una copia), «Reemplazar» en la biblioteca tras esperar a las variables, y que nada de la plantilla llega al dibujo.
 
 ## 4. Resultado
 

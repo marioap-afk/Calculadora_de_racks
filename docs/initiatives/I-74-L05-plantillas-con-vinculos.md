@@ -96,4 +96,23 @@ Guía: `docs/automation/evidence/I-74-L05-ov-guide.md`, se escribe con el candid
 
 ## 8. Resultado
 
-Sin resultado todavía.
+**READY FOR OWNER VALIDATION** (2026-12-13). `FINAL_CANDIDATE_SHA` = `a1e4a08af281f3d78e4b2690a75830618d194d7e`. ADR-0057 sigue
+**propuesto**: aceptarlo es del Owner.
+
+- **Entregado:** el §1 y el §3. «Guardar en biblioteca…» del Selectivo guarda cada vínculo con su fórmula escrita con nombres; al abrir la
+  plantilla en la ventana, cada fórmula se vuelve a teclear en el dibujo, y lo que no vale entra con su número y se dice por qué. Nada de la
+  sección llega al dibujo; el archivo sigue en la línea `1.0`.
+- **Comprobado sobre ese SHA:** Core Full local 21.717 superadas, 0 fallos, 403 omitidas; CI 49168770969 correcto en sus cuatro trabajos (Core
+  21.717 y UI Full 3.891 superadas, 0 fallos); en una copia limpia (`D:\i74-l05-ov`), solución en Release y Plugin en Debug sin advertencias CS,
+  MSB, NU ni NETSDK (las 101 que quedan son de estilo de xUnit en pruebas anteriores al lote).
+- **Pruebas del lote:** 21 de núcleo (`SelectiveTemplateFormulasTests`) y 7 de la ventana (`RackCadTemplateLinksTests`), una de ellas con los
+  casos y los textos exactos de la guía; además, las pruebas de espera de borradores y de «Guardar en biblioteca…» cambian a lo nuevo.
+- **Sensibilidad:** al quitar la captura y la apertura, las 5 pruebas de la ventana de entonces fallan; al quitar las correcciones 1 y 3 de la
+  revisión, fallan sus dos pruebas.
+- **Revisión única:** un revisor independiente sobre `df0a725d` encontró seis problemas, entre ellos una regresión; todos corregidos en
+  `a5f78dcd`. Detalle en [decisiones §4](../automation/decisions/I-74-L05.md). CI detectó después que partir `PlanCopy` en dos ocultaba el
+  aviso al guardián de código; `a1e4a08a` lo deja en un método.
+- **Cambio de uso:** una plantilla con vínculos nace «Modificado», como una copia, y todo borrador del Selectivo que sale de la biblioteca espera
+  a leer las variables del dibujo antes de abrirse.
+- **Sin hacer:** nadie ha recorrido el lote en AutoCAD. La guía sale del código y de una prueba de la ventana con sus mismos textos.
+- **Fuera de este lote:** la Owner Validation de los Lotes 02 a 05, y la integración, que va en ese orden.
