@@ -1094,6 +1094,11 @@ namespace RackCad.Application.VentanaRackCad
         public static bool FollowsDirection(BracingPattern arrangement)
             => arrangement == BracingPattern.SingleDiagonal || arrangement == BracingPattern.DoubleDiagonal || arrangement == BracingPattern.KBracing;
 
+        /// <summary>Whether the «Celosía en K» of a panel of the draft has room for its two diagonals (<see cref="BracingPanelSpan"/>); when it has
+        /// not, the drawing and the BOM make it its single diagonal.</summary>
+        public bool KBracingFits(int panel)
+            => panel < 0 || panel >= _config.BracingPanels.Count || BracingPanelSpan.KBracingFits(_config, _config.BracingPanels[panel]);
+
         // ------------------------------------------------------------------ labels (Spanish, CB-06 of the inventory: dolor 6)
 
         public static string ArrangementLabel(BracingPattern arrangement)

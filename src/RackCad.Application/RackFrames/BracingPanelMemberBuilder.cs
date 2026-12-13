@@ -29,11 +29,12 @@ namespace RackCad.Application.RackFrames
                 return;
             }
 
-            ResolvePanelElevations(configuration);
+            var horizontalsById = BracingPanelSpan.HorizontalsById(configuration);
+            ResolvePanelElevations(configuration, horizontalsById);
 
             var offsets = DiagonalOffsets.From(configuration);
             var members = BuildHorizontalMembers(configuration.Horizontals, configuration.Depth)
-                .Concat(BuildPanelDiagonalMembers(configuration.BracingPanels, configuration.Depth, offsets))
+                .Concat(BuildPanelDiagonalMembers(configuration, horizontalsById, configuration.Depth, offsets))
                 .ToList();
 
             configuration.Members.Clear();
@@ -60,24 +61,17 @@ namespace RackCad.Application.RackFrames
             }
         }
 
-        private static void ResolvePanelElevations(RackFrameConfiguration configuration)
+        private static void ResolvePanelElevations(RackFrameConfiguration configuration, IReadOnlyDictionary<string, FrameHorizontal> horizontalsById)
         {
-            // Duplicate-tolerant: RefreshPhysicalModel is the core regeneration entry point, so a
-            // stray duplicate Id (or two empty Ids) must degrade gracefully, not throw from ToDictionary.
-            var horizontals = configuration.Horizontals
-                .GroupBy(horizontal => horizontal.Id ?? string.Empty)
-                .ToDictionary(group => group.Key, group => group.First());
-
+            // Duplicate-tolerant (BracingPanelSpan): RefreshPhysicalModel is the core regeneration entry point, so a stray duplicate Id
+            // (or two empty Ids) must degrade gracefully, not throw. A panel whose horizontals are missing keeps what it had.
             foreach (var panel in configuration.BracingPanels)
             {
-                if (!horizontals.TryGetValue(panel.LowerHorizontalId ?? string.Empty, out var lowerHorizontal) ||
-                    !horizontals.TryGetValue(panel.UpperHorizontalId ?? string.Empty, out var upperHorizontal))
+                if (BracingPanelSpan.TryGet(panel, horizontalsById, out var bottom, out var top))
                 {
-                    continue;
+                    panel.StartElevation = bottom.Elevation;
+                    panel.EndElevation = top.Elevation;
                 }
-
-                panel.StartElevation = Math.Min(lowerHorizontal.Elevation, upperHorizontal.Elevation);
-                panel.EndElevation = Math.Max(lowerHorizontal.Elevation, upperHorizontal.Elevation);
             }
         }
 
@@ -158,14 +152,15 @@ namespace RackCad.Application.RackFrames
             }
         }
 
-        private static IEnumerable<FrameMember> BuildPanelDiagonalMembers(IEnumerable<BracingPanel> panels, double frameDepth, DiagonalOffsets offsets)
+        private static IEnumerable<FrameMember> BuildPanelDiagonalMembers(
+            RackFrameConfiguration configuration, IReadOnlyDictionary<string, FrameHorizontal> horizontalsById, double frameDepth, DiagonalOffsets offsets)
         {
-            if (panels == null)
+            if (configuration.BracingPanels == null)
             {
                 yield break;
             }
 
-            foreach (var panel in panels.OrderBy(item => item.Number))
+            foreach (var panel in configuration.BracingPanels.OrderBy(item => item.Number))
             {
                 if (panel.Arrangement == BracingPattern.NoBracing ||
                     panel.Arrangement == BracingPattern.Custom)
@@ -175,7 +170,7 @@ namespace RackCad.Application.RackFrames
 
                 foreach (var face in GetPhysicalFaces(panel.MountingFace))
                 {
-                    foreach (var member in BuildPanelDiagonalMembers(panel, face, frameDepth, offsets))
+                    foreach (var member in BuildPanelDiagonalMembers(configuration, horizontalsById, panel, face, frameDepth, offsets))
                     {
                         yield return member;
                     }
@@ -183,7 +178,9 @@ namespace RackCad.Application.RackFrames
             }
         }
 
-        private static IEnumerable<FrameMember> BuildPanelDiagonalMembers(BracingPanel panel, FrameSide face, double frameDepth, DiagonalOffsets offsets)
+        private static IEnumerable<FrameMember> BuildPanelDiagonalMembers(
+            RackFrameConfiguration configuration, IReadOnlyDictionary<string, FrameHorizontal> horizontalsById,
+            BracingPanel panel, FrameSide face, double frameDepth, DiagonalOffsets offsets)
         {
             var bottomElevation = Math.Min(panel.StartElevation, panel.EndElevation);
             var topElevation = Math.Max(panel.StartElevation, panel.EndElevation);
@@ -214,7 +211,12 @@ namespace RackCad.Application.RackFrames
 
             if (panel.Arrangement == BracingPattern.KBracing)
             {
-                foreach (var member in CreateKBracing(panel, face, direction, bottomElevation, topElevation, frameDepth, offsets))
+                // The K of the lateral (BracingPanelSpan): above a double bottom horizontal, as it is drawn; the panel's own elevations
+                // only when its horizontals are missing.
+                var k = BracingPanelSpan.TryGet(panel, horizontalsById, out var bottom, out var top)
+                    ? BracingPanelSpan.KBracing(configuration, bottom, top)
+                    : BracingDiagonalGeometry.KBracing(bottomElevation, topElevation, offsets.StartOffset, offsets.EndOffset, offsets.DoubleSpacing, offsets.Paso);
+                foreach (var member in CreateKBracing(panel, face, direction, bottomElevation, topElevation, frameDepth, k))
                 {
                     yield return member;
                 }
@@ -297,11 +299,10 @@ namespace RackCad.Application.RackFrames
             double bottomElevation,
             double topElevation,
             double frameDepth,
-            DiagonalOffsets offsets)
+            KBracingElevations k)
         {
             // Match what the lateral drawer draws (shared rule, BracingDiagonalGeometry.KBracing): two diagonals from the ends of one post
             // to mid-height of the other, the node on the post the lower diagonal rises to. A panel too short for both is its single diagonal.
-            var k = BracingDiagonalGeometry.KBracing(bottomElevation, topElevation, offsets.StartOffset, offsets.EndOffset, offsets.DoubleSpacing, offsets.Paso);
             if (!k.Fits)
             {
                 yield return CreateDiagonal(panel, face, direction, bottomElevation, topElevation, frameDepth);

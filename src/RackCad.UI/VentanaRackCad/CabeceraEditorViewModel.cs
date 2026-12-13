@@ -1386,7 +1386,9 @@ namespace RackCad.UI.VentanaRackCad
                     var value = CabeceraDraftEditor.Inches(clear);
                     var arrangement = CabeceraDraftEditor.ArrangementLabel(p.Arrangement);
                     var diagonal = CabeceraDraftEditor.FollowsDirection(p.Arrangement);
-                    var text = Lower(arrangement) + (diagonal ? " · " + Lower(CabeceraDraftEditor.DirectionLabel(p.DiagonalDirection)) : string.Empty)
+                    var kSingle = p.Arrangement == BracingPattern.KBracing && !_editor.KBracingFits(row.Index); // too short: its single diagonal
+                    var text = Lower(arrangement) + (kSingle ? " · sin altura para la K: diagonal simple" : string.Empty)
+                               + (diagonal ? " · " + Lower(CabeceraDraftEditor.DirectionLabel(p.DiagonalDirection)) : string.Empty)
                                + (diagonal && _editor.IsStructural ? " · " + Lower(CabeceraDraftEditor.SideLabel(p.MountingFace)) : string.Empty);
                     // I-72 (A-8): ONE rule per construction. The structural one — the first panel starts at the RIGHT post — is the rule its
                     // resolver draws and counts with; the formed one is the rule of the drawn lateral, as before.
@@ -1397,7 +1399,8 @@ namespace RackCad.UI.VentanaRackCad
                         case BracingPattern.SingleDiagonal: geometry = runs == DiagonalDirection.UpLeft ? SingleLeft : SingleRight; break;
                         case BracingPattern.DoubleDiagonal: geometry = runs == DiagonalDirection.UpLeft ? DoubleLeft : DoubleRight; break;
                         case BracingPattern.XBracing: geometry = Cross; break;
-                        case BracingPattern.KBracing: geometry = runs == DiagonalDirection.UpLeft ? KBraceLeft : KBraceRight; break;
+                        case BracingPattern.KBracing: geometry = kSingle ? (runs == DiagonalDirection.UpLeft ? SingleLeft : SingleRight)
+                            : runs == DiagonalDirection.UpLeft ? KBraceLeft : KBraceRight; break;
                     }
 
                     var none = geometry == null ? (p.Arrangement == BracingPattern.Custom ? "personalizado" : "sin celosía") : string.Empty;

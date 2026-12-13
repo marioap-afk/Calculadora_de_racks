@@ -5,7 +5,6 @@ using System.Globalization;
 using System.Linq;
 using System.Windows.Media;
 using RackCad.Application.Catalogs;
-using RackCad.Application.Persistence;
 using RackCad.Application.RackFrames;
 using RackCad.Application.Systems.Selective;
 using RackCad.Application.VentanaRackCad;
@@ -895,9 +894,6 @@ namespace RackCad.UI.VentanaRackCad
         public static TemplatePreview Of(RackFrameConfiguration cabecera)
         {
             if (cabecera == null || !(cabecera.Height > 0.0) || !(cabecera.Depth > 0.0)) return null;
-            // The panels' elevations are derived from the horizontals, and a template seeded from the standard cabecera has not derived
-            // them yet: the canonical copy rebuilds them (I-76), as the BOM and the drawing do, so its diagonals are not drawn at 0.
-            cabecera = new RackFrameProjectStore().DeepCopy(cabecera);
             var scale = BoxHeight / cabecera.Height;
             var width = cabecera.Depth * scale;
             string At(double x, double elevation) => FormattableString.Invariant($"{x:0.##},{BoxHeight - (elevation * scale):0.##}");
@@ -907,17 +903,25 @@ namespace RackCad.UI.VentanaRackCad
             var reinforcement = (cabecera.LeftPost?.HasReinforcement == true ? Line(0, 0, 0, cabecera.LeftPost.ReinforcementHeight) : string.Empty)
                                 + (cabecera.RightPost?.HasReinforcement == true ? Line(width, 0, width, cabecera.RightPost.ReinforcementHeight) : string.Empty);
             var bracing = string.Concat(cabecera.Horizontals.Select(h => Line(0, h.Elevation, width, h.Elevation)));
+            // I-76: a panel is where its horizontals are (BracingPanelSpan): its own elevations are derived, and a template seeded from the
+            // standard cabecera, read back from the drawing or structural has not derived them (0..0: every diagonal drawn flat at the bottom).
+            var horizontals = BracingPanelSpan.HorizontalsById(cabecera);
+            var structural = cabecera.Construction == FrameConstruction.StructuralBolted;
             foreach (var panel in cabecera.BracingPanels)
             {
-                double low = panel.StartElevation, high = panel.EndElevation, middle = (low + high) / 2.0;
-                var right = panel.ResolveDiagonalDirection() != DiagonalDirection.UpLeft;
+                if (!BracingPanelSpan.TryGet(panel, horizontals, out var bottom, out var top)) continue;
+                double low = bottom.Elevation, high = top.Elevation, middle = (low + high) / 2.0;
+                // ONE rule per construction, as the editor: the structural first panel starts at the RIGHT post.
+                var right = (structural ? StructuralDiagonalRule.Direction(panel) : panel.ResolveDiagonalDirection()) != DiagonalDirection.UpLeft;
                 double from = right ? 0 : width, to = right ? width : 0;
                 bracing += panel.Arrangement switch
                 {
                     BracingPattern.SingleDiagonal => Line(from, low, to, high),
                     BracingPattern.DoubleDiagonal => Line(from, low, to, high - ((high - low) * 0.12)) + Line(from, low + ((high - low) * 0.12), to, high),
                     BracingPattern.XBracing => Line(0, low, width, high) + Line(width, low, 0, high),
-                    BracingPattern.KBracing => Line(from, low, to, middle) + Line(to, middle, from, high), // I-76: the node on the post the lower one rises to
+                    BracingPattern.KBracing => BracingPanelSpan.KBracing(cabecera, bottom, top).Fits
+                        ? Line(from, low, to, middle) + Line(to, middle, from, high) // I-76: the node on the post the lower one rises to
+                        : Line(from, low, to, high),                                  // too short for the K: its single diagonal
                     _ => string.Empty,
                 };
             }

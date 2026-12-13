@@ -357,7 +357,61 @@ namespace RackCad.UI.Tests
             Assert.Equal(0.0, cabecera.BracingPanels[0].EndElevation); // the page's template is not touched
         }
 
-        [Fact]
+        [Fact]
+        public void ThePreviewOfTheTemplatesPageDrawsAStructuralTemplateAtItsPanelsAndByItsOwnDirectionRule()
+        {
+            // I-76, the independent review: a structural cabecera never derives its panels' elevations (0..0), and its first panel starts
+            // at the RIGHT post (StructuralDiagonalRule), not as the formed one does. Seeded as the page seeds it.
+            var draft = new CabeceraDraftEditor(new HardcodedStandardRackFrameService(UiSupport.LoadCatalogSafe()).CreateDefault(),
+                UiSupport.LoadCatalogSafe(), RackFrameTemplateCatalog.All, CabeceraDraftContext.Standalone);
+            Assert.True(draft.SetConstruction(FrameConstruction.StructuralBolted).Applied);
+            var cabecera = draft.Snapshot();
+
+            var preview = TemplatePreview.Of(cabecera)!;
+            var scale = preview.Height / cabecera.Height;
+            var lines = System.Windows.Media.PathGeometry.CreateFromGeometry(preview.Bracing).Figures
+                .Select(f => (f.StartPoint, ((System.Windows.Media.LineSegment)f.Segments.Last()).Point)).ToList();
+            var horizontals = BracingPanelSpan.HorizontalsById(cabecera);
+            var braced = cabecera.BracingPanels.Where(p => p.Arrangement == BracingPattern.SingleDiagonal).ToList();
+
+            Assert.NotEmpty(braced);
+            foreach (var panel in braced)
+            {
+                Assert.True(BracingPanelSpan.TryGet(panel, horizontals, out var bottom, out var top));
+                var from = StructuralDiagonalRule.Direction(panel) == DiagonalDirection.UpLeft ? preview.Width : 0.0;
+                Assert.Contains(lines, l => Math.Abs(l.StartPoint.X - from) < 0.02 && Math.Abs(l.StartPoint.Y - (preview.Height - bottom.Elevation * scale)) < 0.02
+                    && Math.Abs(l.Point.X - (preview.Width - from)) < 0.02 && Math.Abs(l.Point.Y - (preview.Height - top.Elevation * scale)) < 0.02);
+            }
+        }
+
+        [Fact]
+        public void AKTooShortForItsTwoDiagonalsShowsItsSingleDiagonalInTheEditorAndOnTheTemplatesPage()
+        {
+            // The drawing and the BOM make such a panel its single diagonal (BracingPanelSpan): the two previews say so too.
+            var draft = Draft();
+            Assert.True(draft.SetPanelClear(new[] { 0 }, 10.0).Applied); // P1: 4..14
+            Assert.True(draft.SetPanelArrangement(new[] { 0 }, BracingPattern.KBracing).Applied);
+            Assert.True(draft.SetPanelDirection(new[] { 0 }, DiagonalDirection.UpRight).Applied);
+            Assert.False(draft.KBracingFits(0));
+            Assert.True(draft.KBracingFits(1));
+
+            var vm = Standalone(draft);
+            var row = vm.Rows.Single(r => r.IsPanel && r.Index == 0);
+            Assert.Contains("sin altura para la K: diagonal simple", row.Text);
+            var ends = System.Windows.Media.PathGeometry.CreateFromGeometry(row.Bracing).Figures;
+            Assert.Single(ends);
+
+            var cabecera = draft.Snapshot();
+            var preview = TemplatePreview.Of(cabecera)!;
+            var scale = preview.Height / cabecera.Height;
+            var lines = System.Windows.Media.PathGeometry.CreateFromGeometry(preview.Bracing).Figures
+                .Select(f => (f.StartPoint, ((System.Windows.Media.LineSegment)f.Segments.Last()).Point)).ToList();
+            Assert.Contains(lines, l => Math.Abs(l.StartPoint.X) < 0.02 && Math.Abs(l.StartPoint.Y - (preview.Height - 4 * scale)) < 0.02
+                && Math.Abs(l.Point.X - preview.Width) < 0.02 && Math.Abs(l.Point.Y - (preview.Height - 14 * scale)) < 0.02);
+            Assert.DoesNotContain(lines, l => Math.Abs(l.Point.Y - (preview.Height - 9 * scale)) < 0.02);
+        }
+
+        [Fact]
         public void AStandaloneCabeceraUpdatesOnlyWithChangesIsLockedWhileItIsWrittenAndIsCleanOnceWritten()
         {
             var sent = 0;

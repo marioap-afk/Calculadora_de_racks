@@ -342,15 +342,29 @@ namespace RackCad.Plugin.Drawing
         /// <summary>
         /// I-76: the piece as a copy of one that is already configured with the same values, as the COPY of AutoCAD does it: the copy is a
         /// dynamic reference with the same parameters and the same geometry, without evaluating the dynamic block again. Only its insertion,
-        /// rotation and mirror are its own. False when AutoCAD did not copy it: the piece is then configured as always.
+        /// rotation and mirror are its own. False when AutoCAD did not copy it, or refused to: the piece is then configured as always, and
+        /// the configured one it remembers is that new one.
         /// </summary>
         private static bool AppendConfiguredCopy(BlockTableRecord space, Transaction tr, ObjectId configuredId, HeaderBlockInstance instance)
         {
-            var mapping = new IdMapping();
-            space.Database.DeepCloneObjects(new ObjectIdCollection { configuredId }, space.ObjectId, mapping, false);
-            if (!mapping.Contains(configuredId) || !mapping[configuredId].IsCloned) return false;
+            ObjectId copyId;
+            try
+            {
+                using (var ids = new ObjectIdCollection { configuredId })
+                using (var mapping = new IdMapping())
+                {
+                    space.Database.DeepCloneObjects(ids, space.ObjectId, mapping, false);
+                    if (!mapping.Contains(configuredId) || !mapping[configuredId].IsCloned) return false;
+                    copyId = mapping[configuredId].Value;
+                }
+            }
+            catch (System.Exception ex)
+            {
+                RackLog.Exception("Copia de una pieza ya configurada; se configura de nuevo", ex);
+                return false;
+            }
 
-            var copy = (BlockReference)tr.GetObject(mapping[configuredId].Value, OpenMode.ForWrite);
+            var copy = (BlockReference)tr.GetObject(copyId, OpenMode.ForWrite);
             copy.Position = new Point3d(instance.Insertion.X, instance.Insertion.Y, 0.0);
             copy.Rotation = instance.RotationRadians;
             copy.ScaleFactors = new Scale3d(instance.MirroredX ? -1.0 : 1.0, instance.MirroredY ? -1.0 : 1.0, 1.0);

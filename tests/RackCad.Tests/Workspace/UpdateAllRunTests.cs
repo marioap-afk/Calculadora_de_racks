@@ -736,6 +736,10 @@ public sealed class UpdateAllRunTests
             "&& AppendConfiguredCopy(space, tr, configuredId, instance))", "ApplyDynamicParameters(reference, instance.DynamicParameters);",
             "RackUpdateAllScope.RememberConfigured(configuredKey, reference.ObjectId);");
         Assert.Single(System.Text.RegularExpressions.Regex.Matches(drawer, @"DeepCloneObjects\("));
+        // A copy AutoCAD refuses is not a failed view: the piece is configured as always (the independent review of I-76).
+        InOrder(drawer.Substring(drawer.IndexOf("private static bool AppendConfiguredCopy(", StringComparison.Ordinal)),
+            "try", "using (var ids = new ObjectIdCollection { configuredId })", "using (var mapping = new IdMapping())",
+            "DeepCloneObjects(ids, space.ObjectId, mapping, false);", "catch (System.Exception ex)", "return false;");
 
         // Nothing of a pass reaches the next one: its object ids may be gone (a rollback, an «U», another drawing).
         string Body(string signature)

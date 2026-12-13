@@ -321,6 +321,33 @@ namespace RackCad.Tests
             Assert.Equal(nodeX < farX, Math.Cos(upper.RotationRadians) > 0.0);
         }
 
+        [Theory]
+        [InlineData(48.0, 2)] // fits above the double bottom horizontal: 10→26 and 28→44, in the drawing and in the BOM
+        [InlineData(18.0, 1)] // 4..18 fits on the raw horizontals (8→10, 12→14) but not above the double one (10→12, 14→14): one diagonal in both
+        public void Build_KBracing_AboveADoubleBottomHorizontal_TheDrawingAndTheBomAgree(double upper, int diagonals)
+        {
+            // I-76, the independent review: the BOM placed the K on the raw horizontals and the lateral above the double one.
+            var configuration = StandardConfiguration();
+            configuration.Horizontals.First(h => h.Id == "H1").Quantity = 2;
+            configuration.Horizontals.First(h => h.Id == "H2").Elevation = upper;
+            var panel = configuration.BracingPanels.First(p => p.PanelId == "P1");
+            panel.Arrangement = BracingPattern.KBracing;
+            panel.DiagonalDirection = DiagonalDirection.UpRight;
+
+            var drawn = Build(configuration).OfRole(HeaderBlockRole.Diagonal).Where(d => d.ConnectionAnchor.Y < upper).ToList();
+            new BracingPanelMemberBuilder().RefreshPhysicalModel(configuration);
+
+            Assert.Equal(diagonals, drawn.Count);
+            Assert.Equal(diagonals, panel.Members.Count);
+            Assert.Equal(10.0, drawn[0].ConnectionAnchor.Y, 4);
+            if (diagonals == 2)
+            {
+                // The single diagonal of the BOM keeps its own convention (post to post, without setbacks); the K is the lateral's.
+                Assert.Equal(10.0, panel.Members.Min(m => m.Start.Elevation), 4);
+                Assert.Equal(new[] { 26.0, 44.0 }, panel.Members.Select(m => m.End.Elevation).OrderBy(e => e).ToArray());
+            }
+        }
+
         [Fact]
         public void Build_KBracing_InAPanelTooShortForTwoDiagonals_IsItsSingleDiagonal()
         {
