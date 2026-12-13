@@ -166,3 +166,28 @@ Metodo:             la ventana, por automatizacion de Windows (UI Automation) y 
 3. **Motivos con el identificador interno del rack** delante de su nombre, y «No se escribió nada» dos veces (OV-07 y OV-08).
 4. **Lectores de pantalla.** Los campos que este lote hizo vinculables tenían nombre accesible y lo han perdido: `SelectiveLinkedFieldControl` lo pone en el
    control y no llega a su caja. A los campos vinculables de los Lotes 01 a 03 ya les pasaba. Aparte, la lista de variantes de seguridad da el nombre interno de cada opción.
+
+### 8.2 Avisos del recorrido corregidos; nuevo Candidato (2026-12-13)
+
+Orden del Owner en el chat, a la pregunta «¿Corrijo estos cuatro avisos antes de que valides el lote 4?»: «Sí, corrígelos». Cambia el producto, así que
+hay **nuevo `FINAL_CANDIDATE_SHA` = `958ca0105f33c1b8348027e3adf58c349876b57f`**, que sustituye a `922308c3`. El lote sigue en **READY FOR OWNER VALIDATION**.
+
+| Observación del §8.1 | Qué hace ahora el programa |
+|---|---|
+| 1. Eliminar una variable usada en una fórmula | La regla de I-64 se **conserva**. Si algún rack usa la variable dentro de una fórmula, «Desvincular todos y eliminar…» no se ofrece, y el texto bajo los botones nombra cada rack y cada campo que hay que desvincular antes, y pide volver a leer la página |
+| 2. «Racks que la usan» calla las fórmulas | Nombra también los campos que leen la variable dentro de una fórmula, con «(en una fórmula)» |
+| 3. Identificador interno y «No se escribió nada» dos veces | Los motivos de un cambio de variables nombran el rack por su nombre («El rack «C» no admite…»); el identificador, solo si el rack no tiene nombre. «No se escribió nada» sale una vez en «Variables» y en «Actualizar todo» |
+| 4. Lectores de pantalla | La caja de cada campo vinculable lleva el nombre de su campo; las opciones de una lista (variantes de seguridad) dicen su etiqueta |
+
+- **Commits:** `d61fbc01` (los cuatro avisos) y `958ca010` (lo que pidió la revisión: el identificador en los motivos anidados, «Actualizar todo» y volver a leer).
+- **Pruebas nuevas:** 11 del núcleo (`VariableUseAndReasonTextTests`) y 3 de la ventana (lista de usos y eliminación con una fórmula, nombre accesible de la caja, etiqueta de una opción); además, las pruebas que fijaban el texto antiguo de los motivos ahora fijan el nuevo. Las tres de la ventana fallan sin la corrección y pasan con ella.
+- **Comprobado sobre `958ca010`:** Core Full en la copia limpia `D:\i74-l04-ov`, 21.696 superadas, 0 fallos, 403 omitidas; solución en Release y
+  Plugin en Debug sin advertencias CS, MSB, NU ni NETSDK; CI 49154741471 correcto en sus cuatro trabajos. La UI Full es el trabajo de ventanas de ese CI:
+  3.883 superadas, 0 fallos, 48 omitidas. No se repitió en este equipo porque la otra sesión usaba su AutoCAD y esas pruebas le quitarían el foco.
+- **Revisión:** un revisor independiente sobre `d61fbc01`, con el código y no con mis conclusiones: sin hallazgos importantes. Corregidos en `958ca010` sus
+  tres huecos de texto; quedan los de abajo.
+- **DLL para la Owner Validation:** el mismo camino, `D:\i74-l04-ov\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll`, ahora en `958ca010`.
+  SHA-256 `27DA4F4EBE1BE7E2BF64410447FB48913495E686F3103711942DE1E8A755BC1B`. La [guía](../automation/evidence/I-74-L04-ov-guide.md) cambia OV-07 y OV-10.
+- **Sin corregir, declarado:** el editor clásico (LEGACY, ADR-0052) sigue listando solo los vínculos directos; dos avisos de error muy raros (una vista
+  que esta versión no sabe leer) aún dan el identificador del rack; Ctrl+clic sigue sin probar en AutoCAD. Estos avisos no se han vuelto a recorrer en AutoCAD:
+  la otra sesión de este equipo usaba su AutoCAD, y las pruebas de ventana corren en el CI.

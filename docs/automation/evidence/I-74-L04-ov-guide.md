@@ -1,17 +1,19 @@
 # I-74 Lote 04: guía de la Owner Validation
 
-- **Candidato:** `922308c35fcac10575f971b19f24e5ac4b73b776`.
+- **Candidato:** `958ca0105f33c1b8348027e3adf58c349876b57f` (antes `922308c3`).
 - **Qué se prueba:** que cada fondo, frente, celda y poste puede seguir su propia variable o fórmula, y también el ancho de la parrilla. Son diez casos.
 - **Quién:** el Owner, en AutoCAD 2025, en una sola sesión y con un solo DLL.
 - **Antes:** los Lotes 02 y 03 tienen su propia validación. Este DLL los incluye, pero esta guía no los sustituye.
 - **Orden:** haz los casos en este orden. Cada uno usa los racks y los valores que dejó el anterior.
 - **Números:** salen del propio código y del catálogo real. Los textos entre «» son los de la ventana.
 - **Corregida el 2026-12-12:** la sesión recorrió los diez casos en AutoCAD ([contrato §8.1](../../initiatives/I-74-L04-vinculos-por-elemento.md)) y solo cambió OV-10, que prometía algo que el programa no hace. Ese recorrido no es la Owner Validation.
+- **Actualizada el 2026-12-13:** nuevo Candidato y nuevo DLL, con los cuatro avisos de ese recorrido corregidos ([contrato §8.2](../../initiatives/I-74-L04-vinculos-por-elemento.md)). Cambian lo que debe verse en OV-07 y los pasos 2 a 4 de OV-10.
 - **Si algo falla:** anota el caso y el texto exacto que sale, y sigue con el siguiente.
 
 ## 1. Preparación
 
 1. Abre AutoCAD con un dibujo nuevo en pulgadas (`INSUNITS` = 1). `NETLOAD` › `D:\i74-l04-ov\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll`; si pregunta, «Load Once». Si ya tenías cargado otro DLL de RackCad, cierra antes AutoCAD del todo.
+   Su SHA-256 es `27DA4F4EBE1BE7E2BF64410447FB48913495E686F3103711942DE1E8A755BC1B`; si no coincide, el DLL no es el de este Candidato.
 2. Escribe `RACKCAD`: se abre la ventana.
 3. En «Variables» crea cinco y pulsa «Actualizar» una sola vez: `TAR` = 42 (ancho de tarima), `CLA` = 80 (claro), `FON` = 48 (profundidad), `SEP` = 10 (separación) y `PAR` = 40 (parrilla).
 
@@ -77,8 +79,9 @@ Está mal si: P3 cambia de altura, o «Descartar» no recupera la fórmula.
 2. «Rack» › «Ancho»: escribe `=TAR - 2` y Enter. Lee el motivo y pulsa Esc. **Cerrar**.
 3. **Poner TAR = 40**. Lee el motivo. Deja `TAR` en 42.
 
-Debe verse: en el 2, en rojo, «No se aplicó el ancho de tarima de 40 in en 8 celdas: el medio frente de F1 dejaría de caber, …». En el 3, el mismo motivo nombrando el rack `C`, y «No se escribió nada.»
-Está mal si: el dibujo cambia, o el motivo no nombra F1.
+Debe verse: en el 2, en rojo, «No se aplicó el ancho de tarima de 40 in en 8 celdas: el medio frente de F1 dejaría de caber, …». En el 3, el mismo motivo
+empezando por «El rack «C» no admite…», y «No se escribió nada» una sola vez.
+Está mal si: el dibujo cambia, el motivo no nombra F1, o sale un código largo de letras y números en lugar del nombre del rack.
 
 ### OV-08. Ancho de la parrilla
 1. **Abrir** `C`. «Extremos y seguridad» › tarjeta «Parrillas» › «Variante»: «Parrilla». «Cantidad por nivel»: 2. «Ancho de cada parrilla»: `=PAR`. «Actualizar». **Cerrar**. Mira la frontal.
@@ -96,13 +99,15 @@ Está mal si: se pierde un vínculo en el 1, o el 2 cambia el dibujo.
 
 ### OV-10. Duplicar, y la variable que desaparece
 1. `RACKDUPLICAR` sobre la frontal de `A` y coloca la copia; Enter para terminar. Sale `A - copia`. En «Variables», vuelve a leer del dibujo y elige `CLA`: salen los dos racks.
-2. «Desvincular todos y eliminar…» sobre `CLA` › «Desvincular y eliminar». «Actualizar» se apaga con «Hay 2 valores no válidos.». «Más…» › «Comprobar»: lee el motivo. «Descartar».
+2. Lee «Racks que la usan» y el texto que hay debajo de los botones. Intenta pulsar «Desvincular todos y eliminar…».
 3. **Abrir** `A`. «Matriz» › «F1» › «Altura manual de cabecera»: «Desvincular» (queda 280). «Actualizar». **Cerrar**. Lo mismo en `A - copia`.
-4. Repite «Desvincular todos y eliminar…» › «Desvincular y eliminar», y ahora «Actualizar».
+4. En «Variables», «Más…» › «Volver a leer del dibujo» y elige `CLA`. «Desvincular todos y eliminar…» › «Desvincular y eliminar», y «Actualizar».
 5. **Abrir** `A` y después `A - copia`. Mira F1 · N3 y la altura manual de F1. **Cerrar**.
 
-Debe verse: la copia nace con todos sus vínculos. En el 2, el motivo dice que `A` y `A - copia` usan `CLA` dentro de una fórmula: es una regla anterior a este lote, y no se escribe nada. En el 4 se elimina: los dos racks se quedan con 80 y 280 como números, y el dibujo no cambia.
-Está mal si: cambia el dibujo, o alguno de los dos no abre.
+Debe verse: la copia nace con todos sus vínculos. En el 2, cada rack nombra su altura manual con «(en una fórmula)»; «Desvincular todos y eliminar…» está
+apagado, y debajo dice que `A` y `A - copia` usan `CLA` dentro de una fórmula y que hay que desvincular antes ese campo en cada rack. No poder eliminar
+de una vez una variable que entra en una fórmula es una regla anterior a este lote. En el 4 se elimina: los dos racks se quedan con 80 y 280 como números, y el dibujo no cambia.
+Está mal si: en el 2 se puede pulsar «Desvincular todos y eliminar…», cambia el dibujo, o alguno de los dos no abre.
 
 ## 3. Resultado
 
