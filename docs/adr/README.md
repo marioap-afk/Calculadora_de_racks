@@ -92,6 +92,7 @@ en una sesión. Esas van en comentarios de código o en el cuerpo del commit.
 | [0054](0054-rack-con-cabeceras-estructurales-linea-de-esquema-y-entradas.md) | Un rack con cabeceras estructurales vive en una línea de esquema propia; las entradas que no lo conocen lo rechazan o avisan | aceptado |
 | [0055](0055-propiedades-vinculables-una-fila-validador-unico-e-insercion-acreditada.md) | Una propiedad vinculable del Selectivo es una fila de catálogo; un solo validador compara antes y después, y un rack nuevo se inserta con sus vínculos acreditados | aceptado |
 | [0056](0056-vinculos-por-elemento-del-selectivo.md) | Cada fondo, frente, celda o poste del Selectivo guarda su propio vínculo, identificado por su posición | aceptado |
+| [0057](0057-plantillas-de-la-biblioteca-con-vinculos.md) | Las plantillas del Selectivo guardan sus vínculos, y al abrirlas cada uno busca su variable por el nombre | propuesto |
 
 Iniciativa `docs/adr-retroactivos` (I-07): los ADR-0006…0018 retro-documentan las trece decisiones de la
 antigua tabla de HANDOFF §7, una por ADR, y fueron **aceptados por el dueño el 2026-07-22** («Sí,
@@ -292,3 +293,7 @@ que recibió una nota posterior fechada. Registro en [`docs/automation/decisions
 **ADR-0056 nació `propuesto` el 2026-12-12** con el Lote 04 de I-74 **y quedó `aceptado` ese mismo día** por el Owner («Sí, la acepto»).
 Extiende ADR-0055 a las medidas que viven en un fondo, una separación, un frente, una celda o un poste. No reemplaza a ningún ADR. Registro en
 [`docs/automation/decisions/I-74-L04.md`](../automation/decisions/I-74-L04.md) §5.
+
+**ADR-0057 nació `propuesto` el 2026-12-13** con el Lote 05 de I-74: las plantillas del Selectivo guardan sus vínculos y, al abrirlas en la
+ventana RackCad, cada uno busca su variable por el nombre; si falta, la medida entra con el número y avisa. **Reemplaza en parte ADR-0043 D11**
+(la exportación a biblioteca, P24.9). Registro en [`docs/automation/decisions/I-74-L05.md`](../automation/decisions/I-74-L05.md).
