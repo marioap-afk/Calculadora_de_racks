@@ -6,6 +6,7 @@
 - **Antes:** los Lotes 02 y 03 tienen su propia validación. Este DLL los incluye, pero esta guía no los sustituye.
 - **Orden:** haz los casos en este orden. Cada uno usa los racks y los valores que dejó el anterior.
 - **Números:** salen del propio código y del catálogo real. Los textos entre «» son los de la ventana.
+- **Corregida el 2026-12-12:** la sesión recorrió los diez casos en AutoCAD ([contrato §8.1](../../initiatives/I-74-L04-vinculos-por-elemento.md)) y solo cambió OV-10, que prometía algo que el programa no hace. Ese recorrido no es la Owner Validation.
 - **Si algo falla:** anota el caso y el texto exacto que sale, y sigue con el siguiente.
 
 ## 1. Preparación
@@ -94,11 +95,13 @@ Debe verse: en el 1, la celda sigue con `CLA`. En el 2 no se escribe: el motivo 
 Está mal si: se pierde un vínculo en el 1, o el 2 cambia el dibujo.
 
 ### OV-10. Duplicar, y la variable que desaparece
-1. `RACKDUPLICAR` sobre la frontal de `A` y coloca la copia. Sale `A - copia`. En «Variables», vuelve a leer del dibujo y elige `CLA`: salen los dos racks.
-2. «Desvincular todos y eliminar…» sobre `CLA` › «Desvincular y eliminar» › «Actualizar».
-3. **Abrir** `A` y después `A - copia`. Mira F1 · N3 y la altura manual de F1. **Cerrar**.
+1. `RACKDUPLICAR` sobre la frontal de `A` y coloca la copia; Enter para terminar. Sale `A - copia`. En «Variables», vuelve a leer del dibujo y elige `CLA`: salen los dos racks.
+2. «Desvincular todos y eliminar…» sobre `CLA` › «Desvincular y eliminar». «Actualizar» se apaga con «Hay 2 valores no válidos.». «Más…» › «Comprobar»: lee el motivo. «Descartar».
+3. **Abrir** `A`. «Matriz» › «F1» › «Altura manual de cabecera»: «Desvincular» (queda 280). «Actualizar». **Cerrar**. Lo mismo en `A - copia`.
+4. Repite «Desvincular todos y eliminar…» › «Desvincular y eliminar», y ahora «Actualizar».
+5. **Abrir** `A` y después `A - copia`. Mira F1 · N3 y la altura manual de F1. **Cerrar**.
 
-Debe verse: la copia nace con todos sus vínculos. Al eliminar `CLA`, los dos racks se quedan con el valor que tenían (80 y 280) como número, y el dibujo no cambia.
+Debe verse: la copia nace con todos sus vínculos. En el 2, el motivo dice que `A` y `A - copia` usan `CLA` dentro de una fórmula: es una regla anterior a este lote, y no se escribe nada. En el 4 se elimina: los dos racks se quedan con 80 y 280 como números, y el dibujo no cambia.
 Está mal si: cambia el dibujo, o alguno de los dos no abre.
 
 ## 3. Resultado

@@ -127,3 +127,41 @@ por el Owner el 2026-12-12 ([decisiones §5](../automation/decisions/I-74-L04.md
 - **Cambio de uso:** los once campos, cuando se pueden vincular, piden punto decimal, como los demás vinculables; antes admitían también la coma.
 - **Sin hacer:** nadie ha recorrido el lote en AutoCAD. La guía sale del código y del catálogo reales, no de una sesión en pantalla.
 - **Fuera de este lote:** la Owner Validation de los Lotes 02, 03 y 04, y la integración, que va en ese orden.
+
+### 8.1 Recorrido de la sesión en AutoCAD (2026-12-12)
+
+Smoke técnico de los diez casos de la [guía](../automation/evidence/I-74-L04-ov-guide.md), pedido por el Owner en el chat («Sí, recórrelos»). **No es la Owner
+Validation**, que sigue pendiente. El «Sin hacer» del §8 era cierto al escribirlo; esta sección lo añade después. No cambia el producto ni `FINAL_CANDIDATE_SHA`.
+
+```text
+Fecha y zona:       2026-12-12, 16:00-18:10 -06:00
+Validador:          sesion Claude (smoke tecnico)
+Commit y worktree:  922308c35fcac10575f971b19f24e5ac4b73b776 en D:\i74-l04-ov, limpio al terminar
+SHA-256 del DLL:    C60C15EFB96D7167A377C874B179A695093F8FB2E4AA6EB91A23A04C87CB8C2D
+AutoCAD:            2025, R25.0.171.0.0, proceso propio de la sesion; dibujo nuevo en pulgadas, cerrado sin guardar
+settings.json:      SHA-256 9E04B9647F4D33E19EF5661B04DC598AA5421AF9B691504DC3064CABDC28AA4A antes y despues (identico)
+Metodo:             la ventana, por automatizacion de Windows (UI Automation) y teclas enviadas a ella, sin raton; las ordenes y los puntos, por la
+                    linea de ordenes; las medidas, por COM (parametros y posicion de los bloques de cada vista). No hubo revision visual
+```
+
+| OV | Resultado | Lo medido, en breve |
+|---|---|---|
+| OV-01 | PASS | `TAR` 42 → 44: los 12 largueros pasan de 96 a 100 en las dos vistas y en el BOM. «A · Ancho de tarima (8 celdas)» |
+| OV-02 | PASS | `CLA` 80 y 90: N3 y N4 de F1 suben 10 in cada vez; F2 no se mueve |
+| OV-03 | PASS, con otro gesto | «Varía…», caja vacía y «Desvincular» con la columna F2 elegida (44, 50, 44 y 44). `TAR` 42: 6 largueros de 96 y 6 de 112. **Ctrl+clic, sin probar** |
+| OV-04 | PASS | `FON` 44: cabecera del fondo 2 de 42 a 38; el fondo 1, igual. `SEP` 14: separadores de 10 a 14 y el fondo 2 se aleja 4 in |
+| OV-05 | PASS | El fondo vuelve con 48 y 12, sin variable. `FON` y `SEP`: «Ningún rack la usa todavía.» |
+| OV-06 | PASS | 315 en P1 y P2, 240 en P3; peralte 4 en P2. «Aplicar a todos» lo quita, «Descartar» lo recupera. `CLA` 80: 280 |
+| OV-07 | PASS | Los dos motivos nombran F1, y el segundo, el rack `C`; las seis vistas no cambian |
+| OV-08 | PASS | 12 parrillas de 40 a 36. Con 60: «No caben 2 por nivel en F1 · larguero 1 (caben 1), …», y siguen en 36 |
+| OV-09 | PASS | Sin tocar nada, el clásico reescribe un dibujo idéntico y los cuatro vínculos siguen. Con 60 no escribe: nombra «F1 · N2 del fondo 1» |
+| OV-10 | La guía estaba mal; corregida, PASS | `CLA` entra también por una fórmula (`=CLA * 3.5`), y entonces no se puede eliminar de una vez. Al desvincular antes la altura en los dos racks, se elimina: quedan 80 y 280, y el dibujo es idéntico |
+
+**Observaciones.** Ninguna nace en este lote y no se ha tocado el producto.
+
+1. **Eliminar una variable usada en una fórmula.** La regla es de I-64 (`ProjectVariablesBatch`, y la misma en el editor clásico). Pero la pregunta ofrece «conservan 80 in»,
+   después «Actualizar» se apaga con «Hay 2 valores no válidos.» y el motivo solo sale con «Más…» › «Comprobar».
+2. **«Racks que la usan» calla las fórmulas.** `CLA` dice el claro de F1 · N3, no la altura de F1; `TAR` no dice el peralte de P2. Es la observación 1 del
+   [smoke del Lote 03](../automation/evidence/I-74-L03-evidence.md). Con vínculos por elemento se nota más.
+3. **Motivos con el identificador interno del rack** delante de su nombre, y «No se escribió nada» dos veces (OV-07 y OV-08).
+4. **Lectores de pantalla:** las cajas vinculables no tienen nombre propio, y la lista de variantes de seguridad lee el nombre interno de cada opción.
