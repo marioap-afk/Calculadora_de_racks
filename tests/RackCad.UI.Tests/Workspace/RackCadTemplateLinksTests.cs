@@ -1,0 +1,145 @@
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using RackCad.Application.Persistence;
+using RackCad.Application.ProjectVariables;
+using RackCad.Application.Systems.Shared;
+using RackCad.Application.VentanaRackCad;
+using RackCad.Domain.Systems.Shared;
+using RackCad.UI.VentanaRackCad;
+using Xunit;
+using static RackCad.UI.Tests.SelectiveWindowFixtures;
+
+namespace RackCad.UI.Tests
+{
+    /// <summary>
+    /// I-74 Lote 05 (ADR-0057; CD-L03-25): «Guardar en biblioteca…» of a Selectivo keeps its links as their formulas are typed, and the template
+    /// opens in the window with the links whose variables this drawing has, by their name; a link whose variable is missing enters with the
+    /// number of the template and the window says so. Nothing of the template reaches the drawing.
+    /// </summary>
+    public sealed class RackCadTemplateLinksTests : IDisposable
+    {
+        private static readonly RackProjectStore Projects = new();
+        private static readonly RackViewAddress[] Chosen = { RackViewAddress.Fondo(0), RackViewAddress.Whole(DimensionViewKind.Planta) };
+
+        private readonly string _folder = Path.Combine(Path.GetTempPath(), "RackCadL05_" + Guid.NewGuid().ToString("N"));
+
+        public RackCadTemplateLinksTests() => Directory.CreateDirectory(_folder);
+
+        public void Dispose()
+        {
+            try
+            {
+                Directory.Delete(_folder, true);
+            }
+            catch (IOException)
+            {
+            }
+            catch (UnauthorizedAccessException)
+            {
+            }
+        }
+
+        private string File(string name) => Path.Combine(_folder, name + RackProjectStore.FileExtension);
+
+        /// <summary>A new Selectivo «Nave L05» with the peralte linked to A and the horizontal clearance to a formula of B, saved in the library.</summary>
+        private SelectiveEditorViewModel SaveALinkedTemplate(DraftRig rig)
+        {
+            var editor = rig.New();
+            editor.Name = "Nave L05";
+            Enter(LinkableItem(editor, PeralteKey), "=A");
+            Enter(LinkableItem(editor, ToleranceKey), "=B / 2");
+            Assert.True(editor.Draft.IsLinked(ProjectPropertyIds.SelectivePostPeralte));
+            Assert.True(editor.Draft.IsLinked(ProjectPropertyIds.SelectivePalletTolerance));
+
+            editor.SaveToLibrary();
+            rig.Window.Library.Save();
+            Assert.True(System.IO.File.Exists(File("Nave L05")), rig.Window.ActionMessage);
+            return editor;
+        }
+
+        /// <summary>«Abrir» of the template in the library, answered with that register.</summary>
+        private static SelectiveEditorViewModel OpenTheTemplate(DraftRig rig, ProjectVariablesReadResult register)
+        {
+            var reads = rig.Door.Reads.Count;
+            rig.Window.Library.OpenSelected();
+            Assert.True(rig.Door.Reads.Count == reads + 1, "La plantilla no pidió las variables. " + rig.Window.ActionMessage);
+            rig.Door.AnswerTheRead(register);
+            return rig.Active();
+        }
+
+        [Fact]
+        public void TheTemplateKeepsTheNumbersInForceAndTheFormulasOfItsLinks()
+        {
+            var rig = new DraftRig(library: _folder);
+            var editor = SaveALinkedTemplate(rig);
+
+            var saved = Projects.Load(File("Nave L05")).SelectiveRack;
+
+            Assert.Equal(new Dictionary<string, string>
+            {
+                [ProjectPropertyIds.SelectivePalletToleranceToken] = "=B / 2",
+                [ProjectPropertyIds.SelectivePostPeralteToken] = "=A",
+            }, saved.TemplateFormulas);
+            Assert.Null(saved.PropertyValues);
+            Assert.Equal(SelectivePalletDesignDocument.CurrentSchemaVersion, saved.SchemaVersion);
+            Assert.Equal((3.0, 2.0), (saved.PostPeralte, saved.PalletTolerance)); // what a version that does not know the formulas opens
+            Assert.Equal(editor.Draft.PostPeralte, saved.PostPeralte);
+        }
+
+        [Fact]
+        public void TheTemplateOpensLinkedWithTheValuesOfTheDrawingAndSaysWhatChanged()
+        {
+            var rig = new DraftRig(library: _folder);
+            SaveALinkedTemplate(rig);
+
+            var opened = OpenTheTemplate(rig, Holguras(a: 3.5, b: 5.0));
+
+            Assert.True(opened.Draft.IsLinked(ProjectPropertyIds.SelectivePostPeralte));
+            Assert.True(opened.Draft.IsLinked(ProjectPropertyIds.SelectivePalletTolerance));
+            Assert.Equal((3.5, 2.5), (opened.Draft.PostPeralte, opened.Draft.PalletTolerance));
+            Assert.Equal("=A", LinkableItem(opened, PeralteKey).Text);
+            Assert.Contains("«Peralte del poste» pasó de 3 a 3.5 in.", opened.Message);
+            Assert.Contains("«Holgura horizontal» pasó de 2 a 2.5 in.", opened.Message);
+            Assert.False(rig.Window.ActionFailed);
+        }
+
+        [Fact]
+        public void AVariableThatThisDrawingDoesNotHaveLeavesTheNumberOfTheTemplateAndSaysSo()
+        {
+            var rig = new DraftRig(library: _folder);
+            SaveALinkedTemplate(rig);
+
+            var opened = OpenTheTemplate(rig, Holguras(nameA: "Otra"));
+
+            Assert.False(opened.Draft.IsLinked(ProjectPropertyIds.SelectivePostPeralte));
+            Assert.True(opened.Draft.IsLinked(ProjectPropertyIds.SelectivePalletTolerance));
+            Assert.Equal(3.0, opened.Draft.PostPeralte);
+            Assert.Contains("«Peralte del poste» queda con 3 in: su fórmula «=A» nombra una variable que no existe en este dibujo.", opened.Message);
+
+            // The field stays linkable: it is linked by hand as in any new rack.
+            Enter(LinkableItem(opened, PeralteKey), "=Otra");
+            Assert.True(opened.Draft.IsLinked(ProjectPropertyIds.SelectivePostPeralte));
+        }
+
+        [Fact]
+        public void NothingOfTheTemplateReachesTheDrawing()
+        {
+            var rig = new DraftRig(library: _folder);
+            SaveALinkedTemplate(rig);
+            var opened = OpenTheTemplate(rig, Holguras());
+
+            Assert.Null(opened.Draft.SnapshotForWrite()!.Carrier?.TemplateFormulas);
+            var sent = rig.Door.Writes.Count;
+            opened.InsertWith(Chosen);
+            Assert.True(rig.Door.Writes.Count == sent + 1, "La ventana no envió la inserción. " + opened.InsertViewBlockedText);
+
+            var write = rig.Door.Writes.Last();
+            Assert.Null(write.Carrier?.TemplateFormulas);
+            Assert.DoesNotContain("TemplateFormulas", new SelectivePalletDesignStore().Serialize(write.Carrier!));
+            Assert.True(SelectiveDoorInsertion.IsLinked(write));
+        }
+    }
+}

@@ -12,7 +12,8 @@
 ## En pocas palabras
 
 - **Hoy** una plantilla de la biblioteca guarda solo números. Al abrirla en otro dibujo hay que volver a vincular cada medida a mano.
-- **Con esta decisión**, la plantilla guarda también sus vínculos: qué medida sigue a qué variable o fórmula, y el nombre de cada variable.
+- **Con esta decisión**, la plantilla guarda también sus vínculos: cada medida vinculada con su fórmula escrita como se teclea, con los nombres
+  de las variables (`=CLA`, `=CLA * 3.5`).
 - **Lo que notará quien usa RackCad:**
   - Al abrir la plantilla en la ventana RackCad, cada medida vuelve a seguir a la variable **del mismo nombre** de ese dibujo, con el valor que tenga allí.
   - Si el dibujo no tiene esa variable, la medida entra con el número de la plantilla y la ventana lo dice (decisión del Owner, CD-L03-25).
@@ -28,13 +29,14 @@ nuevo que él acepte (CD-L03-25, «Sí, con un ADR nuevo»), y que en un dibujo 
 ## Decisión
 
 1. **Qué se guarda.** «Guardar en biblioteca…» del Selectivo en la ventana RackCad guarda, además de los números de siempre, una sección de
-   vínculos: cada medida vinculada (del rack, de una familia o de un elemento, ADR-0056) con su variable o su fórmula, y, de cada variable que
-   lee, su **nombre** y su valor al guardar. El identificador de la variable solo sirve para unir, dentro del archivo, cada vínculo con su nombre.
+   vínculos: cada medida vinculada (del rack, de una familia o de un elemento, ADR-0056) con su fórmula **escrita como se teclea**, con los
+   nombres de las variables (`=CLA`, `=CLA * 3.5`). El identificador de la variable no se guarda.
 2. **Los números siguen siendo la plantilla.** El diseño guardado lleva el valor en vigor de cada medida y el archivo sigue en la línea literal
    `1.0`. Una versión anterior y el editor clásico ignoran la sección de vínculos y abren los números.
-3. **Al abrir en la ventana, el vínculo busca su variable por el nombre** entre las del dibujo, con la misma regla de nombres que al escribir
-   `=NOMBRE`. Si todas las variables de una medida existen, la medida queda vinculada y toma el valor del dibujo; la ventana dice qué medidas
-   cambiaron de valor respecto a la plantilla. Si falta alguna, la medida entra con el número de la plantilla y la ventana dice cuál y por qué.
+3. **Al abrir en la ventana, cada fórmula se vuelve a teclear en ese dibujo**, con las mismas reglas que a mano: cada nombre busca la variable
+   del mismo nombre. Si la fórmula vale, la medida queda vinculada y toma el valor del dibujo; la ventana dice qué medidas cambiaron de valor
+   respecto a la plantilla. Si no vale (falta una variable, o el valor no cabe en la medida), la medida entra con el número de la plantilla y la
+   ventana dice cuál y por qué.
 4. **Las mismas reglas que a mano.** Si con los valores del dibujo el rack incumple una regla (un medio frente que deja de caber, parrillas que no
    caben), la plantilla se abre con sus números, sin vínculos, y la ventana dice por qué, como un rack nuevo sin variables (ADR-0055).
 5. **Una plantilla abre como un rack nuevo**: sus medidas se pueden vincular desde el borrador, tenga vínculos guardados o no.

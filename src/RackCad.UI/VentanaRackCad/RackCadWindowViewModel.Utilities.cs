@@ -231,12 +231,16 @@ namespace RackCad.UI.VentanaRackCad
             isNewRack ? " (este rack nuevo todavía no está en el dibujo)" : isDirty ? " (este rack tiene cambios sin escribir)" : string.Empty;
 
         // What is saved for a Selectivo: what the editor shows (the last valid draft, «borrador incluido»), materialized as the classic save
-        // does (SelectiveLibraryExport.FromEffective: the library is literal only), with the name typed as the name of the design.
+        // does (SelectiveLibraryExport.FromEffective: the numbers in force), with the name typed as the name of the design. I-74 Lote 05
+        // (ADR-0057): and the formula of each of its links, with the names its boxes show, which the template types again where it opens.
         private (RackProject Project, string Error) BuildSelectiveProject(SelectiveEditorViewModel editor, string name)
         {
             var snapshot = editor.Draft.SnapshotForWrite();
             if (snapshot == null) return (null, "no hay un borrador válido que guardar.");
+            var links = SelectiveTemplateFormulas.Capture(snapshot.LinkedPropertyFinalStates, editor.LinkedOptionsOf);
+            if (SelectiveTemplateFormulas.UnnamedRefusal(links.Unnamed) is { } unnamed) return (null, unnamed);
             var document = SelectiveLibraryExport.FromEffective(snapshot.Design, editor.RackId, name);
+            document.TemplateFormulas = links.Formulas;
             _librarySources.TryGetValue(editor, out var source);
             return (RackProject.ForSelectiveRack(document).WithSourceMetadataFrom(source), null);
         }

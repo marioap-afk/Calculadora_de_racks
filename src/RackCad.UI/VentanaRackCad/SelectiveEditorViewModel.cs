@@ -717,7 +717,7 @@ namespace RackCad.UI.VentanaRackCad
         private bool _unconfirmed;
 
         // I-74 (Proposal V5 §4; Lote 02, Proposal V3 §4.1): the linkable fields of a rack of the drawing, by property, one for each property
-        // whose options the read carried; none for a new rack, a copy or a template of the library (their fields are the literal ones). Fixed
+        // whose options the read carried; none when the read carried none (the variables could not be read: the fields are literal). Fixed
         // for the life of the editor (the rule of I-73): a field does not change of type.
         private readonly IReadOnlyDictionary<PropertyId, SelectiveLinkedFieldItem> _linkedItems;
 

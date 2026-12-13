@@ -61,11 +61,11 @@ rack nuevo (Lote 03, CD-L03-O1).
 ## 3. Cómo funciona
 
 1. **Guardar.** «Guardar en biblioteca…» del Selectivo escribe el diseño con los números en vigor, como hoy, y añade una sección de vínculos:
-   cada medida vinculada con su variable o su fórmula, y el nombre y el valor de cada variable que lee. El archivo sigue en la línea `1.0`.
+   cada medida vinculada con su fórmula escrita como se teclea, con los nombres de las variables (`=CLA * 3.5`). El archivo sigue en la línea `1.0`.
 2. **Abrir.** Una plantilla del Selectivo abre como un rack nuevo: espera las variables del dibujo y sus medidas se pueden vincular desde el
-   borrador. Cada vínculo guardado busca la variable de su nombre:
-   - si existen todas las de una medida, la medida queda vinculada y toma el valor del dibujo; si cambia, lo dice («pasó de 42 a 44 in»);
-   - si falta alguna, la medida queda con el número de la plantilla y lo dice («… no existe en este dibujo: queda con 42 in»);
+   borrador. Cada fórmula guardada se vuelve a teclear en ese dibujo, con las mismas reglas que a mano:
+   - si vale, la medida queda vinculada y toma el valor del dibujo; si cambia, lo dice («pasó de 42 a 44 in»);
+   - si no vale (falta una variable, o su valor no cabe en la medida), queda con el número de la plantilla y dice cuál y por qué;
    - si con los valores del dibujo el rack incumple una regla (medio frente, parrillas), abre con todos sus números y dice por qué.
 3. **Nada de la sección pasa al dibujo**: el rack insertado guarda sus vínculos en su sitio de siempre.
 4. **Compatibilidad.** Una versión anterior y el editor clásico abren los números. Una plantilla antigua abre como hoy, sin vínculos.

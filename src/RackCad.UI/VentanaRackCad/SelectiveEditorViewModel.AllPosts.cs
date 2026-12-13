@@ -130,9 +130,9 @@ namespace RackCad.UI.VentanaRackCad
 
         private const string PostGivesPeralteText = "Lo da el poste seleccionado.";
 
-        // I-74 (Proposal V5 §4; Lote 02, Proposal V3 §4.2): a new rack, a copy of «Duplicar» and a template of the library take only a literal
-        // of the peralte and of the holguras; once AutoCAD placed the rack, the same editor stays literal (its fields do not change of type)
-        // and says how to link them.
+        // I-74 (Proposal V5 §4; Lote 02, Proposal V3 §4.2): a new rack whose variables could not be read takes only a literal of the peralte
+        // and of the holguras; once AutoCAD placed the rack, the same editor stays literal (its fields do not change of type) and says how to
+        // link them.
         private string LinkLaterText()
             => _isNewRack ? " Se vincula una vez insertado el rack." : _placedHere ? " Para vincularlo, ciérralo y vuelve a abrirlo." : string.Empty;
 

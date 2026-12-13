@@ -638,9 +638,10 @@ namespace RackCad.UI.Tests
         }
 
         [Fact]
-        public void SaveToLibraryOfASelectivoEditorWithThePeralteLinkedWritesTheFullEffectiveWithoutTheLink()
+        public void SaveToLibraryOfASelectivoEditorWithThePeralteLinkedWritesTheFullEffectiveAndTheFormulaOfTheLink()
         {
-            // I-74 (Proposal V5 P-44): e = 3.14159, the value of A; the library keeps e, not what the box shows (3.142), and no link.
+            // I-74 (Proposal V5 P-44): e = 3.14159, the value of A; the library keeps e, not what the box shows (3.142), and no binding entry.
+            // I-74 Lote 05 (ADR-0057): the link goes as its formula, with the name of its variable.
             using var rig = new Rig();
             var editor = rig.OpenSelectiveEditor(Peraltes(a: 3.14159), LinkedTo(VarA));
             Assert.Equal(3.14159, editor.Draft.PostPeralte);
@@ -654,9 +655,11 @@ namespace RackCad.UI.Tests
             Assert.Equal(3.14159, saved.SelectiveRack.ToDomain().PostPeralte);
             Assert.Null(saved.SelectiveRack.PropertyValues);
             Assert.False(saved.SelectiveRack.HasBindingEntry(Peralte));
+            Assert.Equal(new Dictionary<string, string> { ["selective.postPeralte"] = "=A" }, saved.SelectiveRack.TemplateFormulas);
+            Assert.Equal(SelectivePalletDesignDocument.CurrentSchemaVersion, saved.SelectiveRack.SchemaVersion);
             var json = File.ReadAllText(rig.File("Selectivo A"));
             Assert.Contains("3.14159", json);
-            Assert.DoesNotContain("selective.postPeralte", json);
+            Assert.DoesNotContain("projectVariable", json);
         }
 
         [Fact]

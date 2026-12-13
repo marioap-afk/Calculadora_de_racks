@@ -194,6 +194,9 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>The variables the field can be bound to, as Application accredited them (two of the same name are told apart).</summary>
         public IReadOnlyList<LinkedPropertyOption> Options => _options.Options ?? Array.Empty<LinkedPropertyOption>();
 
+        /// <summary>The options of the last read, with the names its formulas are written with (I-74 Lote 05: what a template saves).</summary>
+        internal LinkedPropertyOptionsResult OptionsResult => _options;
+
         // ------------------------------------------------------------------ the gestures of the view model (the same session as the control)
 
         public void Type(string text)

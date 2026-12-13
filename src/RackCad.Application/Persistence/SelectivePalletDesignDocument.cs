@@ -152,6 +152,21 @@ namespace RackCad.Application.Persistence
         public Dictionary<string, SelectivePropertyValueDocument> PropertyValues { get; set; }
 
         /// <summary>
+        /// The links of a TEMPLATE of the library (I-74 Lote 05, ADR-0057): by property token, the formula of each linked measure as it is
+        /// typed, with the names of its variables (<c>=CLA</c>, <c>=CLA * 3.5</c>). Only «Guardar en biblioteca…» of the window writes it and
+        /// only the opening of a template in the window reads it, typing each formula again in the drawing where it opens; the numbers beside
+        /// it are the values in force, so a build that does not know it opens the template with them. It never reaches a drawing
+        /// (<see cref="SelectivePalletDesignStore.Serialize"/> leaves it out), and it does not move the line of the schema: identities do not
+        /// travel from one drawing to another, and a name is not a binding.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public Dictionary<string, string> TemplateFormulas { get; set; }
+
+        /// <summary>Whether this document is a template that carries the formulas of its links (I-74 Lote 05).</summary>
+        [JsonIgnore]
+        public bool HasTemplateFormulas => TemplateFormulas != null && TemplateFormulas.Count > 0;
+
+        /// <summary>
         /// Whatever a later build of the same MAJOR wrote and this one does not understand.
         ///
         /// <para>

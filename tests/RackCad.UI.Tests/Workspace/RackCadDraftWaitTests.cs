@@ -118,8 +118,8 @@ namespace RackCad.UI.Tests
             rig.Window.StartNewSelective();
             Assert.Equal(RackCadDraftNaming.MaxPerDrawing - 1, rig.Window.Drafts.Count);
 
-            // A design of the library took the last place meanwhile.
-            rig.Template();
+            // A Dinámico, which is born at once, took the last place meanwhile.
+            rig.Window.StartNewDynamic();
             rig.Door.AnswerTheRead(Holguras());
             Assert.Equal(RackCadDraftNaming.MaxPerDrawing, rig.Window.Drafts.Count);
             Assert.Equal((RackCadDraftNaming.LimitText, true), (rig.Window.ActionMessage, rig.Window.ActionFailed));
@@ -127,7 +127,7 @@ namespace RackCad.UI.Tests
             // With no place left, the click asks nothing.
             rig.Window.StartNewSelective();
             Assert.Equal(RackCadDraftNaming.LimitText, rig.Window.DuplicateDraft(rig.Window.Drafts[0]).Reason);
-            Assert.Single(rig.Door.Reads);
+            Assert.Equal(RackCadDraftNaming.MaxPerDrawing, rig.Door.Reads.Count); // one for each template, one for the click
             Assert.False(rig.Window.IsWaitingForAutoCad);
         }
 
@@ -182,17 +182,40 @@ namespace RackCad.UI.Tests
         }
 
         [Fact]
-        public void TemplatesAndOtherSystemsAreBornAtOnce()
+        public void OtherSystemsAreBornAtOnce()
         {
             var rig = new DraftRig();
-            rig.Template();
             rig.Window.StartNewDynamic();
-            Assert.Equal(new[] { "Selectivo", "Dinámico" }, rig.Window.Drafts.Select(draft => draft.SystemLabel).ToArray());
-            Assert.True(rig.Window.DuplicateDraft(rig.Window.Drafts[1]).Opened);
+            Assert.Equal(new[] { "Dinámico" }, rig.Window.Drafts.Select(draft => draft.SystemLabel).ToArray());
+            Assert.True(rig.Window.DuplicateDraft(rig.Window.Drafts[0]).Opened);
 
-            Assert.Equal(3, rig.Window.Drafts.Count);
+            Assert.Equal(2, rig.Window.Drafts.Count);
             Assert.Empty(rig.Door.Reads);
             Assert.False(rig.Window.IsWaitingForAutoCad);
+        }
+
+        /// <summary>
+        /// I-74 Lote 05 (ADR-0057 §5): a design of the library waits for the variables as a new rack does, and its fields can be linked from the
+        /// draft.
+        /// </summary>
+        [Fact]
+        public void ATemplateWaitsForTheVariablesAndIsBornLinkable()
+        {
+            var rig = new DraftRig();
+            var opening = rig.Window.OpenAsNewDraft(RackCadDraftSeed.FromProject(
+                RackProject.ForSelectiveRack(SelectivePalletDesignDocument.From(Structure(), null, "Nave lib")), "de la biblioteca"));
+
+            Assert.True(opening.IsWaiting);
+            Assert.Empty(rig.Window.Drafts);
+            Assert.Single(rig.Door.Reads);
+            Assert.True(rig.Window.IsWaitingForAutoCad);
+
+            rig.Door.AnswerTheRead(Holguras());
+            var editor = rig.Active();
+            Assert.Single(rig.Window.Drafts);
+            Assert.Equal("Nave lib", editor.Name);
+            Enter(LinkableItem(editor, PeralteKey), "=A");
+            Assert.True(editor.Draft.IsLinked(ProjectPropertyIds.SelectivePostPeralte));
         }
 
         /// <summary>AR-L03-19: what changes in the original while AutoCAD reads does not reach the copy.</summary>

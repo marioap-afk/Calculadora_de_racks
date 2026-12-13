@@ -21,7 +21,7 @@ namespace RackCad.UI.VentanaRackCad
         private IEnumerable<int> AllFondos => Enumerable.Range(0, _editor.FondoCount);
 
         // «known»: only the measures that had options when the editor opened. A field keeps the kind it opened with, as the ones of «Lo esencial»:
-        // a design of the library, which opens with no variables, stays so after it is inserted.
+        // a draft opened without variables (they could not be read) stays so after it is inserted.
         private void TakeElementOptions(SelectiveDesignRead read, bool known = false)
         {
             foreach (var measure in _editor.ElementMeasures)
@@ -68,6 +68,14 @@ namespace RackCad.UI.VentanaRackCad
 
         private static IEnumerable<SelectivePlace> FrontPlaces(IEnumerable<int> fronts, IEnumerable<int> fondos)
             => fondos.SelectMany(fondo => fronts.Select(front => SelectivePlace.Front(fondo, front)));
+
+        /// <summary>
+        /// The options this editor offers for <paramref name="measure"/> (a property, or the measure of an element), from its last read; null when
+        /// its field is literal. I-74 Lote 05 (ADR-0057): the names a template of the library writes its formulas with.
+        /// </summary>
+        internal LinkedPropertyOptionsResult LinkedOptionsOf(PropertyId measure)
+            => _linkedItems.TryGetValue(measure, out var item) ? item.OptionsResult
+                : _elementOptions.TryGetValue(measure, out var options) ? options : null;
 
         // Every linkable field starts again on what the draft holds («Descartar», a confirmed write), with the options of that read.
         private void ResetLinked(SelectiveDesignRead confirmed = null)

@@ -131,9 +131,9 @@ namespace RackCad.UI.VentanaRackCad
                 return RefuseDraft(RackCadDraftNaming.LimitText);
             }
 
-            // I-74 Lote 03 (Proposal V3 §4.2): a new Selectivo, or the copy of one, comes back here with the variables of the drawing. The
-            // rest, and a design of the library (which opens literal), are born at once.
-            if (_variablesDoor != null && seed.Variables == null && seed.Kind == RackSystemKind.SelectiveRack && (seed.Project == null || seed.Photo != null))
+            // I-74 Lote 03 (Proposal V3 §4.2): a new Selectivo, or the copy of one, comes back here with the variables of the drawing. I-74 Lote 05
+            // (ADR-0057 §5): a design of the library too, which opens linkable and with the links of its template. The rest are born at once.
+            if (_variablesDoor != null && seed.Variables == null && seed.Kind == RackSystemKind.SelectiveRack)
                 return AskForDraft(new DraftWait(++_lastRequestId, session, seed, null));
 
             var number = RackCadDraftNaming.NextNumber(used);
@@ -313,8 +313,8 @@ namespace RackCad.UI.VentanaRackCad
                     return null;
                 }
 
-                // A design of the library opens with its literals (decision 12; I-74 Lote 03, A-2). The
-                // classic editor opened from the library loads the same literals (the overload without the register).
+                // The binding entries a design of the library may carry are not applied (decision 12; I-74 Lote 03, A-2): its links, when
+                // it is a template, are its formulas (I-74 Lote 05, below). The classic editor opened from the library loads the same literals.
                 if (HasLinkedHolgura(document)) linkedNote = LinkedHolgurasText;
 
                 // I-74 (Proposal V5 §4): so does the peralte of the post, with a notice of its own; the one of the holguras does not change.
@@ -328,9 +328,15 @@ namespace RackCad.UI.VentanaRackCad
             var name = reopens ? before.Editor.Name : null;
             var variables = design == null ? null : seed.Variables;
             var plan = variables == null || seed.Photo == null ? null : SelectiveDoorInsertion.PlanCopy(seed.Photo, rackId, name, variables.Registry, context);
+
+            // I-74 Lote 05 (ADR-0057): a template of the library brings the links whose formulas hold in this drawing, as its base. Its
+            // formulas stay in the template: the carrier is made anew, so they never reach the drawing.
+            var template = variables == null || seed.Photo != null || reopens ? null
+                : SelectiveTemplateFormulas.Plan(seed.Project?.SelectiveRack, rackId, name, variables.Registry, context);
             var copied = plan?.CanCopy != false;
-            var carrier = plan?.Document ?? (design == null ? null : SelectivePalletDesignDocument.From(seed.Photo?.Design ?? design, rackId, null));
-            var read = plan?.Read;
+            var carrier = plan?.Document ?? template?.Document
+                ?? (design == null ? null : SelectivePalletDesignDocument.From(seed.Photo?.Design ?? design, rackId, null));
+            var read = plan?.Read ?? template?.Read;
             if (variables != null && copied && read == null)
                 read = RackDoorRules.AnswerForSelectiveOpen(variables.RequestId, rackId, RackEmbedDocument.KindSelective,
                     new SelectivePalletDesignStore().Serialize(carrier), variables.Registry, context);
@@ -369,7 +375,7 @@ namespace RackCad.UI.VentanaRackCad
             if (reopens) ForgetSelective((session, rackId), before);
             _selectiveDrafts[(session, rackId)] = new SelectiveDraftEntry(session, editor);
             if (literal != null) editor.OfferReopen();
-            if (seed.Project != null) editor.Say(OpenedText(label, seed, draft.LoadNotice, linkedNote, plan?.Notice, literal), error: false);
+            if (seed.Project != null) editor.Say(OpenedText(label, seed, draft.LoadNotice, linkedNote, plan?.Notice, template?.Notice, literal), error: false);
             else if (literal != null) editor.Say(editor.Message + " " + literal, error: false);
             return editor;
         }

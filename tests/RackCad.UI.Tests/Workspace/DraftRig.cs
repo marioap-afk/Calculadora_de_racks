@@ -26,7 +26,8 @@ namespace RackCad.UI.Tests
         public static readonly SessionId Session = new(7);
 
         /// <param name="catalog">The products the window loads; the ones of the tests when none is given.</param>
-        public DraftRig(Func<RackCatalog>? catalog = null)
+        /// <param name="library">The folder of the library («Guardar en biblioteca…»); none when it is not given.</param>
+        public DraftRig(Func<RackCatalog>? catalog = null, string? library = null)
         {
             Host = new WorkspacePortDouble { Snapshot = WorkspacePanelFixtures.Ready(session: 7) };
             var summary = new WorkspaceBrowserSummaryPortDouble
@@ -34,7 +35,7 @@ namespace RackCad.UI.Tests
                 ListResponder = (_, _) => BrowserRackList.Ready(new[] { new BrowserRackListEntry("SEL-1", "Selectivo A", "selective", new[] { "frontal" }) }),
             };
             var panel = new WorkspacePanelViewModel(Host, _ => { }, new WorkspaceNavigationPortDouble(), summary, new WorkspacePilotEditPortDouble());
-            Window = new RackCadWindowViewModel(panel, null, null, Door, catalog ?? UiSupport.LoadCatalogSafe);
+            Window = new RackCadWindowViewModel(panel, null, library == null ? null : new LibraryFolder(library), Door, catalog ?? UiSupport.LoadCatalogSafe);
             Window.Refresh();
         }
 
@@ -75,12 +76,21 @@ namespace RackCad.UI.Tests
             return Window.ActiveSelectiveEditor!;
         }
 
-        /// <summary>A design of the library as a draft: it is born at once, whatever the register.</summary>
-        public SelectiveEditorViewModel Template(SelectivePalletDesign? design = null, string? name = null)
+        /// <summary>
+        /// A design of the library as a draft, answered with that register («Holgura estándar», A = 3 and B = 4 when none is given): it waits for
+        /// the variables as a new rack does (I-74 Lote 05, ADR-0057 §5).
+        /// </summary>
+        public SelectiveEditorViewModel Template(SelectivePalletDesign? design = null, string? name = null, ProjectVariablesReadResult? register = null)
+            => Template(SelectivePalletDesignDocument.From(design ?? Structure(), null, name), register);
+
+        /// <summary>That document of the library as a draft, answered with that register.</summary>
+        public SelectiveEditorViewModel Template(SelectivePalletDesignDocument document, ProjectVariablesReadResult? register = null)
         {
-            var document = SelectivePalletDesignDocument.From(design ?? Structure(), null, name);
+            var reads = Door.Reads.Count;
             var opening = Window.OpenAsNewDraft(RackCadDraftSeed.FromProject(RackProject.ForSelectiveRack(document), "de la biblioteca"));
-            Assert.True(opening.Opened, opening.Reason);
+            Assert.True(opening.IsWaiting, "La plantilla no esperó las variables. " + opening.Reason);
+            Assert.Equal(reads + 1, Door.Reads.Count);
+            Door.AnswerTheRead(register ?? Holguras());
             return Active();
         }
 
@@ -128,6 +138,24 @@ namespace RackCad.UI.Tests
 
         public static (string Name, string Value)[] Rows(SelectiveEditorViewModel editor)
             => editor.PropertiesTab.Properties.Select(row => (row.Name, row.Value)).ToArray();
+    }
+
+    /// <summary>The settings of a window whose library is that folder (I-74 Lote 05: the templates are saved and opened again).</summary>
+    internal sealed class LibraryFolder : IRackCadSettingsAccess
+    {
+        public LibraryFolder(string folder) => DesignLibraryPath = folder;
+
+        public string BlockLibraryPath => string.Empty;
+
+        public bool BlockLibraryOverridden => false;
+
+        public bool BlockLibraryExists => false;
+
+        public string DesignLibraryPath { get; }
+
+        public void SetBlockLibraryPath(string? path)
+        {
+        }
     }
 
     internal sealed class DraftDoor : IRackCadSelectiveDoorPort, IRackCadVariablesDoorPort, IRackCadUpdateAllDoorPort
