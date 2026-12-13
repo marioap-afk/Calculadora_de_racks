@@ -135,7 +135,7 @@ namespace RackCad.UI.VentanaRackCad
         /// THE one method that opens a design of the library as a new rack of this window (UT-03): a Selectivo or a Dinámico, in «Nuevo»,
         /// with the name of the design and an identity of its own, not in the drawing until «Insertar en el dibujo…». It opens it through
         /// the entry point of the drafts of «Nuevo» (<see cref="OpenAsNewDraft"/>, T4 new): one more «Borrador N» of the drawing.
-        /// False, with the reason said by the entry point, when it did not open.
+        /// False, with the reason said by the entry point, when it did not open; true too when it waits for the variables (I-74 Lote 05).
         /// </summary>
         // T4 integration (session): the call moved to the entry point of the drafts of part «new» (OpenAsNewDraft), as both parts agreed.
         // The design opens as one more «Borrador N» of the drawing (SD-06), named as the classic editor opened from the library names it
@@ -144,14 +144,9 @@ namespace RackCad.UI.VentanaRackCad
         {
             if (project == null) return false;
             var name = (designName ?? string.Empty).Trim();
-            var opening = OpenAsNewDraft(RackCadDraftSeed.FromLibrary(project, name, LibraryOrigin(name)));
-            if (opening == null || !opening.Opened) return false;
-
-            object editor = project.Kind == RackSystemKind.SelectiveRack ? NewSelectiveEditor : project.Kind == RackSystemKind.Cama ? NewCamaEditor // T5 cm
-                : project.Kind == RackSystemKind.Cantilever ? NewCantileverEditor // T5 ct
-                : project.Kind == RackSystemKind.PushBack ? NewPushBackEditor : NewDynamicEditor; // T5 pb
-            if (editor != null) _librarySources[editor] = project;
-            return true;
+            // The window keeps the project when the draft is born (OpenDraftCore), so a Selectivo that waits for its variables keeps it too.
+            var opening = OpenAsNewDraft(RackCadDraftSeed.FromLibrary(project, name, LibraryOrigin(name)) with { LibrarySource = project });
+            return opening != null && (opening.Opened || opening.IsWaiting);
         }
 
         // T6 lib (UT-S10): the design of the library a new Dinámico, Push Back or Cantilever was opened from, for «Insertar en el dibujo…», so

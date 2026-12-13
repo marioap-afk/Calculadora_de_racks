@@ -66,7 +66,9 @@ rack nuevo (Lote 03, CD-L03-O1).
    borrador. Cada fórmula guardada se vuelve a teclear en ese dibujo, con las mismas reglas que a mano:
    - si vale, la medida queda vinculada y toma el valor del dibujo; si cambia, lo dice («pasó de 42 a 44 in»);
    - si no vale (falta una variable, o su valor no cabe en la medida), queda con el número de la plantilla y dice cuál y por qué;
-   - si con los valores del dibujo el rack incumple una regla (medio frente, parrillas), abre con todos sus números y dice por qué.
+   - si con los valores del dibujo el rack incumple una regla (medio frente, parrillas), abre con todos sus números y dice por qué;
+   - los vínculos entran como cambios sobre los números de la plantilla, como los de una copia: el borrador nace «Modificado» si trae alguno,
+     «Duplicar» los conserva y «Descartar» vuelve a los números.
 3. **Nada de la sección pasa al dibujo**: el rack insertado guarda sus vínculos en su sitio de siempre.
 4. **Compatibilidad.** Una versión anterior y el editor clásico abren los números. Una plantilla antigua abre como hoy, sin vínculos.
 

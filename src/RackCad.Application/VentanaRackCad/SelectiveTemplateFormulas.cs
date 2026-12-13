@@ -43,18 +43,35 @@ namespace RackCad.Application.VentanaRackCad
                     ? BoundExpression.Reference(SymbolId.ProjectVariable(state.Source.VariableId.Value))
                     : state.Source.Expression;
                 var symbols = optionsOf?.Invoke(SelectivePlace.BaseOf(pair.Key))?.AuthoringContext?.ExpressionContext.Symbols;
-                if (expression == null || symbols == null
-                    || BoundExpressionDependencies.DirectDependencies(expression).Any(symbol => !symbols.TryGet(symbol, out _)))
+                var named = expression == null || symbols == null ? null : Named(expression, symbols);
+                if (named == null)
                 {
                     unnamed.Add(pair.Key);
                     continue;
                 }
 
-                formulas[pair.Key.Value] = "=" + ExpressionFormatter.Format(expression, symbols);
+                formulas[pair.Key.Value] = "=" + ExpressionFormatter.Format(expression, named);
             }
 
             return new SelectiveTemplateCapture(formulas.Count == 0 ? null : new Dictionary<string, string>(formulas, StringComparer.Ordinal),
                 SelectiveLinkedPropertyLabels.Ordered(unnamed).ToList());
+        }
+
+        // The variables the formula reads, alone: so a name another variable of this drawing shares is written bare, as it is typed, and never
+        // with the identity that tells the two apart here (it does not exist in another drawing). Null when one has no name, or two of them
+        // share one (the formula could not say which is which anywhere).
+        private static SymbolTable Named(BoundExpression expression, SymbolTable symbols)
+        {
+            var entries = new List<SymbolEntry>();
+            foreach (var symbol in BoundExpressionDependencies.DirectDependencies(expression))
+            {
+                if (!symbols.TryGet(symbol, out var entry) || string.IsNullOrWhiteSpace(entry.DisplayName)) return null;
+                entries.Add(entry);
+            }
+
+            return entries.Select(entry => entry.DisplayName).Distinct(StringComparer.OrdinalIgnoreCase).Count() == entries.Count
+                ? SymbolTable.Create(entries)
+                : null;
         }
 
         /// <summary>
@@ -64,8 +81,9 @@ namespace RackCad.Application.VentanaRackCad
         public static string UnnamedRefusal(IReadOnlyList<PropertyId> unnamed)
             => unnamed == null || unnamed.Count == 0 ? null
                 : RackDoorRules.Enumerate(SelectiveLinkedPropertyLabels.Grouped(unnamed, NameOf).Select(Quoted))
-                  + (unnamed.Count == 1 ? " está vinculado" : " están vinculados")
-                  + " a una variable que el editor no sabe nombrar. Cierra el editor, ábrelo otra vez y vuelve a guardar.";
+                  + (unnamed.Count == 1 ? " lee" : " leen")
+                  + " una variable que no se puede nombrar sin dudas: hay otra con el mismo nombre, o el editor no la conoce. Si es lo primero,"
+                  + " cambia el nombre de una de las dos en «Variables»; si no, cierra el editor, ábrelo otra vez y vuelve a guardar.";
 
         /// <summary>
         /// How <paramref name="template"/> opens as a new rack with that identity, with the variables of the drawing; null when it carries no
@@ -77,7 +95,7 @@ namespace RackCad.Application.VentanaRackCad
             if (template == null || !template.HasTemplateFormulas) return null;
 
             var accreditation = UsableProjectVariablesRegistry.Accredit(registry);
-            if (!accreditation.IsUsable) return new SelectiveTemplatePlan(null, null, NumbersText(null));
+            if (!accreditation.IsUsable) return new SelectiveTemplatePlan(null, null, NumbersText(null) + " " + AgainText);
 
             var design = template.ToDomain();
             if (design == null) return new SelectiveTemplatePlan(null, null, NumbersText(null));
@@ -86,7 +104,8 @@ namespace RackCad.Application.VentanaRackCad
             var missing = new List<(PropertyId Property, string Why)>();
             foreach (var pair in template.TemplateFormulas.OrderBy(pair => pair.Key, StringComparer.Ordinal))
             {
-                if (!PropertyId.TryParse(pair.Key, out var property) || !context.Properties.TryGetDescriptor(property, out var row)) continue;
+                if (string.IsNullOrWhiteSpace(pair.Value) || !PropertyId.TryParse(pair.Key, out var property)
+                    || !context.Properties.TryGetDescriptor(property, out var row)) continue;
                 var value = SelectiveLinkedValues.Value(row, design, context);
                 if (!value.HasValue) continue; // the element is not in the rack: there is nothing to link
 
@@ -108,7 +127,11 @@ namespace RackCad.Application.VentanaRackCad
                 }
             }
 
-            var notices = missing.Select(item => Quoted(NameOf(item.Property)) + " queda con " + item.Why).ToList();
+            // Several elements that stay the same way are one («Ancho de tarima (8 celdas)»), as the notices of a copy (ADR-0056).
+            var notices = (from item in missing
+                           group item.Property by item.Why into same
+                           let titles = SelectiveLinkedPropertyLabels.Grouped(SelectiveLinkedPropertyLabels.Ordered(same), NameOf).Select(Quoted).ToList()
+                           select RackDoorRules.Enumerate(titles) + (titles.Count == 1 ? " queda con " : " quedan con ") + same.Key).ToList();
             if (finals.Count == 0) return new SelectiveTemplatePlan(null, null, Join(notices));
 
             SelectiveCopyPlan copy;
@@ -116,7 +139,7 @@ namespace RackCad.Application.VentanaRackCad
             {
                 var photo = new SelectiveDraftSnapshot(null, name, design, RackDoorRules.ResolveCopy(design, context.Products), finals,
                     Products: context.Products);
-                copy = SelectiveDoorInsertion.PlanCopy(photo, rackId, name, registry, context);
+                copy = SelectiveDoorInsertion.PlanCopy(photo, rackId, name, registry, context, offerUnlink: false);
             }
             catch (Exception ex)
             {
@@ -128,6 +151,9 @@ namespace RackCad.Application.VentanaRackCad
             return new SelectiveTemplatePlan(copy.Document, copy.Read, Join(notices));
         }
 
+        /// <summary>How the links of a template that opened with its numbers come back: «Volver a abrir» does not bring them.</summary>
+        public const string AgainText = "Para traer sus vínculos, ábrela otra vez de la biblioteca cuando se puedan leer las variables.";
+
         /// <summary>The template opened with all its numbers and none of its links, and why.</summary>
         public static string NumbersText(string why)
             => "La plantilla se abrió con sus números, sin sus vínculos" + (string.IsNullOrWhiteSpace(why) ? "." : ": " + why.Trim().TrimEnd('.') + ".");
@@ -135,7 +161,7 @@ namespace RackCad.Application.VentanaRackCad
         // «3 in: su fórmula «=CLA» nombra una variable que no existe en este dibujo.»
         private static string WhyText(string formula, IReadOnlyList<LinkedPropertyEditDiagnostic> diagnostics, double value)
         {
-            var head = Num(value) + " in: su fórmula «" + formula.Trim() + "»";
+            var head = Num(value) + " in: su fórmula «" + (formula ?? string.Empty).Trim() + "»";
             switch (diagnostics?.FirstOrDefault()?.Code)
             {
                 case LinkedPropertyEditDiagnosticCode.UnknownSymbol:

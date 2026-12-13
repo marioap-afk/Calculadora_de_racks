@@ -117,9 +117,44 @@ namespace RackCad.Tests
             {
                 Assert.Null(capture.Formulas);
                 Assert.Equal(new[] { Id(ToleranceToken) }, capture.Unnamed);
-                Assert.StartsWith("«Holgura horizontal» está vinculado a una variable que el editor no sabe nombrar.",
+                Assert.StartsWith("«Holgura horizontal» lee una variable que no se puede nombrar sin dudas: ",
                     SelectiveTemplateFormulas.UnnamedRefusal(capture.Unnamed));
             }
+        }
+
+        [Fact]
+        public void ANameAnotherVariableSharesIsSavedAsItIsTypedWithoutTheIdentityOfThisDrawing()
+        {
+            // H and V are both «HOL» here; the formula reads only H.
+            var register = Register(hName: "HOL", vName: "HOL");
+            var finals = new Dictionary<PropertyId, LinkedPropertyEditState> { [Id(ToleranceToken)] = LinkedPropertyEditState.Expression(4.0, Times(H, 1.0)) };
+
+            var capture = SelectiveTemplateFormulas.Capture(finals, OptionsOf(register));
+
+            Assert.Empty(capture.Unnamed);
+            Assert.DoesNotContain("#", capture.Formulas[ToleranceToken]);
+            Assert.DoesNotContain(H, capture.Formulas[ToleranceToken], StringComparison.OrdinalIgnoreCase);
+            Assert.StartsWith("=HOL", capture.Formulas[ToleranceToken]);
+
+            // In a drawing with one «HOL», it holds; in this one, the window says the name is not enough.
+            var template = Template(Racks.Design());
+            template.TemplateFormulas = capture.Formulas;
+            Assert.True(Open(template, Register()).Read.IsLinked(ProjectPropertyIds.SelectivePalletTolerance));
+            Assert.Contains("nombra una variable que en este dibujo tiene más de una con ese nombre.", Open(template, register).Notice);
+        }
+
+        [Fact]
+        public void AFormulaThatReadsTwoVariablesOfTheSameNameRefusesTheSave()
+        {
+            var both = BoundExpression.Binary(BoundBinaryOperator.Add, BoundExpression.Reference(SymbolId.ProjectVariable(H)),
+                BoundExpression.Reference(SymbolId.ProjectVariable(V)));
+            var finals = new Dictionary<PropertyId, LinkedPropertyEditState> { [Id(ClearanceToken)] = LinkedPropertyEditState.Expression(6.0, both) };
+
+            var capture = SelectiveTemplateFormulas.Capture(finals, OptionsOf(Register(hName: "HOL", vName: "hol")));
+
+            Assert.Null(capture.Formulas);
+            Assert.Equal(new[] { Id(ClearanceToken) }, capture.Unnamed);
+            Assert.Contains("hay otra con el mismo nombre", SelectiveTemplateFormulas.UnnamedRefusal(capture.Unnamed));
         }
 
         [Fact]
@@ -229,6 +264,20 @@ namespace RackCad.Tests
         }
 
         [Fact]
+        public void SeveralElementsThatStayTheSameWayAreSaidOnce()
+        {
+            var cells = new[] { "selective.cell.palletFront@1.1.1", "selective.cell.palletFront@1.1.2", "selective.cell.palletFront@1.2.1" };
+            var template = Template(Racks.Design(), cells.Select(cell => (cell, "=TAR")).ToArray());
+
+            var plan = Open(template, Register());
+
+            Assert.Null(plan.Document);
+            Assert.Single(System.Text.RegularExpressions.Regex.Matches(plan.Notice, "queda"));
+            Assert.Contains("(3 celdas)» queda con ", plan.Notice);
+            Assert.EndsWith(" in: su fórmula «=TAR» nombra una variable que no existe en este dibujo.", plan.Notice);
+        }
+
+        [Fact]
         public void AHalfFrontThatWouldStopFittingOpensTheTemplateWithItsNumbersAndSaysWhy()
         {
             var template = Template(Fixture.SplitDesign(Catalog), (PeralteToken, "=PER"));
@@ -250,7 +299,7 @@ namespace RackCad.Tests
             var plan = Open(template, ProjectVariablesReadResult.Unreadable("dañado"));
 
             Assert.Null(plan.Document);
-            Assert.Equal("La plantilla se abrió con sus números, sin sus vínculos.", plan.Notice);
+            Assert.Equal("La plantilla se abrió con sus números, sin sus vínculos. " + SelectiveTemplateFormulas.AgainText, plan.Notice);
         }
 
         [Fact]
@@ -262,6 +311,19 @@ namespace RackCad.Tests
 
             Assert.Null(plan.Document);
             Assert.Equal("«Holgura horizontal» queda con 4 in: su fórmula «=HOL» nombra una variable que no existe en este dibujo.", plan.Notice);
+        }
+
+        [Fact]
+        public void AnEmptyFormulaOfAFileWrittenByHandIsPassedOver()
+        {
+            var template = Template(Racks.Design(), (ToleranceToken, null!), (ClearanceToken, "  "), (PeralteToken, "=PER"));
+
+            var plan = Open(template, Register());
+
+            Assert.NotNull(plan.Document);
+            Assert.True(plan.Read.IsLinked(ProjectPropertyIds.SelectivePostPeralte));
+            Assert.False(plan.Read.IsLinked(ProjectPropertyIds.SelectivePalletTolerance));
+            Assert.Null(plan.Notice);
         }
 
         [Fact]

@@ -52,6 +52,12 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>The rows of «Propiedades» a copy takes; null when there are none to take.</summary>
         internal IReadOnlyList<(string Name, string Value)> Rows { get; init; }
 
+        /// <summary>
+        /// The design of the library the draft is opened from, for «Guardar en biblioteca…» and «Insertar en el dibujo…» (UT-S10); the window
+        /// keeps it when the draft is born, after the wait for the variables too (I-74 Lote 05). Null for any other draft.
+        /// </summary>
+        internal RackProject LibrarySource { get; init; }
+
         /// <summary>What AutoCAD answered to the draft that waited for the variables; null for one that is born at once.</summary>
         internal VariablesDoorRead Variables { get; init; }
 

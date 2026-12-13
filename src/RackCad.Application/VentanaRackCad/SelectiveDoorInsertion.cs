@@ -183,6 +183,14 @@ namespace RackCad.Application.VentanaRackCad
         /// </summary>
         public static SelectiveCopyPlan PlanCopy(SelectiveDraftSnapshot original, string rackId, string name, ProjectVariablesReadResult registry,
             SelectiveLinkedContext context)
+            => PlanCopy(original, rackId, name, registry, context, offerUnlink: true);
+
+        /// <summary>
+        /// The same plan; <paramref name="offerUnlink"/> false leaves out of a refusal the field to unlink, for a template of the library, which
+        /// then opens with no links at all (I-74 Lote 05).
+        /// </summary>
+        internal static SelectiveCopyPlan PlanCopy(SelectiveDraftSnapshot original, string rackId, string name, ProjectVariablesReadResult registry,
+            SelectiveLinkedContext context, bool offerUnlink)
         {
             SelectiveCopyPlan Refused(string reason) => new SelectiveCopyPlan(false, null, null, null, WithoutId(reason, rackId));
             if (!SelectiveSplitFitGuard.HasCatalog(context.Products)) return Refused(SelectiveSplitFitGuard.MissingCatalogText);
@@ -192,7 +200,7 @@ namespace RackCad.Application.VentanaRackCad
             var finals = original.LinkedPropertyFinalStates;
             var reconciled = ReconcileNew(original.Carrier, original.Design, finals, HasLinks(finals) ? registry : ProjectVariablesReadResult.Absent(),
                 rackId, name, context);
-            if (!reconciled.IsSuccess) return Refused(reconciled.Error + WayOut(reconciled, finals, "seguir"));
+            if (!reconciled.IsSuccess) return Refused(reconciled.Error + (offerUnlink ? WayOut(reconciled, finals, "seguir") : null));
 
             var read = !UsableProjectVariablesRegistry.Accredit(registry).IsUsable ? null : RackDoorRules.AnswerForSelectiveOpen(0, rackId,
                 RackEmbedDocument.KindSelective, new SelectivePalletDesignStore().Serialize(reconciled.Authored), registry, context);

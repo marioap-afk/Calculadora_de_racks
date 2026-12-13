@@ -124,6 +124,53 @@ namespace RackCad.UI.Tests
             Assert.True(opened.Draft.IsLinked(ProjectPropertyIds.SelectivePostPeralte));
         }
 
+        /// <summary>
+        /// The review of the lote: the links of a template come as an edit over its numbers, as those of a copy, so «Duplicar» keeps them and
+        /// the copy is «Modificado» exactly when the template is; «Descartar» goes back to the numbers of the template.
+        /// </summary>
+        [Fact]
+        public void TheLinksOfATemplateAreAnEditOverItsNumbersAsThoseOfACopy()
+        {
+            var rig = new DraftRig(library: _folder);
+            SaveALinkedTemplate(rig);
+            var opened = OpenTheTemplate(rig, Holguras(a: 3.5));
+            Assert.True(opened.IsDirty);
+
+            var copy = rig.Duplicate(rig.Window.Drafts.Last(), Holguras(a: 3.5));
+            Assert.True(copy.IsDirty);
+            Assert.True(copy.Draft.IsLinked(ProjectPropertyIds.SelectivePostPeralte));
+            Assert.Equal(3.5, copy.Draft.PostPeralte);
+
+            opened.Discard();
+            Assert.False(opened.IsDirty);
+            Assert.False(opened.Draft.IsLinked(ProjectPropertyIds.SelectivePostPeralte));
+            Assert.Equal(3.0, opened.Draft.PostPeralte); // the number of the template
+        }
+
+        /// <summary>
+        /// The review of the lote: a template that waited for the variables keeps the file it came from, so «Reemplazar» keeps what a later
+        /// version wrote in it (UT-S10).
+        /// </summary>
+        [Fact]
+        public void ATemplateThatWaitedForTheVariablesKeepsWhatItsFileHasThatThisVersionDoesNotKnow()
+        {
+            var rig = new DraftRig(library: _folder);
+            SaveALinkedTemplate(rig);
+            var path = File("Nave L05");
+            var file = System.Text.Json.Nodes.JsonNode.Parse(System.IO.File.ReadAllText(path))!.AsObject();
+            file["Futuro"] = "conservado";
+            System.IO.File.WriteAllText(path, file.ToJsonString());
+
+            var opened = OpenTheTemplate(rig, Holguras());
+            opened.SaveToLibrary();
+            rig.Window.Library.Save();
+            rig.Window.Library.Replace();
+
+            Assert.Contains("\"Futuro\"", System.IO.File.ReadAllText(path));
+            Assert.Contains("conservado", System.IO.File.ReadAllText(path));
+            Assert.Equal("=A", Projects.Load(path).SelectiveRack.TemplateFormulas![ProjectPropertyIds.SelectivePostPeralteToken]);
+        }
+
         [Fact]
         public void NothingOfTheTemplateReachesTheDrawing()
         {

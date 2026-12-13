@@ -140,6 +140,7 @@ namespace RackCad.UI.VentanaRackCad
             var rackId = Guid.NewGuid().ToString();
             var editor = CreateDraftEditor(seed, session, rackId, RackCadDraftNaming.Label(number), out var failure);
             if (editor == null) return RefuseDraft(failure);
+            if (seed.LibrarySource != null) _librarySources[editor] = seed.LibrarySource; // when it is born, also after the wait (I-74 Lote 05)
             LoadNewRackProperties(editor, seed.Rows); // T6 pr: the tab «Propiedades» of a new rack, written at its insertion (VA-S9)
 
             var entry = new DraftEntry(session, editor, new RackCadDraftItem(number, seed.Kind, rackId)) { BaseName = seed.Name };
@@ -329,8 +330,10 @@ namespace RackCad.UI.VentanaRackCad
             var variables = design == null ? null : seed.Variables;
             var plan = variables == null || seed.Photo == null ? null : SelectiveDoorInsertion.PlanCopy(seed.Photo, rackId, name, variables.Registry, context);
 
-            // I-74 Lote 05 (ADR-0057): a template of the library brings the links whose formulas hold in this drawing, as its base. Its
-            // formulas stay in the template: the carrier is made anew, so they never reach the drawing.
+            // I-74 Lote 05 (ADR-0057): a template of the library brings the links whose formulas hold in this drawing. Like the links of a
+            // copy, they come as an edit over its numbers, which are the base of «Modificado» and of «Descartar» (the review of the lote): a
+            // draft born linked over a base that is not would lose them at «Descartar» or at «Duplicar». Its formulas stay in the template:
+            // the carrier is made anew, so they never reach the drawing.
             var template = variables == null || seed.Photo != null || reopens ? null
                 : SelectiveTemplateFormulas.Plan(seed.Project?.SelectiveRack, rackId, name, variables.Registry, context);
             var copied = plan?.CanCopy != false;
@@ -355,8 +358,9 @@ namespace RackCad.UI.VentanaRackCad
                 read = null;
             }
 
-            // The base is literal; the links of a copy come over it, as an edit.
-            var own = seed.Photo == null ? read : null;
+            // The base is literal; the links of a copy, or of a template, come over it, as an edit.
+            var linkedEdit = seed.Photo != null || template?.Document != null;
+            var own = linkedEdit ? null : read;
             draft.SetCarrier(carrier);
             if (design != null && !draft.LoadFrom(own?.EffectiveDesign() ?? design, own?.LinkedPropertyStates, seed.Name, own?.LinkedVariableNames))
             {
@@ -365,7 +369,8 @@ namespace RackCad.UI.VentanaRackCad
             }
 
             var editor = SelectiveEditorViewModel.ForNewRack(draft, rackId, UpdateSelective, DimensionStylesOf(session), read);
-            if (seed.Photo != null && !editor.TakeDesignAsEdit(read?.EffectiveDesign() ?? seed.Photo.Design, read?.LinkedPropertyStates, name, read?.LinkedVariableNames, before?.Editor.IsCopy ?? true))
+            if (linkedEdit && !editor.TakeDesignAsEdit(read?.EffectiveDesign() ?? seed.Photo.Design, read?.LinkedPropertyStates, name, read?.LinkedVariableNames,
+                    seed.Photo == null ? false : before?.Editor.IsCopy ?? true))
             {
                 failure = refused + (string.IsNullOrWhiteSpace(draft.LastError) ? "sin detalle." : draft.LastError);
                 return null;
