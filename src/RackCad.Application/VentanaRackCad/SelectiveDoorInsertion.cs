@@ -180,17 +180,11 @@ namespace RackCad.Application.VentanaRackCad
         /// The copy of a new Selectivo with that identity and name (null: none), from what its draft holds (I-74 Lote 03, Proposal V3 §6.4): its
         /// document with the values in force, which the new editor carries. Without links it needs no register (CD-L03-92). Nothing is
         /// adopted before the guard, where each side has its own products (AR-L03-25); a notice never stops the copy (CD-L03-82).
+        /// <paramref name="offerUnlink"/> false leaves out of a refusal the field to unlink, for a template of the library, which then opens with
+        /// no links at all (I-74 Lote 05).
         /// </summary>
         public static SelectiveCopyPlan PlanCopy(SelectiveDraftSnapshot original, string rackId, string name, ProjectVariablesReadResult registry,
-            SelectiveLinkedContext context)
-            => PlanCopy(original, rackId, name, registry, context, offerUnlink: true);
-
-        /// <summary>
-        /// The same plan; <paramref name="offerUnlink"/> false leaves out of a refusal the field to unlink, for a template of the library, which
-        /// then opens with no links at all (I-74 Lote 05).
-        /// </summary>
-        internal static SelectiveCopyPlan PlanCopy(SelectiveDraftSnapshot original, string rackId, string name, ProjectVariablesReadResult registry,
-            SelectiveLinkedContext context, bool offerUnlink)
+            SelectiveLinkedContext context, bool offerUnlink = true)
         {
             SelectiveCopyPlan Refused(string reason) => new SelectiveCopyPlan(false, null, null, null, WithoutId(reason, rackId));
             if (!SelectiveSplitFitGuard.HasCatalog(context.Products)) return Refused(SelectiveSplitFitGuard.MissingCatalogText);
