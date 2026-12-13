@@ -191,3 +191,29 @@ hay **nuevo `FINAL_CANDIDATE_SHA` = `958ca0105f33c1b8348027e3adf58c349876b57f`**
 - **Sin corregir, declarado:** el editor clásico (LEGACY, ADR-0052) sigue listando solo los vínculos directos; dos avisos de error muy raros (una vista
   que esta versión no sabe leer) aún dan el identificador del rack; Ctrl+clic sigue sin probar en AutoCAD. Estos avisos no se han vuelto a recorrer en AutoCAD:
   la otra sesión de este equipo usaba su AutoCAD, y las pruebas de ventana corren en el CI.
+
+### 8.3 Los avisos, comprobados en AutoCAD (2026-12-13)
+
+El Owner aún no puede validar y pidió seguir («Aún no puedo validar, continuémos»). La sesión comprobó los cuatro avisos en un AutoCAD propio, con el DLL del
+Candidato `958ca010`. **No es la Owner Validation.** No cambia el producto ni el Candidato.
+
+```text
+Fecha y zona:       2026-12-13, 14:30-14:45 -06:00
+Validador:          sesion Claude (smoke tecnico)
+Commit y worktree:  958ca0105f33c1b8348027e3adf58c349876b57f en D:\i74-l04-ov, limpio
+SHA-256 del DLL:    27DA4F4EBE1BE7E2BF64410447FB48913495E686F3103711942DE1E8A755BC1B (NETLOAD, «Load Once»)
+AutoCAD:            2025, proceso propio de la sesion, abierto despues de comprobar que no habia otro; dibujo nuevo en pulgadas, cerrado sin guardar
+settings.json:      SHA-256 9E04B9647F4D33E19EF5661B04DC598AA5421AF9B691504DC3064CABDC28AA4A antes y despues (identico); FILEDIA vuelve a 1
+Metodo:             el del §8.1 (UI Automation y teclas enviadas a la ventana, sin raton); medidas por COM
+```
+
+| Aviso | Resultado | Lo visto |
+|---|---|---|
+| 1 | PASS | `CLA` en el claro de F1 · N3 y en `=CLA * 3.5`: «Desvincular todos y eliminar…» inactivo, y debajo «… A (altura manual de cabecera de F1 del fondo 1) la usa dentro de una fórmula. Desvincula antes ese campo en su rack y vuelve a leer esta página …». Tras desvincular la altura (queda 280) y volver a leer, el botón se ofrece y dice que conserva su valor |
+| 2 | PASS | «A · Claro debajo de F1 · N3 del fondo 1, Altura manual de cabecera de F1 del fondo 1 (en una fórmula)» |
+| 3 | PASS | `TAR` 40 con el medio frente de C: «El rack «C» no admite el cambio de variables: … No se escribió nada: ajusta antes sus tramos.», sin identificador y una sola vez; las dos vistas de C, idénticas. «Actualizar todo» con el mismo borrador: «Falló «Variables». El rack «C» …», una sola vez |
+| 4 | PASS | Las cajas vinculables se leen por su campo: «Ancho», «Holgura vertical», «Peralte del poste», «Ancho de tarima», «Claro debajo», «Altura manual de cabecera», «P2: peralte propio». La lista de variantes: «Sin variante (no se dibuja)» y «Parrilla» |
+
+**Observación, sin corregir:** después de «Actualizar todo», la nota de la página «Variables» empieza por ««Actualizar todo» no escribió nada…» y el motivo
+vuelve a decir «No se escribió nada». Es una repetición de texto que no cambia lo que pasa; no justifica otro Candidato.
+
