@@ -241,10 +241,11 @@ namespace RackCad.Application.Systems.Selective
         }
 
 
-        /// <summary>The rack, named the way a user can find it: by id, and by name when it has one.</summary>
+        /// <summary>
+        /// The rack, named the way a user can find it: by its name, and by its id only when it has none (the id reached the user inside the
+        /// reasons of a change of variables; smoke of I-74 Lote 04).
+        /// </summary>
         private static string Describe(SelectivePalletDesignDocument authored)
-            => string.IsNullOrWhiteSpace(authored.Name)
-                ? "El rack " + authored.Id
-                : "El rack " + authored.Id + " (" + authored.Name + ")";
+            => RackCad.Application.ProjectVariables.RackReasonText.Subject(authored.Id, authored.Name);
     }
 }

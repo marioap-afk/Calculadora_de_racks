@@ -762,6 +762,9 @@ public sealed class UpdateAllRunTests
         Assert.StartsWith("El rack «" + name + "» no admite el cambio de variables", cause, StringComparison.Ordinal);
         Assert.Contains("el medio frente de F1 dejaría de caber", cause, StringComparison.Ordinal);
         Assert.Contains("porque el largo del larguero depende de la holgura horizontal", cause, StringComparison.Ordinal);
+        // The cause already says that nothing was written: the answer says it once (after the smoke of I-74 Lote 04).
+        Assert.StartsWith("Falló «", answer.Message, StringComparison.Ordinal);
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(answer.Message, "[Nn]o se escribió nada"));
         Assert.All(answer.Items.Skip(1), r => Assert.Equal(UpdateAllOutcome.NotAppliedOtherFailed, r.Outcome));
         Assert.All(answer.Items.Skip(1), r => Assert.False(r.IsWritten));
     }

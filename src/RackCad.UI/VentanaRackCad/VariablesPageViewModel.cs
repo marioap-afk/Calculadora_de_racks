@@ -530,7 +530,8 @@ namespace RackCad.UI.VentanaRackCad
                            + ProjectVariablesBatch.List(inFormulas.Select(c => RackName(c.RackId, c.RackName) + " ("
                                + string.Join(", ", PropertyNames(c.FormulaPropertyIds).Select(InSentence)) + ")"))
                            + (inFormulas.Count == 1 ? " la usa" : " la usan") + " dentro de una fórmula. Desvincula antes "
-                           + (fields == 1 ? "ese campo en su rack" : "esos campos en su rack") + "; después podrás eliminarla.";
+                           + (fields == 1 ? "ese campo en su rack" : "esos campos en su rack")
+                           + " y vuelve a leer esta página («Más…» › «Volver a leer del dibujo»); después podrás eliminarla.";
                 }
 
                 if (racks > 0)

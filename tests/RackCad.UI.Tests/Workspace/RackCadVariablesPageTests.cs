@@ -318,7 +318,8 @@ namespace RackCad.UI.Tests
             Assert.False(page.CanUnlink);
             Assert.False(page.CanDelete);
             Assert.Equal("La usa 1 rack, así que «Eliminar» no se ofrece. «Desvincular todos y eliminar…» tampoco, porque no cambia una fórmula: "
-                         + "Selectivo A (peralte del poste) la usa dentro de una fórmula. Desvincula antes ese campo en su rack; después podrás eliminarla.",
+                         + "Selectivo A (peralte del poste) la usa dentro de una fórmula. Desvincula antes ese campo en su rack y vuelve a leer esta página "
+                         + "(«Más…» › «Volver a leer del dibujo»); después podrás eliminarla.",
                 page.DeleteWhy);
 
             page.AskUnlink();
