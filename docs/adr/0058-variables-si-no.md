@@ -1,6 +1,6 @@
 # ADR-0058: Variables de proyecto Sí/No, y los sí/no del Selectivo se vinculan a ellas por referencia directa
 
-- **Estado:** propuesto (2026-12-13). Lo acepta o lo rechaza el Owner.
+- **Estado:** aceptado (2026-12-13, por el Owner en el chat; literal en [decisiones](../automation/decisions/I-74-L06.md) §5)
 - **Fecha:** 2026-12-13
 - **Decisores:** Owner del repositorio. Redactado por la sesión de I-74-L06 (Claude).
 - **Iniciativa relacionada:** I-74-L06 — `architecture/ampliacion-sistema-parametrico-l06`

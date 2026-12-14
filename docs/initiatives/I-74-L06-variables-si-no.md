@@ -44,7 +44,7 @@ automation:
 
 Proceso corto (CD-L03-05): **este es el único documento del lote**, con pruebas automáticas, una sola revisión al final y la validación del
 Owner. Decisiones y literal de la orden: [decisiones](../automation/decisions/I-74-L06.md). Decisión de arquitectura:
-[ADR-0058](../adr/0058-variables-si-no.md), **propuesto**; lo acepta o lo rechaza el Owner.
+[ADR-0058](../adr/0058-variables-si-no.md), **aceptado** por el Owner el 2026-12-13.
 
 ## 1. Objetivo
 
@@ -112,8 +112,8 @@ Guía: `docs/automation/evidence/I-74-L06-ov-guide.md`, se escribe con el candid
 
 ## 8. Resultado
 
-**READY FOR OWNER VALIDATION** (2026-12-14). `FINAL_CANDIDATE_SHA` = `137f4ca601bc2f36caacc9921f5f9adb1af0e750`. ADR-0058 sigue
-**propuesto**: lo acepta o lo rechaza el Owner.
+**READY FOR OWNER VALIDATION** (2026-12-13). `FINAL_CANDIDATE_SHA` = `137f4ca601bc2f36caacc9921f5f9adb1af0e750`. ADR-0058 **aceptado**
+por el Owner el 2026-12-13 ([decisiones §5](../automation/decisions/I-74-L06.md)).
 
 - **Entregado:** el §1 y el §3, con nueve sí/no (supuesto 3 de las [decisiones](../automation/decisions/I-74-L06.md)). Una variable Sí/No se
   crea en «Variables» con «Nueva variable Sí/No» y se elige con una casilla. Cada sí/no conserva su casilla y gana a su lado el campo
