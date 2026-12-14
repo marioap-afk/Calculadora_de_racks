@@ -133,8 +133,10 @@ namespace RackCad.Application.Systems.Dynamic
             var previous = separator.Index > 0 ? modules[separator.Index - 1] : null;
             var following = separator.Index + 1 < modules.Count ? modules[separator.Index + 1] : null;
             var range = postIndex < 0 ? null : DynamicDepthGeometry.CoverageAtPost(system, postIndex);
-            var profile = CatalogLookup.Local(catalog, DynamicFrontGeometry.PostId(system, catalog), "FIN_POSTE",
-                DynamicRackDefaults.IntermediateBeamView).X;
+            // One profile: where the formed post ends and its reinforcement begins. This is the formed path (the structural
+            // separator is StructuralAt), so it asks the formed rules for that point instead of naming it.
+            var profile = CatalogLookup.Local(catalog, DynamicFrontGeometry.PostId(system, catalog),
+                HeaderConstructionRules.Formed.ReinforcedPostMatePoint, DynamicRackDefaults.IntermediateBeamView).X;
             var closing = system.DerivedPostReinforced ? 2.0 * profile : profile;
 
             var start = separator.StartX;
