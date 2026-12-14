@@ -122,4 +122,31 @@ Guía: `docs/automation/evidence/I-74-L07-ov-guide.md`, se escribe con el candid
 
 ## 8. Resultado
 
-En curso.
+**READY FOR OWNER VALIDATION** (2026-12-14). `FINAL_CANDIDATE_SHA` = `8d72cc7722dd695fb22e111f00ae28bda046a254`. ADR-0059 **propuesto**:
+espera la decisión del Owner.
+
+- **Entregado:** el §1 y el §3. «Variables» crea una variable de lista con «Nueva variable de lista ▾», que pide la lista; su valor se
+  elige entre las opciones de esa lista. Cada una de las ocho elecciones conserva su lista y gana a su lado el campo «Variable de lista»,
+  que solo admite `=NOMBRE` de una variable de su lista. Vinculada, la lista muestra la opción de la variable y queda gris. El formato del
+  rack no cambia. El registro guarda el texto de la opción, nunca un número.
+- **Comprobado sobre ese SHA:** Core Full local 21.813 superadas, 0 fallos, 403 omitidas; UI Full local 3.916 superadas, 0 fallos, 48
+  omitidas; CI 49251116358 correcto en sus cuatro trabajos (Core 21.813 y UI Full 3.916 superadas, 0 fallos). En una copia limpia
+  (`D:\i74-l07-ov`), solución en Release y Plugin en Debug sin advertencias CS, MSB, NU ni NETSDK.
+  SHA-256 del DLL: `999CF60149F1DE433EC09A9B95012CBDAFD9C1751330BB2973EEA5E5DA5DF7B3`.
+- **Pruebas del lote:** 51 de núcleo (`LinkedChoiceTests`) y 13 de la ventana (`SelectiveChoiceLinksTests` y una del aviso de reparar de la
+  ventana clásica). Los censos del catálogo, de la seguridad y de la ventana se amplían a las ocho filas nuevas.
+- **Sensibilidad:** al quitar las correcciones de la revisión 1, 2 y 4, fallan 3 pruebas del núcleo y 1 de la ventana. Al quitar las de la
+  re-revisión A, B y D, fallan sus 3 pruebas del núcleo.
+- **Revisión única:** un revisor independiente sobre `d2834055` dio NO APTO, con un fallo bloqueante (el peralte de una celda con el
+  larguero vinculado se perdía al guardar), uno mayor (cambiar el tipo de cabecera reescribía un larguero gobernado) y cinco menores. Se
+  corrigieron en `a76e0aa1`. Su re-revisión cerró los siete y encontró cuatro más: el peralte al desvincular y al reparar, que el BOM total
+  juzgaba un rack estructural por el larguero de antes, el número de una opción en el aviso de reparar de la ventana clásica y un motivo
+  que no decía cómo salir. Se corrigieron en `47381ff3`. Su verificación dio APTO, con un menor que ya estaba (las opciones de «Cotas»
+  se decían en inglés en tres avisos), corregido en `8d72cc77`. Detalle en
+  [decisiones §5, §6 y §7](../automation/decisions/I-74-L07.md).
+- **Cambio de uso:** la comprobación del BOM total (RACKBOMTOTAL y la página del BOM) juzga un Selectivo con sus variables, como se dibuja.
+  El editor clásico enseña una variable de lista con su opción, pero no la crea ni la cambia.
+- **Sin hacer:** nadie ha recorrido el lote en AutoCAD. La guía sale del código y de las pruebas, con sus mismos textos
+  ([guía](../automation/evidence/I-74-L07-ov-guide.md)).
+- **Fuera de este lote:** lo del §2; la aceptación de ADR-0059; la Owner Validation de los Lotes 02 a 07 y la integración, que va en ese
+  orden.
