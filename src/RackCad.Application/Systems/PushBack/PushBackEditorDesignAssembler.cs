@@ -182,10 +182,7 @@ namespace RackCad.Application.Systems.PushBack
             // diseno, construida una sola vez: si el layout se calculara con una lista y el diseno con otra, la
             // decision de reconstruir (MustRebuild) se tomaria sobre una estructura distinta de la que se guarda.
             var envelopeFronts = state.BuildEnvelopeFrontDesigns();
-            // La receta de cabeceras y separadores es la del Push Back: con 2 de fondo, cabecera-separador-poste (Owner,
-            // 2026-12-09), no las dos cabeceras espalda con espalda del Dinamico.
-            var depthLayout = DynamicDepthGeometry.Resolve(envelopeFronts, Math.Max(2, editorInputs.PalletsDeep))
-                .WithPattern(DynamicDepthPattern.PushBack);
+            var depthLayout = DynamicDepthGeometry.Resolve(envelopeFronts, Math.Max(2, editorInputs.PalletsDeep));
             var palletsDeep = depthLayout.TotalPositions;
 
             // I-35 (Owner round 2) — the four advanced RACK-WIDE scopes. They are validated BEFORE anything is built,

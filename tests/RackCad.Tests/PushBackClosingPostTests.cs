@@ -268,7 +268,6 @@ namespace RackCad.Tests
         {
             var reopened = new PushBackResolver(Catalog).Resolve(TwoDeep().Design).Structure;
 
-            Assert.Equal(DynamicDepthPattern.PushBack, reopened.DepthPattern);
             Assert.Equal(DynamicClosingPostSide.End, DynamicDepthGeometry.ClosingPostSide(reopened, reopened.TotalLength));
         }
 
@@ -278,7 +277,6 @@ namespace RackCad.Tests
             // A corrida drawn from B is resolved on the reflected structure: the gap is still the rear of both sides.
             var mirrored = PushBackMirror.Structure(Composite().System.Structure);
 
-            Assert.Equal(DynamicDepthPattern.PushBack, mirrored.DepthPattern);
             Assert.Equal(DynamicClosingPostSide.End, DynamicDepthGeometry.ClosingPostSide(mirrored, mirrored.InteriorFaceStartX.Value));
             Assert.Equal(DynamicClosingPostSide.Start, DynamicDepthGeometry.ClosingPostSide(mirrored, mirrored.InteriorFaceEndX.Value));
             Assert.Equal(DynamicClosingPostSide.None, DynamicDepthGeometry.ClosingPostSide(mirrored, 0.0));
@@ -297,20 +295,6 @@ namespace RackCad.Tests
             Assert.Equal(DynamicClosingPostSide.None, DynamicDepthGeometry.ClosingPostSide(structure, 0.0));
         }
 
-        [Fact]
-        public void TheDinamico_KeepsItsBoundaryPostWhereItWas()
-        {
-            // The same modules read as a Dinamico: its boundary post is not a closing post, and stays on the boundary
-            // facing out, one profile, as it always was. The Owner asked for the Push Back.
-            var structure = TwoDeep().System.Structure;
-            structure.DepthPattern = DynamicDepthPattern.PalletFlow;
-
-            var lateral = new DynamicSystemLateralBuilder().Build(structure, Catalog).Flatten().Instances;
-
-            Assert.Equal(DynamicClosingPostSide.None, DynamicDepthGeometry.ClosingPostSide(structure, structure.TotalLength));
-            var post = Assert.Single(PostsAfter(lateral, structure.Modules[0].EndX));
-            Assert.False(post.MirroredX);
-            Assert.Equal(structure.TotalLength, post.ConnectionAnchor.X, 6);
-        }
+        // The Dinamico two deep follows this same recipe since 2026-12-14: DynamicTwoDeepRecipeTests.
     }
 }

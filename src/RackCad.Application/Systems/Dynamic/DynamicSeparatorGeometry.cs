@@ -115,7 +115,7 @@ namespace RackCad.Application.Systems.Dynamic
         /// validating the Push Back two deep: «el separador que va en un poste derivado, tanto el de la izquierda como el de la
         /// derecha, no tienen la longitud correcta para terminar en los troqueles como debería de ser, en dos de fondo es muy
         /// evidente, en estructural funciona correctamente». Next to a reinforced derived post its holes fell on the other
-        /// profile, and next to the post that closes a Push Back, outside the rack.
+        /// profile, and next to the post that closes the rack at its rear (Push Back, and Dinamico since the same day), outside it.
         /// <para>
         /// The faces are those of the posts as they are drawn (<see cref="DynamicDerivedPostGeometry"/>; FIN_POSTE is one
         /// profile): a cabecera's post stands on the boundary; the post that closes the separator

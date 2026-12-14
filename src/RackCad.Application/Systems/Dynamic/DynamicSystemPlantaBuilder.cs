@@ -230,7 +230,7 @@ namespace RackCad.Application.Systems.Dynamic
                         continue;
                     }
 
-                    // The post that closes a Push Back structure: inside it, turned inward, reinforced as a derived post is
+                    // The post that closes a Push Back or Dinamico structure: inside it, turned inward, reinforced as a derived post is
                     // (the lateral draws the same pair, and the BOM buys it).
                     var closesTheEnd = side == DynamicClosingPostSide.End;
                     var closing = structural

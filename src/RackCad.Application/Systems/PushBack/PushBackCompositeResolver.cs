@@ -65,7 +65,7 @@ namespace RackCad.Application.Systems.PushBack
 
             var compositeDesign = PushBackCompositeStructure.Compose(
                 design, sideA, sideB, layout, localA?.Structure, localB?.Structure);
-            var structure = structureResolver.Resolve(compositeDesign, DynamicDepthPattern.PushBack).System;
+            var structure = structureResolver.Resolve(compositeDesign).System;
 
             // La ALTURA es de cada LADO, no del rack (decision fisica del dueño, validada a mano). Los dos lados
             // comparten la retícula TRANSVERSAL —las lineas de postes, el ancho, el BFR— pero cada uno es una
@@ -238,8 +238,7 @@ namespace RackCad.Application.Systems.PushBack
                     ? catalog.Defaults?.Post
                     : design.Structure.HeaderPostCatalogId,
                 StandardReferenceHeight,
-                design.Structure.PostPeralte,
-                DynamicDepthPattern.PushBack);
+                design.Structure.PostPeralte);
 
             return PushBackCompositeStructure.Reconcile(stored, standard.Modules.ToList());
         }

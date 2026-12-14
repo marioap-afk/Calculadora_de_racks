@@ -49,15 +49,13 @@ namespace RackCad.Application.Systems.Dynamic
             RackFrameTemplate headerTemplate,
             string headerPostCatalogId,
             double headerHeight,
-            double postPeralte = 0.0,
-            DynamicDepthPattern pattern = DynamicDepthPattern.PalletFlow)
+            double postPeralte = 0.0)
             => BuildDefault(
                 pallet,
                 new DynamicDepthLayout(
                     new DynamicDepthRange(1, palletsDeep),
                     palletsDeep,
-                    new[] { new DynamicDepthRange(1, palletsDeep) },
-                    pattern),
+                    new[] { new DynamicDepthRange(1, palletsDeep) }),
                 headerTemplate,
                 headerPostCatalogId,
                 headerHeight,
@@ -95,8 +93,7 @@ namespace RackCad.Application.Systems.Dynamic
                 PalletsDeep = depthLayout.TotalPositions,
                 BaseDepthStartPosition = depthLayout.BaseRange.StartPosition,
                 BasePalletsDeep = depthLayout.BaseRange.PalletsDeep,
-                PostPeralte = postPeralte,
-                DepthPattern = depthLayout.Pattern
+                PostPeralte = postPeralte
             };
 
             for (var position = 1; position <= depthLayout.TotalPositions; position++)
@@ -156,8 +153,8 @@ namespace RackCad.Application.Systems.Dynamic
 
         /// <summary>
         /// Whether the module at <paramref name="position"/> (1-indexed) is a header in the default
-        /// layout. N=2 (the minimum) degenerates to two back-to-back end headers with no separator (the pallet flow; the
-        /// Push Back puts cabecera-separador, see <see cref="DynamicDepthLayout.IsBaseHeaderPosition(int, int, DynamicDepthPattern)"/>).
+        /// layout. N=2 (the minimum) is cabecera-separador, closed at the rear by a post
+        /// (<see cref="DynamicDepthLayout.IsBaseHeaderPosition(int, int)"/>).
         /// Odd N: strict alternating C-S-C-...-C. Even N: alternating with ONE pair of
         /// consecutive separators (the derived poste) placed as close to the center as possible —
         /// exactly centered for N divisible by 4, one pallet off-center otherwise.

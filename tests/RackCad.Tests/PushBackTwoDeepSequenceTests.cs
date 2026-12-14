@@ -19,10 +19,11 @@ namespace RackCad.Tests
     /// Push Back two pallets deep (Owner, 2026-12-09): the depth is cabecera-separador-poste, not two cabeceras.
     ///
     /// <para>
-    /// The Push Back asked the pallet-flow builder for its recipe, and at two deep that recipe puts two end cabeceras back
-    /// to back. The Push Back now has its own recipe (<see cref="DynamicDepthPattern.PushBack"/>): cabecera at the entrance,
-    /// then a separator, closed at the rear by the boundary post the views and the BOM already derive at the end of a range
-    /// that ends in a separator. Every other depth, and the Dinamico at every depth, keep their recipe.
+    /// The Push Back asked the pallet-flow builder for its recipe, and at two deep that recipe put two end cabeceras back
+    /// to back. Two deep is now cabecera at the entrance, then a separator, closed at the rear by the boundary post the views
+    /// and the BOM already derive at the end of a range that ends in a separator. Every other depth keeps its recipe. The
+    /// Dinamico follows the same recipe since 2026-12-14 («el dinámico debe de seguir la misma receta que el pushback en el
+    /// 2 de fondo»): DynamicTwoDeepRecipeTests.
     /// </para>
     /// </summary>
     public class PushBackTwoDeepSequenceTests
@@ -149,15 +150,13 @@ namespace RackCad.Tests
         }
 
         [Fact]
-        public void TheDinamico_StillPutsTwoCabecerasBackToBack()
+        public void TheDinamicoBuilder_PutsCabeceraSeparadorToo()
         {
             var pallet = new PalletSpecification(42.0, 48.0, 60.0, 1000.0, "kg");
             var structure = new DynamicRackSystemBuilder(Catalog).BuildDefault(
                 pallet, 2, RackFrameTemplateCatalog.Default, Catalog.Defaults?.Post, 100.0);
 
-            Assert.Equal(
-                new[] { DynamicRackModuleKind.HeaderStart, DynamicRackModuleKind.HeaderEnd },
-                structure.Modules.Select(module => module.Kind).ToArray());
+            Assert.Equal(new[] { true, false }, Headers(structure));
         }
 
         [Fact]
@@ -181,18 +180,16 @@ namespace RackCad.Tests
         }
 
         [Fact]
-        public void TheShapeCheck_OnlyTellsApartTheTwoDeepPushBack()
+        public void TheShapeCheck_TellsApartARackSavedWithTwoCabeceras()
         {
             var pallet = new PalletSpecification(42.0, 48.0, 60.0, 1000.0, "kg");
-            var builder = new DynamicRackSystemBuilder(Catalog);
-            var flowLayout = new DynamicDepthLayout(new DynamicDepthRange(1, 2), 2, new[] { new DynamicDepthRange(1, 2) });
-            var pushBackLayout = flowLayout.WithPattern(DynamicDepthPattern.PushBack);
-            var twoCabeceras = builder.BuildDefault(pallet, flowLayout, RackFrameTemplateCatalog.Default, Catalog.Defaults?.Post, 100.0);
-            var cabeceraSeparador = builder.BuildDefault(pallet, pushBackLayout, RackFrameTemplateCatalog.Default, Catalog.Defaults?.Post, 100.0);
+            var layout = new DynamicDepthLayout(new DynamicDepthRange(1, 2), 2, new[] { new DynamicDepthRange(1, 2) });
+            var structure = new DynamicRackSystemBuilder(Catalog).BuildDefault(pallet, layout, RackFrameTemplateCatalog.Default, Catalog.Defaults?.Post, 100.0);
+            Assert.True(DynamicDepthGeometry.Matches(structure, layout));
 
-            Assert.True(DynamicDepthGeometry.Matches(twoCabeceras, flowLayout));
-            Assert.False(DynamicDepthGeometry.Matches(twoCabeceras, pushBackLayout));
-            Assert.True(DynamicDepthGeometry.Matches(cabeceraSeparador, pushBackLayout));
+            // The same count and base, with the old recipe: a cabecera at the rear.
+            structure.Modules[1].Kind = DynamicRackModuleKind.HeaderEnd;
+            Assert.False(DynamicDepthGeometry.Matches(structure, layout));
         }
 
         [Theory]

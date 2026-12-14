@@ -493,7 +493,7 @@ namespace RackCad.Application.Systems.Dynamic
         }
 
         /// <summary>
-        /// The post that closes a separator at the end of a Push Back structure (<see cref="DynamicDepthGeometry.ClosingPostSide"/>):
+        /// The post that closes a separator at the end of a Push Back or Dinamico structure (<see cref="DynamicDepthGeometry.ClosingPostSide"/>):
         /// the profile turned toward the separator with its outer face on the boundary, its base plate turned with it, and the
         /// reinforcement further in on that same plate, as the rear post of a reinforced cabecera.
         /// </summary>

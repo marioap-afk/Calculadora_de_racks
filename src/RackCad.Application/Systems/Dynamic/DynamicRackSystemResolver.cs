@@ -42,13 +42,6 @@ namespace RackCad.Application.Systems.Dynamic
         }
 
         public DynamicRackResolution Resolve(DynamicRackDesign design)
-            => Resolve(design, DynamicDepthPattern.PalletFlow);
-
-        /// <summary>
-        /// Resolves the structure with the header/separator recipe of the system that owns it. The recipe only decides the
-        /// modules of a structure that has none stored (or a different count); stored modules are taken as they are.
-        /// </summary>
-        public DynamicRackResolution Resolve(DynamicRackDesign design, DynamicDepthPattern pattern)
         {
             Validate(design);
 
@@ -58,8 +51,7 @@ namespace RackCad.Application.Systems.Dynamic
                 design.PalletsDeep,
                 design.AllowsNonNestedDepthRanges
                     ? DynamicDepthNesting.NotRequired
-                    : DynamicDepthNesting.Required)
-                .WithPattern(pattern);
+                    : DynamicDepthNesting.Required);
             var inOutBeamId = string.IsNullOrWhiteSpace(design.InOutBeamCatalogId)
                 ? DynamicRackDefaults.InOutBeamCatalogId
                 : design.InOutBeamCatalogId;
@@ -222,7 +214,6 @@ namespace RackCad.Application.Systems.Dynamic
             system.DerivedPostReinforced = design.DerivedPostReinforced;
             system.DerivedPostReinforcementHeight = design.DerivedPostReinforcementHeight;
             system.DerivedPostHeight = design.DerivedPostHeight;
-            system.DepthPattern = depthLayout.Pattern;
 
             // I-40: los overrides por linea viajan con COPIA canonica, como cualquier cabecera que cruza un limite.
             system.DerivedPostLineOverrides.Clear();

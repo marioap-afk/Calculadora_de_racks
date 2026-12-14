@@ -258,7 +258,7 @@ namespace RackCad.Application.Systems.Dynamic
 
                 foreach (var offset in DynamicDepthGeometry.BoundaryPostOffsets(system, range))
                 {
-                    // The post that closes a Push Back structure is reinforced as a derived post is; any other boundary
+                    // The post that closes a Push Back or Dinamico structure is reinforced as a derived post is; any other boundary
                     // post stays one profile.
                     var closes = DynamicDepthGeometry.ClosingPostSide(system, offset) != DynamicClosingPostSide.None;
                     var height = HeightOf(offset);
