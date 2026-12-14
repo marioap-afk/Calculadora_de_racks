@@ -258,11 +258,12 @@ namespace RackCad.Application.ProjectVariables
     /// </summary>
     public sealed class VariableConsumerSummary
     {
-        public VariableConsumerSummary(string rackId, string rackName, IReadOnlyList<string> propertyIds)
+        public VariableConsumerSummary(string rackId, string rackName, IReadOnlyList<string> propertyIds, IReadOnlyList<string> formulaPropertyIds = null)
         {
             RackId = rackId;
             RackName = rackName;
             PropertyIds = propertyIds;
+            FormulaPropertyIds = formulaPropertyIds ?? Array.Empty<string>();
         }
 
         public string RackId { get; }
@@ -271,6 +272,15 @@ namespace RackCad.Application.ProjectVariables
 
         /// <summary>The properties of that rack bound to the variable.</summary>
         public IReadOnlyList<string> PropertyIds { get; }
+
+        /// <summary>
+        /// The properties of that rack whose formula reads the variable (smoke of I-74 Lote 04, OV-06 and OV-10). They are not
+        /// <see cref="PropertyIds"/>: «Desvincular todos y eliminar» cannot keep the value of a formula.
+        /// </summary>
+        public IReadOnlyList<string> FormulaPropertyIds { get; }
+
+        /// <summary>Whether the rack reads the variable inside a formula of one of its properties.</summary>
+        public bool UsesItInAFormula => FormulaPropertyIds.Count > 0;
     }
 
     /// <summary>

@@ -84,15 +84,12 @@ namespace RackCad.Application.ComputedParameters
                 return RackMetricResolutionResult.Failed(RackMetricResolutionOutcome.RegistryUnreadable);
             }
 
-            var effective = new SelectiveEffectiveDesignResolver().ResolveAccredited(authored, registry);
+            if (!catalog.IsLoaded) return RackMetricResolutionResult.Failed(RackMetricResolutionOutcome.CatalogUnavailable);
+
+            var effective = new SelectiveEffectiveDesignResolver().ResolveAccredited(authored, registry, SelectiveLinkedContext.Of(catalog.Catalog));
             if (!effective.IsSuccess)
             {
                 return RackMetricResolutionResult.EffectiveFailed(effective.Outcome);
-            }
-
-            if (!catalog.IsLoaded)
-            {
-                return RackMetricResolutionResult.Failed(RackMetricResolutionOutcome.CatalogUnavailable);
             }
 
             try

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Linq;
+using RackCad.Application.Catalogs;
 using RackCad.Application.CustomProperties;
 using RackCad.Application.Persistence;
 using RackCad.Application.ProjectVariables;
@@ -113,7 +114,7 @@ namespace RackCad.UI.VentanaRackCad
         private bool _isQueued;
 
         internal BrokenRackItem(string rackId, string rackName, string propertiesText, string keepsText, bool canRepair, string blockingReason,
-            IReadOnlyList<(string Label, double Literal)> bindings)
+            int bindingCount, IReadOnlyList<(string Label, string After)> bindings)
         {
             RackId = rackId;
             RackName = rackName;
@@ -121,6 +122,7 @@ namespace RackCad.UI.VentanaRackCad
             KeepsText = keepsText;
             CanRepair = canRepair;
             BlockingReason = blockingReason ?? string.Empty;
+            BindingCount = bindingCount;
             Bindings = bindings;
         }
 
@@ -136,7 +138,10 @@ namespace RackCad.UI.VentanaRackCad
 
         public string BlockingReason { get; }
 
-        internal IReadOnlyList<(string Label, double Literal)> Bindings { get; }
+        internal int BindingCount { get; }
+
+        // What each measure is left with; the elements of one measure together when there are many (I-74 Lote 04).
+        internal IReadOnlyList<(string Label, string After)> Bindings { get; }
 
         public bool IsQueued
         {
@@ -239,8 +244,10 @@ namespace RackCad.UI.VentanaRackCad
             "Valores del dibujo. Un rack vinculado toma su valor de aquí. Lo que cambies va al borrador de esta página: el dibujo no cambia hasta «Actualizar».";
 
         private readonly Func<IReadOnlyList<string>, IReadOnlyList<(string RackId, string Name)>> _conflictsOf;
+        private readonly Func<RackCatalog> _products;
         private readonly Dictionary<string, string> _rackNames = new(StringComparer.OrdinalIgnoreCase);
         private VariablesDoorRead _read;
+        private SelectiveLinkedContext _context; // of the read: what it shows and what the draft plans are judged with the same products
         private ProjectVariablesWorkspace _workspace;
         private ProjectVariablesBatchResult _analysis;
         private IReadOnlyList<CustomPropertyDraftProblem> _propertyProblems = Array.Empty<CustomPropertyDraftProblem>();
@@ -267,10 +274,13 @@ namespace RackCad.UI.VentanaRackCad
 
         /// <param name="session">The drawing of the page.</param>
         /// <param name="conflictsOf">The racks, among the ones given, that have an unwritten draft in the window (VA-04); optional.</param>
-        public VariablesPageViewModel(SessionId session, Func<IReadOnlyList<string>, IReadOnlyList<(string RackId, string Name)>> conflictsOf = null)
+        /// <param name="products">The product catalogue of the window, to judge the draft with the same products as its racks (I-74 Lote 03, Proposal V3 §2.3); optional.</param>
+        public VariablesPageViewModel(SessionId session, Func<IReadOnlyList<string>, IReadOnlyList<(string RackId, string Name)>> conflictsOf = null,
+            Func<RackCatalog> products = null)
         {
             Session = session;
             _conflictsOf = conflictsOf;
+            _products = products;
         }
 
         public SessionId Session { get; }
@@ -475,7 +485,7 @@ namespace RackCad.UI.VentanaRackCad
 
         public string NoConsumersText => _selected == null ? string.Empty
             : _selected.IsNew
-                ? "Una variable nueva no la usa ningún rack. Hoy un rack se vincula en el editor clásico de Selectivo (RACKEDITAR), con «=»."
+                ? "Una variable nueva no la usa ningún rack. Escríbela con «Actualizar» y vincúlala en un rack Selectivo, con «=»."
                 : "Ningún rack la usa todavía.";
 
         public string DependentsText
@@ -494,7 +504,10 @@ namespace RackCad.UI.VentanaRackCad
 
         public bool ShowUnlink => _selected != null && !_selected.IsNew && Consumers.Count > 0;
 
-        public bool CanUnlink => CanEditVariables && ShowUnlink && !_selected.IsRemoved && DependentsOf(_selected.Key).Count == 0;
+        // A formula cannot keep its value when its variable goes (I-64): «Desvincular todos y eliminar…» is not offered, and DeleteWhy
+        // says which racks and fields to unlink first (smoke of I-74 Lote 04, OV-10).
+        public bool CanUnlink => CanEditVariables && ShowUnlink && !_selected.IsRemoved && DependentsOf(_selected.Key).Count == 0
+                                 && InFormulas(_selected.Key).Count == 0;
 
         /// <summary>Why «Eliminar» (or «Desvincular todos y eliminar…») is not offered, said below the buttons (dolores 9 and 17).</summary>
         public string DeleteWhy
@@ -508,6 +521,19 @@ namespace RackCad.UI.VentanaRackCad
                     return "La usa la fórmula de " + ProjectVariablesBatch.List(users.Select(k => "«" + RowOf(k)?.DisplayName + "»"))
                            + ": cámbiala antes de eliminar esta variable."
                            + (racks == 0 ? string.Empty : racks == 1 ? " También la usa 1 rack." : " También la usan " + racks + " racks.");
+                var inFormulas = racks == 0 ? Array.Empty<VariableConsumerSummary>() : InFormulas(_selected.Key);
+                if (inFormulas.Count > 0)
+                {
+                    var fields = inFormulas.Sum(c => c.FormulaPropertyIds.Count);
+                    return (racks == 1 ? "La usa 1 rack" : "La usan " + racks + " racks") + ", así que «Eliminar» no se ofrece. "
+                           + "«Desvincular todos y eliminar…» tampoco, porque no cambia una fórmula: "
+                           + ProjectVariablesBatch.List(inFormulas.Select(c => RackName(c.RackId, c.RackName) + " ("
+                               + string.Join(", ", PropertyNames(c.FormulaPropertyIds).Select(InSentence)) + ")"))
+                           + (inFormulas.Count == 1 ? " la usa" : " la usan") + " dentro de una fórmula. Desvincula antes "
+                           + (fields == 1 ? "ese campo en su rack" : "esos campos en su rack")
+                           + " y vuelve a leer esta página («Más…» › «Volver a leer del dibujo»); después podrás eliminarla.";
+                }
+
                 if (racks > 0)
                     return (racks == 1 ? "La usa 1 rack" : "La usan " + racks + " racks")
                            + ", así que «Eliminar» no se ofrece. «Desvincular todos y eliminar…» los desvincula conservando su valor.";
@@ -529,8 +555,8 @@ namespace RackCad.UI.VentanaRackCad
                 var names = ConsumerNames(_selected.Key);
                 return (names.Count == 1 ? "El rack que la usa deja de seguirla y conserva su valor de ahora, " : "Los " + names.Count
                            + " racks que la usan dejan de seguirla y conservan su valor de ahora, ") + KeptText(_selected.Key) + ": "
-                       + string.Join(", ", consumers.Select(c => RackName(c.RackId, c.RackName) + " (" + string.Join(", ", c.PropertyIds.Select(PropertyLabel))
-                           .ToLower(CultureInfo.CurrentCulture) + ")"))
+                       + string.Join(", ", consumers.Select(c => RackName(c.RackId, c.RackName) + " (" + string.Join(", ", PropertyNames(c.PropertyIds)
+                           .Select(InSentence)) + ")"))
                        + ". Después se elimina la variable. Va al borrador: el dibujo no cambia hasta «Actualizar».";
             }
         }
@@ -551,9 +577,9 @@ namespace RackCad.UI.VentanaRackCad
         public string RepairYesLabel => _askingRepair == null ? string.Empty : "Reparar " + _askingRepair.RackName;
 
         public string RepairText => _askingRepair == null ? string.Empty
-            : "Reparar actúa sobre todo el rack: se quitan todos sus vínculos rotos (" + _askingRepair.Bindings.Count + "), no solo una fila. "
-              + string.Join("; ", _askingRepair.Bindings.Select(b => "Su " + b.Label.ToLower(CultureInfo.CurrentCulture)
-                  + " deja de apuntar a la variable que falta y queda en " + Format(b.Literal) + " in, el valor que guardaba"))
+            : "Reparar actúa sobre todo el rack: se quitan todos sus vínculos rotos (" + _askingRepair.BindingCount + "), no solo una fila. "
+              + string.Join("; ", _askingRepair.Bindings.Select(b => "Su " + InSentence(b.Label)
+                  + " deja de apuntar a la variable que falta y queda en " + b.After))
               + ". No hay un valor de variable que conservar, así que la geometría puede cambiar. Va al borrador: el dibujo no cambia hasta «Actualizar».";
 
         // ------------------------------------------------------------------ the project properties (VA-06)
@@ -628,7 +654,8 @@ namespace RackCad.UI.VentanaRackCad
             }
 
             _read = read;
-            _workspace = read.Workspace();
+            _context = SelectiveLinkedContext.Of(_products?.Invoke());
+            _workspace = read.Workspace(_context);
             _rackNames.Clear();
             foreach (var entry in read.Entries ?? Array.Empty<ProjectVariableScanEntry>())
             {
@@ -646,11 +673,10 @@ namespace RackCad.UI.VentanaRackCad
             foreach (var group in _workspace.BrokenBindings.GroupBy(b => b.RackId, StringComparer.OrdinalIgnoreCase))
             {
                 var first = group.First();
-                var bindings = group.Select(b => (PropertyLabel(b.PropertyId), b.StoredLiteral)).ToList();
+                var bindings = AfterRepair(group.ToList());
                 Broken.Add(new BrokenRackItem(first.RackId, RackName(first.RackId, first.RackName),
-                    string.Join(", ", bindings.Select(b => b.Item1)),
-                    string.Join(", ", bindings.Select(b => Format(b.StoredLiteral) + " in (el valor que guardaba)")),
-                    first.RackCanRepair, first.RackBlockingReason, bindings));
+                    string.Join(", ", bindings.Select(b => b.Label)), string.Join(", ", bindings.Select(b => b.After)),
+                    first.RackCanRepair, first.RackBlockingReason, group.Count(), bindings));
             }
 
             _baseProperties = read.ProjectProperties?.Document == null
@@ -668,14 +694,18 @@ namespace RackCad.UI.VentanaRackCad
             return true;
         }
 
-        /// <summary>The request of «Actualizar», with what the page read: the batch of the whole draft and the project draft.</summary>
+        /// <summary>
+        /// The request of «Actualizar», with what the page read: the batch of the whole draft, the project draft and the repairs the user
+        /// confirmed, each with the source and the cause the page showed.
+        /// </summary>
         internal VariablesDoorWrite BuildWrite(long requestId)
         {
             if (_read == null) return null;
             return new VariablesDoorWrite(requestId, Session,
                 VariablesDoorRules.RegistryFingerprint(_read.Registry), BatchRequest(),
                 VariablesDoorRules.PropertiesFingerprint(_read.ProjectProperties),
-                PropertiesChanged ? Properties.Select(p => p.ToDraft()).ToList() : null);
+                PropertiesChanged ? Properties.Select(p => p.ToDraft()).ToList() : null,
+                _analysis?.Plan.PlanReadSet.RepairDecisionObservations ?? Array.Empty<RepairDecisionObservation>());
         }
 
         internal void BeginWriting()
@@ -718,9 +748,11 @@ namespace RackCad.UI.VentanaRackCad
                 var said = "Variables escritas en el dibujo: " + Count(count, "cambio", "cambios")
                            + (names.Count == 0 ? "; no se redibujó ningún rack" : (names.Count == 1 ? "; se redibujó " : "; se redibujaron ") + ProjectVariablesBatch.List(names))
                            + ". Un «U» en AutoCAD lo deshace todo.";
-                Say(propertiesFailed
+                var notices = string.Concat((written.Notices ?? Array.Empty<VariablesRackNotice>())
+                    .Select(notice => " " + (notice.RackId == null ? string.Empty : NameOfRack(notice.RackId) + ": ") + notice.Text));
+                Say((propertiesFailed
                     ? said + " Pero las propiedades del proyecto no se escribieron: " + written.PropertiesError.Trim() + " Siguen en el borrador."
-                    : said, propertiesFailed);
+                    : said) + notices, propertiesFailed);
             }
             else
             {
@@ -968,7 +1000,7 @@ namespace RackCad.UI.VentanaRackCad
             _analysis = IsNotBlocked || Broken.Any(b => b.IsQueued)
                 ? ProjectVariablesBatch.Plan(_read.Registry, _read.Entries, IsBlocked
                     ? new ProjectVariablesBatchRequest(Array.Empty<ProjectVariableDraftRow>(), Broken.Where(b => b.IsQueued).Select(b => b.RackId).ToList())
-                    : BatchRequest())
+                    : BatchRequest(), _context)
                 : null;
             _propertyProblems = ProjectPropertiesWritable
                 ? CustomPropertiesBatch.Check(_read.ProjectProperties, Properties.Select(p => p.ToDraft()).ToList())
@@ -1054,7 +1086,7 @@ namespace RackCad.UI.VentanaRackCad
             }
 
             foreach (var rack in Broken.Where(b => b.IsQueued))
-                changes.Add("Reparar " + rack.RackName + ": " + string.Join("; ", rack.Bindings.Select(b => b.Label.ToLower(CultureInfo.CurrentCulture) + " queda en " + Format(b.Literal) + " in")) + ".");
+                changes.Add("Reparar " + rack.RackName + ": " + string.Join("; ", rack.Bindings.Select(b => InSentence(b.Label) + " queda en " + b.After)) + ".");
 
             if (PropertiesChanged)
             {
@@ -1097,8 +1129,10 @@ namespace RackCad.UI.VentanaRackCad
             foreach (var consumer in row.Consumers)
             {
                 var name = RackName(consumer.RackId, consumer.RackName);
-                Consumers.Add(new VariableConsumerItem(consumer.RackId,
-                    name + " · " + string.Join(", ", consumer.PropertyIds.Select(PropertyLabel)), "Abrir " + name + " en su página"));
+                // A field that reads the variable inside a formula is named too, and says so (smoke of I-74 Lote 04, OV-06).
+                var fields = PropertyNames(consumer.PropertyIds)
+                    .Concat(PropertyNames(consumer.FormulaPropertyIds).Select(field => field + " (en una fórmula)"));
+                Consumers.Add(new VariableConsumerItem(consumer.RackId, name + " · " + string.Join(", ", fields), "Abrir " + name + " en su página"));
             }
         }
 
@@ -1124,6 +1158,12 @@ namespace RackCad.UI.VentanaRackCad
 
         private IReadOnlyList<string> DependentsOf(string key)
             => key != null && _analysis != null && _analysis.Dependents.TryGetValue(key, out var users) ? users : Array.Empty<string>();
+
+        // The racks that read the variable inside a formula of one of their properties.
+        private IReadOnlyList<VariableConsumerSummary> InFormulas(string key)
+            => _workspace?.Variables.FirstOrDefault(v => string.Equals(v.Id.Value, key, StringComparison.OrdinalIgnoreCase)) is { } row
+                ? row.Consumers.Where(c => c.UsesItInAFormula).ToList()
+                : Array.Empty<VariableConsumerSummary>();
 
         private IReadOnlyList<string> ConsumerNames(string key)
         {
@@ -1154,10 +1194,38 @@ namespace RackCad.UI.VentanaRackCad
             return NameOfRack(rackId);
         }
 
+        // I-74 Lote 02 (Proposal V3 §4.5): a linked property is named with its title in the one table of labels, in every place of the page
+        // that names it (Consumers, the question of «Desvincular todos y eliminar…» and the broken links).
         internal static string PropertyLabel(string propertyId)
-            => string.Equals(propertyId, ProjectPropertyIds.SelectiveVerticalClearance.Value, StringComparison.Ordinal) ? "Holgura vertical"
-                : string.Equals(propertyId, ProjectPropertyIds.SelectivePalletTolerance.Value, StringComparison.Ordinal) ? "Tolerancia horizontal"
-                : "Otra propiedad";
+            => (PropertyId.TryParse(propertyId, out var property) ? SelectiveLinkedPropertyLabels.Title(property) : null) ?? "Otra propiedad";
+
+        // The names of the linked properties of a rack: the elements of one measure are counted when there are many (Lote 04, ADR-0056).
+        internal static IReadOnlyList<string> PropertyNames(IEnumerable<string> propertyIds)
+        {
+            var ids = propertyIds.ToList();
+            return SelectiveLinkedPropertyLabels.Grouped(ids.Where(id => PropertyId.TryParse(id, out _)).Select(PropertyId.Parse), id => PropertyLabel(id.Value))
+                .Concat(ids.Where(id => !PropertyId.TryParse(id, out _)).Select(PropertyLabel)).ToList();
+        }
+
+        // A label inside a sentence: only its first letter changes («ancho de tarima de F1 · N2»).
+        private static string InSentence(string label) => label.Length == 0 ? label : char.ToLower(label[0], CultureInfo.CurrentCulture) + label.Substring(1);
+
+        /// <summary>
+        /// What each broken link of a rack leaves behind when it is repaired: the number of its field, or «automático» when it is empty. The
+        /// elements of one measure go together when there are many, with each value once.
+        /// </summary>
+        internal static IReadOnlyList<(string Label, string After)> AfterRepair(IReadOnlyList<BrokenBindingRow> rows)
+        {
+            static string After(BrokenBindingRow row) => row.BecomesAutomatic ? "automático" : Format(row.StoredLiteral) + " in";
+            return rows.GroupBy(row => PropertyId.TryParse(row.PropertyId, out var property) ? SelectivePlace.BaseOf(property).Value : row.PropertyId, StringComparer.Ordinal)
+                .SelectMany(measure =>
+                {
+                    var names = PropertyNames(measure.Select(row => row.PropertyId));
+                    if (names.Count == measure.Count()) return measure.Select(row => (PropertyLabel(row.PropertyId), After(row)));
+                    var values = measure.Select(After).Distinct().ToList();
+                    return new[] { (names[0], values.Count == 1 ? values[0] : "el valor de cada elemento (" + string.Join(", ", values) + ")") };
+                }).ToList();
+        }
 
         private static string ValueOf(double? value) => value.HasValue ? Format(value.Value) + " in" : "Sin valor";
 

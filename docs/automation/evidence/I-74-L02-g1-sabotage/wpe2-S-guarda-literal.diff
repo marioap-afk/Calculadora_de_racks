@@ -1,0 +1,13 @@
+diff --git a/src/RackCad.Application/ProjectVariables/LinkedPropertyEditSession.cs b/src/RackCad.Application/ProjectVariables/LinkedPropertyEditSession.cs
+index 31d5e3ca..12b3a9ee 100644
+--- a/src/RackCad.Application/ProjectVariables/LinkedPropertyEditSession.cs
++++ b/src/RackCad.Application/ProjectVariables/LinkedPropertyEditSession.cs
+@@ -428,7 +428,7 @@ namespace RackCad.Application.ProjectVariables
+             {
+                 // Application decided what is compatible; the session does not re-decide it, but it will not
+                 // accept an identity nobody offered either.
+-                error = "La variable '" + variableId + "' no esta entre las que esta propiedad admite.";
++                error = "La variable «" + variableId + "' no esta entre las que esta propiedad admite.";
+                 return false;
+             }
+ 

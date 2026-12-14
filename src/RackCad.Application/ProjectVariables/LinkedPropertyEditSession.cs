@@ -97,11 +97,26 @@ namespace RackCad.Application.ProjectVariables
     /// It never consults the register. The options arrive already accredited and type-compatible from
     /// Application; the expression binder resolves their presentation names to the identities carried by those options.
     /// </para>
+    /// <para>
+    /// The domain of the property (I-74 Lote 02, Proposal V3 §§2, 4.4, 9) travels with the accreditation: in its authoring context and
+    /// in the options it produces, whose list carries it even when the register offers none (AR-L02-22). A session opened over either
+    /// applies it where a linked value is judged: the authoring of a formula, the reading of the effective value of a committed
+    /// reference and the choice of a reference. The list of options is never filtered
+    /// by it: a variable is a valid operand even when its value alone is not admissible. A session whose options were built with the
+    /// public constructor of <see cref="LinkedPropertyOption"/>, and no authoring context, has no accreditation and keeps the behaviour
+    /// it always had (greater than zero in the authoring, no domain when reading or choosing).
+    /// </para>
     /// </summary>
     public sealed class LinkedPropertyEditSession
     {
         private readonly IReadOnlyList<LinkedPropertyOption> _options;
         private readonly LinkedPropertyExpressionAuthoring _authoring;
+
+        /// <summary>The domain of the accredited property, or null for a session without accreditation.</summary>
+        private readonly LinkedPropertyDomain? _domain;
+
+        /// <summary>The measure may be left empty, and then it is computed: its literal is 0, and an empty text is that literal (Lote 04).</summary>
+        private readonly bool _emptyIsAutomatic;
         private LinkedPropertyEditState _committed;
         private string _text;
         private bool _dirty;
@@ -120,6 +135,7 @@ namespace RackCad.Application.ProjectVariables
             _committed = committed ?? throw new ArgumentNullException(nameof(committed));
             _options = options ?? new LinkedPropertyOption[0];
             _authoring = new LinkedPropertyExpressionAuthoring(_options);
+            _domain = LinkedPropertyOption.AccreditedDomainOf(_options);
             _text = DisplayOf(committed);
         }
 
@@ -136,6 +152,8 @@ namespace RackCad.Application.ProjectVariables
             _options = options ?? new LinkedPropertyOption[0];
             _authoring = new LinkedPropertyExpressionAuthoring(
                 authoringContext ?? throw new ArgumentNullException(nameof(authoringContext)));
+            _domain = authoringContext.Domain;
+            _emptyIsAutomatic = authoringContext.EmptyIsAutomatic;
             _text = DisplayOf(committed);
         }
 
@@ -198,7 +216,7 @@ namespace RackCad.Application.ProjectVariables
 
                     case LinkedPropertyDraftKind.DraftLiteral:
                         // Over a literal it is the same source; over a reference it would unlink.
-                        return _committed.Source.Kind != LinkedPropertySourceKind.Literal;
+                        return _committed.Source.Kind != LinkedPropertySourceKind.Literal || _committed.VariesLinked;
 
                     default:
                         return false;
@@ -256,6 +274,10 @@ namespace RackCad.Application.ProjectVariables
         /// effective value, and answering the frozen literal instead would let a rack be drawn with a number
         /// that is not the one governing it — the exact silent substitution the whole initiative forbids.
         /// </para>
+        /// <para>
+        /// In an accredited session (I-74 Lote 02), a reference whose variable is out of the domain of the property has no effective
+        /// value either: the inspection would find the same binding broken (<c>RepairableDomain</c>).
+        /// </para>
         /// </summary>
         public bool TryGetEffectiveValue(out double value)
         {
@@ -276,6 +298,11 @@ namespace RackCad.Application.ProjectVariables
             {
                 if (option.VariableId.Equals(id))
                 {
+                    if (!AcceptsDomain(option.LiteralValue))
+                    {
+                        break;
+                    }
+
                     value = option.LiteralValue;
                     return true;
                 }
@@ -289,7 +316,7 @@ namespace RackCad.Application.ProjectVariables
         public void Type(string text)
         {
             _text = text ?? string.Empty;
-            _dirty = true;
+            _dirty = !(_committed.IsVaried && string.IsNullOrWhiteSpace(_text)); // an empty box over «Varía» says nothing
             _staged = false;
             _diagnostics = Array.Empty<LinkedPropertyEditDiagnostic>();
         }
@@ -364,7 +391,7 @@ namespace RackCad.Application.ProjectVariables
                     }
 
                 default:
-                    error = "'" + _text + "' no es un numero valido.";
+                    error = InvalidLiteralMessage(_text);
                     return false;
             }
         }
@@ -415,6 +442,14 @@ namespace RackCad.Application.ProjectVariables
                 // the committed state is not replaced.
                 Resolve();
                 return true;
+            }
+
+            if (!AcceptsDomain(option.LiteralValue))
+            {
+                // I-74 Lote 02 (V3 §4.4): an accredited session does not commit a reference out of the domain of its property. The
+                // option stays offered (the list is not filtered); choosing it is refused with its reason and changes nothing.
+                error = OutOfDomainMessage(option);
+                return false;
             }
 
             return CommitState(
@@ -525,6 +560,7 @@ namespace RackCad.Application.ProjectVariables
 
             if (!state.IsReference)
             {
+                if (state.IsVaried || (_emptyIsAutomatic && state.CommittedLiteral == 0.0)) return string.Empty;
                 return state.CommittedLiteral.ToString("0.###", CultureInfo.InvariantCulture);
             }
 
@@ -554,7 +590,19 @@ namespace RackCad.Application.ProjectVariables
             "No se puede desvincular: el vínculo está roto y no hay valor efectivo que materializar. " +
             "Usa la reparación del rack en «Variables».";
 
-        private static string InvalidLiteralMessage(string text) => "'" + text + "' no es un numero valido.";
+        /// <summary>A 0 written in an optional measure (I-74 Lote 04): only the empty field means «automatic».</summary>
+        public const string ZeroIsNotEmptyMessage = "Debe ser un número mayor que cero, o vacío para automático.";
+
+        private string InvalidLiteralMessage(string text)
+            => _emptyIsAutomatic && IsNumber(text, out _) ? ZeroIsNotEmptyMessage : "'" + text + "' no es un numero valido.";
+
+        /// <summary>The domain of an accredited session judges <paramref name="value"/>; a session without accreditation judges nothing.</summary>
+        private bool AcceptsDomain(double value) => !_domain.HasValue || LinkedPropertyDomains.Accepts(_domain.Value, value);
+
+        private string OutOfDomainMessage(LinkedPropertyOption option)
+            => "La variable «" + (string.IsNullOrWhiteSpace(option.Name) ? option.VariableId.ToString() : option.Name.Trim()) + "» vale "
+               + option.LiteralValue.ToString("0.###", CultureInfo.InvariantCulture)
+               + ": el valor de esta propiedad " + LinkedPropertyDomains.Requirement(_domain);
 
         private bool TryFindOption(VariableId variableId, out LinkedPropertyOption found)
         {
@@ -619,12 +667,16 @@ namespace RackCad.Application.ProjectVariables
         /// <summary>
         /// A literal is a finite number in the invariant culture. It deliberately does NOT judge the range: a
         /// clearance's admissible values are not every property's, and that rule already lives where the design
-        /// is assembled.
+        /// is assembled. The empty field of an optional measure is 0, «automatic»; a 0 that was written is neither that nor a measure.
         /// </summary>
-        private static bool TryParseLiteral(string text, out double value)
-            => double.TryParse(
-                   text, NumberStyles.Float, CultureInfo.InvariantCulture, out value) &&
-               !double.IsNaN(value) &&
-               !double.IsInfinity(value);
+        private bool TryParseLiteral(string text, out double value)
+        {
+            value = 0.0;
+            if (_emptyIsAutomatic && string.IsNullOrWhiteSpace(text)) return true;
+            return IsNumber(text, out value) && !(_emptyIsAutomatic && value == 0.0);
+        }
+
+        private static bool IsNumber(string text, out double value)
+            => double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out value) && !double.IsNaN(value) && !double.IsInfinity(value);
     }
 }
