@@ -144,6 +144,7 @@ namespace RackCad.Plugin
             var database = document.Database;
             var prepared = new List<PreparedDestination>();
             var erasing = new List<ObjectId>(); // I-74 Lote 08: the views of what a count of the structure takes away
+            var renaming = new List<(ObjectId BlockId, string Name)>(); // I-74 Lote 08: each frontal, with the name «Actualizar» gives it
 
             try
             {
@@ -265,6 +266,10 @@ namespace RackCad.Plugin
                                 prepared.Add(new PreparedDestination(
                                     frontal.PrepareRedraw(database, view.BlockId, fondoView, payload, catalog),
                                     frontal.RedrawInTransaction));
+
+                                // I-74 Lote 08 (smoke of 19cba596): the name of a frontal carries «frente F{n}» only when the rack has more
+                                // than one fondo, so a count of fondos changes it. The same name, by the same rule, as «Actualizar».
+                                renaming.Add((view.BlockId, RackViewBaseName.LinkedSelectiveFrontal(name, fondo, fondoCount)));
                             }
                         }
 
@@ -343,6 +348,14 @@ namespace RackCad.Plugin
 
                     // ==================================================== POST
                     SystemBlockWriter.PurgeAfterCommit(database, stale);
+
+                    // As «Actualizar», after its redraw: a scope of its own for each name, which never fails the operation (a name
+                    // that is taken, or a rename that fails, leaves the old one). Inside the same command, so one «U» undoes it too.
+                    foreach (var (blockId, desired) in renaming)
+                    {
+                        RackBlockRenamer.SyncName(document, blockId, desired);
+                    }
+
                     SystemBlockWriter.ApplyRegen(document, prepared.Count > 0 || erasing.Count > 0);
 
                     return MutationExecutionResult.Applied(

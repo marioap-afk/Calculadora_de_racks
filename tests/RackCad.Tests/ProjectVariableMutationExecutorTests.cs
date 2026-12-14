@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using RackCad.Application.Persistence;
 using RackCad.Application.ProjectVariables;
+using RackCad.Application.Systems.Shared;
 using RackCad.Domain.Systems.Selective;
 using Xunit;
 
@@ -295,6 +296,27 @@ namespace RackCad.Tests
             Assert.True(At(source, "destination.Write(") < At(source, "EraseView(transaction, orphan, stale)"));
             Assert.True(At(source, "EraseView(transaction, orphan, stale)") < At(source, "transaction.Commit()"));
             Assert.Contains("ApplyRegen(document, prepared.Count > 0 || erasing.Count > 0)", source);
+        }
+
+        /// <summary>
+        /// I-74 Lote 08, smoke de 19cba596: con «FON» de 2 a 1 por «Variables», la frontal seguía llamándose «S - frente F1», y de 1 a
+        /// 2 seguía «S»; el «Actualizar» del editor sí la renombraba. Ahora cada frontal redibujada toma el nombre de la misma regla, con
+        /// el número de fondos NUEVO, y se renombra DESPUÉS del único Commit, con el renombrador que nunca hace fallar la operación.
+        /// </summary>
+        [Fact]
+        public void LAS_FRONTALES_TOMAN_EL_NOMBRE_QUE_LES_DA_ACTUALIZAR()
+        {
+            var source = Executor();
+            var editor = File.ReadAllText(Path.Combine(RepoRoot().FullName, "src", "RackCad.Plugin", "RackSelectivoCommands.cs"));
+
+            Assert.Contains("RackViewBaseName.LinkedSelectiveFrontal(baseName, fondo, fondoCount)", editor);
+            Assert.Equal(1, Count(source, "RackViewBaseName.LinkedSelectiveFrontal(name, fondo, fondoCount)"));
+            Assert.True(At(source, "frontal.PrepareRedraw(") < At(source, "RackViewBaseName.LinkedSelectiveFrontal(name, fondo, fondoCount)"));
+            Assert.True(At(source, "transaction.Commit()") < At(source, "RackBlockRenamer.SyncName(document, blockId, desired)"));
+            Assert.True(At(source, "RackBlockRenamer.SyncName(document, blockId, desired)") < At(source, "ApplyRegen("));
+
+            Assert.Equal("S", RackViewBaseName.LinkedSelectiveFrontal("S", fondo: 0, fondoCount: 1));
+            Assert.Equal("S - frente F1", RackViewBaseName.LinkedSelectiveFrontal("S", fondo: 0, fondoCount: 2));
         }
 
         // ---------------------------------------------------------------- la envolvente es POR HERMANO
