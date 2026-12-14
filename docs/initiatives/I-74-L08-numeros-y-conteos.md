@@ -116,4 +116,32 @@ Guía: `docs/automation/evidence/I-74-L08-ov-guide.md`, se escribe con el candid
 
 ## 8. Resultado
 
-Pendiente.
+**READY FOR OWNER VALIDATION** (2026-12-14). `FINAL_CANDIDATE_SHA` = `19cba5965183e23dfcb0114a613d7d6976ac1c3f`. ADR-0060 **propuesto**:
+lo acepta el Owner ([decisiones §7](../automation/decisions/I-74-L08.md)).
+
+- **Entregado:** el §1 y el §3. «Variables» crea una variable de número con «Nueva variable de número»: sin unidad, con valor o fórmula, y
+  en una fórmula se combina con longitudes. Seis campos del Selectivo se vinculan a una variable de número donde están: la escala de texto,
+  las tarimas por nivel de cada celda, la cantidad de parrillas por nivel, los fondos, los frentes de cada fondo y los niveles de cada
+  frente. Un conteo vinculado hace crecer o encoger el rack como si se escribiera el número: lo nuevo es copia sin vínculos, lo que se
+  quita se lleva sus vínculos y sus vistas colocadas, y lo que la ventana rehúsa (la guardia de los tramos) el cambio de variable también.
+  El formato del rack no cambia.
+- **Comprobado sobre ese SHA:** Core local 21.811 superadas, 0 fallos, 403 omitidas (`Category!=Legacy`); UI Full local 3.924 superadas,
+  0 fallos, 48 omitidas; CI 49380521269 correcto en sus cuatro trabajos (Core 21.846 y UI Full 3.924 superadas, 0 fallos). En una copia
+  limpia (`D:\i74-l08-ov`), solución en Release y Plugin en Debug sin advertencias CS, MSB, NU ni NETSDK (solo las del analizador de xUnit
+  en las pruebas). SHA-256 del DLL: `023578EF667AE6445ACA24C67E20EB26EBE82BD38480BA846732648FDE259C13`.
+- **Pruebas del lote:** 31 de núcleo (`LinkedNumberTests`, `LinkedCountTests`), 7 de la ventana (`SelectiveNumberLinksTests`), una de la
+  ventana clásica y dos guardias nuevas sobre el código del plugin (el borrado de vistas y «Actualizar todo»). Los censos del catálogo, de la
+  seguridad y de la ventana se amplían a las filas nuevas.
+- **Sensibilidad:** al quitar el conteo del alcance de la guardia, falla la prueba del rechazo por tramos; al quitar la vuelta del fondo a
+  la vista, falla la suya.
+- **Revisión única:** un revisor independiente sobre `6c3c1e27` dio NO APTO, con un fallo bloqueante (bajar fondos o frentes desde
+  «Variables» se cancelaba si había una vista colocada de lo que se quitaba), uno mayor (un conteo cambiado por variable no pasaba por la
+  guardia de los tramos) y cinco menores. Se corrigieron en `959a634d`. Su re-revisión dio los siete por cerrados en el código y encontró
+  cuatro menores más (los límites del entero, una prueba que no probaba lo suyo, «Actualizar todo» tras borrar una vista y el texto del
+  rechazo), corregidos en `19cba596`. Su verificación dio **APTO**, sin hallazgos nuevos. Detalle en
+  [decisiones §5, §6 y §7](../automation/decisions/I-74-L08.md).
+- **Cambio de uso:** un cambio de variables puede borrar vistas colocadas (las de un fondo o un poste que su conteo quita), como
+  «Actualizar». El editor clásico enseña una variable de número con su valor, pero no la crea ni la cambia.
+- **Sin hacer:** por orden del Owner («Avancemos sin smoke»), nadie ha recorrido el lote en AutoCAD; el borrado de vistas vive en el plugin,
+  que ninguna suite carga. La guía sale del código y de las pruebas, con sus mismos textos ([guía](../automation/evidence/I-74-L08-ov-guide.md)).
+- **Fuera de este lote:** lo del §2; la Owner Validation de los Lotes 02 a 08 y la integración, que va en ese orden.
