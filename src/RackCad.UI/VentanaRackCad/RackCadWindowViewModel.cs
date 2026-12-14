@@ -505,7 +505,7 @@ namespace RackCad.UI.VentanaRackCad
 
                 // A load that cannot be recomposed still opens the editor, read only, with the reason (S-08). The list of «Estilo de cota»
                 // has the styles of the drawing (S-27), and the name of the list is kept for the notices when the rack has no inner name (S-26).
-                var draft = new SelectiveDraftEditor(_catalog());
+                var draft = new SelectiveDraftEditor(LinkedContextOf(_catalog()));
                 draft.LoadFrom(design, read.LinkedPropertyStates, read.Name, read.LinkedVariableNames);
                 draft.SetOpening(read.Opening); // I-74 (Proposal V5 §6.1): the observation of this opening goes with the next write
                 var editor = new SelectiveEditorViewModel(draft, request.RackId, UpdateSelective, read, read.DimensionStyles);
@@ -577,7 +577,7 @@ namespace RackCad.UI.VentanaRackCad
                              snapshot.System, snapshot.LinkedPropertyFinalStates,
                              insertViews == null ? null : new List<RackViewAddress>(insertViews), NewRack: editor.IsNewRack,
                              Properties: insertViews == null || editor.IsNewRack ? editor.PropertiesWrite() : null, // T4 va (VA-07); T6 pr: and a new rack's (VA-S9)
-                             Opening: snapshot.Opening)) // I-74 (Proposal V5 §6.1): the observation of the confirmation in force
+                             Opening: snapshot.Opening, Carrier: snapshot.Carrier, Products: snapshot.Products)) // I-74 (Proposal V5 §6.1): the observation of the confirmation in force
                          ?? RackCadClassicResult.Without(RackCadClassicStatus.Failed, "sin respuesta.");
             }
             catch (Exception ex)
@@ -906,7 +906,7 @@ namespace RackCad.UI.VentanaRackCad
                         selective.Editor.WriteHandedOver(); // T4 ins: AutoCAD ran the command (correction 1)
                         selective.Editor.EndWriting();
                         if (written.Written) selective.Editor.MarkWritten(written.Message, request.SentJson, request.SentName, written.Confirmed); // I-74 (§6.3)
-                        else selective.Editor.Say(written.Message, error: true);
+                        else selective.Editor.WriteRefused(written);
                         if (!written.Written) EchoHiddenDraft(selective.Editor, written.Message, failed: true); // T4 new: a draft not on screen
                         selective.Editor.PropertiesWritten(written); // T4 va
 

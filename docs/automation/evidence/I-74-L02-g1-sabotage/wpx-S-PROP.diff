@@ -1,0 +1,22 @@
+diff --git a/src/RackCad.Application/ProjectVariables/RegistryCommit.cs b/src/RackCad.Application/ProjectVariables/RegistryCommit.cs
+index 45f11a37..706e2818 100644
+--- a/src/RackCad.Application/ProjectVariables/RegistryCommit.cs
++++ b/src/RackCad.Application/ProjectVariables/RegistryCommit.cs
+@@ -339,7 +339,7 @@ namespace RackCad.Application.ProjectVariables
+                    || (rack.Destinations != null && rack.Destinations.Any(destination => HasInputEntry(destination?.Authored))));
+ 
+         private static bool HasInputEntry(SelectivePalletDesignDocument authored)
+-            => authored != null && SelectiveSplitFitGuard.Inputs.Any(authored.HasBindingEntry);
++            => authored != null && authored.HasBindingEntry(ProjectPropertyIds.SelectivePostPeralte);
+ 
+         /// <summary>
+         /// The accreditation of every rack in scope (Proposal V5 §8), in order of <see cref="RackMutation.RackId"/>; the first failure
+@@ -482,7 +482,7 @@ namespace RackCad.Application.ProjectVariables
+         private static IReadOnlyList<PropertyId> ChangedInputs(SelectivePalletDesign previous, SelectivePalletDesign candidate)
+         {
+             var changed = new List<PropertyId>();
+-            foreach (var input in SelectiveSplitFitGuard.Inputs)
++            foreach (var input in new[] { ProjectPropertyIds.SelectivePostPeralte })
+             {
+                 if (SelectiveLinkedProperties.All.TryGetDescriptor(input, out var descriptor) &&
+                     !descriptor.ReadEffective(previous).Equals(descriptor.ReadEffective(candidate)))

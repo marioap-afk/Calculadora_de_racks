@@ -2,7 +2,6 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="clr-namespace:RackCad.UI.VentanaRackCad"
-             xmlns:controls="clr-namespace:RackCad.UI.Controls"
              AutomationProperties.Name="Editor de Selectivo"
              FontFamily="Segoe UI"
              FontSize="12"
@@ -86,17 +85,30 @@
             </DataTemplate>
             <!-- The same field in a cell of a table: only the box (its name says the row and the column), the hint and the error under it. -->
             <DataTemplate x:Key="CompactField" DataType="{x:Type local:DynamicFieldItem}">
-                <StackPanel Margin="0,0,8,4">
-                    <TextBox Padding="4,3" Text="{Binding Text, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                             IsReadOnly="{Binding IsReadOnly}"
-                             AutomationProperties.Name="{Binding Label}"
-                             AutomationProperties.HelpText="{Binding Hint}"
-                             KeyDown="OnFieldKeyDown" LostFocus="OnFieldLostFocus" />
-                    <TextBlock Text="{Binding Hint}" Style="{StaticResource OptionalText}" FontStyle="Italic" FontSize="11"
-                               Foreground="{DynamicResource ShellTextSecondaryBrush}" />
-                    <TextBlock Text="{Binding Error}" Style="{StaticResource OptionalText}" FontSize="11"
-                               Foreground="{DynamicResource ShellStatusErrorBrush}" />
-                </StackPanel>
+                <ContentControl Content="{Binding}" Focusable="False">
+                    <ContentControl.Resources>
+                        <DataTemplate DataType="{x:Type local:DynamicFieldItem}">
+                            <StackPanel Margin="0,0,8,4">
+                                <TextBox Padding="4,3" Text="{Binding Text, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                         IsReadOnly="{Binding IsReadOnly}"
+                                         AutomationProperties.Name="{Binding Label}"
+                                         AutomationProperties.HelpText="{Binding Hint}"
+                                         KeyDown="OnFieldKeyDown" LostFocus="OnFieldLostFocus" />
+                                <TextBlock Text="{Binding Hint}" Style="{StaticResource OptionalText}" FontStyle="Italic" FontSize="11"
+                                           Foreground="{DynamicResource ShellTextSecondaryBrush}" />
+                                <TextBlock Text="{Binding Error}" Style="{StaticResource OptionalText}" FontSize="11"
+                                           Foreground="{DynamicResource ShellStatusErrorBrush}" />
+                            </StackPanel>
+                        </DataTemplate>
+                        <!-- I-74 Lote 04: the one a link can govern. -->
+                        <DataTemplate DataType="{x:Type local:SelectiveElementFieldItem}">
+                            <ContentControl Content="{Binding Linked}" Focusable="False" />
+                        </DataTemplate>
+                        <DataTemplate DataType="{x:Type local:SelectiveLinkedFieldItem}">
+                            <local:SelectiveLinkedFieldControl IsCompact="True" Margin="0,0,8,4" Failed="OnLinkedFieldFailed" />
+                        </DataTemplate>
+                    </ContentControl.Resources>
+                </ContentControl>
             </DataTemplate>
             <!-- One value chosen from a list of the catalog: label, list, «Varía» and the error. -->
             <DataTemplate DataType="{x:Type local:SelectiveChoiceItem}">
@@ -111,37 +123,13 @@
                                Foreground="{DynamicResource ShellStatusErrorBrush}" />
                 </StackPanel>
             </DataTemplate>
-            <!-- I-74 (Proposal V5 §4): «Peralte del poste» of a rack of the drawing, linkable. The control works on the session of the item
-                 (the code behind attaches it and forwards what the control did; no element binds its DataContext): a number, «=» and a variable
-                 of the list, or a formula; Enter confirms, Escape cancels. Under it, what governs it and the value in force. -->
+            <!-- I-74 (Proposal V5 §4; Lote 03): a linkable field of a rack of the drawing, the control the inspector of the safety shares. -->
             <DataTemplate DataType="{x:Type local:SelectiveLinkedFieldItem}">
-                <StackPanel Width="190" Margin="0,0,12,10">
-                    <TextBlock Text="{Binding Label}" TextWrapping="Wrap" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
-                    <DockPanel Margin="0,2,0,0">
-                        <TextBlock DockPanel.Dock="Right" Text="{Binding Unit}" Margin="6,0,0,0" VerticalAlignment="Center"
-                                   Foreground="{DynamicResource ShellTextSecondaryBrush}" />
-                        <controls:LinkedPropertyEditor IsEnabled="{Binding IsEditable}"
-                                                       AutomationProperties.Name="{Binding Label}"
-                                                       AutomationProperties.HelpText="{Binding Hint}"
-                                                       ToolTip="Escribe un número, o «=» para gobernarlo con una variable de proyecto o una fórmula. Enter confirma; Escape cancela."
-                                                       Loaded="OnLinkedFieldLoaded" Unloaded="OnLinkedFieldUnloaded"
-                                                       DataContextChanged="OnLinkedFieldDataContextChanged" />
-                    </DockPanel>
-                    <TextBlock Text="{Binding SourceText}" Style="{StaticResource OptionalText}"
-                               Foreground="{DynamicResource ShellTextSecondaryBrush}" />
-                    <TextBlock Text="{Binding EffectiveText, StringFormat='En vigor: {0}'}" Style="{StaticResource OptionalText}"
-                               Foreground="{DynamicResource ShellTextSecondaryBrush}" />
-                    <Button Content="Desvincular" HorizontalAlignment="Left" Margin="0,2,0,0" Padding="8,2"
-                            Style="{StaticResource SecondaryButtonStyle}"
-                            Visibility="{Binding CanUnlink, Converter={StaticResource FlagToVisibility}}"
-                            AutomationProperties.Name="Desvincular el peralte del poste"
-                            ToolTip="El peralte queda como un número: el valor en vigor, completo."
-                            Click="OnUnlinkClick" />
-                    <TextBlock Text="{Binding Hint}" Style="{StaticResource OptionalText}" FontStyle="Italic"
-                               Foreground="{DynamicResource ShellTextSecondaryBrush}" />
-                    <TextBlock Text="{Binding Error}" Style="{StaticResource OptionalText}"
-                               Foreground="{DynamicResource ShellStatusErrorBrush}" />
-                </StackPanel>
+                <local:SelectiveLinkedFieldControl Width="190" Margin="0,0,12,10" Failed="OnLinkedFieldFailed" />
+            </DataTemplate>
+            <!-- Lote 04: the same control for the fondos, the fronts and the cells. -->
+            <DataTemplate DataType="{x:Type local:SelectiveElementFieldItem}">
+                <ContentControl Content="{Binding Linked}" Focusable="False" />
             </DataTemplate>
             <ItemsPanelTemplate x:Key="WrapItems">
                 <WrapPanel />
@@ -451,12 +439,34 @@
                             </Expander.Header>
                             <StackPanel Margin="0,8,0,0">
                                 <ItemsControl x:Name="AnnotationList" ItemsSource="{Binding AnnotationFields}" ItemsPanel="{StaticResource WrapItems}" />
-                                <CheckBox x:Name="BasePlateCheck" Content="Dibujar placa base" Margin="0,2" IsChecked="{Binding DrawBasePlate, Mode=TwoWay}" IsEnabled="{Binding CanEdit}" />
-                                <CheckBox Content="Numerar frentes" Margin="0,2" IsChecked="{Binding NumberFronts, Mode=TwoWay}" IsEnabled="{Binding CanEdit}" />
-                                <CheckBox Content="Numerar niveles" Margin="0,2" IsChecked="{Binding NumberLevels, Mode=TwoWay}" IsEnabled="{Binding CanEdit}" />
-                                <CheckBox Content="Colocar nombre de rack" Margin="0,2" IsChecked="{Binding DrawRackName, Mode=TwoWay}" IsEnabled="{Binding CanEdit}" />
+                                <!-- I-74 Lote 06 (ADR-0058): each box, and beside it the field of its variable Sí/No when the variables were read; while a
+                                     variable governs it, the box shows what it says and is not changed by hand. -->
+                                <WrapPanel>
+                                    <CheckBox x:Name="BasePlateCheck" Content="Dibujar placa base" Margin="0,2" MinWidth="200" VerticalAlignment="Center"
+                                              IsChecked="{Binding DrawBasePlate, Mode=TwoWay}" IsEnabled="{Binding DrawBasePlateEditable}" />
+                                    <ContentControl x:Name="BasePlateLink" Content="{Binding DrawBasePlateLink}" Focusable="False" />
+                                </WrapPanel>
+                                <WrapPanel>
+                                    <CheckBox x:Name="NumberFrontsCheck" Content="Numerar frentes" Margin="0,2" MinWidth="200" VerticalAlignment="Center"
+                                              IsChecked="{Binding NumberFronts, Mode=TwoWay}" IsEnabled="{Binding NumberFrontsEditable}" />
+                                    <ContentControl x:Name="NumberFrontsLink" Content="{Binding NumberFrontsLink}" Focusable="False" />
+                                </WrapPanel>
+                                <WrapPanel>
+                                    <CheckBox x:Name="NumberLevelsCheck" Content="Numerar niveles" Margin="0,2" MinWidth="200" VerticalAlignment="Center"
+                                              IsChecked="{Binding NumberLevels, Mode=TwoWay}" IsEnabled="{Binding NumberLevelsEditable}" />
+                                    <ContentControl x:Name="NumberLevelsLink" Content="{Binding NumberLevelsLink}" Focusable="False" />
+                                </WrapPanel>
+                                <WrapPanel>
+                                    <CheckBox x:Name="RackNameCheck" Content="Colocar nombre de rack" Margin="0,2" MinWidth="200" VerticalAlignment="Center"
+                                              IsChecked="{Binding DrawRackName, Mode=TwoWay}" IsEnabled="{Binding DrawRackNameEditable}" />
+                                    <ContentControl x:Name="RackNameLink" Content="{Binding DrawRackNameLink}" Focusable="False" />
+                                </WrapPanel>
                                 <!-- Decision 10: an option of the drawing, with its note. -->
-                                <CheckBox x:Name="DrawPalletsCheck" Content="Mostrar tarimas" Margin="0,8,0,0" IsChecked="{Binding DrawPallets, Mode=TwoWay}" IsEnabled="{Binding CanEdit}" />
+                                <WrapPanel Margin="0,8,0,0">
+                                    <CheckBox x:Name="DrawPalletsCheck" Content="Mostrar tarimas" Margin="0,2" MinWidth="200" VerticalAlignment="Center"
+                                              IsChecked="{Binding DrawPallets, Mode=TwoWay}" IsEnabled="{Binding DrawPalletsEditable}" />
+                                    <ContentControl x:Name="DrawPalletsLink" Content="{Binding DrawPalletsLink}" Focusable="False" />
+                                </WrapPanel>
                                 <TextBlock Margin="20,0,0,8" TextWrapping="Wrap" Foreground="{DynamicResource ShellTextSecondaryBrush}"
                                            Text="Referencia visual en la vista frontal (bloque TARIMA_GENERICA). No entra en el BOM." />
                                 <TextBlock Text="Mostrar cotas en:" Margin="0,0,0,2" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
@@ -777,9 +787,13 @@
                                 </WrapPanel>
                                 <!-- S-20: with fronts that differ the box is indeterminate and says «varía»; a click puts it in all of them (the draft).
                                      Its name for UI Automation is its visible text. -->
-                                <CheckBox x:Name="FloorBeamCheck" Content="{Binding SelectionFloorBeamLabel}" Margin="0,0,0,8" IsThreeState="False"
-                                          IsChecked="{Binding SelectionFloorBeam, Mode=TwoWay}" IsEnabled="{Binding CanEdit}"
-                                          AutomationProperties.Name="{Binding SelectionFloorBeamLabel}" />
+                                <!-- I-74 Lote 06: beside it, the field of its variable Sí/No; while one governs those fronts, the box is not changed by hand. -->
+                                <WrapPanel>
+                                    <CheckBox x:Name="FloorBeamCheck" Content="{Binding SelectionFloorBeamLabel}" Margin="0,0,12,8" IsThreeState="False"
+                                              VerticalAlignment="Center" IsChecked="{Binding SelectionFloorBeam, Mode=TwoWay}" IsEnabled="{Binding FloorBeamEditable}"
+                                              AutomationProperties.Name="{Binding SelectionFloorBeamLabel}" />
+                                    <ContentControl x:Name="FloorBeamLink" Content="{Binding FloorBeamLink}" Focusable="False" />
+                                </WrapPanel>
                                 <ItemsControl x:Name="FrontFieldList" ItemsSource="{Binding FrontFields}" ItemsPanel="{StaticResource WrapItems}" />
 
                                 <!-- Decision 7: the tramos of «medio frente» here, with no dialog; the column of the matrix carries «½». -->

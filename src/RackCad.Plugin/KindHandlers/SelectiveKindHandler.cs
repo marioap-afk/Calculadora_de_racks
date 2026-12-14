@@ -5,6 +5,7 @@ using RackCad.Application.Catalogs;
 using RackCad.Application.ComputedParameters;
 using RackCad.Application.Diagnostics;
 using RackCad.Application.Persistence;
+using RackCad.Application.ProjectVariables;
 using RackCad.Application.Systems.Selective;
 using RackCad.Application.Systems.Shared;
 
@@ -67,7 +68,7 @@ namespace RackCad.Plugin.KindHandlers
                     embed.Id, embed.Name, "El diseno embebido no se pudo interpretar.");
             }
 
-            var resolution = new SelectiveEffectiveDesignResolver().Resolve(authored, projectVariables);
+            var resolution = new SelectiveEffectiveDesignResolver().Resolve(authored, projectVariables, SelectiveLinkedContext.Of(catalog));
 
             if (!resolution.IsSuccess)
             {

@@ -71,9 +71,9 @@ namespace RackCad.UI
             {
                 NameBox.Text = row.Name ?? string.Empty;
                 ValueBox.Text = row.DefinitionText ?? string.Empty;
-                StatusText.Text = row.EvaluationSucceeded
-                    ? "Valor evaluado: " + row.EvaluatedValue.ToString("0.###", CultureInfo.InvariantCulture) + " in"
-                    : "Sin valor evaluado: " + row.EvaluationDiagnostic;
+                StatusText.Text = !row.EvaluationSucceeded ? "Sin valor evaluado: " + row.EvaluationDiagnostic
+                    : row.Type == VariableType.Boolean ? "Valor: " + VariableTypes.YesNoText(row.EvaluatedValue) + ". " + YesNoElsewhereText // I-74 Lote 06
+                    : "Valor evaluado: " + row.EvaluatedValue.ToString("0.###", CultureInfo.InvariantCulture) + " in";
             }
 
             ConsumersText.Text = DescribeConsumers(row);
@@ -162,7 +162,19 @@ namespace RackCad.UI
         {
             var row = Selected;
 
-            if (!Editable || row == null || !TryDefinition(out var definition))
+            if (!Editable || row == null)
+            {
+                return;
+            }
+
+            // I-74 Lote 06 (ADR-0058, ADR-0052): this window writes lengths; a Sí/No is chosen in the window RackCad.
+            if (row.Type == VariableType.Boolean)
+            {
+                StatusText.Text = YesNoElsewhereText;
+                return;
+            }
+
+            if (!TryDefinition(out var definition))
             {
                 return;
             }
@@ -214,6 +226,9 @@ namespace RackCad.UI
             Intent = intent;
             Close();
         }
+
+        /// <summary>Where a Sí/No changes: this classic window only writes lengths (ADR-0052).</summary>
+        internal const string YesNoElsewhereText = "Es una variable Sí/No: se cambia en la ventana RackCad, en «Variables».";
 
         private bool TryDefinition(out VariableDefinition definition)
         {

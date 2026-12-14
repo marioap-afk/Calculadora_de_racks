@@ -26,9 +26,10 @@ namespace RackCad.Plugin.Views
     internal static class RackViewBatchProducts
     {
         internal static RackViewBatchProductSession<SelectivePalletDesignDocument, SelectiveRackSystem, HeaderRunPlan> SelectiveNew(
-            Document document, SelectiveRackSystem system, SelectivePalletDesign design, string rackId, string rackName)
+            Document document, SelectiveRackSystem system, SelectivePalletDesign design, string rackId, string rackName,
+            string sealedDesignJson = null, RackCatalog products = null)
         {
-            var catalog = LateralHeaderDrawService.LoadCatalog();
+            var catalog = products ?? LateralHeaderDrawService.LoadCatalog();
             var facts = new SelectiveViewAvailabilityFacts(SelectiveDepthLayout.Count(system),
                 new SelectiveLateralBuilder().Cortes(system, catalog).Select(c => c.PostIndex));
             var baseName = string.IsNullOrWhiteSpace(rackName) ? null : rackName.Trim();
@@ -44,7 +45,7 @@ namespace RackCad.Plugin.Views
                 (resolved, address) => SelectiveName(resolved, address, rackName, baseName));
             return new RackViewBatchProductSession<SelectivePalletDesignDocument, SelectiveRackSystem, HeaderRunPlan>(
                 RackSystemKind.SelectiveRack, facts, preparer, null, null, null, authored, rackId, rackName,
-                new SelectivePalletDesignStore().Serialize(authored),
+                sealedDesignJson ?? new SelectivePalletDesignStore().Serialize(authored),
                 product => RackViewPlacement.PlaceSelective(document, product, regen: false));
         }
 

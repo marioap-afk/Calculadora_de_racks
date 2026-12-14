@@ -59,6 +59,11 @@ namespace RackCad.Application.ProjectVariables
         public static ConsumerProbeOutcome Probe(
             SelectivePalletDesignDocument authored,
             IReadOnlyCollection<VariableId> targets)
+            => Probe(authored, targets, SelectiveLinkedContext.WithoutProducts);
+
+        /// <summary>The same over the rows of <paramref name="context"/>: a property that is not one of them is one this build does not know.</summary>
+        internal static ConsumerProbeOutcome Probe(
+            SelectivePalletDesignDocument authored, IReadOnlyCollection<VariableId> targets, SelectiveLinkedContext context)
         {
             if (authored == null)
             {
@@ -78,7 +83,7 @@ namespace RackCad.Application.ProjectVariables
             foreach (var entry in authored.PropertyValues)
             {
                 if (!PropertyId.TryParse(entry.Key, out var propertyId) ||
-                    !ProjectPropertyIds.IsKnown(propertyId))
+                    !context.Properties.TryGetDescriptor(propertyId, out _))
                 {
                     return ConsumerProbeOutcome.Indeterminate;
                 }
@@ -139,8 +144,12 @@ namespace RackCad.Application.ProjectVariables
 
         internal static ConsumerProbeOutcome Probe(
             ProjectVariableScanEntry entry, IReadOnlyCollection<VariableId> targets)
+            => Probe(entry, targets, SelectiveLinkedContext.WithoutProducts);
+
+        internal static ConsumerProbeOutcome Probe(
+            ProjectVariableScanEntry entry, IReadOnlyCollection<VariableId> targets, SelectiveLinkedContext context)
             => entry == null || !entry.OuterEnvelopeInterpretable || !entry.AuthoredReadable
                 ? ConsumerProbeOutcome.Indeterminate
-                : Probe(entry.Authored, targets);
+                : Probe(entry.Authored, targets, context);
     }
 }
