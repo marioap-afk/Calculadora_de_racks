@@ -53,6 +53,7 @@ namespace RackCad.Application.VentanaRackCad
             for (var i = 0; i < Math.Min(drawn.Levels.Count, shown.Levels.Count); i++)
             {
                 var level = LevelChanges(drawn.Levels[i], shown.Levels[i]);
+                level.AddRange(SafetyChanges(SelectiveSystemTemplates.SafetyAt(drawn, i), SelectiveSystemTemplates.SafetyAt(shown, i)));
                 if (level.Count > 0) changes.Add((shown.Kind == DrawingSystemTemplateKind.Frente ? "N" + (i + 1).ToString(CultureInfo.InvariantCulture) + ": " : string.Empty) + string.Join(", ", level));
             }
 
@@ -72,6 +73,16 @@ namespace RackCad.Application.VentanaRackCad
             if (!Nullable.Equals(was.ClearOverride, now.ClearOverride)) changes.Add("claro " + Manual(was.ClearOverride) + " → " + Manual(now.ClearOverride));
             return changes;
         }
+
+        // I-76: «parrilla con → sin», «tope cada rack → con».
+        private static IEnumerable<string> SafetyChanges(DrawingSystemTemplateSafety was, DrawingSystemTemplateSafety now)
+        {
+            if (was.Parrilla != now.Parrilla) yield return "parrilla " + SafetyWord(was.Parrilla) + " → " + SafetyWord(now.Parrilla);
+            if (was.Tope != now.Tope) yield return "tope " + SafetyWord(was.Tope) + " → " + SafetyWord(now.Tope);
+        }
+
+        /// <summary>«con», «sin» or «cada rack».</summary>
+        public static string SafetyWord(bool? value) => value == true ? "con" : value == false ? "sin" : "cada rack";
 
         private static string Back(SelectiveCell cell) => string.IsNullOrWhiteSpace(cell.BackBeamId) ? null : cell.BackBeamId.Trim();
 

@@ -109,6 +109,8 @@ namespace RackCad.UI.Tests
             top.Parrilla.SelectedValue = top.Parrilla.Options.Single(o => o.Label == "Sin").Value;
             systems.LevelRows[1].Tope.SelectedValue = systems.LevelRows[1].Tope.Options.Single(o => o.Label == "Con").Value;
             Assert.Equal("Modificada", systems.State);
+            Assert.Contains("N3: parrilla cada rack → sin", systems.ChangesText);
+            Assert.Contains("N2: tope cada rack → con", systems.ChangesText);
             Assert.Empty(rig.Door.Writes);
 
             systems.AddLevel();
