@@ -184,3 +184,28 @@ encuentra por su identidad. Está en la guía como «ya se sabe».
 
 1. La lista de la ventana clásica de Variables escribe el tipo en inglés: «Number», «Length».
 2. «Insertar vista…» de un rack sin cambios dice «AutoCAD redibujó 2 vistas del rack con el borrador e insertó 1 vista nueva».
+
+### 8.2 Nombre de la frontal corregido; nuevo Candidato (2026-12-14)
+
+Orden del Owner en el chat, a la pregunta «¿Corrijo el nombre de la frontal antes de tu validación?»: «Sí, corrígelo». Cambia el producto, así que hay
+**nuevo `FINAL_CANDIDATE_SHA` = `3e3d123e51a0da092dc28285be03aa0d668fc3f7`**, que sustituye a `19cba596`. El lote sigue en **READY FOR OWNER VALIDATION**.
+
+- **Qué hace ahora:** un cambio de variables da a cada frontal que redibuja el nombre que le da «Actualizar»: el del rack con un fondo, y «nombre - frente
+  F*n*» con más. Se renombra después de escribir, con el mismo renombrador que el editor: si el nombre está ocupado o el renombrado falla, se queda el de antes
+  y el cambio de variables no se cancela. Una «U» lo deshace con lo demás.
+- **Cambio de uso:** una frontal cuyo nombre no es el de la regla (renombrada a mano, o con una regla antigua) lo pierde también con un cambio de variables,
+  como ya lo perdía con «Actualizar».
+- **Commits:** `c2a7865d` (el arreglo y su guardia) y `3e3d123e` (los menores de la revisión).
+- **Pruebas:** una guardia sobre el código del plugin: la regla del nombre, el renombrado después del Commit y del purge, y que el editor usa la misma
+  regla. Sin el renombrado, falla.
+- **Comprobado:** Core local sobre `c2a7865d`, 21.812 superadas, 0 fallos, 403 omitidas; `3e3d123e` solo añade comprobaciones a la guardia y un comentario,
+  y las 33 pruebas del ejecutor pasan con él. CI 49399533764 correcto en sus cuatro trabajos (Core 21.847 y UI Full 3.924 superadas, 0 fallos). La UI Full
+  no se repitió en este equipo: la otra sesión corría sus pruebas de ventana. En la copia limpia, solución en Release y Plugin en Debug sin advertencias
+  CS, MSB, NU ni NETSDK (las 101 son del analizador de xUnit).
+- **Revisión:** un revisor independiente sobre `c2a7865d`, con el código y no con mis conclusiones: **APTO**, sin bloqueantes ni mayores. Dos de sus tres
+  menores se corrigen en `3e3d123e`. El tercero viene de antes: si el diseño de un rack no trae nombre, el editor usa el del sobre y «Variables» no; solo
+  deja de renombrar, nunca da un nombre erróneo.
+- **DLL para la Owner Validation:** el mismo camino, `D:\i74-l08-ov\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll`, ahora en `3e3d123e`.
+  SHA-256 `015C55834411E7F274A36EBA894549BD8F56FB3AAE029E82B0E6EE0F821B5A56`. La [guía](../automation/evidence/I-74-L08-ov-guide.md) cambia OV-06.
+- **Sin recorrer en AutoCAD:** cuando el DLL estuvo listo, el AutoCAD del Owner estaba abierto con su trabajo, y la sesión no abre el suyo a la vez.
+  OV-06 lo mira.

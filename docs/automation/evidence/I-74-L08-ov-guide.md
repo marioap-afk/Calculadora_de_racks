@@ -1,6 +1,6 @@
 # I-74 Lote 08: guía de la Owner Validation
 
-- **Candidato:** `19cba5965183e23dfcb0114a613d7d6976ac1c3f`.
+- **Candidato:** `3e3d123e51a0da092dc28285be03aa0d668fc3f7` (sustituye a `19cba596`: corrige el nombre de la frontal de OV-06).
 - **Qué se prueba:** que hay variables de número, y que seis campos del Selectivo se vinculan a una de ellas (`=NOMBRE` o una fórmula): la
   escala de texto, las tarimas por nivel, la cantidad de parrillas por nivel, los fondos, los frentes y los niveles. Los tres últimos son
   conteos: al cambiar la variable, el rack crece o encoge como si se escribiera el número en su campo. Son ocho casos.
@@ -8,15 +8,15 @@
 - **Antes:** los Lotes 02 a 07 tienen su propia validación. Este DLL los incluye, pero esta guía no los sustituye.
 - **Orden:** haz los casos en este orden. Cada uno usa lo que dejó el anterior.
 - **Si algo falla:** anota el caso y el texto exacto que sale, y sigue con el siguiente.
-- **Recorrido de la sesión:** el 2026-12-14 la sesión recorrió los ocho casos en su propio AutoCAD con este DLL, por orden del Owner
-  ([contrato §8.1](../../initiatives/I-74-L08-numeros-y-conteos.md)). No es la Owner Validation. Esta guía ya lleva corregido lo que
-  allí se vio.
+- **Recorrido de la sesión:** el 2026-12-14 la sesión recorrió los ocho casos en su propio AutoCAD con el DLL de `19cba596`, por orden
+  del Owner ([contrato §8.1](../../initiatives/I-74-L08-numeros-y-conteos.md)). No es la Owner Validation. Esta guía ya lleva corregido
+  lo que allí se vio, y el Candidato nuevo corrige lo único que falló: el nombre de la frontal ([contrato §8.2](../../initiatives/I-74-L08-numeros-y-conteos.md)).
 
 ## 1. Preparación
 
 1. Abre AutoCAD con un dibujo nuevo en pulgadas (`INSUNITS` = 1). `NETLOAD` › `D:\i74-l08-ov\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll`; si pregunta, «Load Once». Si ya tenías cargado
    otro DLL de RackCad, cierra antes AutoCAD del todo.
-   Su SHA-256 es `023578EF667AE6445ACA24C67E20EB26EBE82BD38480BA846732648FDE259C13`; si no coincide, el DLL no es el de este Candidato.
+   Su SHA-256 es `015C55834411E7F274A36EBA894549BD8F56FB3AAE029E82B0E6EE0F821B5A56`; si no coincide, el DLL no es el de este Candidato.
 2. Escribe `RACKCAD`: se abre la ventana.
 
 Los **gestos que se repiten** (Nuevo rack, Insertar 2 vistas, Cerrar, Abrir y BOM) son los del §3 de la
@@ -89,11 +89,10 @@ Está mal si: `S` no cambia de forma, cambia una sola vista, o el aviso no lo di
 Debe verse: en el 1 el rack pasa a 2 fondos, y el fondo 2 es copia del fondo 1. En el 2 el fondo 2 pasa a 8 frentes (`X` = `FR*2` = 8) y
 el fondo 1 se queda con 4. En el 3, `S` sale en el dibujo con los dos fondos. En el 5 el mensaje termina con «S: Cambia su estructura: pasa
 de 2 fondos a 1 fondo. Lo que se quita se va con sus vínculos y con sus vistas colocadas.»; la vista del fondo 2 desaparece del dibujo, y
-las demás vistas de `S` quedan con un fondo.
-Ya se sabe, y no es un fallo nuevo: tras el 5 la frontal sigue llamándose «S - frente F1» aunque el rack tenga un fondo. Un cambio por
-«Variables» no renombra las vistas; el siguiente «Actualizar» del editor la vuelve a llamar «S».
+las demás vistas de `S` quedan con un fondo. El nombre de la frontal (selecciónala y míralo en «Propiedades») es «S - frente F1» después
+del 3, y vuelve a ser «S» después del 5.
 Está mal si: el fondo 2 sale vacío o distinto del fondo 1, cambiar el fondo 2 cambia también el fondo 1, en el 5 sale «La operación se
-cancela», o la vista del fondo 2 se queda en el dibujo.
+cancela», la vista del fondo 2 se queda en el dibujo, o tras el 5 la frontal sigue llamándose «S - frente F1».
 
 ### OV-07. Parrillas por nivel
 1. **Abrir** `S`. «Extremos y seguridad» › pulsa la tarjeta «Parrillas»; en «Variante y medidas», en «Variante», elige «Parrilla» (sin

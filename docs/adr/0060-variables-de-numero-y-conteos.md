@@ -61,7 +61,8 @@ elemento que no existe no se abre. Un conteo vinculado crea y quita elementos, a
 - Bajar una variable de conteo quita elementos y sus vínculos en todos los racks que la usan. No se pide confirmación aparte: el aviso del
   cambio lo dice, y el cambio se deshace con la variable (los elementos vuelven como copias del último, sin sus vínculos de antes). Las
   vistas colocadas de un fondo o de un poste que se quitan se borran del dibujo, como hace «Actualizar»; si fueran todas las vistas del rack,
-  el cambio se cancela sin tocar nada, porque borrarlas borraría el rack.
+  el cambio se cancela sin tocar nada, porque borrarlas borraría el rack. Las frontales que quedan toman el nombre que les da «Actualizar»,
+  que lleva «frente F*n*» solo con más de un fondo.
 - Cambiar un conteo por variable sigue las mismas reglas que la ventana, porque usa el mismo camino: lo que la ventana rehúsa al escribir el
   número, el cambio de variable también lo rehúsa.
 - Solo el Selectivo, el único sistema con campos vinculables.
