@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using RackCad.Application.ProjectVariables;
 using RackCad.Application.Systems.Selective;
 using RackCad.Domain.RackFrames;
 
@@ -69,6 +70,9 @@ namespace RackCad.Application.VentanaRackCad
                         var cell = _state.CellAt(new SelectiveCellAddress(fondo, front, level));
                         if (cell == null) break;
                         if (!string.Equals(cell.BeamId?.Trim(), from, StringComparison.OrdinalIgnoreCase)) continue;
+                        // I-74 Lote 07 (revisión única, hallazgo 2): a larguero its variable governs is a choice too: it is never touched
+                        // here, and the output waits with its reason when it does not bolt.
+                        if (IsLinked(SelectivePlace.Cell(fondo, front, level).Of(SelectiveChoiceProperties.Beam))) continue;
 
                         cell.BeamId = to;
                         if (allowed.Count > 0 && !allowed.Any(p => Shown(p) == Shown(cell.BeamPeralte))) cell.BeamPeralte = allowed[0];

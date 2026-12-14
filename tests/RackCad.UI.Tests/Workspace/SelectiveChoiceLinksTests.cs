@@ -190,6 +190,18 @@ namespace RackCad.UI.Tests
             Assert.True(whole.IsReadOnly || whole.SelectedValue == null);
         }
 
+        [Fact]
+        public void ACellWhoseN1IsOnTheFloorHasNoFieldForTheLarguero()
+        {
+            // Revisión única, hallazgo 7: there the larguero is neither offered nor drawn (S-23), so neither is its variable.
+            var editor = Linkable(Structure(), Register());
+            editor.ClickCell(1, 0, control: false, shift: false); // F2 · N1, on the floor
+            Assert.Contains(editor.CellFields, item => item is SelectiveChoiceItem { Key: "cBeam" });
+            Assert.DoesNotContain(editor.CellFields, item => item is DynamicFieldItem { Key: "cBeamLink" });
+            editor.ClickCell(1, 1, control: false, shift: false); // F2 · N2
+            Assert.Contains(editor.CellFields, item => item is DynamicFieldItem { Key: "cBeamLink" });
+        }
+
         // ------------------------------------------------------------------ «Extremos y seguridad»
 
         private static readonly IReadOnlyDictionary<string, string> VariantKeys = new Dictionary<string, string>
@@ -232,6 +244,25 @@ namespace RackCad.UI.Tests
             // Even forced, a governed variant is neither changed nor removed: first it is unlinked (supuesto 11).
             inspector.Variant.SelectedValue = RackCadSafetyPanelViewModel.NoVariant;
             Assert.False(Inspect(editor, family).IsAsking);
+            Assert.Equal(variants[1].Id.Trim(), Selected(editor, family)!.ElementId.Trim(), StringComparer.OrdinalIgnoreCase);
+        }
+
+        [Fact]
+        public void AVariantLinkedWhileItsRemovalIsAskedIsNotRemoved()
+        {
+            // Revisión única, hallazgo 4: «Sin variante», then the link, then «Quitar».
+            var family = VariantKeys.Keys.First(type => SelectiveSafetyFamilies.VariantsOfType(Catalog.SafetyElements, type).Count > 1);
+            var variants = SelectiveSafetyFamilies.VariantsOfType(Catalog.SafetyElements, family);
+            var editor = Linkable(Carrying(family), Variables(Length(VarA, "A", 3.0), ListVariable(VarVar, "VAR", VariantTypes[family], variants[1].Id.Trim())));
+
+            var link = Item(editor, family, VariantKeys[family]);
+            var inspector = Inspect(editor, family); // picked once: picking again closes the question
+            inspector.Variant.SelectedValue = RackCadSafetyPanelViewModel.NoVariant;
+            Assert.True(inspector.IsAsking);
+            Enter(link, "=VAR");
+            inspector.ConfirmRemove();
+
+            Assert.NotNull(Selected(editor, family));
             Assert.Equal(variants[1].Id.Trim(), Selected(editor, family)!.ElementId.Trim(), StringComparer.OrdinalIgnoreCase);
         }
 

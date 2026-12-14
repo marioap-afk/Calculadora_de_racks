@@ -313,7 +313,7 @@ namespace RackCad.Application.ProjectVariables
                     continue;
                 }
 
-                if (!TryBind(text, row.Type, namesForBinding, out var definition, out var error))
+                if (!TryBind(text, row.Type, namesForBinding, context.Products, out var definition, out var error))
                 {
                     errors.Add(new ProjectVariableDraftError(row.Key, ProjectVariableDraftField.Definition, error));
                     continue;
@@ -547,10 +547,11 @@ namespace RackCad.Application.ProjectVariables
         }
 
         private static bool TryBind(
-            string text, VariableType type, UsableProjectVariablesRegistry names, out VariableDefinition definition, out string error)
+            string text, VariableType type, UsableProjectVariablesRegistry names, Catalogs.RackCatalog products, out VariableDefinition definition,
+            out string error)
         {
             if (type == VariableType.Boolean) return TryBindYesNo(text, out definition, out error);
-            if (VariableTypes.IsChoice(type)) return TryBindChoice(text, out definition, out error);
+            if (VariableTypes.IsChoice(type)) return TryBindChoice(text, type, products, out definition, out error);
 
             definition = null;
             error = null;
@@ -642,9 +643,9 @@ namespace RackCad.Application.ProjectVariables
             return false;
         }
 
-        // The definition of a variable of a list: the text of its option, as the page sends it (ADR-0059 §2). The page offers only the
-        // options of its list; here the text is only required to be one, and never a formula.
-        private static bool TryBindChoice(string text, out VariableDefinition definition, out string error)
+        // The definition of a variable of a list: the text of its option, as the page sends it (ADR-0059 §2), never a formula. It is an
+        // option of its list whenever the list is known: «Cotas» always, the others with the products (revisión única, hallazgo 3).
+        private static bool TryBindChoice(string text, VariableType type, Catalogs.RackCatalog products, out VariableDefinition definition, out string error)
         {
             definition = null;
             var source = (text ?? string.Empty).Trim();
@@ -657,6 +658,12 @@ namespace RackCad.Application.ProjectVariables
             if (source.Length == 0)
             {
                 error = "Elige una opción de la lista.";
+                return false;
+            }
+
+            if (SelectiveChoiceOffers.NotAnOption(type, products, source) is { } notAnOption)
+            {
+                error = notAnOption;
                 return false;
             }
 

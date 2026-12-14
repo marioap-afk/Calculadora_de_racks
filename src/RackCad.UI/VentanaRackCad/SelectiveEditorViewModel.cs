@@ -2749,7 +2749,8 @@ namespace RackCad.UI.VentanaRackCad
                     SelectiveElementMeasures.PalletHeight),
                 CellInt("cCount", "Tarimas por nivel", cells),
                 BeamChoice("cBeam", cells, onFloor, write => write()),
-                BeamLink("cBeamLink", cells, _editor.ScopeFondos, whole: false), // I-74 Lote 07: beside its list; null without variables
+                // I-74 Lote 07: beside its list; null without variables, and where N1 is on the floor and has no larguero (revisión única, hallazgo 7)
+                onFloor ? null : BeamLink("cBeamLink", cells, _editor.ScopeFondos, whole: false),
                 PeralteChoice("cPeralte", cells, onFloor, string.Empty, write => write()),
                 OfCells(CellOptional("cLength", "Largo de larguero", cells, c => c.BeamLength, (p, v) => _editor.SetBeamLengthOverride(p, v),
                     "El largo del larguero debe ser un número mayor que cero, o vacío para automático.", hint: lengthHint), SelectiveElementMeasures.BeamLength),

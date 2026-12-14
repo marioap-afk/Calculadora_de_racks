@@ -203,6 +203,20 @@ namespace RackCad.Tests
         }
 
         [Fact]
+        public void AVariableOfAListHoldsOnlyAnOptionOfItsList()
+        {
+            // Revisión única, hallazgo 3: «Cotas» always, a list of the catalog with the products of the window.
+            var cotas = Batch(Register(VariableType.ChoiceDimensions, "Minimal"), new ProjectVariableDraftRow("nueva", true, "COTAS", "FOO", Type: VariableType.ChoiceDimensions));
+            Assert.Equal("«FOO» no es una opción de la lista «Cotas».", ErrorOf(cotas, "nueva"));
+            var beam = Batch(Register(VariableType.ChoiceBeam, Options(VariableType.ChoiceBeam)[0].Text), new ProjectVariableDraftRow(L, false, "L", "NO_ES_UN_LARGUERO"));
+            Assert.Equal("«NO_ES_UN_LARGUERO» no es una opción de la lista «Larguero».", ErrorOf(beam, L));
+
+            // The single operations have no products: they know the list of «Cotas».
+            Assert.Equal("«FOO» no es una opción de la lista «Cotas».", ProjectVariableMutationPreflight.Create(
+                Register(VariableType.ChoiceDimensions, "Minimal"), "C2", VariableType.ChoiceDimensions, VariableDefinition.Literal(ChoiceCodes.Of("FOO"))).Error);
+        }
+
+        [Fact]
         public void AVariableOfAListOfTheDrawingChangesItsOptionAndKeepsItsType()
         {
             var register = Register(VariableType.ChoiceDimensions, "Minimal");
@@ -423,12 +437,64 @@ namespace RackCad.Tests
             var fresh = SelectiveDraftEditor.CreateNew(Catalog).Design;
             var authored = Rack(fresh, RackA);
             var peralte = SelectivePlaces.Cell(authored, at).BeamPeralte;
+            // In the document a larguero is the literal the cell had before its variable: the peralte of the cell is its own (hallazgo 1).
             Assert.True(SelectiveLinkedValues.TryWrite(Row(at.Of(SelectiveChoiceProperties.Beam).Value), authored, ChoiceCodes.Of(beam.Id.Trim()), Context, out var problem), problem);
             Assert.Equal(beam.Id.Trim(), SelectivePlaces.Cell(authored, at).BeamId);
-            Assert.Equal(PeralteList.Parse(beam.Peraltes)[0], SelectivePlaces.Cell(authored, at).BeamPeralte);
-            Assert.NotEqual(peralte, SelectivePlaces.Cell(authored, at).BeamPeralte);
+            Assert.Equal(peralte, SelectivePlaces.Cell(authored, at).BeamPeralte);
             Assert.True(SelectiveLinkedValues.TryWrite(Row(at.Of(SelectiveChoiceProperties.Beam).Value), fresh, ChoiceCodes.Of(beam.Id.Trim()), Context, out problem), problem);
             Assert.Equal(PeralteList.Parse(beam.Peraltes)[0], SelectivePlaces.Cell(fresh, at).BeamPeralte);
+        }
+
+        [Fact]
+        public void TheLargueroACellHadBeforeItsVariableKeepsThePeralteOfTheCell()
+        {
+            // Revisión única, hallazgo 1. The cell has A; its variable gives B with a peralte P that B admits and A does not. The document
+            // keeps A (the frozen literal) with the P of the cell, and drawn again the cell is B with P: what was drawn is what was kept.
+            var design = SelectiveDraftEditor.CreateNew(Catalog).Design;
+            var at = SelectivePlace.Cell(0, 0, 1);
+            var a = SelectivePlaces.Cell(design, at).BeamId;
+            var ofA = PeralteList.Parse(Catalog.BeamProfiles.First(beam => ChoiceCodes.Same(beam.Id, a)).Peraltes);
+            var (b, p) = Catalog.BeamProfiles.SelectMany(beam => PeralteList.Parse(beam.Peraltes).Select(peralte => (Id: beam.Id.Trim(), Peralte: peralte)))
+                .First(pair => !ofA.Any(admitted => Math.Abs(admitted - pair.Peralte) < 1e-9));
+            var row = Row(at.Of(SelectiveChoiceProperties.Beam).Value);
+            var authored = Rack(design, RackA, (at.Of(SelectiveChoiceProperties.Beam).Value, L));
+
+            var drawn = SelectiveDraftEditor.CreateNew(Catalog).Design;
+            SelectivePlaces.Cell(drawn, at).BeamId = b;
+            SelectivePlaces.Cell(drawn, at).BeamPeralte = p;
+            var next = authored.WithDesign(drawn, null, null, Context);
+            Assert.Equal(a, SelectivePlaces.Cell(next, at).BeamId);
+            Assert.Equal(p, SelectivePlaces.Cell(next, at).BeamPeralte);
+
+            var again = SelectiveDraftEditor.CreateNew(Catalog).Design;
+            SelectivePlaces.Cell(again, at).BeamPeralte = p;
+            Assert.True(SelectiveLinkedValues.TryWrite(row, again, ChoiceCodes.Of(b), Context, out var problem), problem);
+            Assert.Equal((b, p), (SelectivePlaces.Cell(again, at).BeamId, SelectivePlaces.Cell(again, at).BeamPeralte));
+        }
+
+        [Fact]
+        public void TheProposalOfATypeOfCabeceraLeavesTheLargueroAVariableGoverns()
+        {
+            // Revisión única, hallazgo 2: the larguero of the type the rack had is proposed again for the new type, except where a variable
+            // governs it; the draft is never left with a governed cell its variable does not say.
+            var draft = SelectiveDraftEditor.CreateNew(Catalog);
+            Assert.True(draft.Recompose(), draft.LastError);
+            var formed = draft.Cell(0, 0, 0).BeamId;
+            var governed = SelectivePlace.Cell(0, 0, 0).Of(SelectiveChoiceProperties.Beam);
+            Assert.Null(draft.SetLinkedSource(governed, LinkedPropertyEditState.Reference(ChoiceCodes.Of(formed), VariableId.Parse(L)), ChoiceCodes.Of(formed)).Error);
+
+            var structural = RackHeaderPosts.For(Catalog, FrameConstruction.StructuralBolted).First();
+            Assert.Null(draft.ChangeHeaderType(FrameConstruction.StructuralBolted, structural, new RackHeaderTypeMemory(), out _).Error);
+            Assert.True(draft.Recompose(), draft.LastError);
+            Assert.Equal(formed, draft.Cell(0, 0, 0).BeamId);
+            Assert.NotEqual(formed, draft.Cell(0, 0, 1).BeamId); // the others take the larguero that bolts there
+            Assert.True(draft.IsLinked(governed));
+
+            // And the draft goes on: back to formed, every cell has the larguero of before.
+            var post = RackHeaderPosts.For(Catalog, FrameConstruction.Formed).First();
+            Assert.Null(draft.ChangeHeaderType(FrameConstruction.Formed, post, new RackHeaderTypeMemory(), out _).Error);
+            Assert.True(draft.Recompose(), draft.LastError);
+            Assert.Equal(new[] { formed, formed }, new[] { draft.Cell(0, 0, 0).BeamId, draft.Cell(0, 0, 1).BeamId });
         }
 
         [Fact]

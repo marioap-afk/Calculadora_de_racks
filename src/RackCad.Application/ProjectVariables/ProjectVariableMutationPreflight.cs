@@ -206,9 +206,10 @@ namespace RackCad.Application.ProjectVariables
 
             if (VariableTypes.IsChoice(type))
             {
-                return definition.Kind == VariableDefinitionKind.Literal && VariableTypes.Admits(type, definition.LiteralValue)
-                    ? null
-                    : "Una variable de lista solo vale una opción de su lista, sin fórmula.";
+                if (definition.Kind != VariableDefinitionKind.Literal || !VariableTypes.Admits(type, definition.LiteralValue))
+                    return "Una variable de lista solo vale una opción de su lista, sin fórmula.";
+                // Here there are no products: only the list of «Cotas» is known (revisión única, hallazgo 3).
+                return ChoiceCodes.TextOf(definition.LiteralValue) is { } text ? SelectiveChoiceOffers.NotAnOption(type, null, text) : null;
             }
 
             if (definition.Kind != VariableDefinitionKind.Expression) return null;

@@ -63,6 +63,17 @@ namespace RackCad.Application.ProjectVariables
         public static string Label(VariableType type, string text, RackCatalog catalog)
             => Options(type, catalog).FirstOrDefault(option => ChoiceCodes.Same(option.Text, text))?.Label ?? text;
 
+        /// <summary>
+        /// Why <paramref name="text"/> is not an option of the list of <paramref name="type"/>: ««FOO» no es una opción de la lista «Cotas».»;
+        /// null when it is one, or when the list is not known here (a list of the catalog without the products).
+        /// </summary>
+        public static string NotAnOption(VariableType type, RackCatalog products, string text)
+        {
+            var options = Options(type, products);
+            if (options.Count == 0 || options.Any(option => ChoiceCodes.Same(option.Text, text))) return null;
+            return "«" + (text ?? string.Empty).Trim() + "» no es una opción de la lista «" + VariableTypes.ListName(type) + "».";
+        }
+
         /// <summary>The safety family of the list of a variant; null for any other type.</summary>
         public static string FamilyOf(VariableType type)
             => type switch
@@ -124,7 +135,7 @@ namespace RackCad.Application.ProjectVariables
                     }
 
                     return type == VariableType.ChoiceTopeVariant && !HeaderConstructionRules.For(construction).TopeFits(products, text)
-                        ? "el tope «" + text + "» no va en los postes de una cabecera estructural."
+                        ? "el tope «" + text + "» no va en los postes de una cabecera estructural"
                         : null;
             }
         }

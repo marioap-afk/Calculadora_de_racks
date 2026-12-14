@@ -123,14 +123,9 @@ namespace RackCad.Application.ProjectVariables
             else if (row.Target is SelectiveLinkedTarget.Place place) place.WriteAuthored(authored, place.At.Value, Stored(place, value));
             else ((SelectiveLinkedTarget.Rack)row.Target).WriteAuthored(authored, value.Value);
 
-            // A larguero takes a peralte it admits, as the list of the cell does by hand (I-74 Lote 07, ADR-0059 §5).
-            if (row.VariableType == VariableType.ChoiceBeam && row.Target is SelectiveLinkedTarget.Place { At: { } beamAt }
-                && SelectivePlaces.Cell(authored, beamAt) is { } cellDocument
-                && SelectiveChoiceOffers.PeralteFor(context.Products, cellDocument.BeamId, cellDocument.BeamPeralte) is { } peralteDocument)
-            {
-                cellDocument.BeamPeralte = peralteDocument;
-            }
-
+            // The literal of a larguero kept here is the one the cell had before its variable: its peralte is the cell's own, not linked, and
+            // it is not touched (revisión única de I-74 Lote 07, hallazgo 1). Only the value a variable gives takes a peralte it admits,
+            // over the design, below.
             return true;
         }
 

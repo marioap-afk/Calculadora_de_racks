@@ -907,6 +907,14 @@ namespace RackCad.UI.VentanaRackCad
             var type = _asking;
             if (type == null) return;
             _asking = null;
+            // I-74 Lote 07 (supuesto 11; revisión única, hallazgo 4): linked after the question, the variant is not removed either.
+            if (_host.SafetyLinkedFields(type).Any(item => item.IsChoice && item.IsGoverned))
+            {
+                Say(GovernedVariantText, error: true);
+                RefreshInspector();
+                return;
+            }
+
             var error = _host.WriteSafety(copy =>
             {
                 RackCadSafetyEdit.Remove(copy, _host.SafetyCatalog, type);

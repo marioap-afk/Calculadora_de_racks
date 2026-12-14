@@ -200,7 +200,7 @@ namespace RackCad.Application.VentanaRackCad
                 : "una variable de proyecto";
             return TitleOf(row) + ": " + (feminine ? "la" : "lo") + " gobierna " + name + ". Para " + (feminine ? "cambiarla" : "cambiarlo")
                    + (row.Domain == LinkedPropertyDomain.YesNo ? ", escribe Sí o No en su campo o "
-                       : row.Domain == LinkedPropertyDomain.Choice ? ", elige otra opción en su lista o " // I-74 Lote 07
+                       : row.Domain == LinkedPropertyDomain.Choice ? ", cambia la opción de su variable en «Variables» o " // I-74 Lote 07: its list is read only
                        : ", escribe un número en su campo o ") // I-74 Lote 06
                    + (feminine ? "desvincúlala." : "desvincúlalo.");
         }
