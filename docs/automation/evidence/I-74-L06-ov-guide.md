@@ -1,6 +1,6 @@
 # I-74 Lote 06: guía de la Owner Validation
 
-- **Candidato:** `<CANDIDATO>`.
+- **Candidato:** `137f4ca601bc2f36caacc9921f5f9adb1af0e750`.
 - **Qué se prueba:** que hay variables Sí/No, y que nueve casillas del Selectivo se pueden vincular a una de ellas por su nombre
   (`=NOMBRE`): mientras la variable las gobierna, la casilla dice lo que dice la variable, no se cambia a mano y el rack dibujado la sigue.
   Son siete casos.
@@ -13,7 +13,7 @@
 
 1. Abre AutoCAD con un dibujo nuevo en pulgadas (`INSUNITS` = 1). `NETLOAD` › `D:\i74-l06-ov\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll`; si pregunta, «Load Once». Si ya tenías cargado
    otro DLL de RackCad, cierra antes AutoCAD del todo.
-   Su SHA-256 es `<SHA256>`; si no coincide, el DLL no es el de este Candidato.
+   Su SHA-256 es `2F48455F97B7EC1553F2923D619176D4C5D4086163110BCDC3C544094CC10591`; si no coincide, el DLL no es el de este Candidato.
 2. Escribe `RACKCAD`: se abre la ventana.
 
 Los **gestos que se repiten** (Nuevo rack, Vincular, Insertar 2 vistas, Cerrar, Abrir y BOM) son los del §3 de la
@@ -83,13 +83,13 @@ Está mal si: alguna casilla se cambia a mano mientras está vinculada, o el dib
 ### OV-07. Lo que un sí/no no admite
 1. **Abrir** `S`. En el campo de «Mostrar tarimas» escribe, una cada vez y pulsando Enter: `1`, `=PLACA + 0`, `=TAR`.
 2. Pulsa Esc. **Cerrar**.
-3. En «Variables», «Más…» › «Abrir el menú clásico (RACKMENU), con la ventana clásica de Variables». Mira `PLACA` en la lista y cierra la
+3. En «Variables», «Más…» › «Abrir el menú clásico (RACKMENU), con la ventana clásica de Variables». Elige `PLACA` en la lista y cierra la
    ventana sin cambiar nada.
 
 Debe verse, en el 1: «Escribe Sí, No o el nombre de una variable Sí/No con «=».», después «Un sí/no solo se vincula a una variable Sí/No:
 escribe «=» y su nombre, o elígela en la lista.», y con `=TAR` «Ese nombre no es de una variable Sí/No del dibujo: elige una de la lista.»
-(aunque no exista `TAR`). En el 2 el campo vuelve a lo que tenía. La ventana clásica abre y muestra `PLACA` con su tipo, `Boolean`, y 0 o 1:
-no las enseña como Sí/No ni las crea (ADR-0052).
+(aunque no exista `TAR`). En el 2 el campo vuelve a lo que tenía. La ventana clásica abre y muestra `PLACA` con su tipo, `Boolean`; al elegirla
+dice «Valor: No. Es una variable Sí/No: se cambia en la ventana RackCad, en «Variables».». No crea variables Sí/No ni las cambia (ADR-0052).
 Está mal si: alguno de los tres se acepta, o la ventana clásica no abre.
 
 ## 3. Lo que no recorre esta guía

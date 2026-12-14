@@ -112,4 +112,24 @@ Guía: `docs/automation/evidence/I-74-L06-ov-guide.md`, se escribe con el candid
 
 ## 8. Resultado
 
-Sin resultado todavía.
+**READY FOR OWNER VALIDATION** (2026-12-14). `FINAL_CANDIDATE_SHA` = `137f4ca601bc2f36caacc9921f5f9adb1af0e750`. ADR-0058 sigue
+**propuesto**: lo acepta o lo rechaza el Owner.
+
+- **Entregado:** el §1 y el §3, con nueve sí/no (supuesto 3 de las [decisiones](../automation/decisions/I-74-L06.md)). Una variable Sí/No se
+  crea en «Variables» con «Nueva variable Sí/No» y se elige con una casilla. Cada sí/no conserva su casilla y gana a su lado el campo
+  «Variable Sí/No», que admite «Sí», «No» o `=NOMBRE`; vinculada, la casilla muestra la variable y queda gris. El formato del rack no cambia.
+- **Comprobado sobre ese SHA:** Core Full local 21.762 superadas, 0 fallos, 403 omitidas; UI Full local 3.903 superadas, 0 fallos, 48 omitidas; CI 49197346853
+  correcto en sus cuatro trabajos (Core 21.762 y UI Full 3.903 superadas, 0 fallos); en una copia limpia (`D:\i74-l06-ov`), solución en
+  Release y Plugin en Debug sin advertencias CS, MSB, NU ni NETSDK. SHA-256 del DLL: `2F48455F97B7EC1553F2923D619176D4C5D4086163110BCDC3C544094CC10591`.
+- **Pruebas del lote:** 45 de núcleo (`LinkedYesNoTests`) y 12 de la ventana (`SelectiveYesNoLinksTests`, `SelectiveYesNoLinksWindowTests`,
+  una con la ventana real); los censos del catálogo, de la seguridad y de la ventana cambian a las nueve filas nuevas.
+- **Sensibilidad:** al quitar «solo referencia directa», fallan 3 pruebas del núcleo; al dejar la casilla vinculada editable y la de la
+  familia sin bloquear, fallan 3 de la ventana.
+- **Revisión única:** un revisor independiente sobre `8fc8be06` encontró un fallo (una longitud nueva podía leer una Sí/No desde el editor
+  clásico), un aviso perdido al quitar una familia y varios textos; todo corregido en `137f4ca6`. Detalle en
+  [decisiones §4](../automation/decisions/I-74-L06.md).
+- **Cambio de uso:** las claves de los campos de familia pasan a `topeFrontal`, `parrillaFrontal` y `parrillaLateral` (eran «frontal» dos
+  veces); el editor clásico enseña una Sí/No pero no la cambia.
+- **Sin hacer:** nadie ha recorrido el lote en AutoCAD. La guía sale del código y de las pruebas con sus mismos textos.
+- **Fuera de este lote:** condiciones, elecciones, conteos, «Mostrar cotas en», tramos, tope/parrilla por celda y desviador por poste y
+  nivel; la Owner Validation de los Lotes 02 a 06 y la integración, que va en ese orden.
