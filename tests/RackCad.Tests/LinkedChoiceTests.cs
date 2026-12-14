@@ -651,7 +651,8 @@ namespace RackCad.Tests
             Assert.True(SelectiveLinkedPropertyLabels.IsChoice(SelectiveChoiceProperties.Dimensions));
             Assert.False(SelectiveLinkedPropertyLabels.IsChoice(SelectiveYesNoProperties.DrawPallets));
             Assert.Equal("Cotas", SelectiveLinkedPropertyLabels.ListName(SelectiveChoiceProperties.Dimensions));
-            Assert.Equal("Detailed", SelectiveLinkedPropertyLabels.ValueText(SelectiveChoiceProperties.Dimensions, ChoiceCodes.Of("Detailed")));
+            // An option of «Cotas» is said by its label, as its list shows it, never by the name it is kept with.
+            Assert.Equal("Detallado", SelectiveLinkedPropertyLabels.ValueText(SelectiveChoiceProperties.Dimensions, ChoiceCodes.Of("Detailed")));
         }
 
         [Fact]

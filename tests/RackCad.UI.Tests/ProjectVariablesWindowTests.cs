@@ -416,7 +416,8 @@ namespace RackCad.UI.Tests
 
             var warning = ProjectVariableRepairText.Describe(row);
 
-            Assert.Contains("(valor tras reparar Minimal)", warning);
+            Assert.Contains("(valor tras reparar Mínimo)", warning);
+            Assert.DoesNotContain("Minimal", warning);
         }
 
         [Fact]
