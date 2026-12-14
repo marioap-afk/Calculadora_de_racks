@@ -8,8 +8,9 @@
 - **Antes:** los Lotes 02 a 07 tienen su propia validación. Este DLL los incluye, pero esta guía no los sustituye.
 - **Orden:** haz los casos en este orden. Cada uno usa lo que dejó el anterior.
 - **Si algo falla:** anota el caso y el texto exacto que sale, y sigue con el siguiente.
-- **Sin smoke:** por orden del Owner, la sesión no abrió AutoCAD para este lote. Lo que se ve en la ventana sale de las pruebas
-  automáticas; esta es la primera vez que se recorre en AutoCAD.
+- **Recorrido de la sesión:** el 2026-12-14 la sesión recorrió los ocho casos en su propio AutoCAD con este DLL, por orden del Owner
+  ([contrato §8.1](../../initiatives/I-74-L08-numeros-y-conteos.md)). No es la Owner Validation. Esta guía ya lleva corregido lo que
+  allí se vio.
 
 ## 1. Preparación
 
@@ -35,17 +36,19 @@ Los **gestos que se repiten** (Nuevo rack, Insertar 2 vistas, Cerrar, Abrir y BO
 2. «Nueva variable» (la de siempre, de longitud). Nombre `L`; en «Valor o fórmula» escribe `=FR*44` y pulsa Enter.
 3. **Crear una variable de número** llamada `X` con `=FR*2`. «Actualizar».
 
-Debe verse: en la lista, `FR` vale «3», sin «in», y su tipo dice «Número»; `L` vale «132 in» y es «Longitud»; `X` vale «6».
+Debe verse: en la lista, `FR` vale «3», sin «in»; `L` vale «132 in»; `X` vale «6». Al elegir `FR`, la ayuda bajo «Valor o fórmula» dice
+«Un número, sin unidad, o «=» y una fórmula. …». La página no muestra el tipo en otro sitio.
 Está mal si: una variable de número sale con «in», o la fórmula que mezcla `FR` con pulgadas no se acepta.
 
 ### OV-02. La escala de texto
-1. **Nuevo rack** `S`. En «Rack» › «Poste y anotaciones», en «Escala de texto», escribe `=ESC` y pulsa Enter.
+1. **Nuevo rack** `S`. En «Rack» › «Poste y anotaciones», en «Escala de texto», escribe `=ESC` y pulsa Enter. Marca también
+   «Numerar frentes»: con los valores por defecto el rack no lleva ningún texto, y sin textos no hay tamaño que mirar.
 2. En el mismo campo escribe `=L` y pulsa Enter. Pulsa Esc.
 3. **Insertar 2 vistas**. **Cerrar**.
 
 Debe verse: en el 1 el campo muestra `=ESC` y «En vigor: 2». En el 2 sale «Esa variable es de otro tipo: este campo solo se vincula a una
-de la lista. En una fórmula sí se combinan números y longitudes.» y el campo vuelve a `=ESC`. En el dibujo, los textos de `S` salen al
-doble de tamaño que los de un rack con escala 1.
+de la lista. En una fórmula sí se combinan números y longitudes.» y el campo vuelve a `=ESC`. En el dibujo, los números de frente de `S`
+miden 12 in de alto: el doble de los 6 in de la escala 1.
 Está mal si: `=L` se acepta, o los textos salen del tamaño de siempre.
 
 ### OV-03. Tarimas por nivel
@@ -53,8 +56,8 @@ Está mal si: `=L` se acepta, o los textos salen del tamaño de siempre.
 2. «Matriz» › clic en una celda cualquiera y mira su «Tarimas por nivel».
 3. «Actualizar». **Cerrar**. Mira la frontal y el BOM.
 
-Debe verse: todas las celdas toman 3 tarimas por nivel; el campo de la celda muestra `=TAR`. Los largueros se alargan para las 3 tarimas,
-en la frontal y en el BOM.
+Debe verse: todas las celdas toman 3 tarimas por nivel; el campo de la celda muestra `=TAR`. Los largueros se alargan para las 3 tarimas
+(de 96 a 142 in), en la frontal y en el BOM.
 Está mal si: alguna celda se queda con 2, o el larguero no cambia.
 
 ### OV-04. Frentes y niveles
@@ -62,7 +65,8 @@ Está mal si: alguna celda se queda con 2, o el larguero no cambia.
 2. Mira la matriz. «Actualizar». **Cerrar**.
 
 Debe verse: la matriz pasa a 3 frentes; el frente nuevo F3 es copia de F2 (mismas tarimas y alturas), y todos los frentes quedan con 5
-niveles. En el dibujo, las dos vistas de `S` salen con 3 frentes de 5 niveles.
+niveles. Lo nuevo nace sin vínculos: las celdas de F3 llevan un 3 escrito, no `=TAR`, y por eso «Lo esencial» › «Tarimas por nivel»
+pasa a «Varía: hay valores con una variable o una fórmula». En el dibujo, las dos vistas de `S` salen con 3 frentes de 5 niveles.
 Está mal si: el frente nuevo sale vacío o distinto de F2, o el dibujo no cambia.
 
 ### OV-05. La variable cambia la forma del rack dibujado
@@ -78,34 +82,38 @@ Está mal si: `S` no cambia de forma, cambia una sola vista, o el aviso no lo di
 1. **Abrir** `S`. En «Lo esencial», en «Fondos», escribe `=FON` y pulsa Enter.
 2. Mira las filas de los fondos. En «Fondo 2: frentes» escribe `=X` y pulsa Enter.
 3. «Actualizar». **Cerrar**.
-4. **Abrir** `S`. «Insertar en el dibujo…»: deja marcada solo «Frontal · fondo 2». «Insertar 1 vista» y haz clic en un sitio libre del
-   dibujo. **Cerrar**.
+4. **Abrir** `S`. «Insertar vista…»: el panel sale sin nada marcado; marca solo «Frontal · fondo 2». «Insertar 1 vista» y haz clic en un
+   sitio libre del dibujo. **Cerrar**.
 5. **Cambiar su valor**: `FON = 1`. Lee el mensaje y mira el dibujo.
 
 Debe verse: en el 1 el rack pasa a 2 fondos, y el fondo 2 es copia del fondo 1. En el 2 el fondo 2 pasa a 8 frentes (`X` = `FR*2` = 8) y
 el fondo 1 se queda con 4. En el 3, `S` sale en el dibujo con los dos fondos. En el 5 el mensaje termina con «S: Cambia su estructura: pasa
 de 2 fondos a 1 fondo. Lo que se quita se va con sus vínculos y con sus vistas colocadas.»; la vista del fondo 2 desaparece del dibujo, y
 las demás vistas de `S` quedan con un fondo.
+Ya se sabe, y no es un fallo nuevo: tras el 5 la frontal sigue llamándose «S - frente F1» aunque el rack tenga un fondo. Un cambio por
+«Variables» no renombra las vistas; el siguiente «Actualizar» del editor la vuelve a llamar «S».
 Está mal si: el fondo 2 sale vacío o distinto del fondo 1, cambiar el fondo 2 cambia también el fondo 1, en el 5 sale «La operación se
 cancela», o la vista del fondo 2 se queda en el dibujo.
 
 ### OV-07. Parrillas por nivel
-1. **Abrir** `S`. «Extremos y seguridad» › añade «Parrillas» y abre su tarjeta. En «Cantidad por nivel» escribe `=PAR` y pulsa Enter.
+1. **Abrir** `S`. «Extremos y seguridad» › pulsa la tarjeta «Parrillas»; en «Variante y medidas», en «Variante», elige «Parrilla» (sin
+   variante no sale la cantidad). En «Cantidad por nivel» escribe `=PAR` y pulsa Enter.
 2. En el mismo campo escribe `=TAR*10` y pulsa Enter. Pulsa Esc.
 3. Desvincula el campo y bórralo (vacío) y pulsa Enter. «Actualizar». **Cerrar**.
 
-Debe verse: en el 1 cada nivel con parrilla lleva 1. En el 2 sale «No caben 30 por nivel en …» con las celdas, y el campo vuelve a `=PAR`.
-En el 3 vuelve a «las que quepan», como siempre.
+Debe verse: al elegir la variante, «En el dibujo: 48 parrillas, en 16 de 16 celdas con larguero.»; con `=PAR`, «En vigor: 1» y 16
+parrillas. En el 2 sale «No caben 30 por nivel en …» con las celdas, y con Esc el campo vuelve a `=PAR`. En el 3 vuelve a «las que
+quepan», como siempre: 48 en la frontal.
 Está mal si: `=TAR*10` se acepta, o el campo vacío no vuelve a «las que quepan».
 
 ### OV-08. Lo que un conteo no admite
 1. **Abrir** `S`. En «Frentes (bahías)» escribe, una cada vez y pulsando Enter: `=L`, `=FR/8`. En «Fondos» escribe `=FR*2`.
-2. Pulsa Esc. **Cerrar**.
-3. En «Variables», «Más…» › «Abrir el menú clásico (RACKMENU), con la ventana clásica de Variables». Elige `FR` en la lista y cierra la
-   ventana sin cambiar nada.
+2. Pulsa Esc en «Fondos»; haz clic en «Frentes (bahías)» y pulsa Esc otra vez: cada Esc cancela solo el campo en el que estás. **Cerrar**.
+3. En «Variables», «Más…» › «Abrir el menú clásico (RACKMENU), con la ventana clásica de Variables». En el menú clásico, «Variables de
+   proyecto (ventana clásica)». Elige `FR` en la lista y cierra la ventana sin cambiar nada.
 
 Debe verse, en el 1: con `=L`, «Esa variable es de otro tipo: este campo solo se vincula a una de la lista. En una fórmula sí se combinan
-números y longitudes.»; con `=FR/8`, «La fórmula no da un número de frentes válido: debe ser un entero mayor o igual que 1.»; con `=FR*2`
+números y longitudes.»; con `=FR/8`, «La fórmula no da un número de frentes del fondo 1 válido: debe ser un entero mayor o igual que 1.»; con `=FR*2`
 en «Fondos», «La fórmula no da un número de fondos válido: debe ser un entero de 1 a 4.». Nada cambia en la matriz. La ventana clásica abre y muestra `FR`; al elegirla dice
 «Valor evaluado: 4. Es una variable de número: se cambia en la ventana RackCad, en «Variables».». No crea variables de número ni las
 cambia (ADR-0052).

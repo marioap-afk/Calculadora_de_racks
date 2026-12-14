@@ -145,3 +145,42 @@ lo acepta el Owner ([decisiones §7](../automation/decisions/I-74-L08.md)).
 - **Sin hacer:** por orden del Owner («Avancemos sin smoke»), nadie ha recorrido el lote en AutoCAD; el borrado de vistas vive en el plugin,
   que ninguna suite carga. La guía sale del código y de las pruebas, con sus mismos textos ([guía](../automation/evidence/I-74-L08-ov-guide.md)).
 - **Fuera de este lote:** lo del §2; la Owner Validation de los Lotes 02 a 08 y la integración, que va en ese orden.
+
+### 8.1 Recorrido de la sesión en AutoCAD (2026-12-14)
+
+Smoke técnico de los ocho casos de la [guía](../automation/evidence/I-74-L08-ov-guide.md), pedido por el Owner en el chat («Realiza un smoke tú, luego
+hago la validación»). **No es la Owner Validation**, que sigue pendiente. El «Sin hacer» del §8 era cierto al escribirlo; esta sección lo añade después.
+No cambia el producto ni `FINAL_CANDIDATE_SHA`.
+
+```text
+Fecha y zona:       2026-12-14, 14:38-15:03 -06:00
+Validador:          sesion Claude (smoke tecnico)
+Commit y worktree:  19cba5965183e23dfcb0114a613d7d6976ac1c3f en D:\i74-l08-ov, limpio al terminar
+SHA-256 del DLL:    023578EF667AE6445ACA24C67E20EB26EBE82BD38480BA846732648FDE259C13 (los cuatro RackCad*.dll cargados, 1.0.0+19cba596)
+AutoCAD:            2025, R25.0.171.0.0, proceso propio de la sesion; dibujo nuevo en pulgadas, cerrado sin guardar
+Metodo:             la ventana, por automatizacion de Windows (UI Automation) y teclas enviadas a ella, sin raton; las ordenes y los puntos, por la
+                    linea de ordenes; las medidas, por COM (bloques, sus parametros y la altura de los textos). No hubo revision visual
+```
+
+| OV | Resultado | Lo medido, en breve |
+|---|---|---|
+| OV-01 | PASS, guía corregida | `FR` «3» sin «in», `L` «132 in», `X` «6». La página no muestra el tipo: la guía decía «Número» y «Longitud» |
+| OV-02 | PASS, guía corregida | `=ESC`: «En vigor: 2»; `=L`, rehusada con su texto. El rack por defecto no lleva textos: con «Numerar frentes», los números miden 12 in |
+| OV-03 | PASS | `=TAR` en «Lo esencial» y en las celdas; largueros de 96 a 142 en la frontal y en el BOM |
+| OV-04 | PASS, guía completada | 3 frentes de 5 niveles; F3 lleva 3 tarimas escritas, sin vínculo, y «Tarimas por nivel» pasa a «Varía…». Frontal de 440,5 con 12 largueros |
+| OV-05 | PASS | `FR` 2: el aviso de 3 a 2 frentes y las dos vistas de 295. `FR` 4: «Lo nuevo es copia…», 586 y 16 largueros |
+| OV-06 | PASS, con un hallazgo | Fondo 2 copia del 1; `=X` lo lleva a 8 frentes (frontal de 1168). `FON` 1: el aviso esperado; la vista del fondo 2 se borra, referencia y definición |
+| OV-07 | PASS, guía corregida | Sin variante no sale la cantidad: con «Parrilla», 48. `=PAR`: 16. `=TAR*10`: «No caben 30 por nivel …», y Esc vuelve a `=PAR`. Vacía: 48 |
+| OV-08 | PASS, guía corregida | Los tres, rehusados con su texto (el de frentes dice «del fondo 1»). Cada Esc cancela solo su campo. La clásica: «Valor evaluado: 4. Es una variable de número…» |
+
+**Fuera de la guía.** `FON` de 1 a 2 desde «Variables»: el aviso «Lo nuevo es copia…» y la planta con dos fondos. Con la frontal del fondo 2 colocada,
+`FON` 1 la borra y una «U» lo deshace todo: vuelven la vista y su definición, la planta de dos fondos y `FON` = 2, en «Variables» y en el editor.
+
+**Hallazgo de este lote (menor).** Un cambio de fondos por «Variables» no renombra la frontal: de 2 a 1 fondo se queda «S - frente F1», y de 1 a 2 se
+queda «S». El «Actualizar» del editor sí lo hace (`RackBlockRenamer.SyncName`), y el siguiente lo corrige. Es solo el nombre del bloque: el rack se
+encuentra por su identidad. Está en la guía como «ya se sabe».
+
+**Observaciones anteriores a este lote.** No se ha tocado el producto.
+
+1. La lista de la ventana clásica de Variables escribe el tipo en inglés: «Number», «Length».
+2. «Insertar vista…» de un rack sin cambios dice «AutoCAD redibujó 2 vistas del rack con el borrador e insertó 1 vista nueva».
