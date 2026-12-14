@@ -6,6 +6,7 @@ using System.Text;
 using RackCad.Application.Expressions;
 using RackCad.Application.Persistence;
 using RackCad.Application.Systems.Selective;
+using RackCad.Application.VentanaRackCad;
 using RackCad.Application.Units;
 
 namespace RackCad.Application.ProjectVariables
@@ -521,7 +522,7 @@ namespace RackCad.Application.ProjectVariables
                     continue;
                 }
 
-                racks.Add(new RackMutation(rack, authored[rack], effective.Design, siblings[rack]));
+                racks.Add(new RackMutation(rack, SelectiveStructureCounts.Follow(authored[rack], effective.Design, context), effective.Design, siblings[rack]));
             }
 
             if (errors.Count > 0) return Done();
@@ -579,7 +580,7 @@ namespace RackCad.Application.ProjectVariables
 
                 error = source.IndexOf(',') >= 0 && double.TryParse(source.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out _)
                     ? "Usa punto decimal: " + source.Replace(',', '.') + "."
-                    : "Escribe un número mayor que cero (en pulgadas), o «=» y una fórmula.";
+                    : "Escribe un número mayor que cero" + (type == VariableType.Length ? " (en pulgadas)" : string.Empty) + ", o «=» y una fórmula.";
                 return false;
             }
 
@@ -607,10 +608,10 @@ namespace RackCad.Application.ProjectVariables
                 return false;
             }
 
-            // A Sí/No or a variable of a list never enters the formula of a length (ADR-0058 §2, ADR-0059 §3): neither is a number of inches.
+            // A Sí/No or a variable of a list never enters a formula (ADR-0058 §2, ADR-0059 §3); lengths and numbers are combined (ADR-0060 §1).
             var other = BoundExpressionDependencies.DirectDependencies(bound.Expression)
                 .Select(symbol => names != null && VariableId.TryParse(symbol.Key, out var id) && names.TryGetTarget(id, out var target) ? target : null)
-                .FirstOrDefault(target => target != null && target.VariableType != VariableType.Length);
+                .FirstOrDefault(target => target != null && !VariableTypes.IsNumeric(target.VariableType));
             if (other != null)
             {
                 error = ProjectVariableMutationPreflight.NotInAFormulaText(other.Name, other.VariableType);

@@ -43,13 +43,21 @@ namespace RackCad.Application.ProjectVariables
             ExpressionContext expressionContext,
             IReadOnlyList<LinkedPropertyAuthoringSymbol> symbols,
             LinkedPropertyDomain domain,
-            bool emptyIsAutomatic)
+            bool emptyIsAutomatic,
+            VariableType variableType)
         {
             ExpressionContext = expressionContext ?? throw new ArgumentNullException(nameof(expressionContext));
             Symbols = symbols ?? throw new ArgumentNullException(nameof(symbols));
             Domain = domain;
             EmptyIsAutomatic = emptyIsAutomatic;
+            VariableType = variableType;
         }
+
+        /// <summary>
+        /// The type the property asks of the variable a direct reference names (I-74 Lote 08, ADR-0060 §2). A formula may also use the other
+        /// numeric type: <see cref="Symbols"/> has both, and only this one is offered.
+        /// </summary>
+        public VariableType VariableType { get; }
 
         public IReadOnlyList<LinkedPropertyAuthoringSymbol> Symbols { get; }
 
@@ -77,7 +85,7 @@ namespace RackCad.Application.ProjectVariables
             var authoringEntries = new List<SymbolEntry>();
             foreach (var target in registry.Targets())
             {
-                if (target.VariableType != descriptor.VariableType)
+                if (!VariableTypes.EntersFormulaOf(descriptor.VariableType, target.VariableType)) // a length and a number combine (ADR-0060 §1)
                 {
                     continue;
                 }
@@ -102,7 +110,8 @@ namespace RackCad.Application.ProjectVariables
                 ExpressionContext.Create(SymbolTable.Create(authoringEntries)),
                 new ReadOnlyCollection<LinkedPropertyAuthoringSymbol>(symbols),
                 descriptor.Domain,
-                descriptor.EmptyIsAutomatic);
+                descriptor.EmptyIsAutomatic,
+                descriptor.VariableType);
         }
 
         /// <summary>
@@ -114,7 +123,7 @@ namespace RackCad.Application.ProjectVariables
             var options = new List<LinkedPropertyOption>();
             foreach (var symbol in Symbols)
             {
-                if (!symbol.Evaluation.Succeeded)
+                if (!symbol.Evaluation.Succeeded || symbol.VariableType != VariableType) // only its own type is offered (ADR-0060 §2)
                 {
                     continue;
                 }

@@ -51,6 +51,9 @@ namespace RackCad.UI.VentanaRackCad
 
         public bool IsYesNo => Type == VariableType.Boolean;
 
+        /// <summary>A variable of number (I-74 Lote 08, ADR-0060): a number with no unit, for a scale or a count.</summary>
+        public bool IsNumber => Type == VariableType.Number;
+
         /// <summary>A variable of a list (I-74 Lote 07, ADR-0059): its value is an option of its list, chosen.</summary>
         public bool IsChoice => VariableTypes.IsChoice(Type);
 
@@ -459,7 +462,7 @@ namespace RackCad.UI.VentanaRackCad
 
         public string InspectorDefinitionError => ErrorOf(_selected, ProjectVariableDraftField.Definition);
 
-        public string InspectorUnit => _selected == null || _selected.IsYesNo || _selected.IsChoice || _selected.KeyForm.TrimStart().StartsWith("=", StringComparison.Ordinal) ? string.Empty : "in";
+        public string InspectorUnit => _selected == null || _selected.Type != VariableType.Length || _selected.KeyForm.TrimStart().StartsWith("=", StringComparison.Ordinal) ? string.Empty : "in";
 
         public string InspectorValueText => _selected == null ? string.Empty : _selected.IsRemoved ? "—" : ValueOf(FinalValue(_selected.Key), _selected.Type);
 
@@ -580,7 +583,8 @@ namespace RackCad.UI.VentanaRackCad
         public string FormulaHelp =>
             "Una variable de longitud es en pulgadas: su valor es un número mayor que cero, o «=» y una fórmula con otras variables, + − * /, "
             + "paréntesis, MIN, MAX y ABS, y números con su unidad entre corchetes: 100" + ProjectVariableDiagnosticText.Unit(LengthUnit.Millimeter)
-            + ", 2" + ProjectVariableDiagnosticText.Unit(LengthUnit.Foot) + ". Una variable Sí/No vale Sí o No, sin fórmula, y no entra en las fórmulas.";
+            + ", 2" + ProjectVariableDiagnosticText.Unit(LengthUnit.Foot) + ". Una variable de número no tiene unidad (una escala, una cantidad) y se escribe igual; "
+            + "en una fórmula se combina con las de longitud. Una variable Sí/No vale Sí o No, sin fórmula, y no entra en las fórmulas.";
 
         // ------------------------------------------------------------------ the inline repair
 
@@ -873,6 +877,9 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>«Nueva variable Sí/No» (I-74 Lote 06, ADR-0058): it starts as «Sí».</summary>
         public void NewYesNoVariable() => Add(VariableType.Boolean, "1");
 
+        /// <summary>«Nueva variable de número» (I-74 Lote 08, ADR-0060): a number with no unit, written as a length is.</summary>
+        public void NewNumberVariable() => Add(VariableType.Number, string.Empty);
+
         /// <summary>The lists a variable of a list can be of, in the order of the menu «Nueva variable de lista» (I-74 Lote 07, ADR-0059).</summary>
         public IReadOnlyList<VariableListKind> ChoiceKinds { get; } = VariableTypes.Choices.Select(type => new VariableListKind(type, VariableTypes.ListName(type))).ToList();
 
@@ -1140,13 +1147,14 @@ namespace RackCad.UI.VentanaRackCad
                 foreach (var row in Rows)
                 {
                     var shown = Shown(row).Trim();
-                    var unit = row.IsYesNo || row.IsChoice ? "." : " in."; // a Sí/No says «Sí» or «No» (I-74 Lote 06); a list, its option (Lote 07)
+                    var unit = row.Type != VariableType.Length ? "." : " in."; // a Sí/No says «Sí» or «No» (I-74 Lote 06); a list, its option (Lote 07); a number, no unit (Lote 08)
+                    var inches = row.Type == VariableType.Length ? " in" : string.Empty;
                     if (row.IsNew)
                     {
                         if (row.IsRemoved) continue;
                         var value = FinalValue(row.Key);
                         changes.Add(shown.StartsWith("=", StringComparison.Ordinal)
-                            ? "Nueva: «" + row.DisplayName + "», con la fórmula " + shown + (value.HasValue ? " (" + Format(value.Value) + " in)" : string.Empty) + "."
+                            ? "Nueva: «" + row.DisplayName + "», con la fórmula " + shown + (value.HasValue ? " (" + Format(value.Value) + inches + ")" : string.Empty) + "."
                             : "Nueva: «" + row.DisplayName + "» = " + (shown.Length == 0 ? "—" : shown) + unit);
                         continue;
                     }
@@ -1174,7 +1182,7 @@ namespace RackCad.UI.VentanaRackCad
                         changes.Add(!was.StartsWith("=", StringComparison.Ordinal) && !shown.StartsWith("=", StringComparison.Ordinal)
                             ? "«" + row.DisplayName + "»: " + was + " → " + shown + unit
                             : "«" + row.DisplayName + "»: " + was + " → " + shown
-                              + (before.HasValue && after.HasValue && !Same(before, after) ? " (" + Format(before.Value) + " → " + Format(after.Value) + " in)" : string.Empty) + ".");
+                              + (before.HasValue && after.HasValue && !Same(before, after) ? " (" + Format(before.Value) + " → " + Format(after.Value) + inches + ")" : string.Empty) + ".");
                     }
                 }
             }
@@ -1330,10 +1338,11 @@ namespace RackCad.UI.VentanaRackCad
                 }).ToList();
         }
 
-        // A value as the page says it: «3.5 in», or «Sí» / «No» for a variable Sí/No (I-74 Lote 06).
+        // A value as the page says it: «3.5 in», or «Sí» / «No» for a variable Sí/No (I-74 Lote 06); a number, with no unit (Lote 08).
         private string ValueOf(double? value, VariableType type = VariableType.Length)
             => !value.HasValue ? "Sin valor" : type == VariableType.Boolean ? VariableTypes.YesNoText(value.Value) ?? Format(value.Value)
                 : VariableTypes.IsChoice(type) ? (ChoiceCodes.TextOf(value.Value) is { } option ? ChoiceLabel(type, option) : "Sin valor") // I-74 Lote 07
+                : type == VariableType.Number ? Format(value.Value)
                 : Format(value.Value) + " in";
 
         // The same with no unit: «(antes 3.5)», «(antes Sí)».

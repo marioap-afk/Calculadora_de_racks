@@ -281,7 +281,8 @@ namespace RackCad.Application.VentanaRackCad
         {
             var all = group.ToList();
             var empty = group.Key.Value == 0.0 && SelectiveLinkedProperties.All.TryGetRow(group.Key.Measure, out var row) && row.EmptyIsAutomatic;
-            var value = empty ? " vacío (automático)" : " de " + Num(group.Key.Value) + " in";
+            var unitless = SelectiveLinkedProperties.All.TryGetRow(group.Key.Measure, out var measure) && LinkedPropertyDomains.IsUnitless(measure.Domain); // I-74 Lote 08
+            var value = empty ? " vacío (automático)" : " de " + Num(group.Key.Value) + (unitless ? string.Empty : " in");
             return all.Count > 2 && SelectiveLinkedPropertyLabels.PlaceOf(all[0].Property) is { } place
                 ? new[] { DraftNameOf(group.Key.Measure) + value + " en " + SelectivePlace.CountText(place.Kind, all.Count) }
                 : all.Select(change => DraftNameOf(change.Property) + value);

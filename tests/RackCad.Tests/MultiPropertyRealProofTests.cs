@@ -788,6 +788,7 @@ namespace RackCad.Tests
             Assert.Equal(
                 LinkedPropertyContractCases.ProductionRackTokens.Concat(SelectiveYesNoProperties.OfTheRack.Select(property => property.Value))
                     .Concat(SelectiveChoiceProperties.OfTheRack.Select(property => property.Value))
+                    .Concat(LinkedPropertyContractCases.NumberRackTokens) // y sus números (Lote 08)
                     .OrderBy(token => token, System.StringComparer.Ordinal),
                 open.LinkedPropertyStates.Keys.Select(property => property.Value).OrderBy(token => token, System.StringComparer.Ordinal));
             Assert.False(open.LinkedPropertyStates[ProjectPropertyIds.SelectivePostPeralte].IsReference);

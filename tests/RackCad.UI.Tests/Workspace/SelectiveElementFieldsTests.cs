@@ -57,7 +57,8 @@ namespace RackCad.UI.Tests
                 Pick(vm, (1, 2));
 
                 // I-74 Lote 07: the field of the variable of the larguero is new, beside its list; the others are as always.
-                Assert.Equal(All(plain).Where(field => !new[] { ToleranceKey, ClearanceKey, PeralteKey }.Contains(field.Key)).Select(field => field.Key + "|" + field.Label + "|" + field.Unit + "|" + field.Text + "|" + field.Hint + "|" + field.IsReadOnly),
+                // I-74 Lote 08: «Fondos» is linkable with variables too (ADR-0060).
+                Assert.Equal(All(plain).Where(field => !new[] { ToleranceKey, ClearanceKey, PeralteKey, FondosKey }.Contains(field.Key)).Select(field => field.Key + "|" + field.Label + "|" + field.Unit + "|" + field.Text + "|" + field.Hint + "|" + field.IsReadOnly),
                     All(vm).Where(field => field.Key != "rBeamLink" && field.Key != "cBeamLink").Select(field => field.Key + "|" + field.Label + "|" + field.Unit + "|" + field.Text + "|" + field.Hint + "|" + field.IsReadOnly));
                 Assert.Empty(All(plain).OfType<SelectiveElementFieldItem>());
 
@@ -255,7 +256,7 @@ namespace RackCad.UI.Tests
             Assert.True(vm.FondoRows[1].HasProblem);
 
             // The row that comes next says the problem of the field it goes on with.
-            Write(Field(All(vm), "fondos"), "3");
+            Enter(LinkableItem(vm, FondosKey), "3"); // I-74 Lote 08: linkable with variables
             Assert.Equal(3, vm.FondoRows.Count);
             Assert.True(vm.FondoRows[1].HasProblem);
             Assert.Equal("1 problema: " + Element(vm, "fondo1Depth").Error, vm.FondoRows[1].State);
@@ -391,11 +392,11 @@ namespace RackCad.UI.Tests
             var vm = Editor(TwoFondos());
             Element(vm, "fondo1Depth").Linked.Type("=A");
 
-            Write(Field(vm.Essentials, "fondos"), "1");
+            Enter(LinkableItem(vm, FondosKey), "1"); // I-74 Lote 08: linkable with variables
 
             Assert.Equal(1, vm.Draft.FondoCount);
             Assert.DoesNotContain(All(vm), field => field.Key == "fondo1Depth");
-            Write(Field(vm.Essentials, "fondos"), "2");
+            Enter(LinkableItem(vm, FondosKey), "2");
             Assert.False(Element(vm, "fondo1Depth").Linked.IsPending);
             Assert.Empty(Linked(vm));
         }

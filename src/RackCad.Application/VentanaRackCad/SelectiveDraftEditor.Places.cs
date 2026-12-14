@@ -23,6 +23,8 @@ namespace RackCad.Application.VentanaRackCad
             [SelectiveElementMeasures.PalletHeight] = OfCell(cell => cell.Alto, (cell, value) => cell.Alto = value),
             [SelectiveElementMeasures.BeamLength] = OfCell(cell => cell.BeamLength, (cell, value) => cell.BeamLength = OrEmpty(value)),
             [SelectiveElementMeasures.Clear] = OfCell(cell => cell.Clear, (cell, value) => cell.Clear = OrEmpty(value)),
+            // I-74 Lote 08 (ADR-0060): a whole number its domain already admitted.
+            [SelectiveElementMeasures.PalletCount] = OfCell(cell => cell.PalletCount, (cell, value) => cell.PalletCount = (int)Math.Round(value)),
             [SelectiveElementMeasures.PalletDepth] = new PlaceField(
                 (draft, at) => draft.Fondo(at.A)?.PalletDepth,
                 (draft, at, value) => draft._state.ApplyPalletDepthToTargets(value)),
@@ -45,6 +47,13 @@ namespace RackCad.Application.VentanaRackCad
             [SelectiveElementMeasures.OwnPostPeralte] = new PlaceField(
                 (draft, at) => at.A < draft._state.PostPeraltes.Count ? draft._state.PostPeraltes[at.A] : null,
                 (draft, at, value) => draft._state.PostPeraltes[at.A] = value),
+            // I-74 Lote 08 (ADR-0060): the counts of the structure. They are read here; WritePlaces puts them as their fields do.
+            [SelectiveCountProperties.FondoFronts] = new PlaceField(
+                (draft, at) => at.A < draft.FondoCount ? draft.FrontCount(at.A) : null,
+                (draft, at, value) => { }),
+            [SelectiveCountProperties.FrontLevels] = new PlaceField(
+                (draft, at) => draft.Front(at.A, at.B) != null ? draft.LevelCount(at.A, at.B) : null,
+                (draft, at, value) => { }),
             // I-74 Lote 07 (ADR-0059): the larguero of a cell, the number of its option; it takes a peralte it admits, as by hand.
             [SelectiveChoiceProperties.Beam] = new PlaceField(
                 (draft, at) => draft._state.CellAt(Address(at)) is { } cell ? ChoiceCodes.OfOrNull(cell.BeamId) ?? 0.0 : null,
@@ -74,10 +83,12 @@ namespace RackCad.Application.VentanaRackCad
 
         private double? ReadPlace(SelectiveLinkedPropertyDescriptor row) => FieldOf(row)?.Read(this, row.Place.Value);
 
-        // Writes values that are known to be there; the caller recomposes. Every operation of the state writes the fondo it is aimed at.
-        private void WritePlaces(IEnumerable<(SelectiveLinkedPropertyDescriptor Row, double Value)> writes)
+        // Writes values that are known to be there; the caller recomposes. Every operation of the state writes the fondo it is aimed at. Why a
+        // count could not be put (I-74 Lote 08), or null.
+        private string WritePlaces(IEnumerable<(SelectiveLinkedPropertyDescriptor Row, double Value)> writes)
         {
-            foreach (var (row, value) in writes)
+            var all = writes.ToList();
+            foreach (var (row, value) in all.Where(write => !SelectiveCountProperties.IsCount(write.Row.PropertyId)))
             {
                 var at = row.Place.Value;
                 if (at.Kind == SelectivePlaceKind.Fondo || at.Kind == SelectivePlaceKind.Front) _state.SetTargetFondos(new[] { at.A });
@@ -86,6 +97,10 @@ namespace RackCad.Application.VentanaRackCad
 
             Commit();
             AimAtScope();
+
+            // I-74 Lote 08 (ADR-0060 §4): the counts last, each one as typed in its field.
+            var counts = all.Where(write => SelectiveCountProperties.IsCount(write.Row.PropertyId)).ToList();
+            return counts.Count > 0 ? SelectiveStructureCounts.Put(this, counts) : null;
         }
 
         /// <summary>The measures of an element that can be linked.</summary>

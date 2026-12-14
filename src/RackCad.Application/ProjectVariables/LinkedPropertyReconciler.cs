@@ -232,8 +232,10 @@ namespace RackCad.Application.ProjectVariables
             }
 
             var undeclared = CheckUndeclared(authored, editedDesign, finals, resolution.Design, context);
+            // A count a variable changed (a template, a copy) leaves the document with the structure it draws (I-74 Lote 08, ADR-0060 §4); from
+            // the window the draft already has it, and the document is the same one.
             return undeclared == null
-                ? LinkedPropertyReconciliation.Success(authored, resolution.Design)
+                ? LinkedPropertyReconciliation.Success(RackCad.Application.VentanaRackCad.SelectiveStructureCounts.Follow(authored, resolution.Design, context), resolution.Design)
                 : LinkedPropertyReconciliation.Failed(LinkedPropertyReconcileOutcome.IncompatibleUndeclaredEdit, undeclared);
         }
 

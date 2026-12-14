@@ -101,7 +101,9 @@ public class SelectiveRackDoorTests
             : property == Peralte ? design.PostPeralte
             // I-74 Lote 06: the yes/no of the rack (1 or 0), as the catalogue reads them; any other row is one this helper does not know.
             // I-74 Lote 07: and the choices of the rack (the number of the option), read the same way.
-            : SelectiveLinkedProperties.All.TryGetDescriptor(property, out var row) && (row.Domain == LinkedPropertyDomain.YesNo || row.Domain == LinkedPropertyDomain.Choice)
+            // I-74 Lote 08: and the numbers with no unit of the rack (the scale, the fondos), read the same way.
+            : SelectiveLinkedProperties.All.TryGetDescriptor(property, out var row)
+              && (row.Domain == LinkedPropertyDomain.YesNo || row.Domain == LinkedPropertyDomain.Choice || LinkedPropertyDomains.IsUnitless(row.Domain))
                 ? SelectiveLinkedValues.Value(row, design, SelectiveLinkedContext.WithoutProducts)
                   ?? throw new ArgumentOutOfRangeException(nameof(property), property.Value, "Un sí/no que este rack no tiene.")
             : throw new ArgumentOutOfRangeException(nameof(property), property.Value, "Una propiedad que este ayudante no conoce.");

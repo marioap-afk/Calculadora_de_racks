@@ -47,8 +47,9 @@ namespace RackCad.Tests
                 {
                     Assert.Equal(fila.PropertyId, fila.Field.Property);
                     Assert.False(string.IsNullOrWhiteSpace(fila.Field.Key));
-                    // Un sí/no (I-74 Lote 06, ADR-0058) y una elección (Lote 07, ADR-0059) no tienen unidad; una medida, sí.
-                    Assert.Equal(LinkedPropertyDomains.InWords(fila.Domain), string.IsNullOrWhiteSpace(fila.Field.Unit));
+                    // Un sí/no (I-74 Lote 06, ADR-0058), una elección (Lote 07, ADR-0059) y un número (Lote 08, ADR-0060) no tienen unidad; una
+                    // medida, sí.
+                    Assert.Equal(LinkedPropertyDomains.InWords(fila.Domain) || LinkedPropertyDomains.IsUnitless(fila.Domain), string.IsNullOrWhiteSpace(fila.Field.Unit));
                 }
 
                 // Vive en el rack o en una familia de seguridad, que dice su tipo, sus nombres y un respaldo que su dominio admite.
@@ -115,7 +116,11 @@ namespace RackCad.Tests
             Assert.Equal(filas.OrderBy(fila => fila.Text.Order).Select(fila => fila.PropertyId), SelectiveLinkedPropertyLabels.Known);
 
             Assert.Equal(
-                new[] { Peralte, Horizontal, SelectiveElementMeasures.PalletFront, SelectiveElementMeasures.BeamLength, SelectiveElementMeasures.OwnPostPeralte },
+                new[]
+                {
+                    Peralte, Horizontal, SelectiveElementMeasures.PalletFront, SelectiveElementMeasures.BeamLength, SelectiveElementMeasures.OwnPostPeralte,
+                    SelectiveElementMeasures.PalletCount, // I-74 Lote 08: más tarimas alargan el larguero
+                },
                 filas.Where(fila => fila.Fit != null).OrderBy(fila => fila.Fit.Order).Select(fila => fila.PropertyId));
             Assert.Equal(new[] { Peralte, Horizontal }, SelectiveSplitFitGuard.Inputs); // las del rack entero; las de un elemento, con su lugar
             Assert.All(LinkedPropertyContractCases.ElementTokens, token =>
@@ -140,6 +145,8 @@ namespace RackCad.Tests
                     : descriptor.Domain == LinkedPropertyDomain.Choice
                         ? SelectiveChoiceOffers.Options(descriptor.VariableType, catalog).Select(option => ChoiceCodes.Of(option.Text))
                             .OrderBy(code => code == antes[descriptor.PropertyId] ? 1 : 0).First()
+                    // Un número sin unidad (Lote 08): uno más que el del rack nuevo; los fondos, 2.
+                    : LinkedPropertyDomains.IsUnitless(descriptor.Domain) ? antes[descriptor.PropertyId] + 1.0
                     : valores.Single(par => par.Id == descriptor.PropertyId).Valor;
 
                 borrador.PutValue(descriptor.PropertyId, nuevo);

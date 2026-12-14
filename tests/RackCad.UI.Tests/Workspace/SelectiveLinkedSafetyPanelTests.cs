@@ -417,7 +417,7 @@ namespace RackCad.UI.Tests
                 "PARRILLA casilla lateral",
                 "PARRILLA vinculable parrillaLateral · Variable Sí/No · Sí  · ",
                 "PARRILLA vinculable width · Ancho de cada parrilla · 40 in · Vacío = el ancho de la tarima.",
-                "PARRILLA número count",
+                "PARRILLA vinculable count · Cantidad por nivel ·   · Vacía = las que quepan.", // I-74 Lote 08 (ADR-0060)
                 "DESVIADOR vinculable desviadorVariante · Variable de lista ·   · ",
                 "DESVIADOR lista side",
                 "DESVIADOR vinculable length · Longitud · 18 in · Entero par mayor de 8.",

@@ -168,6 +168,8 @@ namespace RackCad.Application.VentanaRackCad
                     return head + (domain == LinkedPropertyDomain.Choice
                         ? " no es solo el nombre de una variable de su lista." // I-74 Lote 07
                         : " no es solo el nombre de una variable Sí/No.");
+                case LinkedPropertyEditDiagnosticCode.OtherType: // I-74 Lote 08 (ADR-0060 §2)
+                    return head + " nombra una variable de otro tipo en este dibujo.";
                 case LinkedPropertyEditDiagnosticCode.UnknownSymbol:
                     return head + " nombra una variable que no existe en este dibujo.";
                 case LinkedPropertyEditDiagnosticCode.AmbiguousName:

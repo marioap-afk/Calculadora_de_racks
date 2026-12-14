@@ -65,6 +65,9 @@ namespace RackCad.UI.VentanaRackCad
 
         private void OnNewYesNoVariableClick(object sender, RoutedEventArgs e) => Contained(_viewModel.NewYesNoVariable);
 
+        // I-74 Lote 08 (ADR-0060).
+        private void OnNewNumberVariableClick(object sender, RoutedEventArgs e) => Contained(_viewModel.NewNumberVariable);
+
         // I-74 Lote 07: «Nueva variable de lista» opens the menu of its lists, under the button.
         private void OnNewChoiceVariableClick(object sender, RoutedEventArgs e)
             => Contained(() =>

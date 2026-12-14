@@ -35,6 +35,10 @@ namespace RackCad.Tests
             Assert.All(declarados, par => Assert.Equal(
                 LinkedPropertyContractCases.YesNoTokens.Contains(par.Key.Value) ? LinkedPropertyDomain.YesNo
                 : LinkedPropertyContractCases.ChoiceTokens.Contains(par.Key.Value) ? LinkedPropertyDomain.Choice
+                // I-74 Lote 08: los números sin unidad declaran el suyo; tampoco son casos de la batería.
+                : par.Key.Value == "selective.fondos" ? LinkedPropertyDomain.FondoCount
+                : par.Key.Value == "selective.textScale" ? LinkedPropertyDomain.PositiveNumber
+                : par.Key.Value == "selective.safety.parrillaCantidad" ? LinkedPropertyDomain.WholeAtLeast1
                 : LinkedPropertyContractCases.Of(par.Key.Value).Domain,
                 par.Value));
             Assert.Equal(LinkedPropertyDomain.Positive, declarados[ProjectPropertyIds.SelectivePostPeralte]);

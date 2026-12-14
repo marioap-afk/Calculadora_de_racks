@@ -2556,18 +2556,22 @@ namespace RackCad.UI.VentanaRackCad
 
             var list = new List<object>
             {
-                WholeInt("fronts", "Frentes (bahías)", fronts, fondos ? "En todos los fondos." : "Columnas de la matriz.",
+                // I-74 Lote 08 (ADR-0060): the counts, linkable in every element they write.
+                Linkable(WholeInt("fronts", "Frentes (bahías)", fronts, fondos ? "En todos los fondos." : "Columnas de la matriz.",
                     "La cantidad de frentes debe ser un entero mayor o igual que 1.", v => _editor.SetFrontCount(v), "los frentes"),
-                WholeInt("rLevels", "Niveles", levels, "Cantidad; N1 es la tarima en el piso.",
+                    SelectiveCountProperties.FondoFronts, AllFondos.Select(SelectivePlace.Fondo), whole: true),
+                Linkable(WholeInt("rLevels", "Niveles", levels, "Cantidad; N1 es la tarima en el piso.",
                     "El número de niveles debe ser un entero mayor o igual que 1.", v => _editor.SetLevelCount(allFronts, v)),
+                    SelectiveCountProperties.FrontLevels, FrontPlaces(allFronts, AllFondos), whole: true),
                 new DynamicFieldItem("fondos", "Fondos", string.Empty, _editor.FondoCount.ToString(CultureInfo.InvariantCulture), "1 = sencillo; de 2 a 4, doble profundidad.", text =>
                 {
                     if (!UiSupport.TryInt(text, out var value) || value < 1 || value > SelectiveRackDefaults.MaxDepthCount)
                         return "El número de fondos debe ser un entero de 1 a " + SelectiveRackDefaults.MaxDepthCount.ToString(CultureInfo.InvariantCulture) + ".";
                     return Apply(() => _editor.SetFondoCount(value), "los fondos");
                 }, !CanEdit),
-                WholeInt("rCount", "Tarimas por nivel", count, "Lado a lado en cada nivel.",
+                Linkable(WholeInt("rCount", "Tarimas por nivel", count, "Lado a lado en cada nivel.",
                     "Las tarimas por nivel deben ser un entero mayor o igual que 1.", v => _editor.SetPalletCount(all, v)),
+                    SelectiveElementMeasures.PalletCount, CellPlaces(all, AllFondos), whole: true), // I-74 Lote 08 (ADR-0060)
                 Linkable(WholeNumber("rWidth", "Ancho", width, "Hoy «Frente tarima».", "El ancho de tarima debe ser un número mayor que cero.", v => _editor.SetPalletFront(all, v)),
                     SelectiveElementMeasures.PalletFront, CellPlaces(all, AllFondos), whole: true),
                 Linkable(WholeNumber("rHeight", "Alto", height, string.Empty, "El alto de tarima debe ser un número mayor que cero.", v => _editor.SetPalletHeight(all, v)),
@@ -2617,6 +2621,15 @@ namespace RackCad.UI.VentanaRackCad
             {
                 if (_editor.IsYesNo(field.Property)) continue; // I-74 Lote 06: a yes/no is its box, with its field of the variable beside it
                 if (_editor.IsChoice(field.Property)) continue; // I-74 Lote 07: a choice is its list, with its field beside it (PlaceRackChoiceLink)
+                if (field.Property == SelectiveNumberProperties.TextScale) continue; // I-74 Lote 08: where its literal is (BuildAnnotationFields)
+                if (field.Property == SelectiveCountProperties.Fondos)
+                {
+                    // I-74 Lote 08: «Fondos» keeps its own field until there are variables to link it to.
+                    var fondosAt = list.FindIndex(item => KeyOf(item) == field.Key);
+                    if (fondosAt >= 0 && (_linkedItems.ContainsKey(field.Property) || _editor.IsLinked(field.Property))) list[fondosAt] = RackRowEssential(field);
+                    continue;
+                }
+
                 var place = list.FindIndex(item => KeyOf(item) == field.Key);
                 if (place < 0) list.Add(RackRowEssential(field));
                 else list[place] = RackRowEssential(field);
@@ -2636,11 +2649,11 @@ namespace RackCad.UI.VentanaRackCad
                 var fondo = k;
                 var data = _editor.Fondo(fondo);
                 var name = "Fondo " + (fondo + 1).ToString(CultureInfo.InvariantCulture);
-                var fronts = new DynamicFieldItem("fondo" + fondo + "Fronts", name + ": frentes", string.Empty, data.FrontCount.ToString(CultureInfo.InvariantCulture), string.Empty, text =>
+                var fronts = Linkable(new DynamicFieldItem("fondo" + fondo + "Fronts", name + ": frentes", string.Empty, data.FrontCount.ToString(CultureInfo.InvariantCulture), string.Empty, text =>
                 {
                     if (!UiSupport.TryInt(text, out var value) || value < 1) return "La cantidad de frentes debe ser un entero mayor o igual que 1.";
                     return Apply(() => _editor.WithinScope(fondo, () => _editor.SetFrontCount(value)), "los frentes");
-                }, !CanEdit);
+                }, !CanEdit), SelectiveCountProperties.FondoFronts, new[] { SelectivePlace.Fondo(fondo) }); // I-74 Lote 08 (ADR-0060)
                 var depth = Linkable(new DynamicFieldItem("fondo" + fondo + "Depth", name + ": profundidad de tarima", "in", Num(data.PalletDepth), string.Empty, text =>
                 {
                     if (!UiSupport.TryNum(text, out var value) || value <= 0.0) return "La profundidad de tarima debe ser un número mayor que cero.";
@@ -2668,6 +2681,16 @@ namespace RackCad.UI.VentanaRackCad
         {
             var list = AnnotationFieldsAsBuilt().ToList();
             PlaceRackChoiceLink(list, "dims", SelectiveChoiceProperties.Dimensions); // I-74 Lote 07 (ADR-0059): beside its list
+
+            // I-74 Lote 08 (ADR-0060): the scale is a rack row, and with variables its linkable field takes the place of the literal one, here;
+            // without them it keeps the field of always, as «Fondos».
+            if (_editor.RackFields.FirstOrDefault(field => field.Property == SelectiveNumberProperties.TextScale) is { } scale
+                && (_linkedItems.ContainsKey(scale.Property) || _editor.IsLinked(scale.Property)))
+            {
+                var place = list.FindIndex(item => KeyOf(item) == scale.Key);
+                if (place >= 0) list[place] = RackRowEssential(scale);
+            }
+
             return list;
         }
 
@@ -2747,7 +2770,7 @@ namespace RackCad.UI.VentanaRackCad
                     SelectiveElementMeasures.PalletFront),
                 OfCells(CellNumber("cHeight", "Alto de tarima", "in", cells, c => c.Alto, (p, v) => _editor.SetPalletHeight(p, v), "El alto de tarima debe ser un número mayor que cero."),
                     SelectiveElementMeasures.PalletHeight),
-                CellInt("cCount", "Tarimas por nivel", cells),
+                OfCells(CellInt("cCount", "Tarimas por nivel", cells), SelectiveElementMeasures.PalletCount), // I-74 Lote 08 (ADR-0060)
                 BeamChoice("cBeam", cells, onFloor, write => write()),
                 // I-74 Lote 07: beside its list; null without variables, and where N1 is on the floor and has no larguero (revisión única, hallazgo 7)
                 onFloor ? null : BeamLink("cBeamLink", cells, _editor.ScopeFondos, whole: false),
@@ -2846,12 +2869,12 @@ namespace RackCad.UI.VentanaRackCad
             _floorBeamLink = BuildFloorBeamLink(fronts); // I-74 Lote 06: beside the box, not in the list
             return new[]
             {
-                new DynamicFieldItem("fLevels", "Niveles", string.Empty, levels.HasValue ? levels.Value.ToString(CultureInfo.InvariantCulture) : string.Empty,
+                OfFronts(new DynamicFieldItem("fLevels", "Niveles", string.Empty, levels.HasValue ? levels.Value.ToString(CultureInfo.InvariantCulture) : string.Empty,
                     levels.Varies ? Varies : "Cantidad exacta; N1 es el piso.", text =>
                     {
                         if (!UiSupport.TryInt(text, out var count) || count < 1) return "El número de niveles debe ser un entero mayor o igual que 1.";
                         return Apply(() => _editor.SetLevelCount(fronts, count));
-                    }, !CanEdit || levels.Count == 0),
+                    }, !CanEdit || levels.Count == 0), SelectiveCountProperties.FrontLevels), // I-74 Lote 08 (ADR-0060)
                 OfFronts(new DynamicFieldItem("fRise", "Elevación del larguero a piso", "in", rise.HasValue ? Num(rise.Value) : string.Empty,
                     rise.Varies ? Varies
                         : anyFloor ? "Sobre el primer troquel; un frente nuevo copia la del último."

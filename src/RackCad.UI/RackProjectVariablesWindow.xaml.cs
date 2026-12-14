@@ -74,6 +74,7 @@ namespace RackCad.UI
                 StatusText.Text = !row.EvaluationSucceeded ? "Sin valor evaluado: " + row.EvaluationDiagnostic
                     : row.Type == VariableType.Boolean ? "Valor: " + VariableTypes.YesNoText(row.EvaluatedValue) + ". " + YesNoElsewhereText // I-74 Lote 06
                     : VariableTypes.IsChoice(row.Type) ? "Valor: " + ChoiceValueText(row.Type, row.EvaluatedValue) + ". " + ChoiceElsewhereText // I-74 Lote 07
+                    : row.Type == VariableType.Number ? "Valor evaluado: " + row.EvaluatedValue.ToString("0.###", CultureInfo.InvariantCulture) + ". " + NumberElsewhereText // I-74 Lote 08
                     : "Valor evaluado: " + row.EvaluatedValue.ToString("0.###", CultureInfo.InvariantCulture) + " in";
             }
 
@@ -182,6 +183,13 @@ namespace RackCad.UI
                 return;
             }
 
+            // I-74 Lote 08 (ADR-0060, ADR-0052): nor a variable of number.
+            if (row.Type == VariableType.Number)
+            {
+                StatusText.Text = NumberElsewhereText;
+                return;
+            }
+
             if (!TryDefinition(out var definition))
             {
                 return;
@@ -239,6 +247,8 @@ namespace RackCad.UI
         internal const string YesNoElsewhereText = "Es una variable Sí/No: se cambia en la ventana RackCad, en «Variables».";
 
         internal const string ChoiceElsewhereText = "Es una variable de lista: se elige en la ventana RackCad, en «Variables».";
+
+        internal const string NumberElsewhereText = "Es una variable de número: se cambia en la ventana RackCad, en «Variables».";
 
         // The words of the option of a variable of a list: those of «Cotas» need no catalog; a larguero, a post or a variant, by its id.
         internal static string ChoiceValueText(VariableType type, double value)

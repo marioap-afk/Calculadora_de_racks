@@ -108,7 +108,8 @@ namespace RackCad.UI.Tests
         {
             var rig = new DraftRig();
             var vm = rig.Edit(Authored(Structure()), Depths(), ContextOf(rig));
-            Shown(vm, view => Assert.Equal(3, Descendants<LinkedPropertyEditor>(view)
+            // I-74 Lote 08 (ADR-0060): «Fondos» is linkable too.
+            Shown(vm, view => Assert.Equal(4, Descendants<LinkedPropertyEditor>(view)
                 .Count(e => vm.Essentials.OfType<SelectiveLinkedFieldItem>().Any(item => ReferenceEquals(item.Session, e.Session)))));
             var field = Field(vm.Essentials, "depth");
             Assert.IsType<SelectiveElementFieldItem>(field);

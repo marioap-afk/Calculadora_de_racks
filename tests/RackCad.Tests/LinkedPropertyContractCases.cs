@@ -163,11 +163,31 @@ namespace RackCad.Tests
         /// <summary>La elección de un elemento: el larguero de la celda (I-74 Lote 07).</summary>
         internal static readonly IReadOnlyList<string> ChoiceElementRows = new[] { "selective.cell.beam" };
 
-        /// <summary>Las filas del rack y de sus familias, medidas, sí/no y elecciones, en orden Ordinal: lo que <c>Ordered()</c> da.</summary>
-        internal static IReadOnlyList<string> CatalogTokens { get; } = ProductionTokens.Concat(YesNoTokens).Concat(ChoiceTokens).OrderBy(token => token, StringComparer.Ordinal).ToList();
+        /// <summary>
+        /// Los números sin unidad del rack y de sus familias (I-74 Lote 08, ADR-0060), en orden Ordinal, escritos a mano. La batería de las
+        /// medidas no los recorre: su variable es de número, y una de longitud no los gobierna por su nombre; los suyos son los de
+        /// <c>LinkedNumberTests</c>.
+        /// </summary>
+        internal static readonly IReadOnlyList<string> NumberTokens = new[]
+        {
+            "selective.fondos",
+            "selective.safety.parrillaCantidad",
+            "selective.textScale",
+        };
 
-        /// <summary>Las filas de un elemento, medidas, sí/no y elecciones, en orden Ordinal.</summary>
-        internal static IReadOnlyList<string> CatalogElementRows { get; } = ElementRows.Concat(YesNoElementRows).Concat(ChoiceElementRows).OrderBy(token => token, StringComparer.Ordinal).ToList();
+        /// <summary>Los números del rack que todo Selectivo declara al abrirse, como sus sí/no: la escala de texto y los fondos (I-74 Lote 08).</summary>
+        internal static readonly IReadOnlyList<string> NumberRackTokens = new[] { "selective.fondos", "selective.textScale" };
+
+        /// <summary>Los números de un elemento: las tarimas por nivel de la celda, los frentes del fondo y los niveles del frente (I-74 Lote 08).</summary>
+        internal static readonly IReadOnlyList<string> NumberElementRows = new[] { "selective.cell.palletCount", "selective.fondo.fronts", "selective.front.levels" };
+
+        /// <summary>Las filas del rack y de sus familias, medidas, sí/no, elecciones y números, en orden Ordinal: lo que <c>Ordered()</c> da.</summary>
+        internal static IReadOnlyList<string> CatalogTokens { get; } =
+            ProductionTokens.Concat(YesNoTokens).Concat(ChoiceTokens).Concat(NumberTokens).OrderBy(token => token, StringComparer.Ordinal).ToList();
+
+        /// <summary>Las filas de un elemento, medidas, sí/no, elecciones y números, en orden Ordinal.</summary>
+        internal static IReadOnlyList<string> CatalogElementRows { get; } =
+            ElementRows.Concat(YesNoElementRows).Concat(ChoiceElementRows).Concat(NumberElementRows).OrderBy(token => token, StringComparer.Ordinal).ToList();
 
         internal static readonly IReadOnlyList<string> SyntheticTokens = new[] { PalletDepthToken, ParrillaFrenteToken };
 

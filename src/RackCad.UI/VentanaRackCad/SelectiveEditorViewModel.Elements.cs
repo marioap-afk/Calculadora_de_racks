@@ -45,7 +45,8 @@ namespace RackCad.UI.VentanaRackCad
             var dropped = item.Take(asked, elements, () => new SelectiveLinkedFieldItem(
                 elements.Count == 1 ? elements[0] : measure, field.Key, field.Unit, _editor.StateOf(elements), options,
                 (candidate, effective) => _editor.AdmitLinked(elements, candidate, effective),
-                (state, effective) => Equals(_editor.StateOf(elements), state) ? null : WriteLinked(() => _editor.SetLinkedSource(elements, state, effective), omitted),
+                (state, effective) => Equals(_editor.StateOf(elements), state) ? null
+                    : WriteLinked(() => _editor.SetLinkedSource(elements, state, effective), omitted, ReducesOf(measure)),
                 LinkedChanged, field.Label, UnknownTextOf(measure),
                 () => WriteLinked(() => _editor.Unlink(elements)), OptionLabelOf(measure)));
             if (dropped) _droppedFields.Add("Se descartó lo escrito sin confirmar en «" + (item.Linked?.NamedLabel ?? field.Label) + "»" + (refusal.Length == 0 ? "." : ": " + refusal));

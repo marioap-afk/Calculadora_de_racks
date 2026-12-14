@@ -481,6 +481,8 @@ namespace RackCad.UI.VentanaRackCad
                         return "La fórmula es demasiado grande.";
                     case LinkedPropertyEditDiagnosticCode.OnlyAVariable: // I-74 Lote 06 (ADR-0058); Lote 07 (ADR-0059)
                         return IsChoice ? OnlyAVariableChoiceText : OnlyAVariableText;
+                    case LinkedPropertyEditDiagnosticCode.OtherType: // I-74 Lote 08 (ADR-0060 §2)
+                        return OtherTypeText;
                     case LinkedPropertyEditDiagnosticCode.Domain:
                     case LinkedPropertyEditDiagnosticCode.Evaluation:
                         return OutOfDomainText();
@@ -502,6 +504,9 @@ namespace RackCad.UI.VentanaRackCad
 
         /// <summary>A choice with a formula or a number after «=» (I-74 Lote 07, ADR-0059 §3).</summary>
         public const string OnlyAVariableChoiceText = "Una elección solo se vincula a una variable de su lista: escribe «=» y su nombre, o elígela en la lista.";
+
+        /// <summary>The name alone of a length where a number is asked, or the reverse (I-74 Lote 08, ADR-0060 §2).</summary>
+        public const string OtherTypeText = "Esa variable es de otro tipo: este campo solo se vincula a una de la lista. En una fórmula sí se combinan números y longitudes.";
 
         /// <summary>A yes/no names a variable that does not exist, or one that is a length (I-74 Lote 06): only the variables Sí/No are offered.</summary>
         public const string NoSuchYesNoText = "Ese nombre no es de una variable Sí/No del dibujo: elige una de la lista.";

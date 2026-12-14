@@ -213,8 +213,12 @@ namespace RackCad.UI.Tests
             ToleranceKey => "Holgura horizontal",
             ClearanceKey => "Holgura vertical",
             PeralteKey => "Peralte del poste",
+            FondosKey => "Fondos",
             _ => throw new ArgumentOutOfRangeException(nameof(key), key, null),
         };
+
+        /// <summary>«Lo esencial» › «Fondos»: with variables, linkable (I-74 Lote 08, ADR-0060); a number in it is written as always.</summary>
+        public const string FondosKey = "fondos";
 
         /// <summary>The value of that property in a design.</summary>
         public static double ValueOf(SelectivePalletDesign design, string key) => key switch

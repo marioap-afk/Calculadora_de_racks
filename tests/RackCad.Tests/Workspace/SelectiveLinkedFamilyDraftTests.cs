@@ -329,6 +329,7 @@ public class SelectiveLinkedFamilyDraftTests
         Assert.Equal(
             new[] { ProjectPropertyIds.SelectivePalletTolerance, ProjectPropertyIds.SelectivePostPeralte, ProjectPropertyIds.SelectiveVerticalClearance }
                 .Concat(SelectiveYesNoProperties.OfTheRack).Concat(new[] { SelectiveChoiceProperties.Post, SelectiveChoiceProperties.Dimensions })
+                .Concat(LinkedPropertyContractCases.NumberRackTokens.Select(PropertyId.Parse)) // and its numbers (Lote 08)
                 .OrderBy(property => property.Value, StringComparer.Ordinal),
             draft.LinkedPropertyFinalStates.Keys.OrderBy(property => property.Value, StringComparer.Ordinal));
     }

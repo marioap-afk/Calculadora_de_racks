@@ -196,13 +196,25 @@ namespace RackCad.Application.Systems.Selective
                 var value = inspection.EffectiveValue.Value;                effectiveValues.Add((descriptor, value));
             }
 
-            foreach (var effective in effectiveValues)
+            // I-74 Lote 08 (ADR-0060 §4): the counts of the structure go last, as typed in their fields, once every other value is in.
+            var counts = effectiveValues.Where(effective => SelectiveCountProperties.IsCount(effective.Descriptor.PropertyId)).ToList();
+            foreach (var effective in effectiveValues.Where(effective => !SelectiveCountProperties.IsCount(effective.Descriptor.PropertyId)))
             {
                 if (!SelectiveLinkedValues.TryWrite(effective.Descriptor, design, effective.Value, context, out var problem))
                 {
                     // The inspection found the target in the document and the design carries the same selections: not reachable, and never silent.
                     return SelectiveEffectiveResolution.Failure(
                         SelectiveEffectiveOutcome.UnusableTarget, effective.Descriptor.PropertyId, rack + ": " + problem + ".");
+                }
+            }
+
+            if (counts.Count > 0)
+            {
+                design = RackCad.Application.VentanaRackCad.SelectiveStructureCounts.Apply(design, counts, context, authored.Name, out var problem);
+                if (design == null)
+                {
+                    return SelectiveEffectiveResolution.Failure(
+                        SelectiveEffectiveOutcome.UnusableTarget, counts[0].Descriptor.PropertyId, rack + ": " + problem + ".");
                 }
             }
 

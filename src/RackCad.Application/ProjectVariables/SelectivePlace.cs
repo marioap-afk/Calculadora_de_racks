@@ -182,6 +182,15 @@ namespace RackCad.Application.ProjectVariables
         internal static SelectiveCell Cell(SelectivePalletDesign design, SelectivePlace place)
             => Bay(design, place)?.Levels is { } levels && place.C < levels.Count ? levels[place.C] : null;
 
+        /// <summary>
+        /// How many fronts the fondo <paramref name="fondo"/> has (I-74 Lote 08, ADR-0060): a fondo with no matrix of its own in a document of
+        /// before has the ones of the first, as the design read from it.
+        /// </summary>
+        internal static int FrontCount(SelectivePalletDesignDocument document, int fondo)
+            => Bays(document, fondo)?.Count ?? document.Bays?.Count ?? 0;
+
+        internal static int FrontCount(SelectivePalletDesign design, int fondo) => Bays(design, fondo)?.Count ?? design.Bays.Count;
+
         /// <summary>The number at <paramref name="index"/>; null when the list does not reach it.</summary>
         internal static double? At(IList<double> values, int index) => values != null && index < values.Count ? values[index] : null;
 

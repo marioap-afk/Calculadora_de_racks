@@ -231,7 +231,8 @@ namespace RackCad.Application.VentanaRackCad
 
         /// <summary>What governs <paramref name="property"/> now; null when its element is not in the rack.</summary>
         public double? EffectiveOf(PropertyId property)
-            => _values.TryGetValue(property, out var value) ? value
+            => property == SelectiveCountProperties.Fondos ? FondoCount // the count is the structure (I-74 Lote 08, ADR-0060 §5)
+                : _values.TryGetValue(property, out var value) ? value
                 : !LinkedContext.Properties.TryGetDescriptor(property, out var row) ? null
                 : row.Place.HasValue ? ReadPlace(row) : SelectiveLinkedValues.Value(row, Holding(_safety), LinkedContext);
 
@@ -283,8 +284,22 @@ namespace RackCad.Application.VentanaRackCad
             else _unlinkableYesNo[property] = value;
         }
 
-        /// <summary>The annotation scale (1 = 6"); a value that is not positive is written as 1, as the classic editor does.</summary>
-        public double AnnotationScale { get; set; } = 1.0;
+        /// <summary>
+        /// The annotation scale (1 = 6"); a value that is not positive is written as 1, as the classic editor does. A rack row (I-74 Lote 08,
+        /// ADR-0060): read only while a variable of number governs it.
+        /// </summary>
+        public double AnnotationScale
+        {
+            get => _values.TryGetValue(SelectiveNumberProperties.TextScale, out var value) ? value : _unlinkableScale;
+            set
+            {
+                if (_values.ContainsKey(SelectiveNumberProperties.TextScale)) _values[SelectiveNumberProperties.TextScale] = value;
+                else _unlinkableScale = value;
+            }
+        }
+
+        // A context built for a test may leave the scale out of its rows: then the draft holds it apart, as it did before the lote.
+        private double _unlinkableScale = 1.0;
 
         /// <summary>«Cotas». A rack row (I-74 Lote 07, ADR-0059): read only while a variable of the list «Cotas» governs it.</summary>
         public DimensionDetail Dimensions
@@ -1387,6 +1402,9 @@ namespace RackCad.Application.VentanaRackCad
                     : _linkedEffective.TryGetValue(row.PropertyId, out var given) && held != given ? LinkedElementReason(row) : null;
             var missing = SelectiveLinkedValues.Locate(row, Holding(_safety), LinkedContext).Problem;
             if (missing != null) return missing + ".";
+            // A count with no link is the structure as it came (I-74 Lote 08, ADR-0060 §5): an older drawing may bring more fondos than its field
+            // gives, and opens as it always did. Only a variable is held to the domain.
+            if (SelectiveCountProperties.IsCount(row.PropertyId) && !IsLinked(row.PropertyId)) return null;
             var value = EffectiveOf(row.PropertyId).Value;
             var label = row.PropertyId == Tolerance ? "Tolerancia horizontal" : TitleOf(row);
             if (!LinkedPropertyDomains.Accepts(row.Domain, value)) return label + (row.Text?.Feminine == false ? " inválido." : " inválida.");

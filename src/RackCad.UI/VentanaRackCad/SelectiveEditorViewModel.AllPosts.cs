@@ -168,19 +168,30 @@ namespace RackCad.UI.VentanaRackCad
         // leaves source, literal, design and system of the property as they were, and the field shows what the draft holds.
         private string WriteLinked(PropertyId property, LinkedPropertyEditState state, double effective)
             => CanEdit && Equals(LinkedState(property), state) ? null // Enter on the committed text, or the reference already chosen: nothing changes
-                : WriteLinked(() => _editor.SetLinkedSource(property, state, effective));
+                : WriteLinked(() => _editor.SetLinkedSource(property, state, effective), reduces: ReducesOf(property));
 
-        private string WriteLinked(Func<SelectiveDraftEdit> write, int omitted = 0)
+        // «reduces» (I-74 Lote 08): what a count that goes down takes away, said as its field by hand says it (Apply).
+        private string WriteLinked(Func<SelectiveDraftEdit> write, int omitted = 0, string reduces = null)
         {
             if (!CanEdit) return BlockedEditText;
             var before = _editor.System;
+            var keptBefore = reduces == null ? default : Kept();
             var edit = write();
             Rebuild();
             if (edit.Refused) return edit.Error;
             UpdateDirty();
             _heights = _editor.HeightsNotice(before);
-            SayChange((edit with { Omitted = omitted }).Notice);
+            var notice = (edit with { Omitted = omitted }).Notice;
+            if (reduces != null && LossText(keptBefore, Kept(), reduces) is { } lost) notice = string.Join(" ", new[] { notice, lost }.Where(text => !string.IsNullOrWhiteSpace(text)));
+            SayChange(notice);
             return null;
+        }
+
+        // What a count of the structure takes away when it goes down: posts with what they had (I-74 Lote 08, ADR-0060 §4); null for any other.
+        private static string ReducesOf(PropertyId property)
+        {
+            var measure = SelectivePlace.BaseOf(property);
+            return measure == SelectiveCountProperties.Fondos ? "los fondos" : measure == SelectiveCountProperties.FondoFronts ? "los frentes" : null;
         }
 
         // The text or the state of a linkable field changed: «Modificado» and the reasons of the boundaries follow it.

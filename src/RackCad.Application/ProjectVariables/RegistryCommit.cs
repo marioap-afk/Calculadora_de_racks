@@ -332,10 +332,11 @@ namespace RackCad.Application.ProjectVariables
                && (HasInputEntry(rack.AuthoredOutput)
                    || (rack.Destinations != null && rack.Destinations.Any(destination => HasInputEntry(destination?.Authored))));
 
-        // The width of the parrilla is guarded too, by its own rule (I-74 Lote 04, ADR-0056).
+        // The width of the parrilla is guarded too, by its own rule (I-74 Lote 04, ADR-0056), and so is its count (Lote 08, ADR-0060 §6).
         private static bool HasInputEntry(SelectivePalletDesignDocument authored)
             => authored?.PropertyValues != null
-               && authored.PropertyValues.Keys.Any(token => SelectiveSplitFitGuard.Enters(token) || token == SelectiveLinkedProperties.ParrillaWidth.Value);
+               && authored.PropertyValues.Keys.Any(token => SelectiveSplitFitGuard.Enters(token) || token == SelectiveLinkedProperties.ParrillaWidth.Value
+                                                            || token == SelectiveNumberProperties.ParrillaCount.Value);
 
         /// <summary>
         /// The accreditation of every rack in scope (Proposal V5 §8), in order of <see cref="RackMutation.RackId"/>; the first failure

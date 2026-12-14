@@ -371,6 +371,43 @@ namespace RackCad.Application.ProjectVariables
 
         /// <summary>«Larguero a piso en N1» of a front of a fondo: a yes/no (I-74 Lote 06, ADR-0058).</summary>
         public static readonly PropertyId FloorBeam = PropertyId.Parse("selective.front.floorBeam");
+
+        /// <summary>«Tarimas por nivel» of a cell: a whole number, governed by a variable of number (I-74 Lote 08, ADR-0060).</summary>
+        public static readonly PropertyId PalletCount = PropertyId.Parse("selective.cell.palletCount");
+    }
+
+    /// <summary>The numbers with no unit that a variable of number can govern (I-74 Lote 08, ADR-0060), but for those of a cell.</summary>
+    public static class SelectiveNumberProperties
+    {
+        /// <summary>«Escala de texto» of the rack (1 = text of 6 in).</summary>
+        public static readonly PropertyId TextScale = PropertyId.Parse("selective.textScale");
+
+        /// <summary>«Cantidad por nivel» of the parrilla: empty is «las que quepan», by hand only.</summary>
+        public static readonly PropertyId ParrillaCount = PropertyId.Parse("selective.safety.parrillaCantidad");
+    }
+
+    /// <summary>
+    /// The counts of the structure of the rack (I-74 Lote 08, ADR-0060 §§4-5): how many fondos, how many fronts a fondo has and how many levels
+    /// a front has. A count IS the structure: it has no number of its own behind a link, and its accessors only read it. A variable changes
+    /// it as typing the number in its field does (<c>SelectiveStructureCounts</c>): what grows copies, what shrinks leaves with its links.
+    /// </summary>
+    public static class SelectiveCountProperties
+    {
+        /// <summary>«Fondos» of the rack, 1 to 4.</summary>
+        public static readonly PropertyId Fondos = PropertyId.Parse("selective.fondos");
+
+        /// <summary>«Frentes» of a fondo.</summary>
+        public static readonly PropertyId FondoFronts = PropertyId.Parse("selective.fondo.fronts");
+
+        /// <summary>«Niveles» of a front of a fondo.</summary>
+        public static readonly PropertyId FrontLevels = PropertyId.Parse("selective.front.levels");
+
+        /// <summary>Whether <paramref name="property"/>, or the measure of its element, is a count of the structure.</summary>
+        public static bool IsCount(PropertyId property)
+        {
+            var measure = SelectivePlace.BaseOf(property);
+            return measure == Fondos || measure == FondoFronts || measure == FrontLevels;
+        }
     }
 
     /// <summary>The choices of a list that a variable of that list can govern (I-74 Lote 07, ADR-0059).</summary>
@@ -733,6 +770,56 @@ namespace RackCad.Application.ProjectVariables
                     "protector lateral", "protectores laterales", false, "lateralVariante", "Variante del protector lateral", 32, 20),
                 ChoiceOfFamily(SelectiveChoiceProperties.DesviadorVariant, VariableType.ChoiceDesviadorVariant, SelectiveSafetyDefaults.DesviadorType,
                     "desviador", "desviadores", false, "desviadorVariante", "Variante del desviador", 33, 21),
+
+                // I-74 Lote 08 (ADR-0060). The numbers with no unit: governed by a variable of number, said with no inches. Each accessor
+                // still moves exactly one value; a whole number is written in its int once its domain admitted it.
+                new SelectiveLinkedPropertyDescriptor(SelectiveNumberProperties.TextScale, VariableType.Number, LinkedPropertyDomain.PositiveNumber,
+                    new SelectiveLinkedTarget.Rack(
+                        authored => authored.AnnotationScale is > 0.0 and var scale ? scale : 1.0, // an empty one is drawn as 1, as ToDomain reads it
+                        (authored, value) => authored.AnnotationScale = value,
+                        design => design.AnnotationScale,
+                        (design, value) => design.AnnotationScale = value),
+                    new SelectiveLinkedText("Escala de texto", "la escala de texto", "su escala de texto", "una escala de texto", true, 34),
+                    new SelectiveLinkedField(SelectiveNumberProperties.TextScale, "scale", "Escala de texto", null, "1 = texto de 6 in.", 22)),
+                new SelectiveLinkedPropertyDescriptor(SelectiveElementMeasures.PalletCount, VariableType.Number, LinkedPropertyDomain.WholeAtLeast1,
+                    SelectiveLinkedTarget.Place.OfCell(false,
+                        cell => cell.PalletCount, (cell, value) => cell.PalletCount = Whole(value.Value),
+                        cell => cell.PalletCount, (cell, value) => cell.PalletCount = Whole(value.Value)),
+                    new SelectiveLinkedText("Tarimas por nivel", "la cantidad de tarimas por nivel", "su cantidad de tarimas por nivel",
+                        "una cantidad de tarimas por nivel", true, 35),
+                    null,
+                    // It enters the length of the larguero, as the width of the pallet.
+                    new SelectiveLinkedFit(5, null, "porque el largo del larguero depende de las tarimas por nivel")),
+                new SelectiveLinkedPropertyDescriptor(SelectiveNumberProperties.ParrillaCount, VariableType.Number, LinkedPropertyDomain.WholeAtLeast1,
+                    new SelectiveLinkedTarget.Family(
+                        SelectiveSafetyDefaults.ParrillaType, "parrilla", "parrillas", true, 0.0,
+                        authored => authored.ParrillaCantidad,
+                        (authored, value) => authored.ParrillaCantidad = value is > 0.0 ? Whole(value.Value) : null,
+                        selection => selection.ParrillaCantidad,
+                        (selection, value) => selection.ParrillaCantidad = Whole(value),
+                        EmptyIsAutomatic: true),
+                    new SelectiveLinkedText("Cantidad de parrillas por nivel", "la cantidad de parrillas por nivel", "su cantidad de parrillas por nivel",
+                        "una cantidad de parrillas por nivel", true, 36),
+                    new SelectiveLinkedField(SelectiveNumberProperties.ParrillaCount, "count", "Cantidad por nivel", null, "Vacía = las que quepan.", 23)),
+
+                // The counts of the structure (ADR-0060 §§4-5). Their accessors read the structure and write nothing: the count is the structure,
+                // and a different one is put by SelectiveStructureCounts, as typing it in the field does. A count equal to the structure is done.
+                new SelectiveLinkedPropertyDescriptor(SelectiveCountProperties.Fondos, VariableType.Number, LinkedPropertyDomain.FondoCount,
+                    new SelectiveLinkedTarget.Rack(
+                        authored => Math.Max(1, authored.DepthCount ?? 1), (authored, value) => { },
+                        design => Math.Max(1, design.DepthCount), (design, value) => { }),
+                    new SelectiveLinkedText("Fondos", "el número de fondos", "su número de fondos", "un número de fondos", false, 37),
+                    new SelectiveLinkedField(SelectiveCountProperties.Fondos, "fondos", "Fondos", null, "1 = sencillo; de 2 a 4, doble profundidad.", 24)),
+                new SelectiveLinkedPropertyDescriptor(SelectiveCountProperties.FondoFronts, VariableType.Number, LinkedPropertyDomain.WholeAtLeast1,
+                    new SelectiveLinkedTarget.Place(SelectivePlaceKind.Fondo, false,
+                        (authored, at) => SelectivePlaces.FrontCount(authored, at.A), (authored, at, value) => { },
+                        (design, at) => SelectivePlaces.FrontCount(design, at.A), (design, at, value) => { }),
+                    new SelectiveLinkedText("Frentes", "el número de frentes", "su número de frentes", "un número de frentes", false, 38)),
+                new SelectiveLinkedPropertyDescriptor(SelectiveCountProperties.FrontLevels, VariableType.Number, LinkedPropertyDomain.WholeAtLeast1,
+                    new SelectiveLinkedTarget.Place(SelectivePlaceKind.Front, false,
+                        (authored, at) => SelectivePlaces.Bay(authored, at)?.Levels?.Count ?? 0, (authored, at, value) => { },
+                        (design, at) => SelectivePlaces.Bay(design, at)?.Levels?.Count ?? 0, (design, at, value) => { }),
+                    new SelectiveLinkedText("Niveles", "el número de niveles", "su número de niveles", "un número de niveles", false, 39)),
             };
 
             if (!TryCreate(descriptors, out var set, out var error))
@@ -795,6 +882,9 @@ namespace RackCad.Application.ProjectVariables
                     (selection, value) => selection.ElementId = ChoiceCodes.TextOf(value) ?? selection.ElementId),
                 new SelectiveLinkedText(title, "«" + title + "»", "su variante", "una variante", true, textOrder),
                 new SelectiveLinkedField(property, key, "Variante", null, null, fieldOrder));
+
+        // A whole number its domain already admitted, in the int that holds it.
+        private static int Whole(double value) => (int)Math.Round(value);
 
         private static bool TryCreate(
             IEnumerable<SelectiveLinkedPropertyDescriptor> descriptors,

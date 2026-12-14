@@ -164,12 +164,20 @@ namespace RackCad.Application.VentanaRackCad
         /// The value of <paramref name="property"/> in the draft (I-74 Lote 02, Proposal V3 §2; Lote 03: one for each rack row of its context).
         /// </summary>
         public double ValueOf(PropertyId property)
-            => _values.TryGetValue(property, out var value) ? value : throw new ArgumentException(NotOfTheDraft(property), nameof(property));
+            => !_values.TryGetValue(property, out var value) ? throw new ArgumentException(NotOfTheDraft(property), nameof(property))
+                : property == SelectiveCountProperties.Fondos ? FondoCount // the count is the structure (I-74 Lote 08, ADR-0060 §5)
+                : value;
 
         /// <summary>Puts <paramref name="value"/> as the value of <paramref name="property"/> in the draft (the pair of <see cref="ValueOf"/>).</summary>
         public void PutValue(PropertyId property, double value)
         {
             if (!_values.ContainsKey(property)) throw new ArgumentException(NotOfTheDraft(property), nameof(property));
+            if (property == SelectiveCountProperties.Fondos)
+            {
+                SetFondoCount((int)Math.Round(value)); // as typed in «Fondos»: its domain already admitted it (ADR-0060 §4)
+                return;
+            }
+
             _values[property] = value;
         }
 
@@ -179,8 +187,7 @@ namespace RackCad.Application.VentanaRackCad
             if (row.Place is { } place)
             {
                 if (!ReadPlace(row).HasValue) return "No se aplicó nada: " + place.Missing + ".";
-                WritePlaces(new[] { (row, value) });
-                return null;
+                return WritePlaces(new[] { (row, value) });
             }
 
             if (row.Target is SelectiveLinkedTarget.Family)
@@ -280,7 +287,14 @@ namespace RackCad.Application.VentanaRackCad
         {
             var width = writes.FirstOrDefault(write => write.Property == SelectiveLinkedProperties.ParrillaWidth);
             var selection = width == null || EffectiveOf(width.Property) == width.Effective ? null : SelectiveSafetyFamilies.SelectedOfType(_safety, Catalog.SafetyElements, SelectiveSafetyDefaults.ParrillaType);
-            return selection == null ? null : SelectiveParrillaPlan.WidthRefusal(SelectiveParrillaPlan.Cells(System, Catalog), selection, width.Effective);
+            if (selection != null) return SelectiveParrillaPlan.WidthRefusal(SelectiveParrillaPlan.Cells(System, Catalog), selection, width.Effective);
+
+            // The count follows the rule of its field: as many as fit with the width it has (I-74 Lote 08, ADR-0060 §6).
+            var count = writes.FirstOrDefault(write => write.Property == SelectiveNumberProperties.ParrillaCount);
+            selection = count == null || EffectiveOf(count.Property) == count.Effective ? null : SelectiveSafetyFamilies.SelectedOfType(_safety, Catalog.SafetyElements, SelectiveSafetyDefaults.ParrillaType);
+            return selection == null ? null
+                : SelectiveParrillaPlan.TooMany(SelectiveParrillaPlan.OnCells(SelectiveParrillaPlan.Cells(System, Catalog), selection), selection.ParrillaFrente,
+                    (int)Math.Round(count.Effective));
         }
 
         /// <summary>«<Título>: debe ser un número mayor que cero.», by the domain of the row (V3 §4.1); null when it admits the value.</summary>
@@ -345,6 +359,20 @@ namespace RackCad.Application.VentanaRackCad
 
             if (refusal == null) return new SelectiveDraftEdit(writes.Count, 0, null);
 
+            // I-74 Lote 08 (ADR-0060): a count took elements away or made copies, and putting the number of before back would not bring
+            // them back as they were: the whole last valid state comes back.
+            if (writes.Any(write => SelectiveCountProperties.IsCount(write.Property)))
+            {
+                Design = previousDesign;
+                System = previousSystem;
+                RestoreLastValid();
+                linked.RestoreInto(_linkedStates, _linkedEffective, _linkedNames);
+                _proposedFor = previousProposed;
+                OutputBlockReason = previousBlock;
+                LastError = previousError;
+                return SelectiveDraftEdit.Refuse(refusal);
+            }
+
             HoldAll(previousValues, elements);
             linked.RestoreInto(_linkedStates, _linkedEffective, _linkedNames);
             PostPeralte = previousPeralte; // a recomposition of a structural rack puts the peralte of its post
@@ -378,11 +406,7 @@ namespace RackCad.Application.VentanaRackCad
         // Puts every value, the ones of the elements in one go; why one cannot be put, or null.
         private string HoldAll(IEnumerable<(SelectiveLinkedPropertyDescriptor Row, double Value)> values, bool elements)
         {
-            if (elements)
-            {
-                WritePlaces(values.Where(value => ReadPlace(value.Row).HasValue));
-                return null;
-            }
+            if (elements) return WritePlaces(values.Where(value => ReadPlace(value.Row).HasValue));
 
             return values.Select(value => Hold(value.Row, value.Value)).FirstOrDefault(missing => missing != null);
         }

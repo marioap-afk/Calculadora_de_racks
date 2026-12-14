@@ -126,6 +126,7 @@ namespace RackCad.UI.Tests
         // I-74 Lote 06 (ADR-0058): and the five yes/no of the rack, each one the literal of the box of the classic design.
         // I-74 Lote 07 (ADR-0059): and the two choices of the rack, the post and the cotas, each one the literal of its option (a number
         // of this process, never written).
+        // I-74 Lote 08 (ADR-0060): and the two numbers of the rack, the scale of the text and the fondos, each one the literal of the design.
         private static IEnumerable<string> WithPostPeralte(IReadOnlyDictionary<PropertyId, LinkedPropertyEditState> states, SelectivePalletDesign classic)
             => States(new Dictionary<PropertyId, LinkedPropertyEditState>(states)
             {
@@ -137,6 +138,8 @@ namespace RackCad.UI.Tests
                 [SelectiveYesNoProperties.DrawPallets] = LinkedPropertyEditState.Literal(SelectiveYesNoProperties.Of(classic.DrawPallets)),
                 [SelectiveChoiceProperties.Post] = LinkedPropertyEditState.Literal(ChoiceCodes.Of(classic.PostId)),
                 [SelectiveChoiceProperties.Dimensions] = LinkedPropertyEditState.Literal(ChoiceCodes.Of(classic.Dimensions.ToString())),
+                [SelectiveNumberProperties.TextScale] = LinkedPropertyEditState.Literal(classic.AnnotationScale),
+                [SelectiveCountProperties.Fondos] = LinkedPropertyEditState.Literal(System.Math.Max(1, classic.DepthCount)),
             });
 
         private static void Type(Window window, string name, string text)

@@ -1,4 +1,5 @@
 using RackCad.Application.Systems.Selective;
+using RackCad.Domain.Systems.Selective;
 
 namespace RackCad.Application.ProjectVariables
 {
@@ -26,6 +27,17 @@ namespace RackCad.Application.ProjectVariables
         /// the rack is (<c>SelectiveChoiceOffers</c>).
         /// </summary>
         Choice,
+
+        // I-74 Lote 08 (ADR-0060): the domains of a number with no unit, said with no inches.
+
+        /// <summary>A number with no unit greater than zero (the text scale).</summary>
+        PositiveNumber,
+
+        /// <summary>A whole number greater than or equal to one (the fronts, the levels, the pallets per level, the parrillas per level).</summary>
+        WholeAtLeast1,
+
+        /// <summary>A whole number of fondos, from 1 to <see cref="SelectiveRackDefaults.MaxDepthCount"/>, as its field.</summary>
+        FondoCount,
     }
 
     /// <summary>
@@ -53,9 +65,19 @@ namespace RackCad.Application.ProjectVariables
                 LinkedPropertyDomain.EvenIntegerAbove8 => SelectiveDesviadorPlan.IsValidEvenAbove8(value),
                 LinkedPropertyDomain.YesNo => value == VariableTypes.Yes || value == VariableTypes.No,
                 LinkedPropertyDomain.Choice => ChoiceCodes.TryText(value, out _),
+                LinkedPropertyDomain.PositiveNumber => value > 0.0,
+                LinkedPropertyDomain.WholeAtLeast1 => IsWhole(value) && value >= 1.0,
+                LinkedPropertyDomain.FondoCount => IsWhole(value) && value >= 1.0 && value <= SelectiveRackDefaults.MaxDepthCount,
                 _ => false,
             };
         }
+
+        // A whole number, and one an int holds: a count is written in an int.
+        private static bool IsWhole(double value) => value == System.Math.Floor(value) && value <= int.MaxValue;
+
+        /// <summary>True for the domains of a number with no unit (I-74 Lote 08, ADR-0060): their value is said with no inches.</summary>
+        public static bool IsUnitless(LinkedPropertyDomain? domain)
+            => domain is LinkedPropertyDomain.PositiveNumber or LinkedPropertyDomain.WholeAtLeast1 or LinkedPropertyDomain.FondoCount;
 
         /// <summary>The domain the production catalogue declares for <paramref name="propertyId"/>; null for a property that is not in it.</summary>
         public static LinkedPropertyDomain? Of(PropertyId propertyId)
@@ -68,7 +90,7 @@ namespace RackCad.Application.ProjectVariables
         public static string Text(LinkedPropertyDomain? domain, double value)
             => domain == LinkedPropertyDomain.YesNo && VariableTypes.YesNoText(value) is { } yesNo ? yesNo
                 : domain == LinkedPropertyDomain.Choice && ChoiceCodes.TextOf(value) is { } option ? LevelLabel(option) ?? option
-                : value.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) + " in";
+                : value.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) + (IsUnitless(domain) ? string.Empty : " in");
 
         // An option of «Cotas» is kept by its name (Minimal) and said by its label (Mínimo), as its list shows it (verificación de la
         // re-revisión de I-74 Lote 07). The options of the catalog are said by their text: their label needs the catalog.
@@ -87,6 +109,9 @@ namespace RackCad.Application.ProjectVariables
                 LinkedPropertyDomain.EvenIntegerAbove8 => "debe ser un entero par mayor de 8.",
                 LinkedPropertyDomain.YesNo => "debe ser Sí o No.",
                 LinkedPropertyDomain.Choice => "debe ser una opción de su lista.",
+                LinkedPropertyDomain.PositiveNumber => "debe ser un número mayor que cero.",
+                LinkedPropertyDomain.WholeAtLeast1 => "debe ser un entero mayor o igual que 1.",
+                LinkedPropertyDomain.FondoCount => "debe ser un entero de 1 a " + SelectiveRackDefaults.MaxDepthCount.ToString(System.Globalization.CultureInfo.InvariantCulture) + ".",
                 _ => "no se puede comprobar en esta versión.",
             };
     }

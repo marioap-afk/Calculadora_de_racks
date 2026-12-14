@@ -425,7 +425,7 @@ namespace RackCad.Application.ProjectVariables
                     RepairDecisionReason.MissingTarget(missing), reads);
             }
 
-            var incompatible = targets.FirstOrDefault(target => target.VariableType != descriptor.VariableType);
+            var incompatible = targets.FirstOrDefault(target => !VariableTypes.EntersFormulaOf(descriptor.VariableType, target.VariableType)); // ADR-0060 §1
             if (incompatible != null)
             {
                 return BindingInspection.Incompatible(

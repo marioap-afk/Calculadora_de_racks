@@ -4,6 +4,7 @@ using System.Linq;
 using RackCad.Application.Expressions;
 using RackCad.Application.Persistence;
 using RackCad.Application.Systems.Selective;
+using RackCad.Application.VentanaRackCad;
 using RackCad.Domain.Systems.Selective;
 
 namespace RackCad.Application.ProjectVariables
@@ -215,7 +216,7 @@ namespace RackCad.Application.ProjectVariables
             if (definition.Kind != VariableDefinitionKind.Expression) return null;
             var other = RackCad.Application.Expressions.BoundExpressionDependencies.DirectDependencies(definition.ExpressionValue)
                 .Select(symbol => VariableId.TryParse(symbol.Key, out var id) && usable.TryGetTarget(id, out var target) ? target : null)
-                .FirstOrDefault(target => target != null && target.VariableType != VariableType.Length);
+                .FirstOrDefault(target => target != null && !VariableTypes.IsNumeric(target.VariableType)); // a number enters it (ADR-0060 §1)
             return other == null ? null : NotInAFormulaText(other.Name, other.VariableType);
         }
 
@@ -317,7 +318,7 @@ namespace RackCad.Application.ProjectVariables
 
                 finalReads.UnionWith(ReadSymbols(authored));
 
-                racks.Add(new RackMutation(consumer.RackId, authored, effective.Design, consumer.Siblings));
+                racks.Add(new RackMutation(consumer.RackId, SelectiveStructureCounts.Follow(authored, effective.Design, context), effective.Design, consumer.Siblings));
             }
 
             var observations = new List<SymbolResultObservation>();
@@ -505,7 +506,7 @@ namespace RackCad.Application.ProjectVariables
                 }
 
                 retainedReads.UnionWith(ReadSymbols(authored));
-                racks.Add(new RackMutation(consumer.RackId, authored, effective.Design, consumer.Siblings));
+                racks.Add(new RackMutation(consumer.RackId, SelectiveStructureCounts.Follow(authored, effective.Design, context), effective.Design, consumer.Siblings));
             }
 
             var observations = new List<SymbolResultObservation>
@@ -592,7 +593,7 @@ namespace RackCad.Application.ProjectVariables
                 ? VariableMutationPreflightResult.Success(
                     MutationPlan.Of(
                         RegistryMutation.None,
-                        new[] { new RackMutation(consumer.RackId, authored, effective.Design, consumer.Siblings) },
+                        new[] { new RackMutation(consumer.RackId, SelectiveStructureCounts.Follow(authored, effective.Design, context), effective.Design, consumer.Siblings) },
                         linkReads))
                 : VariableMutationPreflightResult.Failed(effective.Error);
         }
@@ -685,7 +686,7 @@ namespace RackCad.Application.ProjectVariables
                 ? VariableMutationPreflightResult.Success(
                     MutationPlan.Of(
                         RegistryMutation.None,
-                        new[] { new RackMutation(consumer.RackId, authored, effective.Design, consumer.Siblings) },
+                        new[] { new RackMutation(consumer.RackId, SelectiveStructureCounts.Follow(authored, effective.Design, context), effective.Design, consumer.Siblings) },
                         unlinkReads))
                 : VariableMutationPreflightResult.Failed(effective.Error);
         }
@@ -795,7 +796,7 @@ namespace RackCad.Application.ProjectVariables
                 ? VariableMutationPreflightResult.Success(
                     MutationPlan.Of(
                         RegistryMutation.None,
-                        new[] { new RackMutation(consumer.RackId, authored, effective.Design, consumer.Siblings) },
+                        new[] { new RackMutation(consumer.RackId, SelectiveStructureCounts.Follow(authored, effective.Design, context), effective.Design, consumer.Siblings) },
                         new PlanReadSet(retainedObservations, decisions)))
                 : VariableMutationPreflightResult.Failed(effective.Error);
         }

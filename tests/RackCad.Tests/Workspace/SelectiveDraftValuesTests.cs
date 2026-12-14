@@ -185,11 +185,11 @@ public class SelectiveDraftValuesTests
         var link = LinkedPropertyEditState.Reference(5.0, VariableId.Parse(VarX));
         var linked = new Dictionary<PropertyId, LinkedPropertyEditState> { [ProjectPropertyIds.SelectiveVerticalClearance] = link };
 
-        // The five yes/no (I-74 Lote 06) and the choices (Lote 07) of the rack are declared always, as the holguras: they are not what this
+        // The five yes/no (I-74 Lote 06), the choices (Lote 07) and the numbers (Lote 08) of the rack are declared always, as the holguras: they are not what this
         // test looks at.
         string[] Declared(SelectiveDraftEditor draft)
             => draft.LinkedPropertyFinalStates.Where(pair => !LinkedPropertyContractCases.YesNoTokens.Contains(pair.Key.Value)
-                && !LinkedPropertyContractCases.ChoiceTokens.Contains(pair.Key.Value)).Select(pair => pair.Key + " = " + (pair.Value.IsReference ? "vínculo" : pair.Value.CommittedLiteral.ToString("0.###"))).OrderBy(s => s, StringComparer.Ordinal).ToArray();
+                && !LinkedPropertyContractCases.ChoiceTokens.Contains(pair.Key.Value) && !LinkedPropertyContractCases.NumberRackTokens.Contains(pair.Key.Value)).Select(pair => pair.Key + " = " + (pair.Value.IsReference ? "vínculo" : pair.Value.CommittedLiteral.ToString("0.###"))).OrderBy(s => s, StringComparer.Ordinal).ToArray();
 
         Assert.Equal(new[] { "selective.palletDepth = 42", "selective.palletTolerance = 4", "selective.postPeralte = 3", "selective.verticalClearance = 6" },
             Declared(Load(design, WithDepth, carrier)));

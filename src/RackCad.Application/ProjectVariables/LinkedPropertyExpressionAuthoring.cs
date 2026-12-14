@@ -21,6 +21,12 @@ namespace RackCad.Application.ProjectVariables
 
         /// <summary>A yes/no takes only the name of a variable Sí/No, never a formula or a number (I-74 Lote 06, ADR-0058).</summary>
         OnlyAVariable,
+
+        /// <summary>
+        /// The name alone of a variable of the other numeric type: a length where a number is asked, or the reverse (I-74 Lote 08, ADR-0060
+        /// §2). In a formula the two combine.
+        /// </summary>
+        OtherType,
     }
 
     public sealed class LinkedPropertyEditDiagnostic
@@ -69,6 +75,10 @@ namespace RackCad.Application.ProjectVariables
         private readonly HashSet<SymbolId> _failed;
         private readonly IReadOnlyDictionary<SymbolId, RegistrySymbolResult> _failedResults;
 
+        // I-74 Lote 08 (ADR-0060 §2): the type the property asks of a direct reference, and the type of each variable; empty when unknown.
+        private readonly VariableType? _type;
+        private readonly Dictionary<SymbolId, VariableType> _types = new Dictionary<SymbolId, VariableType>();
+
         internal LinkedPropertyExpressionAuthoring(IReadOnlyList<LinkedPropertyOption> options)
         {
             _options = options ?? Array.Empty<LinkedPropertyOption>();
@@ -100,6 +110,7 @@ namespace RackCad.Application.ProjectVariables
 
             _options = Array.Empty<LinkedPropertyOption>();
             _domain = authoringContext.Domain;
+            _type = authoringContext.VariableType;
             _context = authoringContext.ExpressionContext;
             var values = new Dictionary<SymbolId, double>();
             _failed = new HashSet<SymbolId>();
@@ -107,6 +118,7 @@ namespace RackCad.Application.ProjectVariables
             foreach (var symbol in authoringContext.Symbols)
             {
                 var id = SymbolId.ProjectVariable(symbol.VariableId.Value);
+                _types[id] = symbol.VariableType;
                 if (symbol.Evaluation.Succeeded)
                 {
                     values.Add(id, symbol.Evaluation.Value);
@@ -154,6 +166,13 @@ namespace RackCad.Application.ProjectVariables
             if (LinkedPropertyDomains.InWords(_domain) && CanonicalShape.Classify(expression).Kind != CanonicalShapeKind.DirectReference)
             {
                 return LinkedPropertyAuthoringResult.Failure(LinkedPropertyEditDiagnosticCode.OnlyAVariable);
+            }
+
+            // The name alone of a variable asks for the type of the property; in a formula a length and a number combine (ADR-0060 §2).
+            var shape = CanonicalShape.Classify(expression);
+            if (_type.HasValue && shape.Kind == CanonicalShapeKind.DirectReference && _types.TryGetValue(shape.Reference, out var named) && named != _type.Value)
+            {
+                return LinkedPropertyAuthoringResult.Failure(LinkedPropertyEditDiagnosticCode.OtherType);
             }
 
             var failedDependency = BoundExpressionDependencies.DirectDependencies(expression)

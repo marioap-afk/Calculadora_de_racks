@@ -73,6 +73,7 @@ namespace RackCad.Application.Systems.Selective
             AddDomains(findings, candidate, context);
             var notice = previous == null ? null : string.Join(" ", new[]
             {
+                SelectiveStructureCounts.Notice(previous.Design, candidate.Design), // I-74 Lote 08 (ADR-0060 §4): a count changed the structure
                 AddHeights(findings, previous.System, candidate.System),
                 AddClearance(findings, previous, candidate, context),
                 AddParrillas(findings, previous, candidate, context),
@@ -176,10 +177,16 @@ namespace RackCad.Application.Systems.Selective
             return SelectiveParrillaPlan.EmptyText(changed, SelectiveCabeceraHeightReview.NoticePlaces);
         }
 
-        /// <summary>Whether the width of the parrilla is not the one it was: what asks for <see cref="ParrillaWidthRefusal"/>.</summary>
+        /// <summary>
+        /// Whether the width or the count of the parrilla is not the one it was (the count: I-74 Lote 08, ADR-0060 §6): what asks for
+        /// <see cref="ParrillaWidthRefusal"/>, which judges both with the rule of the panel.
+        /// </summary>
         internal static bool ParrillaWidthMoved(SelectivePalletDesign before, SelectivePalletDesign after, SelectiveLinkedContext context)
-            => context.Properties.TryGetDescriptor(SelectiveLinkedProperties.ParrillaWidth, out var row)
-               && SelectiveLinkedValues.Value(row, after, context) is double width && SelectiveLinkedValues.Value(row, before, context) != width;
+            => Moved(SelectiveLinkedProperties.ParrillaWidth, before, after, context) || Moved(SelectiveNumberProperties.ParrillaCount, before, after, context);
+
+        private static bool Moved(PropertyId property, SelectivePalletDesign before, SelectivePalletDesign after, SelectiveLinkedContext context)
+            => context.Properties.TryGetDescriptor(property, out var row)
+               && SelectiveLinkedValues.Value(row, after, context) is double value && SelectiveLinkedValues.Value(row, before, context) != value;
 
         /// <summary>
         /// Why the width of the parrilla of <paramref name="after"/> is refused (I-74 Lote 04, ADR-0056): the rule the panel applies to a

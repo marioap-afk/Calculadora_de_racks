@@ -257,7 +257,8 @@ namespace RackCad.Application.VentanaRackCad
                 group row.PropertyId by (Measure: SelectivePlace.BaseOf(row.PropertyId), then, now, row.Domain) into moved
                 from title in SelectiveLinkedPropertyLabels.Grouped(moved, NameOf)
                 let words = LinkedPropertyDomains.InWords(moved.Key.Domain)
-                select (Quoted(title), Shown(moved.Key.then, moved.Key.Domain), Shown(moved.Key.now, moved.Key.Domain), words ? string.Empty : " in")).ToList();
+                select (Quoted(title), Shown(moved.Key.then, moved.Key.Domain), Shown(moved.Key.now, moved.Key.Domain),
+                    words || LinkedPropertyDomains.IsUnitless(moved.Key.Domain) ? string.Empty : " in")).ToList(); // a number has no unit (I-74 Lote 08)
 
         // A yes/no says «Sí» or «No», an option its text (I-74 Lotes 06 y 07); a measure, its number.
         private static string Shown(double? value, LinkedPropertyDomain domain)

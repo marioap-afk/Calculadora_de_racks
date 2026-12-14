@@ -157,6 +157,10 @@
                                             <Button x:Name="NewYesNoVariableButton" Content="Nueva variable Sí/No" Margin="8,8,0,4" Padding="10,3"
                                                     Style="{StaticResource SecondaryButtonStyle}" IsEnabled="{Binding CanEditVariables}"
                                                     AutomationProperties.Name="Nueva variable Sí/No" Click="OnNewYesNoVariableClick" />
+                                            <!-- I-74 Lote 08 (ADR-0060): a variable of number, with no unit, for a scale or a count. -->
+                                            <Button x:Name="NewNumberVariableButton" Content="Nueva variable de número" Margin="8,8,0,4" Padding="10,3"
+                                                    Style="{StaticResource SecondaryButtonStyle}" IsEnabled="{Binding CanEditVariables}"
+                                                    AutomationProperties.Name="Nueva variable de número" Click="OnNewNumberVariableClick" />
                                             <!-- I-74 Lote 07 (ADR-0059): a variable that is an option of a list, for the lists of the Selectivo; the list is chosen in its menu. -->
                                             <Button x:Name="NewChoiceVariableButton" Content="Nueva variable de lista ▾" Margin="8,8,0,4" Padding="10,3"
                                                     Style="{StaticResource SecondaryButtonStyle}" IsEnabled="{Binding CanEditVariables}"

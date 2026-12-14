@@ -29,6 +29,13 @@ namespace RackCad.Application.ProjectVariables
         /// </summary>
         Boolean = 2,
 
+        /// <summary>
+        /// A number with no unit (I-74 Lote 08, ADR-0060): «Número» in the window. It has a formula like a length, and numbers and lengths
+        /// are combined in a formula (the engine checks no units, as before). It governs the numbers that are not measures: the text scale
+        /// and the counts.
+        /// </summary>
+        Number = 3,
+
         // I-74 Lote 07 (ADR-0059): one type for each list. Its value is one option of that list, stored as its TEXT (the id of the catalog or
         // the name of the option) and carried inside RackCad by its number (ChoiceCodes). It has no formula, never enters the formula of a
         // length and only governs a choice of its own list: being a type of its own is what keeps a post away from a variable of largueros.
@@ -67,7 +74,7 @@ namespace RackCad.Application.ProjectVariables
         /// </summary>
         private static readonly VariableType[] Supported =
         {
-            VariableType.Length, VariableType.Boolean,
+            VariableType.Length, VariableType.Boolean, VariableType.Number,
             VariableType.ChoiceBeam, VariableType.ChoicePost, VariableType.ChoiceDimensions, VariableType.ChoiceTopeVariant,
             VariableType.ChoiceParrillaVariant, VariableType.ChoiceBotaVariant, VariableType.ChoiceLateralVariant, VariableType.ChoiceDesviadorVariant,
         };
@@ -80,7 +87,28 @@ namespace RackCad.Application.ProjectVariables
         };
 
         /// <summary>True when <paramref name="type"/> is the type of a list (ADR-0059).</summary>
-        public static bool IsChoice(VariableType type) => System.Array.IndexOf(Supported, type) >= 2;
+        public static bool IsChoice(VariableType type)
+        {
+            foreach (var choice in Choices)
+            {
+                if (choice == type) return true;
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// True for the two types whose value is a number to compute with: a length and a number (I-74 Lote 08, ADR-0060). Only they enter
+        /// a formula, and in a formula they are combined.
+        /// </summary>
+        public static bool IsNumeric(VariableType type) => type == VariableType.Length || type == VariableType.Number;
+
+        /// <summary>
+        /// Whether a variable of <paramref name="variable"/> may enter a FORMULA of a property that asks for <paramref name="property"/>: its
+        /// own type, or, for a length or a number, the other one of the two (ADR-0060 §1). A direct reference asks for the same type.
+        /// </summary>
+        public static bool EntersFormulaOf(VariableType property, VariableType variable)
+            => property == variable || (IsNumeric(property) && IsNumeric(variable));
 
         /// <summary>The name of the list of <paramref name="type"/> («Larguero», «Variante de tope»…); null for a type that is not a list.</summary>
         public static string ListName(VariableType type)
@@ -103,9 +131,9 @@ namespace RackCad.Application.ProjectVariables
         /// <summary>The value of «No» of a <see cref="VariableType.Boolean"/> (ADR-0058).</summary>
         public const double No = 0.0;
 
-        /// <summary>What the window calls the type: «Longitud» or «Sí/No».</summary>
+        /// <summary>What the window calls the type: «Longitud», «Número», «Sí/No» or «Lista: …».</summary>
         public static string Name(VariableType type)
-            => type == VariableType.Boolean ? "Sí/No" : ListName(type) is { } list ? "Lista: " + list : "Longitud";
+            => type == VariableType.Boolean ? "Sí/No" : type == VariableType.Number ? "Número" : ListName(type) is { } list ? "Lista: " + list : "Longitud";
 
         /// <summary>True when <paramref name="value"/> is one a variable of <paramref name="type"/> may hold.</summary>
         public static bool Admits(VariableType type, double value)
