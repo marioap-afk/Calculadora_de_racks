@@ -110,8 +110,52 @@ El Excel de mapeo es la fuente de los diseños, no al revés.
 
 ## 6. Plantillas de dibujo
 
-Las plantillas de dibujo (I-76) se aplicaron después, sobre una copia del plano terminado; la sección se
-completa en la rama de I-76.
+Las plantillas de dibujo (I-76) se aplicaron después, sobre una **copia** del plano terminado: 46 racks,
+184 vistas. El dibujo funciona con ellas.
+
+### 6.1 Qué plantillas hacen falta
+
+- **Una plantilla de cabecera**: la cabecera tipo de I-75. No hay que hacerla, porque al abrir el rack se
+  convierte sola en plantilla de cabecera con el mismo nombre, y los 46 racks comparten la misma.
+- **Una plantilla de frente por contenido de frente**:
+  - una por cada configuración de pisos de los módulos (en el proyecto fueron cinco);
+  - «Pasillo» para los frentes de paso;
+  - «Columna» para las columnas. Hoy tiene el mismo contenido que «Pasillo», pero va aparte para seguir
+    al mapeo y poder cambiarla sola.
+- Plantillas de nivel: no hicieron falta.
+
+La plantilla de frente lleva los niveles de cada frente que la usa: tarimas, larguero delantero y trasero,
+peralte, largo y si cada nivel lleva parrilla y tope. Siguen siendo de cada rack: el fondo, los postes, las
+cabeceras, el barandal (una extensión por poste), las holguras, la altura manual y el medio frente.
+
+### 6.2 Cómo se aplican
+
+En la pestaña «Matriz» del Selectivo:
+
+1. En el primer rack de cada clase, se eligen los frentes iguales y se pulsa «Hacer plantilla con este
+   frente…».
+2. En los demás racks se usa «Plantilla del frente».
+
+La selección de varios frentes pide Ctrl+clic, que no se puede automatizar. Por eso, en el proyecto las
+plantillas se aplicaron con un programa que recorre el mismo código de la ventana: abre el rack como lo
+abre la página, hace o usa la plantilla, recompone y escribe. Después se comprobó que ningún rack cambiara
+en nada más que el enlace a sus plantillas.
+
+### 6.3 Lo que se midió
+
+- La página «Plantillas de dibujo» lee las ocho plantillas con sus usos: la cabecera en 46 racks, y cada
+  plantilla de frente en sus racks y frentes. Todas quedan «Al día».
+- Se cambió la parrilla de un piso en «Pasillo» y se pulsó «Actualizar 46 racks». Tardó **unos 30 s**.
+  Cambiaron solo las piezas esperadas: las parrillas nuevas en los 46 frontales y una pieza en las 46
+  laterales del pasillo. Las otras 92 vistas quedaron idénticas.
+- Al volver el cambio con otra actualización, las **184 vistas quedaron idénticas al plano original**. El
+  producto reescribió los 46 racks sin mover nada más.
+- Un «U» deshace una actualización completa: dos «U» dejaron el dibujo como estaba.
+- La primera actualización guarda en el dibujo el registro de plantillas de frente. Hasta entonces, la
+  página las lee de las copias que lleva cada rack.
+
+Lección: compara el inventario de bloques antes y después de cada prueba (sección 4). Así se ve en
+segundos si una actualización tocó algo que no debía.
 
 ## 7. Lo que falta
 
