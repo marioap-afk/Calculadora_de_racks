@@ -270,6 +270,28 @@ namespace RackCad.Application.VentanaRackCad
                 new[] { ProjectPropertyIds.SelectivePostPeralte },
                 repairable ? new[] { ProjectPropertyIds.SelectivePostPeralte } : Array.Empty<PropertyId>());
 
+        /// <summary>
+        /// What a change of project variables says when the structure its counts give (I-74 Lote 08, ADR-0060 §4) leaves <paramref name="broken"/>
+        /// of a rack without room: «… no admite el cambio de variables: con la estructura que le daría (F2 pasa de 4 niveles a 3 niveles), el medio
+        /// frente de F2 dejaría de caber. …». <paramref name="structure"/> is what changes, as the notice says it. Null when nothing is broken.
+        /// </summary>
+        public static string StructureRefusal(string rackId, string rackName, IReadOnlyList<string> structure, IReadOnlyList<SelectiveSplitKey> broken,
+            SelectiveSplitFitMap after, IReadOnlyList<PropertyId> retired)
+        {
+            if (after == null) throw new ArgumentNullException(nameof(after));
+            if (broken == null || broken.Count == 0) return null;
+            var names = broken.Select(key => FrontName(key, after.FondoCount)).ToList();
+            var frozen = SelectiveLinkedPropertyLabels.Ordered((retired ?? Array.Empty<PropertyId>()).Distinct()).ToList();
+            return RackReasonText.Subject(rackId, rackName) + " no admite el cambio de variables: con la estructura que le daría ("
+                   + string.Join("; ", structure ?? Array.Empty<string>()) + "), " + Fronts(names) + ". "
+                   + (names.Count == 1 ? string.Empty : "En " + names[0] + ": ")
+                   + SelectiveSegmentFit.RefusalOf(ResultOf(after, broken[0]), severalFondos: false)
+                   + " No se escribió nada: ajusta antes sus tramos."
+                   + (frozen.Count == 0
+                       ? string.Empty
+                       : " Reparar el rack deja gobernar el valor congelado de " + Enumerate(SelectiveLinkedPropertyLabels.Grouped(frozen, PossessiveOf)) + ".");
+        }
+
         /// <summary>The position of <paramref name="property"/> among what enters the fit; any other property goes after them.</summary>
         private static int InputIndex(PropertyId property) => FitOf(property)?.Order ?? int.MaxValue;
 

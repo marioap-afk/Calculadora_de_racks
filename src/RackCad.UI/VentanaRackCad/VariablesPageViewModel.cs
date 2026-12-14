@@ -946,6 +946,11 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>The variable of the inspector is a length (or there is none): its value or formula is written.</summary>
         public bool InspectorIsLength => !InspectorIsYesNo && !InspectorIsChoice;
 
+        /// <summary>What is written in «Valor o fórmula»: a number of a variable of number has no unit (I-74 Lote 08, ADR-0060).</summary>
+        public string InspectorDefinitionHint => _selected?.IsNumber == true
+            ? "Un número, sin unidad, o «=» y una fórmula. Lo escrito va al borrador al salir del campo o con Enter."
+            : "Un número en pulgadas, o «=» y una fórmula. Lo escrito va al borrador al salir del campo o con Enter.";
+
         public bool InspectorEditable => !InspectorReadOnly;
 
         /// <summary>The value of a Sí/No in the inspector: changing it goes to the draft at once.</summary>
@@ -1363,7 +1368,7 @@ namespace RackCad.UI.VentanaRackCad
                      {
                          nameof(Selected), nameof(HasSelection), nameof(HasNoSelection), nameof(InspectorTitle), nameof(InspectorTag),
                          nameof(InspectorReadOnly), nameof(InspectorNameError), nameof(InspectorDefinitionError), nameof(InspectorUnit),
-                         nameof(InspectorValueText), nameof(InspectorValueHint), nameof(InspectorIsYesNo), nameof(InspectorIsLength), nameof(InspectorEditable), nameof(InspectorYesNo), nameof(InspectorIsChoice), nameof(InspectorChoice), nameof(RemovedText), nameof(IsSelectedRemoved), nameof(HasConsumers), nameof(HasNoConsumers), nameof(HasDependents),
+                         nameof(InspectorValueText), nameof(InspectorValueHint), nameof(InspectorIsYesNo), nameof(InspectorIsLength), nameof(InspectorDefinitionHint), nameof(InspectorEditable), nameof(InspectorYesNo), nameof(InspectorIsChoice), nameof(InspectorChoice), nameof(RemovedText), nameof(IsSelectedRemoved), nameof(HasConsumers), nameof(HasNoConsumers), nameof(HasDependents),
                          nameof(NoConsumersText), nameof(DependentsText), nameof(DeleteLabel), nameof(CanDelete), nameof(ShowUnlink), nameof(CanUnlink),
                          nameof(DeleteWhy), nameof(IsAskingUnlink), nameof(UnlinkTitle), nameof(UnlinkText),
                      })

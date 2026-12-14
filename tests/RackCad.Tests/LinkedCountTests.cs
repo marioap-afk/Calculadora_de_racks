@@ -209,7 +209,7 @@ namespace RackCad.Tests
 
             Assert.Equal("Cambia su estructura: pasa de 2 frentes a 3 frentes. Lo nuevo es copia de lo que ya había, sin vínculos.",
                 SelectiveStructureCounts.Notice(two, three));
-            Assert.Equal("Cambia su estructura: pasa de 3 frentes a 2 frentes. Lo que se quita se va con sus vínculos.",
+            Assert.Equal("Cambia su estructura: pasa de 3 frentes a 2 frentes. Lo que se quita se va con sus vínculos y con sus vistas colocadas.",
                 SelectiveStructureCounts.Notice(three, two));
             Assert.Null(SelectiveStructureCounts.Notice(two, two));
 
@@ -273,6 +273,96 @@ namespace RackCad.Tests
             Assert.NotNull(draft.SetLinkedSource(SelectiveCountProperties.Fondos, LinkedPropertyEditState.Reference(1.0, VariableId.Parse(N)), 5.0).Error);
             Assert.Equal(1, draft.FrontCount(0));
             Assert.Equal(1, draft.FondoCount);
+        }
+
+        // ------------------------------------------------------------------ revisión única: los tramos, el retroceso y el entero
+
+        // Un rack nuevo con su F1 partido en dos tramos medidos con su nivel más ancho, N4 (3 tarimas; los demás tienen 2): al tramo que se
+        // calcula le quedan 0.6 in. Quitar N4 estrecha el frente y el tramo deja de caber.
+        private static SelectivePalletDesign SplitByItsWidestLevel()
+        {
+            var draft = Draft();
+            var design = draft.Design;
+            design.Bays[0].Levels[3].PalletCount = 3;
+            var system = new SelectiveGeometryResolver().Resolve(design, Catalog);
+            var probe = SelectiveSegmentFit.Of(system, Catalog, new[] { 0 }, 0, new[] { 10.0 }, 2);
+            design.Bays[0].Segments.Clear();
+            design.Bays[0].Segments.Add(new SelectiveSegment { Length = probe.Width - probe.PostOverhead - 0.6, Loaded = true });
+            design.Bays[0].Segments.Add(new SelectiveSegment { Loaded = true });
+            Assert.Equal(0.6, FitOf(design, Catalog).Entries.Single().Result.Remainder, 6);
+            return design;
+        }
+
+        [Fact]
+        public void ACountThatNarrowsASplitFrontIsRefusedByTheCommitAsTheWindowRefusesIt()
+        {
+            // Only the levels of F1 follow N (no other link puts the rack in the guard): N = 3 takes N4 away and F1 stops fitting. The window
+            // refuses that number; a change of variables refuses it too, and writes nothing (ADR-0060 §4).
+            var design = SplitByItsWidestLevel();
+            var rack = Rack(design, RackA, ("selective.front.levels@1.1", N));
+            var register = Register(4.0);
+            var result = ProjectVariablesBatch.Plan(Read(register), new[] { View(rack) },
+                new ProjectVariablesBatchRequest(new[] { new ProjectVariableDraftRow(N, false, "N", "3") }, Array.Empty<string>()), Context);
+            Assert.True(result.IsSuccess, string.Join(" | ", result.Errors.Select(error => error.Text)));
+
+            var preparation = RegistryCommit.Prepare(result.Plan, Read(register), new[] { View(rack) }, Catalog);
+
+            Assert.True(preparation.IsBlocked);
+            Assert.StartsWith(RackReasonText.Subject(RackA, rack.Name) + " no admite el cambio de variables: con la estructura que le daría (F1 pasa de "
+                              + "4 niveles a 3 niveles), el medio frente de F1 dejaría de caber. ", preparation.Error);
+            Assert.EndsWith(" No se escribió nada: ajusta antes sus tramos.", preparation.Error);
+
+            // The same rack with N = 5 grows a level (a copy of N4): F1 keeps its width and the commit passes.
+            var grows = ProjectVariablesBatch.Plan(Read(register), new[] { View(rack) },
+                new ProjectVariablesBatchRequest(new[] { new ProjectVariableDraftRow(N, false, "N", "5") }, Array.Empty<string>()), Context);
+            Assert.True(grows.IsSuccess, string.Join(" | ", grows.Errors.Select(error => error.Text)));
+            var passes = RegistryCommit.Prepare(grows.Plan, Read(register), new[] { View(rack) }, Catalog);
+            Assert.False(passes.IsBlocked, passes.Error);
+        }
+
+        [Fact]
+        public void ACountRefusedAfterTheRecompositionPutsTheWholeDraftBack()
+        {
+            // The draft of the window: the guard refuses N4 leaving, and everything comes back as it was, with the fondo in view.
+            var draft = SelectiveDraftEditor.CreateNew(Catalog);
+            Assert.True(draft.LoadFrom(SplitByItsWidestLevel(), new Dictionary<PropertyId, LinkedPropertyEditState>(), "S"), draft.LastError);
+            Assert.Null(draft.SetFondoCount(2).Error);
+            Assert.True(draft.Recompose(), draft.LastError);
+            draft.SetFondoScope(1);
+            var levels = PropertyId.Parse("selective.front.levels@1.1");
+            var before = new SelectivePalletDesignStore().Serialize(SelectivePalletDesignDocument.From(draft.Design, RackA, "S"));
+
+            var edit = draft.SetLinkedSource(new[] { levels }, LinkedPropertyEditState.Reference(4.0, VariableId.Parse(N)), 3.0);
+
+            Assert.NotNull(edit.Error);
+            // The second fondo is a copy of the first, and the fronts of a rack of several fondos are as wide as those of its master.
+            Assert.StartsWith("No se aplicó el número de niveles de F1 del fondo 1 de 3: los medios frentes de F1 del fondo 1 y F1 del fondo 2 "
+                              + "dejarían de caber.", edit.Error);
+            Assert.Equal(4, draft.LevelCount(0, 0));
+            Assert.False(draft.IsLinked(levels));
+            Assert.Equal(1, draft.FondoScope);
+            Assert.Equal(before, new SelectivePalletDesignStore().Serialize(SelectivePalletDesignDocument.From(draft.Design, RackA, "S")));
+
+            // And a count of fondos that is refused gives back the fondo that was in view: here, its domain.
+            draft.SetFondoScope(1);
+            Assert.NotNull(draft.SetLinkedSource(SelectiveCountProperties.Fondos, LinkedPropertyEditState.Reference(2.0, VariableId.Parse(N)), 5.0).Error);
+            Assert.Equal(1, draft.FondoScope);
+        }
+
+        [Fact]
+        public void AFormulaOfLengthsThatGivesAWholeNumberByAHairIsThatNumber()
+        {
+            // 1219.2 mm / 24 in = 2.0000000000000004 with doubles; the page shows 2, and a count takes 2 (ADR-0060 §3: «=LARGO/ANCHO»).
+            var value = 1219.2 / 25.4 / 24.0;
+            Assert.NotEqual(2.0, value);
+            Assert.True(LinkedPropertyDomains.Accepts(LinkedPropertyDomain.WholeAtLeast1, value));
+            Assert.True(LinkedPropertyDomains.Accepts(LinkedPropertyDomain.FondoCount, value));
+            Assert.False(LinkedPropertyDomains.Accepts(LinkedPropertyDomain.WholeAtLeast1, 2.001));
+            Assert.False(LinkedPropertyDomains.Accepts(LinkedPropertyDomain.FondoCount, double.NaN));
+
+            var resolution = Resolve(Rack(Draft().Design, RackA, (Fronts1, N)), value);
+            Assert.True(resolution.IsSuccess, resolution.Error);
+            Assert.Equal(2, resolution.Design.Bays.Count);
         }
     }
 }

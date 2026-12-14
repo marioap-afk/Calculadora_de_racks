@@ -143,6 +143,7 @@ namespace RackCad.Plugin
 
             var database = document.Database;
             var prepared = new List<PreparedDestination>();
+            var erasing = new List<ObjectId>(); // I-74 Lote 08: the views of what a count of the structure takes away
 
             try
             {
@@ -181,6 +182,7 @@ namespace RackCad.Plugin
 
                         var fondoCount = SelectiveDepthLayout.Count(system);
                         IReadOnlyList<SelectiveCorte> cortes = null;
+                        var orphans = new List<ObjectId>();
 
                         foreach (var view in views)
                         {
@@ -212,10 +214,11 @@ namespace RackCad.Plugin
 
                                 if (corte == null)
                                 {
-                                    // The editor erases views a shrink orphaned; a propagation must not. It was
-                                    // asked to give every view the same value, and a view it cannot draw is a
-                                    // view that would keep the old one.
-                                    return MutationExecutionResult.Aborted(Orphan(rack.RackId, "lateral", embed.Section));
+                                    // I-74 Lote 08 (ADR-0060 §4): a count of the structure took its post away. As «Actualizar»
+                                    // does, the view leaves with it, erased in the same transaction as the rest (MUTATE): a
+                                    // view that cannot be drawn is never left with the old value.
+                                    orphans.Add(view.BlockId);
+                                    continue;
                                 }
                             }
                             else if (!isPlanta && RackViewAvailability.Evaluate(
@@ -223,7 +226,8 @@ namespace RackCad.Plugin
                                          new SelectiveViewAvailabilityFacts(fondoCount, Array.Empty<int>())).Status
                                      == RackViewAvailabilityStatus.VariantNotPresent)
                             {
-                                return MutationExecutionResult.Aborted(Orphan(rack.RackId, "frontal", fondo));
+                                orphans.Add(view.BlockId); // its fondo left (I-74 Lote 08): erased in MUTATE, as above
+                                continue;
                             }
 
                             var payload = new RackEmbedStore().Serialize(
@@ -263,6 +267,15 @@ namespace RackCad.Plugin
                                     frontal.RedrawInTransaction));
                             }
                         }
+
+                        if (orphans.Count > 0 && orphans.Count == views.Count)
+                        {
+                            // Erasing every view of the rack would erase the rack: as «Actualizar», it is kept, and
+                            // nothing of the plan is written.
+                            return MutationExecutionResult.Aborted(OnlyOrphans(rack.RackId, name));
+                        }
+
+                        erasing.AddRange(orphans);
                     }
 
                     // ==================================================== MUTATE
@@ -320,12 +333,17 @@ namespace RackCad.Plugin
                             }
                         }
 
+                        foreach (var orphan in erasing)
+                        {
+                            EraseView(transaction, orphan, stale);
+                        }
+
                         transaction.Commit();
                     }
 
                     // ==================================================== POST
                     SystemBlockWriter.PurgeAfterCommit(database, stale);
-                    SystemBlockWriter.ApplyRegen(document, prepared.Count > 0);
+                    SystemBlockWriter.ApplyRegen(document, prepared.Count > 0 || erasing.Count > 0);
 
                     return MutationExecutionResult.Applied(
                         plan.RackMutations.Count, prepared.Count, registryWritten);
@@ -351,10 +369,42 @@ namespace RackCad.Plugin
             return null;
         }
 
-        private static string Orphan(string rackId, string view, int section)
-            => "El rack " + rackId + " tiene una vista " + view + " (" + section.ToString(
-                   System.Globalization.CultureInfo.InvariantCulture) +
-               ") que el diseño resultante ya no tiene, así que se quedaría con el valor anterior. " +
-               "La operación se cancela sin tocar nada.";
+        /// <summary>
+        /// Erases a view whose fondo or post the new structure no longer has (I-74 Lote 08, ADR-0060 §4), inside the transaction of the
+        /// plan: its references and then its definition, as <see cref="RackCommandSupport.EraseViewBlocks"/> does for «Actualizar». The
+        /// definitions it nests go to <paramref name="stale"/>, purged after the commit if nothing else uses them.
+        /// </summary>
+        private static void EraseView(Transaction transaction, ObjectId definitionId, List<ObjectId> stale)
+        {
+            if (definitionId.IsNull || definitionId.IsErased ||
+                !(transaction.GetObject(definitionId, OpenMode.ForRead) is BlockTableRecord definition) || definition.IsLayout)
+            {
+                return;
+            }
+
+            foreach (ObjectId childId in definition)
+            {
+                if (transaction.GetObject(childId, OpenMode.ForRead) is BlockReference nested && !nested.BlockTableRecord.IsNull)
+                {
+                    stale.Add(nested.BlockTableRecord);
+                }
+            }
+
+            foreach (ObjectId referenceId in definition.GetBlockReferenceIds(directOnly: true, forceValidity: true))
+            {
+                if (transaction.GetObject(referenceId, OpenMode.ForWrite) is BlockReference reference)
+                {
+                    reference.Erase();
+                }
+            }
+
+            definition.UpgradeOpen();
+            definition.Erase();
+        }
+
+        private static string OnlyOrphans(string rackId, string name)
+            => "El rack " + (string.IsNullOrWhiteSpace(name) ? rackId : "«" + name.Trim() + "»") +
+               " solo tiene vistas de lo que este cambio de variables le quita, y borrarlas lo borraría del dibujo. " +
+               "Inserta antes otra vista del rack (por ejemplo la planta) y vuelve a aplicarlo. La operación se cancela sin tocar nada.";
     }
 }

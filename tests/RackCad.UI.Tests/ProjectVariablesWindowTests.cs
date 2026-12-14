@@ -208,6 +208,33 @@ namespace RackCad.UI.Tests
             Assert.Equal("Holgura General", intent.Name);
         }
 
+        /// <summary>
+        /// I-74 Lote 08 (ADR-0060, ADR-0052): la ventana clásica enseña una variable de número con su valor, sin «in», y no la cambia: dice
+        /// dónde se cambia y no pide nada.
+        /// </summary>
+        [Fact]
+        public void UNA_VARIABLE_DE_NUMERO_SE_VE_SIN_PULGADAS_Y_NO_SE_CAMBIA_AQUI()
+        {
+            var registro = Registro();
+            registro.Variables[0].Type = VariableType.Number.ToString();
+            registro.Variables[0].Name = "Frentes";
+            registro.Variables[0].Definition = new ProjectVariableDefinitionDocument { Kind = "literal", Value = 4.0 };
+
+            var (seleccion, alCambiar, intent) = StaTestRunner.Run(() =>
+            {
+                var window = new RackProjectVariablesWindow(Workspace(ProjectVariablesReadResult.Readable(registro)));
+                Control<ListBox>(window, "VariablesList").SelectedIndex = 0;
+                var seen = Control<TextBlock>(window, "StatusText").Text;
+                Control<TextBox>(window, "ValueBox").Text = "5";
+                EditorWindowTestSupport.ClickNamed(window, "ChangeValueButton");
+                return (seen, Control<TextBlock>(window, "StatusText").Text, window.Intent);
+            });
+
+            Assert.Equal("Valor evaluado: 4. " + RackProjectVariablesWindow.NumberElsewhereText, seleccion);
+            Assert.Equal("Es una variable de número: se cambia en la ventana RackCad, en «Variables».", alCambiar);
+            Assert.Null(intent);
+        }
+
         // ================================================================ 6: pedir no es cambiar
 
         /// <summary>

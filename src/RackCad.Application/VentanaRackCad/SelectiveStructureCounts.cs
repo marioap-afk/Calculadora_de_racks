@@ -163,14 +163,15 @@ namespace RackCad.Application.VentanaRackCad
 
         /// <summary>
         /// The notice of a change of the structure (ADR-0060 §4): «Cambia su estructura: pasa de 5 a 3 frentes. Lo que se quita se va con sus
-        /// vínculos.» Null when the structure is the same.
+        /// vínculos y con sus vistas colocadas.» (the view of a fondo or of a post that leaves is erased, as «Actualizar» does). Null when the
+        /// structure is the same.
         /// </summary>
         internal static string Notice(SelectivePalletDesign before, SelectivePalletDesign after)
         {
             var changes = Changes(before, after);
             if (changes.Count == 0) return null;
             return "Cambia su estructura: " + string.Join("; ", changes) + "."
-                   + (Grows(after, before) ? " Lo que se quita se va con sus vínculos." : string.Empty) // what shrinks is what grows the other way
+                   + (Grows(after, before) ? " Lo que se quita se va con sus vínculos y con sus vistas colocadas." : string.Empty) // what shrinks is what grows the other way
                    + (Grows(before, after) ? " Lo nuevo es copia de lo que ya había, sin vínculos." : string.Empty);
         }
 

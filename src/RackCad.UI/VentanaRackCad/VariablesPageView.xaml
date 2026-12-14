@@ -379,8 +379,7 @@
                                                          Text="{Binding InspectorDefinition, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                                          KeyDown="OnDefinitionKeyDown" LostFocus="OnDefinitionLostFocus" />
                                             </DockPanel>
-                                            <TextBlock Style="{StaticResource HintText}"
-                                                       Text="Un número en pulgadas, o «=» y una fórmula. Lo escrito va al borrador al salir del campo o con Enter." />
+                                            <TextBlock x:Name="DefinitionHint" Style="{StaticResource HintText}" Text="{Binding InspectorDefinitionHint}" />
                                             </StackPanel>
                                             <TextBlock x:Name="DefinitionError" Text="{Binding InspectorDefinitionError}" Style="{StaticResource ErrorText}" />
                                             <TextBlock Text="Valor" Margin="0,8,0,0" Foreground="{DynamicResource ShellTextSecondaryBrush}" />

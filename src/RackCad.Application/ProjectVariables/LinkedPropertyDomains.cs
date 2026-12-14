@@ -72,8 +72,13 @@ namespace RackCad.Application.ProjectVariables
             };
         }
 
-        // A whole number, and one an int holds: a count is written in an int.
-        private static bool IsWhole(double value) => value == System.Math.Floor(value) && value <= int.MaxValue;
+        // A whole number, and one an int holds: a count is written in an int. A formula that gives one through a division of lengths can land a
+        // hair away from it (1219.2 mm / 24 in = 2.0000000000000004); within a millionth it is that whole number, the one the page shows and
+        // the one the writers put (they round).
+        private static bool IsWhole(double value)
+            => !double.IsNaN(value) && System.Math.Abs(value - System.Math.Round(value)) < WholeTolerance && value <= int.MaxValue;
+
+        private const double WholeTolerance = 1e-6;
 
         /// <summary>True for the domains of a number with no unit (I-74 Lote 08, ADR-0060): their value is said with no inches.</summary>
         public static bool IsUnitless(LinkedPropertyDomain? domain)

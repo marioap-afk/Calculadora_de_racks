@@ -336,6 +336,7 @@ namespace RackCad.Application.VentanaRackCad
             var previousProposed = _proposedFor;
             var previousBlock = OutputBlockReason;
             var previousError = LastError;
+            var previousScope = FondoScope; // a count of fondos takes the view off a fondo it removes
 
             // The links are put first, so no element that a write finds linked is asked with the value of before.
             foreach (var write in writes)
@@ -366,6 +367,7 @@ namespace RackCad.Application.VentanaRackCad
                 Design = previousDesign;
                 System = previousSystem;
                 RestoreLastValid();
+                SetFondoScope(previousScope); // the fondos came back, and so does the fondo that was in view
                 linked.RestoreInto(_linkedStates, _linkedEffective, _linkedNames);
                 _proposedFor = previousProposed;
                 OutputBlockReason = previousBlock;

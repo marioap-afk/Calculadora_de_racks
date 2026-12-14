@@ -243,11 +243,14 @@ namespace RackCad.Tests
             Assert.DoesNotContain("Editor.Regen()", source);
         }
 
-        /// <summary>Una operación que solo toca el registro no redibuja nada, así que tampoco regenera.</summary>
+        /// <summary>
+        /// Una operación que solo toca el registro no redibuja nada, así que tampoco regenera. I-74 Lote 08: borrar una vista también cambia
+        /// el dibujo, y regenera.
+        /// </summary>
         [Fact]
         public void EL_REGEN_ESTA_CONDICIONADO_A_QUE_HAYA_VISTAS()
         {
-            Assert.Contains("ApplyRegen(document, prepared.Count > 0)", Executor());
+            Assert.Contains("ApplyRegen(document, prepared.Count > 0 || erasing.Count > 0)", Executor());
         }
 
         // ---------------------------------------------------------------- PREPARE fuera, MUTATE dentro
@@ -275,6 +278,23 @@ namespace RackCad.Tests
             var source = Executor();
 
             Assert.True(At(source, "Commit()") < At(source, "PurgeAfterCommit"));
+        }
+
+        /// <summary>
+        /// I-74 Lote 08 (ADR-0060 §4), revisión única: un conteo que quita un fondo o un poste deja vistas sin su elemento. Como «Actualizar»,
+        /// se borran; pero DENTRO de la misma transacción, después de escribir las demás y antes del único Commit, para que un fallo no deje
+        /// medio dibujo. Si el rack se quedaría sin vistas, se cancela antes de abrirla. Ya no se cancela por una vista huérfana.
+        /// </summary>
+        [Fact]
+        public void LAS_VISTAS_DE_LO_QUE_SE_QUITA_SE_BORRAN_EN_LA_MISMA_TRANSACCION()
+        {
+            var source = Executor();
+
+            Assert.DoesNotContain("Aborted(Orphan(", source);
+            Assert.True(At(source, "orphans.Count == views.Count") < At(source, "StartTransaction()"));
+            Assert.True(At(source, "destination.Write(") < At(source, "EraseView(transaction, orphan, stale)"));
+            Assert.True(At(source, "EraseView(transaction, orphan, stale)") < At(source, "transaction.Commit()"));
+            Assert.Contains("ApplyRegen(document, prepared.Count > 0 || erasing.Count > 0)", source);
         }
 
         // ---------------------------------------------------------------- la envolvente es POR HERMANO

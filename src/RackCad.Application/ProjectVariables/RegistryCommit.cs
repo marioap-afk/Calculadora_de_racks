@@ -332,11 +332,13 @@ namespace RackCad.Application.ProjectVariables
                && (HasInputEntry(rack.AuthoredOutput)
                    || (rack.Destinations != null && rack.Destinations.Any(destination => HasInputEntry(destination?.Authored))));
 
-        // The width of the parrilla is guarded too, by its own rule (I-74 Lote 04, ADR-0056), and so is its count (Lote 08, ADR-0060 §6).
+        // The width of the parrilla is guarded too, by its own rule (I-74 Lote 04, ADR-0056), and so is its count (Lote 08, ADR-0060 §6); and a
+        // count of the structure, whose fronts and levels the splits measure (ADR-0060 §4: what the window refuses, a variable refuses too).
         private static bool HasInputEntry(SelectivePalletDesignDocument authored)
             => authored?.PropertyValues != null
                && authored.PropertyValues.Keys.Any(token => SelectiveSplitFitGuard.Enters(token) || token == SelectiveLinkedProperties.ParrillaWidth.Value
-                                                            || token == SelectiveNumberProperties.ParrillaCount.Value);
+                                                            || token == SelectiveNumberProperties.ParrillaCount.Value
+                                                            || PropertyId.TryParse(token, out var property) && SelectiveCountProperties.IsCount(property));
 
         /// <summary>
         /// The accreditation of every rack in scope (Proposal V5 §8), in order of <see cref="RackMutation.RackId"/>; the first failure
@@ -422,7 +424,8 @@ namespace RackCad.Application.ProjectVariables
                 // 5. The trigger: some property of Inputs, in its order, would get an effective value that is not the one it has.
                 var changed = ChangedInputs(previous, candidateDesign.Design, context, context.Properties.RowsFor(drawn, rack.AuthoredOutput));
                 var width = SelectiveChangeReview.ParrillaWidthMoved(previous, rack.EffectiveOutput, context);
-                if (changed.Count == 0 && !width)
+                var structure = RackCad.Application.VentanaRackCad.SelectiveStructureCounts.Changes(previous, candidateDesign.Design); // I-74 Lote 08
+                if (changed.Count == 0 && !width && structure.Count == 0)
                 {
                     continue;
                 }
@@ -441,8 +444,9 @@ namespace RackCad.Application.ProjectVariables
                 var broken = SelectiveChangeReview.Blocks(StateOf(previous), effective, context).Select(finding => finding.Split.Value).ToList();
                 if (broken.Count > 0)
                 {
-                    return SelectiveSplitFitGuard.PropagationRefusal(
-                        rack.RackId, rack.AuthoredOutput.Name, broken, effectiveFit, changed, retired);
+                    return structure.Count > 0
+                        ? SelectiveSplitFitGuard.StructureRefusal(rack.RackId, rack.AuthoredOutput.Name, structure, broken, effectiveFit, retired)
+                        : SelectiveSplitFitGuard.PropagationRefusal(rack.RackId, rack.AuthoredOutput.Name, broken, effectiveFit, changed, retired);
                 }
 
                 var parrillas = width ? SelectiveChangeReview.ParrillaWidthRefusal(StateOf(previous), effective, context) : null;

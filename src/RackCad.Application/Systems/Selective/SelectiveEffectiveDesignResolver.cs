@@ -214,7 +214,7 @@ namespace RackCad.Application.Systems.Selective
                 if (design == null)
                 {
                     return SelectiveEffectiveResolution.Failure(
-                        SelectiveEffectiveOutcome.UnusableTarget, counts[0].Descriptor.PropertyId, rack + ": " + problem + ".");
+                        SelectiveEffectiveOutcome.UnusableTarget, counts[0].Descriptor.PropertyId, rack + ": " + problem.TrimEnd().TrimEnd('.') + "."); // the draft's errors end in one
                 }
             }
 
