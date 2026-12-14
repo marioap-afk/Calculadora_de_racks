@@ -437,7 +437,8 @@ namespace RackCad.UI.Tests
                     Assert.False(view.ListPanel.IsVisible);
                     Assert.False(view.DetailPanel.IsVisible);
                     Assert.Equal("Tres niveles", view.SystemNameText.Text);
-                    Assert.Equal(3, Descendants<ComboBox>(view.SystemLevelList).Count(c => c.IsVisible) / 3);
+                    // Five lists a level: larguero, trasero, peralte, parrilla and tope.
+                    Assert.Equal(3, Descendants<ComboBox>(view.SystemLevelList).Count(c => c.IsVisible) / 5);
                     Assert.True(view.SystemFloorBeamBox.IsChecked);
 
                     Click(view.AddLevelButton);
