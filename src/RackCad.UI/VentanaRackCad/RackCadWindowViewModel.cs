@@ -519,6 +519,7 @@ namespace RackCad.UI.VentanaRackCad
                 _selectiveDrafts[key] = new SelectiveDraftEntry(request.Session, editor, RackList.ListedNameOf(request.RackId));
                 WireTemplates(request.Session, editor); // I-76
                 RememberTemplates(request.Session, read.Templates);
+                RememberSystemTemplates(request.Session, read.SystemTemplates);
                 _showPanel = false;
                 Say(string.Empty, failed: false);
                 RaiseDynamic();

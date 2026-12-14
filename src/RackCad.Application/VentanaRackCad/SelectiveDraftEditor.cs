@@ -39,12 +39,18 @@ namespace RackCad.Application.VentanaRackCad
 
         public static SelectiveDraftEdit Refuse(string error) => new SelectiveDraftEdit(0, 0, error);
 
+        /// <summary>I-76: how many of the asked cells or fronts were left out because a frente or level template gives them.</summary>
+        public int Templated { get; init; }
+
         /// <summary>What the editor tells the user: the reason of a refusal, or what was not written because it does not exist there.</summary>
-        public string Notice => Error ?? (Omitted <= 0
+        public string Notice => Error ?? Join(Omitted <= 0
             ? null
             : Written > 0
                 ? "Parte de lo elegido no existe en todos los fondos: se escribió solo donde existe."
-                : "Lo elegido no existe en los fondos de la vista: no se escribió nada.");
+                : "Lo elegido no existe en los fondos de la vista: no se escribió nada.",
+            Templated <= 0 ? null : SelectiveDraftEditor.TemplatedCellsText);
+
+        private static string Join(string first, string second) => first == null ? second : second == null ? first : first + " " + second;
     }
 
     /// <summary>
@@ -732,13 +738,13 @@ namespace RackCad.Application.VentanaRackCad
 
         /// <summary>«Larguero a piso» of those fronts; their elevations stay as they are.</summary>
         public SelectiveDraftEdit SetFloorBeam(IEnumerable<int> fronts, bool floorBeam)
-            => WriteFronts(fronts, front => _state.ApplyFloorBeamToTargets(SelectiveFrontApplyScope.Front, front, floorBeam));
+            => WriteFronts(fronts, front => _state.ApplyFloorBeamToTargets(SelectiveFrontApplyScope.Front, front, floorBeam), templateOwns: true);
 
         /// <summary>The elevation of the floor larguero of those fronts (a direct value of each front; 0 is a value).</summary>
         public SelectiveDraftEdit SetFloorBeamRise(IEnumerable<int> fronts, double rise)
             => !(rise >= 0.0) || double.IsInfinity(rise)
                 ? SelectiveDraftEdit.Refuse("Elevación del larguero a piso inválida (número ≥ 0).")
-                : WriteFronts(fronts, front => _state.ApplyFloorBeamRiseToTargets(SelectiveFrontApplyScope.Front, front, rise));
+                : WriteFronts(fronts, front => _state.ApplyFloorBeamRiseToTargets(SelectiveFrontApplyScope.Front, front, rise), templateOwns: true);
 
         /// <summary>The manual height of those fronts (decision 9: <c>HeightOverride</c>); null = calculated.</summary>
         public SelectiveDraftEdit SetHeightOverride(IEnumerable<int> fronts, double? height)
@@ -750,7 +756,7 @@ namespace RackCad.Application.VentanaRackCad
         public SelectiveDraftEdit SetLevelCount(IEnumerable<int> fronts, int levels)
             => levels < 1
                 ? SelectiveDraftEdit.Refuse("Número de niveles inválido (mínimo 1).")
-                : WriteFronts(fronts, front => _state.ApplyLevelCountToTargets(SelectiveFrontApplyScope.Front, front, levels));
+                : WriteFronts(fronts, front => _state.ApplyLevelCountToTargets(SelectiveFrontApplyScope.Front, front, levels), templateOwns: true);
 
         /// <summary>
         /// The tramos of «medio frente» of one front, in every fondo of the scope (decision 7; the checks of the classic dialog): fewer than
@@ -1252,6 +1258,7 @@ namespace RackCad.Application.VentanaRackCad
             _state.PostBackExtensions.Clear();
             _state.PostBackExtensions.AddRange(design.PostBackExtensions);
             _state.LoadTemplates(design.CabeceraTemplates, design.PostCabeceraTemplateIds); // I-76
+            _state.LoadSystemTemplates(design.SystemTemplates); // I-76: frentes and levels (their links came with the bays)
 
             DrawBasePlate = design.DrawBasePlate;
             NumberFronts = design.NumberFronts;
@@ -1424,7 +1431,11 @@ namespace RackCad.Application.VentanaRackCad
                 SelectiveApplyScope.Selected,
                 new SelectiveCellAddress(0, 0, 0),
                 (positions ?? Enumerable.Empty<SelectiveMatrixPosition>()).ToList());
-            var cells = plan.Targets.Select(_state.CellAt).Where(cell => cell != null).ToList();
+            // I-76: what a frente or level template gives is left out, and said (SelectiveDraftEdit.Templated).
+            var templated = TemplatedCells();
+            var existing = plan.Targets.Where(target => _state.CellAt(target) != null).ToList();
+            var cells = existing.Where(target => !templated.Contains(target)).Select(_state.CellAt).ToList();
+            if (existing.Count > 0 && cells.Count == 0) return SelectiveDraftEdit.Refuse(TemplatedCellsText);
             if (check != null)
             {
                 foreach (var cell in cells)
@@ -1436,15 +1447,20 @@ namespace RackCad.Application.VentanaRackCad
 
             foreach (var cell in cells) write(cell);
             Commit();
-            return new SelectiveDraftEdit(cells.Count, plan.OmittedCells.Count, null);
+            return new SelectiveDraftEdit(cells.Count, plan.OmittedCells.Count, null) { Templated = existing.Count - cells.Count };
         }
 
-        private SelectiveDraftEdit WriteFronts(IEnumerable<int> fronts, Func<int, SelectiveFrontApplyResult> apply)
+        // templateOwns: what is written is of a frente template («larguero a piso», its elevation, the level count), so a front that uses one
+        // in a fondo of the scope is left out (I-76).
+        private SelectiveDraftEdit WriteFronts(IEnumerable<int> fronts, Func<int, SelectiveFrontApplyResult> apply, bool templateOwns = false)
         {
             AimAtScope();
             var written = 0;
             var omitted = 0;
-            foreach (var front in (fronts ?? Enumerable.Empty<int>()).Distinct().OrderBy(index => index))
+            var asked = (fronts ?? Enumerable.Empty<int>()).Distinct().OrderBy(index => index).ToList();
+            var free = templateOwns ? asked.Where(front => !IsTemplatedFront(front)).ToList() : asked;
+            if (asked.Count > 0 && free.Count == 0) return SelectiveDraftEdit.Refuse(TemplatedCellsText);
+            foreach (var front in free)
             {
                 var result = apply(front);
                 written += result.Count;
@@ -1452,7 +1468,7 @@ namespace RackCad.Application.VentanaRackCad
             }
 
             Commit();
-            return new SelectiveDraftEdit(written, omitted, null);
+            return new SelectiveDraftEdit(written, omitted, null) { Templated = asked.Count - free.Count };
         }
 
         private static SelectiveScopedValue<TValue> Scoped<TItem, TValue>(IEnumerable<TItem> items, Func<TItem, TValue> read, IEqualityComparer<TValue> comparer)

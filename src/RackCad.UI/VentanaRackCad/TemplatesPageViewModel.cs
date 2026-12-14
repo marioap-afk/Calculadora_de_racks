@@ -124,7 +124,19 @@ namespace RackCad.UI.VentanaRackCad
             Session = session;
             _catalog = catalog ?? (() => new RackCatalog());
             _conflictsOf = conflictsOf ?? (_ => Array.Empty<(string, string)>());
+            _systems = new SystemTemplatesViewModel(this, _catalog, _conflictsOf);
         }
+
+        private readonly SystemTemplatesViewModel _systems;
+
+        /// <summary>I-76: the frente and level templates of the drawing (their lists, their detail and their questions).</summary>
+        public SystemTemplatesViewModel Systems => _systems;
+
+        /// <summary>Another request of the window waits for AutoCAD.</summary>
+        internal bool OtherWaiting => _otherWaiting;
+
+        /// <summary>The detail of a cabecera template or of a frente or level template is shown.</summary>
+        public bool IsAnyDetail => IsDetail || _systems.IsDetail;
 
         public SessionId Session { get; }
 
@@ -155,7 +167,7 @@ namespace RackCad.UI.VentanaRackCad
         public bool ShowReadButton => !_reading && !_writing && (_needsRead || _drawingChanged || _readError.Length > 0);
 
         /// <summary>Templates with changes not written, or a cabecera open with changes not applied: work not written of the drawing.</summary>
-        public bool IsDirty => _drafts.Count > 0 || _cabecera?.IsDirty == true;
+        public bool IsDirty => _drafts.Count > 0 || _cabecera?.IsDirty == true || _systems.IsDirty;
 
         public bool CanEdit => IsLoaded && !_writing && !_needsRead;
 
@@ -178,7 +190,7 @@ namespace RackCad.UI.VentanaRackCad
 
         // ------------------------------------------------------------------ the list
 
-        public bool IsList => IsLoaded && !IsDetail;
+        public bool IsList => IsLoaded && !IsDetail && !_systems.IsDetail;
 
         public string Search
         {
@@ -188,6 +200,7 @@ namespace RackCad.UI.VentanaRackCad
                 if (!SetProperty(ref _search, value ?? string.Empty)) return;
                 OnPropertyChanged(nameof(Rows));
                 OnPropertyChanged(nameof(EmptyText));
+                _systems.RaiseAll();
             }
         }
 
@@ -348,14 +361,49 @@ namespace RackCad.UI.VentanaRackCad
             }
 
             _selectedId = id;
+            _systems.Close();
             Say(string.Empty, false);
             Ask(TemplateQuestion.None);
+        }
+
+        /// <summary>I-76: the detail of a frente or level template of the list.</summary>
+        public void OpenSystem(string id)
+        {
+            if (!_systems.Has(id))
+            {
+                Say("Esa plantilla ya no está en el dibujo.", true);
+                return;
+            }
+
+            Say(string.Empty, false);
+            ShowSystem(id);
+        }
+
+        internal void ShowSystem(string id)
+        {
+            _selectedId = null;
+            _systems.Open(id);
+            Ask(TemplateQuestion.None);
+        }
+
+        /// <summary>«Nueva de frente…» / «Nueva de nivel…».</summary>
+        public void AskNewSystem(RackCad.Domain.Systems.Selective.DrawingSystemTemplateKind kind)
+        {
+            Ask(TemplateQuestion.None);
+            _systems.AskNew(kind);
         }
 
         /// <summary>«Ver plantilla» of a rack: the page on that template, read or still to read. A cabecera open here keeps its place.</summary>
         internal void Show(string id)
         {
             if (_cabecera != null) return;
+            if (_systems.Has(id))
+            {
+                ShowSystem(id);
+                return;
+            }
+
+            _systems.Close();
             _selectedId = id;
             Ask(TemplateQuestion.None);
         }
@@ -364,6 +412,7 @@ namespace RackCad.UI.VentanaRackCad
         public void ShowList()
         {
             _selectedId = null;
+            _systems.Close();
             Say(string.Empty, false);
             Ask(TemplateQuestion.None);
         }
@@ -759,6 +808,8 @@ namespace RackCad.UI.VentanaRackCad
             ReadRequested?.Invoke(this);
         }
 
+        internal void SendSystem(TemplatesDoorWrite write) => Send(write);
+
         private void Send(TemplatesDoorWrite write)
         {
             _pending = write;
@@ -797,6 +848,7 @@ namespace RackCad.UI.VentanaRackCad
             if (_readError.Length > 0)
             {
                 _snapshot = null;
+                _systems.Load(null, null);
                 RaiseAll();
                 return;
             }
@@ -811,11 +863,15 @@ namespace RackCad.UI.VentanaRackCad
                     && string.Equals(draft.Name, entry.Template.Name, StringComparison.Ordinal)) _drafts.Remove(entry.Template.Id);
             }
 
+            _systems.Load(snapshot, settled); // I-76: before the question of the page, which raises it all
             if (_selectedId != null && Selected == null)
             {
-                if (!DrawingCabeceraTemplates.SameId(_selectedId, settled)) Say("Esa plantilla ya no está en el dibujo.", true);
+                // I-76: «Ver plantilla» of a rack before the page was read: the id may be of a frente or a level template.
+                var shown = snapshot.FindSystem(_selectedId) != null ? _selectedId : null;
+                if (shown == null && !DrawingCabeceraTemplates.SameId(_selectedId, settled)) Say("Esa plantilla ya no está en el dibujo.", true);
                 _selectedId = null;
                 SetCabecera(null);
+                if (shown != null) _systems.Open(shown);
             }
 
             Ask(TemplateQuestion.None); // what a question showed may have changed with the drawing
@@ -825,6 +881,7 @@ namespace RackCad.UI.VentanaRackCad
         {
             _writing = true;
             _writeTaken = false;
+            _systems.CancelQuestion();
             Ask(TemplateQuestion.None);
         }
 
@@ -841,7 +898,8 @@ namespace RackCad.UI.VentanaRackCad
         internal void EndWriting(TemplatesDoorWritten written)
         {
             var done = written?.Written == true;
-            if (done) _settledId = _pending?.DeleteId ?? _pending?.Template?.Id;
+            if (done) _settledId = _pending?.DeleteId ?? _pending?.Template?.Id ?? _pending?.SystemTemplate?.Id;
+            _systems.EndWriting(written, _pending); // I-76: the racks that could not take it are asked about after the read
             _writing = false;
             _writeTaken = false;
             _pending = null;
@@ -881,9 +939,14 @@ namespace RackCad.UI.VentanaRackCad
         {
             OnPropertyChanged(nameof(CanUpdate));
             OnPropertyChanged(nameof(UpdateBlockedText));
+            _systems.RefreshConflicts();
         }
 
-        private void RaiseAll() => OnPropertyChanged(string.Empty);
+        private void RaiseAll()
+        {
+            OnPropertyChanged(string.Empty);
+            _systems.RaiseAll(); // its CanEdit is the page's
+        }
     }
 
     /// <summary>The elevation of a cabecera as the page shows it: three drawings in one box, with their own lines (they do not scale).</summary>

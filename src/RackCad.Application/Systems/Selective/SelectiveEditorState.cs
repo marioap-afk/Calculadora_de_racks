@@ -23,7 +23,7 @@ namespace RackCad.Application.Systems.Selective
     /// copy so per-fondo edits stay isolated; fondo 0 defines the master frente grid; the selected fondo's slot is stale
     /// WHILE editing (the live working matrix is that fondo's copy) until <see cref="SaveWorkingToSelected"/> commits it.
     /// </summary>
-    public sealed class SelectiveEditorState
+    public sealed partial class SelectiveEditorState
     {
         /// <summary>The working matrix: <c>Bays[bay][level]</c>, level 0 = ground; each bay has its own length.</summary>
         public List<List<SelectiveEditorCell>> Bays { get; } = new List<List<SelectiveEditorCell>>();
@@ -343,7 +343,8 @@ namespace RackCad.Application.Systems.Selective
                 {
                     FloorBeam = m.FloorBeams[b],
                     HeightOverride = m.BayHeights[b],
-                    FloorBeamRiseOverride = b < m.FloorBeamRiseOverrides.Count ? m.FloorBeamRiseOverrides[b] : null
+                    FloorBeamRiseOverride = b < m.FloorBeamRiseOverrides.Count ? m.FloorBeamRiseOverrides[b] : null,
+                    FrenteTemplateId = CommonFrenteTemplateId(m.Bays[b]) // I-76
                 };
                 if (b < m.BaySegments.Count)
                 {
@@ -367,7 +368,8 @@ namespace RackCad.Application.Systems.Selective
                             ? null : cell.BackBeamId.Trim(),
                         BeamPeralte = cell.BeamPeralte,
                         BeamLengthOverride = cell.BeamLength,
-                        ClearOverride = cell.Clear
+                        ClearOverride = cell.Clear,
+                        NivelTemplateId = bay.FrenteTemplateId == null && !string.IsNullOrWhiteSpace(cell.NivelTemplateId) ? cell.NivelTemplateId.Trim() : null // I-76
                     });
                 }
 
@@ -397,7 +399,9 @@ namespace RackCad.Application.Systems.Selective
                         BackBeamId = string.IsNullOrWhiteSpace(cell.BackBeamId) ? null : cell.BackBeamId.Trim(),
                         BeamPeralte = cell.BeamPeralte,
                         BeamLength = cell.BeamLengthOverride,
-                        Clear = cell.ClearOverride
+                        Clear = cell.ClearOverride,
+                        FrenteTemplateId = string.IsNullOrWhiteSpace(bayDesign.FrenteTemplateId) ? null : bayDesign.FrenteTemplateId.Trim(), // I-76
+                        NivelTemplateId = string.IsNullOrWhiteSpace(bayDesign.FrenteTemplateId) && !string.IsNullOrWhiteSpace(cell.NivelTemplateId) ? cell.NivelTemplateId.Trim() : null
                     });
                 }
 
@@ -1487,6 +1491,7 @@ namespace RackCad.Application.Systems.Selective
             foreach (var extension in PostBackExtensions) design.PostBackExtensions.Add(extension);
             foreach (var template in CabeceraTemplates.Where(t => PostCabeceraTemplateIds.Any(row => row.Any(id => DrawingCabeceraTemplates.SameId(id, t.Id))))) // I-76
                 design.CabeceraTemplates.Add(DrawingCabeceraTemplates.CopyOf(template));
+            foreach (var template in SystemTemplates) design.SystemTemplates.Add(SelectiveSystemTemplates.CopyOf(template)); // I-76: the document keeps the used ones
             if (design.CabeceraTemplates.Count > 0)
             {
                 foreach (var row in PostCabeceraTemplateIds) design.PostCabeceraTemplateIds.Add(new List<string>(row));

@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using RackCad.Application.Systems.Selective;
 using RackCad.Domain.RackFrames;
+using RackCad.Domain.Systems.Selective;
 using RackCad.Application.RackFrames;
 
 namespace RackCad.Application.Persistence
@@ -21,6 +22,13 @@ namespace RackCad.Application.Persistence
 
         public List<DrawingCabeceraTemplateDocument> Cabeceras { get; set; } = new List<DrawingCabeceraTemplateDocument>();
 
+        /// <summary>
+        /// The frente and level templates of a Selectivo (I-76, 2026-12-14). Not written while there are none, so a register of cabeceras
+        /// only keeps its bytes; a build before them keeps them as one more thing it does not know.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public List<DrawingSystemTemplateDocument> Sistemas { get; set; }
+
         /// <summary>What a later build added and this one does not know: kept in every write (the kinds of templates that come after the cabeceras).</summary>
         [JsonExtensionData]
         public Dictionary<string, JsonElement> Extensions { get; set; }
@@ -36,10 +44,12 @@ namespace RackCad.Application.Persistence
 
         private readonly DrawingTemplatesDocument _document;
 
-        private DrawingTemplatesRegister(DrawingTemplatesDocument document, IReadOnlyList<DrawingCabeceraTemplate> cabeceras, string json, string error)
+        private DrawingTemplatesRegister(DrawingTemplatesDocument document, IReadOnlyList<DrawingCabeceraTemplate> cabeceras, string json, string error,
+            IReadOnlyList<DrawingSystemTemplate> systems = null)
         {
             _document = document;
             Cabeceras = cabeceras;
+            Systems = systems ?? Array.Empty<DrawingSystemTemplate>();
             Json = json ?? string.Empty;
             Error = error;
         }
@@ -50,6 +60,9 @@ namespace RackCad.Application.Persistence
         public string Error { get; }
 
         public IReadOnlyList<DrawingCabeceraTemplate> Cabeceras { get; }
+
+        /// <summary>The frente and level templates (I-76).</summary>
+        public IReadOnlyList<DrawingSystemTemplate> Systems { get; }
 
         /// <summary>The stored text; empty without register.</summary>
         public string Json { get; }
@@ -80,7 +93,17 @@ namespace RackCad.Application.Persistence
                     templates.Add(template);
                 }
 
-                return new DrawingTemplatesRegister(document, templates, json, null);
+                var systems = new List<DrawingSystemTemplate>();
+                foreach (var stored in document.Sistemas ?? new List<DrawingSystemTemplateDocument>())
+                {
+                    var template = stored?.ToDomain();
+                    if (template == null) return Unreadable("una plantilla de frente o de nivel está incompleta.");
+                    if (SelectiveSystemTemplates.Find(systems, template.Id) != null || DrawingCabeceraTemplates.Find(templates, template.Id) != null)
+                        return Unreadable("dos plantillas tienen el mismo identificador.");
+                    systems.Add(template);
+                }
+
+                return new DrawingTemplatesRegister(document, templates, json, null, systems);
             }
             catch (Exception ex) when (ex is JsonException || ex is InvalidOperationException || ex is NotSupportedException || ex is ArgumentException)
             {
@@ -88,15 +111,23 @@ namespace RackCad.Application.Persistence
             }
         }
 
+        /// <summary>The text that stores these cabeceras, the frente and level templates it has, and what it held and this build does not know.</summary>
+        public string With(IEnumerable<DrawingCabeceraTemplate> cabeceras) => With(cabeceras, Systems);
+
         /// <summary>The text that stores these templates, with what the register held and this build does not know.</summary>
-        public string With(IEnumerable<DrawingCabeceraTemplate> cabeceras)
+        public string With(IEnumerable<DrawingCabeceraTemplate> cabeceras, IEnumerable<DrawingSystemTemplate> systems)
         {
             if (!IsReadable) throw new InvalidOperationException(Error);
+            var sistemas = (systems ?? Enumerable.Empty<DrawingSystemTemplate>()).Select(DrawingSystemTemplateDocument.From).Where(t => t != null).ToList();
             return JsonSerializer.Serialize(new DrawingTemplatesDocument
             {
                 Cabeceras = (cabeceras ?? Enumerable.Empty<DrawingCabeceraTemplate>()).Select(DrawingCabeceraTemplateDocument.From).Where(t => t != null).ToList(),
+                Sistemas = sistemas.Count == 0 ? null : sistemas,
                 Extensions = _document.Extensions,
             }, Options);
         }
+
+        /// <summary>The text that stores the cabeceras it has and these frente and level templates.</summary>
+        public string WithSystems(IEnumerable<DrawingSystemTemplate> systems) => With(Cabeceras, systems);
     }
 }

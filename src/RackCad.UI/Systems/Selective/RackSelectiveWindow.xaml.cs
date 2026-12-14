@@ -3291,6 +3291,7 @@ namespace RackCad.UI.Systems.Selective
             state.PostBackExtensions.Clear();
             state.PostBackExtensions.AddRange(design.PostBackExtensions);
             state.LoadTemplates(design.CabeceraTemplates, design.PostCabeceraTemplateIds); // I-76: carried, not edited here
+            state.LoadSystemTemplates(design.SystemTemplates); // I-76: frentes and levels, carried too (an edit here leaves them as own)
 
             DrawBasePlateCheck.IsChecked = design.DrawBasePlate;
             NumberFrontsCheck.IsChecked = design.NumberFronts;

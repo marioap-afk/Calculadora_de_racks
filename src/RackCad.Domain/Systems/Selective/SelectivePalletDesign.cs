@@ -39,6 +39,12 @@ namespace RackCad.Domain.Systems.Selective
         /// </summary>
         public IList<IList<string>> PostCabeceraTemplateIds { get; } = new List<IList<string>>();
 
+        /// <summary>
+        /// I-76: the frente and level templates of the drawing this rack uses, its own copies (<see cref="SelectiveBayDesign.FrenteTemplateId"/>
+        /// and <see cref="SelectiveCell.NivelTemplateId"/> say where). A template no frente or cell uses does not belong here.
+        /// </summary>
+        public IList<DrawingSystemTemplate> SystemTemplates { get; } = new List<DrawingSystemTemplate>();
+
         /// <summary>Horizontal tolerance per gap between/around pallets (in). Editable; default 4".</summary>
         public double PalletTolerance { get; set; } = 4.0;
 
@@ -755,6 +761,12 @@ namespace RackCad.Domain.Systems.Selective
         /// </summary>
         public IList<SelectiveSegment> Segments { get; } = new List<SelectiveSegment>();
 
+        /// <summary>
+        /// I-76: the frente template this bay uses (<see cref="DrawingSystemTemplate"/>), or null. Its levels, its «larguero a piso» and its
+        /// elevation are then the template's, written here; the link holds only while they are (<c>SelectiveSystemTemplates</c>).
+        /// </summary>
+        public string FrenteTemplateId { get; set; }
+
         /// <summary>The level cells of this bay, bottom to top. Each cell can differ (pallet, count, beam).</summary>
         public IList<SelectiveCell> Levels { get; } = new List<SelectiveCell>();
     }
@@ -802,6 +814,12 @@ namespace RackCad.Domain.Systems.Selective
 
         /// <summary>Manual override for the clear/separation BELOW this level's beam (in), snapped up to the troquel grid. Null = auto.</summary>
         public double? ClearOverride { get; set; }
+
+        /// <summary>
+        /// I-76: the level template this cell uses (<see cref="DrawingSystemTemplate"/>), or null; never in a bay with a frente template, which
+        /// gives all its levels. The values above are then the template's; the link holds only while they are.
+        /// </summary>
+        public string NivelTemplateId { get; set; }
     }
 
     /// <summary>A pallet ("tarima"). Frontal needs its front and height; depth (fondo) comes with the lateral view.</summary>

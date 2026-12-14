@@ -530,8 +530,15 @@
                                         </ItemsControl.ItemsPanel>
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
-                                                <Button Width="70" Margin="0,0,2,2" Padding="2" Content="{Binding Title}" Click="OnColumnClick"
+                                                <Button Width="70" Margin="0,0,2,2" Padding="2" Click="OnColumnClick"
                                                         AutomationProperties.Name="{Binding AccessibleText}" ToolTip="{Binding AccessibleText}">
+                                                    <!-- I-76: the name of the frente template of the column, under it. -->
+                                                    <StackPanel>
+                                                        <TextBlock Text="{Binding Title}" HorizontalAlignment="Center" />
+                                                        <TextBlock Text="{Binding TemplateName}" FontSize="9" MaxWidth="64" TextTrimming="CharacterEllipsis" HorizontalAlignment="Center"
+                                                                   Foreground="{DynamicResource ShellTextSecondaryBrush}"
+                                                                   Visibility="{Binding HasTemplate, Converter={StaticResource FlagToVisibility}}" />
+                                                    </StackPanel>
                                                     <Button.Style>
                                                         <Style TargetType="Button" BasedOn="{StaticResource SecondaryButtonStyle}">
                                                             <Style.Triggers>
@@ -599,6 +606,20 @@
                                                                     <Ellipse x:Name="DistinctMark" Width="7" Height="7" HorizontalAlignment="Left" VerticalAlignment="Top"
                                                                              Fill="{DynamicResource ShellStatusInfoBrush}" ToolTip="Distinta del resto"
                                                                              Visibility="{Binding IsDistinct, Converter={StaticResource FlagToVisibility}}" />
+                                                                    <!-- I-76: «F» (frente template) or «N» (level template) top center; in italics when the fondos of the view differ. -->
+                                                                    <TextBlock x:Name="TemplateMark" Text="{Binding TemplateBadge}" FontSize="9" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Top"
+                                                                               Margin="0,-2,0,0" Foreground="{DynamicResource ShellSelectionPrimaryBrush}" ToolTip="{Binding TemplateTip}"
+                                                                               Visibility="{Binding ShowsTemplate, Converter={StaticResource FlagToVisibility}}">
+                                                                        <TextBlock.Style>
+                                                                            <Style TargetType="TextBlock">
+                                                                                <Style.Triggers>
+                                                                                    <DataTrigger Binding="{Binding TemplateVaries}" Value="True">
+                                                                                        <Setter Property="FontStyle" Value="Italic" />
+                                                                                    </DataTrigger>
+                                                                                </Style.Triggers>
+                                                                            </Style>
+                                                                        </TextBlock.Style>
+                                                                    </TextBlock>
                                                                     <TextBlock x:Name="ManualMark" Text="M" FontSize="9" FontWeight="Bold" HorizontalAlignment="Right" VerticalAlignment="Top"
                                                                                Foreground="{DynamicResource ShellTextSecondaryBrush}" ToolTip="Valor manual"
                                                                                Visibility="{Binding IsManual, Converter={StaticResource FlagToVisibility}}" />
@@ -691,6 +712,15 @@
                                         <TextBlock Text="En el piso, sin larguero" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
                                     </StackPanel>
                                     <TextBlock Text="½ en la columna: medio frente" Margin="0,0,14,4" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
+                                    <!-- I-76: the templates of frente and of level. -->
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,14,4">
+                                        <TextBlock Text="F" FontSize="9" FontWeight="Bold" Margin="0,0,5,0" VerticalAlignment="Center" Foreground="{DynamicResource ShellSelectionPrimaryBrush}" />
+                                        <TextBlock Text="Plantilla de frente" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,14,4">
+                                        <TextBlock Text="N" FontSize="9" FontWeight="Bold" Margin="0,0,5,0" VerticalAlignment="Center" Foreground="{DynamicResource ShellSelectionPrimaryBrush}" />
+                                        <TextBlock Text="Plantilla de nivel" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
+                                    </StackPanel>
                                 </WrapPanel>
 
                                 <!-- «Altura por poste» (the approved draft): the posts of each fondo of the view. -->
@@ -753,6 +783,45 @@
                                 </ItemsControl>
                                 <TextBlock x:Name="InspectorNote" Text="{Binding InspectorNote}" Style="{StaticResource OptionalText}" Margin="0,0,0,6"
                                            Foreground="{DynamicResource ShellStatusWarningBrush}" />
+
+                                <!-- I-76: «Plantilla»: the frente or level template of the selection (the Owner, 2026-12-14). -->
+                                <TextBlock Text="Plantilla" Style="{StaticResource SubTitle}" />
+                                <WrapPanel x:Name="SystemTemplatePanel">
+                                    <ContentControl x:Name="FrenteTemplateHost" Content="{Binding FrenteTemplateChoice}" Focusable="False" />
+                                    <ContentControl x:Name="NivelTemplateHost" Content="{Binding NivelTemplateChoice}" Focusable="False" />
+                                </WrapPanel>
+                                <TextBlock x:Name="SystemTemplateNote" Text="{Binding SystemTemplateNote}" TextWrapping="Wrap" Margin="0,0,0,4" FontSize="11"
+                                           Foreground="{DynamicResource ShellTextSecondaryBrush}"
+                                           Visibility="{Binding HasSystemTemplateNote, Converter={StaticResource FlagToVisibility}}" />
+                                <WrapPanel Margin="0,0,0,6">
+                                    <Button x:Name="MakeFrenteTemplateButton" Content="Hacer plantilla con este frente…" Margin="0,0,6,4" Padding="8,2"
+                                            Style="{StaticResource SecondaryButtonStyle}" IsEnabled="{Binding CanMakeFrenteTemplate}" Tag="Frente"
+                                            AutomationProperties.Name="Hacer una plantilla de frente con los frentes elegidos" Click="OnMakeSystemTemplateClick" />
+                                    <Button x:Name="MakeNivelTemplateButton" Content="Hacer plantilla con esta celda…" Margin="0,0,6,4" Padding="8,2"
+                                            Style="{StaticResource SecondaryButtonStyle}" IsEnabled="{Binding CanMakeNivelTemplate}" Tag="Nivel"
+                                            AutomationProperties.Name="Hacer una plantilla de nivel con las celdas elegidas" Click="OnMakeSystemTemplateClick" />
+                                    <Button x:Name="SeeSystemTemplateButton" Content="Ver plantilla" Margin="0,0,6,4" Padding="8,2"
+                                            Style="{StaticResource SecondaryButtonStyle}" IsEnabled="{Binding CanSeeSystemTemplate}"
+                                            AutomationProperties.Name="Ver la plantilla de la celda en Plantillas de dibujo" Click="OnSeeSystemTemplateClick" />
+                                </WrapPanel>
+                                <Border x:Name="MakeSystemTemplatePanel" Margin="0,0,0,8" Padding="8,6" BorderThickness="1" CornerRadius="6"
+                                        BorderBrush="{DynamicResource ShellBorderBrush}" Background="{DynamicResource ShellWindowBackgroundBrush}"
+                                        Visibility="{Binding IsMakingSystemTemplate, Converter={StaticResource FlagToVisibility}}">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding MakeSystemTitle}" FontWeight="SemiBold" TextWrapping="Wrap" Foreground="{DynamicResource ShellTextPrimaryBrush}" />
+                                        <TextBlock Text="Nombre" Margin="0,6,0,2" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
+                                        <TextBox x:Name="NewSystemNameBox" Padding="4,3" AutomationProperties.Name="Nombre de la plantilla nueva de frente o de nivel"
+                                                 Text="{Binding NewSystemName, UpdateSourceTrigger=PropertyChanged}" KeyDown="OnNewSystemKeyDown" />
+                                        <WrapPanel Margin="0,6,0,0">
+                                            <Button x:Name="ConfirmSystemTemplateButton" Content="Crear plantilla" Margin="0,0,6,0" Padding="10,3"
+                                                    Style="{StaticResource PrimaryButtonStyle}" IsEnabled="{Binding CanEdit}" Click="OnConfirmSystemTemplateClick" />
+                                            <Button x:Name="CancelSystemTemplateButton" Content="Cancelar" Padding="10,3" Style="{StaticResource SecondaryButtonStyle}"
+                                                    Click="OnCancelSystemTemplateClick" />
+                                        </WrapPanel>
+                                        <TextBlock Text="{Binding NewSystemError}" Style="{StaticResource OptionalText}" Margin="0,4,0,0"
+                                                   Foreground="{DynamicResource ShellStatusErrorBrush}" />
+                                    </StackPanel>
+                                </Border>
 
                                 <TextBlock Text="Tarima" Style="{StaticResource SubTitle}" />
                                 <ItemsControl x:Name="CellFieldList" ItemsSource="{Binding PalletFields}" ItemsPanel="{StaticResource WrapItems}" />

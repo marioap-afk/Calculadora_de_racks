@@ -648,7 +648,7 @@ namespace RackCad.Plugin
             name = Systems.Shared.RackNewRackName.Resolve(
                 AcApplication.DocumentManager.MdiActiveDocument, RackCad.Domain.Systems.Shared.RackSystemKind.SelectiveRack, name);
             DrawSelectiveViewFromAuthored(view, system, SerializeSelectiveDesign(design, id, name), id, name, source);
-            if (design?.CabeceraTemplates.Count > 0) DrawingTemplatesData.AdoptInserted(AcApplication.DocumentManager.MdiActiveDocument, id); // I-76
+            if (design?.CabeceraTemplates.Count > 0 || design?.SystemTemplates.Count > 0) DrawingTemplatesData.AdoptInserted(AcApplication.DocumentManager.MdiActiveDocument, id); // I-76
         }
 
         /// <summary>

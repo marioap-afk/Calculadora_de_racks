@@ -126,6 +126,14 @@ namespace RackCad.Application.Persistence
         public List<List<string>> PostCabeceraTemplates { get; set; }
 
         /// <summary>
+        /// I-76: the frente and level templates of the drawing this rack uses, its own copies; where, the frentes and cells say
+        /// (<see cref="SelectiveBayDocument.FrenteTemplateId"/>, <see cref="SelectiveCellDocument.NivelTemplateId"/>). Additive and nullable:
+        /// not written while no frente or cell uses one, so a rack without them keeps exactly the bytes it had.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public List<DrawingSystemTemplateDocument> SystemTemplates { get; set; }
+
+        /// <summary>
         /// I-75: per-post extension of the front / back post above its cabecera (the railing post of a mezzanine), one per post;
         /// &lt;= 0 = none. Additive and nullable: absent in a legacy document (= no extension anywhere), and not written while
         /// no post has one, so a design without railing posts keeps exactly the bytes it had.
@@ -315,6 +323,7 @@ namespace RackCad.Application.Persistence
 
             document.PostPeraltes = design.PostPeraltes.ToList();
             WriteCabeceraTemplates(document, design);
+            WriteSystemTemplates(document, design);
             document.PostFrontExtensions = design.PostFrontExtensions.Any(value => value > 0.0) ? design.PostFrontExtensions.ToList() : null;
             document.PostBackExtensions = design.PostBackExtensions.Any(value => value > 0.0) ? design.PostBackExtensions.ToList() : null;
             document.DrawBasePlate = design.DrawBasePlate;
@@ -362,6 +371,32 @@ namespace RackCad.Application.Persistence
             if (used.Count == 0) return;
             document.CabeceraTemplates = used.Select(DrawingCabeceraTemplateDocument.From).ToList();
             document.PostCabeceraTemplates = rows;
+        }
+
+        // I-76: only the frente and level templates some frente or cell really uses (SelectiveSystemTemplates.Places, the one rule: the link
+        // holds while the content is the template's), and the id only there. A frente or cell whose link does not hold is written as its own.
+        private static void WriteSystemTemplates(SelectivePalletDesignDocument document, SelectivePalletDesign design)
+        {
+            var places = SelectiveSystemTemplates.Places(design);
+            if (places.Count == 0) return;
+            foreach (var place in places)
+            {
+                var bays = place.Fondo == 0 || place.Fondo - 1 >= document.ExtraFondoBays.Count || document.ExtraFondoBays[place.Fondo - 1].Count == 0
+                    ? document.Bays
+                    : document.ExtraFondoBays[place.Fondo - 1];
+                if (place.Front >= bays.Count) continue;
+                var bay = bays[place.Front];
+                if (place.Level is int level)
+                {
+                    if (level < bay.Levels.Count) bay.Levels[level].NivelTemplateId = place.Template.Id.Trim();
+                }
+                else
+                {
+                    bay.FrenteTemplateId = place.Template.Id.Trim();
+                }
+            }
+
+            document.SystemTemplates = SelectiveSystemTemplates.Used(design).Select(DrawingSystemTemplateDocument.From).Where(t => t != null).ToList();
         }
 
         /// <summary>
@@ -582,6 +617,11 @@ namespace RackCad.Application.Persistence
                 SelectiveCabeceraTemplates.TakeLegacyType(design, CabeceraType.Name, StructuralSystemSchema.ReadCabecera(CabeceraType.Cabecera, allowStructural));
             }
 
+            foreach (var template in (SystemTemplates ?? Enumerable.Empty<DrawingSystemTemplateDocument>()).Select(t => t?.ToDomain()).Where(t => t != null))
+            {
+                if (SelectiveSystemTemplates.Find(design.SystemTemplates, template.Id) == null) design.SystemTemplates.Add(template);
+            }
+
             foreach (var extension in PostFrontExtensions ?? Enumerable.Empty<double>()) design.PostFrontExtensions.Add(extension);
             foreach (var extension in PostBackExtensions ?? Enumerable.Empty<double>()) design.PostBackExtensions.Add(extension);
 
@@ -639,6 +679,13 @@ namespace RackCad.Application.Persistence
 
         public List<SelectiveCellDocument> Levels { get; set; } = new List<SelectiveCellDocument>();
 
+        /// <summary>
+        /// I-76: the frente template this frente uses. Written by the document of the rack only where the link holds; additive and nullable,
+        /// absent in a legacy document and not written while null.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string FrenteTemplateId { get; set; }
+
         public static SelectiveBayDocument From(SelectiveBayDesign bay)
         {
             var document = new SelectiveBayDocument
@@ -667,7 +714,8 @@ namespace RackCad.Application.Persistence
             {
                 FloorBeam = FloorBeam,
                 HeightOverride = HeightOverride,
-                FloorBeamRiseOverride = FloorBeamRiseOverride
+                FloorBeamRiseOverride = FloorBeamRiseOverride,
+                FrenteTemplateId = string.IsNullOrWhiteSpace(FrenteTemplateId) ? null : FrenteTemplateId.Trim()
             };
 
             if (Segments != null && Segments.Count > 0)
@@ -1054,6 +1102,10 @@ namespace RackCad.Application.Persistence
         public double? BeamLengthOverride { get; set; }
         public double? ClearOverride { get; set; }
 
+        /// <summary>I-76: the level template this cell uses; as <see cref="SelectiveBayDocument.FrenteTemplateId"/>.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string NivelTemplateId { get; set; }
+
         public static SelectiveCellDocument From(SelectiveCell cell)
         {
             return new SelectiveCellDocument
@@ -1079,7 +1131,8 @@ namespace RackCad.Application.Persistence
                 BackBeamId = string.IsNullOrWhiteSpace(BackBeamId) ? null : BackBeamId.Trim(),
                 BeamPeralte = BeamPeralte,
                 BeamLengthOverride = BeamLengthOverride,
-                ClearOverride = ClearOverride
+                ClearOverride = ClearOverride,
+                NivelTemplateId = string.IsNullOrWhiteSpace(NivelTemplateId) ? null : NivelTemplateId.Trim()
             };
         }
     }

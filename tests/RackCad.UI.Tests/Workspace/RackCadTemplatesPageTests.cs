@@ -29,7 +29,7 @@ namespace RackCad.UI.Tests
     /// (<see cref="DrawingTemplatesRules"/>): the list, one template, its changes, and the update of every rack that uses it, all or none.
     /// Generic sample racks, no data of a client.
     /// </summary>
-    public sealed class RackCadTemplatesPageTests
+    public sealed partial class RackCadTemplatesPageTests
     {
         /// <summary>The door of the Plugin over a drawing in memory: its register of templates and its Selectivo racks.</summary>
         private sealed class DrawingDoor : IRackCadSelectiveDoorPort, IRackCadTemplatesDoorPort
@@ -130,7 +130,7 @@ namespace RackCad.UI.Tests
                 var plan = DrawingTemplatesRules.PlanWrite(Register, Racks, ProjectVariablesReadResult.Absent(), UiSupport.LoadCatalogSafe(), write);
                 if (!plan.CanWrite)
                 {
-                    TemplatesWritten?.Invoke(new TemplatesDoorWritten(write.RequestId, false, plan.Reason));
+                    TemplatesWritten?.Invoke(new TemplatesDoorWritten(write.RequestId, false, plan.Reason) { Problems = plan.Problems });
                     return;
                 }
 
@@ -153,6 +153,7 @@ namespace RackCad.UI.Tests
                 {
                     PostPeralteOptions = null,
                     Templates = DrawingTemplatesRules.Offered(Register, Racks, ProjectVariablesReadResult.Absent()),
+                    SystemTemplates = DrawingTemplatesRules.OfferedSystems(Register, Racks, ProjectVariablesReadResult.Absent()),
                 });
             }
 

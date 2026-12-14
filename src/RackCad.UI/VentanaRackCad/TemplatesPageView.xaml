@@ -95,6 +95,34 @@
                 <ComboBox ItemsSource="{Binding Options}" DisplayMemberPath="Label" SelectedValuePath="Value" MinWidth="280" HorizontalAlignment="Left"
                           SelectedValue="{Binding SelectedValue, Mode=TwoWay}" IsEnabled="{Binding IsEnabled}" AutomationProperties.Name="{Binding Label}" />
             </DataTemplate>
+            <!-- I-76: one frente or level template in the lists of the page. -->
+            <DataTemplate x:Key="SystemRow" DataType="{x:Type local:TemplateRowItem}">
+                <Border BorderThickness="0,1,0,0" BorderBrush="{DynamicResource ShellBorderBrush}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="31*" />
+                            <ColumnDefinition Width="33*" />
+                            <ColumnDefinition Width="17*" />
+                            <ColumnDefinition Width="19*" />
+                        </Grid.ColumnDefinitions>
+                        <Button Grid.Column="0" Content="{Binding Name}" Style="{StaticResource LinkButton}" Margin="0,2,10,2" VerticalAlignment="Center" Click="OnOpenSystemClick" />
+                        <TextBlock Grid.Column="1" Text="{Binding What}" Style="{StaticResource PlainText}" />
+                        <TextBlock Grid.Column="2" Text="{Binding Uses}" Style="{StaticResource PlainText}" />
+                        <TextBlock Grid.Column="3" Text="{Binding State}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource PlainText}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsPending}" Value="True">
+                                            <Setter Property="FontWeight" Value="SemiBold" />
+                                            <Setter Property="Foreground" Value="{DynamicResource ShellStatusWarningBrush}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </Grid>
+                </Border>
+            </DataTemplate>
         </ResourceDictionary>
     </UserControl.Resources>
 
@@ -109,7 +137,7 @@
                         <WrapPanel.Style>
                             <Style TargetType="WrapPanel">
                                 <Style.Triggers>
-                                    <DataTrigger Binding="{Binding IsDetail}" Value="True">
+                                    <DataTrigger Binding="{Binding IsAnyDetail}" Value="True">
                                         <Setter Property="Visibility" Value="Collapsed" />
                                     </DataTrigger>
                                 </Style.Triggers>
@@ -118,7 +146,41 @@
                         <TextBlock Text="Plantillas de dibujo" Style="{StaticResource PageTitle}" />
                         <Button x:Name="NewButton" Content="Nueva cabecera…" Margin="0,4,8,4" Padding="14,4" Style="{StaticResource PrimaryButtonStyle}"
                                 IsEnabled="{Binding CanEdit}" Click="OnNewClick" />
+                        <!-- I-76: frente and level templates of Selectivo. -->
+                        <Button x:Name="NewFrenteButton" Content="Nueva de frente…" Style="{StaticResource PageButton}" IsEnabled="{Binding CanEdit}" Click="OnNewFrenteClick" />
+                        <Button x:Name="NewNivelButton" Content="Nueva de nivel…" Style="{StaticResource PageButton}" IsEnabled="{Binding CanEdit}" Click="OnNewNivelClick" />
                     </WrapPanel>
+                    <!-- I-76: the head of a frente or level template. -->
+                    <StackPanel x:Name="SystemDetailHead" DataContext="{Binding Systems}" Visibility="{Binding IsDetail, Converter={StaticResource FlagToVisibility}}">
+                        <Button x:Name="SystemBackButton" Content="‹ Plantillas de dibujo" Style="{StaticResource LinkButton}" Click="OnBackClick" />
+                        <WrapPanel>
+                            <TextBlock x:Name="SystemNameText" Text="{Binding Name}" Style="{StaticResource PageTitle}" />
+                            <Border Margin="0,4,12,4" Padding="8,2" CornerRadius="8" BorderThickness="1" VerticalAlignment="Center">
+                                <Border.Style>
+                                    <Style TargetType="Border">
+                                        <Setter Property="BorderBrush" Value="{DynamicResource ShellStatusSuccessBrush}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding SelectedIsPending}" Value="True">
+                                                <Setter Property="BorderBrush" Value="{DynamicResource ShellStatusWarningBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Border.Style>
+                                <TextBlock x:Name="SystemStateText" Text="{Binding State}" FontWeight="SemiBold" Foreground="{DynamicResource ShellTextPrimaryBrush}" />
+                            </Border>
+                            <TextBlock Text="{Binding Caption}" Style="{StaticResource QuietText}" />
+                        </WrapPanel>
+                        <WrapPanel>
+                            <Button x:Name="SystemUpdateButton" Content="{Binding UpdateLabel}" Margin="0,4,8,4" Padding="14,4" Style="{StaticResource PrimaryButtonStyle}"
+                                    IsEnabled="{Binding CanUpdate}" Click="OnSystemUpdateClick" />
+                            <Button x:Name="SystemDiscardButton" Content="Descartar cambios" Style="{StaticResource PageButton}" IsEnabled="{Binding CanDiscard}" Click="OnSystemDiscardClick" />
+                            <Button x:Name="SystemRenameButton" Content="Renombrar…" Style="{StaticResource PageButton}" IsEnabled="{Binding CanEditTemplate}" Click="OnSystemRenameClick" />
+                            <Button x:Name="SystemDuplicateButton" Content="Duplicar…" Style="{StaticResource PageButton}" IsEnabled="{Binding CanEditTemplate}" Click="OnSystemDuplicateClick" />
+                            <Button x:Name="SystemDeleteButton" Content="Eliminar…" Style="{StaticResource DangerButton}" IsEnabled="{Binding CanEditTemplate}" Click="OnSystemDeleteClick" />
+                        </WrapPanel>
+                        <TextBlock x:Name="SystemChangesText" Text="{Binding ChangesText}" Style="{StaticResource OptionalText}" FontWeight="SemiBold" Margin="0,2,0,0" />
+                        <TextBlock x:Name="SystemUpdateBlockedText" Text="{Binding UpdateBlockedText}" Style="{StaticResource OptionalText}" Margin="0,2,0,0" />
+                    </StackPanel>
                     <StackPanel x:Name="DetailHead" Visibility="{Binding IsDetail, Converter={StaticResource FlagToVisibility}}">
                         <Button x:Name="BackButton" Content="‹ Plantillas de dibujo" Style="{StaticResource LinkButton}" Click="OnBackClick" />
                         <WrapPanel>
@@ -235,6 +297,68 @@
                             </WrapPanel>
                         </StackPanel>
                     </Border>
+
+                    <!-- I-76: the question of a frente or level template; one at a time, inside the page. -->
+                    <Border x:Name="SystemQuestionPanel" DataContext="{Binding Systems}" Margin="0,8,0,4" Padding="12,10" BorderThickness="1" CornerRadius="6"
+                            BorderBrush="{DynamicResource ShellStatusWarningBrush}" Visibility="{Binding IsAsking, Converter={StaticResource FlagToVisibility}}">
+                        <StackPanel>
+                            <TextBlock x:Name="SystemQuestionTitle" Text="{Binding QuestionTitle}" Style="{StaticResource CardTitle}" TextWrapping="Wrap" />
+                            <StackPanel Visibility="{Binding IsAskingName, Converter={StaticResource FlagToVisibility}}">
+                                <TextBlock Text="Nombre" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
+                                <TextBox x:Name="SystemQuestionNameBox" Width="280" HorizontalAlignment="Left" Margin="0,2,0,0" Padding="4,3"
+                                         AutomationProperties.Name="Nombre de la plantilla de frente o de nivel"
+                                         Text="{Binding QuestionName, UpdateSourceTrigger=PropertyChanged}" KeyDown="OnSystemQuestionKeyDown" />
+                            </StackPanel>
+                            <TextBlock Text="Los racks siguen enlazados: el enlace no depende del nombre." Style="{StaticResource QuietText}"
+                                       Visibility="{Binding IsAskingRename, Converter={StaticResource FlagToVisibility}}" />
+                            <StackPanel Visibility="{Binding IsAskingDelete, Converter={StaticResource FlagToVisibility}}">
+                                <TextBlock x:Name="SystemDeleteText" Text="{Binding DeleteText}" Style="{StaticResource PlainText}" />
+                                <StackPanel Visibility="{Binding DeleteIsInUse, Converter={StaticResource FlagToVisibility}}">
+                                    <RadioButton x:Name="SystemDeleteKeepOption" GroupName="SystemDelete" Margin="0,4,0,0" IsChecked="{Binding DeleteKeepsCopies, Mode=TwoWay}"
+                                                 Content="{Binding DeleteKeepText}" Foreground="{DynamicResource ShellTextPrimaryBrush}" />
+                                    <StackPanel Visibility="{Binding CanReplace, Converter={StaticResource FlagToVisibility}}">
+                                        <RadioButton x:Name="SystemDeleteReplaceOption" GroupName="SystemDelete" Margin="0,6,0,4" IsChecked="{Binding DeleteReplaces, Mode=TwoWay}"
+                                                     Content="Cambiarla por otra plantilla y actualizar esos racks:" Foreground="{DynamicResource ShellTextPrimaryBrush}" />
+                                        <ContentControl x:Name="SystemReplacementHost" Margin="20,0,0,0" Content="{Binding Replacement}" ContentTemplate="{StaticResource QuestionChoice}"
+                                                        IsEnabled="{Binding DeleteReplaces}" Focusable="False" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </StackPanel>
+                            <StackPanel Visibility="{Binding IsAskingUpdate, Converter={StaticResource FlagToVisibility}}">
+                                <ScrollViewer MaxHeight="260" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                    <ItemsControl x:Name="SystemUpdateList" ItemsSource="{Binding UpdateRows}" AutomationProperties.Name="Racks que se actualizan con la plantilla" Focusable="False">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate DataType="{x:Type local:SystemUpdateRow}">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="2*" />
+                                                        <ColumnDefinition Width="3*" />
+                                                        <ColumnDefinition Width="5*" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Grid.Column="0" Text="{Binding Rack}" Style="{StaticResource PlainText}" FontWeight="SemiBold" VerticalAlignment="Top" />
+                                                    <TextBlock Grid.Column="1" Text="{Binding Where}" Style="{StaticResource PlainText}" VerticalAlignment="Top" />
+                                                    <StackPanel Grid.Column="2" Margin="0,4,0,6">
+                                                        <TextBlock Text="{Binding Result}" TextWrapping="Wrap" Foreground="{DynamicResource ShellTextPrimaryBrush}" />
+                                                        <TextBlock Text="{Binding Problem}" Style="{StaticResource ErrorText}" />
+                                                        <CheckBox Margin="0,4,0,0" IsChecked="{Binding KeepsOwn, Mode=TwoWay}" Foreground="{DynamicResource ShellTextPrimaryBrush}"
+                                                                  Visibility="{Binding HasProblem, Converter={StaticResource FlagToVisibility}}" AutomationProperties.Name="{Binding KeepName}"
+                                                                  Content="{Binding KeepLabel}" />
+                                                    </StackPanel>
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </ScrollViewer>
+                                <TextBlock Text="Se actualizan todos o ninguno, con un solo Deshacer." Style="{StaticResource QuietText}" />
+                            </StackPanel>
+                            <TextBlock x:Name="SystemQuestionError" Text="{Binding QuestionError}" Style="{StaticResource ErrorText}" />
+                            <WrapPanel Margin="0,8,0,0">
+                                <Button x:Name="SystemConfirmButton" Content="{Binding ConfirmLabel}" Margin="0,0,8,0" Padding="14,4" Style="{StaticResource PrimaryButtonStyle}"
+                                        IsEnabled="{Binding CanConfirm}" Click="OnSystemConfirmClick" />
+                                <Button x:Name="SystemCancelButton" Content="Cancelar" Padding="12,4" Style="{StaticResource SecondaryButtonStyle}" Click="OnSystemCancelClick" />
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
                 </StackPanel>
             </Border>
 
@@ -242,7 +366,7 @@
                 <Grid Margin="14,10,2,10">
                     <StackPanel x:Name="ListPanel" Visibility="{Binding IsList, Converter={StaticResource FlagToVisibility}}" Margin="0,0,12,0">
                         <TextBlock Style="{StaticResource QuietText}" Margin="0,0,0,8"
-                                   Text="Cambias una plantilla una vez y actualizas todos los racks que la usan. Por ahora, cabeceras de racks Selectivo, Dinámico y Push Back." />
+                                   Text="Cambias una plantilla una vez y actualizas todos los racks que la usan. Cabeceras de racks Selectivo, Dinámico y Push Back; frentes y niveles de Selectivo." />
                         <DockPanel Margin="0,0,0,8">
                             <TextBlock Text="Buscar plantilla" Margin="0,0,8,0" VerticalAlignment="Center" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
                             <TextBox x:Name="SearchBox" MaxWidth="320" HorizontalAlignment="Left" MinWidth="240" Padding="4,3" AutomationProperties.Name="Buscar plantilla"
@@ -292,6 +416,147 @@
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
                         <TextBlock x:Name="EmptyText" Text="{Binding EmptyText}" Style="{StaticResource OptionalText}" Margin="0,8,0,0" />
+
+                        <!-- I-76: «Frentes» and «Niveles» (Selectivo). -->
+                        <StackPanel DataContext="{Binding Systems}">
+                            <TextBlock Text="Frentes" Style="{StaticResource CardTitle}" Margin="0,16,0,4" />
+                            <ItemsControl x:Name="FrenteList" ItemsSource="{Binding FrenteRows}" ItemTemplate="{StaticResource SystemRow}"
+                                          AutomationProperties.Name="Plantillas de frente del dibujo" Focusable="False" />
+                            <TextBlock x:Name="FrenteEmptyText" Text="{Binding FrenteEmptyText}" Style="{StaticResource OptionalText}" />
+                            <TextBlock Text="Niveles" Style="{StaticResource CardTitle}" Margin="0,16,0,4" />
+                            <ItemsControl x:Name="NivelList" ItemsSource="{Binding NivelRows}" ItemTemplate="{StaticResource SystemRow}"
+                                          AutomationProperties.Name="Plantillas de nivel del dibujo" Focusable="False" />
+                            <TextBlock x:Name="NivelEmptyText" Text="{Binding NivelEmptyText}" Style="{StaticResource OptionalText}" />
+                            <TextBlock Style="{StaticResource QuietText}" Margin="0,8,0,0"
+                                       Text="La parrilla y el tope siguen siendo de cada rack: se eligen en «Extremos y seguridad»." />
+                        </StackPanel>
+                    </StackPanel>
+
+                    <!-- I-76: the detail of a frente or level template: what it carries, level by level, and where it is used. -->
+                    <StackPanel x:Name="SystemDetailPanel" DataContext="{Binding Systems}" Visibility="{Binding IsDetail, Converter={StaticResource FlagToVisibility}}">
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Text="Qué lleva la plantilla" Style="{StaticResource CardTitle}" />
+                                <TextBlock Text="{Binding WhatText}" Style="{StaticResource QuietText}" Margin="0,0,0,8" />
+                                <StackPanel Visibility="{Binding IsFrente, Converter={StaticResource FlagToVisibility}}" Margin="0,0,0,8">
+                                    <CheckBox x:Name="SystemFloorBeamBox" Content="Larguero a piso" IsChecked="{Binding FloorBeam, Mode=TwoWay}"
+                                              IsEnabled="{Binding CanEditTemplate}" Foreground="{DynamicResource ShellTextPrimaryBrush}" />
+                                    <WrapPanel Margin="0,4,0,0">
+                                        <TextBlock Text="Elevación del larguero a piso" Margin="0,0,8,0" VerticalAlignment="Center" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
+                                        <TextBox x:Name="SystemFloorRiseBox" Width="70" Padding="4,2" AutomationProperties.Name="Elevación del larguero a piso"
+                                                 Text="{Binding FloorBeamRise, UpdateSourceTrigger=LostFocus}" IsEnabled="{Binding CanEditTemplate}"
+                                                 KeyDown="OnSystemFieldKeyDown" />
+                                        <TextBlock Text="in" Margin="4,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
+                                    </WrapPanel>
+                                    <TextBlock Text="{Binding FloorBeamRiseError}" Style="{StaticResource ErrorText}" />
+                                </StackPanel>
+                                <Grid Margin="0,0,0,2">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="36" />
+                                        <ColumnDefinition Width="62" />
+                                        <ColumnDefinition Width="62" />
+                                        <ColumnDefinition Width="56" />
+                                        <ColumnDefinition Width="150" />
+                                        <ColumnDefinition Width="150" />
+                                        <ColumnDefinition Width="86" />
+                                        <ColumnDefinition Width="66" />
+                                        <ColumnDefinition Width="66" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="Nivel" Style="{StaticResource QuietText}" FontWeight="SemiBold" />
+                                    <TextBlock Grid.Column="1" Text="Frente" Style="{StaticResource QuietText}" FontWeight="SemiBold" ToolTip="Frente de la tarima (in)" />
+                                    <TextBlock Grid.Column="2" Text="Alto" Style="{StaticResource QuietText}" FontWeight="SemiBold" ToolTip="Alto de la tarima (in)" />
+                                    <TextBlock Grid.Column="3" Text="Tarimas" Style="{StaticResource QuietText}" FontWeight="SemiBold" />
+                                    <TextBlock Grid.Column="4" Text="Larguero" Style="{StaticResource QuietText}" FontWeight="SemiBold" />
+                                    <TextBlock Grid.Column="5" Text="Trasero" Style="{StaticResource QuietText}" FontWeight="SemiBold" />
+                                    <TextBlock Grid.Column="6" Text="Peralte" Style="{StaticResource QuietText}" FontWeight="SemiBold" />
+                                    <TextBlock Grid.Column="7" Text="Largo" Style="{StaticResource QuietText}" FontWeight="SemiBold" ToolTip="Largo manual del larguero (vacío = auto)" />
+                                    <TextBlock Grid.Column="8" Text="Claro" Style="{StaticResource QuietText}" FontWeight="SemiBold" ToolTip="Claro manual (vacío = auto)" />
+                                </Grid>
+                                <ItemsControl x:Name="SystemLevelList" ItemsSource="{Binding LevelRows}" AutomationProperties.Name="Niveles de la plantilla" Focusable="False">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type local:SystemLevelRow}">
+                                            <StackPanel>
+                                                <Grid Margin="0,2">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="36" />
+                                                        <ColumnDefinition Width="62" />
+                                                        <ColumnDefinition Width="62" />
+                                                        <ColumnDefinition Width="56" />
+                                                        <ColumnDefinition Width="150" />
+                                                        <ColumnDefinition Width="150" />
+                                                        <ColumnDefinition Width="86" />
+                                                        <ColumnDefinition Width="66" />
+                                                        <ColumnDefinition Width="66" />
+                                                        <ColumnDefinition Width="*" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Grid.Column="0" Text="{Binding Label}" Style="{StaticResource PlainText}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                                    <TextBox Grid.Column="1" Margin="0,0,6,0" Padding="3,2" Text="{Binding Frente, UpdateSourceTrigger=LostFocus}" IsEnabled="{Binding CanEdit}"
+                                                             AutomationProperties.Name="{Binding Label, StringFormat=Frente de tarima de {0}}" KeyDown="OnSystemFieldKeyDown" />
+                                                    <TextBox Grid.Column="2" Margin="0,0,6,0" Padding="3,2" Text="{Binding Alto, UpdateSourceTrigger=LostFocus}" IsEnabled="{Binding CanEdit}"
+                                                             AutomationProperties.Name="{Binding Label, StringFormat=Alto de tarima de {0}}" KeyDown="OnSystemFieldKeyDown" />
+                                                    <TextBox Grid.Column="3" Margin="0,0,6,0" Padding="3,2" Text="{Binding Count, UpdateSourceTrigger=LostFocus}" IsEnabled="{Binding CanEdit}"
+                                                             AutomationProperties.Name="{Binding Label, StringFormat=Tarimas por nivel de {0}}" KeyDown="OnSystemFieldKeyDown" />
+                                                    <ComboBox Grid.Column="4" Margin="0,0,6,0" DataContext="{Binding Beam}" ItemsSource="{Binding Options}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                                                              SelectedValue="{Binding SelectedValue, Mode=TwoWay}" IsEnabled="{Binding IsEnabled}" AutomationProperties.Name="{Binding Label}" />
+                                                    <ComboBox Grid.Column="5" Margin="0,0,6,0" DataContext="{Binding Back}" ItemsSource="{Binding Options}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                                                              SelectedValue="{Binding SelectedValue, Mode=TwoWay}" IsEnabled="{Binding IsEnabled}" AutomationProperties.Name="{Binding Label}" />
+                                                    <ComboBox Grid.Column="6" Margin="0,0,6,0" DataContext="{Binding Peralte}" ItemsSource="{Binding Options}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                                                              SelectedValue="{Binding SelectedValue, Mode=TwoWay}" IsEnabled="{Binding IsEnabled}" AutomationProperties.Name="{Binding Label}" />
+                                                    <TextBox Grid.Column="7" Margin="0,0,6,0" Padding="3,2" Text="{Binding Length, UpdateSourceTrigger=LostFocus}" IsEnabled="{Binding CanEdit}"
+                                                             AutomationProperties.Name="{Binding Label, StringFormat=Largo manual del larguero de {0}}" KeyDown="OnSystemFieldKeyDown" />
+                                                    <TextBox Grid.Column="8" Margin="0,0,6,0" Padding="3,2" Text="{Binding Clear, UpdateSourceTrigger=LostFocus}" IsEnabled="{Binding CanEdit}"
+                                                             AutomationProperties.Name="{Binding Label, StringFormat=Claro manual de {0}}" KeyDown="OnSystemFieldKeyDown" />
+                                                    <Button Grid.Column="9" Content="Quitar" Style="{StaticResource PageButton}" Margin="0" HorizontalAlignment="Left"
+                                                            IsEnabled="{Binding CanRemove}" AutomationProperties.Name="{Binding RemoveName}" Click="OnRemoveLevelClick" />
+                                                </Grid>
+                                                <TextBlock Text="{Binding Error}" Style="{StaticResource ErrorText}" />
+                                                <TextBlock Text="{Binding Beam.Error}" Style="{StaticResource ErrorText}" />
+                                                <TextBlock Text="{Binding Back.Error}" Style="{StaticResource ErrorText}" />
+                                                <TextBlock Text="{Binding Peralte.Error}" Style="{StaticResource ErrorText}" />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <Button x:Name="AddLevelButton" Content="Añadir nivel" Style="{StaticResource PageButton}" HorizontalAlignment="Left" Margin="0,6,0,0"
+                                        IsEnabled="{Binding CanAddLevel}" Visibility="{Binding IsFrente, Converter={StaticResource FlagToVisibility}}" Click="OnAddLevelClick"
+                                        AutomationProperties.Name="Añadir un nivel encima, copia del de arriba" />
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Text="Dónde se usa" Style="{StaticResource CardTitle}" />
+                                <TextBlock x:Name="SystemUnusedText" Text="{Binding UnusedText}" Style="{StaticResource OptionalText}" />
+                                <ItemsControl x:Name="SystemUseList" ItemsSource="{Binding Uses}" AutomationProperties.Name="Racks que usan la plantilla de frente o de nivel" Focusable="False">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type local:TemplateUseItem}">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="3*" />
+                                                    <ColumnDefinition Width="4*" />
+                                                    <ColumnDefinition Width="2*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Grid.Column="0" Text="{Binding Rack}" Style="{StaticResource PlainText}" FontWeight="SemiBold" />
+                                                <TextBlock Grid.Column="1" Text="{Binding Where}" Style="{StaticResource PlainText}" />
+                                                <TextBlock Grid.Column="2" Text="{Binding State}">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock" BasedOn="{StaticResource PlainText}">
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsOld}" Value="True">
+                                                                    <Setter Property="Foreground" Value="{DynamicResource ShellStatusWarningBrush}" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                                <Button Grid.Column="3" Content="Abrir rack" Style="{StaticResource PageButton}" Margin="0,2" AutomationProperties.Name="{Binding OpenName}" Click="OnOpenRackClick" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
 
                     <StackPanel x:Name="DetailPanel" Visibility="{Binding IsDetail, Converter={StaticResource FlagToVisibility}}">

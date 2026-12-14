@@ -511,7 +511,7 @@ namespace RackCad.UI.VentanaRackCad
     public sealed record SelectivePostHeightBlock(string Title, bool HasTitle, string AccessibleText, IReadOnlyList<SelectivePostHeightChip> Chips);
 
     /// <summary>One column head of the matrix: «F1» …, with «½» for a front in tramos (decision 7) and the fondos that have it; refreshed in place.</summary>
-    public sealed class SelectiveColumnHead : ObservableObject
+    public sealed partial class SelectiveColumnHead : ObservableObject // I-76: partial (its frente template, SelectiveEditorViewModel.Systems.cs)
     {
         private string _title;
         private bool _isPartial;
@@ -2184,9 +2184,12 @@ namespace RackCad.UI.VentanaRackCad
                 var holders = scope.Where(k => f < _editor.FrontCount(k)).ToList();
                 var half = holders.Any(k => _editor.Front(k, f)?.IsSplit == true);
                 var partial = scope.Count > 1 && holders.Count < scope.Count;
+                var frenteTemplate = FrenteTemplateNameOf(f); // I-76
                 var accessible = "Frente " + (f + 1) + (partial ? ", solo en " + FondoList(holders) : string.Empty)
-                                 + (half ? ", con medio frente" : string.Empty) + ": seleccionar la columna";
+                                 + (half ? ", con medio frente" : string.Empty)
+                                 + (frenteTemplate == null ? string.Empty : ", plantilla de frente «" + frenteTemplate + "»") + ": seleccionar la columna";
                 column.Set("F" + (f + 1) + (half ? " ½" : string.Empty), partial, accessible);
+                column.SetTemplate(frenteTemplate);
             }
 
             // What every cell of the view holds now, read once: its content, its state (with the floor larguero of its front) and whether it
@@ -2230,6 +2233,8 @@ namespace RackCad.UI.VentanaRackCad
                     var position = "Frente " + (f + 1).ToString(CultureInfo.InvariantCulture) + " · Nivel " + (l + 1).ToString(CultureInfo.InvariantCulture);
                     var (tope, parrilla) = (marks.Tope(f, l), marks.Parrilla(f, l));
                     item.SetSafety(tope, parrilla);
+                    var system = SystemMarkOf(f, l); // I-76
+                    item.SetTemplate(system.Kind, system.Name, system.Varies);
                     if (!Exists(f, l))
                     {
                         item.Set("—", string.Empty, false, false, false, false, false, false, position + ": no existe en los fondos de la vista");
@@ -2259,6 +2264,7 @@ namespace RackCad.UI.VentanaRackCad
                     if (manual) states.Add("con un valor manual");
                     if (holders.Any(h => h.Unused)) states.Add("con un largo manual que no cambia el dibujo");
                     states.AddRange(SafetyStates(tope, parrilla));
+                    states.AddRange(SystemStates(f, l)); // I-76
                     var accessible = position + ": " + (varies ? "la tarima varía entre los fondos" : text) + (states.Count > 0 ? "; " + string.Join(", ", states) : string.Empty);
                     item.Set(text, detail, _showDetail, true, selected, selected && _primary == at[0], onFloor, varies, accessible, modified, distinct, manual);
                 }
@@ -2278,6 +2284,7 @@ namespace RackCad.UI.VentanaRackCad
             }
 
             MergeFields(ref _frontFields, BuildFrontFields(), nameof(FrontFields));
+            RefreshSystemChoices(); // I-76: the section «Plantilla» of the inspector
             _postHeights = BuildPostHeights();
             foreach (var option in _scopes)
             {

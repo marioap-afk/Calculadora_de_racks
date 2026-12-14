@@ -8,6 +8,7 @@ using RackCad.Application.Persistence;
 using RackCad.Application.ProjectVariables;
 using RackCad.Application.VentanaRackCad;
 using RackCad.Domain.RackFrames;
+using RackCad.Domain.Systems.Selective;
 
 namespace RackCad.Plugin
 {
@@ -137,6 +138,13 @@ namespace RackCad.Plugin
         {
             var read = ReadDrawing(document);
             return DrawingTemplatesRules.Offered(read.Register, read.Racks, read.Variables);
+        }
+
+        /// <summary>I-76: the frente and level templates the editor of a Selectivo offers.</summary>
+        public static IReadOnlyList<DrawingSystemTemplate> OfferedSystems(Document document)
+        {
+            var read = ReadDrawing(document);
+            return DrawingTemplatesRules.OfferedSystems(read.Register, read.Racks, read.Variables);
         }
 
         public static DrawingRead ReadDrawing(Document document)

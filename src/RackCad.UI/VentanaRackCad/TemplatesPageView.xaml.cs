@@ -85,6 +85,62 @@ namespace RackCad.UI.VentanaRackCad
         private void OnOpenRackClick(object sender, RoutedEventArgs e)
             => Contained(() => _viewModel.OpenRack(((sender as FrameworkElement)?.DataContext as TemplateUseItem)?.RackId));
 
+        // ------------------------------------------------------------------ I-76: the frente and level templates
+
+        private void OnNewFrenteClick(object sender, RoutedEventArgs e) => AskSystemName(() => _viewModel.AskNewSystem(RackCad.Domain.Systems.Selective.DrawingSystemTemplateKind.Frente));
+
+        private void OnNewNivelClick(object sender, RoutedEventArgs e) => AskSystemName(() => _viewModel.AskNewSystem(RackCad.Domain.Systems.Selective.DrawingSystemTemplateKind.Nivel));
+
+        private void OnSystemRenameClick(object sender, RoutedEventArgs e) => AskSystemName(_viewModel.Systems.AskRename);
+
+        private void OnSystemDuplicateClick(object sender, RoutedEventArgs e) => AskSystemName(_viewModel.Systems.AskDuplicate);
+
+        private void AskSystemName(Action ask) => Contained(() =>
+        {
+            ask();
+            if (!_viewModel.Systems.IsAskingName) return;
+            UpdateLayout(); // the box is shown now: only a visible one takes the focus
+            SystemQuestionNameBox.Focus();
+            SystemQuestionNameBox.SelectAll();
+        });
+
+        private void OnSystemDeleteClick(object sender, RoutedEventArgs e) => Contained(_viewModel.Systems.AskDelete);
+
+        private void OnSystemUpdateClick(object sender, RoutedEventArgs e) => Contained(_viewModel.Systems.AskUpdate);
+
+        private void OnSystemDiscardClick(object sender, RoutedEventArgs e) => Contained(_viewModel.Systems.Discard);
+
+        private void OnSystemConfirmClick(object sender, RoutedEventArgs e) => Contained(_viewModel.Systems.Confirm);
+
+        private void OnSystemCancelClick(object sender, RoutedEventArgs e) => Contained(_viewModel.Systems.CancelQuestion);
+
+        private void OnSystemQuestionKeyDown(object sender, KeyEventArgs e) => Contained(() =>
+        {
+            if (e.Key != Key.Enter && e.Key != Key.Escape) return;
+            e.Handled = true;
+            if (e.Key == Key.Enter) _viewModel.Systems.Confirm();
+            else _viewModel.Systems.CancelQuestion();
+        });
+
+        private void OnOpenSystemClick(object sender, RoutedEventArgs e)
+            => Contained(() => _viewModel.OpenSystem(((sender as FrameworkElement)?.DataContext as TemplateRowItem)?.Id));
+
+        private void OnAddLevelClick(object sender, RoutedEventArgs e) => Contained(_viewModel.Systems.AddLevel);
+
+        private void OnRemoveLevelClick(object sender, RoutedEventArgs e)
+            => Contained(() =>
+            {
+                if ((sender as FrameworkElement)?.DataContext is SystemLevelRow row) _viewModel.Systems.RemoveLevel(row.Index);
+            });
+
+        // Enter writes the value of a box of a level (as leaving it does).
+        private void OnSystemFieldKeyDown(object sender, KeyEventArgs e) => Contained(() =>
+        {
+            if (e.Key != Key.Enter || !(sender is TextBox box)) return;
+            e.Handled = true;
+            box.GetBindingExpression(TextBox.TextProperty)?.UpdateSource();
+        });
+
         private void Contained(Action action)
         {
             try

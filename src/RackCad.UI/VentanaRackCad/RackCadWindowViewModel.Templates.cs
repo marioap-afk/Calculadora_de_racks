@@ -5,6 +5,7 @@ using RackCad.Application.Systems.Selective;
 using RackCad.Application.VentanaRackCad;
 using RackCad.Application.Workspace;
 using RackCad.Domain.RackFrames;
+using RackCad.Domain.Systems.Selective;
 using RackCad.Application.RackFrames;
 
 namespace RackCad.UI.VentanaRackCad
@@ -25,6 +26,7 @@ namespace RackCad.UI.VentanaRackCad
 
         private readonly Dictionary<SessionId, TemplatesPageViewModel> _templatesPages = new();
         private readonly Dictionary<SessionId, IReadOnlyList<DrawingCabeceraTemplate>> _templatesOfDrawing = new();
+        private readonly Dictionary<SessionId, IReadOnlyList<DrawingSystemTemplate>> _systemsOfDrawing = new(); // I-76: frentes and levels
         private IRackCadTemplatesDoorPort _templatesDoor;
 
         private void InitializeTemplates()
@@ -135,7 +137,11 @@ namespace RackCad.UI.VentanaRackCad
                 _inFlight = null;
                 RaiseWaiting();
                 if (_templatesPages.TryGetValue(request.Session, out var page)) page.Load(read.Snapshot);
-                if (read.Snapshot?.IsReadable == true) RememberTemplates(request.Session, read.Snapshot.Templates.Select(t => t.Template).ToList());
+                if (read.Snapshot?.IsReadable == true)
+                {
+                    RememberTemplates(request.Session, read.Snapshot.Templates.Select(t => t.Template).ToList());
+                    RememberSystemTemplates(request.Session, read.Snapshot.Systems.Select(t => t.Template).ToList());
+                }
                 OnPropertyChanged(nameof(HeaderText));
             });
         }
@@ -236,6 +242,13 @@ namespace RackCad.UI.VentanaRackCad
             foreach (var pair in _pushBackDrafts.Where(p => p.Key.Session == session)) pair.Value.Editor.SetDrawingTemplates(templates);
         }
 
+        private void RememberSystemTemplates(SessionId session, IReadOnlyList<DrawingSystemTemplate> templates)
+        {
+            if (templates == null) return;
+            _systemsOfDrawing[session] = templates;
+            foreach (var pair in _selectiveDrafts.Where(p => p.Key.Session == session)) pair.Value.Editor.SetDrawingSystemTemplates(templates);
+        }
+
         // What every Dinámico editor of the window gets: the templates known of its drawing (one for all its cabeceras).
         private void WireTemplates(SessionId session, DynamicEditorViewModel editor)
         {
@@ -254,6 +267,7 @@ namespace RackCad.UI.VentanaRackCad
             if (_templatesDoor == null) return;
             editor.TemplateRequested += id => Contained(() => ShowTemplate(session, id));
             if (_templatesOfDrawing.TryGetValue(session, out var templates)) editor.SetDrawingTemplates(templates);
+            if (_systemsOfDrawing.TryGetValue(session, out var systems)) editor.SetDrawingSystemTemplates(systems);
         }
 
         // «Nuevo» has a Selectivo, a Dinámico or a Push Back and the window never knew the templates of the drawing: it asks for them without
@@ -278,6 +292,9 @@ namespace RackCad.UI.VentanaRackCad
             var known = _templatesOfDrawing.TryGetValue(session, out var templates) ? templates : Array.Empty<DrawingCabeceraTemplate>();
             var added = editor.RackTemplates.Where(t => DrawingCabeceraTemplates.Find(known, t.Id) == null).ToList();
             if (added.Count > 0) RememberTemplates(session, known.Concat(added).ToList());
+            var knownSystems = _systemsOfDrawing.TryGetValue(session, out var systems) ? systems : Array.Empty<DrawingSystemTemplate>();
+            var addedSystems = editor.RackSystemTemplates.Where(t => SelectiveSystemTemplates.Find(knownSystems, t.Id) == null).Select(SelectiveSystemTemplates.CopyOf).ToList();
+            if (addedSystems.Count > 0) RememberSystemTemplates(session, knownSystems.Concat(addedSystems).ToList());
         }
 
         // A Dinámico or a Push Back was written: the template it uses is of the drawing now (the plugin adopted it), and the other racks can
@@ -313,6 +330,7 @@ namespace RackCad.UI.VentanaRackCad
         private void PruneTemplates(IWorkspaceBrowserSummaryPort port)
         {
             foreach (var session in _templatesOfDrawing.Keys.Where(s => !IsAlive(port, s)).ToList()) _templatesOfDrawing.Remove(session);
+            foreach (var session in _systemsOfDrawing.Keys.Where(s => !IsAlive(port, s)).ToList()) _systemsOfDrawing.Remove(session);
             var dead = _templatesPages.Where(p => !IsAlive(port, p.Key)).ToList();
             if (dead.Count == 0) return;
             if (dead.Any(p => p.Value.IsDirty || p.Value.IsWriting)) LostOnPrune("«" + TemplatesName + "»");

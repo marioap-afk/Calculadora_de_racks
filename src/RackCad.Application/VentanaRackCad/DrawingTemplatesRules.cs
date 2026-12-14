@@ -40,6 +40,9 @@ namespace RackCad.Application.VentanaRackCad
     {
         public bool CanWrite => Reason == null;
 
+        /// <summary>I-76: the racks that could not take the write, when that is why it was refused (the page offers to leave them as they are).</summary>
+        public IReadOnlyList<TemplateRackProblem> Problems { get; init; } = Array.Empty<TemplateRackProblem>();
+
         internal static TemplatesWritePlan Refused(string reason) => new TemplatesWritePlan(reason, null, Array.Empty<UpdateAllItem>(), null);
     }
 
@@ -48,7 +51,7 @@ namespace RackCad.Application.VentanaRackCad
     /// a template only the racks carry (made in the editor of a rack, or a drawing of I-75) takes the version most racks have. A change goes
     /// to every rack through the draft editor of the window, so each one is written as its own «Actualizar» would write it.
     /// </summary>
-    public static class DrawingTemplatesRules
+    public static partial class DrawingTemplatesRules
     {
         public const string ChangedText = "Las plantillas del dibujo cambiaron desde que se leyó esta página: no se escribió nada. Revisa la página e inténtalo de nuevo.";
 
@@ -59,23 +62,45 @@ namespace RackCad.Application.VentanaRackCad
         {
             if (register == null || !register.IsReadable) return DrawingTemplatesSnapshot.Unreadable(register?.Error);
             var uses = new List<TemplateRackUse>();
+            var systemUses = new List<TemplateSystemUse>();
             var unread = new List<string>();
             foreach (var rack in racks ?? Enumerable.Empty<TemplateRackSource>())
             {
-                if (!MayUseTemplates(rack)) continue;
+                var cabeceras = MayUseTemplates(rack);
+                var systems = MayUseSystems(rack);
+                if (!cabeceras && !systems) continue;
                 var name = NameOf(rack);
+                if (systems)
+                {
+                    // I-76: a Selectivo with frente or level templates is opened once for both.
+                    var open = Open(rack, variables, out _, out _);
+                    if (open == null)
+                    {
+                        unread.Add(name);
+                        continue;
+                    }
+
+                    if (cabeceras) uses.AddRange(UsesOf(rack.RackId, name, open.Design, catalog == null ? null : Resolve(open.Design, catalog)));
+                    systemUses.AddRange(SystemUsesOf(rack.RackId, name, open.Design));
+                    continue;
+                }
+
                 var rackUses = UsesOf(rack, name, variables, catalog);
                 if (rackUses == null) unread.Add(name);
                 else uses.AddRange(rackUses);
             }
 
+            var systemEntries = EffectiveSystems(register, systemUses)
+                .Select(t => new DrawingSystemTemplateEntry(t, systemUses.Where(u => SelectiveSystemTemplates.SameId(u.Version.Id, t.Id))
+                    .OrderBy(u => u.RackName, StringComparer.CurrentCultureIgnoreCase).ThenBy(u => u.RackId, StringComparer.OrdinalIgnoreCase).ToList()))
+                .ToList();
             var templates = Effective(register, uses)
                 .Select(t => new DrawingTemplateEntry(t, uses.Where(u => DrawingCabeceraTemplates.SameId(u.Version.Id, t.Id))
                     .OrderBy(u => u.RackName, StringComparer.CurrentCultureIgnoreCase).ThenBy(u => u.RackId, StringComparer.OrdinalIgnoreCase).ToList()))
                 .ToList();
             var notice = unread.Count == 0 ? null
                 : "No se pudo leer " + UpdateAllText.List(unread.Select(UpdateAllText.Quoted)) + ": si usan una plantilla, aquí no aparecen y no se actualizan.";
-            return new DrawingTemplatesSnapshot(null, templates, notice, FingerprintOf(register, templates, unread));
+            return new DrawingTemplatesSnapshot(null, templates, notice, FingerprintOf(register, templates, systemEntries, unread)) { Systems = systemEntries };
         }
 
         /// <summary>The templates of the drawing without where they are used (the list the editor of a rack offers); none when the register cannot be read.</summary>
@@ -97,7 +122,13 @@ namespace RackCad.Application.VentanaRackCad
         /// nothing to add, or when the register cannot be read (it is never written over).
         /// </summary>
         public static string Adopt(DrawingTemplatesRegister register, params SelectivePalletDesignDocument[] nowAndBefore)
-            => AdoptTemplates(register, (nowAndBefore ?? Array.Empty<SelectivePalletDesignDocument>()).Where(CarriesTemplates).SelectMany(d => d.ToDomain().CabeceraTemplates));
+        {
+            var designs = (nowAndBefore ?? Array.Empty<SelectivePalletDesignDocument>()).Where(CarriesTemplates).Select(d => d.ToDomain()).ToList();
+            var cabeceras = AdoptTemplates(register, designs.SelectMany(d => d.CabeceraTemplates));
+            // I-76: the frente and level templates the rack carries join the register the same way.
+            var adopted = cabeceras == null ? register : DrawingTemplatesRegister.Parse(cabeceras);
+            return AdoptSystems(adopted, designs.SelectMany(d => d.SystemTemplates)) ?? cabeceras;
+        }
 
         /// <summary>
         /// <see cref="Adopt"/> for a Dinámico or a Push Back: <paramref name="nowAndBefore"/> are the templates of the rack written and of
@@ -116,7 +147,8 @@ namespace RackCad.Application.VentanaRackCad
         }
 
         /// <summary>The design carries templates, or the «cabecera tipo» of I-75 that is read as one.</summary>
-        public static bool CarriesTemplates(SelectivePalletDesignDocument design) => design?.CabeceraTemplates?.Count > 0 || design?.CabeceraType?.Cabecera != null;
+        public static bool CarriesTemplates(SelectivePalletDesignDocument design)
+            => design?.CabeceraTemplates?.Count > 0 || design?.CabeceraType?.Cabecera != null || design?.SystemTemplates?.Count > 0;
 
         private static string NameOf(TemplateRackSource rack) => string.IsNullOrWhiteSpace(rack.Name) ? "Rack sin nombre" : rack.Name.Trim();
 
@@ -261,7 +293,8 @@ namespace RackCad.Application.VentanaRackCad
             return templates.OrderBy(t => t.Name, StringComparer.CurrentCultureIgnoreCase).ThenBy(t => t.Id, StringComparer.OrdinalIgnoreCase).ToList();
         }
 
-        private static string FingerprintOf(DrawingTemplatesRegister register, IEnumerable<DrawingTemplateEntry> templates, IEnumerable<string> unread)
+        private static string FingerprintOf(DrawingTemplatesRegister register, IEnumerable<DrawingTemplateEntry> templates, IEnumerable<DrawingSystemTemplateEntry> systems,
+            IEnumerable<string> unread)
         {
             var text = new StringBuilder(register.Json);
             foreach (var entry in templates)
@@ -274,6 +307,7 @@ namespace RackCad.Application.VentanaRackCad
                 }
             }
 
+            AppendSystems(text, register, systems);
             foreach (var name in unread) text.Append("\n!").Append(name);
             return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text.ToString())));
         }
@@ -291,6 +325,9 @@ namespace RackCad.Application.VentanaRackCad
             var now = Read(register, racks, variables, catalog);
             if (!now.IsReadable) return TemplatesWritePlan.Refused(now.Error + " No se escribió nada.");
             if (!string.Equals(now.Fingerprint, write.Fingerprint, StringComparison.Ordinal)) return TemplatesWritePlan.Refused(ChangedText);
+            if (!write.IsWellFormed) return TemplatesWritePlan.Refused("No hay ningún cambio que escribir.");
+            if (write.SystemTemplate != null) return PlanSaveSystem(register, racks, variables, catalog, write, now);
+            if (write.DeleteId != null && now.FindSystem(write.DeleteId) != null) return PlanDeleteSystem(register, racks, variables, catalog, write, now);
             return write.DeleteId != null
                 ? PlanDelete(register, racks, variables, catalog, write, now)
                 : PlanSave(register, racks, variables, catalog, write, now);

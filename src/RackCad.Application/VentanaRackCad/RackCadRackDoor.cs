@@ -143,6 +143,9 @@ namespace RackCad.Application.VentanaRackCad
         LinkedPropertyOptionsResult PostPeralteOptions = null, // I-74: the options of the post peralte (Proposal V5 §4)
         IReadOnlyList<DrawingCabeceraTemplate> Templates = null) // I-76: the cabecera templates of the drawing
     {
+        /// <summary>I-76: the frente and level templates of the drawing; null when the read did not bring them.</summary>
+        public IReadOnlyList<DrawingSystemTemplate> SystemTemplates { get; init; }
+
         /// <summary>A read that does not open the editor, with its reason.</summary>
         public static SelectiveDesignRead Refused(long requestId, string rackId, string kind, string name, string reason)
             => new SelectiveDesignRead(requestId, rackId, false, kind, name, null, null, null, reason);

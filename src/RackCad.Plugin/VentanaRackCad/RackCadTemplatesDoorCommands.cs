@@ -92,7 +92,7 @@ namespace RackCad.Plugin.VentanaRackCad
         {
             var read = DrawingTemplatesData.ReadDrawing(document);
             var plan = DrawingTemplatesRules.PlanWrite(read.Register, read.Racks, read.Variables, LateralHeaderDrawService.LoadCatalog(), write);
-            if (!plan.CanWrite) return new TemplatesDoorWritten(write.RequestId, false, plan.Reason);
+            if (!plan.CanWrite) return new TemplatesDoorWritten(write.RequestId, false, plan.Reason) { Problems = plan.Problems }; // I-76: the page offers to leave them
             if (plan.Racks.Count == 0)
             {
                 DrawingTemplatesData.Write(document, plan.RegisterJson);
