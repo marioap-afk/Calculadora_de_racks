@@ -108,6 +108,49 @@ namespace RackCad.Application.Systems.Dynamic
                     : DynamicFrontGeometry.HeaderConfigurationAtPost(system, candidate, catalog, postIndex);
         }
 
+        /// <summary>
+        /// Where a FORMED separator is anchored and its length parameter. Its troquel bolts on the troquel of the post it meets
+        /// at each end, <paramref name="troquelX"/> inside that post's face, and its length is the clear span between those two
+        /// faces. Between two cabeceras that span is the module, which is all the formed separator ever took. Owner, 2026-12-14,
+        /// validating the Push Back two deep: «el separador que va en un poste derivado, tanto el de la izquierda como el de la
+        /// derecha, no tienen la longitud correcta para terminar en los troqueles como debería de ser, en dos de fondo es muy
+        /// evidente, en estructural funciona correctamente». Next to a reinforced derived post its holes fell on the other
+        /// profile, and next to the post that closes a Push Back, outside the rack.
+        /// <para>
+        /// The faces are those of the posts as they are drawn (<see cref="DynamicDerivedPostGeometry"/>; FIN_POSTE is one
+        /// profile): a cabecera's post stands on the boundary; the post that closes the separator
+        /// (<see cref="DynamicDepthGeometry.ClosingPostSide"/>) stands inside it, one profile deep or two when reinforced; a
+        /// derived post or the boundary post of a range is drawn from the boundary toward +X, so the separator after it meets
+        /// it one profile past the boundary, and the one before it on the boundary, or one profile before it when a reinforced
+        /// derived post puts its primary profile there. The structural separator answers the same question with its own pieces
+        /// (<see cref="StructuralAt"/>).
+        /// </para>
+        /// </summary>
+        internal static void FormedAt(DynamicRackSystem system, DynamicRackModule separator, RackCatalog catalog, int postIndex,
+            double troquelX, out double anchorX, out double length)
+        {
+            var modules = system.Modules;
+            var previous = separator.Index > 0 ? modules[separator.Index - 1] : null;
+            var following = separator.Index + 1 < modules.Count ? modules[separator.Index + 1] : null;
+            var range = postIndex < 0 ? null : DynamicDepthGeometry.CoverageAtPost(system, postIndex);
+            var profile = CatalogLookup.Local(catalog, DynamicFrontGeometry.PostId(system, catalog), "FIN_POSTE",
+                DynamicRackDefaults.IntermediateBeamView).X;
+            var closing = system.DerivedPostReinforced ? 2.0 * profile : profile;
+
+            var start = separator.StartX;
+            if (DynamicDepthGeometry.ClosingPostSide(system, separator.StartX) == DynamicClosingPostSide.Start) start += closing;
+            else if (previous?.IsHeader != true || !InRange(previous)) start += profile;
+
+            var end = separator.EndX;
+            if (DynamicDepthGeometry.ClosingPostSide(system, separator.EndX) == DynamicClosingPostSide.End) end -= closing;
+            else if (following?.Kind == DynamicRackModuleKind.Separator && InRange(following) && system.DerivedPostReinforced) end -= profile;
+
+            anchorX = start - troquelX;
+            length = end - start;
+
+            bool InRange(DynamicRackModule module) => range == null || range.Contains(module.Index + 1);
+        }
+
         internal static bool Mirrors(DynamicRackSystem system, DynamicRackModule module)
             => system.Modules.Take(module.Index).Count(item => item.IsHeader && item.AssociatedFrameConfiguration != null) % 2 == 1;
 

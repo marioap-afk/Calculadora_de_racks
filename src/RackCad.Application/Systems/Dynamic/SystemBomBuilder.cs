@@ -108,6 +108,7 @@ namespace RackCad.Application.Systems.Dynamic
                     var levelCount = structural?.Levels(height, system.SeparatorCountOverride, system.SeparatorSpacingOverride).Count
                         ?? DynamicSeparatorGeometry.Levels(system, catalog, height).Count;
                     var id = structural == null ? DynamicRackDefaults.SeparatorCatalogId : StructuralCabeceraIds.Separator;
+                    if (structural == null) DynamicSeparatorGeometry.FormedAt(system, module, catalog, postIndex, 0.0, out _, out length);
                     var key = (id, Round(length));
                     quantities[key] = quantities.TryGetValue(key, out var current) ? current + levelCount : levelCount;
                 }

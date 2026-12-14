@@ -127,9 +127,7 @@ namespace RackCad.Application.Systems.Dynamic
                         result.Add(structural.InPlanta(new Point2D(origin, postY), length));
                         continue;
                     }
-                    var anchorX = module.Index + 1 == DynamicDepthGeometry.CoverageAtPost(system, postIndex).StartPosition
-                        ? module.StartX + troquel.X
-                        : module.StartX - troquel.X;
+                    DynamicSeparatorGeometry.FormedAt(system, module, catalog, postIndex, troquel.X, out var anchorX, out var formedLength);
                     var anchor = new Point2D(anchorX, postY + troquel.Y);
                     var separator = new HeaderBlockInstance
                     {
@@ -140,7 +138,7 @@ namespace RackCad.Application.Systems.Dynamic
                         ConnectionAnchor = anchor,
                         Insertion = new Point2D(anchor.X - mate.X, anchor.Y - mate.Y)
                     };
-                    separator.DynamicParameters[SelectiveRackDefaults.LengthParam] = module.Length;
+                    separator.DynamicParameters[SelectiveRackDefaults.LengthParam] = formedLength;
                     result.Add(separator);
                 }
             }

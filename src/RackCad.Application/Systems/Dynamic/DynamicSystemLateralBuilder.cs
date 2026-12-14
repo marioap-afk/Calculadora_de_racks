@@ -174,14 +174,11 @@ namespace RackCad.Application.Systems.Dynamic
                     {
                         continue;
                     }
+                    DynamicSeparatorGeometry.FormedAt(system, module, catalog, postIndex, separatorContext.TroquelSeparadorX,
+                        out var anchorX, out var formedLength);
                     foreach (var level in separatorContext.Levels)
                     {
-                        loose.Add(MakeSeparator(
-                            separatorContext,
-                            module.StartX,
-                            module.Length,
-                            level,
-                            module.Index + 1 == sectionRange.StartPosition));
+                        loose.Add(MakeSeparator(separatorContext, anchorX, formedLength, level));
                     }
                 }
             }
@@ -391,18 +388,12 @@ namespace RackCad.Application.Systems.Dynamic
 
         private static HeaderBlockInstance MakeSeparator(
             HeaderContext context,
-            double moduleStartX,
-            double moduleLength,
-            double level,
-            bool startsAtBoundaryPost)
+            double anchorX,
+            double length,
+            double level)
         {
-            // Anchor the separator's TROQUEL_CABECERA on the previous header's right-post TROQUEL_SEPARADOR
-            // (that post is mirrored, so its troquel sits one offset inside the module start). Its length is
-            // the separation between headers (the module length), as shown in the preview.
-            var anchorX = startsAtBoundaryPost
-                ? moduleStartX + context.TroquelSeparadorX
-                : moduleStartX - context.TroquelSeparadorX;
-            var length = moduleLength;
+            // The separator's TROQUEL_CABECERA on the TROQUEL_SEPARADOR of the post it starts at, and its length the clear
+            // span to the post it ends at (DynamicSeparatorGeometry.FormedAt).
             var anchor = new Point2D(anchorX, level);
 
             var instance = new HeaderBlockInstance
