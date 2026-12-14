@@ -1,9 +1,9 @@
-# I-75 + I-76 — Owner Validation
+# I-75 + I-76 — Owner Validation e integración
 
 Rama `feature/plantillas-cabecera` (I-76, «Plantillas de dibujo»), apilada sobre `feature/selectivo-mezzanine` (I-75, `a2a450cd`).
-Las dos son ramas rápidas, sin contrato ni Architect: ver sus filas en el [ROADMAP](../../ROADMAP.md). Este archivo solo
-registra la validación del Owner. El estado vivo de la rama sigue siendo la propia rama. I-75 no tiene registro aparte: esta
-rama la contiene entera.
+Las dos son ramas rápidas, sin contrato ni Architect: ver sus filas en el [ROADMAP](../../ROADMAP.md). Este archivo
+registra la validación del Owner (§§1–4) y la integración a `main` (§5). I-75 no tiene registro aparte: esta rama la contiene
+entera.
 
 Horas en UTC-6. Las citas del Owner están copiadas de su chat.
 
@@ -73,6 +73,41 @@ de I-74 armó una copia combinada **solo local, nunca subida**, con el commit `5
   Dinámico y Push Back, las plantillas de frente y de nivel, la parrilla y el tope). Resultado: PASS.
 
 La integración a `main` solo se hace con orden del Owner.
+
+## 5. Integración (2026-12-14)
+
+- **Orden del Owner, 14:39:** «Integra I-75 e I-76 a main».
+- **Una sola integración para las dos ramas.** `feature/plantillas-cabecera` contiene entera a `feature/selectivo-mezzanine`: su
+  última punta, `dd363ada` (la guía de entrepiso), entró por el merge `e25a61c7`.
+  - Las dos ramas salen de `50bac487`, que sigue siendo la punta de `main`: no hubo rebase ni merge de `main`.
+  - Hay un merge y dos tags, `integration/I-75` e `integration/I-76`.
+- **Candidato:** `a0c0cae02ee4d75cffe19cc7a0c98e897add1373`, el último commit de producto. Después de él la rama solo cambia
+  documentos: `git diff --name-only a0c0cae0..<cierre>` no lista nada fuera de `docs/`.
+
+| Evidencia del Candidato | Resultado |
+|---|---|
+| CI de push en `refs/heads/feature/plantillas-cabecera` | run 49300608798, 4 de 4 en verde |
+| Build Debug local de la solución y del Plugin | 0 errores; 0 advertencias en el Plugin y en la UI (las 101 de la solución son de los proyectos de prueba) |
+| Core Full local, árbol limpio | 21 452 = 21 049 correctas, 0 con error, 403 omitidas (9 min 42 s) |
+| UI Full local, árbol limpio | 3 684 = 3 636 correctas, 0 con error, 48 omitidas (12 min 42 s) |
+
+Las pruebas locales corrieron en el worktree desacoplado `D:\i76-cand`, en Windows, con el SDK 8.0.423.
+
+- **CI de `da076ba9`** (la guía, solo documentos): el intento 1 del run 49372628283 falló en la prueba de foco AR-36. El intento 2
+  quedó 4 de 4 en verde. Ver [ideas-futuras](../../ideas-futuras.md), «I-75 e I-76 — después del cierre».
+- **ADR:** [ADR-0061](../../adr/0061-plantillas-de-dibujo-copia-por-rack-y-enlace-por-id.md), `propuesto`, registra cómo quedan
+  guardadas las plantillas en el DWG. Se redactó al integrar, porque las ramas rápidas no tuvieron contrato ni Architect.
+- **Desviación:** la Owner Validation se hizo con el DLL combinado, no con el del Candidato (§3). El Owner lo sabía cuando ordenó
+  integrar.
+- **Smoke de la sesión con el DLL exacto del Candidato, después de la validación.** El AutoCAD de la sesión cargó
+  `RackCad.Plugin.dll`, `RackCad.Application.dll` y `RackCad.UI.dll` con la versión `1.0.0+a0c0cae02ee4d75cffe19cc7a0c98e897add1373`.
+  Sobre una copia de un plano real de entrepiso (46 racks, 184 vistas) se aplicaron 8 plantillas, 1 de cabecera y 7 de frente:
+  - actualizar una plantilla de frente en los 46 racks tardó unos 30 s y cambió solo las piezas esperadas;
+  - volver atrás dejó las 184 vistas iguales a las del plano original;
+  - cada «U» deshizo una actualización entera.
+
+  Cómo se hizo: guía [entrepiso-selectivo.md](../../guias/entrepiso-selectivo.md) §6. El plano y sus datos no están en el
+  repositorio.
 
 ## Anexo: los casos M-01 a M-11, tal como se entregaron
 
