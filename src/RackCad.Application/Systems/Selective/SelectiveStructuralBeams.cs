@@ -113,7 +113,8 @@ namespace RackCad.Application.Systems.Selective
 
                     var label = string.IsNullOrWhiteSpace(level.BeamId) ? "(sin larguero)" : catalog?.DescribeId(level.BeamId) ?? level.BeamId;
                     return where + (bay + 1) + ": el larguero «" + label + "» no conecta con el poste estructural "
-                        + "(su ménsula no es de troquel redondo). Elige un larguero de troquel redondo.";
+                        + "(su ménsula no es de troquel redondo). Elige un larguero de troquel redondo; si lo gobierna una variable de la "
+                        + "lista «Larguero», cámbiala en «Variables» o desvincúlalo."; // I-74 Lote 07 (re-revisión, D)
                 }
             }
 

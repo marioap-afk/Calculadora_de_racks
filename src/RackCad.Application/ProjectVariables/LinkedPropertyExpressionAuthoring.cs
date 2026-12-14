@@ -18,6 +18,9 @@ namespace RackCad.Application.ProjectVariables
         Domain,
         Syntax,
         Evaluation,
+
+        /// <summary>A yes/no takes only the name of a variable Sí/No, never a formula or a number (I-74 Lote 06, ADR-0058).</summary>
+        OnlyAVariable,
     }
 
     public sealed class LinkedPropertyEditDiagnostic
@@ -48,10 +51,19 @@ namespace RackCad.Application.ProjectVariables
     /// <summary>
     /// One coherent authoring pipeline for linked properties: parse, bind, canonicalize, evaluate and validate the
     /// property domain. The UI only supplies text and renders this result.
+    ///
+    /// <para>
+    /// The domain is data (I-74 Lote 02, Proposal V3 §§2, 4.4): built from an accredited authoring context, it is the domain of the
+    /// property that context was accredited for (<see cref="LinkedPropertyAuthoringContext.Domain"/>); built from options, the domain
+    /// those options carry when they come out of an accreditation (<see cref="LinkedPropertyOption.AccreditedDomainOf"/>: the list of
+    /// an accreditation carries it even when it is empty), and otherwise <see cref="LinkedPropertyDomain.Positive"/>, the behaviour every
+    /// linked editor had before the domain was data.
+    /// </para>
     /// </summary>
     internal sealed class LinkedPropertyExpressionAuthoring
     {
         private readonly IReadOnlyList<LinkedPropertyOption> _options;
+        private readonly LinkedPropertyDomain _domain;
         private readonly ExpressionContext _context;
         private readonly IReadOnlyDictionary<SymbolId, double> _values;
         private readonly HashSet<SymbolId> _failed;
@@ -60,6 +72,7 @@ namespace RackCad.Application.ProjectVariables
         internal LinkedPropertyExpressionAuthoring(IReadOnlyList<LinkedPropertyOption> options)
         {
             _options = options ?? Array.Empty<LinkedPropertyOption>();
+            _domain = LinkedPropertyOption.AccreditedDomainOf(_options) ?? LinkedPropertyDomain.Positive;
             var entries = new List<SymbolEntry>();
             var values = new Dictionary<SymbolId, double>();
             _failed = new HashSet<SymbolId>();
@@ -86,6 +99,7 @@ namespace RackCad.Application.ProjectVariables
             if (authoringContext == null) throw new ArgumentNullException(nameof(authoringContext));
 
             _options = Array.Empty<LinkedPropertyOption>();
+            _domain = authoringContext.Domain;
             _context = authoringContext.ExpressionContext;
             var values = new Dictionary<SymbolId, double>();
             _failed = new HashSet<SymbolId>();
@@ -110,6 +124,9 @@ namespace RackCad.Application.ProjectVariables
 
         internal SymbolTable Symbols => _context.Symbols;
 
+        /// <summary>The domain every value this authoring produces must satisfy (<see cref="LinkedPropertyDomains.Accepts"/>).</summary>
+        internal LinkedPropertyDomain Domain => _domain;
+
         internal LinkedPropertyAuthoringResult Run(string text)
         {
             var source = (text ?? string.Empty).TrimStart();
@@ -131,6 +148,14 @@ namespace RackCad.Application.ProjectVariables
             }
 
             var expression = bound.Expression;
+
+            // A yes/no is governed by a variable Sí/No by its name, and by nothing else: no formula, no number (ADR-0058 §3); a choice, by a
+            // variable of its list by its name (ADR-0059 §4).
+            if (LinkedPropertyDomains.InWords(_domain) && CanonicalShape.Classify(expression).Kind != CanonicalShapeKind.DirectReference)
+            {
+                return LinkedPropertyAuthoringResult.Failure(LinkedPropertyEditDiagnosticCode.OnlyAVariable);
+            }
+
             var failedDependency = BoundExpressionDependencies.DirectDependencies(expression)
                 .FirstOrDefault(id => _failed.Contains(id));
             if (failedDependency != null)
@@ -150,9 +175,9 @@ namespace RackCad.Application.ProjectVariables
                 return LinkedPropertyAuthoringResult.Failure(evaluated.Diagnostics.Select(Map));
             }
 
-            // Every currently linked editor in RackCad edits a positive length. Keep this boundary check here so a
-            // semantically valid expression cannot bypass the same domain the literal path must ultimately satisfy.
-            if (evaluated.Value <= 0.0)
+            // The domain of the property (I-74 Lote 02, V3 §4.4). Keep this boundary check here so a semantically valid
+            // expression cannot bypass the same domain the literal path must ultimately satisfy.
+            if (!LinkedPropertyDomains.Accepts(_domain, evaluated.Value))
             {
                 return LinkedPropertyAuthoringResult.Failure(LinkedPropertyEditDiagnosticCode.Domain);
             }
@@ -172,7 +197,7 @@ namespace RackCad.Application.ProjectVariables
             }
 
             var evaluated = ExpressionEvaluator.Evaluate(expression, _context, _values);
-            if (!evaluated.Succeeded || evaluated.Value <= 0.0)
+            if (!evaluated.Succeeded || !LinkedPropertyDomains.Accepts(_domain, evaluated.Value))
             {
                 return false;
             }

@@ -1,0 +1,208 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using RackCad.Application.ProjectVariables;
+using RackCad.Application.Systems.Selective;
+
+namespace RackCad.Application.VentanaRackCad
+{
+    /// <summary>
+    /// The measures of an element in the draft (I-74 Lote 04, ADR-0056): each fondo, gap, front, cell and post has its own value and its own
+    /// link, by its position. A field of the window writes several at once (a selection, a fondo, the whole rack), all of them or none. The
+    /// link leaves with its element, and an element that appears is born with a number (CD-L03-04).
+    /// </summary>
+    public sealed partial class SelectiveDraftEditor
+    {
+        // Where the draft holds a measure: its value (0 when it is empty, null when the element is not there), and the operation of the state
+        // that writes it, the one its own setter uses.
+        private sealed record PlaceField(Func<SelectiveDraftEditor, SelectivePlace, double?> Read, Action<SelectiveDraftEditor, SelectivePlace, double> Write);
+
+        private static readonly IReadOnlyDictionary<PropertyId, PlaceField> PlaceFields = new Dictionary<PropertyId, PlaceField>
+        {
+            [SelectiveElementMeasures.PalletFront] = OfCell(cell => cell.Frente, (cell, value) => cell.Frente = value),
+            [SelectiveElementMeasures.PalletHeight] = OfCell(cell => cell.Alto, (cell, value) => cell.Alto = value),
+            [SelectiveElementMeasures.BeamLength] = OfCell(cell => cell.BeamLength, (cell, value) => cell.BeamLength = OrEmpty(value)),
+            [SelectiveElementMeasures.Clear] = OfCell(cell => cell.Clear, (cell, value) => cell.Clear = OrEmpty(value)),
+            [SelectiveElementMeasures.PalletDepth] = new PlaceField(
+                (draft, at) => draft.Fondo(at.A)?.PalletDepth,
+                (draft, at, value) => draft._state.ApplyPalletDepthToTargets(value)),
+            [SelectiveElementMeasures.CabeceraDepth] = new PlaceField(
+                (draft, at) => draft.Fondo(at.A) is { } fondo ? fondo.CabeceraDepthOverride ?? 0.0 : null,
+                (draft, at, value) => draft._state.ApplyCabeceraDepthToTargets(OrEmpty(value))),
+            [SelectiveElementMeasures.Separator] = new PlaceField(
+                (draft, at) => at.A < draft._separators.Count ? draft._separators[at.A] : null,
+                (draft, at, value) => draft._separators[at.A] = value),
+            [SelectiveElementMeasures.FloorBeamRise] = new PlaceField(
+                (draft, at) => draft.Front(at.A, at.B)?.FloorBeamRise,
+                (draft, at, value) => draft._state.ApplyFloorBeamRiseToTargets(SelectiveFrontApplyScope.Front, at.B, value)),
+            [SelectiveElementMeasures.HeaderHeight] = new PlaceField(
+                (draft, at) => draft.Front(at.A, at.B) is { } front ? front.HeightOverride ?? 0.0 : null,
+                (draft, at, value) => draft._state.ApplyBayHeightToTargets(SelectiveFrontApplyScope.Front, at.B, OrEmpty(value))),
+            // I-74 Lote 06 (ADR-0058): a yes/no of a front, 1 or 0.
+            [SelectiveElementMeasures.FloorBeam] = new PlaceField(
+                (draft, at) => draft.Front(at.A, at.B) is { } front ? SelectiveYesNoProperties.Of(front.FloorBeam) : null,
+                (draft, at, value) => draft._state.ApplyFloorBeamToTargets(SelectiveFrontApplyScope.Front, at.B, SelectiveYesNoProperties.Is(value))),
+            [SelectiveElementMeasures.OwnPostPeralte] = new PlaceField(
+                (draft, at) => at.A < draft._state.PostPeraltes.Count ? draft._state.PostPeraltes[at.A] : null,
+                (draft, at, value) => draft._state.PostPeraltes[at.A] = value),
+            // I-74 Lote 07 (ADR-0059): the larguero of a cell, the number of its option; it takes a peralte it admits, as by hand.
+            [SelectiveChoiceProperties.Beam] = new PlaceField(
+                (draft, at) => draft._state.CellAt(Address(at)) is { } cell ? ChoiceCodes.OfOrNull(cell.BeamId) ?? 0.0 : null,
+                (draft, at, value) => draft.PutBeam(draft._state.CellAt(Address(at)), ChoiceCodes.TextOf(value))),
+        };
+
+        // The larguero of one cell and the peralte it takes: the one the cell has when the catalog admits it, else the first one it admits.
+        private void PutBeam(SelectiveEditorCell cell, string beamId)
+        {
+            if (cell == null || string.IsNullOrWhiteSpace(beamId)) return;
+            cell.BeamId = beamId.Trim();
+            var allowed = BeamPeraltes(cell.BeamId);
+            if (allowed.Count > 0 && !allowed.Any(p => Shown(p) == Shown(cell.BeamPeralte))) cell.BeamPeralte = allowed[0];
+        }
+
+        private static PlaceField OfCell(Func<SelectiveEditorCell, double?> read, Action<SelectiveEditorCell, double> write) => new PlaceField(
+            (draft, at) => draft._state.CellAt(Address(at)) is { } cell ? read(cell) ?? 0.0 : null,
+            (draft, at, value) => write(draft._state.CellAt(Address(at)), value));
+
+        private static SelectiveCellAddress Address(SelectivePlace at) => new SelectiveCellAddress(at.A, at.B, at.C);
+
+        private static double? OrEmpty(double value) => value > 0.0 ? value : null;
+
+        // The field of the row of an element; null for one the draft does not hold (a set of another test).
+        private static PlaceField FieldOf(SelectiveLinkedPropertyDescriptor row)
+            => row.Place.HasValue && PlaceFields.TryGetValue(SelectivePlace.BaseOf(row.PropertyId), out var field) ? field : null;
+
+        private double? ReadPlace(SelectiveLinkedPropertyDescriptor row) => FieldOf(row)?.Read(this, row.Place.Value);
+
+        // Writes values that are known to be there; the caller recomposes. Every operation of the state writes the fondo it is aimed at.
+        private void WritePlaces(IEnumerable<(SelectiveLinkedPropertyDescriptor Row, double Value)> writes)
+        {
+            foreach (var (row, value) in writes)
+            {
+                var at = row.Place.Value;
+                if (at.Kind == SelectivePlaceKind.Fondo || at.Kind == SelectivePlaceKind.Front) _state.SetTargetFondos(new[] { at.A });
+                FieldOf(row).Write(this, at, value);
+            }
+
+            Commit();
+            AimAtScope();
+        }
+
+        /// <summary>The measures of an element that can be linked.</summary>
+        public IReadOnlyList<PropertyId> ElementMeasures => LinkedContext.Properties.OfElements().Select(row => row.PropertyId).ToList();
+
+        /// <summary>The identity of <paramref name="measure"/> in each of those elements the rack has, in their order.</summary>
+        public IReadOnlyList<PropertyId> ElementsOf(PropertyId measure, IEnumerable<SelectivePlace> places)
+            => places.Select(place => place.Of(measure)).Where(property => EffectiveOf(property).HasValue).ToList();
+
+        /// <summary>
+        /// What governs those elements, as one field shows it: the state they share (the same source, or the same number); «varied» when they
+        /// do not, or absent when there is none.
+        /// </summary>
+        public LinkedPropertyEditState StateOf(IReadOnlyList<PropertyId> elements)
+        {
+            LinkedPropertyEditState first = null;
+            var same = true;
+            foreach (var element in elements)
+            {
+                var state = StateOf(element);
+                first ??= state;
+                same &= state.Source.Equals(first.Source) && (state.Source.Kind != LinkedPropertySourceKind.Literal || state.CommittedLiteral.Equals(first.CommittedLiteral));
+            }
+
+            return first == null ? LinkedPropertyEditState.Absent
+                : same ? first
+                : elements.Any(IsLinked) ? LinkedPropertyEditState.VariedLinked : LinkedPropertyEditState.Varied;
+        }
+
+        private LinkedPropertyEditState StateOf(PropertyId element)
+            => IsLinked(element) ? _linkedStates[element]
+                : EffectiveOf(element) is double value ? LinkedPropertyEditState.Literal(value) : LinkedPropertyEditState.Absent;
+
+        /// <summary><see cref="AdmitLinked(PropertyId, LinkedPropertyEditState, double)"/> for several elements of one measure, in one check.</summary>
+        public string AdmitLinked(IReadOnlyList<PropertyId> elements, LinkedPropertyEditState candidate, double effective)
+            => Admit(WritesOf(elements, candidate, effective));
+
+        /// <summary>
+        /// <see cref="SetLinkedSource(PropertyId, LinkedPropertyEditState, double)"/> for several elements of one measure: all of them take the
+        /// source and the value, or none does. Each one keeps its OWN number behind the link.
+        /// </summary>
+        public SelectiveDraftEdit SetLinkedSource(IReadOnlyList<PropertyId> elements, LinkedPropertyEditState state, double effective)
+            => Write(WritesOf(elements, state, effective));
+
+        /// <summary>«Desvincular» of several elements that are not governed alike: each linked one stays with the value it has now.</summary>
+        public SelectiveDraftEdit Unlink(IReadOnlyList<PropertyId> elements)
+            => Write(elements.Where(IsLinked).Select(element => WriteOf(element, LinkedPropertyEditState.Literal(EffectiveOf(element).Value), EffectiveOf(element).Value)).ToList());
+
+        private IReadOnlyList<LinkedWrite> WritesOf(IReadOnlyList<PropertyId> elements, LinkedPropertyEditState state, double effective)
+        {
+            if (state == null) throw new ArgumentNullException(nameof(state));
+            return elements.Select(element => WriteOf(element,
+                state.Source.Kind == LinkedPropertySourceKind.Literal ? state : LinkedPropertyEditState.Create(LiteralOf(element), state.Source), effective)).ToList();
+        }
+
+        // The number that stays behind a link: the one that was already there, or the one the element has.
+        private double LiteralOf(PropertyId element)
+            => IsLinked(element) ? _linkedStates[element].CommittedLiteral : EffectiveOf(element) ?? 0.0;
+
+        // The rows of the elements a source governs now.
+        private IEnumerable<SelectiveLinkedPropertyDescriptor> LinkedElements()
+        {
+            foreach (var property in _linkedStates.Keys.Where(IsLinked))
+            {
+                if (LinkedContext.Properties.TryGetDescriptor(property, out var row) && row.Place.HasValue) yield return row;
+            }
+        }
+
+        // The link of a family or of an element leaves with it; back in the rack, it has none (Lote 03, V3 §6.1; CD-L03-04).
+        private void SyncLinks(IEnumerable<PropertyId> properties)
+        {
+            foreach (var property in properties.Where(_linkedStates.ContainsKey).ToList())
+            {
+                var value = EffectiveOf(property);
+                if (value.HasValue != _linkedStates[property].IsAbsent) continue; // still there, whatever its variant, or still out
+                _linkedStates[property] = value.HasValue ? LinkedPropertyEditState.Literal(value.Value) : LinkedPropertyEditState.Absent;
+                _linkedEffective.Remove(property);
+                _linkedNames.Remove(property);
+            }
+        }
+
+        private void SyncLinksOfElements()
+            => SyncLinks(_linkedStates.Keys.Where(property => LinkedContext.Properties.TryGetDescriptor(property, out var row) && row.Place.HasValue));
+
+        // The posts follow the fronts, and their links follow them.
+        private void SyncPosts()
+        {
+            _state.SyncPostCabeceras();
+            SyncLinksOfElements();
+        }
+
+        /// <summary>
+        /// The links of those elements end, each one with the number it has now: a gesture that takes the measure away («Restaurar layout…»,
+        /// «Aplicar a todos») says so and takes the link with it. The caller writes and recomposes.
+        /// </summary>
+        internal void DropLinks(IEnumerable<PropertyId> elements)
+        {
+            foreach (var element in elements.Where(IsLinked).ToList())
+            {
+                _linkedStates[element] = LinkedPropertyEditState.Literal(EffectiveOf(element) ?? 0.0);
+                _linkedEffective.Remove(element);
+                _linkedNames.Remove(element);
+            }
+        }
+
+        // Why a write that went round the links of the elements is not composed: what governs it, and the two ways out.
+        private string LinkedElementReason(SelectiveLinkedPropertyDescriptor row)
+        {
+            var feminine = row.Text?.Feminine != false;
+            var name = _linkedStates[row.PropertyId].IsExpression ? "una fórmula"
+                : _linkedNames.TryGetValue(row.PropertyId, out var variable) && !string.IsNullOrWhiteSpace(variable) ? "la variable de proyecto «" + variable.Trim() + "»"
+                : "una variable de proyecto";
+            return TitleOf(row) + ": " + (feminine ? "la" : "lo") + " gobierna " + name + ". Para " + (feminine ? "cambiarla" : "cambiarlo")
+                   + (row.Domain == LinkedPropertyDomain.YesNo ? ", escribe Sí o No en su campo o "
+                       : row.Domain == LinkedPropertyDomain.Choice ? ", cambia la opción de su variable en «Variables» o " // I-74 Lote 07: its list is read only
+                       : ", escribe un número en su campo o ") // I-74 Lote 06
+                   + (feminine ? "desvincúlala." : "desvincúlalo.");
+        }
+    }
+}

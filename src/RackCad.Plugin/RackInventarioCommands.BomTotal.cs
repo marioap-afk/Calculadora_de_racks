@@ -174,7 +174,7 @@ namespace RackCad.Plugin
                 var blocked = new List<KeyValuePair<string, string>>();
                 foreach (var rack in approved)
                 {
-                    var reason = rack.Handler.OutputBlockedReason(rack.Embed, catalog);
+                    var reason = rack.Handler.OutputBlockedReason(rack.Embed, catalog, projectVariables); // I-74 Lote 07: as drawn
                     if (!string.IsNullOrWhiteSpace(reason))
                     {
                         blocked.Add(new KeyValuePair<string, string>(rack.Embed.Name, reason));

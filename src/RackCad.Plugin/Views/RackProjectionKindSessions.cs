@@ -276,7 +276,7 @@ namespace RackCad.Plugin.Views
                 RackAuthoredComparatorPorts.Selective(),
                 resolvePort: RackResolvePorts.Selective<SelectivePalletDesignDocument, SelectiveRackSystem>(authored =>
                 {
-                    var effective = new SelectiveEffectiveDesignResolver().ResolveAccredited(authored, facts.Variables);
+                    var effective = new SelectiveEffectiveDesignResolver().ResolveAccredited(authored, facts.Variables, SelectiveLinkedContext.Of(catalog));
                     if (!effective.IsSuccess)
                         throw new RackProjectionResolveException(
                             RackProjectionResolveFailure.BrokenReference, effective.Error);

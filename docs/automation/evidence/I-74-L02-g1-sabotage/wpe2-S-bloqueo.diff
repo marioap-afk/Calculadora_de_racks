@@ -1,0 +1,31 @@
+diff --git a/src/RackCad.UI/VentanaRackCad/SelectiveEditorViewModel.AllPosts.cs b/src/RackCad.UI/VentanaRackCad/SelectiveEditorViewModel.AllPosts.cs
+index 6a2418f7..e5faf392 100644
+--- a/src/RackCad.UI/VentanaRackCad/SelectiveEditorViewModel.AllPosts.cs
++++ b/src/RackCad.UI/VentanaRackCad/SelectiveEditorViewModel.AllPosts.cs
+@@ -150,11 +150,11 @@ namespace RackCad.UI.VentanaRackCad
+                 .Where(item => item != null);
+ 
+         /// <summary>The text of a linkable field is not confirmed: «Modificado», and no write of the editor runs.</summary>
+-        private bool LinkedPending => _linkedItems.Values.Any(item => item.IsPending);
++        private bool LinkedPending => _linkedItems.Values.Any(item => item.IsPending && item.Key == "peralte");
+ 
+         // «<Título>: » + why of the first linkable field with a live text, in the order of the window: what every write boundary says while
+         // it is live; null when nothing is pending.
+-        private string LinkedPendingText => LinkedItemsInOrder.FirstOrDefault(item => item.IsPending)?.PendingText;
++        private string LinkedPendingText => LinkedItemsInOrder.FirstOrDefault(item => item.IsPending && item.Key == "peralte")?.PendingText;
+ 
+         // A state the session committed goes to the draft, atomically (SetLinkedSource asks the admission again and recomposes); a refusal
+         // leaves source, literal, design and system of the property as they were, and the field shows what the draft holds.
+diff --git a/src/RackCad.UI/VentanaRackCad/SelectiveEditorViewModel.cs b/src/RackCad.UI/VentanaRackCad/SelectiveEditorViewModel.cs
+index f1343dd0..a40476f4 100644
+--- a/src/RackCad.UI/VentanaRackCad/SelectiveEditorViewModel.cs
++++ b/src/RackCad.UI/VentanaRackCad/SelectiveEditorViewModel.cs
+@@ -1926,7 +1926,7 @@ namespace RackCad.UI.VentanaRackCad
+         {
+             var pending = MeasurePendingSegments();
+             var dirty = _designDirty || pending || CabeceraPending || PropertiesDirty // T4 cb: a cabecera with changes not applied (D-08); T4 va: the tab «Propiedades» (VA-07)
+-                        || LinkedPending || _unconfirmed; // I-74 (Proposal V5 §§4, 6.3; Lote 02, V3 §4.1)
++                        || _linkedItems.Values.Any(item => item.IsPending) || _unconfirmed; // I-74 (Proposal V5 §§4, 6.3; Lote 02, V3 §4.1)
+             if (dirty == _dirty && pending == _segmentsPending) return;
+             _segmentsPending = pending;
+             _dirty = dirty;

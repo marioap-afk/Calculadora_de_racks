@@ -1,0 +1,22 @@
+diff --git a/src/RackCad.Application/VentanaRackCad/SelectiveDraftEditor.AllPosts.cs b/src/RackCad.Application/VentanaRackCad/SelectiveDraftEditor.AllPosts.cs
+index c01fae43..58ca60ac 100644
+--- a/src/RackCad.Application/VentanaRackCad/SelectiveDraftEditor.AllPosts.cs
++++ b/src/RackCad.Application/VentanaRackCad/SelectiveDraftEditor.AllPosts.cs
+@@ -279,17 +279,6 @@ namespace RackCad.Application.VentanaRackCad
+ 
+             if (refusal == null) return new SelectiveDraftEdit(1, 0, null);
+ 
+-            Put(_linkedStates, property, hadState, previousState);
+-            Put(_linkedEffective, property, hadEffective, previousEffective);
+-            Put(_linkedNames, property, hadName, previousName);
+-            PutValue(property, previousValue);
+-            PostPeralte = previousPeralte; // a recomposition of a structural rack puts the peralte of its post
+-            PostId = previousPost;
+-            Design = previousDesign;
+-            System = previousSystem;
+-            _proposedFor = previousProposed;
+-            OutputBlockReason = previousBlock;
+-            LastError = previousError;
+             return SelectiveDraftEdit.Refuse(refusal);
+         }
+ 

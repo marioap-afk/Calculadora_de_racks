@@ -17,8 +17,9 @@ namespace RackCad.UI.VentanaRackCad
     /// <summary>
     /// One editable value of the Dinámico editor: its label, unit and text, the hint when the selection has several values, and its error.
     /// The item lives as long as the editor: a recomposition refreshes it in place, so the box that has the focus is never replaced.
+    /// The Selectivo has one that a link can govern (<see cref="SelectiveElementFieldItem"/>).
     /// </summary>
-    public sealed class DynamicFieldItem : ObservableObject
+    public class DynamicFieldItem : ObservableObject
     {
         private Func<string, string> _commit;
         private string _text;
@@ -47,26 +48,26 @@ namespace RackCad.UI.VentanaRackCad
         public string Unit { get; }
 
         /// <summary>«Varía» when the values of the selection differ and the box is empty; empty otherwise.</summary>
-        public string Hint
+        public virtual string Hint
         {
             get => _hint;
             private set => SetProperty(ref _hint, value ?? string.Empty);
         }
 
-        public string Text
+        public virtual string Text
         {
             get => _text;
             set => SetProperty(ref _text, value ?? string.Empty);
         }
 
-        public string Error
+        public virtual string Error
         {
             get => _error;
             private set => SetProperty(ref _error, value ?? string.Empty);
         }
 
         /// <summary>The field cannot be written now: AutoCAD is writing the rack, or the selection has nothing that this field edits.</summary>
-        public bool IsReadOnly
+        public virtual bool IsReadOnly
         {
             get => _isReadOnly;
             private set => SetProperty(ref _isReadOnly, value);
@@ -76,7 +77,7 @@ namespace RackCad.UI.VentanaRackCad
         /// The gesture of the field (Enter or leaving it): the text goes to the draft, or the field says why not. Leaving a field whose text
         /// is the one it showed changes nothing (also an empty «Varía»): only a value that the user wrote reaches the draft.
         /// </summary>
-        public void Commit()
+        public virtual void Commit()
         {
             if (_committing || _commit == null || _isReadOnly) return;
             if (string.Equals(_text.Trim(), _shownText.Trim(), StringComparison.Ordinal))
@@ -100,6 +101,7 @@ namespace RackCad.UI.VentanaRackCad
         // commit that is running sets its own once it returns.
         internal void Refresh(DynamicFieldItem next)
         {
+            if (ReferenceEquals(this, next)) return; // it lives as long as its editor, and was refreshed where it was built
             _commit = next._commit;
             _shownText = next._text;
             Hint = next._hint;

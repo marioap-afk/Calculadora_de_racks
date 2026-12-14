@@ -297,7 +297,7 @@ namespace RackCad.UI.Tests
 
             Assert.Equal(1, count);
             Assert.Equal(6.0, literal);
-            Assert.Contains("literal almacenado", warning);
+            Assert.Contains("valor tras reparar", warning);
             Assert.Contains("geometría puede cambiar", warning);
         }
 
@@ -402,8 +402,22 @@ namespace RackCad.UI.Tests
             Assert.Contains("(1)", warning);
             Assert.Contains(Token, warning);
             Assert.Contains(VarId, warning);
-            Assert.Contains("literal almacenado 6", warning);
+            Assert.Contains("valor tras reparar 6", warning);
             Assert.DoesNotContain("test.betaDepth", warning);
+        }
+
+        [Fact]
+        public void EL_AVISO_DE_REPARAR_DICE_LA_OPCION_DE_UNA_LISTA_Y_NO_SU_NUMERO()
+        {
+            // I-74 Lote 07, re-revisión, C: the number of an option lives only in the session; the warning says the option.
+            var code = RackCad.Application.ProjectVariables.ChoiceCodes.Of("Minimal");
+            var batch = new RackRepairBatch(RackA, "Rack A", new[] { new RepairBinding("selective.dimensions", VarId, code) });
+            var row = new BrokenBindingRow(RackA, "Rack A", "selective.dimensions", VarId, code, "detalle", batch, null);
+
+            var warning = ProjectVariableRepairText.Describe(row);
+
+            Assert.Contains("(valor tras reparar Mínimo)", warning);
+            Assert.DoesNotContain("Minimal", warning);
         }
 
         [Fact]
@@ -417,7 +431,7 @@ namespace RackCad.UI.Tests
 
             Assert.Contains("no se puede reparar", warning);
             Assert.Contains("motivo del bloqueo", warning);
-            Assert.DoesNotContain("literal almacenado", warning);
+            Assert.DoesNotContain("valor tras reparar", warning);
         }
 
         [Fact]
@@ -505,7 +519,7 @@ namespace RackCad.UI.Tests
 
             Assert.Contains("no se puede reparar", warning);
             Assert.Contains("diagnóstico", warning);
-            Assert.DoesNotContain("literal almacenado", warning);
+            Assert.DoesNotContain("valor tras reparar", warning);
         }
 
         // ================================================================ 11, 12: el registro que no se lee

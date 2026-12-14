@@ -90,6 +90,11 @@ en una sesión. Esas van en comentarios de código o en el cuerpo del commit.
 | [0052](0052-editor-clasico-legacy-ventana-rackcad-soportada.md) | El editor clásico queda como legacy; la ventana RackCad es el editor soportado | aceptado |
 | [0053](0053-cabecera-estructural-construccion-catalogo-y-frontera-de-persistencia.md) | La cabecera declara su construcción; el catálogo legado reparte por `construccion` y una estructural se rechaza por defecto | aceptado |
 | [0054](0054-rack-con-cabeceras-estructurales-linea-de-esquema-y-entradas.md) | Un rack con cabeceras estructurales vive en una línea de esquema propia; las entradas que no lo conocen lo rechazan o avisan | aceptado |
+| [0055](0055-propiedades-vinculables-una-fila-validador-unico-e-insercion-acreditada.md) | Una propiedad vinculable del Selectivo es una fila de catálogo; un solo validador compara antes y después, y un rack nuevo se inserta con sus vínculos acreditados | aceptado |
+| [0056](0056-vinculos-por-elemento-del-selectivo.md) | Cada fondo, frente, celda o poste del Selectivo guarda su propio vínculo, identificado por su posición | aceptado |
+| [0057](0057-plantillas-de-la-biblioteca-con-vinculos.md) | Las plantillas del Selectivo guardan sus vínculos, y al abrirlas cada uno busca su variable por el nombre | aceptado |
+| [0058](0058-variables-si-no.md) | Variables de proyecto Sí/No, y los sí/no del Selectivo se vinculan a ellas por referencia directa | aceptado |
+| [0059](0059-variables-de-lista.md) | Variables de proyecto de lista, y las elecciones de lista del Selectivo se vinculan a ellas por referencia directa | aceptado |
 
 Iniciativa `docs/adr-retroactivos` (I-07): los ADR-0006…0018 retro-documentan las trece decisiones de la
 antigua tabla de HANDOFF §7, una por ADR, y fueron **aceptados por el dueño el 2026-07-22** («Sí,
@@ -286,3 +291,21 @@ acepto»). Antes de aceptarse se revisó con la enmienda A-8: un rack usa un sol
 decisiones 2, 4 y 6 de ADR-0053 para los racks de Selectivo, Dinámico y Push Back que llevan cabeceras estructurales: línea de
 esquema `3.0`, aviso de `RACKEDITAR`, frontera de la biblioteca de diseños y puerta de salida única. **No reemplaza a ADR-0053**,
 que recibió una nota posterior fechada. Registro en [`docs/automation/decisions/I-72.md`](../automation/decisions/I-72.md) §§21–23.
+
+**ADR-0056 nació `propuesto` el 2026-12-12** con el Lote 04 de I-74 **y quedó `aceptado` ese mismo día** por el Owner («Sí, la acepto»).
+Extiende ADR-0055 a las medidas que viven en un fondo, una separación, un frente, una celda o un poste. No reemplaza a ningún ADR. Registro en
+[`docs/automation/decisions/I-74-L04.md`](../automation/decisions/I-74-L04.md) §5.
+
+**ADR-0057 nació `propuesto` el 2026-12-13** con el Lote 05 de I-74 **y quedó `aceptado` ese mismo día** por el Owner («Sí, lo acepto»): las plantillas del Selectivo guardan sus vínculos y, al abrirlas en la
+ventana RackCad, cada uno busca su variable por el nombre; si falta, la medida entra con el número y avisa. **Reemplaza en parte ADR-0043 D11**
+(la exportación a biblioteca, P24.9); ADR-0043 sigue `aceptado` y recibió una nota posterior fechada. Registro en
+[`docs/automation/decisions/I-74-L05.md`](../automation/decisions/I-74-L05.md) §5.
+
+**ADR-0058 nació `propuesto` el 2026-12-13** con el Lote 06 de I-74 **y quedó `aceptado` ese mismo día** por el Owner («Sí, lo acepto»): un tipo de variable nuevo, Sí/No, y los sí/no del Selectivo se vinculan
+a una variable Sí/No por su nombre, sin condiciones. Una versión anterior no lee el registro de un dibujo que tenga una. Extiende ADR-0055 a
+ADR-0057; no reemplaza a ningún ADR. Registro en [`docs/automation/decisions/I-74-L06.md`](../automation/decisions/I-74-L06.md) §5.
+
+**ADR-0059 nació `propuesto` el 2026-12-14** con el Lote 07 de I-74 **y quedó `aceptado` ese mismo día** por el Owner («Acepto el adr»): un tipo de variable por lista (Larguero, Poste, Cotas, la variante de
+cada familia de seguridad), que guarda el texto de la opción, y las elecciones de lista del Selectivo se vinculan a una variable de su lista
+por su nombre, sin condiciones. Una versión anterior no lee el registro de un dibujo que tenga una. Extiende ADR-0055 a ADR-0058; no
+reemplaza a ningún ADR. Registro en [`docs/automation/decisions/I-74-L07.md`](../automation/decisions/I-74-L07.md) §8.
