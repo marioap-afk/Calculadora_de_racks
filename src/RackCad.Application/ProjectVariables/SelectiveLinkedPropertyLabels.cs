@@ -58,6 +58,14 @@ namespace RackCad.Application.ProjectVariables
         public static SelectivePlace? PlaceOf(PropertyId property)
             => SelectiveLinkedProperties.All.TryGetDescriptor(property, out var row) ? row.Place : null;
 
+        /// <summary>A yes/no of the catalogue (I-74 Lote 06, ADR-0058).</summary>
+        public static bool IsYesNo(PropertyId property)
+            => SelectiveLinkedProperties.All.TryGetDescriptor(property, out var row) && row.Domain == LinkedPropertyDomain.YesNo;
+
+        /// <summary>A value of <paramref name="property"/> as a text says it: «Sí» or «No» for a yes/no, else «3.5 in».</summary>
+        public static string ValueText(PropertyId property, double value)
+            => LinkedPropertyDomains.Text(IsYesNo(property) ? LinkedPropertyDomain.YesNo : (LinkedPropertyDomain?)null, value);
+
         /// <summary>
         /// <paramref name="properties"/> as a text lists them, in the order they come (I-74 Lote 04, ADR-0056): each one by its
         /// <paramref name="name"/>, and the elements of one measure counted when there are more than two («Ancho de tarima (24 celdas)»).

@@ -15,8 +15,9 @@
 - **Con esta decisión** hay un segundo tipo de variable, **Sí/No**, y los sí/no del Selectivo (dibujar placa base, mostrar tarimas, larguero a
   piso de un frente, dibujar la parrilla en la frontal…) se vinculan a una variable Sí/No escribiendo su nombre (`=DIBUJAR_PLACA`).
 - **Lo que notará quien usa RackCad:**
-  - En «Variables», al crear una variable se elige «Longitud» o «Sí/No». Una Sí/No vale Sí o No.
-  - Cada sí/no conserva su casilla y gana un campo para vincularlo. Vinculado, sigue a su variable: al cambiarla, cambian todos los racks que
+  - En «Variables», junto a «Nueva variable» (una longitud) está «Nueva variable Sí/No». Una Sí/No vale Sí o No y se elige con una
+    casilla.
+  - Cada sí/no conserva su casilla y gana a su lado un campo, «Variable Sí/No», para vincularlo. Vinculado, sigue a su variable: al cambiarla, cambian todos los racks que
     la usan.
   - Una versión anterior de RackCad no lee las variables de un dibujo que tenga una Sí/No.
 

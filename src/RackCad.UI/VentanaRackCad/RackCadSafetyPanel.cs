@@ -261,6 +261,9 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>The code of «Sin variante (no se dibuja)» in the list of the variant (a list item cannot be empty).</summary>
         internal const string NoVariant = "-";
 
+        /// <summary>Why a box of a family is read only: its variable Sí/No governs it (I-74 Lote 06, ADR-0058).</summary>
+        internal const string GovernedBoxText = "La gobierna su variable Sí/No: cámbiala en su campo, o desvincúlala.";
+
         private readonly IRackCadSafetyPanelHost _host;
         private string _family = SelectiveSafetyDefaults.BotaType;
         private string _asking;
@@ -746,6 +749,18 @@ namespace RackCad.UI.VentanaRackCad
             {
                 foreach (var item in _host.SafetyLinkedFields(type))
                 {
+                    // I-74 Lote 06 (ADR-0058): the field of a yes/no goes after its box («topeFrontal» after «frontal»), and while a variable
+                    // governs it the box shows what it says and is not changed by hand.
+                    var box = item.IsYesNo
+                        ? fields.FindIndex(field => field is RackCadSafetyCheckField check && item.Key.EndsWith(check.Key, StringComparison.OrdinalIgnoreCase))
+                        : -1;
+                    if (box >= 0)
+                    {
+                        if (item.IsGoverned) fields[box] = ((RackCadSafetyCheckField)fields[box]).Governed(GovernedBoxText);
+                        fields.Insert(box + 1, item);
+                        continue;
+                    }
+
                     var place = fields.FindIndex(field => field is DynamicFieldItem literal && literal.Key == item.Key);
                     if (place < 0) fields.Add(item);
                     else fields[place] = item;

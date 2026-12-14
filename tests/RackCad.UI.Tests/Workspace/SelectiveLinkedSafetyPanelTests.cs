@@ -409,8 +409,11 @@ namespace RackCad.UI.Tests
                 "TOPE vinculable saque · Saque · 3 in · Cuánto sobresale el bloque. Mayor que cero.",
                 "TOPE lista donde",
                 "TOPE casilla frontal",
+                "TOPE vinculable topeFrontal · Variable Sí/No · No  · ", // I-74 Lote 06: each box of a family with its variable after it
                 "PARRILLA casilla frontal",
+                "PARRILLA vinculable parrillaFrontal · Variable Sí/No · Sí  · ",
                 "PARRILLA casilla lateral",
+                "PARRILLA vinculable parrillaLateral · Variable Sí/No · Sí  · ",
                 "PARRILLA vinculable width · Ancho de cada parrilla · 40 in · Vacío = el ancho de la tarima.",
                 "PARRILLA número count",
                 "DESVIADOR lista side",

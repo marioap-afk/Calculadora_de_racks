@@ -74,8 +74,8 @@ sistemas. El editor clásico (ADR-0052).
 
 ## 3. Cómo funciona
 
-1. **Un tipo de variable nuevo.** En «Variables», al crear una variable se elige su tipo: «Longitud», como hasta ahora, o «Sí/No». Una
-   variable Sí/No vale Sí o No; no tiene fórmula, no entra en la fórmula de una longitud y una longitud no se vincula a un sí/no.
+1. **Un tipo de variable nuevo.** En «Variables», «Nueva variable» crea una longitud, como hasta ahora, y «Nueva variable Sí/No» una
+   Sí/No, que se elige con una casilla. Una variable Sí/No vale Sí o No; no tiene fórmula, no entra en la fórmula de una longitud y una longitud no se vincula a un sí/no.
 2. **Vincular un sí/no.** Cada sí/no del §1 conserva su casilla, que sigue cambiando el valor como hoy, y gana un campo para vincularlo a una
    variable Sí/No (`=NOMBRE`), con la misma lista de variables, el mismo «En vigor» y el mismo «Desvincular» que una medida. Vinculado, la
    casilla muestra el valor de la variable y no se cambia a mano. Solo se admite el nombre de una variable: cualquier otra fórmula se rechaza

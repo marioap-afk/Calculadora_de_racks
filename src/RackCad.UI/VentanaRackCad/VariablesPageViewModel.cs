@@ -27,10 +27,11 @@ namespace RackCad.UI.VentanaRackCad
         private bool _hasProblem;
         private int _position;
 
-        internal VariableRowItem(string key, bool isNew, string baseName, string baseKeyForm)
+        internal VariableRowItem(string key, bool isNew, string baseName, string baseKeyForm, VariableType type = VariableType.Length)
         {
             Key = key;
             IsNew = isNew;
+            Type = type;
             BaseName = baseName ?? string.Empty;
             BaseKeyForm = baseKeyForm ?? string.Empty;
             _name = BaseName;
@@ -41,6 +42,13 @@ namespace RackCad.UI.VentanaRackCad
         public string Key { get; }
 
         public bool IsNew { get; }
+
+        /// <summary>Longitud or Sí/No (I-74 Lote 06, ADR-0058): chosen when it is created, never changed.</summary>
+        public VariableType Type { get; }
+
+        public bool IsYesNo => Type == VariableType.Boolean;
+
+        public string TypeText => VariableTypes.Name(Type);
 
         internal string BaseName { get; }
 
@@ -445,9 +453,9 @@ namespace RackCad.UI.VentanaRackCad
 
         public string InspectorDefinitionError => ErrorOf(_selected, ProjectVariableDraftField.Definition);
 
-        public string InspectorUnit => _selected != null && _selected.KeyForm.TrimStart().StartsWith("=", StringComparison.Ordinal) ? string.Empty : "in";
+        public string InspectorUnit => _selected == null || _selected.IsYesNo || _selected.KeyForm.TrimStart().StartsWith("=", StringComparison.Ordinal) ? string.Empty : "in";
 
-        public string InspectorValueText => _selected == null ? string.Empty : _selected.IsRemoved ? "—" : ValueOf(FinalValue(_selected.Key));
+        public string InspectorValueText => _selected == null ? string.Empty : _selected.IsRemoved ? "—" : ValueOf(FinalValue(_selected.Key), _selected.Type);
 
         public string InspectorValueHint
         {
@@ -458,7 +466,7 @@ namespace RackCad.UI.VentanaRackCad
                 var before = BaseValue(_selected.Key);
                 var after = FinalValue(_selected.Key);
                 return before.HasValue && after.HasValue && !Same(before, after)
-                    ? "Antes " + Format(before.Value) + " in. Cambia al actualizar."
+                    ? "Antes " + ValueOf(before, _selected.Type) + ". Cambia al actualizar."
                     : "El de ahora en el dibujo.";
             }
         }
@@ -564,9 +572,9 @@ namespace RackCad.UI.VentanaRackCad
         public string RenameNote => "Renombrar no redibuja ningún rack: los racks y las fórmulas siguen a la variable por su identidad, no por su nombre.";
 
         public string FormulaHelp =>
-            "Cada variable es una longitud en pulgadas. Su valor es un número mayor que cero, o «=» y una fórmula con otras variables, + − * /, "
+            "Una variable de longitud es en pulgadas: su valor es un número mayor que cero, o «=» y una fórmula con otras variables, + − * /, "
             + "paréntesis, MIN, MAX y ABS, y números con su unidad entre corchetes: 100" + ProjectVariableDiagnosticText.Unit(LengthUnit.Millimeter)
-            + ", 2" + ProjectVariableDiagnosticText.Unit(LengthUnit.Foot) + ".";
+            + ", 2" + ProjectVariableDiagnosticText.Unit(LengthUnit.Foot) + ". Una variable Sí/No vale Sí o No, sin fórmula, y no entra en las fórmulas.";
 
         // ------------------------------------------------------------------ the inline repair
 
@@ -667,7 +675,7 @@ namespace RackCad.UI.VentanaRackCad
             var keyed = _workspace.Variables.Select(v => (v.Id.Value, v.Name)).ToList();
             Rows.Clear();
             foreach (var variable in _workspace.Variables)
-                Rows.Add(new VariableRowItem(variable.Id.Value, false, variable.Name, ProjectVariableFormulaText.FromDefinition(variable.Definition, keyed)));
+                Rows.Add(new VariableRowItem(variable.Id.Value, false, variable.Name, ProjectVariableFormulaText.FromDefinition(variable.Definition, keyed), variable.Type));
 
             Broken.Clear();
             foreach (var group in _workspace.BrokenBindings.GroupBy(b => b.RackId, StringComparer.OrdinalIgnoreCase))
@@ -848,18 +856,48 @@ namespace RackCad.UI.VentanaRackCad
             _selected = row;
             foreach (var item in Rows) item.IsSelected = ReferenceEquals(item, row);
             InspectorName = row?.Name ?? string.Empty;
-            InspectorDefinition = row == null ? string.Empty : Shown(row.KeyForm);
+            InspectorDefinition = row == null ? string.Empty : Shown(row);
             FillConsumers();
             RaiseInspector();
         }
 
-        public void NewVariable()
+        public void NewVariable() => Add(VariableType.Length, string.Empty);
+
+        /// <summary>«Nueva variable Sí/No» (I-74 Lote 06, ADR-0058): it starts as «Sí».</summary>
+        public void NewYesNoVariable() => Add(VariableType.Boolean, "1");
+
+        private void Add(VariableType type, string keyForm)
         {
             if (!CanEditVariables) return;
-            var row = new VariableRowItem("nueva-" + (++_nextKey).ToString(CultureInfo.InvariantCulture), true, string.Empty, string.Empty);
+            var row = new VariableRowItem("nueva-" + (++_nextKey).ToString(CultureInfo.InvariantCulture), true, string.Empty, string.Empty, type)
+            {
+                KeyForm = keyForm,
+            };
             Rows.Add(row);
             Select(row);
             Recompute();
+        }
+
+        /// <summary>The variable of the inspector is a Sí/No: it is chosen, not written.</summary>
+        public bool InspectorIsYesNo => _selected?.IsYesNo == true;
+
+        /// <summary>The variable of the inspector is a length (or there is none): its value or formula is written.</summary>
+        public bool InspectorIsLength => !InspectorIsYesNo;
+
+        public bool InspectorEditable => !InspectorReadOnly;
+
+        /// <summary>The value of a Sí/No in the inspector: changing it goes to the draft at once.</summary>
+        public bool InspectorYesNo
+        {
+            get => _selected?.IsYesNo == true && string.Equals(_selected.KeyForm.Trim(), "1", StringComparison.Ordinal);
+            set
+            {
+                if (_selected == null || !_selected.IsYesNo || InspectorReadOnly || value == InspectorYesNo) return;
+                _selected.KeyForm = value ? "1" : "0";
+                InspectorDefinition = Shown(_selected);
+                if (IsLoaded) Recompute();
+                OnPropertyChanged(nameof(InspectorYesNo));
+            }
         }
 
         /// <summary>The name of the inspector goes to the draft (leaving the box, or Enter); leaving it unchanged does nothing.</summary>
@@ -874,7 +912,7 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>The value or formula of the inspector goes to the draft; its names become identities, so a later rename keeps it.</summary>
         public void CommitInspectorDefinition()
         {
-            if (_selected == null || InspectorReadOnly) return;
+            if (_selected == null || InspectorReadOnly || _selected.IsYesNo) return; // a Sí/No is chosen (InspectorYesNo), never written
             if (string.Equals(InspectorDefinition, Shown(_selected.KeyForm), StringComparison.Ordinal)) return;
             _selected.KeyForm = ProjectVariableFormulaText.Encode(InspectorDefinition, Rows.Where(r => !r.IsRemoved).Select(r => (r.Key, r.Name)).ToList());
             Recompute();
@@ -986,7 +1024,7 @@ namespace RackCad.UI.VentanaRackCad
         private ProjectVariablesBatchRequest BatchRequest()
             => new ProjectVariablesBatchRequest(
                 Rows.Select(r => new ProjectVariableDraftRow(r.Key, r.IsNew, r.Name,
-                    r.IsNew || r.DefinitionChanged ? r.KeyForm : null, r.Removal)).ToList(),
+                    r.IsNew || r.DefinitionChanged ? r.KeyForm : null, r.Removal, r.Type)).ToList(),
                 Broken.Where(b => b.IsQueued).Select(b => b.RackId).ToList());
 
         private void Recompute()
@@ -1020,11 +1058,11 @@ namespace RackCad.UI.VentanaRackCad
             var bad = !row.IsRemoved && (ErrorOf(row, ProjectVariableDraftField.Name).Length > 0 || ErrorOf(row, ProjectVariableDraftField.Definition).Length > 0);
             row.HasProblem = bad;
             row.Tag = row.IsRemoved ? "Se eliminará" : bad ? "No válida" : row.IsNew ? "Nueva" : row.NameChanged || row.DefinitionChanged ? "Modificada" : string.Empty;
-            row.DefinitionShown = Shown(row.KeyForm) is { Length: > 0 } shown ? shown : "—";
+            row.DefinitionShown = Shown(row) is { Length: > 0 } shown ? shown : "—";
             var after = FinalValue(row.Key);
             var before = BaseValue(row.Key);
             row.ValueText = row.IsRemoved ? "—"
-                : ValueOf(after) + (!row.IsNew && after.HasValue && before.HasValue && !Same(before, after) ? " (antes " + Format(before.Value) + ")" : string.Empty);
+                : ValueOf(after, row.Type) + (!row.IsNew && after.HasValue && before.HasValue && !Same(before, after) ? " (antes " + Bare(before.Value, row.Type) + ")" : string.Empty);
             row.RacksText = row.IsNew ? "—" : ConsumerNames(row.Key).Count.ToString(CultureInfo.InvariantCulture);
         }
 
@@ -1046,14 +1084,15 @@ namespace RackCad.UI.VentanaRackCad
             {
                 foreach (var row in Rows)
                 {
-                    var shown = Shown(row.KeyForm).Trim();
+                    var shown = Shown(row).Trim();
+                    var unit = row.IsYesNo ? "." : " in."; // a Sí/No says «Sí» or «No» (I-74 Lote 06)
                     if (row.IsNew)
                     {
                         if (row.IsRemoved) continue;
                         var value = FinalValue(row.Key);
                         changes.Add(shown.StartsWith("=", StringComparison.Ordinal)
                             ? "Nueva: «" + row.DisplayName + "», con la fórmula " + shown + (value.HasValue ? " (" + Format(value.Value) + " in)" : string.Empty) + "."
-                            : "Nueva: «" + row.DisplayName + "» = " + (shown.Length == 0 ? "—" : shown) + " in.");
+                            : "Nueva: «" + row.DisplayName + "» = " + (shown.Length == 0 ? "—" : shown) + unit);
                         continue;
                     }
 
@@ -1074,11 +1113,11 @@ namespace RackCad.UI.VentanaRackCad
                     if (row.NameChanged) changes.Add("Renombrar «" + row.BaseName + "» a «" + row.DisplayName + "». No redibuja ningún rack.");
                     if (row.DefinitionChanged)
                     {
-                        var was = Shown(row.BaseKeyForm).Trim();
+                        var was = (row.IsYesNo ? Shown(new VariableRowItem(row.Key, false, row.BaseName, row.BaseKeyForm, row.Type) { KeyForm = row.BaseKeyForm }) : Shown(row.BaseKeyForm)).Trim();
                         var before = BaseValue(row.Key);
                         var after = FinalValue(row.Key);
                         changes.Add(!was.StartsWith("=", StringComparison.Ordinal) && !shown.StartsWith("=", StringComparison.Ordinal)
-                            ? "«" + row.DisplayName + "»: " + was + " → " + shown + " in."
+                            ? "«" + row.DisplayName + "»: " + was + " → " + shown + unit
                             : "«" + row.DisplayName + "»: " + was + " → " + shown
                               + (before.HasValue && after.HasValue && !Same(before, after) ? " (" + Format(before.Value) + " → " + Format(after.Value) + " in)" : string.Empty) + ".");
                     }
@@ -1174,7 +1213,7 @@ namespace RackCad.UI.VentanaRackCad
         private string KeptText(string key)
         {
             var value = _analysis != null && _analysis.KeptValues.TryGetValue(key, out var kept) ? kept : BaseValue(key);
-            return value.HasValue ? Format(value.Value) + " in" : "su valor";
+            return value.HasValue ? ValueOf(value, RowOf(key)?.Type ?? VariableType.Length) : "su valor";
         }
 
         private VariableRowItem RowOf(string key) => Rows.FirstOrDefault(r => string.Equals(r.Key, key, StringComparison.OrdinalIgnoreCase));
@@ -1185,6 +1224,12 @@ namespace RackCad.UI.VentanaRackCad
             : _workspace?.Variables.FirstOrDefault(r => string.Equals(r.Id.Value, key, StringComparison.OrdinalIgnoreCase)) is { EvaluationSucceeded: true } found ? found.EvaluatedValue : null;
 
         private string Shown(string keyForm) => ProjectVariableFormulaText.Decode(keyForm ?? string.Empty, key => RowOf(key)?.Name);
+
+        // The definition of a row as the page shows it: «Sí» or «No» for a Sí/No.
+        private string Shown(VariableRowItem row)
+            => row.IsYesNo && double.TryParse(row.KeyForm.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var value) && VariableTypes.YesNoText(value) is { } yesNo
+                ? yesNo
+                : Shown(row.KeyForm);
 
         private string NameOfRack(string rackId) => _rackNames.TryGetValue(rackId ?? string.Empty, out var name) ? name : "un rack sin nombre";
 
@@ -1216,7 +1261,9 @@ namespace RackCad.UI.VentanaRackCad
         /// </summary>
         internal static IReadOnlyList<(string Label, string After)> AfterRepair(IReadOnlyList<BrokenBindingRow> rows)
         {
-            static string After(BrokenBindingRow row) => row.BecomesAutomatic ? "automático" : Format(row.StoredLiteral) + " in";
+            static string After(BrokenBindingRow row) => row.BecomesAutomatic ? "automático"
+                : PropertyId.TryParse(row.PropertyId, out var property) ? SelectiveLinkedPropertyLabels.ValueText(property, Math.Round(row.StoredLiteral, 3))
+                : Format(row.StoredLiteral) + " in";
             return rows.GroupBy(row => PropertyId.TryParse(row.PropertyId, out var property) ? SelectivePlace.BaseOf(property).Value : row.PropertyId, StringComparer.Ordinal)
                 .SelectMany(measure =>
                 {
@@ -1227,7 +1274,13 @@ namespace RackCad.UI.VentanaRackCad
                 }).ToList();
         }
 
-        private static string ValueOf(double? value) => value.HasValue ? Format(value.Value) + " in" : "Sin valor";
+        // A value as the page says it: «3.5 in», or «Sí» / «No» for a variable Sí/No (I-74 Lote 06).
+        private static string ValueOf(double? value, VariableType type = VariableType.Length)
+            => !value.HasValue ? "Sin valor" : type == VariableType.Boolean ? VariableTypes.YesNoText(value.Value) ?? Format(value.Value) : Format(value.Value) + " in";
+
+        // The same with no unit: «(antes 3.5)», «(antes Sí)».
+        private static string Bare(double value, VariableType type)
+            => type == VariableType.Boolean ? VariableTypes.YesNoText(value) ?? Format(value) : Format(value);
 
         private static bool Same(double? a, double? b) => a.HasValue && b.HasValue && Math.Abs(a.Value - b.Value) < 1e-9;
 
@@ -1241,7 +1294,7 @@ namespace RackCad.UI.VentanaRackCad
                      {
                          nameof(Selected), nameof(HasSelection), nameof(HasNoSelection), nameof(InspectorTitle), nameof(InspectorTag),
                          nameof(InspectorReadOnly), nameof(InspectorNameError), nameof(InspectorDefinitionError), nameof(InspectorUnit),
-                         nameof(InspectorValueText), nameof(InspectorValueHint), nameof(RemovedText), nameof(IsSelectedRemoved), nameof(HasConsumers), nameof(HasNoConsumers), nameof(HasDependents),
+                         nameof(InspectorValueText), nameof(InspectorValueHint), nameof(InspectorIsYesNo), nameof(InspectorIsLength), nameof(InspectorEditable), nameof(InspectorYesNo), nameof(RemovedText), nameof(IsSelectedRemoved), nameof(HasConsumers), nameof(HasNoConsumers), nameof(HasDependents),
                          nameof(NoConsumersText), nameof(DependentsText), nameof(DeleteLabel), nameof(CanDelete), nameof(ShowUnlink), nameof(CanUnlink),
                          nameof(DeleteWhy), nameof(IsAskingUnlink), nameof(UnlinkTitle), nameof(UnlinkText),
                      })

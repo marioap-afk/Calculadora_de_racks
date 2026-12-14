@@ -63,6 +63,8 @@ namespace RackCad.UI.VentanaRackCad
 
         private void OnNewVariableClick(object sender, RoutedEventArgs e) => Contained(_viewModel.NewVariable);
 
+        private void OnNewYesNoVariableClick(object sender, RoutedEventArgs e) => Contained(_viewModel.NewYesNoVariable);
+
         private void OnRowClick(object sender, RoutedEventArgs e)
             => Contained(() => _viewModel.Select((sender as FrameworkElement)?.DataContext as VariableRowItem));
 

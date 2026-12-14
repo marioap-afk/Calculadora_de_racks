@@ -824,7 +824,11 @@ namespace RackCad.UI.Tests
             Assert.Equal(rows.Select(row => row.PropertyId.Value), fields.Select(field => field.Property.Value).OrderBy(value => value, StringComparer.Ordinal));
             Assert.Equal(fields.Count, fields.Select(field => field.Key).Distinct(StringComparer.Ordinal).Count());
             Assert.All(fields, field => Assert.Equal(SelectiveLinkedPropertyLabels.Title(field.Property), field.Title));
-            Assert.Equal(new[] { "clearance|Holgura vertical", "peralte|Peralte del poste", "tolerance|Holgura horizontal" },
+            Assert.Equal(new[]
+                {
+                    "basePlate|Dibujar placa base", "clearance|Holgura vertical", "numberFronts|Numerar frentes", "numberLevels|Numerar niveles",
+                    "pallets|Mostrar tarimas", "peralte|Peralte del poste", "rackName|Colocar nombre de rack", "tolerance|Holgura horizontal",
+                }, // and the five yes/no of the rack (I-74 Lote 06)
                 fields.Where(field => open.LinkedPropertyStates.ContainsKey(field.Property))
                     .Select(field => field.Key + "|" + field.Title).OrderBy(text => text, StringComparer.Ordinal).ToArray());
             Assert.Equal(rows.Select(row => row.Field.Key + "|" + row.Text.Title).OrderBy(text => text, StringComparer.Ordinal),

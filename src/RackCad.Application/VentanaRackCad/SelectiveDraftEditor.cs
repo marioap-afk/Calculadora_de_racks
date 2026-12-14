@@ -746,7 +746,23 @@ namespace RackCad.Application.VentanaRackCad
 
         /// <summary>«Larguero a piso» of those fronts; their elevations stay as they are.</summary>
         public SelectiveDraftEdit SetFloorBeam(IEnumerable<int> fronts, bool floorBeam)
-            => WriteFronts(fronts, front => _state.ApplyFloorBeamToTargets(SelectiveFrontApplyScope.Front, front, floorBeam));
+        {
+            // I-74 Lote 06 (ADR-0058): the box does not write a front whose «Larguero a piso» a variable Sí/No governs.
+            var chosen = (fronts ?? Enumerable.Empty<int>()).ToList();
+            var governed = ScopeFondos.SelectMany(fondo => chosen.Select(front => SelectivePlace.Front(fondo, front).Of(SelectiveElementMeasures.FloorBeam)))
+                .Count(IsLinked);
+            if (governed > 0) return SelectiveDraftEdit.Refuse(FloorBeamLinkedText(governed));
+            return WriteFronts(chosen, front => _state.ApplyFloorBeamToTargets(SelectiveFrontApplyScope.Front, front, floorBeam));
+        }
+
+        /// <summary>Why the box «Larguero a piso» did not change: a variable Sí/No governs it in <paramref name="count"/> fronts.</summary>
+        public static string FloorBeamLinkedText(int count)
+            => "Una variable Sí/No gobierna el larguero a piso de " + (count == 1 ? "ese frente" : "esos frentes")
+               + ": cámbialo en su campo, o desvincúlalo antes. No se aplicó nada.";
+
+        /// <summary>A yes/no of the catalogue (I-74 Lote 06, ADR-0058): its field is a box, and only a variable Sí/No links it.</summary>
+        public bool IsYesNo(PropertyId property)
+            => LinkedContext.Properties.TryGetRow(property, out var row) && row.Domain == LinkedPropertyDomain.YesNo;
 
         /// <summary>The elevation of the floor larguero of those fronts (a direct value of each front; 0 is a value).</summary>
         public SelectiveDraftEdit SetFloorBeamRise(IEnumerable<int> fronts, double rise)

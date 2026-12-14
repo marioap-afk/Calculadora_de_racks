@@ -60,7 +60,8 @@ namespace RackCad.UI.Tests
                     All(vm).Select(field => field.Key + "|" + field.Label + "|" + field.Unit + "|" + field.Text + "|" + field.Hint + "|" + field.IsReadOnly));
                 Assert.Empty(All(plain).OfType<SelectiveElementFieldItem>());
 
-                var measures = All(vm).OfType<SelectiveElementFieldItem>().Select(field => SelectivePlace.BaseOf(field.Elements[0])).Distinct();
+                // «Larguero a piso» (I-74 Lote 06) has its field beside its box, not in a list.
+                var measures = All(vm).Append(vm.FloorBeamLink).OfType<SelectiveElementFieldItem>().Select(field => SelectivePlace.BaseOf(field.Elements[0])).Distinct();
                 var expected = vm.Draft.ElementMeasures.Where(measure => design.DepthCount > 1 || measure != SelectiveElementMeasures.Separator);
                 Assert.Equal(expected.OrderBy(id => id.Value, StringComparer.Ordinal), measures.OrderBy(id => id.Value, StringComparer.Ordinal));
             }

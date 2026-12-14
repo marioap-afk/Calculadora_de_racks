@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using RackCad.Application.Expressions;
@@ -329,6 +329,40 @@ namespace RackCad.Tests
             Assert.Null(draft.SetLinkedSource(SelectiveYesNoProperties.DrawBasePlate, link, 0.0).Error);
             Assert.False(draft.DrawBasePlate);
             Assert.False(draft.Design.DrawBasePlate);
+        }
+
+        [Fact]
+        public void TheBoxOfTheFloorBeamDoesNotWriteAFrontItsVariableGoverns()
+        {
+            var draft = SelectiveDraftEditor.CreateNew(Catalog);
+            Assert.True(draft.Recompose(), draft.LastError);
+            var f1 = SelectivePlace.Front(0, 0).Of(SelectiveElementMeasures.FloorBeam);
+            bool F1() => draft.ReadFronts(new[] { 0 }, front => front.FloorBeam).Value; // what the box shows; the design follows on Recompose
+            var before = F1();
+            Assert.True(draft.IsYesNo(f1));
+            Assert.False(draft.IsYesNo(ProjectPropertyIds.SelectivePostPeralte));
+
+            Assert.Null(draft.SetLinkedSource(f1, LinkedPropertyEditState.Reference(SelectiveYesNoProperties.Of(before), VariableId.Parse(B)),
+                SelectiveYesNoProperties.Of(before)).Error);
+            var refused = draft.SetFloorBeam(new[] { 0, 1 }, !before);
+            Assert.Equal(SelectiveDraftEditor.FloorBeamLinkedText(1), refused.Error);
+            Assert.Equal(before, F1());
+            Assert.Equal(before, draft.ReadFronts(new[] { 1 }, front => front.FloorBeam).Value); // nothing was applied, not even to F2
+
+            // Unlinked, the box writes it again.
+            Assert.Null(draft.SetLinkedSource(f1, LinkedPropertyEditState.Literal(SelectiveYesNoProperties.Of(before)), SelectiveYesNoProperties.Of(before)).Error);
+            Assert.Null(draft.SetFloorBeam(new[] { 0 }, !before).Error);
+            Assert.Equal(!before, F1());
+        }
+
+        [Fact]
+        public void TheLabelsSayAYesNoInWords()
+        {
+            Assert.True(SelectiveLinkedPropertyLabels.IsYesNo(SelectiveYesNoProperties.DrawPallets));
+            Assert.False(SelectiveLinkedPropertyLabels.IsYesNo(ProjectPropertyIds.SelectivePostPeralte));
+            Assert.Equal("Sí", SelectiveLinkedPropertyLabels.ValueText(SelectiveYesNoProperties.DrawPallets, 1.0));
+            Assert.Equal("No", SelectiveLinkedPropertyLabels.ValueText(SelectiveYesNoProperties.ParrillaLateral, 0.0));
+            Assert.Equal("3.5 in", SelectiveLinkedPropertyLabels.ValueText(ProjectPropertyIds.SelectivePostPeralte, 3.5));
         }
 
         [Fact]

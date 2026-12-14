@@ -833,7 +833,8 @@ namespace RackCad.UI.VentanaRackCad
                 var property = field.Property;
                 items[property] = new SelectiveLinkedFieldItem(property, field.Key, field.Unit, LinkedState(property), options,
                     (candidate, effective) => _editor.AdmitLinked(property, candidate, effective),
-                    (state, effective) => WriteLinked(property, state, effective), LinkedChanged, field.ShortLabel, UnknownVariableText);
+                    (state, effective) => WriteLinked(property, state, effective), LinkedChanged,
+                    _editor.IsYesNo(property) ? YesNoLinkLabel : field.ShortLabel, UnknownVariableText);
             }
 
             _linkedItems = items;
@@ -1304,6 +1305,8 @@ namespace RackCad.UI.VentanaRackCad
         {
             OnPropertyChanged(nameof(SelectionFloorBeam));
             OnPropertyChanged(nameof(SelectionFloorBeamLabel));
+            OnPropertyChanged(nameof(FloorBeamLink));
+            OnPropertyChanged(nameof(FloorBeamEditable));
         }
 
         // ------------------------------------------------------------------ «Poste y anotaciones»
@@ -1311,32 +1314,32 @@ namespace RackCad.UI.VentanaRackCad
         public bool DrawBasePlate
         {
             get => _editor.DrawBasePlate;
-            set { if (_editor.DrawBasePlate != value) SetFlag(() => _editor.DrawBasePlate = value, nameof(DrawBasePlate)); }
+            set { if (_editor.DrawBasePlate != value) SetYesNo(SelectiveYesNoProperties.DrawBasePlate, () => _editor.DrawBasePlate = value, nameof(DrawBasePlate)); }
         }
 
         public bool NumberFronts
         {
             get => _editor.NumberFronts;
-            set { if (_editor.NumberFronts != value) SetFlag(() => _editor.NumberFronts = value, nameof(NumberFronts)); }
+            set { if (_editor.NumberFronts != value) SetYesNo(SelectiveYesNoProperties.NumberFronts, () => _editor.NumberFronts = value, nameof(NumberFronts)); }
         }
 
         public bool NumberLevels
         {
             get => _editor.NumberLevels;
-            set { if (_editor.NumberLevels != value) SetFlag(() => _editor.NumberLevels = value, nameof(NumberLevels)); }
+            set { if (_editor.NumberLevels != value) SetYesNo(SelectiveYesNoProperties.NumberLevels, () => _editor.NumberLevels = value, nameof(NumberLevels)); }
         }
 
         public bool DrawRackName
         {
             get => _editor.DrawRackName;
-            set { if (_editor.DrawRackName != value) SetFlag(() => _editor.DrawRackName = value, nameof(DrawRackName)); }
+            set { if (_editor.DrawRackName != value) SetYesNo(SelectiveYesNoProperties.DrawRackName, () => _editor.DrawRackName = value, nameof(DrawRackName)); }
         }
 
         /// <summary>«Mostrar tarimas» (decision 10): a visual reference in the frontal only; it does not go into the BOM.</summary>
         public bool DrawPallets
         {
             get => _editor.DrawPallets;
-            set { if (_editor.DrawPallets != value) SetFlag(() => _editor.DrawPallets = value, nameof(DrawPallets)); }
+            set { if (_editor.DrawPallets != value) SetYesNo(SelectiveYesNoProperties.DrawPallets, () => _editor.DrawPallets = value, nameof(DrawPallets)); }
         }
 
         /// <summary>«Mostrar cotas en: Frontal», with the policy of the classic editor (ADR-0035).</summary>
@@ -2096,6 +2099,7 @@ namespace RackCad.UI.VentanaRackCad
             OnPropertyChanged(nameof(IsWriting));
             OnPropertyChanged(nameof(IsLoadFailed));
             OnPropertyChanged(nameof(CanEdit));
+            RaiseYesNoEditable();
             OnPropertyChanged(nameof(CanClose));
             OnPropertyChanged(nameof(IsNameReadOnly));
             OnPropertyChanged(nameof(CanDiscard));
@@ -2169,6 +2173,7 @@ namespace RackCad.UI.VentanaRackCad
             OnPropertyChanged(nameof(NumberLevels));
             OnPropertyChanged(nameof(DrawRackName));
             OnPropertyChanged(nameof(DrawPallets));
+            RefreshYesNo();
             OnPropertyChanged(nameof(DimensionsFrontal));
             OnPropertyChanged(nameof(DimensionsLateral));
             OnPropertyChanged(nameof(DimensionsPlanta));
@@ -2601,6 +2606,7 @@ namespace RackCad.UI.VentanaRackCad
             // I-74 Lote 03 (Proposal V3 §4.1): the field of a rack row goes where one with its key is drawn; with no place, at the end.
             foreach (var field in _editor.RackFields)
             {
+                if (_editor.IsYesNo(field.Property)) continue; // I-74 Lote 06: a yes/no is its box, with its field of the variable beside it
                 var place = list.FindIndex(item => KeyOf(item) == field.Key);
                 if (place < 0) list.Add(RackRowEssential(field));
                 else list[place] = RackRowEssential(field);
@@ -2816,6 +2822,7 @@ namespace RackCad.UI.VentanaRackCad
                       : "Calculada" + (calculated.Count == 1 ? ": " + Num(calculated[0]) + " in" : string.Empty) + ".")
                   + " Manda en los dos postes del frente.";
             DynamicFieldItem OfFronts(DynamicFieldItem field, PropertyId measure) => Linkable(field, measure, FrontPlaces(fronts, _editor.ScopeFondos));
+            _floorBeamLink = BuildFloorBeamLink(fronts); // I-74 Lote 06: beside the box, not in the list
             return new[]
             {
                 new DynamicFieldItem("fLevels", "Niveles", string.Empty, levels.HasValue ? levels.Value.ToString(CultureInfo.InvariantCulture) : string.Empty,

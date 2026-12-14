@@ -153,6 +153,10 @@
                                             <Button x:Name="NewVariableButton" Content="Nueva variable" Margin="0,8,0,4" Padding="10,3"
                                                     Style="{StaticResource SecondaryButtonStyle}" IsEnabled="{Binding CanEditVariables}"
                                                     AutomationProperties.Name="Nueva variable" Click="OnNewVariableClick" />
+                                            <!-- I-74 Lote 06 (ADR-0058): a variable that is Sí or No, for the boxes of the Selectivo. -->
+                                            <Button x:Name="NewYesNoVariableButton" Content="Nueva variable Sí/No" Margin="8,8,0,4" Padding="10,3"
+                                                    Style="{StaticResource SecondaryButtonStyle}" IsEnabled="{Binding CanEditVariables}"
+                                                    AutomationProperties.Name="Nueva variable Sí/No" Click="OnNewYesNoVariableClick" />
                                         </WrapPanel>
                                         <Grid Margin="0,4,0,0">
                                             <Grid.ColumnDefinitions>
@@ -328,6 +332,15 @@
                                                      Text="{Binding InspectorName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                                      KeyDown="OnNameKeyDown" LostFocus="OnNameLostFocus" />
                                             <TextBlock x:Name="NameError" Text="{Binding InspectorNameError}" Style="{StaticResource ErrorText}" />
+                                            <!-- A Sí/No is chosen with its box; a length is written. -->
+                                            <StackPanel x:Name="YesNoPanel" Visibility="{Binding InspectorIsYesNo, Converter={StaticResource FlagToVisibility}}">
+                                                <TextBlock Text="Variable Sí/No" Margin="0,8,0,0" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
+                                                <CheckBox x:Name="YesNoBox" Content="Sí" Margin="0,4,0,0" IsChecked="{Binding InspectorYesNo, Mode=TwoWay}"
+                                                          IsEnabled="{Binding InspectorEditable}" AutomationProperties.Name="Valor Sí de la variable" />
+                                                <TextBlock Style="{StaticResource HintText}"
+                                                           Text="Marcada = Sí; sin marcar = No. Va al borrador al cambiarla. Gobierna las casillas del Selectivo que la nombran." />
+                                            </StackPanel>
+                                            <StackPanel x:Name="DefinitionPanel" Visibility="{Binding InspectorIsLength, Converter={StaticResource FlagToVisibility}}">
                                             <TextBlock Text="Valor o fórmula" Margin="0,8,0,0" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
                                             <DockPanel Margin="0,2,0,0">
                                                 <TextBlock DockPanel.Dock="Right" Text="{Binding InspectorUnit}" Margin="6,0,0,0" VerticalAlignment="Center"
@@ -337,9 +350,10 @@
                                                          Text="{Binding InspectorDefinition, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                                          KeyDown="OnDefinitionKeyDown" LostFocus="OnDefinitionLostFocus" />
                                             </DockPanel>
-                                            <TextBlock x:Name="DefinitionError" Text="{Binding InspectorDefinitionError}" Style="{StaticResource ErrorText}" />
                                             <TextBlock Style="{StaticResource HintText}"
                                                        Text="Un número en pulgadas, o «=» y una fórmula. Lo escrito va al borrador al salir del campo o con Enter." />
+                                            </StackPanel>
+                                            <TextBlock x:Name="DefinitionError" Text="{Binding InspectorDefinitionError}" Style="{StaticResource ErrorText}" />
                                             <TextBlock Text="Valor" Margin="0,8,0,0" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
                                             <TextBlock x:Name="ValueText" Text="{Binding InspectorValueText}" FontWeight="SemiBold" Foreground="{DynamicResource ShellTextPrimaryBrush}" />
                                             <TextBlock Text="{Binding InspectorValueHint}" Style="{StaticResource HintText}" />

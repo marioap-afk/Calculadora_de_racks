@@ -122,10 +122,17 @@ namespace RackCad.UI.VentanaRackCad
 
         /// <summary>The value in force of the property in the draft, with its unit.</summary>
         public string EffectiveText => _session.Committed.IsVaried ? string.Empty
+            : _options.Domain == LinkedPropertyDomain.YesNo ? VariableTypes.YesNoText(_effective) ?? string.Empty // I-74 Lote 06
             : _effective == 0.0 && _options.AuthoringContext?.EmptyIsAutomatic == true ? "automático"
             : _effective.ToString("0.###", CultureInfo.InvariantCulture) + (string.IsNullOrEmpty(Unit) ? string.Empty : " " + Unit);
 
         public string Hint => _hint;
+
+        /// <summary>The field of a yes/no (I-74 Lote 06, ADR-0058): it sits beside its box.</summary>
+        internal bool IsYesNo => _options.Domain == LinkedPropertyDomain.YesNo;
+
+        /// <summary>A variable or a formula governs it now (as committed).</summary>
+        internal bool IsGoverned => _session.Committed.Source.Kind != LinkedPropertySourceKind.Literal;
 
         /// <summary>Why the last gesture was not committed; empty when it was.</summary>
         public string Error => _error;
@@ -441,11 +448,14 @@ namespace RackCad.UI.VentanaRackCad
                             ? "La fórmula depende de una variable que no tiene un valor válido: corrígela en «Variables»."
                             : "La fórmula depende de «" + failed.Trim() + "», que no tiene un valor válido: corrígela en «Variables».";
                     case LinkedPropertyEditDiagnosticCode.UnknownSymbol:
-                        return _unknownVariable?.Invoke() ?? "La fórmula nombra una variable que no existe: elige una de la lista.";
+                        return _unknownVariable?.Invoke()
+                               ?? (IsYesNo ? NoSuchYesNoText : "La fórmula nombra una variable que no existe: elige una de la lista.");
                     case LinkedPropertyEditDiagnosticCode.AmbiguousName:
                         return "Hay más de una variable con ese nombre: elígela en la lista.";
                     case LinkedPropertyEditDiagnosticCode.ResourceLimit:
                         return "La fórmula es demasiado grande.";
+                    case LinkedPropertyEditDiagnosticCode.OnlyAVariable: // I-74 Lote 06 (ADR-0058)
+                        return OnlyAVariableText;
                     case LinkedPropertyEditDiagnosticCode.Domain:
                     case LinkedPropertyEditDiagnosticCode.Evaluation:
                         return OutOfDomainText();
@@ -454,12 +464,18 @@ namespace RackCad.UI.VentanaRackCad
                 }
             }
 
-            if (error == LinkedPropertyEditSession.ZeroIsNotEmptyMessage) return error;
+            if (error == LinkedPropertyEditSession.ZeroIsNotEmptyMessage || error == LinkedPropertyEditSession.YesNoLiteralMessage) return error;
             if (_session.Draft == LinkedPropertyDraftKind.InvalidDraft)
                 return "«" + text + "» no es un número válido" + (text.IndexOf(',') >= 0 ? ": usa punto decimal." : ".");
 
             return error;
         }
+
+        /// <summary>A yes/no with a formula or a number after «=» (I-74 Lote 06, ADR-0058 §3).</summary>
+        public const string OnlyAVariableText = "Un sí/no solo se vincula a una variable Sí/No: escribe «=» y su nombre, o elígela en la lista.";
+
+        /// <summary>A yes/no names a variable that does not exist, or one that is a length (I-74 Lote 06): only the variables Sí/No are offered.</summary>
+        public const string NoSuchYesNoText = "Ese nombre no es de una variable Sí/No del dibujo: elige una de la lista.";
 
         private string NameOf(VariableId variable)
         {
