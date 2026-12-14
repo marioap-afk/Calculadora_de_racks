@@ -95,6 +95,7 @@ en una sesión. Esas van en comentarios de código o en el cuerpo del commit.
 | [0057](0057-plantillas-de-la-biblioteca-con-vinculos.md) | Las plantillas del Selectivo guardan sus vínculos, y al abrirlas cada uno busca su variable por el nombre | aceptado |
 | [0058](0058-variables-si-no.md) | Variables de proyecto Sí/No, y los sí/no del Selectivo se vinculan a ellas por referencia directa | aceptado |
 | [0059](0059-variables-de-lista.md) | Variables de proyecto de lista, y las elecciones de lista del Selectivo se vinculan a ellas por referencia directa | aceptado |
+| [0060](0060-variables-de-numero-y-conteos.md) | Variables de proyecto de número, y los números y conteos del Selectivo se vinculan a ellas, también los que cambian su estructura | propuesto |
 
 Iniciativa `docs/adr-retroactivos` (I-07): los ADR-0006…0018 retro-documentan las trece decisiones de la
 antigua tabla de HANDOFF §7, una por ADR, y fueron **aceptados por el dueño el 2026-07-22** («Sí,
@@ -309,3 +310,9 @@ ADR-0057; no reemplaza a ningún ADR. Registro en [`docs/automation/decisions/I-
 cada familia de seguridad), que guarda el texto de la opción, y las elecciones de lista del Selectivo se vinculan a una variable de su lista
 por su nombre, sin condiciones. Una versión anterior no lee el registro de un dibujo que tenga una. Extiende ADR-0055 a ADR-0058; no
 reemplaza a ningún ADR. Registro en [`docs/automation/decisions/I-74-L07.md`](../automation/decisions/I-74-L07.md) §8.
+
+**ADR-0060 nació `propuesto` el 2026-12-14** con el Lote 08 de I-74: un tipo de variable nuevo, Número (sin unidad, con fórmula), y
+la escala de texto, las tarimas por nivel, la cantidad de parrillas y los conteos del Selectivo (fondos, frentes, niveles) se vinculan a
+una variable de número; un conteo vinculado cambia la forma del rack como si se escribiera el número, y lo que se quita se lleva sus
+vínculos. Una versión anterior no lee el registro de un dibujo que tenga una. Extiende ADR-0055, ADR-0056, ADR-0058 y ADR-0059; no
+reemplaza a ningún ADR. Registro en [`docs/automation/decisions/I-74-L08.md`](../automation/decisions/I-74-L08.md).
