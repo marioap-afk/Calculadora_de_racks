@@ -1,6 +1,6 @@
 # ADR-0060: Variables de proyecto de número, y los números y conteos del Selectivo se vinculan a ellas, también los que cambian su estructura
 
-- **Estado:** propuesto (2026-12-14)
+- **Estado:** aceptado (2026-12-14, por el Owner en el chat; literal en [decisiones](../automation/decisions/I-74-L08.md) §9)
 - **Fecha:** 2026-12-14
 - **Decisores:** Owner del repositorio. Redactado por la sesión de I-74-L08 (Claude).
 - **Iniciativa relacionada:** I-74-L08 — `architecture/ampliacion-sistema-parametrico-l08`

@@ -44,7 +44,7 @@ automation:
 
 Proceso corto (CD-L03-05): **este es el único documento del lote**, con pruebas automáticas, una sola revisión al final y la validación del
 Owner. Decisiones y literal de la orden: [decisiones](../automation/decisions/I-74-L08.md). Decisión de arquitectura:
-[ADR-0060](../adr/0060-variables-de-numero-y-conteos.md), **propuesto**.
+[ADR-0060](../adr/0060-variables-de-numero-y-conteos.md), **aceptado** por el Owner el 2026-12-14.
 
 ## 1. Objetivo
 
@@ -116,8 +116,8 @@ Guía: `docs/automation/evidence/I-74-L08-ov-guide.md`, se escribe con el candid
 
 ## 8. Resultado
 
-**READY FOR OWNER VALIDATION** (2026-12-14). `FINAL_CANDIDATE_SHA` = `19cba5965183e23dfcb0114a613d7d6976ac1c3f`. ADR-0060 **propuesto**:
-lo acepta el Owner ([decisiones §7](../automation/decisions/I-74-L08.md)).
+**READY FOR OWNER VALIDATION** (2026-12-14). `FINAL_CANDIDATE_SHA` = `19cba5965183e23dfcb0114a613d7d6976ac1c3f` (sustituido por `3e3d123e`, §8.2). ADR-0060
+**aceptado** por el Owner el 2026-12-14 ([decisiones §9](../automation/decisions/I-74-L08.md)).
 
 - **Entregado:** el §1 y el §3. «Variables» crea una variable de número con «Nueva variable de número»: sin unidad, con valor o fórmula, y
   en una fórmula se combina con longitudes. Seis campos del Selectivo se vinculan a una variable de número donde están: la escala de texto,
