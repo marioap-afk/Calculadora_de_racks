@@ -159,9 +159,10 @@ namespace RackCad.Application.VentanaRackCad
                 return SelectiveDraftEdit.Refuse("Ese frente ya usa la plantilla «" + used.Name + "».");
 
             var made = FrenteFrom(places[0].Fondo, places[0].Front, id, name);
-            if (places.Skip(1).Any(p => !SelectiveSystemTemplates.SameVersion(made, FrenteFrom(p.Fondo, p.Front, id, name))))
+            var others = places.Skip(1).Select(p => FrenteFrom(p.Fondo, p.Front, id, name)).ToList();
+            if (others.Any(o => !SelectiveSystemTemplates.SameVersion(made, o)))
                 return SelectiveDraftEdit.Refuse(places.Select(p => p.Front).Distinct().Count() > 1
-                    ? "Los frentes elegidos no son iguales: una plantilla se hace con un frente, o con varios que tengan lo mismo."
+                    ? "Los frentes elegidos no son iguales" + SafetyDiffers(made, others) + ": una plantilla se hace con un frente, o con varios que tengan lo mismo."
                     : "Ese frente no es igual en todos los fondos de la vista: elige un fondo.");
             if (!SelectiveSystemTemplates.IsUsable(made)) return SelectiveDraftEdit.Refuse("Ese frente no tiene todo lo que lleva una plantilla (tarima, tarimas y larguero en cada nivel).");
 
@@ -183,9 +184,10 @@ namespace RackCad.Application.VentanaRackCad
                 return SelectiveDraftEdit.Refuse("Esa celda ya la da la plantilla «" + used.Name + "».");
 
             var made = NivelFrom(places[0].Fondo, places[0].Front, places[0].Level, id, name);
-            if (places.Skip(1).Any(p => !SelectiveSystemTemplates.SameVersion(made, NivelFrom(p.Fondo, p.Front, p.Level, id, name))))
+            var others = places.Skip(1).Select(p => NivelFrom(p.Fondo, p.Front, p.Level, id, name)).ToList();
+            if (others.Any(o => !SelectiveSystemTemplates.SameVersion(made, o)))
                 return SelectiveDraftEdit.Refuse(asked.Count > 1
-                    ? "Las celdas elegidas no son iguales: una plantilla se hace con una celda, o con varias que tengan lo mismo."
+                    ? "Las celdas elegidas no son iguales" + SafetyDiffers(made, others) + ": una plantilla se hace con una celda, o con varias que tengan lo mismo."
                     : "Esa celda no es igual en todos los fondos de la vista: elige un fondo.");
             if (!SelectiveSystemTemplates.IsUsable(made)) return SelectiveDraftEdit.Refuse("Esa celda no tiene todo lo que lleva una plantilla (tarima, tarimas y larguero).");
 
@@ -333,14 +335,69 @@ namespace RackCad.Application.VentanaRackCad
                 FloorBeamRise = bay.FloorBeamRiseOverride ?? _legacyFloorBeamRise,
             };
             foreach (var level in bay.Levels) made.Levels.Add(SelectiveSystemTemplates.CopyLevel(level));
+            for (var l = 0; l < bay.Levels.Count; l++) TakeSafety(made, l, bay, front, l);
             return made;
         }
 
         private DrawingSystemTemplate NivelFrom(int fondo, int front, int level, string id, string name)
         {
+            var bay = _state.DesignBayAt(fondo, front);
             var made = new DrawingSystemTemplate { Id = id.Trim(), Name = name.Trim(), Kind = DrawingSystemTemplateKind.Nivel };
-            made.Levels.Add(SelectiveSystemTemplates.CopyLevel(_state.DesignBayAt(fondo, front).Levels[level]));
+            made.Levels.Add(SelectiveSystemTemplates.CopyLevel(bay.Levels[level]));
+            TakeSafety(made, 0, bay, front, level);
             return made;
+        }
+
+        // A template made with a frente or a cell says of each level what its larguero carries now: «con» or «sin» parrilla and tope, in
+        // what the rack chose; nothing for a family the rack did not choose, or a level with no larguero (each rack decides there).
+        private void TakeSafety(DrawingSystemTemplate made, int index, SelectiveBayDesign bay, int front, int level)
+        {
+            var parrilla = SelectiveSafetyFamilies.SelectedOfType(_safety, Catalog?.SafetyElements, SelectiveSafetyDefaults.ParrillaType);
+            var tope = SelectiveSafetyFamilies.SelectedOfType(_safety, Catalog?.SafetyElements, SelectiveSafetyDefaults.TopeType);
+            SelectiveSystemTemplates.SetSafety(made, index,
+                SelectiveSystemTemplateSafety.Current(parrilla, SelectiveSafetyDefaults.ParrillaType, bay, front, level),
+                SelectiveSystemTemplateSafety.Current(tope, SelectiveSafetyDefaults.TopeType, bay, front, level));
+        }
+
+        // «: no tienen la misma parrilla o el mismo tope» when only those differ.
+        private static string SafetyDiffers(DrawingSystemTemplate made, IEnumerable<DrawingSystemTemplate> others)
+        {
+            var bare = SelectiveSystemTemplates.CopyOf(made);
+            bare.Safety.Clear();
+            return others.All(o =>
+            {
+                var other = SelectiveSystemTemplates.CopyOf(o);
+                other.Safety.Clear();
+                return SelectiveSystemTemplates.SameVersion(bare, other);
+            })
+                ? " (no tienen la misma parrilla o el mismo tope)"
+                : string.Empty;
+        }
+
+        // The parrilla and the tope the templates give, in what the rack chose (on every recomposition, so choosing a piece afterwards
+        // gives them too); false, with the reason, when two templates disagree on one larguero.
+        private bool ImposeTemplateSafety(SelectivePalletDesign built)
+        {
+            if (SelectiveSystemTemplateSafety.Impose(built, built.SafetySelections, Catalog?.SafetyElements, out var conflict)) ReplaceSafety(built.SafetySelections);
+            if (conflict == null) return true;
+            LastError = conflict;
+            return false;
+        }
+
+        /// <summary>
+        /// The families a template of the rack asks for that the rack did not choose («El rack no tiene parrilla elegida: …»); null when
+        /// there is none (on the last valid recomposition).
+        /// </summary>
+        public string TemplateSafetyNotice
+        {
+            get
+            {
+                var missing = SelectiveSystemTemplateSafety.Unchosen(Design, _safety, Catalog?.SafetyElements);
+                if (missing.Count == 0) return null;
+                var it = missing.Count > 1 ? "los tiene elegidos" : missing[0] == "tope" ? "lo tiene elegido" : "la tiene elegida";
+                return "Una plantilla de este rack pide " + string.Join(" y ", missing) + ", pero el rack no " + it
+                       + " en «Seguridad»: con la pieza elegida, la plantilla los pone donde van.";
+            }
         }
 
         // The cells of the scope a template gives (WriteCells leaves them out), by their address in each fondo.

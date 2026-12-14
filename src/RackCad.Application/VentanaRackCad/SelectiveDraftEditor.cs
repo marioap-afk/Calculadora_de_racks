@@ -1071,6 +1071,10 @@ namespace RackCad.Application.VentanaRackCad
                     return false;
                 }
 
+                // I-76: the parrilla and the tope the frente and level templates give, in what the rack chose (two templates that
+                // disagree on one larguero cannot both be used).
+                if (!ImposeTemplateSafety(built)) return false;
+
                 // I-72 A-8: asked here, before the copy through the document, so the editor says what to do (the read of that copy
                 // refuses the same design, with the words of a stored design that is not read).
                 SelectiveGeometryResolver.RequireOneHeaderType(built);

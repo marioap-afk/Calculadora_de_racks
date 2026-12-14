@@ -76,7 +76,7 @@ namespace RackCad.UI.VentanaRackCad
         private string _error = string.Empty;
 
         internal SystemLevelRow(SystemTemplatesViewModel owner, int index, SelectiveCell level, bool canRemove, bool canEdit,
-            SelectiveChoiceItem beam, SelectiveChoiceItem back, SelectiveChoiceItem peralte)
+            SelectiveChoiceItem beam, SelectiveChoiceItem back, SelectiveChoiceItem peralte, SelectiveChoiceItem parrilla, SelectiveChoiceItem tope)
         {
             _owner = owner;
             Index = index;
@@ -86,6 +86,8 @@ namespace RackCad.UI.VentanaRackCad
             Beam = beam;
             Back = back;
             Peralte = peralte;
+            Parrilla = parrilla;
+            Tope = tope;
         }
 
         public int Index { get; }
@@ -107,6 +109,8 @@ namespace RackCad.UI.VentanaRackCad
             Beam.Refresh(next.Beam);
             Back.Refresh(next.Back);
             Peralte.Refresh(next.Peralte);
+            Parrilla.Refresh(next.Parrilla);
+            Tope.Refresh(next.Tope);
             Error = string.Empty;
             foreach (var name in new[] { nameof(Frente), nameof(Alto), nameof(Count), nameof(Length), nameof(Clear), nameof(CanRemove), nameof(CanEdit) }) OnPropertyChanged(name);
         }
@@ -116,6 +120,12 @@ namespace RackCad.UI.VentanaRackCad
         public SelectiveChoiceItem Back { get; }
 
         public SelectiveChoiceItem Peralte { get; }
+
+        /// <summary>Whether the larguero of the level carries a parrilla: «Cada rack», «Con» or «Sin» (I-76).</summary>
+        public SelectiveChoiceItem Parrilla { get; }
+
+        /// <summary>Whether the larguero of the level carries a tope: «Cada rack», «Con» or «Sin» (I-76).</summary>
+        public SelectiveChoiceItem Tope { get; }
 
         public string Frente { get => Num(Level.Pallet?.Frente ?? 0); set => Write(value, positive: true, v => _owner.SetLevel(Index, l => l.Pallet.Frente = v.Value), "Frente de tarima inválido."); }
 
@@ -277,8 +287,8 @@ namespace RackCad.UI.VentanaRackCad
 
         public string WhatText => Selected == null ? string.Empty
             : IsFrente
-                ? "Da a cada frente que la usa sus niveles: la tarima, las tarimas por nivel y los largueros de cada uno, y el larguero a piso con su elevación. El fondo, el poste, las cabeceras, las holguras, la altura manual, el medio frente, la parrilla y el tope siguen siendo de cada rack."
-                : "Da a cada celda que la usa la tarima, las tarimas por nivel y los largueros. La parrilla y el tope siguen siendo de cada rack, y una celda de un frente con plantilla de frente la da su frente.";
+                ? "Da a cada frente que la usa sus niveles: la tarima, las tarimas por nivel y los largueros de cada uno, si llevan parrilla y tope, y el larguero a piso con su elevación. La pieza de parrilla y de tope es la que eligió cada rack. El fondo, el poste, las cabeceras, las holguras, la altura manual y el medio frente siguen siendo de cada rack."
+                : "Da a cada celda que la usa la tarima, las tarimas por nivel, los largueros y si llevan parrilla y tope (con la pieza que eligió cada rack). Una celda de un frente con plantilla de frente la da su frente.";
 
         public IReadOnlyList<SystemLevelRow> LevelRows => _levelRows;
 
@@ -396,13 +406,37 @@ namespace RackCad.UI.VentanaRackCad
         public void AddLevel()
         {
             if (!CanAddLevel) return;
-            Change(t => t.Levels.Add(SelectiveSystemTemplates.CopyLevel(t.Levels[t.Levels.Count - 1])));
+            Change(t =>
+            {
+                // The new level is like the top one, its parrilla and its tope too.
+                var top = t.Levels.Count - 1;
+                var safety = SelectiveSystemTemplates.SafetyAt(t, top);
+                t.Levels.Add(SelectiveSystemTemplates.CopyLevel(t.Levels[top]));
+                SelectiveSystemTemplates.SetSafety(t, top + 1, safety.Parrilla, safety.Tope);
+            });
         }
 
         public void RemoveLevel(int index)
         {
             if (!CanEdit || !IsFrente || Selected.Levels.Count <= 1 || index < 0 || index >= Selected.Levels.Count) return;
-            Change(t => t.Levels.RemoveAt(index));
+            Change(t =>
+            {
+                if (index < t.Safety.Count) t.Safety.RemoveAt(index);
+                t.Levels.RemoveAt(index);
+            });
+        }
+
+        // The parrilla or the tope of one level, from its row (I-76).
+        private string SetSafety(int index, bool parrilla, string key)
+        {
+            if (!CanEdit || Selected == null || index < 0 || index >= Selected.Levels.Count) return "Espera a que termine la petición a AutoCAD.";
+            var value = key == SafetyWith ? true : key == SafetyWithout ? false : (bool?)null;
+            Change(t =>
+            {
+                var now = SelectiveSystemTemplates.SafetyAt(t, index);
+                SelectiveSystemTemplates.SetSafety(t, index, parrilla ? value : now.Parrilla, parrilla ? now.Tope : value);
+            });
+            return null;
         }
 
         // A value of one level, from its row: null when it went to the draft.
@@ -457,7 +491,14 @@ namespace RackCad.UI.VentanaRackCad
                 var peralte = new SelectiveChoiceItem("peralte" + index, "Peralte de " + Label(index), peralteOptions, DrawingSystemTemplateFacts.Num(level.BeamPeralte), string.Empty,
                     key => SetPeralte(index, double.Parse(key, CultureInfo.InvariantCulture)), !CanEdit);
 
-                rows.Add(new SystemLevelRow(this, index, level, CanEdit && template.Kind == DrawingSystemTemplateKind.Frente && template.Levels.Count > 1, CanEdit, beam, back, peralte));
+                // A level of a frente without «larguero a piso» rests on the floor at N1: no larguero, so no parrilla nor tope there.
+                var safety = SelectiveSystemTemplates.SafetyAt(template, index);
+                var noBeam = template.Kind == DrawingSystemTemplateKind.Frente && !template.FloorBeam && index == 0;
+                var parrilla = SafetyChoice("parrilla" + index, "Parrilla de " + Label(index), safety.Parrilla, noBeam, key => SetSafety(index, true, key));
+                var tope = SafetyChoice("tope" + index, "Tope de " + Label(index), safety.Tope, noBeam, key => SetSafety(index, false, key));
+
+                rows.Add(new SystemLevelRow(this, index, level, CanEdit && template.Kind == DrawingSystemTemplateKind.Frente && template.Levels.Count > 1, CanEdit,
+                    beam, back, peralte, parrilla, tope));
             }
 
             rows.Reverse(); // the top level first, as the matrix of the rack
@@ -465,6 +506,26 @@ namespace RackCad.UI.VentanaRackCad
         }
 
         private static string Label(int index) => "N" + (index + 1).ToString(CultureInfo.InvariantCulture);
+
+        private const string SafetyOfRack = "RACK";
+
+        private const string SafetyWith = "CON";
+
+        private const string SafetyWithout = "SIN";
+
+        // «Cada rack», «Con», «Sin»; a level with no larguero shows «Sin larguero» and is not chosen.
+        private SelectiveChoiceItem SafetyChoice(string key, string label, bool? value, bool noBeam, Func<string, string> commit)
+        {
+            if (noBeam)
+                return new SelectiveChoiceItem(key, label, new[] { new SelectiveChoiceOption(SafetyOfRack, "Sin larguero") }, SafetyOfRack, string.Empty, commit, isReadOnly: true);
+            var options = new[]
+            {
+                new SelectiveChoiceOption(SafetyOfRack, "Cada rack"),
+                new SelectiveChoiceOption(SafetyWith, "Con"),
+                new SelectiveChoiceOption(SafetyWithout, "Sin"),
+            };
+            return new SelectiveChoiceItem(key, label, options, value == true ? SafetyWith : value == false ? SafetyWithout : SafetyOfRack, string.Empty, commit, !CanEdit);
+        }
 
         private static IReadOnlyList<double> Peraltes(RackCatalog catalog, string beamId)
             => PeralteList.Parse(catalog.BeamProfiles?.FirstOrDefault(b => string.Equals(b?.Id?.Trim(), beamId?.Trim(), StringComparison.OrdinalIgnoreCase))?.Peraltes);

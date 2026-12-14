@@ -57,8 +57,43 @@ namespace RackCad.Application.Systems.Selective
                 FloorBeamRise = template.FloorBeamRise,
             };
             foreach (var level in template.Levels) copy.Levels.Add(CopyLevel(level));
+            CopySafety(template, copy);
             return copy;
         }
+
+        // The parrilla and the tope of each level, as many entries as levels, while some level says something (a template that says nothing
+        // has none, as every template made before them).
+        private static void CopySafety(DrawingSystemTemplate from, DrawingSystemTemplate to)
+        {
+            to.Safety.Clear();
+            if (!SaysSafety(from)) return;
+            for (var i = 0; i < from.Levels.Count; i++) to.Safety.Add(SafetyAt(from, i));
+        }
+
+        /// <summary>What level <paramref name="index"/> of the template says of its parrilla and its tope (a copy; both null when it says nothing).</summary>
+        public static DrawingSystemTemplateSafety SafetyAt(DrawingSystemTemplate template, int index)
+        {
+            var entry = template != null && index >= 0 && index < template.Safety.Count && index < template.Levels.Count ? template.Safety[index] : null;
+            return new DrawingSystemTemplateSafety { Parrilla = entry?.Parrilla, Tope = entry?.Tope };
+        }
+
+        /// <summary>Sets what level <paramref name="index"/> says of its parrilla and its tope, with an entry for every level before it.</summary>
+        public static void SetSafety(DrawingSystemTemplate template, int index, bool? parrilla, bool? tope)
+        {
+            if (template == null || index < 0 || index >= template.Levels.Count) return;
+            while (template.Safety.Count < template.Levels.Count) template.Safety.Add(new DrawingSystemTemplateSafety());
+            while (template.Safety.Count > template.Levels.Count) template.Safety.RemoveAt(template.Safety.Count - 1);
+            template.Safety[index] = new DrawingSystemTemplateSafety { Parrilla = parrilla, Tope = tope };
+            if (!SaysSafety(template)) template.Safety.Clear();
+        }
+
+        /// <summary>Some level of the template says whether its larguero carries a parrilla or a tope.</summary>
+        public static bool SaysSafety(DrawingSystemTemplate template)
+            => template != null && template.Safety.Take(template.Levels.Count).Any(e => e != null && (e.Parrilla.HasValue || e.Tope.HasValue));
+
+        /// <summary>Two levels of templates say the same of the parrilla and the tope.</summary>
+        public static bool SameSafety(DrawingSystemTemplateSafety first, DrawingSystemTemplateSafety second)
+            => first?.Parrilla == second?.Parrilla && first?.Tope == second?.Tope;
 
         /// <summary>A copy of what a level carries, without the link of the cell it came from.</summary>
         public static SelectiveCell CopyLevel(SelectiveCell level)
@@ -93,12 +128,13 @@ namespace RackCad.Application.Systems.Selective
                && first.BeamLengthOverride == second.BeamLengthOverride
                && first.ClearOverride == second.ClearOverride;
 
-        /// <summary>Two versions of a template give the same (its name is not of the version).</summary>
+        /// <summary>Two versions of a template give the same (its name is not of the version), the parrilla and the tope included.</summary>
         public static bool SameVersion(DrawingSystemTemplate first, DrawingSystemTemplate second)
             => first != null && second != null && first.Kind == second.Kind
                && (first.Kind == DrawingSystemTemplateKind.Nivel || (first.FloorBeam == second.FloorBeam && first.FloorBeamRise == second.FloorBeamRise))
                && first.Levels.Count == second.Levels.Count
-               && first.Levels.Zip(second.Levels, SameLevel).All(same => same);
+               && first.Levels.Zip(second.Levels, SameLevel).All(same => same)
+               && Enumerable.Range(0, first.Levels.Count).All(i => SameSafety(SafetyAt(first, i), SafetyAt(second, i)));
 
         /// <summary>The frente has exactly what the frente template gives: its «larguero a piso», its elevation and every level.</summary>
         public static bool Holds(DrawingSystemTemplate frente, SelectiveBayDesign bay)

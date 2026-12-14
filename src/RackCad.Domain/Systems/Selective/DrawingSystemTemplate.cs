@@ -16,8 +16,12 @@ namespace RackCad.Domain.Systems.Selective
     /// <para>
     /// A level is a whole <see cref="SelectiveCell"/>: the pallet, how many, the front and the back larguero, the peralte and the manual
     /// values. A frente adds its «larguero a piso», its elevation and how many levels it has. The rack keeps what is of the rack: the fondo,
-    /// the post, the cabeceras, the holguras, the manual height of the frente, the «medio frente», and the parrilla and the tope (they go
-    /// with the larguero in every fondo, with the variant the rack chose).
+    /// the post, the cabeceras, the holguras, the manual height of the frente and the «medio frente».
+    /// </para>
+    /// <para>
+    /// The parrilla and the tope (the Owner, 2026-12-14: «Sí, sigue»): each level may say whether its larguero carries them
+    /// (<see cref="Safety"/>); which piece it is stays the one the rack chose, and a rack that chose none gets none. They go with the
+    /// larguero of the frente in every fondo, as the parrilla and the tope of any rack do.
     /// </para>
     /// <para>
     /// The LINK is <see cref="Id"/>, never the name. What a template gives is WRITTEN in the frente or the cell that uses it, so the resolver
@@ -43,5 +47,22 @@ namespace RackCad.Domain.Systems.Selective
 
         /// <summary>The levels, bottom to top: those of the frente, or the only one of a level.</summary>
         public IList<SelectiveCell> Levels { get; } = new List<SelectiveCell>();
+
+        /// <summary>
+        /// The parrilla and the tope of each level, by the index of <see cref="Levels"/>; a level without an entry (or a list shorter than
+        /// the levels, as every template made before this) leaves both to each rack.
+        /// </summary>
+        public IList<DrawingSystemTemplateSafety> Safety { get; } = new List<DrawingSystemTemplateSafety>();
+    }
+
+    /// <summary>
+    /// I-76: what a level of a template says of the parrilla and the tope of its larguero: true «con», false «sin», null «cada rack» (the
+    /// template does not decide it).
+    /// </summary>
+    public sealed class DrawingSystemTemplateSafety
+    {
+        public bool? Parrilla { get; set; }
+
+        public bool? Tope { get; set; }
     }
 }

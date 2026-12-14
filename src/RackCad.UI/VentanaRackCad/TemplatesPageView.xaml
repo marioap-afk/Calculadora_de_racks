@@ -461,6 +461,8 @@
                                         <ColumnDefinition Width="86" />
                                         <ColumnDefinition Width="66" />
                                         <ColumnDefinition Width="66" />
+                                        <ColumnDefinition Width="96" />
+                                        <ColumnDefinition Width="96" />
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
                                     <TextBlock Grid.Column="0" Text="Nivel" Style="{StaticResource QuietText}" FontWeight="SemiBold" />
@@ -472,6 +474,10 @@
                                     <TextBlock Grid.Column="6" Text="Peralte" Style="{StaticResource QuietText}" FontWeight="SemiBold" />
                                     <TextBlock Grid.Column="7" Text="Largo" Style="{StaticResource QuietText}" FontWeight="SemiBold" ToolTip="Largo manual del larguero (vacío = auto)" />
                                     <TextBlock Grid.Column="8" Text="Claro" Style="{StaticResource QuietText}" FontWeight="SemiBold" ToolTip="Claro manual (vacío = auto)" />
+                                    <TextBlock Grid.Column="9" Text="Parrilla" Style="{StaticResource QuietText}" FontWeight="SemiBold"
+                                               ToolTip="Con o sin parrilla en el larguero del nivel, con la pieza que eligió cada rack («Cada rack»: la plantilla no lo decide)" />
+                                    <TextBlock Grid.Column="10" Text="Tope" Style="{StaticResource QuietText}" FontWeight="SemiBold"
+                                               ToolTip="Con o sin tope en el larguero del nivel, con la pieza que eligió cada rack («Cada rack»: la plantilla no lo decide)" />
                                 </Grid>
                                 <ItemsControl x:Name="SystemLevelList" ItemsSource="{Binding LevelRows}" AutomationProperties.Name="Niveles de la plantilla" Focusable="False">
                                     <ItemsControl.ItemTemplate>
@@ -488,6 +494,8 @@
                                                         <ColumnDefinition Width="86" />
                                                         <ColumnDefinition Width="66" />
                                                         <ColumnDefinition Width="66" />
+                                                        <ColumnDefinition Width="96" />
+                                                        <ColumnDefinition Width="96" />
                                                         <ColumnDefinition Width="*" />
                                                     </Grid.ColumnDefinitions>
                                                     <TextBlock Grid.Column="0" Text="{Binding Label}" Style="{StaticResource PlainText}" FontWeight="SemiBold" VerticalAlignment="Center" />
@@ -507,13 +515,19 @@
                                                              AutomationProperties.Name="{Binding Label, StringFormat=Largo manual del larguero de {0}}" KeyDown="OnSystemFieldKeyDown" />
                                                     <TextBox Grid.Column="8" Margin="0,0,6,0" Padding="3,2" Text="{Binding Clear, UpdateSourceTrigger=LostFocus}" IsEnabled="{Binding CanEdit}"
                                                              AutomationProperties.Name="{Binding Label, StringFormat=Claro manual de {0}}" KeyDown="OnSystemFieldKeyDown" />
-                                                    <Button Grid.Column="9" Content="Quitar" Style="{StaticResource PageButton}" Margin="0" HorizontalAlignment="Left"
+                                                    <ComboBox Grid.Column="9" Margin="0,0,6,0" ItemsSource="{Binding Parrilla.Options}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                                                              SelectedValue="{Binding Parrilla.SelectedValue, Mode=TwoWay}" IsEnabled="{Binding Parrilla.IsEnabled}" AutomationProperties.Name="{Binding Parrilla.Label}" />
+                                                    <ComboBox Grid.Column="10" Margin="0,0,6,0" ItemsSource="{Binding Tope.Options}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                                                              SelectedValue="{Binding Tope.SelectedValue, Mode=TwoWay}" IsEnabled="{Binding Tope.IsEnabled}" AutomationProperties.Name="{Binding Tope.Label}" />
+                                                    <Button Grid.Column="11" Content="Quitar" Style="{StaticResource PageButton}" Margin="0" HorizontalAlignment="Left"
                                                             IsEnabled="{Binding CanRemove}" AutomationProperties.Name="{Binding RemoveName}" Click="OnRemoveLevelClick" />
                                                 </Grid>
                                                 <TextBlock Text="{Binding Error}" Style="{StaticResource ErrorText}" />
                                                 <TextBlock Text="{Binding Beam.Error}" Style="{StaticResource ErrorText}" />
                                                 <TextBlock Text="{Binding Back.Error}" Style="{StaticResource ErrorText}" />
                                                 <TextBlock Text="{Binding Peralte.Error}" Style="{StaticResource ErrorText}" />
+                                                <TextBlock Text="{Binding Parrilla.Error}" Style="{StaticResource ErrorText}" />
+                                                <TextBlock Text="{Binding Tope.Error}" Style="{StaticResource ErrorText}" />
                                             </StackPanel>
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>

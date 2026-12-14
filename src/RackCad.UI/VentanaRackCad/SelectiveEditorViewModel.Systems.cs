@@ -166,10 +166,11 @@ namespace RackCad.UI.VentanaRackCad
             var niveles = marks.Where(m => m.Kind == DrawingSystemTemplateKind.Nivel).Select(m => m.Name).Distinct().ToList();
             var parts = new List<string>();
             if (frentes.Count > 0)
-                parts.Add("La plantilla de frente " + string.Join(", ", frentes.Select(n => "«" + n + "»")) + " da los niveles, las tarimas, los largueros, el larguero a piso y su elevación.");
+                parts.Add("La plantilla de frente " + string.Join(", ", frentes.Select(n => "«" + n + "»")) + " da los niveles, las tarimas, los largueros, el larguero a piso y su elevación, y la parrilla y el tope que diga.");
             if (niveles.Count > 0)
-                parts.Add("La plantilla de nivel " + string.Join(", ", niveles.Select(n => "«" + n + "»")) + " da la tarima, las tarimas por nivel y los largueros de esas celdas.");
-            parts.Add("Para cambiarlo solo en este rack, elige «Propio»; para todos los racks, en «Plantillas de dibujo». La altura manual, el medio frente, la parrilla y el tope siguen siendo del rack.");
+                parts.Add("La plantilla de nivel " + string.Join(", ", niveles.Select(n => "«" + n + "»")) + " da la tarima, las tarimas por nivel, los largueros y la parrilla y el tope que diga, en esas celdas.");
+            parts.Add("Para cambiarlo solo en este rack, elige «Propio»; para todos los racks, en «Plantillas de dibujo». La altura manual, el medio frente y la pieza de parrilla y de tope siguen siendo del rack.");
+            if (_editor.TemplateSafetyNotice is string notice) parts.Add(notice);
             return string.Join(" ", parts);
         }
 

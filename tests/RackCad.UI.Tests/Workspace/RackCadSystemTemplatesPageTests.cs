@@ -93,6 +93,51 @@ namespace RackCad.UI.Tests
         }
 
         [Fact]
+        public void Systems_EachLevelSaysItsParrillaAndItsTope_AndANewLevelIsLikeTheTopOne()
+        {
+            var rig = SystemRacks();
+            var page = rig.Show();
+            var systems = page.Systems;
+            page.OpenSystem(FrenteId);
+
+            var top = systems.LevelRows[0];
+            Assert.Equal(new[] { "Cada rack", "Con", "Sin" }, top.Parrilla.Options.Select(o => o.Label));
+            Assert.Equal("Cada rack", top.Parrilla.Options.Single(o => o.Value == top.Parrilla.SelectedValue).Label);
+            Assert.Equal("Parrilla de N3", top.Parrilla.Label);
+            Assert.Equal("Tope de N3", top.Tope.Label);
+
+            top.Parrilla.SelectedValue = top.Parrilla.Options.Single(o => o.Label == "Sin").Value;
+            systems.LevelRows[1].Tope.SelectedValue = systems.LevelRows[1].Tope.Options.Single(o => o.Label == "Con").Value;
+            Assert.Equal("Modificada", systems.State);
+            Assert.Empty(rig.Door.Writes);
+
+            systems.AddLevel();
+            Assert.Equal(new[] { "N4", "N3", "N2", "N1" }, systems.LevelRows.Select(r => r.Label));
+            Assert.Equal("Sin", systems.LevelRows[0].Parrilla.Options.Single(o => o.Value == systems.LevelRows[0].Parrilla.SelectedValue).Label);
+
+            // Without «larguero a piso», N1 rests on the floor: no larguero there, so nothing to choose.
+            systems.FloorBeam = false;
+            var floor = systems.LevelRows[^1];
+            Assert.False(floor.Parrilla.IsEnabled);
+            Assert.Equal("Sin larguero", Assert.Single(floor.Parrilla.Options).Label);
+            systems.FloorBeam = true;
+
+            systems.AskUpdate();
+            systems.Confirm();
+            AnswerWriteAndRead(rig);
+
+            Assert.Equal("Al día", systems.State);
+            var design = rig.Door.Design("SEL-2");
+            var used = SelectiveSystemTemplates.FrenteOf(design, design.Bays[1]);
+            Assert.Equal(FrenteId, used?.Id);
+            Assert.False(SelectiveSystemTemplates.SafetyAt(used, 2).Parrilla);
+            Assert.False(SelectiveSystemTemplates.SafetyAt(used, 3).Parrilla);
+            Assert.True(SelectiveSystemTemplates.SafetyAt(used, 1).Tope);
+            Assert.Null(SelectiveSystemTemplates.SafetyAt(used, 0).Parrilla);
+            Assert.Contains("parrilla y tope", systems.WhatText);
+        }
+
+        [Fact]
         public void Systems_ARackWhoseFixedCabeceraWouldNoLongerReachIsAskedAgain_AndCanStayAsItIs()
         {
             var rig = new Rig(("SEL-1", "Selectivo A", WithFrente(With(Reinforced()), 0)), ("SEL-2", "Selectivo B", WithFrente(Structure(), 0)));

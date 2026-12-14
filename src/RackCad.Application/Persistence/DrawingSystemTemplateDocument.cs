@@ -34,6 +34,13 @@ namespace RackCad.Application.Persistence
 
         public List<SelectiveCellDocument> Levels { get; set; } = new List<SelectiveCellDocument>();
 
+        /// <summary>
+        /// The parrilla and the tope of each level, by index; not written while no level says anything (and absent in every template written
+        /// before them: each rack decides).
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public List<DrawingSystemTemplateSafetyDocument> Safety { get; set; }
+
         /// <summary>Null for a template that cannot be used: it is not written.</summary>
         public static DrawingSystemTemplateDocument From(DrawingSystemTemplate template)
         {
@@ -47,6 +54,10 @@ namespace RackCad.Application.Persistence
                 FloorBeam = frente ? template.FloorBeam : (bool?)null,
                 FloorBeamRise = frente ? template.FloorBeamRise : (double?)null,
                 Levels = template.Levels.Select(SelectiveSystemTemplates.CopyLevel).Select(SelectiveCellDocument.From).ToList(),
+                Safety = SelectiveSystemTemplates.SaysSafety(template)
+                    ? Enumerable.Range(0, template.Levels.Count).Select(i => SelectiveSystemTemplates.SafetyAt(template, i))
+                        .Select(e => new DrawingSystemTemplateSafetyDocument { Parrilla = e.Parrilla, Tope = e.Tope }).ToList()
+                    : null,
             };
         }
 
@@ -74,7 +85,21 @@ namespace RackCad.Application.Persistence
                 template.Levels.Add(SelectiveSystemTemplates.CopyLevel(level.ToDomain()));
             }
 
+            var safety = Safety ?? new List<DrawingSystemTemplateSafetyDocument>();
+            for (var i = 0; i < template.Levels.Count && i < safety.Count; i++)
+                SelectiveSystemTemplates.SetSafety(template, i, safety[i]?.Parrilla, safety[i]?.Tope);
+
             return SelectiveSystemTemplates.IsUsable(template) ? template : null;
         }
+    }
+
+    /// <summary>I-76: what a level of a template says of the parrilla and the tope: true «con», false «sin», absent «cada rack».</summary>
+    public sealed class DrawingSystemTemplateSafetyDocument
+    {
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public bool? Parrilla { get; set; }
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public bool? Tope { get; set; }
     }
 }
