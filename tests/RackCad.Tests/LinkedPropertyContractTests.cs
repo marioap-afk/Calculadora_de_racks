@@ -25,12 +25,25 @@ namespace RackCad.Tests
         [Fact]
         public void LA_BATERIA_RECORRE_EXACTAMENTE_ESTAS_FILAS()
         {
+            // Las medidas son las de la batería; los sí/no (I-74 Lote 06), los suyos, con su dominio y su tipo.
             Assert.Equal(
-                LinkedPropertyContractCases.ProductionTokens,
+                LinkedPropertyContractCases.CatalogTokens,
                 SelectiveLinkedProperties.All.Ordered().Select(row => row.PropertyId.Value));
-            Assert.Equal(LinkedPropertyContractCases.ElementRows, SelectiveLinkedProperties.All.OfElements().Select(row => row.PropertyId.Value)
+            Assert.Equal(LinkedPropertyContractCases.CatalogElementRows, SelectiveLinkedProperties.All.OfElements().Select(row => row.PropertyId.Value)
                 .OrderBy(token => token, System.StringComparer.Ordinal));
-            Assert.Equal(SelectiveLinkedProperties.All.Count, LinkedPropertyContractCases.ProductionTokens.Count + LinkedPropertyContractCases.ElementRows.Count);
+            Assert.Equal(SelectiveLinkedProperties.All.Count, LinkedPropertyContractCases.CatalogTokens.Count + LinkedPropertyContractCases.CatalogElementRows.Count);
+            Assert.All(LinkedPropertyContractCases.YesNoTokens.Concat(LinkedPropertyContractCases.YesNoElementRows), token =>
+            {
+                Assert.True(SelectiveLinkedProperties.All.TryGetRow(PropertyId.Parse(token), out var row));
+                Assert.Equal(LinkedPropertyDomain.YesNo, row.Domain);
+                Assert.Equal(VariableType.Boolean, row.VariableType);
+            });
+            Assert.All(LinkedPropertyContractCases.ProductionTokens.Concat(LinkedPropertyContractCases.ElementRows), token =>
+            {
+                Assert.True(SelectiveLinkedProperties.All.TryGetRow(PropertyId.Parse(token), out var row));
+                Assert.NotEqual(LinkedPropertyDomain.YesNo, row.Domain);
+                Assert.Equal(VariableType.Length, row.VariableType);
+            });
             Assert.All(LinkedPropertyContractCases.SyntheticTokens, token => Assert.False(SelectiveLinkedProperties.IsKnown(PropertyId.Parse(token))));
             Assert.All(LinkedPropertyContractCases.ProductionTokens.Concat(LinkedPropertyContractCases.ElementTokens).Concat(LinkedPropertyContractCases.SyntheticTokens), token =>
             {

@@ -304,7 +304,8 @@ namespace RackCad.Tests
             var open = SelectiveEditorOpen.Resolve(SelectivePalletDesignDocument.From(Diseno(FrozenLiteral), RackId, "Rack A"), ProjectVariablesReadResult.Absent());
             Assert.True(open.IsOpen, open.Error);
             Assert.Equal(
-                new[] { Tolerance, Peralte, Clearance }.Select(property => property.Value),
+                new[] { Tolerance, Peralte, Clearance }.Concat(SelectiveYesNoProperties.OfTheRack) // y los sí/no del rack (I-74 Lote 06)
+                    .Select(property => property.Value).OrderBy(value => value, StringComparer.Ordinal),
                 open.LinkedPropertyStates.Keys.Select(property => property.Value).OrderBy(value => value, StringComparer.Ordinal));
         }
     }

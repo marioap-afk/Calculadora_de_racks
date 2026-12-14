@@ -30,8 +30,11 @@ namespace RackCad.Tests
                 .ToDictionary(descriptor => descriptor.PropertyId, descriptor => descriptor.Domain);
 
             // Los descriptores del catalogo son los de la bateria, y solo ellos, cada uno con el dominio de su caso (I-74 Lote 03, Proposal V3 §13.2).
-            Assert.Equal(LinkedPropertyContractCases.ProductionTokens, declarados.Keys.Select(id => id.Value).OrderBy(token => token, StringComparer.Ordinal));
-            Assert.All(declarados, par => Assert.Equal(LinkedPropertyContractCases.Of(par.Key.Value).Domain, par.Value));
+            // Los sí/no (I-74 Lote 06) declaran el suyo, YesNo, y no son casos de la batería.
+            Assert.Equal(LinkedPropertyContractCases.CatalogTokens, declarados.Keys.Select(id => id.Value).OrderBy(token => token, StringComparer.Ordinal));
+            Assert.All(declarados, par => Assert.Equal(
+                LinkedPropertyContractCases.YesNoTokens.Contains(par.Key.Value) ? LinkedPropertyDomain.YesNo : LinkedPropertyContractCases.Of(par.Key.Value).Domain,
+                par.Value));
             Assert.Equal(LinkedPropertyDomain.Positive, declarados[ProjectPropertyIds.SelectivePostPeralte]);
             Assert.Equal(LinkedPropertyDomain.NonNegative, declarados[ProjectPropertyIds.SelectivePalletTolerance]);
             Assert.Equal(LinkedPropertyDomain.NonNegative, declarados[ProjectPropertyIds.SelectiveVerticalClearance]);

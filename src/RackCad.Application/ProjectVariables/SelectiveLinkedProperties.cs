@@ -385,6 +385,9 @@ namespace RackCad.Application.ProjectVariables
         public static readonly PropertyId ParrillaFrontal = PropertyId.Parse("selective.safety.parrillaFrontal");
         public static readonly PropertyId ParrillaLateral = PropertyId.Parse("selective.safety.parrillaLateral");
 
+        /// <summary>The five of the whole rack, in the order of the window.</summary>
+        public static IReadOnlyList<PropertyId> OfTheRack { get; } = new[] { DrawBasePlate, NumberFronts, NumberLevels, DrawRackName, DrawPallets };
+
         /// <summary>The number of a yes/no.</summary>
         public static double Of(bool value) => value ? VariableTypes.Yes : VariableTypes.No;
 

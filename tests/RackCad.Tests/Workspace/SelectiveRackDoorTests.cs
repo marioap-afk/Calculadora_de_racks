@@ -99,6 +99,10 @@ public class SelectiveRackDoorTests
         => property == Clearance ? design.VerticalClearance
             : property == Tolerance ? design.PalletTolerance
             : property == Peralte ? design.PostPeralte
+            // I-74 Lote 06: the yes/no of the rack (1 or 0), as the catalogue reads them; any other row is one this helper does not know.
+            : SelectiveLinkedProperties.All.TryGetDescriptor(property, out var row) && row.Domain == LinkedPropertyDomain.YesNo
+                ? SelectiveLinkedValues.Value(row, design, SelectiveLinkedContext.WithoutProducts)
+                  ?? throw new ArgumentOutOfRangeException(nameof(property), property.Value, "Un sí/no que este rack no tiene.")
             : throw new ArgumentOutOfRangeException(nameof(property), property.Value, "Una propiedad que este ayudante no conoce.");
 
     // ------------------------------------------------------------------ RACKSELECTIVOABRIR

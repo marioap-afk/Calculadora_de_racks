@@ -629,7 +629,7 @@ namespace RackCad.Tests
 
             // Las decididas son las de la bateria (I-74 Lote 03, Proposal V3 §13.2), aqui en orden Ordinal.
             Assert.Equal(
-                LinkedPropertyContractCases.ProductionTokens.OrderBy(token => token, System.StringComparer.Ordinal).ToArray(),
+                LinkedPropertyContractCases.CatalogTokens.ToArray(), // las medidas y los sí/no (I-74 Lote 06)
                 ordered.Select(d => d.PropertyId.Value).ToArray());
         }
 

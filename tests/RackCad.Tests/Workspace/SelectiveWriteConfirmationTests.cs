@@ -176,7 +176,7 @@ public class SelectiveWriteConfirmationTests
         var confirmed = RackDoorRules.ConfirmSelectiveWrite(8, RackId, persisted, true, Views(persisted, 2), Register());
         Assert.True(opened.Opens, opened.Reason);
         Assert.NotNull(confirmed);
-        Assert.Equal(LinkedPropertyContractCases.ProductionTokens.Concat(LinkedPropertyContractCases.ElementRows).OrderBy(token => token, StringComparer.Ordinal),
+        Assert.Equal(LinkedPropertyContractCases.CatalogTokens.Concat(LinkedPropertyContractCases.CatalogElementRows).OrderBy(token => token, StringComparer.Ordinal),
             Catalogue().Select(property => property.Value));
 
         foreach (var read in new[] { opened, confirmed! })

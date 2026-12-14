@@ -325,7 +325,10 @@ public class SelectiveLinkedFamilyDraftTests
         SetVariant(draft, null);
         Assert.True(draft.Recompose(), draft.LastError);
 
-        Assert.Equal(new[] { ProjectPropertyIds.SelectivePalletTolerance, ProjectPropertyIds.SelectivePostPeralte, ProjectPropertyIds.SelectiveVerticalClearance },
+        // Those of the rack, measures and yes/no (I-74 Lote 06); none of a family the rack does not have.
+        Assert.Equal(
+            new[] { ProjectPropertyIds.SelectivePalletTolerance, ProjectPropertyIds.SelectivePostPeralte, ProjectPropertyIds.SelectiveVerticalClearance }
+                .Concat(SelectiveYesNoProperties.OfTheRack).OrderBy(property => property.Value, StringComparer.Ordinal),
             draft.LinkedPropertyFinalStates.Keys.OrderBy(property => property.Value, StringComparer.Ordinal));
     }
 

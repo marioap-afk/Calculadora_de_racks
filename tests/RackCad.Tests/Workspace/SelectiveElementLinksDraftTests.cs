@@ -123,10 +123,13 @@ public class SelectiveElementLinksDraftTests
             Assert.True(places.Count == elements.Count && places.Count > 1, row.PropertyId + " no está en el borrador");
 
             // Each element with a value of its own, then one more of them: the others keep theirs, in the draft and in the design.
-            var values = elements.Select((element, index) => (element, Value: 20.0 + index)).ToDictionary(pair => pair.element, pair => pair.Value);
+            // A yes/no (I-74 Lote 06) holds Sí or No: they alternate, and the last one turns to the other.
+            var yesNo = row.Domain == LinkedPropertyDomain.YesNo;
+            var values = elements.Select((element, index) => (element, Value: yesNo ? index % 2 : 20.0 + index)).ToDictionary(pair => pair.element, pair => pair.Value);
             foreach (var (element, value) in values) Assert.Null(draft.SetLinkedSource(element, LinkedPropertyEditState.Literal(value), value).Error);
-            values[elements[^1]] = 99.0;
-            Link(draft, 99.0, elements[^1]);
+            var last = yesNo ? 1.0 - values[elements[^1]] : 99.0;
+            values[elements[^1]] = last;
+            Link(draft, last, elements[^1]);
 
             foreach (var (element, value) in values)
             {

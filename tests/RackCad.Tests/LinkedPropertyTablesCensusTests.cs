@@ -47,7 +47,8 @@ namespace RackCad.Tests
                 {
                     Assert.Equal(fila.PropertyId, fila.Field.Property);
                     Assert.False(string.IsNullOrWhiteSpace(fila.Field.Key));
-                    Assert.False(string.IsNullOrWhiteSpace(fila.Field.Unit));
+                    // Un sí/no no tiene unidad (I-74 Lote 06, ADR-0058); una medida, sí.
+                    Assert.Equal(fila.Domain == LinkedPropertyDomain.YesNo, string.IsNullOrWhiteSpace(fila.Field.Unit));
                 }
 
                 // Vive en el rack o en una familia de seguridad, que dice su tipo, sus nombres y un respaldo que su dominio admite.
@@ -130,7 +131,10 @@ namespace RackCad.Tests
             {
                 var borrador = SelectiveDraftEditor.CreateNew(catalog);
                 var antes = deRack.ToDictionary(fila => fila.PropertyId, fila => borrador.ValueOf(fila.PropertyId));
-                var nuevo = valores.Single(par => par.Id == descriptor.PropertyId).Valor;
+                // Un sí/no (I-74 Lote 06) pasa al contrario del que trae el rack nuevo.
+                var nuevo = descriptor.Domain == LinkedPropertyDomain.YesNo
+                    ? 1.0 - antes[descriptor.PropertyId]
+                    : valores.Single(par => par.Id == descriptor.PropertyId).Valor;
 
                 borrador.PutValue(descriptor.PropertyId, nuevo);
                 Assert.True(borrador.Recompose(), borrador.LastError);
@@ -163,7 +167,7 @@ namespace RackCad.Tests
             var conocidas = SelectiveLinkedPropertyLabels.Known.ToArray();
             Assert.Equal(new[] { Vertical, Horizontal, Peralte }, conocidas.Take(3));
             Assert.Equal(
-                LinkedPropertyContractCases.ProductionTokens.Concat(LinkedPropertyContractCases.ElementRows).OrderBy(token => token, System.StringComparer.Ordinal),
+                LinkedPropertyContractCases.CatalogTokens.Concat(LinkedPropertyContractCases.CatalogElementRows).OrderBy(token => token, System.StringComparer.Ordinal),
                 conocidas.Select(id => id.Value).OrderBy(token => token, System.StringComparer.Ordinal));
             var otra = PropertyId.Parse("selective.otraCosa");
             Assert.Equal(conocidas.Append(otra), SelectiveLinkedPropertyLabels.Ordered(conocidas.Reverse().Prepend(otra)).ToArray());

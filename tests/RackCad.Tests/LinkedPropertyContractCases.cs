@@ -126,6 +126,31 @@ namespace RackCad.Tests
         /// <summary>Las mismas medidas, sin el elemento: las filas del catálogo.</summary>
         internal static IReadOnlyList<string> ElementRows { get; } = ElementTokens.Select(token => token.Substring(0, token.IndexOf('@'))).ToList();
 
+        /// <summary>
+        /// Los sí/no del rack y de sus familias (I-74 Lote 06, ADR-0058), en orden Ordinal, escritos a mano como los de arriba. La batería de las
+        /// medidas no los recorre: un sí/no solo admite el nombre de una variable Sí/No; los suyos son los de <c>LinkedYesNoTests</c>.
+        /// </summary>
+        internal static readonly IReadOnlyList<string> YesNoTokens = new[]
+        {
+            "selective.drawBasePlate",
+            "selective.drawPallets",
+            "selective.drawRackName",
+            "selective.numberFronts",
+            "selective.numberLevels",
+            "selective.safety.parrillaFrontal",
+            "selective.safety.parrillaLateral",
+            "selective.safety.topeFrontal",
+        };
+
+        /// <summary>El sí/no de un elemento: el larguero a piso del frente (I-74 Lote 06).</summary>
+        internal static readonly IReadOnlyList<string> YesNoElementRows = new[] { "selective.front.floorBeam" };
+
+        /// <summary>Las filas del rack y de sus familias, medidas y sí/no, en orden Ordinal: lo que <c>Ordered()</c> da.</summary>
+        internal static IReadOnlyList<string> CatalogTokens { get; } = ProductionTokens.Concat(YesNoTokens).OrderBy(token => token, StringComparer.Ordinal).ToList();
+
+        /// <summary>Las filas de un elemento, medidas y sí/no, en orden Ordinal.</summary>
+        internal static IReadOnlyList<string> CatalogElementRows { get; } = ElementRows.Concat(YesNoElementRows).OrderBy(token => token, StringComparer.Ordinal).ToList();
+
         internal static readonly IReadOnlyList<string> SyntheticTokens = new[] { PalletDepthToken, ParrillaFrenteToken };
 
         internal static RackCatalog Catalog { get; } = PostPeralteCommitFixture.Catalog();

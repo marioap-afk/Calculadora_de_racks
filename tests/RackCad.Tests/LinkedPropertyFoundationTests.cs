@@ -149,7 +149,7 @@ namespace RackCad.Tests
         public void ElCatalogoProductivoDeclaraExactamenteLasDosPropiedadesDecididas()
         {
             // Las decididas son las de la bateria (I-74 Lote 03, Proposal V3 §13.2): una fila nueva se declara alli, no aqui.
-            Assert.Equal(LinkedPropertyContractCases.ProductionTokens, SelectiveLinkedProperties.All.Ordered().Select(row => row.PropertyId.Value));
+            Assert.Equal(LinkedPropertyContractCases.CatalogTokens, SelectiveLinkedProperties.All.Ordered().Select(row => row.PropertyId.Value)); // y los sí/no (Lote 06)
 
             Assert.True(ProjectPropertyIds.IsKnown(ProjectPropertyIds.SelectiveVerticalClearance));
             Assert.True(ProjectPropertyIds.IsKnown(ProjectPropertyIds.SelectivePalletTolerance));
