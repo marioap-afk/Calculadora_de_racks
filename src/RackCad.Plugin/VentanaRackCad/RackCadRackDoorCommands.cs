@@ -65,7 +65,10 @@ namespace RackCad.Plugin.VentanaRackCad
                 }
 
                 door?.AnswerRead(new RackDesignRead(pending.RequestId, pending.RackId, true, embed.Kind, embed.Name, embed.Design, null,
-                    RackPropertiesDoorData.Read(document, blocks[0].BlockId))); // T4 va: the tab «Propiedades» (VA-07)
+                    RackPropertiesDoorData.Read(document, blocks[0].BlockId)) // T4 va: the tab «Propiedades» (VA-07)
+                {
+                    Templates = DrawingTemplatesData.Offered(document), // I-76
+                });
             }
             catch (System.Exception ex)
             {

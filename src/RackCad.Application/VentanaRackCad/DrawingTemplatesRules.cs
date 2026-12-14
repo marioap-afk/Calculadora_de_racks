@@ -7,14 +7,31 @@ using System.Text;
 using RackCad.Application.Catalogs;
 using RackCad.Application.Persistence;
 using RackCad.Application.ProjectVariables;
+using RackCad.Application.Systems.Dynamic;
+using RackCad.Application.Systems.PushBack;
 using RackCad.Application.Systems.Selective;
 using RackCad.Domain.RackFrames;
+using RackCad.Domain.Systems.Dynamic;
 using RackCad.Domain.Systems.Selective;
+using RackCad.Application.RackFrames;
 
 namespace RackCad.Application.VentanaRackCad
 {
-    /// <summary>One Selectivo of the drawing: its id, the name of its envelope and its inner design as it is stored.</summary>
-    public sealed record TemplateRackSource(string RackId, string Name, string DesignJson);
+    /// <summary>
+    /// One rack of the drawing that can use a template: its id, the name of its envelope, its inner design as it is stored and its kind
+    /// (<see cref="RackEmbedDocument.KindSelective"/>, <see cref="RackEmbedDocument.KindDynamic"/> or <see cref="RackEmbedDocument.KindPushBack"/>).
+    /// </summary>
+    public sealed record TemplateRackSource(string RackId, string Name, string DesignJson, string Kind = RackEmbedDocument.KindSelective)
+    {
+        /// <summary>The kind of the rack for the page; null for one that cannot use a template.</summary>
+        public TemplateRackKind? RackKind => Kind switch
+        {
+            RackEmbedDocument.KindSelective => TemplateRackKind.Selective,
+            RackEmbedDocument.KindDynamic => TemplateRackKind.Dynamic,
+            RackEmbedDocument.KindPushBack => TemplateRackKind.PushBack,
+            _ => null,
+        };
+    }
 
     /// <summary>
     /// What a write of the page does: the text of the register and the racks to redraw, each with the write its own «Actualizar» would make.
@@ -47,18 +64,13 @@ namespace RackCad.Application.VentanaRackCad
             {
                 if (!MayUseTemplates(rack)) continue;
                 var name = NameOf(rack);
-                var open = Open(rack, variables, out _, out _);
-                if (open == null)
-                {
-                    unread.Add(name);
-                    continue;
-                }
-
-                uses.AddRange(UsesOf(rack.RackId, name, open.Design, Resolve(open.Design, catalog)));
+                var rackUses = UsesOf(rack, name, variables, catalog);
+                if (rackUses == null) unread.Add(name);
+                else uses.AddRange(rackUses);
             }
 
             var templates = Effective(register, uses)
-                .Select(t => new DrawingTemplateEntry(t, uses.Where(u => SelectiveCabeceraTemplates.SameId(u.Version.Id, t.Id))
+                .Select(t => new DrawingTemplateEntry(t, uses.Where(u => DrawingCabeceraTemplates.SameId(u.Version.Id, t.Id))
                     .OrderBy(u => u.RackName, StringComparer.CurrentCultureIgnoreCase).ThenBy(u => u.RackId, StringComparer.OrdinalIgnoreCase).ToList()))
                 .ToList();
             var notice = unread.Count == 0 ? null
@@ -73,8 +85,7 @@ namespace RackCad.Application.VentanaRackCad
             var uses = new List<TemplateRackUse>();
             foreach (var rack in (racks ?? Enumerable.Empty<TemplateRackSource>()).Where(MayUseTemplates))
             {
-                var open = Open(rack, variables, out _, out _);
-                if (open != null) uses.AddRange(UsesOf(rack.RackId, NameOf(rack), open.Design, null));
+                uses.AddRange(UsesOf(rack, NameOf(rack), variables, null) ?? Enumerable.Empty<TemplateRackUse>());
             }
 
             return Effective(register, uses);
@@ -86,12 +97,19 @@ namespace RackCad.Application.VentanaRackCad
         /// nothing to add, or when the register cannot be read (it is never written over).
         /// </summary>
         public static string Adopt(DrawingTemplatesRegister register, params SelectivePalletDesignDocument[] nowAndBefore)
+            => AdoptTemplates(register, (nowAndBefore ?? Array.Empty<SelectivePalletDesignDocument>()).Where(CarriesTemplates).SelectMany(d => d.ToDomain().CabeceraTemplates));
+
+        /// <summary>
+        /// <see cref="Adopt"/> for a Dinámico or a Push Back: <paramref name="nowAndBefore"/> are the templates of the rack written and of
+        /// the rack it replaced (none is null-safe).
+        /// </summary>
+        public static string AdoptTemplates(DrawingTemplatesRegister register, IEnumerable<DrawingCabeceraTemplate> nowAndBefore)
         {
             if (register == null || !register.IsReadable) return null;
             var templates = register.Cabeceras.ToList();
-            foreach (var template in (nowAndBefore ?? Array.Empty<SelectivePalletDesignDocument>()).Where(CarriesTemplates).SelectMany(d => d.ToDomain().CabeceraTemplates))
+            foreach (var template in (nowAndBefore ?? Enumerable.Empty<DrawingCabeceraTemplate>()).Where(t => t != null))
             {
-                if (SelectiveCabeceraTemplates.IsUsable(template) && SelectiveCabeceraTemplates.Find(templates, template.Id) == null) templates.Add(template);
+                if (DrawingCabeceraTemplates.IsUsable(template) && DrawingCabeceraTemplates.Find(templates, template.Id) == null) templates.Add(template);
             }
 
             return templates.Count == register.Cabeceras.Count ? null : register.With(templates);
@@ -102,11 +120,71 @@ namespace RackCad.Application.VentanaRackCad
 
         private static string NameOf(TemplateRackSource rack) => string.IsNullOrWhiteSpace(rack.Name) ? "Rack sin nombre" : rack.Name.Trim();
 
-        // Cheap: only the designs that can carry a template are read (what SelectivePalletDesignDocument writes only with one).
+        // Cheap: only the designs that can carry a template are read (what SelectivePalletDesignDocument and DynamicRackSystemDocument write
+        // only with one).
         private static bool MayUseTemplates(TemplateRackSource rack)
-            => rack?.DesignJson != null && !string.IsNullOrWhiteSpace(rack.RackId)
-               && (rack.DesignJson.Contains("\"" + nameof(SelectivePalletDesignDocument.CabeceraTemplates) + "\"", StringComparison.OrdinalIgnoreCase)
-                   || rack.DesignJson.Contains("\"" + nameof(SelectivePalletDesignDocument.CabeceraType) + "\"", StringComparison.OrdinalIgnoreCase));
+            => rack?.DesignJson != null && !string.IsNullOrWhiteSpace(rack.RackId) && rack.RackKind switch
+            {
+                TemplateRackKind.Selective => rack.DesignJson.Contains("\"" + nameof(SelectivePalletDesignDocument.CabeceraTemplates) + "\"", StringComparison.OrdinalIgnoreCase)
+                                              || rack.DesignJson.Contains("\"" + nameof(SelectivePalletDesignDocument.CabeceraType) + "\"", StringComparison.OrdinalIgnoreCase),
+                TemplateRackKind.Dynamic or TemplateRackKind.PushBack
+                    => rack.DesignJson.Contains("\"" + nameof(DynamicRackSystemDocument.CabeceraTemplate) + "\"", StringComparison.OrdinalIgnoreCase),
+                _ => false,
+            };
+
+        // What one rack uses, with the top load levels when there is a catalog; null when it cannot be read.
+        private static IReadOnlyList<TemplateRackUse> UsesOf(TemplateRackSource rack, string name, ProjectVariablesReadResult variables, RackCatalog catalog)
+        {
+            if (rack.RackKind == TemplateRackKind.Selective)
+            {
+                var open = Open(rack, variables, out _, out _);
+                return open == null ? null : UsesOf(rack.RackId, name, open.Design, catalog == null ? null : Resolve(open.Design, catalog)).ToList();
+            }
+
+            var project = ProjectOf(rack, out _);
+            if (project == null) return null;
+            var template = project.DynamicDesign?.CabeceraTemplate ?? project.PushBackDesign?.Structure?.CabeceraTemplate;
+            if (template == null) return Array.Empty<TemplateRackUse>();
+            var top = catalog == null ? 0.0 : DynamicCabeceraTemplate.TopLoadLevel(StructureOf(project, catalog));
+            return new[]
+            {
+                new TemplateRackUse(rack.RackId, name, 1, DrawingCabeceraTemplates.CopyOf(template), new[] { new TemplatePostUse(0, 0, top) }, rack.RackKind.Value),
+            };
+        }
+
+        // The project of a Dinámico or a Push Back as the window opens it; null, with the reason, when it cannot be read.
+        private static RackProject ProjectOf(TemplateRackSource rack, out string reason)
+        {
+            RackProject project;
+            try
+            {
+                project = new RackProjectStore().Deserialize(rack.DesignJson);
+            }
+            catch (Exception ex) when (!(ex is OutOfMemoryException))
+            {
+                reason = "No se pudieron leer sus datos: " + ex.Message;
+                return null;
+            }
+
+            var fits = rack.RackKind == TemplateRackKind.Dynamic ? project?.DynamicDesign != null : project?.PushBackDesign?.Structure != null;
+            reason = fits ? null : "No se pudieron leer sus datos.";
+            return fits ? project : null;
+        }
+
+        // The resolved structure whose load levels the template must reach; null when it cannot be resolved (the rack is listed all the same).
+        private static DynamicRackSystem StructureOf(RackProject project, RackCatalog catalog)
+        {
+            try
+            {
+                return project.DynamicDesign != null
+                    ? new DynamicRackSystemResolver(catalog).Resolve(project.DynamicDesign).System
+                    : new PushBackResolver(catalog).Resolve(project.PushBackDesign)?.Structure;
+            }
+            catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException)
+            {
+                return null;
+            }
+        }
 
         private static SelectiveEditorOpenResult Open(TemplateRackSource rack, ProjectVariablesReadResult variables, out SelectivePalletDesignDocument saved, out string reason)
         {
@@ -160,24 +238,24 @@ namespace RackCad.Application.VentanaRackCad
             }
 
             return posts.GroupBy(p => p.Template).Select(g => new TemplateRackUse(rackId, name, Math.Max(1, design.DepthCount),
-                SelectiveCabeceraTemplates.CopyOf(g.Key), g.Select(p => p.Use).ToList()));
+                DrawingCabeceraTemplates.CopyOf(g.Key), g.Select(p => p.Use).ToList()));
         }
 
         private static IReadOnlyList<DrawingCabeceraTemplate> Effective(DrawingTemplatesRegister register, IReadOnlyList<TemplateRackUse> uses)
         {
-            var templates = register.Cabeceras.Select(SelectiveCabeceraTemplates.CopyOf).ToList();
+            var templates = register.Cabeceras.Select(DrawingCabeceraTemplates.CopyOf).ToList();
             foreach (var group in uses.GroupBy(u => u.Version.Id, StringComparer.OrdinalIgnoreCase))
             {
-                if (SelectiveCabeceraTemplates.Find(templates, group.Key) != null) continue;
+                if (DrawingCabeceraTemplates.Find(templates, group.Key) != null) continue;
                 var versions = new List<(DrawingCabeceraTemplate Version, int Racks)>();
                 foreach (var use in group)
                 {
-                    var at = versions.FindIndex(v => SelectiveCabeceraTemplates.SameVersion(v.Version, use.Version));
+                    var at = versions.FindIndex(v => DrawingCabeceraTemplates.SameVersion(v.Version, use.Version));
                     if (at < 0) versions.Add((use.Version, 1));
                     else versions[at] = (versions[at].Version, versions[at].Racks + 1);
                 }
 
-                templates.Add(SelectiveCabeceraTemplates.CopyOf(versions.OrderByDescending(v => v.Racks).First().Version)); // stable: the first rack on a tie
+                templates.Add(DrawingCabeceraTemplates.CopyOf(versions.OrderByDescending(v => v.Racks).First().Version)); // stable: the first rack on a tie
             }
 
             return templates.OrderBy(t => t.Name, StringComparer.CurrentCultureIgnoreCase).ThenBy(t => t.Id, StringComparer.OrdinalIgnoreCase).ToList();
@@ -223,7 +301,7 @@ namespace RackCad.Application.VentanaRackCad
         {
             if (string.IsNullOrWhiteSpace(name)) return "Escribe un nombre para la plantilla.";
             return (templates ?? Enumerable.Empty<DrawingCabeceraTemplate>())
-                .Any(t => !SelectiveCabeceraTemplates.SameId(t.Id, id) && string.Equals(t.Name?.Trim(), name.Trim(), StringComparison.CurrentCultureIgnoreCase))
+                .Any(t => !DrawingCabeceraTemplates.SameId(t.Id, id) && string.Equals(t.Name?.Trim(), name.Trim(), StringComparison.CurrentCultureIgnoreCase))
                 ? "Ya hay una plantilla con ese nombre en el dibujo. Escribe otro."
                 : null;
         }
@@ -231,9 +309,9 @@ namespace RackCad.Application.VentanaRackCad
         private static TemplatesWritePlan PlanSave(DrawingTemplatesRegister register, IReadOnlyList<TemplateRackSource> racks, ProjectVariablesReadResult variables,
             RackCatalog catalog, TemplatesDoorWrite write, DrawingTemplatesSnapshot now)
         {
-            var template = SelectiveCabeceraTemplates.CopyOf(write.Template);
-            if (!SelectiveCabeceraTemplates.IsUsable(template)) return TemplatesWritePlan.Refused("La plantilla no tiene una cabecera con altura: no se escribió nada.");
-            var others = now.Templates.Select(t => t.Template).Where(t => !SelectiveCabeceraTemplates.SameId(t.Id, template.Id)).ToList();
+            var template = DrawingCabeceraTemplates.CopyOf(write.Template);
+            if (!DrawingCabeceraTemplates.IsUsable(template)) return TemplatesWritePlan.Refused("La plantilla no tiene una cabecera con altura: no se escribió nada.");
+            var others = now.Templates.Select(t => t.Template).Where(t => !DrawingCabeceraTemplates.SameId(t.Id, template.Id)).ToList();
             var problem = NameProblem(template.Name, template.Id, others);
             if (problem != null) return TemplatesWritePlan.Refused(problem);
 
@@ -241,9 +319,9 @@ namespace RackCad.Application.VentanaRackCad
             var keep = new HashSet<string>(write.KeepOwnRackIds ?? Array.Empty<string>(), StringComparer.OrdinalIgnoreCase);
             // A rack that already carries the recipe is not redrawn: a change of name only writes the register, where the window reads the names.
             var uses = (now.Find(template.Id)?.Uses ?? Array.Empty<TemplateRackUse>())
-                .Where(u => keep.Contains(u.RackId) || !SelectiveCabeceraTemplates.SameVersion(u.Version, template)).ToList();
+                .Where(u => keep.Contains(u.RackId) || !DrawingCabeceraTemplates.SameVersion(u.Version, template)).ToList();
             var items = Edit(uses, racks, variables, catalog, write,
-                (use, draft) => keep.Contains(use.RackId) ? draft.ReleaseTemplate(template.Id) : draft.UpdateTemplate(template), out var refusal);
+                use => keep.Contains(use.RackId) ? TemplateChange.Release(template.Id) : TemplateChange.Update(template), out var refusal);
             if (refusal != null) return TemplatesWritePlan.Refused(refusal);
 
             others.Add(template);
@@ -263,12 +341,12 @@ namespace RackCad.Application.VentanaRackCad
             DrawingCabeceraTemplate other = null;
             if (write.ReplacementId != null)
             {
-                other = SelectiveCabeceraTemplates.SameId(write.ReplacementId, write.DeleteId) ? null : now.Find(write.ReplacementId)?.Template;
+                other = DrawingCabeceraTemplates.SameId(write.ReplacementId, write.DeleteId) ? null : now.Find(write.ReplacementId)?.Template;
                 if (other == null) return TemplatesWritePlan.Refused("La plantilla que la sustituiría ya no está en el dibujo: no se escribió nada.");
             }
 
             var items = Edit(entry.Uses, racks, variables, catalog, write,
-                (_, draft) => other == null ? draft.ReleaseTemplate(write.DeleteId) : draft.ReplaceTemplate(write.DeleteId, other), out var refusal);
+                _ => other == null ? TemplateChange.Release(write.DeleteId) : TemplateChange.Replace(write.DeleteId, other), out var refusal);
             if (refusal != null) return TemplatesWritePlan.Refused(refusal);
 
             var count = entry.Uses.Count;
@@ -276,19 +354,40 @@ namespace RackCad.Application.VentanaRackCad
                        + (count == 0 ? "."
                            : other != null ? ": " + DrawingTemplatesText.Racks(count) + (count == 1 ? " usa ahora «" : " usan ahora «") + other.Name + "»."
                            : ": " + DrawingTemplatesText.Racks(count) + (count == 1 ? " se quedó" : " se quedaron") + " con su cabecera como propia.");
-            return new TemplatesWritePlan(null, register.With(now.Templates.Select(t => t.Template).Where(t => !SelectiveCabeceraTemplates.SameId(t.Id, write.DeleteId))), items, done);
+            return new TemplatesWritePlan(null, register.With(now.Templates.Select(t => t.Template).Where(t => !DrawingCabeceraTemplates.SameId(t.Id, write.DeleteId))), items, done);
+        }
+
+        // What the page does to one rack: its template takes a new version, or another template, or it is released and the rack keeps its
+        // cabeceras as its own.
+        private sealed record TemplateChange(string Id, DrawingCabeceraTemplate Template)
+        {
+            public static TemplateChange Update(DrawingCabeceraTemplate template) => new TemplateChange(template.Id, template);
+
+            public static TemplateChange Replace(string id, DrawingCabeceraTemplate other) => new TemplateChange(id, other);
+
+            public static TemplateChange Release(string id) => new TemplateChange(id, null);
+
+            public bool Releases => Template == null;
+
+            public bool Updates => Template != null && DrawingCabeceraTemplates.SameId(Id, Template.Id);
         }
 
         // Every rack through its own draft: opened as the window opens it, changed, recomposed and handed as its «Actualizar» hands it.
         private static IReadOnlyList<UpdateAllItem> Edit(IReadOnlyList<TemplateRackUse> uses, IReadOnlyList<TemplateRackSource> racks, ProjectVariablesReadResult variables,
-            RackCatalog catalog, TemplatesDoorWrite write, Func<TemplateRackUse, SelectiveDraftEditor, SelectiveDraftEdit> change, out string refusal)
+            RackCatalog catalog, TemplatesDoorWrite write, Func<TemplateRackUse, TemplateChange> change, out string refusal)
         {
             var items = new List<UpdateAllItem>();
             var problems = new List<string>();
             foreach (var use in uses)
             {
                 var source = racks.First(r => string.Equals(r.RackId, use.RackId, StringComparison.OrdinalIgnoreCase));
-                var reason = EditOne(use, source, variables, catalog, write, change, out var item);
+                UpdateAllItem item;
+                var reason = use.Kind switch
+                {
+                    TemplateRackKind.Dynamic => EditDynamic(use, source, catalog, write, change(use), out item),
+                    TemplateRackKind.PushBack => EditPushBack(use, source, catalog, write, change(use), out item),
+                    _ => EditOne(use, source, variables, catalog, write, change(use), out item),
+                };
                 if (reason == null) items.Add(item);
                 else problems.Add(UpdateAllText.Quoted(use.RackName) + ": " + reason.Trim());
             }
@@ -298,7 +397,7 @@ namespace RackCad.Application.VentanaRackCad
         }
 
         private static string EditOne(TemplateRackUse use, TemplateRackSource source, ProjectVariablesReadResult variables, RackCatalog catalog, TemplatesDoorWrite write,
-            Func<TemplateRackUse, SelectiveDraftEditor, SelectiveDraftEdit> change, out UpdateAllItem item)
+            TemplateChange change, out UpdateAllItem item)
         {
             item = null;
             var open = Open(source, variables, out var saved, out var reason);
@@ -306,7 +405,9 @@ namespace RackCad.Application.VentanaRackCad
             var draft = new SelectiveDraftEditor(catalog);
             if (!draft.LoadFrom(open.Design, open.LinkedPropertyStates, saved.Name)) return draft.LastError ?? "No se pudo resolver el rack.";
             draft.SetOpening(SelectiveOpeningObservation.Observe(open));
-            var edit = change(use, draft);
+            var edit = change.Releases ? draft.ReleaseTemplate(change.Id)
+                : change.Updates ? draft.UpdateTemplate(change.Template)
+                : draft.ReplaceTemplate(change.Id, change.Template);
             if (edit.Refused) return edit.Error;
             if (!draft.Recompose()) return draft.LastError;
             if (draft.OutputBlockReason != null) return draft.OutputBlockReason;
@@ -314,6 +415,50 @@ namespace RackCad.Application.VentanaRackCad
             if (snapshot == null) return "No hay un diseño válido que escribir.";
             item = new UpdateAllItem(UpdateAllSystem.Selective, source.RackId, use.RackName, Selective: new SelectiveDoorWrite(write.RequestId, write.Session, source.RackId,
                 snapshot.Name, snapshot.Design, snapshot.System, snapshot.LinkedPropertyFinalStates, Opening: snapshot.Opening));
+            return null;
+        }
+
+        // A Dinámico, as the window opens it (DynamicDraftEditor.LoadFrom), takes the change and is handed as its «Actualizar» hands it.
+        private static string EditDynamic(TemplateRackUse use, TemplateRackSource source, RackCatalog catalog, TemplatesDoorWrite write, TemplateChange change,
+            out UpdateAllItem item)
+        {
+            item = null;
+            var project = ProjectOf(source, out var reason);
+            if (project == null) return reason;
+            var draft = new DynamicDraftEditor(catalog);
+            draft.LoadFrom(project.DynamicDesign, source.Name);
+            var refusal = change.Releases ? draft.ReleaseCabeceraTemplate(change.Id)
+                : change.Updates ? draft.UpdateCabeceraTemplate(change.Template)
+                : draft.ReplaceCabeceraTemplate(change.Id, change.Template);
+            if (refusal != null) return refusal;
+            if (!draft.Recompose()) return draft.LastError;
+            if (draft.OutputBlockReason != null) return draft.OutputBlockReason;
+            var snapshot = draft.SnapshotForWrite();
+            if (snapshot == null) return "No hay un diseño válido que escribir.";
+            item = new UpdateAllItem(UpdateAllSystem.Dynamic, source.RackId, use.RackName, Dynamic: new RackDoorWrite(write.RequestId, write.Session, source.RackId,
+                snapshot.Name, snapshot.Design, snapshot.System));
+            return null;
+        }
+
+        // A Push Back, as the window opens it (PushBackDraftEditor.LoadFrom), takes the change and is handed as its «Actualizar» hands it.
+        private static string EditPushBack(TemplateRackUse use, TemplateRackSource source, RackCatalog catalog, TemplatesDoorWrite write, TemplateChange change,
+            out UpdateAllItem item)
+        {
+            item = null;
+            var project = ProjectOf(source, out var reason);
+            if (project == null) return reason;
+            var draft = new PushBackDraftEditor(catalog);
+            if (!draft.LoadFrom(project.PushBackDesign, source.Name)) return draft.LastError ?? "No se pudo resolver el rack.";
+            var refusal = change.Releases ? draft.ReleaseCabeceraTemplate(change.Id)
+                : change.Updates ? draft.UpdateCabeceraTemplate(change.Template)
+                : draft.ReplaceCabeceraTemplate(change.Id, change.Template);
+            if (refusal != null) return refusal;
+            if (!draft.Recompose()) return draft.LastError;
+            if (draft.IsOutputBlocked) return draft.OutputStatus ?? "El rack tiene un aviso que impide escribirlo.";
+            var snapshot = draft.SnapshotForWrite();
+            if (snapshot == null) return "No hay un diseño válido que escribir.";
+            item = new UpdateAllItem(UpdateAllSystem.PushBack, source.RackId, use.RackName, PushBack: new PushBackDoorWrite(write.RequestId, write.Session, source.RackId,
+                snapshot.Name, snapshot.Design, snapshot.System));
             return null;
         }
 

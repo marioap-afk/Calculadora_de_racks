@@ -28,11 +28,11 @@ namespace RackCad.Application.VentanaRackCad
 
         /// <summary>The template the post of that fondo uses; null when it has a cabecera of its own or the calculated one.</summary>
         public DrawingCabeceraTemplate CabeceraTemplateAt(int fondo, int post)
-            => HasCustomCabecera(fondo, post) ? null : SelectiveCabeceraTemplates.Find(_state.CabeceraTemplates, _state.TemplateIdAt(fondo, post));
+            => HasCustomCabecera(fondo, post) ? null : DrawingCabeceraTemplates.Find(_state.CabeceraTemplates, _state.TemplateIdAt(fondo, post));
 
         /// <summary>The posts that use the template, by fondo and post.</summary>
         public IReadOnlyList<SelectiveHeaderAddress> PostsOfTemplate(string id)
-            => AllPosts().Where(a => SelectiveCabeceraTemplates.SameId(CabeceraTemplateAt(a.FondoIndex, a.PostIndex)?.Id, id)).ToList();
+            => AllPosts().Where(a => DrawingCabeceraTemplates.SameId(CabeceraTemplateAt(a.FondoIndex, a.PostIndex)?.Id, id)).ToList();
 
         /// <summary>
         /// The posts <paramref name="posts"/> use <paramref name="template"/> (null = the calculated cabecera), and stop having one of their
@@ -144,10 +144,10 @@ namespace RackCad.Application.VentanaRackCad
             var made = new DrawingCabeceraTemplate { Id = id.Trim(), Name = name.Trim(), Cabecera = seed };
             var posts = AllPosts()
                 .Where(a => (a.FondoIndex == fondo && a.PostIndex == post) || (RackStructuralPost(a.PostIndex) == rackPost
-                    && SelectiveCabeceraTemplates.SameRecipe(_state.CabeceraAt(a.FondoIndex, a.PostIndex), seed)))
+                    && DrawingCabeceraTemplates.SameRecipe(_state.CabeceraAt(a.FondoIndex, a.PostIndex), seed)))
                 .ToList();
             var edit = UseTemplate(posts, made);
-            if (!edit.Refused) template = SelectiveCabeceraTemplates.CopyOf(made);
+            if (!edit.Refused) template = DrawingCabeceraTemplates.CopyOf(made);
             return edit;
         }
 
@@ -156,7 +156,7 @@ namespace RackCad.Application.VentanaRackCad
         /// <see cref="SelectiveCabeceraHeightReview"/>); none with the height of each post, which always reaches.
         /// </summary>
         public IReadOnlyList<SelectiveCabeceraHeightDestinationFinding> TemplateTooLowAt(DrawingCabeceraTemplate template, IReadOnlyList<SelectiveHeaderAddress> posts)
-            => System == null || !SelectiveCabeceraTemplates.IsUsable(template) || template.EachPostHeight
+            => System == null || !DrawingCabeceraTemplates.IsUsable(template) || template.EachPostHeight
                 ? Array.Empty<SelectiveCabeceraHeightDestinationFinding>()
                 : SelectiveCabeceraHeightReview.OfDestinations(System, posts, template.Cabecera.Height).Where(f => f.Issue == SelectiveCabeceraHeightIssue.Severe).ToList();
 
@@ -171,10 +171,8 @@ namespace RackCad.Application.VentanaRackCad
         // The version of the rack of a template becomes the one given, checked at every post that will use it. Why not, or null.
         private string TakeTemplate(DrawingCabeceraTemplate template, IReadOnlyList<SelectiveHeaderAddress> posts)
         {
-            if (!SelectiveCabeceraTemplates.IsUsable(template)) return "Esa plantilla no se puede usar: le falta la cabecera o su altura.";
-            if (template.Cabecera.Construction != HeaderConstruction)
-                return "La plantilla «" + template.Name + "» es «" + CabeceraDraftEditor.ConstructionLabel(template.Cabecera.Construction) + "» y el rack usa «"
-                       + CabeceraDraftEditor.ConstructionLabel(HeaderConstruction) + "». Un rack usa un solo tipo de cabecera.";
+            if (!DrawingCabeceraTemplates.IsUsable(template)) return DrawingTemplatesText.NotUsable;
+            if (template.Cabecera.Construction != HeaderConstruction) return DrawingTemplatesText.WrongType(template, HeaderConstruction);
             if (System == null) return NoSystemText;
             var low = TemplateTooLowAt(template, posts);
             if (low.Count > 0)
@@ -185,8 +183,8 @@ namespace RackCad.Application.VentanaRackCad
                        + string.Join(", ", places) + more + ".";
             }
 
-            _state.CabeceraTemplates.RemoveAll(t => SelectiveCabeceraTemplates.SameId(t.Id, template.Id));
-            _state.CabeceraTemplates.Add(SelectiveCabeceraTemplates.CopyOf(template));
+            _state.CabeceraTemplates.RemoveAll(t => DrawingCabeceraTemplates.SameId(t.Id, template.Id));
+            _state.CabeceraTemplates.Add(DrawingCabeceraTemplates.CopyOf(template));
             return null;
         }
 

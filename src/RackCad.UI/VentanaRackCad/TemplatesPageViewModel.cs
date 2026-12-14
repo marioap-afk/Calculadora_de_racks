@@ -197,7 +197,7 @@ namespace RackCad.UI.VentanaRackCad
 
         public string EmptyText => !IsLoaded || Rows.Count > 0 ? string.Empty
             : Templates().Count == 0
-                ? "El dibujo todavía no tiene plantillas. Crea una con «Nueva cabecera…», o abre un rack y pulsa «Hacer plantilla…» en uno de sus postes."
+                ? "El dibujo todavía no tiene plantillas. Crea una con «Nueva cabecera…», o abre un Selectivo y pulsa «Hacer plantilla…» en uno de sus postes."
                 : "Ninguna plantilla coincide con la búsqueda.";
 
         private IReadOnlyList<DrawingCabeceraTemplate> Templates()
@@ -214,7 +214,7 @@ namespace RackCad.UI.VentanaRackCad
 
         // The racks that would change with the template as the page shows it.
         private IReadOnlyList<TemplateRackUse> Outdated(DrawingCabeceraTemplate template)
-            => UsesOf(template?.Id).Where(u => !SelectiveCabeceraTemplates.SameVersion(u.Version, template)).ToList();
+            => UsesOf(template?.Id).Where(u => !DrawingCabeceraTemplates.SameVersion(u.Version, template)).ToList();
 
         private string UsesText(string id)
         {
@@ -306,14 +306,14 @@ namespace RackCad.UI.VentanaRackCad
         {
             var low = use.TooLow(use.Version);
             var state = !entry.IsCurrent(use) ? "Con otra versión"
-                : low.Count > 0 ? "No llega al último nivel en " + DrawingTemplatesText.Posts(low, use.FondoCount)
-                : !SelectiveCabeceraTemplates.SameVersion(use.Version, shown) ? "Por actualizar"
+                : low.Count > 0 ? "No llega al último nivel en " + use.PlacesOf(low)
+                : !DrawingCabeceraTemplates.SameVersion(use.Version, shown) ? "Por actualizar"
                 : "Al día";
             return new TemplateUseItem(use.RackId, use.RackName, use.Where, state, state != "Al día");
         }
 
         public string UnusedText => Selected == null || UsesOf(Selected.Id).Count > 0 ? string.Empty
-            : "Ningún rack la usa todavía. " + (Entry(Selected.Id) == null ? "Guárdala, abre" : "Abre") + " un rack en «Racks del dibujo» y elígela en sus postes («Avanzado»).";
+            : "Ningún rack la usa todavía. " + (Entry(Selected.Id) == null ? "Guárdala, abre" : "Abre") + " un rack en «Racks del dibujo» y elígela: en un Selectivo, en sus postes («Avanzado»); en un Dinámico o un Push Back, en «Plantilla de cabecera» (pestaña «Rack»).";
 
         public string UpdateLabel => Outdated(Selected).Count is var count && count > 0 ? "Actualizar " + DrawingTemplatesText.Racks(count) + "…" : "Guardar en el dibujo";
 
@@ -388,10 +388,10 @@ namespace RackCad.UI.VentanaRackCad
         // The one write of a draft: a copy with the change; a template that is again as in the drawing has no draft.
         private void Change(Action<DrawingCabeceraTemplate> change)
         {
-            var next = SelectiveCabeceraTemplates.CopyOf(Selected);
+            var next = DrawingCabeceraTemplates.CopyOf(Selected);
             change(next);
             var drawn = Entry(next.Id)?.Template;
-            if (drawn != null && SelectiveCabeceraTemplates.SameVersion(drawn, next) && string.Equals(drawn.Name, next.Name, StringComparison.Ordinal)) _drafts.Remove(next.Id);
+            if (drawn != null && DrawingCabeceraTemplates.SameVersion(drawn, next) && string.Equals(drawn.Name, next.Name, StringComparison.Ordinal)) _drafts.Remove(next.Id);
             else _drafts[next.Id] = next;
             Say(string.Empty, false); // what the last write said is not about this change
             RaiseAll();
@@ -434,7 +434,7 @@ namespace RackCad.UI.VentanaRackCad
         {
             if (template.EachPostHeight) return CabeceraHeightNote.None;
             var low = UsesOf(template.Id).Select(u => (Use: u, Posts: u.Posts.Where(p => SelectiveCabeceraHeightReview.IsBelowTopLoad(height, p.TopLoadLevel)).ToList()))
-                .Where(u => u.Posts.Count > 0).Select(u => u.Use.RackName + " (" + DrawingTemplatesText.Posts(u.Posts, u.Use.FondoCount) + ")").ToList();
+                .Where(u => u.Posts.Count > 0).Select(u => u.Use.RackName + " (" + u.Use.PlacesOf(u.Posts) + ")").ToList();
             return low.Count == 0 ? CabeceraHeightNote.None : new CabeceraHeightNote(CabeceraHeightSeverity.Severe, "No llega al último nivel en " + string.Join(", ", low) + ".");
         }
 
@@ -598,7 +598,7 @@ namespace RackCad.UI.VentanaRackCad
         {
             if (!CanEdit || Selected == null) return;
             var others = (_snapshot?.Templates ?? Array.Empty<DrawingTemplateEntry>()).Select(e => e.Template)
-                .Where(t => !SelectiveCabeceraTemplates.SameId(t.Id, _selectedId) && t.Cabecera.Construction == Selected.Cabecera.Construction)
+                .Where(t => !DrawingCabeceraTemplates.SameId(t.Id, _selectedId) && t.Cabecera.Construction == Selected.Cabecera.Construction)
                 .Select(t => new SelectiveChoiceOption(t.Id, t.Name)).ToList();
             _replacementKey = others.FirstOrDefault()?.Value;
             _replacement = new SelectiveChoiceItem("other", "Plantilla que la sustituye", others, _replacementKey, string.Empty, key =>
@@ -618,7 +618,7 @@ namespace RackCad.UI.VentanaRackCad
             var uses = Outdated(template);
             if (uses.Count == 0)
             {
-                Send(new TemplatesDoorWrite(0, Session, _snapshot.Fingerprint, SelectiveCabeceraTemplates.CopyOf(template)));
+                Send(new TemplatesDoorWrite(0, Session, _snapshot.Fingerprint, DrawingCabeceraTemplates.CopyOf(template)));
                 return;
             }
 
@@ -630,7 +630,7 @@ namespace RackCad.UI.VentanaRackCad
         {
             var low = use.TooLow(template);
             return low.Count == 0 ? null
-                : "La plantilla mide " + CabeceraDraftEditor.Inches(template.Cabecera.Height) + " y no llega al último nivel en " + DrawingTemplatesText.Posts(low, use.FondoCount)
+                : "La plantilla mide " + CabeceraDraftEditor.Inches(template.Cabecera.Height) + " y no llega al último nivel en " + use.PlacesOf(low)
                   + " (" + CabeceraDraftEditor.Inches(Math.Round(low.Max(p => p.TopLoadLevel), 3)) + ").";
         }
 
@@ -645,7 +645,7 @@ namespace RackCad.UI.VentanaRackCad
                 case TemplateQuestion.Rename: ConfirmRename(); break;
                 case TemplateQuestion.Delete: ConfirmDelete(); break;
                 case TemplateQuestion.Update:
-                    Send(new TemplatesDoorWrite(0, Session, _snapshot.Fingerprint, SelectiveCabeceraTemplates.CopyOf(Selected),
+                    Send(new TemplatesDoorWrite(0, Session, _snapshot.Fingerprint, DrawingCabeceraTemplates.CopyOf(Selected),
                         _updateRows.Where(r => r.KeepsOwn).Select(r => r.RackId).ToList()));
                     break;
             }
@@ -686,7 +686,7 @@ namespace RackCad.UI.VentanaRackCad
         // A standard cabecera starts with the height of each post, as the calculated one it replaces; a copy, as its original.
         private DrawingCabeceraTemplate Seed(string key)
         {
-            if (key.StartsWith(FromTemplate, StringComparison.Ordinal)) return SelectiveCabeceraTemplates.CopyOf(Shown(key.Substring(FromTemplate.Length)));
+            if (key.StartsWith(FromTemplate, StringComparison.Ordinal)) return DrawingCabeceraTemplates.CopyOf(Shown(key.Substring(FromTemplate.Length)));
             var cabecera = new HardcodedStandardRackFrameService(_catalog()).CreateDefault();
             if (key == StandardStructural)
             {
@@ -730,7 +730,7 @@ namespace RackCad.UI.VentanaRackCad
 
             var other = DeleteIsInUse && DeleteReplaces && CanReplace ? Entry(_replacementKey)?.Template : null;
             var low = other == null ? Array.Empty<string>() : UsesOf(_selectedId).Where(u => u.TooLow(other).Count > 0)
-                .Select(u => u.RackName + " (" + DrawingTemplatesText.Posts(u.TooLow(other), u.FondoCount) + ")").ToArray();
+                .Select(u => u.RackName + " (" + u.PlacesOf(u.TooLow(other)) + ")").ToArray();
             if (low.Length > 0)
             {
                 QuestionError = "«" + other.Name + "» mide " + CabeceraDraftEditor.Inches(other.Cabecera.Height) + " y no llega al último nivel en " + string.Join(", ", low)
@@ -807,13 +807,13 @@ namespace RackCad.UI.VentanaRackCad
             _settledId = null;
             foreach (var entry in snapshot.Templates)
             {
-                if (_drafts.TryGetValue(entry.Template.Id, out var draft) && SelectiveCabeceraTemplates.SameVersion(draft, entry.Template)
+                if (_drafts.TryGetValue(entry.Template.Id, out var draft) && DrawingCabeceraTemplates.SameVersion(draft, entry.Template)
                     && string.Equals(draft.Name, entry.Template.Name, StringComparison.Ordinal)) _drafts.Remove(entry.Template.Id);
             }
 
             if (_selectedId != null && Selected == null)
             {
-                if (!SelectiveCabeceraTemplates.SameId(_selectedId, settled)) Say("Esa plantilla ya no está en el dibujo.", true);
+                if (!DrawingCabeceraTemplates.SameId(_selectedId, settled)) Say("Esa plantilla ya no está en el dibujo.", true);
                 _selectedId = null;
                 SetCabecera(null);
             }

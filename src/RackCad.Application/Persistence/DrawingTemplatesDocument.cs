@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using RackCad.Application.Systems.Selective;
 using RackCad.Domain.RackFrames;
+using RackCad.Application.RackFrames;
 
 namespace RackCad.Application.Persistence
 {
@@ -74,8 +75,8 @@ namespace RackCad.Application.Persistence
                 foreach (var stored in document.Cabeceras ?? new List<DrawingCabeceraTemplateDocument>())
                 {
                     var template = stored?.ToDomain(admitsStructural: true);
-                    if (!SelectiveCabeceraTemplates.IsUsable(template)) return Unreadable("una plantilla está incompleta.");
-                    if (SelectiveCabeceraTemplates.Find(templates, template.Id) != null) return Unreadable("dos plantillas tienen el mismo identificador.");
+                    if (!DrawingCabeceraTemplates.IsUsable(template)) return Unreadable("una plantilla está incompleta.");
+                    if (DrawingCabeceraTemplates.Find(templates, template.Id) != null) return Unreadable("dos plantillas tienen el mismo identificador.");
                     templates.Add(template);
                 }
 

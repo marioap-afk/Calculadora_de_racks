@@ -384,6 +384,8 @@ namespace RackCad.Application.Systems.PushBack
             // I-42 — el datum de «Alto 1er nivel» es del RACK y viaja con el diseño: un rack nuevo trae el del
             // producto, y uno cargado el que su documento declare (ausente = historico).
             sharedDesign.FirstLevelDatum = editorInputs.FirstLevelDatum;
+            // I-76: and so does its cabecera template, which the resolver gives to its calculated cabeceras.
+            sharedDesign.CabeceraTemplate = DrawingCabeceraTemplates.CopyOf(editorInputs.CabeceraTemplate);
 
             var design = new PushBackDesign
             {

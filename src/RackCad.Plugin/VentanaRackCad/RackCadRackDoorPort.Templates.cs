@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using RackCad.Application.Systems.Selective;
 using RackCad.Application.VentanaRackCad;
+using RackCad.Application.RackFrames;
 
 namespace RackCad.Plugin.VentanaRackCad
 {
@@ -43,7 +44,7 @@ namespace RackCad.Plugin.VentanaRackCad
                 return RackCadClassicResult.Without(RackCadClassicStatus.Failed, "No hay ninguna plantilla que escribir.");
             var copy = write with
             {
-                Template = SelectiveCabeceraTemplates.CopyOf(write.Template),
+                Template = DrawingCabeceraTemplates.CopyOf(write.Template),
                 KeepOwnRackIds = new List<string>(write.KeepOwnRackIds ?? Array.Empty<string>()),
             };
             return Send(TemplatesWriteCommand + " ",

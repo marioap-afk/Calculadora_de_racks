@@ -5,6 +5,7 @@ using System.Linq;
 using RackCad.Application.Systems.Selective;
 using RackCad.Application.VentanaRackCad;
 using RackCad.Domain.RackFrames;
+using RackCad.Application.RackFrames;
 
 namespace RackCad.UI.VentanaRackCad
 {
@@ -39,7 +40,7 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>The templates of the drawing, as the window last read them; the rack keeps its own version of the ones it uses.</summary>
         public void SetDrawingTemplates(IReadOnlyList<DrawingCabeceraTemplate> templates)
         {
-            _drawingTemplates = (templates ?? Array.Empty<DrawingCabeceraTemplate>()).Where(SelectiveCabeceraTemplates.IsUsable).ToList();
+            _drawingTemplates = (templates ?? Array.Empty<DrawingCabeceraTemplate>()).Where(DrawingCabeceraTemplates.IsUsable).ToList();
             RefreshCabeceraCells();
             OnPropertyChanged(nameof(PostsSummary));
         }
@@ -53,7 +54,7 @@ namespace RackCad.UI.VentanaRackCad
         // renaming a template does not rewrite the racks that use it.
         private IReadOnlyList<DrawingCabeceraTemplate> OfferedTemplates()
             => _drawingTemplates
-                .Concat(_editor.CabeceraTemplates.Where(t => SelectiveCabeceraTemplates.Find(_drawingTemplates, t.Id) == null))
+                .Concat(_editor.CabeceraTemplates.Where(t => DrawingCabeceraTemplates.Find(_drawingTemplates, t.Id) == null))
                 .OrderBy(t => t.Name, StringComparer.CurrentCultureIgnoreCase).ThenBy(t => t.Id, StringComparer.OrdinalIgnoreCase).ToList();
 
         private static string KeyOf(DrawingCabeceraTemplate template) => TemplateKey + template.Id.ToUpperInvariant();
@@ -202,7 +203,7 @@ namespace RackCad.UI.VentanaRackCad
         {
             var template = _editor.CabeceraTemplateAt(fondo, post);
             if (template == null) return;
-            if (SelectiveCabeceraTemplates.Find(_drawingTemplates, template.Id) == null)
+            if (DrawingCabeceraTemplates.Find(_drawingTemplates, template.Id) == null)
                 Say("Esa plantilla todavía no está en el dibujo: aparece en «Plantillas de dibujo» cuando escribas este rack " + WriteWords + ".", error: false);
             else
                 TemplateRequested?.Invoke(template.Id);

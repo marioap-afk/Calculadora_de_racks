@@ -325,6 +325,7 @@ namespace RackCad.Plugin.VentanaRackCad
                     var plan = (PushBackApplyPlan)state.Plan;
                     var system = PushBackDoorRules.Named(write.System, write.Name, embed.Name);
                     var (redrawn, erased) = RackPushBackWindowDrawing.Apply(_document, blockId, embed, plan.Project, write.Design, system, write.RackId, null);
+                    RackPushBackWindowDrawing.AdoptTemplates(_document, redrawn, write.Design, plan.Project); // I-76
                     return RackWritten(write.RackId, views, redrawn, erased, write.Properties, RackDoorRules.AnswerForApply(_requestId, write.RackId, redrawn, erased));
                 }
 

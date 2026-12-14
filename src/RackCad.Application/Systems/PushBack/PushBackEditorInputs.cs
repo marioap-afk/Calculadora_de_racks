@@ -24,6 +24,10 @@ namespace RackCad.Application.Systems.PushBack
         public double PostPeralte { get; set; }
 
         public FrameConstruction HeaderConstruction { get; set; }
+
+        /// <summary>I-76: the cabecera template of the drawing that the calculated cabeceras of the rack take; null = the calculated ones.</summary>
+        public DrawingCabeceraTemplate CabeceraTemplate { get; set; }
+
         public double PalletTolerance { get; set; } = DynamicRackDefaults.DefaultPalletTolerance;
 
         /// <summary>

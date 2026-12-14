@@ -241,6 +241,7 @@ namespace RackCad.Tests
             state.SafetySelections.Add(Selection("A"));
             state.SafetySelections.Add(Selection("B"));
             state.Name = "Rack rico";
+            state.CabeceraTemplate = SelectiveTemplateFixtures.Template("t-rico", "Plantilla rica");
             Paso(log, () => state.Editor.ParkDormantTail(
                 new[] { TailModule("B:M2", 40.0) },
                 new[] { new DynamicHeaderLineOverride { PostIndex = 1, ModuleId = "B:M6" } }));
@@ -341,7 +342,10 @@ namespace RackCad.Tests
 
         // ------------------------------------------------------------------------------------------ census (CT-06)
 
-        private enum Class { E, S, A, D, T }
+        // V (I-76, Owner 2026-12-13 «Todo el rack»): the cabecera template of the rack, a copy of a template of the drawing chosen WHOLE; this
+        // state never edits it field by field. Its fields are not walked: the copy holds its own deep copy and compares it by id, name and
+        // recipe, which the line «plantilla-clase-V» checks.
+        private enum Class { E, S, A, D, T, V }
 
         private static readonly Dictionary<string, Class> Table = BuildTable();
 
@@ -389,6 +393,8 @@ namespace RackCad.Tests
                 "DynamicEditorCell.IntermediateBeamCatalogId", "DynamicEditorCell.IntermediateBeamDepth");
             Add(Class.E, "PushBackEditorFront.Cells", "PushBackEditorCell.HighEndBeamPeralte", "PushBackEditorCell.RearTopeEnabled",
                 "PushBackEditorCell.PalletsDeepOverride", "PushBackEditorCell.DrawPallet");
+
+            Add(Class.V, "PushBackEditableState.CabeceraTemplate", "PushBackEditorInputs.CabeceraTemplate");
 
             Add(Class.E, "PushBackEditorInputs.Pallet", "PushBackEditorInputs.PalletsDeep", "PushBackEditorInputs.PostCatalogId",
                 "PushBackEditorInputs.PostPeralte", "PushBackEditorInputs.HeaderConstruction", "PushBackEditorInputs.PalletTolerance", "PushBackEditorInputs.FirstLevelDatum",
@@ -682,6 +688,26 @@ namespace RackCad.Tests
             var marked = Paso(log, () => Copy(rich));
             log.Add("marca-de-consumo-copiada=" + (marked != null && marked.Editor.DormantTailConsumptionPending == rich.Editor.DormantTailConsumptionPending && rich.Editor.DormantTailConsumptionPending));
 
+            // I-76: the template, of class V: a deep copy equal to it; another version, another name, another height rule or none is another state.
+            var templated = Paso(log, () => Copy(rich));
+            var deep = templated?.CabeceraTemplate != null && !ReferenceEquals(templated.CabeceraTemplate, rich.CabeceraTemplate)
+                       && !ReferenceEquals(templated.CabeceraTemplate.Cabecera, rich.CabeceraTemplate.Cabecera) && Eq(log, templated, rich);
+            var changes = new Action<PushBackEditableState>[]
+            {
+                s => s.CabeceraTemplate = SelectiveTemplateFixtures.Template("t-rico", "Plantilla rica", 264.0),
+                s => s.CabeceraTemplate.Name += "~",
+                s => s.CabeceraTemplate.EachPostHeight = !s.CabeceraTemplate.EachPostHeight,
+                s => s.CabeceraTemplate = null,
+            };
+            var told = changes.All(change =>
+            {
+                var copy = Paso(log, () => Copy(rich));
+                if (copy == null) return false;
+                change(copy);
+                return !Eq(log, copy, rich) && !Eq(log, rich, copy);
+            });
+            log.Add("plantilla-clase-V copia-profunda-igual=" + deep + " otra-plantilla-distinta=" + told);
+
             Assert.Equal(
                 new[]
                 {
@@ -695,6 +721,7 @@ namespace RackCad.Tests
                     "ranuras-ejercidas F-01>0=True pb-20-ab-sin-B>0=True",
                     "undo-deshace-cada-mutacion=True",
                     "marca-de-consumo-copiada=True",
+                    "plantilla-clase-V copia-profunda-igual=True otra-plantilla-distinta=True",
                 },
                 log);
         }

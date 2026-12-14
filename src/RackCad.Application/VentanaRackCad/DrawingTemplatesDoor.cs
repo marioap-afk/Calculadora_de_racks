@@ -6,20 +6,40 @@ using RackCad.Application.Systems.Selective;
 using RackCad.Application.Workspace;
 using RackCad.Domain.RackFrames;
 using RackCad.Domain.Systems.Selective;
+using RackCad.Application.RackFrames;
 
 namespace RackCad.Application.VentanaRackCad
 {
     // I-76: the page «Plantillas» of the RackCad window and its door, with the rules of the page «Variables»: a read and a write, one request
     // at a time, each with its number and the drawing it was made for.
 
+    /// <summary>
+    /// I-76: the system of a rack that can use a cabecera template: a Selectivo chooses one by post; a Dinámico and a Push Back, one for all
+    /// their cabeceras (Owner, 2026-12-13).
+    /// </summary>
+    public enum TemplateRackKind
+    {
+        Selective = 0,
+        Dynamic,
+        PushBack,
+    }
+
     /// <summary>One post that uses a template, with the top load level it must reach (0 = none).</summary>
     public sealed record TemplatePostUse(int Fondo, int Post, double TopLoadLevel);
 
-    /// <summary>One rack that uses a template: the version it carries and its posts. One entry per rack and template.</summary>
-    public sealed record TemplateRackUse(string RackId, string RackName, int FondoCount, DrawingCabeceraTemplate Version, IReadOnlyList<TemplatePostUse> Posts)
+    /// <summary>
+    /// One rack that uses a template: the version it carries and its posts. One entry per rack and template. A Dinámico or a Push Back
+    /// uses it in all its cabeceras: one entry of <paramref name="Posts"/> holds the top load level of the rack.
+    /// </summary>
+    public sealed record TemplateRackUse(string RackId, string RackName, int FondoCount, DrawingCabeceraTemplate Version, IReadOnlyList<TemplatePostUse> Posts,
+        TemplateRackKind Kind = TemplateRackKind.Selective)
     {
-        /// <summary>«P1, P3 a P6», or «Fondo 1: P1 · Fondo 2: P1 a P4».</summary>
-        public string Where => DrawingTemplatesRules.Places(Posts, FondoCount);
+        /// <summary>«P1, P3 a P6», or «Fondo 1: P1 · Fondo 2: P1 a P4»; «Todo el rack» in a Dinámico or a Push Back.</summary>
+        public string Where => Kind == TemplateRackKind.Selective ? DrawingTemplatesRules.Places(Posts, FondoCount) : "Todo el rack";
+
+        /// <summary>Where some of its <see cref="Posts"/> are, in the words of the page: the posts of a Selectivo, all the cabeceras of the others.</summary>
+        public string PlacesOf(IEnumerable<TemplatePostUse> posts)
+            => Kind == TemplateRackKind.Selective ? DrawingTemplatesRules.Places(posts, FondoCount) : "todas sus cabeceras";
 
         /// <summary>The posts where a template would end below their top load level; none with the height of each post, which always reaches.</summary>
         public IReadOnlyList<TemplatePostUse> TooLow(DrawingCabeceraTemplate template)
@@ -32,7 +52,7 @@ namespace RackCad.Application.VentanaRackCad
     public sealed record DrawingTemplateEntry(DrawingCabeceraTemplate Template, IReadOnlyList<TemplateRackUse> Uses)
     {
         /// <summary>The rack carries the template as it is now (a rack copied from another time carries an older version).</summary>
-        public bool IsCurrent(TemplateRackUse use) => SelectiveCabeceraTemplates.SameVersion(Template, use?.Version);
+        public bool IsCurrent(TemplateRackUse use) => DrawingCabeceraTemplates.SameVersion(Template, use?.Version);
     }
 
     /// <summary>
@@ -43,7 +63,7 @@ namespace RackCad.Application.VentanaRackCad
     {
         public bool IsReadable => Error == null;
 
-        public DrawingTemplateEntry Find(string id) => Templates.FirstOrDefault(t => SelectiveCabeceraTemplates.SameId(t.Template.Id, id));
+        public DrawingTemplateEntry Find(string id) => Templates.FirstOrDefault(t => DrawingCabeceraTemplates.SameId(t.Template.Id, id));
 
         public static DrawingTemplatesSnapshot Unreadable(string error)
             => new DrawingTemplatesSnapshot(string.IsNullOrWhiteSpace(error) ? "No se pudieron leer las plantillas." : error.Trim(), Array.Empty<DrawingTemplateEntry>(), null, null);
@@ -96,5 +116,13 @@ namespace RackCad.Application.VentanaRackCad
         public static string Posts(IEnumerable<TemplatePostUse> posts, int fondoCount) => DrawingTemplatesRules.Places(posts, fondoCount);
 
         public static string Racks(int count) => count.ToString(CultureInfo.InvariantCulture) + (count == 1 ? " rack" : " racks");
+
+        /// <summary>Why a template without recipe or height cannot be used, in every system.</summary>
+        public const string NotUsable = "Esa plantilla no se puede usar: le falta la cabecera o su altura.";
+
+        /// <summary>Why a rack of one type of cabecera cannot take a template of the other, in every system.</summary>
+        public static string WrongType(DrawingCabeceraTemplate template, FrameConstruction rack)
+            => "La plantilla «" + template.Name + "» es «" + CabeceraDraftEditor.ConstructionLabel(template.Cabecera.Construction) + "» y el rack usa «"
+               + CabeceraDraftEditor.ConstructionLabel(rack) + "». Un rack usa un solo tipo de cabecera.";
     }
 }

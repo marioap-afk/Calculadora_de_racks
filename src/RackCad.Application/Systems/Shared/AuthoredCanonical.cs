@@ -66,6 +66,12 @@ namespace RackCad.Application.Systems.Shared
             }
             foreach (var h in Items(d.DerivedPostLineOverrides))
                 Require(h != null && h.Height > 0, "Dynamic.DerivedPostLineOverrides");
+            if (d.CabeceraTemplate != null)
+            {
+                // I-76: a template the rack cannot use is not written (DrawingCabeceraTemplateDocument.From), so one without id or recipe is not authored.
+                Require(!string.IsNullOrWhiteSpace(d.CabeceraTemplate.Id) && d.CabeceraTemplate.Cabecera != null, "Dynamic.CabeceraTemplate");
+                Header(d.CabeceraTemplate.Cabecera);
+            }
             foreach (var s in Items(d.SafetySelections)) Safety(s);
             return d;
         }

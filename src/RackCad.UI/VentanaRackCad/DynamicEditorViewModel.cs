@@ -667,7 +667,7 @@ namespace RackCad.UI.VentanaRackCad
                     _editor.PostCatalogId = change.PostId;
                     _editor.PostPeralte = change.Peralte;
                 }, null), change);
-            }, !CanEdit);
+            }, !CanEdit, _editor.CabeceraTemplate).Append(TemplateChoice()).ToList();
 
         private SelectiveChoiceItem BuildDimensionsChoice() =>
             new("dims", "Cotas", DimensionDetails.Select(d => new SelectiveChoiceOption(d.Detail.ToString(), d.Label)).ToList(),
@@ -1166,20 +1166,21 @@ namespace RackCad.UI.VentanaRackCad
         }
 
         // I-71: the policy of «Mostrar cotas en» (Views) is a scalar of the rack too, so a refused recomposition gives it back as well.
-        private (double Depth, double Peralte, string Post, double? Manual, int? SepCount, double? SepSpacing, bool Reinforced, double? Reinforcement, bool NumF, bool NumL, bool RackName, double Scale, DimensionDetail Dims, DimensionViewVisibility? Views, FrameConstruction Construction) CaptureScalars()
+        private (double Depth, double Peralte, string Post, double? Manual, int? SepCount, double? SepSpacing, bool Reinforced, double? Reinforcement, bool NumF, bool NumL, bool RackName, double Scale, DimensionDetail Dims, DimensionViewVisibility? Views, FrameConstruction Construction, DrawingCabeceraTemplate Template) CaptureScalars()
         {
             var a = _editor.Annotations;
             return (_editor.PalletDepth, _editor.PostPeralte, _editor.PostCatalogId, _editor.ManualHeaderHeight, _editor.SeparatorCountOverride,
                 _editor.SeparatorSpacingOverride, _editor.DerivedPostReinforced, _editor.DerivedPostReinforcementHeight,
-                a.NumberFronts, a.NumberLevels, a.DrawRackName, a.AnnotationScale, a.Dimensions, a.DimensionViews, _editor.HeaderConstruction);
+                a.NumberFronts, a.NumberLevels, a.DrawRackName, a.AnnotationScale, a.Dimensions, a.DimensionViews, _editor.HeaderConstruction, _editor.CabeceraTemplate);
         }
 
-        private void RestoreScalars((double Depth, double Peralte, string Post, double? Manual, int? SepCount, double? SepSpacing, bool Reinforced, double? Reinforcement, bool NumF, bool NumL, bool RackName, double Scale, DimensionDetail Dims, DimensionViewVisibility? Views, FrameConstruction Construction) s)
+        private void RestoreScalars((double Depth, double Peralte, string Post, double? Manual, int? SepCount, double? SepSpacing, bool Reinforced, double? Reinforcement, bool NumF, bool NumL, bool RackName, double Scale, DimensionDetail Dims, DimensionViewVisibility? Views, FrameConstruction Construction, DrawingCabeceraTemplate Template) s)
         {
             _editor.PalletDepth = s.Depth;
             _editor.PostPeralte = s.Peralte;
             _editor.PostCatalogId = s.Post;
             _editor.HeaderConstruction = s.Construction;
+            _editor.CabeceraTemplate = s.Template;
             _editor.ManualHeaderHeight = s.Manual;
             _editor.SeparatorCountOverride = s.SepCount;
             _editor.SeparatorSpacingOverride = s.SepSpacing;
@@ -1206,7 +1207,7 @@ namespace RackCad.UI.VentanaRackCad
             OnPropertyChanged(nameof(CanEditGuide));
             OnPropertyChanged(nameof(CanEditSelectionGuide));
             OnPropertyChanged(nameof(CanEditSafety));
-            foreach (var choice in _headerChoices) choice.SetReadOnly(!CanEdit);
+            if (SelectiveChoiceItem.RefreshList(ref _headerChoices, BuildHeaderChoices())) OnPropertyChanged(nameof(HeaderChoices)); // I-76: what the template gives stays locked
             OnPropertyChanged(nameof(CanInsertView));
             OnPropertyChanged(nameof(InsertViewBlockedText));
             RaiseStateIns(); // T4 ins: the button and the panel «Insertar vista…»
@@ -1347,7 +1348,7 @@ namespace RackCad.UI.VentanaRackCad
 
         private IReadOnlyList<DynamicFieldItem> BuildAdvancedFields() => new[]
         {
-            OptionalNumber("manual", "Altura manual de cabecera (vacío = calculada)", "in", _editor.ManualHeaderHeight, "Altura manual inválida (debe ser mayor que cero).", v => _editor.ManualHeaderHeight = v),
+            ManualHeightField(), // I-76: a template of fixed height gives it
             OptionalInt("sepCount", "Separadores (cantidad; vacío = estándar)", _editor.SeparatorCountOverride, "Cantidad de separadores inválida (entero >= 1, o vacío para estándar).", v => _editor.SeparatorCountOverride = v),
             OptionalNumber("sepSpacing", "Separación de separadores (vacío = estándar)", "in", _editor.SeparatorSpacingOverride, "Separación de separadores inválida (deja vacío para estándar).", v => _editor.SeparatorSpacingOverride = v),
             OptionalNumber("reinforcement", "Longitud del refuerzo del poste derivado (vacío = altura completa)", "in", _editor.DerivedPostReinforcementHeight, "Altura de refuerzo del poste derivado inválida (deja vacío para altura completa).", v => _editor.DerivedPostReinforcementHeight = v),
@@ -1508,7 +1509,7 @@ namespace RackCad.UI.VentanaRackCad
             // piece (a non-breaking space inside it), so the value wraps only between the pieces, at « · ».
             var items = new List<DynamicCalcItem>
             {
-                new("Altura de cabecera", Num(_editor.HeaderHeight) + " in" + (_editor.ManualHeaderHeight.HasValue ? " (manual)" : " (la más alta)")),
+                new("Altura de cabecera", Num(_editor.HeaderHeight) + " in" + HeaderHeightSource()),
                 new("Altura por poste", posts.Count == 0 ? "—" : string.Join(" · ", posts.Select((h, i) => "P" + (i + 1) + NoBreak + Num(h))) + NoBreak + "in"),
                 new("Subida de la cama", rises.Count == 0 ? "—" : string.Join(" · ", rises.Select((r, i) => "F" + (i + 1) + NoBreak + Num(r))) + NoBreak + "in"),
                 new("Posiciones de fondo del rack", _editor.PalletsDeep.ToString(CultureInfo.InvariantCulture)),

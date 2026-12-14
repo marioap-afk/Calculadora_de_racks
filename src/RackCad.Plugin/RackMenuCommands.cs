@@ -192,11 +192,12 @@ namespace RackCad.Plugin
                         if (dynamic.System != null) dynamic.System.Name = dynamicName;
                         var dynamicProducts = RackViewBatchProducts.Dynamic(document, dynamic.System, dynamic.Design,
                             dynamic.RackId, dynamicName, null, dynamic.SourceProject, null);
-                        RackViewBatchExecution.Run(document, dynamicProducts,
+                        var dynamicBatch = RackViewBatchExecution.Run(document, dynamicProducts,
                             RackViewBatchProductSession<RackCad.Domain.Systems.Dynamic.DynamicRackDesign,
                                 RackCad.Domain.Systems.Dynamic.DynamicRackSystem,
                                 RackCad.Application.Drawing.HeaderRunPlan>.Request(
                                     RackProductSourceKind.NewRack, dynamic.Kind, dynamic.RackId, dynamic.Views));
+                        if (dynamicBatch.Report.PlacedCount > 0) DrawingTemplatesData.AdoptTemplates(document, dynamic.Design?.CabeceraTemplate); // I-76
                         break;
                     case FlowBedInsertionRequest cama:
                         // I-60: one assigned name for the envelope and the block of a NEW cama.
@@ -248,11 +249,12 @@ namespace RackCad.Plugin
                         if (pushBack.System != null) pushBack.System.Name = pushBackName;
                         var pushBackProducts = RackViewBatchProducts.PushBack(document, pushBack.System, pushBack.Design,
                             pushBack.RackId, pushBackName, null, pushBack.SourceProject, null);
-                        RackViewBatchExecution.Run(document, pushBackProducts,
+                        var pushBackBatch = RackViewBatchExecution.Run(document, pushBackProducts,
                             RackViewBatchProductSession<RackCad.Domain.Systems.PushBack.PushBackDesign,
                                 RackCad.Domain.Systems.PushBack.PushBackSystem,
                                 RackCad.Application.Drawing.HeaderRunPlan>.Request(
                                     RackProductSourceKind.NewRack, pushBack.Kind, pushBack.RackId, pushBack.Views));
+                        if (pushBackBatch.Report.PlacedCount > 0) DrawingTemplatesData.AdoptTemplates(document, pushBack.Design?.Structure?.CabeceraTemplate); // I-76
                         break;
                 }
             }

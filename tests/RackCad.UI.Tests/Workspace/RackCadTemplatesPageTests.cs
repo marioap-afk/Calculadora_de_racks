@@ -14,6 +14,7 @@ using RackCad.Application.Systems.Selective;
 using RackCad.Application.VentanaRackCad;
 using RackCad.Application.Workspace;
 using RackCad.Domain.RackFrames;
+using RackCad.Domain.Systems.Dynamic;
 using RackCad.Domain.Systems.Selective;
 using RackCad.UI.VentanaRackCad;
 using RackCad.UI.Workspace;
@@ -45,11 +46,13 @@ namespace RackCad.UI.Tests
 
             public List<SelectiveDoorWrite> SelectiveWrites { get; } = new();
 
+            public List<RackDoorRequest> DynamicReads { get; } = new();
+
             public List<long> Abandoned { get; } = new();
 
             public RackCadClassicResult Answer { get; set; } = RackCadClassicResult.Started();
 
-            public event Action<RackDesignRead>? DesignRead { add { } remove { } }
+            public event Action<RackDesignRead>? DesignRead;
 
             public event Action<RackDesignWritten>? DesignWritten;
 
@@ -61,7 +64,11 @@ namespace RackCad.UI.Tests
 
             public event Action<TemplatesDoorWritten>? TemplatesWritten;
 
-            public RackCadClassicResult RequestDesign(RackDoorRequest request) => Answer;
+            public RackCadClassicResult RequestDesign(RackDoorRequest request)
+            {
+                DynamicReads.Add(request);
+                return Answer;
+            }
 
             public RackCadClassicResult RequestDynamicUpdate(RackDoorWrite write) => Answer;
 
@@ -97,6 +104,15 @@ namespace RackCad.UI.Tests
                 Racks.Add(new TemplateRackSource(rackId, name, Store.Serialize(SelectivePalletDesignDocument.From(design, rackId, name))));
             }
 
+            // I-76: a Dinámico of the drawing, as its envelope holds it.
+            public void PutDynamic(string rackId, string name, DynamicRackDesign design)
+            {
+                Racks.RemoveAll(r => r.RackId == rackId);
+                Racks.Add(new TemplateRackSource(rackId, name, new RackProjectStore().Serialize(RackProject.ForDynamic(design)), RackEmbedDocument.KindDynamic));
+            }
+
+            public DynamicRackDesign DynamicDesign(string rackId) => new RackProjectStore().Deserialize(Racks.Single(r => r.RackId == rackId).DesignJson).DynamicDesign;
+
             public SelectivePalletDesign Design(string rackId) => Store.Deserialize(Racks.Single(r => r.RackId == rackId).DesignJson).ToDomain();
 
             public DrawingTemplatesSnapshot Snapshot() => DrawingTemplatesRules.Read(Register, Racks, ProjectVariablesReadResult.Absent(), UiSupport.LoadCatalogSafe());
@@ -119,7 +135,12 @@ namespace RackCad.UI.Tests
                 }
 
                 Register = DrawingTemplatesRegister.Parse(plan.RegisterJson);
-                foreach (var item in plan.Racks) Put(item.RackId, item.Name, item.Selective.Design);
+                foreach (var item in plan.Racks)
+                {
+                    if (item.Dynamic != null) PutDynamic(item.RackId, item.Name, item.Dynamic.Design);
+                    else Put(item.RackId, item.Name, item.Selective.Design);
+                }
+
                 TemplatesWritten?.Invoke(new TemplatesDoorWritten(write.RequestId, true, plan.DoneText, plan.Racks.Select(r => r.RackId).ToList()));
             }
 
@@ -131,6 +152,17 @@ namespace RackCad.UI.Tests
                 SelectiveRead?.Invoke(read with
                 {
                     PostPeralteOptions = null,
+                    Templates = DrawingTemplatesRules.Offered(Register, Racks, ProjectVariablesReadResult.Absent()),
+                });
+            }
+
+            // RACKDINAMICOABRIR, with the templates of the drawing (I-76)
+            public void AnswerDynamicRead()
+            {
+                var request = DynamicReads.Last();
+                var rack = Racks.Single(r => r.RackId == request.RackId);
+                DesignRead?.Invoke(new RackDesignRead(request.RequestId, rack.RackId, true, RackEmbedDocument.KindDynamic, rack.Name, rack.DesignJson, null)
+                {
                     Templates = DrawingTemplatesRules.Offered(Register, Racks, ProjectVariablesReadResult.Absent()),
                 });
             }
@@ -181,6 +213,22 @@ namespace RackCad.UI.Tests
                 page.Open(id);
                 Assert.True(page.IsDetail, page.Message);
                 return page;
+            }
+
+            // I-76: a Dinámico joins the drawing and the list of racks.
+            public void AddDynamic(string rackId, string name, DynamicRackDesign design)
+            {
+                Door.PutDynamic(rackId, name, design);
+                Summary.ListResponder = (_, _) => BrowserRackList.Ready(Door.Racks.Select(r => new BrowserRackListEntry(r.RackId, r.Name, r.Kind, new[] { "frontal" })).ToArray());
+                Window.Refresh();
+            }
+
+            public DynamicEditorViewModel EditDynamicHere(string rackId)
+            {
+                Window.OpenRack(rackId);
+                Window.EditDynamicHere();
+                Door.AnswerDynamicRead();
+                return Window.ActiveDynamicEditor!;
             }
 
             public SelectiveEditorViewModel EditHere(string rackId)
@@ -733,6 +781,51 @@ namespace RackCad.UI.Tests
             var page = rig.Show();
             page.ShowList();
             return page.Rows.Select(r => r.Name);
+        }
+
+        // ------------------------------------------------------------------ I-76: a Dinámico chooses one template for the whole rack
+
+        private static DynamicRackDesign NewDynamic(DrawingCabeceraTemplate? template = null)
+        {
+            var store = new RackProjectStore();
+            var design = store.Deserialize(store.Serialize(RackProject.ForDynamic(DynamicDraftEditor.CreateNew(UiSupport.LoadCatalogSafe()).Design))).DynamicDesign;
+            design.CabeceraTemplate = template;
+            return design;
+        }
+
+        [Fact]
+        public void ADinamicoOpenedHereIsOfferedTheTemplatesOfTheDrawing()
+        {
+            var rig = TwoRacks();
+            rig.AddDynamic("DIN-1", "Dinámico A", NewDynamic());
+
+            var editor = rig.EditDynamicHere("DIN-1");
+
+            var choice = editor.HeaderChoices.Single(c => c.Key == "cabeceraTemplate");
+            Assert.Equal(new[] { "Calculadas", "Cabecera reforzada" }, choice.Options.Select(o => o.Label));
+            choice.SelectedValue = ReinforcedKey;
+            Assert.Equal(ReinforcedId, editor.RackTemplate?.Id);
+            Assert.True(editor.IsDirty);
+        }
+
+        [Fact]
+        public void ThePageUpdatesADinamicoThatUsesTheTemplate_AndMarksItsEditor()
+        {
+            var rig = TwoRacks();
+            rig.AddDynamic("DIN-1", "Dinámico A", NewDynamic(Reinforced()));
+            var editor = rig.EditDynamicHere("DIN-1");
+            var page = rig.ShowTemplate();
+            Assert.Contains(page.Uses, u => u.RackId == "DIN-1" && u.Where == "Todo el rack");
+
+            ChangeHeight(page, "250");
+            page.AskUpdate();
+            page.Confirm();
+            rig.Door.AnswerWrite();
+
+            Assert.Equal(250.0, rig.Door.DynamicDesign("DIN-1").CabeceraTemplate.Cabecera.Height, 6);
+            Assert.Contains("Dinámico A", page.Message);
+            Assert.True(editor.DrawingChange.IsChanged);
+            rig.Door.AnswerRead();
         }
 
         [Fact]

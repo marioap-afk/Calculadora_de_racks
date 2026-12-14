@@ -10,6 +10,7 @@ using RackCad.Application.Workspace;
 using RackCad.Domain.RackFrames;
 using RackCad.Domain.Systems.Selective;
 using Xunit;
+using RackCad.Application.RackFrames;
 
 namespace RackCad.Tests
 {
@@ -164,7 +165,7 @@ namespace RackCad.Tests
             Assert.All(plan.Racks, i => Assert.True(i.IsWellFormed));
             Assert.Equal(new[] { 288.0, 288.0, 288.0, 288.0 }, Heights(plan.Racks[0]));
             Assert.Equal(new[] { 288.0, 0.0, 0.0, 0.0 }, Heights(plan.Racks[1]));
-            Assert.Equal(288.0, SelectiveCabeceraTemplates.Find(plan.Racks[0].Selective.Design.CabeceraTemplates, "t1").Cabecera.Height);
+            Assert.Equal(288.0, DrawingCabeceraTemplates.Find(plan.Racks[0].Selective.Design.CabeceraTemplates, "t1").Cabecera.Height);
             var stored = DrawingTemplatesRegister.Parse(plan.RegisterJson).Cabeceras;
             Assert.Equal(new[] { ("t2", 240.0), ("t1", 288.0) }, stored.Select(t => (t.Id, t.Cabecera.Height))); // the one only a rack had goes to the register too
             Assert.Contains("se actualizaron 2 racks", plan.DoneText);
@@ -277,7 +278,7 @@ namespace RackCad.Tests
             var entry = Assert.Single(Read(DrawingTemplatesRegister.Empty, racks).Templates);
             Assert.Equal("Tipo anterior", entry.Template.Name);
 
-            var changed = SelectiveCabeceraTemplates.CopyOf(entry.Template);
+            var changed = DrawingCabeceraTemplates.CopyOf(entry.Template);
             changed.Cabecera = SelectiveTemplateFixtures.Recipe(288.0);
 
             Assert.Equal(new[] { 288.0, 288.0, 288.0, 288.0 }, Heights(Assert.Single(Plan(DrawingTemplatesRegister.Empty, racks, changed).Racks)));
@@ -359,7 +360,7 @@ namespace RackCad.Tests
 
             var register = DrawingTemplatesRegister.Parse(first);
             Assert.Equal("Reforzada", Assert.Single(register.Cabeceras).Name);
-            Assert.True(SelectiveCabeceraTemplates.SameVersion(Template(), register.Cabeceras[0]));
+            Assert.True(DrawingCabeceraTemplates.SameVersion(Template(), register.Cabeceras[0]));
             // The same rack again, and then with no template: nothing to write, and the template is still there.
             var plain = SelectivePalletDesignDocument.From(SelectiveTemplateFixtures.Design(), "r1", "A");
             Assert.Null(DrawingTemplatesRules.Adopt(register, made, made));

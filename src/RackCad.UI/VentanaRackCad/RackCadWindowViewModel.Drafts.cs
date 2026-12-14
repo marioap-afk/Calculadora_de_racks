@@ -285,6 +285,8 @@ namespace RackCad.UI.VentanaRackCad
 
             Wire(editor);
             _dynamicDrafts[(session, rackId)] = new DynamicDraftEntry(session, editor);
+            WireTemplates(session, editor); // I-76
+            NeedTemplates(session);
             if (seed.Project != null) editor.Say(OpenedText(label, seed, draft.LoadNotice, null), error: false);
             return editor;
         }

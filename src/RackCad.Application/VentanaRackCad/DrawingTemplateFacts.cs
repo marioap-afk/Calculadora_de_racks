@@ -5,6 +5,7 @@ using System.Linq;
 using RackCad.Application.Catalogs;
 using RackCad.Application.Systems.Selective;
 using RackCad.Domain.RackFrames;
+using RackCad.Application.RackFrames;
 
 namespace RackCad.Application.VentanaRackCad
 {
@@ -28,7 +29,7 @@ namespace RackCad.Application.VentanaRackCad
             {
                 new DrawingTemplateFact("Tipo", CabeceraDraftEditor.ConstructionLabel(cabecera.Construction)),
                 new DrawingTemplateFact("Alto", DrawingTemplatesText.Height(template)),
-                // In a structural cabecera the post is the one of each rack (SelectiveCabeceraTemplates.ForPlace).
+                // In a structural cabecera the post is the one of each rack (DrawingCabeceraTemplates.ForPlace).
                 new DrawingTemplateFact("Postes", structural ? "Los de cada rack" : BySide(Name(catalog, cabecera.LeftPost?.PostCatalogId), Name(catalog, cabecera.RightPost?.PostCatalogId))),
             };
             if (!structural) facts.Add(new DrawingTemplateFact("Refuerzo", BySide(Reinforcement(template, cabecera.LeftPost), Reinforcement(template, cabecera.RightPost))));
@@ -60,7 +61,7 @@ namespace RackCad.Application.VentanaRackCad
             if (from == null || to == null) return Array.Empty<string>();
             var changes = new List<string>();
             if (!string.Equals(from.Name?.Trim(), to.Name?.Trim(), StringComparison.Ordinal)) changes.Add("Nombre: " + from.Name + " → " + to.Name);
-            if (SelectiveCabeceraTemplates.SameVersion(from, to)) return changes;
+            if (DrawingCabeceraTemplates.SameVersion(from, to)) return changes;
             var before = Of(from, catalog);
             var recipe = Of(to, catalog).Select(f => (f.Label, Was: before.FirstOrDefault(b => b.Label == f.Label)?.Value ?? "—", Is: f.Value))
                 .Where(f => !string.Equals(f.Was, f.Is, StringComparison.Ordinal)).Select(f => f.Label + ": " + f.Was + " → " + f.Is).ToList();

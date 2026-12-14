@@ -839,6 +839,8 @@ namespace RackCad.Application.Systems.PushBack
                 HeaderPostCatalogId = shared.HeaderPostCatalogId,
                 PostPeralte = shared.PostPeralte,
                 HeaderConstruction = shared.HeaderConstruction,
+                // I-76: the template of the rack is of both sides, like its type of cabecera.
+                CabeceraTemplate = shared.CabeceraTemplate,
                 // I-42 (correccion aislada 3) — el DATUM viaja con la intencion estructural compartida. Omitirlo
                 // dejaba la sub-estructura de cada lado y la compuesta leyendo «Alto 1er nivel» con la semantica
                 // HISTORICA, de modo que declarar el lado B movia el primer nivel del lado A —medido: de 8.6053 a

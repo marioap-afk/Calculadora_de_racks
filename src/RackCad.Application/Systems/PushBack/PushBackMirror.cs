@@ -146,6 +146,7 @@ namespace RackCad.Application.Systems.PushBack
                 InOutBeamCatalogId = source.InOutBeamCatalogId,
                 PostPeralte = source.PostPeralte,
                 HeaderConstruction = source.HeaderConstruction,
+                CabeceraTemplate = source.CabeceraTemplate, // I-76: the mirror draws the same cabeceras
                 InOutBeamDepth = source.InOutBeamDepth,
                 SeparatorCountOverride = source.SeparatorCountOverride,
                 SeparatorSpacingOverride = source.SeparatorSpacingOverride,

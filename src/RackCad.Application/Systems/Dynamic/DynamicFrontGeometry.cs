@@ -366,6 +366,13 @@ namespace RackCad.Application.Systems.Dynamic
             }
 
             var postId = configuration.LeftPost?.PostCatalogId ?? PostId(system, catalog);
+            // I-76: a rack with a template gives it, at this height, to every calculated cabecera.
+            var fromTemplate = DynamicCabeceraTemplate.ForModule(system, module, catalog, height, postId);
+            if (fromTemplate != null)
+            {
+                return fromTemplate;
+            }
+
             if (configuration.Construction == FrameConstruction.StructuralBolted)
             {
                 return SystemCabecera.BuildStructural(catalog, postId, height, module.Length);

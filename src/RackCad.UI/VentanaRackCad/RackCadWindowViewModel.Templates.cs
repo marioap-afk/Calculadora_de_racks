@@ -5,6 +5,7 @@ using RackCad.Application.Systems.Selective;
 using RackCad.Application.VentanaRackCad;
 using RackCad.Application.Workspace;
 using RackCad.Domain.RackFrames;
+using RackCad.Application.RackFrames;
 
 namespace RackCad.UI.VentanaRackCad
 {
@@ -71,12 +72,15 @@ namespace RackCad.UI.VentanaRackCad
             var page = TemplatesPage;
             if (page == null || _shortcutAsking || !page.NeedsRead || !page.CanRead || _inFlight != null) return;
             if (IsTemplatesPage) ReadTemplates(page, quiet: false);
-            else if (HasNewSelectiveWithoutTemplates(page.Session)) ReadTemplates(page, quiet: true);
+            else if (HasNewRackWithoutTemplates(page.Session)) ReadTemplates(page, quiet: true);
         }
 
-        // A new Selectivo was never read from the drawing, so nothing brought it the templates.
-        private bool HasNewSelectiveWithoutTemplates(SessionId session)
-            => !_templatesOfDrawing.ContainsKey(session) && _selectiveDrafts.Any(p => p.Key.Session == session && p.Value.Editor.IsNewRack);
+        // A new Selectivo, Dinámico or Push Back was never read from the drawing, so nothing brought it the templates.
+        private bool HasNewRackWithoutTemplates(SessionId session)
+            => !_templatesOfDrawing.ContainsKey(session)
+               && (_selectiveDrafts.Any(p => p.Key.Session == session && p.Value.Editor.IsNewRack)
+                   || _dynamicDrafts.Any(p => p.Key.Session == session && p.Value.Editor.IsNewRack)
+                   || _pushBackDrafts.Any(p => p.Key.Session == session && p.Value.Editor.IsNewRack));
 
         // quiet: the refusal «Busy» is not the user's problem (the read follows an answer of the door, inside its command, or nobody asked for
         // it): the page keeps what it says and reads when the window presents the drawing again.
@@ -184,8 +188,7 @@ namespace RackCad.UI.VentanaRackCad
                 if (written.Written)
                 {
                     var marked = (written.RedrawnRackIds ?? Array.Empty<string>())
-                        .Where(rack => MarkRedrawnByVariables(request.Session, rack) && _selectiveDrafts.ContainsKey((request.Session, rack)))
-                        .Select(rack => SelectiveNameOf(_selectiveDrafts[(request.Session, rack)])).ToList();
+                        .Select(rack => MarkRedrawnByTemplates(request.Session, rack)).Where(name => name != null).ToList();
                     if (marked.Count > 0)
                     {
                         page.Say(page.Message + " El editor de " + string.Join(", ", marked)
@@ -201,13 +204,48 @@ namespace RackCad.UI.VentanaRackCad
             });
         }
 
-        // ------------------------------------------------------------------ the templates of the Selectivo editors
+        // A rack the page redrew whose editor, opened and not touched, shows what there was before: it says so and offers to read it again.
+        // Its name; null when no editor of the window has it like that.
+        private string MarkRedrawnByTemplates(SessionId session, string rackId)
+        {
+            var key = (session, rackId);
+            if (MarkRedrawnByVariables(session, rackId)) return SelectiveNameOf(_selectiveDrafts[key]);
+            if (_dynamicDrafts.TryGetValue(key, out var dynamic) && !dynamic.Editor.IsNewRack && !dynamic.Editor.IsDirty && !dynamic.Editor.IsWriting)
+            {
+                Mark(dynamic.Editor.DrawingChange, key, EditDynamicHere);
+                return DynamicNameOf(dynamic.Editor);
+            }
+
+            if (_pushBackDrafts.TryGetValue(key, out var pushBack) && !pushBack.Editor.IsNewRack && !pushBack.Editor.IsDirty && !pushBack.Editor.IsWriting)
+            {
+                Mark(pushBack.Editor.DrawingChange, key, EditPushBackHere);
+                return PushBackNameOf(pushBack);
+            }
+
+            return null;
+        }
+
+        // ------------------------------------------------------------------ the templates of the editors of a rack
 
         private void RememberTemplates(SessionId session, IReadOnlyList<DrawingCabeceraTemplate> templates)
         {
             if (templates == null) return;
             _templatesOfDrawing[session] = templates;
             foreach (var pair in _selectiveDrafts.Where(p => p.Key.Session == session)) pair.Value.Editor.SetDrawingTemplates(templates);
+            foreach (var pair in _dynamicDrafts.Where(p => p.Key.Session == session)) pair.Value.Editor.SetDrawingTemplates(templates);
+            foreach (var pair in _pushBackDrafts.Where(p => p.Key.Session == session)) pair.Value.Editor.SetDrawingTemplates(templates);
+        }
+
+        // What every Dinámico editor of the window gets: the templates known of its drawing (one for all its cabeceras).
+        private void WireTemplates(SessionId session, DynamicEditorViewModel editor)
+        {
+            if (_templatesDoor != null && _templatesOfDrawing.TryGetValue(session, out var templates)) editor.SetDrawingTemplates(templates);
+        }
+
+        // What every Push Back editor of the window gets: the templates known of its drawing (one for all its cabeceras).
+        private void WireTemplates(SessionId session, PushBackEditorViewModel editor)
+        {
+            if (_templatesDoor != null && _templatesOfDrawing.TryGetValue(session, out var templates)) editor.SetDrawingTemplates(templates);
         }
 
         // What every Selectivo editor of the window gets: the templates known of its drawing, and «Ver plantilla».
@@ -218,7 +256,8 @@ namespace RackCad.UI.VentanaRackCad
             if (_templatesOfDrawing.TryGetValue(session, out var templates)) editor.SetDrawingTemplates(templates);
         }
 
-        // «Nuevo» has a Selectivo and the window never knew the templates of the drawing: it asks for them without a word.
+        // «Nuevo» has a Selectivo, a Dinámico or a Push Back and the window never knew the templates of the drawing: it asks for them without
+        // a word.
         private void NeedTemplates(SessionId session)
         {
             if (_templatesDoor != null && !_templatesOfDrawing.ContainsKey(session) && _inFlight == null && !_shortcutAsking)
@@ -237,8 +276,17 @@ namespace RackCad.UI.VentanaRackCad
         {
             if (_templatesDoor == null) return;
             var known = _templatesOfDrawing.TryGetValue(session, out var templates) ? templates : Array.Empty<DrawingCabeceraTemplate>();
-            var added = editor.RackTemplates.Where(t => SelectiveCabeceraTemplates.Find(known, t.Id) == null).ToList();
+            var added = editor.RackTemplates.Where(t => DrawingCabeceraTemplates.Find(known, t.Id) == null).ToList();
             if (added.Count > 0) RememberTemplates(session, known.Concat(added).ToList());
+        }
+
+        // A Dinámico or a Push Back was written: the template it uses is of the drawing now (the plugin adopted it), and the other racks can
+        // choose it.
+        private void RackTemplateWritten(SessionId session, DrawingCabeceraTemplate template)
+        {
+            if (_templatesDoor == null || !DrawingCabeceraTemplates.IsUsable(template)) return;
+            var known = _templatesOfDrawing.TryGetValue(session, out var templates) ? templates : Array.Empty<DrawingCabeceraTemplate>();
+            if (DrawingCabeceraTemplates.Find(known, template.Id) == null) RememberTemplates(session, known.Append(DrawingCabeceraTemplates.CopyOf(template)).ToList());
         }
 
         // ------------------------------------------------------------------ the hooks of the window

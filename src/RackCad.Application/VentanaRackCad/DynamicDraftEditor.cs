@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using RackCad.Application.Catalogs;
 using RackCad.Application.Persistence;
+using RackCad.Application.RackFrames;
 using RackCad.Application.Systems.Dynamic;
 using RackCad.Application.Systems.Selective;
 using RackCad.Application.Systems.Shared;
@@ -32,7 +33,7 @@ namespace RackCad.Application.VentanaRackCad
     /// and keeps the last valid system and design, exactly as the classic editor keeps its last valid preview. Nothing here writes the
     /// drawing.
     /// </summary>
-    public sealed class DynamicDraftEditor
+    public sealed partial class DynamicDraftEditor
     {
         private readonly DynamicRackSystemBuilder _builder;
         private readonly DynamicRackSystemResolver _resolver;
@@ -76,6 +77,12 @@ namespace RackCad.Application.VentanaRackCad
         /// type is not recomposed with it; the reason says to give them back to the calculated one first.
         /// </summary>
         public FrameConstruction HeaderConstruction { get; set; }
+
+        /// <summary>
+        /// I-76: «Plantilla de cabecera», the template of the drawing that every calculated cabecera of the rack takes (the rack's own copy);
+        /// null = the calculated cabeceras. Chosen through <see cref="RackCabeceraTemplateChoice"/>; the caller recomposes.
+        /// </summary>
+        public DrawingCabeceraTemplate CabeceraTemplate { get; set; }
 
         /// <summary>Numbering, rack name, annotation scale and dimensions. <c>DimensionViews</c> stays null (legacy) until it is chosen.</summary>
         public DynamicAnnotationOptions Annotations { get; set; } = new DynamicAnnotationOptions();
@@ -271,6 +278,7 @@ namespace RackCad.Application.VentanaRackCad
             _palletsDeepTotal = System.PalletsDeep;
             PostPeralte = System.PostPeralte > 0.0 ? System.PostPeralte : DynamicFrontGeometry.PostPeralte(System, Catalog);
             HeaderConstruction = System.HeaderConstruction;
+            CabeceraTemplate = DrawingCabeceraTemplates.CopyOf(System.CabeceraTemplate);
             Matrix.RestoreFromResolved(System.Fronts);
             Annotations = new DynamicAnnotationOptions
             {
@@ -289,7 +297,7 @@ namespace RackCad.Application.VentanaRackCad
             DerivedPostReinforcementHeight = System.DerivedPostReinforcementHeight;
             ManualHeaderHeight = System.ManualHeaderHeightOverride;
             DerivedHeight = resolution.Height;
-            HeaderHeight = System.ManualHeaderHeightOverride ?? resolution.Height.HeaderHeight;
+            HeaderHeight = DynamicCabeceraTemplate.HeightOverride(System.CabeceraTemplate, System.ManualHeaderHeightOverride) ?? resolution.Height.HeaderHeight;
 
             var postId = loaded.HeaderPostCatalogId;
             if (string.IsNullOrWhiteSpace(postId))
@@ -376,7 +384,7 @@ namespace RackCad.Application.VentanaRackCad
                 beamDepth = DynamicLoadBeamGeometry.ResolveBeamDepth(Catalog, DynamicRackDefaults.InOutBeamCatalogId, beamDepth);
                 var totalDepth = palletsDeep * pallet.Depth + 2.0 * DynamicRackDefaults.HeaderEndAllowance;
                 var derived = DynamicHeaderHeightCalculator.Calculate(pallet.Height, levels, firstLevel, beamDepth, totalDepth);
-                var headerHeight = ManualHeaderHeight ?? derived.HeaderHeight;
+                var headerHeight = DynamicCabeceraTemplate.HeightOverride(CabeceraTemplate, ManualHeaderHeight) ?? derived.HeaderHeight;
 
                 // The recomposition works on a copy of the last valid system (the system IS the resolution of the last valid design), so
                 // the system already published, or handed to AutoCAD, is never mutated, and a recomposition that fails leaves it whole.
@@ -412,6 +420,7 @@ namespace RackCad.Application.VentanaRackCad
                 }
 
                 system.HeaderConstruction = HeaderConstruction;
+                system.CabeceraTemplate = DrawingCabeceraTemplates.CopyOf(CabeceraTemplate);
                 _builder.ApplyPostPeralte(system, PostPeralte);
                 system.SeparatorCountOverride = SeparatorCountOverride.HasValue && SeparatorCountOverride.Value >= 1 ? SeparatorCountOverride : null;
                 system.SeparatorSpacingOverride = SeparatorSpacingOverride.HasValue && SeparatorSpacingOverride.Value > 0.0 ? SeparatorSpacingOverride : null;
@@ -448,7 +457,7 @@ namespace RackCad.Application.VentanaRackCad
                 Matrix.RefreshFromResolved(System.Fronts);
                 _palletsDeepTotal = palletsDeep;
                 DerivedHeight = derived;
-                HeaderHeight = System.ManualHeaderHeightOverride ?? resolution.Height.HeaderHeight;
+                HeaderHeight = DynamicCabeceraTemplate.HeightOverride(System.CabeceraTemplate, System.ManualHeaderHeightOverride) ?? resolution.Height.HeaderHeight;
                 LastRebuildReport = report;
                 return true;
             }

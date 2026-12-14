@@ -37,6 +37,15 @@ namespace RackCad.Plugin
         /// Redraws every view of the rack with the draft and then, with <paramref name="insertViews"/>, places those views as linked copies.
         /// It answers how many views it redrew and how many stale cuts it erased: zero and zero when it stopped before any geometry.
         /// </summary>
+        /// <summary>
+        /// I-76: after <see cref="Apply"/> redrew the rack, the template it has now and the one it had before join the templates of the
+        /// drawing (<see cref="DrawingTemplatesData.AdoptTemplates"/>). Apart from <see cref="Apply"/>, whose body is a copy of RACKEDITAR.
+        /// </summary>
+        internal static void AdoptTemplates(Document document, int redrawn, PushBackDesign design, RackProject before)
+        {
+            if (redrawn > 0) DrawingTemplatesData.AdoptTemplates(document, design?.Structure?.CabeceraTemplate, before?.PushBackDesign?.Structure?.CabeceraTemplate);
+        }
+
         internal static (int Redrawn, int Erased) Apply(
             Document document, ObjectId blockId, RackEmbedDocument embed, RackProject project, PushBackDesign design, PushBackSystem system,
             string rackId, IReadOnlyList<RackViewAddress> insertViews)

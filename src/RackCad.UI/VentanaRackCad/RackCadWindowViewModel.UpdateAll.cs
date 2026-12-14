@@ -749,6 +749,7 @@ namespace RackCad.UI.VentanaRackCad
                 else editor.Say(written.Message, error: true);
                 if (!written.Written) EchoHiddenDraft(editor, written.Message, failed: true);
                 editor.PropertiesWritten(written);
+                if (written.Written) RackTemplateWritten(request.Session, editor.RackTemplate); // I-76
             }
         }
     }

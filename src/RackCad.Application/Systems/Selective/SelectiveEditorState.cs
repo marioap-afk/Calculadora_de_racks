@@ -4,6 +4,7 @@ using System.Linq;
 using RackCad.Application.Systems.Shared;
 using RackCad.Domain.RackFrames;
 using RackCad.Domain.Systems.Selective;
+using RackCad.Application.RackFrames;
 
 namespace RackCad.Application.Systems.Selective
 {
@@ -103,12 +104,12 @@ namespace RackCad.Application.Systems.Selective
         public void LoadTemplates(IEnumerable<DrawingCabeceraTemplate> templates, IEnumerable<IEnumerable<string>> rows)
         {
             CabeceraTemplates.Clear();
-            CabeceraTemplates.AddRange((templates ?? Enumerable.Empty<DrawingCabeceraTemplate>()).Where(SelectiveCabeceraTemplates.IsUsable).Select(SelectiveCabeceraTemplates.CopyOf));
+            CabeceraTemplates.AddRange((templates ?? Enumerable.Empty<DrawingCabeceraTemplate>()).Where(DrawingCabeceraTemplates.IsUsable).Select(DrawingCabeceraTemplates.CopyOf));
             PostCabeceraTemplateIds.Clear();
             foreach (var row in rows ?? Enumerable.Empty<IEnumerable<string>>())
             {
                 PostCabeceraTemplateIds.Add((row ?? Enumerable.Empty<string>())
-                    .Select(id => SelectiveCabeceraTemplates.Find(CabeceraTemplates, id)?.Id).ToList());
+                    .Select(id => DrawingCabeceraTemplates.Find(CabeceraTemplates, id)?.Id).ToList());
             }
 
             // A post the design says nothing about is calculated: it must not look like one that just appeared (SyncTemplateIds).
@@ -151,7 +152,7 @@ namespace RackCad.Application.Systems.Selective
             for (var i = 0; i < row.Count; i++)
             {
                 if (CabeceraAt(fondoIndex, i) != null) continue;
-                if (row[i] == null || (common != null && !SelectiveCabeceraTemplates.SameId(common, row[i]))) return null;
+                if (row[i] == null || (common != null && !DrawingCabeceraTemplates.SameId(common, row[i]))) return null;
                 common = row[i];
             }
 
@@ -1484,8 +1485,8 @@ namespace RackCad.Application.Systems.Selective
 
             foreach (var extension in PostFrontExtensions) design.PostFrontExtensions.Add(extension); // I-75
             foreach (var extension in PostBackExtensions) design.PostBackExtensions.Add(extension);
-            foreach (var template in CabeceraTemplates.Where(t => PostCabeceraTemplateIds.Any(row => row.Any(id => SelectiveCabeceraTemplates.SameId(id, t.Id))))) // I-76
-                design.CabeceraTemplates.Add(SelectiveCabeceraTemplates.CopyOf(template));
+            foreach (var template in CabeceraTemplates.Where(t => PostCabeceraTemplateIds.Any(row => row.Any(id => DrawingCabeceraTemplates.SameId(id, t.Id))))) // I-76
+                design.CabeceraTemplates.Add(DrawingCabeceraTemplates.CopyOf(template));
             if (design.CabeceraTemplates.Count > 0)
             {
                 foreach (var row in PostCabeceraTemplateIds) design.PostCabeceraTemplateIds.Add(new List<string>(row));

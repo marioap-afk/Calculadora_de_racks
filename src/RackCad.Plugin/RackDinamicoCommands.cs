@@ -331,6 +331,11 @@ namespace RackCad.Plugin
                 if (!RackUpdateAllScope.IsActive) document.Editor.Regen();
             }
 
+            if (updatedLateral + updatedFrontal + updatedPlanta > 0)
+            {
+                DrawingTemplatesData.AdoptTemplates(document, design?.CabeceraTemplate, project?.DynamicDesign?.CabeceraTemplate); // I-76
+            }
+
             if (!window.UpdateOnly)
             {
                 // T6 b1 (I-02 of the review of B-1): the queue places the new views only when every view that remains was redrawn; the

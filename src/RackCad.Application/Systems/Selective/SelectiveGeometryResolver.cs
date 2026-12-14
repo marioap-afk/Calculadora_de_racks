@@ -78,7 +78,7 @@ namespace RackCad.Application.Systems.Selective
             var height = template.EachPostHeight ? SelectiveCabeceraTemplates.PostHeight(system, fondo, post) : 0.0;
             var key = (template.Id.Trim().ToUpperInvariant(), Math.Round(depth, 6), Math.Round(peralte, 6), Math.Round(height, 6));
             if (!copies.TryGetValue(key, out var shared))
-                copies[key] = shared = SelectiveCabeceraTemplates.ForPlace(template, depth, peralte, height, SelectiveCabeceraAuthority.StructuralPostAt(system, catalog, post), catalog);
+                copies[key] = shared = DrawingCabeceraTemplates.ForPlace(template, depth, peralte, height, SelectiveCabeceraAuthority.StructuralPostAt(system, catalog, post), catalog);
             return shared;
         }
 

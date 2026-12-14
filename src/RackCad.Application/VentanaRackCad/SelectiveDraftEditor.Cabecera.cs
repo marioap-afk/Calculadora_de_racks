@@ -59,7 +59,7 @@ namespace RackCad.Application.VentanaRackCad
             }
             else if (CabeceraTemplateAt(fondo, post) is DrawingCabeceraTemplate used)
             {
-                seed = SelectiveCabeceraTemplates.ForPlace(used, depth, PostPeralteOverride(post) ?? PostPeralte, CabeceraHeightAt(fondo, post), RackStructuralPost(post), Catalog);
+                seed = DrawingCabeceraTemplates.ForPlace(used, depth, PostPeralteOverride(post) ?? PostPeralte, CabeceraHeightAt(fondo, post), RackStructuralPost(post), Catalog);
             }
             else
             {

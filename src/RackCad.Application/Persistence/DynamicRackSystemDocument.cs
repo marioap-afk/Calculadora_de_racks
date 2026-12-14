@@ -43,6 +43,13 @@ namespace RackCad.Application.Persistence
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public FrameConstruction? HeaderConstruction { get; set; }
 
+        /// <summary>
+        /// I-76: the cabecera template of the drawing that the calculated cabeceras of the rack take, the rack's own copy. Absent in every
+        /// document before I-76, and absent means what it always meant: the calculated cabeceras.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public DrawingCabeceraTemplateDocument CabeceraTemplate { get; set; }
+
         public double? PostPeralte { get; set; }
         public int? SeparatorCountOverride { get; set; }
         public double? SeparatorSpacingOverride { get; set; }
@@ -112,6 +119,7 @@ namespace RackCad.Application.Persistence
                     : system.InOutBeamCatalogId,
                 HeaderPostCatalogId = postId,
                 HeaderConstruction = system.HeaderConstruction == FrameConstruction.Formed ? null : system.HeaderConstruction,
+                CabeceraTemplate = DrawingCabeceraTemplateDocument.From(system.CabeceraTemplate),
                 PostPeralte = system.PostPeralte > 0.0
                     ? system.PostPeralte
                     : system.Modules.FirstOrDefault(module => module.IsHeader
@@ -167,6 +175,7 @@ namespace RackCad.Application.Persistence
                 InOutBeamCatalogId = design.InOutBeamCatalogId,
                 HeaderPostCatalogId = design.HeaderPostCatalogId,
                 HeaderConstruction = design.HeaderConstruction == FrameConstruction.Formed ? null : design.HeaderConstruction,
+                CabeceraTemplate = DrawingCabeceraTemplateDocument.From(design.CabeceraTemplate),
                 PostPeralte = design.PostPeralte > 0.0 ? design.PostPeralte : (double?)null,
                 SeparatorCountOverride = design.SeparatorCountOverride,
                 SeparatorSpacingOverride = design.SeparatorSpacingOverride,
@@ -212,16 +221,18 @@ namespace RackCad.Application.Persistence
         public bool CarriesStructuralCabeceras()
             => HeaderConstruction.HasValue
                || (Modules?.Any(module => module?.Header?.IsStructural() == true) ?? false)
-               || (HeaderLineOverrides?.Any(line => line?.Header?.IsStructural() == true) ?? false);
+               || (HeaderLineOverrides?.Any(line => line?.Header?.IsStructural() == true) ?? false)
+               || CabeceraTemplate?.Cabecera?.IsStructural() == true;
 
-        // The cabeceras the USER owns: the one of a module that is not the calculated one, and the one of a line. The
-        // stored cabecera of a calculated module is not an authority: the resolver builds it again with the type of the rack.
+        // The cabeceras the USER owns: the one of a module that is not the calculated one, the one of a line, and the template of the rack
+        // (I-76). The stored cabecera of a calculated module is not an authority: the resolver builds it again with the type of the rack.
         private IEnumerable<RackFrameProjectDocument> CustomCabeceras()
             => (Modules ?? Enumerable.Empty<DynamicRackModuleDocument>())
                 .Where(module => module?.Header != null && !(module.UseCalculatedHeaderConfiguration ?? false))
                 .Select(module => module.Header)
                 .Concat((HeaderLineOverrides ?? Enumerable.Empty<DynamicHeaderLineOverrideDocument>())
-                    .Where(line => line?.Header != null).Select(line => line.Header));
+                    .Where(line => line?.Header != null).Select(line => line.Header))
+                .Concat(CabeceraTemplate?.Cabecera == null ? Enumerable.Empty<RackFrameProjectDocument>() : new[] { CabeceraTemplate.Cabecera });
 
         /// <summary>
         /// <paramref name="allowStructural"/> is what the WRAPPER says (<see cref="StructuralSystemSchema.Admits"/>).
@@ -257,6 +268,7 @@ namespace RackCad.Application.Persistence
                 DerivedPostHeight = DerivedPostHeight,
                 ManualHeaderHeightOverride = ManualHeaderHeightOverride,
                 HeaderConstruction = HeaderConstruction ?? FrameConstruction.Formed,
+                CabeceraTemplate = CabeceraTemplate?.ToDomain(allowStructural),
                 NumberFronts = NumberFronts ?? false,
                 NumberLevels = NumberLevels ?? false,
                 DrawRackName = DrawRackName ?? false,
@@ -356,6 +368,7 @@ namespace RackCad.Application.Persistence
                 DerivedPostHeight = DerivedPostHeight,
                 ManualHeaderHeightOverride = ManualHeaderHeightOverride,
                 HeaderConstruction = HeaderConstruction ?? FrameConstruction.Formed,
+                CabeceraTemplate = CabeceraTemplate?.ToDomain(allowStructural),
                 NumberFronts = NumberFronts ?? false,
                 NumberLevels = NumberLevels ?? false,
                 DrawRackName = DrawRackName ?? false,

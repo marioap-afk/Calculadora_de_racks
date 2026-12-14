@@ -7,6 +7,7 @@ using RackCad.Application.Systems.Dynamic;
 using RackCad.Application.Persistence;
 using RackCad.Application.Catalogs;
 using RackCad.Application.ProjectVariables;
+using RackCad.Application.RackFrames;
 using RackCad.Application.Systems.Selective;
 using RackCad.Application.Systems.Shared;
 using RackCad.Application.VentanaRackCad;
@@ -28,9 +29,15 @@ namespace RackCad.UI.VentanaRackCad
             new SelectiveChoiceOption(nameof(FrameConstruction.StructuralBolted), "Estructural atornillada")
         };
 
+        /// <summary>
+        /// «Tipo de cabecera» and «Poste» of the rack. <paramref name="template"/> (I-76): the cabecera template the rack uses, which gives
+        /// the type, and the post when it is a formed one (<see cref="RackCabeceraTemplateChoice.PostOf"/>); those are then not chosen apart.
+        /// </summary>
         public static IReadOnlyList<SelectiveChoiceItem> Rack(RackCatalog catalog, FrameConstruction construction,
-            string postId, double peralte, Func<FrameConstruction, ProfileCatalogEntry, string> apply, bool readOnly)
+            string postId, double peralte, Func<FrameConstruction, ProfileCatalogEntry, string> apply, bool readOnly,
+            DrawingCabeceraTemplate template = null)
         {
+            var given = template == null ? null : "Lo da la plantilla «" + template.Name + "»: elige «Calculadas» en «Plantilla de cabecera» para cambiarlo.";
             var profiles = RackHeaderPosts.For(catalog, construction)
                 .Where(profile => profile != null && !string.IsNullOrWhiteSpace(profile.Id))
                 .GroupBy(profile => profile.Id.Trim(), StringComparer.OrdinalIgnoreCase)
@@ -39,19 +46,49 @@ namespace RackCad.UI.VentanaRackCad
             var selected = RackHeaderPosts.Select(catalog, construction, postId, peralte);
             return new[]
             {
-                Default(construction, type => Choose(type, RackHeaderPosts.Select(catalog, type, postId, peralte)), readOnly),
+                Default(construction, type => Choose(type, RackHeaderPosts.Select(catalog, type, postId, peralte)), readOnly || template != null, given),
                 new SelectiveChoiceItem("post", "Poste", profiles.Select(profile =>
                     new SelectiveChoiceOption(profile.Id.Trim(), profile.Label ?? profile.Id)).ToList(),
-                    selected?.Id.Trim(), string.Empty, value => Choose(construction, profiles.FindProfile(value)), readOnly)
+                    selected?.Id.Trim(), RackCabeceraTemplateChoice.GivesPost(template) ? given : string.Empty,
+                    value => Choose(construction, profiles.FindProfile(value)), readOnly || RackCabeceraTemplateChoice.GivesPost(template))
             };
 
             string Choose(FrameConstruction type, ProfileCatalogEntry profile)
                 => profile == null ? "El catálogo no tiene un poste para ese tipo de cabecera." : apply(type, profile);
         }
 
-        public static SelectiveChoiceItem Default(FrameConstruction value, Func<FrameConstruction, string> apply, bool readOnly)
+        public static SelectiveChoiceItem Default(FrameConstruction value, Func<FrameConstruction, string> apply, bool readOnly, string hint = null)
             => new SelectiveChoiceItem("headerConstruction", "Tipo de cabecera", Types, value.ToString(),
-                "El de todas las cabeceras del rack.", selected => apply(Enum.Parse<FrameConstruction>(selected)), readOnly);
+                hint ?? "El de todas las cabeceras del rack.", selected => apply(Enum.Parse<FrameConstruction>(selected)), readOnly);
+
+        /// <summary>The value of «Calculadas» in «Plantilla de cabecera».</summary>
+        internal const string CalculatedKey = "calc";
+
+        /// <summary>
+        /// I-76 (Owner, 2026-12-13: «Todo el rack»): «Plantilla de cabecera» of a Dinámico or a Push Back: «Calculadas», or a template of the
+        /// drawing that every calculated cabecera of the rack takes. The ones of the drawing are offered, and the one of the rack when the
+        /// drawing does not have it; the rack keeps its own version of the one it uses until the page «Plantillas» updates it.
+        /// </summary>
+        public static SelectiveChoiceItem Template(IReadOnlyList<DrawingCabeceraTemplate> drawing, DrawingCabeceraTemplate current,
+            Func<DrawingCabeceraTemplate, string> choose, bool readOnly)
+        {
+            var usable = (drawing ?? Array.Empty<DrawingCabeceraTemplate>()).Where(DrawingCabeceraTemplates.IsUsable).ToList();
+            var own = DrawingCabeceraTemplates.IsUsable(current) && DrawingCabeceraTemplates.Find(usable, current.Id) == null;
+            var offered = usable.Concat(own ? new[] { current } : Array.Empty<DrawingCabeceraTemplate>())
+                .OrderBy(t => t.Name, StringComparer.CurrentCultureIgnoreCase).ThenBy(t => t.Id, StringComparer.OrdinalIgnoreCase).ToList();
+            var options = new[] { new SelectiveChoiceOption(CalculatedKey, "Calculadas") }
+                .Concat(offered.Select(t => new SelectiveChoiceOption(KeyOf(t), t.Name))).ToList();
+            var ofDrawing = current == null ? null : DrawingCabeceraTemplates.Find(usable, current.Id);
+            var hint = current == null
+                ? "Una plantilla del dibujo para todas las cabeceras del rack, o las calculadas."
+                : "Todas las cabeceras del rack que no son propias, " + (current.EachPostHeight ? "con el alto que calcula cada una" : "de " + DrawingTemplatesText.Height(current)) + "."
+                  + (ofDrawing != null && !DrawingCabeceraTemplates.SameVersion(ofDrawing, current) ? " El rack tiene otra versión de la plantilla: se actualiza en «Plantillas»." : string.Empty);
+            return new SelectiveChoiceItem("cabeceraTemplate", "Plantilla de cabecera", options, current == null ? CalculatedKey : KeyOf(current), hint,
+                value => value == CalculatedKey ? choose(null)
+                    : offered.FirstOrDefault(t => KeyOf(t) == value) is { } chosen ? choose(chosen) : "Esa plantilla ya no está en el dibujo.", readOnly);
+        }
+
+        private static string KeyOf(DrawingCabeceraTemplate template) => "tpl:" + template.Id.Trim().ToUpperInvariant();
     }
 
     /// <summary>

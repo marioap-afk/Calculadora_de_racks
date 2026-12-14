@@ -8,6 +8,7 @@ using RackCad.Domain.Systems.Dynamic;
 using RackCad.Domain.Systems.PushBack;
 using RackCad.Domain.Systems.Selective;
 using RackCad.Domain.Systems.Shared;
+using RackCad.Application.RackFrames;
 
 namespace RackCad.Application.Systems.PushBack
 {
@@ -197,6 +198,7 @@ namespace RackCad.Application.Systems.PushBack
                 PostCatalogId = s.HeaderPostCatalogId,
                 PostPeralte = s.PostPeralte,
                 HeaderConstruction = s.HeaderConstruction,
+                CabeceraTemplate = DrawingCabeceraTemplates.CopyOf(s.CabeceraTemplate),
                 PalletTolerance = s.PalletTolerance > 0.0 ? s.PalletTolerance : DynamicRackDefaults.DefaultPalletTolerance,
                 BeamDepth = s.BeamDepth > 0.0 ? s.BeamDepth : DynamicRackDefaults.DefaultBeamDepth,
                 Annotations = new DynamicAnnotationOptions

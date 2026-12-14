@@ -789,6 +789,8 @@ namespace RackCad.UI.VentanaRackCad
                 editor.LoadProperties(read.Properties); // T4 va: the tab «Propiedades» (VA-07)
                 Wire(editor);
                 _dynamicDrafts[key] = new DynamicDraftEntry(request.Session, editor);
+                WireTemplates(request.Session, editor); // I-76
+                RememberTemplates(request.Session, read.Templates);
                 _showPanel = false;
                 Say(string.Empty, failed: false);
                 RaiseDynamic();
@@ -933,6 +935,7 @@ namespace RackCad.UI.VentanaRackCad
                     else editor.Say(written.Message, error: true);
                     if (!written.Written) EchoHiddenDraft(editor, written.Message, failed: true); // T4 new: a draft not on screen
                     editor.PropertiesWritten(written); // T4 va
+                    if (written.Written) RackTemplateWritten(request.Session, editor.RackTemplate); // I-76
 
                     // A new Dinámico that AutoCAD placed is a rack of the drawing now: «Nuevo» shows its systems again and says where it is.
                     if (written.Written && editor.IsNewRack)

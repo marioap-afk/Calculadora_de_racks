@@ -71,12 +71,27 @@ namespace RackCad.Plugin
         public static void Adopt(Document document, params SelectivePalletDesignDocument[] nowAndBefore)
         {
             if (!Array.Exists(nowAndBefore, DrawingTemplatesRules.CarriesTemplates)) return;
+            AdoptInto(document, register => DrawingTemplatesRules.Adopt(register, nowAndBefore));
+        }
+
+        /// <summary>
+        /// <see cref="Adopt"/> after a Dinámico or a Push Back is written or inserted: the template it has now and the one it had before
+        /// (<see cref="DrawingTemplatesRules.AdoptTemplates"/>).
+        /// </summary>
+        public static void AdoptTemplates(Document document, params DrawingCabeceraTemplate[] nowAndBefore)
+        {
+            if (nowAndBefore == null || !Array.Exists(nowAndBefore, t => t != null)) return;
+            AdoptInto(document, register => DrawingTemplatesRules.AdoptTemplates(register, nowAndBefore));
+        }
+
+        private static void AdoptInto(Document document, Func<DrawingTemplatesRegister, string> adopt)
+        {
             try
             {
                 using (document.LockDocument())
                 using (var transaction = document.Database.TransactionManager.StartTransaction())
                 {
-                    var json = DrawingTemplatesRules.Adopt(Read(transaction, document.Database), nowAndBefore);
+                    var json = adopt(Read(transaction, document.Database));
                     if (json != null) Write(transaction, document.Database, json);
                     transaction.Commit();
                 }
@@ -139,8 +154,10 @@ namespace RackCad.Plugin
                     // drawing. The views of a rack carry one design (the write checks it again before it touches them): the first one is read.
                     var embed = envelope.Embed;
                     if (envelope.DirectReferenceCount == 0) continue;
-                    if (embed == null || string.IsNullOrEmpty(embed.Id) || !string.Equals(embed.Kind, RackEmbedDocument.KindSelective, StringComparison.Ordinal)) continue;
-                    if (seen.Add(embed.Id)) racks.Add(new TemplateRackSource(embed.Id, embed.Name, embed.Design));
+                    if (embed == null || string.IsNullOrEmpty(embed.Id)) continue;
+                    var rack = new TemplateRackSource(embed.Id, embed.Name, embed.Design, embed.Kind);
+                    if (rack.RackKind == null) continue; // I-76: a Selectivo, a Dinámico or a Push Back
+                    if (seen.Add(embed.Id)) racks.Add(rack);
                 }
 
                 transaction.Commit();
