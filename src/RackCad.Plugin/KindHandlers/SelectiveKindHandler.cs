@@ -89,6 +89,10 @@ namespace RackCad.Plugin.KindHandlers
         public string OutputBlockedReason(RackEmbedDocument embed, RackCatalog catalog)
             => RackOutputVerdict.HandlerBlockedReason(Kind, embed?.Design, catalog);
 
+        /// <summary>I-74 Lote 07 (re-revisión, B): with the register, the gate judges the Selectivo as it is drawn.</summary>
+        public string OutputBlockedReason(RackEmbedDocument embed, RackCatalog catalog, ProjectVariablesDocument projectVariables)
+            => RackOutputVerdict.HandlerBlockedReason(Kind, embed?.Design, catalog, projectVariables);
+
         /// <summary>
         /// I-47 G14 — la transformacion entera vive en Application, donde se puede demostrar que el vinculo, el
         /// literal congelado, la version y los campos desconocidos sobreviven a la copia.

@@ -779,6 +779,8 @@ namespace RackCad.Application.ProjectVariables
             {
                 // El literal almacenado NO se toca; lo que se retira es el binding. Solo entonces gobierna.
                 authored.PropertyValues.Remove(missing.PropertyId.Value);
+                // I-74 Lote 07 (re-revisión, A): un larguero que vuelve a gobernar lo hace con un peralte que admite.
+                if (context.Properties.TryGetDescriptor(missing.PropertyId, out var row)) SelectiveLinkedValues.AdmitPeralte(row, authored, context);
             }
 
             var effective = Resolver.ResolveAgainst(authored, usable, context);
@@ -804,8 +806,14 @@ namespace RackCad.Application.ProjectVariables
         internal static bool TryMaterialize(
             SelectiveLinkedPropertyDescriptor row, SelectivePalletDesignDocument authored, SelectivePalletDesign effective,
             SelectiveLinkedContext context, out string problem)
-            => SelectiveLinkedValues.TryWrite(
-                row, authored, SelectiveLinkedValues.Value(row, effective, context).GetValueOrDefault(), context, out problem);
+        {
+            if (!SelectiveLinkedValues.TryWrite(row, authored, SelectiveLinkedValues.Value(row, effective, context).GetValueOrDefault(), context, out problem))
+                return false;
+
+            // I-74 Lote 07 (re-revisión, A): «conserva su valor de ahora» is the larguero with the peralte it has now.
+            SelectiveLinkedValues.KeepPeralte(row, authored, effective);
+            return true;
+        }
 
         internal static IReadOnlyList<SymbolId> ReadSymbols(SelectivePalletDesignDocument authored)
         {

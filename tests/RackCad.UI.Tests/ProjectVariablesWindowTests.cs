@@ -407,6 +407,19 @@ namespace RackCad.UI.Tests
         }
 
         [Fact]
+        public void EL_AVISO_DE_REPARAR_DICE_LA_OPCION_DE_UNA_LISTA_Y_NO_SU_NUMERO()
+        {
+            // I-74 Lote 07, re-revisión, C: the number of an option lives only in the session; the warning says the option.
+            var code = RackCad.Application.ProjectVariables.ChoiceCodes.Of("Minimal");
+            var batch = new RackRepairBatch(RackA, "Rack A", new[] { new RepairBinding("selective.dimensions", VarId, code) });
+            var row = new BrokenBindingRow(RackA, "Rack A", "selective.dimensions", VarId, code, "detalle", batch, null);
+
+            var warning = ProjectVariableRepairText.Describe(row);
+
+            Assert.Contains("(valor tras reparar Minimal)", warning);
+        }
+
+        [Fact]
         public void UNA_FILA_SIN_BATCH_NO_OFRECE_NINGUN_ALCANCE()
         {
             // Rack bloqueado: no hay batch, asi que no hay nada que prometer.

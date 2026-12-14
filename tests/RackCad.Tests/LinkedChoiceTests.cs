@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 using RackCad.Application.Catalogs;
+using RackCad.Application.ComputedParameters;
 using RackCad.Application.Expressions;
 using RackCad.Application.Persistence;
 using RackCad.Application.ProjectVariables;
@@ -470,6 +471,78 @@ namespace RackCad.Tests
             SelectivePlaces.Cell(again, at).BeamPeralte = p;
             Assert.True(SelectiveLinkedValues.TryWrite(row, again, ChoiceCodes.Of(b), Context, out var problem), problem);
             Assert.Equal((b, p), (SelectivePlaces.Cell(again, at).BeamId, SelectivePlaces.Cell(again, at).BeamPeralte));
+        }
+
+        [Fact]
+        public void UnlinkingALargueroKeepsThePeralteItIsDrawnWith()
+        {
+            // Re-revisión, A. The cell keeps A with its peralte P; its variable gives C, which does not admit P, so it is drawn C with the
+            // first peralte C admits. «Desvincular» and «Desvincular todos y eliminar» say the rack keeps its value of now: C with that peralte.
+            var design = SelectiveDraftEditor.CreateNew(Catalog).Design;
+            var at = SelectivePlace.Cell(0, 0, 1);
+            var token = at.Of(SelectiveChoiceProperties.Beam);
+            var p = SelectivePlaces.Cell(design, at).BeamPeralte;
+            var c = Catalog.BeamProfiles.First(beam => PeralteList.Parse(beam.Peraltes) is { Count: > 0 } peraltes && !peraltes.Any(q => Math.Abs(q - p) < 1e-9));
+            var drawnWith = PeralteList.Parse(c.Peraltes)[0];
+            var register = Register(VariableType.ChoiceBeam, c.Id.Trim());
+            var entries = new[] { View(Rack(design, RackA, (token.Value, L))) };
+
+            var unlinked = ProjectVariableMutationPreflight.Unlink(register, RackA, token, entries, Context);
+            Assert.True(unlinked.IsSuccess, unlinked.Error);
+            var rack = Assert.Single(unlinked.Plan.RackMutations);
+            Assert.Equal((c.Id.Trim(), drawnWith), (SelectivePlaces.Cell(rack.AuthoredOutput, at).BeamId, SelectivePlaces.Cell(rack.AuthoredOutput, at).BeamPeralte));
+            Assert.Equal(drawnWith, SelectivePlaces.Cell(rack.EffectiveOutput, at).BeamPeralte);
+
+            var deleted = ProjectVariableMutationPreflight.UnlinkAllAndDelete(register, VariableId.Parse(L), entries, Context);
+            Assert.True(deleted.IsSuccess, deleted.Error);
+            rack = Assert.Single(deleted.Plan.RackMutations);
+            Assert.Equal((c.Id.Trim(), drawnWith), (SelectivePlaces.Cell(rack.AuthoredOutput, at).BeamId, SelectivePlaces.Cell(rack.AuthoredOutput, at).BeamPeralte));
+        }
+
+        [Fact]
+        public void RepairingALargueroLetsItsLiteralGovernWithAPeralteItAdmits()
+        {
+            // Re-revisión, A. The document keeps A with the peralte P its variable made it take (hallazgo 1), and A does not admit P. Its
+            // variable is gone; repaired, A governs again with a peralte it admits, as the list of the cell does by hand.
+            var design = SelectiveDraftEditor.CreateNew(Catalog).Design;
+            var at = SelectivePlace.Cell(0, 0, 1);
+            var a = SelectivePlaces.Cell(design, at).BeamId;
+            var ofA = PeralteList.Parse(Catalog.BeamProfiles.First(beam => ChoiceCodes.Same(beam.Id, a)).Peraltes);
+            var p = Catalog.BeamProfiles.SelectMany(beam => PeralteList.Parse(beam.Peraltes)).First(q => !ofA.Any(admitted => Math.Abs(admitted - q) < 1e-9));
+            var authored = Rack(design, RackA, (at.Of(SelectiveChoiceProperties.Beam).Value, Missing));
+            SelectivePlaces.Cell(authored, at).BeamPeralte = p;
+
+            var repaired = ProjectVariableMutationPreflight.RepairBrokenRack(Register(VariableType.ChoiceBeam, a), RackA, new[] { View(authored) }, true, Context);
+            Assert.True(repaired.IsSuccess, repaired.Error);
+            var rack = Assert.Single(repaired.Plan.RackMutations);
+            Assert.Equal(a, SelectivePlaces.Cell(rack.AuthoredOutput, at).BeamId);
+            Assert.Contains(SelectivePlaces.Cell(rack.AuthoredOutput, at).BeamPeralte, ofA);
+            Assert.Equal(SelectivePlaces.Cell(rack.AuthoredOutput, at).BeamPeralte, SelectivePlaces.Cell(rack.EffectiveOutput, at).BeamPeralte);
+        }
+
+        [Fact]
+        public void TheGateOfTheBomJudgesAStructuralRackByTheLargueroItsVariableGives()
+        {
+            // Re-revisión, B. A structural rack whose cell keeps, from before its variable, a larguero that does not bolt: the BOM total
+            // judges it by what its variable says, as the rack is drawn, and the reason, where it blocks, says how to get out.
+            var draft = SelectiveDraftEditor.CreateNew(Catalog);
+            Assert.True(draft.Recompose(), draft.LastError);
+            var formed = draft.Cell(0, 0, 0).BeamId;
+            var structural = RackHeaderPosts.For(Catalog, FrameConstruction.StructuralBolted).First();
+            Assert.Null(draft.ChangeHeaderType(FrameConstruction.StructuralBolted, structural, new RackHeaderTypeMemory(), out _).Error);
+            Assert.True(draft.Recompose(), draft.LastError);
+            var bolts = draft.Cell(0, 0, 1).BeamId;
+            Assert.NotEqual(formed, bolts);
+            var at = SelectivePlace.Cell(0, 0, 1); // N2: a larguero on a beam, not N1 on the floor
+            var authored = Rack(draft.Design, RackA, (at.Of(SelectiveChoiceProperties.Beam).Value, L));
+            SelectivePlaces.Cell(authored, at).BeamId = formed;
+            var json = new SelectivePalletDesignStore().Serialize(authored);
+
+            var byItsLiteral = RackOutputVerdict.HandlerBlockedReason(RackEmbedDocument.KindSelective, json, Catalog);
+            Assert.Contains("no conecta", byItsLiteral);
+            Assert.Contains("cámbiala en «Variables» o desvincúlalo", byItsLiteral);
+            Assert.Null(RackOutputVerdict.HandlerBlockedReason(RackEmbedDocument.KindSelective, json, Catalog, Register(VariableType.ChoiceBeam, bolts)));
+            Assert.Contains("no conecta", RackOutputVerdict.HandlerBlockedReason(RackEmbedDocument.KindSelective, json, Catalog, Register(VariableType.ChoiceBeam, formed)));
         }
 
         [Fact]

@@ -158,6 +158,33 @@ namespace RackCad.Application.ProjectVariables
             return true;
         }
 
+        /// <summary>
+        /// I-74 Lote 07 (re-revisión, A): a larguero that becomes a literal keeps the peralte its cell has in <paramref name="effective"/>,
+        /// the one its variable made it take; nothing for any other row.
+        /// </summary>
+        internal static void KeepPeralte(SelectiveLinkedPropertyDescriptor row, SelectivePalletDesignDocument authored, SelectivePalletDesign effective)
+        {
+            if (row.VariableType == VariableType.ChoiceBeam && row.Target is SelectiveLinkedTarget.Place { At: { } at }
+                && SelectivePlaces.Cell(authored, at) is { } cell && SelectivePlaces.Cell(effective, at) is { } drawn)
+            {
+                cell.BeamPeralte = drawn.BeamPeralte;
+            }
+        }
+
+        /// <summary>
+        /// I-74 Lote 07 (re-revisión, A): the larguero kept in the document governs again (its link is repaired away), with a peralte it
+        /// admits, as the list of the cell does by hand; nothing for any other row.
+        /// </summary>
+        internal static void AdmitPeralte(SelectiveLinkedPropertyDescriptor row, SelectivePalletDesignDocument authored, SelectiveLinkedContext context)
+        {
+            if (row.VariableType == VariableType.ChoiceBeam && row.Target is SelectiveLinkedTarget.Place { At: { } at }
+                && SelectivePlaces.Cell(authored, at) is { } cell
+                && SelectiveChoiceOffers.PeralteFor(context.Products, cell.BeamId, cell.BeamPeralte) is { } peralte)
+            {
+                cell.BeamPeralte = peralte;
+            }
+        }
+
         // A choice writes only an option its rack takes (I-74 Lote 07, ADR-0059 §5): a variant of another family would make the rack lose the
         // one it has, so nothing of a choice is written before this says yes. Null for any other row.
         private static string ChoiceRefusal(SelectiveLinkedPropertyDescriptor row, FrameConstruction construction, double? value, SelectiveLinkedContext context)
