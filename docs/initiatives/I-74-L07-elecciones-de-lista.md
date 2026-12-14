@@ -44,7 +44,7 @@ automation:
 
 Proceso corto (CD-L03-05): **este es el único documento del lote**, con pruebas automáticas, una sola revisión al final y la validación del
 Owner. Decisiones y literal de la orden: [decisiones](../automation/decisions/I-74-L07.md). Decisión de arquitectura:
-[ADR-0059](../adr/0059-variables-de-lista.md), **propuesto**; lo acepta o lo rechaza el Owner.
+[ADR-0059](../adr/0059-variables-de-lista.md), **aceptado** por el Owner el 2026-12-14.
 
 ## 1. Objetivo
 
@@ -122,8 +122,8 @@ Guía: `docs/automation/evidence/I-74-L07-ov-guide.md`, se escribe con el candid
 
 ## 8. Resultado
 
-**READY FOR OWNER VALIDATION** (2026-12-14). `FINAL_CANDIDATE_SHA` = `8d72cc7722dd695fb22e111f00ae28bda046a254`. ADR-0059 **propuesto**:
-espera la decisión del Owner.
+**READY FOR OWNER VALIDATION** (2026-12-14). `FINAL_CANDIDATE_SHA` = `8d72cc7722dd695fb22e111f00ae28bda046a254`. ADR-0059 **aceptado**
+por el Owner el 2026-12-14 ([decisiones §8](../automation/decisions/I-74-L07.md)).
 
 - **Entregado:** el §1 y el §3. «Variables» crea una variable de lista con «Nueva variable de lista ▾», que pide la lista; su valor se
   elige entre las opciones de esa lista. Cada una de las ocho elecciones conserva su lista y gana a su lado el campo «Variable de lista»,
@@ -148,5 +148,4 @@ espera la decisión del Owner.
   El editor clásico enseña una variable de lista con su opción, pero no la crea ni la cambia.
 - **Sin hacer:** nadie ha recorrido el lote en AutoCAD. La guía sale del código y de las pruebas, con sus mismos textos
   ([guía](../automation/evidence/I-74-L07-ov-guide.md)).
-- **Fuera de este lote:** lo del §2; la aceptación de ADR-0059; la Owner Validation de los Lotes 02 a 07 y la integración, que va en ese
-  orden.
+- **Fuera de este lote:** lo del §2; la Owner Validation de los Lotes 02 a 07 y la integración, que va en ese orden.

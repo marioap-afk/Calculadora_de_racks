@@ -1,6 +1,6 @@
 # ADR-0059: Variables de proyecto de lista, y las elecciones de lista del Selectivo se vinculan a ellas por referencia directa
 
-- **Estado:** propuesto (2026-12-14). Lo acepta o lo rechaza el Owner.
+- **Estado:** aceptado (2026-12-14, por el Owner en el chat; literal en [decisiones](../automation/decisions/I-74-L07.md) §8)
 - **Fecha:** 2026-12-14
 - **Decisores:** Owner del repositorio. Redactado por la sesión de I-74-L07 (Claude).
 - **Iniciativa relacionada:** I-74-L07 — `architecture/ampliacion-sistema-parametrico-l07`
