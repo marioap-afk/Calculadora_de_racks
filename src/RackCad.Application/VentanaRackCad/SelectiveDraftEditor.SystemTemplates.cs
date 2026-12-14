@@ -135,7 +135,8 @@ namespace RackCad.Application.VentanaRackCad
             }
             else
             {
-                _state.TakeSystemTemplate(template);
+                // The cells that used the template are read BEFORE the rack takes this version (PutNivel): after it, a cell with the copy the
+                // rack had would no longer hold, and would lose its link.
                 PutNivel(free.Concat(NivelesOf(template.Id)).Distinct().ToList(), template);
             }
 

@@ -40,11 +40,13 @@ namespace RackCad.Plugin.VentanaRackCad
 
         public RackCadClassicResult RequestTemplatesWrite(TemplatesDoorWrite write)
         {
-            if (write == null || (write.Template == null) == (write.DeleteId == null))
+            // A cabecera, a frente or nivel template (I-76), or a delete: exactly one of them.
+            if (write == null || !write.IsWellFormed)
                 return RackCadClassicResult.Without(RackCadClassicStatus.Failed, "No hay ninguna plantilla que escribir.");
             var copy = write with
             {
-                Template = DrawingCabeceraTemplates.CopyOf(write.Template),
+                Template = write.Template == null ? null : DrawingCabeceraTemplates.CopyOf(write.Template),
+                SystemTemplate = write.SystemTemplate == null ? null : SelectiveSystemTemplates.CopyOf(write.SystemTemplate),
                 KeepOwnRackIds = new List<string>(write.KeepOwnRackIds ?? Array.Empty<string>()),
             };
             return Send(TemplatesWriteCommand + " ",

@@ -221,6 +221,153 @@ namespace RackCad.UI.Tests
         }
 
         [Fact]
+        public void Systems_AnotherDrawingAndBackKeepTheEditorAndThePage()
+        {
+            var rig = SystemRacks();
+            var editor = rig.EditHere("SEL-1");
+            editor.SelectFront(1);
+            editor.FrenteTemplateChoice.SelectedValue = editor.FrenteTemplateChoice.Options[1].Value;
+            rig.Show();
+
+            // Another drawing becomes the active one (a second document opened), and then this one again.
+            rig.Host.Snapshot = WorkspacePanelFixtures.Ready(session: 8);
+            rig.Window.Refresh();
+            rig.Host.Snapshot = WorkspacePanelFixtures.Ready(session: 7);
+            rig.Window.Refresh();
+            rig.Summary.Dead.Add(new RackCad.Application.Workspace.SessionId(8));
+            rig.Window.Refresh();
+
+            Assert.Equal(FrenteId, editor.Draft.FrenteTemplateAt(0, 1)?.Id);
+        }
+
+        // The same design with those fronts on another frente template.
+        private static SelectivePalletDesign WithFrenteOf(SelectivePalletDesign design, DrawingSystemTemplate template, params int[] fronts)
+        {
+            var draft = new SelectiveDraftEditor(UiSupport.LoadCatalogSafe());
+            Assert.True(draft.LoadFrom(design, null, "A"), draft.LastError);
+            var edit = draft.UseFrenteTemplate(fronts, template);
+            Assert.False(edit.Refused, edit.Error);
+            Assert.True(draft.Recompose(), draft.LastError);
+            return draft.Design;
+        }
+
+        private static DrawingSystemTemplate FiveLevels()
+        {
+            var template = ThreeLevels(5);
+            template.Id = "f-2";
+            template.Name = "Cinco niveles";
+            return template;
+        }
+
+        // Review of e9aa0ed2, 3: a delete whose other template a rack cannot take (its fixed cabecera would no longer reach) asks again, and
+        // that rack may stay as it is, with its frentes as its own, while the others take the other template.
+        [Fact]
+        public void Systems_ADeleteWhoseOtherTemplateARackCannotTake_IsAskedAgain_AndThatRackCanStayAsItIs()
+        {
+            var rig = new Rig(("SEL-1", "Selectivo A", WithFrente(With(Reinforced()), 0)), ("SEL-2", "Selectivo B", WithFrente(Structure(), 0)),
+                ("SEL-3", "Selectivo C", WithFrenteOf(Structure(), FiveLevels(), 0)));
+            var page = rig.Show();
+            var systems = page.Systems;
+            page.OpenSystem(FrenteId);
+
+            systems.AskDelete();
+            Assert.True(systems.CanReplace);
+            Assert.False(systems.ShowsUpdateRows);
+            systems.DeleteReplaces = true;
+            systems.Confirm();
+            AnswerWriteAndRead(rig);
+
+            // Nothing was written; the question is back, with the same other template and what fails in that rack.
+            Assert.True(systems.IsAskingDelete);
+            Assert.True(systems.DeleteReplaces);
+            Assert.Equal("f-2", systems.Replacement.SelectedValue);
+            Assert.True(systems.ShowsUpdateRows);
+            var problem = systems.UpdateRows.Single(r => r.RackId == "SEL-1");
+            Assert.True(problem.HasProblem);
+            Assert.False(systems.UpdateRows.Single(r => r.RackId == "SEL-2").HasProblem);
+            Assert.False(systems.CanConfirm);
+            Assert.Equal(FrenteId, SelectiveSystemTemplates.FrenteOf(rig.Door.Design("SEL-2"), rig.Door.Design("SEL-2").Bays[0])?.Id);
+
+            problem.KeepsOwn = true;
+            Assert.True(systems.CanConfirm);
+            systems.Confirm();
+            AnswerWriteAndRead(rig);
+
+            Assert.False(systems.IsAsking);
+            var kept = rig.Door.Design("SEL-1");
+            Assert.Null(SelectiveSystemTemplates.FrenteOf(kept, kept.Bays[0]));
+            Assert.Equal(3, kept.Bays[0].Levels.Count);
+            var replaced = rig.Door.Design("SEL-2");
+            Assert.Equal("f-2", SelectiveSystemTemplates.FrenteOf(replaced, replaced.Bays[0])?.Id);
+            Assert.Equal(5, replaced.Bays[0].Levels.Count);
+            Assert.DoesNotContain(systems.FrenteRows, r => r.Name == "Tres niveles");
+            Assert.Contains("usa ahora «Cinco niveles»", page.Message);
+            Assert.Contains("se quedó con esos frentes como propios", page.Message);
+        }
+
+        // Review of e9aa0ed2, 4: one question at a time, between the cabeceras and the frentes.
+        [Fact]
+        public void Systems_ACabeceraQuestionDropsTheQuestionOfANewFrente()
+        {
+            var rig = new Rig(("SEL-1", "Selectivo A", WithFrente(With(Reinforced()), 0)));
+            var page = rig.Show();
+            var systems = page.Systems;
+
+            page.AskNewSystem(DrawingSystemTemplateKind.Frente);
+            Assert.True(systems.IsAsking);
+            page.AskNew();
+            Assert.True(page.IsAskingNew);
+            Assert.False(systems.IsAsking);
+
+            page.CancelQuestion();
+            page.AskNewSystem(DrawingSystemTemplateKind.Nivel);
+            Assert.True(systems.IsAsking);
+            page.Open(page.Rows.First().Id);
+            Assert.True(page.IsDetail);
+            Assert.False(systems.IsAsking);
+        }
+
+        // The crash of the smoke of 2026-12-14 (stack overflow, AutoCAD closed): a second drawing opened and closed with the window open. The
+        // view of the page of each drawing is out of any window for a moment (here, all the time: the window is not shown), and WPF groups their
+        // options «Dejar su copia» / «Cambiarla por otra» together: each one unchecked the other through its page, without end.
+        [Fact]
+        public void Systems_TheViewsOfTwoDrawingsDoNotShareTheirOptions()
+        {
+            StaTestRunner.Run(() =>
+            {
+                var rig = SystemRacks();
+                var window = new RackCadWindowView(rig.Window);
+                rig.Show();
+                Pump();
+                var first = window.TemplatesView!;
+
+                rig.Host.Snapshot = WorkspacePanelFixtures.Ready(session: 8);
+                rig.Window.Refresh();
+                Pump();
+                var other = window.TemplatesView!;
+                Assert.NotSame(first, other);
+
+                rig.Host.Snapshot = WorkspacePanelFixtures.Ready(session: 7);
+                rig.Window.Refresh();
+                rig.Summary.Dead.Add(new RackCad.Application.Workspace.SessionId(8));
+                rig.Window.Refresh();
+                Pump();
+                var back = window.TemplatesView!;
+
+                foreach (var view in new[] { first, other, back })
+                {
+                    Assert.True(view.ViewModel.DeleteKeepsCopies);
+                    Assert.True(view.ViewModel.Systems.DeleteKeepsCopies);
+                    Assert.True(view.DeleteKeepOption.IsChecked);
+                    Assert.False(view.DeleteReplaceOption.IsChecked);
+                }
+
+                Assert.Equal(3, new[] { first, other, back }.Select(v => v.DeleteKeepOption.GroupName).Distinct().Count());
+                Assert.Equal(3, new[] { first, other, back }.Select(v => v.FixedHeightOption.GroupName).Distinct().Count());
+            });
+        }
+
+        [Fact]
         public void Systems_TheViewShowsTheListsTheDetailAndItsQuestions()
         {
             StaTestRunner.Run(() =>

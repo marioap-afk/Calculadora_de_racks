@@ -623,6 +623,7 @@ namespace RackCad.UI.VentanaRackCad
         private void AskNew(string from, string name)
         {
             if (!CanEdit) return;
+            _systems.Close(); // one question at a time: a «Nueva de frente…» asked before is dropped
             _fromKey = from;
             var options = new List<SelectiveChoiceOption>
             {

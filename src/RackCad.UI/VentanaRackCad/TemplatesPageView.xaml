@@ -324,7 +324,7 @@
                                     </StackPanel>
                                 </StackPanel>
                             </StackPanel>
-                            <StackPanel Visibility="{Binding IsAskingUpdate, Converter={StaticResource FlagToVisibility}}">
+                            <StackPanel Visibility="{Binding ShowsUpdateRows, Converter={StaticResource FlagToVisibility}}">
                                 <ScrollViewer MaxHeight="260" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                                     <ItemsControl x:Name="SystemUpdateList" ItemsSource="{Binding UpdateRows}" AutomationProperties.Name="Racks que se actualizan con la plantilla" Focusable="False">
                                         <ItemsControl.ItemTemplate>
@@ -497,12 +497,12 @@
                                                              AutomationProperties.Name="{Binding Label, StringFormat=Alto de tarima de {0}}" KeyDown="OnSystemFieldKeyDown" />
                                                     <TextBox Grid.Column="3" Margin="0,0,6,0" Padding="3,2" Text="{Binding Count, UpdateSourceTrigger=LostFocus}" IsEnabled="{Binding CanEdit}"
                                                              AutomationProperties.Name="{Binding Label, StringFormat=Tarimas por nivel de {0}}" KeyDown="OnSystemFieldKeyDown" />
-                                                    <ComboBox Grid.Column="4" Margin="0,0,6,0" DataContext="{Binding Beam}" ItemsSource="{Binding Options}" DisplayMemberPath="Label" SelectedValuePath="Value"
-                                                              SelectedValue="{Binding SelectedValue, Mode=TwoWay}" IsEnabled="{Binding IsEnabled}" AutomationProperties.Name="{Binding Label}" />
-                                                    <ComboBox Grid.Column="5" Margin="0,0,6,0" DataContext="{Binding Back}" ItemsSource="{Binding Options}" DisplayMemberPath="Label" SelectedValuePath="Value"
-                                                              SelectedValue="{Binding SelectedValue, Mode=TwoWay}" IsEnabled="{Binding IsEnabled}" AutomationProperties.Name="{Binding Label}" />
-                                                    <ComboBox Grid.Column="6" Margin="0,0,6,0" DataContext="{Binding Peralte}" ItemsSource="{Binding Options}" DisplayMemberPath="Label" SelectedValuePath="Value"
-                                                              SelectedValue="{Binding SelectedValue, Mode=TwoWay}" IsEnabled="{Binding IsEnabled}" AutomationProperties.Name="{Binding Label}" />
+                                                    <ComboBox Grid.Column="4" Margin="0,0,6,0" ItemsSource="{Binding Beam.Options}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                                                              SelectedValue="{Binding Beam.SelectedValue, Mode=TwoWay}" IsEnabled="{Binding Beam.IsEnabled}" AutomationProperties.Name="{Binding Beam.Label}" />
+                                                    <ComboBox Grid.Column="5" Margin="0,0,6,0" ItemsSource="{Binding Back.Options}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                                                              SelectedValue="{Binding Back.SelectedValue, Mode=TwoWay}" IsEnabled="{Binding Back.IsEnabled}" AutomationProperties.Name="{Binding Back.Label}" />
+                                                    <ComboBox Grid.Column="6" Margin="0,0,6,0" ItemsSource="{Binding Peralte.Options}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                                                              SelectedValue="{Binding Peralte.SelectedValue, Mode=TwoWay}" IsEnabled="{Binding Peralte.IsEnabled}" AutomationProperties.Name="{Binding Peralte.Label}" />
                                                     <TextBox Grid.Column="7" Margin="0,0,6,0" Padding="3,2" Text="{Binding Length, UpdateSourceTrigger=LostFocus}" IsEnabled="{Binding CanEdit}"
                                                              AutomationProperties.Name="{Binding Label, StringFormat=Largo manual del larguero de {0}}" KeyDown="OnSystemFieldKeyDown" />
                                                     <TextBox Grid.Column="8" Margin="0,0,6,0" Padding="3,2" Text="{Binding Clear, UpdateSourceTrigger=LostFocus}" IsEnabled="{Binding CanEdit}"

@@ -182,6 +182,31 @@ namespace RackCad.Tests
             Assert.Equal("n1", editor.NivelTemplateAt(0, 2, 1).Id);
         }
 
+        // Review of e9aa0ed2, 1: the cells that used the template are found before the rack takes the other version.
+        [Fact]
+        public void Draft_AnotherVersionOfALevelTemplateReachesTheCellsThatUsedIt()
+        {
+            var editor = Editor(Linked());
+
+            Ok(editor, editor.UseNivelTemplate(new[] { At(2, 1) }, Nivel(count: 2)));
+
+            Assert.Equal("n1", editor.NivelTemplateAt(0, 0, 0)?.Id);
+            Assert.Equal("n1", editor.NivelTemplateAt(0, 2, 1)?.Id);
+            Assert.Equal(2, editor.NivelTemplateAt(0, 0, 0).Levels[0].PalletCount);
+        }
+
+        // Review of e9aa0ed2, 2: «Propio» on frentes of which only some use a frente template leaves the others' level templates.
+        [Fact]
+        public void Draft_TakingAwayTheFrenteTemplateOfSomeFrentes_KeepsTheLevelTemplatesOfTheOthers()
+        {
+            var editor = Editor(Linked());
+
+            Ok(editor, editor.UseFrenteTemplate(new[] { 0, 1 }, null));
+
+            Assert.Null(editor.FrenteTemplateAt(0, 1));
+            Assert.Equal("n1", editor.NivelTemplateAt(0, 0, 0)?.Id);
+        }
+
         [Fact]
         public void Draft_MakingATemplateFromAFrente_TheFrenteUsesIt()
         {

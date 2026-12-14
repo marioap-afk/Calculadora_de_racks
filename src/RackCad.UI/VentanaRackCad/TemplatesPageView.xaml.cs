@@ -18,12 +18,32 @@ namespace RackCad.UI.VentanaRackCad
         {
             _viewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
             InitializeComponent();
+            OwnRadioGroups();
             DataContext = viewModel;
             viewModel.PropertyChanged += OnPageChanged;
             ShowCabecera();
         }
 
         public TemplatesPageViewModel ViewModel => _viewModel;
+
+        /// <summary>The name that the groups of options of this view end with: no other view has it.</summary>
+        internal string RadioGroupScope { get; } = "-" + Guid.NewGuid().ToString("N");
+
+        // WPF groups the radio buttons by GroupName among all those of one visual root, and a view that is in no window has none (null): the
+        // window keeps one view per drawing, so the view of a drawing that is left and the new view of the drawing that comes back are both
+        // out of the window for a moment, and their options «Dejar su copia» / «Cambiarla por otra» would uncheck each other through their two
+        // pages without end (stack overflow: AutoCAD closes, I-76). Each view groups its options under names of its own.
+        private void OwnRadioGroups()
+        {
+            foreach (var radio in new[]
+                     {
+                         DeleteKeepOption, DeleteReplaceOption, SystemDeleteKeepOption, SystemDeleteReplaceOption, FixedHeightOption,
+                         EachPostHeightOption,
+                     })
+            {
+                radio.GroupName += RadioGroupScope;
+            }
+        }
 
         /// <summary>The editor of cabeceras now shown in place of the page; null when the page is shown.</summary>
         internal CabeceraEditorView CabeceraView => CabeceraHost.Content as CabeceraEditorView;

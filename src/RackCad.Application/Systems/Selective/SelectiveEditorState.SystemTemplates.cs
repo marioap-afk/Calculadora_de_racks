@@ -109,13 +109,17 @@ namespace RackCad.Application.Systems.Selective
             return true;
         }
 
-        /// <summary>The frente of that fondo keeps what it has, as its own: no cell of it names the frente template any longer.</summary>
+        /// <summary>
+        /// The frente of that fondo keeps what it has, as its own: no cell of it names the frente template any longer. A frente that uses no
+        /// frente template is left as it is: its cells keep their nivel templates («Propio» on frentes of which only some had one).
+        /// </summary>
         public void LeaveFrente(int fondoIndex, int frontIndex)
         {
             var columns = ColumnsOf(fondoIndex);
             if (columns == null || frontIndex < 0 || frontIndex >= columns.Count) return;
             foreach (var cell in columns[frontIndex])
             {
+                if (cell.FrenteTemplateId == null) continue;
                 cell.FrenteTemplateId = null;
                 cell.NivelTemplateId = null;
             }

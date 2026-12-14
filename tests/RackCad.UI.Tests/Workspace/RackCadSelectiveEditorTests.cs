@@ -664,7 +664,8 @@ namespace RackCad.UI.Tests
                     var cells = Descendants<Button>(view.MatrixRows).Where(b => b.DataContext is SelectiveCellItem).ToList();
                     Assert.Equal(9, cells.Count);
                     Assert.Contains(Descendants<TextBlock>(view.MatrixRows), t => t.Text == "40×60");
-                    Assert.Contains(Descendants<Button>(view.ColumnHeads), b => (string)b.Content == "F3");
+                    // I-76: the head of a column says its frente and, under it, the frente template it uses.
+                    Assert.Contains(Descendants<TextBlock>(view.ColumnHeads), t => t.Text == "F3");
                     // The approved draft: segmented buttons over the matrix, «Todos los fondos» chosen (no drop-down list, O-D of the smoke).
                     var fondoViews = Descendants<Button>(view.FondoViewList).ToList();
                     Assert.Equal(new[] { "Todos los fondos", "Fondo 1", "Fondo 2" }, fondoViews.Select(b => (string)b.Content).ToArray());

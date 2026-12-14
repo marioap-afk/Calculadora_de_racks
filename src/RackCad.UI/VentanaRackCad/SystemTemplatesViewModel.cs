@@ -192,6 +192,7 @@ namespace RackCad.UI.VentanaRackCad
         private IReadOnlyList<SystemUpdateRow> _updateRows = Array.Empty<SystemUpdateRow>();
         private IReadOnlyList<TemplateRackProblem> _problems;
         private string _problemsOf;
+        private string _problemsReplacement; // the other template of a delete that could not be written; null for an update
         private IReadOnlyList<SystemLevelRow> _levelRows = Array.Empty<SystemLevelRow>();
         private string _rowsOf;
 
@@ -375,9 +376,10 @@ namespace RackCad.UI.VentanaRackCad
         }
 
         /// <summary>Back to the list; the drafts stay.</summary>
+        /// <summary>No template of the list is open, and no question is asked («Nueva de frente…» of the list is one).</summary>
         internal void Close()
         {
-            if (_selectedId == null) return;
+            if (_selectedId == null && _question == SystemTemplateQuestion.None) return;
             _selectedId = null;
             Ask(SystemTemplateQuestion.None);
         }
@@ -552,7 +554,7 @@ namespace RackCad.UI.VentanaRackCad
             _ => string.Empty,
         };
 
-        public bool CanConfirm => CanEdit && (_question != SystemTemplateQuestion.Update || _updateRows.All(r => !r.HasProblem || r.KeepsOwn));
+        public bool CanConfirm => CanEdit && (!ShowsUpdateRows || _updateRows.All(r => !r.HasProblem || r.KeepsOwn));
 
         public string DeleteText => UsesOf(_selectedId).Count is var count && count == 0
             ? "Ningún rack la usa."
@@ -569,11 +571,20 @@ namespace RackCad.UI.VentanaRackCad
             get => _deleteReplaces;
             set
             {
-                if (SetProperty(ref _deleteReplaces, value)) OnPropertyChanged(nameof(DeleteKeepsCopies));
+                if (!SetProperty(ref _deleteReplaces, value)) return;
+                OnPropertyChanged(nameof(DeleteKeepsCopies));
+                OnPropertyChanged(nameof(ShowsUpdateRows));
+                OnPropertyChanged(nameof(CanConfirm));
             }
         }
 
         public bool DeleteKeepsCopies { get => !_deleteReplaces; set => DeleteReplaces = !value; }
+
+        /// <summary>
+        /// The racks of the question, each one with what happens to it: those that take the new version («Actualizar N racks…»), or those
+        /// that could not take the other template of a delete, which may be left as they are.
+        /// </summary>
+        public bool ShowsUpdateRows => _updateRows.Count > 0 && (IsAskingUpdate || IsAskingDelete && DeleteReplaces);
 
         /// <summary>«Nueva de frente…» / «Nueva de nivel…» of the list.</summary>
         internal void AskNew(DrawingSystemTemplateKind kind)
@@ -593,20 +604,35 @@ namespace RackCad.UI.VentanaRackCad
             if (CanEdit && Selected != null) Ask(SystemTemplateQuestion.Duplicate, Selected.Name + " (copia)");
         }
 
-        public void AskDelete()
+        public void AskDelete() => AskDelete(null, null);
+
+        // After a delete that could not be written: the same other template, and the racks that could not take it.
+        private void AskDelete(string replacementId, IReadOnlyList<TemplateRackProblem> problems)
         {
             if (!CanEdit || Selected == null) return;
             var others = (_snapshot?.Systems ?? Array.Empty<DrawingSystemTemplateEntry>()).Select(e => e.Template)
                 .Where(t => !SelectiveSystemTemplates.SameId(t.Id, _selectedId) && t.Kind == Selected.Kind)
                 .Select(t => new SelectiveChoiceOption(t.Id, t.Name)).ToList();
-            _replacementKey = others.FirstOrDefault()?.Value;
+            _replacementKey = others.FirstOrDefault(o => SelectiveSystemTemplates.SameId(o.Value, replacementId))?.Value ?? others.FirstOrDefault()?.Value;
             _replacement = new SelectiveChoiceItem("otherSystem", "Plantilla que la sustituye", others, _replacementKey, string.Empty, key =>
             {
                 _replacementKey = key;
+                // What the racks could not take was the other template: with another one, the write says it again.
+                if (_updateRows.Count > 0 && _question == SystemTemplateQuestion.Delete)
+                {
+                    _updateRows = Array.Empty<SystemUpdateRow>();
+                    OnPropertyChanged(nameof(UpdateRows));
+                    OnPropertyChanged(nameof(ShowsUpdateRows));
+                    OnPropertyChanged(nameof(CanConfirm));
+                }
+
                 return null;
             });
-            _deleteReplaces = false;
+            _deleteReplaces = problems != null && SelectiveSystemTemplates.SameId(_replacementKey, replacementId);
             Ask(SystemTemplateQuestion.Delete);
+            if (!_deleteReplaces) return;
+            _updateRows = Rows(UsesOf(_selectedId), problems);
+            RaiseAll();
         }
 
         /// <summary>«Actualizar N racks…» asks first; with no rack to change, the template is written at once.</summary>
@@ -625,14 +651,17 @@ namespace RackCad.UI.VentanaRackCad
 
         private void AskUpdate(IReadOnlyList<TemplateSystemUse> uses, IReadOnlyList<TemplateRackProblem> problems)
         {
-            _updateRows = uses.Select(u => new SystemUpdateRow(u, problems?.FirstOrDefault(p => string.Equals(p.RackId, u.RackId, StringComparison.OrdinalIgnoreCase))?.Reason,
+            _updateRows = Rows(uses, problems);
+            Ask(SystemTemplateQuestion.Update);
+        }
+
+        private IReadOnlyList<SystemUpdateRow> Rows(IReadOnlyList<TemplateSystemUse> uses, IReadOnlyList<TemplateRackProblem> problems)
+            => uses.Select(u => new SystemUpdateRow(u, problems?.FirstOrDefault(p => string.Equals(p.RackId, u.RackId, StringComparison.OrdinalIgnoreCase))?.Reason,
                 IsFrente, () =>
                 {
                     OnPropertyChanged(nameof(CanConfirm));
                     OnPropertyChanged(nameof(ConfirmLabel));
                 })).ToList();
-            Ask(SystemTemplateQuestion.Update);
-        }
 
         public void CancelQuestion() => Ask(SystemTemplateQuestion.None);
 
@@ -754,7 +783,8 @@ namespace RackCad.UI.VentanaRackCad
             }
 
             var other = DeleteIsInUse && DeleteReplaces && CanReplace ? Entry(_replacementKey)?.Template : null;
-            Send(new TemplatesDoorWrite(0, _page.Session, _snapshot.Fingerprint, null, DeleteId: _selectedId, ReplacementId: other?.Id));
+            var keep = other != null ? _updateRows.Where(r => r.KeepsOwn).Select(r => r.RackId).ToList() : new List<string>();
+            Send(new TemplatesDoorWrite(0, _page.Session, _snapshot.Fingerprint, null, keep, DeleteId: _selectedId, ReplacementId: other?.Id));
         }
 
         private void Ask(SystemTemplateQuestion question, string name = "")
@@ -770,6 +800,7 @@ namespace RackCad.UI.VentanaRackCad
         {
             _problems = null;
             _problemsOf = null;
+            _problemsReplacement = null;
             _page.SendSystem(write);
         }
 
@@ -800,9 +831,18 @@ namespace RackCad.UI.VentanaRackCad
             // The racks that could not take the last write: the question again, offering to leave them as they are.
             var problems = _problems;
             var of = _problemsOf;
+            var replacement = _problemsReplacement;
             _problems = null;
             _problemsOf = null;
-            if (problems != null && SelectiveSystemTemplates.SameId(of, _selectedId) && Selected != null && Outdated(Selected) is var uses && uses.Count > 0)
+            _problemsReplacement = null;
+            if (problems != null && replacement != null && SelectiveSystemTemplates.SameId(of, _selectedId) && Entry(_selectedId) != null
+                && Entry(replacement) != null && UsesOf(_selectedId).Count > 0)
+            {
+                AskDelete(replacement, problems);
+                return;
+            }
+
+            if (problems != null && replacement == null && SelectiveSystemTemplates.SameId(of, _selectedId) && Selected != null && Outdated(Selected) is var uses && uses.Count > 0)
             {
                 AskUpdate(uses, problems);
                 return;
@@ -813,10 +853,19 @@ namespace RackCad.UI.VentanaRackCad
 
         internal void EndWriting(TemplatesDoorWritten written, TemplatesDoorWrite pending)
         {
-            if (written?.Written != true && pending?.SystemTemplate != null && written?.Problems?.Count > 0)
+            if (written?.Written != true && written?.Problems?.Count > 0 && pending != null)
             {
-                _problems = written.Problems;
-                _problemsOf = pending.SystemTemplate.Id;
+                if (pending.SystemTemplate != null)
+                {
+                    _problems = written.Problems;
+                    _problemsOf = pending.SystemTemplate.Id;
+                }
+                else if (pending.DeleteId != null && pending.ReplacementId != null)
+                {
+                    _problems = written.Problems;
+                    _problemsOf = pending.DeleteId;
+                    _problemsReplacement = pending.ReplacementId;
+                }
             }
 
             Ask(SystemTemplateQuestion.None);
@@ -850,7 +899,7 @@ namespace RackCad.UI.VentanaRackCad
                          nameof(CanDiscard), nameof(CanAddLevel), nameof(CanEditTemplate), nameof(IsDirty), nameof(Question), nameof(IsAsking), nameof(IsAskingName),
                          nameof(IsAskingRename), nameof(IsAskingDelete), nameof(IsAskingUpdate), nameof(QuestionTitle), nameof(QuestionName), nameof(QuestionError),
                          nameof(Replacement), nameof(UpdateRows), nameof(ConfirmLabel), nameof(CanConfirm), nameof(DeleteText), nameof(DeleteIsInUse), nameof(DeleteKeepText),
-                         nameof(CanReplace), nameof(DeleteReplaces), nameof(DeleteKeepsCopies),
+                         nameof(CanReplace), nameof(DeleteReplaces), nameof(DeleteKeepsCopies), nameof(ShowsUpdateRows),
                      })
                 OnPropertyChanged(name);
         }

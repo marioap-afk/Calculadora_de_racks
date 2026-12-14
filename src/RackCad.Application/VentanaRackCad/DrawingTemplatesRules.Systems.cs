@@ -151,15 +151,21 @@ namespace RackCad.Application.VentanaRackCad
                 if (other.Kind != entry.Template.Kind) return TemplatesWritePlan.Refused("Una plantilla de frente solo se cambia por otra de frente, y una de nivel por otra de nivel.");
             }
 
+            // A rack that could not take the other template (a fixed cabecera that would no longer reach) may be left as it is (KeepOwnRackIds).
+            var keep = new HashSet<string>(write.KeepOwnRackIds ?? Array.Empty<string>(), StringComparer.OrdinalIgnoreCase);
             var items = EditSystems(entry.Uses, racks, variables, catalog, write,
-                _ => other == null ? SystemChange.Release(write.DeleteId) : SystemChange.Replace(write.DeleteId, other), out var refusal, out var problems);
+                use => other == null || keep.Contains(use.RackId) ? SystemChange.Release(write.DeleteId) : SystemChange.Replace(write.DeleteId, other),
+                out var refusal, out var problems);
             if (refusal != null) return TemplatesWritePlan.Refused(refusal) with { Problems = problems };
 
             var count = entry.Uses.Count;
+            var replaced = other == null ? 0 : entry.Uses.Count(u => !keep.Contains(u.RackId));
+            var kept = count - replaced;
             var done = "Plantilla «" + entry.Template.Name + "» eliminada"
                        + (count == 0 ? "."
-                           : other != null ? ": " + DrawingTemplatesText.Racks(count) + (count == 1 ? " usa ahora «" : " usan ahora «") + other.Name + "»."
-                           : ": " + DrawingTemplatesText.Racks(count) + (count == 1 ? " se quedó" : " se quedaron") + " con " + OwnWords(entry.Template.Kind) + ".");
+                           : ": " + (replaced > 0 ? DrawingTemplatesText.Racks(replaced) + (replaced == 1 ? " usa ahora «" : " usan ahora «") + other.Name + "»" : string.Empty)
+                             + (replaced > 0 && kept > 0 ? "; " : string.Empty)
+                             + (kept > 0 ? DrawingTemplatesText.Racks(kept) + (kept == 1 ? " se quedó" : " se quedaron") + " con " + OwnWords(entry.Template.Kind) : string.Empty) + ".");
             return new TemplatesWritePlan(null, register.WithSystems(now.Systems.Select(t => t.Template).Where(t => !SelectiveSystemTemplates.SameId(t.Id, write.DeleteId))), items, done);
         }
 
