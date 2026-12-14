@@ -347,7 +347,7 @@ namespace RackCad.UI.VentanaRackCad
                 if (item is SelectiveLinkedFieldItem linked)
                 {
                     if (linked.IsPending)
-                        return refused + ": «" + linked.Label + "» tiene un valor sin confirmar: confírmalo con Enter o cancélalo con Escape.";
+                        return refused + ": «" + linked.NamedLabel + "» tiene un valor sin confirmar: confírmalo con Enter o cancélalo con Escape.";
                     continue;
                 }
 

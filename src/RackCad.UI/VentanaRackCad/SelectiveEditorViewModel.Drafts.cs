@@ -54,6 +54,14 @@ namespace RackCad.UI.VentanaRackCad
             return "No está entre las variables que había al abrir este borrador. Si la acabas de crear, pulsa Esc y después «Volver a abrir». Si no, elige una de la lista.";
         }
 
+        // The same for a yes/no (I-74 Lote 06): its list has only the variables Sí/No, so a length of the drawing is not one of them either.
+        private string UnknownYesNoVariableText()
+        {
+            if (!_isNewRack) return null;
+            OfferReopen();
+            return "No es una de las variables Sí/No que había al abrir este borrador. Si la acabas de crear, pulsa Esc y después «Volver a abrir». Si no, elige una de la lista.";
+        }
+
         /// <summary>Why «Volver a abrir» has to wait; null when it can.</summary>
         internal string ReopenBlockedText()
         {

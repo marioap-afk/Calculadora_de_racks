@@ -311,12 +311,16 @@ namespace RackCad.Application.ProjectVariables
                 }
 
                 return Label(descriptor.PropertyId) + " tiene en el dibujo un vínculo que este editor no gestiona, pero el "
-                       + "diseño editado trae " + Number(v) + " y el valor vigente es " + Number(e)
+                       + "diseño editado trae " + Shown(descriptor, v) + " y el valor vigente es " + Shown(descriptor, e)
                        + ". Para cambiar ese valor, edita el rack en la ventana RackCad.";
             }
 
             return null;
         }
+
+        // A yes/no is said «Sí» or «No» (I-74 Lote 06, ADR-0058); a measure, as its number.
+        private static string Shown(SelectiveLinkedPropertyDescriptor descriptor, double value)
+            => descriptor.Domain == LinkedPropertyDomain.YesNo ? LinkedPropertyDomains.Text(descriptor.Domain, value) : Number(value);
 
         /// <summary>
         /// <c>R</c>, the contract of the box of the peralte of the classic editor: the value formatted <c>"0.###"</c> in

@@ -46,8 +46,9 @@ namespace RackCad.UI.VentanaRackCad
                 elements.Count == 1 ? elements[0] : measure, field.Key, field.Unit, _editor.StateOf(elements), options,
                 (candidate, effective) => _editor.AdmitLinked(elements, candidate, effective),
                 (state, effective) => Equals(_editor.StateOf(elements), state) ? null : WriteLinked(() => _editor.SetLinkedSource(elements, state, effective), omitted),
-                LinkedChanged, field.Label, UnknownVariableText, () => WriteLinked(() => _editor.Unlink(elements))));
-            if (dropped) _droppedFields.Add("Se descartó lo escrito sin confirmar en «" + field.Label + "»" + (refusal.Length == 0 ? "." : ": " + refusal));
+                LinkedChanged, field.Label, _editor.IsYesNo(measure) ? UnknownYesNoVariableText : UnknownVariableText,
+                () => WriteLinked(() => _editor.Unlink(elements))));
+            if (dropped) _droppedFields.Add("Se descartó lo escrito sin confirmar en «" + (item.Linked?.NamedLabel ?? field.Label) + "»" + (refusal.Length == 0 ? "." : ": " + refusal));
 
             // That it varies with links is said by the line of its source.
             var now = _editor.StateOf(elements);

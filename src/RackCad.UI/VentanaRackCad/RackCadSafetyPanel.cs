@@ -754,6 +754,7 @@ namespace RackCad.UI.VentanaRackCad
                     var box = item.IsYesNo
                         ? fields.FindIndex(field => field is RackCadSafetyCheckField check && item.Key.EndsWith(check.Key, StringComparison.OrdinalIgnoreCase))
                         : -1;
+                    if (item.LossText != null) loss.Add(item.LossText); // «Sin variante» takes the link with it, a yes/no's too
                     if (box >= 0)
                     {
                         if (item.IsGoverned) fields[box] = ((RackCadSafetyCheckField)fields[box]).Governed(GovernedBoxText);
@@ -764,7 +765,6 @@ namespace RackCad.UI.VentanaRackCad
                     var place = fields.FindIndex(field => field is DynamicFieldItem literal && literal.Key == item.Key);
                     if (place < 0) fields.Add(item);
                     else fields[place] = item;
-                    if (item.LossText != null) loss.Add(item.LossText);
                 }
             }
 

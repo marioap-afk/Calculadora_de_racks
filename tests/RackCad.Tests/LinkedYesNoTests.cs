@@ -175,8 +175,18 @@ namespace RackCad.Tests
             var noEntries = Array.Empty<ProjectVariableScanEntry>();
 
             Assert.True(ProjectVariableMutationPreflight.Create(register, "PISO", VariableType.Boolean, VariableDefinition.Literal(0.0)).IsSuccess);
-            Assert.Equal("Una variable Sí/No solo vale Sí o No.",
+            Assert.Equal("Una variable Sí/No solo vale Sí o No, sin fórmula.",
                 ProjectVariableMutationPreflight.Create(register, "PISO", VariableType.Boolean, VariableDefinition.Literal(2.0)).Error);
+            Assert.Equal("Una variable Sí/No solo vale Sí o No, sin fórmula.",
+                ProjectVariableMutationPreflight.Create(register, "PISO", VariableType.Boolean,
+                    G9ContractTestSupport.ExpressionDefinition(BoundExpression.Reference(SymbolId.ProjectVariable(B)))).Error);
+
+            // A new length does not read a Sí/No either: the classic window creates lengths with a formula (review of the lote, finding 1).
+            Assert.Equal("«PLACA» es una variable Sí/No: no entra en una fórmula.",
+                ProjectVariableMutationPreflight.Create(register, "ALTO2", VariableType.Length, G9ContractTestSupport.ExpressionDefinition(BoundExpression.Binary(
+                    BoundBinaryOperator.Add, BoundExpression.Reference(SymbolId.ProjectVariable(X)), BoundExpression.Reference(SymbolId.ProjectVariable(B))))).Error);
+            Assert.True(ProjectVariableMutationPreflight.Create(register, "ALTO2", VariableType.Length,
+                G9ContractTestSupport.ExpressionDefinition(BoundExpression.Reference(SymbolId.ProjectVariable(X)))).IsSuccess);
 
             Assert.True(ProjectVariableMutationPreflight.ChangeDefinition(register, VariableId.Parse(B), VariableDefinition.Literal(0.0), noEntries).IsSuccess);
             Assert.Equal("Una variable Sí/No solo vale Sí o No, sin fórmula.",
@@ -210,7 +220,7 @@ namespace RackCad.Tests
             }
 
             // A length is not offered to a yes/no, nor a Sí/No to a length.
-            Assert.False(authoring.Run("=Peralte").Succeeded);
+            Assert.Equal(LinkedPropertyEditDiagnosticCode.UnknownSymbol, authoring.Run("=Peralte").Diagnostics.First().Code);
             Assert.Equal(new[] { B }, context.DirectSelectionOptions().Select(option => option.VariableId.Value));
             var length = LinkedPropertyAuthoringContext.For(Row(ProjectPropertyIds.SelectivePostPeralteToken), Usable(Register(placa: false)));
             Assert.False(new LinkedPropertyExpressionAuthoring(length).Run("=PLACA").Succeeded);
@@ -356,6 +366,31 @@ namespace RackCad.Tests
         }
 
         [Fact]
+        public void TheFloorBeamOfOneFondoIsGovernedOnlyInThatFondo()
+        {
+            var draft = SelectiveDraftEditor.CreateNew(Catalog);
+            Assert.True(draft.Recompose(), draft.LastError);
+            Assert.Null(draft.SetFondoCount(2).Error);
+            Assert.True(draft.Recompose(), draft.LastError);
+            Assert.Equal(new[] { 0, 1 }, draft.ScopeFondos);
+
+            // F1 of the second fondo only.
+            var second = SelectivePlace.Front(1, 0).Of(SelectiveElementMeasures.FloorBeam);
+            Assert.Null(draft.SetLinkedSource(second, LinkedPropertyEditState.Reference(0.0, VariableId.Parse(B)), 0.0).Error);
+
+            // With both fondos in the scope, the box refuses F1; F2 is free.
+            Assert.Equal(SelectiveDraftEditor.FloorBeamLinkedText(1), draft.SetFloorBeam(new[] { 0 }, true).Error);
+            Assert.Null(draft.SetFloorBeam(new[] { 1 }, true).Error);
+
+            // With the first fondo alone, F1 is not governed there.
+            draft.SetFondoScope(0);
+            Assert.Null(draft.SetFloorBeam(new[] { 0 }, true).Error);
+            Assert.True(draft.ReadFronts(new[] { 0 }, front => front.FloorBeam).Value);
+            draft.SetFondoScope(1);
+            Assert.False(draft.ReadFronts(new[] { 0 }, front => front.FloorBeam).Value);
+        }
+
+        [Fact]
         public void TheLabelsSayAYesNoInWords()
         {
             Assert.True(SelectiveLinkedPropertyLabels.IsYesNo(SelectiveYesNoProperties.DrawPallets));
@@ -375,6 +410,7 @@ namespace RackCad.Tests
 
             var open = SelectiveEditorOpen.Resolve(authored, Read(Register(placa: true)), Context);
             Assert.False(open.IsOpen);
+            Assert.Contains("un si/no solo se vincula a una variable Si/No, nunca a una formula", open.Error);
         }
 
         [Fact]
@@ -383,7 +419,7 @@ namespace RackCad.Tests
             Assert.True(LinkedPropertyDescriptorSet.TryCreate(new[] { Row("selective.drawBasePlate") }, out var rows, out var error), error);
             var inspection = LinkedPropertyInspection.InspectBinding(
                 "selective.drawBasePlate", SelectivePropertyValueDocument.ToProjectVariable(X), rows, Usable(Register(placa: true)));
-            Assert.NotEqual(BindingInspectionOutcome.Healthy, inspection.Outcome);
+            Assert.Equal(BindingInspectionOutcome.FatalIncompatibleTarget, inspection.Outcome);
         }
 
         // ------------------------------------------------------------------ templates (ADR-0057)

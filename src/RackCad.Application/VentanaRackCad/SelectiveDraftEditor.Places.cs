@@ -186,7 +186,8 @@ namespace RackCad.Application.VentanaRackCad
                 : _linkedNames.TryGetValue(row.PropertyId, out var variable) && !string.IsNullOrWhiteSpace(variable) ? "la variable de proyecto «" + variable.Trim() + "»"
                 : "una variable de proyecto";
             return TitleOf(row) + ": " + (feminine ? "la" : "lo") + " gobierna " + name + ". Para " + (feminine ? "cambiarla" : "cambiarlo")
-                   + ", escribe un número en su campo o " + (feminine ? "desvincúlala." : "desvincúlalo.");
+                   + (row.Domain == LinkedPropertyDomain.YesNo ? ", escribe Sí o No en su campo o " : ", escribe un número en su campo o ") // I-74 Lote 06
+                   + (feminine ? "desvincúlala." : "desvincúlalo.");
         }
     }
 }

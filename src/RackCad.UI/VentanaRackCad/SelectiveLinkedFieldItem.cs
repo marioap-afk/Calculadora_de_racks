@@ -89,6 +89,17 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>What the field is called: <see cref="LabelOf"/>.</summary>
         public string Label { get; }
 
+        /// <summary>
+        /// How the messages and the screen reader name the field: its <see cref="Label"/>; a yes/no, whose row only says «Variable Sí/No»
+        /// beside its box (I-74 Lote 06), by the title of its property, so nine fields are not called the same.
+        /// </summary>
+        public string NamedLabel => IsYesNo ? SelectiveLinkedPropertyLabels.Title(_property) ?? Label : Label;
+
+        /// <summary>What the field takes, as its tooltip says it (a yes/no takes no number and no formula: I-74 Lote 06).</summary>
+        public string EditorToolTip => IsYesNo
+            ? "Escribe Sí o No, o «=» y el nombre de una variable Sí/No. Enter confirma; Escape cancela."
+            : "Escribe un número, o «=» para gobernarlo con una variable de proyecto o una fórmula. Enter confirma; Escape cancela.";
+
         /// <summary>The short label of the row, else the title of its property in <see cref="SelectiveLinkedPropertyLabels"/>, else its token.</summary>
         internal static string LabelOf(PropertyId property, string shortLabel) => shortLabel ?? SelectiveLinkedPropertyLabels.Title(property) ?? property.ToString();
 
@@ -154,7 +165,7 @@ namespace RackCad.UI.VentanaRackCad
             get
             {
                 if (!IsLinked) return null;
-                var what = SelectiveLinkedPropertyLabels.WithArticle(_property) ?? "«" + Label + "»";
+                var what = SelectiveLinkedPropertyLabels.WithArticle(_property) ?? "«" + NamedLabel + "»";
                 var name = _session.Committed.IsReference ? NameOf(_session.Committed.Source.VariableId) : null;
                 return "el vínculo " + (what.StartsWith("el ", StringComparison.Ordinal) ? "d" : "de ") + what + " a «"
                        + (string.IsNullOrWhiteSpace(name) ? ExpressionText : name.Trim()) + "»";
@@ -194,7 +205,7 @@ namespace RackCad.UI.VentanaRackCad
             {
                 if (!_session.IsDirty) return null;
                 var stage = _session.TryStage();
-                return stage.Outcome == LinkedPropertyStageOutcome.Blocked ? Label + ": " + stage.Error : null;
+                return stage.Outcome == LinkedPropertyStageOutcome.Blocked ? NamedLabel + ": " + stage.Error : null;
             }
         }
 

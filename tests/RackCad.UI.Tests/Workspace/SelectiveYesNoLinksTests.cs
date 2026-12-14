@@ -50,7 +50,11 @@ namespace RackCad.UI.Tests
                 Assert.Equal(SelectiveEditorViewModel.YesNoLinkLabel, link!.Label);
             });
             Assert.Equal("Sí", links[0]!.Text); // the rack of the fixture draws its base plate
-            Assert.DoesNotContain(editor.Essentials.OfType<SelectiveLinkedFieldItem>(), item => item.Key == "basePlate" || item.Key == "pallets");
+            var keys = new[] { "basePlate", "numberFronts", "numberLevels", "rackName", "pallets" };
+            Assert.Equal(keys, links.Select(link => link!.Key));
+            Assert.DoesNotContain(editor.Essentials.OfType<SelectiveLinkedFieldItem>(), item => keys.Contains(item.Key));
+            Assert.Equal(new[] { "Dibujar placa base", "Numerar frentes", "Numerar niveles", "Colocar nombre de rack", "Mostrar tarimas" },
+                links.Select(link => link!.NamedLabel)); // the messages and the screen reader say which box it is
             Assert.True(editor.DrawBasePlateEditable);
         }
 
@@ -132,6 +136,28 @@ namespace RackCad.UI.Tests
         }
 
         [Fact]
+        public void WithTwoFondosTheFieldLinksTheFrontInBothAndAMixedSelectionIsLocked()
+        {
+            var editor = Linkable(TwoFondos(), WithPlaca(false));
+            editor.ClickCell(0, 0, control: false, shift: false); // F1, in the two fondos of the scope
+            var field = Assert.IsType<SelectiveElementFieldItem>(editor.FloorBeamLink);
+            Assert.Equal(2, field.Elements.Count);
+
+            Enter(field.Linked, "=PLACA");
+            Assert.Equal(false, editor.SelectionFloorBeam);
+            Assert.All(new[] { 0, 1 }, fondo => Assert.True(editor.Draft.IsLinked(SelectivePlace.Front(fondo, 0).Of(SelectiveElementMeasures.FloorBeam))));
+
+            // F1 governed and F2 free, selected together: the box does not change any of them.
+            var before = editor.Draft.ReadFronts(new[] { 1 }, front => front.FloorBeam);
+            editor.ClickCell(1, 0, control: true, shift: false);
+            Assert.False(editor.FloorBeamEditable);
+            editor.SelectionFloorBeam = true;
+            Assert.Contains("esos frentes", editor.Message);
+            Assert.Equal(before.Value, editor.Draft.ReadFronts(new[] { 1 }, front => front.FloorBeam).Value);
+            Assert.False(editor.Draft.ReadFronts(new[] { 0 }, front => front.FloorBeam).Value);
+        }
+
+        [Fact]
         public void WithoutTheVariablesTheFloorBeamHasNoField()
         {
             var editor = SelectiveEditor();
@@ -161,6 +187,20 @@ namespace RackCad.UI.Tests
             Assert.False(box.IsChecked);
             Assert.False(box.IsEnabled);
             Assert.Equal(RackCadSafetyPanelViewModel.GovernedBoxText, box.Hint);
+        }
+
+        [Fact]
+        public void TheQuestionOfRemovingAFamilyNamesTheLinkOfItsBox()
+        {
+            var editor = Linkable(Carrying(Parrilla), WithPlaca(false));
+            var link = Assert.IsType<SelectiveLinkedFieldItem>(Inspect(editor, Parrilla).Fields.Single(field => field is SelectiveLinkedFieldItem { Key: "parrillaFrontal" }));
+            Enter(link, "=PLACA");
+
+            var inspector = Inspect(editor, Parrilla);
+            inspector.Variant.SelectedValue = RackCadSafetyPanelViewModel.NoVariant;
+            Assert.True(inspector.IsAsking);
+            Assert.Equal("el vínculo de «Parrilla en la frontal» a «PLACA»", inspector.AskLoss.Last());
+            inspector.CancelRemove();
         }
 
         // ------------------------------------------------------------------ the page «Variables»

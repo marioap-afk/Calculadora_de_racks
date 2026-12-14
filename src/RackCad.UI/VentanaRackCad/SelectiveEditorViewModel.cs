@@ -834,7 +834,7 @@ namespace RackCad.UI.VentanaRackCad
                 items[property] = new SelectiveLinkedFieldItem(property, field.Key, field.Unit, LinkedState(property), options,
                     (candidate, effective) => _editor.AdmitLinked(property, candidate, effective),
                     (state, effective) => WriteLinked(property, state, effective), LinkedChanged,
-                    _editor.IsYesNo(property) ? YesNoLinkLabel : field.ShortLabel, UnknownVariableText);
+                    _editor.IsYesNo(property) ? YesNoLinkLabel : field.ShortLabel, _editor.IsYesNo(property) ? UnknownYesNoVariableText : UnknownVariableText);
             }
 
             _linkedItems = items;

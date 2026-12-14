@@ -31,9 +31,9 @@
             <TextBlock DockPanel.Dock="Right" Text="{Binding Unit}" Margin="6,0,0,0" VerticalAlignment="Center" Style="{StaticResource OutsideTheTable}"
                        Foreground="{DynamicResource ShellTextSecondaryBrush}" />
             <controls:LinkedPropertyEditor x:Name="Editor" IsEnabled="{Binding IsEditable}"
-                                           AutomationProperties.Name="{Binding Label}"
+                                           AutomationProperties.Name="{Binding NamedLabel}"
                                            AutomationProperties.HelpText="{Binding Hint}"
-                                           ToolTip="Escribe un número, o «=» para gobernarlo con una variable de proyecto o una fórmula. Enter confirma; Escape cancela." />
+                                           ToolTip="{Binding EditorToolTip}" />
         </DockPanel>
         <StackPanel Visibility="{Binding ShowsSource, Converter={StaticResource FlagToVisibility}}">
             <TextBlock Text="{Binding SourceText}" Style="{StaticResource OptionalText}"

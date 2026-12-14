@@ -47,9 +47,15 @@ namespace RackCad.Application.ProjectVariables
             VariableType type,
             VariableDefinition definition)
         {
-            if (!TryAccredit(registry, out _, out var registryFailure))
+            if (!TryAccredit(registry, out var usable, out var registryFailure))
             {
                 return registryFailure;
+            }
+
+            // I-74 Lote 06 (ADR-0058): a new Sí/No has no formula, and a new length does not read a Sí/No (the classic window creates lengths).
+            if (TypeRefusal(usable, type, definition) is { } typeRefusal)
+            {
+                return VariableMutationPreflightResult.Failed(typeRefusal);
             }
 
             ProjectVariable variable;
