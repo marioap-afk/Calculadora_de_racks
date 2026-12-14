@@ -321,6 +321,31 @@ namespace RackCad.Tests
         }
 
         [Fact]
+        public void AStructureThatChangesWithAnotherInputNamesBoth()
+        {
+            // Re-revisión, 5: the peralte grows by 1 in (the tramo stops fitting) and N grows a level (that alone would fit): the refusal names
+            // the peralte and the structure, not only the structure.
+            var design = SplitByItsWidestLevel();
+            var peralte = design.PostPeralte;
+            var rack = Rack(design, RackA, ("selective.front.levels@1.1", N), (PeralteToken, X));
+            var register = Register(4.0, peralte);
+            var rows = new[]
+            {
+                new ProjectVariableDraftRow(X, false, "Peralte", (peralte + 1.0).ToString(System.Globalization.CultureInfo.InvariantCulture)),
+                new ProjectVariableDraftRow(N, false, "N", "5"),
+            };
+            var result = ProjectVariablesBatch.Plan(Read(register), new[] { View(rack) }, new ProjectVariablesBatchRequest(rows, Array.Empty<string>()), Context);
+            Assert.True(result.IsSuccess, string.Join(" | ", result.Errors.Select(error => error.Text)));
+
+            var preparation = RegistryCommit.Prepare(result.Plan, Read(register), new[] { View(rack) }, Catalog);
+
+            Assert.True(preparation.IsBlocked);
+            Assert.StartsWith(RackReasonText.Subject(RackA, rack.Name) + " no admite el cambio de variables: con el peralte del poste y la estructura que le "
+                              + "daría (F1 pasa de 4 niveles a 5 niveles), el medio frente de F1 dejaría de caber, porque cada poste intermedio ocupa más "
+                              + "con más peralte. ", preparation.Error);
+        }
+
+        [Fact]
         public void ACountRefusedAfterTheRecompositionPutsTheWholeDraftBack()
         {
             // The draft of the window: the guard refuses N4 leaving, and everything comes back as it was, with the fondo in view.
@@ -343,10 +368,47 @@ namespace RackCad.Tests
             Assert.Equal(1, draft.FondoScope);
             Assert.Equal(before, new SelectivePalletDesignStore().Serialize(SelectivePalletDesignDocument.From(draft.Design, RackA, "S")));
 
-            // And a count of fondos that is refused gives back the fondo that was in view: here, its domain.
-            draft.SetFondoScope(1);
+            // A count out of its domain is refused before anything moves (the rollback after the recomposition, for fondos, is the next test).
             Assert.NotNull(draft.SetLinkedSource(SelectiveCountProperties.Fondos, LinkedPropertyEditState.Reference(2.0, VariableId.Parse(N)), 5.0).Error);
             Assert.Equal(1, draft.FondoScope);
+        }
+
+        // Un rack de 2 fondos cuyo F1 del fondo 2 tiene su N4 con 3 tarimas, y cuyo F1 del fondo 1 está partido con lo que ese ancho le deja:
+        // al tramo que se calcula le quedan 0.6 in. El fondo 2 ensancha el frente de los dos; quitarlo lo estrecha.
+        private static SelectivePalletDesign SplitByTheWidestFondo()
+        {
+            var draft = Draft(fondos: 2);
+            Assert.Null(draft.WithinScope(1, () => draft.SetFrontCount(3)).Error); // the longest fondo is the master
+            Assert.True(draft.Recompose(), draft.LastError);
+            var design = draft.Design;
+            SelectivePlaces.Bay(design, SelectivePlace.Front(1, 0)).Levels[3].PalletCount = 3;
+            var system = new SelectiveGeometryResolver().Resolve(design, Catalog);
+            var probe = SelectiveSegmentFit.Of(system, Catalog, new[] { 0 }, 0, new[] { 10.0 }, 2);
+            var bay = SelectivePlaces.Bay(design, SelectivePlace.Front(0, 0));
+            bay.Segments.Clear();
+            bay.Segments.Add(new SelectiveSegment { Length = probe.Width - probe.PostOverhead - 0.6, Loaded = true });
+            bay.Segments.Add(new SelectiveSegment { Loaded = true });
+            Assert.Equal(0.6, FitOf(design, Catalog).Entries.Single(entry => entry.Key == new SelectiveSplitKey(0, 0)).Result.Remainder, 6);
+            return design;
+        }
+
+        [Fact]
+        public void ACountOfFondosRefusedAfterTheRecompositionGivesBackTheFondoInView()
+        {
+            // Re-revisión, 3: the count of fondos leaves the fondo in view, and the guard refuses it after recomposing; the fondo comes back.
+            var draft = SelectiveDraftEditor.CreateNew(Catalog);
+            Assert.True(draft.LoadFrom(SplitByTheWidestFondo(), new Dictionary<PropertyId, LinkedPropertyEditState>(), "S"), draft.LastError);
+            Assert.True(draft.Recompose(), draft.LastError);
+            draft.SetFondoScope(1);
+            var before = new SelectivePalletDesignStore().Serialize(SelectivePalletDesignDocument.From(draft.Design, RackA, "S"));
+
+            var edit = draft.SetLinkedSource(SelectiveCountProperties.Fondos, LinkedPropertyEditState.Reference(2.0, VariableId.Parse(N)), 1.0);
+
+            Assert.StartsWith("No se aplicó el número de fondos de 1: el medio frente de F1 dejaría de caber.", edit.Error);
+            Assert.Equal(2, draft.FondoCount);
+            Assert.Equal(1, draft.FondoScope); // SetFondoCount(1) had taken it off the fondo that left
+            Assert.False(draft.IsLinked(SelectiveCountProperties.Fondos));
+            Assert.Equal(before, new SelectivePalletDesignStore().Serialize(SelectivePalletDesignDocument.From(draft.Design, RackA, "S")));
         }
 
         [Fact]
@@ -359,6 +421,15 @@ namespace RackCad.Tests
             Assert.True(LinkedPropertyDomains.Accepts(LinkedPropertyDomain.FondoCount, value));
             Assert.False(LinkedPropertyDomains.Accepts(LinkedPropertyDomain.WholeAtLeast1, 2.001));
             Assert.False(LinkedPropertyDomains.Accepts(LinkedPropertyDomain.FondoCount, double.NaN));
+
+            // Re-revisión, 2: its bounds are those of that whole number. (0.7 + 0.1) / 0.8 = 0.9999999999999999 is 1, and 4.0000000000000001 fondos are 4.
+            var one = (0.7 + 0.1) / 0.8;
+            Assert.True(one < 1.0);
+            Assert.True(LinkedPropertyDomains.Accepts(LinkedPropertyDomain.WholeAtLeast1, one));
+            Assert.True(LinkedPropertyDomains.Accepts(LinkedPropertyDomain.FondoCount, one));
+            Assert.True(LinkedPropertyDomains.Accepts(LinkedPropertyDomain.FondoCount, 4.0 + 4e-9));
+            Assert.False(LinkedPropertyDomains.Accepts(LinkedPropertyDomain.FondoCount, 5.0 - 4e-9));
+            Assert.False(LinkedPropertyDomains.Accepts(LinkedPropertyDomain.WholeAtLeast1, 4e-9));
 
             var resolution = Resolve(Rack(Draft().Design, RackA, (Fronts1, N)), value);
             Assert.True(resolution.IsSuccess, resolution.Error);

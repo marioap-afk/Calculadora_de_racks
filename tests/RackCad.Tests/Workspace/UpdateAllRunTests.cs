@@ -780,6 +780,19 @@ public sealed class UpdateAllRunTests
     }
 
     [Fact]
+    public void ARackIsWrittenFromAViewThatTheVariablesBeforeItDidNotErase()
+    {
+        // I-74 Lote 08 (ADR-0060 §4), re-revisión: «Variables» is written first and erases the view of a fondo or a post that a count took
+        // away; the rack of the same set is written from the views that are still there, and only those are counted.
+        var command = WorkspaceHostSource.CodeOnly(Source("src", "RackCad.Plugin", "VentanaRackCad", "RackCadUpdateAllCommands.cs"));
+
+        Assert.Contains("var alive = state.Blocks.FindAll(block => !block.BlockId.IsErased);", command, StringComparison.Ordinal);
+        Assert.Contains("var (blockId, embed) = alive[0];", command, StringComparison.Ordinal);
+        Assert.Contains("var views = alive.Count;", command, StringComparison.Ordinal);
+        Assert.DoesNotContain("state.Blocks[0]", command, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void TheCommandIsOneCommandWithUndoThatRunsTheCompositionInOneOuterTransactionWithTheApplyOfEverySystem()
     {
         var command = WorkspaceHostSource.CodeOnly(Source("src", "RackCad.Plugin", "VentanaRackCad", "RackCadUpdateAllCommands.cs"));

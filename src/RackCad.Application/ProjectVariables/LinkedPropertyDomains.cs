@@ -66,8 +66,9 @@ namespace RackCad.Application.ProjectVariables
                 LinkedPropertyDomain.YesNo => value == VariableTypes.Yes || value == VariableTypes.No,
                 LinkedPropertyDomain.Choice => ChoiceCodes.TryText(value, out _),
                 LinkedPropertyDomain.PositiveNumber => value > 0.0,
-                LinkedPropertyDomain.WholeAtLeast1 => IsWhole(value) && value >= 1.0,
-                LinkedPropertyDomain.FondoCount => IsWhole(value) && value >= 1.0 && value <= SelectiveRackDefaults.MaxDepthCount,
+                // The bounds are those of the whole number it is: 0.9999999999999999 is 1, and the page shows 1.
+                LinkedPropertyDomain.WholeAtLeast1 => IsWhole(value) && System.Math.Round(value) >= 1.0,
+                LinkedPropertyDomain.FondoCount => IsWhole(value) && System.Math.Round(value) >= 1.0 && System.Math.Round(value) <= SelectiveRackDefaults.MaxDepthCount,
                 _ => false,
             };
         }

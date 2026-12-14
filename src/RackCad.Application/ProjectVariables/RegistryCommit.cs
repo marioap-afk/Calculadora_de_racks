@@ -445,7 +445,7 @@ namespace RackCad.Application.ProjectVariables
                 if (broken.Count > 0)
                 {
                     return structure.Count > 0
-                        ? SelectiveSplitFitGuard.StructureRefusal(rack.RackId, rack.AuthoredOutput.Name, structure, broken, effectiveFit, retired)
+                        ? SelectiveSplitFitGuard.StructureRefusal(rack.RackId, rack.AuthoredOutput.Name, structure, broken, effectiveFit, changed, retired)
                         : SelectiveSplitFitGuard.PropagationRefusal(rack.RackId, rack.AuthoredOutput.Name, broken, effectiveFit, changed, retired);
                 }
 

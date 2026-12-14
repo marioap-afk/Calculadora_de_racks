@@ -291,8 +291,12 @@ namespace RackCad.Plugin.VentanaRackCad
             if (item.System == UpdateAllSystem.Variables) return ApplyVariables(item.Variables, (VariablesWritePlan)check.State);
 
             var state = (RackState)check.State;
-            var (blockId, embed) = state.Blocks[0];
-            var views = state.Blocks.Count;
+            // I-74 Lote 08 (ADR-0060 §4): «Variables» went first, and a count it changed may have erased the view of a fondo or of a post
+            // that left (as «Actualizar» does). The rack is written from a view that is still there, and only those are counted.
+            var alive = state.Blocks.FindAll(block => !block.BlockId.IsErased);
+            if (alive.Count == 0) return UpdateAllApplied.Failed("Las vistas del rack ya no están en el dibujo: «Variables» quitó lo que mostraban.");
+            var (blockId, embed) = alive[0];
+            var views = alive.Count;
             switch (item.System)
             {
                 case UpdateAllSystem.Dynamic:
