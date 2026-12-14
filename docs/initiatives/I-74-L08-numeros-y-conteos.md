@@ -209,3 +209,18 @@ Orden del Owner en el chat, a la pregunta «¿Corrijo el nombre de la frontal an
   SHA-256 `015C55834411E7F274A36EBA894549BD8F56FB3AAE029E82B0E6EE0F821B5A56`. La [guía](../automation/evidence/I-74-L08-ov-guide.md) cambia OV-06.
 - **Sin recorrer en AutoCAD:** cuando el DLL estuvo listo, el AutoCAD del Owner estaba abierto con su trabajo, y la sesión no abre el suyo a la vez.
   OV-06 lo mira.
+
+### 8.3 El arreglo, en AutoCAD (2026-12-14)
+
+El Owner cerró su AutoCAD («Ya cerré AutoCAD») y la sesión recorrió el arreglo en el suyo, con el DLL de `3e3d123e` (los RackCad*.dll cargados,
+`1.0.0+3e3d123e…`), en un dibujo nuevo en pulgadas, cerrado sin guardar. Mismo método que el §8.1. El «Sin recorrer en AutoCAD» del §8.2 era cierto al
+escribirlo; esta sección lo añade después.
+
+| Paso | Lo medido |
+|---|---|
+| `FON` = 2 y un rack `S` con «Fondos» `=FON`; tres vistas | «S - frente F1», «S - frente F2» y «S - planta», con dos fondos |
+| `FON` = 1 desde «Variables» | El aviso de 2 a 1 fondo; la frontal pasa a llamarse **«S»**; «S - frente F2» desaparece; la planta queda con un fondo |
+| «U» | Todo vuelve: «S - frente F1», «S - frente F2» y la planta de dos fondos |
+| `FON` = 1 y después `FON` = 2 | «S», y después **«S - frente F1»**, con el aviso «Lo nuevo es copia…» |
+
+**PASS.** No cambia el producto ni `FINAL_CANDIDATE_SHA`.

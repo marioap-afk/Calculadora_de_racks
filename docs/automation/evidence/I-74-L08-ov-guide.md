@@ -11,6 +11,7 @@
 - **Recorrido de la sesión:** el 2026-12-14 la sesión recorrió los ocho casos en su propio AutoCAD con el DLL de `19cba596`, por orden
   del Owner ([contrato §8.1](../../initiatives/I-74-L08-numeros-y-conteos.md)). No es la Owner Validation. Esta guía ya lleva corregido
   lo que allí se vio, y el Candidato nuevo corrige lo único que falló: el nombre de la frontal ([contrato §8.2](../../initiatives/I-74-L08-numeros-y-conteos.md)).
+  La sesión comprobó ese arreglo en AutoCAD con el DLL de este Candidato ([contrato §8.3](../../initiatives/I-74-L08-numeros-y-conteos.md)).
 
 ## 1. Preparación
 
