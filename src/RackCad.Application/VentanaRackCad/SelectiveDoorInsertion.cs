@@ -254,11 +254,14 @@ namespace RackCad.Application.VentanaRackCad
                 let then = SelectiveLinkedValues.Value(row, before, context)
                 let now = SelectiveLinkedValues.Value(row, after.Effective, context)
                 where then != now
-                group row.PropertyId by (Measure: SelectivePlace.BaseOf(row.PropertyId), then, now, YesNo: row.Domain == LinkedPropertyDomain.YesNo) into moved
+                group row.PropertyId by (Measure: SelectivePlace.BaseOf(row.PropertyId), then, now, row.Domain) into moved
                 from title in SelectiveLinkedPropertyLabels.Grouped(moved, NameOf)
-                select (Quoted(title), Shown(moved.Key.then, moved.Key.YesNo), Shown(moved.Key.now, moved.Key.YesNo), moved.Key.YesNo ? string.Empty : " in")).ToList();
+                let words = LinkedPropertyDomains.InWords(moved.Key.Domain)
+                select (Quoted(title), Shown(moved.Key.then, moved.Key.Domain), Shown(moved.Key.now, moved.Key.Domain), words ? string.Empty : " in")).ToList();
 
-        private static string Shown(double? value, bool yesNo) => yesNo && value.HasValue ? VariableTypes.YesNoText(value.Value) ?? Num(value) : Num(value);
+        // A yes/no says «Sí» or «No», an option its text (I-74 Lotes 06 y 07); a measure, its number.
+        private static string Shown(double? value, LinkedPropertyDomain domain)
+            => LinkedPropertyDomains.InWords(domain) && value.HasValue ? LinkedPropertyDomains.Text(domain, value.Value) : Num(value);
 
         // Nobody knows the identity of a rack that is not in the drawing.
         private static string WithoutId(string reason, string rackId) => reason?.Replace("El rack " + rackId, "El rack");

@@ -124,6 +124,8 @@ namespace RackCad.UI.Tests
         // I-74 (P-02): the catalogue holds a third entry, the post peralte, that the classic window does not declare. The draft of an opened
         // rack carries it as a literal read from the design, so its states are the classic window's plus that literal.
         // I-74 Lote 06 (ADR-0058): and the five yes/no of the rack, each one the literal of the box of the classic design.
+        // I-74 Lote 07 (ADR-0059): and the two choices of the rack, the post and the cotas, each one the literal of its option (a number
+        // of this process, never written).
         private static IEnumerable<string> WithPostPeralte(IReadOnlyDictionary<PropertyId, LinkedPropertyEditState> states, SelectivePalletDesign classic)
             => States(new Dictionary<PropertyId, LinkedPropertyEditState>(states)
             {
@@ -133,6 +135,8 @@ namespace RackCad.UI.Tests
                 [SelectiveYesNoProperties.NumberLevels] = LinkedPropertyEditState.Literal(SelectiveYesNoProperties.Of(classic.NumberLevels)),
                 [SelectiveYesNoProperties.DrawRackName] = LinkedPropertyEditState.Literal(SelectiveYesNoProperties.Of(classic.DrawRackName)),
                 [SelectiveYesNoProperties.DrawPallets] = LinkedPropertyEditState.Literal(SelectiveYesNoProperties.Of(classic.DrawPallets)),
+                [SelectiveChoiceProperties.Post] = LinkedPropertyEditState.Literal(ChoiceCodes.Of(classic.PostId)),
+                [SelectiveChoiceProperties.Dimensions] = LinkedPropertyEditState.Literal(ChoiceCodes.Of(classic.Dimensions.ToString())),
             });
 
         private static void Type(Window window, string name, string text)

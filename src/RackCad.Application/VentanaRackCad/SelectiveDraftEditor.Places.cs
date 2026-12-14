@@ -45,7 +45,20 @@ namespace RackCad.Application.VentanaRackCad
             [SelectiveElementMeasures.OwnPostPeralte] = new PlaceField(
                 (draft, at) => at.A < draft._state.PostPeraltes.Count ? draft._state.PostPeraltes[at.A] : null,
                 (draft, at, value) => draft._state.PostPeraltes[at.A] = value),
+            // I-74 Lote 07 (ADR-0059): the larguero of a cell, the number of its option; it takes a peralte it admits, as by hand.
+            [SelectiveChoiceProperties.Beam] = new PlaceField(
+                (draft, at) => draft._state.CellAt(Address(at)) is { } cell ? ChoiceCodes.OfOrNull(cell.BeamId) ?? 0.0 : null,
+                (draft, at, value) => draft.PutBeam(draft._state.CellAt(Address(at)), ChoiceCodes.TextOf(value))),
         };
+
+        // The larguero of one cell and the peralte it takes: the one the cell has when the catalog admits it, else the first one it admits.
+        private void PutBeam(SelectiveEditorCell cell, string beamId)
+        {
+            if (cell == null || string.IsNullOrWhiteSpace(beamId)) return;
+            cell.BeamId = beamId.Trim();
+            var allowed = BeamPeraltes(cell.BeamId);
+            if (allowed.Count > 0 && !allowed.Any(p => Shown(p) == Shown(cell.BeamPeralte))) cell.BeamPeralte = allowed[0];
+        }
 
         private static PlaceField OfCell(Func<SelectiveEditorCell, double?> read, Action<SelectiveEditorCell, double> write) => new PlaceField(
             (draft, at) => draft._state.CellAt(Address(at)) is { } cell ? read(cell) ?? 0.0 : null,
@@ -186,7 +199,9 @@ namespace RackCad.Application.VentanaRackCad
                 : _linkedNames.TryGetValue(row.PropertyId, out var variable) && !string.IsNullOrWhiteSpace(variable) ? "la variable de proyecto «" + variable.Trim() + "»"
                 : "una variable de proyecto";
             return TitleOf(row) + ": " + (feminine ? "la" : "lo") + " gobierna " + name + ". Para " + (feminine ? "cambiarla" : "cambiarlo")
-                   + (row.Domain == LinkedPropertyDomain.YesNo ? ", escribe Sí o No en su campo o " : ", escribe un número en su campo o ") // I-74 Lote 06
+                   + (row.Domain == LinkedPropertyDomain.YesNo ? ", escribe Sí o No en su campo o "
+                       : row.Domain == LinkedPropertyDomain.Choice ? ", elige otra opción en su lista o " // I-74 Lote 07
+                       : ", escribe un número en su campo o ") // I-74 Lote 06
                    + (feminine ? "desvincúlala." : "desvincúlalo.");
         }
     }

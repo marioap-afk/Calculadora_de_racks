@@ -37,7 +37,8 @@ namespace RackCad.Application.ProjectVariables
         VariableType Type = VariableType.Length)
     {
         // I-74 Lote 06 (ADR-0058): the type of a NEW variable; a variable of the drawing keeps the one it has, whatever the page sends.
-        // A Sí/No has «1» or «0» (or «Sí» or «No») as its definition, never a formula.
+        // A Sí/No has «1» or «0» (or «Sí» or «No») as its definition, never a formula. A variable of a list (Lote 07, ADR-0059) has the
+        // text of its option, never a formula.
     }
 
     /// <summary>The whole draft of the page: its variables and the racks whose broken references it repairs.</summary>
@@ -274,9 +275,13 @@ namespace RackCad.Application.ProjectVariables
                 while (baseUsable != null && baseUsable.TryGetTarget(minted, out _)) minted = VariableId.New();
                 idOf[row.Key] = minted;
 
-                // A provisional literal until its definition is bound below, so the names are all there to bind against.
+                // A provisional literal until its definition is bound below, so the names are all there to bind against. A variable of a
+                // list stores the text of an option, so its provisional one is an option too (ADR-0059 §2).
+                var provisional = VariableTypes.IsChoice(row.Type)
+                    ? VariableDefinition.Literal(ChoiceCodes.Of(string.IsNullOrWhiteSpace(row.DefinitionText) ? "?" : row.DefinitionText))
+                    : VariableDefinition.Literal(1.0);
                 document = RegistryMutation.Add(ProjectVariable.Create(
-                    minted, finalName[row.Key].Length > 0 ? finalName[row.Key] : "(sin nombre)", row.Type, VariableDefinition.Literal(1.0)))
+                    minted, finalName[row.Key].Length > 0 ? finalName[row.Key] : "(sin nombre)", row.Type, provisional))
                     .ApplyTo(document);
             }
 
@@ -387,6 +392,7 @@ namespace RackCad.Application.ProjectVariables
 
                 var why = result.Succeeded
                     ? row.Type == VariableType.Boolean ? "Tiene que ser Sí o No."
+                    : VariableTypes.IsChoice(row.Type) ? "Elige una opción de la lista."
                     : "El resultado tiene que ser mayor que cero (da " + Format(result.Value) + ")."
                     : Explain(result, finalUsable, keyOfId, finalName);
                 errors.Add(new ProjectVariableDraftError(row.Key, ProjectVariableDraftField.Definition,
@@ -544,6 +550,7 @@ namespace RackCad.Application.ProjectVariables
             string text, VariableType type, UsableProjectVariablesRegistry names, out VariableDefinition definition, out string error)
         {
             if (type == VariableType.Boolean) return TryBindYesNo(text, out definition, out error);
+            if (VariableTypes.IsChoice(type)) return TryBindChoice(text, out definition, out error);
 
             definition = null;
             error = null;
@@ -599,13 +606,13 @@ namespace RackCad.Application.ProjectVariables
                 return false;
             }
 
-            // A Sí/No never enters the formula of a length (ADR-0058 §2): it is not a number of inches.
-            var yesNo = BoundExpressionDependencies.DirectDependencies(bound.Expression)
+            // A Sí/No or a variable of a list never enters the formula of a length (ADR-0058 §2, ADR-0059 §3): neither is a number of inches.
+            var other = BoundExpressionDependencies.DirectDependencies(bound.Expression)
                 .Select(symbol => names != null && VariableId.TryParse(symbol.Key, out var id) && names.TryGetTarget(id, out var target) ? target : null)
-                .FirstOrDefault(target => target?.VariableType == VariableType.Boolean);
-            if (yesNo != null)
+                .FirstOrDefault(target => target != null && target.VariableType != VariableType.Length);
+            if (other != null)
             {
-                error = "«" + yesNo.Name + "» es una variable Sí/No: no entra en una fórmula.";
+                error = ProjectVariableMutationPreflight.NotInAFormulaText(other.Name, other.VariableType);
                 return false;
             }
 
@@ -633,6 +640,29 @@ namespace RackCad.Application.ProjectVariables
 
             error = "Elige Sí o No.";
             return false;
+        }
+
+        // The definition of a variable of a list: the text of its option, as the page sends it (ADR-0059 §2). The page offers only the
+        // options of its list; here the text is only required to be one, and never a formula.
+        private static bool TryBindChoice(string text, out VariableDefinition definition, out string error)
+        {
+            definition = null;
+            var source = (text ?? string.Empty).Trim();
+            if (source.StartsWith("=", StringComparison.Ordinal))
+            {
+                error = "Una variable de lista no tiene fórmula: elige una opción de su lista.";
+                return false;
+            }
+
+            if (source.Length == 0)
+            {
+                error = "Elige una opción de la lista.";
+                return false;
+            }
+
+            definition = VariableDefinition.Literal(ChoiceCodes.Of(source));
+            error = null;
+            return true;
         }
 
         private static string Explain(
@@ -741,6 +771,12 @@ namespace RackCad.Application.ProjectVariables
         }
 
         /// <summary>The key form of a definition of the drawing: its formula with each reference as the key of its variable.</summary>
+        /// <summary>The same for a variable of <paramref name="type"/>: a variable of a list shows the text of its option (I-74 Lote 07).</summary>
+        public static string FromDefinition(VariableDefinition definition, IReadOnlyList<(string Key, string Name)> variables, VariableType type)
+            => VariableTypes.IsChoice(type)
+                ? definition?.Kind == VariableDefinitionKind.Literal ? ChoiceCodes.TextOf(definition.LiteralValue) ?? string.Empty : string.Empty
+                : FromDefinition(definition, variables);
+
         public static string FromDefinition(VariableDefinition definition, IReadOnlyList<(string Key, string Name)> variables)
         {
             if (definition == null) return string.Empty;

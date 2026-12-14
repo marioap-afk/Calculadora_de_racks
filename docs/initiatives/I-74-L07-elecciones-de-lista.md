@@ -86,9 +86,11 @@ Los conteos, «Mostrar cotas en», los tramos y los demás campos que el Lote 06
    celda guarda su propio vínculo de larguero; un campo con elementos distintos dice «Varía»; al cambiar la variable, los racks que la usan
    se vuelven a dibujar; «Variables» dice qué racks la usan; una plantilla de la biblioteca guarda el vínculo por su nombre.
 4. **Lo que hace cada valor al escribirse, igual que a mano.** Un larguero cuyo peralte no admite el larguero nuevo pasa al primer peralte
-   que admite, como en la lista de la celda. Un poste solo se acepta si es de los que ofrece el tipo de cabecera del rack; en una cabecera
-   estructural, el peralte del poste pasa a ser el ancho del poste, como al elegirlo a mano. Una variante solo cambia la variante de una
-   familia que el rack ya tiene, y conserva sus medidas y sus postes.
+   que admite, como en la lista de la celda. El poste se vincula **solo en un rack de cabecera formada**, como su peralte (ADR-0057): en una
+   cabecera estructural del poste sale el peralte, así que su campo queda de solo lectura, pasar a estructural con el poste vinculado se
+   rehúsa («Desvincula primero el poste») y un poste que no es de los formados del catálogo no se escribe. Una variante solo cambia la
+   variante de una familia que el rack ya tiene, y conserva sus medidas y sus postes; un tope que no va en los postes del rack no se
+   escribe. Lo que no se escribe se rehúsa y dice por qué, como una medida fuera de su dominio.
 5. **Compatibilidad.** El formato del rack no cambia: una versión anterior rechaza, sin dañarlo, un rack con una elección vinculada, como ya
    rechaza un vínculo que no conoce. El registro de variables gana un tipo por lista y guarda el valor como el texto de la opción: **una
    versión anterior no lee las variables de un dibujo que tenga una variable de lista** (un tipo que no conoce es un error, por diseño). El

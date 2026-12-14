@@ -373,6 +373,34 @@ namespace RackCad.Application.ProjectVariables
         public static readonly PropertyId FloorBeam = PropertyId.Parse("selective.front.floorBeam");
     }
 
+    /// <summary>The choices of a list that a variable of that list can govern (I-74 Lote 07, ADR-0059).</summary>
+    public static class SelectiveChoiceProperties
+    {
+        /// <summary>The larguero of a cell, by its id in the catalog.</summary>
+        public static readonly PropertyId Beam = PropertyId.Parse("selective.cell.beam");
+
+        /// <summary>The post of the rack, by its id in the catalog (only a formed cabecera links it).</summary>
+        public static readonly PropertyId Post = PropertyId.Parse("selective.postProfile");
+
+        /// <summary>«Cotas»: the level of dimensions of the rack.</summary>
+        public static readonly PropertyId Dimensions = PropertyId.Parse("selective.dimensions");
+
+        public static readonly PropertyId TopeVariant = PropertyId.Parse("selective.safety.topeVariante");
+        public static readonly PropertyId ParrillaVariant = PropertyId.Parse("selective.safety.parrillaVariante");
+        public static readonly PropertyId BotaVariant = PropertyId.Parse("selective.safety.botaVariante");
+        public static readonly PropertyId LateralVariant = PropertyId.Parse("selective.safety.lateralVariante");
+        public static readonly PropertyId DesviadorVariant = PropertyId.Parse("selective.safety.desviadorVariante");
+
+        /// <summary>The variants of the five families, in the order of the window.</summary>
+        public static IReadOnlyList<PropertyId> Variants { get; } = new[] { TopeVariant, ParrillaVariant, BotaVariant, LateralVariant, DesviadorVariant };
+
+        /// <summary>The choices of the whole rack: they have a state in every rack, as its measures and its yes/no.</summary>
+        public static IReadOnlyList<PropertyId> OfTheRack { get; } = new[] { Post, Dimensions };
+
+        /// <summary>The number an option travels with (<see cref="ChoiceCodes"/>); null for an empty one.</summary>
+        public static double? Of(string text) => ChoiceCodes.OfOrNull(text);
+    }
+
     /// <summary>The yes/no of the whole rack and of the safety families that a variable Sí/No can govern (I-74 Lote 06, ADR-0058).</summary>
     public static class SelectiveYesNoProperties
     {
@@ -670,6 +698,41 @@ namespace RackCad.Application.ProjectVariables
                         (design, at) => SelectiveYesNoProperties.Of(SelectivePlaces.Bay(design, at).FloorBeam),
                         (design, at, value) => SelectivePlaces.Bay(design, at).FloorBeam = SelectiveYesNoProperties.Is(value.Value)),
                     new SelectiveLinkedText("Larguero a piso", "el larguero a piso", "su larguero a piso", "un larguero a piso", false, 25)),
+
+                // I-74 Lote 07 (ADR-0059). The choices: governed only by a variable of their own list, the number of the option where the
+                // measures keep a number. Each accessor still moves exactly one value, the text of the option; whether a rack takes it is
+                // judged before it is written (SelectiveChoiceOffers), and the peralte a larguero takes is settled there too.
+                new SelectiveLinkedPropertyDescriptor(SelectiveChoiceProperties.Beam, VariableType.ChoiceBeam, LinkedPropertyDomain.Choice,
+                    SelectiveLinkedTarget.Place.OfCell(false,
+                        cell => ChoiceCodes.OfOrNull(cell.BeamId), (cell, value) => cell.BeamId = ChoiceCodes.TextOf(value) ?? cell.BeamId,
+                        cell => ChoiceCodes.OfOrNull(cell.BeamId), (cell, value) => cell.BeamId = ChoiceCodes.TextOf(value) ?? cell.BeamId),
+                    new SelectiveLinkedText("Larguero", "el larguero", "su larguero", "un larguero", false, 26)),
+                new SelectiveLinkedPropertyDescriptor(SelectiveChoiceProperties.Post, VariableType.ChoicePost, LinkedPropertyDomain.Choice,
+                    new SelectiveLinkedTarget.Rack(
+                        authored => ChoiceCodes.OfOrNull(authored.PostId) ?? 0.0,
+                        (authored, value) => authored.PostId = ChoiceCodes.TextOf(value) ?? authored.PostId,
+                        design => ChoiceCodes.OfOrNull(design.PostId) ?? 0.0,
+                        (design, value) => design.PostId = ChoiceCodes.TextOf(value) ?? design.PostId),
+                    new SelectiveLinkedText("Poste", "el poste", "su poste", "un poste", false, 27),
+                    new SelectiveLinkedField(SelectiveChoiceProperties.Post, "post", "Poste", null, null, 15)),
+                new SelectiveLinkedPropertyDescriptor(SelectiveChoiceProperties.Dimensions, VariableType.ChoiceDimensions, LinkedPropertyDomain.Choice,
+                    new SelectiveLinkedTarget.Rack(
+                        authored => ChoiceCodes.Of(SelectiveChoiceOffers.DimensionsText(authored.Dimensions)),
+                        (authored, value) => authored.Dimensions = SelectiveChoiceOffers.DimensionsOf(ChoiceCodes.TextOf(value)) is { } detail ? (int)detail : authored.Dimensions,
+                        design => ChoiceCodes.Of(design.Dimensions.ToString()),
+                        (design, value) => design.Dimensions = SelectiveChoiceOffers.DimensionsOf(ChoiceCodes.TextOf(value)) ?? design.Dimensions),
+                    new SelectiveLinkedText("Cotas", "las cotas", "sus cotas", "unas cotas", true, 28),
+                    new SelectiveLinkedField(SelectiveChoiceProperties.Dimensions, "dimensions", "Cotas", null, null, 16)),
+                ChoiceOfFamily(SelectiveChoiceProperties.TopeVariant, VariableType.ChoiceTopeVariant, SelectiveSafetyDefaults.TopeType,
+                    "tope", "topes", false, "topeVariante", "Variante del tope", 29, 17),
+                ChoiceOfFamily(SelectiveChoiceProperties.ParrillaVariant, VariableType.ChoiceParrillaVariant, SelectiveSafetyDefaults.ParrillaType,
+                    "parrilla", "parrillas", true, "parrillaVariante", "Variante de la parrilla", 30, 18),
+                ChoiceOfFamily(SelectiveChoiceProperties.BotaVariant, VariableType.ChoiceBotaVariant, SelectiveSafetyDefaults.BotaType,
+                    "bota", "botas", true, "botaVariante", "Variante de la bota", 31, 19),
+                ChoiceOfFamily(SelectiveChoiceProperties.LateralVariant, VariableType.ChoiceLateralVariant, SelectiveSafetyDefaults.LateralType,
+                    "protector lateral", "protectores laterales", false, "lateralVariante", "Variante del protector lateral", 32, 20),
+                ChoiceOfFamily(SelectiveChoiceProperties.DesviadorVariant, VariableType.ChoiceDesviadorVariant, SelectiveSafetyDefaults.DesviadorType,
+                    "desviador", "desviadores", false, "desviadorVariante", "Variante del desviador", 33, 21),
             };
 
             if (!TryCreate(descriptors, out var set, out var error))
@@ -718,6 +781,20 @@ namespace RackCad.Application.ProjectVariables
                     (selection, value) => writeEffective(selection, SelectiveYesNoProperties.Is(value))),
                 new SelectiveLinkedText(title, "«" + title + "»", "su «" + action + "»", "«" + title + "»", false, textOrder),
                 new SelectiveLinkedField(property, key, shortLabel, null, null, fieldOrder));
+
+        // The variant of a safety family (ADR-0059): its piece in the catalog. A family the rack does not have has no field, and a variable
+        // never takes one out: its list has no «Sin variante».
+        private static SelectiveLinkedPropertyDescriptor ChoiceOfFamily(
+            PropertyId property, VariableType type, string family, string noun, string plural, bool feminine, string key, string title,
+            int textOrder, int fieldOrder)
+            => new SelectiveLinkedPropertyDescriptor(property, type, LinkedPropertyDomain.Choice,
+                new SelectiveLinkedTarget.Family(family, noun, plural, feminine, 0.0,
+                    authored => ChoiceCodes.OfOrNull(authored.ElementId),
+                    (authored, value) => authored.ElementId = ChoiceCodes.TextOf(value) ?? authored.ElementId,
+                    selection => ChoiceCodes.OfOrNull(selection.ElementId) ?? 0.0,
+                    (selection, value) => selection.ElementId = ChoiceCodes.TextOf(value) ?? selection.ElementId),
+                new SelectiveLinkedText(title, "«" + title + "»", "su variante", "una variante", true, textOrder),
+                new SelectiveLinkedField(property, key, "Variante", null, null, fieldOrder));
 
         private static bool TryCreate(
             IEnumerable<SelectiveLinkedPropertyDescriptor> descriptors,

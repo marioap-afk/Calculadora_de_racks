@@ -784,9 +784,10 @@ namespace RackCad.Tests
 
             Assert.True(open.IsOpen);
             // Un estado por fila de rack: este no lleva seguridad. El peralte del poste, sin vínculo, abre como literal; y los sí/no del rack
-            // (I-74 Lote 06), también.
+            // (I-74 Lote 06) y sus elecciones (Lote 07), también.
             Assert.Equal(
                 LinkedPropertyContractCases.ProductionRackTokens.Concat(SelectiveYesNoProperties.OfTheRack.Select(property => property.Value))
+                    .Concat(SelectiveChoiceProperties.OfTheRack.Select(property => property.Value))
                     .OrderBy(token => token, System.StringComparer.Ordinal),
                 open.LinkedPropertyStates.Keys.Select(property => property.Value).OrderBy(token => token, System.StringComparer.Ordinal));
             Assert.False(open.LinkedPropertyStates[ProjectPropertyIds.SelectivePostPeralte].IsReference);

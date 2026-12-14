@@ -135,7 +135,7 @@ namespace RackCad.Application.ProjectVariables
                         VariableId = VariableId.Value,
                         Name = Name,
                         Type = Type.ToString(),
-                        Definition = ProjectVariableDefinitionDocument.From(Definition),
+                        Definition = ProjectVariableDefinitionDocument.From(Definition, Type),
                     });
                     break;
 
@@ -154,7 +154,10 @@ namespace RackCad.Application.ProjectVariables
 
                     if (toChange != null)
                     {
-                        toChange.Definition = ProjectVariableDefinitionDocument.From(Definition);
+                        // A variable of a list writes the text of its option (I-74 Lote 07, ADR-0059); its type is the stored one.
+                        toChange.Definition = VariableTypes.TryParseToken(toChange.Type, out var storedType)
+                            ? ProjectVariableDefinitionDocument.From(Definition, storedType)
+                            : ProjectVariableDefinitionDocument.From(Definition);
                     }
 
                     break;

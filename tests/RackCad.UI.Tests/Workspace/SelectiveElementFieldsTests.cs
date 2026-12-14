@@ -56,8 +56,9 @@ namespace RackCad.UI.Tests
                 Pick(plain, (1, 2));
                 Pick(vm, (1, 2));
 
+                // I-74 Lote 07: the field of the variable of the larguero is new, beside its list; the others are as always.
                 Assert.Equal(All(plain).Where(field => !new[] { ToleranceKey, ClearanceKey, PeralteKey }.Contains(field.Key)).Select(field => field.Key + "|" + field.Label + "|" + field.Unit + "|" + field.Text + "|" + field.Hint + "|" + field.IsReadOnly),
-                    All(vm).Select(field => field.Key + "|" + field.Label + "|" + field.Unit + "|" + field.Text + "|" + field.Hint + "|" + field.IsReadOnly));
+                    All(vm).Where(field => field.Key != "rBeamLink" && field.Key != "cBeamLink").Select(field => field.Key + "|" + field.Label + "|" + field.Unit + "|" + field.Text + "|" + field.Hint + "|" + field.IsReadOnly));
                 Assert.Empty(All(plain).OfType<SelectiveElementFieldItem>());
 
                 // «Larguero a piso» (I-74 Lote 06) has its field beside its box, not in a list.

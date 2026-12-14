@@ -83,6 +83,8 @@ namespace RackCad.Application.ProjectVariables
             => (string.IsNullOrWhiteSpace(Name) ? "(sin nombre)" : Name)
                + " = " + (VariableType == VariableType.Boolean && VariableTypes.YesNoText(LiteralValue) is { } yesNo
                    ? yesNo
+                   : VariableTypes.IsChoice(VariableType) && ChoiceCodes.TextOf(LiteralValue) is { } option
+                   ? option
                    : LiteralValue.ToString("0.###", CultureInfo.InvariantCulture))
                + "  [" + Disambiguator + "]";
 

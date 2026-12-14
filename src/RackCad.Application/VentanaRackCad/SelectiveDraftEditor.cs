@@ -209,7 +209,7 @@ namespace RackCad.Application.VentanaRackCad
             _state.SyncPostCabeceras();
 
             PostId = ChoosePost(Catalog.Defaults?.Post, out _);
-            ReadValues(new SelectivePalletDesign { PostPeralte = 3.0 });
+            ReadValues(new SelectivePalletDesign { PostPeralte = 3.0, PostId = PostId }); // the post is a rack row too (I-74 Lote 07)
             DeclareLiterals();
             AimAtScope();
         }
@@ -244,8 +244,8 @@ namespace RackCad.Application.VentanaRackCad
         /// <summary>The name of the rack (trimmed when written).</summary>
         public string Name { get; set; }
 
-        /// <summary>The post of the rack, by its catalog id.</summary>
-        public string PostId { get; set; }
+        /// <summary>The post of the rack, by its catalog id. A rack row (I-74 Lote 07, ADR-0059): read only while a variable of posts governs it.</summary>
+        public string PostId { get => Choice(SelectiveChoiceProperties.Post); set => PutChoice(SelectiveChoiceProperties.Post, value); }
 
         /// <summary>«Peralte poste», in inches.</summary>
         public double PostPeralte { get => ValueOf(Peralte); set => PutValue(Peralte, value); }
@@ -286,7 +286,24 @@ namespace RackCad.Application.VentanaRackCad
         /// <summary>The annotation scale (1 = 6"); a value that is not positive is written as 1, as the classic editor does.</summary>
         public double AnnotationScale { get; set; } = 1.0;
 
-        public DimensionDetail Dimensions { get; set; } = DimensionDetail.None;
+        /// <summary>«Cotas». A rack row (I-74 Lote 07, ADR-0059): read only while a variable of the list «Cotas» governs it.</summary>
+        public DimensionDetail Dimensions
+        {
+            get => SelectiveChoiceOffers.DimensionsOf(Choice(SelectiveChoiceProperties.Dimensions)) ?? DimensionDetail.None;
+            set => PutChoice(SelectiveChoiceProperties.Dimensions, value.ToString());
+        }
+
+        // A context built for a test may leave a choice out of its rows: then the draft holds its text apart, as it did before the lote.
+        private readonly Dictionary<PropertyId, string> _unlinkableChoice = new Dictionary<PropertyId, string>();
+
+        private string Choice(PropertyId property)
+            => _values.TryGetValue(property, out var value) ? ChoiceCodes.TextOf(value) : _unlinkableChoice.TryGetValue(property, out var held) ? held : null;
+
+        private void PutChoice(PropertyId property, string text)
+        {
+            if (_values.ContainsKey(property)) _values[property] = ChoiceCodes.OfOrNull(text) ?? 0.0;
+            else _unlinkableChoice[property] = text;
+        }
 
         /// <summary>The dimension views that are written: the loaded policy, exact, until <see cref="SetDimensionViews"/> chooses them.</summary>
         public DimensionViewVisibility? DimensionViews { get; set; }
@@ -343,7 +360,9 @@ namespace RackCad.Application.VentanaRackCad
         public string LinkedReadOnlyReason(PropertyId property)
         {
             if (!IsLinked(property)) return null;
-            var governs = LinkedContext.Properties.TryGetDescriptor(property, out var row) && row.Text?.Feminine == false ? "Lo gobierna " : "La gobierna ";
+            var known = LinkedContext.Properties.TryGetDescriptor(property, out var row);
+            var governs = known && row.Text?.WithArticle?.StartsWith("las ", StringComparison.Ordinal) == true ? "Las gobierna " // «Cotas» (Lote 07)
+                : known && row.Text?.Feminine == false ? "Lo gobierna " : "La gobierna ";
             if (_linkedStates[property].IsExpression) return governs + "una fórmula del dibujo: en esta ventana es de solo lectura.";
             return governs + (_linkedNames.TryGetValue(property, out var name) && !string.IsNullOrWhiteSpace(name)
                 ? "la variable de proyecto «" + name.Trim() + "»: en esta ventana es de solo lectura."
@@ -706,14 +725,30 @@ namespace RackCad.Application.VentanaRackCad
                 && string.Equals(b.Id.Trim(), beamId?.Trim(), StringComparison.OrdinalIgnoreCase));
             if (beam == null) return SelectiveDraftEdit.Refuse(string.IsNullOrWhiteSpace(beamId) ? "Selecciona un larguero." : "El larguero «" + beamId.Trim() + "» no está en el catálogo.");
 
+            // I-74 Lote 07 (ADR-0059): the list does not write a cell whose larguero a variable governs.
+            var chosen = (cells ?? Enumerable.Empty<SelectiveMatrixPosition>()).ToList();
+            var governed = GovernedBeams(chosen);
+            if (governed > 0) return SelectiveDraftEdit.Refuse(BeamLinkedText(governed));
+
             var id = beam.Id.Trim();
-            var allowed = BeamPeraltes(id);
-            return WriteCells(cells, null, cell =>
-            {
-                cell.BeamId = id;
-                if (allowed.Count > 0 && !allowed.Any(p => Shown(p) == Shown(cell.BeamPeralte))) cell.BeamPeralte = allowed[0];
-            });
+            return WriteCells(chosen, null, cell => PutBeam(cell, id));
         }
+
+        /// <summary>How many cells of those positions, in the fondos of the scope, have their larguero governed by a variable (I-74 Lote 07).</summary>
+        public int GovernedBeams(IEnumerable<SelectiveMatrixPosition> cells)
+        {
+            var positions = (cells ?? Enumerable.Empty<SelectiveMatrixPosition>()).ToList();
+            if (positions.Count == 0 || !LinkedContext.Properties.TryGetRow(SelectiveChoiceProperties.Beam, out _)) return 0;
+            AimAtScope();
+            var plan = SelectiveTargetResolver.Resolve(SelectiveTopology.From(_state), _state.TargetFondos, SelectiveApplyScope.Selected,
+                new SelectiveCellAddress(0, 0, 0), positions);
+            return plan.Targets.Count(at => IsLinked(SelectivePlace.Cell(at.FondoIndex, at.FrontIndex, at.LevelIndex).Of(SelectiveChoiceProperties.Beam)));
+        }
+
+        /// <summary>Why the list «Larguero» did not change: a variable governs the larguero of <paramref name="count"/> cells.</summary>
+        public static string BeamLinkedText(int count)
+            => "Una variable de la lista «Larguero» gobierna el larguero de " + (count == 1 ? "esa celda" : "esas celdas")
+               + ": cámbialo en su campo, o desvincúlalo antes. No se aplicó nada.";
 
         /// <summary>The peralte of the larguero of those cells: only a value the catalog allows for the larguero of every cell.</summary>
         public SelectiveDraftEdit SetBeamPeralte(IEnumerable<SelectiveMatrixPosition> cells, double peralte)
@@ -763,6 +798,14 @@ namespace RackCad.Application.VentanaRackCad
         /// <summary>A yes/no of the catalogue (I-74 Lote 06, ADR-0058): its field is a box, and only a variable Sí/No links it.</summary>
         public bool IsYesNo(PropertyId property)
             => LinkedContext.Properties.TryGetRow(property, out var row) && row.Domain == LinkedPropertyDomain.YesNo;
+
+        /// <summary>A choice of a list of the catalogue (I-74 Lote 07, ADR-0059): its field is a list, and only a variable of that list links it.</summary>
+        public bool IsChoice(PropertyId property)
+            => LinkedContext.Properties.TryGetRow(property, out var row) && row.Domain == LinkedPropertyDomain.Choice;
+
+        /// <summary>The type of variable that governs <paramref name="property"/>; null for a property that is not in the catalogue.</summary>
+        public VariableType? VariableTypeOf(PropertyId property)
+            => LinkedContext.Properties.TryGetRow(property, out var row) ? row.VariableType : (VariableType?)null;
 
         /// <summary>The elevation of the floor larguero of those fronts (a direct value of each front; 0 is a value).</summary>
         public SelectiveDraftEdit SetFloorBeamRise(IEnumerable<int> fronts, double rise)
@@ -869,6 +912,9 @@ namespace RackCad.Application.VentanaRackCad
         /// <summary>What the refusal of <see cref="ChangeHeaderType"/> adds to the reason of the formed-only rule.</summary>
         public const string UnlinkPeralteFirstText = "Desvincula primero el peralte del poste.";
 
+        /// <summary>What a structural type asks while the post is linked (I-74 Lote 07, ADR-0059).</summary>
+        public const string UnlinkPostFirstText = "Desvincula primero el poste.";
+
         /// <summary>
         /// «Tipo de cabecera» of the rack (I-74, Proposal V5 §5.1, site 5; decision D-01 of the map): the type <paramref name="construction"/>
         /// with <paramref name="profile"/>, the post the rack derives for it, through the memory of the types of the editor
@@ -884,11 +930,18 @@ namespace RackCad.Application.VentanaRackCad
             out RackHeaderTypeChange change)
         {
             if (profile == null) throw new ArgumentNullException(nameof(profile));
-            var refusal = SelectiveFormedOnlyBinding.Refusal(construction, IsLinked(Peralte));
+            var refusal = SelectiveFormedOnlyBinding.Refusal(construction, IsLinked(Peralte), IsLinked(SelectiveChoiceProperties.Post));
             if (refusal != null)
             {
                 change = null;
-                return SelectiveDraftEdit.Refuse(refusal + " " + UnlinkPeralteFirstText);
+                return SelectiveDraftEdit.Refuse(refusal + " " + (IsLinked(Peralte) ? UnlinkPeralteFirstText : UnlinkPostFirstText));
+            }
+
+            // I-74 Lote 07 (ADR-0059): a post that a variable governs is changed in its field.
+            if (IsLinked(SelectiveChoiceProperties.Post) && !string.Equals(profile.Id?.Trim(), PostId?.Trim(), StringComparison.OrdinalIgnoreCase))
+            {
+                change = null;
+                return SelectiveDraftEdit.Refuse(LinkedReadOnlyReason(SelectiveChoiceProperties.Post) + " " + UnlinkPostFirstText);
             }
 
             change = (memory ?? new RackHeaderTypeMemory()).Choose(Catalog, HeaderConstruction, PostId, PostPeralte, construction, profile);

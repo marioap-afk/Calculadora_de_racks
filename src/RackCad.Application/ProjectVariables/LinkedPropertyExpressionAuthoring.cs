@@ -149,8 +149,9 @@ namespace RackCad.Application.ProjectVariables
 
             var expression = bound.Expression;
 
-            // A yes/no is governed by a variable Sí/No by its name, and by nothing else: no formula, no number (ADR-0058 §3).
-            if (_domain == LinkedPropertyDomain.YesNo && CanonicalShape.Classify(expression).Kind != CanonicalShapeKind.DirectReference)
+            // A yes/no is governed by a variable Sí/No by its name, and by nothing else: no formula, no number (ADR-0058 §3); a choice, by a
+            // variable of its list by its name (ADR-0059 §4).
+            if (LinkedPropertyDomains.InWords(_domain) && CanonicalShape.Classify(expression).Kind != CanonicalShapeKind.DirectReference)
             {
                 return LinkedPropertyAuthoringResult.Failure(LinkedPropertyEditDiagnosticCode.OnlyAVariable);
             }

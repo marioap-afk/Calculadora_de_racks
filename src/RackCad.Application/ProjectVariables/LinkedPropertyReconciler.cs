@@ -318,9 +318,9 @@ namespace RackCad.Application.ProjectVariables
             return null;
         }
 
-        // A yes/no is said «Sí» or «No» (I-74 Lote 06, ADR-0058); a measure, as its number.
+        // A yes/no is said «Sí» or «No» (I-74 Lote 06, ADR-0058), an option by its text (Lote 07, ADR-0059); a measure, as its number.
         private static string Shown(SelectiveLinkedPropertyDescriptor descriptor, double value)
-            => descriptor.Domain == LinkedPropertyDomain.YesNo ? LinkedPropertyDomains.Text(descriptor.Domain, value) : Number(value);
+            => LinkedPropertyDomains.InWords(descriptor.Domain) ? LinkedPropertyDomains.Text(descriptor.Domain, value) : Number(value);
 
         /// <summary>
         /// <c>R</c>, the contract of the box of the peralte of the classic editor: the value formatted <c>"0.###"</c> in

@@ -370,7 +370,9 @@ namespace RackCad.Application.ProjectVariables
                     target.Name,
                     target.VariableType,
                     target.Definition,
-                    target.Definition.Kind == VariableDefinitionKind.Literal
+                    VariableTypes.IsChoice(target.VariableType) // I-74 Lote 07: a variable of a list says its option
+                        ? (target.Definition.Kind == VariableDefinitionKind.Literal ? ChoiceCodes.TextOf(target.Definition.LiteralValue) : null) ?? string.Empty
+                    : target.Definition.Kind == VariableDefinitionKind.Literal
                         ? target.Definition.LiteralValue.ToString("G17", CultureInfo.InvariantCulture)
                         : "=" + ExpressionFormatter.Format(target.Definition.ExpressionValue, expressionContext.Symbols),
                     evaluated.Succeeded ? evaluated.Value : (double?)null,

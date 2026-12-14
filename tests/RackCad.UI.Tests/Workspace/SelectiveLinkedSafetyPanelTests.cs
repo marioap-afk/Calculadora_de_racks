@@ -406,16 +406,19 @@ namespace RackCad.UI.Tests
 
             Assert.Equal(new[]
             {
+                "TOPE vinculable topeVariante · Variable de lista ·   · ", // I-74 Lote 07: the variable of the variant first, under its list
                 "TOPE vinculable saque · Saque · 3 in · Cuánto sobresale el bloque. Mayor que cero.",
                 "TOPE lista donde",
                 "TOPE casilla frontal",
                 "TOPE vinculable topeFrontal · Variable Sí/No · No  · ", // I-74 Lote 06: each box of a family with its variable after it
+                "PARRILLA vinculable parrillaVariante · Variable de lista ·   · ",
                 "PARRILLA casilla frontal",
                 "PARRILLA vinculable parrillaFrontal · Variable Sí/No · Sí  · ",
                 "PARRILLA casilla lateral",
                 "PARRILLA vinculable parrillaLateral · Variable Sí/No · Sí  · ",
                 "PARRILLA vinculable width · Ancho de cada parrilla · 40 in · Vacío = el ancho de la tarima.",
                 "PARRILLA número count",
+                "DESVIADOR vinculable desviadorVariante · Variable de lista ·   · ",
                 "DESVIADOR lista side",
                 "DESVIADOR vinculable length · Longitud · 18 in · Entero par mayor de 8.",
                 "DESVIADOR vinculable first · Primer nivel sobre el primer troquel · 18 in · Entero par mayor de 8. N1 existe aunque no haya larguero a piso.",

@@ -165,7 +165,9 @@ namespace RackCad.Application.VentanaRackCad
             switch (diagnostics?.FirstOrDefault()?.Code)
             {
                 case LinkedPropertyEditDiagnosticCode.OnlyAVariable:
-                    return head + " no es solo el nombre de una variable Sí/No.";
+                    return head + (domain == LinkedPropertyDomain.Choice
+                        ? " no es solo el nombre de una variable de su lista." // I-74 Lote 07
+                        : " no es solo el nombre de una variable Sí/No.");
                 case LinkedPropertyEditDiagnosticCode.UnknownSymbol:
                     return head + " nombra una variable que no existe en este dibujo.";
                 case LinkedPropertyEditDiagnosticCode.AmbiguousName:

@@ -539,7 +539,7 @@ public class SelectiveLinkedHolguraDraftTests
 
             // The other properties and the edit that waits are not touched.
             Assert.Equal(otherValues, others.Select(draft.ValueOf).ToList());
-            Assert.Equal(string.Empty, draft.PostId);
+            Assert.True(string.IsNullOrEmpty(draft.PostId)); // I-74 Lote 07: the post is a rack row, and an empty one is no option
         }
 
         // The effective came back too: with the post back the draft recomposes (a linked holgura whose value is not its effective fails

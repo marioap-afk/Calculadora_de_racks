@@ -46,6 +46,7 @@ namespace RackCad.UI.VentanaRackCad
         private readonly Action _changed;
         private readonly Func<string> _unknownVariable;
         private readonly Func<string> _unlinkEach;
+        private readonly Func<string, string> _optionLabel;
         private LinkedPropertyEditSession _session;
         private LinkedPropertyOptionsResult _options;
         private (LinkedPropertyEditState State, double Effective)? _admitted;
@@ -67,15 +68,17 @@ namespace RackCad.UI.VentanaRackCad
         /// <param name="shortLabel">How its row calls the field; null = the title of its property.</param>
         /// <param name="unknownVariable">What the editor says of a variable that is not in the options (I-74 Lote 03); null = the text of always.</param>
         /// <param name="unlinkEach">«Desvincular» of a field of several elements (Lote 04): each one keeps the value it has; null = a field of one property.</param>
+        /// <param name="optionLabel">The words of an option of a choice (Lote 07); null = its text.</param>
         internal SelectiveLinkedFieldItem(PropertyId property, string key, string unit, LinkedPropertyEditState committed, LinkedPropertyOptionsResult options,
             LinkedPropertyAdmission admission, Func<LinkedPropertyEditState, double, string> write, Action changed,
-            string shortLabel = null, Func<string> unknownVariable = null, Func<string> unlinkEach = null)
+            string shortLabel = null, Func<string> unknownVariable = null, Func<string> unlinkEach = null, Func<string, string> optionLabel = null)
         {
             _property = property;
             Key = key;
             Label = LabelOf(property, shortLabel);
             _unknownVariable = unknownVariable;
             _unlinkEach = unlinkEach;
+            _optionLabel = optionLabel;
             Unit = unit;
             _options = options ?? throw new ArgumentNullException(nameof(options));
             _admission = admission ?? throw new ArgumentNullException(nameof(admission));
@@ -93,12 +96,16 @@ namespace RackCad.UI.VentanaRackCad
         /// How the messages and the screen reader name the field: its <see cref="Label"/>; a yes/no, whose row only says «Variable Sí/No»
         /// beside its box (I-74 Lote 06), by the title of its property, so nine fields are not called the same.
         /// </summary>
-        public string NamedLabel => IsYesNo ? SelectiveLinkedPropertyLabels.Title(_property) ?? Label : Label;
+        public string NamedLabel => IsYesNo || IsChoice ? SelectiveLinkedPropertyLabels.Title(_property) ?? Label : Label;
 
-        /// <summary>What the field takes, as its tooltip says it (a yes/no takes no number and no formula: I-74 Lote 06).</summary>
+        /// <summary>What the field takes, as its tooltip says it (a yes/no takes no number and no formula: I-74 Lote 06; a choice, only a variable of its list: Lote 07).</summary>
         public string EditorToolTip => IsYesNo
             ? "Escribe Sí o No, o «=» y el nombre de una variable Sí/No. Enter confirma; Escape cancela."
+            : IsChoice ? "Escribe «=» y el nombre de una variable de la lista «" + ListName + "», o elígela en la lista. Enter confirma; Escape cancela."
             : "Escribe un número, o «=» para gobernarlo con una variable de proyecto o una fórmula. Enter confirma; Escape cancela.";
+
+        // «Larguero», «Variante de tope»: the list of a choice (Lote 07).
+        private string ListName => SelectiveLinkedPropertyLabels.ListName(_property) ?? Label;
 
         /// <summary>The short label of the row, else the title of its property in <see cref="SelectiveLinkedPropertyLabels"/>, else its token.</summary>
         internal static string LabelOf(PropertyId property, string shortLabel) => shortLabel ?? SelectiveLinkedPropertyLabels.Title(property) ?? property.ToString();
@@ -134,6 +141,7 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>The value in force of the property in the draft, with its unit.</summary>
         public string EffectiveText => _session.Committed.IsVaried ? string.Empty
             : _options.Domain == LinkedPropertyDomain.YesNo ? VariableTypes.YesNoText(_effective) ?? string.Empty // I-74 Lote 06
+            : IsChoice ? (ChoiceCodes.TextOf(_effective) is { } option ? _optionLabel?.Invoke(option) ?? option : string.Empty) // I-74 Lote 07
             : _effective == 0.0 && _options.AuthoringContext?.EmptyIsAutomatic == true ? "automático"
             : _effective.ToString("0.###", CultureInfo.InvariantCulture) + (string.IsNullOrEmpty(Unit) ? string.Empty : " " + Unit);
 
@@ -141,6 +149,9 @@ namespace RackCad.UI.VentanaRackCad
 
         /// <summary>The field of a yes/no (I-74 Lote 06, ADR-0058): it sits beside its box.</summary>
         internal bool IsYesNo => _options.Domain == LinkedPropertyDomain.YesNo;
+
+        /// <summary>The field of a choice (I-74 Lote 07, ADR-0059): it sits beside its list.</summary>
+        internal bool IsChoice => _options.Domain == LinkedPropertyDomain.Choice;
 
         /// <summary>A variable or a formula governs it now (as committed).</summary>
         internal bool IsGoverned => _session.Committed.Source.Kind != LinkedPropertySourceKind.Literal;
@@ -189,7 +200,8 @@ namespace RackCad.UI.VentanaRackCad
         /// </summary>
         public string UnlinkToolTip => _property == ProjectPropertyIds.SelectivePostPeralte
             ? "El peralte queda como un número: el valor en vigor, completo."
-            : _session.Committed.VariesLinked ? "Cada valor vinculado queda como un número: el que tiene en vigor, completo."
+            : _session.Committed.VariesLinked ? (IsChoice ? "Cada elección vinculada se queda con la opción que tiene ahora." : "Cada valor vinculado queda como un número: el que tiene en vigor, completo.")
+            : IsChoice ? Capitalized(WithArticle()) + " se queda con la opción que tiene ahora." // I-74 Lote 07
             : Capitalized(WithArticle()) + " queda como un número: el valor en vigor, completo.";
 
         /// <summary>The text is not confirmed: it counts for «Modificado» and stops every write of the editor.</summary>
@@ -460,13 +472,15 @@ namespace RackCad.UI.VentanaRackCad
                             : "La fórmula depende de «" + failed.Trim() + "», que no tiene un valor válido: corrígela en «Variables».";
                     case LinkedPropertyEditDiagnosticCode.UnknownSymbol:
                         return _unknownVariable?.Invoke()
-                               ?? (IsYesNo ? NoSuchYesNoText : "La fórmula nombra una variable que no existe: elige una de la lista.");
+                               ?? (IsYesNo ? NoSuchYesNoText
+                                   : IsChoice ? "Ese nombre no es de una variable de la lista «" + ListName + "» del dibujo: elige una de la lista."
+                                   : "La fórmula nombra una variable que no existe: elige una de la lista.");
                     case LinkedPropertyEditDiagnosticCode.AmbiguousName:
                         return "Hay más de una variable con ese nombre: elígela en la lista.";
                     case LinkedPropertyEditDiagnosticCode.ResourceLimit:
                         return "La fórmula es demasiado grande.";
-                    case LinkedPropertyEditDiagnosticCode.OnlyAVariable: // I-74 Lote 06 (ADR-0058)
-                        return OnlyAVariableText;
+                    case LinkedPropertyEditDiagnosticCode.OnlyAVariable: // I-74 Lote 06 (ADR-0058); Lote 07 (ADR-0059)
+                        return IsChoice ? OnlyAVariableChoiceText : OnlyAVariableText;
                     case LinkedPropertyEditDiagnosticCode.Domain:
                     case LinkedPropertyEditDiagnosticCode.Evaluation:
                         return OutOfDomainText();
@@ -475,7 +489,8 @@ namespace RackCad.UI.VentanaRackCad
                 }
             }
 
-            if (error == LinkedPropertyEditSession.ZeroIsNotEmptyMessage || error == LinkedPropertyEditSession.YesNoLiteralMessage) return error;
+            if (error == LinkedPropertyEditSession.ZeroIsNotEmptyMessage || error == LinkedPropertyEditSession.YesNoLiteralMessage
+                || error == LinkedPropertyEditSession.ChoiceLiteralMessage) return error;
             if (_session.Draft == LinkedPropertyDraftKind.InvalidDraft)
                 return "«" + text + "» no es un número válido" + (text.IndexOf(',') >= 0 ? ": usa punto decimal." : ".");
 
@@ -484,6 +499,9 @@ namespace RackCad.UI.VentanaRackCad
 
         /// <summary>A yes/no with a formula or a number after «=» (I-74 Lote 06, ADR-0058 §3).</summary>
         public const string OnlyAVariableText = "Un sí/no solo se vincula a una variable Sí/No: escribe «=» y su nombre, o elígela en la lista.";
+
+        /// <summary>A choice with a formula or a number after «=» (I-74 Lote 07, ADR-0059 §3).</summary>
+        public const string OnlyAVariableChoiceText = "Una elección solo se vincula a una variable de su lista: escribe «=» y su nombre, o elígela en la lista.";
 
         /// <summary>A yes/no names a variable that does not exist, or one that is a length (I-74 Lote 06): only the variables Sí/No are offered.</summary>
         public const string NoSuchYesNoText = "Ese nombre no es de una variable Sí/No del dibujo: elige una de la lista.";

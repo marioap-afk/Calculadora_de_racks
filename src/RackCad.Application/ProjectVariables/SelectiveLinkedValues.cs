@@ -5,6 +5,7 @@ using System.Linq;
 using RackCad.Application.Catalogs;
 using RackCad.Application.Persistence;
 using RackCad.Application.Systems.Selective;
+using RackCad.Domain.RackFrames;
 using RackCad.Domain.Systems.Selective;
 
 namespace RackCad.Application.ProjectVariables
@@ -112,9 +113,24 @@ namespace RackCad.Application.ProjectVariables
             var location = Locate(row, authored, context);
             problem = location.Problem;
             if (location.State != SelectiveLinkedTargetState.Present) return false;
+            if (ChoiceRefusal(row, authored.HeaderConstruction ?? FrameConstruction.Formed, value, context) is { } refusal)
+            {
+                problem = refusal;
+                return false;
+            }
+
             if (row.Target is SelectiveLinkedTarget.Family family) family.WriteAuthored(authored.SafetySelections[location.Index], value);
             else if (row.Target is SelectiveLinkedTarget.Place place) place.WriteAuthored(authored, place.At.Value, Stored(place, value));
             else ((SelectiveLinkedTarget.Rack)row.Target).WriteAuthored(authored, value.Value);
+
+            // A larguero takes a peralte it admits, as the list of the cell does by hand (I-74 Lote 07, ADR-0059 §5).
+            if (row.VariableType == VariableType.ChoiceBeam && row.Target is SelectiveLinkedTarget.Place { At: { } beamAt }
+                && SelectivePlaces.Cell(authored, beamAt) is { } cellDocument
+                && SelectiveChoiceOffers.PeralteFor(context.Products, cellDocument.BeamId, cellDocument.BeamPeralte) is { } peralteDocument)
+            {
+                cellDocument.BeamPeralte = peralteDocument;
+            }
+
             return true;
         }
 
@@ -126,11 +142,34 @@ namespace RackCad.Application.ProjectVariables
             var location = Locate(row, design, context);
             problem = location.Problem;
             if (location.State != SelectiveLinkedTargetState.Present) return false;
+            if (ChoiceRefusal(row, design.HeaderConstruction, value, context) is { } refusal)
+            {
+                problem = refusal;
+                return false;
+            }
+
             if (row.Target is SelectiveLinkedTarget.Family family) family.WriteEffective(design.SafetySelections[location.Index], value);
             else if (row.Target is SelectiveLinkedTarget.Place place) place.WriteEffective(design, place.At.Value, Stored(place, value));
             else ((SelectiveLinkedTarget.Rack)row.Target).WriteEffective(design, value);
+
+            // A larguero takes a peralte it admits, as the list of the cell does by hand (I-74 Lote 07, ADR-0059 §5).
+            if (row.VariableType == VariableType.ChoiceBeam && row.Target is SelectiveLinkedTarget.Place { At: { } beamAt }
+                && SelectivePlaces.Cell(design, beamAt) is { } cell
+                && SelectiveChoiceOffers.PeralteFor(context.Products, cell.BeamId, cell.BeamPeralte) is { } peralte)
+            {
+                cell.BeamPeralte = peralte;
+            }
+
             return true;
         }
+
+        // A choice writes only an option its rack takes (I-74 Lote 07, ADR-0059 §5): a variant of another family would make the rack lose the
+        // one it has, so nothing of a choice is written before this says yes. Null for any other row.
+        private static string ChoiceRefusal(SelectiveLinkedPropertyDescriptor row, FrameConstruction construction, double? value, SelectiveLinkedContext context)
+            => row.Domain == LinkedPropertyDomain.Choice
+               && SelectiveChoiceOffers.Refusal(row.VariableType, context.Products, construction, value) is { } refusal
+                ? "«" + (row.Text?.Title ?? row.PropertyId.ToString()) + "»: " + refusal
+                : null;
 
         /// <summary>
         /// Exactly the same value of every row in both designs, the measures of each element included (I-74 Lote 04, ADR-0056): another

@@ -13,6 +13,9 @@ using RackCad.Application.Workspace;
 
 namespace RackCad.UI.VentanaRackCad
 {
+    /// <summary>A list of the menu «Nueva variable de lista» (I-74 Lote 07, ADR-0059): its type and its name.</summary>
+    public sealed record VariableListKind(VariableType Type, string Name);
+
     /// <summary>What the draft does with a variable, as the page shows it.</summary>
     public sealed class VariableRowItem : ObservableObject
     {
@@ -47,6 +50,9 @@ namespace RackCad.UI.VentanaRackCad
         public VariableType Type { get; }
 
         public bool IsYesNo => Type == VariableType.Boolean;
+
+        /// <summary>A variable of a list (I-74 Lote 07, ADR-0059): its value is an option of its list, chosen.</summary>
+        public bool IsChoice => VariableTypes.IsChoice(Type);
 
         public string TypeText => VariableTypes.Name(Type);
 
@@ -453,7 +459,7 @@ namespace RackCad.UI.VentanaRackCad
 
         public string InspectorDefinitionError => ErrorOf(_selected, ProjectVariableDraftField.Definition);
 
-        public string InspectorUnit => _selected == null || _selected.IsYesNo || _selected.KeyForm.TrimStart().StartsWith("=", StringComparison.Ordinal) ? string.Empty : "in";
+        public string InspectorUnit => _selected == null || _selected.IsYesNo || _selected.IsChoice || _selected.KeyForm.TrimStart().StartsWith("=", StringComparison.Ordinal) ? string.Empty : "in";
 
         public string InspectorValueText => _selected == null ? string.Empty : _selected.IsRemoved ? "—" : ValueOf(FinalValue(_selected.Key), _selected.Type);
 
@@ -675,7 +681,7 @@ namespace RackCad.UI.VentanaRackCad
             var keyed = _workspace.Variables.Select(v => (v.Id.Value, v.Name)).ToList();
             Rows.Clear();
             foreach (var variable in _workspace.Variables)
-                Rows.Add(new VariableRowItem(variable.Id.Value, false, variable.Name, ProjectVariableFormulaText.FromDefinition(variable.Definition, keyed), variable.Type));
+                Rows.Add(new VariableRowItem(variable.Id.Value, false, variable.Name, ProjectVariableFormulaText.FromDefinition(variable.Definition, keyed, variable.Type), variable.Type));
 
             Broken.Clear();
             foreach (var group in _workspace.BrokenBindings.GroupBy(b => b.RackId, StringComparer.OrdinalIgnoreCase))
@@ -858,6 +864,7 @@ namespace RackCad.UI.VentanaRackCad
             InspectorName = row?.Name ?? string.Empty;
             InspectorDefinition = row == null ? string.Empty : Shown(row);
             FillConsumers();
+            OnPropertyChanged(nameof(InspectorChoiceOptions)); // only when the variable changes: never from the commit of its own list
             RaiseInspector();
         }
 
@@ -865,6 +872,54 @@ namespace RackCad.UI.VentanaRackCad
 
         /// <summary>«Nueva variable Sí/No» (I-74 Lote 06, ADR-0058): it starts as «Sí».</summary>
         public void NewYesNoVariable() => Add(VariableType.Boolean, "1");
+
+        /// <summary>The lists a variable of a list can be of, in the order of the menu «Nueva variable de lista» (I-74 Lote 07, ADR-0059).</summary>
+        public IReadOnlyList<VariableListKind> ChoiceKinds { get; } = VariableTypes.Choices.Select(type => new VariableListKind(type, VariableTypes.ListName(type))).ToList();
+
+        /// <summary>«Nueva variable de lista» of the list of <paramref name="type"/>: it starts with the first option of its list, as a Sí/No with «Sí».</summary>
+        public void NewChoiceVariable(VariableType type)
+        {
+            if (!VariableTypes.IsChoice(type)) return;
+            Add(type, ChoiceOptions(type).FirstOrDefault()?.Text ?? string.Empty);
+        }
+
+        /// <summary>The variable of the inspector is of a list: it is chosen in its list, not written.</summary>
+        public bool InspectorIsChoice => _selected?.IsChoice == true;
+
+        /// <summary>The options of the list of the variable of the inspector; empty for any other. The same list while the variable is the same (a list a ComboBox holds is not replaced under it).</summary>
+        public IReadOnlyList<ChoiceOption> InspectorChoiceOptions => _selected?.IsChoice == true ? ChoiceOptions(_selected.Type) : Array.Empty<ChoiceOption>();
+
+        /// <summary>The option of the variable of a list in the inspector, by its text: choosing one goes to the draft at once.</summary>
+        public string InspectorChoice
+        {
+            get => _selected?.IsChoice == true ? KnownOption(_selected) : null;
+            set
+            {
+                if (_selected == null || !_selected.IsChoice || InspectorReadOnly || string.IsNullOrEmpty(value)
+                    || string.Equals(value, _selected.KeyForm?.Trim(), StringComparison.OrdinalIgnoreCase)) return;
+                _selected.KeyForm = value.Trim();
+                InspectorDefinition = Shown(_selected);
+                if (IsLoaded) Recompute();
+                OnPropertyChanged(nameof(InspectorChoice));
+            }
+        }
+
+        // The option a ComboBox can select: the text of the list, with its case; the stored text when the list does not have it.
+        private string KnownOption(VariableRowItem row)
+            => ChoiceOptions(row.Type).FirstOrDefault(option => ChoiceCodes.Same(option.Text, row.KeyForm))?.Text ?? row.KeyForm?.Trim();
+
+        private readonly Dictionary<VariableType, IReadOnlyList<ChoiceOption>> _choiceOptions = new Dictionary<VariableType, IReadOnlyList<ChoiceOption>>();
+
+        // The options of a list, read once from the products of the window: the same instance every time.
+        private IReadOnlyList<ChoiceOption> ChoiceOptions(VariableType type)
+        {
+            if (!_choiceOptions.TryGetValue(type, out var options)) _choiceOptions[type] = options = SelectiveChoiceOffers.Options(type, _products?.Invoke());
+            return options;
+        }
+
+        // The words of an option of a list: «Estándar», the name of a larguero; the text itself when the list does not have it.
+        private string ChoiceLabel(VariableType type, string text)
+            => ChoiceOptions(type).FirstOrDefault(option => ChoiceCodes.Same(option.Text, text))?.Label ?? text;
 
         private void Add(VariableType type, string keyForm)
         {
@@ -882,7 +937,7 @@ namespace RackCad.UI.VentanaRackCad
         public bool InspectorIsYesNo => _selected?.IsYesNo == true;
 
         /// <summary>The variable of the inspector is a length (or there is none): its value or formula is written.</summary>
-        public bool InspectorIsLength => !InspectorIsYesNo;
+        public bool InspectorIsLength => !InspectorIsYesNo && !InspectorIsChoice;
 
         public bool InspectorEditable => !InspectorReadOnly;
 
@@ -912,7 +967,7 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>The value or formula of the inspector goes to the draft; its names become identities, so a later rename keeps it.</summary>
         public void CommitInspectorDefinition()
         {
-            if (_selected == null || InspectorReadOnly || _selected.IsYesNo) return; // a Sí/No is chosen (InspectorYesNo), never written
+            if (_selected == null || InspectorReadOnly || _selected.IsYesNo || _selected.IsChoice) return; // a Sí/No or a list is chosen, never written
             if (string.Equals(InspectorDefinition, Shown(_selected.KeyForm), StringComparison.Ordinal)) return;
             _selected.KeyForm = ProjectVariableFormulaText.Encode(InspectorDefinition, Rows.Where(r => !r.IsRemoved).Select(r => (r.Key, r.Name)).ToList());
             Recompute();
@@ -1085,7 +1140,7 @@ namespace RackCad.UI.VentanaRackCad
                 foreach (var row in Rows)
                 {
                     var shown = Shown(row).Trim();
-                    var unit = row.IsYesNo ? "." : " in."; // a Sí/No says «Sí» or «No» (I-74 Lote 06)
+                    var unit = row.IsYesNo || row.IsChoice ? "." : " in."; // a Sí/No says «Sí» or «No» (I-74 Lote 06); a list, its option (Lote 07)
                     if (row.IsNew)
                     {
                         if (row.IsRemoved) continue;
@@ -1113,7 +1168,7 @@ namespace RackCad.UI.VentanaRackCad
                     if (row.NameChanged) changes.Add("Renombrar «" + row.BaseName + "» a «" + row.DisplayName + "». No redibuja ningún rack.");
                     if (row.DefinitionChanged)
                     {
-                        var was = (row.IsYesNo ? Shown(new VariableRowItem(row.Key, false, row.BaseName, row.BaseKeyForm, row.Type) { KeyForm = row.BaseKeyForm }) : Shown(row.BaseKeyForm)).Trim();
+                        var was = (row.IsYesNo || row.IsChoice ? Shown(new VariableRowItem(row.Key, false, row.BaseName, row.BaseKeyForm, row.Type) { KeyForm = row.BaseKeyForm }) : Shown(row.BaseKeyForm)).Trim();
                         var before = BaseValue(row.Key);
                         var after = FinalValue(row.Key);
                         changes.Add(!was.StartsWith("=", StringComparison.Ordinal) && !shown.StartsWith("=", StringComparison.Ordinal)
@@ -1229,6 +1284,7 @@ namespace RackCad.UI.VentanaRackCad
         private string Shown(VariableRowItem row)
             => row.IsYesNo && double.TryParse(row.KeyForm.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var value) && VariableTypes.YesNoText(value) is { } yesNo
                 ? yesNo
+                : row.IsChoice ? ChoiceLabel(row.Type, row.KeyForm?.Trim() ?? string.Empty) // I-74 Lote 07: the words of its option
                 : Shown(row.KeyForm);
 
         private string NameOfRack(string rackId) => _rackNames.TryGetValue(rackId ?? string.Empty, out var name) ? name : "un rack sin nombre";
@@ -1275,12 +1331,16 @@ namespace RackCad.UI.VentanaRackCad
         }
 
         // A value as the page says it: «3.5 in», or «Sí» / «No» for a variable Sí/No (I-74 Lote 06).
-        private static string ValueOf(double? value, VariableType type = VariableType.Length)
-            => !value.HasValue ? "Sin valor" : type == VariableType.Boolean ? VariableTypes.YesNoText(value.Value) ?? Format(value.Value) : Format(value.Value) + " in";
+        private string ValueOf(double? value, VariableType type = VariableType.Length)
+            => !value.HasValue ? "Sin valor" : type == VariableType.Boolean ? VariableTypes.YesNoText(value.Value) ?? Format(value.Value)
+                : VariableTypes.IsChoice(type) ? (ChoiceCodes.TextOf(value.Value) is { } option ? ChoiceLabel(type, option) : "Sin valor") // I-74 Lote 07
+                : Format(value.Value) + " in";
 
         // The same with no unit: «(antes 3.5)», «(antes Sí)».
-        private static string Bare(double value, VariableType type)
-            => type == VariableType.Boolean ? VariableTypes.YesNoText(value) ?? Format(value) : Format(value);
+        private string Bare(double value, VariableType type)
+            => type == VariableType.Boolean ? VariableTypes.YesNoText(value) ?? Format(value)
+                : VariableTypes.IsChoice(type) ? ValueOf(value, type)
+                : Format(value);
 
         private static bool Same(double? a, double? b) => a.HasValue && b.HasValue && Math.Abs(a.Value - b.Value) < 1e-9;
 
@@ -1294,7 +1354,7 @@ namespace RackCad.UI.VentanaRackCad
                      {
                          nameof(Selected), nameof(HasSelection), nameof(HasNoSelection), nameof(InspectorTitle), nameof(InspectorTag),
                          nameof(InspectorReadOnly), nameof(InspectorNameError), nameof(InspectorDefinitionError), nameof(InspectorUnit),
-                         nameof(InspectorValueText), nameof(InspectorValueHint), nameof(InspectorIsYesNo), nameof(InspectorIsLength), nameof(InspectorEditable), nameof(InspectorYesNo), nameof(RemovedText), nameof(IsSelectedRemoved), nameof(HasConsumers), nameof(HasNoConsumers), nameof(HasDependents),
+                         nameof(InspectorValueText), nameof(InspectorValueHint), nameof(InspectorIsYesNo), nameof(InspectorIsLength), nameof(InspectorEditable), nameof(InspectorYesNo), nameof(InspectorIsChoice), nameof(InspectorChoice), nameof(RemovedText), nameof(IsSelectedRemoved), nameof(HasConsumers), nameof(HasNoConsumers), nameof(HasDependents),
                          nameof(NoConsumersText), nameof(DependentsText), nameof(DeleteLabel), nameof(CanDelete), nameof(ShowUnlink), nameof(CanUnlink),
                          nameof(DeleteWhy), nameof(IsAskingUnlink), nameof(UnlinkTitle), nameof(UnlinkText),
                      })

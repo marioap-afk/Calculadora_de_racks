@@ -145,11 +145,29 @@ namespace RackCad.Tests
         /// <summary>El sí/no de un elemento: el larguero a piso del frente (I-74 Lote 06).</summary>
         internal static readonly IReadOnlyList<string> YesNoElementRows = new[] { "selective.front.floorBeam" };
 
-        /// <summary>Las filas del rack y de sus familias, medidas y sí/no, en orden Ordinal: lo que <c>Ordered()</c> da.</summary>
-        internal static IReadOnlyList<string> CatalogTokens { get; } = ProductionTokens.Concat(YesNoTokens).OrderBy(token => token, StringComparer.Ordinal).ToList();
+        /// <summary>
+        /// Las elecciones de una lista del rack y de sus familias (I-74 Lote 07, ADR-0059), en orden Ordinal, escritas a mano. La batería de
+        /// las medidas no las recorre: una elección solo admite el nombre de una variable de su lista; las suyas son las de <c>LinkedChoiceTests</c>.
+        /// </summary>
+        internal static readonly IReadOnlyList<string> ChoiceTokens = new[]
+        {
+            "selective.dimensions",
+            "selective.postProfile",
+            "selective.safety.botaVariante",
+            "selective.safety.desviadorVariante",
+            "selective.safety.lateralVariante",
+            "selective.safety.parrillaVariante",
+            "selective.safety.topeVariante",
+        };
 
-        /// <summary>Las filas de un elemento, medidas y sí/no, en orden Ordinal.</summary>
-        internal static IReadOnlyList<string> CatalogElementRows { get; } = ElementRows.Concat(YesNoElementRows).OrderBy(token => token, StringComparer.Ordinal).ToList();
+        /// <summary>La elección de un elemento: el larguero de la celda (I-74 Lote 07).</summary>
+        internal static readonly IReadOnlyList<string> ChoiceElementRows = new[] { "selective.cell.beam" };
+
+        /// <summary>Las filas del rack y de sus familias, medidas, sí/no y elecciones, en orden Ordinal: lo que <c>Ordered()</c> da.</summary>
+        internal static IReadOnlyList<string> CatalogTokens { get; } = ProductionTokens.Concat(YesNoTokens).Concat(ChoiceTokens).OrderBy(token => token, StringComparer.Ordinal).ToList();
+
+        /// <summary>Las filas de un elemento, medidas, sí/no y elecciones, en orden Ordinal.</summary>
+        internal static IReadOnlyList<string> CatalogElementRows { get; } = ElementRows.Concat(YesNoElementRows).Concat(ChoiceElementRows).OrderBy(token => token, StringComparer.Ordinal).ToList();
 
         internal static readonly IReadOnlyList<string> SyntheticTokens = new[] { PalletDepthToken, ParrillaFrenteToken };
 

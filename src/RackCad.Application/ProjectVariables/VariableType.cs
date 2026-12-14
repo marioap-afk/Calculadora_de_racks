@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+
 namespace RackCad.Application.ProjectVariables
 {
     /// <summary>
@@ -26,6 +28,34 @@ namespace RackCad.Application.ProjectVariables
         /// own, and the type says how to read it. It has no formula, never enters the formula of a length and only governs a yes/no.
         /// </summary>
         Boolean = 2,
+
+        // I-74 Lote 07 (ADR-0059): one type for each list. Its value is one option of that list, stored as its TEXT (the id of the catalog or
+        // the name of the option) and carried inside RackCad by its number (ChoiceCodes). It has no formula, never enters the formula of a
+        // length and only governs a choice of its own list: being a type of its own is what keeps a post away from a variable of largueros.
+
+        /// <summary>A larguero of the catalog (its id).</summary>
+        ChoiceBeam = 10,
+
+        /// <summary>A post of a formed cabecera of the catalog (its id).</summary>
+        ChoicePost = 11,
+
+        /// <summary>A level of dimensions: «Ninguna», «Mínimo», «Estándar» or «Detallado» (the name of the level).</summary>
+        ChoiceDimensions = 12,
+
+        /// <summary>A variant of the tope in the safety catalog (its id).</summary>
+        ChoiceTopeVariant = 13,
+
+        /// <summary>A variant of the parrilla in the safety catalog (its id).</summary>
+        ChoiceParrillaVariant = 14,
+
+        /// <summary>A variant of the bota in the safety catalog (its id).</summary>
+        ChoiceBotaVariant = 15,
+
+        /// <summary>A variant of the protector lateral in the safety catalog (its id).</summary>
+        ChoiceLateralVariant = 16,
+
+        /// <summary>A variant of the desviador in the safety catalog (its id).</summary>
+        ChoiceDesviadorVariant = 17,
     }
 
     /// <summary>Which <see cref="VariableType"/> values this build can actually resolve.</summary>
@@ -35,7 +65,37 @@ namespace RackCad.Application.ProjectVariables
         /// The closed table of supported types. It is the ONE place a second type would be added, and both
         /// members below derive from it so they can never disagree about what "supported" means.
         /// </summary>
-        private static readonly VariableType[] Supported = { VariableType.Length, VariableType.Boolean };
+        private static readonly VariableType[] Supported =
+        {
+            VariableType.Length, VariableType.Boolean,
+            VariableType.ChoiceBeam, VariableType.ChoicePost, VariableType.ChoiceDimensions, VariableType.ChoiceTopeVariant,
+            VariableType.ChoiceParrillaVariant, VariableType.ChoiceBotaVariant, VariableType.ChoiceLateralVariant, VariableType.ChoiceDesviadorVariant,
+        };
+
+        /// <summary>The types of a list, in the order the window offers them (I-74 Lote 07, ADR-0059).</summary>
+        public static readonly IReadOnlyList<VariableType> Choices = new[]
+        {
+            VariableType.ChoiceBeam, VariableType.ChoicePost, VariableType.ChoiceDimensions, VariableType.ChoiceTopeVariant,
+            VariableType.ChoiceParrillaVariant, VariableType.ChoiceBotaVariant, VariableType.ChoiceLateralVariant, VariableType.ChoiceDesviadorVariant,
+        };
+
+        /// <summary>True when <paramref name="type"/> is the type of a list (ADR-0059).</summary>
+        public static bool IsChoice(VariableType type) => System.Array.IndexOf(Supported, type) >= 2;
+
+        /// <summary>The name of the list of <paramref name="type"/> («Larguero», «Variante de tope»…); null for a type that is not a list.</summary>
+        public static string ListName(VariableType type)
+            => type switch
+            {
+                VariableType.ChoiceBeam => "Larguero",
+                VariableType.ChoicePost => "Poste",
+                VariableType.ChoiceDimensions => "Cotas",
+                VariableType.ChoiceTopeVariant => "Variante de tope",
+                VariableType.ChoiceParrillaVariant => "Variante de parrilla",
+                VariableType.ChoiceBotaVariant => "Variante de bota",
+                VariableType.ChoiceLateralVariant => "Variante de protector lateral",
+                VariableType.ChoiceDesviadorVariant => "Variante de desviador",
+                _ => null,
+            };
 
         /// <summary>The value of «Sí» of a <see cref="VariableType.Boolean"/> (ADR-0058).</summary>
         public const double Yes = 1.0;
@@ -44,11 +104,13 @@ namespace RackCad.Application.ProjectVariables
         public const double No = 0.0;
 
         /// <summary>What the window calls the type: «Longitud» or «Sí/No».</summary>
-        public static string Name(VariableType type) => type == VariableType.Boolean ? "Sí/No" : "Longitud";
+        public static string Name(VariableType type)
+            => type == VariableType.Boolean ? "Sí/No" : ListName(type) is { } list ? "Lista: " + list : "Longitud";
 
         /// <summary>True when <paramref name="value"/> is one a variable of <paramref name="type"/> may hold.</summary>
         public static bool Admits(VariableType type, double value)
-            => !double.IsNaN(value) && !double.IsInfinity(value) && (type == VariableType.Boolean ? value == Yes || value == No : value > 0.0);
+            => !double.IsNaN(value) && !double.IsInfinity(value)
+               && (type == VariableType.Boolean ? value == Yes || value == No : IsChoice(type) ? ChoiceCodes.TryText(value, out _) : value > 0.0);
 
         /// <summary>«Sí» or «No» for 1 or 0; null for any other number.</summary>
         public static string YesNoText(double value) => value == Yes ? "Sí" : value == No ? "No" : null;

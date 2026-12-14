@@ -245,6 +245,10 @@ namespace RackCad.Application.VentanaRackCad
                 if (formed != null) return formed;
             }
 
+            // I-74 Lote 07 (ADR-0059): the post is linked only on a formed rack, as its peralte.
+            var post = writes.FirstOrDefault(write => write.Property == SelectiveChoiceProperties.Post);
+            if (post != null && SelectiveFormedOnlyBinding.Refusal(HeaderConstruction, false, post.IsLinked) is { } formedPost) return formedPost;
+
             if (Design == null || System == null) return null;
             if (rackPeralte != null && HeaderConstruction == FrameConstruction.StructuralBolted) return null;
             if (!SelectiveSplitFitGuard.HasCatalog(Catalog)) return writes.Any(write => write.Row.Fit != null) ? SelectiveSplitFitGuard.MissingCatalogText : null;

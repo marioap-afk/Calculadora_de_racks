@@ -562,6 +562,7 @@ namespace RackCad.Application.ProjectVariables
             {
                 if (state.IsVaried || (_emptyIsAutomatic && state.CommittedLiteral == 0.0)) return string.Empty;
                 if (_domain == LinkedPropertyDomain.YesNo && VariableTypes.YesNoText(state.CommittedLiteral) is { } yesNo) return yesNo;
+                if (_domain == LinkedPropertyDomain.Choice) return string.Empty; // its value is in its list beside it (I-74 Lote 07)
                 return state.CommittedLiteral.ToString("0.###", CultureInfo.InvariantCulture);
             }
 
@@ -596,10 +597,14 @@ namespace RackCad.Application.ProjectVariables
 
         private string InvalidLiteralMessage(string text)
             => _domain == LinkedPropertyDomain.YesNo ? YesNoLiteralMessage
+                : _domain == LinkedPropertyDomain.Choice ? ChoiceLiteralMessage
                 : _emptyIsAutomatic && IsNumber(text, out _) ? ZeroIsNotEmptyMessage : "'" + text + "' no es un numero valido.";
 
         /// <summary>What a yes/no admits when what was written is neither (I-74 Lote 06, ADR-0058).</summary>
         public const string YesNoLiteralMessage = "Escribe Sí, No o el nombre de una variable Sí/No con «=».";
+
+        /// <summary>What the field of a choice admits when what was written is not a link (I-74 Lote 07, ADR-0059).</summary>
+        public const string ChoiceLiteralMessage = "Elige el valor en su lista, o escribe «=» y el nombre de una variable de esa lista.";
 
         /// <summary>The domain of an accredited session judges <paramref name="value"/>; a session without accreditation judges nothing.</summary>
         private bool AcceptsDomain(double value) => !_domain.HasValue || LinkedPropertyDomains.Accepts(_domain.Value, value);
@@ -678,6 +683,7 @@ namespace RackCad.Application.ProjectVariables
         {
             value = 0.0;
             if (_domain == LinkedPropertyDomain.YesNo) return VariableTypes.TryParseYesNo(text, out value); // a yes/no is never a number
+            if (_domain == LinkedPropertyDomain.Choice) return false; // a choice is chosen in its list, never written (I-74 Lote 07)
             if (_emptyIsAutomatic && string.IsNullOrWhiteSpace(text)) return true;
             return IsNumber(text, out value) && !(_emptyIsAutomatic && value == 0.0);
         }

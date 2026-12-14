@@ -195,6 +195,13 @@ namespace RackCad.UI.VentanaRackCad
 
         internal void SetReadOnly(bool readOnly) => IsReadOnly = readOnly;
 
+        /// <summary>I-74 Lote 07: a variable of its list governs it; the list is read only and says why.</summary>
+        internal void SetGoverned(string hint)
+        {
+            IsReadOnly = true;
+            Hint = hint;
+        }
+
         // Keeping the choices in place avoids detaching a ComboBox while WPF is processing its selection.
         internal static bool RefreshList(ref IReadOnlyList<SelectiveChoiceItem> current, IReadOnlyList<SelectiveChoiceItem> next)
         {
@@ -834,7 +841,7 @@ namespace RackCad.UI.VentanaRackCad
                 items[property] = new SelectiveLinkedFieldItem(property, field.Key, field.Unit, LinkedState(property), options,
                     (candidate, effective) => _editor.AdmitLinked(property, candidate, effective),
                     (state, effective) => WriteLinked(property, state, effective), LinkedChanged,
-                    _editor.IsYesNo(property) ? YesNoLinkLabel : field.ShortLabel, _editor.IsYesNo(property) ? UnknownYesNoVariableText : UnknownVariableText);
+                    LinkLabelOf(property, field.ShortLabel), UnknownTextOf(property), optionLabel: OptionLabelOf(property));
             }
 
             _linkedItems = items;
@@ -2584,6 +2591,7 @@ namespace RackCad.UI.VentanaRackCad
             }
 
             list.Add(beam);
+            if (BeamLink("rBeamLink", all, AllFondos, whole: true) is { } beamLink) list.Add(beamLink); // I-74 Lote 07: beside its list
             list.Add(peralte);
             list.AddRange(SystemCabeceraChoices.Rack(_editor.Catalog, _editor.HeaderConstruction, _editor.PostId, _editor.PostPeralte,
                 (construction, profile) =>
@@ -2603,10 +2611,12 @@ namespace RackCad.UI.VentanaRackCad
                     if (error != null && change == null) Rebuild();
                     return error;
                 }, !CanEdit));
+            PlaceRackChoiceLink(list, "post", SelectiveChoiceProperties.Post); // I-74 Lote 07 (ADR-0059): beside its list, formed only
             // I-74 Lote 03 (Proposal V3 §4.1): the field of a rack row goes where one with its key is drawn; with no place, at the end.
             foreach (var field in _editor.RackFields)
             {
                 if (_editor.IsYesNo(field.Property)) continue; // I-74 Lote 06: a yes/no is its box, with its field of the variable beside it
+                if (_editor.IsChoice(field.Property)) continue; // I-74 Lote 07: a choice is its list, with its field beside it (PlaceRackChoiceLink)
                 var place = list.FindIndex(item => KeyOf(item) == field.Key);
                 if (place < 0) list.Add(RackRowEssential(field));
                 else list[place] = RackRowEssential(field);
@@ -2654,7 +2664,14 @@ namespace RackCad.UI.VentanaRackCad
             return rows;
         }
 
-        private IReadOnlyList<object> BuildAnnotationFields() => new object[]
+        private IReadOnlyList<object> BuildAnnotationFields()
+        {
+            var list = AnnotationFieldsAsBuilt().ToList();
+            PlaceRackChoiceLink(list, "dims", SelectiveChoiceProperties.Dimensions); // I-74 Lote 07 (ADR-0059): beside its list
+            return list;
+        }
+
+        private IReadOnlyList<object> AnnotationFieldsAsBuilt() => new object[]
         {
             // T5 pp: «Peralte del poste» is in «Lo esencial» › «Peralte de poste» now (RackPeralteEssential), seen without unfolding this expander.
             Number("scale", "Escala de texto", string.Empty, _editor.AnnotationScale, v => v > 0.0, "La escala de texto debe ser mayor que cero.", v =>
@@ -2666,6 +2683,7 @@ namespace RackCad.UI.VentanaRackCad
                 _editor.Dimensions.ToString(), string.Empty, value =>
                 {
                     if (!Enum.TryParse<DimensionDetail>(value, out var detail)) return "Elige el detalle de las cotas.";
+                    if (_editor.IsLinked(SelectiveChoiceProperties.Dimensions)) return GovernedListText; // I-74 Lote 07: its variable governs it
                     return Apply(() =>
                     {
                         _editor.Dimensions = detail;
@@ -2731,13 +2749,14 @@ namespace RackCad.UI.VentanaRackCad
                     SelectiveElementMeasures.PalletHeight),
                 CellInt("cCount", "Tarimas por nivel", cells),
                 BeamChoice("cBeam", cells, onFloor, write => write()),
+                BeamLink("cBeamLink", cells, _editor.ScopeFondos, whole: false), // I-74 Lote 07: beside its list; null without variables
                 PeralteChoice("cPeralte", cells, onFloor, string.Empty, write => write()),
                 OfCells(CellOptional("cLength", "Largo de larguero", cells, c => c.BeamLength, (p, v) => _editor.SetBeamLengthOverride(p, v),
                     "El largo del larguero debe ser un número mayor que cero, o vacío para automático.", hint: lengthHint), SelectiveElementMeasures.BeamLength),
                 OfCells(CellOptional("cClear", "Claro debajo", cells, c => c.Clear, (p, v) => _editor.SetClearOverride(p, v),
                     "El claro debe ser un número mayor que cero, o vacío para automático.", onFloor ? NotInN1Text : null,
                     "Vacío = automático. Hasta el larguero de abajo (en N2, desde el piso); al troquel de 2 in."), SelectiveElementMeasures.Clear),
-            };
+            }.Where(item => item != null).ToList();
         }
 
         // Who fixes the width of the fronts of those cells (M-02 of the review of the polish): the widest level of the front in the width master
@@ -2761,8 +2780,9 @@ namespace RackCad.UI.VentanaRackCad
             var beam = _editor.ReadCells(cells, c => c.BeamId?.Trim(), StringComparer.OrdinalIgnoreCase);
             var beamOptions = _editor.BeamChoices.Select(b => new SelectiveChoiceOption(b.Id.Trim(), Label(b.Label, b.Id))).ToList();
             var known = beam.HasValue ? beamOptions.FirstOrDefault(o => string.Equals(o.Value, beam.Value, StringComparison.OrdinalIgnoreCase))?.Value : null;
-            return new SelectiveChoiceItem(key, "Larguero", beamOptions, known, onFloor ? NoBeamText : beam.Varies ? Varies : string.Empty,
-                value => Apply(() => through(() => _editor.SetBeam(cells, value))), !CanEdit || beam.Count == 0 || onFloor);
+            var governed = _editor.GovernedBeams(cells) > 0; // I-74 Lote 07: a variable of the list «Larguero» governs it
+            return new SelectiveChoiceItem(key, "Larguero", beamOptions, known, onFloor ? NoBeamText : governed ? GovernedListText : beam.Varies ? Varies : string.Empty,
+                value => Apply(() => through(() => _editor.SetBeam(cells, value))), !CanEdit || beam.Count == 0 || onFloor || governed);
         }
 
         // The peralte of the larguero of those cells: only those the catalog allows for the larguero of every cell, as the classic list.

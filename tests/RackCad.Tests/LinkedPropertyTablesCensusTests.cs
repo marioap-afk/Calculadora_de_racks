@@ -47,16 +47,18 @@ namespace RackCad.Tests
                 {
                     Assert.Equal(fila.PropertyId, fila.Field.Property);
                     Assert.False(string.IsNullOrWhiteSpace(fila.Field.Key));
-                    // Un sí/no no tiene unidad (I-74 Lote 06, ADR-0058); una medida, sí.
-                    Assert.Equal(fila.Domain == LinkedPropertyDomain.YesNo, string.IsNullOrWhiteSpace(fila.Field.Unit));
+                    // Un sí/no (I-74 Lote 06, ADR-0058) y una elección (Lote 07, ADR-0059) no tienen unidad; una medida, sí.
+                    Assert.Equal(LinkedPropertyDomains.InWords(fila.Domain), string.IsNullOrWhiteSpace(fila.Field.Unit));
                 }
 
                 // Vive en el rack o en una familia de seguridad, que dice su tipo, sus nombres y un respaldo que su dominio admite.
                 if (fila.Target is SelectiveLinkedTarget.Family familia)
                 {
                     Assert.All(new[] { familia.Type, familia.Noun, familia.Plural }, nombre => Assert.False(string.IsNullOrWhiteSpace(nombre)));
+                    // La variante (I-74 Lote 07) no tiene respaldo: una familia que está trae siempre la suya.
                     Assert.True(
-                        LinkedPropertyDomains.Accepts(fila.Domain, familia.Fallback) || (familia.EmptyIsAutomatic && familia.Fallback == 0.0),
+                        LinkedPropertyDomains.Accepts(fila.Domain, familia.Fallback) || (familia.EmptyIsAutomatic && familia.Fallback == 0.0)
+                        || (fila.Domain == LinkedPropertyDomain.Choice && familia.Fallback == 0.0),
                         fila.PropertyId + " tiene un respaldo fuera de su dominio");
                 }
                 else if (fila.Target is SelectiveLinkedTarget.Place lugar)
@@ -131,9 +133,13 @@ namespace RackCad.Tests
             {
                 var borrador = SelectiveDraftEditor.CreateNew(catalog);
                 var antes = deRack.ToDictionary(fila => fila.PropertyId, fila => borrador.ValueOf(fila.PropertyId));
-                // Un sí/no (I-74 Lote 06) pasa al contrario del que trae el rack nuevo.
+                // Un sí/no (I-74 Lote 06) pasa al contrario del que trae el rack nuevo; una elección (Lote 07), a otra opción de su lista
+                // cuando el catálogo tiene otra.
                 var nuevo = descriptor.Domain == LinkedPropertyDomain.YesNo
                     ? 1.0 - antes[descriptor.PropertyId]
+                    : descriptor.Domain == LinkedPropertyDomain.Choice
+                        ? SelectiveChoiceOffers.Options(descriptor.VariableType, catalog).Select(option => ChoiceCodes.Of(option.Text))
+                            .OrderBy(code => code == antes[descriptor.PropertyId] ? 1 : 0).First()
                     : valores.Single(par => par.Id == descriptor.PropertyId).Valor;
 
                 borrador.PutValue(descriptor.PropertyId, nuevo);

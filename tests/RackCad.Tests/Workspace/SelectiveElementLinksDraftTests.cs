@@ -124,10 +124,15 @@ public class SelectiveElementLinksDraftTests
 
             // Each element with a value of its own, then one more of them: the others keep theirs, in the draft and in the design.
             // A yes/no (I-74 Lote 06) holds Sí or No: they alternate, and the last one turns to the other.
+            // A choice (Lote 07) holds an option of its list: they take the options in turn, and the last one turns to another.
             var yesNo = row.Domain == LinkedPropertyDomain.YesNo;
-            var values = elements.Select((element, index) => (element, Value: yesNo ? index % 2 : 20.0 + index)).ToDictionary(pair => pair.element, pair => pair.Value);
+            var options = SelectiveChoiceOffers.Options(row.VariableType, draft.Catalog).Select(option => ChoiceCodes.Of(option.Text)).ToList();
+            var choice = row.Domain == LinkedPropertyDomain.Choice;
+            Assert.True(!choice || options.Count > 1, row.PropertyId + " necesita dos opciones");
+            var values = elements.Select((element, index) => (element, Value: yesNo ? index % 2 : choice ? options[index % options.Count] : 20.0 + index))
+                .ToDictionary(pair => pair.element, pair => pair.Value);
             foreach (var (element, value) in values) Assert.Null(draft.SetLinkedSource(element, LinkedPropertyEditState.Literal(value), value).Error);
-            var last = yesNo ? 1.0 - values[elements[^1]] : 99.0;
+            var last = yesNo ? 1.0 - values[elements[^1]] : choice ? options.First(code => code != values[elements[^1]]) : 99.0;
             values[elements[^1]] = last;
             Link(draft, last, elements[^1]);
 

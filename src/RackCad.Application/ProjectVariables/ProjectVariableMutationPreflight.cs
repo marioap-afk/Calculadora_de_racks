@@ -96,6 +96,8 @@ namespace RackCad.Application.ProjectVariables
                 return VariableMutationPreflightResult.Failed(
                     type == VariableType.Boolean
                         ? "Una variable Sí/No solo vale Sí o No."
+                        : VariableTypes.IsChoice(type)
+                        ? "Una variable de lista solo vale una opción de su lista."
                         : "El valor resultante de la nueva variable tiene que ser mayor que cero.",
                     new AttemptedStateFailure(symbol, "Domain", new[] { "Domain" }),
                     Array.Empty<string>());
@@ -191,7 +193,7 @@ namespace RackCad.Application.ProjectVariables
             IReadOnlyList<ProjectVariableScanEntry> entries, SelectiveLinkedContext context)
             => ChangeDefinition(registry, variableId, definition, entries, context);
 
-        // Why a definition does not suit a variable of that type (ADR-0058 §§1-2); null when it does.
+        // Why a definition does not suit a variable of that type (ADR-0058 §§1-2, ADR-0059 §3); null when it does.
         private static string TypeRefusal(UsableProjectVariablesRegistry usable, VariableType type, VariableDefinition definition)
         {
             if (definition == null) return null;
@@ -202,12 +204,27 @@ namespace RackCad.Application.ProjectVariables
                     : "Una variable Sí/No solo vale Sí o No, sin fórmula.";
             }
 
+            if (VariableTypes.IsChoice(type))
+            {
+                return definition.Kind == VariableDefinitionKind.Literal && VariableTypes.Admits(type, definition.LiteralValue)
+                    ? null
+                    : "Una variable de lista solo vale una opción de su lista, sin fórmula.";
+            }
+
             if (definition.Kind != VariableDefinitionKind.Expression) return null;
-            var yesNo = RackCad.Application.Expressions.BoundExpressionDependencies.DirectDependencies(definition.ExpressionValue)
+            var other = RackCad.Application.Expressions.BoundExpressionDependencies.DirectDependencies(definition.ExpressionValue)
                 .Select(symbol => VariableId.TryParse(symbol.Key, out var id) && usable.TryGetTarget(id, out var target) ? target : null)
-                .FirstOrDefault(target => target?.VariableType == VariableType.Boolean);
-            return yesNo == null ? null : "«" + yesNo.Name + "» es una variable Sí/No: no entra en una fórmula.";
+                .FirstOrDefault(target => target != null && target.VariableType != VariableType.Length);
+            return other == null ? null : NotInAFormulaText(other.Name, other.VariableType);
         }
+
+        /// <summary>
+        /// Why a variable that is not a length does not enter a formula: ««PLACA» es una variable Sí/No: no entra en una fórmula.» or
+        /// ««LARGUERO_A» es una variable de lista (Larguero): no entra en una fórmula.» (ADR-0058 §2, ADR-0059 §3).
+        /// </summary>
+        internal static string NotInAFormulaText(string name, VariableType type)
+            => "«" + name + "» es una variable " + (type == VariableType.Boolean ? "Sí/No" : "de lista (" + VariableTypes.ListName(type) + ")")
+               + ": no entra en una fórmula.";
 
         /// <summary>Changes either a literal or expression definition and validates its complete dependent closure.</summary>
         public static VariableMutationPreflightResult ChangeDefinition(

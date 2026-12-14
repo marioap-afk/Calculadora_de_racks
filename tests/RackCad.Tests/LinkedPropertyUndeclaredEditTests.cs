@@ -305,6 +305,7 @@ namespace RackCad.Tests
             Assert.True(open.IsOpen, open.Error);
             Assert.Equal(
                 new[] { Tolerance, Peralte, Clearance }.Concat(SelectiveYesNoProperties.OfTheRack) // y los sí/no del rack (I-74 Lote 06)
+                    .Concat(SelectiveChoiceProperties.OfTheRack) // y sus elecciones (Lote 07)
                     .Select(property => property.Value).OrderBy(value => value, StringComparer.Ordinal),
                 open.LinkedPropertyStates.Keys.Select(property => property.Value).OrderBy(value => value, StringComparer.Ordinal));
         }

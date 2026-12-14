@@ -42,8 +42,10 @@ con ellas, después de los sí/no (CD-L03-02).
    por qué.
 5. **Una elección vinculable es una fila más del catálogo** (ADR-0055), con un dominio de lista, y vive donde vive su valor: el rack, una
    familia de seguridad o una celda (ADR-0056). Un valor se escribe con lo mismo que hace a mano: un larguero que no admite el peralte de la
-   celda la deja en su primer peralte, y un poste de cabecera estructural fija el peralte del poste a su ancho. Un valor que la elección no
-   ofrece en ese rack (un poste de otro tipo de cabecera, un id que ya no está en el catálogo) no se escribe: el cambio se rehúsa.
+   celda la deja en su primer peralte. El poste se vincula solo en un rack de cabecera formada, con la misma regla que su peralte
+   (`SelectiveFormedOnlyBinding`, ADR-0057): en una cabecera estructural el poste da el peralte. Un valor que la elección no ofrece en ese
+   rack (un poste que no es formado, un tope que no va en sus postes, una variante de otra familia, un id que ya no está en el catálogo) no
+   se escribe: el cambio se rehúsa y lo dice.
 6. **La lista desplegable se queda**, como la casilla de un sí/no (ADR-0058 §5): sin vincular, cambia el valor como siempre; vinculada,
    enseña el de la variable y no se cambia a mano. Una variable no quita una familia: su lista no tiene «Sin variante».
 7. **Lo que no cambia.** El formato del rack (mismo mapa de vínculos, misma línea de esquema). El editor clásico no crea variables de lista

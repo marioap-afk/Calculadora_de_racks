@@ -19,6 +19,13 @@ namespace RackCad.Application.ProjectVariables
 
         /// <summary>Yes (1) or no (0): a yes/no of the rack, governed by a variable Sí/No (I-74 Lote 06, ADR-0058).</summary>
         YesNo,
+
+        /// <summary>
+        /// One option of a list (I-74 Lote 07, ADR-0059): a choice of the rack, governed by a variable of its list. The value is the number
+        /// its option travels with inside RackCad (<see cref="ChoiceCodes"/>); whether the option is offered in that rack is judged where
+        /// the rack is (<c>SelectiveChoiceOffers</c>).
+        /// </summary>
+        Choice,
     }
 
     /// <summary>
@@ -45,6 +52,7 @@ namespace RackCad.Application.ProjectVariables
                 LinkedPropertyDomain.NonNegative => value >= 0.0,
                 LinkedPropertyDomain.EvenIntegerAbove8 => SelectiveDesviadorPlan.IsValidEvenAbove8(value),
                 LinkedPropertyDomain.YesNo => value == VariableTypes.Yes || value == VariableTypes.No,
+                LinkedPropertyDomain.Choice => ChoiceCodes.TryText(value, out _),
                 _ => false,
             };
         }
@@ -59,7 +67,11 @@ namespace RackCad.Application.ProjectVariables
         /// </summary>
         public static string Text(LinkedPropertyDomain? domain, double value)
             => domain == LinkedPropertyDomain.YesNo && VariableTypes.YesNoText(value) is { } yesNo ? yesNo
+                : domain == LinkedPropertyDomain.Choice && ChoiceCodes.TextOf(value) is { } option ? option
                 : value.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) + " in";
+
+        /// <summary>True when a value of <paramref name="domain"/> is said in words and not in inches: a yes/no or an option of a list.</summary>
+        public static bool InWords(LinkedPropertyDomain? domain) => domain is LinkedPropertyDomain.YesNo or LinkedPropertyDomain.Choice;
 
         /// <summary>What <paramref name="domain"/> asks of a value: the fragment every text that refuses one ends with (I-74 Lote 03, Proposal V3 §4.4).</summary>
         public static string Requirement(LinkedPropertyDomain? domain)
@@ -69,6 +81,7 @@ namespace RackCad.Application.ProjectVariables
                 LinkedPropertyDomain.NonNegative => "debe ser un número mayor o igual que cero.",
                 LinkedPropertyDomain.EvenIntegerAbove8 => "debe ser un entero par mayor de 8.",
                 LinkedPropertyDomain.YesNo => "debe ser Sí o No.",
+                LinkedPropertyDomain.Choice => "debe ser una opción de su lista.",
                 _ => "no se puede comprobar en esta versión.",
             };
     }

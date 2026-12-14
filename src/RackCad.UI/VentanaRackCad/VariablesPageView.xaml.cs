@@ -65,6 +65,22 @@ namespace RackCad.UI.VentanaRackCad
 
         private void OnNewYesNoVariableClick(object sender, RoutedEventArgs e) => Contained(_viewModel.NewYesNoVariable);
 
+        // I-74 Lote 07: «Nueva variable de lista» opens the menu of its lists, under the button.
+        private void OnNewChoiceVariableClick(object sender, RoutedEventArgs e)
+            => Contained(() =>
+            {
+                ChoiceKindsMenu.ItemsSource = _viewModel.ChoiceKinds;
+                ChoiceKindsMenu.PlacementTarget = NewChoiceVariableButton;
+                ChoiceKindsMenu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+                ChoiceKindsMenu.IsOpen = true;
+            });
+
+        private void OnChoiceKindClick(object sender, RoutedEventArgs e)
+            => Contained(() =>
+            {
+                if ((sender as FrameworkElement)?.DataContext is VariableListKind kind) _viewModel.NewChoiceVariable(kind.Type);
+            });
+
         private void OnRowClick(object sender, RoutedEventArgs e)
             => Contained(() => _viewModel.Select((sender as FrameworkElement)?.DataContext as VariableRowItem));
 

@@ -62,9 +62,21 @@ namespace RackCad.Application.ProjectVariables
         public static bool IsYesNo(PropertyId property)
             => SelectiveLinkedProperties.All.TryGetDescriptor(property, out var row) && row.Domain == LinkedPropertyDomain.YesNo;
 
-        /// <summary>A value of <paramref name="property"/> as a text says it: «Sí» or «No» for a yes/no, else «3.5 in».</summary>
+        /// <summary>A choice of a list of the catalogue (I-74 Lote 07, ADR-0059).</summary>
+        public static bool IsChoice(PropertyId property)
+            => SelectiveLinkedProperties.All.TryGetDescriptor(property, out var row) && row.Domain == LinkedPropertyDomain.Choice;
+
+        /// <summary>The list of a choice («Larguero», «Variante de tope»); null for a property that is not one.</summary>
+        public static string ListName(PropertyId property)
+            => SelectiveLinkedProperties.All.TryGetDescriptor(property, out var row) && row.Domain == LinkedPropertyDomain.Choice
+                ? VariableTypes.ListName(row.VariableType)
+                : null;
+
+        /// <summary>
+        /// A value of <paramref name="property"/> as a text says it: «Sí» or «No» for a yes/no, the option for a choice, else «3.5 in».
+        /// </summary>
         public static string ValueText(PropertyId property, double value)
-            => LinkedPropertyDomains.Text(IsYesNo(property) ? LinkedPropertyDomain.YesNo : (LinkedPropertyDomain?)null, value);
+            => LinkedPropertyDomains.Text(SelectiveLinkedProperties.All.TryGetDescriptor(property, out var row) ? row.Domain : (LinkedPropertyDomain?)null, value);
 
         /// <summary>
         /// <paramref name="properties"/> as a text lists them, in the order they come (I-74 Lote 04, ADR-0056): each one by its
