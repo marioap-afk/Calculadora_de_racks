@@ -312,7 +312,9 @@ namespace RackCad.Tests
             Assert.Contains("RackViewBaseName.LinkedSelectiveFrontal(baseName, fondo, fondoCount)", editor);
             Assert.Equal(1, Count(source, "RackViewBaseName.LinkedSelectiveFrontal(name, fondo, fondoCount)"));
             Assert.True(At(source, "frontal.PrepareRedraw(") < At(source, "RackViewBaseName.LinkedSelectiveFrontal(name, fondo, fondoCount)"));
-            Assert.True(At(source, "transaction.Commit()") < At(source, "RackBlockRenamer.SyncName(document, blockId, desired)"));
+            Assert.True(At(source, "transaction.Commit()") < At(source, "PurgeAfterCommit(database, stale)"));
+            Assert.True(At(source, "PurgeAfterCommit(database, stale)") < At(source, "in renaming)"));
+            Assert.True(At(source, "in renaming)") < At(source, "RackBlockRenamer.SyncName(document, blockId, desired)"));
             Assert.True(At(source, "RackBlockRenamer.SyncName(document, blockId, desired)") < At(source, "ApplyRegen("));
 
             Assert.Equal("S", RackViewBaseName.LinkedSelectiveFrontal("S", fondo: 0, fondoCount: 1));

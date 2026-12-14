@@ -84,8 +84,9 @@ namespace RackCad.Plugin
     /// be one atomic unit over many racks.</item>
     /// <item><b>MUTATE</b> opens ONE transaction for the register and every view of every rack, and confirms
     /// it once. A per-block transaction would leave a half-propagated drawing on the first failure.</item>
-    /// <item><b>POST</b> purges what the redefinitions orphaned and regenerates ONCE — and only if something
-    /// was actually redrawn: an operation that touches only the register draws nothing.</item>
+    /// <item><b>POST</b> purges what the redefinitions orphaned, gives each redrawn frontal the name «Actualizar» gives it (a
+    /// count of fondos changes it; best effort, outside the atomic unit, as in the editor), and regenerates ONCE — and only if
+    /// something was actually redrawn: an operation that touches only the register draws nothing.</item>
     /// </list>
     /// <para>
     /// The envelope is composed PER SIBLING. Every view of a rack carries the same design JSON — that is what
