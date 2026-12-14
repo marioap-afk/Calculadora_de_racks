@@ -292,6 +292,19 @@ namespace RackCad.Application.ProjectVariables
             }
 
 
+            // A yes/no is governed only by a variable by its name (I-74 Lote 06, ADR-0058 §3): a stored formula on one is not a link this
+            // version makes, and it is refused as a class of link it does not know, the rack untouched.
+            if (string.Equals(rawReference.Kind, SelectivePropertyValueDocument.ExpressionKind, StringComparison.Ordinal)
+                && descriptor.Domain == LinkedPropertyDomain.YesNo)
+            {
+                return BindingInspection.MalformedReference(
+                    rawPropertyToken,
+                    propertyId,
+                    rawReference.VariableId,
+                    "propiedad '" + propertyId + "': un si/no solo se vincula a una variable Si/No, nunca a una formula.",
+                    MalformedReferenceReason.UnknownKind);
+            }
+
             if (string.Equals(rawReference.Kind, SelectivePropertyValueDocument.ExpressionKind, StringComparison.Ordinal))
             {
                 return InspectExpression(rawPropertyToken, propertyId, rawReference, descriptor, registry, evaluation);

@@ -85,10 +85,12 @@ namespace RackCad.Application.ProjectVariables
                     Array.Empty<string>());
             }
 
-            if (double.IsNaN(result.Value) || double.IsInfinity(result.Value) || result.Value <= 0.0)
+            if (!VariableTypes.Admits(type, result.Value))
             {
                 return VariableMutationPreflightResult.Failed(
-                    "El valor resultante de la nueva variable tiene que ser mayor que cero.",
+                    type == VariableType.Boolean
+                        ? "Una variable Sí/No solo vale Sí o No."
+                        : "El valor resultante de la nueva variable tiene que ser mayor que cero.",
                     new AttemptedStateFailure(symbol, "Domain", new[] { "Domain" }),
                     Array.Empty<string>());
             }
@@ -183,6 +185,24 @@ namespace RackCad.Application.ProjectVariables
             IReadOnlyList<ProjectVariableScanEntry> entries, SelectiveLinkedContext context)
             => ChangeDefinition(registry, variableId, definition, entries, context);
 
+        // Why a definition does not suit a variable of that type (ADR-0058 §§1-2); null when it does.
+        private static string TypeRefusal(UsableProjectVariablesRegistry usable, VariableType type, VariableDefinition definition)
+        {
+            if (definition == null) return null;
+            if (type == VariableType.Boolean)
+            {
+                return definition.Kind == VariableDefinitionKind.Literal && VariableTypes.Admits(type, definition.LiteralValue)
+                    ? null
+                    : "Una variable Sí/No solo vale Sí o No, sin fórmula.";
+            }
+
+            if (definition.Kind != VariableDefinitionKind.Expression) return null;
+            var yesNo = RackCad.Application.Expressions.BoundExpressionDependencies.DirectDependencies(definition.ExpressionValue)
+                .Select(symbol => VariableId.TryParse(symbol.Key, out var id) && usable.TryGetTarget(id, out var target) ? target : null)
+                .FirstOrDefault(target => target?.VariableType == VariableType.Boolean);
+            return yesNo == null ? null : "«" + yesNo.Name + "» es una variable Sí/No: no entra en una fórmula.";
+        }
+
         /// <summary>Changes either a literal or expression definition and validates its complete dependent closure.</summary>
         public static VariableMutationPreflightResult ChangeDefinition(
             ProjectVariablesDocument registry,
@@ -204,6 +224,12 @@ namespace RackCad.Application.ProjectVariables
             if (!usable.TryGetTarget(variableId, out var currentTarget))
             {
                 return Missing(variableId);
+            }
+
+            // I-74 Lote 06 (ADR-0058): a Sí/No only ever holds Sí or No, and never enters the formula of a length.
+            if (TypeRefusal(usable, currentTarget.VariableType, definition) is { } typeRefusal)
+            {
+                return VariableMutationPreflightResult.Failed(typeRefusal);
             }
 
             var mutation = RegistryMutation.ChangeValue(variableId, definition, currentTarget.Definition);

@@ -561,6 +561,7 @@ namespace RackCad.Application.ProjectVariables
             if (!state.IsReference)
             {
                 if (state.IsVaried || (_emptyIsAutomatic && state.CommittedLiteral == 0.0)) return string.Empty;
+                if (_domain == LinkedPropertyDomain.YesNo && VariableTypes.YesNoText(state.CommittedLiteral) is { } yesNo) return yesNo;
                 return state.CommittedLiteral.ToString("0.###", CultureInfo.InvariantCulture);
             }
 
@@ -594,7 +595,11 @@ namespace RackCad.Application.ProjectVariables
         public const string ZeroIsNotEmptyMessage = "Debe ser un número mayor que cero, o vacío para automático.";
 
         private string InvalidLiteralMessage(string text)
-            => _emptyIsAutomatic && IsNumber(text, out _) ? ZeroIsNotEmptyMessage : "'" + text + "' no es un numero valido.";
+            => _domain == LinkedPropertyDomain.YesNo ? YesNoLiteralMessage
+                : _emptyIsAutomatic && IsNumber(text, out _) ? ZeroIsNotEmptyMessage : "'" + text + "' no es un numero valido.";
+
+        /// <summary>What a yes/no admits when what was written is neither (I-74 Lote 06, ADR-0058).</summary>
+        public const string YesNoLiteralMessage = "Escribe Sí, No o el nombre de una variable Sí/No con «=».";
 
         /// <summary>The domain of an accredited session judges <paramref name="value"/>; a session without accreditation judges nothing.</summary>
         private bool AcceptsDomain(double value) => !_domain.HasValue || LinkedPropertyDomains.Accepts(_domain.Value, value);
@@ -672,6 +677,7 @@ namespace RackCad.Application.ProjectVariables
         private bool TryParseLiteral(string text, out double value)
         {
             value = 0.0;
+            if (_domain == LinkedPropertyDomain.YesNo) return VariableTypes.TryParseYesNo(text, out value); // a yes/no is never a number
             if (_emptyIsAutomatic && string.IsNullOrWhiteSpace(text)) return true;
             return IsNumber(text, out value) && !(_emptyIsAutomatic && value == 0.0);
         }

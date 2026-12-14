@@ -38,6 +38,10 @@ namespace RackCad.Application.VentanaRackCad
             [SelectiveElementMeasures.HeaderHeight] = new PlaceField(
                 (draft, at) => draft.Front(at.A, at.B) is { } front ? front.HeightOverride ?? 0.0 : null,
                 (draft, at, value) => draft._state.ApplyBayHeightToTargets(SelectiveFrontApplyScope.Front, at.B, OrEmpty(value))),
+            // I-74 Lote 06 (ADR-0058): a yes/no of a front, 1 or 0.
+            [SelectiveElementMeasures.FloorBeam] = new PlaceField(
+                (draft, at) => draft.Front(at.A, at.B) is { } front ? SelectiveYesNoProperties.Of(front.FloorBeam) : null,
+                (draft, at, value) => draft._state.ApplyFloorBeamToTargets(SelectiveFrontApplyScope.Front, at.B, SelectiveYesNoProperties.Is(value))),
             [SelectiveElementMeasures.OwnPostPeralte] = new PlaceField(
                 (draft, at) => at.A < draft._state.PostPeraltes.Count ? draft._state.PostPeraltes[at.A] : null,
                 (draft, at, value) => draft._state.PostPeraltes[at.A] = value),

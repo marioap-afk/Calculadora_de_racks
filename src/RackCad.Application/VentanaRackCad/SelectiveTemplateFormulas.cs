@@ -112,7 +112,7 @@ namespace RackCad.Application.VentanaRackCad
                 var authored = new LinkedPropertyExpressionAuthoring(LinkedPropertyAuthoringContext.For(row, accreditation.Registry)).Run(pair.Value);
                 if (!authored.Succeeded)
                 {
-                    missing.Add((property, WhyText(pair.Value, authored.Diagnostics, value.Value)));
+                    missing.Add((property, WhyText(pair.Value, authored.Diagnostics, row.Domain, value.Value)));
                     continue;
                 }
 
@@ -158,12 +158,14 @@ namespace RackCad.Application.VentanaRackCad
         public static string NumbersText(string why)
             => "La plantilla se abrió con sus números, sin sus vínculos" + (string.IsNullOrWhiteSpace(why) ? "." : ": " + why.Trim().TrimEnd('.') + ".");
 
-        // «3 in: su fórmula «=CLA» nombra una variable que no existe en este dibujo.»
-        private static string WhyText(string formula, IReadOnlyList<LinkedPropertyEditDiagnostic> diagnostics, double value)
+        // «3 in: su fórmula «=CLA» nombra una variable que no existe en este dibujo.»; a yes/no keeps «Sí» or «No» (I-74 Lote 06).
+        private static string WhyText(string formula, IReadOnlyList<LinkedPropertyEditDiagnostic> diagnostics, LinkedPropertyDomain domain, double value)
         {
-            var head = Num(value) + " in: su fórmula «" + (formula ?? string.Empty).Trim() + "»";
+            var head = LinkedPropertyDomains.Text(domain, value) + ": su fórmula «" + (formula ?? string.Empty).Trim() + "»";
             switch (diagnostics?.FirstOrDefault()?.Code)
             {
+                case LinkedPropertyEditDiagnosticCode.OnlyAVariable:
+                    return head + " no es solo el nombre de una variable Sí/No.";
                 case LinkedPropertyEditDiagnosticCode.UnknownSymbol:
                     return head + " nombra una variable que no existe en este dibujo.";
                 case LinkedPropertyEditDiagnosticCode.AmbiguousName:

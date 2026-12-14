@@ -222,7 +222,7 @@ namespace RackCad.Application.VentanaRackCad
             if (SelectiveChangeReview.ParrillaWidthMoved(original.Design, reconciled.Effective, context)
                 && SelectiveChangeReview.ParrillaWidthRefusal(before, after, context) is { } parrillas) return Refused(parrillas);
 
-            var notices = Moved(original.Design, reconciled, context).Select(row => row.Title + " pasó de " + row.Then + " a " + row.Now + " in.").ToList();
+            var notices = Moved(original.Design, reconciled, context).Select(row => row.Title + " pasó de " + row.Then + " a " + row.Now + row.Unit + ".").ToList();
             notices.Add(SelectiveChangeReview.Contained(() => SelectiveChangeReview.Of(before, after, context).NoticeText()));
             var notice = string.Join(" ", notices.Where(text => !string.IsNullOrEmpty(text)));
             return new SelectiveCopyPlan(true, reconciled.Authored, read, notice.Length == 0 ? null : notice, null);
@@ -247,16 +247,18 @@ namespace RackCad.Application.VentanaRackCad
             return reconciled;
         }
 
-        // The rows that are worth something else, with both values as the texts say them.
-        // Several elements that moved the same way are one («Ancho de tarima (24 celdas)»; I-74 Lote 04, ADR-0056).
-        private static List<(string Title, string Then, string Now)> Moved(SelectivePalletDesign before, LinkedPropertyReconciliation after, SelectiveLinkedContext context)
+        // The rows that are worth something else, with both values as the texts say them: a number and its « in» after the second one, or
+        // «Sí» and «No» (I-74 Lote 06). Several elements that moved the same way are one («Ancho de tarima (24 celdas)»; Lote 04, ADR-0056).
+        private static List<(string Title, string Then, string Now, string Unit)> Moved(SelectivePalletDesign before, LinkedPropertyReconciliation after, SelectiveLinkedContext context)
             => (from row in context.Properties.RowsFor(after.Authored)
                 let then = SelectiveLinkedValues.Value(row, before, context)
                 let now = SelectiveLinkedValues.Value(row, after.Effective, context)
                 where then != now
-                group row.PropertyId by (Measure: SelectivePlace.BaseOf(row.PropertyId), then, now) into moved
+                group row.PropertyId by (Measure: SelectivePlace.BaseOf(row.PropertyId), then, now, YesNo: row.Domain == LinkedPropertyDomain.YesNo) into moved
                 from title in SelectiveLinkedPropertyLabels.Grouped(moved, NameOf)
-                select (Quoted(title), Num(moved.Key.then), Num(moved.Key.now))).ToList();
+                select (Quoted(title), Shown(moved.Key.then, moved.Key.YesNo), Shown(moved.Key.now, moved.Key.YesNo), moved.Key.YesNo ? string.Empty : " in")).ToList();
+
+        private static string Shown(double? value, bool yesNo) => yesNo && value.HasValue ? VariableTypes.YesNoText(value.Value) ?? Num(value) : Num(value);
 
         // Nobody knows the identity of a rack that is not in the drawing.
         private static string WithoutId(string reason, string rackId) => reason?.Replace("El rack " + rackId, "El rack");

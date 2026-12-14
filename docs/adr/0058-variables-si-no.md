@@ -13,7 +13,7 @@
 
 - **Hoy** una variable de proyecto solo guarda una longitud, y solo las medidas del Selectivo se pueden vincular.
 - **Con esta decisión** hay un segundo tipo de variable, **Sí/No**, y los sí/no del Selectivo (dibujar placa base, mostrar tarimas, larguero a
-  piso, tope y parrilla de una celda…) se vinculan a una variable Sí/No escribiendo su nombre (`=DIBUJAR_PLACA`).
+  piso de un frente, dibujar la parrilla en la frontal…) se vinculan a una variable Sí/No escribiendo su nombre (`=DIBUJAR_PLACA`).
 - **Lo que notará quien usa RackCad:**
   - En «Variables», al crear una variable se elige «Longitud» o «Sí/No». Una Sí/No vale Sí o No.
   - Cada sí/no conserva su casilla y gana un campo para vincularlo. Vinculado, sigue a su variable: al cambiarla, cambian todos los racks que

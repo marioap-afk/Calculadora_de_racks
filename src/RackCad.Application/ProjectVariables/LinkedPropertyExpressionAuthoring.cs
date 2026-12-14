@@ -18,6 +18,9 @@ namespace RackCad.Application.ProjectVariables
         Domain,
         Syntax,
         Evaluation,
+
+        /// <summary>A yes/no takes only the name of a variable Sí/No, never a formula or a number (I-74 Lote 06, ADR-0058).</summary>
+        OnlyAVariable,
     }
 
     public sealed class LinkedPropertyEditDiagnostic
@@ -145,6 +148,13 @@ namespace RackCad.Application.ProjectVariables
             }
 
             var expression = bound.Expression;
+
+            // A yes/no is governed by a variable Sí/No by its name, and by nothing else: no formula, no number (ADR-0058 §3).
+            if (_domain == LinkedPropertyDomain.YesNo && CanonicalShape.Classify(expression).Kind != CanonicalShapeKind.DirectReference)
+            {
+                return LinkedPropertyAuthoringResult.Failure(LinkedPropertyEditDiagnosticCode.OnlyAVariable);
+            }
+
             var failedDependency = BoundExpressionDependencies.DirectDependencies(expression)
                 .FirstOrDefault(id => _failed.Contains(id));
             if (failedDependency != null)

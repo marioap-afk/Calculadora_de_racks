@@ -33,7 +33,12 @@ namespace RackCad.Application.ProjectVariables
         bool IsNew,
         string Name,
         string DefinitionText,
-        ProjectVariableDraftRemoval Removal = ProjectVariableDraftRemoval.None);
+        ProjectVariableDraftRemoval Removal = ProjectVariableDraftRemoval.None,
+        VariableType Type = VariableType.Length)
+    {
+        // I-74 Lote 06 (ADR-0058): the type of a NEW variable; a variable of the drawing keeps the one it has, whatever the page sends.
+        // A Sí/No has «1» or «0» (or «Sí» or «No») as its definition, never a formula.
+    }
 
     /// <summary>The whole draft of the page: its variables and the racks whose broken references it repairs.</summary>
     public sealed record ProjectVariablesBatchRequest(IReadOnlyList<ProjectVariableDraftRow> Rows, IReadOnlyList<string> RepairRacks);
@@ -209,8 +214,8 @@ namespace RackCad.Application.ProjectVariables
             foreach (var target in baseTargets)
             {
                 all.Add(byKey.TryGetValue(target.VariableId.Value, out var row)
-                    ? row with { Key = target.VariableId.Value }
-                    : new ProjectVariableDraftRow(target.VariableId.Value, false, target.Name, null));
+                    ? row with { Key = target.VariableId.Value, Type = target.VariableType }
+                    : new ProjectVariableDraftRow(target.VariableId.Value, false, target.Name, null, Type: target.VariableType));
             }
 
             all.AddRange(byKey.Values.Where(row => row.IsNew).Select(row => row with { Key = row.Key.Trim() }));
@@ -271,7 +276,7 @@ namespace RackCad.Application.ProjectVariables
 
                 // A provisional literal until its definition is bound below, so the names are all there to bind against.
                 document = RegistryMutation.Add(ProjectVariable.Create(
-                    minted, finalName[row.Key].Length > 0 ? finalName[row.Key] : "(sin nombre)", VariableType.Length, VariableDefinition.Literal(1.0)))
+                    minted, finalName[row.Key].Length > 0 ? finalName[row.Key] : "(sin nombre)", row.Type, VariableDefinition.Literal(1.0)))
                     .ApplyTo(document);
             }
 
@@ -303,7 +308,7 @@ namespace RackCad.Application.ProjectVariables
                     continue;
                 }
 
-                if (!TryBind(text, namesForBinding, out var definition, out var error))
+                if (!TryBind(text, row.Type, namesForBinding, out var definition, out var error))
                 {
                     errors.Add(new ProjectVariableDraftError(row.Key, ProjectVariableDraftField.Definition, error));
                     continue;
@@ -378,10 +383,11 @@ namespace RackCad.Application.ProjectVariables
                 // is, not something the draft did (correction 6 of the review).
                 if (!row.IsNew && !redefined.Contains(row.Key) && baseEvaluation != null
                     && RegistryResultComparer.Equals(baseEvaluation.Result(SymbolId.ProjectVariable(id.Value)), result)) continue;
-                if (result.Succeeded && result.Value > 0.0 && !double.IsInfinity(result.Value)) continue;
+                if (result.Succeeded && VariableTypes.Admits(row.Type, result.Value)) continue;
 
                 var why = result.Succeeded
-                    ? "El resultado tiene que ser mayor que cero (da " + Format(result.Value) + ")."
+                    ? row.Type == VariableType.Boolean ? "Tiene que ser Sí o No."
+                    : "El resultado tiene que ser mayor que cero (da " + Format(result.Value) + ")."
                     : Explain(result, finalUsable, keyOfId, finalName);
                 errors.Add(new ProjectVariableDraftError(row.Key, ProjectVariableDraftField.Definition,
                     redefined.Contains(row.Key) || row.IsNew ? why : "Con este borrador deja de tener valor. " + why));
@@ -534,8 +540,11 @@ namespace RackCad.Application.ProjectVariables
             return accreditation.IsUsable ? accreditation.Registry : null;
         }
 
-        private static bool TryBind(string text, UsableProjectVariablesRegistry names, out VariableDefinition definition, out string error)
+        private static bool TryBind(
+            string text, VariableType type, UsableProjectVariablesRegistry names, out VariableDefinition definition, out string error)
         {
+            if (type == VariableType.Boolean) return TryBindYesNo(text, out definition, out error);
+
             definition = null;
             error = null;
             var source = (text ?? string.Empty).Trim();
@@ -590,8 +599,40 @@ namespace RackCad.Application.ProjectVariables
                 return false;
             }
 
+            // A Sí/No never enters the formula of a length (ADR-0058 §2): it is not a number of inches.
+            var yesNo = BoundExpressionDependencies.DirectDependencies(bound.Expression)
+                .Select(symbol => names != null && VariableId.TryParse(symbol.Key, out var id) && names.TryGetTarget(id, out var target) ? target : null)
+                .FirstOrDefault(target => target?.VariableType == VariableType.Boolean);
+            if (yesNo != null)
+            {
+                error = "«" + yesNo.Name + "» es una variable Sí/No: no entra en una fórmula.";
+                return false;
+            }
+
             definition = VariableDefinition.Expression(bound.Expression);
             return true;
+        }
+
+        // The definition of a Sí/No: «1» or «0», as the page sends it, or «Sí» or «No» written by hand.
+        private static bool TryBindYesNo(string text, out VariableDefinition definition, out string error)
+        {
+            definition = null;
+            var source = (text ?? string.Empty).Trim();
+            if (source.StartsWith("=", StringComparison.Ordinal))
+            {
+                error = "Una variable Sí/No no tiene fórmula: elige Sí o No.";
+                return false;
+            }
+
+            if (VariableTypes.TryParseYesNo(source, out var value) || source == "1" || source == "0")
+            {
+                definition = VariableDefinition.Literal(source == "1" ? VariableTypes.Yes : source == "0" ? VariableTypes.No : value);
+                error = null;
+                return true;
+            }
+
+            error = "Elige Sí o No.";
+            return false;
         }
 
         private static string Explain(

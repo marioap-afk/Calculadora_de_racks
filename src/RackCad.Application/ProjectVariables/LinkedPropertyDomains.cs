@@ -16,6 +16,9 @@ namespace RackCad.Application.ProjectVariables
 
         /// <summary>An even whole number of inches above eight (the two measures of the desviador).</summary>
         EvenIntegerAbove8,
+
+        /// <summary>Yes (1) or no (0): a yes/no of the rack, governed by a variable Sí/No (I-74 Lote 06, ADR-0058).</summary>
+        YesNo,
     }
 
     /// <summary>
@@ -41,6 +44,7 @@ namespace RackCad.Application.ProjectVariables
                 LinkedPropertyDomain.Positive => value > 0.0,
                 LinkedPropertyDomain.NonNegative => value >= 0.0,
                 LinkedPropertyDomain.EvenIntegerAbove8 => SelectiveDesviadorPlan.IsValidEvenAbove8(value),
+                LinkedPropertyDomain.YesNo => value == VariableTypes.Yes || value == VariableTypes.No,
                 _ => false,
             };
         }
@@ -49,6 +53,14 @@ namespace RackCad.Application.ProjectVariables
         public static LinkedPropertyDomain? Of(PropertyId propertyId)
             => SelectiveLinkedProperties.All.TryGetRow(propertyId, out var row) ? row.Domain : null;
 
+        /// <summary>
+        /// A value of a property of <paramref name="domain"/> as the texts say it: «Sí» or «No» for a yes/no, and the number with its inches
+        /// for a measure («42 in», «3.5 in»). Every text that names the value of a linked property goes through here (I-74 Lote 06).
+        /// </summary>
+        public static string Text(LinkedPropertyDomain? domain, double value)
+            => domain == LinkedPropertyDomain.YesNo && VariableTypes.YesNoText(value) is { } yesNo ? yesNo
+                : value.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) + " in";
+
         /// <summary>What <paramref name="domain"/> asks of a value: the fragment every text that refuses one ends with (I-74 Lote 03, Proposal V3 §4.4).</summary>
         public static string Requirement(LinkedPropertyDomain? domain)
             => domain switch
@@ -56,6 +68,7 @@ namespace RackCad.Application.ProjectVariables
                 LinkedPropertyDomain.Positive => "debe ser un número mayor que cero.",
                 LinkedPropertyDomain.NonNegative => "debe ser un número mayor o igual que cero.",
                 LinkedPropertyDomain.EvenIntegerAbove8 => "debe ser un entero par mayor de 8.",
+                LinkedPropertyDomain.YesNo => "debe ser Sí o No.",
                 _ => "no se puede comprobar en esta versión.",
             };
     }

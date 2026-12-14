@@ -63,14 +63,13 @@ Este lote lo hace en la ventana RackCad para los sí/no del Selectivo:
 | 7 | Parrilla: dibujar en la frontal | familia parrilla |
 | 8 | Parrilla: dibujar en la lateral | familia parrilla |
 | 9 | Larguero a piso en N1 | frente de un fondo |
-| 10 | Tope de la celda | celda |
-| 11 | Parrilla de la celda | celda |
 
 ## 2. Fuera
 
 Condiciones y fórmulas en un sí/no (`=ALTO > 200`, «y», «o», «no»): para después, si el Owner lo pide. Las elecciones y los conteos
-(CD-L03-02). «Mostrar cotas en» (tres casillas guardadas como un solo valor), los tramos de un medio frente (se escriben juntos con «Aplicar
-tramos») y el desviador por poste y nivel (no hay lugar para ellos): piden su propio trabajo. Las casillas que solo cambian la ventana. Otros
+(CD-L03-02). «Mostrar cotas en» (tres casillas guardadas como un solo valor) y los tramos de un medio frente (se escriben juntos con «Aplicar
+tramos»): piden su propio trabajo. El tope y la parrilla de cada celda, y el desviador por poste y nivel: viven en una rejilla de frente y
+nivel común a todos los fondos, que no es ninguno de los lugares de ADR-0056, y piden un lugar nuevo. Las casillas que solo cambian la ventana. Otros
 sistemas. El editor clásico (ADR-0052).
 
 ## 3. Cómo funciona
@@ -81,8 +80,8 @@ sistemas. El editor clásico (ADR-0052).
    variable Sí/No (`=NOMBRE`), con la misma lista de variables, el mismo «En vigor» y el mismo «Desvincular» que una medida. Vinculado, la
    casilla muestra el valor de la variable y no se cambia a mano. Solo se admite el nombre de una variable: cualquier otra fórmula se rechaza
    y dice por qué.
-3. **Las mismas reglas que una medida** (ADR-0055 a ADR-0057): se vincula desde el borrador y desde un rack ya dibujado; cada frente y cada
-   celda guardan su propio vínculo; un campo con elementos distintos dice «Varía»; al cambiar la variable, los racks que la usan se vuelven a
+3. **Las mismas reglas que una medida** (ADR-0055 a ADR-0057): se vincula desde el borrador y desde un rack ya dibujado; cada frente guarda
+   su propio vínculo; un campo con elementos distintos dice «Varía»; al cambiar la variable, los racks que la usan se vuelven a
    dibujar; «Variables» dice qué racks la usan; una plantilla de la biblioteca guarda el vínculo por su nombre.
 4. **Compatibilidad.** El formato del rack no cambia: una versión anterior rechaza, sin dañarlo, un rack con un sí/no vinculado, como ya
    rechaza un vínculo que no conoce (Lote 04). El registro de variables gana el tipo `Boolean`: **una versión anterior no lee las

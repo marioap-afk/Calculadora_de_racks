@@ -81,7 +81,9 @@ namespace RackCad.Application.ProjectVariables
         /// <summary>What a list shows: the name, the value, and the identity fragment that tells homonyms apart.</summary>
         public string DisplayText
             => (string.IsNullOrWhiteSpace(Name) ? "(sin nombre)" : Name)
-               + " = " + LiteralValue.ToString("0.###", CultureInfo.InvariantCulture)
+               + " = " + (VariableType == VariableType.Boolean && VariableTypes.YesNoText(LiteralValue) is { } yesNo
+                   ? yesNo
+                   : LiteralValue.ToString("0.###", CultureInfo.InvariantCulture))
                + "  [" + Disambiguator + "]";
 
         public override string ToString() => DisplayText;

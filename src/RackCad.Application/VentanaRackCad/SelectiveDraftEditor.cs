@@ -258,16 +258,30 @@ namespace RackCad.Application.VentanaRackCad
         /// <summary>The vertical clearance, in inches. Read only while a project variable or a formula governs it (<see cref="IsLinked"/>).</summary>
         public double VerticalClearance { get => ValueOf(Clearance); set => PutValue(Clearance, value); }
 
-        public bool DrawBasePlate { get; set; } = true;
+        // I-74 Lote 06 (ADR-0058): the five yes/no of the rack are rack rows, held as 1 or 0 where the measures keep their number, so a
+        // variable Sí/No can govern them. Read only while one does (IsLinked).
+        public bool DrawBasePlate { get => YesNo(SelectiveYesNoProperties.DrawBasePlate); set => PutYesNo(SelectiveYesNoProperties.DrawBasePlate, value); }
 
-        public bool NumberFronts { get; set; }
+        public bool NumberFronts { get => YesNo(SelectiveYesNoProperties.NumberFronts); set => PutYesNo(SelectiveYesNoProperties.NumberFronts, value); }
 
-        public bool NumberLevels { get; set; }
+        public bool NumberLevels { get => YesNo(SelectiveYesNoProperties.NumberLevels); set => PutYesNo(SelectiveYesNoProperties.NumberLevels, value); }
 
-        public bool DrawRackName { get; set; }
+        public bool DrawRackName { get => YesNo(SelectiveYesNoProperties.DrawRackName); set => PutYesNo(SelectiveYesNoProperties.DrawRackName, value); }
 
         /// <summary>«Mostrar tarimas»: a visual reference in the frontal only; not in the BOM (decision 10).</summary>
-        public bool DrawPallets { get; set; }
+        public bool DrawPallets { get => YesNo(SelectiveYesNoProperties.DrawPallets); set => PutYesNo(SelectiveYesNoProperties.DrawPallets, value); }
+
+        // A context built for a test may leave a yes/no out of its rows: then the draft holds it apart, as it did before the lote.
+        private readonly Dictionary<PropertyId, bool> _unlinkableYesNo = new Dictionary<PropertyId, bool> { [SelectiveYesNoProperties.DrawBasePlate] = true };
+
+        private bool YesNo(PropertyId property)
+            => _values.TryGetValue(property, out var value) ? SelectiveYesNoProperties.Is(value) : _unlinkableYesNo.TryGetValue(property, out var held) && held;
+
+        private void PutYesNo(PropertyId property, bool value)
+        {
+            if (_values.ContainsKey(property)) _values[property] = SelectiveYesNoProperties.Of(value);
+            else _unlinkableYesNo[property] = value;
+        }
 
         /// <summary>The annotation scale (1 = 6"); a value that is not positive is written as 1, as the classic editor does.</summary>
         public double AnnotationScale { get; set; } = 1.0;

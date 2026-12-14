@@ -368,6 +368,28 @@ namespace RackCad.Application.ProjectVariables
         public static readonly PropertyId FloorBeamRise = PropertyId.Parse("selective.front.floorBeamRise");
         public static readonly PropertyId HeaderHeight = PropertyId.Parse("selective.front.headerHeight");
         public static readonly PropertyId OwnPostPeralte = PropertyId.Parse("selective.post.peralte");
+
+        /// <summary>«Larguero a piso en N1» of a front of a fondo: a yes/no (I-74 Lote 06, ADR-0058).</summary>
+        public static readonly PropertyId FloorBeam = PropertyId.Parse("selective.front.floorBeam");
+    }
+
+    /// <summary>The yes/no of the whole rack and of the safety families that a variable Sí/No can govern (I-74 Lote 06, ADR-0058).</summary>
+    public static class SelectiveYesNoProperties
+    {
+        public static readonly PropertyId DrawBasePlate = PropertyId.Parse("selective.drawBasePlate");
+        public static readonly PropertyId NumberFronts = PropertyId.Parse("selective.numberFronts");
+        public static readonly PropertyId NumberLevels = PropertyId.Parse("selective.numberLevels");
+        public static readonly PropertyId DrawRackName = PropertyId.Parse("selective.drawRackName");
+        public static readonly PropertyId DrawPallets = PropertyId.Parse("selective.drawPallets");
+        public static readonly PropertyId TopeFrontal = PropertyId.Parse("selective.safety.topeFrontal");
+        public static readonly PropertyId ParrillaFrontal = PropertyId.Parse("selective.safety.parrillaFrontal");
+        public static readonly PropertyId ParrillaLateral = PropertyId.Parse("selective.safety.parrillaLateral");
+
+        /// <summary>The number of a yes/no.</summary>
+        public static double Of(bool value) => value ? VariableTypes.Yes : VariableTypes.No;
+
+        /// <summary>The yes/no of a number: anything that is not 0 is «Sí», as a stored one is only ever 1 or 0.</summary>
+        public static bool Is(double value) => value != VariableTypes.No;
     }
 
     /// <summary>
@@ -604,6 +626,47 @@ namespace RackCad.Application.ProjectVariables
                         (design, at, value) => SelectivePlaces.Put(design.PostPeraltes, at.A, value ?? 0.0, SelectivePlaces.Zero)),
                     "Peralte propio", "peralte propio", 16,
                     new SelectiveLinkedFit(4, null, "porque cada poste intermedio ocupa más con más peralte")),
+
+                // I-74 Lote 06 (ADR-0058). The yes/no: governed only by a variable Sí/No, 1 or 0 where the measures keep a number. Each
+                // accessor still moves exactly one value; the bool of the document or of the design is read as 1 or 0.
+                YesNoOfRack(SelectiveYesNoProperties.DrawBasePlate, "basePlate", "Dibujar placa base", "dibujar la placa base", 17, 10,
+                    authored => authored.DrawBasePlate ?? true, (authored, value) => authored.DrawBasePlate = value,
+                    design => design.DrawBasePlate, (design, value) => design.DrawBasePlate = value),
+                YesNoOfRack(SelectiveYesNoProperties.NumberFronts, "numberFronts", "Numerar frentes", "numerar los frentes", 18, 11,
+                    authored => authored.NumberFronts, (authored, value) => authored.NumberFronts = value,
+                    design => design.NumberFronts, (design, value) => design.NumberFronts = value),
+                YesNoOfRack(SelectiveYesNoProperties.NumberLevels, "numberLevels", "Numerar niveles", "numerar los niveles", 19, 12,
+                    authored => authored.NumberLevels, (authored, value) => authored.NumberLevels = value,
+                    design => design.NumberLevels, (design, value) => design.NumberLevels = value),
+                YesNoOfRack(SelectiveYesNoProperties.DrawRackName, "rackName", "Colocar nombre de rack", "colocar el nombre del rack", 20, 13,
+                    authored => authored.DrawRackName, (authored, value) => authored.DrawRackName = value,
+                    design => design.DrawRackName, (design, value) => design.DrawRackName = value),
+                YesNoOfRack(SelectiveYesNoProperties.DrawPallets, "pallets", "Mostrar tarimas", "mostrar las tarimas", 21, 14,
+                    authored => authored.DrawPallets, (authored, value) => authored.DrawPallets = value,
+                    design => design.DrawPallets, (design, value) => design.DrawPallets = value),
+
+                // The tope draws in the frontal only when asked (false by default); the parrilla, in both views unless asked not to.
+                YesNoOfFamily(SelectiveYesNoProperties.TopeFrontal, SelectiveSafetyDefaults.TopeType, "tope", "topes", false, false,
+                    "topeFrontal", "Dibujar también en la frontal", "Tope en la frontal", "dibujar el tope en la frontal", 22, 7,
+                    authored => authored.TopeFrontal, (authored, value) => authored.TopeFrontal = value,
+                    selection => selection.TopeFrontal, (selection, value) => selection.TopeFrontal = value),
+                YesNoOfFamily(SelectiveYesNoProperties.ParrillaFrontal, SelectiveSafetyDefaults.ParrillaType, "parrilla", "parrillas", true, true,
+                    "parrillaFrontal", "Dibujar en la frontal", "Parrilla en la frontal", "dibujar la parrilla en la frontal", 23, 8,
+                    authored => authored.ParrillaFrontal, (authored, value) => authored.ParrillaFrontal = value,
+                    selection => selection.ParrillaFrontal, (selection, value) => selection.ParrillaFrontal = value),
+                YesNoOfFamily(SelectiveYesNoProperties.ParrillaLateral, SelectiveSafetyDefaults.ParrillaType, "parrilla", "parrillas", true, true,
+                    "parrillaLateral", "Dibujar en la lateral", "Parrilla en la lateral", "dibujar la parrilla en la lateral", 24, 9,
+                    authored => authored.ParrillaLateral, (authored, value) => authored.ParrillaLateral = value,
+                    selection => selection.ParrillaLateral, (selection, value) => selection.ParrillaLateral = value),
+
+                // «Larguero a piso en N1» of each front of a fondo.
+                new SelectiveLinkedPropertyDescriptor(SelectiveElementMeasures.FloorBeam, VariableType.Boolean, LinkedPropertyDomain.YesNo,
+                    new SelectiveLinkedTarget.Place(SelectivePlaceKind.Front, false,
+                        (authored, at) => SelectiveYesNoProperties.Of(SelectivePlaces.Bay(authored, at).FloorBeam),
+                        (authored, at, value) => SelectivePlaces.Bay(authored, at).FloorBeam = SelectiveYesNoProperties.Is(value.Value),
+                        (design, at) => SelectiveYesNoProperties.Of(SelectivePlaces.Bay(design, at).FloorBeam),
+                        (design, at, value) => SelectivePlaces.Bay(design, at).FloorBeam = SelectiveYesNoProperties.Is(value.Value)),
+                    new SelectiveLinkedText("Larguero a piso", "el larguero a piso", "su larguero a piso", "un larguero a piso", false, 25)),
             };
 
             if (!TryCreate(descriptors, out var set, out var error))
@@ -623,6 +686,35 @@ namespace RackCad.Application.ProjectVariables
             LinkedPropertyDomain domain = LinkedPropertyDomain.Positive)
             => new SelectiveLinkedPropertyDescriptor(property, VariableType.Length, domain, target,
                 new SelectiveLinkedText(title, (feminine ? "la " : "el ") + noun, "su " + noun, (feminine ? "una " : "un ") + noun, feminine, order), null, fit);
+
+        // A yes/no of the whole rack (ADR-0058): its texts say what it does («mostrar las tarimas»), and its field has no unit.
+        private static SelectiveLinkedPropertyDescriptor YesNoOfRack(
+            PropertyId property, string key, string title, string action, int textOrder, int fieldOrder,
+            Func<SelectivePalletDesignDocument, bool> readAuthored, Action<SelectivePalletDesignDocument, bool> writeAuthored,
+            Func<SelectivePalletDesign, bool> readEffective, Action<SelectivePalletDesign, bool> writeEffective)
+            => new SelectiveLinkedPropertyDescriptor(property, VariableType.Boolean, LinkedPropertyDomain.YesNo,
+                new SelectiveLinkedTarget.Rack(
+                    authored => SelectiveYesNoProperties.Of(readAuthored(authored)),
+                    (authored, value) => writeAuthored(authored, SelectiveYesNoProperties.Is(value)),
+                    design => SelectiveYesNoProperties.Of(readEffective(design)),
+                    (design, value) => writeEffective(design, SelectiveYesNoProperties.Is(value))),
+                new SelectiveLinkedText(title, "«" + title + "»", "su «" + action + "»", "«" + title + "»", false, textOrder),
+                new SelectiveLinkedField(property, key, title, null, null, fieldOrder));
+
+        // A yes/no of a safety family. An empty field (a document of before the toggle) is its fallback, as the drawing reads it.
+        private static SelectiveLinkedPropertyDescriptor YesNoOfFamily(
+            PropertyId property, string type, string noun, string plural, bool feminine, bool fallback,
+            string key, string shortLabel, string title, string action, int textOrder, int fieldOrder,
+            Func<SafetySelectionDocument, bool?> readAuthored, Action<SafetySelectionDocument, bool?> writeAuthored,
+            Func<SelectiveSafetySelection, bool> readEffective, Action<SelectiveSafetySelection, bool> writeEffective)
+            => new SelectiveLinkedPropertyDescriptor(property, VariableType.Boolean, LinkedPropertyDomain.YesNo,
+                new SelectiveLinkedTarget.Family(type, noun, plural, feminine, SelectiveYesNoProperties.Of(fallback),
+                    authored => readAuthored(authored) is { } value ? SelectiveYesNoProperties.Of(value) : null,
+                    (authored, value) => writeAuthored(authored, value is { } number ? SelectiveYesNoProperties.Is(number) : null),
+                    selection => SelectiveYesNoProperties.Of(readEffective(selection)),
+                    (selection, value) => writeEffective(selection, SelectiveYesNoProperties.Is(value))),
+                new SelectiveLinkedText(title, "«" + title + "»", "su «" + action + "»", "«" + title + "»", false, textOrder),
+                new SelectiveLinkedField(property, key, shortLabel, null, null, fieldOrder));
 
         private static bool TryCreate(
             IEnumerable<SelectiveLinkedPropertyDescriptor> descriptors,
