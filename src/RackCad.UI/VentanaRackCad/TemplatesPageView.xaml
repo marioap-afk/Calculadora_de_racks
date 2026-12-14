@@ -428,7 +428,7 @@
                                           AutomationProperties.Name="Plantillas de nivel del dibujo" Focusable="False" />
                             <TextBlock x:Name="NivelEmptyText" Text="{Binding NivelEmptyText}" Style="{StaticResource OptionalText}" />
                             <TextBlock Style="{StaticResource QuietText}" Margin="0,8,0,0"
-                                       Text="La parrilla y el tope siguen siendo de cada rack: se eligen en «Extremos y seguridad»." />
+                                       Text="Una plantilla dice si cada nivel lleva parrilla y tope; la pieza es la que eligió cada rack en «Extremos y seguridad»." />
                         </StackPanel>
                     </StackPanel>
 
