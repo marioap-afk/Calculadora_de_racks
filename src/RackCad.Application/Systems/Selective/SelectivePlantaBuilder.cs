@@ -54,6 +54,7 @@ namespace RackCad.Application.Systems.Selective
 
             var groups = new List<PlantaGroupBuilder>();
             var shared = new Dictionary<string, PlantaGroupBuilder>(StringComparer.Ordinal);
+            var customGroups = new Dictionary<RackFrameConfiguration, PlantaGroupBuilder>(ReferenceEqualityComparer.Instance);
 
             // Safety elements (planta blocks) + the default plate whose PLANTA mate places them at the front-post base.
             // Loose (not grouped): a per-post side may differ, and the frames stay shared for the ARRAY pattern. A LATERAL
@@ -157,8 +158,14 @@ namespace RackCad.Application.Systems.Selective
                     PlantaGroupBuilder group;
                     if (custom != null)
                     {
-                        // Custom cabecera: never shared, even with an identical twin — editing one must not move both.
-                        group = NewGroup(groups, custom, catalog, framePeralte, system.DrawBasePlate);
+                        // Custom cabecera: never shared, even with an identical twin — editing one must not move both. I-75: the posts
+                        // that follow the «cabecera tipo» carry ONE instance per depth and peralte (the resolver's), so they are one group:
+                        // the type is edited once for all of them.
+                        if (!customGroups.TryGetValue(custom, out group))
+                        {
+                            group = NewGroup(groups, custom, catalog, framePeralte, system.DrawBasePlate);
+                            customGroups[custom] = group;
+                        }
                     }
                     else
                     {
@@ -427,6 +434,12 @@ namespace RackCad.Application.Systems.Selective
                         continue;
                     }
 
+                    // I-75: the back line is the level's back larguero (the front one unless the cell names its own).
+                    var backId = level.BackBeamOrFront;
+                    var backBlock = string.Equals(backId, level.BeamId, StringComparison.OrdinalIgnoreCase)
+                        ? block
+                        : catalog?.Blocks.FindBlock(backId, PlantaView)?.BlockName ?? block;
+
                     // This fondo: front post at X=offset, back post at X=offset+ITS fondo (depth); LONGITUD runs along Y.
                     var offset = offsets[k];
                     var depthK = SelectiveDepthLayout.CabeceraDepthOfFondo(system, k);
@@ -437,7 +450,7 @@ namespace RackCad.Application.Systems.Selective
                     {
                         // Full bay: one front + one back larguero spanning the bay.
                         AddLarguero(instances, level.BeamId, block, new Point2D(offset + troquel.X, mateY), bay.BeamLength, level.BeamPeralte, mirrored: false);
-                        AddLarguero(instances, level.BeamId, block, new Point2D(offset + depthK - troquel.X, mateY), bay.BeamLength, level.BeamPeralte, mirrored: true);
+                        AddLarguero(instances, backId, backBlock, new Point2D(offset + depthK - troquel.X, mateY), bay.BeamLength, level.BeamPeralte, mirrored: true);
                         continue;
                     }
 
@@ -447,7 +460,7 @@ namespace RackCad.Application.Systems.Selective
                         if (!tramo.Loaded) continue;
                         var tramoY = mateY + tramo.StartOffset;
                         AddLarguero(instances, level.BeamId, block, new Point2D(offset + troquel.X, tramoY), tramo.Length, level.BeamPeralte, mirrored: false);
-                        AddLarguero(instances, level.BeamId, block, new Point2D(offset + depthK - troquel.X, tramoY), tramo.Length, level.BeamPeralte, mirrored: true);
+                        AddLarguero(instances, backId, backBlock, new Point2D(offset + depthK - troquel.X, tramoY), tramo.Length, level.BeamPeralte, mirrored: true);
                     }
                 }
             }

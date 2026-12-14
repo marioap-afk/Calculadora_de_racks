@@ -75,7 +75,11 @@ namespace RackCad.Application.Systems.Selective
                     return Reject(state, operation, HeaderRejectionCode.SourceNotFound);
                 }
 
-                sourceConfiguration = SelectiveCabeceraAuthority.UsableCustomAt(system, address.FondoIndex, address.PostIndex);
+                // I-75: a post that follows the «cabecera tipo» resolves to a copy of it, but carries no cabecera of its own: copying it
+                // would turn the destinations into own customs and take them off the type. It is no source, as before the type.
+                sourceConfiguration = state.CabeceraAt(address.FondoIndex, address.PostIndex) == null
+                    ? null
+                    : SelectiveCabeceraAuthority.UsableCustomAt(system, address.FondoIndex, address.PostIndex);
                 if (sourceConfiguration == null)
                 {
                     return Reject(state, operation, HeaderRejectionCode.SourceUnusable);

@@ -7,6 +7,7 @@ using RackCad.Application.Systems.Dynamic;
 using RackCad.Application.Persistence;
 using RackCad.Application.Catalogs;
 using RackCad.Application.ProjectVariables;
+using RackCad.Application.RackFrames;
 using RackCad.Application.Systems.Selective;
 using RackCad.Application.Systems.Shared;
 using RackCad.Application.VentanaRackCad;
@@ -28,9 +29,15 @@ namespace RackCad.UI.VentanaRackCad
             new SelectiveChoiceOption(nameof(FrameConstruction.StructuralBolted), "Estructural atornillada")
         };
 
+        /// <summary>
+        /// «Tipo de cabecera» and «Poste» of the rack. <paramref name="template"/> (I-76): the cabecera template the rack uses, which gives
+        /// the type, and the post when it is a formed one (<see cref="RackCabeceraTemplateChoice.PostOf"/>); those are then not chosen apart.
+        /// </summary>
         public static IReadOnlyList<SelectiveChoiceItem> Rack(RackCatalog catalog, FrameConstruction construction,
-            string postId, double peralte, Func<FrameConstruction, ProfileCatalogEntry, string> apply, bool readOnly)
+            string postId, double peralte, Func<FrameConstruction, ProfileCatalogEntry, string> apply, bool readOnly,
+            DrawingCabeceraTemplate template = null)
         {
+            var given = template == null ? null : "Lo da la plantilla «" + template.Name + "»: elige «Calculadas» en «Plantilla de cabecera» para cambiarlo.";
             var profiles = RackHeaderPosts.For(catalog, construction)
                 .Where(profile => profile != null && !string.IsNullOrWhiteSpace(profile.Id))
                 .GroupBy(profile => profile.Id.Trim(), StringComparer.OrdinalIgnoreCase)
@@ -39,19 +46,49 @@ namespace RackCad.UI.VentanaRackCad
             var selected = RackHeaderPosts.Select(catalog, construction, postId, peralte);
             return new[]
             {
-                Default(construction, type => Choose(type, RackHeaderPosts.Select(catalog, type, postId, peralte)), readOnly),
+                Default(construction, type => Choose(type, RackHeaderPosts.Select(catalog, type, postId, peralte)), readOnly || template != null, given),
                 new SelectiveChoiceItem("post", "Poste", profiles.Select(profile =>
                     new SelectiveChoiceOption(profile.Id.Trim(), profile.Label ?? profile.Id)).ToList(),
-                    selected?.Id.Trim(), string.Empty, value => Choose(construction, profiles.FindProfile(value)), readOnly)
+                    selected?.Id.Trim(), RackCabeceraTemplateChoice.GivesPost(template) ? given : string.Empty,
+                    value => Choose(construction, profiles.FindProfile(value)), readOnly || RackCabeceraTemplateChoice.GivesPost(template))
             };
 
             string Choose(FrameConstruction type, ProfileCatalogEntry profile)
                 => profile == null ? "El catálogo no tiene un poste para ese tipo de cabecera." : apply(type, profile);
         }
 
-        public static SelectiveChoiceItem Default(FrameConstruction value, Func<FrameConstruction, string> apply, bool readOnly)
+        public static SelectiveChoiceItem Default(FrameConstruction value, Func<FrameConstruction, string> apply, bool readOnly, string hint = null)
             => new SelectiveChoiceItem("headerConstruction", "Tipo de cabecera", Types, value.ToString(),
-                "El de todas las cabeceras del rack.", selected => apply(Enum.Parse<FrameConstruction>(selected)), readOnly);
+                hint ?? "El de todas las cabeceras del rack.", selected => apply(Enum.Parse<FrameConstruction>(selected)), readOnly);
+
+        /// <summary>The value of «Calculadas» in «Plantilla de cabecera».</summary>
+        internal const string CalculatedKey = "calc";
+
+        /// <summary>
+        /// I-76 (Owner, 2026-12-13: «Todo el rack»): «Plantilla de cabecera» of a Dinámico or a Push Back: «Calculadas», or a template of the
+        /// drawing that every calculated cabecera of the rack takes. The ones of the drawing are offered, and the one of the rack when the
+        /// drawing does not have it; the rack keeps its own version of the one it uses until the page «Plantillas» updates it.
+        /// </summary>
+        public static SelectiveChoiceItem Template(IReadOnlyList<DrawingCabeceraTemplate> drawing, DrawingCabeceraTemplate current,
+            Func<DrawingCabeceraTemplate, string> choose, bool readOnly)
+        {
+            var usable = (drawing ?? Array.Empty<DrawingCabeceraTemplate>()).Where(DrawingCabeceraTemplates.IsUsable).ToList();
+            var own = DrawingCabeceraTemplates.IsUsable(current) && DrawingCabeceraTemplates.Find(usable, current.Id) == null;
+            var offered = usable.Concat(own ? new[] { current } : Array.Empty<DrawingCabeceraTemplate>())
+                .OrderBy(t => t.Name, StringComparer.CurrentCultureIgnoreCase).ThenBy(t => t.Id, StringComparer.OrdinalIgnoreCase).ToList();
+            var options = new[] { new SelectiveChoiceOption(CalculatedKey, "Calculadas") }
+                .Concat(offered.Select(t => new SelectiveChoiceOption(KeyOf(t), t.Name))).ToList();
+            var ofDrawing = current == null ? null : DrawingCabeceraTemplates.Find(usable, current.Id);
+            var hint = current == null
+                ? "Una plantilla del dibujo para todas las cabeceras del rack, o las calculadas."
+                : "Todas las cabeceras del rack que no son propias, " + (current.EachPostHeight ? "con el alto que calcula cada una" : "de " + DrawingTemplatesText.Height(current)) + "."
+                  + (ofDrawing != null && !DrawingCabeceraTemplates.SameVersion(ofDrawing, current) ? " El rack tiene otra versión de la plantilla: se actualiza en «Plantillas»." : string.Empty);
+            return new SelectiveChoiceItem("cabeceraTemplate", "Plantilla de cabecera", options, current == null ? CalculatedKey : KeyOf(current), hint,
+                value => value == CalculatedKey ? choose(null)
+                    : offered.FirstOrDefault(t => KeyOf(t) == value) is { } chosen ? choose(chosen) : "Esa plantilla ya no está en el dibujo.", readOnly);
+        }
+
+        private static string KeyOf(DrawingCabeceraTemplate template) => "tpl:" + template.Id.Trim().ToUpperInvariant();
     }
 
     /// <summary>
@@ -474,7 +511,7 @@ namespace RackCad.UI.VentanaRackCad
     public sealed record SelectivePostHeightBlock(string Title, bool HasTitle, string AccessibleText, IReadOnlyList<SelectivePostHeightChip> Chips);
 
     /// <summary>One column head of the matrix: «F1» …, with «½» for a front in tramos (decision 7) and the fondos that have it; refreshed in place.</summary>
-    public sealed class SelectiveColumnHead : ObservableObject
+    public sealed partial class SelectiveColumnHead : ObservableObject // I-76: partial (its frente template, SelectiveEditorViewModel.Systems.cs)
     {
         private string _title;
         private bool _isPartial;
@@ -512,11 +549,14 @@ namespace RackCad.UI.VentanaRackCad
         private string _cabecera;
         private string _height;
 
-        public SelectivePostRow(int postIndex, DynamicFieldItem field, string cabecera, string height = "")
+        public SelectivePostRow(int postIndex, DynamicFieldItem field, string cabecera, string height = "",
+            DynamicFieldItem frontRailing = null, DynamicFieldItem backRailing = null)
         {
             PostIndex = postIndex;
             Post = "P" + (postIndex + 1).ToString(CultureInfo.InvariantCulture);
             Field = field;
+            FrontRailing = frontRailing;
+            BackRailing = backRailing;
             _cabecera = cabecera ?? string.Empty;
             _height = height ?? string.Empty;
         }
@@ -527,6 +567,12 @@ namespace RackCad.UI.VentanaRackCad
 
         public DynamicFieldItem Field { get; }
 
+        /// <summary>I-75: how much the front post rises above the cabecera (the railing post of a mezzanine); empty = none.</summary>
+        public DynamicFieldItem FrontRailing { get; }
+
+        /// <summary>I-75: how much the back post rises above the cabecera; empty = none.</summary>
+        public DynamicFieldItem BackRailing { get; }
+
         /// <summary>«Calculada» or «Personalizada», by fondo: the custom cabeceras are kept and edited in the classic editor.</summary>
         public string Cabecera { get => _cabecera; private set => SetProperty(ref _cabecera, value ?? string.Empty); }
 
@@ -536,6 +582,8 @@ namespace RackCad.UI.VentanaRackCad
         internal void Refresh(SelectivePostRow next)
         {
             Field.Refresh(next.Field);
+            if (next.FrontRailing != null) FrontRailing?.Refresh(next.FrontRailing);
+            if (next.BackRailing != null) BackRailing?.Refresh(next.BackRailing);
             Cabecera = next._cabecera;
             Height = next._height;
         }
@@ -1022,8 +1070,10 @@ namespace RackCad.UI.VentanaRackCad
             get
             {
                 var (cabeceras, peraltes) = Kept();
+                var templates = _editor.CabeceraTemplates.Sum(t => _editor.PostsOfTemplate(t.Id).Count); // I-76
                 return Count(_editor.PostCount, "poste", "postes") + " · " + Count(peraltes, "peralte propio", "peraltes propios") + " · "
-                       + Count(cabeceras, "cabecera personalizada", "cabeceras personalizadas");
+                       + Count(cabeceras, "cabecera personalizada", "cabeceras personalizadas")
+                       + (templates > 0 ? " · " + templates.ToString(CultureInfo.InvariantCulture) + " con plantilla" : string.Empty);
             }
         }
 
@@ -1846,7 +1896,8 @@ namespace RackCad.UI.VentanaRackCad
             => cell == null
                 ? string.Empty
                 : string.Join("|", Num(cell.Frente), Num(cell.Alto), cell.PalletCount.ToString(CultureInfo.InvariantCulture), (cell.BeamId ?? string.Empty).Trim().ToUpperInvariant(),
-                    Num(cell.BeamPeralte), cell.BeamLength.HasValue ? Num(cell.BeamLength.Value) : "-", cell.Clear.HasValue ? Num(cell.Clear.Value) : "-");
+                    Num(cell.BeamPeralte), cell.BeamLength.HasValue ? Num(cell.BeamLength.Value) : "-", cell.Clear.HasValue ? Num(cell.Clear.Value) : "-",
+                    (cell.BackBeamId ?? string.Empty).Trim().ToUpperInvariant());
 
         private string StateKey(int fondo, int front, int level)
             => CellKey(_editor.Cell(fondo, front, level)) + "|" + (_editor.Front(fondo, front)?.FloorBeam == true ? "piso" : "-");
@@ -2133,9 +2184,12 @@ namespace RackCad.UI.VentanaRackCad
                 var holders = scope.Where(k => f < _editor.FrontCount(k)).ToList();
                 var half = holders.Any(k => _editor.Front(k, f)?.IsSplit == true);
                 var partial = scope.Count > 1 && holders.Count < scope.Count;
+                var frenteTemplate = FrenteTemplateNameOf(f); // I-76
                 var accessible = "Frente " + (f + 1) + (partial ? ", solo en " + FondoList(holders) : string.Empty)
-                                 + (half ? ", con medio frente" : string.Empty) + ": seleccionar la columna";
+                                 + (half ? ", con medio frente" : string.Empty)
+                                 + (frenteTemplate == null ? string.Empty : ", plantilla de frente «" + frenteTemplate + "»") + ": seleccionar la columna";
                 column.Set("F" + (f + 1) + (half ? " ½" : string.Empty), partial, accessible);
+                column.SetTemplate(frenteTemplate);
             }
 
             // What every cell of the view holds now, read once: its content, its state (with the floor larguero of its front) and whether it
@@ -2179,6 +2233,8 @@ namespace RackCad.UI.VentanaRackCad
                     var position = "Frente " + (f + 1).ToString(CultureInfo.InvariantCulture) + " · Nivel " + (l + 1).ToString(CultureInfo.InvariantCulture);
                     var (tope, parrilla) = (marks.Tope(f, l), marks.Parrilla(f, l));
                     item.SetSafety(tope, parrilla);
+                    var system = SystemMarkOf(f, l); // I-76
+                    item.SetTemplate(system.Kind, system.Name, system.Varies);
                     if (!Exists(f, l))
                     {
                         item.Set("—", string.Empty, false, false, false, false, false, false, position + ": no existe en los fondos de la vista");
@@ -2208,6 +2264,7 @@ namespace RackCad.UI.VentanaRackCad
                     if (manual) states.Add("con un valor manual");
                     if (holders.Any(h => h.Unused)) states.Add("con un largo manual que no cambia el dibujo");
                     states.AddRange(SafetyStates(tope, parrilla));
+                    states.AddRange(SystemStates(f, l)); // I-76
                     var accessible = position + ": " + (varies ? "la tarima varía entre los fondos" : text) + (states.Count > 0 ? "; " + string.Join(", ", states) : string.Empty);
                     item.Set(text, detail, _showDetail, true, selected, selected && _primary == at[0], onFloor, varies, accessible, modified, distinct, manual);
                 }
@@ -2218,7 +2275,8 @@ namespace RackCad.UI.VentanaRackCad
             if (Merge(ref _cellFields, BuildCellFields(), nameof(CellFields)))
             {
                 _palletFields = _cellFields.Where(f => new[] { "cFront", "cHeight", "cCount" }.Contains(KeyOf(f))).ToList();
-                _beamFields = _cellFields.Where(f => new[] { "cBeam", "cPeralte" }.Contains(KeyOf(f))).ToList();
+                // I-75: the back larguero goes in the group of the larguero, beside the front one (the smoke found it built and never shown).
+                _beamFields = _cellFields.Where(f => new[] { "cBeam", "cBackBeam", "cPeralte" }.Contains(KeyOf(f))).ToList();
                 _manualFields = _cellFields.Where(f => new[] { "cLength", "cClear" }.Contains(KeyOf(f))).ToList();
                 OnPropertyChanged(nameof(PalletFields));
                 OnPropertyChanged(nameof(BeamFields));
@@ -2226,6 +2284,7 @@ namespace RackCad.UI.VentanaRackCad
             }
 
             MergeFields(ref _frontFields, BuildFrontFields(), nameof(FrontFields));
+            RefreshSystemChoices(); // I-76: the section «Plantilla» of the inspector
             _postHeights = BuildPostHeights();
             foreach (var option in _scopes)
             {
@@ -2641,6 +2700,7 @@ namespace RackCad.UI.VentanaRackCad
                 CellNumber("cHeight", "Alto de tarima", "in", cells, c => c.Alto, (p, v) => _editor.SetPalletHeight(p, v), "El alto de tarima debe ser un número mayor que cero."),
                 CellInt("cCount", "Tarimas por nivel", cells),
                 BeamChoice("cBeam", cells, onFloor, write => write()),
+                BackBeamChoice("cBackBeam", cells, onFloor),
                 PeralteChoice("cPeralte", cells, onFloor, string.Empty, write => write()),
                 CellOptional("cLength", "Largo de larguero", cells, c => c.BeamLength, (p, v) => _editor.SetBeamLengthOverride(p, v),
                     "El largo del larguero debe ser un número mayor que cero, o vacío para automático.", hint: lengthHint),
@@ -2675,6 +2735,23 @@ namespace RackCad.UI.VentanaRackCad
                 value => Apply(() => through(() => _editor.SetBeam(cells, value))), !CanEdit || beam.Count == 0 || onFloor);
         }
 
+        // I-75: the BACK larguero of those cells (the one on the back posts). «Igual que el delantero» is a cell that never named one, and the
+        // choice that clears it; a choice item ignores an empty value, so it travels as its own sentinel. It shares the troquel, the length
+        // and the peralte of the front one.
+        private SelectiveChoiceItem BackBeamChoice(string key, IReadOnlyList<SelectiveMatrixPosition> cells, bool onFloor)
+        {
+            var back = _editor.ReadCells(cells, c => string.IsNullOrWhiteSpace(c.BackBeamId) ? SameAsFrontValue : c.BackBeamId.Trim(), StringComparer.OrdinalIgnoreCase);
+            var options = new List<SelectiveChoiceOption> { new SelectiveChoiceOption(SameAsFrontValue, SameAsFrontText) };
+            options.AddRange(_editor.BeamChoices.Select(b => new SelectiveChoiceOption(b.Id.Trim(), Label(b.Label, b.Id))));
+            var known = back.HasValue ? options.FirstOrDefault(o => string.Equals(o.Value, back.Value, StringComparison.OrdinalIgnoreCase))?.Value : null;
+            return new SelectiveChoiceItem(key, "Larguero trasero", options, known,
+                onFloor ? NoBeamText : back.Varies ? Varies : "El de los postes de atrás; mismo troquel, largo y peralte.",
+                value => Apply(() => _editor.SetBackBeam(cells, value == SameAsFrontValue ? null : value)), !CanEdit || back.Count == 0 || onFloor);
+        }
+
+        private const string SameAsFrontValue = "=";
+        private const string SameAsFrontText = "Igual que el delantero";
+
         // The peralte of the larguero of those cells: only those the catalog allows for the larguero of every cell, as the classic list.
         private SelectiveChoiceItem PeralteChoice(string key, IReadOnlyList<SelectiveMatrixPosition> cells, bool onFloor, string hint,
             Func<Func<SelectiveDraftEdit>, SelectiveDraftEdit> through)
@@ -2682,7 +2759,8 @@ namespace RackCad.UI.VentanaRackCad
             var beams = _editor.ScopeFondos
                 .SelectMany(k => cells.Select(p => _editor.Cell(k, p.FrontIndex, p.LevelIndex)))
                 .Where(c => c != null)
-                .Select(c => c.BeamId?.Trim() ?? string.Empty)
+                .SelectMany(c => string.IsNullOrWhiteSpace(c.BackBeamId) ? new[] { c.BeamId } : new[] { c.BeamId, c.BackBeamId }) // I-75: the back one too
+                .Select(id => id?.Trim() ?? string.Empty)
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToList();
             IEnumerable<string> allowed = null;
@@ -2775,12 +2853,33 @@ namespace RackCad.UI.VentanaRackCad
                         return Apply(() => _editor.SetPostPeralte(post, value));
                     }, !CanEdit);
                 var reach = Enumerable.Range(0, _editor.FondoCount).Where(k => post <= _editor.FrontCount(k)).ToList();
-                var cabeceras = reach.Select(k => (_editor.FondoCount > 1 ? "Fondo " + (k + 1) + ": " : string.Empty) + (_editor.HasCustomCabecera(k, post) ? "personalizada" : "calculada"));
+                var cabeceras = reach.Select(k => (_editor.FondoCount > 1 ? "Fondo " + (k + 1) + ": " : string.Empty)
+                    + (_editor.HasCustomCabecera(k, post) ? "personalizada" : _editor.CabeceraTemplateAt(k, post) != null ? "de plantilla" : "calculada"));
                 var heights = string.Join(" / ", reach.Select(k => PostHeight(k, post)).Where(h => h > 0.0).Select(h => Num(h) + " in")); // T4 seg, SD-14: exact, no «≈»
-                rows.Add(new SelectivePostRow(post, field, "Cabecera " + string.Join(" · ", cabeceras), heights));
+                rows.Add(new SelectivePostRow(post, field, "Cabecera " + string.Join(" · ", cabeceras), heights,
+                    RailingField(post, back: false), RailingField(post, back: true)));
             }
 
             return rows;
+        }
+
+        // I-75: the railing extension of the front or back post of a post line (in); empty or 0 = none. Read only on a structural rack, and
+        // where the front fondo (or the back one) does not reach that post line.
+        private DynamicFieldItem RailingField(int post, bool back)
+        {
+            var name = "P" + (post + 1).ToString(CultureInfo.InvariantCulture);
+            var value = _editor.PostExtension(post, back);
+            var structural = !RackCad.Application.RackFrames.HeaderConstructionRules.For(_editor.HeaderConstruction).HasRailingPosts;
+            var reaches = _editor.PostExtensionReaches(post, back);
+            var hint = structural ? SelectiveDraftEditor.StructuralPostExtensionText : reaches ? string.Empty : _editor.PostExtensionUnreachedText(post, back);
+            return new DynamicFieldItem((back ? "railB" : "railF") + post.ToString(CultureInfo.InvariantCulture),
+                name + (back ? ": barandal atrás" : ": barandal adelante"), "in", value.HasValue ? Num(value.Value) : string.Empty,
+                hint, text =>
+                {
+                    if (string.IsNullOrWhiteSpace(text)) return Apply(() => _editor.SetPostExtension(new[] { post }, back, null));
+                    if (!UiSupport.TryNum(text, out var extension) || extension < 0.0) return SelectiveDraftEditor.InvalidPostExtensionText;
+                    return Apply(() => _editor.SetPostExtension(new[] { post }, back, extension));
+                }, !CanEdit || structural || !reaches);
         }
 
         // The height of a post of a fondo in the last valid system, as the drawing gives it: its custom cabecera, or the tallest front it

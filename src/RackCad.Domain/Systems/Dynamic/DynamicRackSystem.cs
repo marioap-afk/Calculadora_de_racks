@@ -45,6 +45,12 @@ namespace RackCad.Domain.Systems.Dynamic
 
         public FrameConstruction HeaderConstruction { get; set; }
 
+        /// <summary>
+        /// I-76: the cabecera template of the drawing that every calculated cabecera of the rack takes (the one of the design, resolved); null
+        /// = the calculated ones. Read through <c>DynamicCabeceraTemplate</c>, the one rule.
+        /// </summary>
+        public DrawingCabeceraTemplate CabeceraTemplate { get; set; }
+
         /// <summary>Resolved vertical depth of the selected entrance/exit beam (catalog-driven).</summary>
         public double InOutBeamDepth { get; set; } = DynamicRackDefaults.DefaultBeamDepth;
 

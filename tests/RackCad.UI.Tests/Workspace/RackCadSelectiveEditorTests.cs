@@ -657,12 +657,15 @@ namespace RackCad.UI.Tests
                     // Cuarta tanda (va), VA-07: «Propiedades» goes at the end of the editor; its bindings are checked by RackCadRackPropertiesTabTests.
                     Assert.Equal(new object[] { "Rack", "Matriz", "Extremos y seguridad", "Avanzado", "Propiedades" }, view.Tabs.Items.Cast<TabItem>().Select(t => t.Header).ToArray());
                     Assert.Same(view.MatrixTab, view.Tabs.SelectedItem);
+                    // I-75: the back larguero is drawn in the group of the larguero, beside the front one.
+                    Assert.Contains(Descendants<ComboBox>(view.BeamFieldList), c => System.Windows.Automation.AutomationProperties.GetName(c) == "Larguero trasero");
 
                     // The matrix: three fronts by three levels of fondo 2, with the cell buttons.
                     var cells = Descendants<Button>(view.MatrixRows).Where(b => b.DataContext is SelectiveCellItem).ToList();
                     Assert.Equal(9, cells.Count);
                     Assert.Contains(Descendants<TextBlock>(view.MatrixRows), t => t.Text == "40×60");
-                    Assert.Contains(Descendants<Button>(view.ColumnHeads), b => (string)b.Content == "F3");
+                    // I-76: the head of a column says its frente and, under it, the frente template it uses.
+                    Assert.Contains(Descendants<TextBlock>(view.ColumnHeads), t => t.Text == "F3");
                     // The approved draft: segmented buttons over the matrix, «Todos los fondos» chosen (no drop-down list, O-D of the smoke).
                     var fondoViews = Descendants<Button>(view.FondoViewList).ToList();
                     Assert.Equal(new[] { "Todos los fondos", "Fondo 1", "Fondo 2" }, fondoViews.Select(b => (string)b.Content).ToArray());
@@ -678,7 +681,7 @@ namespace RackCad.UI.Tests
                     Assert.Contains(Descendants<TextBox>(view.EssentialsList), t => t.Text == "10" && t.IsReadOnly);
                     view.Tabs.SelectedItem = view.AdvancedTab;
                     Lay(view);
-                    Assert.Equal(4, Descendants<TextBox>(view.PostRowList).Count());
+                    Assert.Equal(12, Descendants<TextBox>(view.PostRowList).Count()); // I-75: per post, its peralte and its railing front and back
                     view.Tabs.SelectedItem = view.MatrixTab;
                     Lay(view);
                 }

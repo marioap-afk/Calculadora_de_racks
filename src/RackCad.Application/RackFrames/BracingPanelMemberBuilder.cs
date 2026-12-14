@@ -29,11 +29,12 @@ namespace RackCad.Application.RackFrames
                 return;
             }
 
-            ResolvePanelElevations(configuration);
+            var horizontalsById = BracingPanelSpan.HorizontalsById(configuration);
+            ResolvePanelElevations(configuration, horizontalsById);
 
             var offsets = DiagonalOffsets.From(configuration);
             var members = BuildHorizontalMembers(configuration.Horizontals, configuration.Depth)
-                .Concat(BuildPanelDiagonalMembers(configuration.BracingPanels, configuration.Depth, offsets))
+                .Concat(BuildPanelDiagonalMembers(configuration, horizontalsById, configuration.Depth, offsets))
                 .ToList();
 
             configuration.Members.Clear();
@@ -60,24 +61,17 @@ namespace RackCad.Application.RackFrames
             }
         }
 
-        private static void ResolvePanelElevations(RackFrameConfiguration configuration)
+        private static void ResolvePanelElevations(RackFrameConfiguration configuration, IReadOnlyDictionary<string, FrameHorizontal> horizontalsById)
         {
-            // Duplicate-tolerant: RefreshPhysicalModel is the core regeneration entry point, so a
-            // stray duplicate Id (or two empty Ids) must degrade gracefully, not throw from ToDictionary.
-            var horizontals = configuration.Horizontals
-                .GroupBy(horizontal => horizontal.Id ?? string.Empty)
-                .ToDictionary(group => group.Key, group => group.First());
-
+            // Duplicate-tolerant (BracingPanelSpan): RefreshPhysicalModel is the core regeneration entry point, so a stray duplicate Id
+            // (or two empty Ids) must degrade gracefully, not throw. A panel whose horizontals are missing keeps what it had.
             foreach (var panel in configuration.BracingPanels)
             {
-                if (!horizontals.TryGetValue(panel.LowerHorizontalId ?? string.Empty, out var lowerHorizontal) ||
-                    !horizontals.TryGetValue(panel.UpperHorizontalId ?? string.Empty, out var upperHorizontal))
+                if (BracingPanelSpan.TryGet(panel, horizontalsById, out var bottom, out var top))
                 {
-                    continue;
+                    panel.StartElevation = bottom.Elevation;
+                    panel.EndElevation = top.Elevation;
                 }
-
-                panel.StartElevation = Math.Min(lowerHorizontal.Elevation, upperHorizontal.Elevation);
-                panel.EndElevation = Math.Max(lowerHorizontal.Elevation, upperHorizontal.Elevation);
             }
         }
 
@@ -134,16 +128,18 @@ namespace RackCad.Application.RackFrames
         /// <summary>Troquel-derived diagonal setbacks/spacing (in inches), shared with the lateral drawer's rule.</summary>
         private readonly struct DiagonalOffsets
         {
-            private DiagonalOffsets(double startOffset, double endOffset, double doubleSpacing)
+            private DiagonalOffsets(double startOffset, double endOffset, double doubleSpacing, double paso)
             {
                 StartOffset = startOffset;
                 EndOffset = endOffset;
                 DoubleSpacing = doubleSpacing;
+                Paso = paso;
             }
 
             public double StartOffset { get; }
             public double EndOffset { get; }
             public double DoubleSpacing { get; }
+            public double Paso { get; }
 
             public static DiagonalOffsets From(RackFrameConfiguration configuration)
             {
@@ -151,18 +147,20 @@ namespace RackCad.Application.RackFrames
                 return new DiagonalOffsets(
                     configuration.DiagonalStartOffsetTroqueles * paso,
                     configuration.DiagonalEndOffsetTroqueles * paso,
-                    configuration.DiagonalDoubleSpacingTroqueles * paso);
+                    configuration.DiagonalDoubleSpacingTroqueles * paso,
+                    paso);
             }
         }
 
-        private static IEnumerable<FrameMember> BuildPanelDiagonalMembers(IEnumerable<BracingPanel> panels, double frameDepth, DiagonalOffsets offsets)
+        private static IEnumerable<FrameMember> BuildPanelDiagonalMembers(
+            RackFrameConfiguration configuration, IReadOnlyDictionary<string, FrameHorizontal> horizontalsById, double frameDepth, DiagonalOffsets offsets)
         {
-            if (panels == null)
+            if (configuration.BracingPanels == null)
             {
                 yield break;
             }
 
-            foreach (var panel in panels.OrderBy(item => item.Number))
+            foreach (var panel in configuration.BracingPanels.OrderBy(item => item.Number))
             {
                 if (panel.Arrangement == BracingPattern.NoBracing ||
                     panel.Arrangement == BracingPattern.Custom)
@@ -172,7 +170,7 @@ namespace RackCad.Application.RackFrames
 
                 foreach (var face in GetPhysicalFaces(panel.MountingFace))
                 {
-                    foreach (var member in BuildPanelDiagonalMembers(panel, face, frameDepth, offsets))
+                    foreach (var member in BuildPanelDiagonalMembers(configuration, horizontalsById, panel, face, frameDepth, offsets))
                     {
                         yield return member;
                     }
@@ -180,11 +178,12 @@ namespace RackCad.Application.RackFrames
             }
         }
 
-        private static IEnumerable<FrameMember> BuildPanelDiagonalMembers(BracingPanel panel, FrameSide face, double frameDepth, DiagonalOffsets offsets)
+        private static IEnumerable<FrameMember> BuildPanelDiagonalMembers(
+            RackFrameConfiguration configuration, IReadOnlyDictionary<string, FrameHorizontal> horizontalsById,
+            BracingPanel panel, FrameSide face, double frameDepth, DiagonalOffsets offsets)
         {
             var bottomElevation = Math.Min(panel.StartElevation, panel.EndElevation);
             var topElevation = Math.Max(panel.StartElevation, panel.EndElevation);
-            var middleElevation = (bottomElevation + topElevation) / 2.0;
             var direction = ResolveDirection(panel);
 
             if (panel.Arrangement == BracingPattern.SingleDiagonal)
@@ -212,7 +211,12 @@ namespace RackCad.Application.RackFrames
 
             if (panel.Arrangement == BracingPattern.KBracing)
             {
-                foreach (var member in CreateKBracing(panel, face, direction, bottomElevation, middleElevation, topElevation, frameDepth))
+                // The K of the lateral (BracingPanelSpan): above a double bottom horizontal, as it is drawn; the panel's own elevations
+                // only when its horizontals are missing.
+                var k = BracingPanelSpan.TryGet(panel, horizontalsById, out var bottom, out var top)
+                    ? BracingPanelSpan.KBracing(configuration, bottom, top)
+                    : BracingDiagonalGeometry.KBracing(bottomElevation, topElevation, offsets.StartOffset, offsets.EndOffset, offsets.DoubleSpacing, offsets.Paso);
+                foreach (var member in CreateKBracing(panel, face, direction, bottomElevation, topElevation, frameDepth, k))
                 {
                     yield return member;
                 }
@@ -293,25 +297,32 @@ namespace RackCad.Application.RackFrames
             FrameSide face,
             DiagonalDirection direction,
             double bottomElevation,
-            double middleElevation,
             double topElevation,
-            double frameDepth)
+            double frameDepth,
+            KBracingElevations k)
         {
-            var centerPointId = "PanelCenter-" + panel.Number.ToString(CultureInfo.InvariantCulture);
-
-            if (direction == DiagonalDirection.UpLeft)
+            // Match what the lateral drawer draws (shared rule, BracingDiagonalGeometry.KBracing): two diagonals from the ends of one post
+            // to mid-height of the other, the node on the post the lower diagonal rises to. A panel too short for both is its single diagonal.
+            if (!k.Fits)
             {
-                yield return CreateMember(panel.PanelId, panel.Number, FrameMemberType.DiagonalBrace, face, panel.DiagonalProfileId, CreateEnd(FrameMemberEndRole.RightUpright, PostSide.Right, bottomElevation, panel.StartConnectionPointId), CreateEnd(FrameMemberEndRole.PanelCenter, PostSide.Right, middleElevation, centerPointId), frameDepth, panel.IsStandard, panel.IsException ? FrameMemberOrigin.Exception : FrameMemberOrigin.Standard);
-                yield return CreateMember(panel.PanelId, panel.Number, FrameMemberType.DiagonalBrace, face, panel.DiagonalProfileId, CreateEnd(FrameMemberEndRole.RightUpright, PostSide.Right, topElevation, panel.EndConnectionPointId), CreateEnd(FrameMemberEndRole.PanelCenter, PostSide.Right, middleElevation, centerPointId), frameDepth, panel.IsStandard, panel.IsException ? FrameMemberOrigin.Exception : FrameMemberOrigin.Standard);
-                yield return CreateMember(panel.PanelId, panel.Number, FrameMemberType.DiagonalBrace, face, panel.DiagonalProfileId, CreateEnd(FrameMemberEndRole.PanelCenter, PostSide.Left, middleElevation, centerPointId), CreateEnd(FrameMemberEndRole.LeftUpright, PostSide.Left, topElevation, panel.EndConnectionPointId), frameDepth, panel.IsStandard, panel.IsException ? FrameMemberOrigin.Exception : FrameMemberOrigin.Standard);
-                yield return CreateMember(panel.PanelId, panel.Number, FrameMemberType.DiagonalBrace, face, panel.DiagonalProfileId, CreateEnd(FrameMemberEndRole.PanelCenter, PostSide.Left, middleElevation, centerPointId), CreateEnd(FrameMemberEndRole.LeftUpright, PostSide.Left, bottomElevation, panel.StartConnectionPointId), frameDepth, panel.IsStandard, panel.IsException ? FrameMemberOrigin.Exception : FrameMemberOrigin.Standard);
+                yield return CreateDiagonal(panel, face, direction, bottomElevation, topElevation, frameDepth);
                 yield break;
             }
 
-            yield return CreateMember(panel.PanelId, panel.Number, FrameMemberType.DiagonalBrace, face, panel.DiagonalProfileId, CreateEnd(FrameMemberEndRole.LeftUpright, PostSide.Left, bottomElevation, panel.StartConnectionPointId), CreateEnd(FrameMemberEndRole.PanelCenter, PostSide.Left, middleElevation, centerPointId), frameDepth, panel.IsStandard, panel.IsException ? FrameMemberOrigin.Exception : FrameMemberOrigin.Standard);
-            yield return CreateMember(panel.PanelId, panel.Number, FrameMemberType.DiagonalBrace, face, panel.DiagonalProfileId, CreateEnd(FrameMemberEndRole.LeftUpright, PostSide.Left, topElevation, panel.EndConnectionPointId), CreateEnd(FrameMemberEndRole.PanelCenter, PostSide.Left, middleElevation, centerPointId), frameDepth, panel.IsStandard, panel.IsException ? FrameMemberOrigin.Exception : FrameMemberOrigin.Standard);
-            yield return CreateMember(panel.PanelId, panel.Number, FrameMemberType.DiagonalBrace, face, panel.DiagonalProfileId, CreateEnd(FrameMemberEndRole.PanelCenter, PostSide.Right, middleElevation, centerPointId), CreateEnd(FrameMemberEndRole.RightUpright, PostSide.Right, topElevation, panel.EndConnectionPointId), frameDepth, panel.IsStandard, panel.IsException ? FrameMemberOrigin.Exception : FrameMemberOrigin.Standard);
-            yield return CreateMember(panel.PanelId, panel.Number, FrameMemberType.DiagonalBrace, face, panel.DiagonalProfileId, CreateEnd(FrameMemberEndRole.PanelCenter, PostSide.Right, middleElevation, centerPointId), CreateEnd(FrameMemberEndRole.RightUpright, PostSide.Right, bottomElevation, panel.StartConnectionPointId), frameDepth, panel.IsStandard, panel.IsException ? FrameMemberOrigin.Exception : FrameMemberOrigin.Standard);
+            // UpRight: the lower diagonal rises left(0.0)→right(1.0), so the node is on the right post; UpLeft mirrors it.
+            var nodeRatio = direction == DiagonalDirection.UpLeft ? 0.0 : 1.0;
+            var farRatio = 1.0 - nodeRatio;
+            var origin = panel.IsException ? FrameMemberOrigin.Exception : FrameMemberOrigin.Standard;
+
+            yield return CreateMember(panel.PanelId, panel.Number, FrameMemberType.DiagonalBrace, face, panel.DiagonalProfileId,
+                CreateCustomEnd(farRatio, k.LowerStart, panel.StartConnectionPointId),
+                CreateCustomEnd(nodeRatio, k.LowerEnd, panel.EndConnectionPointId),
+                frameDepth, panel.IsStandard, origin);
+
+            yield return CreateMember(panel.PanelId, panel.Number, FrameMemberType.DiagonalBrace, face, panel.DiagonalProfileId,
+                CreateCustomEnd(nodeRatio, k.UpperStart, panel.StartConnectionPointId),
+                CreateCustomEnd(farRatio, k.UpperEnd, panel.EndConnectionPointId),
+                frameDepth, panel.IsStandard, origin);
         }
 
         private static IEnumerable<FrameSide> GetPhysicalFaces(FrameSide sideMode)

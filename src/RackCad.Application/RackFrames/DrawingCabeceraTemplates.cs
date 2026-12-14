@@ -1,0 +1,81 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json;
+using RackCad.Application.Catalogs;
+using RackCad.Application.Persistence;
+using RackCad.Application.Systems.Selective;
+using RackCad.Domain.RackFrames;
+
+namespace RackCad.Application.RackFrames
+{
+    /// <summary>
+    /// I-76: the rules of a cabecera template of the drawing that are the same in every system: its identity, whether it can be used, its
+    /// copies and versions, and the cabecera it gives a place. Where a system puts a template (a post of a Selectivo, every cabecera of a
+    /// Dinámico or a Push Back) is the rule of that system.
+    /// </summary>
+    public static class DrawingCabeceraTemplates
+    {
+        /// <summary>Two ids name the same template (compared without case, like every id of RackCad).</summary>
+        public static bool SameId(string first, string second)
+            => !string.IsNullOrWhiteSpace(first) && !string.IsNullOrWhiteSpace(second)
+               && string.Equals(first.Trim(), second.Trim(), StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>A template that can be used: it has an id and a recipe with a height.</summary>
+        public static bool IsUsable(DrawingCabeceraTemplate template)
+            => template?.Cabecera != null && !string.IsNullOrWhiteSpace(template.Id) && template.Cabecera.Height > 0.0;
+
+        public static DrawingCabeceraTemplate Find(IEnumerable<DrawingCabeceraTemplate> templates, string id)
+            => string.IsNullOrWhiteSpace(id) ? null : templates?.FirstOrDefault(t => IsUsable(t) && SameId(t.Id, id));
+
+        /// <summary>An independent copy of a template (null for none).</summary>
+        public static DrawingCabeceraTemplate CopyOf(DrawingCabeceraTemplate template)
+            => template == null
+                ? null
+                : new DrawingCabeceraTemplate
+                {
+                    Id = template.Id,
+                    Name = template.Name,
+                    EachPostHeight = template.EachPostHeight,
+                    Cabecera = new RackFrameProjectStore().DeepCopy(template.Cabecera),
+                };
+
+        /// <summary>
+        /// Whether two cabeceras are the same recipe: what is persisted of them but the name, the depth and the peralte (those two are of each
+        /// fondo and post, not of the recipe).
+        /// </summary>
+        public static bool SameRecipe(RackFrameConfiguration first, RackFrameConfiguration second)
+            => first != null && second != null && string.Equals(RecipeKey(first), RecipeKey(second), StringComparison.Ordinal);
+
+        /// <summary>Whether two versions of a template give every post the same cabecera (its name is not of the version).</summary>
+        public static bool SameVersion(DrawingCabeceraTemplate first, DrawingCabeceraTemplate second)
+            => first != null && second != null && first.EachPostHeight == second.EachPostHeight && SameRecipe(first.Cabecera, second.Cabecera);
+
+        private static string RecipeKey(RackFrameConfiguration cabecera)
+        {
+            var document = RackFrameProjectDocument.FromConfiguration(cabecera);
+            document.Name = null;
+            document.Depth = 0.0;
+            document.PostPeralte = 0.0;
+            return JsonSerializer.Serialize(document);
+        }
+
+        /// <summary>
+        /// The cabecera a template gives a place: the recipe with the depth of the fondo and the peralte of the post (a template owns neither),
+        /// fitted to the height of the post when the template says so (<see cref="CabeceraHeightFit"/>). In a structural cabecera the peralte
+        /// IS the channel, so the post is the one the rack has there (<paramref name="structuralPost"/>; a formed one ignores it), with
+        /// the celosía it takes (<see cref="StructuralPostRule"/>): otherwise the template would change the width of the fronts of the rack.
+        /// </summary>
+        public static RackFrameConfiguration ForPlace(DrawingCabeceraTemplate template, double depth, double peralte, double postHeight, string structuralPost,
+            RackCatalog catalog)
+        {
+            var copy = template.EachPostHeight && postHeight > 0.0
+                ? CabeceraHeightFit.At(template.Cabecera, postHeight, catalog)
+                : new RackFrameProjectStore().DeepCopy(template.Cabecera);
+            StructuralPostRule.PutPost(copy, structuralPost, catalog);
+            copy.PostPeralte = peralte;
+            SelectiveCabeceraAuthority.ImposeFondoDepth(copy, depth);
+            return copy;
+        }
+    }
+}

@@ -439,7 +439,7 @@ namespace RackCad.UI.VentanaRackCad
                     _draft.State.PostCatalogId = change.PostId;
                     _draft.State.PostPeralte = change.Peralte;
                 }, null), change);
-            }, !CanEdit);
+            }, !CanEdit, _draft.State.CabeceraTemplate).Append(TemplateChoice()).ToList();
 
         public IReadOnlyList<SelectiveChoiceItem> PostChoices => _postChoices;
 
@@ -1028,7 +1028,7 @@ namespace RackCad.UI.VentanaRackCad
             OnPropertyChanged(nameof(IsDirty));
             OnPropertyChanged(nameof(IsWriting));
             OnPropertyChanged(nameof(CanEdit));
-            foreach (var choice in _headerChoices) choice.SetReadOnly(!CanEdit);
+            MergeChoices(ref _headerChoices, BuildHeaderChoices(), nameof(HeaderChoices)); // I-76: what the template gives stays locked
             OnPropertyChanged(nameof(IsNameReadOnly));
             OnPropertyChanged(nameof(CanDiscard));
             OnPropertyChanged(nameof(StatusText));
@@ -1285,7 +1285,7 @@ namespace RackCad.UI.VentanaRackCad
             var items = new List<DynamicCalcItem>
             {
                 new("Altura de cabecera", structure == null ? "—"
-                    : Num(DynamicFrontGeometry.Height(structure)) + " in" + (_draft.State.Advanced.ManualHeaderHeightOverride.HasValue ? " (manual)" : " (la más alta)")),
+                    : Num(DynamicFrontGeometry.Height(structure)) + " in" + HeaderHeightSource()),
                 new("Frentes", _draft.SlotCount.ToString(CultureInfo.InvariantCulture)),
                 new("Niveles máximos", _draft.MaxLevels().ToString(CultureInfo.InvariantCulture)),
                 new("Largo del rack", system == null ? "—" : Num(system.TotalLength) + " in"),
@@ -1446,7 +1446,7 @@ namespace RackCad.UI.VentanaRackCad
             var a = _draft.State.Advanced;
             return new[]
             {
-                OptionalNumber("manual", "Altura de cabecera (vacío = calculada)", "in", a.ManualHeaderHeightOverride, "Altura manual inválida (debe ser mayor que cero).", v => a.ManualHeaderHeightOverride = v),
+                ManualHeightField(), // I-76: a template of fixed height gives it
                 OptionalNumber("derived", "Altura del poste derivado (vacío = la de la cabecera)", "in", a.DerivedPostHeight, "La altura del poste derivado debe ser mayor que cero, o vacía.", v => a.DerivedPostHeight = v),
                 OptionalNumber("reinforcement", "Altura del refuerzo (vacío = toda la altura)", "in", a.DerivedPostReinforcementHeight, "Altura de refuerzo del poste derivado inválida (deja vacío para altura completa).", v => a.DerivedPostReinforcementHeight = v),
                 OptionalInt("sepCount", "Separadores (cantidad; vacío = cálculo)", a.SeparatorCountOverride, "Cantidad de separadores inválida (entero >= 1, o vacío para el cálculo).", v => a.SeparatorCountOverride = v),

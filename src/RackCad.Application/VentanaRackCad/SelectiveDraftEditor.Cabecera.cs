@@ -37,8 +37,9 @@ namespace RackCad.Application.VentanaRackCad
 
         /// <summary>
         /// The cabecera «Editar cabecera…» opens on the post <paramref name="post"/> of the fondo <paramref name="fondo"/> (the seed of the
-        /// classic «Personalizar»): a copy of its custom cabecera, or the standard one resolved with the height of that post in that fondo
-        /// and the cabecera depth of that fondo; its peralte, the own one of the post or the one of the rack. Null when the post is not there.
+        /// classic «Personalizar»): a copy of its custom cabecera; I-76: else, when the post uses a template, a copy of what it gives there (it
+        /// is what that post draws); else the standard one resolved with the height of that post in that fondo; always with the cabecera depth of that
+        /// fondo and, as peralte, the own one of the post or the one of the rack. Null when the post is not there.
         /// <para>
         /// <paramref name="templates"/> are the templates of the editor that will open it (correction 6 of the review): the standard one
         /// («STD-3P») is taken from them, so the seed and the standard «Cambios respecto al estándar» compares with come from the same
@@ -56,6 +57,10 @@ namespace RackCad.Application.VentanaRackCad
             {
                 seed = new RackFrameProjectStore().DeepCopy(custom);
             }
+            else if (CabeceraTemplateAt(fondo, post) is DrawingCabeceraTemplate used)
+            {
+                seed = DrawingCabeceraTemplates.ForPlace(used, depth, PostPeralteOverride(post) ?? PostPeralte, CabeceraHeightAt(fondo, post), RackStructuralPost(post), Catalog);
+            }
             else
             {
                 var template = templates?.FirstOrDefault(t => t != null && string.Equals(t.Id, RackFrameTemplateCatalog.StandardTemplateId, StringComparison.OrdinalIgnoreCase))
@@ -63,10 +68,7 @@ namespace RackCad.Application.VentanaRackCad
                                ?? RackFrameTemplateCatalog.FindStandardOrDefault();
                 var height = CabeceraHeightAt(fondo, post);
                 seed = HeaderConstruction == FrameConstruction.StructuralBolted
-                    ? SystemCabecera.BuildStructural(Catalog,
-                        SystemCabecera.StructuralPost(Catalog, PostPeralteOverride(post) ?? PostPeralte,
-                            PostPeralteOverride(post).HasValue ? null : PostId),
-                        height > 0.0 ? height : template.DefaultHeight, depth)
+                    ? SystemCabecera.BuildStructural(Catalog, RackStructuralPost(post), height > 0.0 ? height : template.DefaultHeight, depth)
                     : new RackFrameConfigurationFactory(Catalog).Build(template, PostId, height > 0.0 ? height : template.DefaultHeight, depth);
             }
 
@@ -74,6 +76,11 @@ namespace RackCad.Application.VentanaRackCad
             seed.PostPeralte = PostPeralteOverride(post) ?? PostPeralte;
             return seed;
         }
+
+        // The structural post the rack puts there: the channel of the peralte of the post, or the one of the rack. Null in a formed rack.
+        private string RackStructuralPost(int post)
+            => HeaderConstruction != FrameConstruction.StructuralBolted ? null
+                : SystemCabecera.StructuralPost(Catalog, PostPeralteOverride(post) ?? PostPeralte, PostPeralteOverride(post).HasValue ? null : PostId);
 
         /// <summary>The cabecera depth of a fondo (its override, else the pallet less 6 in), the authority of I-43 that the rack imposes.</summary>
         public double CabeceraDepthAt(int fondo)
@@ -87,11 +94,7 @@ namespace RackCad.Application.VentanaRackCad
         /// <summary>The height of a post in a fondo as the last valid system resolves it (the tallest front it touches); 0 with no system.</summary>
         public double CabeceraHeightAt(int fondo, int post)
         {
-            if (System == null) return 0.0;
-            var bays = SelectiveDepthLayout.BaysOfFondo(System, fondo);
-            if (bays == null || post < 0 || post > bays.Count) return 0.0;
-            var height = SelectivePostGeometry.PostHeight(bays, post, SelectivePostGeometry.FallbackHeight(bays, System.Height));
-            return height > 0.0 ? height : System.Height;
+            return System == null ? 0.0 : SelectiveCabeceraTemplates.PostHeight(System, fondo, post);
         }
 
         /// <summary>

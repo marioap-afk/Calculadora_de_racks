@@ -150,7 +150,7 @@ Respeta exactamente estas mayusculas:
 | `SingleDiagonal` | Una diagonal por panel. |
 | `DoubleDiagonal` | Dos diagonales paralelas (no cruzadas). |
 | `XBracing` | Dos diagonales cruzadas en X. |
-| `KBracing` | Celosia en K. |
+| `KBracing` | Celosia en K: dos diagonales salen de los extremos de un poste y llegan a media altura del otro, separadas un troquel como en la doble. El nodo queda en el poste al que sube la diagonal de abajo (la direccion del panel). Si el panel es tan bajo que no caben, es una diagonal simple. |
 | `Custom` | Reservado; no genera diagonales automaticas. |
 
 ### Anadir una nueva plantilla

@@ -40,6 +40,7 @@ namespace RackCad.Application.Systems.Shared
                         if (!allowed) throw Invalid(p, "header construction below the structural line");
                         EnumValue<FrameConstruction>(value, p);
                         break;
+                    case "CABECERATEMPLATE": Nullable(value, p, (v, q) => DrawingCabeceraTemplateDocument(v, q, construction)); break;
                     case "POSTPERALTE": Nullable(value, p, (v, p) => Number(v, p)); break;
                     case "SEPARATORCOUNTOVERRIDE": Nullable(value, p, (v, p) => Integer(v, p)); break;
                     case "SEPARATORSPACINGOVERRIDE": Nullable(value, p, (v, p) => Number(v, p)); break;
@@ -75,6 +76,25 @@ namespace RackCad.Application.Systems.Shared
                     case "POSTINDEX": Integer(value, p); break;
                     case "MODULEID": String(value, p); break;
                     case "HEADER": Nullable(value, p, (v, q) => RackFrameProjectDocument(v, q, construction)); break;
+                    default: throw Invalid(p, "unknown member");
+                }
+            }
+        }
+
+        // I-76: the cabecera template of the drawing that the calculated cabeceras of a Dinámico or a Push Back take. Its recipe is a
+        // cabecera nested in the system, like the one of a line.
+        private static void DrawingCabeceraTemplateDocument(JsonElement node, string path, StructuralCabecera construction)
+        {
+            foreach (var member in Members(node, path))
+            {
+                string p = path + "." + member.Name;
+                var value = member.Value;
+                switch (member.Name.ToUpperInvariant())
+                {
+                    case "ID": String(value, p); break;
+                    case "NAME": String(value, p); break;
+                    case "EACHPOSTHEIGHT": Nullable(value, p, (v, q) => Boolean(v, q)); break;
+                    case "CABECERA": Nullable(value, p, (v, q) => RackFrameProjectDocument(v, q, construction)); break;
                     default: throw Invalid(p, "unknown member");
                 }
             }

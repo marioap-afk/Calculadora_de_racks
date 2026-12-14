@@ -9,9 +9,10 @@ namespace RackCad.Tests
     /// <summary>
     /// T5 pb, review of 24adfee7, point 5 (PB-S06): the drawing half of the window (<c>RackPushBackWindowDrawing.Apply</c>) is a COPY of the one
     /// of RACKEDITAR (<c>RackPushBackCommands.EditPushBack</c>), not an extraction, because the guards of F4B pin the body of EditPushBack. This
-    /// guard ties the copy: from the preflight to the end, the two bodies are the same once comments and spaces go and the four declared
+    /// guard ties the copy: from the preflight to the end, the two bodies are the same once comments and spaces go and the five declared
     /// differences are read the same way (the input of the window instead of the classic window, the returns of the counts, the prefix of the
-    /// payload and the words of the final message). If somebody corrects one of the two, this fails until the other one follows.
+    /// payload, the words of the final message and, since I-76, the regeneration, which «Actualizar todo» does once for the set and RACKEDITAR
+    /// never runs inside of). If somebody corrects one of the two, this fails until the other one follows.
     /// </summary>
     public sealed class PushBackWindowDrawingMirrorGuardTests
     {
@@ -85,7 +86,8 @@ namespace RackCad.Tests
             text = text.Replace("window.UpdateOnly", "updateOnly")
                 .Replace("window.InsertionRequest.Views", "insertViews")
                 .Replace("RackPushBackCommands.BuildPushBackPayload(", "BuildPushBackPayload(")
-                .Replace("actualizadodesdelaventanaRackCad;", "actualizado;");
+                .Replace("actualizadodesdelaventanaRackCad;", "actualizado;")
+                .Replace("if(!RackUpdateAllScope.IsActive)document.Editor.Regen();", "document.Editor.Regen();");
             return Regex.Replace(text, @"return[^;]*;", "return;");
         }
 

@@ -691,6 +691,70 @@ public sealed class UpdateAllRunTests
         Assert.DoesNotContain("erased++", support, StringComparison.Ordinal);
     }
 
+    // I-76: what every rack of the set repeated (46 racks took minutes) is done once, and only while the scope of the set is active: outside
+    // it every command regenerates, scans and configures its pieces as always.
+    [Fact]
+    public void TheSetRegeneratesOnceScansOnceAndConfiguresEachDynamicPieceOnce()
+    {
+        // One regeneration: no redraw that the set runs regenerates by itself; the command does it after it leaves the scope.
+        foreach (var (file, count) in new[]
+                 {
+                     ("RackSelectivoCommands.cs", 1), ("RackDinamicoCommands.cs", 1), ("RackPushBackWindowDrawing.cs", 1),
+                     ("RackCantileverCommands.cs", 1), ("RackCabeceraCommands.Door.cs", 2),
+                 })
+        {
+            var code = WorkspaceHostSource.CodeOnly(Source("src", "RackCad.Plugin", file));
+            Assert.Equal(count, System.Text.RegularExpressions.Regex.Matches(code, @"if \(!RackUpdateAllScope\.IsActive\) document\.Editor\.Regen\(\);").Count);
+        }
+
+        var writer = WorkspaceHostSource.CodeOnly(Source("src", "RackCad.Plugin", "Systems", "Shared", "SystemBlockWriter.cs"));
+        Assert.Contains("if (regen && !RackUpdateAllScope.IsActive)", writer, StringComparison.Ordinal);
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(writer, @"\.Regen\(\)"));
+        var command = WorkspaceHostSource.CodeOnly(Source("src", "RackCad.Plugin", "VentanaRackCad", "RackCadUpdateAllCommands.cs"));
+        var finish = command.Substring(command.IndexOf("public void Finish(bool committed)", StringComparison.Ordinal));
+        InOrder(finish, "RackUpdateAllScope.Exit();", "LateralHeaderDrawer.PurgeUnreferenced(", "_document.Editor.Regen();");
+
+        // One scan of the drawing: the scope remembers only where the views of each rack are, and what they carry is read again every time.
+        var scope = WorkspaceHostSource.CodeOnly(Source("src", "RackCad.Plugin", "Systems", "Shared", "RackUpdateAllScope.cs"));
+        Assert.Contains("private static Dictionary<string, List<ObjectId>> _viewsByRack;", scope, StringComparison.Ordinal);
+        Assert.Contains("if (!IsActive || string.IsNullOrEmpty(rackId)) return null;", scope, StringComparison.Ordinal);
+        var find = WorkspaceHostSource.CodeOnly(Source("src", "RackCad.Plugin", "RackCommandSupport.cs"));
+        InOrder(find.Substring(find.IndexOf("FindRackBlocks(Document document, string rackId)", StringComparison.Ordinal)),
+            "RackUpdateAllScope.ViewsOf(", "RackBlockFinder.ReadEnvelopes(transaction, known, includeReferenceCount: false)",
+            ": RackBlockFinder.ScanEnvelopes(transaction, document.Database, includeReferenceCount: false)");
+        var finder = WorkspaceHostSource.CodeOnly(Source("src", "RackCad.Plugin", "RackBlockFinder.cs"));
+        Assert.Contains("if (!id.IsNull && !id.IsErased && TryReadEnvelope(", finder, StringComparison.Ordinal);
+        Assert.DoesNotContain("ReadProjectVariables(_document, out _)", command, StringComparison.Ordinal); // the register, without the sweep
+
+        // One configuration of each piece: the copy is tried only with a piece of this pass, and a piece that was not copied is configured.
+        Assert.Contains("return IsActive && key != null && ConfiguredPieces.TryGetValue(key, out pieceId) && !pieceId.IsNull && !pieceId.IsErased;",
+            scope, StringComparison.Ordinal);
+        Assert.Contains("if (IsActive && key != null) ConfiguredPieces[key] = pieceId;", scope, StringComparison.Ordinal);
+        var drawer = WorkspaceHostSource.CodeOnly(Source("src", "RackCad.Plugin", "Drawing", "LateralHeaderDrawer.cs"));
+        InOrder(drawer.Substring(drawer.IndexOf("private static bool AppendInstance(", StringComparison.Ordinal)),
+            "RackUpdateAllScope.IsActive ? ConfiguredPieceKey.Of(instance) : null;", "RackUpdateAllScope.TryGetConfigured(configuredKey, out var configuredId)",
+            "&& AppendConfiguredCopy(space, tr, configuredId, instance))", "ApplyDynamicParameters(reference, instance.DynamicParameters);",
+            "RackUpdateAllScope.RememberConfigured(configuredKey, reference.ObjectId);");
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(drawer, @"DeepCloneObjects\("));
+        // A copy AutoCAD refuses is not a failed view: the piece is configured as always (the independent review of I-76).
+        InOrder(drawer.Substring(drawer.IndexOf("private static bool AppendConfiguredCopy(", StringComparison.Ordinal)),
+            "try", "using (var ids = new ObjectIdCollection { configuredId })", "using (var mapping = new IdMapping())",
+            "DeepCloneObjects(ids, space.ObjectId, mapping, false);", "catch (System.Exception ex)", "return false;");
+
+        // Nothing of a pass reaches the next one: its object ids may be gone (a rollback, an «U», another drawing).
+        string Body(string signature)
+        {
+            var body = scope.Substring(scope.IndexOf(signature, StringComparison.Ordinal));
+            return body.Substring(0, body.IndexOf("\n        }", StringComparison.Ordinal));
+        }
+
+        Assert.Contains("ClearPass();", Body("internal static void Enter()"), StringComparison.Ordinal);
+        Assert.Contains("ClearPass();", Body("internal static void Exit()"), StringComparison.Ordinal);
+        var clear = Body("internal static void ClearPass()");
+        Assert.Contains("ConfiguredPieces.Clear();", clear, StringComparison.Ordinal);
+        Assert.Contains("_viewsByRack = null;", clear, StringComparison.Ordinal);
+    }
+
     // P-34g (I-74, Proposal V5 §6.3): the Selectivo of the set is confirmed inside the one transaction. Its case reads the register again
     // (after «Variables», which go first), the half reports what it persisted and whether its redraw was confirmed, and RackWritten, after
     // the tab «Propiedades», reads every view of the identity again and checks B-1; only then the pure rule binds that re-read to what was
@@ -704,7 +768,7 @@ public sealed class UpdateAllRunTests
         var selective = apply.Substring(apply.IndexOf("case UpdateAllSystem.Selective:", StringComparison.Ordinal));
         selective = selective.Substring(0, selective.IndexOf("case UpdateAllSystem.PushBack:", StringComparison.Ordinal));
         InOrder(selective,
-            "var registry = RackSelectivoCommands.ReadProjectVariables(_document, out _);",
+            "var registry = RackSelectivoCommands.ReadProjectVariables(_document);",
             "RackDoorRules.PlanSelectiveApply(",
             "var report = new SelectiveWriteReport();",
             "RackSelectivoCommands.ApplySelectiveEdit(",

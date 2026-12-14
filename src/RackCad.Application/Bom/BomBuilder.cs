@@ -6,6 +6,9 @@ using RackCad.Domain.RackFrames;
 
 namespace RackCad.Application.Bom
 {
+    /// <summary>I-75: a cabecera with how much its left (front) and right (back) post rise above it (a railing post); 0 = none.</summary>
+    internal readonly record struct CabeceraPosts(RackFrameConfiguration Cabecera, double LeftExtension, double RightExtension);
+
     /// <summary>
     /// Aggregates a configuration into a preliminary bill of materials: posts and base plates
     /// from the configuration plus the derived horizontal/diagonal members, grouped by
@@ -31,24 +34,40 @@ namespace RackCad.Application.Bom
 
         internal static IReadOnlyList<BomComponent> SystemComponents(
             IEnumerable<RackFrameConfiguration> cabeceras, RackCatalog catalog)
+            => Components((cabeceras ?? Enumerable.Empty<RackFrameConfiguration>()).Select(c => new CabeceraPosts(c, 0.0, 0.0)), catalog, allowStructural: true);
+
+        /// <summary>
+        /// I-75: the same grouping for cabeceras whose front (left) or back (right) post rises above them — the railing post of a
+        /// selective mezzanine. A post that rises is counted at its real length; the cabecera keeps its height and recipe, and a
+        /// frame with railing posts is a different component from one without. Formed cabeceras only (a structural one ignores it).
+        /// </summary>
+        internal static IReadOnlyList<BomComponent> SystemComponents(IEnumerable<CabeceraPosts> cabeceras, RackCatalog catalog)
             => Components(cabeceras, catalog, allowStructural: true);
 
         private static IReadOnlyList<BomComponent> Components(
             IEnumerable<RackFrameConfiguration> cabeceras, RackCatalog catalog, bool allowStructural)
+            => Components((cabeceras ?? Enumerable.Empty<RackFrameConfiguration>()).Select(c => new CabeceraPosts(c, 0.0, 0.0)), catalog, allowStructural);
+
+        private static IReadOnlyList<BomComponent> Components(
+            IEnumerable<CabeceraPosts> cabeceras, RackCatalog catalog, bool allowStructural)
         {
             var bySignature = new Dictionary<string, BomComponent>(StringComparer.Ordinal);
             var order = new List<string>();
 
-            foreach (var cabecera in cabeceras ?? Enumerable.Empty<RackFrameConfiguration>())
+            foreach (var entry in cabeceras ?? Enumerable.Empty<CabeceraPosts>())
             {
+                var cabecera = entry.Cabecera;
                 if (cabecera == null)
                 {
                     continue;
                 }
 
-                var pieces = allowStructural && cabecera.Construction == FrameConstruction.StructuralBolted
+                var structural = allowStructural && cabecera.Construction == FrameConstruction.StructuralBolted;
+                var leftRise = structural ? 0.0 : Math.Max(0.0, entry.LeftExtension);
+                var rightRise = structural ? 0.0 : Math.Max(0.0, entry.RightExtension);
+                var pieces = structural
                     ? StructuralCabeceraBom.Build(RackFrames.SystemCabecera.ResolveStructural(cabecera, catalog), catalog).Lines
-                    : Build(cabecera, catalog).Lines;
+                    : Build(cabecera, catalog, leftRise, rightRise).Lines;
                 var signature = Signature(pieces);
                 if (!bySignature.TryGetValue(signature, out var component))
                 {
@@ -56,7 +75,7 @@ namespace RackCad.Application.Bom
                     {
                         Category = Cabecera,
                         ProfileId = cabecera.LeftPost?.PostCatalogId,
-                        Description = DescribeCabecera(cabecera),
+                        Description = DescribeCabecera(cabecera) + DescribeRailing(leftRise, rightRise),
                         Length = Round(cabecera.Height),
                         Quantity = 0,
                         Pieces = pieces
@@ -81,7 +100,31 @@ namespace RackCad.Application.Bom
         private static string DescribeCabecera(RackFrameConfiguration cabecera)
             => string.Format(System.Globalization.CultureInfo.InvariantCulture, "Cabecera {0:0.#}\" · fondo {1:0.#}\"", cabecera.Height, cabecera.Depth);
 
+        // I-75: «· barandal +60" en un poste», «en los dos postes» or «+60" y +30"», so the railing frames read apart from the
+        // rest. It does not say which side: a frame with its tall post at the front has the same pieces as one with it at the
+        // back (the same frame, turned), and the BOM groups them as one component.
+        private static string DescribeRailing(double left, double right)
+        {
+            if (left <= 0.0 && right <= 0.0) return string.Empty;
+            var c = System.Globalization.CultureInfo.InvariantCulture;
+            if (left > 0.0 && right > 0.0)
+            {
+                return Math.Abs(left - right) < 1e-9
+                    ? string.Format(c, " · barandal +{0:0.#}\" en los dos postes", left)
+                    : string.Format(c, " · barandal +{0:0.#}\" y +{1:0.#}\"", Math.Max(left, right), Math.Min(left, right));
+            }
+
+            return string.Format(c, " · barandal +{0:0.#}\" en un poste", Math.Max(left, right));
+        }
+
         public static BillOfMaterials Build(RackFrameConfiguration configuration, RackCatalog catalog)
+            => Build(configuration, catalog, 0.0, 0.0);
+
+        /// <summary>
+        /// I-75: the pieces of a formed cabecera whose left (front) / right (back) post rises <paramref name="leftExtension"/> /
+        /// <paramref name="rightExtension"/> above it: that post is counted at its real length; its reinforcement keeps its own.
+        /// </summary>
+        internal static BillOfMaterials Build(RackFrameConfiguration configuration, RackCatalog catalog, double leftExtension, double rightExtension)
         {
             RackFrames.FormedCabecera.Require(configuration);
 
@@ -89,8 +132,8 @@ namespace RackCad.Application.Bom
 
             if (configuration != null)
             {
-                AddPost(raw, configuration.LeftPost, configuration.Height);
-                AddPost(raw, configuration.RightPost, configuration.Height);
+                AddPost(raw, configuration.LeftPost, configuration.Height, Math.Max(0.0, leftExtension));
+                AddPost(raw, configuration.RightPost, configuration.Height, Math.Max(0.0, rightExtension));
                 AddPlate(raw, configuration.LeftBasePlate);
                 AddPlate(raw, configuration.RightBasePlate);
 
@@ -146,14 +189,14 @@ namespace RackCad.Application.Bom
             return new BillOfMaterials(lines);
         }
 
-        private static void AddPost(List<RawItem> raw, PostAssembly post, double height)
+        private static void AddPost(List<RawItem> raw, PostAssembly post, double height, double extension)
         {
             if (post == null || string.IsNullOrWhiteSpace(post.PostCatalogId))
             {
                 return;
             }
 
-            raw.Add(new RawItem(Post, post.PostCatalogId, Round(height), 1));
+            raw.Add(new RawItem(Post, post.PostCatalogId, Round(height + extension), 1));
 
             if (post.HasReinforcement && !string.IsNullOrWhiteSpace(post.ReinforcementCatalogId))
             {

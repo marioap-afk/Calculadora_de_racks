@@ -106,6 +106,13 @@ namespace RackCad.Application.Systems.Selective
 
             foreach (var bay in BaysOfFondo(system, k)) view.Bays.Add(bay);
             foreach (var peralte in system.PostPeraltes) view.PostPeraltes.Add(peralte);
+            // I-75: the railing posts stand on the rack's front face (fondo 0's front post) and its back face (the last fondo's back
+            // post). The view is a one-fondo rack, so it keeps the front ones only as fondo 0 and the back ones only as the last fondo;
+            // a view of a view already holds what its fondo has.
+            var nested = system.ViewOf != null;
+            var fondos = Count(system);
+            if (nested || k == 0) foreach (var extension in system.PostFrontExtensions) view.PostFrontExtensions.Add(extension);
+            if (nested || k == fondos - 1) foreach (var extension in system.PostBackExtensions) view.PostBackExtensions.Add(extension);
 
             // La cabecera custom es autoridad de (fondo, poste), asi que la vista de un fondo expone la fila de ESE
             // fondo como su fila local: para sus consumidores la vista ES un rack de un solo fondo (O-43-03). Antes

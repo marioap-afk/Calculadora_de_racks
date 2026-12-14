@@ -418,7 +418,7 @@ namespace RackCad.Plugin
 
             if (changedInPlace)
             {
-                document.Editor.Regen();
+                if (!RackUpdateAllScope.IsActive) document.Editor.Regen();
             }
 
             if (!window.UpdateOnly)

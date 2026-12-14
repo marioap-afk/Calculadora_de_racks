@@ -299,6 +299,8 @@ public class RackCadWindowListTests
                 && !path.EndsWith("RackCadCamaDoorCommands.cs", StringComparison.Ordinal) // T5 cm: the commands of the door of a cama, as those of the cabecera
                 && !path.EndsWith("RackCadCantileverDoorCommands.cs", StringComparison.Ordinal) // T5 ct
                 && !path.EndsWith("RackCadPushBackDoorCommands.cs", StringComparison.Ordinal) // T5 pb
+                // I-76: the commands of the page «Plantillas de dibujo» are commands of the door too: they write through the composition of «Actualizar todo».
+                && !path.EndsWith("RackCadTemplatesDoorCommands.cs", StringComparison.Ordinal)
                 // T6 at: the command of «Actualizar todo» (RackCadUpdateAllCommands) is a command of the door too: it reaches the same
                 // checks and drawing halves as the APLICAR commands; its one outer transaction lives in Systems/Shared/RackUpdateAllTransaction.cs.
                 && !path.EndsWith("RackCadUpdateAllCommands.cs", StringComparison.Ordinal))

@@ -42,6 +42,13 @@ namespace RackCad.Domain.Systems.Dynamic
 
         public FrameConstruction HeaderConstruction { get; set; }
 
+        /// <summary>
+        /// I-76 (Owner, 2026-12-13: «Todo el rack»): the cabecera template of the drawing that every cabecera of the rack uses instead of the
+        /// calculated one, the rack's own copy; null = the calculated cabeceras. A cabecera of its own (a module or a line that is not the
+        /// calculated one) keeps it. Read through <c>DynamicCabeceraTemplate</c>, the one rule.
+        /// </summary>
+        public DrawingCabeceraTemplate CabeceraTemplate { get; set; }
+
         public int? SeparatorCountOverride { get; set; }
         public double? SeparatorSpacingOverride { get; set; }
         public bool DerivedPostReinforced { get; set; } = true;

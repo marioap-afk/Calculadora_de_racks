@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using RackCad.Application.ProjectVariables;
+using RackCad.Application.Systems.Selective;
 using RackCad.Domain.RackFrames;
 using RackCad.Domain.Systems.Selective;
 using RackCad.Domain.Systems.Shared;
@@ -105,6 +106,44 @@ namespace RackCad.Application.Persistence
 
         /// <summary>Per-post PERALTE overrides (one per post; &lt;= 0 = inherit <see cref="PostPeralte"/>).</summary>
         public List<double> PostPeraltes { get; set; } = new List<double>();
+
+        /// <summary>
+        /// The «cabecera tipo» of I-75, ONLY READ: a drawing that has it opens with a template in its place, in the same posts
+        /// (<see cref="SelectiveCabeceraTemplates.TakeLegacyType"/>), and the next write of the rack leaves it out.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public SelectiveCabeceraTypeDocument CabeceraType { get; set; }
+
+        /// <summary>
+        /// I-76: the cabecera templates of the drawing this rack uses, its own copies. Additive and nullable: absent in a legacy document and
+        /// not written while no post uses one, so a rack without templates keeps exactly the bytes it had.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public List<DrawingCabeceraTemplateDocument> CabeceraTemplates { get; set; }
+
+        /// <summary>I-76: the id of the template of every post: one row per fondo (fondo 0 included), one entry per post; null = calculated.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public List<List<string>> PostCabeceraTemplates { get; set; }
+
+        /// <summary>
+        /// I-76: the frente and level templates of the drawing this rack uses, its own copies; where, the frentes and cells say
+        /// (<see cref="SelectiveBayDocument.FrenteTemplateId"/>, <see cref="SelectiveCellDocument.NivelTemplateId"/>). Additive and nullable:
+        /// not written while no frente or cell uses one, so a rack without them keeps exactly the bytes it had.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public List<DrawingSystemTemplateDocument> SystemTemplates { get; set; }
+
+        /// <summary>
+        /// I-75: per-post extension of the front / back post above its cabecera (the railing post of a mezzanine), one per post;
+        /// &lt;= 0 = none. Additive and nullable: absent in a legacy document (= no extension anywhere), and not written while
+        /// no post has one, so a design without railing posts keeps exactly the bytes it had.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public List<double> PostFrontExtensions { get; set; }
+
+        /// <inheritdoc cref="PostFrontExtensions"/>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public List<double> PostBackExtensions { get; set; }
 
         /// <summary>Drawing toggles. DrawBasePlate is nullable so legacy designs (no field) keep drawing the plate.</summary>
         public bool? DrawBasePlate { get; set; }
@@ -283,6 +322,10 @@ namespace RackCad.Application.Persistence
             }
 
             document.PostPeraltes = design.PostPeraltes.ToList();
+            WriteCabeceraTemplates(document, design);
+            WriteSystemTemplates(document, design);
+            document.PostFrontExtensions = design.PostFrontExtensions.Any(value => value > 0.0) ? design.PostFrontExtensions.ToList() : null;
+            document.PostBackExtensions = design.PostBackExtensions.Any(value => value > 0.0) ? design.PostBackExtensions.ToList() : null;
             document.DrawBasePlate = design.DrawBasePlate;
             document.NumberFronts = design.NumberFronts;
             document.NumberLevels = design.NumberLevels;
@@ -307,6 +350,55 @@ namespace RackCad.Application.Persistence
             return document;
         }
 
+        // I-76: only the templates some post uses, and only their posts: a post with its own custom cabecera names none.
+        private static void WriteCabeceraTemplates(SelectivePalletDesignDocument document, SelectivePalletDesign design)
+        {
+            var used = new List<DrawingCabeceraTemplate>();
+            var rows = new List<List<string>>();
+            for (var k = 0; k < design.PostCabeceraTemplateIds.Count; k++)
+            {
+                var row = new List<string>();
+                for (var post = 0; post < (design.PostCabeceraTemplateIds[k]?.Count ?? 0); post++)
+                {
+                    var template = SelectiveCabeceraTemplates.At(design, k, post);
+                    row.Add(template?.Id.Trim());
+                    if (template != null && !used.Contains(template)) used.Add(template);
+                }
+
+                rows.Add(row);
+            }
+
+            if (used.Count == 0) return;
+            document.CabeceraTemplates = used.Select(DrawingCabeceraTemplateDocument.From).ToList();
+            document.PostCabeceraTemplates = rows;
+        }
+
+        // I-76: only the frente and level templates some frente or cell really uses (SelectiveSystemTemplates.Places, the one rule: the link
+        // holds while the content is the template's), and the id only there. A frente or cell whose link does not hold is written as its own.
+        private static void WriteSystemTemplates(SelectivePalletDesignDocument document, SelectivePalletDesign design)
+        {
+            var places = SelectiveSystemTemplates.Places(design);
+            if (places.Count == 0) return;
+            foreach (var place in places)
+            {
+                var bays = place.Fondo == 0 || place.Fondo - 1 >= document.ExtraFondoBays.Count || document.ExtraFondoBays[place.Fondo - 1].Count == 0
+                    ? document.Bays
+                    : document.ExtraFondoBays[place.Fondo - 1];
+                if (place.Front >= bays.Count) continue;
+                var bay = bays[place.Front];
+                if (place.Level is int level)
+                {
+                    if (level < bay.Levels.Count) bay.Levels[level].NivelTemplateId = place.Template.Id.Trim();
+                }
+                else
+                {
+                    bay.FrenteTemplateId = place.Template.Id.Trim();
+                }
+            }
+
+            document.SystemTemplates = SelectiveSystemTemplates.Used(design).Select(DrawingSystemTemplateDocument.From).Where(t => t != null).ToList();
+        }
+
         /// <summary>
         /// True when the rack is of structural bolted cabeceras (ADR-0054). The nested cabeceras are looked at too,
         /// so a document that mixes types -- which the read refuses (I-72 A-8) -- is never taken for a formed rack.
@@ -315,11 +407,14 @@ namespace RackCad.Application.Persistence
         public bool CarriesStructuralCabeceras()
             => HeaderConstruction.HasValue || CustomCabeceras().Any(cabecera => cabecera.IsStructural());
 
-        // The custom cabeceras of every post of every fondo: the entries that are there.
+        // The custom cabeceras of every post of every fondo: the entries that are there. I-75, I-76: the recipe of the cabecera tipo and of
+        // every template is one more cabecera of the rack, of its type like the others.
         private IEnumerable<RackFrameProjectDocument> CustomCabeceras()
             => (PostCabeceras ?? Enumerable.Empty<RackFrameProjectDocument>())
                 .Concat((ExtraFondoPostCabeceras ?? Enumerable.Empty<List<RackFrameProjectDocument>>())
                     .Where(row => row != null).SelectMany(row => row))
+                .Concat(new[] { CabeceraType?.Cabecera })
+                .Concat((CabeceraTemplates ?? Enumerable.Empty<DrawingCabeceraTemplateDocument>()).Select(template => template?.Cabecera))
                 .Where(cabecera => cabecera != null);
 
         /// <summary>
@@ -510,6 +605,26 @@ namespace RackCad.Application.Persistence
                 design.PostPeraltes.Add(peralte);
             }
 
+            if (CabeceraTemplates != null)
+            {
+                foreach (var template in CabeceraTemplates.Select(template => template?.ToDomain(allowStructural)).Where(template => template != null))
+                    design.CabeceraTemplates.Add(template);
+                foreach (var row in PostCabeceraTemplates ?? Enumerable.Empty<List<string>>())
+                    design.PostCabeceraTemplateIds.Add(row?.ToList() ?? new List<string>());
+            }
+            else if (CabeceraType?.Cabecera != null)
+            {
+                SelectiveCabeceraTemplates.TakeLegacyType(design, CabeceraType.Name, StructuralSystemSchema.ReadCabecera(CabeceraType.Cabecera, allowStructural));
+            }
+
+            foreach (var template in (SystemTemplates ?? Enumerable.Empty<DrawingSystemTemplateDocument>()).Select(t => t?.ToDomain()).Where(t => t != null))
+            {
+                if (SelectiveSystemTemplates.Find(design.SystemTemplates, template.Id) == null) design.SystemTemplates.Add(template);
+            }
+
+            foreach (var extension in PostFrontExtensions ?? Enumerable.Empty<double>()) design.PostFrontExtensions.Add(extension);
+            foreach (var extension in PostBackExtensions ?? Enumerable.Empty<double>()) design.PostBackExtensions.Add(extension);
+
             design.DrawBasePlate = DrawBasePlate ?? true; // legacy designs (no field) keep drawing the plate
             design.NumberFronts = NumberFronts;
             design.NumberLevels = NumberLevels;
@@ -564,6 +679,13 @@ namespace RackCad.Application.Persistence
 
         public List<SelectiveCellDocument> Levels { get; set; } = new List<SelectiveCellDocument>();
 
+        /// <summary>
+        /// I-76: the frente template this frente uses. Written by the document of the rack only where the link holds; additive and nullable,
+        /// absent in a legacy document and not written while null.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string FrenteTemplateId { get; set; }
+
         public static SelectiveBayDocument From(SelectiveBayDesign bay)
         {
             var document = new SelectiveBayDocument
@@ -592,7 +714,8 @@ namespace RackCad.Application.Persistence
             {
                 FloorBeam = FloorBeam,
                 HeightOverride = HeightOverride,
-                FloorBeamRiseOverride = FloorBeamRiseOverride
+                FloorBeamRiseOverride = FloorBeamRiseOverride,
+                FrenteTemplateId = string.IsNullOrWhiteSpace(FrenteTemplateId) ? null : FrenteTemplateId.Trim()
             };
 
             if (Segments != null && Segments.Count > 0)
@@ -966,9 +1089,22 @@ namespace RackCad.Application.Persistence
         public double Alto { get; set; }
         public int PalletCount { get; set; }
         public string BeamId { get; set; }
+
+        /// <summary>
+        /// I-75: the back larguero when it differs from the front one. Additive and nullable: a document written before
+        /// it has no such property and reads as null = "the same as the front", which is what those drawings showed. Not
+        /// written while null, so a design without a back larguero keeps exactly the bytes it had.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string BackBeamId { get; set; }
+
         public double BeamPeralte { get; set; }
         public double? BeamLengthOverride { get; set; }
         public double? ClearOverride { get; set; }
+
+        /// <summary>I-76: the level template this cell uses; as <see cref="SelectiveBayDocument.FrenteTemplateId"/>.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string NivelTemplateId { get; set; }
 
         public static SelectiveCellDocument From(SelectiveCell cell)
         {
@@ -978,6 +1114,7 @@ namespace RackCad.Application.Persistence
                 Alto = cell.Pallet?.Alto ?? 0.0,
                 PalletCount = cell.PalletCount,
                 BeamId = cell.BeamId,
+                BackBeamId = string.IsNullOrWhiteSpace(cell.BackBeamId) ? null : cell.BackBeamId.Trim(),
                 BeamPeralte = cell.BeamPeralte,
                 BeamLengthOverride = cell.BeamLengthOverride,
                 ClearOverride = cell.ClearOverride
@@ -991,10 +1128,20 @@ namespace RackCad.Application.Persistence
                 Pallet = new Tarima { Frente = Frente, Alto = Alto },
                 PalletCount = PalletCount,
                 BeamId = BeamId,
+                BackBeamId = string.IsNullOrWhiteSpace(BackBeamId) ? null : BackBeamId.Trim(),
                 BeamPeralte = BeamPeralte,
                 BeamLengthOverride = BeamLengthOverride,
-                ClearOverride = ClearOverride
+                ClearOverride = ClearOverride,
+                NivelTemplateId = string.IsNullOrWhiteSpace(NivelTemplateId) ? null : NivelTemplateId.Trim()
             };
         }
+    }
+
+    /// <summary>The «cabecera tipo» of a Selectivo as I-75 persisted it: its name and its recipe. Only read (I-76).</summary>
+    public sealed class SelectiveCabeceraTypeDocument
+    {
+        public string Name { get; set; }
+
+        public RackFrameProjectDocument Cabecera { get; set; }
     }
 }

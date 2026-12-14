@@ -90,6 +90,7 @@ en una sesión. Esas van en comentarios de código o en el cuerpo del commit.
 | [0052](0052-editor-clasico-legacy-ventana-rackcad-soportada.md) | El editor clásico queda como legacy; la ventana RackCad es el editor soportado | aceptado |
 | [0053](0053-cabecera-estructural-construccion-catalogo-y-frontera-de-persistencia.md) | La cabecera declara su construcción; el catálogo legado reparte por `construccion` y una estructural se rechaza por defecto | aceptado |
 | [0054](0054-rack-con-cabeceras-estructurales-linea-de-esquema-y-entradas.md) | Un rack con cabeceras estructurales vive en una línea de esquema propia; las entradas que no lo conocen lo rechazan o avisan | aceptado |
+| [0061](0061-plantillas-de-dibujo-copia-por-rack-y-enlace-por-id.md) | Plantillas de dibujo: copia en cada rack, registro en el dibujo y enlace por identificador | propuesto |
 
 Iniciativa `docs/adr-retroactivos` (I-07): los ADR-0006…0018 retro-documentan las trece decisiones de la
 antigua tabla de HANDOFF §7, una por ADR, y fueron **aceptados por el dueño el 2026-07-22** («Sí,
@@ -286,3 +287,7 @@ acepto»). Antes de aceptarse se revisó con la enmienda A-8: un rack usa un sol
 decisiones 2, 4 y 6 de ADR-0053 para los racks de Selectivo, Dinámico y Push Back que llevan cabeceras estructurales: línea de
 esquema `3.0`, aviso de `RACKEDITAR`, frontera de la biblioteca de diseños y puerta de salida única. **No reemplaza a ADR-0053**,
 que recibió una nota posterior fechada. Registro en [`docs/automation/decisions/I-72.md`](../automation/decisions/I-72.md) §§21–23.
+
+**ADR-0061 nació `propuesto` el 2026-12-14** al integrar I-75 e I-76, ramas rápidas sin contrato ni Architect. Por eso se
+redactó después de implementar. Registra cómo quedan guardadas en el DWG las plantillas de dibujo de I-76, que sustituyen la
+«cabecera tipo» de I-75. Los números 0055 a 0060 ya los usan los ADR de las ramas de I-74 (Lotes 02 a 08), todavía sin integrar.

@@ -86,13 +86,15 @@ namespace RackCad.Plugin.VentanaRackCad
     {
         private readonly Document _document;
         private readonly long _requestId;
+        private readonly string _label;
         private RackUpdateAllTransaction _transaction;
         private ProgressMeter _meter;
 
-        internal RackCadUpdateAllUnits(Document document, long requestId)
+        internal RackCadUpdateAllUnits(Document document, long requestId, string label = "Actualizar todo") // I-76: «Plantillas» writes its racks here too
         {
             _document = document;
             _requestId = requestId;
+            _label = label;
         }
 
         // What the re-read of a rack keeps for its write: the views of the rack and the plan of its system.
@@ -126,11 +128,11 @@ namespace RackCad.Plugin.VentanaRackCad
             {
                 _meter = new ProgressMeter();
                 _meter.SetLimit(total * 2 + 1);
-                _meter.Start("RackCad: Actualizar todo");
+                _meter.Start("RackCad: " + _label);
             }
 
             if (done == 0 && item != null)
-                _document.Editor.WriteMessage("\nRackCad «Actualizar todo»: " + step.ToLowerInvariant() + " " + UpdateAllText.Count(total, "borrador", "borradores") + "…");
+                _document.Editor.WriteMessage("\nRackCad «" + _label + "»: " + step.ToLowerInvariant() + " " + UpdateAllText.Count(total, "borrador", "borradores") + "…");
             _meter.MeterProgress();
         }
 
@@ -206,7 +208,7 @@ namespace RackCad.Plugin.VentanaRackCad
                     return PreflightRack(item.RackId, "El rack ya no está en el dibujo.", blocks =>
                     {
                         var embed = blocks[0].Embed;
-                        var registry = RackSelectivoCommands.ReadProjectVariables(_document, out _);
+                        var registry = RackSelectivoCommands.ReadProjectVariables(_document);
                         var catalog = LateralHeaderDrawService.LoadCatalog(); // I-74 (Proposal V5 §6.1): R3, with what the Plugin draws with
                         var plan = RackDoorRules.PlanSelectiveApply(embed?.Kind, embed?.Design, registry, item.Selective, catalog);
                         return plan.CanWrite ? Ready(blocks, null) : UpdateAllCheck.Refused(plan.Reason);
@@ -306,7 +308,7 @@ namespace RackCad.Plugin.VentanaRackCad
                     // I-74 (Proposal V5 §§6.1, 6.3): R3 with the catalogue the Plugin draws with; the half reports what it persisted and
                     // whether its redraw was confirmed, and the rack is confirmed in RackWritten, inside the transaction, with this register.
                     var write = item.Selective;
-                    var registry = RackSelectivoCommands.ReadProjectVariables(_document, out _);
+                    var registry = RackSelectivoCommands.ReadProjectVariables(_document);
                     var catalog = LateralHeaderDrawService.LoadCatalog();
                     var plan = RackDoorRules.PlanSelectiveApply(embed?.Kind, embed?.Design, registry, write, catalog);
                     if (!plan.CanWrite) return UpdateAllApplied.Failed(plan.Reason);
@@ -323,6 +325,7 @@ namespace RackCad.Plugin.VentanaRackCad
                     var plan = (PushBackApplyPlan)state.Plan;
                     var system = PushBackDoorRules.Named(write.System, write.Name, embed.Name);
                     var (redrawn, erased) = RackPushBackWindowDrawing.Apply(_document, blockId, embed, plan.Project, write.Design, system, write.RackId, null);
+                    RackPushBackWindowDrawing.AdoptTemplates(_document, redrawn, write.Design, plan.Project); // I-76
                     return RackWritten(write.RackId, views, redrawn, erased, write.Properties, RackDoorRules.AnswerForApply(_requestId, write.RackId, redrawn, erased));
                 }
 

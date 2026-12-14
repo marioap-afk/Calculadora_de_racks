@@ -106,14 +106,23 @@ namespace RackCad.Application.Systems.Selective
 
                 foreach (var level in bays[bay].Levels)
                 {
-                    if (level == null || Connects(catalog, level.BeamId))
+                    if (level == null)
                     {
                         continue;
                     }
 
-                    var label = string.IsNullOrWhiteSpace(level.BeamId) ? "(sin larguero)" : catalog?.DescribeId(level.BeamId) ?? level.BeamId;
-                    return where + (bay + 1) + ": el larguero «" + label + "» no conecta con el poste estructural "
-                        + "(su ménsula no es de troquel redondo). Elige un larguero de troquel redondo.";
+                    // I-75: the back larguero hangs on the same structural post, so it must connect too.
+                    foreach (var beamId in new[] { level.BeamId, level.BackBeamOrFront })
+                    {
+                        if (Connects(catalog, beamId))
+                        {
+                            continue;
+                        }
+
+                        var label = string.IsNullOrWhiteSpace(beamId) ? "(sin larguero)" : catalog?.DescribeId(beamId) ?? beamId;
+                        return where + (bay + 1) + ": el larguero «" + label + "» no conecta con el poste estructural "
+                            + "(su ménsula no es de troquel redondo). Elige un larguero de troquel redondo.";
+                    }
                 }
             }
 

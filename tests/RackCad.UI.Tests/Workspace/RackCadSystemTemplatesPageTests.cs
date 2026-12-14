@@ -1,0 +1,481 @@
+#nullable enable
+using System;
+using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using RackCad.Application.Systems.Selective;
+using RackCad.Application.VentanaRackCad;
+using RackCad.Domain.Systems.Selective;
+using RackCad.UI.VentanaRackCad;
+using Xunit;
+using static RackCad.UI.Tests.SelectiveTemplatesEditorTests;
+using static RackCad.UI.Tests.SelectiveWindowFixtures;
+
+namespace RackCad.UI.Tests
+{
+    /// <summary>
+    /// I-76: the frente and level templates of Selectivo in the page «Plantillas de dibujo» and in the editor of a Selectivo (the Owner,
+    /// 2026-12-14), over the same drawing in memory as the cabeceras. Generic sample racks, no data of a client.
+    /// </summary>
+    public sealed partial class RackCadTemplatesPageTests
+    {
+        private const string FrenteId = "f-1";
+
+        private static DrawingSystemTemplate ThreeLevels(int levels = 3)
+        {
+            var template = new DrawingSystemTemplate { Id = FrenteId, Name = "Tres niveles", Kind = DrawingSystemTemplateKind.Frente, FloorBeam = true, FloorBeamRise = 4.0 };
+            for (var i = 0; i < levels; i++) template.Levels.Add(Cell(40.0, 60.0));
+            return template;
+        }
+
+        // The design with those fronts on the frente template, as the editor leaves it.
+        private static SelectivePalletDesign WithFrente(SelectivePalletDesign design, params int[] fronts)
+        {
+            var draft = new SelectiveDraftEditor(UiSupport.LoadCatalogSafe());
+            Assert.True(draft.LoadFrom(design, null, "A"), draft.LastError);
+            var edit = draft.UseFrenteTemplate(fronts, ThreeLevels());
+            Assert.False(edit.Refused, edit.Error);
+            Assert.True(draft.Recompose(), draft.LastError);
+            return draft.Design;
+        }
+
+        private static Rig SystemRacks() => new Rig(("SEL-1", "Selectivo A", WithFrente(Structure(), 0)), ("SEL-2", "Selectivo B", WithFrente(Structure(), 0, 1)),
+            ("SEL-3", "Selectivo C", Structure()));
+
+        private static void AnswerWriteAndRead(Rig rig)
+        {
+            var reads = rig.Door.Reads.Count;
+            rig.Door.AnswerWrite();
+            if (rig.Door.Reads.Count > reads) rig.Door.AnswerRead();
+        }
+
+        [Fact]
+        public void Systems_ThePageListsTheFrenteTemplatesAndUpdatesEveryRackThatUsesOne()
+        {
+            var rig = SystemRacks();
+            var page = rig.Show();
+            var systems = page.Systems;
+
+            var row = Assert.Single(systems.FrenteRows);
+            Assert.Equal("Tres niveles", row.Name);
+            Assert.Equal("2 racks", row.Uses);
+            Assert.Equal("Al día", row.State);
+            Assert.Empty(systems.NivelRows);
+            Assert.Contains("Ninguna todavía", systems.NivelEmptyText);
+
+            page.OpenSystem(FrenteId);
+            Assert.True(systems.IsDetail);
+            Assert.True(page.IsAnyDetail);
+            Assert.False(page.IsDetail);
+            Assert.Equal("Frente · 3 niveles · 2 racks", systems.Caption);
+            Assert.Equal(new[] { "N3", "N2", "N1" }, systems.LevelRows.Select(r => r.Label));
+            Assert.Equal("F1", systems.Uses.Single(u => u.RackId == "SEL-1").Where);
+
+            // A value of the top level: a draft, and the drawing does not change yet.
+            systems.LevelRows[0].Count = "3";
+            Assert.Equal("Modificada", systems.State);
+            Assert.Contains("El dibujo todavía no cambia", systems.ChangesText);
+            Assert.Empty(rig.Door.Writes);
+
+            systems.AskUpdate();
+            Assert.True(systems.IsAskingUpdate);
+            Assert.Equal(2, systems.UpdateRows.Count);
+            Assert.Equal("Actualizar 2 racks", systems.ConfirmLabel);
+            systems.Confirm();
+            AnswerWriteAndRead(rig);
+
+            Assert.False(systems.IsAsking);
+            Assert.Equal("Al día", systems.State);
+            var design = rig.Door.Design("SEL-2");
+            Assert.Equal(3, design.Bays[1].Levels[2].PalletCount);
+            Assert.Equal(FrenteId, SelectiveSystemTemplates.FrenteOf(design, design.Bays[1])?.Id);
+            Assert.Equal(2, rig.Door.Design("SEL-3").Bays[1].Levels[0].PalletCount); // it uses none
+        }
+
+        [Fact]
+        public void Systems_EachLevelSaysItsParrillaAndItsTope_AndANewLevelIsLikeTheTopOne()
+        {
+            var rig = SystemRacks();
+            var page = rig.Show();
+            var systems = page.Systems;
+            page.OpenSystem(FrenteId);
+
+            var top = systems.LevelRows[0];
+            Assert.Equal(new[] { "Cada rack", "Con", "Sin" }, top.Parrilla.Options.Select(o => o.Label));
+            Assert.Equal("Cada rack", top.Parrilla.Options.Single(o => o.Value == top.Parrilla.SelectedValue).Label);
+            Assert.Equal("Parrilla de N3", top.Parrilla.Label);
+            Assert.Equal("Tope de N3", top.Tope.Label);
+
+            top.Parrilla.SelectedValue = top.Parrilla.Options.Single(o => o.Label == "Sin").Value;
+            systems.LevelRows[1].Tope.SelectedValue = systems.LevelRows[1].Tope.Options.Single(o => o.Label == "Con").Value;
+            Assert.Equal("Modificada", systems.State);
+            Assert.Contains("N3: parrilla cada rack → sin", systems.ChangesText);
+            Assert.Contains("N2: tope cada rack → con", systems.ChangesText);
+            Assert.Empty(rig.Door.Writes);
+
+            systems.AddLevel();
+            Assert.Equal(new[] { "N4", "N3", "N2", "N1" }, systems.LevelRows.Select(r => r.Label));
+            Assert.Equal("Sin", systems.LevelRows[0].Parrilla.Options.Single(o => o.Value == systems.LevelRows[0].Parrilla.SelectedValue).Label);
+
+            // Without «larguero a piso», N1 rests on the floor: no larguero there, so nothing to choose.
+            systems.FloorBeam = false;
+            var floor = systems.LevelRows[^1];
+            Assert.False(floor.Parrilla.IsEnabled);
+            Assert.Equal("Sin larguero", Assert.Single(floor.Parrilla.Options).Label);
+            systems.FloorBeam = true;
+
+            systems.AskUpdate();
+            systems.Confirm();
+            AnswerWriteAndRead(rig);
+
+            Assert.Equal("Al día", systems.State);
+            var design = rig.Door.Design("SEL-2");
+            var used = SelectiveSystemTemplates.FrenteOf(design, design.Bays[1]);
+            Assert.Equal(FrenteId, used?.Id);
+            Assert.False(SelectiveSystemTemplates.SafetyAt(used, 2).Parrilla);
+            Assert.False(SelectiveSystemTemplates.SafetyAt(used, 3).Parrilla);
+            Assert.True(SelectiveSystemTemplates.SafetyAt(used, 1).Tope);
+            Assert.Null(SelectiveSystemTemplates.SafetyAt(used, 0).Parrilla);
+            Assert.Contains("parrilla y tope", systems.WhatText);
+        }
+
+        [Fact]
+        public void Systems_ARackWhoseFixedCabeceraWouldNoLongerReachIsAskedAgain_AndCanStayAsItIs()
+        {
+            var rig = new Rig(("SEL-1", "Selectivo A", WithFrente(With(Reinforced()), 0)), ("SEL-2", "Selectivo B", WithFrente(Structure(), 0)));
+            var page = rig.Show();
+            var systems = page.Systems;
+            page.OpenSystem(FrenteId);
+            systems.AddLevel();
+            systems.AddLevel();
+            Assert.Equal(5, systems.LevelRows.Count);
+
+            systems.AskUpdate();
+            systems.Confirm();
+            AnswerWriteAndRead(rig);
+
+            // Nothing was written; the question is back with what fails in that rack.
+            Assert.True(systems.IsAskingUpdate);
+            var problem = systems.UpdateRows.Single(r => r.RackId == "SEL-1");
+            Assert.True(problem.HasProblem);
+            Assert.Contains("ya no llegaría al último nivel", problem.Problem);
+            Assert.False(systems.CanConfirm);
+            Assert.Equal(3, rig.Door.Design("SEL-2").Bays[0].Levels.Count);
+
+            problem.KeepsOwn = true;
+            Assert.True(systems.CanConfirm);
+            Assert.Contains("dejar 1 como están", systems.ConfirmLabel);
+            systems.Confirm();
+            AnswerWriteAndRead(rig);
+
+            Assert.False(systems.IsAsking);
+            var kept = rig.Door.Design("SEL-1");
+            Assert.Equal(3, kept.Bays[0].Levels.Count);
+            Assert.Null(SelectiveSystemTemplates.FrenteOf(kept, kept.Bays[0]));
+            var updated = rig.Door.Design("SEL-2");
+            Assert.Equal(5, updated.Bays[0].Levels.Count);
+            Assert.Equal(FrenteId, SelectiveSystemTemplates.FrenteOf(updated, updated.Bays[0])?.Id);
+        }
+
+        [Fact]
+        public void Systems_ANewLevelTemplateFromTheListIsSavedInTheDrawing()
+        {
+            var rig = SystemRacks();
+            var page = rig.Show();
+            var systems = page.Systems;
+
+            page.AskNewSystem(DrawingSystemTemplateKind.Nivel);
+            Assert.True(systems.IsAskingName);
+            Assert.Equal("Nueva plantilla de nivel", systems.QuestionTitle);
+            systems.QuestionName = "Tres niveles"; // the name of the frente one
+            systems.Confirm();
+            Assert.NotEmpty(systems.QuestionError);
+            systems.QuestionName = "Tarima chica";
+            systems.Confirm();
+
+            Assert.True(systems.IsDetail);
+            Assert.False(systems.IsFrente);
+            Assert.Equal("Nueva", systems.State);
+            Assert.Single(systems.LevelRows);
+            systems.LevelRows[0].Frente = "36";
+            systems.LevelRows[0].Alto = "x";
+            Assert.NotEmpty(systems.LevelRows[0].Error);
+
+            systems.AskUpdate(); // no rack uses it: written at once
+            AnswerWriteAndRead(rig);
+
+            var saved = Assert.Single(rig.Door.Register.Systems, t => t.Kind == DrawingSystemTemplateKind.Nivel);
+            Assert.Equal("Tarima chica", saved.Name);
+            Assert.Equal(36.0, saved.Levels[0].Pallet.Frente);
+            Assert.Equal("Al día", systems.State);
+            Assert.Equal("Tarima chica", Assert.Single(systems.NivelRows).Name);
+        }
+
+        [Fact]
+        public void Systems_TheEditorOfASelectivoUsesAndMakesThem_AndWhatItMakesReachesThePage()
+        {
+            var rig = SystemRacks();
+            var editor = rig.EditHere("SEL-3");
+
+            editor.SelectFront(1);
+            var choice = editor.FrenteTemplateChoice;
+            Assert.Equal(new[] { "Propio, de este rack", "Tres niveles" }, choice.Options.Select(o => o.Label));
+            Assert.Equal("own", choice.SelectedValue);
+            choice.SelectedValue = choice.Options[1].Value;
+
+            Assert.Equal(string.Empty, choice.Error);
+            Assert.Same(choice, editor.FrenteTemplateChoice); // refreshed in place: the list that commits is never taken away
+            Assert.Equal(FrenteId, editor.Draft.FrenteTemplateAt(0, 1)?.Id);
+            Assert.Equal(3, editor.Draft.LevelCount(0, 1));
+            Assert.Equal("Tres niveles", editor.Columns[1].TemplateName);
+            var cell = editor.Rows.SelectMany(r => r.Cells).First(c => c.FrontIndex == 1 && c.LevelIndex == 0);
+            Assert.Equal("F", cell.TemplateBadge);
+            Assert.True(editor.IsDirty);
+
+            // A cell of its own becomes a level template.
+            editor.ClickCell(0, 0, false, false);
+            Assert.True(editor.CanMakeNivelTemplate);
+            editor.AskMakeSystemTemplate(DrawingSystemTemplateKind.Nivel);
+            Assert.Equal("Nueva plantilla de nivel con la celda F1 · N1", editor.MakeSystemTitle);
+            editor.NewSystemName = "Chica";
+            editor.ConfirmMakeSystemTemplate();
+            Assert.Empty(editor.NewSystemError);
+            Assert.Equal("Chica", editor.Draft.NivelTemplateAt(0, 0, 0)?.Name);
+
+            editor.RequestWrite();
+            rig.Door.AnswerSelectiveWrite();
+
+            var page = rig.Show();
+            Assert.Equal("3 racks", page.Systems.FrenteRows.Single().Uses); // SEL-1, SEL-2 and now SEL-3
+            Assert.Equal("Chica", Assert.Single(page.Systems.NivelRows).Name);
+        }
+
+        [Fact]
+        public void Systems_SeeTemplateFromTheEditorOpensItInThePage()
+        {
+            var rig = SystemRacks();
+            var editor = rig.EditHere("SEL-1");
+
+            editor.ClickCell(0, 1, false, false);
+            Assert.True(editor.CanSeeSystemTemplate);
+            editor.SeeSystemTemplate();
+            Assert.Equal(RackCadWindowPage.Plantillas, rig.Window.Page);
+            rig.Door.AnswerRead();
+
+            var page = rig.Window.TemplatesPage!;
+            Assert.True(page.Systems.IsDetail, page.Message);
+            Assert.Equal("Tres niveles", page.Systems.Name);
+        }
+
+        [Fact]
+        public void Systems_AnotherDrawingAndBackKeepTheEditorAndThePage()
+        {
+            var rig = SystemRacks();
+            var editor = rig.EditHere("SEL-1");
+            editor.SelectFront(1);
+            editor.FrenteTemplateChoice.SelectedValue = editor.FrenteTemplateChoice.Options[1].Value;
+            rig.Show();
+
+            // Another drawing becomes the active one (a second document opened), and then this one again.
+            rig.Host.Snapshot = WorkspacePanelFixtures.Ready(session: 8);
+            rig.Window.Refresh();
+            rig.Host.Snapshot = WorkspacePanelFixtures.Ready(session: 7);
+            rig.Window.Refresh();
+            rig.Summary.Dead.Add(new RackCad.Application.Workspace.SessionId(8));
+            rig.Window.Refresh();
+
+            Assert.Equal(FrenteId, editor.Draft.FrenteTemplateAt(0, 1)?.Id);
+        }
+
+        // The same design with those fronts on another frente template.
+        private static SelectivePalletDesign WithFrenteOf(SelectivePalletDesign design, DrawingSystemTemplate template, params int[] fronts)
+        {
+            var draft = new SelectiveDraftEditor(UiSupport.LoadCatalogSafe());
+            Assert.True(draft.LoadFrom(design, null, "A"), draft.LastError);
+            var edit = draft.UseFrenteTemplate(fronts, template);
+            Assert.False(edit.Refused, edit.Error);
+            Assert.True(draft.Recompose(), draft.LastError);
+            return draft.Design;
+        }
+
+        private static DrawingSystemTemplate FiveLevels()
+        {
+            var template = ThreeLevels(5);
+            template.Id = "f-2";
+            template.Name = "Cinco niveles";
+            return template;
+        }
+
+        // Review of e9aa0ed2, 3: a delete whose other template a rack cannot take (its fixed cabecera would no longer reach) asks again, and
+        // that rack may stay as it is, with its frentes as its own, while the others take the other template.
+        [Fact]
+        public void Systems_ADeleteWhoseOtherTemplateARackCannotTake_IsAskedAgain_AndThatRackCanStayAsItIs()
+        {
+            var rig = new Rig(("SEL-1", "Selectivo A", WithFrente(With(Reinforced()), 0)), ("SEL-2", "Selectivo B", WithFrente(Structure(), 0)),
+                ("SEL-3", "Selectivo C", WithFrenteOf(Structure(), FiveLevels(), 0)));
+            var page = rig.Show();
+            var systems = page.Systems;
+            page.OpenSystem(FrenteId);
+
+            systems.AskDelete();
+            Assert.True(systems.CanReplace);
+            Assert.False(systems.ShowsUpdateRows);
+            systems.DeleteReplaces = true;
+            systems.Confirm();
+            AnswerWriteAndRead(rig);
+
+            // Nothing was written; the question is back, with the same other template and what fails in that rack.
+            Assert.True(systems.IsAskingDelete);
+            Assert.True(systems.DeleteReplaces);
+            Assert.Equal("f-2", systems.Replacement.SelectedValue);
+            Assert.True(systems.ShowsUpdateRows);
+            var problem = systems.UpdateRows.Single(r => r.RackId == "SEL-1");
+            Assert.True(problem.HasProblem);
+            Assert.False(systems.UpdateRows.Single(r => r.RackId == "SEL-2").HasProblem);
+            Assert.False(systems.CanConfirm);
+            Assert.Equal(FrenteId, SelectiveSystemTemplates.FrenteOf(rig.Door.Design("SEL-2"), rig.Door.Design("SEL-2").Bays[0])?.Id);
+
+            problem.KeepsOwn = true;
+            Assert.True(systems.CanConfirm);
+            systems.Confirm();
+            AnswerWriteAndRead(rig);
+
+            Assert.False(systems.IsAsking);
+            var kept = rig.Door.Design("SEL-1");
+            Assert.Null(SelectiveSystemTemplates.FrenteOf(kept, kept.Bays[0]));
+            Assert.Equal(3, kept.Bays[0].Levels.Count);
+            var replaced = rig.Door.Design("SEL-2");
+            Assert.Equal("f-2", SelectiveSystemTemplates.FrenteOf(replaced, replaced.Bays[0])?.Id);
+            Assert.Equal(5, replaced.Bays[0].Levels.Count);
+            Assert.DoesNotContain(systems.FrenteRows, r => r.Name == "Tres niveles");
+            Assert.Contains("usa ahora «Cinco niveles»", page.Message);
+            Assert.Contains("se quedó con esos frentes como propios", page.Message);
+        }
+
+        // Review of e9aa0ed2, 4: one question at a time, between the cabeceras and the frentes.
+        [Fact]
+        public void Systems_ACabeceraQuestionDropsTheQuestionOfANewFrente()
+        {
+            var rig = new Rig(("SEL-1", "Selectivo A", WithFrente(With(Reinforced()), 0)));
+            var page = rig.Show();
+            var systems = page.Systems;
+
+            page.AskNewSystem(DrawingSystemTemplateKind.Frente);
+            Assert.True(systems.IsAsking);
+            page.AskNew();
+            Assert.True(page.IsAskingNew);
+            Assert.False(systems.IsAsking);
+
+            page.CancelQuestion();
+            page.AskNewSystem(DrawingSystemTemplateKind.Nivel);
+            Assert.True(systems.IsAsking);
+            page.Open(page.Rows.First().Id);
+            Assert.True(page.IsDetail);
+            Assert.False(systems.IsAsking);
+        }
+
+        // The crash of the smoke of 2026-12-14 (stack overflow, AutoCAD closed): a second drawing opened and closed with the window open. The
+        // view of the page of each drawing is out of any window for a moment (here, all the time: the window is not shown), and WPF groups their
+        // options «Dejar su copia» / «Cambiarla por otra» together: each one unchecked the other through its page, without end.
+        [Fact]
+        public void Systems_TheViewsOfTwoDrawingsDoNotShareTheirOptions()
+        {
+            StaTestRunner.Run(() =>
+            {
+                var rig = SystemRacks();
+                var window = new RackCadWindowView(rig.Window);
+                rig.Show();
+                Pump();
+                var first = window.TemplatesView!;
+
+                rig.Host.Snapshot = WorkspacePanelFixtures.Ready(session: 8);
+                rig.Window.Refresh();
+                Pump();
+                var other = window.TemplatesView!;
+                Assert.NotSame(first, other);
+
+                rig.Host.Snapshot = WorkspacePanelFixtures.Ready(session: 7);
+                rig.Window.Refresh();
+                rig.Summary.Dead.Add(new RackCad.Application.Workspace.SessionId(8));
+                rig.Window.Refresh();
+                Pump();
+                var back = window.TemplatesView!;
+
+                foreach (var view in new[] { first, other, back })
+                {
+                    Assert.True(view.ViewModel.DeleteKeepsCopies);
+                    Assert.True(view.ViewModel.Systems.DeleteKeepsCopies);
+                    Assert.True(view.DeleteKeepOption.IsChecked);
+                    Assert.False(view.DeleteReplaceOption.IsChecked);
+                }
+
+                Assert.Equal(3, new[] { first, other, back }.Select(v => v.DeleteKeepOption.GroupName).Distinct().Count());
+                Assert.Equal(3, new[] { first, other, back }.Select(v => v.FixedHeightOption.GroupName).Distinct().Count());
+            });
+        }
+
+        [Fact]
+        public void Systems_TheViewShowsTheListsTheDetailAndItsQuestions()
+        {
+            StaTestRunner.Run(() =>
+            {
+                var rig = SystemRacks();
+                var window = new RackCadWindowView(rig.Window);
+                var shell = new Window { Content = window, Width = 1300, Height = 900, WindowStartupLocation = WindowStartupLocation.Manual, Left = 0, Top = 0 };
+                shell.Show();
+                try
+                {
+                    rig.Show();
+                    Pump();
+                    var view = window.TemplatesView!;
+                    Assert.Contains("Tres niveles", Descendants<Button>(view.FrenteList).Select(b => b.Content as string));
+                    Assert.True(view.NivelEmptyText.IsVisible);
+
+                    Click(Descendants<Button>(view.FrenteList).Single());
+                    Assert.True(view.SystemDetailPanel.IsVisible);
+                    Assert.True(view.SystemDetailHead.IsVisible);
+                    Assert.False(view.ListPanel.IsVisible);
+                    Assert.False(view.DetailPanel.IsVisible);
+                    Assert.Equal("Tres niveles", view.SystemNameText.Text);
+                    // Five lists a level: larguero, trasero, peralte, parrilla and tope.
+                    Assert.Equal(3, Descendants<ComboBox>(view.SystemLevelList).Count(c => c.IsVisible) / 5);
+                    Assert.True(view.SystemFloorBeamBox.IsChecked);
+
+                    Click(view.AddLevelButton);
+                    Assert.Equal(4, view.ViewModel.Systems.LevelRows.Count);
+                    Assert.Equal("Modificada", view.SystemStateText.Text);
+                    Assert.NotEmpty(view.SystemChangesText.Text);
+
+                    // A larguero of a level from its list, which stays the same list.
+                    var beam = Descendants<ComboBox>(view.SystemLevelList).First();
+                    beam.SelectedIndex = beam.Items.Count - 1;
+                    Pump();
+                    Assert.Same(beam, Descendants<ComboBox>(view.SystemLevelList).First());
+
+                    Click(view.SystemUpdateButton);
+                    Assert.True(view.SystemQuestionPanel.IsVisible);
+                    Assert.Contains("Selectivo B", Descendants<TextBlock>(view.SystemUpdateList).Where(t => t.IsVisible).Select(t => t.Text));
+                    Click(view.SystemCancelButton);
+                    Assert.False(view.SystemQuestionPanel.IsVisible);
+
+                    Click(view.SystemRenameButton);
+                    Assert.True(view.SystemQuestionNameBox.IsKeyboardFocusWithin || view.SystemQuestionNameBox.IsFocused);
+                    view.SystemQuestionNameBox.Text = "Tres niveles altos";
+                    Click(view.SystemConfirmButton);
+                    Assert.Equal("Tres niveles altos", view.SystemNameText.Text); // a change of the draft, as the others
+                    Assert.Empty(rig.Door.Writes);
+
+                    Click(view.SystemBackButton);
+                    Assert.True(view.ListPanel.IsVisible);
+                    Click(view.NewFrenteButton);
+                    Assert.True(view.SystemQuestionPanel.IsVisible);
+                    Assert.Equal("Nueva plantilla de frente", view.SystemQuestionTitle.Text);
+                }
+                finally
+                {
+                    shell.Close();
+                }
+            });
+        }
+    }
+}

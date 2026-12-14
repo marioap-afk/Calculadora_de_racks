@@ -25,6 +25,26 @@ namespace RackCad.Domain.Systems.Selective
 
         public FrameConstruction HeaderConstruction { get; set; }
 
+        /// <summary>
+        /// I-76: the cabecera templates of the drawing this rack uses, its own copies (<see cref="PostCabeceraTemplateIds"/> says where). A
+        /// template no post uses does not belong here: the register of the drawing keeps it.
+        /// </summary>
+        public IList<DrawingCabeceraTemplate> CabeceraTemplates { get; } = new List<DrawingCabeceraTemplate>();
+
+        /// <summary>
+        /// I-76: the template each post uses: entry <c>k</c> is fondo <c>k</c> (fondo 0 included), and inside it one id per post of THAT fondo.
+        /// Null, empty, a short row or a missing row mean «calculated». A post with its own custom cabecera
+        /// (<see cref="PostCabeceras"/>, <see cref="ExtraFondoPostCabeceras"/>) uses the custom: an id never hides it. Read through
+        /// <c>SelectiveCabeceraTemplates</c>, the one rule.
+        /// </summary>
+        public IList<IList<string>> PostCabeceraTemplateIds { get; } = new List<IList<string>>();
+
+        /// <summary>
+        /// I-76: the frente and level templates of the drawing this rack uses, its own copies (<see cref="SelectiveBayDesign.FrenteTemplateId"/>
+        /// and <see cref="SelectiveCell.NivelTemplateId"/> say where). A template no frente or cell uses does not belong here.
+        /// </summary>
+        public IList<DrawingSystemTemplate> SystemTemplates { get; } = new List<DrawingSystemTemplate>();
+
         /// <summary>Horizontal tolerance per gap between/around pallets (in). Editable; default 4".</summary>
         public double PalletTolerance { get; set; } = 4.0;
 
@@ -107,6 +127,17 @@ namespace RackCad.Domain.Systems.Selective
         /// own peralte in the frontal/planta; the larguero spacing adapts to each post's troquel.
         /// </summary>
         public IList<double> PostPeraltes { get; } = new List<double>();
+
+        /// <summary>
+        /// I-75: per-post EXTENSION (in) of the FRONT post above its cabecera, one entry per post position (N frentes → N+1
+        /// posts); &lt;= 0 or a short list = none. A mezzanine railing («barandal») rises above the top floor on the posts of
+        /// its edge: the front post of the rack's front face (fondo 0), never the cabecera itself, which keeps its height,
+        /// celosía and recipe. Formed cabeceras only.
+        /// </summary>
+        public IList<double> PostFrontExtensions { get; } = new List<double>();
+
+        /// <summary>I-75: the same for the BACK post of the rack's back face (the last fondo's back post).</summary>
+        public IList<double> PostBackExtensions { get; } = new List<double>();
 
         // ---- Annotation / drawing toggles ----
 
@@ -730,6 +761,12 @@ namespace RackCad.Domain.Systems.Selective
         /// </summary>
         public IList<SelectiveSegment> Segments { get; } = new List<SelectiveSegment>();
 
+        /// <summary>
+        /// I-76: the frente template this bay uses (<see cref="DrawingSystemTemplate"/>), or null. Its levels, its «larguero a piso» and its
+        /// elevation are then the template's, written here; the link holds only while they are (<c>SelectiveSystemTemplates</c>).
+        /// </summary>
+        public string FrenteTemplateId { get; set; }
+
         /// <summary>The level cells of this bay, bottom to top. Each cell can differ (pallet, count, beam).</summary>
         public IList<SelectiveCell> Levels { get; } = new List<SelectiveCell>();
     }
@@ -760,6 +797,15 @@ namespace RackCad.Domain.Systems.Selective
         /// <summary>Catalog id of the beam (larguero) at this level.</summary>
         public string BeamId { get; set; }
 
+        /// <summary>
+        /// I-75: catalog id of the BACK larguero of this level (the one on the back posts), when it differs from the front
+        /// one. Null/blank = the same larguero as the front, which is what every design written before this field showed.
+        /// A mezzanine deck needs it: the side of a rack that gives to a floor over the aisle takes a step beam with an
+        /// angle, the other side a plain step beam. Same troquel, same length and same peralte as the front: only the
+        /// profile changes, so the vertical stack, the post spacing and the height never depend on it.
+        /// </summary>
+        public string BackBeamId { get; set; }
+
         /// <summary>Beam peralte (block parameter) at this level.</summary>
         public double BeamPeralte { get; set; }
 
@@ -768,6 +814,12 @@ namespace RackCad.Domain.Systems.Selective
 
         /// <summary>Manual override for the clear/separation BELOW this level's beam (in), snapped up to the troquel grid. Null = auto.</summary>
         public double? ClearOverride { get; set; }
+
+        /// <summary>
+        /// I-76: the level template this cell uses (<see cref="DrawingSystemTemplate"/>), or null; never in a bay with a frente template, which
+        /// gives all its levels. The values above are then the template's; the link holds only while they are.
+        /// </summary>
+        public string NivelTemplateId { get; set; }
     }
 
     /// <summary>A pallet ("tarima"). Frontal needs its front and height; depth (fondo) comes with the lateral view.</summary>

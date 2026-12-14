@@ -38,6 +38,17 @@ namespace RackCad.Application.Systems.Selective
             => HeaderInstanceGrouper.Group(Build(system, catalog), GroupPrefix);
 
         public IReadOnlyList<HeaderBlockInstance> Build(SelectiveRackSystem system, RackCatalog catalog)
+            => Build(system, catalog, backFace: false);
+
+        /// <summary>
+        /// I-75: the frontal seen from the BACK face — the same geometry, with each level's larguero replaced by its back
+        /// larguero (<see cref="SelectiveLevel.BackBeamOrFront"/>). Never drawn: the BOM counts the back largueros from it,
+        /// so a level whose back larguero differs from the front one is counted as one of each instead of two fronts.
+        /// </summary>
+        public IReadOnlyList<HeaderBlockInstance> BuildBackFace(SelectiveRackSystem system, RackCatalog catalog)
+            => Build(system, catalog, backFace: true);
+
+        private IReadOnlyList<HeaderBlockInstance> Build(SelectiveRackSystem system, RackCatalog catalog, bool backFace)
         {
             var instances = new List<HeaderBlockInstance>();
 
@@ -140,7 +151,9 @@ namespace RackCad.Application.Systems.Selective
                 var plateEntry = catalog?.BasePlates.FindBasePlate(plateId);
                 var platePeralte = cabecera?.LeftBasePlate?.PeralteOverride ?? plateEntry?.StandardPeralte(postPeralte) ?? 0.0;
 
-                plateId = AddCabeceraPost(i, ownCabecera: true, origin, postHeight, postPeralte, plateId, platePeralte);
+                // I-75: a railing post rises above its cabecera; seen from the front, the taller of the two posts of the frame shows.
+                var railing = Math.Max(SelectivePostGeometry.PostExtensionAt(system, i, back: false), SelectivePostGeometry.PostExtensionAt(system, i, back: true));
+                plateId = AddCabeceraPost(i, ownCabecera: true, origin, postHeight + railing, postPeralte, plateId, platePeralte);
 
                 // A LATERAL at this frente replaces the botas; otherwise the botas draw.
                 if (SelectiveSafetyPlacement.DrawsAt(laterales, i))
@@ -171,14 +184,14 @@ namespace RackCad.Application.Systems.Selective
                 if (tramos == null)
                 {
                     // Normal full bay: one larguero per level spanning the whole bay.
-                    AddLargueros(instances, bay.Levels, CachedBlock, view, postX[i] + troquelX, bay.BeamLength);
+                    AddLargueros(instances, bay.Levels, CachedBlock, view, postX[i] + troquelX, bay.BeamLength, backFace);
                     continue;
                 }
 
                 foreach (var tramo in tramos)
                 {
                     if (!tramo.Loaded) continue;
-                    AddLargueros(instances, bay.Levels, CachedBlock, view, postX[i] + tramo.StartOffset + troquelX, tramo.Length);
+                    AddLargueros(instances, bay.Levels, CachedBlock, view, postX[i] + tramo.StartOffset + troquelX, tramo.Length, backFace);
                 }
 
                 // Intermediate posts = the left post of every tramo except the first (Tramos[k].StartOffset, k>=1).
@@ -507,16 +520,17 @@ namespace RackCad.Application.Systems.Selective
         /// stretched to <paramref name="beamLongitud"/> and to its level's peralte, sitting at the level's resolved Y.</summary>
         private static void AddLargueros(
             ICollection<HeaderBlockInstance> instances, IEnumerable<SelectiveLevel> levels,
-            Func<string, string> cachedBlock, string view, double beamX, double beamLongitud)
+            Func<string, string> cachedBlock, string view, double beamX, double beamLongitud, bool backFace)
         {
             foreach (var level in levels)
             {
                 var at = new Point2D(beamX, level.Y);
+                var beamId = backFace ? level.BackBeamOrFront : level.BeamId;
                 var beam = new HeaderBlockInstance
                 {
                     Role = HeaderBlockRole.Beam,
-                    PieceId = level.BeamId,
-                    BlockName = cachedBlock(level.BeamId),
+                    PieceId = beamId,
+                    BlockName = cachedBlock(beamId),
                     View = view,
                     Insertion = at,
                     ConnectionAnchor = at

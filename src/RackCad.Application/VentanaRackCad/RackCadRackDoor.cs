@@ -7,6 +7,7 @@ using RackCad.Application.ProjectVariables;
 using RackCad.Application.Systems.Selective;
 using RackCad.Application.Systems.Shared;
 using RackCad.Application.Workspace;
+using RackCad.Domain.RackFrames;
 using RackCad.Domain.Systems.Dynamic;
 using RackCad.Domain.Systems.Selective;
 
@@ -36,7 +37,11 @@ namespace RackCad.Application.VentanaRackCad
 
     /// <summary>What AutoCAD read of ONE rack for the RackCad window, for the request of that number: its persisted design, or why there is none.</summary>
     public sealed record RackDesignRead(long RequestId, string RackId, bool Found, string Kind, string Name, string DesignJson, string Reason,
-        RackPropertiesRead Properties = null); // T4 va: the tab «Propiedades» (VA-07)
+        RackPropertiesRead Properties = null) // T4 va: the tab «Propiedades» (VA-07)
+    {
+        /// <summary>I-76: the templates of the drawing a Dinámico or a Push Back can choose; null when the read did not bring them.</summary>
+        public IReadOnlyList<DrawingCabeceraTemplate> Templates { get; init; }
+    }
 
     /// <summary>
     /// What AutoCAD answered when it wrote the draft of a rack, for the request of that number: whether it wrote it and what it said; for a
@@ -135,8 +140,12 @@ namespace RackCad.Application.VentanaRackCad
         IReadOnlyList<string> DimensionStyles = null,
         RackPropertiesRead Properties = null, // T4 va: the tab «Propiedades» (VA-07)
         SelectiveOpeningObservation Opening = null, // I-74: the observation of the opening (Proposal V5 §6.1)
-        LinkedPropertyOptionsResult PostPeralteOptions = null) // I-74: the options of the post peralte (Proposal V5 §4)
+        LinkedPropertyOptionsResult PostPeralteOptions = null, // I-74: the options of the post peralte (Proposal V5 §4)
+        IReadOnlyList<DrawingCabeceraTemplate> Templates = null) // I-76: the cabecera templates of the drawing
     {
+        /// <summary>I-76: the frente and level templates of the drawing; null when the read did not bring them.</summary>
+        public IReadOnlyList<DrawingSystemTemplate> SystemTemplates { get; init; }
+
         /// <summary>A read that does not open the editor, with its reason.</summary>
         public static SelectiveDesignRead Refused(long requestId, string rackId, string kind, string name, string reason)
             => new SelectiveDesignRead(requestId, rackId, false, kind, name, null, null, null, reason);

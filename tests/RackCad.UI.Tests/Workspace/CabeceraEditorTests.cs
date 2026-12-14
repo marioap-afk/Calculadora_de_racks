@@ -295,6 +295,123 @@ namespace RackCad.UI.Tests
         }
 
         [Fact]
+        public void TheKFollowsTheDirectionItsTwoDiagonalsMeetOnThePostTheLowerOneRisesTo()
+        {
+            // I-76, decided by the Owner on 2026-12-13 («A: al centro del poste»): the K takes the «Dirección» as the diagonals do.
+            var vm = Standalone();
+            Choice(vm.PanelFields, "pArr").SelectedValue = BracingPattern.KBracing.ToString();
+            var direction = Choice(vm.PanelFields, "pDir");
+            Assert.False(direction.IsReadOnly);
+            Assert.Contains("En la K", direction.Hint);
+
+            System.Windows.Point[] Ends(DiagonalDirection runs)
+            {
+                Choice(vm.PanelFields, "pDir").SelectedValue = runs.ToString();
+                var row = vm.Rows.Single(r => r.IsPanel && r.IsSelected);
+                Assert.Contains(CabeceraDraftEditor.DirectionLabel(runs).ToLowerInvariant(), row.Text);
+                return System.Windows.Media.PathGeometry.CreateFromGeometry(row.Bracing).Figures
+                    .Select(f => ((System.Windows.Media.LineSegment)f.Segments.Last()).Point).ToArray();
+            }
+
+            Assert.Equal(new[] { new System.Windows.Point(100, 50), new System.Windows.Point(100, 50) }, Ends(DiagonalDirection.UpRight));
+            Assert.Equal(new[] { new System.Windows.Point(0, 50), new System.Windows.Point(0, 50) }, Ends(DiagonalDirection.UpLeft));
+        }
+
+        [Theory]
+        [InlineData(DiagonalDirection.UpRight)]
+        [InlineData(DiagonalDirection.UpLeft)]
+        public void ThePreviewOfTheTemplatesPageDrawsTheKOnThePostItsLowerDiagonalRisesTo(DiagonalDirection runs)
+        {
+            var cabecera = Standard132();
+            cabecera.BracingPanels[0].Arrangement = BracingPattern.KBracing; // 4..48: the node at 26
+            cabecera.BracingPanels[0].DiagonalDirection = runs;
+
+            var preview = TemplatePreview.Of(cabecera)!;
+            var scale = preview.Height / cabecera.Height;
+            double far = runs == DiagonalDirection.UpLeft ? preview.Width : 0.0, node = preview.Width - far;
+            var lines = System.Windows.Media.PathGeometry.CreateFromGeometry(preview.Bracing).Figures
+                .Select(f => (f.StartPoint, ((System.Windows.Media.LineSegment)f.Segments.Last()).Point)).ToList();
+
+            bool Has(double x1, double y1, double x2, double y2) => lines.Any(l =>
+                Math.Abs(l.StartPoint.X - x1) < 0.02 && Math.Abs(l.StartPoint.Y - (preview.Height - y1 * scale)) < 0.02
+                && Math.Abs(l.Point.X - x2) < 0.02 && Math.Abs(l.Point.Y - (preview.Height - y2 * scale)) < 0.02);
+            Assert.True(Has(far, 4, node, 26), "the lower diagonal rises to the node");
+            Assert.True(Has(node, 26, far, 48), "the upper diagonal goes from the node to the far post");
+        }
+
+        [Fact]
+        public void ThePreviewOfTheTemplatesPageDrawsTheDiagonalsOfATemplateSeededFromTheStandardAtTheirPanels()
+        {
+            // I-76: a new template «from the standard formed cabecera» is the standard as the service creates it, whose panels have not
+            // derived their elevations from the horizontals yet (0..0). Its preview drew every diagonal flat at the bottom.
+            var cabecera = new HardcodedStandardRackFrameService(UiSupport.LoadCatalogSafe()).CreateDefault();
+            Assert.Equal(0.0, cabecera.BracingPanels[0].EndElevation);
+
+            var preview = TemplatePreview.Of(cabecera)!;
+            var scale = preview.Height / cabecera.Height;
+            var lines = System.Windows.Media.PathGeometry.CreateFromGeometry(preview.Bracing).Figures
+                .Select(f => (f.StartPoint, ((System.Windows.Media.LineSegment)f.Segments.Last()).Point)).ToList();
+
+            Assert.Contains(lines, l => Math.Abs(l.StartPoint.X) < 0.02 && Math.Abs(l.StartPoint.Y - (preview.Height - 4 * scale)) < 0.02
+                && Math.Abs(l.Point.X - preview.Width) < 0.02 && Math.Abs(l.Point.Y - (preview.Height - 48 * scale)) < 0.02);
+            Assert.Equal(0.0, cabecera.BracingPanels[0].EndElevation); // the page's template is not touched
+        }
+
+        [Fact]
+        public void ThePreviewOfTheTemplatesPageDrawsAStructuralTemplateAtItsPanelsAndByItsOwnDirectionRule()
+        {
+            // I-76, the independent review: a structural cabecera never derives its panels' elevations (0..0), and its first panel starts
+            // at the RIGHT post (StructuralDiagonalRule), not as the formed one does. Seeded as the page seeds it.
+            var draft = new CabeceraDraftEditor(new HardcodedStandardRackFrameService(UiSupport.LoadCatalogSafe()).CreateDefault(),
+                UiSupport.LoadCatalogSafe(), RackFrameTemplateCatalog.All, CabeceraDraftContext.Standalone);
+            Assert.True(draft.SetConstruction(FrameConstruction.StructuralBolted).Applied);
+            var cabecera = draft.Snapshot();
+
+            var preview = TemplatePreview.Of(cabecera)!;
+            var scale = preview.Height / cabecera.Height;
+            var lines = System.Windows.Media.PathGeometry.CreateFromGeometry(preview.Bracing).Figures
+                .Select(f => (f.StartPoint, ((System.Windows.Media.LineSegment)f.Segments.Last()).Point)).ToList();
+            var horizontals = BracingPanelSpan.HorizontalsById(cabecera);
+            var braced = cabecera.BracingPanels.Where(p => p.Arrangement == BracingPattern.SingleDiagonal).ToList();
+
+            Assert.NotEmpty(braced);
+            foreach (var panel in braced)
+            {
+                Assert.True(BracingPanelSpan.TryGet(panel, horizontals, out var bottom, out var top));
+                var from = StructuralDiagonalRule.Direction(panel) == DiagonalDirection.UpLeft ? preview.Width : 0.0;
+                Assert.Contains(lines, l => Math.Abs(l.StartPoint.X - from) < 0.02 && Math.Abs(l.StartPoint.Y - (preview.Height - bottom.Elevation * scale)) < 0.02
+                    && Math.Abs(l.Point.X - (preview.Width - from)) < 0.02 && Math.Abs(l.Point.Y - (preview.Height - top.Elevation * scale)) < 0.02);
+            }
+        }
+
+        [Fact]
+        public void AKTooShortForItsTwoDiagonalsShowsItsSingleDiagonalInTheEditorAndOnTheTemplatesPage()
+        {
+            // The drawing and the BOM make such a panel its single diagonal (BracingPanelSpan): the two previews say so too.
+            var draft = Draft();
+            Assert.True(draft.SetPanelClear(new[] { 0 }, 10.0).Applied); // P1: 4..14
+            Assert.True(draft.SetPanelArrangement(new[] { 0 }, BracingPattern.KBracing).Applied);
+            Assert.True(draft.SetPanelDirection(new[] { 0 }, DiagonalDirection.UpRight).Applied);
+            Assert.False(draft.KBracingFits(0));
+            Assert.True(draft.KBracingFits(1));
+
+            var vm = Standalone(draft);
+            var row = vm.Rows.Single(r => r.IsPanel && r.Index == 0);
+            Assert.Contains("sin altura para la K: diagonal simple", row.Text);
+            var ends = System.Windows.Media.PathGeometry.CreateFromGeometry(row.Bracing).Figures;
+            Assert.Single(ends);
+
+            var cabecera = draft.Snapshot();
+            var preview = TemplatePreview.Of(cabecera)!;
+            var scale = preview.Height / cabecera.Height;
+            var lines = System.Windows.Media.PathGeometry.CreateFromGeometry(preview.Bracing).Figures
+                .Select(f => (f.StartPoint, ((System.Windows.Media.LineSegment)f.Segments.Last()).Point)).ToList();
+            Assert.Contains(lines, l => Math.Abs(l.StartPoint.X) < 0.02 && Math.Abs(l.StartPoint.Y - (preview.Height - 4 * scale)) < 0.02
+                && Math.Abs(l.Point.X - preview.Width) < 0.02 && Math.Abs(l.Point.Y - (preview.Height - 14 * scale)) < 0.02);
+            Assert.DoesNotContain(lines, l => Math.Abs(l.Point.Y - (preview.Height - 9 * scale)) < 0.02);
+        }
+
+        [Fact]
         public void AStandaloneCabeceraUpdatesOnlyWithChangesIsLockedWhileItIsWrittenAndIsCleanOnceWritten()
         {
             var sent = 0;
@@ -339,7 +456,7 @@ namespace RackCad.UI.Tests
 
             var p1 = vm.PostRows[0];
             Assert.Equal(new[] { "Fondo 1", "Fondo 2" }, p1.Cabeceras.Select(c => c.FondoLabel).ToArray());
-            Assert.All(p1.Cabeceras, c => Assert.Equal("Calculada", c.Status));
+            Assert.All(p1.Cabeceras, c => Assert.Equal("calc", c.Use.SelectedValue));
             Assert.Equal("Editar la cabecera de P1 en el fondo 2", p1.Cabeceras[1].EditName);
             Assert.Single(vm.PostRows[3].Cabeceras); // P4 only exists in fondo 2
 
@@ -382,7 +499,7 @@ namespace RackCad.UI.Tests
             Assert.True(vm.Draft.HasCustomCabecera(0, 1));
             Assert.True(vm.IsDirty);
             Assert.Contains("Cabecera de P2 aplicada al borrador", vm.Message);
-            Assert.Equal("Personalizada", vm.PostRows[1].Cabeceras[0].Status);
+            Assert.Equal("own", vm.PostRows[1].Cabeceras[0].Use.SelectedValue);
 
             // «Volver a la calculada» puts it back, and the rack is clean again.
             vm.ResetCabecera(0, 1);

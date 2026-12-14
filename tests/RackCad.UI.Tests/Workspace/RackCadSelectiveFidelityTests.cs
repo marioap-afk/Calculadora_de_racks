@@ -509,7 +509,7 @@ namespace RackCad.UI.Tests
         {
             var vm = SelectiveEditor();
             Assert.Equal(new[] { "cFront", "cHeight", "cCount" }, vm.PalletFields.Select(f => ((DynamicFieldItem)f).Key).ToArray());
-            Assert.Equal(new[] { "cBeam", "cPeralte" }, vm.BeamFields.Select(f => ((SelectiveChoiceItem)f).Key).ToArray());
+            Assert.Equal(new[] { "cBeam", "cBackBeam", "cPeralte" }, vm.BeamFields.Select(f => ((SelectiveChoiceItem)f).Key).ToArray()); // I-75
             Assert.Equal(new[] { "cLength", "cClear" }, vm.ManualFields.Select(f => ((DynamicFieldItem)f).Key).ToArray());
             Assert.Same(vm.CellFields[3], vm.BeamFields[0]); // the same items
             Assert.Equal(("Peralte 4 in", "Automático"), (vm.BeamSummary, vm.ManualSummary));
@@ -522,6 +522,33 @@ namespace RackCad.UI.Tests
             Assert.Equal("1 celda con valor manual", vm.ManualSummary);
             vm.ClickCell(1, 0, control: false, shift: false);
             Assert.Equal("Sin larguero (piso)", vm.BeamSummary);
+        }
+
+        [Fact]
+        public void TheBackLargueroOfTheCellIsInTheGroupOfTheLargueroAndWritesTheCell()
+        {
+            // I-75, found by the smoke in AutoCAD: «Larguero trasero» was built among the fields of the cell and never shown.
+            const string angle = "LARGUERO_ESCALON_CON_ANGULO_3_REMACHES";
+            var vm = SelectiveEditor();
+            vm.ClickCell(0, 1, control: false, shift: false);
+            var back = Choice(vm.BeamFields, "cBackBeam");
+            Assert.Equal("Larguero trasero", back.Label);
+            Assert.True(back.IsEnabled);
+            Assert.Equal("=", back.SelectedValue);
+            Assert.Contains(back.Options, o => o.Value == angle);
+
+            back.SelectedValue = angle;
+
+            Assert.True(string.IsNullOrEmpty(Choice(vm.BeamFields, "cBackBeam").Error), Choice(vm.BeamFields, "cBackBeam").Error);
+            Assert.Equal(angle, Choice(vm.BeamFields, "cBackBeam").SelectedValue);
+            Assert.Equal(new[] { angle }, vm.Draft.Design.Bays.SelectMany(b => b.Levels).Where(c => c.BackBeamId != null).Select(c => c.BackBeamId).ToArray());
+            Assert.Equal(BeamId, Choice(vm.BeamFields, "cBeam").SelectedValue); // the front one stays
+
+            Choice(vm.BeamFields, "cBackBeam").SelectedValue = "=";
+
+            Assert.DoesNotContain(vm.Draft.Design.Bays.SelectMany(b => b.Levels), c => c.BackBeamId != null);
+            vm.ClickCell(1, 0, control: false, shift: false); // the floor: no larguero, so no back one either
+            Assert.False(Choice(vm.BeamFields, "cBackBeam").IsEnabled);
         }
 
         // ------------------------------------------------------------------ the automatic values beside the manual ones
@@ -889,7 +916,8 @@ namespace RackCad.UI.Tests
                     view.Tabs.SelectedItem = view.AdvancedTab;
                     Lay(view);
                     Assert.Equal("Altura (por fondo)", view.PostHeightHeaderText.Text);
-                    Assert.Equal(new[] { "P1: peralte propio", "P2: peralte propio", "P3: peralte propio", "P4: peralte propio" },
+                    // I-75: each post has its peralte and the railing of its front and back post, every box named by post.
+                    Assert.Equal(Enumerable.Range(1, 4).SelectMany(p => new[] { "P" + p + ": peralte propio", "P" + p + ": barandal adelante", "P" + p + ": barandal atrás" }).ToArray(),
                         Descendants<TextBox>(view.PostRowList).Select(Name).ToArray());
                     view.Tabs.SelectedItem = view.MatrixTab;
                     Lay(view);

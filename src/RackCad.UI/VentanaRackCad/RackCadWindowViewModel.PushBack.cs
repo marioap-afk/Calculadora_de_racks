@@ -161,6 +161,8 @@ namespace RackCad.UI.VentanaRackCad
                 editor.LoadProperties(read.Properties); // VA-07
                 WirePushBack(editor);
                 _pushBackDrafts[key] = new PushBackDraftEntry(request.Session, editor, RackList.ListedNameOf(request.RackId));
+                WireTemplates(request.Session, editor); // I-76
+                RememberTemplates(request.Session, read.Templates);
                 _showPanel = false;
                 Say(string.Empty, failed: false);
                 RaiseDynamic();
@@ -280,6 +282,7 @@ namespace RackCad.UI.VentanaRackCad
             else editor.Say(written.Message, error: true);
             if (!written.Written) EchoHiddenDraft(editor, written.Message, failed: true);
             editor.PropertiesWritten(written);
+            if (written.Written) RackTemplateWritten(request.Session, editor.RackTemplate); // I-76
 
             // A new Push Back that AutoCAD placed is a rack of the drawing now: «Nuevo» shows its systems again and says where it is.
             if (written.Written && editor.IsNewRack)
@@ -457,6 +460,8 @@ namespace RackCad.UI.VentanaRackCad
 
             WirePushBack(editor);
             _pushBackDrafts[(session, rackId)] = new PushBackDraftEntry(session, editor);
+            WireTemplates(session, editor); // I-76
+            NeedTemplates(session);
             if (seed.Project != null) editor.Say(OpenedText(label, seed, null, null), error: false);
             return editor;
         }

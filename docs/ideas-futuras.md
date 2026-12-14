@@ -2522,3 +2522,48 @@ Ninguno está corregido. I-74 está pendiente de integración: las rutas de cód
 - **Inferencia:** el rechazo de la propagación nombra ese rack y remite a la reparación (V5 §8), y allí no aparece.
 - **Qué haría falta:** una fila o un aviso para un rack bloqueado sin inspecciones rotas. `ProjectVariablesWorkspace.cs`
   está fuera de la allowlist de I-74 (V5 §13).
+
+## I-75 e I-76 — después del cierre (2026-12-14)
+
+Lo que estas dos ramas rápidas dejaron fuera o encontraron sin corregir. Nada de esto se hace sin orden del Owner.
+
+### Implementaciones dichas y no hechas
+
+- **Cortes en planta por nivel.** En el plano real de entrepiso se simularon con bloques sueltos para que el Owner los viera; no hay
+  función. Idea: «corte en planta a una altura», con iniciativa propia.
+- **Largueros del barandal y cotas de la altura del barandal** (I-75).
+- **Conflicto de versiones de una plantilla entre dibujos** ([ADR-0061](adr/0061-plantillas-de-dibujo-copia-por-rack-y-enlace-por-id.md)).
+  Un diseño de la biblioteca lleva su copia de las plantillas que usa (`SelectiveLibraryExport.FromEffective` escribe `SystemTemplates`
+  y `CabeceraTemplates`). Insertarlo donde la plantilla ya cambió deja dos versiones con el mismo `Id`. Ninguna prueba cubre ese camino.
+- **Elegir la plantilla cabecera por cabecera en Dinámico y Push Back.** Descartado por ahora: el Owner eligió «Todo el rack».
+- **Dinámico de 2 de fondo con la receta del Push Back.** Lo pidió el Owner durante la validación de I-75 e I-76, pero no es de esas
+  ramas, y ordenó no hacerlo todavía («Solo corrige lo de los separadores, no corrijas aún lo demás»). El arreglo de los separadores
+  vive en `fix/push-back-dos-de-fondo`.
+
+### Defectos y límites vistos, sin corregir
+
+- **Sin promoción de esquema** (ADR-0061). Un RackCad anterior que reescriba un rack pierde `BackBeamId`, `FrenteTemplateId` y
+  `NivelTemplateId`; solo sobreviven los campos de la raíz.
+- **`RACKMIRROR` no intercambia las extensiones delantera y trasera del barandal.**
+- **Al redibujar, las piezas quedan en la capa actual del dibujo**, porque RackCad no les asigna capa. Pasa también con el editor
+  clásico y es anterior a I-76; se vio en el plano grande, donde las piezas cambiaron de capa.
+- **El editor clásico (LEGACY) puede cambiar lo que da una plantilla** de frente o de nivel. El editor de la ventana la vuelve a
+  imponer al abrir el rack.
+- **Celosía en K en paneles de 18":** las diagonales quedan casi planas (6°).
+- **La prueba de foco AR-36** (`SelectiveTopeWhereMouseTests.Choosing_where_the_tope_goes_with_the_keyboard_keeps_the_list_and_the_draft_takes_it`)
+  volvió a fallar una vez, en el CI de `da076ba9` (run 49372628283), un commit solo de documentos. Su código es el de `a0c0cae0`, que
+  pasó; el reintento del mismo run (intento 2) quedó en verde.
+
+### Al integrar los lotes de I-74 después de I-76
+
+Los Lotes 02 a 08 de I-74 chocan con I-76 en el editor Selectivo. La copia combinada que validó el Owner (`50e9b753`, solo local)
+resolvió los choques así, y la rama que entre después tiene que repetirlo:
+
+- `SetBeam` = `WriteCells` + el rechazo del larguero trasero de I-75.
+- `PutBeam` limpia `BackBeamId` cuando queda igual al delantero nuevo.
+- `ProposeBeams` salta las celdas vinculadas antes de la lógica del trasero y el delantero.
+- El record `RackCadRackDoor` lleva `LinkedOptions` y `Templates`.
+- Una prueba de I-76 usa `PostPeralteOptions`, que el Lote 02 renombró a `LinkedOptions`.
+- La guarda del Lote 03 `LA_FORMA_SIN_CONTEXTO_SOLO_LA_USA_LA_LISTA_CERRADA` exige que `DrawingTemplatesRules` llame a
+  `SelectiveEditorOpen.Resolve(saved, variables, context)` y a `Observe(open, context)` con `SelectiveLinkedContext.Of(catalog)`.
+- Nadie probó a mano una celda con las tres cosas a la vez: larguero de variable de lista, plantilla y trasero distinto.

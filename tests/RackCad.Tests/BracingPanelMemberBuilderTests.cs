@@ -176,6 +176,46 @@ namespace RackCad.Tests
             Assert.Equal(44.0, e.UpperEnd, 6);
         }
 
+        [Theory]
+        [InlineData(DiagonalDirection.UpRight, 0.0, 1.0)]
+        [InlineData(DiagonalDirection.UpLeft, 1.0, 0.0)]
+        public void KBracing_TwoDiagonalsMeetAtMidHeightOfThePostTheLowerOneRisesTo(DiagonalDirection direction, double far, double node)
+        {
+            // I-76, decided by the Owner on 2026-12-13 («A: al centro del poste»): the BOM counts the K the lateral draws, two diagonals,
+            // and no longer four half diagonals to the panel's center. P1: 4..48, paso 2, set back 2 troqueles, a troquel apart.
+            var configuration = new HardcodedStandardRackFrameService().CreateDefault();
+            var target = configuration.BracingPanels.First();
+            target.Arrangement = BracingPattern.KBracing;
+            target.DiagonalDirection = direction;
+
+            Builder.RefreshPhysicalModel(configuration);
+
+            Assert.Equal(2, target.Members.Count);
+            var lower = target.Members.OrderBy(m => m.Start.Elevation).First();
+            var upper = target.Members.OrderBy(m => m.Start.Elevation).Last();
+            Assert.Equal((far, 8.0, node, 26.0), (lower.Start.HorizontalPositionRatio, lower.Start.Elevation, lower.End.HorizontalPositionRatio, lower.End.Elevation));
+            Assert.Equal((node, 28.0, far, 44.0), (upper.Start.HorizontalPositionRatio, upper.Start.Elevation, upper.End.HorizontalPositionRatio, upper.End.Elevation));
+            Assert.All(target.Members, m => Assert.NotEqual(FrameMemberEndRole.PanelCenter, m.End.Role));
+            Assert.All(target.Members, m => Assert.True(m.Angle > 0.0));
+        }
+
+        [Fact]
+        public void BracingDiagonalGeometry_KBracing_PutsTheNodeAtMidHeightOnATroquelAndKnowsWhenItDoesNotFit()
+        {
+            var k = BracingDiagonalGeometry.KBracing(bottomElevation: 4, topElevation: 48, startOffset: 4, endOffset: 4, nodeSpacing: 2, paso: 2);
+            Assert.Equal((8.0, 26.0, 28.0, 44.0), (k.LowerStart, k.LowerEnd, k.UpperStart, k.UpperEnd));
+            Assert.True(k.Fits);
+
+            // Without a troquel grid the node is the exact middle.
+            var free = BracingDiagonalGeometry.KBracing(4, 48, 4, 4, 2, 0);
+            Assert.Equal((25.0, 27.0), (free.LowerEnd, free.UpperStart));
+
+            // The node is a whole number of troqueles above the bottom: half of (30 − 3) is 4.5 troqueles of 3, rounded up: 3 + 15 = 18.
+            Assert.Equal(18.0, BracingDiagonalGeometry.KBracing(3, 33, 0, 0, 3, 3).LowerEnd, 6);
+
+            Assert.False(BracingDiagonalGeometry.KBracing(4, 14, 4, 4, 2, 2).Fits);
+        }
+
         [Fact]
         public void Custom_ArrangementProducesNoDerivedDiagonals()
         {

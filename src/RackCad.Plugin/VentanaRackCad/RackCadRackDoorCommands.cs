@@ -65,7 +65,10 @@ namespace RackCad.Plugin.VentanaRackCad
                 }
 
                 door?.AnswerRead(new RackDesignRead(pending.RequestId, pending.RackId, true, embed.Kind, embed.Name, embed.Design, null,
-                    RackPropertiesDoorData.Read(document, blocks[0].BlockId))); // T4 va: the tab «Propiedades» (VA-07)
+                    RackPropertiesDoorData.Read(document, blocks[0].BlockId)) // T4 va: the tab «Propiedades» (VA-07)
+                {
+                    Templates = DrawingTemplatesData.Offered(document), // I-76
+                });
             }
             catch (System.Exception ex)
             {
@@ -307,6 +310,7 @@ namespace RackCad.Plugin.VentanaRackCad
                 // The dimension styles of the drawing, as RACKEDITAR gives them to its list (S-27): only for a rack that opens.
                 if (answer.Opens) answer = answer with { DimensionStyles = RackCommandSupport.ReadDimensionStyleNames(document) };
                 if (answer.Opens) answer = answer with { Properties = RackPropertiesDoorData.Read(document, blocks[0].BlockId) }; // T4 va (VA-07)
+                if (answer.Opens) answer = answer with { Templates = DrawingTemplatesData.Offered(document), SystemTemplates = DrawingTemplatesData.OfferedSystems(document) }; // I-76
                 door?.AnswerSelectiveRead(answer);
             }
             catch (System.Exception ex)

@@ -63,8 +63,9 @@ namespace RackCad.Plugin.VentanaRackCad
                 }
 
                 var (blockId, embed) = blocks[0];
-                door?.AnswerPushBackRead(PushBackDoorRules.AnswerForOpen(pending.RequestId, pending.RackId, embed?.Kind, embed?.Name, embed?.Design,
-                    RackPropertiesDoorData.Read(document, blockId)));
+                var answer = PushBackDoorRules.AnswerForOpen(pending.RequestId, pending.RackId, embed?.Kind, embed?.Name, embed?.Design,
+                    RackPropertiesDoorData.Read(document, blockId));
+                door?.AnswerPushBackRead(answer.Found ? answer with { Templates = DrawingTemplatesData.Offered(document) } : answer); // I-76
             }
             catch (System.Exception ex)
             {
@@ -179,6 +180,7 @@ namespace RackCad.Plugin.VentanaRackCad
 
                 var system = PushBackDoorRules.Named(write.System, write.Name, embed.Name);
                 var (redrawn, erased) = RackPushBackWindowDrawing.Apply(document, blockId, embed, plan.Project, write.Design, system, pending.RackId, write.InsertViews);
+                RackPushBackWindowDrawing.AdoptTemplates(document, redrawn, write.Design, plan.Project); // I-76
                 if (!write.Inserts)
                 {
                     door?.AnswerWrite(RackPropertiesDoorData.WithRackProperties(document, pending.RackId, write.Properties,

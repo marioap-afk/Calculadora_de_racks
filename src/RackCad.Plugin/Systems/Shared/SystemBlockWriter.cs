@@ -153,10 +153,11 @@ namespace RackCad.Plugin.Systems.Shared
         /// write/redraw path applies the flag, so this and <see cref="LateralHeaderDrawService"/>'s in-place redraw
         /// stay identical (I-16 F4). Callers invoke it AFTER commit + purge, inside the document lock — the position
         /// is unchanged. Multi-view editors keep passing <c>regen: false</c> on each intermediate redraw and fire
-        /// their own single <c>Editor.Regen()</c> at the end; layout and fill keep their own regens.</summary>
+        /// their own single <c>Editor.Regen()</c> at the end; layout and fill keep their own regens. Inside «Actualizar todo»
+        /// nothing regenerates: the command does it once for the set, after the commit (I-76).</summary>
         internal static void ApplyRegen(Document document, bool regen)
         {
-            if (regen)
+            if (regen && !RackUpdateAllScope.IsActive)
             {
                 document.Editor.Regen();
             }

@@ -11,6 +11,7 @@ using RackCad.Domain.Systems.Selective;
 using RackCad.Domain.Systems.Shared;
 
 using RackCad.Domain.RackFrames;
+using RackCad.Application.RackFrames;
 
 namespace RackCad.Application.Systems.PushBack
 {
@@ -65,6 +66,10 @@ namespace RackCad.Application.Systems.PushBack
         public double PostPeralte { get; set; }
 
         public FrameConstruction HeaderConstruction { get; set; }
+
+        /// <summary>I-76: the cabecera template of the drawing of the rack (<see cref="PushBackEditorInputs.CabeceraTemplate"/>).</summary>
+        public DrawingCabeceraTemplate CabeceraTemplate { get; set; }
+
         public double PalletTolerance { get; set; }
         public double BeamDepth { get; set; }
         public double AnnotationScale { get; set; }
@@ -140,6 +145,7 @@ namespace RackCad.Application.Systems.PushBack
             PalletsDeep = Math.Max(2, inputs.PalletsDeep);
             PalletTolerance = inputs.PalletTolerance > 0.0 ? inputs.PalletTolerance : DynamicRackDefaults.DefaultPalletTolerance;
             HeaderConstruction = inputs.HeaderConstruction;
+            CabeceraTemplate = DrawingCabeceraTemplates.CopyOf(inputs.CabeceraTemplate);
             var structuralPost = HeaderConstruction == FrameConstruction.StructuralBolted
                 ? RackHeaderPosts.Select(catalog, HeaderConstruction, inputs.PostCatalogId, inputs.PostPeralte)
                 : null;
@@ -322,6 +328,7 @@ namespace RackCad.Application.Systems.PushBack
                         HeaderPostCatalogId = design.Structure?.HeaderPostCatalogId,
                         PostPeralte = design.Structure?.PostPeralte ?? 0.0,
                         HeaderConstruction = design.Structure?.HeaderConstruction ?? FrameConstruction.Formed,
+                        CabeceraTemplate = DrawingCabeceraTemplates.CopyOf(design.Structure?.CabeceraTemplate),
                         // Side B is rebuilt with the SAME datum as the document.
                         FirstLevelDatum = design.Structure?.FirstLevelDatum
                     },
@@ -390,6 +397,7 @@ namespace RackCad.Application.Systems.PushBack
                 PostCatalogId = PostCatalogId,
                 PostPeralte = PostPeralte,
                 HeaderConstruction = HeaderConstruction,
+                CabeceraTemplate = DrawingCabeceraTemplates.CopyOf(CabeceraTemplate),
                 PalletTolerance = PalletTolerance,
                 BeamDepth = BeamDepth,
                 Annotations = new DynamicAnnotationOptions

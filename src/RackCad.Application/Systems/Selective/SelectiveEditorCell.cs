@@ -15,6 +15,10 @@ namespace RackCad.Application.Systems.Selective
         public double Alto = 60.0;
         public int PalletCount = 2;
         public string BeamId;
+
+        /// <summary>I-75: the back larguero when it differs from the front one; null = the same as the front.</summary>
+        public string BackBeamId;
+
         public double BeamPeralte = SelectiveRackDefaults.DefaultBeamPeralte;
 
         /// <summary>Optional manual overrides (null = auto): larguero length and the clear below this level.</summary>
@@ -22,6 +26,15 @@ namespace RackCad.Application.Systems.Selective
         public double? Clear;
 
         public bool HasOverride => BeamLength.HasValue || Clear.HasValue;
+
+        /// <summary>
+        /// I-76: the frente template of the frente of this cell. Every cell of a frente that uses one carries its id (a column is one list of
+        /// cells, so the id travels with every copy of the column); the frente uses it while all its cells carry it and the link holds.
+        /// </summary>
+        public string FrenteTemplateId;
+
+        /// <summary>I-76: the level template of this cell, or null.</summary>
+        public string NivelTemplateId;
 
         public SelectiveEditorCell Clone() => (SelectiveEditorCell)MemberwiseClone();
 
@@ -31,6 +44,10 @@ namespace RackCad.Application.Systems.Selective
             Alto = other.Alto;
             PalletCount = other.PalletCount;
             BeamId = other.BeamId;
+            // I-75: the back larguero is NOT copied. CopyFrom applies the values of the classic cell editor, which has no back
+            // larguero field, so a classic edit must keep each target's own instead of clearing it. Clone() copies it.
+            // I-76: nor the links of the templates: a cell that takes other values stops being what its template gives, and the rule of the
+            // link (SelectiveSystemTemplates.Holds) leaves it as its own.
             BeamPeralte = other.BeamPeralte;
             BeamLength = other.BeamLength;
             Clear = other.Clear;

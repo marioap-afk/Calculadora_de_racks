@@ -253,6 +253,9 @@ namespace RackCad.UI.VentanaRackCad
     /// </summary>
     public interface ICabeceraEditorHost
     {
+        /// <summary>I-76: the host is a template of the drawing (page «Plantillas»), not a post of a rack: there is nothing to copy to, and the words are others.</summary>
+        bool IsTemplate => false;
+
         string HostName { get; }
 
         string Title { get; }
@@ -295,7 +298,8 @@ namespace RackCad.UI.VentanaRackCad
         private static readonly Geometry DoubleRight = Frozen("M0,100 L100,20 M0,80 L100,0");
         private static readonly Geometry DoubleLeft = Frozen("M100,100 L0,20 M100,80 L0,0");
         private static readonly Geometry Cross = Frozen("M0,100 L100,0 M0,0 L100,100");
-        private static readonly Geometry KBrace = Frozen("M0,100 L100,50 M0,0 L100,50");
+        private static readonly Geometry KBraceRight = Frozen("M0,100 L100,50 M0,0 L100,50");
+        private static readonly Geometry KBraceLeft = Frozen("M100,100 L0,50 M100,0 L0,50");
 
         private readonly CabeceraDraftEditor _editor;
         private readonly ICabeceraEditorHost _host;
@@ -409,7 +413,7 @@ namespace RackCad.UI.VentanaRackCad
         public bool IsCustom => _editor.Changes().Count > 0 || (_wasCustom && !IsDirty);
 
         public string StatusText => IsEmbedded
-            ? (IsDirty ? "Cambios sin aplicar" : IsCustom ? "Personalizada" : "Calculada")
+            ? (IsDirty ? "Cambios sin aplicar" : IsTemplate ? "Plantilla" : IsCustom ? "Personalizada" : "Calculada")
             : _writing ? "Escribiendo" : IsDirty ? "Modificado" : "Limpio";
 
         public string DiffText
@@ -418,13 +422,20 @@ namespace RackCad.UI.VentanaRackCad
             {
                 var changes = _editor.Changes().Count;
                 var head = IsDirty ? (IsEmbedded ? "Cambios sin aplicar al borrador" : "Cambios sin escribir") : (IsEmbedded ? "Sin cambios que aplicar." : "Sin cambios que escribir.");
-                return changes > 0 ? head + " · Personalizada: " + Count(changes, "cambio", "cambios") + " respecto al estándar" : head;
+                return changes > 0 ? head + (IsTemplate ? " · " : " · Personalizada: ") + Count(changes, "cambio", "cambios") + " respecto al estándar" : head;
             }
         }
 
         private string TemplateCaption => " · plantilla «" + (_editor.TemplateName ?? string.Empty) + "»";
 
-        public string SubLine => IsEmbedded
+        private bool IsTemplate => _host?.IsTemplate == true;
+
+        /// <summary>«Copiar a otros postes…» is for the cabecera of a post.</summary>
+        public bool OffersCopy => !IsTemplate;
+
+        public string SubLine => IsTemplate
+            ? "Editas una copia de la cabecera de «" + HostName + "». «Aplicar al borrador» la pasa a la plantilla; el dibujo cambia cuando la guardes y actualices sus racks."
+            : IsEmbedded
             ? "Editas una copia de la cabecera de " + (_editor.Context.Where ?? Title) + " de " + HostName + ". «Aplicar al borrador» la pasa al rack, que queda «Modificado»; el dibujo cambia con «Actualizar» de " + HostName + ". Nada aquí escribe en AutoCAD."
             : _isNewRack // T7 cab: a new cabecera of «Nuevo»
                 ? "Cabecera nueva" + TemplateCaption + ". Todavía no está en el dibujo: se coloca con «Insertar en el dibujo…», sin bloquear AutoCAD."
@@ -545,7 +556,7 @@ namespace RackCad.UI.VentanaRackCad
         public bool CanCopy => IsEmbedded && !_writing && (_host?.CopyTargets?.Count ?? 0) > 0 && (IsDirty || _wasCustom);
 
         /// <summary>Why «Copiar a otros postes…» is not offered now; empty when it is.</summary>
-        public string CopyBlockedText => !IsEmbedded || _writing || CanCopy ? string.Empty
+        public string CopyBlockedText => !IsEmbedded || !OffersCopy || _writing || CanCopy ? string.Empty
             : (_host?.CopyTargets?.Count ?? 0) == 0 ? "No hay otros postes a los que copiar la cabecera."
             : "Una cabecera calculada y sin cambios no se copia: cámbiala aquí primero (en el clásico, «Reutilizar» tampoco toma un origen estándar).";
 
@@ -559,7 +570,7 @@ namespace RackCad.UI.VentanaRackCad
             }
         }
 
-        public string BackQuestion => "La cabecera de " + (_editor.Context.Where ?? Title) + " tiene cambios que aún no están en el borrador de " + HostName + ".";
+        public string BackQuestion => "La cabecera de " + (_editor.Context.Where ?? Title) + " tiene cambios que aún no están en el borrador de " + (IsTemplate ? "la plantilla" : HostName) + ".";
 
         public bool IsConfirmingHeight
         {
@@ -747,7 +758,7 @@ namespace RackCad.UI.VentanaRackCad
             _sidesTogether = _editor.SidesAreEqual;
             CloseInlinePanels(except: null);
             CleanSelection();
-            Say(IsEmbedded ? "Cambios descartados: la copia vuelve a la cabecera de " + (_editor.Context.Where ?? Title) + " como está en el borrador del rack."
+            Say(IsEmbedded ? "Cambios descartados: la copia vuelve a la cabecera de " + (_editor.Context.Where ?? Title) + " como está en el borrador " + (IsTemplate ? "de la plantilla." : "del rack.")
                 : _isNewRack ? RackCadDraftNaming.DiscardedTextOf(_isCopy) // T7 cab: a draft of «Nuevo», as the other systems (T6 ui)
                 : "Borrador descartado: se muestra lo último que se leyó del dibujo o se escribió en él.", false);
             Rebuild();
@@ -1374,8 +1385,10 @@ namespace RackCad.UI.VentanaRackCad
                     var clear = p.EndElevation - p.StartElevation;
                     var value = CabeceraDraftEditor.Inches(clear);
                     var arrangement = CabeceraDraftEditor.ArrangementLabel(p.Arrangement);
-                    var diagonal = p.Arrangement == BracingPattern.SingleDiagonal || p.Arrangement == BracingPattern.DoubleDiagonal;
-                    var text = Lower(arrangement) + (diagonal ? " · " + Lower(CabeceraDraftEditor.DirectionLabel(p.DiagonalDirection)) : string.Empty)
+                    var diagonal = CabeceraDraftEditor.FollowsDirection(p.Arrangement);
+                    var kSingle = p.Arrangement == BracingPattern.KBracing && !_editor.KBracingFits(row.Index); // too short: its single diagonal
+                    var text = Lower(arrangement) + (kSingle ? " · sin altura para la K: diagonal simple" : string.Empty)
+                               + (diagonal ? " · " + Lower(CabeceraDraftEditor.DirectionLabel(p.DiagonalDirection)) : string.Empty)
                                + (diagonal && _editor.IsStructural ? " · " + Lower(CabeceraDraftEditor.SideLabel(p.MountingFace)) : string.Empty);
                     // I-72 (A-8): ONE rule per construction. The structural one — the first panel starts at the RIGHT post — is the rule its
                     // resolver draws and counts with; the formed one is the rule of the drawn lateral, as before.
@@ -1386,7 +1399,8 @@ namespace RackCad.UI.VentanaRackCad
                         case BracingPattern.SingleDiagonal: geometry = runs == DiagonalDirection.UpLeft ? SingleLeft : SingleRight; break;
                         case BracingPattern.DoubleDiagonal: geometry = runs == DiagonalDirection.UpLeft ? DoubleLeft : DoubleRight; break;
                         case BracingPattern.XBracing: geometry = Cross; break;
-                        case BracingPattern.KBracing: geometry = KBrace; break;
+                        case BracingPattern.KBracing: geometry = kSingle ? (runs == DiagonalDirection.UpLeft ? SingleLeft : SingleRight)
+                            : runs == DiagonalDirection.UpLeft ? KBraceLeft : KBraceRight; break;
                     }
 
                     var none = geometry == null ? (p.Arrangement == BracingPattern.Custom ? "personalizado" : "sin celosía") : string.Empty;
@@ -1418,13 +1432,15 @@ namespace RackCad.UI.VentanaRackCad
                 .Select(a => new SelectiveChoiceOption(a.ToString(), CabeceraDraftEditor.ArrangementLabel(a))).ToList();
             var directions = Enum.GetValues(typeof(DiagonalDirection)).Cast<DiagonalDirection>()
                 .Select(d => new SelectiveChoiceOption(d.ToString(), CabeceraDraftEditor.DirectionLabel(d))).ToList();
-            var anyDiagonal = chosen.Any(p => p.Arrangement == BracingPattern.SingleDiagonal || p.Arrangement == BracingPattern.DoubleDiagonal);
+            var anyDiagonal = chosen.Any(p => CabeceraDraftEditor.FollowsDirection(p.Arrangement));
             var allNone = chosen.All(p => p.Arrangement == BracingPattern.NoBracing);
             var arrangement = Choice("pArr", "Arreglo", arrangements, chosen.Select(p => p.Arrangement.ToString()), "Hoy «Arreglo de panel».",
                 value => Apply(() => _editor.SetPanelArrangement(SelectedPanels, (BracingPattern)Enum.Parse(typeof(BracingPattern), value))), readOnly);
             var direction = Choice("pDir", "Dirección", directions, chosen.Select(p => p.DiagonalDirection.ToString()),
                 structural ? (anyDiagonal ? "Auto arranca el primer panel en el poste derecho y alterna." : "Solo con diagonal simple.")
-                    : anyDiagonal ? "Auto alterna de un panel al siguiente." : "Solo en diagonal simple o doble.",
+                    : anyDiagonal ? "Auto alterna de un panel al siguiente."
+                        + (chosen.Any(p => p.Arrangement == BracingPattern.KBracing) ? " En la K, las dos diagonales se juntan en el poste al que sube la de abajo." : string.Empty)
+                    : "Solo en diagonal simple, doble o en K.",
                 value => Apply(() => _editor.SetPanelDirection(SelectedPanels, (DiagonalDirection)Enum.Parse(typeof(DiagonalDirection), value))), readOnly || !anyDiagonal);
             var profile = Choice("pProf", "Perfil de la diagonal", Options(TrussChoices(), chosen.Select(p => p.DiagonalProfileId).ToArray()),
                 chosen.Select(p => p.DiagonalProfileId), string.Empty, value => Apply(() => _editor.SetPanelProfile(SelectedPanels, value)), readOnly || allNone);

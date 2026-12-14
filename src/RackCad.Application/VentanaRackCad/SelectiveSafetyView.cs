@@ -19,7 +19,8 @@ namespace RackCad.Application.VentanaRackCad
         int Missing,
         IReadOnlyList<int> AmbiguousFronts,
         IReadOnlyList<int> ShiftedFronts,
-        string Error)
+        string Error,
+        string TemplatedNotice = null)
     {
         public bool Refused => Error != null;
 
@@ -39,6 +40,7 @@ namespace RackCad.Application.VentanaRackCad
                 if (Ambiguous > 0) parts.Add(SelectiveSafetyView.AmbiguousText(AmbiguousFronts));
                 if (Missing > 0) parts.Add("Parte de lo elegido no existe en los fondos de la vista.");
                 if (ShiftedFronts.Count > 0) parts.Add(SelectiveSafetyView.ShiftedText(ShiftedFronts));
+                if (TemplatedNotice != null) parts.Add(TemplatedNotice);
                 return parts.Count == 0 ? null : string.Join(" ", parts);
             }
         }
@@ -302,8 +304,19 @@ namespace RackCad.Application.VentanaRackCad
                 }
             }
 
+            // I-76: the largueros whose parrilla or tope a template gives keep what it gives, and the write says so.
+            var templated = SelectiveSystemTemplateSafety.Demands(editor.Design)
+                .Where(d => string.Equals(d.Type, type, StringComparison.OrdinalIgnoreCase) && d.On != on).ToList();
+            foreach (var demand in templated.GroupBy(d => (d.Front, d.Grid)).Select(g => g.First()))
+            {
+                var existing = off.Where(c => c != null && c.Frente == demand.Front && c.Level == demand.Grid).ToList();
+                if (demand.On) foreach (var cell in existing) off.Remove(cell);
+                else if (existing.Count == 0) off.Add(new SelectiveGridCell { Frente = demand.Front, Level = demand.Grid });
+            }
+
             editor.ReplaceSafety(safety);
-            return new SelectiveSafetyEdit(counts.Sum(), 0, 0, 0, Array.Empty<int>(), Array.Empty<int>(), null);
+            return new SelectiveSafetyEdit(counts.Sum(), 0, 0, 0, Array.Empty<int>(), Array.Empty<int>(), null,
+                templated.Count > 0 ? TemplatedText(type, templated) : null);
         }
 
         /// <summary>Largueros of the classic grid with that family on, and how many the grid has (the «En X de Y celdas» of the card).</summary>
@@ -372,6 +385,17 @@ namespace RackCad.Application.VentanaRackCad
         }
 
         // ------------------------------------------------------------------ texts of a write
+
+        /// <summary>«La parrilla de F1 N2 la da la plantilla «X»: se cambia en la plantilla.» (I-76).</summary>
+        internal static string TemplatedText(string type, IReadOnlyCollection<SelectiveSystemTemplateSafety.Demand> demands)
+        {
+            var cells = demands.Select(d => "F" + (d.Front + 1).ToString(CultureInfo.InvariantCulture) + " N" + (d.Level + 1).ToString(CultureInfo.InvariantCulture)).Distinct().ToList();
+            var names = demands.Select(d => "«" + d.Template.Name + "»").Distinct().ToList();
+            var tope = IsTope(type);
+            var shown = string.Join(", ", cells.Take(6)) + (cells.Count > 6 ? " y " + (cells.Count - 6).ToString(CultureInfo.InvariantCulture) + " más" : string.Empty);
+            return (tope ? "El tope de " : "La parrilla de ") + shown + (tope ? " lo da " : " la da ")
+                   + (names.Count == 1 ? "la plantilla " + names[0] : "las plantillas " + string.Join(", ", names)) + ": se cambia en la plantilla.";
+        }
 
         internal static string OnFloorText(int count)
             => count == 1
@@ -473,6 +497,9 @@ namespace RackCad.Application.VentanaRackCad
             var ambiguousCells = 0;
             var shifted = new SortedSet<int>();
             var off = OffCells(selection, type);
+            // I-76: the larguero whose parrilla or tope a frente or level template gives keeps it: it is changed in the template.
+            var demands = SelectiveSystemTemplateSafety.Demands(editor.Design).Where(d => string.Equals(d.Type, type, StringComparison.OrdinalIgnoreCase)).ToList();
+            var templated = new List<SelectiveSystemTemplateSafety.Demand>();
             foreach (var position in (positions ?? Enumerable.Empty<SelectiveMatrixPosition>()).Distinct())
             {
                 var front = position.FrontIndex;
@@ -498,6 +525,12 @@ namespace RackCad.Application.VentanaRackCad
                 }
 
                 var grid = grids[0];
+                if (demands.FirstOrDefault(d => d.Front == front && d.Grid == grid && d.On != on) is SelectiveSystemTemplateSafety.Demand givenBy)
+                {
+                    templated.Add(givenBy);
+                    continue;
+                }
+
                 var existing = off.Where(c => c != null && c.Frente == front && c.Level == grid).ToList();
                 if (on)
                 {
@@ -517,12 +550,14 @@ namespace RackCad.Application.VentanaRackCad
                 var reasons = new List<string>();
                 if (onFloor > 0) reasons.Add(OnFloorText(onFloor));
                 if (ambiguousCells > 0) reasons.Add(AmbiguousText(ambiguous.ToList()));
+                if (templated.Count > 0) reasons.Add(TemplatedText(type, templated));
                 if (missing > 0 || reasons.Count == 0) reasons.Add(missing > 0 ? "Lo elegido no existe en los fondos de la vista." : "No hay celdas elegidas.");
                 return SelectiveSafetyEdit.Refuse("No se escribió nada. " + string.Join(" ", reasons));
             }
 
             editor.ReplaceSafety(safety);
-            return new SelectiveSafetyEdit(written, onFloor, ambiguousCells, missing, ambiguous.ToList(), shifted.ToList(), null);
+            return new SelectiveSafetyEdit(written, onFloor, ambiguousCells, missing, ambiguous.ToList(), shifted.ToList(), null,
+                templated.Count > 0 ? TemplatedText(type, templated) : null);
         }
     }
 }

@@ -102,6 +102,7 @@ namespace RackCad.Application.Systems.Dynamic
             }
 
             DynamicHeaderHeightResult height = null;
+            var heightOverride = DynamicCabeceraTemplate.HeightOverride(design.CabeceraTemplate, design.ManualHeaderHeightOverride);
             foreach (var front in resolvedFronts)
             {
                 var frontDepth = front.PalletsDeep * design.Pallet.Depth
@@ -119,7 +120,7 @@ namespace RackCad.Application.Systems.Dynamic
                 }
 
                 var frontHeight = DynamicHeaderHeightCalculator.CalculateResolved(front);
-                front.Height = design.ManualHeaderHeightOverride ?? frontHeight.HeaderHeight;
+                front.Height = heightOverride ?? frontHeight.HeaderHeight;
                 if (height == null || frontHeight.HeaderHeight > height.HeaderHeight)
                 {
                     height = frontHeight;
@@ -133,7 +134,7 @@ namespace RackCad.Application.Systems.Dynamic
                 beamDepth,
                 depthLayout.TotalPositions * design.Pallet.Depth
                 + 2.0 * DynamicRackDefaults.HeaderEndAllowance);
-            var resolvedHeight = design.ManualHeaderHeightOverride
+            var resolvedHeight = heightOverride
                                  ?? resolvedFronts.Select(front => front.Height).DefaultIfEmpty(height.HeaderHeight).Max();
 
             DynamicRackSystem system;
@@ -208,6 +209,10 @@ namespace RackCad.Application.Systems.Dynamic
 
             DynamicRackSystemBuilder.ApplyHeaderConstruction(system, catalog, design.HeaderConstruction, resolvedHeight, postPeralte, structuralPost?.Id);
             builder.ApplyPostPeralte(system, postPeralte);
+
+            // I-76: the template of the rack, when it has one, takes the place of every calculated cabecera (DynamicCabeceraTemplate).
+            system.CabeceraTemplate = DrawingCabeceraTemplates.CopyOf(design.CabeceraTemplate);
+            DynamicCabeceraTemplate.Apply(system, catalog, resolvedHeight, structuralPost?.Id);
 
             system.SeparatorCountOverride = design.SeparatorCountOverride;
             system.SeparatorSpacingOverride = design.SeparatorSpacingOverride;
@@ -326,6 +331,7 @@ namespace RackCad.Application.Systems.Dynamic
                     : system.InOutBeamCatalogId,
                 HeaderPostCatalogId = headerPostCatalogId,
                 HeaderConstruction = system.HeaderConstruction,
+                CabeceraTemplate = DrawingCabeceraTemplates.CopyOf(system.CabeceraTemplate),
                 PostPeralte = system.PostPeralte > 0.0
                     ? system.PostPeralte
                     : DynamicFrontGeometry.PostPeralte(system, catalog, headerPostCatalogId),

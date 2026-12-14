@@ -12,6 +12,30 @@ RackCad es un plugin de AutoCAD 2025 (.NET 8, C#/WPF) para diseñar y dibujar ra
 con BOM. El trunk único es `main`; Domain y Application son puros, UI usa WPF sin AutoCAD y Plugin
 es el único adaptador de la API de AutoCAD.
 
+**I-75 e I-76 — Selectivo de entrepiso y Plantillas de dibujo — INTEGRADAS** el **2026-12-14**, juntas, en un solo merge de
+`feature/plantillas-cabecera`, que contiene entera a `feature/selectivo-mezzanine`. Son ramas rápidas por decisión del Owner, sin
+contrato ni Architect, e integradas por su orden («Integra I-75 e I-76 a main»). En la ventana RackCad:
+- **I-75, Selectivo de entrepiso:**
+  - el larguero trasero de cada celda puede ser distinto del delantero, con el mismo peralte y la misma ménsula (`SelectiveBackBeam`);
+  - cada poste puede subir sobre su cabecera como poste de barandal, adelante, atrás o los dos (`PostFrontExtensions` /
+    `PostBackExtensions`), solo con cabecera formada.
+- **I-76, sección «Plantillas de dibujo»:**
+  - plantillas de cabecera: en Selectivo, por poste; en Dinámico y Push Back, una por rack;
+  - plantillas de frente y de nivel en Selectivo, con parrilla y tope por nivel («Con», «Sin» o «Cada rack»);
+  - «Actualizar» redibuja todos los racks que usan la plantilla, todos o ninguno, con un solo Deshacer: unos 30 s en un plano real de
+    46 racks.
+- **La «cabecera tipo» de I-75 y `RACKCABECERATIPO` ya no existen.** Un dibujo que las usa se abre con una plantilla del mismo nombre.
+  Cómo quedan guardadas en el DWG: [ADR-0061](adr/0061-plantillas-de-dibujo-copia-por-rack-y-enlace-por-id.md), propuesto.
+- **Otros cambios de I-76:**
+  - la celosía en K se dibuja y se cuenta igual en la lateral, el BOM y las previews (`BracingDiagonalGeometry.KBracing`);
+  - se corrigió el cierre de AutoCAD al cerrar un segundo dibujo con la ventana abierta.
+- **Descartadas por el Owner:** la plantilla de sistema completo y las plantillas de largueros. Las dos van a la biblioteca.
+- **Seguimientos** en [ideas-futuras](ideas-futuras.md), «I-75 e I-76 — después del cierre», junto con los choques que los lotes de
+  I-74 deben resolver al integrar después.
+
+La [evidencia](automation/evidence/I-76-evidence.md), la guía [entrepiso-selectivo.md](guias/entrepiso-selectivo.md) y los tags
+`integration/I-75` e `integration/I-76`.
+
 **I-74 — Ampliación del sistema paramétrico (ID22), Lote 01: peralte del poste vinculable — INTEGRADA** el **2026-12-09**
 (`architecture/ampliacion-sistema-parametrico`, Workflow V2, FOUNDATION EVOLUTION, por orden del Owner). En la ventana RackCad, el peralte
 general del poste de un Selectivo formado (`selective.postPeralte`, longitud en pulgadas, para todo el rack) se escribe como literal, vínculo a una
@@ -1625,6 +1649,16 @@ parámetro sin default**: los tres heredados siguen siendo entradas obligatorias
 
 ## 2. Última validación real
 
+**I-75 e I-76 (2026-12-14) — OWNER VALIDATION «Todo pass», hecha con un DLL combinado.** El Owner pidió un solo DLL con todo lo
+pendiente. La sesión de I-74 armó una copia combinada, solo local (`50e9b753`), con:
+- I-74, Lotes 02 a 07;
+- I-75 e I-76 hasta el Candidato `a0c0cae0`;
+- el arreglo del Push Back.
+
+El Owner recorrió los casos M-01 a M-10 y dijo «Todo pass». No hay dato de M-11, y aclaró que no revisó las variables. El DLL no es el
+del SHA exacto: el Owner ordenó registrar ese resultado y después integrar. La sesión hizo además smoke propio de cada parte en su
+AutoCAD, y aplicó las plantillas a una copia de un plano real de entrepiso (46 racks, 184 vistas). Detalle en la [evidencia](automation/evidence/I-76-evidence.md) §§1–5.
+
 **I-74 (2026-12-09) — OWNER VALIDATION APROBADA para el Candidato final `f8ef8d45`, hecha con un DLL combinado.** A pedido del Owner, para validar
 I-74 y el arreglo de Push Back en una sola sesión, la sesión fusionó en local `f8ef8d45` con `a3fd6fe1` (`a44b2557`, sin publicar; solo cambian los
 17 archivos del arreglo, ninguno de I-74). El Owner validó OV-01..OV-07 con ese DLL y declaró «Todo se ve bien». Antes de validar supo que el DLL
@@ -2236,6 +2270,12 @@ veredicto.
   catálogos sigue decorativa. `RACKDUPLICAR` no avisa por diseño (clona geometría ya dibujada a la misma escala).
 
 ## 4. Siguiente acción
+
+### Sin trabajo activo de I-75 ni de I-76 (integradas el 2026-12-14)
+
+Las dos ramas quedan en `main`. Lo que dejaron fuera está en [ideas-futuras](ideas-futuras.md), «I-75 e I-76 — después del cierre».
+Los Lotes 02 a 08 de I-74 siguen en sus ramas y chocan con I-76 en el editor Selectivo. La lista de lo que hay que repetir al
+integrarlos está en esa misma sección. El arreglo del Push Back de dos de fondo sigue en su rama, sin integrar.
 
 ### I-74: Lote 01 integrado el 2026-12-09; se abre el Lote 02
 
@@ -4191,6 +4231,16 @@ visualmente** y no debe presentarse como tal.
 la Fase 5, depende de todas).
 
 ## 5. Última verificación vigente
+
+**Cierre de I-75 e I-76 — 2026-12-14:** sobre el Candidato `a0c0cae0`, el último commit de producto de la rama:
+- las dos suites Full en local, sobre ese SHA exacto y con el árbol limpio (Core 21 452 = 21 049/0/403; UI 3 684 = 3 636/0/48);
+- builds Debug de UI y Plugin;
+- CI de push 49300608798 en verde, 4 de 4.
+
+Owner Validation «Todo pass» con el DLL combinado `50e9b753` (desviación). `main` no avanzó desde la base de las ramas, así que no
+hubo rebase. El commit de cierre, solo documental, lleva su propio CI y sus dos suites Full. El merge `--no-ff`, la CI posterior al
+merge con cobertura, la cobertura diferida del Candidato y la limpieza se registran en los tags `integration/I-75` e `integration/I-76`.
+Detalle en la [evidencia](automation/evidence/I-76-evidence.md) §5.
 
 **Cierre de I-74 (Lote 01) — 2026-12-09:** Candidato final `f8ef8d45` con las dos suites Full en local sobre ese SHA exacto y con el árbol limpio,
 builds Debug de UI y Plugin, CI de push exacta en verde, conformidad del Architect (Codex, conformidad 4) y del Coordinador (SAME-SESSION ROLE), y

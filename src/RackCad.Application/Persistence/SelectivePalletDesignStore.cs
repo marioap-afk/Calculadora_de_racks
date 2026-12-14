@@ -93,6 +93,13 @@ namespace RackCad.Application.Persistence
                     RejectStructural(cabecera);
                 }
             }
+
+            // I-76: the recipes of the templates (and of the «cabecera tipo» of I-75) are cabeceras of the rack too.
+            RejectStructural(document.CabeceraType?.Cabecera);
+            foreach (var template in document.CabeceraTemplates ?? new System.Collections.Generic.List<DrawingCabeceraTemplateDocument>())
+            {
+                RejectStructural(template?.Cabecera);
+            }
         }
 
         private static void RejectStructural(RackFrameProjectDocument cabecera)

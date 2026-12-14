@@ -49,21 +49,31 @@ namespace RackCad.UI.VentanaRackCad
         }
     }
 
-    /// <summary>The cabecera of one post in one fondo, in the table «Postes y cabeceras» of «Avanzado» (CB-10: «Editar cabecera…», «Volver a la calculada»).</summary>
+    /// <summary>
+    /// The cabecera of one post in one fondo, in the table «Postes y cabeceras» of «Avanzado»: what it uses (I-76: the calculated one, a
+    /// template or its own), the mark that changes several posts at once, and its buttons (CB-10: «Editar cabecera…», «Volver a la calculada»).
+    /// </summary>
     public sealed class SelectiveCabeceraCell : ObservableObject
     {
-        private string _status = string.Empty;
+        private readonly Action _marked;
         private bool _isCustom;
+        private bool _usesTemplate;
         private bool _canEdit;
+        private bool _isMarked;
 
-        public SelectiveCabeceraCell(int fondo, int post, string fondoLabel)
+        internal SelectiveCabeceraCell(int fondo, int post, string fondoLabel, SelectiveChoiceItem use, Action marked)
         {
             Fondo = fondo;
             Post = post;
             FondoLabel = fondoLabel ?? string.Empty;
+            Use = use;
+            _marked = marked;
             var where = "P" + (post + 1).ToString(CultureInfo.InvariantCulture) + (FondoLabel.Length > 0 ? " en el " + FondoLabel.ToLowerInvariant() : string.Empty);
             EditName = "Editar la cabecera de " + where;
             CalculatedName = "Volver a la calculada la cabecera de " + where;
+            MarkName = "Marcar " + where;
+            MakeTemplateName = "Hacer una plantilla con la cabecera de " + where;
+            SeeTemplateName = "Ver la plantilla de " + where;
         }
 
         public int Fondo { get; }
@@ -73,9 +83,31 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>«Fondo 1» with several fondos; empty with one.</summary>
         public string FondoLabel { get; }
 
-        public string Status { get => _status; private set => SetProperty(ref _status, value); }
+        /// <summary>The list «Calculada», «Propia, solo aquí» and the templates; it lives as long as the cell.</summary>
+        public SelectiveChoiceItem Use { get; }
+
+        public bool IsMarked
+        {
+            get => _isMarked;
+            set
+            {
+                if (SetProperty(ref _isMarked, value)) _marked?.Invoke();
+            }
+        }
 
         public bool IsCustom { get => _isCustom; private set => SetProperty(ref _isCustom, value); }
+
+        public bool UsesTemplate
+        {
+            get => _usesTemplate;
+            private set
+            {
+                if (SetProperty(ref _usesTemplate, value)) OnPropertyChanged(nameof(UsesNoTemplate));
+            }
+        }
+
+        /// <summary>The cabecera can be edited here: one of a template is changed in its page, for every rack.</summary>
+        public bool UsesNoTemplate => !_usesTemplate;
 
         public bool CanEdit { get => _canEdit; private set => SetProperty(ref _canEdit, value); }
 
@@ -84,10 +116,17 @@ namespace RackCad.UI.VentanaRackCad
 
         public string CalculatedName { get; }
 
-        internal void Set(bool custom, bool canEdit)
+        public string MarkName { get; }
+
+        public string MakeTemplateName { get; }
+
+        public string SeeTemplateName { get; }
+
+        internal void Set(SelectiveChoiceItem use, bool custom, bool template, bool canEdit)
         {
+            Use.Refresh(use);
             IsCustom = custom;
-            Status = custom ? "Personalizada" : "Calculada";
+            UsesTemplate = template;
             CanEdit = canEdit;
         }
     }
@@ -201,12 +240,13 @@ namespace RackCad.UI.VentanaRackCad
                 var cells = row.Cabeceras;
                 if (cells.Count != reach.Count || cells.Where((c, i) => c.Fondo != reach[i]).Any())
                 {
-                    cells = reach.Select(k => new SelectiveCabeceraCell(k, row.PostIndex, _editor.FondoCount > 1 ? "Fondo " + (k + 1).ToString(CultureInfo.InvariantCulture) : string.Empty)).ToList();
+                    cells = reach.Select(k => new SelectiveCabeceraCell(k, row.PostIndex, _editor.FondoCount > 1 ? "Fondo " + (k + 1).ToString(CultureInfo.InvariantCulture) : string.Empty,
+                        UseItem(k, row.PostIndex, Array.Empty<SelectiveChoiceOption>()), OnMarkedChanged)).ToList();
                     row.SetCabeceras(cells);
                 }
-
-                foreach (var cell in cells) cell.Set(_editor.HasCustomCabecera(cell.Fondo, cell.Post), CanEdit);
             }
+
+            RefreshTemplates(); // I-76
         }
 
         private CabeceraHostAnswer WriteCabecera(int fondo, int post, RackFrameConfiguration cabecera, IReadOnlyList<SelectiveHeaderAddress> copies, bool force)

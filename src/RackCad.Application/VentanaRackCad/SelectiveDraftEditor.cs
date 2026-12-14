@@ -39,12 +39,18 @@ namespace RackCad.Application.VentanaRackCad
 
         public static SelectiveDraftEdit Refuse(string error) => new SelectiveDraftEdit(0, 0, error);
 
+        /// <summary>I-76: how many of the asked cells or fronts were left out because a frente or level template gives them.</summary>
+        public int Templated { get; init; }
+
         /// <summary>What the editor tells the user: the reason of a refusal, or what was not written because it does not exist there.</summary>
-        public string Notice => Error ?? (Omitted <= 0
+        public string Notice => Error ?? Join(Omitted <= 0
             ? null
             : Written > 0
                 ? "Parte de lo elegido no existe en todos los fondos: se escribió solo donde existe."
-                : "Lo elegido no existe en los fondos de la vista: no se escribió nada.");
+                : "Lo elegido no existe en los fondos de la vista: no se escribió nada.",
+            Templated <= 0 ? null : SelectiveDraftEditor.TemplatedCellsText);
+
+        private static string Join(string first, string second) => first == null ? second : second == null ? first : first + " " + second;
     }
 
     /// <summary>
@@ -552,6 +558,7 @@ namespace RackCad.Application.VentanaRackCad
         {
             if (post < 0 || post >= _state.PostPeraltes.Count) return SelectiveDraftEdit.Refuse("Ese poste no existe.");
             AimAtScope();
+            for (var k = 0; k < FondoCount; k++) SetAside(new SelectiveHeaderAddress(k, post)); // I-76: «Propia, solo aquí» gives it back
             var result = _state.ApplyCabeceraToTargets(post, null, configuration => configuration);
             return new SelectiveDraftEdit(result.AppliedFondos.Count, result.OmittedFondos.Count, null);
         }
@@ -657,12 +664,48 @@ namespace RackCad.Application.VentanaRackCad
 
             var id = beam.Id.Trim();
             var allowed = BeamPeraltes(id);
-            return WriteCells(cells, null, cell =>
-            {
-                cell.BeamId = id;
-                if (allowed.Count > 0 && !allowed.Any(p => Shown(p) == Shown(cell.BeamPeralte))) cell.BeamPeralte = allowed[0];
-            });
+            return WriteCells(
+                cells,
+                cell =>
+                {
+                    // I-75: the back larguero shares the peralte, so the one the front larguero leaves must suit it too.
+                    var peralte = allowed.Count > 0 && !allowed.Any(p => Shown(p) == Shown(cell.BeamPeralte)) ? allowed[0] : cell.BeamPeralte;
+                    return string.Equals(cell.BackBeamId?.Trim(), id, StringComparison.OrdinalIgnoreCase) ? null : BackBeamRefusal(cell.BackBeamId, id, peralte);
+                },
+                cell =>
+                {
+                    cell.BeamId = id;
+                    if (allowed.Count > 0 && !allowed.Any(p => Shown(p) == Shown(cell.BeamPeralte))) cell.BeamPeralte = allowed[0];
+                    // A back larguero equal to the new front one says nothing of its own: it goes back to «igual que el delantero».
+                    if (string.Equals(cell.BackBeamId?.Trim(), id, StringComparison.OrdinalIgnoreCase)) cell.BackBeamId = null;
+                });
         }
+
+        /// <summary>
+        /// I-75: the BACK larguero of those cells (the one on the back posts); blank = the same as the front one. It shares the
+        /// level's troquel, length and peralte, so the catalog must allow the peralte of every cell for it. Choosing the front
+        /// larguero itself stores nothing: the cell keeps saying «igual que el delantero».
+        /// </summary>
+        public SelectiveDraftEdit SetBackBeam(IEnumerable<SelectiveMatrixPosition> cells, string beamId)
+        {
+            if (string.IsNullOrWhiteSpace(beamId)) return WriteCells(cells, null, cell => cell.BackBeamId = null);
+
+            var beam = Catalog.BeamProfiles?.FirstOrDefault(b => !string.IsNullOrWhiteSpace(b?.Id)
+                && string.Equals(b.Id.Trim(), beamId.Trim(), StringComparison.OrdinalIgnoreCase));
+            if (beam == null) return SelectiveDraftEdit.Refuse("El larguero «" + beamId.Trim() + "» no está en el catálogo.");
+
+            var id = beam.Id.Trim();
+            return WriteCells(
+                cells,
+                cell => BackBeamRefusal(id, cell.BeamId, cell.BeamPeralte),
+                cell => cell.BackBeamId = string.Equals(cell.BeamId?.Trim(), id, StringComparison.OrdinalIgnoreCase) ? null : id);
+        }
+
+        // Why a back larguero cannot go with that front larguero and peralte, or null if it can (or there is no back larguero of its own).
+        // It shares the peralte; and the posts are spaced by the front larguero's ménsula, so a back one that starts its profile at
+        // another X would not reach them.
+        private string BackBeamRefusal(string backBeamId, string frontBeamId, double peralte)
+            => SelectiveBackBeam.Refusal(Catalog, backBeamId, frontBeamId, peralte);
 
         /// <summary>The peralte of the larguero of those cells: only a value the catalog allows for the larguero of every cell.</summary>
         public SelectiveDraftEdit SetBeamPeralte(IEnumerable<SelectiveMatrixPosition> cells, double peralte)
@@ -675,7 +718,7 @@ namespace RackCad.Application.VentanaRackCad
                     var allowed = BeamPeraltes(cell.BeamId);
                     if (allowed.Count == 0) return "El larguero «" + cell.BeamId + "» no tiene peraltes en el catálogo.";
                     return allowed.Any(p => Shown(p) == Shown(peralte))
-                        ? null
+                        ? BackBeamRefusal(cell.BackBeamId, cell.BeamId, peralte)
                         : "El larguero «" + cell.BeamId + "» no admite un peralte de " + Shown(peralte) + " in en el catálogo.";
                 },
                 cell => cell.BeamPeralte = peralte);
@@ -695,13 +738,13 @@ namespace RackCad.Application.VentanaRackCad
 
         /// <summary>«Larguero a piso» of those fronts; their elevations stay as they are.</summary>
         public SelectiveDraftEdit SetFloorBeam(IEnumerable<int> fronts, bool floorBeam)
-            => WriteFronts(fronts, front => _state.ApplyFloorBeamToTargets(SelectiveFrontApplyScope.Front, front, floorBeam));
+            => WriteFronts(fronts, front => _state.ApplyFloorBeamToTargets(SelectiveFrontApplyScope.Front, front, floorBeam), templateOwns: true);
 
         /// <summary>The elevation of the floor larguero of those fronts (a direct value of each front; 0 is a value).</summary>
         public SelectiveDraftEdit SetFloorBeamRise(IEnumerable<int> fronts, double rise)
             => !(rise >= 0.0) || double.IsInfinity(rise)
                 ? SelectiveDraftEdit.Refuse("Elevación del larguero a piso inválida (número ≥ 0).")
-                : WriteFronts(fronts, front => _state.ApplyFloorBeamRiseToTargets(SelectiveFrontApplyScope.Front, front, rise));
+                : WriteFronts(fronts, front => _state.ApplyFloorBeamRiseToTargets(SelectiveFrontApplyScope.Front, front, rise), templateOwns: true);
 
         /// <summary>The manual height of those fronts (decision 9: <c>HeightOverride</c>); null = calculated.</summary>
         public SelectiveDraftEdit SetHeightOverride(IEnumerable<int> fronts, double? height)
@@ -713,7 +756,7 @@ namespace RackCad.Application.VentanaRackCad
         public SelectiveDraftEdit SetLevelCount(IEnumerable<int> fronts, int levels)
             => levels < 1
                 ? SelectiveDraftEdit.Refuse("Número de niveles inválido (mínimo 1).")
-                : WriteFronts(fronts, front => _state.ApplyLevelCountToTargets(SelectiveFrontApplyScope.Front, front, levels));
+                : WriteFronts(fronts, front => _state.ApplyLevelCountToTargets(SelectiveFrontApplyScope.Front, front, levels), templateOwns: true);
 
         /// <summary>
         /// The tramos of «medio frente» of one front, in every fondo of the scope (decision 7; the checks of the classic dialog): fewer than
@@ -797,6 +840,58 @@ namespace RackCad.Application.VentanaRackCad
             if (value > 0.0 && Math.Abs(value - PostPeralte) < 1e-6) value = 0.0;
             _state.PostPeraltes[post] = value;
             return new SelectiveDraftEdit(1, 0, null);
+        }
+
+        /// <summary>I-75: the text of a railing extension that is not a number ≥ 0.</summary>
+        public const string InvalidPostExtensionText = "La extensión del poste debe ser un número mayor o igual que cero (vacío o 0 = sin extensión).";
+
+        /// <summary>I-75: why a structural rack has no railing post.</summary>
+        public const string StructuralPostExtensionText = "El poste de barandal solo se dibuja en una cabecera formada.";
+
+        /// <summary>
+        /// I-75: how much the front post (<paramref name="back"/> false: fondo 0's front) or the back post (the last fondo's back) of
+        /// <paramref name="post"/> rises above its cabecera — the railing post of a mezzanine; null = none.
+        /// </summary>
+        public double? PostExtension(int post, bool back)
+        {
+            var list = back ? _state.PostBackExtensions : _state.PostFrontExtensions;
+            return post >= 0 && post < list.Count && list[post] > 0.0 ? list[post] : (double?)null;
+        }
+
+        /// <summary>
+        /// I-75: whether the post line <paramref name="post"/> has a front post where the railing rises (in fondo 1) or, with
+        /// <paramref name="back"/>, a back post (in the last fondo): a shorter fondo does not reach every post of the master grid.
+        /// </summary>
+        public bool PostExtensionReaches(int post, bool back)
+            => post >= 0 && post <= FrontCount(back ? FondoCount - 1 : 0);
+
+        /// <summary>I-75: why the railing of a post line cannot rise there.</summary>
+        public string PostExtensionUnreachedText(int post, bool back)
+            => back
+                ? "El último fondo no llega a P" + (post + 1).ToString(CultureInfo.InvariantCulture) + ": ahí no hay poste de atrás que suba."
+                : "El fondo 1 no llega a P" + (post + 1).ToString(CultureInfo.InvariantCulture) + ": ahí no hay poste de adelante que suba.";
+
+        /// <summary>
+        /// I-75: the railing extension of the front or back post of <paramref name="posts"/>; null or 0 = none. The cabecera keeps its
+        /// height and recipe: only that post rises, in the lateral, the frontal and the BOM. Formed cabeceras only. The caller recomposes.
+        /// </summary>
+        public SelectiveDraftEdit SetPostExtension(IEnumerable<int> posts, bool back, double? extension)
+        {
+            if (extension.HasValue && (extension.Value < 0.0 || double.IsNaN(extension.Value) || double.IsInfinity(extension.Value)))
+                return SelectiveDraftEdit.Refuse(InvalidPostExtensionText);
+            var value = extension ?? 0.0;
+            if (value > 0.0 && !RackFrames.HeaderConstructionRules.For(HeaderConstruction).HasRailingPosts) return SelectiveDraftEdit.Refuse(StructuralPostExtensionText);
+
+            var list = back ? _state.PostBackExtensions : _state.PostFrontExtensions;
+            var targets = (posts ?? Enumerable.Empty<int>()).Distinct().ToList();
+            if (targets.Count == 0) return SelectiveDraftEdit.Refuse("Elige un poste.");
+            if (targets.Any(post => post < 0 || post >= _state.PostPeraltes.Count)) return SelectiveDraftEdit.Refuse("Ese poste no existe.");
+            var missing = targets.FirstOrDefault(post => !PostExtensionReaches(post, back), -1);
+            if (value > 0.0 && missing >= 0) return SelectiveDraftEdit.Refuse(PostExtensionUnreachedText(missing, back));
+
+            while (list.Count < _state.PostPeraltes.Count) list.Add(0.0);
+            foreach (var post in targets) list[post] = value;
+            return new SelectiveDraftEdit(targets.Count, 0, null);
         }
 
         /// <summary>What the refusal of <see cref="ChangeHeaderType"/> adds to the reason of the formed-only rule.</summary>
@@ -891,6 +986,7 @@ namespace RackCad.Application.VentanaRackCad
             Name = name;
             Design = null;
             System = null;
+            _ownSetAside.Clear(); // I-76
             LoadState(effective);
 
             // A domain design IS the unbound case; the states read from the authored document come on top (I-48 G4C): their literal is
@@ -974,6 +1070,10 @@ namespace RackCad.Application.VentanaRackCad
                     LastError = "Define frentes y niveles.";
                     return false;
                 }
+
+                // I-76: the parrilla and the tope the frente and level templates give, in what the rack chose (two templates that
+                // disagree on one larguero cannot both be used).
+                if (!ImposeTemplateSafety(built)) return false;
 
                 // I-72 A-8: asked here, before the copy through the document, so the editor says what to do (the read of that copy
                 // refuses the same design, with the words of a stored design that is not read).
@@ -1157,6 +1257,12 @@ namespace RackCad.Application.VentanaRackCad
 
             _state.PostPeraltes.Clear();
             _state.PostPeraltes.AddRange(design.PostPeraltes);
+            _state.PostFrontExtensions.Clear();
+            _state.PostFrontExtensions.AddRange(design.PostFrontExtensions); // I-75
+            _state.PostBackExtensions.Clear();
+            _state.PostBackExtensions.AddRange(design.PostBackExtensions);
+            _state.LoadTemplates(design.CabeceraTemplates, design.PostCabeceraTemplateIds); // I-76
+            _state.LoadSystemTemplates(design.SystemTemplates); // I-76: frentes and levels (their links came with the bays)
 
             DrawBasePlate = design.DrawBasePlate;
             NumberFronts = design.NumberFronts;
@@ -1329,7 +1435,11 @@ namespace RackCad.Application.VentanaRackCad
                 SelectiveApplyScope.Selected,
                 new SelectiveCellAddress(0, 0, 0),
                 (positions ?? Enumerable.Empty<SelectiveMatrixPosition>()).ToList());
-            var cells = plan.Targets.Select(_state.CellAt).Where(cell => cell != null).ToList();
+            // I-76: what a frente or level template gives is left out, and said (SelectiveDraftEdit.Templated).
+            var templated = TemplatedCells();
+            var existing = plan.Targets.Where(target => _state.CellAt(target) != null).ToList();
+            var cells = existing.Where(target => !templated.Contains(target)).Select(_state.CellAt).ToList();
+            if (existing.Count > 0 && cells.Count == 0) return SelectiveDraftEdit.Refuse(TemplatedCellsText);
             if (check != null)
             {
                 foreach (var cell in cells)
@@ -1341,15 +1451,20 @@ namespace RackCad.Application.VentanaRackCad
 
             foreach (var cell in cells) write(cell);
             Commit();
-            return new SelectiveDraftEdit(cells.Count, plan.OmittedCells.Count, null);
+            return new SelectiveDraftEdit(cells.Count, plan.OmittedCells.Count, null) { Templated = existing.Count - cells.Count };
         }
 
-        private SelectiveDraftEdit WriteFronts(IEnumerable<int> fronts, Func<int, SelectiveFrontApplyResult> apply)
+        // templateOwns: what is written is of a frente template («larguero a piso», its elevation, the level count), so a front that uses one
+        // in a fondo of the scope is left out (I-76).
+        private SelectiveDraftEdit WriteFronts(IEnumerable<int> fronts, Func<int, SelectiveFrontApplyResult> apply, bool templateOwns = false)
         {
             AimAtScope();
             var written = 0;
             var omitted = 0;
-            foreach (var front in (fronts ?? Enumerable.Empty<int>()).Distinct().OrderBy(index => index))
+            var asked = (fronts ?? Enumerable.Empty<int>()).Distinct().OrderBy(index => index).ToList();
+            var free = templateOwns ? asked.Where(front => !IsTemplatedFront(front)).ToList() : asked;
+            if (asked.Count > 0 && free.Count == 0) return SelectiveDraftEdit.Refuse(TemplatedCellsText);
+            foreach (var front in free)
             {
                 var result = apply(front);
                 written += result.Count;
@@ -1357,7 +1472,7 @@ namespace RackCad.Application.VentanaRackCad
             }
 
             Commit();
-            return new SelectiveDraftEdit(written, omitted, null);
+            return new SelectiveDraftEdit(written, omitted, null) { Templated = asked.Count - free.Count };
         }
 
         private static SelectiveScopedValue<TValue> Scoped<TItem, TValue>(IEnumerable<TItem> items, Func<TItem, TValue> read, IEqualityComparer<TValue> comparer)

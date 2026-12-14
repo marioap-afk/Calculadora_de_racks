@@ -4,6 +4,7 @@ using System.Linq;
 using RackCad.Application.Systems.Shared;
 using RackCad.Domain.RackFrames;
 using RackCad.Domain.Systems.Selective;
+using RackCad.Application.RackFrames;
 
 namespace RackCad.Application.Systems.Selective
 {
@@ -22,7 +23,7 @@ namespace RackCad.Application.Systems.Selective
     /// copy so per-fondo edits stay isolated; fondo 0 defines the master frente grid; the selected fondo's slot is stale
     /// WHILE editing (the live working matrix is that fondo's copy) until <see cref="SaveWorkingToSelected"/> commits it.
     /// </summary>
-    public sealed class SelectiveEditorState
+    public sealed partial class SelectiveEditorState
     {
         /// <summary>The working matrix: <c>Bays[bay][level]</c>, level 0 = ground; each bay has its own length.</summary>
         public List<List<SelectiveEditorCell>> Bays { get; } = new List<List<SelectiveEditorCell>>();
@@ -69,6 +70,94 @@ namespace RackCad.Application.Systems.Selective
         /// </para>
         /// </summary>
         public List<double> PostPeraltes { get; } = new List<double>();
+
+        /// <summary>
+        /// I-75: per-post extension (in) of the front post of fondo 0 / the back post of the last fondo above their cabecera (the
+        /// railing post of a mezzanine); 0 = none. Per post, like <see cref="PostPeraltes"/>, and resized with it. Both editors load
+        /// and write it, so a rack saved from either keeps its railing posts.
+        /// </summary>
+        public List<double> PostFrontExtensions { get; } = new List<double>();
+
+        /// <inheritdoc cref="PostFrontExtensions"/>
+        public List<double> PostBackExtensions { get; } = new List<double>();
+
+        /// <summary>
+        /// I-76: the cabecera templates of the drawing this rack uses, its own copies; both editors load and write them. One that no post
+        /// uses any longer is left out of the design (<see cref="BuildDesign"/>).
+        /// </summary>
+        public List<DrawingCabeceraTemplate> CabeceraTemplates { get; } = new List<DrawingCabeceraTemplate>();
+
+        /// <summary>
+        /// I-76: the id of the template of every post: one row per fondo (fondo 0 included), one entry per post of that fondo, null =
+        /// calculated. <see cref="SyncPostCabeceras"/> keeps the rows to the posts each fondo has, and clears the id of a post that has its
+        /// own custom cabecera: writing a custom, from wherever it comes, takes the post out of its template.
+        /// </summary>
+        public List<List<string>> PostCabeceraTemplateIds { get; } = new List<List<string>>();
+
+        /// <summary>I-76: the id of the template of a post in a fondo, or null.</summary>
+        public string TemplateIdAt(int fondoIndex, int postIndex)
+            => fondoIndex < 0 || fondoIndex >= PostCabeceraTemplateIds.Count || postIndex < 0 || postIndex >= PostCabeceraTemplateIds[fondoIndex].Count
+                ? null
+                : PostCabeceraTemplateIds[fondoIndex][postIndex];
+
+        /// <summary>I-76: the templates and the posts that use them, as a design or a document gives them.</summary>
+        public void LoadTemplates(IEnumerable<DrawingCabeceraTemplate> templates, IEnumerable<IEnumerable<string>> rows)
+        {
+            CabeceraTemplates.Clear();
+            CabeceraTemplates.AddRange((templates ?? Enumerable.Empty<DrawingCabeceraTemplate>()).Where(DrawingCabeceraTemplates.IsUsable).Select(DrawingCabeceraTemplates.CopyOf));
+            PostCabeceraTemplateIds.Clear();
+            foreach (var row in rows ?? Enumerable.Empty<IEnumerable<string>>())
+            {
+                PostCabeceraTemplateIds.Add((row ?? Enumerable.Empty<string>())
+                    .Select(id => DrawingCabeceraTemplates.Find(CabeceraTemplates, id)?.Id).ToList());
+            }
+
+            // A post the design says nothing about is calculated: it must not look like one that just appeared (SyncTemplateIds).
+            var topology = SelectiveTopology.From(this);
+            for (var k = 0; k < topology.FondoCount; k++)
+            {
+                if (PostCabeceraTemplateIds.Count == k) PostCabeceraTemplateIds.Add(new List<string>());
+                while (PostCabeceraTemplateIds[k].Count <= topology.FrontCount(k)) PostCabeceraTemplateIds[k].Add(null);
+            }
+        }
+
+        // The rows of the templates as long as the posts of each fondo. A post that appears takes the template when every post of its fondo
+        // that has no custom of its own uses the same one (a fondo that appears looks at fondo 0, of which it is a copy); if not, calculated.
+        private void SyncTemplateIds(SelectiveTopology topology)
+        {
+            while (PostCabeceraTemplateIds.Count > topology.FondoCount) PostCabeceraTemplateIds.RemoveAt(PostCabeceraTemplateIds.Count - 1);
+            for (var k = 0; k < topology.FondoCount; k++)
+            {
+                var posts = topology.FrontCount(k) + 1;
+                if (PostCabeceraTemplateIds.Count == k) PostCabeceraTemplateIds.Add(new List<string>());
+                var row = PostCabeceraTemplateIds[k];
+                if (row.Count > posts) row.RemoveRange(posts, row.Count - posts);
+                if (row.Count < posts)
+                {
+                    var common = CommonTemplateId(row.Count == 0 && k > 0 ? 0 : k);
+                    while (row.Count < posts) row.Add(common);
+                }
+
+                for (var i = 0; i < posts; i++)
+                {
+                    if (CabeceraAt(k, i) != null) row[i] = null;
+                }
+            }
+        }
+
+        private string CommonTemplateId(int fondoIndex)
+        {
+            string common = null;
+            var row = PostCabeceraTemplateIds[fondoIndex];
+            for (var i = 0; i < row.Count; i++)
+            {
+                if (CabeceraAt(fondoIndex, i) != null) continue;
+                if (row[i] == null || (common != null && !DrawingCabeceraTemplates.SameId(common, row[i]))) return null;
+                common = row[i];
+            }
+
+            return common;
+        }
 
         private int selBay;
         private int selLevel;
@@ -254,7 +343,8 @@ namespace RackCad.Application.Systems.Selective
                 {
                     FloorBeam = m.FloorBeams[b],
                     HeightOverride = m.BayHeights[b],
-                    FloorBeamRiseOverride = b < m.FloorBeamRiseOverrides.Count ? m.FloorBeamRiseOverrides[b] : null
+                    FloorBeamRiseOverride = b < m.FloorBeamRiseOverrides.Count ? m.FloorBeamRiseOverrides[b] : null,
+                    FrenteTemplateId = CommonFrenteTemplateId(m.Bays[b]) // I-76
                 };
                 if (b < m.BaySegments.Count)
                 {
@@ -271,9 +361,15 @@ namespace RackCad.Application.Systems.Selective
                         Pallet = new Tarima { Frente = cell.Frente, Alto = cell.Alto },
                         PalletCount = cell.PalletCount,
                         BeamId = cell.BeamId,
+                        // I-75: blank, or the front larguero itself, is «igual que el delantero» and is written as nothing (a classic edit
+                        // that set the front larguero to the back one leaves them equal).
+                        BackBeamId = string.IsNullOrWhiteSpace(cell.BackBeamId)
+                                     || string.Equals(cell.BackBeamId.Trim(), cell.BeamId?.Trim(), StringComparison.OrdinalIgnoreCase)
+                            ? null : cell.BackBeamId.Trim(),
                         BeamPeralte = cell.BeamPeralte,
                         BeamLengthOverride = cell.BeamLength,
-                        ClearOverride = cell.Clear
+                        ClearOverride = cell.Clear,
+                        NivelTemplateId = bay.FrenteTemplateId == null && !string.IsNullOrWhiteSpace(cell.NivelTemplateId) ? cell.NivelTemplateId.Trim() : null // I-76
                     });
                 }
 
@@ -300,9 +396,12 @@ namespace RackCad.Application.Systems.Selective
                         Alto = cell.Pallet?.Alto ?? 60.0,
                         PalletCount = cell.PalletCount,
                         BeamId = cell.BeamId ?? DefaultBeamId,
+                        BackBeamId = string.IsNullOrWhiteSpace(cell.BackBeamId) ? null : cell.BackBeamId.Trim(),
                         BeamPeralte = cell.BeamPeralte,
                         BeamLength = cell.BeamLengthOverride,
-                        Clear = cell.ClearOverride
+                        Clear = cell.ClearOverride,
+                        FrenteTemplateId = string.IsNullOrWhiteSpace(bayDesign.FrenteTemplateId) ? null : bayDesign.FrenteTemplateId.Trim(), // I-76
+                        NivelTemplateId = string.IsNullOrWhiteSpace(bayDesign.FrenteTemplateId) && !string.IsNullOrWhiteSpace(cell.NivelTemplateId) ? cell.NivelTemplateId.Trim() : null
                     });
                 }
 
@@ -744,8 +843,17 @@ namespace RackCad.Application.Systems.Selective
             while (PostCabeceras.Count > posts) PostCabeceras.RemoveAt(PostCabeceras.Count - 1);
             while (PostPeraltes.Count < posts) PostPeraltes.Add(0.0);
             while (PostPeraltes.Count > posts) PostPeraltes.RemoveAt(PostPeraltes.Count - 1);
+            while (PostFrontExtensions.Count < posts) PostFrontExtensions.Add(0.0);
+            while (PostFrontExtensions.Count > posts) PostFrontExtensions.RemoveAt(PostFrontExtensions.Count - 1);
+            while (PostBackExtensions.Count < posts) PostBackExtensions.Add(0.0);
+            while (PostBackExtensions.Count > posts) PostBackExtensions.RemoveAt(PostBackExtensions.Count - 1);
 
             var topology = SelectiveTopology.From(this);
+
+            // I-75: the railing rises on the front post of fondo 0 and the back post of the last fondo. An extension at a post that row no
+            // longer reaches goes, like the cabeceras below: it could not be drawn, and it must not come back on a regrow (I-43).
+            for (var i = topology.FrontCount(0) + 1; i < PostFrontExtensions.Count; i++) PostFrontExtensions[i] = 0.0;
+            for (var i = topology.FrontCount(topology.FondoCount - 1) + 1; i < PostBackExtensions.Count; i++) PostBackExtensions[i] = 0.0;
             var extras = Math.Max(0, topology.FondoCount - 1);
             while (ExtraFondoPostCabeceras.Count < extras) ExtraFondoPostCabeceras.Add(new List<RackFrameConfiguration>());
             while (ExtraFondoPostCabeceras.Count > extras) ExtraFondoPostCabeceras.RemoveAt(ExtraFondoPostCabeceras.Count - 1);
@@ -760,6 +868,8 @@ namespace RackCad.Application.Systems.Selective
                 var own = topology.FrontCount(k) + 1;
                 while (row.Count > own) row.RemoveAt(row.Count - 1);
             }
+
+            SyncTemplateIds(topology); // I-76
         }
 
         // ---- Floor-beam rise by (fondo, frente) - I-43, ID14 ----
@@ -1376,6 +1486,17 @@ namespace RackCad.Application.Systems.Selective
             {
                 design.PostPeraltes.Add(peralte);
             }
+
+            foreach (var extension in PostFrontExtensions) design.PostFrontExtensions.Add(extension); // I-75
+            foreach (var extension in PostBackExtensions) design.PostBackExtensions.Add(extension);
+            foreach (var template in CabeceraTemplates.Where(t => PostCabeceraTemplateIds.Any(row => row.Any(id => DrawingCabeceraTemplates.SameId(id, t.Id))))) // I-76
+                design.CabeceraTemplates.Add(DrawingCabeceraTemplates.CopyOf(template));
+            foreach (var template in SystemTemplates) design.SystemTemplates.Add(SelectiveSystemTemplates.CopyOf(template)); // I-76: the document keeps the used ones
+            if (design.CabeceraTemplates.Count > 0)
+            {
+                foreach (var row in PostCabeceraTemplateIds) design.PostCabeceraTemplateIds.Add(new List<string>(row));
+            }
+
 
             // The other fondos' cabecera rows travel as they are; fondo 0 stays in PostCabeceras above, which is what
             // keeps the legacy projection (and the frontal master representation) intact (I-43).

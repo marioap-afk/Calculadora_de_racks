@@ -532,6 +532,8 @@ namespace RackCad.UI.Systems.Dynamic
                 // remembered source and explicit destinations. An explicit «Restaurar estándar» (forceRebuild) rebuilds
                 // WITHOUT intents: it is meant to reset everything.
                 DynamicRackRebuildResult rebuild = null;
+                // I-76: the cabecera template of the rack is of the rack, not of its modules: a rebuild keeps it.
+                var cabeceraTemplate = system?.CabeceraTemplate;
                 if (mustRebuild)
                 {
                     rebuild = DynamicRackRebuild.Rebuild(
@@ -559,6 +561,7 @@ namespace RackCad.UI.Systems.Dynamic
                 }
 
                 builder.ApplyPostPeralte(system, postPeralte);
+                system.CabeceraTemplate = cabeceraTemplate;
 
                 ApplySeparatorOverrides();
                 ApplyDerivedPostOptions();
@@ -579,7 +582,8 @@ namespace RackCad.UI.Systems.Dynamic
                 system = resolution.System;
                 system.Name = NameBox?.Text?.Trim();
                 RefreshFrontRows(system.Fronts);
-                computedHeaderHeight = system.ManualHeaderHeightOverride ?? resolution.Height.HeaderHeight;
+                computedHeaderHeight = DynamicCabeceraTemplate.HeightOverride(system.CabeceraTemplate, system.ManualHeaderHeightOverride)
+                                       ?? resolution.Height.HeaderHeight;
                 selectedModule = null;
                 BindModules();
                 UpdateSelectedPanel();

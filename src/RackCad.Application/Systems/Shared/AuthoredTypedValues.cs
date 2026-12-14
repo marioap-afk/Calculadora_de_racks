@@ -30,6 +30,7 @@ namespace RackCad.Application.Systems.Shared
                 && a.InOutBeamCatalogId == b.InOutBeamCatalogId
                 && a.HeaderPostCatalogId == b.HeaderPostCatalogId
                 && a.HeaderConstruction == b.HeaderConstruction
+                && Same(a.CabeceraTemplate, b.CabeceraTemplate)
                 && a.PostPeralte == b.PostPeralte
                 && a.SeparatorCountOverride == b.SeparatorCountOverride
                 && a.SeparatorSpacingOverride == b.SeparatorSpacingOverride
@@ -49,6 +50,14 @@ namespace RackCad.Application.Systems.Shared
                 && Sequence(a.SafetySelections, b.SafetySelections, Same)
                 && Sequence(a.Fronts, b.Fronts, Same)
                 && Sequence(a.Modules, b.Modules, Same)
+                ;
+
+        internal static bool Same(DrawingCabeceraTemplateDocument a, DrawingCabeceraTemplateDocument b)
+            => a is null ? b is null : b is not null
+                && a.Id == b.Id
+                && a.Name == b.Name
+                && a.EachPostHeight == b.EachPostHeight
+                && Same(a.Cabecera, b.Cabecera)
                 ;
 
         internal static bool Same(DynamicHeaderLineOverrideDocument a, DynamicHeaderLineOverrideDocument b)

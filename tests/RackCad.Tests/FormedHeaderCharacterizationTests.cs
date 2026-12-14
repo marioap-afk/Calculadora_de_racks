@@ -380,7 +380,9 @@ namespace RackCad.Tests
             ["cara-ambas"] = "2BAFF0E0661375A92DC63BCC22276A84A9B179F484404E6F687F19C2491959FE",
             ["cara-posterior"] = "3BBDA6898D6785481F6A166355D3BDB210CC5A6DAB092513BA2262A6A6B86BCC",
             ["celosia-avanzada"] = "6BCB49A905B3F33EDB613F16326D6A8F208AA3B2DB92E3C41F71EFD7D63C6AD4",
-            ["celosia-k"] = "1D7AB3A7E69F32253AF3AEF30A52B88CC762AFCE032AC9AD438CD4A9C76109E6",
+            // I-76: re-pinned because the Owner decided the shape of the K on 2026-12-13 («A: al centro del poste»): the lateral drew one
+            // diagonal and the BOM counted four half diagonals to the center; both are now the two diagonals of BracingDiagonalGeometry.KBracing.
+            ["celosia-k"] = "BB98FE1D8772375184E95B78EF856DA3F4B1BC849A06C0817735588EF900D47F",
             ["celosia-x"] = "07A52EB29ED1361983E9256C0BE8759E932C37935CE4AC2DFF25A195C39FA7E7",
             ["compacta-96x36"] = "15DF2A406D37B64066C84BD75AD3A701C8F0949C814916E8F369F3CC542BCEB1",
             ["diagonal-doble"] = "3BE4C506A2CC5975D28733C7CD7AB97CD3C91596043793A69BC331F46E099B0C",

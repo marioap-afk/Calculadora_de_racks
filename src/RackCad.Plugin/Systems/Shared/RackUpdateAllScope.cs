@@ -15,6 +15,14 @@ namespace RackCad.Plugin.Systems.Shared
     /// <item><c>LateralHeaderDrawer.PurgeUnreferenced</c>, meant to run «on the COMMITTED drawing», only collects its candidates
     /// (<see cref="TakePurge"/>); the command purges them once after the outer commit, in the same command (one «U»).</item>
     /// </list>
+    /// I-76 (46 racks took minutes): what every rack repeated is done once for the set, and only while it is active:
+    /// <list type="bullet">
+    /// <item>The redraws do not regenerate the drawing: the command does it once, after it leaves the scope.</item>
+    /// <item><c>RackCommandSupport.FindRackBlocks</c> scans the whole drawing once per pass and then reads again only the definitions of
+    /// the rack (<see cref="ViewsOf"/>): no draft of the set inserts a view, so a rack never gains a definition inside a pass.</item>
+    /// <item><c>LateralHeaderDrawer</c> configures a dynamic piece once and copies it for the pieces that are equal
+    /// (<see cref="TryGetConfigured"/>).</item>
+    /// </list>
     /// </summary>
     internal static class RackUpdateAllScope
     {
@@ -22,6 +30,8 @@ namespace RackCad.Plugin.Systems.Shared
         private static readonly HashSet<string> DraftPendingKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private static readonly HashSet<string> DraftMissingKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private static readonly HashSet<ObjectId> Purge = new HashSet<ObjectId>();
+        private static readonly Dictionary<string, ObjectId> ConfiguredPieces = new Dictionary<string, ObjectId>(StringComparer.Ordinal);
+        private static Dictionary<string, List<ObjectId>> _viewsByRack;
 
         /// <summary>The outer transaction of «Actualizar todo» is open.</summary>
         internal static bool IsActive { get; private set; }
@@ -46,6 +56,44 @@ namespace RackCad.Plugin.Systems.Shared
             DraftPendingKeys.Clear();
             DraftMissingKeys.Clear();
             Purge.Clear();
+            ConfiguredPieces.Clear();
+            _viewsByRack = null;
+        }
+
+        /// <summary>
+        /// The definitions of the views of a rack, in the order of the block table, from the one scan of the pass; null when the scope is not
+        /// active or that scan did not see the rack (then the caller scans, as always). Only WHERE the views are is remembered: what they
+        /// carry is always read from the drawing.
+        /// </summary>
+        internal static IReadOnlyList<ObjectId> ViewsOf(string rackId, Func<IEnumerable<RackEnvelopeScan>> scan)
+        {
+            if (!IsActive || string.IsNullOrEmpty(rackId)) return null;
+            if (_viewsByRack == null)
+            {
+                var views = new Dictionary<string, List<ObjectId>>(StringComparer.OrdinalIgnoreCase);
+                foreach (var envelope in scan())
+                {
+                    if (string.IsNullOrEmpty(envelope.Embed?.Id)) continue;
+                    if (!views.TryGetValue(envelope.Embed.Id, out var ids)) views[envelope.Embed.Id] = ids = new List<ObjectId>();
+                    ids.Add(envelope.DefinitionId);
+                }
+
+                _viewsByRack = views;
+            }
+
+            return _viewsByRack.TryGetValue(rackId, out var found) ? found : null;
+        }
+
+        /// <summary>A piece of this pass that is already configured with <paramref name="key"/> (<c>ConfiguredPieceKey</c>).</summary>
+        internal static bool TryGetConfigured(string key, out ObjectId pieceId)
+        {
+            pieceId = ObjectId.Null;
+            return IsActive && key != null && ConfiguredPieces.TryGetValue(key, out pieceId) && !pieceId.IsNull && !pieceId.IsErased;
+        }
+
+        internal static void RememberConfigured(string key, ObjectId pieceId)
+        {
+            if (IsActive && key != null) ConfiguredPieces[key] = pieceId;
         }
 
         /// <summary>The write of the next draft starts: its own observations start empty.</summary>

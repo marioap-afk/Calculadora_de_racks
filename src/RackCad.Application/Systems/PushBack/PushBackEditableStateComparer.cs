@@ -11,6 +11,7 @@ using RackCad.Domain.Systems.Dynamic;
 using RackCad.Domain.Systems.PushBack;
 using RackCad.Domain.Systems.Selective;
 using RackCad.Domain.Systems.Shared;
+using RackCad.Application.RackFrames;
 
 namespace RackCad.Application.Systems.PushBack
 {
@@ -107,6 +108,7 @@ namespace RackCad.Application.Systems.PushBack
             copy.PostCatalogId = state.PostCatalogId;
             copy.PostPeralte = state.PostPeralte;
             copy.HeaderConstruction = state.HeaderConstruction;
+            copy.CabeceraTemplate = DrawingCabeceraTemplates.CopyOf(state.CabeceraTemplate);
             copy.PalletTolerance = state.PalletTolerance;
             copy.BeamDepth = state.BeamDepth;
             copy.AnnotationScale = state.AnnotationScale;
@@ -406,6 +408,13 @@ namespace RackCad.Application.Systems.PushBack
 
         // ---------------------------------------------------------------------------------------------------- carriers
 
+        // I-76: the same template, in the same version and with the same name; none in both is the same too.
+        private static bool SameTemplate(DrawingCabeceraTemplate x, DrawingCabeceraTemplate y)
+            => x == null || y == null
+                ? x == null && y == null
+                : DrawingCabeceraTemplates.SameId(x.Id, y.Id) && string.Equals(x.Name, y.Name, StringComparison.Ordinal)
+                  && DrawingCabeceraTemplates.SameVersion(x, y);
+
         private static bool CarriersEqual(PushBackEditableState x, PushBackEditableState y)
         {
             if (!PalletsEqual(x.Pallet, y.Pallet)
@@ -413,6 +422,7 @@ namespace RackCad.Application.Systems.PushBack
                 || !string.Equals(x.PostCatalogId, y.PostCatalogId, StringComparison.Ordinal)
                 || !x.PostPeralte.Equals(y.PostPeralte)
                 || x.HeaderConstruction != y.HeaderConstruction
+                || !SameTemplate(x.CabeceraTemplate, y.CabeceraTemplate)
                 || !x.PalletTolerance.Equals(y.PalletTolerance)
                 || !x.BeamDepth.Equals(y.BeamDepth)
                 || !x.AnnotationScale.Equals(y.AnnotationScale)

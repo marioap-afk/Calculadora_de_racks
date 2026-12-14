@@ -1,5 +1,7 @@
+using System;
 using System.ComponentModel;
 using System.Windows;
+using System.Windows.Input;
 
 namespace RackCad.UI.VentanaRackCad
 {
@@ -53,6 +55,46 @@ namespace RackCad.UI.VentanaRackCad
         {
             CommitFocusedText();
             if ((sender as FrameworkElement)?.DataContext is SelectiveCabeceraCell cell) _viewModel.ResetCabecera(cell.Fondo, cell.Post);
+        });
+
+        // I-76: the cabecera templates of the drawing.
+        private void OnMarkPostsClick(object sender, RoutedEventArgs e) => Contained(() =>
+        {
+            if (Enum.TryParse<SelectivePostMarks>((sender as FrameworkElement)?.Tag as string, out var marks)) _viewModel.MarkPosts(marks);
+        });
+
+        private void OnApplyMarkedClick(object sender, RoutedEventArgs e) => Contained(() =>
+        {
+            CommitFocusedText();
+            _viewModel.ApplyToMarked();
+        });
+
+        private void OnMakeTemplateClick(object sender, RoutedEventArgs e) => Contained(() =>
+        {
+            CommitFocusedText();
+            if (!((sender as FrameworkElement)?.DataContext is SelectiveCabeceraCell cell)) return;
+            _viewModel.AskMakeTemplate(cell.Fondo, cell.Post);
+            if (!_viewModel.IsMakingTemplate) return;
+            MakeTemplatePanel.BringIntoView();
+            NewTemplateNameBox.Focus();
+        });
+
+        private void OnSeeTemplateClick(object sender, RoutedEventArgs e) => Contained(() =>
+        {
+            CommitFocusedText();
+            if ((sender as FrameworkElement)?.DataContext is SelectiveCabeceraCell cell) _viewModel.SeeTemplate(cell.Fondo, cell.Post);
+        });
+
+        private void OnConfirmTemplateClick(object sender, RoutedEventArgs e) => Contained(_viewModel.ConfirmMakeTemplate);
+
+        private void OnCancelTemplateClick(object sender, RoutedEventArgs e) => Contained(_viewModel.CancelMakeTemplate);
+
+        private void OnNewTemplateKeyDown(object sender, KeyEventArgs e) => Contained(() =>
+        {
+            if (e.Key != Key.Enter && e.Key != Key.Escape) return;
+            e.Handled = true;
+            if (e.Key == Key.Enter) _viewModel.ConfirmMakeTemplate();
+            else _viewModel.CancelMakeTemplate();
         });
     }
 }
