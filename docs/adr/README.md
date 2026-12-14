@@ -94,6 +94,7 @@ en una sesión. Esas van en comentarios de código o en el cuerpo del commit.
 | [0056](0056-vinculos-por-elemento-del-selectivo.md) | Cada fondo, frente, celda o poste del Selectivo guarda su propio vínculo, identificado por su posición | aceptado |
 | [0057](0057-plantillas-de-la-biblioteca-con-vinculos.md) | Las plantillas del Selectivo guardan sus vínculos, y al abrirlas cada uno busca su variable por el nombre | aceptado |
 | [0058](0058-variables-si-no.md) | Variables de proyecto Sí/No, y los sí/no del Selectivo se vinculan a ellas por referencia directa | aceptado |
+| [0059](0059-variables-de-lista.md) | Variables de proyecto de lista, y las elecciones de lista del Selectivo se vinculan a ellas por referencia directa | propuesto |
 
 Iniciativa `docs/adr-retroactivos` (I-07): los ADR-0006…0018 retro-documentan las trece decisiones de la
 antigua tabla de HANDOFF §7, una por ADR, y fueron **aceptados por el dueño el 2026-07-22** («Sí,
@@ -303,3 +304,8 @@ ventana RackCad, cada uno busca su variable por el nombre; si falta, la medida e
 **ADR-0058 nació `propuesto` el 2026-12-13** con el Lote 06 de I-74 **y quedó `aceptado` ese mismo día** por el Owner («Sí, lo acepto»): un tipo de variable nuevo, Sí/No, y los sí/no del Selectivo se vinculan
 a una variable Sí/No por su nombre, sin condiciones. Una versión anterior no lee el registro de un dibujo que tenga una. Extiende ADR-0055 a
 ADR-0057; no reemplaza a ningún ADR. Registro en [`docs/automation/decisions/I-74-L06.md`](../automation/decisions/I-74-L06.md) §5.
+
+**ADR-0059 nació `propuesto` el 2026-12-14** con el Lote 07 de I-74: un tipo de variable por lista (Larguero, Poste, Cotas, la variante de
+cada familia de seguridad), que guarda el texto de la opción, y las elecciones de lista del Selectivo se vinculan a una variable de su lista
+por su nombre, sin condiciones. Una versión anterior no lee el registro de un dibujo que tenga una. Extiende ADR-0055 a ADR-0058; no
+reemplaza a ningún ADR. Registro en [`docs/automation/decisions/I-74-L07.md`](../automation/decisions/I-74-L07.md).
