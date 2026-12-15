@@ -1,0 +1,13 @@
+diff --git a/src/RackCad.Application/VentanaRackCad/RackCadRackDoor.cs b/src/RackCad.Application/VentanaRackCad/RackCadRackDoor.cs
+index e900e57c..089783ad 100644
+--- a/src/RackCad.Application/VentanaRackCad/RackCadRackDoor.cs
++++ b/src/RackCad.Application/VentanaRackCad/RackCadRackDoor.cs
+@@ -433,7 +433,7 @@ namespace RackCad.Application.VentanaRackCad
+             // R3 (I-05; Lote 02, V3 §6): the fit of the «medios frentes», only when a property of Inputs is pertinent and its value moves
+             // against the drawing; what moved, in the order of Inputs, is what a refusal names.
+             var changes = new List<SelectiveFitChange>();
+-            foreach (var property in SelectiveSplitFitGuard.Inputs)
++            foreach (var property in new[] { ProjectPropertyIds.SelectivePostPeralte })
+             {
+                 if (!pertinent.Contains(property) || !SelectiveLinkedProperties.All.TryGetDescriptor(property, out var input)) continue;
+                 var candidate = input.ReadEffective(reconciled.Effective);
