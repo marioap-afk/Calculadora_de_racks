@@ -127,8 +127,11 @@ namespace RackCad.Application.VentanaRackCad
         /// <summary>The label of the kind in the total and in the exported files («Selectivo», «Push Back»…).</summary>
         string Label { get; }
 
-        /// <summary>Why the rack cannot be quoted (a blocking diagnostic of its own authority), or null.</summary>
-        string BlockedReason(RackEmbedDocument embed);
+        /// <summary>
+        /// Why the rack cannot be quoted (a blocking diagnostic of its own authority), or null; with the register of the reading, so a rack is
+        /// judged as it is drawn (I-74 Lote 07, re-revisión, B).
+        /// </summary>
+        string BlockedReason(RackEmbedDocument embed, ProjectVariablesDocument variables);
 
         /// <summary>The BOM of ONE copy of the rack, typed (I-47 G13).</summary>
         BomBuildResult Build(RackEmbedDocument embed, ProjectVariablesDocument variables);
@@ -272,7 +275,7 @@ namespace RackCad.Application.VentanaRackCad
                 string blocked;
                 try
                 {
-                    blocked = handler.BlockedReason(embed);
+                    blocked = handler.BlockedReason(embed, registry.Document);
                 }
                 catch (Exception ex)
                 {

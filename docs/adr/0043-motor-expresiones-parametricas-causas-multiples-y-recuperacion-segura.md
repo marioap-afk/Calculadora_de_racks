@@ -2373,3 +2373,8 @@ G7. No se amplían sistemas, propiedades, lenguaje, BOM ni las exclusiones de D2
   `projectVariable`. Este ADR sigue `aceptado` y vigente en todo lo demás, y su contenido técnico y la aceptación del
   Owner registrados aquí permanecen inmutables. Registro en
   [`docs/automation/decisions/I-63.md`](../automation/decisions/I-63.md) §2.
+- **2026-12-13 — Sucesor parcial: [ADR-0057](0057-plantillas-de-la-biblioteca-con-vinculos.md)** (I-74-L05), que el Owner aceptó ese mismo
+  día. Sustituye solo la frase de D11 sobre la exportación a la biblioteca (P24.9): las plantillas del Selectivo guardadas desde la ventana
+  RackCad conservan sus vínculos, escritos con los nombres de las variables, y al abrirlas cada uno busca su variable por el nombre. Este ADR
+  sigue `aceptado` y vigente en todo lo demás, también en el resto de D11. Registro en
+  [`docs/automation/decisions/I-74-L05.md`](../automation/decisions/I-74-L05.md) §5.

@@ -181,6 +181,9 @@ namespace RackCad.UI.Tests
 
             public ProjectVariablesReadResult? Register { get; init; }
 
+            // I-74 Lote 03: the drawing RACKACTUALIZARTODO reads to write the variables; with it, what their racks are left to check is the warning.
+            public VariablesDoorRead? Drawing { get; init; }
+
             public List<string> Applied { get; } = new();
 
             public bool Committed { get; private set; }
@@ -201,6 +204,15 @@ namespace RackCad.UI.Tests
                 if (item.RackId != null && string.Equals(item.RackId, FailRack, StringComparison.OrdinalIgnoreCase))
                     return UpdateAllApplied.Failed("AutoCAD no redibujó ninguna vista del rack.");
                 Applied.Add(item.RackId ?? "Variables");
+                if (item.Variables != null && Drawing != null)
+                {
+                    var plan = VariablesDoorRules.PlanWrite(Drawing.Registry, Drawing.Entries, Drawing.ProjectProperties, item.Variables,
+                        SelectiveLinkedContext.Of(UiSupport.LoadCatalogSafe()));
+                    Assert.True(plan.CanWrite, plan.Reason);
+                    return new UpdateAllApplied(true, null, VariablesDoorRules.WarningOf(plan.Notices),
+                        VariablesAnswer: VariablesDoorRules.AnswerForWrite(1, true, plan.RedrawnRackIds, 1, false, null, registryWritten: plan.ChangesRegistry));
+                }
+
                 return item.System == UpdateAllSystem.Variables
                     ? new UpdateAllApplied(true, null, VariablesAnswer: VariablesDoorRules.AnswerForWrite(1, true, new[] { RackId }, 1, false, null))
                     : new UpdateAllApplied(true, null, Answer: RackDoorRules.AnswerForApply(1, item.RackId!, 1, 0) with
@@ -626,6 +638,30 @@ namespace RackCad.UI.Tests
             Assert.Equal("AutoCAD escribió 7 borradores en una sola operación. Un «U» en AutoCAD lo deshace todo.", rig.Window.UpdateAllResultText);
             Assert.All(rig.Window.UpdateAllResults, r => Assert.Equal("Escrito", r.OutcomeText));
             Assert.IsType<VariablesDoorRequest>(rig.Door.Requests.Last());
+        }
+
+        /// <summary>I-74 Lote 03 (D-18): what the racks redrawn are left to check is said in the summary, in the line of «Variables», and only there.</summary>
+        [Fact]
+        public void TheNoticesOfVariablesAreInItsSummary()
+        {
+            const string notice = "Selectivo A: Cabeceras por debajo del nivel de carga superior: F1, Poste 2 (180 in;";
+            var rig = new Rig();
+            rig.Window.ShowPage(RackCadWindowPage.Variables);
+            var drawing = RackCadLinkedInsertionTests.WithCabeceraOn(1, rig.Door.LastId);
+            rig.Door.ReadVariables(drawing);
+            var page = rig.Window.VariablesPage!;
+            DefineVariable(page, "24");
+            rig.OpenAndChange(UpdateAllSystem.Selective);
+
+            rig.Window.RequestUpdateAll();
+            rig.Door.AnswerLastUpdateAll(new Units { Drawing = drawing });
+
+            var variables = Assert.Single(rig.Window.UpdateAllResults, row => row.SystemLabel == "Variables");
+            Assert.Equal("Escrito, con avisos", variables.OutcomeText);
+            Assert.StartsWith(notice, variables.Cause);
+            Assert.Equal("Escrito", Assert.Single(rig.Window.UpdateAllResults, row => row != variables).OutcomeText);
+            Assert.Equal("AutoCAD escribió 2 borradores en una sola operación (1 con avisos). Un «U» en AutoCAD lo deshace todo.", rig.Window.UpdateAllResultText);
+            Assert.DoesNotContain("Cabeceras", page.Message);
         }
 
         [Fact]
