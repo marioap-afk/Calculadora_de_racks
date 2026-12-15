@@ -172,8 +172,8 @@ namespace RackCad.Tests
             "selective.safety.topeVariante",
         };
 
-        /// <summary>La elección de un elemento: el larguero de la celda (I-74 Lote 07).</summary>
-        internal static readonly IReadOnlyList<string> ChoiceElementRows = new[] { "selective.cell.beam" };
+        /// <summary>Las elecciones de un elemento: el larguero de la celda (I-74 Lote 07) y su larguero trasero (Lote 12), en orden Ordinal.</summary>
+        internal static readonly IReadOnlyList<string> ChoiceElementRows = new[] { "selective.cell.backBeam", "selective.cell.beam" };
 
         /// <summary>
         /// Los números sin unidad del rack y de sus familias (I-74 Lote 08, ADR-0060), en orden Ordinal, escritos a mano. La batería de las

@@ -121,6 +121,9 @@ public class SelectiveElementLinksDraftTests
     {
         foreach (var row in SelectiveLinkedProperties.All.OfElements())
         {
+            // I-74 Lote 12: a back larguero holds only with the front one of its cell, not any option of the list; its cases are in
+            // LinkedBackBeamTests.
+            if (row.PropertyId == SelectiveChoiceProperties.BackBeam) continue;
             var draft = New(fondos: 3, fronts: 3);
             if (row.Target is SelectiveLinkedTarget.FamilyPlace family) // I-74 Lote 09 (ADR-0062): its boxes are there with their family
             {

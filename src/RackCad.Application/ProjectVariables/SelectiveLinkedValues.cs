@@ -168,11 +168,13 @@ namespace RackCad.Application.ProjectVariables
             else ((SelectiveLinkedTarget.Rack)row.Target).WriteEffective(design, value);
 
             // A larguero takes a peralte it admits, as the list of the cell does by hand (I-74 Lote 07, ADR-0059 §5).
-            if (row.VariableType == VariableType.ChoiceBeam && row.Target is SelectiveLinkedTarget.Place { At: { } beamAt }
-                && SelectivePlaces.Cell(design, beamAt) is { } cell
-                && SelectiveChoiceOffers.PeralteFor(context.Products, cell.BeamId, cell.BeamPeralte) is { } peralte)
+            if (IsFrontBeam(row) && row.Target is SelectiveLinkedTarget.Place { At: { } beamAt }
+                && SelectivePlaces.Cell(design, beamAt) is { } cell)
             {
-                cell.BeamPeralte = peralte;
+                if (SelectiveChoiceOffers.PeralteFor(context.Products, cell.BeamId, cell.BeamPeralte) is { } peralte) cell.BeamPeralte = peralte;
+
+                // I-74 Lote 12: a back larguero equal to the new front one is none of its own, as the list does by hand (PutBeam).
+                cell.BackBeamId = SelectiveBackBeam.Own(cell.BackBeamId, cell.BeamId);
             }
 
             return true;
@@ -184,7 +186,7 @@ namespace RackCad.Application.ProjectVariables
         /// </summary>
         internal static void KeepPeralte(SelectiveLinkedPropertyDescriptor row, SelectivePalletDesignDocument authored, SelectivePalletDesign effective)
         {
-            if (row.VariableType == VariableType.ChoiceBeam && row.Target is SelectiveLinkedTarget.Place { At: { } at }
+            if (IsFrontBeam(row) && row.Target is SelectiveLinkedTarget.Place { At: { } at }
                 && SelectivePlaces.Cell(authored, at) is { } cell && SelectivePlaces.Cell(effective, at) is { } drawn)
             {
                 cell.BeamPeralte = drawn.BeamPeralte;
@@ -197,12 +199,48 @@ namespace RackCad.Application.ProjectVariables
         /// </summary>
         internal static void AdmitPeralte(SelectiveLinkedPropertyDescriptor row, SelectivePalletDesignDocument authored, SelectiveLinkedContext context)
         {
-            if (row.VariableType == VariableType.ChoiceBeam && row.Target is SelectiveLinkedTarget.Place { At: { } at }
+            if (IsFrontBeam(row) && row.Target is SelectiveLinkedTarget.Place { At: { } at }
                 && SelectivePlaces.Cell(authored, at) is { } cell
                 && SelectiveChoiceOffers.PeralteFor(context.Products, cell.BeamId, cell.BeamPeralte) is { } peralte)
             {
                 cell.BeamPeralte = peralte;
             }
+        }
+
+        /// <summary>
+        /// I-74 Lote 12: why <paramref name="row"/>, the larguero or the back larguero of a cell, is not linked while a variable governs the
+        /// other one of the same cell: the back one is judged against the front one, and the front one kept in the rack is the one it had
+        /// before its variable, so the two together could not be judged. Null for any other row, or when the other one is not linked.
+        /// </summary>
+        internal static string BothLinkedRefusal(SelectiveLinkedPropertyDescriptor row, Func<PropertyId, bool> isLinked)
+        {
+            if (row?.Target is not SelectiveLinkedTarget.Place { At: { } at } || at.Kind != SelectivePlaceKind.Cell) return null;
+            var measure = SelectivePlace.BaseOf(row.PropertyId);
+            if (measure == SelectiveChoiceProperties.BackBeam && isLinked(at.Of(SelectiveChoiceProperties.Beam)))
+                return "«" + row.Text.Title + "»: no se vincula mientras una variable gobierna el larguero de adelante de esa celda; desvincula uno de los dos";
+            if (measure == SelectiveChoiceProperties.Beam && isLinked(at.Of(SelectiveChoiceProperties.BackBeam)))
+                return "«" + row.Text.Title + "»: no se vincula mientras una variable gobierna el larguero trasero de esa celda; desvincula uno de los dos";
+            return null;
+        }
+
+        // The larguero of a cell, not its back one (I-74 Lote 12: both are of the list «Larguero»; only the front one moves the peralte).
+        private static bool IsFrontBeam(SelectiveLinkedPropertyDescriptor row)
+            => row.VariableType == VariableType.ChoiceBeam && SelectivePlace.BaseOf(row.PropertyId) == SelectiveChoiceProperties.Beam;
+
+        /// <summary>
+        /// I-74 Lote 12: why the cell of a larguero or a back larguero that <paramref name="row"/> wrote in <paramref name="design"/> cannot
+        /// keep its back larguero: it must hold with the front one and its peralte, as the list does by hand (I-75). Judged once every value is
+        /// in. Null for any other row, or when it holds.
+        /// </summary>
+        internal static string BackBeamRefusal(SelectiveLinkedPropertyDescriptor row, SelectivePalletDesign design, SelectiveLinkedContext context)
+        {
+            if (row?.Target is not SelectiveLinkedTarget.Place { At: { } at } || at.Kind != SelectivePlaceKind.Cell) return null;
+            var measure = SelectivePlace.BaseOf(row.PropertyId);
+            if (measure != SelectiveChoiceProperties.Beam && measure != SelectiveChoiceProperties.BackBeam) return null;
+            if (SelectivePlaces.Cell(design, at) is not { } cell) return null;
+            var own = SelectiveBackBeam.Own(cell.BackBeamId, cell.BeamId);
+            var refusal = SelectiveBackBeam.Refusal(context.Products, own, cell.BeamId, cell.BeamPeralte);
+            return refusal == null ? null : "«" + row.Text.Title + "»: " + char.ToLowerInvariant(refusal[0]) + refusal.Substring(1).TrimEnd('.');
         }
 
         // A choice writes only an option its rack takes (I-74 Lote 07, ADR-0059 §5): a variant of another family would make the rack lose the

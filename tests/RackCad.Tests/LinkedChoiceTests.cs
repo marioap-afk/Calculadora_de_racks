@@ -335,7 +335,9 @@ namespace RackCad.Tests
         public void TheEightAreEveryChoiceOfTheCatalogue()
         {
             var tokens = Eight.Select(row => (string)row[0]).Select(token => token.Split('@')[0]).OrderBy(token => token, StringComparer.Ordinal);
-            Assert.Equal(LinkedPropertyContractCases.ChoiceTokens.Concat(LinkedPropertyContractCases.ChoiceElementRows).OrderBy(token => token, StringComparer.Ordinal), tokens);
+            // I-74 Lote 12: the back larguero holds only with the front one of its cell; its cases are in LinkedBackBeamTests.
+            Assert.Equal(LinkedPropertyContractCases.ChoiceTokens.Concat(LinkedPropertyContractCases.ChoiceElementRows)
+                .Where(token => token != "selective.cell.backBeam").OrderBy(token => token, StringComparer.Ordinal), tokens);
         }
 
         // The rack of a case, with the family of a variant when the case does not bring it.

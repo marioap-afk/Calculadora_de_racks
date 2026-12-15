@@ -212,6 +212,20 @@ namespace RackCad.Application.Systems.Selective
                 }
             }
 
+            // I-74 Lote 12: a back larguero a variable gives holds with the front one of its cell, as the list does by hand; judged with every
+            // value in. Its front one is never linked too (the window does not link both): the larguero of a variable (Lote 07) with a back
+            // one of the cell's own still draws the front one when they do not hold, as before.
+            var linked = new HashSet<PropertyId>(effectiveValues.Select(effective => effective.Descriptor.PropertyId));
+            foreach (var effective in effectiveValues.Where(effective => SelectivePlace.BaseOf(effective.Descriptor.PropertyId) == SelectiveChoiceProperties.BackBeam))
+            {
+                if ((SelectiveLinkedValues.BothLinkedRefusal(effective.Descriptor, linked.Contains)
+                     ?? SelectiveLinkedValues.BackBeamRefusal(effective.Descriptor, design, context)) is { } backBeam)
+                {
+                    return SelectiveEffectiveResolution.Failure(
+                        SelectiveEffectiveOutcome.UnusableTarget, effective.Descriptor.PropertyId, rack + ": " + backBeam + ".");
+                }
+            }
+
             if (counts.Count > 0)
             {
                 design = RackCad.Application.VentanaRackCad.SelectiveStructureCounts.Apply(design, counts, context, authored.Name, out var problem);

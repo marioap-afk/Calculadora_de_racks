@@ -783,6 +783,7 @@ namespace RackCad.Application.VentanaRackCad
 
             var id = beam.Id.Trim();
             var allowed = BeamPeraltes(id);
+            var linkedBacks = LinkedBackCells(chosen); // I-74 Lote 12: their back larguero is what its variable says, not cleared
             return WriteCells(
                 chosen,
                 cell =>
@@ -791,7 +792,18 @@ namespace RackCad.Application.VentanaRackCad
                     var peralte = allowed.Count > 0 && !allowed.Any(p => Shown(p) == Shown(cell.BeamPeralte)) ? allowed[0] : cell.BeamPeralte;
                     return string.Equals(cell.BackBeamId?.Trim(), id, StringComparison.OrdinalIgnoreCase) ? null : BackBeamRefusal(cell.BackBeamId, id, peralte);
                 },
-                cell => PutBeam(cell, id));
+                cell => PutBeam(cell, id, linkedBacks.Contains(cell)));
+        }
+
+        // I-74 Lote 12: the cells of those positions, in the fondos of the scope, whose back larguero a variable governs.
+        private HashSet<SelectiveEditorCell> LinkedBackCells(IReadOnlyList<SelectiveMatrixPosition> positions)
+        {
+            AimAtScope();
+            var plan = SelectiveTargetResolver.Resolve(SelectiveTopology.From(_state), _state.TargetFondos, SelectiveApplyScope.Selected,
+                new SelectiveCellAddress(0, 0, 0), positions);
+            return new HashSet<SelectiveEditorCell>(plan.Targets
+                .Where(at => IsLinked(SelectivePlace.Cell(at.FondoIndex, at.FrontIndex, at.LevelIndex).Of(SelectiveChoiceProperties.BackBeam)))
+                .Select(_state.CellAt).Where(cell => cell != null), ReferenceEqualityComparer.Instance);
         }
 
         /// <summary>How many cells of those positions, in the fondos of the scope, have their larguero governed by a variable (I-74 Lote 07).</summary>
@@ -805,6 +817,22 @@ namespace RackCad.Application.VentanaRackCad
             return plan.Targets.Count(at => IsLinked(SelectivePlace.Cell(at.FondoIndex, at.FrontIndex, at.LevelIndex).Of(SelectiveChoiceProperties.Beam)));
         }
 
+        /// <summary>How many cells of those positions, in the fondos of the scope, have their back larguero governed by a variable (I-74 Lote 12).</summary>
+        public int GovernedBackBeams(IEnumerable<SelectiveMatrixPosition> cells)
+        {
+            var positions = (cells ?? Enumerable.Empty<SelectiveMatrixPosition>()).ToList();
+            if (positions.Count == 0 || !LinkedContext.Properties.TryGetRow(SelectiveChoiceProperties.BackBeam, out _)) return 0;
+            AimAtScope();
+            var plan = SelectiveTargetResolver.Resolve(SelectiveTopology.From(_state), _state.TargetFondos, SelectiveApplyScope.Selected,
+                new SelectiveCellAddress(0, 0, 0), positions);
+            return plan.Targets.Count(at => IsLinked(SelectivePlace.Cell(at.FondoIndex, at.FrontIndex, at.LevelIndex).Of(SelectiveChoiceProperties.BackBeam)));
+        }
+
+        /// <summary>Why the list «Larguero trasero» did not change: a variable governs the back larguero of <paramref name="count"/> cells.</summary>
+        public static string BackBeamLinkedText(int count)
+            => "Una variable de la lista «Larguero» gobierna el larguero trasero de " + (count == 1 ? "esa celda" : "esas celdas")
+               + ": cámbialo en su campo, o desvincúlalo antes. No se aplicó nada.";
+
         /// <summary>Why the list «Larguero» did not change: a variable governs the larguero of <paramref name="count"/> cells.</summary>
         public static string BeamLinkedText(int count)
             => "Una variable de la lista «Larguero» gobierna el larguero de " + (count == 1 ? "esa celda" : "esas celdas")
@@ -817,6 +845,11 @@ namespace RackCad.Application.VentanaRackCad
         /// </summary>
         public SelectiveDraftEdit SetBackBeam(IEnumerable<SelectiveMatrixPosition> cells, string beamId)
         {
+            // I-74 Lote 12: the list does not write a cell whose back larguero a variable governs, as the front one (Lote 07).
+            var chosen = (cells ?? Enumerable.Empty<SelectiveMatrixPosition>()).ToList();
+            var governed = GovernedBackBeams(chosen);
+            if (governed > 0) return SelectiveDraftEdit.Refuse(BackBeamLinkedText(governed));
+            cells = chosen;
             if (string.IsNullOrWhiteSpace(beamId)) return WriteCells(cells, null, cell => cell.BackBeamId = null);
 
             var beam = Catalog.BeamProfiles?.FirstOrDefault(b => !string.IsNullOrWhiteSpace(b?.Id)

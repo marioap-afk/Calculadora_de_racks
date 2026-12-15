@@ -64,6 +64,14 @@ namespace RackCad.UI.VentanaRackCad
             return ReferenceEquals(field, placeholder) ? null : field;
         }
 
+        // I-74 Lote 12: the field of the variable of the back larguero of those cells, beside its list; null when there is nothing to link.
+        private DynamicFieldItem BackBeamLink(string key, IReadOnlyList<SelectiveMatrixPosition> cells, IEnumerable<int> fondos)
+        {
+            var placeholder = new DynamicFieldItem(key, ChoiceLinkLabel, string.Empty, string.Empty, string.Empty, _ => null, !CanEdit);
+            var field = Linkable(placeholder, SelectiveChoiceProperties.BackBeam, CellPlaces(cells, fondos), false);
+            return ReferenceEquals(field, placeholder) ? null : field;
+        }
+
         // A list of choices with the field of the variable of the larguero right after the list «listKey», when there is one.
         private static IReadOnlyList<object> WithLink(IEnumerable<object> items, string listKey, object link)
         {

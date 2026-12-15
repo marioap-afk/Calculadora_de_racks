@@ -2373,7 +2373,7 @@ namespace RackCad.UI.VentanaRackCad
             {
                 _palletFields = _cellFields.Where(f => new[] { "cFront", "cHeight", "cCount" }.Contains(KeyOf(f))).ToList();
                 // I-75: the back larguero goes in the group of the larguero, beside the front one (the smoke found it built and never shown).
-                _beamFields = _cellFields.Where(f => new[] { "cBeam", "cBeamLink", "cBackBeam", "cPeralte" }.Contains(KeyOf(f))).ToList(); // I-74 Lote 10: with the variable of the larguero (Lote 07), lost when I-75 split the groups
+                _beamFields = _cellFields.Where(f => new[] { "cBeam", "cBeamLink", "cBackBeam", "cBackBeamLink", "cPeralte" }.Contains(KeyOf(f))).ToList(); // I-74 Lote 10: with the variable of the larguero (Lote 07), lost when I-75 split the groups
                 _manualFields = _cellFields.Where(f => new[] { "cLength", "cClear" }.Contains(KeyOf(f))).ToList();
                 OnPropertyChanged(nameof(PalletFields));
                 OnPropertyChanged(nameof(BeamFields));
@@ -2867,6 +2867,7 @@ namespace RackCad.UI.VentanaRackCad
                 // I-74 Lote 07: beside its list; null without variables, and where N1 is on the floor and has no larguero (revisión única, hallazgo 7)
                 onFloor ? null : BeamLink("cBeamLink", cells, _editor.ScopeFondos, whole: false),
                 BackBeamChoice("cBackBeam", cells, onFloor),
+                onFloor ? null : BackBeamLink("cBackBeamLink", cells, _editor.ScopeFondos), // I-74 Lote 12: beside its list
                 PeralteChoice("cPeralte", cells, onFloor, string.Empty, write => write()),
                 OfCells(CellOptional("cLength", "Largo de larguero", cells, c => c.BeamLength, (p, v) => _editor.SetBeamLengthOverride(p, v),
                     "El largo del larguero debe ser un número mayor que cero, o vacío para automático.", hint: lengthHint), SelectiveElementMeasures.BeamLength),
@@ -2911,9 +2912,10 @@ namespace RackCad.UI.VentanaRackCad
             var options = new List<SelectiveChoiceOption> { new SelectiveChoiceOption(SameAsFrontValue, SameAsFrontText) };
             options.AddRange(_editor.BeamChoices.Select(b => new SelectiveChoiceOption(b.Id.Trim(), Label(b.Label, b.Id))));
             var known = back.HasValue ? options.FirstOrDefault(o => string.Equals(o.Value, back.Value, StringComparison.OrdinalIgnoreCase))?.Value : null;
+            var governed = _editor.GovernedBackBeams(cells) > 0; // I-74 Lote 12: a variable of the list «Larguero» governs it
             return new SelectiveChoiceItem(key, "Larguero trasero", options, known,
-                onFloor ? NoBeamText : back.Varies ? Varies : "El de los postes de atrás; mismo troquel, largo y peralte.",
-                value => Apply(() => _editor.SetBackBeam(cells, value == SameAsFrontValue ? null : value)), !CanEdit || back.Count == 0 || onFloor);
+                onFloor ? NoBeamText : governed ? GovernedListText : back.Varies ? Varies : "El de los postes de atrás; mismo troquel, largo y peralte.",
+                value => Apply(() => _editor.SetBackBeam(cells, value == SameAsFrontValue ? null : value)), !CanEdit || back.Count == 0 || onFloor || governed);
         }
 
         private const string SameAsFrontValue = "=";

@@ -268,6 +268,14 @@ namespace RackCad.Application.VentanaRackCad
                     if (!SelectiveLinkedValues.TryWrite(write.Row, copy, write.Effective, LinkedContext, out var problem)) return problem + ".";
                 }
 
+                // I-74 Lote 12: the back larguero of a cell holds with its front one, as the list does by hand; and the two of a cell are not
+                // linked at once.
+                foreach (var write in writes)
+                {
+                    if (write.IsLinked && SelectiveLinkedValues.BothLinkedRefusal(write.Row, IsLinked) is { } both) return both + ".";
+                    if (SelectiveLinkedValues.BackBeamRefusal(write.Row, copy, LinkedContext) is { } back) return back + ".";
+                }
+
                 var after = SelectiveSplitFitGuard.Fit(_resolver.Resolve(copy, Catalog), Catalog);
                 var broken = SelectiveSplitFitGuard.Broken(SelectiveSplitFitGuard.Fit(System, Catalog), after);
                 return SelectiveSplitFitGuard.DraftRefusal(ChangesOf(writes), broken, after) ?? ParrillaRefusal(writes);

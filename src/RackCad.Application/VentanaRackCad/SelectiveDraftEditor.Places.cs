@@ -59,7 +59,16 @@ namespace RackCad.Application.VentanaRackCad
             // I-74 Lote 07 (ADR-0059): the larguero of a cell, the number of its option; it takes a peralte it admits, as by hand.
             [SelectiveChoiceProperties.Beam] = new PlaceField(
                 (draft, at) => draft._state.CellAt(Address(at)) is { } cell ? ChoiceCodes.OfOrNull(cell.BeamId) ?? 0.0 : null,
-                (draft, at, value) => draft.PutBeam(draft._state.CellAt(Address(at)), ChoiceCodes.TextOf(value))),
+                (draft, at, value) => draft.PutBeam(draft._state.CellAt(Address(at)), ChoiceCodes.TextOf(value), draft.IsLinked(at.Of(SelectiveChoiceProperties.BackBeam)))),
+            // I-74 Lote 12: the back larguero of a cell (I-75): the one it names, the front one when it has none. The one its variable gives is
+            // kept as it says, the front one too: a later front larguero by hand is judged against it (SetBeam).
+            [SelectiveChoiceProperties.BackBeam] = new PlaceField(
+                (draft, at) => draft._state.CellAt(Address(at)) is { } cell ? ChoiceCodes.OfOrNull(SelectiveBackBeam.OrFront(cell.BackBeamId, cell.BeamId)) ?? 0.0 : null,
+                (draft, at, value) =>
+                {
+                    var cell = draft._state.CellAt(Address(at));
+                    cell.BackBeamId = ChoiceCodes.TextOf(value)?.Trim() ?? cell.BackBeamId;
+                }),
             // I-74 Lote 09 (ADR-0062): the tope and the parrilla of a box of the grid of the safety, in the selection that governs.
             [SelectiveElementMeasures.TopeCell] = OfSafetyCell(SelectiveElementMeasures.TopeCell),
             [SelectiveElementMeasures.ParrillaCell] = OfSafetyCell(SelectiveElementMeasures.ParrillaCell),
@@ -142,13 +151,13 @@ namespace RackCad.Application.VentanaRackCad
                 : null;
 
         // The larguero of one cell and the peralte it takes: the one the cell has when the catalog admits it, else the first one it admits.
-        private void PutBeam(SelectiveEditorCell cell, string beamId)
+        private void PutBeam(SelectiveEditorCell cell, string beamId, bool backLinked = false)
         {
             if (cell == null || string.IsNullOrWhiteSpace(beamId)) return;
             cell.BeamId = beamId.Trim();
             // I-75 (al juntar con I-74, como la copia combinada validada): a back larguero equal to the new front one goes back to
-            // «igual que el delantero».
-            if (string.Equals(cell.BackBeamId?.Trim(), cell.BeamId, StringComparison.OrdinalIgnoreCase)) cell.BackBeamId = null;
+            // «igual que el delantero». I-74 Lote 12: not one its variable governs, which keeps what the variable says.
+            if (!backLinked && string.Equals(cell.BackBeamId?.Trim(), cell.BeamId, StringComparison.OrdinalIgnoreCase)) cell.BackBeamId = null;
             var allowed = BeamPeraltes(cell.BeamId);
             if (allowed.Count > 0 && !allowed.Any(p => Shown(p) == Shown(cell.BeamPeralte))) cell.BeamPeralte = allowed[0];
         }

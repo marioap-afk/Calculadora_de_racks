@@ -474,6 +474,9 @@ namespace RackCad.Application.ProjectVariables
         /// <summary>The larguero of a cell, by its id in the catalog.</summary>
         public static readonly PropertyId Beam = PropertyId.Parse("selective.cell.beam");
 
+        /// <summary>I-74 Lote 12: the back larguero of a cell (I-75), by its id in the catalog; the list «Larguero» too.</summary>
+        public static readonly PropertyId BackBeam = PropertyId.Parse("selective.cell.backBeam");
+
         /// <summary>The post of the rack, by its id in the catalog (only a formed cabecera links it).</summary>
         public static readonly PropertyId Post = PropertyId.Parse("selective.postProfile");
 
@@ -827,6 +830,16 @@ namespace RackCad.Application.ProjectVariables
                         cell => ChoiceCodes.OfOrNull(cell.BeamId), (cell, value) => cell.BeamId = ChoiceCodes.TextOf(value) ?? cell.BeamId,
                         cell => ChoiceCodes.OfOrNull(cell.BeamId), (cell, value) => cell.BeamId = ChoiceCodes.TextOf(value) ?? cell.BeamId),
                     new SelectiveLinkedText("Larguero", "el larguero", "su larguero", "un larguero", false, 26)),
+                // I-74 Lote 12: the back larguero of a cell (I-75), by a variable of the same list. It reads the one the cell names, the front
+                // one when it has none; the front one itself is kept as none of its own, as the list does by hand. Whether it holds with the
+                // front larguero of its cell is judged once every value is in (SelectiveLinkedValues.BackBeamRefusal).
+                new SelectiveLinkedPropertyDescriptor(SelectiveChoiceProperties.BackBeam, VariableType.ChoiceBeam, LinkedPropertyDomain.Choice,
+                    SelectiveLinkedTarget.Place.OfCell(false,
+                        cell => ChoiceCodes.OfOrNull(SelectiveBackBeam.OrFront(cell.BackBeamId, cell.BeamId)),
+                        (cell, value) => cell.BackBeamId = SelectiveBackBeam.Own(ChoiceCodes.TextOf(value) ?? cell.BackBeamId, cell.BeamId),
+                        cell => ChoiceCodes.OfOrNull(SelectiveBackBeam.OrFront(cell.BackBeamId, cell.BeamId)),
+                        (cell, value) => cell.BackBeamId = SelectiveBackBeam.Own(ChoiceCodes.TextOf(value) ?? cell.BackBeamId, cell.BeamId)),
+                    new SelectiveLinkedText("Larguero trasero", "el larguero trasero", "su larguero trasero", "un larguero trasero", false, 49)),
                 new SelectiveLinkedPropertyDescriptor(SelectiveChoiceProperties.Post, VariableType.ChoicePost, LinkedPropertyDomain.Choice,
                     new SelectiveLinkedTarget.Rack(
                         authored => ChoiceCodes.OfOrNull(authored.PostId) ?? 0.0,

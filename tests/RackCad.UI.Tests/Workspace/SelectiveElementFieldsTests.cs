@@ -57,9 +57,9 @@ namespace RackCad.UI.Tests
                 Pick(vm, (1, 2));
 
                 // I-74 Lote 07: the field of the variable of the larguero is new, beside its list; the others are as always.
-                // I-74 Lote 08: «Fondos» is linkable with variables too (ADR-0060).
+                // I-74 Lote 08: «Fondos» is linkable with variables too (ADR-0060). I-74 Lote 12: the field of the variable of the back larguero.
                 Assert.Equal(All(plain).Where(field => !new[] { ToleranceKey, ClearanceKey, PeralteKey, FondosKey }.Contains(field.Key)).Select(field => field.Key + "|" + field.Label + "|" + field.Unit + "|" + field.Text + "|" + field.Hint + "|" + field.IsReadOnly),
-                    All(vm).Where(field => field.Key != "rBeamLink" && field.Key != "cBeamLink").Select(field => field.Key + "|" + field.Label + "|" + field.Unit + "|" + field.Text + "|" + field.Hint + "|" + field.IsReadOnly));
+                    All(vm).Where(field => field.Key != "rBeamLink" && field.Key != "cBeamLink" && field.Key != "cBackBeamLink").Select(field => field.Key + "|" + field.Label + "|" + field.Unit + "|" + field.Text + "|" + field.Hint + "|" + field.IsReadOnly));
                 Assert.Empty(All(plain).OfType<SelectiveElementFieldItem>());
 
                 // «Larguero a piso» (I-74 Lote 06) has its field beside its box, not in a list; the tope and the parrilla of a box (Lote 09) too,
