@@ -1,9 +1,10 @@
 # I-74 Lote 13: guía de la Owner Validation
 
-- **Candidato:** `23359fa9adf114ed809b100c0887cc421f59afd9` (sustituye a `af2ec5e4`, que sustituyó a `70e214b0`).
+- **Candidato:** `cf0a333c97dc6720b8a469992172fe60df7d7300` (sustituye a `23359fa9`, que sustituyó a `af2ec5e4` y a `70e214b0`).
 - **Qué se prueba:** que el peralte del larguero de cada celda del Selectivo se vincula a una variable de longitud. Mientras la variable lo
   gobierna, su lista no se cambia a mano. Como a mano, el larguero de la celda (y su trasero propio) tiene que admitir ese peralte en el
-  catálogo; lo que no lo admite se rehúsa con el motivo. La lista «Larguero» solo cambia a uno que lo admite. Son ocho casos.
+  catálogo; lo que no lo admite se rehúsa con el motivo. La lista «Larguero» solo cambia a uno que lo admite. Y que una variable no cambia
+  lo que da una plantilla de frente (I-76). Son nueve casos.
 - **Quién:** el Owner, en AutoCAD 2025, en una sola sesión y con un solo DLL. Basta un dibujo nuevo.
 - **Antes:** los Lotes 02 a 12 tienen su propia validación. Este DLL los incluye, pero esta guía no los sustituye.
 - **Orden:** haz los casos en este orden. Cada uno usa lo que dejó el anterior.
@@ -14,12 +15,15 @@
   tres fallos de la ventana, también corregidos aquí: «Comprobar» de «Variables» no veía lo que «Actualizar» rehúsa; «Poste» no tenía su
   campo de variable; y el tipo de una variable no salía ([contrato §8.5](../../initiatives/I-74-L13-peralte-del-larguero.md)). De paso, el
   campo de la variable del peralte de todo el rack sale ahora junto a su lista, en «Larguero y holguras».
+- **Cambio del Candidato nuevo:** las variables respetan las plantillas de frente y de nivel
+  ([contrato §8.6](../../initiatives/I-74-L13-peralte-del-larguero.md)). Lo prueba el caso OV-09, que la sesión todavía no ha recorrido en
+  AutoCAD.
 
 ## 1. Preparación
 
 1. Abre AutoCAD con un dibujo nuevo en pulgadas (`INSUNITS` = 1). `NETLOAD` › `D:\i74-l13-ov\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll`; si pregunta, «Load Once». Si ya tenías cargado
    otro DLL de RackCad, cierra antes AutoCAD del todo.
-   Su SHA-256 es `14F0D6AF8AB5C48C21FB4B9B791768C0C73A5FA310350AB91E1BC9218347F855`; si no coincide, el DLL no es el de este Candidato.
+   Su SHA-256 es `964489121DDD8CF70A5992B5713B85AB807BF9F5E21F946B1264E596B020BFB9`; si no coincide, el DLL no es el de este Candidato.
 2. Escribe `RACKCAD`: se abre la ventana.
 
 Los **gestos que se repiten** (Crear variable, Poner X = …, Nuevo rack, Vincular, Insertar, Cerrar, Abrir) son los del §3 de la
@@ -85,10 +89,21 @@ Está mal si: se acepta.
 Debe verse: un aviso que dice que el larguero «LARGUERO_TUBO_1_9_3_REMACHES» no admite un peralte de 6 in. El larguero no cambia.
 Está mal si: se acepta.
 
+### OV-09. Una variable no cambia lo que da una plantilla
+1. **Crea una variable de longitud** `ANCHO` = 44. «Actualizar».
+2. **Nuevo rack** `P`. En «Matriz», pulsa el frente F1 › en «Plantilla», «Hacer plantilla con este frente…» › «Frente A» › «Crear plantilla».
+3. Haz clic en F1 · N2. En «Ancho de tarima» escribe `=ANCHO` y pulsa Enter.
+4. Haz clic en F2 · N2 y haz lo mismo.
+
+Debe verse: en el 3, un aviso empieza «Lo que da una plantilla de frente o de nivel no se cambia aquí…»; F1 conserva su marca «F» y su
+tarima. En el 4, el «Ancho de tarima» de F2 · N2 pasa a 44.
+Está mal si: F1 pierde la marca «F», o la celda de F2 no se puede vincular.
+
 ## 3. Lo que no recorre esta guía
 
 Las pruebas automáticas cubren el peralte de todo el rack desde «Lo esencial»; un trasero propio que no admite el peralte; reparar un
-vínculo roto del peralte (vuelve con uno que su larguero admite); que cambiar el tipo de cabecera no toca un peralte vinculado que el
+vínculo roto del peralte (vuelve con uno que su larguero admite); el tope y la parrilla de las plantillas cuando una variable da el
+larguero a piso, y dos plantillas que chocarían; que cambiar el tipo de cabecera no toca un peralte vinculado que el
 larguero nuevo no admite; y que una celda que se va se lleva su vínculo.
 
 ## 4. Resultado

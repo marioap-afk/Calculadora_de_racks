@@ -207,3 +207,37 @@ intermedios).
 El cambio es solo de la ventana; el núcleo lo corre la CI. Copia limpia `D:\i74-l13-ov`, ahora en `23359fa9`, con su DLL Debug de
 SHA-256 `14F0D6AF8AB5C48C21FB4B9B791768C0C73A5FA310350AB91E1BC9218347F855`. La guía lleva el Candidato y el SHA-256 nuevos. La Owner
 Validation y la integración siguen sin autorizar.
+
+### 8.6 Cruce con las plantillas de I-76, y Candidato nuevo (2026-12-15)
+
+El Owner preguntó si los lotes contemplaban los cambios de I-76, ya en `main`. La rama los tiene desde el merge del Lote 09 y no se perdió
+código. Pero ninguna prueba usaba a la vez una plantilla de frente o de nivel y un campo vinculado, y al hacerlo salieron fallos que la
+CI verde no veía. Corregidos aquí:
+
+| Fallo | Ahora |
+|---|---|
+| Un campo del editor, a mano o vinculado, cambiaba lo que da una plantilla, y el frente la perdía sin aviso | Esas celdas y frentes se quedan fuera y la ventana lo dice, como en las demás ediciones de la matriz; si no queda ninguno, se rehúsa |
+| Un cambio de variable hacía lo mismo al actualizar | Se rehúsa y nombra el rack, el frente o la celda y la plantilla; «Comprobar» también lo dice |
+| Una variable que decía otra cosa que la plantilla sobre un tope o una parrilla dejaba escrito un rack que el editor ya no abría | Se rehúsa (ADR-0062 §5: conviven mientras dicen lo mismo) |
+| Una variable de «Larguero a piso» podía llevar al mismo larguero dos plantillas de nivel, de fondos distintos, con topes contrarios; el rack tampoco abría | Se rehúsa. Un rack que ya estaba así puede volver atrás con su variable |
+| Al mover una variable el larguero a piso de un frente, el tope y la parrilla de sus plantillas se quedaban donde estaban | Van con sus largueros |
+| Desvincular o reparar ese «Larguero a piso» cambiaba los topes del dibujo y del BOM | Queda escrito lo que dan las plantillas de ese frente |
+
+Las copias y los diseños de la biblioteca siguen la misma regla. La regla vive en `SelectiveTemplateLinkGuard`. Cada fallo se confirmó
+con una prueba antes de corregirlo. El cuarto y el sexto los encontró una revisión independiente de `de79fcfd`. Las pruebas son 25, en
+`SelectiveTemplateAndLinkTests`.
+
+**Queda como estaba**, también a mano y en `main`: al quitar o poner el larguero a piso de un frente, una marca «sin tope» que ya estaba
+guardada se queda en su larguero aunque el nivel de la plantilla sea otro.
+
+**Candidato nuevo: `cf0a333c97dc6720b8a469992172fe60df7d7300`** (sustituye a `23359fa9`; `de79fcfd` fue un paso intermedio).
+
+| Comprobación | Resultado |
+|---|---|
+| CI del Candidato (núcleo y ventana completos, ventana y plugin compilados) | run 49642888202, correcta |
+| Núcleo completo en local, sobre `de79fcfd` | 22.079 superadas, 0 fallos, 403 omitidas |
+| AutoCAD | sin recorrer: el Owner pidió el DLL sin smoke |
+
+Copia limpia `D:\i74-l13-ov`, ahora en `cf0a333c`, con su DLL Debug de SHA-256
+`964489121DDD8CF70A5992B5713B85AB807BF9F5E21F946B1264E596B020BFB9`. El Owner recibió un DLL combinado, local, con este
+Candidato y la rama `fix/push-back-dos-de-fondo`. La Owner Validation y la integración siguen sin autorizar.
