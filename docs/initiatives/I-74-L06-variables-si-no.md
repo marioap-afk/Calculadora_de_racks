@@ -133,3 +133,18 @@ por el Owner el 2026-12-13 ([decisiones §5](../automation/decisions/I-74-L06.md
 - **Sin hacer:** nadie ha recorrido el lote en AutoCAD. La guía sale del código y de las pruebas con sus mismos textos.
 - **Fuera de este lote:** condiciones, elecciones, conteos, «Mostrar cotas en», tramos, tope/parrilla por celda y desviador por poste y
   nivel; la Owner Validation de los Lotes 02 a 06 y la integración, que va en ese orden.
+
+### 8.1 Smoke de la sesión (2026-12-15)
+
+Con los lotes siguientes parados en decisiones del Owner, la sesión recorrió la guía en su propio AutoCAD (sin otro AutoCAD abierto), con
+el DLL del Lote 13 (`0fd4880e`), que contiene este Candidato, en un dibujo nuevo en pulgadas. **No es la Owner Validation.**
+
+- **Los siete casos, bien.** `PLACA` (No) y `PISO` (Sí) salen en la lista como «No» y «Sí», sin «in», y «=PLACA + 1» se rehúsa porque
+  una Sí/No no entra en una fórmula. «Dibujar placa base» vinculada a `PLACA` se apaga y el rack sale sin placas; `PLACA` = Sí redibuja
+  el rack con ellas. El larguero a piso de F1 · N1 vinculado a `PISO` se apaga y solo F1 lo lleva. «Parrilla en la frontal» y «Tope en
+  la frontal» siguen a sus variables. «Mostrar tarimas» rehúsa «1», «=PLACA + 0» y un nombre que no es de una Sí/No, con los textos de la
+  guía, y Esc lo devuelve. La ventana clásica enseña `PLACA` («Valor: No. Es una variable Sí/No: se cambia en la ventana RackCad, en
+  «Variables».») sin cambiarla.
+- La guía no cambia: un rack nuevo nace con «Cotas» en «Ninguna», pero esta guía no lo usa.
+
+El Candidato de este lote no cambia. La Owner Validation y la integración siguen sin autorizar.

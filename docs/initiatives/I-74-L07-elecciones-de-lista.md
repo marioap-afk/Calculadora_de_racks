@@ -149,3 +149,29 @@ por el Owner el 2026-12-14 ([decisiones §8](../automation/decisions/I-74-L07.md
 - **Sin hacer:** nadie ha recorrido el lote en AutoCAD. La guía sale del código y de las pruebas, con sus mismos textos
   ([guía](../automation/evidence/I-74-L07-ov-guide.md)).
 - **Fuera de este lote:** lo del §2; la Owner Validation de los Lotes 02 a 07 y la integración, que va en ese orden.
+
+### 8.1 Smoke de la sesión (2026-12-15)
+
+Con los lotes siguientes parados en decisiones del Owner, la sesión recorrió la guía en su propio AutoCAD (sin otro AutoCAD abierto), con
+el DLL del Lote 13 (`0fd4880e`), que contiene este Candidato, en un dibujo nuevo en pulgadas. **No es la Owner Validation.**
+
+- **Seis casos bien.** `COT` (Detallado) y `LAR` (el larguero con ángulo) se crean, y «=COT + 1» se rehúsa porque una variable de lista
+  no entra en una fórmula. «Cotas» vinculada a `COT` se pone gris y el rack sale con las cotas de `COT`; `COT` = Mínimo lo redibuja con
+  menos cotas. El larguero de F1 · N2 vinculado a `LAR` se pone gris, solo esa celda lo lleva en la frontal y el BOM lo cuenta (× 2). La
+  variante de los topes vinculada a `TOP` (la segunda) se pone gris; la planta dibuja ese tope y el BOM lo cuenta. El campo de «Cotas»
+  rehúsa «Mínimo», «=COT + 0» y `=LAR` con los textos de la guía, y Esc lo devuelve. La ventana clásica enseña `COT` sin cambiarla.
+- **OV-05 falló: «Poste» no tenía su campo de variable en la ventana.** Con `POS` en el dibujo, debajo de «Poste» no salía el campo. El
+  campo existía (la prueba de este lote lo busca en la lista de «Lo esencial»), pero los grupos de la ventana tomaban solo el primer
+  elemento de cada clave, y el campo del poste lleva la de su lista. **Corregido en el Lote 13 (`d43bb05f`)**, con una prueba nueva;
+  con el DLL del Lote 13 (`23359fa9`) el caso pasa en AutoCAD: el campo sale, `=POS` pone gris la lista y «Estructural» se
+  rehúsa con «… Desvincula primero el poste.».
+- **El tipo de una variable no salía en la ventana.** El ADR-0059 dice que la ventana llama al tipo «Lista: Cotas», «Lista: Larguero»…;
+  ninguna parte de «Variables» lo enseñaba. **Corregido en el Lote 13 (`23359fa9`)**: el panel de la variable elegida dice su tipo.
+- **Guía precisada.** OV-01 ya no pide ver el tipo con el DLL de este lote. OV-02: un rack nuevo nace con «Cotas» en «Ninguna», no
+  «Estándar». OV-05: con el DLL de este lote el campo no sale; el caso se hace con el del Lote 13. OV-06: el campo de la variante sale al
+  elegir una variante en la tarjeta «Topes».
+- **Observación, sin arreglo:** en la automatización de la interfaz (lo que lee un lector de pantalla) las opciones de la lista «Opción»
+  de una variable de lista se llaman «ChoiceOption { Text = …, Label = … }»; en pantalla se ven bien.
+
+El Candidato de este lote no cambia: los dos arreglos van en el Lote 13, que lo contiene. La Owner Validation y la integración siguen sin
+autorizar.
