@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using RackCad.Application.Persistence;
 using RackCad.Application.ProjectVariables;
 using RackCad.Application.Systems.Selective;
 using RackCad.Application.Systems.Shared;
@@ -163,6 +164,94 @@ namespace RackCad.Tests
             Assert.Equal(1.0, draft.EffectiveOf(Tope));
         }
 
+        // ------------------------------------------------------------------ a change of variables (the review of the lot)
+
+        private static ProjectVariablesDocument Register(bool b)
+            => G9ContractTestSupport.Registry(G9ContractTestSupport.Literal(X, "Peralte", 5.0),
+                G9ContractTestSupport.Literal(B, "PISO", b ? 1.0 : 0.0).Replace("\"Type\":\"Length\"", "\"Type\":\"Boolean\""));
+
+        [Fact]
+        public void AVariableThatTakesTheLargueroAPisoAwayTakesTheLinkOfTheBoxThatGoesWithIt()
+        {
+            // F1 with «Larguero a piso»: its last larguero is its top level, and exists only while the floor beam does.
+            var draft = Draft(WithTope());
+            Assert.Null(draft.SetFloorBeam(new[] { 0 }, true).Error);
+            Assert.True(draft.Recompose(), draft.LastError);
+            var top = SelectivePlace.SafetyCell(0, draft.LevelCount(0, 0) - 1);
+            var floorBeam = SelectivePlace.Front(0, 0).Of(SelectiveElementMeasures.FloorBeam);
+            var rack = Rack(draft.Design, RackA, (floorBeam.Value, B), (top.Of(SelectiveElementMeasures.TopeCell).Value, B));
+            Assert.True(SelectivePlaces.Exists(rack, top));
+
+            // PISO = No: the change goes through, the box is not there and its link leaves; the link of the floor beam stays.
+            var resolution = new SelectiveEffectiveDesignResolver().Resolve(rack, Register(false), Context);
+            Assert.True(resolution.IsSuccess, resolution.Error);
+            Assert.False(resolution.Design.Bays[0].FloorBeam);
+            Assert.False(SelectivePlaces.Exists(resolution.Design, top));
+            var next = SelectiveStructureCounts.Follow(rack, resolution.Design, Context);
+            Assert.NotSame(rack, next);
+            Assert.Equal(new[] { floorBeam.Value }, next.PropertyValues.Keys);
+            Assert.Equal(2, rack.PropertyValues.Count); // the document read is not touched
+            Assert.Equal(rack.DimensionViews, next.DimensionViews);
+
+            // PISO = Sí: nothing leaves.
+            var yes = new SelectiveEffectiveDesignResolver().Resolve(rack, Register(true), Context);
+            Assert.True(yes.IsSuccess, yes.Error);
+            Assert.Same(rack, SelectiveStructureCounts.Follow(rack, yes.Design, Context));
+        }
+
+        [Fact]
+        public void ARackThatNeverChoseItsViewsStillHasNotWhenACountChangesItsStructure()
+        {
+            var design = Draft(WithTope()).Design;
+            Assert.Null(design.DimensionViews);
+            var fronts = SelectivePlaces.FrontCount(design, 0);
+            var rack = Rack(design, RackA, (SelectiveYesNoProperties.DimensionsFrontal.Value, B), ("selective.fondo.fronts@1", H));
+            var registry = G9ContractTestSupport.Registry(G9ContractTestSupport.Literal(X, "Peralte", 5.0),
+                G9ContractTestSupport.Literal(B, "PISO", 0.0).Replace("\"Type\":\"Length\"", "\"Type\":\"Boolean\""),
+                LinkedNumberTests.NumberJson(H, "N", fronts + 1));
+
+            var resolution = new SelectiveEffectiveDesignResolver().Resolve(rack, registry, Context);
+            Assert.True(resolution.IsSuccess, resolution.Error);
+            Assert.False(DimensionViewPolicy.Shows(resolution.Design.DimensionViews, DimensionViewKind.Frontal)); // what the variable says
+            var next = SelectiveStructureCounts.Follow(rack, resolution.Design, Context);
+
+            Assert.Equal(fronts + 1, SelectivePlaces.FrontCount(next.ToDomain(), 0)); // the structure the count gives
+            Assert.Null(next.DimensionViews); // and the views as they were: never chosen
+            Assert.True(next.PropertyValues.ContainsKey(SelectiveYesNoProperties.DimensionsFrontal.Value));
+        }
+
+        [Fact]
+        public void ABoxOfAFamilyTheRackKeepsTwiceIsNotReadNorWritten()
+        {
+            var design = WithTope();
+            var tope = Family(design.SafetySelections, SelectiveSafetyDefaults.TopeType);
+            design.SafetySelections.Add(new SelectiveSafetySelection { ElementId = tope.ElementId, Side = tope.Side, TopeFrontal = true, TopeSaque = 3.0 });
+            var draft = SelectiveDraftEditor.CreateNew(Catalog);
+            draft.LoadFrom(design, new Dictionary<PropertyId, LinkedPropertyEditState>(), "Selectivo A");
+
+            Assert.Null(draft.EffectiveOf(Tope));
+            Assert.NotNull(draft.SetLinkedSource(Tope, LinkedPropertyEditState.Reference(0.0, VariableId.Parse(B)), 0.0).Error);
+            Assert.All(design.SafetySelections, selection => Assert.Empty(selection.TopeOffCells));
+        }
+
+        [Fact]
+        public void ALinkedBoxWithoutItsFamilySaysItOnce()
+        {
+            var draft = Draft(WithTope());
+            Link(draft, Tope, 0.0);
+            Assert.True(draft.Recompose(), draft.LastError);
+            draft.ReplaceSafety(Array.Empty<SelectiveSafetySelection>()); // the family goes: its links with it
+            Assert.False(IsLinked(draft, Tope));
+
+            // A stored rack whose link of a box finds no family.
+            var rack = Rack(WithoutSafety(), RackA, (Tope.Value, B));
+            var stored = SelectiveDraftEditor.CreateNew(Catalog);
+            var states = new Dictionary<PropertyId, LinkedPropertyEditState> { [Tope] = LinkedPropertyEditState.Reference(0.0, VariableId.Parse(B)) };
+            stored.LoadFrom(rack.ToDomain(), states, "Selectivo A");
+            Assert.False(stored.Recompose());
+            Assert.Equal("El vínculo de «Tope de F2 · larguero 2» no tiene a qué aplicarse: el rack no tiene ningún tope.", stored.LastError);
+        }
+
         [Fact]
         public void InTwoFondosWithADifferentFloorBeamTheBoxIsTheSameLarguero()
         {
@@ -199,7 +288,8 @@ namespace RackCad.Tests
             Link(draft, Tope, 1.0);
             var result = draft.CopySafety().ToList();
             Family(result, SelectiveSafetyDefaults.TopeType).TopeOffCells.Add(new SelectiveGridCell { Frente = 1, Level = 1 });
-            Assert.Contains("Tope de F2 · larguero 2", draft.SafetyEditRefusal(result));
+            Assert.Equal("No se aplicó nada de «Editar seguridad…»: cambia o quita algo vinculado (el tope de F2 · larguero 2). Desvincula la "
+                         + "casilla en «Matriz» › «Seguridad de la celda».", draft.SafetyEditRefusal(result));
 
             var other = draft.CopySafety().ToList();
             Family(other, SelectiveSafetyDefaults.TopeType).TopeOffCells.Add(new SelectiveGridCell { Frente = 0, Level = 1 });

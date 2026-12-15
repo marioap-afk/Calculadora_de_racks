@@ -86,13 +86,11 @@ namespace RackCad.Application.VentanaRackCad
         private bool HasSafetyCell(SelectivePlace at)
             => Enumerable.Range(0, FondoCount).Any(fondo => Front(fondo, at.A) is { } front && at.B < SelectivePlaces.Largueros(front.LevelCount, front.FloorBeam));
 
-        // What a link of an element that the draft cannot read says: the family that is missing or undecided, or the element that is gone.
-        private string MissingOf(SelectiveLinkedPropertyDescriptor row)
-        {
-            if (row.Target is SelectiveLinkedTarget.FamilyPlace && HasSafetyCell(row.Place.Value)
-                && SelectiveLinkedValues.LocateFamily(row, Holding(_safety), LinkedContext).Problem is { } family) return family;
-            return row.Place.Value.Missing;
-        }
+        // Why the draft cannot read the family of a box of the grid that is there (missing, twice or unknown), in a sentence; null otherwise.
+        private string FamilyProblemOf(SelectiveLinkedPropertyDescriptor row)
+            => row.Target is SelectiveLinkedTarget.FamilyPlace && HasSafetyCell(row.Place.Value)
+                ? SelectiveLinkedValues.LocateFamily(row, Holding(_safety), LinkedContext).Problem
+                : null;
 
         // The larguero of one cell and the peralte it takes: the one the cell has when the catalog admits it, else the first one it admits.
         private void PutBeam(SelectiveEditorCell cell, string beamId)
@@ -196,6 +194,18 @@ namespace RackCad.Application.VentanaRackCad
         // The number that stays behind a link: the one that was already there, or the one the element has.
         private double LiteralOf(PropertyId element)
             => IsLinked(element) ? _linkedStates[element].CommittedLiteral : EffectiveOf(element) ?? 0.0;
+
+        /// <summary>
+        /// The linked boxes of the grid of the family <paramref name="type"/> (I-74 Lote 09, ADR-0062 §5), in the order of their boxes, with
+        /// what they are called («el tope de F2 · larguero 2») and what governs them: they leave with the family, and the question of removing
+        /// it names them.
+        /// </summary>
+        public IReadOnlyList<(PropertyId Property, string WithArticle, LinkedPropertyEditState State)> LinkedBoxesOf(string type)
+            => LinkedElements()
+                .Where(row => row.Target is SelectiveLinkedTarget.FamilyPlace element && string.Equals(element.Type, type, StringComparison.OrdinalIgnoreCase))
+                .OrderBy(row => row.Place.Value, SelectivePlace.ByPosition)
+                .Select(row => (row.PropertyId, row.Text?.WithArticle ?? TitleOf(row), _linkedStates[row.PropertyId]))
+                .ToList();
 
         // The rows of the elements a source governs now.
         private IEnumerable<SelectiveLinkedPropertyDescriptor> LinkedElements()

@@ -132,5 +132,12 @@ Pruebas en la rama, antes de la revisión independiente:
 | Ventana completa, desde su proyecto | 3979 correctas, 4 fallos, 48 omitidas: cuatro listas fijas que no tenían las tres vistas; corregidas |
 | Las de la ventana que fallaban y las del lote | 107 correctas, 0 fallos |
 
-Pendiente: la revisión independiente, la batería completa de la ventana después de ella, la CI en Release y el DLL con su guía. No hay
-smoke. La Owner Validation y la integración no están autorizadas.
+### 8.2 Revisión independiente (2026-12-14)
+
+La revisión de `6743f4d4` encontró un fallo medio (cambiar por variable el «Larguero a piso» rehusaba el cambio en vez de llevarse el
+vínculo de la casilla que desaparece) y tres menores. Los cuatro están corregidos y probados; el detalle, en la sección 7 de las
+[decisiones](../automation/decisions/I-74-L09.md). Al escribir la guía se corrigieron dos textos más (sección 8): dónde se desvincula una
+casilla, y que la pregunta de quitar una familia nombra los vínculos de sus casillas.
+
+Pendiente: las baterías completas y la CI sobre el commit final, la copia limpia y el DLL con su guía. No hay smoke. La Owner Validation y
+la integración no están autorizadas.

@@ -108,13 +108,28 @@ namespace RackCad.Application.VentanaRackCad
         internal static SelectivePalletDesignDocument Follow(
             SelectivePalletDesignDocument authored, SelectivePalletDesign effective, SelectiveLinkedContext context)
         {
-            if (authored == null || effective == null || SameStructure(authored.ToDomain(), effective)) return authored;
+            if (authored == null || effective == null) return authored;
+            if (SameStructure(authored.ToDomain(), effective))
+            {
+                // I-74 Lote 09 (ADR-0062 §5): a box of the grid of the safety also goes with the larguero a piso a variable takes away, with the
+                // same structure. Only its link leaves: the rest is the document as it was.
+                var gone = GoneBoxes(authored, effective, context);
+                if (gone.Count == 0) return authored;
+                var store = new SelectivePalletDesignStore();
+                var copy = store.Deserialize(store.Serialize(authored));
+                foreach (var token in gone) copy.PropertyValues.Remove(token);
+                return copy;
+            }
+
             var next = authored.WithDesign(effective, null, null, context);
+            // The views of the dimensions are the rack's, not the structure's: as they were, also «never chosen» (Lote 09, ADR-0062 §6).
+            next.DimensionViews = authored.DimensionViews;
             if (next.PropertyValues == null) return next;
+            var boxes = GoneBoxes(next, effective, context);
             foreach (var token in next.PropertyValues.Keys.ToList())
             {
-                if (PropertyId.TryParse(token, out var property) && context.Properties.TryGetDescriptor(property, out var row)
-                    && row.Place is { } place && !SelectivePlaces.Exists(next, place))
+                if (boxes.Contains(token) || (PropertyId.TryParse(token, out var property) && context.Properties.TryGetDescriptor(property, out var row)
+                    && row.Place is { } place && !SelectivePlaces.Exists(next, place)))
                 {
                     next.PropertyValues.Remove(token);
                 }
@@ -122,6 +137,14 @@ namespace RackCad.Application.VentanaRackCad
 
             return next;
         }
+
+        // The links of boxes of the grid of the safety that the effective design does not have (its larguero went with its larguero a piso).
+        private static List<string> GoneBoxes(SelectivePalletDesignDocument document, SelectivePalletDesign effective, SelectiveLinkedContext context)
+            => document.PropertyValues == null ? new List<string>()
+                : document.PropertyValues.Keys.Where(token => PropertyId.TryParse(token, out var property)
+                        && context.Properties.TryGetDescriptor(property, out var row)
+                        && row.Place is { Kind: SelectivePlaceKind.SafetyCell } box && !SelectivePlaces.Exists(effective, box))
+                    .ToList();
 
         /// <summary>
         /// What a change of the counts does to a rack, for its notice (ADR-0060 §4): «pasa de 2 a 3 fondos», «el fondo 1 pasa de 5 a 3 frentes»,

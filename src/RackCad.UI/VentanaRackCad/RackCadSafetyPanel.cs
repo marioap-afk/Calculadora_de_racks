@@ -60,6 +60,12 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>The fields of the family <paramref name="type"/> that accept a project variable (I-74 Lote 03); none outside the Selectivo.</summary>
         IReadOnlyList<SelectiveLinkedFieldItem> SafetyLinkedFields(string type) => Array.Empty<SelectiveLinkedFieldItem>();
 
+        /// <summary>
+        /// The links that leave with the family <paramref name="type"/> besides those of its fields: those of its boxes of the grid (I-74 Lote 09,
+        /// ADR-0062 §5), for the question of removing it. None outside the Selectivo.
+        /// </summary>
+        IReadOnlyList<string> SafetyLinkLosses(string type) => Array.Empty<string>();
+
         /// <summary>«En todas las celdas» / «En ninguna» of a family of the cells.</summary>
         string SetCellFamilyEverywhere(string type, bool on);
 
@@ -779,6 +785,8 @@ namespace RackCad.UI.VentanaRackCad
                     if (place < 0) fields.Add(item);
                     else fields[place] = item;
                 }
+
+                loss.AddRange(_host.SafetyLinkLosses(type)); // I-74 Lote 09: the links of its boxes leave with it too
             }
 
             var asking = selection != null && string.Equals(_asking, type, StringComparison.Ordinal);

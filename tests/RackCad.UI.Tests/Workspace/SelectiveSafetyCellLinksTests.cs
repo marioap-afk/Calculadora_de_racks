@@ -93,6 +93,21 @@ namespace RackCad.UI.Tests
         }
 
         [Fact]
+        public void TheQuestionOfRemovingTheTopesNamesTheLinkOfItsBox()
+        {
+            var editor = Linkable(Carrying(Tope), WithPlaca(false));
+            editor.ClickCell(0, 1, control: false, shift: false);
+            Enter(Assert.IsType<SelectiveElementFieldItem>(editor.TopeLink).Linked, "=PLACA");
+
+            var inspector = Inspect(editor, Tope);
+            inspector.Variant.SelectedValue = RackCadSafetyPanelViewModel.NoVariant;
+            Assert.True(inspector.IsAsking);
+            Assert.Equal("el vínculo del tope de F1 · larguero 2 a «PLACA»", inspector.AskLoss.Last());
+            inspector.CancelRemove();
+            Assert.True(editor.Draft.IsLinked(SelectivePlace.SafetyCell(0, 1).Of(SelectiveElementMeasures.TopeCell)));
+        }
+
+        [Fact]
         public void TheParrillaOfTheCellsHasItsOwnField()
         {
             var editor = Linkable(Carrying(Parrilla), WithPlaca(false));

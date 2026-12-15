@@ -33,7 +33,11 @@ public class SelectiveElementLinksDraftTests
     }
 
     private static PropertyId At(PropertyId measure, int a, int b = 0, int c = 0)
-        => new SelectivePlace(Row(measure).ElementKind.Value, a - 1, b - 1, c - 1).Of(measure);
+        => new SelectivePlace(KindOf(Row(measure)), a - 1, b - 1, c - 1).Of(measure);
+
+    // The kind of element of a row of an element (of a place or of a family, I-74 Lote 09).
+    private static SelectivePlaceKind KindOf(SelectiveLinkedPropertyDescriptor row)
+        => row.ElementKind ?? throw new InvalidOperationException(row.PropertyId + " no es de un elemento");
 
     private static SelectiveLinkedPropertyDescriptor Row(PropertyId measure)
         => SelectiveLinkedProperties.All.OfElements().Single(row => row.PropertyId == measure);
@@ -125,7 +129,7 @@ public class SelectiveElementLinksDraftTests
                 Assert.True(draft.Recompose(), draft.LastError);
             }
 
-            var places = SelectivePlaces.All(draft.Design, row.ElementKind.Value).ToList();
+            var places = SelectivePlaces.All(draft.Design, KindOf(row)).ToList();
             var elements = draft.ElementsOf(row.PropertyId, places);
             Assert.True(places.Count == elements.Count && places.Count > 1, row.PropertyId + " no está en el borrador");
 

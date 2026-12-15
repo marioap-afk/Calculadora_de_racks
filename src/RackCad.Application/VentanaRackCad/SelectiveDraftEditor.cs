@@ -1112,16 +1112,21 @@ namespace RackCad.Application.VentanaRackCad
         {
             var kept = (result ?? Enumerable.Empty<SelectiveSafetySelection>()).Where(Draws).ToList();
             var after = Holding(kept);
-            var touched = _familyRows
+            var families = _familyRows
                 .Where(row => IsLinked(row.PropertyId) && SelectiveLinkedValues.Value(row, after, LinkedContext) != EffectiveOf(row.PropertyId))
                 .Select(row => row.Text?.WithArticle ?? TitleOf(row))
-                // I-74 Lote 09 (ADR-0062 §4): a linked box of the grid of the safety, the tope or the parrilla of one larguero.
-                .Concat(LinkedElements().Where(row => row.Target is SelectiveLinkedTarget.FamilyPlace && SafetyCellWith(row, kept) != EffectiveOf(row.PropertyId))
-                    .Select(row => TitleOf(row)))
                 .ToList();
-            return touched.Count == 0 ? null
-                : "No se aplicó nada de «Editar seguridad…»: cambia o quita algo vinculado (" + RackDoorRules.Enumerate(touched)
-                  + "). Eso se hace en «Extremos y seguridad».";
+            // I-74 Lote 09 (ADR-0062 §4): a linked box of the grid of the safety, the tope or the parrilla of one larguero; it is unlinked in
+            // «Matriz», next to its box.
+            var boxes = LinkedElements().Where(row => row.Target is SelectiveLinkedTarget.FamilyPlace && SafetyCellWith(row, kept) != EffectiveOf(row.PropertyId))
+                .Select(row => row.Text?.WithArticle ?? TitleOf(row))
+                .ToList();
+            if (families.Count + boxes.Count == 0) return null;
+            var where = boxes.Count == 0 ? "Eso se hace en «Extremos y seguridad»."
+                : "Desvincula " + (boxes.Count == 1 ? "la casilla" : "las casillas") + " en «Matriz» › «Seguridad de la celda»"
+                  + (families.Count == 0 ? "." : "; lo demás se hace en «Extremos y seguridad».");
+            return "No se aplicó nada de «Editar seguridad…»: cambia o quita algo vinculado ("
+                   + RackDoorRules.Enumerate(families.Concat(boxes).ToList()) + "). " + where;
         }
 
         /// <summary>
@@ -1554,7 +1559,8 @@ namespace RackCad.Application.VentanaRackCad
         private string ProblemOf(SelectiveLinkedPropertyDescriptor row)
         {
             if (row.Place.HasValue)
-                return ReadPlace(row) is not { } held ? "El vínculo de «" + TitleOf(row) + "» no tiene a qué aplicarse: " + MissingOf(row) + "."
+                return ReadPlace(row) is not { } held
+                    ? (FamilyProblemOf(row) ?? "El vínculo de «" + TitleOf(row) + "» no tiene a qué aplicarse: " + row.Place.Value.Missing) + "."
                     : _linkedEffective.TryGetValue(row.PropertyId, out var given) && held != given ? LinkedElementReason(row) : null;
             var missing = SelectiveLinkedValues.Locate(row, Holding(_safety), LinkedContext).Problem;
             if (missing != null) return missing + ".";

@@ -198,8 +198,12 @@ namespace RackCad.Application.Systems.Selective
 
             // I-74 Lote 08 (ADR-0060 §4): the counts of the structure go last, as typed in their fields, once every other value is in.
             var counts = effectiveValues.Where(effective => SelectiveCountProperties.IsCount(effective.Descriptor.PropertyId)).ToList();
-            foreach (var effective in effectiveValues.Where(effective => !SelectiveCountProperties.IsCount(effective.Descriptor.PropertyId)))
+            // I-74 Lote 09 (ADR-0062): a box of the grid of the safety goes after the larguero a piso of its front. When a variable took its
+            // larguero away, the box is not there: nothing to put, and the document written leaves its link out (SelectiveStructureCounts.Follow).
+            foreach (var effective in effectiveValues.Where(effective => !SelectiveCountProperties.IsCount(effective.Descriptor.PropertyId))
+                         .OrderBy(effective => effective.Descriptor.Target is SelectiveLinkedTarget.FamilyPlace ? 1 : 0))
             {
+                if (effective.Descriptor.Target is SelectiveLinkedTarget.FamilyPlace { At: { } box } && !SelectivePlaces.Exists(design, box)) continue;
                 if (!SelectiveLinkedValues.TryWrite(effective.Descriptor, design, effective.Value, context, out var problem))
                 {
                     // The inspection found the target in the document and the design carries the same selections: not reachable, and never silent.

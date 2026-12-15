@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using RackCad.Application.Catalogs;
+using RackCad.Application.ProjectVariables;
 using RackCad.Application.Systems.Selective;
 using RackCad.Application.VentanaRackCad;
 using RackCad.Domain.Systems.Selective;
@@ -95,6 +96,25 @@ namespace RackCad.UI.VentanaRackCad
 
         // I-74 Lote 03 (Proposal V3 §4.3): the linkable fields of a family, the same instances in every refresh. Their state is not touched here:
         // the panel is also refreshed while the control commits, before the draft has the state (ReturnFamilyFields gives it back).
+        // «el vínculo del tope de F2 · larguero 2 a «TOPE»», as the question of removing a family names the link of one of its fields.
+        IReadOnlyList<string> IRackCadSafetyPanelHost.SafetyLinkLosses(string type)
+            => _editor.LinkedBoxesOf(type).Select(box =>
+            {
+                var by = box.State.IsExpression ? "una fórmula"
+                    : VariableNameOf(box.Property, box.State.Source.VariableId) is { } name ? "«" + name + "»"
+                    : "una variable de proyecto";
+                return "el vínculo " + (box.WithArticle.StartsWith("el ", StringComparison.Ordinal) ? "d" : "de ") + box.WithArticle + " a " + by;
+            }).ToList();
+
+        // The name of a variable among those an element of that measure is offered; null when it is not one of them.
+        private string VariableNameOf(PropertyId element, VariableId variable)
+        {
+            if (!_elementOptions.TryGetValue(SelectivePlace.BaseOf(element), out var options)) return null;
+            var name = options.Options?.FirstOrDefault(option => option.VariableId.Equals(variable))?.Name
+                       ?? options.AuthoringContext?.Symbols.FirstOrDefault(symbol => symbol.VariableId.Equals(variable))?.Name;
+            return string.IsNullOrWhiteSpace(name) ? null : name.Trim();
+        }
+
         IReadOnlyList<SelectiveLinkedFieldItem> IRackCadSafetyPanelHost.SafetyLinkedFields(string type)
         {
             var items = new List<SelectiveLinkedFieldItem>();

@@ -251,14 +251,18 @@ namespace RackCad.Application.ProjectVariables
         /// null when no selection governs.
         /// </summary>
         internal static double? InFamily(SelectiveLinkedPropertyDescriptor row, SelectivePalletDesign design, SelectiveLinkedContext context)
-            => row.Target is SelectiveLinkedTarget.FamilyPlace { At: { } at } element && LocateFamily(row, design, context).Index is >= 0 and var index
+            => row.Target is SelectiveLinkedTarget.FamilyPlace { At: { } at } element && Governing(row, design, context) is int index
                 ? element.ReadEffective(design.SafetySelections[index], at)
                 : null;
+
+        // The selection that governs: the family is there and only once (two of them, or an unknown piece before it, govern nothing).
+        private static int? Governing(SelectiveLinkedPropertyDescriptor row, SelectivePalletDesign design, SelectiveLinkedContext context)
+            => LocateFamily(row, design, context) is { State: SelectiveLinkedTargetState.Present, Index: >= 0 and var index } ? index : null;
 
         /// <summary>Writes <see cref="InFamily"/>; false when no selection governs.</summary>
         internal static bool WriteInFamily(SelectiveLinkedPropertyDescriptor row, SelectivePalletDesign design, double value, SelectiveLinkedContext context)
         {
-            if (row.Target is not SelectiveLinkedTarget.FamilyPlace { At: { } at } element || LocateFamily(row, design, context).Index is not (>= 0 and var index))
+            if (row.Target is not SelectiveLinkedTarget.FamilyPlace { At: { } at } element || Governing(row, design, context) is not int index)
                 return false;
             element.WriteEffective(design.SafetySelections[index], at, value);
             return true;

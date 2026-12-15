@@ -186,7 +186,7 @@ namespace RackCad.Application.VentanaRackCad
         {
             if (row.Place.HasValue)
             {
-                if (!ReadPlace(row).HasValue) return "No se aplicó nada: " + MissingOf(row) + ".";
+                if (!ReadPlace(row).HasValue) return (FamilyProblemOf(row) ?? "No se aplicó nada: " + row.Place.Value.Missing) + ".";
                 return WritePlaces(new[] { (row, value) });
             }
 
