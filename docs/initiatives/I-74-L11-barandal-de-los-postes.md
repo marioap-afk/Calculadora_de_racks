@@ -113,3 +113,21 @@ Lo que se decidió al programar y al probar está en las secciones 4 y 5 de las 
 La revisión del cambio, antes del commit, encontró un fallo en la ventana: con los mismos postes, el campo del barandal no cambiaba de
 clase al pasar a vinculable o dejar de serlo. Está corregido y probado; el detalle, en la sección 5 de las
 [decisiones](../automation/decisions/I-74-L11.md).
+
+### 8.3 Candidato (2026-12-15)
+
+**READY FOR OWNER VALIDATION.** Candidato `d87ef8348f3f181d8040ab6dc5a9c1668c0b8544`.
+
+| Comprobación sobre el Candidato | Resultado |
+|---|---|
+| Núcleo completo (sin Legacy) | 22035 correctas, 0 fallos, 403 omitidas |
+| Ventana completa, desde su proyecto | 3991 correctas, 0 fallos, 48 omitidas |
+| Solución en Release, sin avisos del compilador | 0 avisos, 0 errores |
+| CI del Candidato | run 49485036375, correcta en los 4 trabajos |
+
+El núcleo corrió antes de mover un comentario del borrador y antes del arreglo de la ventana, que no toca su proyecto; la ventana y Release
+corrieron con el arreglo. La CI corrió sobre el Candidato exacto.
+
+Copia limpia para la validación: `D:\i74-l11-ov` (el Candidato, sin cambios), con su DLL Debug de SHA-256
+`FF9013CAF7777711D93BCEECBFC5579DE5A13265C9DE6906875BA69726711C9E`. Guía: [I-74-L11-ov-guide.md](../automation/evidence/I-74-L11-ov-guide.md).
+La sesión no recorrió la guía en AutoCAD. La Owner Validation y la integración siguen sin autorizar.
