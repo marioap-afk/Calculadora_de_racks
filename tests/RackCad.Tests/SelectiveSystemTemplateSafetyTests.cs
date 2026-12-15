@@ -265,6 +265,30 @@ namespace RackCad.Tests
             Assert.DoesNotContain(parrilla.ParrillaOffCells, c => c.Frente == 1 && c.Level == 1);
         }
 
+        // ------------------------------------------------------------------ a box a variable governs (I-74 Lote 09, ADR-0062)
+
+        [Fact]
+        public void Use_ATemplateDoesNotOverruleTheTopeOfABoxAVariableGoverns()
+        {
+            var editor = Editor(Design());
+            var box = SelectivePlace.SafetyCell(1, 0).Of(SelectiveElementMeasures.TopeCell); // N2 of F2: the template takes its tope away
+            var link = LinkedPropertyEditState.Reference(1.0, VariableId.Parse(PostPeralteCommitFixture.Y));
+            Assert.Null(editor.SetLinkedSource(box, link, 1.0).Error);
+            Assert.True(editor.Recompose(), editor.LastError);
+
+            var edit = editor.UseFrenteTemplate(new[] { 1 }, Frente());
+            var refusal = edit.Refused ? edit.Error : editor.Recompose() ? null : editor.LastError;
+            Assert.Contains("gobierna el tope de F2 · larguero 1 y la plantilla «Sin parrilla arriba» dice otra cosa", refusal);
+            editor.RestoreLastValid();
+            Assert.True(TopeAt(editor, 1, 1));
+
+            // When the variable says what the template says, the two agree.
+            Assert.Null(editor.SetLinkedSource(box, LinkedPropertyEditState.Reference(0.0, VariableId.Parse(PostPeralteCommitFixture.Y)), 0.0).Error);
+            Assert.True(editor.Recompose(), editor.LastError);
+            Ok(editor, editor.UseFrenteTemplate(new[] { 1 }, Frente()));
+            Assert.False(TopeAt(editor, 1, 1));
+        }
+
         private static TemplateRackSource Rack(string id, SelectivePalletDesign design)
             => new TemplateRackSource(id, id, new SelectivePalletDesignStore().Serialize(SelectivePalletDesignDocument.From(design, id, id)));
 

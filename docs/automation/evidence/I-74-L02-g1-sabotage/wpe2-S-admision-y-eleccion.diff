@@ -1,0 +1,13 @@
+diff --git a/src/RackCad.UI/VentanaRackCad/SelectiveLinkedFieldItem.cs b/src/RackCad.UI/VentanaRackCad/SelectiveLinkedFieldItem.cs
+index ec9f5465..3e314a19 100644
+--- a/src/RackCad.UI/VentanaRackCad/SelectiveLinkedFieldItem.cs
++++ b/src/RackCad.UI/VentanaRackCad/SelectiveLinkedFieldItem.cs
+@@ -328,7 +328,7 @@ namespace RackCad.UI.VentanaRackCad
+             if (string.IsNullOrWhiteSpace(error)) return string.Empty;
+             if (byTheDomain)
+                 return _property == ProjectPropertyIds.SelectivePostPeralte ? SelectiveDraftEditor.InvalidAllPostsPeralteText : error;
+-            return choice || byTheAdmission ? error : Words(error);
++            return Words(error);
+         }
+ 
+         // A choice of the view model the session refused was refused by the domain when the variable is one of the list that the domain of

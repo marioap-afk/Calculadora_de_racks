@@ -4,6 +4,8 @@ using System.Linq;
 using RackCad.Application.Expressions;
 using RackCad.Application.Persistence;
 using RackCad.Application.Systems.Selective;
+using RackCad.Application.VentanaRackCad;
+using RackCad.Domain.Systems.Selective;
 
 namespace RackCad.Application.ProjectVariables
 {
@@ -46,9 +48,15 @@ namespace RackCad.Application.ProjectVariables
             VariableType type,
             VariableDefinition definition)
         {
-            if (!TryAccredit(registry, out _, out var registryFailure))
+            if (!TryAccredit(registry, out var usable, out var registryFailure))
             {
                 return registryFailure;
+            }
+
+            // I-74 Lote 06 (ADR-0058): a new Sí/No has no formula, and a new length does not read a Sí/No (the classic window creates lengths).
+            if (TypeRefusal(usable, type, definition) is { } typeRefusal)
+            {
+                return VariableMutationPreflightResult.Failed(typeRefusal);
             }
 
             ProjectVariable variable;
@@ -84,10 +92,14 @@ namespace RackCad.Application.ProjectVariables
                     Array.Empty<string>());
             }
 
-            if (double.IsNaN(result.Value) || double.IsInfinity(result.Value) || result.Value <= 0.0)
+            if (!VariableTypes.Admits(type, result.Value))
             {
                 return VariableMutationPreflightResult.Failed(
-                    "El valor resultante de la nueva variable tiene que ser mayor que cero.",
+                    type == VariableType.Boolean
+                        ? "Una variable Sí/No solo vale Sí o No."
+                        : VariableTypes.IsChoice(type)
+                        ? "Una variable de lista solo vale una opción de su lista."
+                        : "El valor resultante de la nueva variable tiene que ser mayor que cero.",
                     new AttemptedStateFailure(symbol, "Domain", new[] { "Domain" }),
                     Array.Empty<string>());
             }
@@ -176,12 +188,58 @@ namespace RackCad.Application.ProjectVariables
             IReadOnlyList<ProjectVariableScanEntry> entries)
             => ChangeDefinition(registry, variableId, definition, entries);
 
+        /// <summary>The same, with the context of the decision (I-74 Lote 03, Proposal V3 §2.3).</summary>
+        internal static VariableMutationPreflightResult ChangeValue(
+            ProjectVariablesDocument registry, VariableId variableId, VariableDefinition definition,
+            IReadOnlyList<ProjectVariableScanEntry> entries, SelectiveLinkedContext context)
+            => ChangeDefinition(registry, variableId, definition, entries, context);
+
+        // Why a definition does not suit a variable of that type (ADR-0058 §§1-2, ADR-0059 §3); null when it does.
+        private static string TypeRefusal(UsableProjectVariablesRegistry usable, VariableType type, VariableDefinition definition)
+        {
+            if (definition == null) return null;
+            if (type == VariableType.Boolean)
+            {
+                return definition.Kind == VariableDefinitionKind.Literal && VariableTypes.Admits(type, definition.LiteralValue)
+                    ? null
+                    : "Una variable Sí/No solo vale Sí o No, sin fórmula.";
+            }
+
+            if (VariableTypes.IsChoice(type))
+            {
+                if (definition.Kind != VariableDefinitionKind.Literal || !VariableTypes.Admits(type, definition.LiteralValue))
+                    return "Una variable de lista solo vale una opción de su lista, sin fórmula.";
+                // Here there are no products: only the list of «Cotas» is known (revisión única, hallazgo 3).
+                return ChoiceCodes.TextOf(definition.LiteralValue) is { } text ? SelectiveChoiceOffers.NotAnOption(type, null, text) : null;
+            }
+
+            if (definition.Kind != VariableDefinitionKind.Expression) return null;
+            var other = RackCad.Application.Expressions.BoundExpressionDependencies.DirectDependencies(definition.ExpressionValue)
+                .Select(symbol => VariableId.TryParse(symbol.Key, out var id) && usable.TryGetTarget(id, out var target) ? target : null)
+                .FirstOrDefault(target => target != null && !VariableTypes.IsNumeric(target.VariableType)); // a number enters it (ADR-0060 §1)
+            return other == null ? null : NotInAFormulaText(other.Name, other.VariableType);
+        }
+
+        /// <summary>
+        /// Why a variable that is not a length does not enter a formula: ««PLACA» es una variable Sí/No: no entra en una fórmula.» or
+        /// ««LARGUERO_A» es una variable de lista (Larguero): no entra en una fórmula.» (ADR-0058 §2, ADR-0059 §3).
+        /// </summary>
+        internal static string NotInAFormulaText(string name, VariableType type)
+            => "«" + name + "» es una variable " + (type == VariableType.Boolean ? "Sí/No" : "de lista (" + VariableTypes.ListName(type) + ")")
+               + ": no entra en una fórmula.";
+
         /// <summary>Changes either a literal or expression definition and validates its complete dependent closure.</summary>
         public static VariableMutationPreflightResult ChangeDefinition(
             ProjectVariablesDocument registry,
             VariableId variableId,
             VariableDefinition definition,
             IReadOnlyList<ProjectVariableScanEntry> entries)
+            => ChangeDefinition(registry, variableId, definition, entries, SelectiveLinkedContext.WithoutProducts);
+
+        /// <summary>The same, with the context of the decision (I-74 Lote 03, Proposal V3 §2.3).</summary>
+        internal static VariableMutationPreflightResult ChangeDefinition(
+            ProjectVariablesDocument registry, VariableId variableId, VariableDefinition definition,
+            IReadOnlyList<ProjectVariableScanEntry> entries, SelectiveLinkedContext context)
         {
             if (!TryAccredit(registry, out var usable, out var failure))
             {
@@ -191,6 +249,12 @@ namespace RackCad.Application.ProjectVariables
             if (!usable.TryGetTarget(variableId, out var currentTarget))
             {
                 return Missing(variableId);
+            }
+
+            // I-74 Lote 06 (ADR-0058): a Sí/No only ever holds Sí or No, and never enters the formula of a length.
+            if (TypeRefusal(usable, currentTarget.VariableType, definition) is { } typeRefusal)
+            {
+                return VariableMutationPreflightResult.Failed(typeRefusal);
             }
 
             var mutation = RegistryMutation.ChangeValue(variableId, definition, currentTarget.Definition);
@@ -224,7 +288,7 @@ namespace RackCad.Application.ProjectVariables
             }
 
             var closure = affected.Select(symbol => VariableId.Parse(symbol.Key)).ToArray();
-            var discovery = ProjectVariableConsumerDiscovery.DiscoverConsumers(entries, closure);
+            var discovery = ProjectVariableConsumerDiscovery.DiscoverConsumers(entries, closure, context);
             if (!discovery.IsSuccess)
             {
                 return VariableMutationPreflightResult.Failed(discovery.Error);
@@ -236,16 +300,16 @@ namespace RackCad.Application.ProjectVariables
             foreach (var consumer in discovery.Consumers)
             {
                 var authored = ProjectVariableCloning.Clone(consumer.Authored);
-                var failed = FirstFailedBinding(authored, after, afterEvaluation);
+                var failed = FirstFailedBinding(authored, context, after, afterEvaluation);
                 if (failed != null)
                 {
-                    var prior = PriorReasons(consumer.Authored, usable, beforeEvaluation, failed.PropertyId);
+                    var prior = PriorReasons(consumer.Authored, context, usable, beforeEvaluation, failed.PropertyId);
                     return VariableMutationPreflightResult.Failed(
                         failed.Detail,
                         new AttemptedStateFailure(consumer.RackId, FailureCategory(failed), FailureCodes(failed)),
                         prior);
                 }
-                var effective = Resolver.ResolveAgainst(authored, after);
+                var effective = Resolver.ResolveAgainst(authored, after, context);
 
                 if (!effective.IsSuccess)
                 {
@@ -254,7 +318,7 @@ namespace RackCad.Application.ProjectVariables
 
                 finalReads.UnionWith(ReadSymbols(authored));
 
-                racks.Add(new RackMutation(consumer.RackId, authored, effective.Design, consumer.Siblings));
+                racks.Add(new RackMutation(consumer.RackId, SelectiveStructureCounts.Follow(authored, effective.Design, context), effective.Design, consumer.Siblings));
             }
 
             var observations = new List<SymbolResultObservation>();
@@ -279,6 +343,11 @@ namespace RackCad.Application.ProjectVariables
             ProjectVariablesDocument registry,
             VariableId variableId,
             IReadOnlyList<ProjectVariableScanEntry> entries)
+            => Delete(registry, variableId, entries, SelectiveLinkedContext.WithoutProducts);
+
+        /// <summary>The same, with the context of the decision (I-74 Lote 03, Proposal V3 §2.3).</summary>
+        internal static VariableMutationPreflightResult Delete(
+            ProjectVariablesDocument registry, VariableId variableId, IReadOnlyList<ProjectVariableScanEntry> entries, SelectiveLinkedContext context)
         {
             if (!TryAccredit(registry, out var usable, out var failure))
             {
@@ -299,7 +368,7 @@ namespace RackCad.Application.ProjectVariables
                     Array.Empty<VariableConsumerSummary>());
             }
 
-            var discovery = ProjectVariableConsumerDiscovery.DiscoverConsumers(entries, variableId);
+            var discovery = ProjectVariableConsumerDiscovery.DiscoverConsumers(entries, new[] { variableId }, context);
 
             if (!discovery.IsSuccess)
             {
@@ -335,6 +404,11 @@ namespace RackCad.Application.ProjectVariables
             ProjectVariablesDocument registry,
             VariableId variableId,
             IReadOnlyList<ProjectVariableScanEntry> entries)
+            => UnlinkAllAndDelete(registry, variableId, entries, SelectiveLinkedContext.WithoutProducts);
+
+        /// <summary>The same, with the context of the decision (I-74 Lote 03, Proposal V3 §2.3).</summary>
+        internal static VariableMutationPreflightResult UnlinkAllAndDelete(
+            ProjectVariablesDocument registry, VariableId variableId, IReadOnlyList<ProjectVariableScanEntry> entries, SelectiveLinkedContext context)
         {
             if (!TryAccredit(registry, out var usable, out var failure))
             {
@@ -356,7 +430,7 @@ namespace RackCad.Application.ProjectVariables
                     Array.Empty<VariableConsumerSummary>());
             }
 
-            var discovery = ProjectVariableConsumerDiscovery.DiscoverConsumers(entries, variableId);
+            var discovery = ProjectVariableConsumerDiscovery.DiscoverConsumers(entries, new[] { variableId }, context);
 
             if (!discovery.IsSuccess)
             {
@@ -382,14 +456,13 @@ namespace RackCad.Application.ProjectVariables
                 return afterFailure;
             }
 
-            var descriptors = SelectiveLinkedProperties.All;
             var racks = new List<RackMutation>();
             var retainedReads = new HashSet<SymbolId>();
 
             foreach (var consumer in discovery.Consumers)
             {
                 // Effective values are read BEFORE the variable goes away, against the register as it is.
-                var current = Resolver.ResolveAgainst(consumer.Authored, usable);
+                var current = Resolver.ResolveAgainst(consumer.Authored, usable, context);
 
                 if (!current.IsSuccess)
                 {
@@ -410,18 +483,22 @@ namespace RackCad.Application.ProjectVariables
 
                 foreach (var propertyId in properties)
                 {
-                    if (!descriptors.TryGetDescriptor(propertyId, out var descriptor))
+                    if (!context.Properties.TryGetDescriptor(propertyId, out var descriptor))
                     {
                         return VariableMutationPreflightResult.Failed(
                             "La propiedad '" + propertyId + "' del rack " + consumer.RackId +
                             " no es una que esta version conozca.");
                     }
 
-                    descriptor.WriteAuthored(authored, descriptor.ReadEffective(current.Design));
+                    if (!TryMaterialize(descriptor, authored, current.Design, context, out var problem))
+                    {
+                        return VariableMutationPreflightResult.Failed(problem);
+                    }
+
                     authored.PropertyValues?.Remove(propertyId.Value);
                 }
 
-                var effective = Resolver.ResolveAgainst(authored, after);
+                var effective = Resolver.ResolveAgainst(authored, after, context);
 
                 if (!effective.IsSuccess)
                 {
@@ -429,7 +506,7 @@ namespace RackCad.Application.ProjectVariables
                 }
 
                 retainedReads.UnionWith(ReadSymbols(authored));
-                racks.Add(new RackMutation(consumer.RackId, authored, effective.Design, consumer.Siblings));
+                racks.Add(new RackMutation(consumer.RackId, SelectiveStructureCounts.Follow(authored, effective.Design, context), effective.Design, consumer.Siblings));
             }
 
             var observations = new List<SymbolResultObservation>
@@ -465,13 +542,19 @@ namespace RackCad.Application.ProjectVariables
             PropertyId propertyId,
             VariableId variableId,
             IReadOnlyList<ProjectVariableScanEntry> entries)
+            => Link(registry, rackId, propertyId, variableId, entries, SelectiveLinkedContext.WithoutProducts);
+
+        /// <summary>The same, with the context of the decision (I-74 Lote 03, Proposal V3 §2.3).</summary>
+        internal static VariableMutationPreflightResult Link(
+            ProjectVariablesDocument registry, string rackId, PropertyId propertyId, VariableId variableId,
+            IReadOnlyList<ProjectVariableScanEntry> entries, SelectiveLinkedContext context)
         {
             if (!TryAccredit(registry, out var usable, out var failure))
             {
                 return failure;
             }
 
-            if (!SelectiveLinkedProperties.All.TryGetDescriptor(propertyId, out var descriptor))
+            if (!context.Properties.TryGetDescriptor(propertyId, out var descriptor))
             {
                 return VariableMutationPreflightResult.Failed(
                     "La propiedad '" + propertyId + "' no es una que esta version conozca.");
@@ -501,7 +584,7 @@ namespace RackCad.Application.ProjectVariables
                 SelectivePropertyValueDocument.ToProjectVariable(variableId.Value);
             authored.SchemaVersion = SelectiveDesignSchema.ResolveWriteVersion(authored.SchemaVersion, true);
 
-            var effective = Resolver.ResolveAgainst(authored, usable);
+            var effective = Resolver.ResolveAgainst(authored, usable, context);
             var evaluation = RegistryEvaluation.Evaluate(ProjectVariablesExpressionAdapter.From(usable));
             var linkReads = new PlanReadSet(ReadSymbols(authored).Select(read =>
                 SymbolResultObservation.Capture(read, SymbolObservationPhase.After, evaluation.Result(read))), null);
@@ -510,7 +593,7 @@ namespace RackCad.Application.ProjectVariables
                 ? VariableMutationPreflightResult.Success(
                     MutationPlan.Of(
                         RegistryMutation.None,
-                        new[] { new RackMutation(consumer.RackId, authored, effective.Design, consumer.Siblings) },
+                        new[] { new RackMutation(consumer.RackId, SelectiveStructureCounts.Follow(authored, effective.Design, context), effective.Design, consumer.Siblings) },
                         linkReads))
                 : VariableMutationPreflightResult.Failed(effective.Error);
         }
@@ -535,13 +618,19 @@ namespace RackCad.Application.ProjectVariables
             string rackId,
             PropertyId propertyId,
             IReadOnlyList<ProjectVariableScanEntry> entries)
+            => Unlink(registry, rackId, propertyId, entries, SelectiveLinkedContext.WithoutProducts);
+
+        /// <summary>The same, with the context of the decision (I-74 Lote 03, Proposal V3 §2.3).</summary>
+        internal static VariableMutationPreflightResult Unlink(
+            ProjectVariablesDocument registry, string rackId, PropertyId propertyId,
+            IReadOnlyList<ProjectVariableScanEntry> entries, SelectiveLinkedContext context)
         {
             if (!TryAccredit(registry, out var usable, out var failure))
             {
                 return failure;
             }
 
-            if (!SelectiveLinkedProperties.All.TryGetDescriptor(propertyId, out var descriptor))
+            if (!context.Properties.TryGetDescriptor(propertyId, out var descriptor))
             {
                 return VariableMutationPreflightResult.Failed(
                     "La propiedad '" + propertyId + "' no es una que esta version conozca.");
@@ -557,7 +646,7 @@ namespace RackCad.Application.ProjectVariables
                 return NotBound(rackId, propertyId);
             }
 
-            var current = Resolver.ResolveAgainst(consumer.Authored, usable);
+            var current = Resolver.ResolveAgainst(consumer.Authored, usable, context);
 
             if (!current.IsSuccess)
             {
@@ -571,10 +660,14 @@ namespace RackCad.Application.ProjectVariables
 
             // The ACTIVE step, now per property. Leaving the old literal here is the same as never having
             // bound the rack; writing another property's field would move the wrong geometry.
-            descriptor.WriteAuthored(authored, descriptor.ReadEffective(current.Design));
+            if (!TryMaterialize(descriptor, authored, current.Design, context, out var problem))
+            {
+                return VariableMutationPreflightResult.Failed(problem);
+            }
+
             authored.PropertyValues.Remove(propertyId.Value);
 
-            var effective = Resolver.ResolveAgainst(authored, usable);
+            var effective = Resolver.ResolveAgainst(authored, usable, context);
             var evaluation = RegistryEvaluation.Evaluate(ProjectVariablesExpressionAdapter.From(usable));
             var removedDocument = new SelectivePalletDesignDocument
             {
@@ -593,7 +686,7 @@ namespace RackCad.Application.ProjectVariables
                 ? VariableMutationPreflightResult.Success(
                     MutationPlan.Of(
                         RegistryMutation.None,
-                        new[] { new RackMutation(consumer.RackId, authored, effective.Design, consumer.Siblings) },
+                        new[] { new RackMutation(consumer.RackId, SelectiveStructureCounts.Follow(authored, effective.Design, context), effective.Design, consumer.Siblings) },
                         unlinkReads))
                 : VariableMutationPreflightResult.Failed(effective.Error);
         }
@@ -625,6 +718,11 @@ namespace RackCad.Application.ProjectVariables
             string rackId,
             IReadOnlyList<ProjectVariableScanEntry> entries,
             bool confirmed)
+            => RepairBrokenRack(registry, rackId, entries, confirmed, SelectiveLinkedContext.WithoutProducts);
+
+        /// <summary>The same, with the context of the decision (I-74 Lote 03, Proposal V3 §2.3).</summary>
+        internal static VariableMutationPreflightResult RepairBrokenRack(
+            ProjectVariablesDocument registry, string rackId, IReadOnlyList<ProjectVariableScanEntry> entries, bool confirmed, SelectiveLinkedContext context)
         {
             if (!TryAccredit(registry, out var usable, out var failure))
             {
@@ -636,8 +734,7 @@ namespace RackCad.Application.ProjectVariables
                 return rackFailure;
             }
 
-            var descriptors = SelectiveLinkedProperties.All;
-            var assessment = SelectiveLinkedPropertyKernel.Assess(consumer.Authored, descriptors, usable);
+            var assessment = SelectiveLinkedPropertyKernel.Assess(consumer.Authored, context, usable);
 
             if (assessment.IsBlocked)
             {
@@ -659,20 +756,21 @@ namespace RackCad.Application.ProjectVariables
 
                 foreach (var missing in assessment.Missing)
                 {
-                    var literal = descriptors.TryGetDescriptor(missing.PropertyId, out var descriptor)
-                        ? descriptor.ReadAuthored(consumer.Authored).ToString(
-                            System.Globalization.CultureInfo.InvariantCulture)
+                    var literal = SelectiveLinkedValues.IsEmpty(missing.PropertyId, consumer.Authored, context) ? "automatico"
+                        : context.Properties.TryGetDescriptor(missing.PropertyId, out var descriptor)
+                        ? SelectiveLinkedValues.Value(descriptor, consumer.Authored, context)?.ToString(
+                            System.Globalization.CultureInfo.InvariantCulture) ?? "?"
                         : "?";
 
                     detalle.Add(
                         "'" + missing.PropertyId + "' -> '" + missing.RawVariableId +
-                        "' (literal almacenado " + literal + ")");
+                        "' (valor tras reparar " + literal + ")");
                 }
 
                 return VariableMutationPreflightResult.Failed(
                     "El rack " + rackId + " tiene " + assessment.Missing.Count + " vinculo(s) roto(s): " +
                     string.Join("; ", detalle) + ". NO hay valor efectivo que materializar; reparar usara esos " +
-                    "literales almacenados y la geometria puede cambiar. Requiere confirmacion explicita del " +
+                    "valores y la geometria puede cambiar. Requiere confirmacion explicita del " +
                     "conjunto completo.");
             }
 
@@ -682,9 +780,11 @@ namespace RackCad.Application.ProjectVariables
             {
                 // El literal almacenado NO se toca; lo que se retira es el binding. Solo entonces gobierna.
                 authored.PropertyValues.Remove(missing.PropertyId.Value);
+                // I-74 Lote 07 (re-revisión, A): un larguero que vuelve a gobernar lo hace con un peralte que admite.
+                if (context.Properties.TryGetDescriptor(missing.PropertyId, out var row)) SelectiveLinkedValues.AdmitPeralte(row, authored, context);
             }
 
-            var effective = Resolver.ResolveAgainst(authored, usable);
+            var effective = Resolver.ResolveAgainst(authored, usable, context);
 
             var decisions = assessment.Missing.Select(item => RepairDecisionObservation.Capture(
                 consumer.RackId, item.PropertyId, consumer.Authored.PropertyValues[item.PropertyToken], item.RepairReason)).ToArray();
@@ -696,14 +796,27 @@ namespace RackCad.Application.ProjectVariables
                 ? VariableMutationPreflightResult.Success(
                     MutationPlan.Of(
                         RegistryMutation.None,
-                        new[] { new RackMutation(consumer.RackId, authored, effective.Design, consumer.Siblings) },
+                        new[] { new RackMutation(consumer.RackId, SelectiveStructureCounts.Follow(authored, effective.Design, context), effective.Design, consumer.Siblings) },
                         new PlanReadSet(retainedObservations, decisions)))
                 : VariableMutationPreflightResult.Failed(effective.Error);
         }
 
         // ------------------------------------------------------------------ helpers
 
-        private static IReadOnlyList<SymbolId> ReadSymbols(SelectivePalletDesignDocument authored)
+        /// <summary>Writes as the literal of <paramref name="authored"/> what the property is worth in <paramref name="effective"/>.</summary>
+        internal static bool TryMaterialize(
+            SelectiveLinkedPropertyDescriptor row, SelectivePalletDesignDocument authored, SelectivePalletDesign effective,
+            SelectiveLinkedContext context, out string problem)
+        {
+            if (!SelectiveLinkedValues.TryWrite(row, authored, SelectiveLinkedValues.Value(row, effective, context).GetValueOrDefault(), context, out problem))
+                return false;
+
+            // I-74 Lote 07 (re-revisión, A): «conserva su valor de ahora» is the larguero with the peralte it has now.
+            SelectiveLinkedValues.KeepPeralte(row, authored, effective);
+            return true;
+        }
+
+        internal static IReadOnlyList<SymbolId> ReadSymbols(SelectivePalletDesignDocument authored)
         {
             var symbols = new SortedSet<SymbolId>();
             if (authored?.PropertyValues == null)
@@ -732,6 +845,7 @@ namespace RackCad.Application.ProjectVariables
 
         private static BindingInspection FirstFailedBinding(
             SelectivePalletDesignDocument authored,
+            SelectiveLinkedContext context,
             UsableProjectVariablesRegistry registry,
             RegistryEvaluation evaluation)
         {
@@ -743,7 +857,7 @@ namespace RackCad.Application.ProjectVariables
             foreach (var entry in authored.PropertyValues.OrderBy(item => item.Key, StringComparer.Ordinal))
             {
                 var inspection = LinkedPropertyInspection.InspectBinding(
-                    entry.Key, entry.Value, SelectiveLinkedProperties.All, registry, evaluation);
+                    entry.Key, entry.Value, authored, context, registry, evaluation);
                 if (!inspection.IsHealthy)
                 {
                     return inspection;
@@ -754,6 +868,7 @@ namespace RackCad.Application.ProjectVariables
 
         private static IEnumerable<string> PriorReasons(
             SelectivePalletDesignDocument authored,
+            SelectiveLinkedContext context,
             UsableProjectVariablesRegistry registry,
             RegistryEvaluation evaluation,
             PropertyId attemptedProperty)
@@ -765,7 +880,7 @@ namespace RackCad.Application.ProjectVariables
             var otherInvalid = authored.PropertyValues.Any(entry =>
             {
                 var inspection = LinkedPropertyInspection.InspectBinding(
-                    entry.Key, entry.Value, SelectiveLinkedProperties.All, registry, evaluation);
+                    entry.Key, entry.Value, authored, context, registry, evaluation);
                 return !inspection.PropertyId.Equals(attemptedProperty) && !inspection.IsHealthy;
             });
             return otherInvalid ? new[] { "OtherInvalidSources" } : Array.Empty<string>();
@@ -835,10 +950,12 @@ namespace RackCad.Application.ProjectVariables
             VariableId variableId)
         {
             var summaries = new List<VariableConsumerSummary>();
+            var symbol = SymbolId.ProjectVariable(variableId.Value);
 
             foreach (var consumer in consumers)
             {
                 var properties = new List<string>();
+                var formulas = new List<string>();
 
                 if (consumer.Authored.PropertyValues != null)
                 {
@@ -850,10 +967,17 @@ namespace RackCad.Application.ProjectVariables
                         {
                             properties.Add(entry.Key);
                         }
+                        else if (entry.Value != null
+                                 && string.Equals(entry.Value.Kind, SelectivePropertyValueDocument.ExpressionKind, StringComparison.Ordinal)
+                                 && entry.Value.Expression != null
+                                 && BoundExpressionDependencies.DirectDependencies(entry.Value.Expression).Contains(symbol))
+                        {
+                            formulas.Add(entry.Key);
+                        }
                     }
                 }
 
-                summaries.Add(new VariableConsumerSummary(consumer.RackId, consumer.Authored.Name, properties));
+                summaries.Add(new VariableConsumerSummary(consumer.RackId, consumer.Authored.Name, properties, formulas));
             }
 
             return summaries;

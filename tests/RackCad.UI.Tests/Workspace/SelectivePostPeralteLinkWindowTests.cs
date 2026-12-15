@@ -3,10 +3,12 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Threading;
 using RackCad.Application.ProjectVariables;
+using RackCad.Application.VentanaRackCad;
 using RackCad.Domain.Systems.Selective;
 using RackCad.UI.Controls;
 using RackCad.UI.VentanaRackCad;
@@ -102,7 +104,8 @@ namespace RackCad.UI.Tests
                     Pump();
                     view.Tabs.SelectedItem = view.RackTab;
                     Pump();
-                    var editor = Assert.Single(Descendants<LinkedPropertyEditor>(view));
+                    // I-74 Lote 02 (map, D-17): the tab «Rack» has the editors of the holguras too; the one of the peralte is the one with its session.
+                    var editor = Assert.Single(Descendants<LinkedPropertyEditor>(view), e => ReferenceEquals(e.Session, PeralteItem(vm).Session));
                     Assert.Same(PeralteItem(vm).Session, editor.Session);
                     body(view, editor, PeralteItem(vm));
                 }
@@ -139,7 +142,7 @@ namespace RackCad.UI.Tests
                 Assert.Equal(3.25, vm.Draft.PostPeralte);
                 Assert.False(item.IsPending);
                 Assert.Equal("3.25", box.Text);
-                Assert.Same(editor, Assert.Single(Descendants<LinkedPropertyEditor>(view)));
+                Assert.Same(editor, Assert.Single(Descendants<LinkedPropertyEditor>(view), e => ReferenceEquals(e.Session, item.Session)));
             });
         }
 
@@ -159,7 +162,7 @@ namespace RackCad.UI.Tests
                 Assert.True(item.IsLinked);
                 Assert.Equal("=A", editor.Box.Text);
                 Assert.Equal("Variable de proyecto «A»", item.SourceText);
-                Assert.Same(editor, Assert.Single(Descendants<LinkedPropertyEditor>(view)));
+                Assert.Same(editor, Assert.Single(Descendants<LinkedPropertyEditor>(view), e => ReferenceEquals(e.Session, item.Session)));
             });
         }
 
@@ -219,7 +222,36 @@ namespace RackCad.UI.Tests
                 Assert.Equal(LinkedPropertyEditState.Literal(3.0), PeralteState(vm));
                 Assert.Equal(3.0, vm.Draft.PostPeralte);
                 Assert.StartsWith(TooBigFor, item.Error);
-                Assert.Same(editor, Assert.Single(Descendants<LinkedPropertyEditor>(view)));
+                Assert.Same(editor, Assert.Single(Descendants<LinkedPropertyEditor>(view), e => ReferenceEquals(e.Session, item.Session)));
+            });
+        }
+
+        /// <summary>
+        /// I-74 Lote 02 (AR-L02-21): «Histórica» (0 in the register, not a valid peralte) chosen with the mouse is refused by the session before
+        /// the admission; the field says it with the text of the Lote 01 (L-06), also right after an Enter refused that left a diagnostic in the
+        /// session. Nothing changes.
+        /// </summary>
+        [Fact]
+        public void AVariableThatIsNotAValidPeralteChosenWithTheMouseSaysTheTextOfTodayEvenAfterARefusedEnter()
+        {
+            var vm = Linkable(register: Holguras(historic: 0.0));
+            InTheWindow(vm, (view, editor, item) =>
+            {
+                Type(editor.Box, "=");
+                Click(editor, VarHistoric);
+                Assert.Equal(SelectiveDraftEditor.InvalidAllPostsPeralteText, item.Error);
+
+                // An Enter refused (a name that does not exist), and then the choice.
+                Type(editor.Box, "=Hist");
+                Press(editor.Box, Key.Enter);
+                Assert.Equal("La fórmula nombra una variable que no existe: elige una de la lista.", item.Error);
+                Click(editor, VarHistoric);
+
+                Assert.Equal(SelectiveDraftEditor.InvalidAllPostsPeralteText, item.Error);
+                Assert.Equal("=Hist", editor.Box.Text);
+                Assert.True(item.IsPending);
+                Assert.Equal(LinkedPropertyEditState.Literal(3.0), PeralteState(vm));
+                Assert.Equal(3.0, vm.Draft.PostPeralte);
             });
         }
 
@@ -245,6 +277,25 @@ namespace RackCad.UI.Tests
                 Assert.False(vm.IsDirty);
                 Assert.Equal("Limpio", vm.StatusText);
                 Assert.Equal(3.0, vm.Draft.PostPeralte);
+            });
+        }
+
+        /// <summary>
+        /// L02-OVP-01 (control, L-06): the button «Desvincular» of the linked peralte, in a window shown, keeps the name of automation and the
+        /// tooltip of the Lote 01, word for word, now that the template of the item is shared with the holguras.
+        /// </summary>
+        [Fact]
+        public void TheButtonDesvincularOfTheLinkedPeralteKeepsItsTextsOfTheLote01()
+        {
+            var vm = Linkable(peralte: LinkedTo(VarA));
+            InTheWindow(vm, (view, editor, item) =>
+            {
+                Assert.True(item.CanUnlink);
+                var unlink = Assert.Single(Descendants<Button>(view), button => ReferenceEquals(button.DataContext, item) && Equals(button.Content, "Desvincular"));
+                Assert.Equal(Visibility.Visible, unlink.Visibility);
+
+                Assert.Equal("Desvincular el peralte del poste", AutomationProperties.GetName(unlink));
+                Assert.Equal("El peralte queda como un número: el valor en vigor, completo.", unlink.ToolTip as string);
             });
         }
     }

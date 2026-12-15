@@ -159,7 +159,18 @@ namespace RackCad.Application.ProjectVariables
                 }
 
                 VariableDefinition definition;
-                if (string.Equals(entry.Definition.Kind, "literal", System.StringComparison.OrdinalIgnoreCase))
+                if (VariableTypes.IsChoice(type))
+                {
+                    // I-74 Lote 07 (ADR-0059): the text of the option, carried by its number while RackCad is open.
+                    definition = entry.Definition.ToDefinition(type);
+                    if (definition == null)
+                    {
+                        return ProjectVariablesAccreditation.Failed(
+                            ProjectVariablesAccreditationOutcome.NotReadable,
+                            "El registro fue aceptado pero una variable de lista no contiene su opción.");
+                    }
+                }
+                else if (string.Equals(entry.Definition.Kind, "literal", System.StringComparison.OrdinalIgnoreCase))
                 {
                     if (!entry.Definition.Value.HasValue)
                     {

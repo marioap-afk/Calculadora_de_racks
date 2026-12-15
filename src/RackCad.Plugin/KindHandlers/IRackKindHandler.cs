@@ -62,6 +62,13 @@ namespace RackCad.Plugin.KindHandlers
         string OutputBlockedReason(RackEmbedDocument embed, RackCatalog catalog);
 
         /// <summary>
+        /// The same with the register of the drawing (I-74 Lote 07, re-revisión, B): a kind whose links decide its gate judges the rack as it
+        /// is drawn. Every other kind answers as without it.
+        /// </summary>
+        string OutputBlockedReason(RackEmbedDocument embed, RackCatalog catalog, ProjectVariablesDocument projectVariables)
+            => OutputBlockedReason(embed, catalog);
+
+        /// <summary>
         /// Re-stamp the kind-specific inner identity of an INDEPENDENT copy's design (selective: Id+Name;
         /// cabecera: Header.Name), TYPED (I-47 G14). Kinds with no inner identity of their own (dynamic, cama)
         /// succeed with <paramref name="designJson"/> untouched.
