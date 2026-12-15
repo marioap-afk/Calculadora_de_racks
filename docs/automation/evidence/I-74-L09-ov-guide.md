@@ -1,6 +1,6 @@
 # I-74 Lote 09: guía de la Owner Validation
 
-- **Candidato:** `@@CANDIDATO@@`.
+- **Candidato:** `a07cba240ee54d104ec8a4ab88bffbc89057db2f`.
 - **Qué se prueba:** que cinco sí/no más del Selectivo se vinculan a una variable Sí/No: las tres casillas de «Mostrar cotas en» (Frontal,
   Lateral y Planta) y, en «Matriz», el tope y la parrilla de una celda. El tope y la parrilla se vinculan por su **casilla**: un frente y un
   larguero, «F2 · larguero 2», iguales en todos los fondos, porque así los guarda el rack. Son siete casos.
@@ -15,7 +15,7 @@
 
 1. Abre AutoCAD con un dibujo nuevo en pulgadas (`INSUNITS` = 1). `NETLOAD` › `D:\i74-l09-ov\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll`; si pregunta, «Load Once». Si ya tenías cargado
    otro DLL de RackCad, cierra antes AutoCAD del todo.
-   Su SHA-256 es `@@SHA256@@`; si no coincide, el DLL no es el de este Candidato.
+   Su SHA-256 es `4A5734A6A391C91FD50F71503C95DD63FF5338B20E046FDB3ED7DD5A103C83E8`; si no coincide, el DLL no es el de este Candidato.
 2. Escribe `RACKCAD`: se abre la ventana.
 
 Los **gestos que se repiten** (Nuevo rack, Insertar 2 vistas, Cerrar, Abrir) son los del §3 de la [guía del Lote 03](I-74-L03-ov-guide.md),

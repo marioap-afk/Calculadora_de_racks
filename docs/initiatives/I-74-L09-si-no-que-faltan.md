@@ -139,5 +139,18 @@ vínculo de la casilla que desaparece) y tres menores. Los cuatro están corregi
 [decisiones](../automation/decisions/I-74-L09.md). Al escribir la guía se corrigieron dos textos más (sección 8): dónde se desvincula una
 casilla, y que la pregunta de quitar una familia nombra los vínculos de sus casillas.
 
-Pendiente: las baterías completas y la CI sobre el commit final, la copia limpia y el DLL con su guía. No hay smoke. La Owner Validation y
-la integración no están autorizadas.
+### 8.3 Candidato (2026-12-14)
+
+**READY FOR OWNER VALIDATION.** Candidato `a07cba240ee54d104ec8a4ab88bffbc89057db2f`.
+
+| Comprobación sobre el Candidato | Resultado |
+|---|---|
+| Núcleo completo (sin Legacy) | 22016 correctas, 0 fallos, 403 omitidas |
+| Ventana completa, desde su proyecto | 3984 correctas, 0 fallos, 48 omitidas |
+| Solución en Release, sin avisos del compilador | 0 avisos, 0 errores |
+| CI (los cuatro trabajos) | correcta |
+| Copia limpia `D:\i74-l09-ov` | DLL Debug compilado sin errores; SHA-256 de `RackCad.Plugin.dll`: `4A5734A6A391C91FD50F71503C95DD63FF5338B20E046FDB3ED7DD5A103C83E8` |
+
+La guía de la validación es [I-74-L09-ov-guide.md](../automation/evidence/I-74-L09-ov-guide.md): siete casos. No hay smoke en AutoCAD. El
+Owner tiene pendiente aceptar el ADR-0062 y la Owner Validation de los Lotes 02 a 09. **OWNER VALIDATION AND INTEGRATION REMAIN
+UNAUTHORIZED.**
