@@ -2373,7 +2373,7 @@ namespace RackCad.UI.VentanaRackCad
             {
                 _palletFields = _cellFields.Where(f => new[] { "cFront", "cHeight", "cCount" }.Contains(KeyOf(f))).ToList();
                 // I-75: the back larguero goes in the group of the larguero, beside the front one (the smoke found it built and never shown).
-                _beamFields = _cellFields.Where(f => new[] { "cBeam", "cBeamLink", "cBackBeam", "cBackBeamLink", "cPeralte" }.Contains(KeyOf(f))).ToList(); // I-74 Lote 10: with the variable of the larguero (Lote 07), lost when I-75 split the groups
+                _beamFields = _cellFields.Where(f => new[] { "cBeam", "cBeamLink", "cBackBeam", "cBackBeamLink", "cPeralte", "cPeralteLink" }.Contains(KeyOf(f))).ToList(); // I-74 Lote 10: with the variable of the larguero (Lote 07), lost when I-75 split the groups
                 _manualFields = _cellFields.Where(f => new[] { "cLength", "cClear" }.Contains(KeyOf(f))).ToList();
                 OnPropertyChanged(nameof(PalletFields));
                 OnPropertyChanged(nameof(BeamFields));
@@ -2689,6 +2689,7 @@ namespace RackCad.UI.VentanaRackCad
             list.Add(beam);
             if (BeamLink("rBeamLink", all, AllFondos, whole: true) is { } beamLink) list.Add(beamLink); // I-74 Lote 07: beside its list
             list.Add(peralte);
+            if (PeralteLink("rPeralteLink", all, AllFondos, whole: true) is { } peralteLink) list.Add(peralteLink); // I-74 Lote 13: beside its list
             list.AddRange(SystemCabeceraChoices.Rack(_editor.Catalog, _editor.HeaderConstruction, _editor.PostId, _editor.PostPeralte,
                 (construction, profile) =>
                 {
@@ -2869,6 +2870,7 @@ namespace RackCad.UI.VentanaRackCad
                 BackBeamChoice("cBackBeam", cells, onFloor),
                 onFloor ? null : BackBeamLink("cBackBeamLink", cells, _editor.ScopeFondos), // I-74 Lote 12: beside its list
                 PeralteChoice("cPeralte", cells, onFloor, string.Empty, write => write()),
+                onFloor ? null : PeralteLink("cPeralteLink", cells, _editor.ScopeFondos, whole: false), // I-74 Lote 13: beside its list
                 OfCells(CellOptional("cLength", "Largo de larguero", cells, c => c.BeamLength, (p, v) => _editor.SetBeamLengthOverride(p, v),
                     "El largo del larguero debe ser un número mayor que cero, o vacío para automático.", hint: lengthHint), SelectiveElementMeasures.BeamLength),
                 OfCells(CellOptional("cClear", "Claro debajo", cells, c => c.Clear, (p, v) => _editor.SetClearOverride(p, v),
@@ -2941,14 +2943,15 @@ namespace RackCad.UI.VentanaRackCad
 
             var peralteOptions = (allowed ?? Enumerable.Empty<string>()).Select(p => new SelectiveChoiceOption(p, p + " in")).ToList();
             var peralte = _editor.ReadCells(cells, c => c.BeamPeralte);
+            var governed = _editor.GovernedPeraltes(cells) > 0; // I-74 Lote 13: a variable governs it
             return new SelectiveChoiceItem(key, "Peralte del larguero", peralteOptions, peralte.HasValue ? Num(peralte.Value) : null,
-                onFloor ? NoBeamText
+                onFloor ? NoBeamText : governed ? GovernedPeralteText
                     : peralte.Varies ? Varies : peralteOptions.Count == 0 ? "El catálogo no tiene un peralte común para estos largueros." : hint,
                 value =>
                 {
                     if (!UiSupport.TryNum(value, out var chosen)) return "Elige un peralte del catálogo.";
                     return Apply(() => through(() => _editor.SetBeamPeralte(cells, chosen)));
-                }, !CanEdit || peralte.Count == 0 || peralteOptions.Count == 0 || onFloor);
+                }, !CanEdit || peralte.Count == 0 || peralteOptions.Count == 0 || onFloor || governed);
         }
 
         // A write of the «Rack» tab: the whole rack, in every fondo, whatever the fondos of the view are (the same write as «Todo» of the

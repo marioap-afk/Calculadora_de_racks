@@ -103,8 +103,8 @@ namespace RackCad.Tests
             // Lote 04: the width of the parrilla and the ten measures of an element; Lote 06 (ADR-0058): the nine yes/no; Lote 07 (ADR-0059):
             // the eight choices; Lote 08 (ADR-0060): the three numbers and the three counts; Lote 09 (ADR-0062): the three views of the
             // dimensions and the tope and the parrilla of a box of the grid; Lote 10: the length and «Con largueros» of a tramo; Lote 11: the
-            // railing of the front and of the back post; Lote 12: the back larguero of a cell.
-            Assert.Equal(50, SelectiveLinkedProperties.All.Count);
+            // railing of the front and of the back post; Lote 12: the back larguero of a cell; Lote 13: the peralte of the larguero of a cell.
+            Assert.Equal(51, SelectiveLinkedProperties.All.Count);
             Assert.Equal(new[]
                 {
                     "selective.dimensions", "selective.dimensionsFrontal", "selective.dimensionsLateral", "selective.dimensionsPlanta",

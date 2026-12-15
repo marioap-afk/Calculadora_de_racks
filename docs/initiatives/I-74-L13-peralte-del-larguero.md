@@ -1,0 +1,103 @@
+---
+schema: rackcad-initiative/v2
+id: I-74-L13
+title: Ampliación del sistema paramétrico — Lote 13, el peralte del larguero de cada celda del Selectivo
+type: architecture
+status: claimed
+workflow: V2
+conceptual_initiative: I-74
+delivery_unit: I-74-L13 (Lote 13; el peralte del larguero de la celda del Selectivo)
+archetype: FOUNDATION EVOLUTION
+materiality: [M-02, M-03, M-04, M-08]
+branch: architecture/ampliacion-sistema-parametrico-l13
+base_branch: main
+priority:
+size:
+depends_on: [I-74, I-74-L02, I-74-L03, I-74-L04, I-74-L05, I-74-L06, I-74-L07, I-74-L08, I-74-L09, I-74-L10, I-74-L11, I-74-L12]
+conflicts_with: [architecture/ampliacion-sistema-parametrico-l02, architecture/ampliacion-sistema-parametrico-l03, architecture/ampliacion-sistema-parametrico-l04, architecture/ampliacion-sistema-parametrico-l05, architecture/ampliacion-sistema-parametrico-l06, architecture/ampliacion-sistema-parametrico-l07, architecture/ampliacion-sistema-parametrico-l08, architecture/ampliacion-sistema-parametrico-l09, architecture/ampliacion-sistema-parametrico-l10, architecture/ampliacion-sistema-parametrico-l11, architecture/ampliacion-sistema-parametrico-l12, fix/push-back-dos-de-fondo]
+hot_files: [docs/ROADMAP.md]
+coordination_strategy: rama propia desde main 9bddb466 (con I-75 e I-76), apilada sobre la rama del Lote 12 (merges c5e999b9 y c43d1093); se integra después de los Lotes 02 a 12; el editor clásico no gana funciones (ADR-0052)
+context_packs: [architecture-kernel, system-selective, ui-editors, persistence]
+consumes: [I-74-L12 (READY FOR OWNER VALIDATION, Candidato 96156425; consumido desde su rama)]
+extends: [Linked Properties — extensión de I-74 Lotes 04 a 12]
+introduces: [Fila del peralte del larguero de la celda, de longitud]
+discovery_ref: docs/initiatives/I-74-L13-peralte-del-larguero.md §3
+freeze_ref:
+freeze_delta_ref:
+amendment_refs: []
+ov_assignment_ref: docs/initiatives/I-74-L13-peralte-del-larguero.md §7
+decision_refs: [docs/automation/decisions/I-74-L13.md]
+evidence_ref: docs/initiatives/I-74-L13-peralte-del-larguero.md §8
+automation_state_path:
+requires_ci: true
+requires_plugin_build: true
+requires_autocad: true
+requires_owner_decision: true
+requires_owner_validation: true
+automation:
+  enabled: false
+  auto_merge: false
+  max_attempts: 3
+---
+
+# I-74-L13 — El peralte del larguero de la celda del Selectivo (ID22) — Lote 13
+
+Proceso corto (CD-L03-05): **este es el único documento del lote**, con pruebas automáticas, una sola revisión al final y la validación del
+Owner. Decisiones y literal de la orden: [decisiones](../automation/decisions/I-74-L13.md). Sin ADR nuevo: es otra medida de un elemento
+(ADR-0055, ADR-0056), en el lugar de la celda, con la regla de la lista a mano (ADR-0059).
+
+## 1. Objetivo
+
+El Owner ordenó que nada quede sin variable y seguir lote tras lote. Este lote vincula el peralte del larguero de cada celda en la ventana
+RackCad:
+
+| # | Campo | Dónde vive | Qué admite |
+|---|---|---|---|
+| 1 | Peralte del larguero de una celda («Celda» › «Peralte del larguero» › «Variable del peralte») | la celda (fondo, frente y nivel) | una variable de longitud |
+| 2 | Peralte del larguero de todo el rack («Rack» › «Peralte del larguero» › «Variable del peralte») | todas las celdas con larguero | una variable de longitud |
+
+## 2. Fuera
+
+El tipo de cabecera, el estilo de cota, los lados, «Dónde va el tope», «Contra qué fondo», el desviador, las botas y el protector lateral
+por poste, los textos, condiciones, otros sistemas y el editor clásico (ADR-0052).
+
+## 3. Cómo funciona
+
+1. **La variable.** Una variable de longitud, en pulgadas. Su valor es el peralte del larguero de esa celda.
+2. **En la ventana.** Debajo de la lista «Peralte del larguero» sale su campo «Variable del peralte», en la celda y en el rack. Mientras la
+   variable lo gobierna, la lista dice lo que dice la variable y no se cambia a mano. En N1 sobre el piso no hay larguero, ni variable.
+3. **Tiene que casar, como a mano.** El larguero de la celda tiene que admitir ese peralte en el catálogo, y su larguero trasero propio
+   también. Lo que no casa se rehúsa, con el motivo: al vincularlo, al cambiar su variable, y al cambiar el larguero de la celda, a mano o
+   por su variable en la ventana.
+4. **La lista «Larguero» lo respeta.** Mientras una variable gobierna el peralte, la lista del larguero solo cambia a uno que lo admite, y
+   el peralte se queda.
+5. **Lo que se quita se lleva sus vínculos.** Una celda que se va, porque su frente pierde niveles, se lleva el vínculo de su peralte.
+6. **Compatibilidad.** El formato del rack no cambia: una versión anterior rechaza, sin dañarlo, un rack con este campo vinculado. El
+   registro de variables no cambia. El editor clásico no vincula este campo.
+
+## 4. Puntos que toca
+
+`ProjectVariables/SelectiveLinkedProperties` y `SelectiveLinkedValues` (la fila y la regla de casar); `Systems/Selective/SelectiveEffectiveDesignResolver`
+(la regla, con todos los valores dentro); `VentanaRackCad/SelectiveDraftEditor` (leer y escribir, las listas a mano). En `RackCad.UI`, el
+grupo del larguero de la celda y del rack.
+
+## 5. Coordinación
+
+Base: `main` `9bddb466`. La rama apila el Lote 12 sin conflictos. Se integra después de los Lotes 02 a 12, que esperan la validación del
+Owner. El arreglo del Push Back (`fix/push-back-dos-de-fondo`) no está en esta rama.
+
+## 6. Pruebas
+
+El campo vinculado, cambiado por la variable y desvinculado, desde el borrador y desde un rack dibujado; uno que el larguero no admite,
+por la variable y en la ventana; uno que el trasero no admite; un larguero de otra variable juzgado con el peralte; la lista «Larguero» a
+mano con el peralte vinculado; la lista del peralte bloqueada; una celda que se va con su vínculo; la reparación de un vínculo roto; el
+tipo de cabecera con un peralte vinculado; un trasero sin la ménsula del delantero; la ventana. Suites completas Core y UI, y CI en
+Release.
+
+## 7. Validación del Owner
+
+Guía: `docs/automation/evidence/I-74-L13-ov-guide.md`, se escribe con el candidato. No la ejecuta ni la aprueba la sesión.
+
+## 8. Resultado
+
+Pendiente.

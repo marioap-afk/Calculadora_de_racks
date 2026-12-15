@@ -24,6 +24,8 @@ namespace RackCad.Application.VentanaRackCad
             [SelectiveElementMeasures.PalletFront] = OfCell(cell => cell.Frente, (cell, value) => cell.Frente = value),
             [SelectiveElementMeasures.PalletHeight] = OfCell(cell => cell.Alto, (cell, value) => cell.Alto = value),
             [SelectiveElementMeasures.BeamLength] = OfCell(cell => cell.BeamLength, (cell, value) => cell.BeamLength = OrEmpty(value)),
+            // I-74 Lote 13: the peralte of the larguero of a cell.
+            [SelectiveElementMeasures.BeamPeralte] = OfCell(cell => cell.BeamPeralte, (cell, value) => cell.BeamPeralte = value),
             [SelectiveElementMeasures.Clear] = OfCell(cell => cell.Clear, (cell, value) => cell.Clear = OrEmpty(value)),
             // I-74 Lote 08 (ADR-0060): a whole number its domain already admitted.
             [SelectiveElementMeasures.PalletCount] = OfCell(cell => cell.PalletCount, (cell, value) => cell.PalletCount = (int)Math.Round(value)),
@@ -59,7 +61,8 @@ namespace RackCad.Application.VentanaRackCad
             // I-74 Lote 07 (ADR-0059): the larguero of a cell, the number of its option; it takes a peralte it admits, as by hand.
             [SelectiveChoiceProperties.Beam] = new PlaceField(
                 (draft, at) => draft._state.CellAt(Address(at)) is { } cell ? ChoiceCodes.OfOrNull(cell.BeamId) ?? 0.0 : null,
-                (draft, at, value) => draft.PutBeam(draft._state.CellAt(Address(at)), ChoiceCodes.TextOf(value), draft.IsLinked(at.Of(SelectiveChoiceProperties.BackBeam)))),
+                (draft, at, value) => draft.PutBeam(draft._state.CellAt(Address(at)), ChoiceCodes.TextOf(value), draft.IsLinked(at.Of(SelectiveChoiceProperties.BackBeam)),
+                    draft.IsLinked(at.Of(SelectiveElementMeasures.BeamPeralte)))),
             // I-74 Lote 12: the back larguero of a cell (I-75): the one it names, the front one when it has none. The one its variable gives is
             // kept as it says, the front one too: a later front larguero by hand is judged against it (SetBeam).
             [SelectiveChoiceProperties.BackBeam] = new PlaceField(
@@ -151,15 +154,16 @@ namespace RackCad.Application.VentanaRackCad
                 : null;
 
         // The larguero of one cell and the peralte it takes: the one the cell has when the catalog admits it, else the first one it admits.
-        private void PutBeam(SelectiveEditorCell cell, string beamId, bool backLinked = false)
+        private void PutBeam(SelectiveEditorCell cell, string beamId, bool backLinked = false, bool peralteLinked = false)
         {
             if (cell == null || string.IsNullOrWhiteSpace(beamId)) return;
             cell.BeamId = beamId.Trim();
             // I-75 (al juntar con I-74, como la copia combinada validada): a back larguero equal to the new front one goes back to
             // «igual que el delantero». I-74 Lote 12: not one its variable governs, which keeps what the variable says.
             if (!backLinked && string.Equals(cell.BackBeamId?.Trim(), cell.BeamId, StringComparison.OrdinalIgnoreCase)) cell.BackBeamId = null;
+            // I-74 Lote 13: not a peralte its variable governs, which keeps what the variable says (the window judged it before).
             var allowed = BeamPeraltes(cell.BeamId);
-            if (allowed.Count > 0 && !allowed.Any(p => Shown(p) == Shown(cell.BeamPeralte))) cell.BeamPeralte = allowed[0];
+            if (!peralteLinked && allowed.Count > 0 && !allowed.Any(p => Shown(p) == Shown(cell.BeamPeralte))) cell.BeamPeralte = allowed[0];
         }
 
         private static PlaceField OfCell(Func<SelectiveEditorCell, double?> read, Action<SelectiveEditorCell, double> write) => new PlaceField(

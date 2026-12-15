@@ -205,6 +205,12 @@ namespace RackCad.Tests
         /// </summary>
         internal static readonly IReadOnlyList<string> RailingRows = new[] { "selective.post.railingBack", "selective.post.railingFront" };
 
+        /// <summary>
+        /// El peralte del larguero de cada celda (I-74 Lote 13). Fuera de <see cref="ElementTokens"/>: solo admite los peraltes de su larguero en
+        /// el catálogo; sus casos están en <c>LinkedBeamPeralteTests</c>.
+        /// </summary>
+        internal static readonly IReadOnlyList<string> BeamPeralteRows = new[] { "selective.cell.beamPeralte" };
+
         /// <summary>Las filas del rack y de sus familias, medidas, sí/no, elecciones y números, en orden Ordinal: lo que <c>Ordered()</c> da.</summary>
         internal static IReadOnlyList<string> CatalogTokens { get; } =
             ProductionTokens.Concat(YesNoTokens).Concat(ChoiceTokens).Concat(NumberTokens).OrderBy(token => token, StringComparer.Ordinal).ToList();
@@ -212,7 +218,7 @@ namespace RackCad.Tests
         /// <summary>Las filas de un elemento, medidas, sí/no, elecciones y números, en orden Ordinal.</summary>
         internal static IReadOnlyList<string> CatalogElementRows { get; } =
             ElementRows.Concat(YesNoElementRows).Concat(ChoiceElementRows).Concat(NumberElementRows).Concat(SegmentLengthRows).Concat(RailingRows)
-                .OrderBy(token => token, StringComparer.Ordinal).ToList();
+                .Concat(BeamPeralteRows).OrderBy(token => token, StringComparer.Ordinal).ToList();
 
         internal static readonly IReadOnlyList<string> SyntheticTokens = new[] { PalletDepthToken, ParrillaFrenteToken };
 

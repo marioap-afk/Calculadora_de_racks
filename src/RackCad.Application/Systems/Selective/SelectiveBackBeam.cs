@@ -32,6 +32,10 @@ namespace RackCad.Application.Systems.Selective
                 : "El larguero trasero «" + back + "» no tiene la ménsula del delantero: los postes no le quedan a la distancia.";
         }
 
+        /// <summary>Whether <paramref name="backBeamId"/> has the ménsula of <paramref name="frontBeamId"/> (I-74 Lote 13). Without a catalog, yes.</summary>
+        public static bool HasFrontMensula(RackCatalog catalog, string backBeamId, string frontBeamId)
+            => catalog == null || Shown(ProfileStartX(catalog, backBeamId?.Trim())) == Shown(ProfileStartX(catalog, frontBeamId?.Trim()));
+
         /// <summary>
         /// The back larguero a cell draws: its own one when it names one that holds with the front one, else the front one. Without a
         /// catalog nothing can be checked and its own one stands.

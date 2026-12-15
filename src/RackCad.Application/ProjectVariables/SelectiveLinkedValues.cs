@@ -199,13 +199,44 @@ namespace RackCad.Application.ProjectVariables
         /// </summary>
         internal static void AdmitPeralte(SelectiveLinkedPropertyDescriptor row, SelectivePalletDesignDocument authored, SelectiveLinkedContext context)
         {
-            if (IsFrontBeam(row) && row.Target is SelectiveLinkedTarget.Place { At: { } at }
+            // I-74 Lote 13 (revisión independiente, hallazgo 1): a peralte kept in the document governs again too, and the larguero of its cell
+            // may have changed by hand meanwhile: one it does not admit goes to the first one it admits, as the list does by hand.
+            if ((IsFrontBeam(row) || SelectivePlace.BaseOf(row.PropertyId) == SelectiveElementMeasures.BeamPeralte)
+                && row.Target is SelectiveLinkedTarget.Place { At: { } at }
                 && SelectivePlaces.Cell(authored, at) is { } cell
                 && SelectiveChoiceOffers.PeralteFor(context.Products, cell.BeamId, cell.BeamPeralte) is { } peralte)
             {
                 cell.BeamPeralte = peralte;
             }
         }
+
+        /// <summary>
+        /// I-74 Lote 13: why the peralte of the larguero of a cell, the one <paramref name="row"/> wrote in <paramref name="design"/>, does not
+        /// go: its larguero must admit it in the catalog and its back larguero hold with it, as the list does by hand. Judged once every value
+        /// is in. Null for any other row, or when it goes.
+        /// </summary>
+        internal static string PeralteRefusal(SelectiveLinkedPropertyDescriptor row, SelectivePalletDesign design, SelectiveLinkedContext context)
+        {
+            if (row?.Target is not SelectiveLinkedTarget.Place { At: { } at } || at.Kind != SelectivePlaceKind.Cell) return null;
+            if (SelectivePlace.BaseOf(row.PropertyId) != SelectiveElementMeasures.BeamPeralte) return null;
+            if (SelectivePlaces.Cell(design, at) is not { } cell || context.Products == null) return null;
+            var beam = context.Products.BeamProfiles?.FirstOrDefault(entry => ChoiceCodes.Same(entry?.Id, cell.BeamId));
+            var allowed = PeralteList.Parse(beam?.Peraltes);
+            var shown = cell.BeamPeralte.ToString("0.###", CultureInfo.InvariantCulture);
+            string refusal = allowed.Count == 0 ? "el larguero «" + cell.BeamId?.Trim() + "» no tiene peraltes en el catálogo"
+                : !allowed.Any(peralte => peralte.ToString("0.###", CultureInfo.InvariantCulture) == shown)
+                    ? "el larguero «" + cell.BeamId?.Trim() + "» no admite un peralte de " + shown + " in en el catálogo"
+                    : BackPeralteRefusal(context.Products, SelectiveBackBeam.Own(cell.BackBeamId, cell.BeamId), cell.BeamId, cell.BeamPeralte);
+            return refusal == null ? null : "«" + row.Text.Title + "»: " + refusal;
+        }
+
+        // I-74 Lote 13 (revisión independiente, hallazgo 2): the back larguero of the cell only speaks of the peralte. One that does not have the
+        // ménsula of the front one is drawn as the front one, as a larguero of a variable leaves it (Lote 12, §5): that is not the peralte's.
+        private static string BackPeralteRefusal(RackCatalog products, string own, string front, double peralte)
+            => own != null && SelectiveBackBeam.HasFrontMensula(products, own, front)
+               && SelectiveBackBeam.Refusal(products, own, front, peralte) is { } back
+                ? char.ToLowerInvariant(back[0]) + back.Substring(1).TrimEnd('.')
+                : null;
 
         /// <summary>
         /// I-74 Lote 12: why <paramref name="row"/>, the larguero or the back larguero of a cell, is not linked while a variable governs the

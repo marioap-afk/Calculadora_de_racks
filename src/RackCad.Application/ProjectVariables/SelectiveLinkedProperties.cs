@@ -399,6 +399,9 @@ namespace RackCad.Application.ProjectVariables
         public static readonly PropertyId PalletFront = PropertyId.Parse("selective.cell.palletFront");
         public static readonly PropertyId PalletHeight = PropertyId.Parse("selective.cell.palletHeight");
         public static readonly PropertyId BeamLength = PropertyId.Parse("selective.cell.beamLength");
+
+        /// <summary>I-74 Lote 13: the peralte of the larguero of a cell, one its larguero (and its back one) admit in the catalog.</summary>
+        public static readonly PropertyId BeamPeralte = PropertyId.Parse("selective.cell.beamPeralte");
         public static readonly PropertyId Clear = PropertyId.Parse("selective.cell.clear");
         public static readonly PropertyId PalletDepth = PropertyId.Parse("selective.fondo.palletDepth");
         public static readonly PropertyId CabeceraDepth = PropertyId.Parse("selective.fondo.cabeceraDepth");
@@ -703,6 +706,13 @@ namespace RackCad.Application.ProjectVariables
                         cell => cell.BeamLengthOverride, (cell, value) => cell.BeamLengthOverride = value),
                     "Largo de larguero", "largo de larguero", 9,
                     new SelectiveLinkedFit(3, null, "porque los tramos se reparten el largo del larguero")),
+                // I-74 Lote 13: the peralte of the larguero of a cell. Whether its larguero and its back one admit it is judged once every value
+                // is in (SelectiveLinkedValues.PeralteRefusal): a variable of the larguero written before it takes the first one it admits.
+                OfElement(SelectiveElementMeasures.BeamPeralte, false,
+                    SelectiveLinkedTarget.Place.OfCell(false,
+                        cell => cell.BeamPeralte, (cell, value) => cell.BeamPeralte = value.Value,
+                        cell => cell.BeamPeralte, (cell, value) => cell.BeamPeralte = value.Value),
+                    "Peralte del larguero", "peralte del larguero", 50),
                 OfElement(SelectiveElementMeasures.Clear, false,
                     SelectiveLinkedTarget.Place.OfCell(true,
                         cell => cell.ClearOverride, (cell, value) => cell.ClearOverride = value,

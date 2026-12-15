@@ -784,16 +784,50 @@ namespace RackCad.Application.VentanaRackCad
             var id = beam.Id.Trim();
             var allowed = BeamPeraltes(id);
             var linkedBacks = LinkedBackCells(chosen); // I-74 Lote 12: their back larguero is what its variable says, not cleared
+            var linkedPeraltes = LinkedCells(chosen, SelectiveElementMeasures.BeamPeralte); // I-74 Lote 13: their peralte is what its variable says
             return WriteCells(
                 chosen,
                 cell =>
                 {
+                    // I-74 Lote 13: a peralte its variable governs stays, and the larguero must admit it.
+                    if (linkedPeraltes.Contains(cell) && !allowed.Any(p => Shown(p) == Shown(cell.BeamPeralte)))
+                        return LinkedPeralteText(id, cell.BeamPeralte);
+
                     // I-75: the back larguero shares the peralte, so the one the front larguero leaves must suit it too.
-                    var peralte = allowed.Count > 0 && !allowed.Any(p => Shown(p) == Shown(cell.BeamPeralte)) ? allowed[0] : cell.BeamPeralte;
+                    var peralte = !linkedPeraltes.Contains(cell) && allowed.Count > 0 && !allowed.Any(p => Shown(p) == Shown(cell.BeamPeralte)) ? allowed[0] : cell.BeamPeralte;
                     return string.Equals(cell.BackBeamId?.Trim(), id, StringComparison.OrdinalIgnoreCase) ? null : BackBeamRefusal(cell.BackBeamId, id, peralte);
                 },
-                cell => PutBeam(cell, id, linkedBacks.Contains(cell)));
+                cell => PutBeam(cell, id, linkedBacks.Contains(cell), linkedPeraltes.Contains(cell)));
         }
+
+        /// <summary>Why the list «Larguero» did not change: a variable governs the peralte of a cell, and <paramref name="beamId"/> does not admit it.</summary>
+        public static string LinkedPeralteText(string beamId, double peralte)
+            => "Una variable gobierna el peralte del larguero de esa celda, y el larguero «" + beamId + "» no admite un peralte de " + Shown(peralte)
+               + " in en el catálogo. No se aplicó nada.";
+
+        // I-74 Lote 13: the cells of those positions, in the fondos of the scope, whose «measure» a variable governs.
+        private HashSet<SelectiveEditorCell> LinkedCells(IReadOnlyList<SelectiveMatrixPosition> positions, PropertyId measure)
+        {
+            AimAtScope();
+            var plan = SelectiveTargetResolver.Resolve(SelectiveTopology.From(_state), _state.TargetFondos, SelectiveApplyScope.Selected,
+                new SelectiveCellAddress(0, 0, 0), positions);
+            return new HashSet<SelectiveEditorCell>(plan.Targets
+                .Where(at => IsLinked(SelectivePlace.Cell(at.FondoIndex, at.FrontIndex, at.LevelIndex).Of(measure)))
+                .Select(_state.CellAt).Where(cell => cell != null), ReferenceEqualityComparer.Instance);
+        }
+
+        /// <summary>How many cells of those positions, in the fondos of the scope, have the peralte of their larguero governed by a variable (I-74 Lote 13).</summary>
+        public int GovernedPeraltes(IEnumerable<SelectiveMatrixPosition> cells)
+        {
+            var positions = (cells ?? Enumerable.Empty<SelectiveMatrixPosition>()).ToList();
+            if (positions.Count == 0 || !LinkedContext.Properties.TryGetRow(SelectiveElementMeasures.BeamPeralte, out _)) return 0;
+            return LinkedCells(positions, SelectiveElementMeasures.BeamPeralte).Count;
+        }
+
+        /// <summary>Why the list «Peralte del larguero» did not change: a variable governs the peralte of <paramref name="count"/> cells.</summary>
+        public static string PeralteLinkedText(int count)
+            => "Una variable gobierna el peralte del larguero de " + (count == 1 ? "esa celda" : "esas celdas")
+               + ": cámbialo en su campo, o desvincúlalo antes. No se aplicó nada.";
 
         // I-74 Lote 12: the cells of those positions, in the fondos of the scope, whose back larguero a variable governs.
         private HashSet<SelectiveEditorCell> LinkedBackCells(IReadOnlyList<SelectiveMatrixPosition> positions)
@@ -873,8 +907,12 @@ namespace RackCad.Application.VentanaRackCad
         public SelectiveDraftEdit SetBeamPeralte(IEnumerable<SelectiveMatrixPosition> cells, double peralte)
         {
             if (!(peralte > 0.0) || double.IsInfinity(peralte)) return SelectiveDraftEdit.Refuse("Selecciona un peralte de larguero.");
+            // I-74 Lote 13: the list does not write a cell whose peralte a variable governs, as the larguero (Lote 07).
+            var chosen = (cells ?? Enumerable.Empty<SelectiveMatrixPosition>()).ToList();
+            var governed = GovernedPeraltes(chosen);
+            if (governed > 0) return SelectiveDraftEdit.Refuse(PeralteLinkedText(governed));
             return WriteCells(
-                cells,
+                chosen,
                 cell =>
                 {
                     var allowed = BeamPeraltes(cell.BeamId);

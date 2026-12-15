@@ -226,6 +226,16 @@ namespace RackCad.Application.Systems.Selective
                 }
             }
 
+            // I-74 Lote 13: a peralte of a variable goes with the larguero of its cell (written before it) and with its back one.
+            foreach (var effective in effectiveValues)
+            {
+                if (SelectiveLinkedValues.PeralteRefusal(effective.Descriptor, design, context) is { } peralte)
+                {
+                    return SelectiveEffectiveResolution.Failure(
+                        SelectiveEffectiveOutcome.UnusableTarget, effective.Descriptor.PropertyId, rack + ": " + peralte + ".");
+                }
+            }
+
             if (counts.Count > 0)
             {
                 design = RackCad.Application.VentanaRackCad.SelectiveStructureCounts.Apply(design, counts, context, authored.Name, out var problem);

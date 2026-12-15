@@ -268,12 +268,32 @@ namespace RackCad.Application.VentanaRackCad
                     if (!SelectiveLinkedValues.TryWrite(write.Row, copy, write.Effective, LinkedContext, out var problem)) return problem + ".";
                 }
 
+                // I-74 Lote 13: a larguero written here keeps the peralte its variable gives (it took the first one it admits): put back before
+                // anything is judged, so a refusal names the peralte that goes (revisión independiente, hallazgo 4).
+                var heldPeraltes = writes.Select(write => LinkedPeralteOf(write.Row)).OfType<PropertyId>().Distinct().ToList();
+                foreach (var held in heldPeraltes)
+                {
+                    if (PeralteBack(copy, held) is { } failed) return failed + ".";
+                }
+
                 // I-74 Lote 12: the back larguero of a cell holds with its front one, as the list does by hand; and the two of a cell are not
                 // linked at once.
                 foreach (var write in writes)
                 {
                     if (write.IsLinked && SelectiveLinkedValues.BothLinkedRefusal(write.Row, IsLinked) is { } both) return both + ".";
                     if (SelectiveLinkedValues.BackBeamRefusal(write.Row, copy, LinkedContext) is { } back) return back + ".";
+                }
+
+                // I-74 Lote 13: the peralte of a variable goes with the larguero of its cell, the one written here and the one kept.
+                foreach (var write in writes)
+                {
+                    if (SelectiveLinkedValues.PeralteRefusal(write.Row, copy, LinkedContext) is { } peralte) return peralte + ".";
+                }
+
+                foreach (var held in heldPeraltes)
+                {
+                    if (LinkedContext.Properties.TryGetDescriptor(held, out var row) && SelectiveLinkedValues.PeralteRefusal(row, copy, LinkedContext) is { } kept)
+                        return kept + ".";
                 }
 
                 var after = SelectiveSplitFitGuard.Fit(_resolver.Resolve(copy, Catalog), Catalog);
@@ -284,6 +304,20 @@ namespace RackCad.Application.VentanaRackCad
             {
                 return "No se pudo generar el sistema: " + ex.Message;
             }
+        }
+
+        // I-74 Lote 13: the peralte of the cell of a larguero written here, when a variable governs it; null for any other row.
+        private PropertyId? LinkedPeralteOf(SelectiveLinkedPropertyDescriptor row)
+            => row.Target is SelectiveLinkedTarget.Place { At: { } at } && SelectivePlace.BaseOf(row.PropertyId) == SelectiveChoiceProperties.Beam
+               && IsLinked(at.Of(SelectiveElementMeasures.BeamPeralte))
+                ? at.Of(SelectiveElementMeasures.BeamPeralte)
+                : null;
+
+        // The linked peralte put back in its cell of the copy (the larguero took the first one it admits); why it cannot be written, or null.
+        private string PeralteBack(SelectivePalletDesign copy, PropertyId peralte)
+        {
+            if (!LinkedContext.Properties.TryGetDescriptor(peralte, out var row) || EffectiveOf(peralte) is not double value) return null;
+            return SelectiveLinkedValues.TryWrite(row, copy, value, LinkedContext, out var problem) ? null : problem;
         }
 
         private static IReadOnlyList<SelectiveFitChange> ChangesOf(IReadOnlyList<LinkedWrite> writes)
