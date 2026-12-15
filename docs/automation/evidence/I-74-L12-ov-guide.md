@@ -8,8 +8,9 @@
 - **Antes:** los Lotes 02 a 11 tienen su propia validación. Este DLL los incluye, pero esta guía no los sustituye.
 - **Orden:** haz los casos en este orden. Cada uno usa lo que dejó el anterior.
 - **Si algo falla:** anota el caso y el texto exacto que sale, y sigue con el siguiente.
-- **Recorrido de la sesión:** no hay. La sesión no recorrió estos casos en AutoCAD; los cubren las pruebas automáticas
-  ([contrato §8](../../initiatives/I-74-L12-larguero-trasero.md)).
+- **Recorrido de la sesión:** la sesión recorrió los siete casos el 2026-12-15 en su propio AutoCAD, con el DLL del Lote 13, que
+  contiene este Candidato (un smoke, no la Owner Validation): los siete bien; la guía se precisó en OV-06
+  ([contrato §8.4](../../initiatives/I-74-L12-larguero-trasero.md)).
 
 ## 1. Preparación
 
@@ -65,7 +66,8 @@ Está mal si: el cambio se rehúsa o el dibujo no cambia.
 ### OV-06. El cambio de variable que no casa se rehúsa
 1. **Pon TRASERO** = `LARGUERO_TUBO_1_9_3_REMACHES`.
 
-Debe verse: el cambio se rehúsa, y el aviso nombra el «Larguero trasero de …» y el peralte; `TRASERO` sigue como estaba.
+Debe verse: «Actualizar» se apaga y dice «Hay 1 valor no válido.». Pulsa «Comprobar»: el aviso nombra el «Larguero trasero de …» y el
+peralte. Pulsa «Descartar»: `TRASERO` sigue como estaba.
 Está mal si: se acepta, o el rack se dibuja con el larguero de adelante sin aviso.
 
 ### OV-07. Uno de los dos por celda
