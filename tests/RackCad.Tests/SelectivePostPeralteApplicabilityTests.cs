@@ -223,7 +223,7 @@ namespace RackCad.Tests
                 Assert.Equal(SelectiveEffectiveOutcome.IncompatibleHeaderConstruction, resultado.Outcome);
                 Assert.Equal(Token, resultado.PropertyId.Value);
                 Assert.Equal(
-                    "El rack " + RackId + " (" + NombreRack + "): " + SelectiveFormedOnlyBinding.RefusalText, resultado.Error);
+                    "El rack «" + NombreRack + "»: " + SelectiveFormedOnlyBinding.RefusalText, resultado.Error);
                 Assert.Equal(entrada == Entrada.VinculoSano ? VarX : null, resultado.VariableId);
                 Assert.Null(resultado.Design);
                 return;

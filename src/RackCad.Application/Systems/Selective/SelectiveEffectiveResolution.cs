@@ -25,6 +25,11 @@ namespace RackCad.Application.Systems.Selective
         /// The post peralte is bound on a structural rack, which does not admit that binding (I-74, <see cref="SelectiveFormedOnlyBinding"/>).
         /// </summary>
         IncompatibleHeaderConstruction = 6,
+
+        /// <summary>
+        /// A linked value has no ONE element to apply to in this rack, or there are no products to tell (I-74 Lote 03, Proposal V3 §5).
+        /// </summary>
+        UnusableTarget = 7,
     }
 
     /// <summary>

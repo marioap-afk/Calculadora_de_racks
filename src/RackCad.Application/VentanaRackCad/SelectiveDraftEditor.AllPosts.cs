@@ -5,11 +5,12 @@ using System.Linq;
 using RackCad.Application.ProjectVariables;
 using RackCad.Application.Systems.Selective;
 using RackCad.Domain.RackFrames;
+using RackCad.Domain.Systems.Selective;
 
 namespace RackCad.Application.VentanaRackCad
 {
-    /// <summary>The own peralte one post had before «Aplicar a todos» took it away (T5 pp).</summary>
-    public sealed record SelectiveOwnPostPeralte(int Post, double Peralte);
+    /// <summary>The own peralte one post had before «Aplicar a todos» took it away (T5 pp), and whether a link governed it (I-74 Lote 04).</summary>
+    public sealed record SelectiveOwnPostPeralte(int Post, double Peralte, bool Linked = false);
 
     /// <summary>
     /// What «Aplicar a todos» of «Avanzado» › «Postes y cabeceras» did in the draft of a Selectivo (I-64, fifth batch, part pp; the request of
@@ -46,7 +47,7 @@ namespace RackCad.Application.VentanaRackCad
             var removed = Removed.Count == 0
                 ? "ningún poste tenía peralte propio"
                 : "se " + (Removed.Count == 1 ? "quitó 1 peralte propio" : "quitaron " + Removed.Count.ToString(CultureInfo.InvariantCulture) + " peraltes propios")
-                  + " (" + string.Join(", ", Removed.Select(r => "P" + (r.Post + 1).ToString(CultureInfo.InvariantCulture) + ": " + Num(r.Peralte) + " in")) + ")";
+                  + " (" + string.Join(", ", Removed.Select(r => "P" + (r.Post + 1).ToString(CultureInfo.InvariantCulture) + ": " + Num(r.Peralte) + " in" + (r.Linked ? " con vínculo" : string.Empty))) + ")";
             return "Peralte de " + peralte + " en todos los postes del borrador: " + removed + "." + plates
                    + (canDiscard ? " " + SelectiveLayoutRestoreResult.DiscardTextOf(newRack, copy) : string.Empty);
         }
@@ -80,7 +81,7 @@ namespace RackCad.Application.VentanaRackCad
         public IReadOnlyList<SelectiveOwnPostPeralte> OwnPostPeraltes()
             => Enumerable.Range(0, PostCount)
                 .Where(post => PostPeralteOverride(post).HasValue)
-                .Select(post => new SelectiveOwnPostPeralte(post, PostPeralteOverride(post).Value))
+                .Select(post => new SelectiveOwnPostPeralte(post, PostPeralteOverride(post).Value, IsLinked(SelectivePlace.Post(post).Of(SelectiveElementMeasures.OwnPostPeralte))))
                 .ToList();
 
         /// <summary>
@@ -130,12 +131,15 @@ namespace RackCad.Application.VentanaRackCad
             var rackChanged = Math.Abs(PostPeralte - peralte) > 1e-9;
             var previousRack = PostPeralte;
             var previousOwn = _state.PostPeraltes.ToList();
+            var linked = new LinkedSnapshot(_linkedStates, _linkedEffective, _linkedNames);
             var refusal = KeepingTheSplits(peralte, () =>
             {
+                DropLinks(removed.Select(own => SelectivePlace.Post(own.Post).Of(SelectiveElementMeasures.OwnPostPeralte)));
                 PostPeralte = peralte;
                 for (var post = 0; post < _state.PostPeraltes.Count; post++) _state.PostPeraltes[post] = 0.0;
             }, () =>
             {
+                linked.RestoreInto(_linkedStates, _linkedEffective, _linkedNames);
                 PostPeralte = previousRack;
                 for (var post = 0; post < _state.PostPeraltes.Count && post < previousOwn.Count; post++) _state.PostPeraltes[post] = previousOwn[post];
             });
@@ -157,30 +161,124 @@ namespace RackCad.Application.VentanaRackCad
         }
 
         /// <summary>
-        /// The ATOMIC admission of a confirmation of «Peralte del poste» (I-74, Proposal V5 §4), the one the linked session of the window
-        /// asks (<see cref="LinkedPropertyAdmission"/>): <paramref name="candidate"/> is the state that would be committed and
-        /// <paramref name="effective"/> the value it would put in force. It checks, in this order, that the value is a number greater than
-        /// zero, that the rack is formed when the candidate is linked (<see cref="SelectiveFormedOnlyBinding"/>) and that no «medio frente»
-        /// stops fitting (<see cref="SelectiveSplitFitGuard"/>, over a copy of the last valid design); it answers null, or the reason. It
-        /// changes nothing: the write is <see cref="SetPostPeralteSource"/>. On a structural rack the peralte is the one of its post
-        /// (<see cref="Recompose"/> puts it), so a literal there leaves the medios frentes as they are.
+        /// The value of <paramref name="property"/> in the draft (I-74 Lote 02, Proposal V3 §2; Lote 03: one for each rack row of its context).
         /// </summary>
-        public string AdmitPostPeralte(LinkedPropertyEditState candidate, double effective)
+        public double ValueOf(PropertyId property)
+            => !_values.TryGetValue(property, out var value) ? throw new ArgumentException(NotOfTheDraft(property), nameof(property))
+                : property == SelectiveCountProperties.Fondos ? FondoCount // the count is the structure (I-74 Lote 08, ADR-0060 §5)
+                : value;
+
+        /// <summary>Puts <paramref name="value"/> as the value of <paramref name="property"/> in the draft (the pair of <see cref="ValueOf"/>).</summary>
+        public void PutValue(PropertyId property, double value)
         {
-            if (candidate == null) throw new ArgumentNullException(nameof(candidate));
-            if (!(effective > 0.0) || double.IsInfinity(effective)) return InvalidAllPostsPeralteText;
-            var formed = SelectiveFormedOnlyBinding.Refusal(HeaderConstruction, candidate.Source.Kind != LinkedPropertySourceKind.Literal);
-            if (formed != null) return formed;
-            if (Design == null || System == null || HeaderConstruction == FrameConstruction.StructuralBolted) return null;
-            if (!SelectiveSplitFitGuard.HasCatalog(Catalog)) return SelectiveSplitFitGuard.MissingCatalogText;
+            if (!_values.ContainsKey(property)) throw new ArgumentException(NotOfTheDraft(property), nameof(property));
+            if (property == SelectiveCountProperties.Fondos)
+            {
+                SetFondoCount((int)Math.Round(value)); // as typed in «Fondos»: its domain already admitted it (ADR-0060 §4)
+                return;
+            }
+
+            _values[property] = value;
+        }
+
+        // Puts the value of a row where the draft holds it: for a family, the selection that governs. Why it cannot; null when it did.
+        private string Hold(SelectiveLinkedPropertyDescriptor row, double value)
+        {
+            if (row.Place.HasValue)
+            {
+                if (!ReadPlace(row).HasValue) return (FamilyProblemOf(row) ?? "No se aplicó nada: " + row.Place.Value.Missing) + ".";
+                return WritePlaces(new[] { (row, value) });
+            }
+
+            if (row.Target is SelectiveLinkedTarget.Family)
+                return SelectiveLinkedValues.TryWrite(row, Holding(_safety), value, LinkedContext, out var problem) ? null : problem + ".";
+            PutValue(row.PropertyId, value);
+            return null;
+        }
+
+        private static string NotOfTheDraft(PropertyId property) => "La propiedad '" + property + "' no es del borrador del Selectivo.";
+
+        // The descriptor of a property of the catalogue; a property that is not one is not of the draft (as ValueOf).
+        private SelectiveLinkedPropertyDescriptor DescriptorOf(PropertyId property)
+            => LinkedContext.Properties.TryGetDescriptor(property, out var descriptor)
+                ? descriptor
+                : throw new ArgumentException(NotOfTheDraft(property), nameof(property));
+
+        /// <summary>
+        /// The ATOMIC admission of a confirmation of a linkable property of the window (I-74 Lote 02, Proposal V3 §4.1), the one the linked
+        /// session of its item asks (<see cref="LinkedPropertyAdmission"/>): <paramref name="candidate"/> is the state that would be committed
+        /// and <paramref name="effective"/> the value it would put in force. It checks, in this order: the domain of the descriptor of
+        /// <paramref name="property"/> (<see cref="LinkedPropertyDomains.Accepts"/>, a finite number; for the peralte with the text of the
+        /// Lote 01, <see cref="InvalidAllPostsPeralteText"/>); for the peralte, that the rack is formed when the candidate is linked
+        /// (<see cref="SelectiveFormedOnlyBinding"/>); and, for every row (Lote 03: what it enters is not asked by name), that no «medio
+        /// frente» stops fitting (<see cref="SelectiveSplitFitGuard"/>, over a copy of the last valid design with the value put). On a
+        /// structural rack the peralte is the one of its post (<see cref="Recompose"/> puts it), so a peralte there leaves the medios frentes
+        /// as they are; the horizontal holgura is guarded there too. It answers null, or the reason; it changes nothing: the write is
+        /// <see cref="SetLinkedSource"/>.
+        /// </summary>
+        public string AdmitLinked(PropertyId property, LinkedPropertyEditState candidate, double effective)
+            => Admit(new[] { WriteOf(property, candidate ?? throw new ArgumentNullException(nameof(candidate)), effective) });
+
+        // One property of a confirmation: its row, the state it takes and the value that state puts in force.
+        private sealed record LinkedWrite(SelectiveLinkedPropertyDescriptor Row, LinkedPropertyEditState State, double Effective)
+        {
+            internal PropertyId Property => Row.PropertyId;
+
+            internal bool IsLinked => State.Source.Kind != LinkedPropertySourceKind.Literal;
+        }
+
+        // An own peralte written by hand as the one of the rack is «the one of the rack», and follows it (the rule of SetPostPeralte).
+        private LinkedWrite WriteOf(PropertyId property, LinkedPropertyEditState state, double effective)
+        {
+            var row = DescriptorOf(property);
+            return state.Source.Kind == LinkedPropertySourceKind.Literal && SelectivePlace.BaseOf(property) == SelectiveElementMeasures.OwnPostPeralte
+                   && Math.Abs(effective - PostPeralte) < 1e-6
+                ? new LinkedWrite(row, LinkedPropertyEditState.Literal(0.0), 0.0)
+                : new LinkedWrite(row, state, effective);
+        }
+
+        private string Admit(IReadOnlyList<LinkedWrite> writes)
+        {
+            foreach (var write in writes)
+            {
+                var outOfDomain = DomainRefusal(write.Row, write.Effective, write.IsLinked);
+                if (outOfDomain != null) return outOfDomain;
+            }
+
+            var rackPeralte = writes.FirstOrDefault(write => write.Property == Peralte);
+            if (rackPeralte != null)
+            {
+                var formed = SelectiveFormedOnlyBinding.Refusal(HeaderConstruction, rackPeralte.IsLinked);
+                if (formed != null) return formed;
+            }
+
+            // I-74 Lote 07 (ADR-0059): the post is linked only on a formed rack, as its peralte.
+            var post = writes.FirstOrDefault(write => write.Property == SelectiveChoiceProperties.Post);
+            if (post != null && SelectiveFormedOnlyBinding.Refusal(HeaderConstruction, false, post.IsLinked) is { } formedPost) return formedPost;
+
+            if (Design == null || System == null) return null;
+            if (rackPeralte != null && HeaderConstruction == FrameConstruction.StructuralBolted) return null;
+            if (!SelectiveSplitFitGuard.HasCatalog(Catalog)) return writes.Any(write => write.Row.Fit != null) ? SelectiveSplitFitGuard.MissingCatalogText : null;
 
             try
             {
                 var copy = Copy(Design);
-                copy.PostPeralte = effective;
+                foreach (var write in writes)
+                {
+                    if (!SelectiveLinkedValues.TryWrite(write.Row, copy, write.Effective, LinkedContext, out var problem)) return problem + ".";
+                }
+
+                // I-74 Lote 12: the back larguero of a cell holds with its front one, as the list does by hand; and the two of a cell are not
+                // linked at once.
+                foreach (var write in writes)
+                {
+                    if (write.IsLinked && SelectiveLinkedValues.BothLinkedRefusal(write.Row, IsLinked) is { } both) return both + ".";
+                    if (SelectiveLinkedValues.BackBeamRefusal(write.Row, copy, LinkedContext) is { } back) return back + ".";
+                }
+
                 var after = SelectiveSplitFitGuard.Fit(_resolver.Resolve(copy, Catalog), Catalog);
                 var broken = SelectiveSplitFitGuard.Broken(SelectiveSplitFitGuard.Fit(System, Catalog), after);
-                return SelectiveSplitFitGuard.PeralteRefusal(effective, broken, after);
+                return SelectiveSplitFitGuard.DraftRefusal(ChangesOf(writes), broken, after) ?? ParrillaRefusal(writes);
             }
             catch (Exception ex)
             {
@@ -188,22 +286,57 @@ namespace RackCad.Application.VentanaRackCad
             }
         }
 
-        /// <summary>
-        /// Puts <paramref name="state"/> as the source and the committed literal of the post peralte and <paramref name="effective"/> as
-        /// its value in the draft, atomically: source, literal, design and system change together or not at all (I-74, Proposal V5
-        /// P-43). It asks <see cref="AdmitPostPeralte"/> first and recomposes; a refusal, a recomposition that fails or a «medio frente»
-        /// that the recomposition leaves with no room puts everything back as it was (the same objects of design and system) and says
-        /// why. The name of the variable that is shown stays only while the source is the same one.
-        /// </summary>
-        public SelectiveDraftEdit SetPostPeralteSource(LinkedPropertyEditState state, double effective)
+        private static IReadOnlyList<SelectiveFitChange> ChangesOf(IReadOnlyList<LinkedWrite> writes)
+            => writes.Select(write => new SelectiveFitChange(write.Property, write.Effective)).ToList();
+
+        // The width of the parrilla follows the rule of the panel for a number: one that fits, and as many as the rack asks for (Lote 04). The
+        // same width from another source, or unlinked, is not a new one: what no longer fits was not left so by this write.
+        private string ParrillaRefusal(IReadOnlyList<LinkedWrite> writes)
         {
-            if (state == null) throw new ArgumentNullException(nameof(state));
-            var admission = AdmitPostPeralte(state, effective);
+            var width = writes.FirstOrDefault(write => write.Property == SelectiveLinkedProperties.ParrillaWidth);
+            var selection = width == null || EffectiveOf(width.Property) == width.Effective ? null : SelectiveSafetyFamilies.SelectedOfType(_safety, Catalog.SafetyElements, SelectiveSafetyDefaults.ParrillaType);
+            if (selection != null) return SelectiveParrillaPlan.WidthRefusal(SelectiveParrillaPlan.Cells(System, Catalog), selection, width.Effective);
+
+            // The count follows the rule of its field: as many as fit with the width it has (I-74 Lote 08, ADR-0060 §6).
+            var count = writes.FirstOrDefault(write => write.Property == SelectiveNumberProperties.ParrillaCount);
+            selection = count == null || EffectiveOf(count.Property) == count.Effective ? null : SelectiveSafetyFamilies.SelectedOfType(_safety, Catalog.SafetyElements, SelectiveSafetyDefaults.ParrillaType);
+            return selection == null ? null
+                : SelectiveParrillaPlan.TooMany(SelectiveParrillaPlan.OnCells(SelectiveParrillaPlan.Cells(System, Catalog), selection), selection.ParrillaFrente,
+                    (int)Math.Round(count.Effective));
+        }
+
+        /// <summary>«<Título>: debe ser un número mayor que cero.», by the domain of the row (V3 §4.1); null when it admits the value.</summary>
+        public string DomainRefusal(PropertyId property, double value) => DomainRefusal(DescriptorOf(property), value, linked: false);
+
+        // An optional measure admits the empty field (0) by hand, and no link can give it (Lote 04, ADR-0056).
+        private static string DomainRefusal(SelectiveLinkedPropertyDescriptor row, double value, bool linked)
+        {
+            if (double.IsFinite(value) && (linked ? LinkedPropertyDomains.Accepts(row.Domain, value) : row.AdmitsLiteral(value))) return null;
+            return row.PropertyId == Peralte ? InvalidAllPostsPeralteText : TitleOf(row) + ": " + LinkedPropertyDomains.Requirement(row.Domain);
+        }
+
+        private static string TitleOf(SelectiveLinkedPropertyDescriptor row) => row.Text?.Title ?? row.Field?.ShortLabel ?? row.PropertyId.ToString();
+
+        /// <summary>
+        /// Puts <paramref name="state"/> as the source and the committed literal of <paramref name="property"/> and
+        /// <paramref name="effective"/> as its value in the draft, atomically (I-74 Lote 02, Proposal V3 §4.1; the P-43 of the Lote 01 for
+        /// every property): source, literal, design, system and the name shown of THAT property change together or not at all, and the other
+        /// properties are not touched. It asks <see cref="AdmitLinked"/> first and recomposes; a refusal, a recomposition that fails or
+        /// a «medio frente» that the recomposition leaves with no room puts
+        /// everything back as it was (the same objects of design and system) and says why. The name of the variable that is shown stays only
+        /// while the source is the same one.
+        /// </summary>
+        public SelectiveDraftEdit SetLinkedSource(PropertyId property, LinkedPropertyEditState state, double effective)
+            => Write(new[] { WriteOf(property, state ?? throw new ArgumentNullException(nameof(state)), effective) });
+
+        private SelectiveDraftEdit Write(IReadOnlyList<LinkedWrite> writes)
+        {
+            var admission = Admit(writes);
             if (admission != null) return SelectiveDraftEdit.Refuse(admission);
 
-            var hadState = _linkedStates.TryGetValue(Peralte, out var previousState);
-            var hadEffective = _linkedEffective.TryGetValue(Peralte, out var previousEffective);
-            var hadName = _linkedNames.TryGetValue(Peralte, out var previousName);
+            var linked = new LinkedSnapshot(_linkedStates, _linkedEffective, _linkedNames);
+            var elements = writes.Count > 0 && writes.All(write => write.Row.Place.HasValue);
+            var previousValues = writes.Select(write => (write.Row, HeldBy(write.Row))).ToList();
             var previousPeralte = PostPeralte;
             var previousPost = PostId;
             var previousDesign = Design;
@@ -211,26 +344,48 @@ namespace RackCad.Application.VentanaRackCad
             var previousProposed = _proposedFor;
             var previousBlock = OutputBlockReason;
             var previousError = LastError;
+            var previousScope = FondoScope; // a count of fondos takes the view off a fondo it removes
 
-            _linkedStates[Peralte] = state;
-            _linkedEffective[Peralte] = effective;
-            if (!hadState || !state.IsReference || !Equals(previousState?.Source, state.Source)) _linkedNames.Remove(Peralte);
-            PostPeralte = effective;
-
-            string refusal = null;
-            if (!Recompose()) refusal = LastError;
-            else if (previousSystem != null)
+            // The links are put first, so no element that a write finds linked is asked with the value of before.
+            foreach (var write in writes)
             {
-                var after = SelectiveSplitFitGuard.Fit(System, Catalog);
-                refusal = SelectiveSplitFitGuard.PeralteRefusal(effective, SelectiveSplitFitGuard.Broken(SelectiveSplitFitGuard.Fit(previousSystem, Catalog), after), after);
+                var hadState = _linkedStates.TryGetValue(write.Property, out var previousState);
+                if (hadState || write.IsLinked || !write.Row.Place.HasValue) _linkedStates[write.Property] = write.State; // a number of an element is only of the design
+                if (write.IsLinked || !write.Row.Place.HasValue) _linkedEffective[write.Property] = write.Effective;
+                else _linkedEffective.Remove(write.Property);
+                if (!hadState || !write.State.IsReference || !Equals(previousState?.Source, write.State.Source)) _linkedNames.Remove(write.Property);
             }
 
-            if (refusal == null) return new SelectiveDraftEdit(1, 0, null);
+            var refusal = HoldAll(writes.Select(write => (write.Row, write.Effective)), elements);
+            if (refusal != null) { /* said below, with everything put back */ }
+            else if (!Recompose()) refusal = LastError;
+            else if (previousSystem != null && SelectiveSplitFitGuard.HasCatalog(Catalog))
+            {
+                var after = SelectiveSplitFitGuard.Fit(System, Catalog);
+                var broken = SelectiveSplitFitGuard.Broken(SelectiveSplitFitGuard.Fit(previousSystem, Catalog), after);
+                refusal = SelectiveSplitFitGuard.DraftRefusal(ChangesOf(writes), broken, after);
+            }
 
-            Put(_linkedStates, hadState, previousState);
-            Put(_linkedEffective, hadEffective, previousEffective);
-            Put(_linkedNames, hadName, previousName);
-            PostPeralte = previousPeralte;
+            if (refusal == null) return new SelectiveDraftEdit(writes.Count, 0, null);
+
+            // I-74 Lote 08 (ADR-0060): a count took elements away or made copies, and putting the number of before back would not bring
+            // them back as they were: the whole last valid state comes back.
+            if (writes.Any(write => SelectiveCountProperties.IsCount(write.Property)))
+            {
+                Design = previousDesign;
+                System = previousSystem;
+                RestoreLastValid();
+                SetFondoScope(previousScope); // the fondos came back, and so does the fondo that was in view
+                linked.RestoreInto(_linkedStates, _linkedEffective, _linkedNames);
+                _proposedFor = previousProposed;
+                OutputBlockReason = previousBlock;
+                LastError = previousError;
+                return SelectiveDraftEdit.Refuse(refusal);
+            }
+
+            HoldAll(previousValues, elements);
+            linked.RestoreInto(_linkedStates, _linkedEffective, _linkedNames);
+            PostPeralte = previousPeralte; // a recomposition of a structural rack puts the peralte of its post
             PostId = previousPost;
             Design = previousDesign;
             System = previousSystem;
@@ -240,10 +395,30 @@ namespace RackCad.Application.VentanaRackCad
             return SelectiveDraftEdit.Refuse(refusal);
         }
 
-        private static void Put<T>(IDictionary<PropertyId, T> target, bool had, T value)
+        /// <summary>
+        /// The ATOMIC admission of a confirmation of «Peralte del poste» (I-74, Proposal V5 §4): <see cref="AdmitLinked"/> of the post
+        /// peralte (I-74 Lote 02, Proposal V3 §4.1), with its behaviour and its texts of the Lote 01.
+        /// </summary>
+        public string AdmitPostPeralte(LinkedPropertyEditState candidate, double effective) => AdmitLinked(Peralte, candidate, effective);
+
+        /// <summary>
+        /// Puts <paramref name="state"/> as the source and the committed literal of the post peralte and <paramref name="effective"/> as
+        /// its value in the draft, atomically (I-74, Proposal V5 P-43): <see cref="SetLinkedSource"/> of the post peralte (I-74 Lote 02,
+        /// Proposal V3 §4.1), with its behaviour and its texts of the Lote 01.
+        /// </summary>
+        public SelectiveDraftEdit SetPostPeralteSource(LinkedPropertyEditState state, double effective) => SetLinkedSource(Peralte, state, effective);
+
+        // The value a row holds, as it is stored: the one of a family may be out of its domain, and goes back as it was.
+        private double HeldBy(SelectiveLinkedPropertyDescriptor row)
+            => row.Place.HasValue ? ReadPlace(row) ?? 0.0
+                : (_familyRows.Contains(row) ? SelectiveLinkedValues.Raw(row, Holding(_safety), LinkedContext) : ValueOf(row.PropertyId)).Value;
+
+        // Puts every value, the ones of the elements in one go; why one cannot be put, or null.
+        private string HoldAll(IEnumerable<(SelectiveLinkedPropertyDescriptor Row, double Value)> values, bool elements)
         {
-            if (had) target[Peralte] = value;
-            else target.Remove(Peralte);
+            if (elements) return WritePlaces(values.Where(value => ReadPlace(value.Row).HasValue));
+
+            return values.Select(value => Hold(value.Row, value.Value)).FirstOrDefault(missing => missing != null);
         }
 
         // Writes, recomposes and checks the split fronts with the guard of the «medios frentes» (I-74, Proposal V5 §8: the same reading

@@ -109,6 +109,9 @@ namespace RackCad.Application.ProjectVariables
 
         /// <summary>The frozen authored literal — what governs once this binding is removed.</summary>
         public double StoredLiteral { get; }
+
+        /// <summary>The field behind the binding is empty, so the measure is calculated again: there is no number to promise (I-74 Lote 04).</summary>
+        public bool BecomesAutomatic { get; internal init; }
     }
 
     /// <summary>
@@ -212,6 +215,9 @@ namespace RackCad.Application.ProjectVariables
         /// <summary>The frozen authored literal — what governs once the binding is removed.</summary>
         public double StoredLiteral { get; }
 
+        /// <summary><see cref="RepairBinding.BecomesAutomatic"/> of this binding.</summary>
+        public bool BecomesAutomatic { get; internal init; }
+
         public string Detail { get; }
 
         /// <summary>
@@ -292,6 +298,11 @@ namespace RackCad.Application.ProjectVariables
 
         public static ProjectVariablesWorkspace Build(
             ProjectVariablesReadResult registry, IReadOnlyList<ProjectVariableScanEntry> entries)
+            => Build(registry, entries, SelectiveLinkedContext.WithoutProducts);
+
+        /// <summary>The same workspace, with the context of the decision (I-74 Lote 03, Proposal V3 §2.3).</summary>
+        public static ProjectVariablesWorkspace Build(
+            ProjectVariablesReadResult registry, IReadOnlyList<ProjectVariableScanEntry> entries, SelectiveLinkedContext context)
         {
             if (registry == null)
             {
@@ -329,7 +340,7 @@ namespace RackCad.Application.ProjectVariables
             // The repairs are computed FIRST and travel even on a blocked workspace. Otherwise the one thing
             // that fixes an indeterminate drawing -- removing the broken binding -- would be unreachable
             // precisely because the drawing is indeterminate.
-            var repairs = FindBroken(present, usable);
+            var repairs = FindBroken(present, usable, context);
             var broken = repairs.Rows;
             var unclassifiable = FirstPlacedUnclassifiable(present);
 
@@ -346,7 +357,7 @@ namespace RackCad.Application.ProjectVariables
             {
                 var evaluated = evaluation.Result(SymbolId.ProjectVariable(target.VariableId.Value));
 
-                var discovery = ProjectVariableConsumerDiscovery.DiscoverConsumers(present, target.VariableId);
+                var discovery = ProjectVariableConsumerDiscovery.DiscoverConsumers(present, new[] { target.VariableId }, context);
 
                 if (!discovery.IsSuccess)
                 {
@@ -359,7 +370,9 @@ namespace RackCad.Application.ProjectVariables
                     target.Name,
                     target.VariableType,
                     target.Definition,
-                    target.Definition.Kind == VariableDefinitionKind.Literal
+                    VariableTypes.IsChoice(target.VariableType) // I-74 Lote 07: a variable of a list says its option
+                        ? (target.Definition.Kind == VariableDefinitionKind.Literal ? ChoiceCodes.TextOf(target.Definition.LiteralValue) : null) ?? string.Empty
+                    : target.Definition.Kind == VariableDefinitionKind.Literal
                         ? target.Definition.LiteralValue.ToString("G17", CultureInfo.InvariantCulture)
                         : "=" + ExpressionFormatter.Format(target.Definition.ExpressionValue, expressionContext.Symbols),
                     evaluated.Succeeded ? evaluated.Value : (double?)null,
@@ -481,11 +494,10 @@ namespace RackCad.Application.ProjectVariables
         /// </para>
         /// </summary>
         private static RepairProjection FindBroken(
-            IReadOnlyList<ProjectVariableScanEntry> entries, UsableProjectVariablesRegistry registry)
+            IReadOnlyList<ProjectVariableScanEntry> entries, UsableProjectVariablesRegistry registry, SelectiveLinkedContext context)
         {
             var rows = new List<BrokenBindingRow>();
             var unresolvable = new List<RackWithoutAuthority>();
-            var descriptors = SelectiveLinkedProperties.All;
 
             foreach (var group in ProjectVariableConsumerDiscovery.GroupSelectiveByRack(entries))
             {
@@ -505,7 +517,7 @@ namespace RackCad.Application.ProjectVariables
                     continue;
                 }
 
-                var assessment = SelectiveLinkedPropertyKernel.Assess(authored, descriptors, registry);
+                var assessment = SelectiveLinkedPropertyKernel.Assess(authored, context, registry);
 
                 if (assessment.Outcome == RackRepairability.Healthy)
                 {
@@ -514,7 +526,7 @@ namespace RackCad.Application.ProjectVariables
 
                 // ONE batch per rack, from the SAME assessment that produced the verdict.
                 var batch = assessment.CanRepair
-                    ? BuildBatch(group.Key, authored, assessment, descriptors)
+                    ? BuildBatch(group.Key, authored, assessment, context)
                     : null;
 
                 foreach (var inspection in assessment.Inspections)
@@ -529,10 +541,13 @@ namespace RackCad.Application.ProjectVariables
                         authored.Name,
                         inspection.PropertyToken,
                         inspection.RawVariableId,
-                        LiteralOf(inspection, authored, descriptors),
+                        LiteralOf(inspection, authored, context),
                         inspection.Detail,
                         batch,
-                        assessment.CanRepair ? null : assessment.BlockingReason));
+                        assessment.CanRepair ? null : assessment.BlockingReason)
+                    {
+                        BecomesAutomatic = SelectiveLinkedValues.IsEmpty(inspection.PropertyId, authored, context),
+                    });
                 }
             }
 
@@ -548,7 +563,7 @@ namespace RackCad.Application.ProjectVariables
             string rackId,
             SelectivePalletDesignDocument authored,
             RackRepairabilityAssessment assessment,
-            LinkedPropertyDescriptorSet descriptors)
+            SelectiveLinkedContext context)
         {
             var bindings = new List<RepairBinding>();
 
@@ -557,7 +572,10 @@ namespace RackCad.Application.ProjectVariables
                 bindings.Add(new RepairBinding(
                     missing.PropertyToken,
                     missing.RawVariableId,
-                    LiteralOf(missing, authored, descriptors)));
+                    LiteralOf(missing, authored, context))
+                {
+                    BecomesAutomatic = SelectiveLinkedValues.IsEmpty(missing.PropertyId, authored, context),
+                });
             }
 
             return new RackRepairBatch(rackId, authored.Name, bindings);
@@ -566,13 +584,14 @@ namespace RackCad.Application.ProjectVariables
         /// <summary>
         /// The authored literal of the inspected property, read through ITS descriptor. A property this build
         /// does not declare has no descriptor and therefore no literal to promise.
+        /// It is the one that will govern: with none stored, or one out of its domain, the fallback of the family (CD-L03-84, AR-L03-31).
         /// </summary>
         private static double LiteralOf(
             BindingInspection inspection,
             SelectivePalletDesignDocument authored,
-            LinkedPropertyDescriptorSet descriptors)
-            => descriptors.TryGetDescriptor(inspection.PropertyId, out var descriptor)
-                ? descriptor.ReadAuthored(authored)
+            SelectiveLinkedContext context)
+            => context.Properties.TryGetDescriptor(inspection.PropertyId, out var descriptor)
+                ? SelectiveLinkedValues.Value(descriptor, authored, context) ?? 0.0
                 : 0.0;
     }
 }

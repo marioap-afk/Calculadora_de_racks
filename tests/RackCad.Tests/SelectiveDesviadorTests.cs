@@ -273,6 +273,29 @@ namespace RackCad.Tests
             Assert.All(plan.ClearanceIssues, issue => Assert.True(issue.Clear < plan.Longitud));
         }
 
+        // I-74 Lote 03 (P-L03-15): un solo claro por rack, el mas corto, y su nota con el texto que tenia el panel.
+        [Theory]
+        [InlineData(18.0, 26.0, "Nota: el claro mínimo entre niveles con desviador es de 26 in en F1 · intermedio 1, menor que la longitud de 100 in. Prueba 26 in o menos, o quita ese nivel en la tabla.")]
+        [InlineData(40.0, 4.0, "Nota: el claro mínimo entre niveles con desviador es de 4 in en F1 · intermedio 1, menor que la longitud de 100 in. Quita ese nivel en la tabla.")]
+        public void ElClaroMasCortoYSuTextoSonLosDelPlan(double firstLevel, double clear, string text)
+        {
+            var design = Design();
+            var selection = Assert.Single(design.SafetySelections);
+            selection.DesviadorLongitud = 100.0;
+            selection.DesviadorPrimerNivelAltura = firstLevel;
+            selection.DesviadorOffCells.Add(new SelectiveGridCell { Frente = 0, Level = 0 }); // P1 sin el primero: su claro, el primero de la lista, es mas largo
+            var plan = SelectiveDesviadorPlan.Build(Resolve(design), Catalog);
+
+            Assert.Equal((1, 0, 1, clear),
+                (plan.NarrowestClearance?.PostIndex, plan.NarrowestClearance?.LowerLevel, plan.NarrowestClearance?.UpperLevel, plan.NarrowestClearance?.Clear));
+            Assert.NotSame(plan.ClearanceIssues[0], plan.NarrowestClearance);
+            Assert.Equal(text, SelectiveDesviadorPlan.ClearanceText(plan.NarrowestClearance, plan.Longitud, "F1 · intermedio 1"));
+
+            selection.DesviadorLongitud = 10.0;
+            selection.DesviadorPrimerNivelAltura = 18.0;
+            Assert.Null(SelectiveDesviadorPlan.Build(Resolve(design), Catalog).NarrowestClearance);
+        }
+
         [Fact]
         public void DeepCopyAndDocumentRoundTrip_PreserveDesviadorConfiguration_WithLegacyFallbacks()
         {

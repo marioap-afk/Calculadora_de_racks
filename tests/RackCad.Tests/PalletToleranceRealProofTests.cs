@@ -156,14 +156,13 @@ namespace RackCad.Tests
         [Fact]
         public void EL_ORACLE_PRODUCTIVO_COINCIDE_EXACTAMENTE_CON_EL_CATALOGO()
         {
-            // I-74 (P-02): el oracle productivo suma el peralte general del poste.
-            var oracle = new[] { ClearanceToken, ToleranceToken, "selective.postPeralte" };
+            // El oracle es la lista de la bateria, escrita a mano alli (I-74 Lote 03, Proposal V3 §13.2).
+            var oracle = LinkedPropertyContractCases.ProductionTokens;
 
             var catalogo = ProductionTokens();
 
             Assert.Equal(oracle.OrderBy(t => t, System.StringComparer.Ordinal).ToArray(),
                 catalogo.OrderBy(t => t, System.StringComparer.Ordinal).ToArray());
-            Assert.Equal(3, catalogo.Count);
         }
 
         /// <summary>
@@ -563,14 +562,8 @@ namespace RackCad.Tests
         /// </summary>
         private static IReadOnlyList<string> ProductionTokens()
         {
-            var candidatos = new[]
-            {
-                ClearanceToken,
-                ToleranceToken,
-                "selective.floorBeamRise",
-                "selective.palletDepth",
-                "selective.postPeralte",
-            };
+            // Las de la bateria y dos campos que ninguna fila nombra.
+            var candidatos = LinkedPropertyContractCases.ProductionTokens.Concat(new[] { "selective.floorBeamRise", "selective.palletDepth" });
 
             return candidatos.Where(token => ProjectPropertyIds.IsKnown(PropertyId.Parse(token))).ToList();
         }

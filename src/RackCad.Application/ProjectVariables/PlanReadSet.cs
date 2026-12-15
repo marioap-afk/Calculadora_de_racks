@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using RackCad.Application.Expressions;
 using RackCad.Application.Persistence;
 
@@ -271,6 +273,8 @@ namespace RackCad.Application.ProjectVariables
     /// <summary>A comparable decision to remove one persisted property source.</summary>
     public sealed class RepairDecisionObservation
     {
+        private static readonly JsonSerializerOptions SourceOptions = CreateSourceOptions();
+
         private RepairDecisionObservation(
             string rackId,
             PropertyId propertyId,
@@ -280,6 +284,7 @@ namespace RackCad.Application.ProjectVariables
             RackId = rackId;
             PropertyId = propertyId;
             Source = source;
+            SourceText = source == null ? null : JsonSerializer.Serialize(source, SourceOptions);
             ExpectedRepairReason = expectedRepairReason;
         }
 
@@ -287,6 +292,12 @@ namespace RackCad.Application.ProjectVariables
         public PropertyId PropertyId { get; }
         public SelectivePropertyValueDocument Source { get; }
         public RepairDecisionReason ExpectedRepairReason { get; }
+
+        /// <summary>
+        /// The source in the text of the persistence, with the data this build does not know, taken when the decision is captured: its
+        /// identity when two decisions are compared. <see cref="Source"/> belongs to a document that can go on changing.
+        /// </summary>
+        internal string SourceText { get; }
 
         internal static RepairDecisionObservation Capture(
             string rackId, PropertyId propertyId, SelectivePropertyValueDocument source, RepairDecisionReason expected)
@@ -296,6 +307,24 @@ namespace RackCad.Application.ProjectVariables
             => ExpectedRepairReason.Equals(RepairDecisionReason.Upstream(actual.OrderBy(pair => pair.Key)));
 
         public bool Matches(RepairDecisionReason actual) => ExpectedRepairReason.Equals(actual);
+
+        /// <summary>
+        /// True when <paramref name="other"/> is the same repair of the same source for the same cause (I-74 Lote 03, Proposal V3 §8.2): what
+        /// tells the command whether the repair it is about to write is the one the user confirmed.
+        /// </summary>
+        public bool IsSameDecision(RepairDecisionObservation other)
+            => other != null &&
+               string.Equals(RackId, other.RackId, StringComparison.OrdinalIgnoreCase) &&
+               PropertyId == other.PropertyId &&
+               string.Equals(SourceText, other.SourceText, StringComparison.Ordinal) &&
+               Equals(ExpectedRepairReason, other.ExpectedRepairReason);
+
+        private static JsonSerializerOptions CreateSourceOptions()
+        {
+            var options = new JsonSerializerOptions { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
+            PersistedBoundExpressionJson.AddConverter(options);
+            return options;
+        }
     }
 
     /// <summary>The exact semantic reads a plan must reaccredit before its first physical write.</summary>

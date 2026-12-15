@@ -41,13 +41,34 @@ namespace RackCad.Application.ProjectVariables
     {
         private LinkedPropertyAuthoringContext(
             ExpressionContext expressionContext,
-            IReadOnlyList<LinkedPropertyAuthoringSymbol> symbols)
+            IReadOnlyList<LinkedPropertyAuthoringSymbol> symbols,
+            LinkedPropertyDomain domain,
+            bool emptyIsAutomatic,
+            VariableType variableType)
         {
             ExpressionContext = expressionContext ?? throw new ArgumentNullException(nameof(expressionContext));
             Symbols = symbols ?? throw new ArgumentNullException(nameof(symbols));
+            Domain = domain;
+            EmptyIsAutomatic = emptyIsAutomatic;
+            VariableType = variableType;
         }
 
+        /// <summary>
+        /// The type the property asks of the variable a direct reference names (I-74 Lote 08, ADR-0060 §2). A formula may also use the other
+        /// numeric type: <see cref="Symbols"/> has both, and only this one is offered.
+        /// </summary>
+        public VariableType VariableType { get; }
+
         public IReadOnlyList<LinkedPropertyAuthoringSymbol> Symbols { get; }
+
+        /// <summary>
+        /// The domain of the accredited property this context authors for (I-74 Lote 02, Proposal V3 §2): it travels as data with the
+        /// accreditation, and the session and the authoring read it from here.
+        /// </summary>
+        public LinkedPropertyDomain Domain { get; }
+
+        /// <summary>The measure may be left empty, and then it is computed (I-74 Lote 04, ADR-0056).</summary>
+        public bool EmptyIsAutomatic { get; }
 
         internal ExpressionContext ExpressionContext { get; }
 
@@ -64,7 +85,7 @@ namespace RackCad.Application.ProjectVariables
             var authoringEntries = new List<SymbolEntry>();
             foreach (var target in registry.Targets())
             {
-                if (target.VariableType != descriptor.VariableType)
+                if (!VariableTypes.EntersFormulaOf(descriptor.VariableType, target.VariableType)) // a length and a number combine (ADR-0060 §1)
                 {
                     continue;
                 }
@@ -87,27 +108,36 @@ namespace RackCad.Application.ProjectVariables
 
             return new LinkedPropertyAuthoringContext(
                 ExpressionContext.Create(SymbolTable.Create(authoringEntries)),
-                new ReadOnlyCollection<LinkedPropertyAuthoringSymbol>(symbols));
+                new ReadOnlyCollection<LinkedPropertyAuthoringSymbol>(symbols),
+                descriptor.Domain,
+                descriptor.EmptyIsAutomatic,
+                descriptor.VariableType);
         }
 
+        /// <summary>
+        /// The healthy direct-reference choices, as a list that carries the domain of the accredited property even when it is empty
+        /// (AR-L02-22).
+        /// </summary>
         internal IReadOnlyList<LinkedPropertyOption> DirectSelectionOptions()
         {
             var options = new List<LinkedPropertyOption>();
             foreach (var symbol in Symbols)
             {
-                if (!symbol.Evaluation.Succeeded)
+                if (!symbol.Evaluation.Succeeded || symbol.VariableType != VariableType) // only its own type is offered (ADR-0060 §2)
                 {
                     continue;
                 }
 
+                // The options of an accreditation carry the domain of its property (I-74 Lote 02, V3 §9).
                 options.Add(new LinkedPropertyOption(
                     symbol.VariableId,
                     symbol.Name,
                     symbol.VariableType,
-                    symbol.Evaluation.Value));
+                    symbol.Evaluation.Value,
+                    Domain));
             }
 
-            return new ReadOnlyCollection<LinkedPropertyOption>(options);
+            return new AccreditedLinkedPropertyOptions(options, Domain);
         }
     }
 }

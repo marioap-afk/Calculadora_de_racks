@@ -106,6 +106,11 @@ namespace RackCad.Application.ProjectVariables
         public static ConsumerDiscoveryResult DiscoverConsumers(
             IReadOnlyList<ProjectVariableScanEntry> entries,
             IReadOnlyCollection<VariableId> targets)
+            => DiscoverConsumers(entries, targets, SelectiveLinkedContext.WithoutProducts);
+
+        /// <summary>The same over the rows of <paramref name="context"/>.</summary>
+        internal static ConsumerDiscoveryResult DiscoverConsumers(
+            IReadOnlyList<ProjectVariableScanEntry> entries, IReadOnlyCollection<VariableId> targets, SelectiveLinkedContext context)
         {
             var unclassifiable = FirstUnclassifiable(entries);
 
@@ -122,7 +127,7 @@ namespace RackCad.Application.ProjectVariables
 
                 foreach (var sibling in group.Value)
                 {
-                    probes.Add(ProjectVariableConsumerProbe.Probe(sibling, targets));
+                    probes.Add(ProjectVariableConsumerProbe.Probe(sibling, targets, context));
                 }
 
                 if (probes.Contains(ConsumerProbeOutcome.Indeterminate))
