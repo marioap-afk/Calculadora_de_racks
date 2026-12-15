@@ -116,3 +116,18 @@ por el Owner el 2026-12-13 ([decisiones §5](../automation/decisions/I-74-L05.md
   a leer las variables del dibujo antes de abrirse.
 - **Sin hacer:** nadie ha recorrido el lote en AutoCAD. La guía sale del código y de una prueba de la ventana con sus mismos textos.
 - **Fuera de este lote:** la Owner Validation de los Lotes 02 a 05, y la integración, que va en ese orden.
+
+### 8.1 Smoke de la sesión (2026-12-15)
+
+Con los lotes siguientes parados en decisiones del Owner, la sesión recorrió la guía en su propio AutoCAD (sin otro AutoCAD abierto), con
+el DLL del Lote 13 (`23359fa9`), que contiene este Candidato, en tres dibujos nuevos en pulgadas. **No es la Owner Validation.**
+
+- **Los seis casos, bien.** El rack `P` con «Ancho» en `=TAR` y «Holgura horizontal» en `=HOL / 2` se guarda como «Plantilla L05» sin
+  tocar el dibujo. Con `TAR` = 44 la plantilla abre como borrador nuevo y dice que «Ancho de tarima (8 celdas)» pasó de 42 a 44 in, con
+  los dos vínculos. Insertada como `Q`, `TAR` = 46 redibuja las dos vistas y el BOM cuenta 12 largueros de 104 in. En otro dibujo con
+  `TAR` = 40 se une a esa variable por su nombre; en uno sin `TAR` entra con 42 como número, lo dice, y «Ancho» se vincula a mano. Una
+  plantilla del Selectivo guardada antes del lote abre como siempre y su holgura se vincula; el editor clásico abre «Plantilla L05» con
+  42 y 4, sin vínculos.
+- La plantilla de prueba se borró de la biblioteca al terminar. La guía no cambia.
+
+El Candidato de este lote no cambia. La Owner Validation y la integración siguen sin autorizar.
