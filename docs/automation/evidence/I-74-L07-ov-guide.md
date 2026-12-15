@@ -9,6 +9,9 @@
 - **Antes:** los Lotes 02 a 06 tienen su propia validación. Este DLL los incluye, pero esta guía no los sustituye.
 - **Orden:** haz los casos en este orden. Cada uno usa lo que dejó el anterior.
 - **Si algo falla:** anota el caso y el texto exacto que sale, y sigue con el siguiente.
+- **Recorrido de la sesión:** la sesión recorrió los siete casos el 2026-12-15 en su propio AutoCAD, con el DLL del Lote 13, que
+  contiene este Candidato (un smoke, no la Owner Validation): seis bien; en OV-05 el campo del poste no salía, y está corregido en el
+  Lote 13. La guía se precisó en OV-01, OV-02, OV-05 y OV-06 ([contrato §8.1](../../initiatives/I-74-L07-elecciones-de-lista.md)).
 
 ## 1. Preparación
 
@@ -35,18 +38,19 @@ Los **gestos que se repiten** (Nuevo rack, Insertar 2 vistas, Cerrar, Abrir y BO
    y elige un larguero distinto del que trae un rack nuevo. «Actualizar».
 2. «Nueva variable» (la de siempre). Nombre `X`; en «Valor o fórmula» escribe `=COT + 1` y pulsa Enter. Después pulsa «Descartar».
 
-Debe verse: en la lista, `COT` vale «Detallado» y `LAR` el nombre del larguero, sin «in»; su tipo dice «Lista: Cotas» y «Lista: Larguero».
+Debe verse: en la lista, `COT` vale «Detallado» y `LAR` el nombre del larguero, sin «in». (El tipo, «Lista: Cotas», no sale con el DLL de
+este lote; con el del Lote 13 sale al elegir la variable.)
 En el 2 sale «"COT" es una variable de lista (Cotas): no entra en una fórmula.» y `X` no se guarda.
 Está mal si: una variable de lista sale con un número o con «in», o `X` se guarda.
 
 ### OV-02. Vincular «Cotas»
-1. **Nuevo rack** `S`. En «Rack» › «Poste y anotaciones», «Cotas» dice «Estándar».
+1. **Nuevo rack** `S`. En «Rack» › «Poste y anotaciones», «Cotas» dice «Ninguna» (lo de fábrica).
 2. Debajo, en su campo «Variable de lista», escribe `=COT` y pulsa Enter. Intenta abrir la lista «Cotas».
 3. **Insertar 2 vistas**. **Cerrar**.
 
 Debe verse: al vincular, «Cotas» pasa a «Detallado» y se pone gris, con «Lo decide su variable de lista: cámbiala, o desvincula su campo.»;
 el campo muestra `=COT` y «En vigor: Detallado». La lista no se abre. En el dibujo, `S` sale con todas sus cotas.
-Está mal si: la lista se puede cambiar a mano, o el dibujo trae las cotas de «Estándar».
+Está mal si: la lista se puede cambiar a mano, o el dibujo sale sin cotas («Ninguna»).
 
 ### OV-03. La variable cambia el rack dibujado
 1. **Cambiar su opción**: `COT = Mínimo`. Mira las dos vistas de `S`.
@@ -68,6 +72,7 @@ Está mal si: F2 también cambia, la lista de F1 · N2 se cambia a mano, o el BO
 
 ### OV-05. El poste
 1. **Cerrar**. Crea una variable de lista de «Poste» llamada `POS` (su lista son los postes formados del catálogo; hoy hay uno). **Abrir** `S`.
+   Con el DLL de este lote el campo de «Poste» no sale (lo encontró el smoke de la sesión): haz este caso con el DLL del Lote 13.
 2. En «Rack» › «Lo esencial», debajo de «Poste», escribe `=POS` y pulsa Enter.
 3. En «Tipo de cabecera» elige «Estructural».
 
@@ -77,7 +82,8 @@ Está mal si: el rack pasa a estructural con el poste vinculado.
 
 ### OV-06. La variante de una familia de seguridad
 1. **Cerrar**. Crea una variable de lista de «Variante de tope» llamada `TOP` con la segunda variante de la lista (con los editores cerrados).
-2. **Abrir** `S`. «Extremos y seguridad» › añade «Topes» y abre su tarjeta. Debajo de «Variante» sale su campo «Variable de lista».
+2. **Abrir** `S`. «Extremos y seguridad» › abre la tarjeta «Topes» y elige en «Variante» la primera. Debajo de «Variante» sale su campo
+   «Variable de lista».
 3. Escribe `=TOP` y pulsa Enter. «Actualizar». **Cerrar**. Mira la vista donde salen los topes.
 
 Debe verse: «Variante» toma la de `TOP` y se pone gris, con «La gobierna su variable de lista: cámbiala en su campo, o desvincúlala.». El

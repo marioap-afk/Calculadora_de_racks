@@ -166,3 +166,44 @@ DLL de `70e214b0`, en un dibujo nuevo en pulgadas. **No es la Owner Validation.*
 El cambio es solo de la ventana; el núcleo lo corrió la CI. Copia limpia `D:\i74-l13-ov`, ahora en `af2ec5e4`, con su DLL Debug de
 SHA-256 `DD42D4F3B4CC4DC527F893C1AB770FD84AFBACD58528E67BE765AEC314D1DDED`. La guía lleva el Candidato y el SHA-256 nuevos. La Owner
 Validation y la integración siguen sin autorizar.
+
+### 8.5 Smoke de los Lotes 06, 07 y 09 a 11, y Candidato nuevo (2026-12-15)
+
+La sesión recorrió en su AutoCAD las guías de los Lotes 11, 10 y 09 con el DLL de `af2ec5e4`, y las de los Lotes 06 y 07 con el de
+`0fd4880e` (contratos de esos lotes, §8). Salieron tres fallos de la ventana, de antes de este lote, y se corrigieron aquí:
+
+- **«Comprobar» no veía lo que «Actualizar» rehúsa** (smoke del Lote 10, OV-05). En «Variables», con `TRAMO` = 300, «Actualizar»
+  rehusaba el cambio porque el medio frente de F2 dejaría de caber, y «Comprobar» decía «Comprobado: sin errores. «Actualizar» escribirá
+  1 cambio y redibujará 1 rack.». La medida de los racks en alcance (medios frentes y ancho de la parrilla, del Lote 02 y siguientes) solo
+  corría al escribir. **Corregido en `0fd4880e`**: «Comprobar» hace la misma pregunta que el plugin antes de escribir, sobre lo último
+  leído, y da el motivo: «Comprobado: «Actualizar» no lo escribiría. El rack … no admite el cambio de variables: …». No escribe nada;
+  «Actualizar» sigue encendido y el plugin vuelve a preguntar sobre su relectura. Prueba nueva en `SelectiveSegmentLinksTests`.
+- **«Poste» no tenía su campo de variable en la ventana** (smoke del Lote 07, OV-05). Con una variable de postes en el dibujo, debajo de
+  «Poste» no salía el campo. El campo existía (la prueba del Lote 07 lo busca en la lista de «Lo esencial»), pero los grupos de la ventana
+  tomaban solo el primer elemento de cada clave, y el campo del poste lleva la de su lista. **Corregido en `d43bb05f`**: cada clave toma
+  todos sus elementos, en su orden. De paso, los campos de la variable del larguero de todo el rack (Lote 07) y de su peralte (este lote)
+  van en «Larguero y holguras», junto a su lista, y no en «Otras medidas». Prueba nueva en `SelectiveChoiceLinksTests`. Una prueba de la
+  ventana que contaba 4 campos vinculables en «Lo esencial» cuenta 5: el quinto es el del poste (la CI de `d43bb05f`, run 49529301970,
+  falló solo en ella; corregida en el commit siguiente).
+- **El tipo de una variable no salía** (smoke del Lote 07, OV-01). El ADR-0059 dice que la ventana llama al tipo «Lista: Cotas», «Lista:
+  Larguero»…; ninguna parte de «Variables» lo enseñaba. **Corregido en `23359fa9`**: el panel de la variable elegida dice su tipo bajo el
+  nombre («Longitud», «Número», «Sí/No» o «Lista: …»).
+
+Las pruebas nuevas de los dos primeros fallan sin su arreglo y pasan con la fuente repuesta y recompilada. Con el DLL de `23359fa9`, en un
+AutoCAD nuevo de la sesión: «Poste» sale con su campo, `=POS` pone gris la lista y «Estructural» se rehúsa con «… Desvincula primero el
+poste.»; «Variables» dice «Lista: Poste»; y con `TRAMO` = 300 «Comprobar» dice «Comprobado: «Actualizar» no lo escribiría. …» y
+«Actualizar» rehúsa con el mismo motivo, sin cambiar el dibujo.
+
+**Candidato nuevo: `23359fa9adf114ed809b100c0887cc421f59afd9`** (sustituye a `af2ec5e4`; `0fd4880e` y `d43bb05f` fueron pasos
+intermedios).
+
+| Comprobación sobre el Candidato nuevo | Resultado |
+|---|---|
+| Ventana completa, desde su proyecto | 4.000 superadas, 0 fallos, 48 omitidas |
+| Solución en Release | 0 errores; solo los avisos del analizador de xUnit de siempre |
+| CI del Candidato | run 49531678329, correcta |
+| AutoCAD de la sesión, con su DLL | los tres arreglos, bien |
+
+El cambio es solo de la ventana; el núcleo lo corre la CI. Copia limpia `D:\i74-l13-ov`, ahora en `23359fa9`, con su DLL Debug de
+SHA-256 `14F0D6AF8AB5C48C21FB4B9B791768C0C73A5FA310350AB91E1BC9218347F855`. La guía lleva el Candidato y el SHA-256 nuevos. La Owner
+Validation y la integración siguen sin autorizar.

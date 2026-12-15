@@ -727,7 +727,7 @@ namespace RackCad.UI.VentanaRackCad
         {
             ("Estructura", new[] { "headerConstruction", "post", "fronts", "rLevels", "fondos", "rCount" }),
             ("Tarima", new[] { "rWidth", "rHeight", "depth", "cabecera" }),
-            ("Larguero y holguras", new[] { "rBeam", "rPeralte", "tolerance", "clearance" }),
+            ("Larguero y holguras", new[] { "rBeam", "rBeamLink", "rPeralte", "rPeralteLink", "tolerance", "clearance" }), // I-74 Lote 13: each list with its field
             ("Peralte de poste", new[] { "peralte" }), // T5 pp: the peralte of every post, seen without unfolding «Poste y anotaciones»; not «Poste» (the list of the expander has that name)
         };
 
@@ -2211,8 +2211,10 @@ namespace RackCad.UI.VentanaRackCad
             _elementsDrawn.Clear();
             if (Merge(ref _essentials, BuildEssentials(), nameof(Essentials)))
             {
+                // I-74 Lote 13 (smoke of the Lote 07, OV-05): the field of the variable of a list of the rack has the key of its list («post»),
+                // and only the first item of a key was taken: «Poste» had no field in the window. Every item of a key goes, in its order.
                 _essentialGroups = EssentialLayout
-                    .Select(g => new SelectiveFieldGroup(g.Title, g.Keys.Select(key => _essentials.FirstOrDefault(f => KeyOf(f) == key)).Where(f => f != null).ToList()))
+                    .Select(g => new SelectiveFieldGroup(g.Title, g.Keys.SelectMany(key => _essentials.Where(f => KeyOf(f) == key)).ToList()))
                     .Append(new SelectiveFieldGroup(OtherEssentials, _essentials.Where(f => !EssentialLayout.Any(g => g.Keys.Contains(KeyOf(f)))).ToList()))
                     .Where(g => g.Fields.Count > 0)
                     .ToList();

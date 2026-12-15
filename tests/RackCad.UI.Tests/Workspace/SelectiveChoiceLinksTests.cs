@@ -137,6 +137,28 @@ namespace RackCad.UI.Tests
         }
 
         [Fact]
+        public void TheGroupsOfTheWindowShowTheFieldOfEachListBesideIt()
+        {
+            // I-74 Lote 13 (smoke of the Lote 07, OV-05): the groups of «Lo esencial» took the first item of each key, and the field of the
+            // post has the key of its list: «Poste» had no field in the window. The fields of the larguero of the whole rack and of its
+            // peralte went to «Otras medidas», away from their lists.
+            var editor = Linkable(register: Register());
+            object[] Group(string title) => editor.EssentialGroups.Single(group => group.Title == title).Fields.ToArray();
+
+            var structure = Group("Estructura");
+            var post = System.Array.FindIndex(structure, item => item is SelectiveChoiceItem { Key: "post" });
+            Assert.Same(LinkAfter(editor.Essentials, "post"), structure[post + 1]);
+
+            var beams = Group("Larguero y holguras");
+            var beam = System.Array.FindIndex(beams, item => item is SelectiveChoiceItem { Key: "rBeam" });
+            Assert.Equal("rBeamLink", Assert.IsType<SelectiveElementFieldItem>(beams[beam + 1]).Key);
+            var peralte = System.Array.FindIndex(beams, item => item is SelectiveChoiceItem { Key: "rPeralte" });
+            Assert.Equal("rPeralteLink", Assert.IsAssignableFrom<DynamicFieldItem>(beams[peralte + 1]).Key);
+            Assert.DoesNotContain(editor.EssentialGroups, group => group.Title == "Otras medidas"
+                && group.Fields.Any(item => item is DynamicFieldItem { Key: "rBeamLink" or "rPeralteLink" }));
+        }
+
+        [Fact]
         public void TheVariableOfThePostGovernsTheListOfAFormedRack()
         {
             // The last formed post of the catalog (the catalog of the tests may have only one: then it is the post the rack has).
@@ -299,6 +321,7 @@ namespace RackCad.UI.Tests
             Assert.Equal("3 in", page.Rows.Single(row => row.Name == "A").ValueText);
 
             page.Select(det);
+            Assert.Equal("Lista: Cotas", page.InspectorTypeText); // ADR-0059 §1; I-74 Lote 13 (smoke of the Lote 07, OV-01): it was never shown
             Assert.True(page.InspectorIsChoice);
             Assert.False(page.InspectorIsLength);
             Assert.False(page.InspectorIsYesNo);
@@ -309,6 +332,9 @@ namespace RackCad.UI.Tests
             page.InspectorChoice = nameof(DimensionDetail.Minimal);
             Assert.Equal("Mínimo (antes Detallado)", det.ValueText);
             Assert.Equal("Modificada", det.Tag);
+
+            page.Select(page.Rows.Single(row => row.Name == "A"));
+            Assert.Equal("Longitud", page.InspectorTypeText);
         }
 
         [Fact]

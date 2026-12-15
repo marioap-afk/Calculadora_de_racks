@@ -1,8 +1,11 @@
 #nullable enable
+using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using RackCad.Application.Persistence;
 using RackCad.Application.ProjectVariables;
 using RackCad.Application.VentanaRackCad;
+using RackCad.Application.Workspace;
 using RackCad.UI.VentanaRackCad;
 using Xunit;
 using static RackCad.UI.Tests.SelectiveWindowFixtures;
@@ -75,6 +78,39 @@ namespace RackCad.UI.Tests
                 new RackCad.Domain.Systems.Selective.SelectiveSegment { Length = 0.0, Loaded = true },
             }).Error;
             Assert.StartsWith("No se aplicaron los tramos: Longitud de F2 · tramo 1 del fondo 1: la gobierna ", refusal);
+        }
+
+        [Fact]
+        public void ComprobarSaysWhatActualizarWouldRefuseWhenTheVariableLeavesNoRoomForTheOtherTramo()
+        {
+            // I-74 Lote 13 (smoke of the Lote 10, OV-05): with TRAMO = 300 «Actualizar» refused, because the «medio frente» of F2 would no
+            // longer fit, and «Comprobar» said «sin errores». It says the refusal now; «Actualizar» stays on, as the plugin asks again.
+            var design = SplitSecondFront(20.0);
+            var length = design.Bays[1].Segments[0].Length;
+            var document = SelectivePalletDesignDocument.From(design, RackId, "Selectivo A");
+            document.PropertyValues = new Dictionary<string, SelectivePropertyValueDocument> { [TramoLength(0).Value] = LinkedTo(VarA) };
+            document.SchemaVersion = SelectivePalletDesignDocument.PromotedSchemaVersion;
+            var page = new VariablesPageViewModel(new SessionId(7), products: () => UiSupport.LoadCatalogSafe());
+            Assert.True(page.Load(new VariablesDoorRead(1, true, With(length, carga: true),
+                new List<ProjectVariableScanEntry> { ProjectVariableScanEntry.Selective("D1", RackId, document, 1) },
+                new CustomPropertiesStore().Read(CustomPropertiesPayload.Absent()), null)));
+
+            page.Select(page.Rows.Single(row => row.Name == "TRAMO"));
+            page.InspectorDefinition = "300";
+            page.CommitInspectorDefinition();
+            Assert.True(page.CanUpdate, page.UpdateBlockedText);
+
+            page.Check();
+            Assert.True(page.MessageIsError, page.Message);
+            Assert.StartsWith("Comprobado: «Actualizar» no lo escribiría. ", page.Message);
+            Assert.Contains("el medio frente de F2 dejaría de caber", page.Message);
+
+            // A length that leaves room: «Comprobar» says what «Actualizar» will write.
+            page.InspectorDefinition = (length - 4.0).ToString(CultureInfo.InvariantCulture);
+            page.CommitInspectorDefinition();
+            page.Check();
+            Assert.False(page.MessageIsError, page.Message);
+            Assert.StartsWith("Comprobado: sin errores. «Actualizar» escribirá 1 cambio y redibujará 1 rack.", page.Message);
         }
     }
 }

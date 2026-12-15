@@ -1,6 +1,6 @@
 # I-74 Lote 13: guía de la Owner Validation
 
-- **Candidato:** `af2ec5e441e7406e17d50ede4e24ef7c340a7117` (sustituye a `70e214b0`).
+- **Candidato:** `23359fa9adf114ed809b100c0887cc421f59afd9` (sustituye a `af2ec5e4`, que sustituyó a `70e214b0`).
 - **Qué se prueba:** que el peralte del larguero de cada celda del Selectivo se vincula a una variable de longitud. Mientras la variable lo
   gobierna, su lista no se cambia a mano. Como a mano, el larguero de la celda (y su trasero propio) tiene que admitir ese peralte en el
   catálogo; lo que no lo admite se rehúsa con el motivo. La lista «Larguero» solo cambia a uno que lo admite. Son ocho casos.
@@ -10,13 +10,16 @@
 - **Si algo falla:** anota el caso y el texto exacto que sale, y sigue con el siguiente.
 - **Recorrido de la sesión:** la sesión recorrió los ocho casos el 2026-12-15 en su propio AutoCAD (un smoke, no la Owner Validation).
   En OV-05 la lista «Larguero» se quedaba mostrando el larguero rehusado; está corregido en este Candidato. La guía se precisó en OV-02 y
-  OV-07 ([contrato §8.4](../../initiatives/I-74-L13-peralte-del-larguero.md)).
+  OV-07 ([contrato §8.4](../../initiatives/I-74-L13-peralte-del-larguero.md)). Los smokes de los Lotes 06, 07, 09, 10 y 11 encontraron
+  tres fallos de la ventana, también corregidos aquí: «Comprobar» de «Variables» no veía lo que «Actualizar» rehúsa; «Poste» no tenía su
+  campo de variable; y el tipo de una variable no salía ([contrato §8.5](../../initiatives/I-74-L13-peralte-del-larguero.md)). De paso, el
+  campo de la variable del peralte de todo el rack sale ahora junto a su lista, en «Larguero y holguras».
 
 ## 1. Preparación
 
 1. Abre AutoCAD con un dibujo nuevo en pulgadas (`INSUNITS` = 1). `NETLOAD` › `D:\i74-l13-ov\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll`; si pregunta, «Load Once». Si ya tenías cargado
    otro DLL de RackCad, cierra antes AutoCAD del todo.
-   Su SHA-256 es `DD42D4F3B4CC4DC527F893C1AB770FD84AFBACD58528E67BE765AEC314D1DDED`; si no coincide, el DLL no es el de este Candidato.
+   Su SHA-256 es `14F0D6AF8AB5C48C21FB4B9B791768C0C73A5FA310350AB91E1BC9218347F855`; si no coincide, el DLL no es el de este Candidato.
 2. Escribe `RACKCAD`: se abre la ventana.
 
 Los **gestos que se repiten** (Crear variable, Poner X = …, Nuevo rack, Vincular, Insertar, Cerrar, Abrir) son los del §3 de la

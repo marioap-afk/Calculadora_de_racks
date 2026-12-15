@@ -339,6 +339,8 @@
                                                            Foreground="{DynamicResource ShellTextPrimaryBrush}" />
                                                 <TextBlock Text="{Binding InspectorTag}" FontStyle="Italic" Margin="0,2,0,4" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
                                             </WrapPanel>
+                                            <!-- I-74 Lote 13 (ADR-0059 §1): the type of the variable, «Lista: Cotas» for one of a list. -->
+                                            <TextBlock x:Name="TypeText" Text="{Binding InspectorTypeText}" Margin="0,0,0,6" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
                                             <Border Style="{StaticResource Alert}" Visibility="{Binding IsSelectedRemoved, Converter={StaticResource FlagToVisibility}}">
                                                 <StackPanel>
                                                     <TextBlock x:Name="RemovedText" Text="{Binding RemovedText}" TextWrapping="Wrap" Foreground="{DynamicResource ShellTextPrimaryBrush}" />
