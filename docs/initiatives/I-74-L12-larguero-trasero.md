@@ -99,4 +99,46 @@ Guía: `docs/automation/evidence/I-74-L12-ov-guide.md`, se escribe con el candid
 
 ## 8. Resultado
 
-Pendiente.
+### 8.1 Programado (2026-12-15)
+
+El campo del §1 se vincula en la ventana RackCad, como dice el §3:
+
+- **El larguero trasero de cada celda** se vincula debajo de su lista, con una variable de la lista «Larguero». En N1 sobre el piso no hay
+  campo.
+- **La variable manda**: la lista dice lo que dice la variable y no se cambia a mano; un valor igual al delantero deja la celda «igual que
+  el delantero».
+- **Tiene que casar con el delantero**: lo que no casa se rehúsa con el motivo, al vincularlo, al cambiar su variable y al cambiar a mano
+  el larguero de adelante; en la ventana, también la variable del larguero de adelante.
+- **Uno de los dos por celda**: el larguero de adelante y el trasero de una celda no se vinculan a la vez.
+- **Lo que se quita se lleva sus vínculos**: una celda que se va se lleva el vínculo de su larguero trasero.
+
+Lo que se decidió al programar y al probar está en las secciones 4 y 5 de las [decisiones](../automation/decisions/I-74-L12.md).
+
+### 8.2 Revisión independiente (2026-12-15)
+
+La revisión del cambio, antes del commit, encontró tres fallos y un detalle: un trasero vinculado que se perdía con el delantero también
+vinculado, un rack que ya no se podía abrir, un trasero oculto al desvincular, y la lista del delantero que borraba un trasero vinculado.
+Están corregidos y probados; queda una limitación con un cambio de catálogo. El detalle, en la sección 5 de las
+[decisiones](../automation/decisions/I-74-L12.md).
+
+### 8.3 Candidato (2026-12-15)
+
+**READY FOR OWNER VALIDATION.** Candidato `961564256d9ae62fec0558afe46c54f468df53ec`.
+
+| Comprobación | Resultado |
+|---|---|
+| Núcleo completo (sin Legacy), sobre el código de `7b5aa55e` antes de su último ajuste de prueba | 22045 correctas, 1 fallo, 403 omitidas |
+| Las clases de ese fallo y del lote, tras el ajuste | 61 correctas, 0 fallos |
+| Ventana completa, desde su proyecto, sobre `7b5aa55e` | 3994 correctas, 0 fallos, 48 omitidas |
+| Solución en Release, sin avisos del compilador | 0 avisos, 0 errores |
+| CI de `7b5aa55e` | run 49494014568: núcleo correcto; la ventana falló en una prueba del foco real (I-73) |
+| CI del Candidato `96156425` | run 49495412692, correcta en los 4 trabajos |
+
+El fallo del núcleo era de la prueba genérica de los elementos, que escribía en el larguero trasero cualquier opción de la lista; el trasero
+tiene sus propios casos y esa prueba ya no lo recorre. La prueba de la ventana que falló en la CI («Dónde va el tope» con el teclado, de
+I-73) pregunta dónde está el foco del teclado; pasa en local, y el Candidato la mueve a la colección del foco real, que corre sin
+paralelismo. El producto del Candidato es el de `7b5aa55e`. La CI corrió sobre el Candidato exacto.
+
+Copia limpia para la validación: `D:\i74-l12-ov` (el Candidato, sin cambios), con su DLL Debug de SHA-256
+`8EE76A743305DEBD77A4E0CD2033B0E670D57DC1C01FF7B4D7048D273C9C5983`. Guía: [I-74-L12-ov-guide.md](../automation/evidence/I-74-L12-ov-guide.md).
+La sesión no recorrió la guía en AutoCAD. La Owner Validation y la integración siguen sin autorizar.
