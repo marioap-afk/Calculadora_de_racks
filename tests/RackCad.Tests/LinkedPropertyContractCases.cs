@@ -154,6 +154,7 @@ namespace RackCad.Tests
             "selective.front.floorBeam",
             "selective.safetyCell.parrilla",
             "selective.safetyCell.tope",
+            "selective.segment.loaded", // I-74 Lote 10: «Con largueros» de un tramo
         };
 
         /// <summary>
@@ -192,13 +193,20 @@ namespace RackCad.Tests
         /// <summary>Los números de un elemento: las tarimas por nivel de la celda, los frentes del fondo y los niveles del frente (I-74 Lote 08).</summary>
         internal static readonly IReadOnlyList<string> NumberElementRows = new[] { "selective.cell.palletCount", "selective.fondo.fronts", "selective.front.levels" };
 
+        /// <summary>
+        /// La longitud de un tramo del medio frente (I-74 Lote 10). Fuera de <see cref="ElementTokens"/>: el diseño de los casos no tiene un
+        /// frente partido; sus casos están en <c>LinkedSegmentTests</c>.
+        /// </summary>
+        internal static readonly IReadOnlyList<string> SegmentLengthRows = new[] { "selective.segment.length" };
+
         /// <summary>Las filas del rack y de sus familias, medidas, sí/no, elecciones y números, en orden Ordinal: lo que <c>Ordered()</c> da.</summary>
         internal static IReadOnlyList<string> CatalogTokens { get; } =
             ProductionTokens.Concat(YesNoTokens).Concat(ChoiceTokens).Concat(NumberTokens).OrderBy(token => token, StringComparer.Ordinal).ToList();
 
         /// <summary>Las filas de un elemento, medidas, sí/no, elecciones y números, en orden Ordinal.</summary>
         internal static IReadOnlyList<string> CatalogElementRows { get; } =
-            ElementRows.Concat(YesNoElementRows).Concat(ChoiceElementRows).Concat(NumberElementRows).OrderBy(token => token, StringComparer.Ordinal).ToList();
+            ElementRows.Concat(YesNoElementRows).Concat(ChoiceElementRows).Concat(NumberElementRows).Concat(SegmentLengthRows)
+                .OrderBy(token => token, StringComparer.Ordinal).ToList();
 
         internal static readonly IReadOnlyList<string> SyntheticTokens = new[] { PalletDepthToken, ParrillaFrenteToken };
 

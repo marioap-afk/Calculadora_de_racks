@@ -1043,6 +1043,12 @@
                                            Foreground="{DynamicResource ShellTextPrimaryBrush}" />
                                 <TextBlock x:Name="SegmentPostNoteText" Text="{Binding SegmentPostNote}" Style="{StaticResource OptionalText}" Margin="0,2,0,0"
                                            FontStyle="Italic" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
+                                <!-- I-74 Lote 10: the variables of the tramos applied, one pair per tramo (the calculated one has no length to link). -->
+                                <StackPanel Margin="0,6,0,0" Visibility="{Binding HasSegmentLinkFields, Converter={StaticResource FlagToVisibility}}">
+                                    <TextBlock Text="Variables de los tramos" Style="{StaticResource ColumnHead}" />
+                                    <ItemsControl x:Name="SegmentLinkList" ItemsSource="{Binding SegmentLinkFields}" ItemsPanel="{StaticResource WrapItems}"
+                                                  AutomationProperties.Name="Variables de los tramos" />
+                                </StackPanel>
                                 <WrapPanel Margin="0,4,0,0">
                                     <Button x:Name="StartSegmentsButton" Content="Partir el frente" Margin="0,0,6,4" Padding="10,3"
                                             Style="{StaticResource SecondaryButtonStyle}" IsEnabled="{Binding CanStartSegments}" Click="OnStartSegmentsClick" />

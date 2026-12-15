@@ -63,13 +63,16 @@ namespace RackCad.UI.Tests
                 Assert.Empty(All(plain).OfType<SelectiveElementFieldItem>());
 
                 // «Larguero a piso» (I-74 Lote 06) has its field beside its box, not in a list; the tope and the parrilla of a box (Lote 09) too,
-                // and only with their family: these racks have none.
+                // and only with their family: these racks have none. The tramos (Lote 10) have theirs under the table of the tramos, only in a
+                // split front: SelectiveSegmentLinksTests.
                 var measures = All(vm).Append(vm.FloorBeamLink).Append(vm.TopeLink).Append(vm.ParrillaLink).OfType<SelectiveElementFieldItem>()
                     .Select(field => SelectivePlace.BaseOf(field.Elements[0])).Distinct();
                 Assert.Null(vm.TopeLink);
                 Assert.Null(vm.ParrillaLink);
                 var expected = vm.Draft.ElementMeasures.Where(measure => (design.DepthCount > 1 || measure != SelectiveElementMeasures.Separator)
-                    && measure != SelectiveElementMeasures.TopeCell && measure != SelectiveElementMeasures.ParrillaCell);
+                    && measure != SelectiveElementMeasures.TopeCell && measure != SelectiveElementMeasures.ParrillaCell
+                    && measure != SelectiveElementMeasures.SegmentLength && measure != SelectiveElementMeasures.SegmentLoaded);
+                Assert.Empty(vm.SegmentLinkFields);
                 Assert.Equal(expected.OrderBy(id => id.Value, StringComparer.Ordinal), measures.OrderBy(id => id.Value, StringComparer.Ordinal));
             }
         }

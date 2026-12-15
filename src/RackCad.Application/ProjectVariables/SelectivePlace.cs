@@ -31,6 +31,9 @@ namespace RackCad.Application.ProjectVariables
         /// (the larguero from below), the same one in every fondo.
         /// </summary>
         SafetyCell,
+
+        /// <summary>I-74 Lote 10: a tramo of the «medio frente» of a front of a fondo, counted from the left.</summary>
+        Segment,
     }
 
     /// <summary>
@@ -59,6 +62,9 @@ namespace RackCad.Application.ProjectVariables
 
         /// <summary>The box of the grid of the safety at a front and a larguero (ADR-0062), as the family keeps its marks.</summary>
         public static SelectivePlace SafetyCell(int front, int larguero) => new SelectivePlace(SelectivePlaceKind.SafetyCell, front, larguero);
+
+        /// <summary>The tramo <paramref name="tramo"/> of the front <paramref name="front"/> of the fondo <paramref name="fondo"/> (I-74 Lote 10).</summary>
+        public static SelectivePlace Segment(int fondo, int front, int tramo) => new SelectivePlace(SelectivePlaceKind.Segment, fondo, front, tramo);
 
         /// <summary>The identity of the measure <paramref name="baseProperty"/> in this place.</summary>
         public PropertyId Of(PropertyId baseProperty)
@@ -94,10 +100,11 @@ namespace RackCad.Application.ProjectVariables
             return true;
         }
 
-        /// <summary>«F3 · N2 del fondo 1», «F3 del fondo 1», «el fondo 2», «los fondos 1 y 2», «P4», «F3 · larguero 2».</summary>
+        /// <summary>«F3 · N2 del fondo 1», «F3 del fondo 1», «el fondo 2», «los fondos 1 y 2», «P4», «F3 · larguero 2», «F3 · tramo 2 del fondo 1».</summary>
         public string Name => Kind switch
         {
             SelectivePlaceKind.Cell => "F" + N(B) + " · N" + N(C) + " del fondo " + N(A),
+            SelectivePlaceKind.Segment => "F" + N(B) + " · tramo " + N(C) + " del fondo " + N(A),
             SelectivePlaceKind.SafetyCell => "F" + N(A) + " · larguero " + N(B),
             SelectivePlaceKind.Front => "F" + N(B) + " del fondo " + N(A),
             SelectivePlaceKind.Separator => "los fondos " + N(A) + " y " + N(A + 1),
@@ -124,13 +131,14 @@ namespace RackCad.Application.ProjectVariables
             SelectivePlaceKind.Separator => count == 1 ? "separación" : "separaciones",
             SelectivePlaceKind.Post => count == 1 ? "poste" : "postes",
             SelectivePlaceKind.SafetyCell => count == 1 ? "casilla" : "casillas",
+            SelectivePlaceKind.Segment => count == 1 ? "tramo" : "tramos",
             _ => count == 1 ? "fondo" : "fondos",
         });
 
         private IEnumerable<int> Coordinates() => new[] { A, B, C }.Take(CountOf(Kind));
 
         private static int CountOf(SelectivePlaceKind kind)
-            => kind switch { SelectivePlaceKind.Cell => 3, SelectivePlaceKind.Front or SelectivePlaceKind.SafetyCell => 2, _ => 1 };
+            => kind switch { SelectivePlaceKind.Cell or SelectivePlaceKind.Segment => 3, SelectivePlaceKind.Front or SelectivePlaceKind.SafetyCell => 2, _ => 1 };
 
         private static string N(int index) => (index + 1).ToString(CultureInfo.InvariantCulture);
     }
@@ -148,6 +156,7 @@ namespace RackCad.Application.ProjectVariables
                 SelectivePlaceKind.Separator => place.A < FondosOf(document.DepthCount ?? 1) - 1,
                 SelectivePlaceKind.Front => Bay(document, place) != null,
                 SelectivePlaceKind.Cell => Cell(document, place) != null,
+                SelectivePlaceKind.Segment => Segment(document, place) != null,
                 SelectivePlaceKind.SafetyCell => place.B < GridLevels(Enumerable.Range(0, FondosOf(document.DepthCount ?? 1))
                     .Select(fondo => Bays(document, fondo) is { } bays && place.A < bays.Count && bays[place.A] is { } bay
                         ? Largueros(bay.Levels?.Count ?? 0, bay.FloorBeam) : 0)),
@@ -161,6 +170,7 @@ namespace RackCad.Application.ProjectVariables
                 SelectivePlaceKind.Separator => place.A < FondosOf(design.DepthCount) - 1,
                 SelectivePlaceKind.Front => Bay(design, place) != null,
                 SelectivePlaceKind.Cell => Cell(design, place) != null,
+                SelectivePlaceKind.Segment => Segment(design, place) != null,
                 SelectivePlaceKind.SafetyCell => place.B < GridLevels(design, place.A),
                 _ => place.A < PostsOf(Enumerable.Range(0, FondosOf(design.DepthCount)).Select(fondo => Bays(design, fondo)?.Count ?? 0)),
             };
@@ -184,6 +194,8 @@ namespace RackCad.Application.ProjectVariables
                     var fronts = Enumerable.Range(0, fondos)
                         .SelectMany(fondo => Enumerable.Range(0, Bays(design, fondo)?.Count ?? 0).Select(front => SelectivePlace.Front(fondo, front)));
                     return kind == SelectivePlaceKind.Front ? fronts
+                        : kind == SelectivePlaceKind.Segment
+                            ? fronts.SelectMany(at => Enumerable.Range(0, Tramos(Bay(design, at))).Select(tramo => SelectivePlace.Segment(at.A, at.B, tramo)))
                         : fronts.SelectMany(at => Enumerable.Range(0, Bay(design, at)?.Levels.Count ?? 0).Select(level => SelectivePlace.Cell(at.A, at.B, level)));
             }
         }
@@ -199,6 +211,23 @@ namespace RackCad.Application.ProjectVariables
 
         internal static SelectiveCell Cell(SelectivePalletDesign design, SelectivePlace place)
             => Bay(design, place)?.Levels is { } levels && place.C < levels.Count ? levels[place.C] : null;
+
+        /// <summary>
+        /// I-74 Lote 10: the tramo of a place, while its front is split (two tramos or more: fewer is a whole front, with no tramo). A document
+        /// that keeps only the length of before the tramos (<c>MedioFrenteLength</c>) has none here: its tramos are written when it is saved.
+        /// </summary>
+        internal static SelectiveSegmentDocument Segment(SelectivePalletDesignDocument document, SelectivePlace place)
+            => Bay(document, place)?.Segments is { Count: >= 2 } segments && place.C < segments.Count ? segments[place.C] : null;
+
+        internal static SelectiveSegment Segment(SelectivePalletDesign design, SelectivePlace place)
+            => Tramos(Bay(design, place)) > place.C ? Bay(design, place).Segments[place.C] : null;
+
+        /// <summary>The calculated tramo of the tramos of a document, read as the resolver reads them on the design.</summary>
+        internal static int Calculated(IList<SelectiveSegmentDocument> segments)
+            => SelectiveMedioFrente.CalculatedIndex(segments.Select(segment => segment == null ? null : new SelectiveSegment { Length = segment.Length, Loaded = segment.Loaded }));
+
+        /// <summary>The tramos of a front: none when it is whole.</summary>
+        internal static int Tramos(SelectiveBayDesign bay) => bay?.Segments is { Count: >= 2 } segments ? segments.Count : 0;
 
         /// <summary>
         /// How many fronts the fondo <paramref name="fondo"/> has (I-74 Lote 08, ADR-0060): a fondo with no matrix of its own in a document of

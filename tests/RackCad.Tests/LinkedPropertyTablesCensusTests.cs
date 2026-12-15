@@ -128,6 +128,7 @@ namespace RackCad.Tests
                 {
                     Peralte, Horizontal, SelectiveElementMeasures.PalletFront, SelectiveElementMeasures.BeamLength, SelectiveElementMeasures.OwnPostPeralte,
                     SelectiveElementMeasures.PalletCount, // I-74 Lote 08: más tarimas alargan el larguero
+                    SelectiveElementMeasures.SegmentLength, // I-74 Lote 10: los tramos se reparten el frente
                 },
                 filas.Where(fila => fila.Fit != null).OrderBy(fila => fila.Fit.Order).Select(fila => fila.PropertyId));
             Assert.Equal(new[] { Peralte, Horizontal }, SelectiveSplitFitGuard.Inputs); // las del rack entero; las de un elemento, con su lugar

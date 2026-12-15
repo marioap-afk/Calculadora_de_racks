@@ -202,6 +202,16 @@ namespace RackCad.UI.Tests
             Assert.Contains(editor.CellFields, item => item is DynamicFieldItem { Key: "cBeamLink" });
         }
 
+        [Fact]
+        public void TheVariableOfTheLargueroOfACellIsShownBesideItsLarguero()
+        {
+            // I-74 Lote 10: the field was built and never shown; the group of the larguero the inspector shows (I-75) left it out.
+            var editor = Linkable(Structure(), Register());
+            editor.ClickCell(1, 1, control: false, shift: false); // F2 · N2
+            var keys = editor.BeamFields.Select(field => field switch { DynamicFieldItem item => item.Key, SelectiveChoiceItem choice => choice.Key, _ => null }).ToList();
+            Assert.Equal(keys.IndexOf("cBeam") + 1, keys.IndexOf("cBeamLink"));
+        }
+
         // ------------------------------------------------------------------ «Extremos y seguridad»
 
         private static readonly IReadOnlyDictionary<string, string> VariantKeys = new Dictionary<string, string>

@@ -419,6 +419,13 @@ namespace RackCad.Application.ProjectVariables
 
         /// <summary>«Tarimas por nivel» of a cell: a whole number, governed by a variable of number (I-74 Lote 08, ADR-0060).</summary>
         public static readonly PropertyId PalletCount = PropertyId.Parse("selective.cell.palletCount");
+
+        /// <summary>
+        /// I-74 Lote 10: the length of a tramo of the «medio frente» (a length) and whether it carries largueros (a yes/no). The calculated
+        /// tramo has no length of its own (it is what is left of the front): its length is not written.
+        /// </summary>
+        public static readonly PropertyId SegmentLength = PropertyId.Parse("selective.segment.length");
+        public static readonly PropertyId SegmentLoaded = PropertyId.Parse("selective.segment.loaded");
     }
 
     /// <summary>The numbers with no unit that a variable of number can govern (I-74 Lote 08, ADR-0060), but for those of a cell.</summary>
@@ -877,6 +884,30 @@ namespace RackCad.Application.ProjectVariables
                     document => document.TopeOffCells, (document, cells) => document.TopeOffCells = cells, selection => selection.TopeOffCells),
                 SafetyCellOfFamily(SelectiveElementMeasures.ParrillaCell, SelectiveSafetyDefaults.ParrillaType, "parrilla", "parrillas", true, "Parrilla", 44,
                     document => document.ParrillaOffCells, (document, cells) => document.ParrillaOffCells = cells, selection => selection.ParrillaOffCells),
+
+                // I-74 Lote 10: the tramos of the «medio frente», each one in its fondo. The length enters the fit of the medios frentes; it is
+                // not written in the calculated tramo, whose length is what is left of the front (writing one would change which tramo it is).
+                OfElement(SelectiveElementMeasures.SegmentLength, true,
+                    new SelectiveLinkedTarget.Place(SelectivePlaceKind.Segment, false,
+                        (authored, at) => SelectivePlaces.Segment(authored, at)?.Length,
+                        (authored, at, value) =>
+                        {
+                            if (SelectivePlaces.Bay(authored, at)?.Segments is { } segments && at.C != SelectivePlaces.Calculated(segments)) segments[at.C].Length = value.Value;
+                        },
+                        (design, at) => SelectivePlaces.Segment(design, at)?.Length,
+                        (design, at, value) =>
+                        {
+                            if (SelectivePlaces.Bay(design, at)?.Segments is { } segments && at.C != SelectiveMedioFrente.CalculatedIndex(segments)) segments[at.C].Length = value.Value;
+                        }),
+                    "Longitud", "longitud", 45,
+                    new SelectiveLinkedFit(6, null, "porque los tramos se reparten el frente")),
+                new SelectiveLinkedPropertyDescriptor(SelectiveElementMeasures.SegmentLoaded, VariableType.Boolean, LinkedPropertyDomain.YesNo,
+                    new SelectiveLinkedTarget.Place(SelectivePlaceKind.Segment, false,
+                        (authored, at) => SelectivePlaces.Segment(authored, at) is { } segment ? SelectiveYesNoProperties.Of(segment.Loaded) : null,
+                        (authored, at, value) => SelectivePlaces.Segment(authored, at).Loaded = SelectiveYesNoProperties.Is(value.Value),
+                        (design, at) => SelectivePlaces.Segment(design, at) is { } segment ? SelectiveYesNoProperties.Of(segment.Loaded) : null,
+                        (design, at, value) => SelectivePlaces.Segment(design, at).Loaded = SelectiveYesNoProperties.Is(value.Value)),
+                    new SelectiveLinkedText("Con largueros", "«Con largueros» del tramo", "su «Con largueros»", "«Con largueros»", false, 46)),
 
                 // The counts of the structure (ADR-0060 §§4-5). Their accessors read the structure and write nothing: the count is the structure,
                 // and a different one is put by SelectiveStructureCounts, as typing it in the field does. A count equal to the structure is done.

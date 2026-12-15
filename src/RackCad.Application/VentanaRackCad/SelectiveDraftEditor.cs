@@ -924,6 +924,7 @@ namespace RackCad.Application.VentanaRackCad
         {
             var working = (segments ?? Enumerable.Empty<SelectiveSegment>()).Where(s => s != null)
                 .Select(s => new SelectiveSegment { Length = s.Length, Loaded = s.Loaded }).ToList();
+            HoldLinkedLengths(front, working);
             if (working.Count < 2)
             {
                 working.Clear();
@@ -960,6 +961,7 @@ namespace RackCad.Application.VentanaRackCad
                 if (refusal != null) return SelectiveDraftEdit.Refuse(refusal);
             }
 
+            if (LinkedSegmentRefusal(front, working) is { } governed) return SelectiveDraftEdit.Refuse(governed);
             AimAtScope();
             var result = _state.ApplySegmentsToTargets(front, working);
             Commit();

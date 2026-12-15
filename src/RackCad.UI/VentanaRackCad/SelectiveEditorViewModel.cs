@@ -810,6 +810,7 @@ namespace RackCad.UI.VentanaRackCad
         private IReadOnlyList<object> _beamFields = Array.Empty<object>();
         private IReadOnlyList<object> _manualFields = Array.Empty<object>();
         private IReadOnlyList<DynamicFieldItem> _frontFields = Array.Empty<DynamicFieldItem>();
+        private IReadOnlyList<DynamicFieldItem> _segmentLinkFields = Array.Empty<DynamicFieldItem>();
         private IReadOnlyList<SelectivePostRow> _postRows = Array.Empty<SelectivePostRow>();
         private IReadOnlyList<SelectiveCalcItem> _calculated;
         private SelectiveRackSystem _calculatedFor;
@@ -2372,7 +2373,7 @@ namespace RackCad.UI.VentanaRackCad
             {
                 _palletFields = _cellFields.Where(f => new[] { "cFront", "cHeight", "cCount" }.Contains(KeyOf(f))).ToList();
                 // I-75: the back larguero goes in the group of the larguero, beside the front one (the smoke found it built and never shown).
-                _beamFields = _cellFields.Where(f => new[] { "cBeam", "cBackBeam", "cPeralte" }.Contains(KeyOf(f))).ToList();
+                _beamFields = _cellFields.Where(f => new[] { "cBeam", "cBeamLink", "cBackBeam", "cPeralte" }.Contains(KeyOf(f))).ToList(); // I-74 Lote 10: with the variable of the larguero (Lote 07), lost when I-75 split the groups
                 _manualFields = _cellFields.Where(f => new[] { "cLength", "cClear" }.Contains(KeyOf(f))).ToList();
                 OnPropertyChanged(nameof(PalletFields));
                 OnPropertyChanged(nameof(BeamFields));
@@ -2380,6 +2381,8 @@ namespace RackCad.UI.VentanaRackCad
             }
 
             MergeFields(ref _frontFields, BuildFrontFields(), nameof(FrontFields));
+            MergeFields(ref _segmentLinkFields, BuildSegmentLinks(), nameof(SegmentLinkFields)); // I-74 Lote 10
+            OnPropertyChanged(nameof(HasSegmentLinkFields));
             _topeLink = BuildSafetyCellLink("cTopeLink", SelectiveElementMeasures.TopeCell); // I-74 Lote 09 (ADR-0062): beside each box
             _parrillaLink = BuildSafetyCellLink("cParrillaLink", SelectiveElementMeasures.ParrillaCell);
             RefreshSystemChoices(); // I-76: the section «Plantilla» of the inspector
@@ -2431,6 +2434,13 @@ namespace RackCad.UI.VentanaRackCad
                 _segmentError = string.Empty;
                 _segmentHint = string.Empty; // T4 ins
                 RefreshDirty();
+            }
+            else if (key.HasValue && !_segmentsPending)
+            {
+                // I-74 Lote 10: with nothing written and not applied, the rows show the tramos as they are now, also when a variable
+                // changed them (the pending state is still the one measured before this change).
+                var stored = RowsOf(StoredSegments(_segmentKey.Value.Front, _segmentKey.Value.Scope));
+                if (!string.Equals(RowsKey(_segmentRows), RowsKey(stored), StringComparison.Ordinal)) ReplaceSegmentRows(stored);
             }
 
             RaiseSegments();

@@ -129,7 +129,20 @@ public class SelectiveElementLinksDraftTests
                 Assert.True(draft.Recompose(), draft.LastError);
             }
 
-            var places = SelectivePlaces.All(draft.Design, KindOf(row)).ToList();
+            if (KindOf(row) == SelectivePlaceKind.Segment) // I-74 Lote 10: its tramos are there when the fronts are split, here in three
+            {
+                for (var front = 0; front < 3; front++)
+                {
+                    var tramos = new[] { new SelectiveSegment { Length = 20.0 }, new SelectiveSegment { Length = 20.0 }, new SelectiveSegment() };
+                    Assert.Null(draft.WithinScope(null, () => draft.SetSegments(front, tramos)).Error);
+                }
+
+                Assert.True(draft.Recompose(), draft.LastError);
+            }
+
+            // The length of the calculated tramo is not written: it is what is left of its front.
+            var places = SelectivePlaces.All(draft.Design, KindOf(row))
+                .Where(place => row.PropertyId != SelectiveElementMeasures.SegmentLength || place.C != 2).ToList();
             var elements = draft.ElementsOf(row.PropertyId, places);
             Assert.True(places.Count == elements.Count && places.Count > 1, row.PropertyId + " no está en el borrador");
 
@@ -143,7 +156,8 @@ public class SelectiveElementLinksDraftTests
             var values = elements.Select((element, index) => (element, Value: yesNo ? index % 2 : choice ? options[index % options.Count] : 20.0 + index))
                 .ToDictionary(pair => pair.element, pair => pair.Value);
             foreach (var (element, value) in values) Assert.Null(draft.SetLinkedSource(element, LinkedPropertyEditState.Literal(value), value).Error);
-            var last = yesNo ? 1.0 - values[elements[^1]] : choice ? options.First(code => code != values[elements[^1]]) : 99.0;
+            var last = yesNo ? 1.0 - values[elements[^1]] : choice ? options.First(code => code != values[elements[^1]])
+                : row.PropertyId == SelectiveElementMeasures.SegmentLength ? 15.0 : 99.0; // a tramo of 99 in would not fit its front
             values[elements[^1]] = last;
             Link(draft, last, elements[^1]);
 

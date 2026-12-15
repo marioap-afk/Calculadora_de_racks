@@ -62,7 +62,24 @@ namespace RackCad.Application.VentanaRackCad
             // I-74 Lote 09 (ADR-0062): the tope and the parrilla of a box of the grid of the safety, in the selection that governs.
             [SelectiveElementMeasures.TopeCell] = OfSafetyCell(SelectiveElementMeasures.TopeCell),
             [SelectiveElementMeasures.ParrillaCell] = OfSafetyCell(SelectiveElementMeasures.ParrillaCell),
+            // I-74 Lote 10: a tramo of the «medio frente» of a front, in its fondo. The calculated one takes no length: it is what is left.
+            [SelectiveElementMeasures.SegmentLength] = OfSegment(segment => segment.Length, (segment, value) => segment.Length = value, skipCalculated: true),
+            [SelectiveElementMeasures.SegmentLoaded] = OfSegment(segment => SelectiveYesNoProperties.Of(segment.Loaded),
+                (segment, value) => segment.Loaded = SelectiveYesNoProperties.Is(value), skipCalculated: false),
         };
+
+        private static PlaceField OfSegment(Func<SelectiveSegment, double> read, Action<SelectiveSegment, double> write, bool skipCalculated) => new PlaceField(
+            (draft, at) => draft.SegmentsOf(at) is { } segments ? read(segments[at.C]) : null,
+            (draft, at, value) =>
+            {
+                if (draft.SegmentsOf(at) is not { } segments || (skipCalculated && at.C == SelectiveMedioFrente.CalculatedIndex(segments))) return;
+                write(segments[at.C], value);
+                draft._state.ApplySegmentsToTargets(at.B, segments);
+            });
+
+        // A copy of the tramos of the front of a tramo, while the front is split and has that tramo; null otherwise.
+        private List<SelectiveSegment> SegmentsOf(SelectivePlace at)
+            => Front(at.A, at.B)?.Segments is { Count: >= 2 } segments && at.C < segments.Count ? segments.ToList() : null;
 
         private static PlaceField OfSafetyCell(PropertyId measure) => new PlaceField(
             (draft, at) => draft.SafetyCellRow(measure, at) is { } row ? SelectiveLinkedValues.InFamily(row, Holding(draft._safety), draft.LinkedContext) : null,
@@ -126,7 +143,7 @@ namespace RackCad.Application.VentanaRackCad
             foreach (var (row, value) in all.Where(write => !SelectiveCountProperties.IsCount(write.Row.PropertyId)))
             {
                 var at = row.Place.Value;
-                if (at.Kind == SelectivePlaceKind.Fondo || at.Kind == SelectivePlaceKind.Front) _state.SetTargetFondos(new[] { at.A });
+                if (at.Kind is SelectivePlaceKind.Fondo or SelectivePlaceKind.Front or SelectivePlaceKind.Segment) _state.SetTargetFondos(new[] { at.A });
                 FieldOf(row).Write(this, at, value);
             }
 
@@ -171,14 +188,67 @@ namespace RackCad.Application.VentanaRackCad
 
         /// <summary><see cref="AdmitLinked(PropertyId, LinkedPropertyEditState, double)"/> for several elements of one measure, in one check.</summary>
         public string AdmitLinked(IReadOnlyList<PropertyId> elements, LinkedPropertyEditState candidate, double effective)
-            => Admit(WritesOf(elements, candidate, effective));
+            => CalculatedSegmentRefusal(elements, candidate) ?? Admit(WritesOf(elements, candidate, effective));
+
+        /// <summary>I-74 Lote 10: why the length of the calculated tramo is not linked: it has none, it is what is left of the front.</summary>
+        public const string CalculatedSegmentText = "El tramo calculado no lleva longitud: es lo que sobra del frente. Vincula la longitud de otro tramo, o marca otro como calculado.";
+
+        private string CalculatedSegmentRefusal(IReadOnlyList<PropertyId> elements, LinkedPropertyEditState state)
+            => state != null && state.Source.Kind != LinkedPropertySourceKind.Literal && elements.Any(IsCalculatedSegment) ? CalculatedSegmentText : null;
+
+        // The length of a tramo that is the calculated one of its front.
+        private bool IsCalculatedSegment(PropertyId element)
+            => SelectivePlace.BaseOf(element) == SelectiveElementMeasures.SegmentLength
+               && LinkedContext.Properties.TryGetDescriptor(element, out var row) && row.Place is { } at
+               && SegmentsOf(at) is { } segments && at.C == SelectiveMedioFrente.CalculatedIndex(segments);
+
+        /// <summary>
+        /// I-74 Lote 10: why the tramos <paramref name="written"/> of <paramref name="front"/> are not applied in the fondos of the scope: they
+        /// change or take away a tramo a variable governs, or make its length the calculated one. Null when they leave every linked tramo as
+        /// it is. The tramos the variable governs are changed in the variable, or unlinked first.
+        /// </summary>
+        private string LinkedSegmentRefusal(int front, IReadOnlyList<SelectiveSegment> written)
+            => LinkedSegmentRows(front).Select(row => KeepsLinkedSegment(row, written) ? null : "No se aplicaron los tramos: " + LinkedElementReason(row))
+                .FirstOrDefault(refusal => refusal != null);
+
+        // The links of the tramos of «front» in the fondos of the scope, by position.
+        private IEnumerable<SelectiveLinkedPropertyDescriptor> LinkedSegmentRows(int front)
+            => LinkedElements().Where(row => row.Place is { Kind: SelectivePlaceKind.Segment } at && at.B == front && ScopeFondos.Contains(at.A))
+                .OrderBy(row => row.Place.Value, SelectivePlace.ByPosition);
+
+        /// <summary>
+        /// I-74 Lote 10 (revisión independiente, hallazgo 2): the table of the tramos shows a length with three decimals, as every length of
+        /// the window, and a variable may give more. A linked length that comes back as the table shows it is the one the variable gave: it
+        /// keeps its exact number, so a change of another tramo is not refused for the decimals nobody saw.
+        /// </summary>
+        private void HoldLinkedLengths(int front, IList<SelectiveSegment> written)
+        {
+            foreach (var row in LinkedSegmentRows(front).Where(row => SelectivePlace.BaseOf(row.PropertyId) == SelectiveElementMeasures.SegmentLength))
+            {
+                var at = row.Place.Value;
+                if (SegmentsOf(at) is { } now && at.C < written.Count && Shown(written[at.C].Length) == Shown(now[at.C].Length))
+                    written[at.C].Length = now[at.C].Length;
+            }
+        }
+
+        private bool KeepsLinkedSegment(SelectiveLinkedPropertyDescriptor row, IReadOnlyList<SelectiveSegment> written)
+        {
+            var rest = written.Count >= 2 ? SelectiveMedioFrente.CalculatedIndex(written) : -1;
+            if (written.Count >= 2 && rest < 0) rest = written.Count - 1;
+            var at = row.Place.Value;
+            var now = SegmentsOf(at);
+            if (now == null) return true;
+            var length = SelectivePlace.BaseOf(row.PropertyId) == SelectiveElementMeasures.SegmentLength;
+            return at.C < written.Count && written.Count >= 2
+                   && (length ? at.C != rest && Math.Abs(written[at.C].Length - now[at.C].Length) < 1e-6 : written[at.C].Loaded == now[at.C].Loaded);
+        }
 
         /// <summary>
         /// <see cref="SetLinkedSource(PropertyId, LinkedPropertyEditState, double)"/> for several elements of one measure: all of them take the
         /// source and the value, or none does. Each one keeps its OWN number behind the link.
         /// </summary>
         public SelectiveDraftEdit SetLinkedSource(IReadOnlyList<PropertyId> elements, LinkedPropertyEditState state, double effective)
-            => Write(WritesOf(elements, state, effective));
+            => CalculatedSegmentRefusal(elements, state) is { } refusal ? SelectiveDraftEdit.Refuse(refusal) : Write(WritesOf(elements, state, effective));
 
         /// <summary>«Desvincular» of several elements that are not governed alike: each linked one stays with the value it has now.</summary>
         public SelectiveDraftEdit Unlink(IReadOnlyList<PropertyId> elements)
