@@ -8,8 +8,9 @@
 - **Antes:** los Lotes 02 a 09 tienen su propia validación. Este DLL los incluye, pero esta guía no los sustituye.
 - **Orden:** haz los casos en este orden. Cada uno usa lo que dejó el anterior.
 - **Si algo falla:** anota el caso y el texto exacto que sale, y sigue con el siguiente.
-- **Recorrido de la sesión:** no hay. La sesión no recorrió estos casos en AutoCAD; los cubren las pruebas automáticas
-  ([contrato §8](../../initiatives/I-74-L10-tramos-del-medio-frente.md)).
+- **Recorrido de la sesión:** la sesión recorrió los seis casos el 2026-12-15 en su propio AutoCAD, con el DLL del Lote 13, que
+  contiene este Candidato (un smoke, no la Owner Validation): los seis bien; la guía se precisó en OV-05
+  ([contrato §8.4](../../initiatives/I-74-L10-tramos-del-medio-frente.md)).
 
 ## 1. Preparación
 
@@ -63,9 +64,11 @@ Está mal si: algún cambio se aplica.
 
 ### OV-05. Una variable que no cabe
 1. Con `S` abierto, **Cerrar**. **Pon TRAMO = 300**.
+2. Arriba, «Descartar».
 
-Debe verse: el cambio no se aplica. El aviso dice que «el medio frente de F2 dejaría de caber», «porque los tramos se reparten el
-frente». `TRAMO` sigue en 34.
+Debe verse: en el 1, el cambio no se aplica. El aviso dice que «el medio frente de F2 dejaría de caber», «porque los tramos se reparten el
+frente», y «No se escribió nada». La página sigue mostrando 300 como cambio sin escribir; el dibujo sigue con 34. En el 2, `TRAMO` vuelve a
+34.
 Está mal si: el cambio se aplica, o F2 sale entero sin aviso.
 
 ### OV-06. El larguero de la celda tiene su campo de variable
