@@ -850,11 +850,25 @@ namespace RackCad.UI.VentanaRackCad
             else if (_conflicts.Count > 0)
                 Say("Comprobado: sin errores, pero " + ProjectVariablesBatch.List(_conflicts.Select(c => NameOfRack(c.RackId)))
                     + (_conflicts.Count == 1 ? " tiene" : " tienen") + " cambios sin escribir y usa una variable que cambia.", true);
+            else if (IsDirty && WriteRefusal() is { Length: > 0 } refusal)
+                Say("Comprobado: «Actualizar» no lo escribiría. " + refusal, true);
             else if (IsDirty)
                 Say("Comprobado: sin errores. «Actualizar» escribirá " + Count(_changes.Count, "cambio", "cambios") + " y redibujará "
                     + Count(RedrawNames.Count, "rack", "racks") + ".", false);
             else
                 Say("Sin cambios: la página coincide con lo último que se leyó del dibujo o se escribió en él.", false);
+        }
+
+        // I-74 Lote 13 (smoke of the Lote 10, OV-05): «Actualizar» measures the racks in scope against the register it would write (a
+        // «medio frente» that would stop fitting, the width of a parrilla) and refuses. «Comprobar» said «sin errores» for that draft:
+        // it asks the same question now, over the last read, with the products the read was judged with. The plugin asks it again over
+        // its re-read before writing; this one writes nothing.
+        private string WriteRefusal()
+        {
+            if (_read == null || _analysis == null || !_analysis.IsSuccess || _analysis.Plan == null) return null;
+            var preparation = RegistryCommit.Prepare(
+                _analysis.Plan, _read.Registry, _read.Entries ?? Array.Empty<ProjectVariableScanEntry>(), _context?.Products);
+            return preparation.IsBlocked ? preparation.Error : null;
         }
 
         public void OpenClassic() => ClassicRequested?.Invoke();
