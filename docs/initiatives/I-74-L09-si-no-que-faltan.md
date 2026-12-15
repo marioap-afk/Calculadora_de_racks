@@ -109,4 +109,28 @@ Guía: `docs/automation/evidence/I-74-L09-ov-guide.md`, se escribe con el candid
 
 ## 8. Resultado
 
-Pendiente.
+### 8.1 Programado (2026-12-14)
+
+Los cinco campos del §1 se vinculan a una variable Sí/No en la ventana RackCad, como dice el §3:
+
+- **Las tres vistas de las cotas** son tres sí/no del rack. Cada casilla de «Mostrar cotas en» tiene su campo «Variable Sí/No»; vinculada,
+  la casilla se apaga y sigue a su variable. Un rack que nunca eligió vistas no guarda nada mientras las tres digan Sí.
+- **El tope y la parrilla de una celda** se vinculan por su casilla de la rejilla, «F3 · larguero 2». En «Matriz», junto a «Tope» y
+  «Parrilla» de «Seguridad de la celda», un campo vincula las casillas de las celdas elegidas. Mientras una casilla esté vinculada, la
+  casilla de la celda se apaga, y «En todas las celdas», «En ninguna» y «Editar seguridad…» rehúsan cambiarla y dicen cuál es.
+- **Sin la familia no hay casilla**: el campo no aparece y un rack guardado con ese vínculo dice que no tiene a qué aplicarse. Quitar la
+  familia, bajar frentes o niveles o quitar el larguero a piso se lleva los vínculos de las casillas que dejan de existir.
+- **Las plantillas de frente y de nivel** (I-76) no contradicen una casilla vinculada: si piden otra cosa, el editor lo dice y no recompone.
+
+Lo que se decidió al programar y al probar está en las secciones 5 y 6 de las [decisiones](../automation/decisions/I-74-L09.md).
+
+Pruebas en la rama, antes de la revisión independiente:
+
+| Batería | Resultado |
+|---|---|
+| Núcleo completo (sin Legacy) | 22012 correctas, 0 fallos, 403 omitidas |
+| Ventana completa, desde su proyecto | 3979 correctas, 4 fallos, 48 omitidas: cuatro listas fijas que no tenían las tres vistas; corregidas |
+| Las de la ventana que fallaban y las del lote | 107 correctas, 0 fallos |
+
+Pendiente: la revisión independiente, la batería completa de la ventana después de ella, la CI en Release y el DLL con su guía. No hay
+smoke. La Owner Validation y la integración no están autorizadas.

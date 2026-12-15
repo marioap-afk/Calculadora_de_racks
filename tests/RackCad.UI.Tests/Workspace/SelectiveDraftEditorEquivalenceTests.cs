@@ -140,7 +140,14 @@ namespace RackCad.UI.Tests
                 [SelectiveChoiceProperties.Dimensions] = LinkedPropertyEditState.Literal(ChoiceCodes.Of(classic.Dimensions.ToString())),
                 [SelectiveNumberProperties.TextScale] = LinkedPropertyEditState.Literal(classic.AnnotationScale),
                 [SelectiveCountProperties.Fondos] = LinkedPropertyEditState.Literal(System.Math.Max(1, classic.DepthCount)),
+                // I-74 Lote 09 (ADR-0062): each view of the dimensions is a yes/no of its own; the classic editor does not declare them.
+                [SelectiveYesNoProperties.DimensionsFrontal] = View(classic, DimensionViewKind.Frontal),
+                [SelectiveYesNoProperties.DimensionsLateral] = View(classic, DimensionViewKind.Lateral),
+                [SelectiveYesNoProperties.DimensionsPlanta] = View(classic, DimensionViewKind.Planta),
             });
+
+        private static LinkedPropertyEditState View(SelectivePalletDesign classic, DimensionViewKind kind)
+            => LinkedPropertyEditState.Literal(SelectiveYesNoProperties.Of(DimensionViewPolicy.Shows(classic.DimensionViews, kind)));
 
         private static void Type(Window window, string name, string text)
         {

@@ -132,6 +132,9 @@ namespace RackCad.Tests
         /// </summary>
         internal static readonly IReadOnlyList<string> YesNoTokens = new[]
         {
+            "selective.dimensionsFrontal", // I-74 Lote 09 (ADR-0062 §6)
+            "selective.dimensionsLateral",
+            "selective.dimensionsPlanta",
             "selective.drawBasePlate",
             "selective.drawPallets",
             "selective.drawRackName",
@@ -142,8 +145,16 @@ namespace RackCad.Tests
             "selective.safety.topeFrontal",
         };
 
-        /// <summary>El sí/no de un elemento: el larguero a piso del frente (I-74 Lote 06).</summary>
-        internal static readonly IReadOnlyList<string> YesNoElementRows = new[] { "selective.front.floorBeam" };
+        /// <summary>
+        /// Los sí/no de un elemento: el larguero a piso del frente (I-74 Lote 06), y el tope y la parrilla de una casilla de la rejilla de
+        /// seguridad (I-74 Lote 09, ADR-0062).
+        /// </summary>
+        internal static readonly IReadOnlyList<string> YesNoElementRows = new[]
+        {
+            "selective.front.floorBeam",
+            "selective.safetyCell.parrilla",
+            "selective.safetyCell.tope",
+        };
 
         /// <summary>
         /// Las elecciones de una lista del rack y de sus familias (I-74 Lote 07, ADR-0059), en orden Ordinal, escritas a mano. La batería de

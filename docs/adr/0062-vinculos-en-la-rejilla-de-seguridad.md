@@ -50,8 +50,11 @@ rack que nunca eligió vistas no guarda ninguno y dibuja cotas en todas.
 
 - Una versión anterior rechaza, sin dañarlo, un rack con uno de estos campos vinculado: no conoce la propiedad.
 - Poner el larguero a piso en un frente cambia qué celda es su larguero 1; el vínculo se queda con el número de la casilla, como la marca.
-- Un rack que pierde la familia (se quita el tope) conserva los vínculos de sus casillas, que no se pueden aplicar hasta que vuelva o se
-  desvinculen, como los de una medida de la familia.
+- Quitar la familia en «Extremos y seguridad» se lleva los vínculos de sus casillas, como los de una medida de la familia (ADR-0055).
+  «Editar seguridad…» no cambia ni quita una casilla vinculada: lo rehúsa y dice cuál. Un rack guardado cuyo vínculo de casilla no
+  encuentra la familia dice que no tiene a qué aplicarse.
+- Una plantilla de frente o de nivel (I-76) que pide otra cosa para una casilla vinculada no se aplica: el editor dice que una variable
+  gobierna esa casilla y que hay que desvincularla o cambiar la plantilla. Si la variable dice lo mismo que la plantilla, las dos conviven.
 - Solo el Selectivo.
 
 ## Alternativas descartadas

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using RackCad.Application.ProjectVariables;
 using RackCad.Application.Systems.Selective;
+using RackCad.Application.VentanaRackCad;
 
 namespace RackCad.UI.VentanaRackCad
 {
@@ -23,9 +24,14 @@ namespace RackCad.UI.VentanaRackCad
             (SelectiveYesNoProperties.NumberLevels, nameof(NumberLevels)),
             (SelectiveYesNoProperties.DrawRackName, nameof(DrawRackName)),
             (SelectiveYesNoProperties.DrawPallets, nameof(DrawPallets)),
+            (SelectiveYesNoProperties.DimensionsFrontal, nameof(DimensionsFrontal)), // I-74 Lote 09 (ADR-0062 §6)
+            (SelectiveYesNoProperties.DimensionsLateral, nameof(DimensionsLateral)),
+            (SelectiveYesNoProperties.DimensionsPlanta, nameof(DimensionsPlanta)),
         };
 
         private DynamicFieldItem _floorBeamLink;
+        private DynamicFieldItem _topeLink;
+        private DynamicFieldItem _parrillaLink;
 
         public SelectiveLinkedFieldItem DrawBasePlateLink => YesNoLink(SelectiveYesNoProperties.DrawBasePlate);
 
@@ -45,6 +51,18 @@ namespace RackCad.UI.VentanaRackCad
 
         public bool DrawRackNameEditable => YesNoEditable(SelectiveYesNoProperties.DrawRackName);
 
+        public SelectiveLinkedFieldItem DimensionsFrontalLink => YesNoLink(SelectiveYesNoProperties.DimensionsFrontal);
+
+        public SelectiveLinkedFieldItem DimensionsLateralLink => YesNoLink(SelectiveYesNoProperties.DimensionsLateral);
+
+        public SelectiveLinkedFieldItem DimensionsPlantaLink => YesNoLink(SelectiveYesNoProperties.DimensionsPlanta);
+
+        public bool DimensionsFrontalEditable => YesNoEditable(SelectiveYesNoProperties.DimensionsFrontal);
+
+        public bool DimensionsLateralEditable => YesNoEditable(SelectiveYesNoProperties.DimensionsLateral);
+
+        public bool DimensionsPlantaEditable => YesNoEditable(SelectiveYesNoProperties.DimensionsPlanta);
+
         public bool DrawPalletsEditable => YesNoEditable(SelectiveYesNoProperties.DrawPallets);
 
         /// <summary>The field of the variable of «Larguero a piso» of the fronts of the selection; null when the read carried no variables.</summary>
@@ -52,6 +70,15 @@ namespace RackCad.UI.VentanaRackCad
 
         /// <summary>The box «Larguero a piso» can be changed: no variable governs it in the fronts of the selection.</summary>
         public bool FloorBeamEditable => CanEdit && !FloorBeamGoverned();
+
+        /// <summary>
+        /// I-74 Lote 09 (ADR-0062): the field of the variable of the tope of the boxes the selected cells are (a front and a larguero, in every
+        /// fondo); null when there is nothing to link (no variables read, no tope chosen, no larguero).
+        /// </summary>
+        public DynamicFieldItem TopeLink => _topeLink;
+
+        /// <summary>The field of the variable of the parrilla of those boxes, as <see cref="TopeLink"/>.</summary>
+        public DynamicFieldItem ParrillaLink => _parrillaLink;
 
         private SelectiveLinkedFieldItem YesNoLink(PropertyId property)
             => _linkedItems.TryGetValue(property, out var item) ? item : null;
@@ -97,6 +124,26 @@ namespace RackCad.UI.VentanaRackCad
             var placeholder = new DynamicFieldItem("fFloorBeamLink", YesNoLinkLabel, string.Empty, string.Empty, string.Empty, _ => null, !CanEdit);
             var field = Linkable(placeholder, SelectiveElementMeasures.FloorBeam, places);
             return ReferenceEquals(field, placeholder) ? null : field;
+        }
+
+        // The field of the variable of the tope or the parrilla of the boxes of the selection, built with the fields of the cells.
+        private DynamicFieldItem BuildSafetyCellLink(string key, PropertyId measure)
+        {
+            var placeholder = new DynamicFieldItem(key, YesNoLinkLabel, string.Empty, string.Empty, string.Empty, _ => null, !CanEdit);
+            var field = Linkable(placeholder, measure, SelectiveSafetyView.Boxes(_editor, SelectedPositions));
+            return ReferenceEquals(field, placeholder) ? null : field;
+        }
+
+        // A variable governs the tope or the parrilla of a box of the selection: its box is not changed by hand (ADR-0062 §4).
+        private bool SafetyCellGoverned(PropertyId measure)
+            => SelectiveSafetyView.Boxes(_editor, SelectedPositions).Any(box => _editor.IsLinked(box.Of(measure)));
+
+        private void RaiseSafetyCellLinks()
+        {
+            OnPropertyChanged(nameof(TopeLink));
+            OnPropertyChanged(nameof(ParrillaLink));
+            OnPropertyChanged(nameof(CanEditSelectionTope));
+            OnPropertyChanged(nameof(CanEditSelectionParrilla));
         }
 
         private bool FloorBeamGoverned()

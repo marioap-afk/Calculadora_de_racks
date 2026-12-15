@@ -25,6 +25,12 @@ namespace RackCad.Application.ProjectVariables
 
         /// <summary>A post of the rack, the same one in every fondo.</summary>
         Post,
+
+        /// <summary>
+        /// I-74 Lote 09 (ADR-0062): a box of the grid of the tope and the parrilla, a front and a level counted as the family keeps them
+        /// (the larguero from below), the same one in every fondo.
+        /// </summary>
+        SafetyCell,
     }
 
     /// <summary>
@@ -50,6 +56,9 @@ namespace RackCad.Application.ProjectVariables
         public static SelectivePlace Cell(int fondo, int front, int level) => new SelectivePlace(SelectivePlaceKind.Cell, fondo, front, level);
 
         public static SelectivePlace Post(int post) => new SelectivePlace(SelectivePlaceKind.Post, post);
+
+        /// <summary>The box of the grid of the safety at a front and a larguero (ADR-0062), as the family keeps its marks.</summary>
+        public static SelectivePlace SafetyCell(int front, int larguero) => new SelectivePlace(SelectivePlaceKind.SafetyCell, front, larguero);
 
         /// <summary>The identity of the measure <paramref name="baseProperty"/> in this place.</summary>
         public PropertyId Of(PropertyId baseProperty)
@@ -85,10 +94,11 @@ namespace RackCad.Application.ProjectVariables
             return true;
         }
 
-        /// <summary>«F3 · N2 del fondo 1», «F3 del fondo 1», «el fondo 2», «los fondos 1 y 2», «P4».</summary>
+        /// <summary>«F3 · N2 del fondo 1», «F3 del fondo 1», «el fondo 2», «los fondos 1 y 2», «P4», «F3 · larguero 2».</summary>
         public string Name => Kind switch
         {
             SelectivePlaceKind.Cell => "F" + N(B) + " · N" + N(C) + " del fondo " + N(A),
+            SelectivePlaceKind.SafetyCell => "F" + N(A) + " · larguero " + N(B),
             SelectivePlaceKind.Front => "F" + N(B) + " del fondo " + N(A),
             SelectivePlaceKind.Separator => "los fondos " + N(A) + " y " + N(A + 1),
             SelectivePlaceKind.Post => "P" + N(A),
@@ -113,13 +123,14 @@ namespace RackCad.Application.ProjectVariables
             SelectivePlaceKind.Front => count == 1 ? "frente" : "frentes",
             SelectivePlaceKind.Separator => count == 1 ? "separación" : "separaciones",
             SelectivePlaceKind.Post => count == 1 ? "poste" : "postes",
+            SelectivePlaceKind.SafetyCell => count == 1 ? "casilla" : "casillas",
             _ => count == 1 ? "fondo" : "fondos",
         });
 
         private IEnumerable<int> Coordinates() => new[] { A, B, C }.Take(CountOf(Kind));
 
         private static int CountOf(SelectivePlaceKind kind)
-            => kind switch { SelectivePlaceKind.Cell => 3, SelectivePlaceKind.Front => 2, _ => 1 };
+            => kind switch { SelectivePlaceKind.Cell => 3, SelectivePlaceKind.Front or SelectivePlaceKind.SafetyCell => 2, _ => 1 };
 
         private static string N(int index) => (index + 1).ToString(CultureInfo.InvariantCulture);
     }
@@ -137,6 +148,9 @@ namespace RackCad.Application.ProjectVariables
                 SelectivePlaceKind.Separator => place.A < FondosOf(document.DepthCount ?? 1) - 1,
                 SelectivePlaceKind.Front => Bay(document, place) != null,
                 SelectivePlaceKind.Cell => Cell(document, place) != null,
+                SelectivePlaceKind.SafetyCell => place.B < GridLevels(Enumerable.Range(0, FondosOf(document.DepthCount ?? 1))
+                    .Select(fondo => Bays(document, fondo) is { } bays && place.A < bays.Count && bays[place.A] is { } bay
+                        ? Largueros(bay.Levels?.Count ?? 0, bay.FloorBeam) : 0)),
                 _ => place.A < PostsOf(Enumerable.Range(0, FondosOf(document.DepthCount ?? 1)).Select(fondo => Bays(document, fondo)?.Count ?? 0)),
             };
 
@@ -147,6 +161,7 @@ namespace RackCad.Application.ProjectVariables
                 SelectivePlaceKind.Separator => place.A < FondosOf(design.DepthCount) - 1,
                 SelectivePlaceKind.Front => Bay(design, place) != null,
                 SelectivePlaceKind.Cell => Cell(design, place) != null,
+                SelectivePlaceKind.SafetyCell => place.B < GridLevels(design, place.A),
                 _ => place.A < PostsOf(Enumerable.Range(0, FondosOf(design.DepthCount)).Select(fondo => Bays(design, fondo)?.Count ?? 0)),
             };
 
@@ -162,6 +177,9 @@ namespace RackCad.Application.ProjectVariables
                     return Enumerable.Range(0, fondos - 1).Select(SelectivePlace.Separator);
                 case SelectivePlaceKind.Post:
                     return Enumerable.Range(0, PostsOf(Enumerable.Range(0, fondos).Select(fondo => Bays(design, fondo)?.Count ?? 0))).Select(SelectivePlace.Post);
+                case SelectivePlaceKind.SafetyCell:
+                    return Enumerable.Range(0, Enumerable.Range(0, fondos).Max(fondo => Bays(design, fondo)?.Count ?? 0))
+                        .SelectMany(front => Enumerable.Range(0, GridLevels(design, front)).Select(level => SelectivePlace.SafetyCell(front, level)));
                 default:
                     var fronts = Enumerable.Range(0, fondos)
                         .SelectMany(fondo => Enumerable.Range(0, Bays(design, fondo)?.Count ?? 0).Select(front => SelectivePlace.Front(fondo, front)));
@@ -216,6 +234,19 @@ namespace RackCad.Application.ProjectVariables
                 : fondo < FondosOf(design.DepthCount) && fondo <= design.ExtraFondoBays.Count ? design.ExtraFondoBays[fondo - 1] : null;
 
         private static int FondosOf(int depthCount) => Math.Max(1, depthCount);
+
+        // I-74 Lote 09 (ADR-0062 §1): the levels of the grid of the safety at a front, the most largueros its fondos have (the classic grid,
+        // SelectiveSafetyGrid.LevelCounts, read on the design). A box lasts while a fondo has that front with that larguero: fewer fronts,
+        // fewer levels or no «larguero a piso» take it away (§5).
+        private static int GridLevels(SelectivePalletDesign design, int front)
+            => GridLevels(Enumerable.Range(0, FondosOf(design.DepthCount))
+                .Select(fondo => Bays(design, fondo) is { } bays && front < bays.Count && bays[front] is { } bay ? Largueros(bay.Levels.Count, bay.FloorBeam) : 0));
+
+        private static int GridLevels(IEnumerable<int> largueros) => largueros.DefaultIfEmpty(0).Max();
+
+        // The largueros of a front, as the resolver puts them: one per level with «larguero a piso»; without it the first pallet rests on the
+        // floor, with no larguero under it.
+        internal static int Largueros(int levels, bool floorBeam) => levels <= 0 ? 0 : floorBeam ? levels : levels - 1;
 
         private static int PostsOf(IEnumerable<int> fronts) => fronts.Max() + 1;
     }

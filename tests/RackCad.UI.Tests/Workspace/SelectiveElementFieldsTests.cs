@@ -62,9 +62,14 @@ namespace RackCad.UI.Tests
                     All(vm).Where(field => field.Key != "rBeamLink" && field.Key != "cBeamLink").Select(field => field.Key + "|" + field.Label + "|" + field.Unit + "|" + field.Text + "|" + field.Hint + "|" + field.IsReadOnly));
                 Assert.Empty(All(plain).OfType<SelectiveElementFieldItem>());
 
-                // «Larguero a piso» (I-74 Lote 06) has its field beside its box, not in a list.
-                var measures = All(vm).Append(vm.FloorBeamLink).OfType<SelectiveElementFieldItem>().Select(field => SelectivePlace.BaseOf(field.Elements[0])).Distinct();
-                var expected = vm.Draft.ElementMeasures.Where(measure => design.DepthCount > 1 || measure != SelectiveElementMeasures.Separator);
+                // «Larguero a piso» (I-74 Lote 06) has its field beside its box, not in a list; the tope and the parrilla of a box (Lote 09) too,
+                // and only with their family: these racks have none.
+                var measures = All(vm).Append(vm.FloorBeamLink).Append(vm.TopeLink).Append(vm.ParrillaLink).OfType<SelectiveElementFieldItem>()
+                    .Select(field => SelectivePlace.BaseOf(field.Elements[0])).Distinct();
+                Assert.Null(vm.TopeLink);
+                Assert.Null(vm.ParrillaLink);
+                var expected = vm.Draft.ElementMeasures.Where(measure => (design.DepthCount > 1 || measure != SelectiveElementMeasures.Separator)
+                    && measure != SelectiveElementMeasures.TopeCell && measure != SelectiveElementMeasures.ParrillaCell);
                 Assert.Equal(expected.OrderBy(id => id.Value, StringComparer.Ordinal), measures.OrderBy(id => id.Value, StringComparer.Ordinal));
             }
         }

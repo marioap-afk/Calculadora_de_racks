@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using RackCad.Application.ProjectVariables;
 using RackCad.Application.Systems.Selective;
 using RackCad.Application.VentanaRackCad;
 using RackCad.Domain.Systems.Selective;
@@ -384,9 +385,11 @@ namespace RackCad.UI.VentanaRackCad
             => BoxLabel(SelectiveSafetyDefaults.ParrillaType, SelectiveSafetyView.ReadParrilla(_editor, SelectedPositions), ParrillaLabel, ParrillaVariesLabel, ParrillaUnchosenLabel, ParrillaOnFloorLabel);
 
         /// <summary>The box «Tope» can write: a tope is chosen, the selection has a larguero, and the draft can be edited.</summary>
-        public bool CanEditSelectionTope => CanEdit && SelectiveSafetyView.ReadTope(_editor, SelectedPositions).Count > 0;
+        public bool CanEditSelectionTope
+            => CanEdit && SelectiveSafetyView.ReadTope(_editor, SelectedPositions).Count > 0 && !SafetyCellGoverned(SelectiveElementMeasures.TopeCell);
 
-        public bool CanEditSelectionParrilla => CanEdit && SelectiveSafetyView.ReadParrilla(_editor, SelectedPositions).Count > 0;
+        public bool CanEditSelectionParrilla
+            => CanEdit && SelectiveSafetyView.ReadParrilla(_editor, SelectedPositions).Count > 0 && !SafetyCellGoverned(SelectiveElementMeasures.ParrillaCell);
 
         /// <summary>The note under the boxes (the draft's «safNote»), and what is left out when the selection has cells on the floor.</summary>
         public string SafetyNote

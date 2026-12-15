@@ -480,13 +480,24 @@
                                 <TextBlock Margin="20,0,0,8" TextWrapping="Wrap" Foreground="{DynamicResource ShellTextSecondaryBrush}"
                                            Text="Referencia visual en la vista frontal (bloque TARIMA_GENERICA). No entra en el BOM." />
                                 <TextBlock Text="Mostrar cotas en:" Margin="0,0,0,2" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
+                                <!-- I-74 Lote 09 (ADR-0062 §6): each view is its own yes/no, with the field of its variable Sí/No beside it. -->
                                 <WrapPanel>
-                                    <CheckBox Content="Frontal" Margin="0,2,12,2" IsChecked="{Binding DimensionsFrontal, Mode=TwoWay}" IsEnabled="{Binding CanEdit}"
+                                    <CheckBox x:Name="DimensionsFrontalCheck" Content="Frontal" Margin="0,2" MinWidth="200" VerticalAlignment="Center"
+                                              IsChecked="{Binding DimensionsFrontal, Mode=TwoWay}" IsEnabled="{Binding DimensionsFrontalEditable}"
                                               AutomationProperties.Name="Mostrar cotas en la frontal" />
-                                    <CheckBox Content="Lateral" Margin="0,2,12,2" IsChecked="{Binding DimensionsLateral, Mode=TwoWay}" IsEnabled="{Binding CanEdit}"
+                                    <ContentControl x:Name="DimensionsFrontalLink" Content="{Binding DimensionsFrontalLink}" Focusable="False" />
+                                </WrapPanel>
+                                <WrapPanel>
+                                    <CheckBox x:Name="DimensionsLateralCheck" Content="Lateral" Margin="0,2" MinWidth="200" VerticalAlignment="Center"
+                                              IsChecked="{Binding DimensionsLateral, Mode=TwoWay}" IsEnabled="{Binding DimensionsLateralEditable}"
                                               AutomationProperties.Name="Mostrar cotas en la lateral" />
-                                    <CheckBox Content="Planta" Margin="0,2,12,2" IsChecked="{Binding DimensionsPlanta, Mode=TwoWay}" IsEnabled="{Binding CanEdit}"
+                                    <ContentControl x:Name="DimensionsLateralLink" Content="{Binding DimensionsLateralLink}" Focusable="False" />
+                                </WrapPanel>
+                                <WrapPanel>
+                                    <CheckBox x:Name="DimensionsPlantaCheck" Content="Planta" Margin="0,2" MinWidth="200" VerticalAlignment="Center"
+                                              IsChecked="{Binding DimensionsPlanta, Mode=TwoWay}" IsEnabled="{Binding DimensionsPlantaEditable}"
                                               AutomationProperties.Name="Mostrar cotas en la planta" />
+                                    <ContentControl x:Name="DimensionsPlantaLink" Content="{Binding DimensionsPlantaLink}" Focusable="False" />
                                 </WrapPanel>
                             </StackPanel>
                         </Expander>
@@ -839,13 +850,18 @@
                                      with cells that differ the box is indeterminate and says «varía»; a click puts it in all of them. Its name for UI
                                      Automation is its visible text. -->
                                 <TextBlock Text="Seguridad de la celda" Style="{StaticResource SubTitle}" />
+                                <!-- I-74 Lote 09 (ADR-0062): each box with the field of its variable beside it, as «Larguero a piso». -->
                                 <WrapPanel>
-                                    <CheckBox x:Name="TopeCheck" Content="{Binding SelectionTopeLabel}" Margin="0,0,16,4" IsThreeState="False"
-                                              IsChecked="{Binding SelectionTopeCheck, Mode=TwoWay}" IsEnabled="{Binding CanEditSelectionTope}"
+                                    <CheckBox x:Name="TopeCheck" Content="{Binding SelectionTopeLabel}" Margin="0,0,12,4" IsThreeState="False"
+                                              VerticalAlignment="Center" IsChecked="{Binding SelectionTopeCheck, Mode=TwoWay}" IsEnabled="{Binding CanEditSelectionTope}"
                                               AutomationProperties.Name="{Binding SelectionTopeLabel}" />
-                                    <CheckBox x:Name="ParrillaCheck" Content="{Binding SelectionParrillaLabel}" Margin="0,0,16,4" IsThreeState="False"
-                                              IsChecked="{Binding SelectionParrillaCheck, Mode=TwoWay}" IsEnabled="{Binding CanEditSelectionParrilla}"
+                                    <ContentControl x:Name="TopeLink" Content="{Binding TopeLink}" Focusable="False" />
+                                </WrapPanel>
+                                <WrapPanel>
+                                    <CheckBox x:Name="ParrillaCheck" Content="{Binding SelectionParrillaLabel}" Margin="0,0,12,4" IsThreeState="False"
+                                              VerticalAlignment="Center" IsChecked="{Binding SelectionParrillaCheck, Mode=TwoWay}" IsEnabled="{Binding CanEditSelectionParrilla}"
                                               AutomationProperties.Name="{Binding SelectionParrillaLabel}" />
+                                    <ContentControl x:Name="ParrillaLink" Content="{Binding ParrillaLink}" Focusable="False" />
                                 </WrapPanel>
                                 <TextBlock x:Name="SafetyNoteText" Text="{Binding SafetyNote}" Style="{StaticResource OptionalText}" Margin="0,0,0,4"
                                            FontStyle="Italic" Foreground="{DynamicResource ShellTextSecondaryBrush}" />

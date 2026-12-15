@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using RackCad.Application.ProjectVariables;
 using RackCad.Application.Systems.Selective;
+using RackCad.Domain.Systems.Selective;
 
 namespace RackCad.Application.VentanaRackCad
 {
@@ -58,7 +59,40 @@ namespace RackCad.Application.VentanaRackCad
             [SelectiveChoiceProperties.Beam] = new PlaceField(
                 (draft, at) => draft._state.CellAt(Address(at)) is { } cell ? ChoiceCodes.OfOrNull(cell.BeamId) ?? 0.0 : null,
                 (draft, at, value) => draft.PutBeam(draft._state.CellAt(Address(at)), ChoiceCodes.TextOf(value))),
+            // I-74 Lote 09 (ADR-0062): the tope and the parrilla of a box of the grid of the safety, in the selection that governs.
+            [SelectiveElementMeasures.TopeCell] = OfSafetyCell(SelectiveElementMeasures.TopeCell),
+            [SelectiveElementMeasures.ParrillaCell] = OfSafetyCell(SelectiveElementMeasures.ParrillaCell),
         };
+
+        private static PlaceField OfSafetyCell(PropertyId measure) => new PlaceField(
+            (draft, at) => draft.SafetyCellRow(measure, at) is { } row ? SelectiveLinkedValues.InFamily(row, Holding(draft._safety), draft.LinkedContext) : null,
+            (draft, at, value) =>
+            {
+                if (draft.SafetyCellRow(measure, at) is { } row) SelectiveLinkedValues.WriteInFamily(row, Holding(draft._safety), value, draft.LinkedContext);
+            });
+
+        // The row of a box of the grid of the safety, when the draft has the box; null otherwise. Its family is asked by the reader.
+        private SelectiveLinkedPropertyDescriptor SafetyCellRow(PropertyId measure, SelectivePlace at)
+            => HasSafetyCell(at) && LinkedContext.Properties.TryGetDescriptor(at.Of(measure), out var row) ? row : null;
+
+        /// <summary>
+        /// The value of a linked box of the grid with these selections instead of those of the draft (what «Editar seguridad…» would leave);
+        /// null when they do not keep it.
+        /// </summary>
+        private double? SafetyCellWith(SelectiveLinkedPropertyDescriptor row, IEnumerable<SelectiveSafetySelection> selections)
+            => HasSafetyCell(row.Place.Value) ? SelectiveLinkedValues.InFamily(row, Holding(selections), LinkedContext) : null;
+
+        // A box of the grid exists while some fondo has that front with that larguero (ADR-0062 §1), read on the matrix of the draft.
+        private bool HasSafetyCell(SelectivePlace at)
+            => Enumerable.Range(0, FondoCount).Any(fondo => Front(fondo, at.A) is { } front && at.B < SelectivePlaces.Largueros(front.LevelCount, front.FloorBeam));
+
+        // What a link of an element that the draft cannot read says: the family that is missing or undecided, or the element that is gone.
+        private string MissingOf(SelectiveLinkedPropertyDescriptor row)
+        {
+            if (row.Target is SelectiveLinkedTarget.FamilyPlace && HasSafetyCell(row.Place.Value)
+                && SelectiveLinkedValues.LocateFamily(row, Holding(_safety), LinkedContext).Problem is { } family) return family;
+            return row.Place.Value.Missing;
+        }
 
         // The larguero of one cell and the peralte it takes: the one the cell has when the catalog admits it, else the first one it admits.
         private void PutBeam(SelectiveEditorCell cell, string beamId)

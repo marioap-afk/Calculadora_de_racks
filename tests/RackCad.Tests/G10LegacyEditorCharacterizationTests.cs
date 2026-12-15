@@ -101,11 +101,12 @@ namespace RackCad.Tests
             // I-74 (P-02; Lote 03, Proposal V3 §13.2): the catalogue also holds the post peralte and the three measures of the safety; the
             // classic editor still declares only the two holguras. This pin keeps the count: the others compare with the battery.
             // Lote 04: the width of the parrilla and the ten measures of an element; Lote 06 (ADR-0058): the nine yes/no; Lote 07 (ADR-0059):
-            // the eight choices; Lote 08 (ADR-0060): the three numbers and the three counts.
-            Assert.Equal(40, SelectiveLinkedProperties.All.Count);
+            // the eight choices; Lote 08 (ADR-0060): the three numbers and the three counts; Lote 09 (ADR-0062): the three views of the
+            // dimensions and the tope and the parrilla of a box of the grid.
+            Assert.Equal(45, SelectiveLinkedProperties.All.Count);
             Assert.Equal(new[]
                 {
-                    "selective.dimensions",
+                    "selective.dimensions", "selective.dimensionsFrontal", "selective.dimensionsLateral", "selective.dimensionsPlanta",
                     "selective.drawBasePlate", "selective.drawPallets", "selective.drawRackName", "selective.fondos", "selective.numberFronts", "selective.numberLevels",
                     "selective.palletTolerance", "selective.postPeralte", "selective.postProfile", "selective.safety.botaVariante",
                     "selective.safety.desviadorLongitud", "selective.safety.desviadorPrimerNivel", "selective.safety.desviadorVariante",

@@ -184,9 +184,9 @@ namespace RackCad.Application.VentanaRackCad
         // Puts the value of a row where the draft holds it: for a family, the selection that governs. Why it cannot; null when it did.
         private string Hold(SelectiveLinkedPropertyDescriptor row, double value)
         {
-            if (row.Place is { } place)
+            if (row.Place.HasValue)
             {
-                if (!ReadPlace(row).HasValue) return "No se aplicó nada: " + place.Missing + ".";
+                if (!ReadPlace(row).HasValue) return "No se aplicó nada: " + MissingOf(row) + ".";
                 return WritePlaces(new[] { (row, value) });
             }
 

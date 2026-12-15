@@ -3,7 +3,9 @@ using System.Collections.Generic;
 using System.Linq;
 using RackCad.Application.Persistence;
 using RackCad.Application.Systems.Selective;
+using RackCad.Application.Systems.Shared;
 using RackCad.Domain.Systems.Selective;
+using RackCad.Domain.Systems.Shared;
 
 namespace RackCad.Application.ProjectVariables
 {
@@ -23,9 +25,10 @@ namespace RackCad.Application.ProjectVariables
     public sealed record SelectiveLinkedField(PropertyId Property, string Key, string ShortLabel, string Unit, string Hint, int Order);
 
     /// <summary>
-    /// Where the value of a linkable property lives: a field of the rack, a field of the safety selection that governs a family, or a field
-    /// of one element of the rack. It is a CLOSED union of those three cases (I-74 Lote 03, Proposal V3 §2.1; Lote 04, ADR-0056), and its
-    /// accessors are as mechanical as the row that declares them: <see cref="SelectiveLinkedValues"/> finds the element and calls them.
+    /// Where the value of a linkable property lives: a field of the rack, a field of the safety selection that governs a family, a field
+    /// of one element of the rack, or a field of one element of a family. It is a CLOSED union of those four cases (I-74 Lote 03, Proposal
+    /// V3 §2.1; Lote 04, ADR-0056; Lote 09, ADR-0062), and its accessors are as mechanical as the row that declares them:
+    /// <see cref="SelectiveLinkedValues"/> finds the element and calls them.
     /// </summary>
     internal abstract record SelectiveLinkedTarget
     {
@@ -78,6 +81,23 @@ namespace RackCad.Application.ProjectVariables
                     (authored, at) => readAuthored(SelectivePlaces.Cell(authored, at)), (authored, at, value) => writeAuthored(SelectivePlaces.Cell(authored, at), value),
                     (design, at) => readEffective(SelectivePlaces.Cell(design, at)), (design, at, value) => writeEffective(SelectivePlaces.Cell(design, at), value));
         }
+
+        /// <summary>
+        /// One field of one element of a family (I-74 Lote 09, ADR-0062 §2): the selection that governs is found first, with the rules of
+        /// <see cref="Family"/>, and then the element, of the kind the row says. Like <see cref="Place"/>, the row of the catalogue has no
+        /// <c>At</c>: each element has its own link, whose identity carries the place.
+        /// </summary>
+        internal sealed record FamilyPlace(
+            string Type,
+            string Noun,
+            string Plural,
+            bool Feminine,
+            SelectivePlaceKind Kind,
+            Func<SafetySelectionDocument, SelectivePlace, double> ReadAuthored,
+            Action<SafetySelectionDocument, SelectivePlace, double> WriteAuthored,
+            Func<SelectiveSafetySelection, SelectivePlace, double> ReadEffective,
+            Action<SelectiveSafetySelection, SelectivePlace, double> WriteEffective,
+            SelectivePlace? At = null) : SelectiveLinkedTarget;
     }
 
     /// <summary>
@@ -183,12 +203,30 @@ namespace RackCad.Application.ProjectVariables
         internal bool AdmitsLiteral(double value) => LinkedPropertyDomains.Accepts(Domain, value) || (EmptyIsAutomatic && value == 0.0);
 
         /// <summary>The element of the rack this descriptor is about; null for a row of the whole rack, of a family, or with no place yet.</summary>
-        internal SelectivePlace? Place => (Target as SelectiveLinkedTarget.Place)?.At;
+        internal SelectivePlace? Place => Target switch
+        {
+            SelectiveLinkedTarget.Place place => place.At,
+            SelectiveLinkedTarget.FamilyPlace element => element.At, // I-74 Lote 09 (ADR-0062): an element of a family is an element too
+            _ => null,
+        };
+
+        /// <summary>The kind of element this row lives in; null for a row of the whole rack or of a family.</summary>
+        internal SelectivePlaceKind? ElementKind => Target switch
+        {
+            SelectiveLinkedTarget.Place place => place.Kind,
+            SelectiveLinkedTarget.FamilyPlace element => element.Kind,
+            _ => null,
+        };
 
         /// <summary>This row for one element (I-74 Lote 04, ADR-0056): the same data, with its identity, its place and its name.</summary>
         internal SelectiveLinkedPropertyDescriptor AtPlace(SelectivePlace place)
         {
-            var target = (SelectiveLinkedTarget.Place)Target;
+            SelectiveLinkedTarget target = Target switch
+            {
+                SelectiveLinkedTarget.Place element => element with { At = place },
+                SelectiveLinkedTarget.FamilyPlace element => element with { At = place },
+                _ => throw new InvalidOperationException("La fila '" + PropertyId + "' no es de un elemento."),
+            };
             var text = Text == null ? null : Text with
             {
                 Title = Text.Title + place.After,
@@ -196,7 +234,7 @@ namespace RackCad.Application.ProjectVariables
                 Possessive = Text.Possessive + place.After,
                 Indefinite = Text.Indefinite + place.After,
             };
-            return new SelectiveLinkedPropertyDescriptor(place.Of(PropertyId), VariableType, Domain, target with { At = place }, text, Field, Fit);
+            return new SelectiveLinkedPropertyDescriptor(place.Of(PropertyId), VariableType, Domain, target, text, Field, Fit);
         }
 
         // The four accessors below are those of a row of the RACK. A family has no such shortcut: its selection has to be found first.
@@ -300,8 +338,8 @@ namespace RackCad.Application.ProjectVariables
                 return true;
             }
 
-            if (!TryGetRow(propertyId, out row) || row.Target is not SelectiveLinkedTarget.Place target
-                || !SelectivePlace.TryRead(propertyId, target.Kind, out var place)) return false;
+            if (!TryGetRow(propertyId, out row) || row.ElementKind is not { } kind
+                || !SelectivePlace.TryRead(propertyId, kind, out var place)) return false;
             descriptor = row.AtPlace(place);
             return true;
         }
@@ -339,7 +377,7 @@ namespace RackCad.Application.ProjectVariables
         internal IReadOnlyList<SelectiveLinkedPropertyDescriptor> RowsFor(params SelectivePalletDesignDocument[] authored)
             => RowsFor(authored.Where(document => document?.PropertyValues != null).SelectMany(document => document.PropertyValues.Keys));
 
-        private static bool IsOfAnElement(SelectiveLinkedPropertyDescriptor row) => row.Target is SelectiveLinkedTarget.Place;
+        private static bool IsOfAnElement(SelectiveLinkedPropertyDescriptor row) => row.ElementKind.HasValue;
 
         /// <summary>
         /// The descriptors of the whole rack and of its families, ordered Ordinal by <see cref="PropertyId"/>: the ones every rack has.
@@ -371,6 +409,13 @@ namespace RackCad.Application.ProjectVariables
 
         /// <summary>«Larguero a piso en N1» of a front of a fondo: a yes/no (I-74 Lote 06, ADR-0058).</summary>
         public static readonly PropertyId FloorBeam = PropertyId.Parse("selective.front.floorBeam");
+
+        /// <summary>
+        /// I-74 Lote 09 (ADR-0062): the tope and the parrilla of a box of the grid of the safety (a front and a larguero, in every fondo), Sí
+        /// when the box is not off.
+        /// </summary>
+        public static readonly PropertyId TopeCell = PropertyId.Parse("selective.safetyCell.tope");
+        public static readonly PropertyId ParrillaCell = PropertyId.Parse("selective.safetyCell.parrilla");
 
         /// <summary>«Tarimas por nivel» of a cell: a whole number, governed by a variable of number (I-74 Lote 08, ADR-0060).</summary>
         public static readonly PropertyId PalletCount = PropertyId.Parse("selective.cell.palletCount");
@@ -450,8 +495,24 @@ namespace RackCad.Application.ProjectVariables
         public static readonly PropertyId ParrillaFrontal = PropertyId.Parse("selective.safety.parrillaFrontal");
         public static readonly PropertyId ParrillaLateral = PropertyId.Parse("selective.safety.parrillaLateral");
 
-        /// <summary>The five of the whole rack, in the order of the window.</summary>
-        public static IReadOnlyList<PropertyId> OfTheRack { get; } = new[] { DrawBasePlate, NumberFronts, NumberLevels, DrawRackName, DrawPallets };
+        /// <summary>I-74 Lote 09 (ADR-0062): each box of «Mostrar cotas en», a yes/no of the rack.</summary>
+        public static readonly PropertyId DimensionsFrontal = PropertyId.Parse("selective.dimensionsFrontal");
+        public static readonly PropertyId DimensionsLateral = PropertyId.Parse("selective.dimensionsLateral");
+        public static readonly PropertyId DimensionsPlanta = PropertyId.Parse("selective.dimensionsPlanta");
+
+        /// <summary>The three boxes of «Mostrar cotas en», with the type of view each one says.</summary>
+        public static IReadOnlyList<(PropertyId Property, DimensionViewKind Kind)> DimensionViews { get; } = new[]
+        {
+            (DimensionsFrontal, DimensionViewKind.Frontal),
+            (DimensionsLateral, DimensionViewKind.Lateral),
+            (DimensionsPlanta, DimensionViewKind.Planta),
+        };
+
+        /// <summary>The yes/no of the whole rack, in the order of the window: the five of the Lote 06 and the three views (Lote 09).</summary>
+        public static IReadOnlyList<PropertyId> OfTheRack { get; } = new[]
+        {
+            DrawBasePlate, NumberFronts, NumberLevels, DrawRackName, DrawPallets, DimensionsFrontal, DimensionsLateral, DimensionsPlanta,
+        };
 
         /// <summary>The number of a yes/no.</summary>
         public static double Of(bool value) => value ? VariableTypes.Yes : VariableTypes.No;
@@ -713,6 +774,15 @@ namespace RackCad.Application.ProjectVariables
                     authored => authored.DrawPallets, (authored, value) => authored.DrawPallets = value,
                     design => design.DrawPallets, (design, value) => design.DrawPallets = value),
 
+                // I-74 Lote 09 (ADR-0062 §6): each box of «Mostrar cotas en» puts only the mark of its view, and a rack with no policy (every
+                // view) keeps none while its box says Sí.
+                DimensionViewOfRack(SelectiveYesNoProperties.DimensionsFrontal, DimensionViewKind.Frontal, "dimensionsFrontal",
+                    "Cotas en la frontal", "mostrar cotas en la frontal", 40, 25),
+                DimensionViewOfRack(SelectiveYesNoProperties.DimensionsLateral, DimensionViewKind.Lateral, "dimensionsLateral",
+                    "Cotas en la lateral", "mostrar cotas en la lateral", 41, 26),
+                DimensionViewOfRack(SelectiveYesNoProperties.DimensionsPlanta, DimensionViewKind.Planta, "dimensionsPlanta",
+                    "Cotas en la planta", "mostrar cotas en la planta", 42, 27),
+
                 // The tope draws in the frontal only when asked (false by default); the parrilla, in both views unless asked not to.
                 YesNoOfFamily(SelectiveYesNoProperties.TopeFrontal, SelectiveSafetyDefaults.TopeType, "tope", "topes", false, false,
                     "topeFrontal", "Dibujar también en la frontal", "Tope en la frontal", "dibujar el tope en la frontal", 22, 7,
@@ -802,6 +872,12 @@ namespace RackCad.Application.ProjectVariables
                         "una cantidad de parrillas por nivel", true, 36),
                     new SelectiveLinkedField(SelectiveNumberProperties.ParrillaCount, "count", "Cantidad por nivel", null, "Vacía = las que quepan.", 23)),
 
+                // I-74 Lote 09 (ADR-0062 §§1-3): the tope and the parrilla of each box of the grid of the safety, where the family keeps them.
+                SafetyCellOfFamily(SelectiveElementMeasures.TopeCell, SelectiveSafetyDefaults.TopeType, "tope", "topes", false, "Tope", 43,
+                    document => document.TopeOffCells, (document, cells) => document.TopeOffCells = cells, selection => selection.TopeOffCells),
+                SafetyCellOfFamily(SelectiveElementMeasures.ParrillaCell, SelectiveSafetyDefaults.ParrillaType, "parrilla", "parrillas", true, "Parrilla", 44,
+                    document => document.ParrillaOffCells, (document, cells) => document.ParrillaOffCells = cells, selection => selection.ParrillaOffCells),
+
                 // The counts of the structure (ADR-0060 §§4-5). Their accessors read the structure and write nothing: the count is the structure,
                 // and a different one is put by SelectiveStructureCounts, as typing it in the field does. A count equal to the structure is done.
                 new SelectiveLinkedPropertyDescriptor(SelectiveCountProperties.Fondos, VariableType.Number, LinkedPropertyDomain.FondoCount,
@@ -853,6 +929,51 @@ namespace RackCad.Application.ProjectVariables
                     (design, value) => writeEffective(design, SelectiveYesNoProperties.Is(value))),
                 new SelectiveLinkedText(title, "«" + title + "»", "su «" + action + "»", "«" + title + "»", false, textOrder),
                 new SelectiveLinkedField(property, key, title, null, null, fieldOrder));
+
+        // The tope or the parrilla of a box of the grid of the safety (ADR-0062 §3): Sí when the family does not keep the box off. A write
+        // that says what the box already is touches nothing, so the list keeps its order.
+        private static SelectiveLinkedPropertyDescriptor SafetyCellOfFamily(
+            PropertyId property, string type, string noun, string plural, bool feminine, string title, int textOrder,
+            Func<SafetySelectionDocument, List<GridCellDocument>> cellsOf, Action<SafetySelectionDocument, List<GridCellDocument>> putCells,
+            Func<SelectiveSafetySelection, IList<SelectiveGridCell>> offCellsOf)
+        {
+            static bool Is(int frente, int level, SelectivePlace at) => frente == at.A && level == at.B;
+            bool OnAuthored(SafetySelectionDocument authored, SelectivePlace at)
+                => !(cellsOf(authored)?.Any(cell => cell != null && Is(cell.Frente, cell.Level, at)) ?? false);
+            bool OnEffective(SelectiveSafetySelection selection, SelectivePlace at)
+                => !offCellsOf(selection).Any(cell => cell != null && Is(cell.Frente, cell.Level, at));
+            return new SelectiveLinkedPropertyDescriptor(property, VariableType.Boolean, LinkedPropertyDomain.YesNo,
+                new SelectiveLinkedTarget.FamilyPlace(type, noun, plural, feminine, SelectivePlaceKind.SafetyCell,
+                    (authored, at) => SelectiveYesNoProperties.Of(OnAuthored(authored, at)),
+                    (authored, at, value) =>
+                    {
+                        var on = SelectiveYesNoProperties.Is(value);
+                        if (OnAuthored(authored, at) == on) return;
+                        var cells = cellsOf(authored) ?? new List<GridCellDocument>();
+                        cells.RemoveAll(cell => cell != null && Is(cell.Frente, cell.Level, at));
+                        if (!on) cells.Add(new GridCellDocument { Frente = at.A, Level = at.B });
+                        putCells(authored, cells);
+                    },
+                    (selection, at) => SelectiveYesNoProperties.Of(OnEffective(selection, at)),
+                    (selection, at, value) =>
+                    {
+                        var on = SelectiveYesNoProperties.Is(value);
+                        if (OnEffective(selection, at) == on) return;
+                        var cells = offCellsOf(selection);
+                        foreach (var cell in cells.Where(cell => cell != null && Is(cell.Frente, cell.Level, at)).ToList()) cells.Remove(cell);
+                        if (!on) cells.Add(new SelectiveGridCell { Frente = at.A, Level = at.B });
+                    }),
+                new SelectiveLinkedText(title, (feminine ? "la " : "el ") + noun, "su " + noun, (feminine ? "una " : "un ") + noun, feminine, textOrder));
+        }
+
+        // A box of «Mostrar cotas en» (ADR-0062 §6): the document keeps the int of the policy, the design its flags.
+        private static SelectiveLinkedPropertyDescriptor DimensionViewOfRack(
+            PropertyId property, DimensionViewKind kind, string key, string title, string action, int textOrder, int fieldOrder)
+            => YesNoOfRack(property, key, title, action, textOrder, fieldOrder,
+                authored => DimensionViewPolicy.Shows((DimensionViewVisibility?)authored.DimensionViews, kind),
+                (authored, value) => authored.DimensionViews = (int?)DimensionViewPolicy.With((DimensionViewVisibility?)authored.DimensionViews, kind, value),
+                design => DimensionViewPolicy.Shows(design.DimensionViews, kind),
+                (design, value) => design.DimensionViews = DimensionViewPolicy.With(design.DimensionViews, kind, value));
 
         // A yes/no of a safety family. An empty field (a document of before the toggle) is its fallback, as the drawing reads it.
         private static SelectiveLinkedPropertyDescriptor YesNoOfFamily(

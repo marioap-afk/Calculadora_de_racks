@@ -41,8 +41,10 @@ namespace RackCad.Tests
                     new[] { fila.Text.Title, fila.Text.WithArticle, fila.Text.Possessive, fila.Text.Indefinite },
                     forma => Assert.False(string.IsNullOrWhiteSpace(forma)));
 
-                // La de un elemento no declara campo: la ventana le da el que ya tenia su medida.
-                Assert.True((fila.Field == null) == (fila.Target is SelectiveLinkedTarget.Place), fila.PropertyId + " no declara su campo");
+                // La de un elemento no declara campo: la ventana le da el que ya tenia su medida. También la de un elemento de una familia
+                // (I-74 Lote 09, ADR-0062): el tope y la parrilla de una casilla tienen el suyo junto a su casilla.
+                Assert.True((fila.Field == null) == (fila.Target is SelectiveLinkedTarget.Place or SelectiveLinkedTarget.FamilyPlace),
+                    fila.PropertyId + " no declara su campo");
                 if (fila.Field != null)
                 {
                     Assert.Equal(fila.PropertyId, fila.Field.Property);
@@ -65,6 +67,12 @@ namespace RackCad.Tests
                 else if (fila.Target is SelectiveLinkedTarget.Place lugar)
                 {
                     Assert.True(System.Enum.IsDefined(lugar.Kind));
+                }
+                else if (fila.Target is SelectiveLinkedTarget.FamilyPlace elemento)
+                {
+                    Assert.All(new[] { elemento.Type, elemento.Noun, elemento.Plural }, nombre => Assert.False(string.IsNullOrWhiteSpace(nombre)));
+                    Assert.True(System.Enum.IsDefined(elemento.Kind));
+                    Assert.Null(elemento.At); // la fila del catálogo no es de ninguna casilla
                 }
                 else
                 {

@@ -326,8 +326,31 @@ namespace RackCad.Application.VentanaRackCad
             else _unlinkableChoice[property] = text;
         }
 
-        /// <summary>The dimension views that are written: the loaded policy, exact, until <see cref="SetDimensionViews"/> chooses them.</summary>
-        public DimensionViewVisibility? DimensionViews { get; set; }
+        /// <summary>
+        /// The dimension views that are written: the loaded policy, exact, until <see cref="SetDimensionViews"/> or a variable chooses them.
+        /// I-74 Lote 09 (ADR-0062 §6): its three boxes are yes/no rows of the rack, so a variable Sí/No can govern each one; the policy is
+        /// the one the boxes say, with the rule of the classic editor (<see cref="DimensionViewPolicy.FromEditor"/>).
+        /// </summary>
+        public DimensionViewVisibility? DimensionViews
+        {
+            get
+            {
+                if (!SelectiveYesNoProperties.DimensionViews.All(box => _values.ContainsKey(box.Property))) return _unlinkableViews;
+                return Views(YesNo(SelectiveYesNoProperties.DimensionsFrontal), YesNo(SelectiveYesNoProperties.DimensionsLateral),
+                    YesNo(SelectiveYesNoProperties.DimensionsPlanta));
+            }
+            set
+            {
+                _unlinkableViews = value;
+                foreach (var (property, kind) in SelectiveYesNoProperties.DimensionViews)
+                {
+                    if (_values.ContainsKey(property)) _values[property] = SelectiveYesNoProperties.Of(DimensionViewPolicy.Shows(value, kind));
+                }
+            }
+        }
+
+        // A context built for a test may leave the boxes out of its rows: then the draft holds the policy apart, as it did before the lote.
+        private DimensionViewVisibility? _unlinkableViews;
 
         /// <summary>The dimension style; blank (or «(Automático)») is the automatic one.</summary>
         public string DimensionStyle { get; set; }
@@ -339,10 +362,16 @@ namespace RackCad.Application.VentanaRackCad
         /// </summary>
         public void SetDimensionViews(bool frontal, bool lateral, bool planta)
         {
+            DimensionViews = Views(frontal, lateral, planta);
+        }
+
+        // The policy the three boxes say: the loaded one, exactly, while they say what it shows; otherwise the rule of the classic editor.
+        private DimensionViewVisibility? Views(bool frontal, bool lateral, bool planta)
+        {
             var touched = frontal != Shows(_loadedDimensionViews, DimensionViewKind.Frontal)
                           || lateral != Shows(_loadedDimensionViews, DimensionViewKind.Lateral)
                           || planta != Shows(_loadedDimensionViews, DimensionViewKind.Planta);
-            DimensionViews = DimensionViewPolicy.FromEditor(_loadedDimensionViews, touched, frontal, lateral, planta);
+            return DimensionViewPolicy.FromEditor(_loadedDimensionViews, touched, frontal, lateral, planta);
         }
 
         /// <summary>Whether that type of view draws dimensions with the current policy (the rule of ADR-0035, as the classic boxes show it).</summary>
@@ -1075,18 +1104,40 @@ namespace RackCad.Application.VentanaRackCad
             _safety.Clear();
             _safety.AddRange(copies);
             SyncLinks(_familyRows.Select(row => row.PropertyId));
+            SyncLinksOfElements(); // I-74 Lote 09 (ADR-0062 §5): the boxes of a family leave with it too
         }
 
         /// <summary>Why the safety of «Editar seguridad…» cannot be applied: it changes or removes what a link governs. Null when it can.</summary>
         public string SafetyEditRefusal(IEnumerable<SelectiveSafetySelection> result)
         {
-            var after = Holding((result ?? Enumerable.Empty<SelectiveSafetySelection>()).Where(Draws));
+            var kept = (result ?? Enumerable.Empty<SelectiveSafetySelection>()).Where(Draws).ToList();
+            var after = Holding(kept);
             var touched = _familyRows
                 .Where(row => IsLinked(row.PropertyId) && SelectiveLinkedValues.Value(row, after, LinkedContext) != EffectiveOf(row.PropertyId))
-                .Select(row => row.Text?.WithArticle ?? TitleOf(row)).ToList();
+                .Select(row => row.Text?.WithArticle ?? TitleOf(row))
+                // I-74 Lote 09 (ADR-0062 §4): a linked box of the grid of the safety, the tope or the parrilla of one larguero.
+                .Concat(LinkedElements().Where(row => row.Target is SelectiveLinkedTarget.FamilyPlace && SafetyCellWith(row, kept) != EffectiveOf(row.PropertyId))
+                    .Select(row => TitleOf(row)))
+                .ToList();
             return touched.Count == 0 ? null
                 : "No se aplicó nada de «Editar seguridad…»: cambia o quita algo vinculado (" + RackDoorRules.Enumerate(touched)
                   + "). Eso se hace en «Extremos y seguridad».";
+        }
+
+        /// <summary>
+        /// Why these selections cannot replace the safety of the draft from «Matriz» or a card of a family (I-74 Lote 09, ADR-0062 §4): they
+        /// change the tope or the parrilla of a box a variable governs. Null when they can. «Editar seguridad…» says it with its own words.
+        /// </summary>
+        public string SafetyCellsRefusal(IEnumerable<SelectiveSafetySelection> result)
+        {
+            var kept = (result ?? Enumerable.Empty<SelectiveSafetySelection>()).ToList();
+            var touched = LinkedElements().Where(row => row.Target is SelectiveLinkedTarget.FamilyPlace && SafetyCellWith(row, kept) != EffectiveOf(row.PropertyId))
+                .OrderBy(row => row.Place.Value, SelectivePlace.ByPosition).ToList();
+            if (touched.Count == 0) return null;
+            var names = touched.Select(row => row.Text?.WithArticle ?? TitleOf(row)).ToList();
+            return "No se cambió nada: una variable de proyecto gobierna " + RackDoorRules.Enumerate(names.Take(6).Concat(names.Count > 6
+                       ? new[] { (names.Count - 6).ToString(CultureInfo.InvariantCulture) + " más" } : Array.Empty<string>()))
+                   + ". Escribe Sí o No en su campo «Variable Sí/No» o desvincula " + (touched.Count == 1 ? "la casilla." : "las casillas.");
         }
 
         // A design with only those selections, the same objects: what is written in it is written in them.
@@ -1503,7 +1554,7 @@ namespace RackCad.Application.VentanaRackCad
         private string ProblemOf(SelectiveLinkedPropertyDescriptor row)
         {
             if (row.Place.HasValue)
-                return ReadPlace(row) is not { } held ? "El vínculo de «" + TitleOf(row) + "» no tiene a qué aplicarse: " + row.Place.Value.Missing + "."
+                return ReadPlace(row) is not { } held ? "El vínculo de «" + TitleOf(row) + "» no tiene a qué aplicarse: " + MissingOf(row) + "."
                     : _linkedEffective.TryGetValue(row.PropertyId, out var given) && held != given ? LinkedElementReason(row) : null;
             var missing = SelectiveLinkedValues.Locate(row, Holding(_safety), LinkedContext).Problem;
             if (missing != null) return missing + ".";

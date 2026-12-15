@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using RackCad.Application.ProjectVariables;
 using RackCad.Application.Systems.Selective;
 using RackCad.Domain.Systems.Selective;
 
@@ -246,6 +247,29 @@ namespace RackCad.Application.VentanaRackCad
                    + (names.Count == 0 ? "El catálogo no tiene un tope para el poste estructural." : "Elige " + string.Join(" o ", names) + ".");
         }
 
+        /// <summary>
+        /// I-74 Lote 09 (ADR-0062 §1): the boxes of the grid of the safety those cells of the matrix are, in the fondos of the scope: each one
+        /// its front and its larguero. A cell with no larguero, or whose fondos disagree on «Larguero a piso», is none (the boxes do not write
+        /// it either). In the order of the cells, with no repeats.
+        /// </summary>
+        public static IReadOnlyList<SelectivePlace> Boxes(SelectiveDraftEditor editor, IEnumerable<SelectiveMatrixPosition> positions)
+        {
+            var boxes = new List<SelectivePlace>();
+            var scope = Fondos(editor);
+            foreach (var position in (positions ?? Enumerable.Empty<SelectiveMatrixPosition>()).Distinct())
+            {
+                var holders = scope.Where(fondo => position.LevelIndex >= 0 && position.LevelIndex < MatrixLevels(Bay(editor, fondo, position.FrontIndex))).ToList();
+                if (holders.Count == 0 || FloorDiffers(editor, holders, position.FrontIndex)) continue;
+                foreach (var grid in holders.Select(fondo => GridLevel(editor, fondo, position.FrontIndex, position.LevelIndex)).Where(g => g.HasValue).Distinct())
+                {
+                    var box = SelectivePlace.SafetyCell(position.FrontIndex, grid.Value);
+                    if (!boxes.Contains(box)) boxes.Add(box);
+                }
+            }
+
+            return boxes;
+        }
+
         /// <summary>True when the cell of the matrix carries a larguero in some fondo of the scope.</summary>
         public static bool IsCell(SelectiveDraftEditor editor, int front, int matrixLevel)
             => Fondos(editor).Any(fondo => GridLevel(editor, fondo, front, matrixLevel).HasValue);
@@ -314,6 +338,8 @@ namespace RackCad.Application.VentanaRackCad
                 else if (existing.Count == 0) off.Add(new SelectiveGridCell { Frente = demand.Front, Level = demand.Grid });
             }
 
+            // I-74 Lote 09 (ADR-0062 §4): a box a variable governs is not changed by hand, and the button does not change only the free ones.
+            if (editor.SafetyCellsRefusal(safety) is { } governed) return SelectiveSafetyEdit.Refuse(governed);
             editor.ReplaceSafety(safety);
             return new SelectiveSafetyEdit(counts.Sum(), 0, 0, 0, Array.Empty<int>(), Array.Empty<int>(), null,
                 templated.Count > 0 ? TemplatedText(type, templated) : null);
@@ -555,6 +581,7 @@ namespace RackCad.Application.VentanaRackCad
                 return SelectiveSafetyEdit.Refuse("No se escribió nada. " + string.Join(" ", reasons));
             }
 
+            if (editor.SafetyCellsRefusal(safety) is { } governed) return SelectiveSafetyEdit.Refuse(governed); // ADR-0062 §4
             editor.ReplaceSafety(safety);
             return new SelectiveSafetyEdit(written, onFloor, ambiguousCells, missing, ambiguous.ToList(), shifted.ToList(), null,
                 templated.Count > 0 ? TemplatedText(type, templated) : null);

@@ -33,7 +33,7 @@ public class SelectiveElementLinksDraftTests
     }
 
     private static PropertyId At(PropertyId measure, int a, int b = 0, int c = 0)
-        => new SelectivePlace(Assert.IsType<SelectiveLinkedTarget.Place>(Row(measure).Target).Kind, a - 1, b - 1, c - 1).Of(measure);
+        => new SelectivePlace(Row(measure).ElementKind.Value, a - 1, b - 1, c - 1).Of(measure);
 
     private static SelectiveLinkedPropertyDescriptor Row(PropertyId measure)
         => SelectiveLinkedProperties.All.OfElements().Single(row => row.PropertyId == measure);
@@ -118,7 +118,14 @@ public class SelectiveElementLinksDraftTests
         foreach (var row in SelectiveLinkedProperties.All.OfElements())
         {
             var draft = New(fondos: 3, fronts: 3);
-            var places = SelectivePlaces.All(draft.Design, Assert.IsType<SelectiveLinkedTarget.Place>(row.Target).Kind).ToList();
+            if (row.Target is SelectiveLinkedTarget.FamilyPlace family) // I-74 Lote 09 (ADR-0062): its boxes are there with their family
+            {
+                var piece = SelectiveSafetyFamilies.VariantsOfType(draft.Catalog.SafetyElements, family.Type).First().Id;
+                draft.ReplaceSafety(draft.CopySafety().Append(RackCadSafetyEdit.Fresh(family.Type, piece, RackCadSafetySystem.Selective, draft.Design.Bays.Count + 1)));
+                Assert.True(draft.Recompose(), draft.LastError);
+            }
+
+            var places = SelectivePlaces.All(draft.Design, row.ElementKind.Value).ToList();
             var elements = draft.ElementsOf(row.PropertyId, places);
             Assert.True(places.Count == elements.Count && places.Count > 1, row.PropertyId + " no está en el borrador");
 

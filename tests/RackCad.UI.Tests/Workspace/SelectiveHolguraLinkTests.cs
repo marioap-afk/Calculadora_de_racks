@@ -826,10 +826,12 @@ namespace RackCad.UI.Tests
             Assert.All(fields, field => Assert.Equal(SelectiveLinkedPropertyLabels.Title(field.Property), field.Title));
             Assert.Equal(new[]
                 {
-                    "basePlate|Dibujar placa base", "clearance|Holgura vertical", "dimensions|Cotas", "fondos|Fondos", "numberFronts|Numerar frentes",
-                    "numberLevels|Numerar niveles", "pallets|Mostrar tarimas", "peralte|Peralte del poste", "post|Poste", "rackName|Colocar nombre de rack",
-                    "scale|Escala de texto", "tolerance|Holgura horizontal",
-                }, // and the five yes/no of the rack (I-74 Lote 06), its two choices (Lote 07) and its two numbers (Lote 08)
+                    "basePlate|Dibujar placa base", "clearance|Holgura vertical", "dimensionsFrontal|Cotas en la frontal",
+                    "dimensionsLateral|Cotas en la lateral", "dimensionsPlanta|Cotas en la planta", "dimensions|Cotas", "fondos|Fondos",
+                    "numberFronts|Numerar frentes", "numberLevels|Numerar niveles", "pallets|Mostrar tarimas", "peralte|Peralte del poste", "post|Poste",
+                    "rackName|Colocar nombre de rack", "scale|Escala de texto", "tolerance|Holgura horizontal",
+                }, // and the five yes/no of the rack (I-74 Lote 06), its two choices (Lote 07), its two numbers (Lote 08) and the three views of
+                   // its dimensions (Lote 09)
                 fields.Where(field => open.LinkedPropertyStates.ContainsKey(field.Property))
                     .Select(field => field.Key + "|" + field.Title).OrderBy(text => text, StringComparer.Ordinal).ToArray());
             Assert.Equal(rows.Select(row => row.Field.Key + "|" + row.Text.Title).OrderBy(text => text, StringComparer.Ordinal),

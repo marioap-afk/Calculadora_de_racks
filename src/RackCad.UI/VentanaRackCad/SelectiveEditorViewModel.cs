@@ -1399,23 +1399,26 @@ namespace RackCad.UI.VentanaRackCad
             set { if (_editor.DrawPallets != value) SetYesNo(SelectiveYesNoProperties.DrawPallets, () => _editor.DrawPallets = value, nameof(DrawPallets)); }
         }
 
-        /// <summary>«Mostrar cotas en: Frontal», with the policy of the classic editor (ADR-0035).</summary>
+        /// <summary>
+        /// «Mostrar cotas en: Frontal», with the policy of the classic editor (ADR-0035). I-74 Lote 09 (ADR-0062 §6): a yes/no of the rack,
+        /// not changed by hand while a variable Sí/No governs it.
+        /// </summary>
         public bool DimensionsFrontal
         {
             get => _editor.ShowsDimensions(DimensionViewKind.Frontal);
-            set { if (DimensionsFrontal != value) SetViews(value, DimensionsLateral, DimensionsPlanta, nameof(DimensionsFrontal)); }
+            set { if (DimensionsFrontal != value) SetViews(DimensionViewKind.Frontal, value, nameof(DimensionsFrontal)); }
         }
 
         public bool DimensionsLateral
         {
             get => _editor.ShowsDimensions(DimensionViewKind.Lateral);
-            set { if (DimensionsLateral != value) SetViews(DimensionsFrontal, value, DimensionsPlanta, nameof(DimensionsLateral)); }
+            set { if (DimensionsLateral != value) SetViews(DimensionViewKind.Lateral, value, nameof(DimensionsLateral)); }
         }
 
         public bool DimensionsPlanta
         {
             get => _editor.ShowsDimensions(DimensionViewKind.Planta);
-            set { if (DimensionsPlanta != value) SetViews(DimensionsFrontal, DimensionsLateral, value, nameof(DimensionsPlanta)); }
+            set { if (DimensionsPlanta != value) SetViews(DimensionViewKind.Planta, value, nameof(DimensionsPlanta)); }
         }
 
         // ------------------------------------------------------------------ «Medio frente» (decision 7: in the inspector, with no dialog)
@@ -2143,8 +2146,19 @@ namespace RackCad.UI.VentanaRackCad
             OnPropertyChanged(propertyName);
         }
 
-        private void SetViews(bool frontal, bool lateral, bool planta, string propertyName)
+        private void SetViews(DimensionViewKind kind, bool value, string propertyName)
         {
+            var property = SelectiveYesNoProperties.DimensionViews.First(box => box.Kind == kind).Property;
+            if (_editor.IsLinked(property))
+            {
+                Say(_editor.LinkedReadOnlyReason(property), error: true);
+                OnPropertyChanged(propertyName);
+                return;
+            }
+
+            var frontal = kind == DimensionViewKind.Frontal ? value : DimensionsFrontal;
+            var lateral = kind == DimensionViewKind.Lateral ? value : DimensionsLateral;
+            var planta = kind == DimensionViewKind.Planta ? value : DimensionsPlanta;
             SetFlag(() => _editor.SetDimensionViews(frontal, lateral, planta), propertyName);
             OnPropertyChanged(nameof(DimensionsFrontal));
             OnPropertyChanged(nameof(DimensionsLateral));
@@ -2366,6 +2380,8 @@ namespace RackCad.UI.VentanaRackCad
             }
 
             MergeFields(ref _frontFields, BuildFrontFields(), nameof(FrontFields));
+            _topeLink = BuildSafetyCellLink("cTopeLink", SelectiveElementMeasures.TopeCell); // I-74 Lote 09 (ADR-0062): beside each box
+            _parrillaLink = BuildSafetyCellLink("cParrillaLink", SelectiveElementMeasures.ParrillaCell);
             RefreshSystemChoices(); // I-76: the section «Plantilla» of the inspector
             _postHeights = BuildPostHeights();
             foreach (var option in _scopes)
@@ -2377,6 +2393,7 @@ namespace RackCad.UI.VentanaRackCad
             }
 
             RaiseFloorBeam();
+            RaiseSafetyCellLinks();
             OnPropertyChanged(nameof(PostHeights));
             OnPropertyChanged(nameof(SelectedPositions));
             OnPropertyChanged(nameof(SelectedFronts));

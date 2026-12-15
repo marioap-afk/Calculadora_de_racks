@@ -267,7 +267,7 @@ namespace RackCad.Tests
 
         // ------------------------------------------------------------------ the nine yes/no in a rack
 
-        public static TheoryData<string, string, double> Nine => new()
+        public static TheoryData<string, string, double> EveryYesNo => new()
         {
             // The yes/no, the case whose rack has its element (a family piece, a second fondo), and the value of that case.
             { "selective.drawBasePlate", ProjectPropertyIds.SelectiveVerticalClearanceToken, 5.0 },
@@ -279,17 +279,23 @@ namespace RackCad.Tests
             { "selective.safety.parrillaFrontal", "selective.safety.parrillaAncho", 20.0 },
             { "selective.safety.parrillaLateral", "selective.safety.parrillaAncho", 20.0 },
             { "selective.front.floorBeam@2.1", "selective.front.floorBeamRise@2.1", 8.0 },
+            // I-74 Lote 09 (ADR-0062): the three views of «Mostrar cotas en», and the tope and the parrilla of a box of the grid (F2 · larguero 2).
+            { "selective.dimensionsFrontal", ProjectPropertyIds.SelectiveVerticalClearanceToken, 5.0 },
+            { "selective.dimensionsLateral", ProjectPropertyIds.SelectiveVerticalClearanceToken, 5.0 },
+            { "selective.dimensionsPlanta", ProjectPropertyIds.SelectiveVerticalClearanceToken, 5.0 },
+            { "selective.safetyCell.tope@2.2", "selective.safety.topeSaque", 6.0 },
+            { "selective.safetyCell.parrilla@2.2", "selective.safety.parrillaAncho", 20.0 },
         };
 
         [Fact]
-        public void TheNineAreEveryYesNoOfTheCatalogue()
+        public void TheseAreEveryYesNoOfTheCatalogue()
         {
-            var tokens = Nine.Select(row => (string)row[0]).Select(token => token.Split('@')[0]).OrderBy(token => token, StringComparer.Ordinal);
+            var tokens = EveryYesNo.Select(row => (string)row[0]).Select(token => token.Split('@')[0]).OrderBy(token => token, StringComparer.Ordinal);
             Assert.Equal(LinkedPropertyContractCases.YesNoTokens.Concat(LinkedPropertyContractCases.YesNoElementRows).OrderBy(token => token, StringComparer.Ordinal), tokens);
         }
 
         [Theory]
-        [MemberData(nameof(Nine))]
+        [MemberData(nameof(EveryYesNo))]
         public void EachYesNoOpensWithTheValueOfItsVariable(string token, string caseToken, double caseValue)
         {
             var design = LinkedPropertyContractCases.Of(caseToken).Design(caseValue);
@@ -307,7 +313,7 @@ namespace RackCad.Tests
         }
 
         [Theory]
-        [MemberData(nameof(Nine))]
+        [MemberData(nameof(EveryYesNo))]
         public void EachYesNoLinkedInTheDraftIsWrittenAndUnlinkedKeepsItsValue(string token, string caseToken, double caseValue)
         {
             var draft = SelectiveDraftEditor.CreateNew(Catalog);
