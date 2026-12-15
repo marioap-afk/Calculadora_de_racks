@@ -67,6 +67,27 @@ namespace RackCad.UI.Tests
             Assert.Equal(before, editor.Draft.Design!.Bays[1].Levels[1].BeamPeralte);
         }
 
+        // Smoke of the session in AutoCAD (OV-05): the refusal said why, but the list «Larguero» kept showing the larguero it did not apply
+        // until the cell was chosen again.
+        [Fact]
+        public void ALargueroTheGovernedPeralteRefusesGoesBackInItsList()
+        {
+            const string Tube = "LARGUERO_TUBO_1_9_3_REMACHES";
+            var editor = Linkable(Structure(), Register());
+            editor.ClickCell(1, 1, control: false, shift: false); // F2 · N2
+            Enter(PeralteLink(editor), "=P55");
+            var beam = editor.Draft.Design!.Bays[1].Levels[1].BeamId;
+            var list = Choice(editor.CellFields, "cBeam");
+            var shown = list.SelectedValue;
+            Assert.Contains(list.Options, option => option.Value == Tube);
+
+            list.SelectedValue = Tube;
+
+            Assert.Contains("No se aplicó nada", list.Error);
+            Assert.Equal(shown, list.SelectedValue); // the list goes back to the larguero it showed
+            Assert.Equal(beam, editor.Draft.Design!.Bays[1].Levels[1].BeamId);
+        }
+
         [Fact]
         public void ACellWhoseN1IsOnTheFloorHasNoFieldForThePeralte()
         {
