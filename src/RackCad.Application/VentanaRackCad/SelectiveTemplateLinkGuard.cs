@@ -41,8 +41,9 @@ namespace RackCad.Application.VentanaRackCad
 
         /// <summary>
         /// Why <paramref name="after"/> is refused, from <paramref name="before"/>: a frente or a cell that used a template would stop having
-        /// what it gives, or a variable would say otherwise than a template of the tope or the parrilla of one larguero. A frente or a cell
-        /// that leaves the rack is no reason, nor is what was already so. <paramref name="authored"/> is the document of
+        /// what it gives, two templates would ask different things of the tope or the parrilla of one larguero (a variable moves the largueros
+        /// of a front), or a variable would say otherwise than a template of them. A frente or a cell that leaves the rack is no reason, nor is
+        /// what was already so. <paramref name="authored"/> is the document of
         /// <paramref name="after"/>, with its links. Null when there is none.
         /// </summary>
         internal static string Refusal(SelectivePalletDesign before, SelectivePalletDesign after, SelectivePalletDesignDocument authored, SelectiveLinkedContext context)
@@ -59,6 +60,9 @@ namespace RackCad.Application.VentanaRackCad
                 return Where(place, fondos.Count) + " usa la plantilla de " + (place.Level.HasValue ? "nivel" : "frente") + " «" + place.Template.Name
                        + "», y una variable cambiaría lo que esa plantilla da." + WayOut;
             }
+
+            if (SelectiveSystemTemplateSafety.Conflict(after) is { } conflict && SelectiveSystemTemplateSafety.Conflict(before) == null)
+                return "dos plantillas pedirían cosas distintas. " + conflict + " Quita antes una de las dos, o desvincula la medida.";
 
             var known = Clashes(before, authored, context).Select(clash => clash.Row.PropertyId).ToHashSet();
             var fresh = Clashes(after, authored, context).FirstOrDefault(clash => !known.Contains(clash.Row.PropertyId));
@@ -92,6 +96,24 @@ namespace RackCad.Application.VentanaRackCad
             return measure == SelectiveElementMeasures.TopeCell ? (SelectiveSafetyDefaults.TopeType, at.A, at.B)
                 : measure == SelectiveElementMeasures.ParrillaCell ? (SelectiveSafetyDefaults.ParrillaType, at.A, at.B)
                 : null;
+        }
+
+        /// <summary>
+        /// The «larguero a piso» of a front that stops being linked (<paramref name="row"/>, already out of the links or about to be): the tope
+        /// and the parrilla that the templates of <paramref name="drawn"/> give its largueros stay written in the document, as the editor
+        /// leaves them, so the rack keeps what it draws. A box with its own link is not touched; nothing for any other row.
+        /// </summary>
+        internal static void KeepSafety(SelectiveLinkedPropertyDescriptor row, SelectivePalletDesignDocument authored, SelectivePalletDesign drawn, SelectiveLinkedContext context)
+        {
+            if (SelectivePlace.BaseOf(row.PropertyId) != SelectiveElementMeasures.FloorBeam || row.Place is not { } front) return;
+            if (SelectiveSystemTemplateSafety.Conflict(drawn) != null) return; // none is given then, as Impose
+            foreach (var demand in SelectiveSystemTemplateSafety.Demands(drawn).Where(demand => demand.Front == front.B))
+            {
+                var box = SelectivePlace.SafetyCell(demand.Front, demand.Grid).Of(
+                    SelectiveSafetyDefaults.IsType(demand.Type, SelectiveSafetyDefaults.TopeType) ? SelectiveElementMeasures.TopeCell : SelectiveElementMeasures.ParrillaCell);
+                if (authored.HasBindingEntry(box) || !context.Properties.TryGetDescriptor(box, out var descriptor)) continue;
+                SelectiveLinkedValues.TryWrite(descriptor, authored, demand.On ? 1.0 : 0.0, context, out _); // a rack with no tope or parrilla has none to keep
+            }
         }
 
         private static string Where(SelectiveSystemTemplatePlace place, int fondos)

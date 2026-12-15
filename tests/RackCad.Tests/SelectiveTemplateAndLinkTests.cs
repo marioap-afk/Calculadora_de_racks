@@ -35,9 +35,9 @@ namespace RackCad.Tests
             return template;
         }
 
-        private static DrawingSystemTemplate Nivel(bool? tope = null)
+        private static DrawingSystemTemplate Nivel(bool? tope = null, string id = "n1", string name = "Nivel base")
         {
-            var template = new DrawingSystemTemplate { Id = "n1", Name = "Nivel base", Kind = DrawingSystemTemplateKind.Nivel };
+            var template = new DrawingSystemTemplate { Id = id, Name = name, Kind = DrawingSystemTemplateKind.Nivel };
             template.Levels.Add(SelectiveSystemTemplates.CopyLevel(SelectiveTemplateFixtures.Bay().Levels[0]));
             if (tope != null) SelectiveSystemTemplates.SetSafety(template, 0, null, tope);
             return template;
@@ -261,6 +261,136 @@ namespace RackCad.Tests
             var refused = Change(rack, Both(false, 4), "T", "Sí", out _);
             Assert.True(refused.IsBlocked);
             Assert.Contains("gobierna el tope de F2 · larguero 1", refused.Error);
+        }
+
+        // ------------------------------------------------------------------ the larguero a piso of a variable
+
+        private static PropertyId Floor(int fondo, int front) => SelectivePlace.Front(fondo, front).Of(SelectiveElementMeasures.FloorBeam);
+
+        private static string Off(SelectivePalletDesign design)
+            => string.Join(" ", design.SafetySelections.Single().TopeOffCells.OrderBy(c => c.Frente).ThenBy(c => c.Level).Select(c => "F" + (c.Frente + 1) + "L" + (c.Level + 1)));
+
+        // N2 of F2 uses a level template with no tope.
+        private static SelectivePalletDesign NoTopeInN2()
+        {
+            var editor = Editor(WithTope());
+            Assert.Null(editor.UseNivelTemplate(new[] { new SelectiveMatrixPosition(1, 1) }, Nivel(tope: false)).Error);
+            Assert.True(editor.Recompose(), editor.LastError);
+            return editor.Design;
+        }
+
+        // Two fondos: N2 of F2 in fondo 1 with no tope (larguero 1), N3 of F2 in fondo 2 with it (larguero 2).
+        private static SelectiveDraftEditor TwoThatAgree()
+        {
+            var editor = Editor(WithTope());
+            Assert.Null(editor.SetFondoCount(2).Error);
+            Assert.True(editor.Recompose(), editor.LastError);
+            Assert.Null(editor.WithinScope(0, () => editor.UseNivelTemplate(new[] { new SelectiveMatrixPosition(1, 1) }, Nivel(false, "n1", "Sin tope"))).Error);
+            Assert.Null(editor.WithinScope(1, () => editor.UseNivelTemplate(new[] { new SelectiveMatrixPosition(1, 2) }, Nivel(true, "n2", "Con tope"))).Error);
+            Assert.True(editor.Recompose(), editor.LastError);
+            return editor;
+        }
+
+        [Fact]
+        public void AVariableThatMakesTwoTemplatesAskDifferentThingsIsRefused_AlsoInACopyAndInTheField()
+        {
+            var refused = Change(Rack(TwoThatAgree().Design, RackA, (Floor(0, 1).Value, H)), YesNo(false), "T", "Sí", out _);
+            Assert.True(refused.IsBlocked);
+            Assert.Contains("no admite el cambio de variables: dos plantillas pedirían cosas distintas. El tope va con el larguero en todos los fondos: en F2", refused.Error);
+
+            var editor = TwoThatAgree();
+            Assert.Null(editor.SetLinkedSource(new[] { Floor(0, 1) }, Link(0.0), 0.0).Error);
+            Assert.True(editor.Recompose(), editor.LastError);
+            Assert.True(SelectiveDoorInsertion.PlanCopy(editor.SnapshotForWrite(), Guid.NewGuid().ToString(), "B", Read(YesNo(false)), Context).CanCopy);
+            var copy = SelectiveDoorInsertion.PlanCopy(editor.SnapshotForWrite(), Guid.NewGuid().ToString(), "B", Read(YesNo(true)), Context);
+            Assert.False(copy.CanCopy);
+            Assert.Contains("dos plantillas pedirían cosas distintas", copy.Reason);
+
+            // The field of the window says it too: the draft is not composed, as with the box by hand.
+            var field = TwoThatAgree();
+            var edit = field.SetLinkedSource(new[] { Floor(0, 1) }, Link(1.0), 1.0);
+            Assert.True(edit.Refused || !field.Recompose());
+        }
+
+        [Fact]
+        public void ARackThatAlreadyDisagreedGoesBackWithItsVariable()
+        {
+            // Written before this rule: the change that takes the disagreement away is not refused.
+            var rack = Rack(TwoThatAgree().Design, RackA, (Floor(0, 1).Value, H));
+            Assert.False(Change(rack, YesNo(true), "T", "No", out var mutation).IsBlocked);
+            Assert.Null(SelectiveSystemTemplateSafety.Conflict(mutation.EffectiveOutput));
+        }
+
+        [Fact]
+        public void UnlinkingTheLargueroAPisoKeepsTheTopesTheRackDraws()
+        {
+            var rack = Rack(NoTopeInN2(), RackA, (Floor(0, 1).Value, H));
+            Assert.False(Change(rack, YesNo(false), "T", "Sí", out var changed).IsBlocked);
+            var drawn = Off(changed.EffectiveOutput);
+            Assert.Contains("F2L2", drawn);
+
+            // «Desvincular todos y eliminar» of the page.
+            var plan = ProjectVariablesBatch.Plan(Read(YesNo(true)), new[] { View(changed.AuthoredOutput) },
+                new ProjectVariablesBatchRequest(new[] { new ProjectVariableDraftRow(H, false, "T", null, ProjectVariableDraftRemoval.UnlinkAllAndDelete) }, Array.Empty<string>()), Context);
+            Assert.True(plan.IsSuccess, string.Join(" | ", plan.Errors.Select(error => error.Text)));
+            var unlinked = Assert.Single(plan.Plan.RackMutations);
+            Assert.Equal(drawn, Off(unlinked.EffectiveOutput));
+            Assert.False(RegistryCommit.Prepare(plan.Plan, Read(YesNo(true)), new[] { View(changed.AuthoredOutput) }, SelectiveTemplateFixtures.Catalog).IsBlocked);
+
+            // The same one at a time, and deleting the variable from the classic window.
+            var one = ProjectVariableMutationPreflight.Unlink(YesNo(true), RackA, Floor(0, 1), new[] { View(changed.AuthoredOutput) }, Context);
+            Assert.Equal(drawn, Off(Assert.Single(one.Plan.RackMutations).EffectiveOutput));
+            var all = ProjectVariableMutationPreflight.UnlinkAllAndDelete(YesNo(true), VariableId.Parse(H), new[] { View(changed.AuthoredOutput) }, Context);
+            Assert.Equal(drawn, Off(Assert.Single(all.Plan.RackMutations).EffectiveOutput));
+
+            // And the window opens it as it is drawn.
+            Assert.Equal(drawn, Off(Editor(unlinked.AuthoredOutput.ToDomain()).Design));
+        }
+
+        [Fact]
+        public void ARepairedLargueroAPisoCarriesTheTopesOfItsTemplates()
+        {
+            // The number behind the link is Sí and the marks are those of No: the variable is gone, and what is kept governs again.
+            var design = NoTopeInN2();
+            design.Bays[1].FloorBeam = true;
+            var rack = Rack(design, RackA, (Floor(0, 1).Value, H));
+
+            var repair = ProjectVariableMutationPreflight.RepairBrokenRack(G9ContractTestSupport.Registry(), RackA, new[] { View(rack) }, true, Context);
+
+            Assert.True(repair.IsSuccess, repair.Error);
+            Assert.Contains("F2L2", Off(Assert.Single(repair.Plan.RackMutations).EffectiveOutput));
+        }
+
+        [Fact]
+        public void ALinkOfAnythingElseSaysNothingOfTheTopes()
+        {
+            // The marks of the rack are not those of its template (the classic editor knows no templates): what is drawn is the same with and
+            // without a link of the holgura.
+            var design = NoTopeInN2();
+            design.SafetySelections.Single().TopeOffCells.Clear();
+            var resolver = new SelectiveEffectiveDesignResolver();
+
+            var plain = resolver.Resolve(Rack(design, RackA), null, Context);
+            var linked = resolver.Resolve(Rack(design, RackA, (ClearanceToken, H)), Registry(3.0, null, 6.0), Context);
+
+            Assert.True(linked.IsSuccess, linked.Error);
+            Assert.Equal(Off(plain.Design), Off(linked.Design));
+        }
+
+        [Fact]
+        public void ACountThatAddsOrTakesWhatHasTemplatesIsNotRefused()
+        {
+            foreach (var (token, from, to) in new[]
+            {
+                (SelectivePlace.Fondo(0).Of(SelectiveCountProperties.FondoFronts).Value, 3, 1), (SelectivePlace.Fondo(1).Of(SelectiveCountProperties.FondoFronts).Value, 3, 5),
+                (SelectiveCountProperties.Fondos.Value, 2, 1), (SelectiveCountProperties.Fondos.Value, 2, 3),
+                (Of(1, SelectiveCountProperties.FrontLevels).Value, 3, 1), (Of(1, SelectiveCountProperties.FrontLevels).Value, 3, 5),
+            })
+            {
+                var rack = Rack(TwoThatAgree().Design, RackA, (token, H));
+                var commit = Change(rack, G9ContractTestSupport.Registry(LinkedNumberTests.NumberJson(H, "N", from)), "N", to.ToString(), out _);
+                Assert.False(commit.IsBlocked, token + ": " + commit.Error);
+            }
         }
 
         // ------------------------------------------------------------------ copies and templates of the library

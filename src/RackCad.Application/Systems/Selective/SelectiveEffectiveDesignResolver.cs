@@ -250,24 +250,28 @@ namespace RackCad.Application.Systems.Selective
             return SelectiveEffectiveResolution.Success(design);
         }
 
-        // I-74 Lote 13 with I-76: a variable may move the largueros of a front (its «larguero a piso», its levels), and the tope and the parrilla
-        // its templates give go with them, as the editor puts them on every recomposition. A box a variable governs keeps what the variable says,
-        // also after the structure was put by the draft (SelectiveStructureCounts), which knows no links.
+        // I-74 Lote 13 with I-76: a variable that gives the «larguero a piso» of a front moves its largueros, and the tope and the parrilla its
+        // templates give go with them, as the editor puts them on every recomposition; only in those fronts: a link of anything else says
+        // nothing of them (the levels are put by the draft, SelectiveStructureCounts). A box a variable governs keeps what the variable says,
+        // also after that draft, which knows no links.
         private static void GiveTemplateSafety(
             SelectivePalletDesign design, IReadOnlyList<(SelectiveLinkedPropertyDescriptor Descriptor, double Value)> values, SelectiveLinkedContext context)
         {
             if (design.SystemTemplates.Count == 0) return;
             var governed = new HashSet<(string, int, int)>();
+            var moved = new HashSet<int>();
             foreach (var (row, value) in values)
             {
+                if (SelectivePlace.BaseOf(row.PropertyId) == SelectiveElementMeasures.FloorBeam && row.Place is { } front) moved.Add(front.B);
                 if (RackCad.Application.VentanaRackCad.SelectiveTemplateLinkGuard.BoxOf(row) is not { } box) continue;
                 governed.Add(box);
                 if (SelectivePlaces.Exists(design, row.Place.Value) && SelectiveLinkedValues.Value(row, design, context) != value)
                     SelectiveLinkedValues.TryWrite(row, design, value, context, out _);
             }
 
+            if (moved.Count == 0) return;
             SelectiveSystemTemplateSafety.Impose(design, design.SafetySelections, context.Products?.SafetyElements, out _,
-                demand => governed.Contains((demand.Type, demand.Front, demand.Grid)));
+                demand => !moved.Contains(demand.Front) || governed.Contains((demand.Type, demand.Front, demand.Grid)));
         }
 
         /// <summary>The variable of the entry exactly as it was persisted (null for an expression or a null entry).</summary>
