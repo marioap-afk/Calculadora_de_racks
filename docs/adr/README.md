@@ -97,6 +97,7 @@ en una sesión. Esas van en comentarios de código o en el cuerpo del commit.
 | [0059](0059-variables-de-lista.md) | Variables de proyecto de lista, y las elecciones de lista del Selectivo se vinculan a ellas por referencia directa | aceptado |
 | [0060](0060-variables-de-numero-y-conteos.md) | Variables de proyecto de número, y los números y conteos del Selectivo se vinculan a ellas, también los que cambian su estructura | aceptado |
 | [0061](0061-plantillas-de-dibujo-copia-por-rack-y-enlace-por-id.md) | Plantillas de dibujo: copia en cada rack, registro en el dibujo y enlace por identificador | propuesto |
+| [0062](0062-vinculos-en-la-rejilla-de-seguridad.md) | El tope y la parrilla de cada celda se vinculan en la casilla de la rejilla de seguridad, y cada vista de «Mostrar cotas en» es un sí/no | propuesto |
 
 Iniciativa `docs/adr-retroactivos` (I-07): los ADR-0006…0018 retro-documentan las trece decisiones de la
 antigua tabla de HANDOFF §7, una por ADR, y fueron **aceptados por el dueño el 2026-07-22** («Sí,
@@ -321,3 +322,8 @@ reemplaza a ningún ADR. Registro en [`docs/automation/decisions/I-74-L08.md`](.
 **ADR-0061 nació `propuesto` el 2026-12-14** al integrar I-75 e I-76, ramas rápidas sin contrato ni Architect. Por eso se
 redactó después de implementar. Registra cómo quedan guardadas en el DWG las plantillas de dibujo de I-76, que sustituyen la
 «cabecera tipo» de I-75. Los números 0055 a 0060 ya los usan los ADR de las ramas de I-74 (Lotes 02 a 08), todavía sin integrar.
+
+**ADR-0062 nació `propuesto` el 2026-12-14** con el Lote 09 de I-74: el tope y la parrilla de cada celda se vinculan a una variable Sí/No en
+la casilla de la rejilla de seguridad (un frente y un larguero, iguales en todos los fondos), con un destino nuevo, el campo de un elemento
+de una familia; y cada vista de «Mostrar cotas en» es un sí/no del rack. Extiende ADR-0055, ADR-0056 y ADR-0058; no reemplaza a ningún
+ADR. Registro en [`docs/automation/decisions/I-74-L09.md`](../automation/decisions/I-74-L09.md).

@@ -1,0 +1,112 @@
+---
+schema: rackcad-initiative/v2
+id: I-74-L09
+title: Ampliación del sistema paramétrico — Lote 09, los sí/no que le faltan al Selectivo (cotas por vista, tope y parrilla de cada celda)
+type: architecture
+status: claimed
+workflow: V2
+conceptual_initiative: I-74
+delivery_unit: I-74-L09 (Lote 09; los sí/no que quedan del Selectivo y el lugar de la rejilla de seguridad)
+archetype: FOUNDATION EVOLUTION
+materiality: [M-02, M-03, M-04, M-08]
+branch: architecture/ampliacion-sistema-parametrico-l09
+base_branch: main
+priority:
+size:
+depends_on: [I-74, I-74-L02, I-74-L03, I-74-L04, I-74-L05, I-74-L06, I-74-L07, I-74-L08]
+conflicts_with: [architecture/ampliacion-sistema-parametrico-l02, architecture/ampliacion-sistema-parametrico-l03, architecture/ampliacion-sistema-parametrico-l04, architecture/ampliacion-sistema-parametrico-l05, architecture/ampliacion-sistema-parametrico-l06, architecture/ampliacion-sistema-parametrico-l07, architecture/ampliacion-sistema-parametrico-l08, fix/push-back-dos-de-fondo]
+hot_files: [docs/ROADMAP.md]
+coordination_strategy: rama propia desde main 9bddb466 (con I-75 e I-76), apilada sobre la rama del Lote 08 (merge 1f163c7a); se integra después de los Lotes 02 a 08; el editor clásico no gana funciones (ADR-0052)
+context_packs: [architecture-kernel, system-selective, ui-editors, persistence]
+consumes: [I-74-L08 (READY FOR OWNER VALIDATION, Candidato 3e3d123e; consumido desde su rama, punta 53a10ace)]
+extends: [Linked Properties — extensión de I-74 Lotes 04 a 08]
+introduces: [Lugar de la rejilla de seguridad (frente y larguero, común a los fondos) para los vínculos de una familia]
+discovery_ref: docs/initiatives/I-74-L09-si-no-que-faltan.md §3
+freeze_ref:
+freeze_delta_ref:
+amendment_refs: []
+ov_assignment_ref: docs/initiatives/I-74-L09-si-no-que-faltan.md §7
+decision_refs: [docs/automation/decisions/I-74-L09.md]
+evidence_ref: docs/initiatives/I-74-L09-si-no-que-faltan.md §8
+automation_state_path:
+requires_ci: true
+requires_plugin_build: true
+requires_autocad: true
+requires_owner_decision: true
+requires_owner_validation: true
+automation:
+  enabled: false
+  auto_merge: false
+  max_attempts: 3
+---
+
+# I-74-L09 — Los sí/no que le faltan al Selectivo (ID22) — Lote 09
+
+Proceso corto (CD-L03-05): **este es el único documento del lote**, con pruebas automáticas, una sola revisión al final y la validación del
+Owner. Decisiones y literal de la orden: [decisiones](../automation/decisions/I-74-L09.md). Decisión de arquitectura:
+[ADR-0062](../adr/0062-vinculos-en-la-rejilla-de-seguridad.md), **propuesto**.
+
+## 1. Objetivo
+
+El Owner ordenó que nada quede sin variable. Este lote vincula a una variable Sí/No los sí/no del Selectivo que aún no se pueden vincular en
+la ventana RackCad, salvo los de los tramos y el desviador (§2):
+
+| # | Campo | Dónde vive | Qué admite |
+|---|---|---|---|
+| 1 | Mostrar cotas en: Frontal | rack | Sí o No |
+| 2 | Mostrar cotas en: Lateral | rack | Sí o No |
+| 3 | Mostrar cotas en: Planta | rack | Sí o No |
+| 4 | Tope de una celda («Seguridad de la celda» › Tope) | casilla de la rejilla de seguridad: un frente y un larguero, en todos los fondos | Sí o No |
+| 5 | Parrilla de una celda («Seguridad de la celda» › Parrilla) | la misma casilla | Sí o No |
+
+## 2. Fuera
+
+Los tramos del medio frente (su longitud, «Con largueros» y «Se calcula») y el desviador por poste y nivel: sus lugares dependen de los
+postes intermedios que da la geometría, y van juntos en el lote siguiente. Las elecciones que los Lotes 06 y 07 dejaron fuera (el tipo de
+cabecera, el peralte del larguero, el estilo de cota, los lados, «Dónde va el tope» y «Contra qué fondo»), en otro lote. Los textos (el nombre
+del rack y «Propiedades»), al final y con una pregunta al Owner. «Todos los postes: Peralte», que no guarda un valor (Lote 08). Condiciones.
+Otros sistemas. El editor clásico (ADR-0052).
+
+## 3. Cómo funciona
+
+1. **Las cotas por vista.** Junto a cada casilla de «Mostrar cotas en» (Frontal, Lateral, Planta) aparece el campo «Variable Sí/No», como
+   junto a «Dibujar placa base». Vinculada, la casilla sigue a su variable y no se cambia a mano. Un rack que nunca eligió vistas (dibuja
+   cotas en todas) no guarda nada nuevo mientras sus casillas digan lo de siempre.
+2. **El tope y la parrilla de una celda.** Hoy se guardan por frente y larguero, iguales en todos los fondos («Van por frente y nivel en
+   todo el rack, no por fondo»). Ese es el lugar de su vínculo: la **casilla** «F3 · larguero 2», el segundo larguero desde abajo del frente
+   3, en todos los fondos. En «Matriz», junto a las casillas «Tope» y «Parrilla» de «Seguridad de la celda» aparece un campo para vincular
+   las casillas de las celdas elegidas; cada una guarda su propio vínculo (ADR-0056 §6) y el campo dice «Varía» cuando no tienen lo mismo.
+3. **Mientras una casilla esté vinculada**, «Tope» y «Parrilla» de la celda, y «En todas las celdas» y «En ninguna» de su tarjeta, no la
+   cambian: lo rehúsan y dicen qué celda gobierna una variable.
+4. **Solo con la familia elegida.** Un rack sin tope (o sin parrilla) no tiene esas casillas: su vínculo no tiene a qué aplicarse y lo dice,
+   como el de una medida de la familia. Una celda en el piso, sin larguero, no tiene casilla.
+5. **Lo que se quita se lleva sus vínculos.** Bajar frentes o niveles, o quitar el larguero a piso, deja un frente con menos largueros: los
+   vínculos de las casillas que ya no existen se van, como los de las celdas (Lote 08).
+6. **Compatibilidad.** El formato del rack no cambia: una versión anterior rechaza, sin dañarlo, un rack con uno de estos campos vinculado. El
+   registro de variables no cambia. El editor clásico no vincula estos campos.
+
+## 4. Puntos que toca
+
+`ProjectVariables/SelectiveLinkedProperties`, `SelectiveLinkedValues` y `SelectivePlace` (las filas nuevas y el lugar de la rejilla);
+`Systems/Shared/DimensionViewPolicy` (leer y poner una vista); `VentanaRackCad/SelectiveDraftEditor` y `SelectiveSafetyView` (las casillas
+como filas y elementos, y los rechazos). En `RackCad.UI`, el editor del Selectivo («Poste y anotaciones» y «Seguridad de la celda»).
+
+## 5. Coordinación
+
+Base: `main` `9bddb466`, que ya tiene I-75 e I-76. La rama apila el Lote 08 con los choques del editor Selectivo resueltos como en la copia
+combinada que validó el Owner (decisiones §2). Se integra después de los Lotes 02 a 08, que esperan la validación del Owner. El arreglo del
+Push Back (`fix/push-back-dos-de-fondo`) no está en esta rama.
+
+## 6. Pruebas
+
+Cada campo del §1 vinculado, cambiado por la variable y desvinculado, desde el borrador y desde un rack dibujado; un rack sin vistas elegidas
+que no cambia; las casillas de tope y parrilla en dos fondos con distinto larguero a piso; los rechazos de las casillas y las tarjetas; un
+rack sin la familia; lo que se quita se lleva sus vínculos; plantillas; el clásico. Suites completas Core y UI, y CI en Release.
+
+## 7. Validación del Owner
+
+Guía: `docs/automation/evidence/I-74-L09-ov-guide.md`, se escribe con el candidato. No la ejecuta ni la aprueba la sesión.
+
+## 8. Resultado
+
+Pendiente.
