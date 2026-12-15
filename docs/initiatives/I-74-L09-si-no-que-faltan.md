@@ -154,3 +154,17 @@ casilla, y que la pregunta de quitar una familia nombra los vínculos de sus cas
 La guía de la validación es [I-74-L09-ov-guide.md](../automation/evidence/I-74-L09-ov-guide.md): siete casos. No hay smoke en AutoCAD. El
 Owner tiene pendiente aceptar el ADR-0062 y la Owner Validation de los Lotes 02 a 09. **OWNER VALIDATION AND INTEGRATION REMAIN
 UNAUTHORIZED.**
+
+### 8.4 Smoke de la sesión (2026-12-15)
+
+Con los lotes siguientes parados en decisiones del Owner, la sesión recorrió la guía en su propio AutoCAD (sin otro AutoCAD abierto), con
+el DLL del Lote 13 (`af2ec5e4`), que contiene este Candidato, en un dibujo nuevo en pulgadas. **No es la Owner Validation.**
+
+- **Los siete casos, bien.** «Cotas en la frontal» vinculada a `COTA` (No) apaga su casilla y la frontal sale sin cotas mientras la
+  planta las lleva; `COTA` = Sí las pone solo en la frontal. El tope de F2 · N3 vinculado a `TOPE` (No) apaga su casilla; F2 · N1 no
+  tiene tope (piso sin larguero) y F1 · N3 se cambia a mano; la frontal sale sin el tope de N3 de F2. «Topes en todas las celdas» se
+  rehúsa con el motivo; `TOPE` = Sí pone el tope; y «¿Quitar topes?» nombra el vínculo, que «Descartar» recupera.
+- **Guía precisada en OV-02.** Un rack nuevo nace con «Cotas» en «Ninguna» (el valor de fábrica del Selectivo), y con «Ninguna» no
+  salen las casillas de «Mostrar cotas en». La guía decía «Estándar»; ahora pide elegirlo.
+
+El Candidato de este lote no cambia. La Owner Validation y la integración siguen sin autorizar.
