@@ -444,6 +444,12 @@ namespace RackCad.UI.VentanaRackCad
 
         public string InspectorTag => _selected?.Tag ?? string.Empty;
 
+        /// <summary>
+        /// The type of the chosen variable, as ADR-0059 §1 names it: «Longitud», «Número», «Sí/No» or «Lista: Cotas», «Lista: Larguero»…
+        /// (I-74 Lote 13, smoke of the Lote 07, OV-01: the window never showed it).
+        /// </summary>
+        public string InspectorTypeText => _selected?.TypeText ?? string.Empty;
+
         public string InspectorName
         {
             get => _inspectorName;
@@ -1380,7 +1386,7 @@ namespace RackCad.UI.VentanaRackCad
         {
             foreach (var name in new[]
                      {
-                         nameof(Selected), nameof(HasSelection), nameof(HasNoSelection), nameof(InspectorTitle), nameof(InspectorTag),
+                         nameof(Selected), nameof(HasSelection), nameof(HasNoSelection), nameof(InspectorTitle), nameof(InspectorTag), nameof(InspectorTypeText),
                          nameof(InspectorReadOnly), nameof(InspectorNameError), nameof(InspectorDefinitionError), nameof(InspectorUnit),
                          nameof(InspectorValueText), nameof(InspectorValueHint), nameof(InspectorIsYesNo), nameof(InspectorIsLength), nameof(InspectorDefinitionHint), nameof(InspectorEditable), nameof(InspectorYesNo), nameof(InspectorIsChoice), nameof(InspectorChoice), nameof(RemovedText), nameof(IsSelectedRemoved), nameof(HasConsumers), nameof(HasNoConsumers), nameof(HasDependents),
                          nameof(NoConsumersText), nameof(DependentsText), nameof(DeleteLabel), nameof(CanDelete), nameof(ShowUnlink), nameof(CanUnlink),

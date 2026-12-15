@@ -321,6 +321,7 @@ namespace RackCad.UI.Tests
             Assert.Equal("3 in", page.Rows.Single(row => row.Name == "A").ValueText);
 
             page.Select(det);
+            Assert.Equal("Lista: Cotas", page.InspectorTypeText); // ADR-0059 §1; I-74 Lote 13 (smoke of the Lote 07, OV-01): it was never shown
             Assert.True(page.InspectorIsChoice);
             Assert.False(page.InspectorIsLength);
             Assert.False(page.InspectorIsYesNo);
@@ -331,6 +332,9 @@ namespace RackCad.UI.Tests
             page.InspectorChoice = nameof(DimensionDetail.Minimal);
             Assert.Equal("Mínimo (antes Detallado)", det.ValueText);
             Assert.Equal("Modificada", det.Tag);
+
+            page.Select(page.Rows.Single(row => row.Name == "A"));
+            Assert.Equal("Longitud", page.InspectorTypeText);
         }
 
         [Fact]
