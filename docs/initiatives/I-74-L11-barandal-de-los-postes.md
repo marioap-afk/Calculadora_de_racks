@@ -131,3 +131,20 @@ corrieron con el arreglo. La CI corrió sobre el Candidato exacto.
 Copia limpia para la validación: `D:\i74-l11-ov` (el Candidato, sin cambios), con su DLL Debug de SHA-256
 `FF9013CAF7777711D93BCEECBFC5579DE5A13265C9DE6906875BA69726711C9E`. Guía: [I-74-L11-ov-guide.md](../automation/evidence/I-74-L11-ov-guide.md).
 La sesión no recorrió la guía en AutoCAD. La Owner Validation y la integración siguen sin autorizar.
+
+### 8.4 Smoke de la sesión (2026-12-15)
+
+Con los lotes siguientes parados en decisiones del Owner, la sesión recorrió la guía en su propio AutoCAD (sin otro AutoCAD abierto), con
+el DLL del Lote 13 (`af2ec5e4`), que contiene este Candidato, en un dibujo nuevo en pulgadas. **No es la Owner Validation.**
+
+- **Seis casos, bien.** `BARANDAL` = 36 vinculado al barandal de adelante de P1 sube solo el poste de adelante en la lateral (36 in, y 24
+  in al cambiarla); vinculado también el de atrás, suben los dos; «Racks que la usan» nombra «S · Barandal adelante de P1»; el paso a
+  cabecera estructural se rehúsa con el motivo y la lista vuelve a «Formada»; desvinculados los dos, el rack pasa a estructural y los
+  campos del barandal quedan de solo lectura, con «El poste de barandal solo se dibuja en una cabecera formada.».
+- **OV-05 pedía lo que el programa no admite.** La guía ponía `BARANDAL` = 0 para quitar el barandal. Una variable de longitud tiene que
+  ser mayor que cero (es la regla de todas las variables de longitud), así que el cambio no se puede escribir: «Actualizar» se apaga con
+  «Hay 1 valor no válido.». El 0 que quita el barandal es el que se escribe en el campo, sin variable; las pruebas automáticas daban por
+  bueno un registro con 0 armado a mano. La guía se reescribió con lo que hace el programa. Si el Owner quiere que una variable quite el
+  barandal, es una decisión suya (decisiones §6).
+
+El Candidato de este lote no cambia. La Owner Validation y la integración siguen sin autorizar.
