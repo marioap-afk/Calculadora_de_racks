@@ -91,6 +91,7 @@ en una sesión. Esas van en comentarios de código o en el cuerpo del commit.
 | [0053](0053-cabecera-estructural-construccion-catalogo-y-frontera-de-persistencia.md) | La cabecera declara su construcción; el catálogo legado reparte por `construccion` y una estructural se rechaza por defecto | aceptado |
 | [0054](0054-rack-con-cabeceras-estructurales-linea-de-esquema-y-entradas.md) | Un rack con cabeceras estructurales vive en una línea de esquema propia; las entradas que no lo conocen lo rechazan o avisan | aceptado |
 | [0061](0061-plantillas-de-dibujo-copia-por-rack-y-enlace-por-id.md) | Plantillas de dibujo: copia en cada rack, registro en el dibujo y enlace por identificador | propuesto |
+| [0063](0063-partidas-calculadas-del-bom.md) | Partidas calculadas del BOM: cantidades con fórmula sobre las métricas del rack | propuesto |
 
 Iniciativa `docs/adr-retroactivos` (I-07): los ADR-0006…0018 retro-documentan las trece decisiones de la
 antigua tabla de HANDOFF §7, una por ADR, y fueron **aceptados por el dueño el 2026-07-22** («Sí,
@@ -291,3 +292,6 @@ que recibió una nota posterior fechada. Registro en [`docs/automation/decisions
 **ADR-0061 nació `propuesto` el 2026-12-14** al integrar I-75 e I-76, ramas rápidas sin contrato ni Architect. Por eso se
 redactó después de implementar. Registra cómo quedan guardadas en el DWG las plantillas de dibujo de I-76, que sustituyen la
 «cabecera tipo» de I-75. Los números 0055 a 0060 ya los usan los ADR de las ramas de I-74 (Lotes 02 a 08), todavía sin integrar.
+
+**ADR-0063 nació `propuesto` el 2026-12-15** con la propuesta de I-77 (ID23, BOM calculado), antes de cualquier código.
+Su aceptación es del Owner, con sus preguntas P-1 a P-6. El número 0062 lo usa el ADR del Lote 09 de I-74, todavía sin integrar.
