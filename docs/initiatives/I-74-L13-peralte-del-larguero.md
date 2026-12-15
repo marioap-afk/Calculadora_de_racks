@@ -100,4 +100,40 @@ Guía: `docs/automation/evidence/I-74-L13-ov-guide.md`, se escribe con el candid
 
 ## 8. Resultado
 
-Pendiente.
+### 8.1 Programado (2026-12-15)
+
+Los dos campos del §1 se vinculan en la ventana RackCad, como dice el §3:
+
+- **El peralte del larguero de cada celda, y el de todo el rack**, se vincula debajo de su lista «Peralte del larguero», con una variable
+  de longitud. En N1 sobre el piso no hay campo.
+- **La variable manda**: la lista dice lo que dice la variable y no se cambia a mano.
+- **Tiene que casar, como a mano**: el larguero de la celda y su trasero propio tienen que admitirlo en el catálogo; lo que no casa se
+  rehúsa con el motivo, al vincularlo, al cambiar su variable y al cambiar el larguero, a mano o por su variable en la ventana.
+- **Lo que se quita se lleva sus vínculos**: una celda que se va se lleva el vínculo de su peralte.
+
+Lo que se decidió al programar y al probar está en las secciones 4 y 5 de las [decisiones](../automation/decisions/I-74-L13.md); lo que
+queda del Selectivo sin variable, y por qué pide una decisión del Owner, en su sección 6.
+
+### 8.2 Revisión independiente (2026-12-15)
+
+La revisión del cambio, antes del commit, encontró cuatro puntos: la reparación de un vínculo roto no miraba el peralte; el peralte
+culpaba al trasero por la ménsula; el tipo de cabecera podía cambiar un peralte vinculado con otro catálogo; y un aviso nombraba un peralte
+que nadie eligió. Están corregidos y probados; queda una limitación al reparar, como en los Lotes 07 y 12. El detalle, en la sección 5 de
+las [decisiones](../automation/decisions/I-74-L13.md).
+
+### 8.3 Candidato (2026-12-15)
+
+**READY FOR OWNER VALIDATION.** Candidato `70e214b032fa16eb896bf73cf705e95cf0fd8d72`.
+
+| Comprobación sobre el Candidato | Resultado |
+|---|---|
+| Núcleo completo (sin Legacy) | 22060 correctas, 0 fallos, 403 omitidas |
+| Ventana completa, desde su proyecto | 3997 correctas, 0 fallos, 48 omitidas |
+| Solución en Release, sin avisos del compilador | 0 avisos, 0 errores |
+| CI del Candidato | run 49503913555, correcta en los 4 trabajos |
+
+Las tres corrieron sobre el código del Candidato, con los arreglos de la revisión. La CI corrió sobre el Candidato exacto.
+
+Copia limpia para la validación: `D:\i74-l13-ov` (el Candidato, sin cambios), con su DLL Debug de SHA-256
+`CBD72FAA94B72BFE9B392AF7298E792FF3BFF6383335BB17C7A560012234CB42`. Guía: [I-74-L13-ov-guide.md](../automation/evidence/I-74-L13-ov-guide.md).
+La sesión no recorrió la guía en AutoCAD. La Owner Validation y la integración siguen sin autorizar.
