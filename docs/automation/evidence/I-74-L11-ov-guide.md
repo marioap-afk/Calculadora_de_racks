@@ -2,14 +2,16 @@
 
 - **Candidato:** `d87ef8348f3f181d8040ab6dc5a9c1668c0b8544`.
 - **Qué se prueba:** que el barandal de los postes del Selectivo (I-75) se vincula a una variable de longitud: «Barandal adelante (in)» y
-  «Barandal atrás (in)» de cada poste, en la tabla de postes de «Avanzado». Solo donde el poste sube (cabecera «Formada»). 0 quita el
-  barandal. Mientras uno esté vinculado, el rack no pasa a cabecera estructural. Son siete casos.
+  «Barandal atrás (in)» de cada poste, en la tabla de postes de «Avanzado». Solo donde el poste sube (cabecera «Formada»). 0 escrito en el
+  campo quita el barandal; una variable de longitud no vale 0. Mientras uno esté vinculado, el rack no pasa a cabecera estructural.
+  Son siete casos.
 - **Quién:** el Owner, en AutoCAD 2025, en una sola sesión y con un solo DLL. Basta un dibujo nuevo.
 - **Antes:** los Lotes 02 a 10 tienen su propia validación. Este DLL los incluye, pero esta guía no los sustituye.
 - **Orden:** haz los casos en este orden. Cada uno usa lo que dejó el anterior.
 - **Si algo falla:** anota el caso y el texto exacto que sale, y sigue con el siguiente.
-- **Recorrido de la sesión:** no hay. La sesión no recorrió estos casos en AutoCAD; los cubren las pruebas automáticas
-  ([contrato §8](../../initiatives/I-74-L11-barandal-de-los-postes.md)).
+- **Recorrido de la sesión:** la sesión recorrió los siete casos el 2026-12-15 en su propio AutoCAD, con el DLL del Lote 13, que
+  contiene este Candidato (un smoke, no la Owner Validation): seis bien; OV-05 pedía lo que el programa no admite y se reescribió
+  ([contrato §8.4](../../initiatives/I-74-L11-barandal-de-los-postes.md)).
 
 ## 1. Preparación
 
@@ -57,11 +59,14 @@ Está mal si: el dibujo no cambia, o cambia el poste de atrás.
 Debe verse: en la lateral de P1 suben los dos postes, 24 in cada uno.
 Está mal si: solo sube uno.
 
-### OV-05. Cero quita el barandal
+### OV-05. Una variable de longitud no vale cero
 1. **Pon BARANDAL = 0**. Mira la lateral de P1.
+2. Arriba, «Descartar».
 
-Debe verse: ningún poste de P1 sube; la lateral queda como sin barandal.
-Está mal si: el cambio se rehúsa o algún poste sigue subiendo.
+Debe verse: en el 1, «Actualizar» se apaga con «Hay 1 valor no válido.» y el campo de la variable dice «Tiene que ser mayor que cero.»;
+la lateral sigue con los dos postes subiendo 24 in. En el 2, `BARANDAL` vuelve a 24. Para quitar el barandal de un poste se desvincula su
+campo y se escribe 0 en él.
+Está mal si: el cambio se aplica.
 
 ### OV-06. Sin cabecera estructural mientras está vinculado
 1. **Abrir** `S`. «Rack» › «Estructura» › «Tipo de cabecera»: elige «Estructural atornillada».

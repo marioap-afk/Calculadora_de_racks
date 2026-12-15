@@ -142,3 +142,22 @@ La revisión del cambio, antes del commit, encontró dos fallos: «Restaurar lay
 Copia limpia para la validación: `D:\i74-l10-ov` (el Candidato, sin cambios), con su DLL Debug de SHA-256
 `9C3D8FD8262B9536FE20B52E85DA583BE24BBE0A96392BF36431F543117810DB`. Guía: [I-74-L10-ov-guide.md](../automation/evidence/I-74-L10-ov-guide.md).
 La sesión no recorrió la guía en AutoCAD. La Owner Validation y la integración siguen sin autorizar.
+
+### 8.4 Smoke de la sesión (2026-12-15)
+
+Con los lotes siguientes parados en decisiones del Owner, la sesión recorrió la guía en su propio AutoCAD (sin otro AutoCAD abierto), con
+el DLL del Lote 13 (`af2ec5e4`), que contiene este Candidato, en un dibujo nuevo en pulgadas. **No es la Owner Validation.**
+
+- **Los seis casos, bien.** Partido F2 y vinculados el tramo 1 a `TRAMO` (40) y «Con largueros» del tramo 2 a `CARGA` (No), la frontal
+  lleva los largueros de 40 in en el tramo 1 y ninguno en el tramo 2; `TRAMO` = 34 acorta los largueros y mueve el poste intermedio; los
+  tres cambios a mano de OV-04 se rehúsan con «No se aplicaron los tramos:» y el campo que gobierna una variable; `TRAMO` = 300 se rehúsa
+  porque el medio frente dejaría de caber; y la celda muestra «Variable de lista» bajo «Larguero».
+- **Guía precisada en OV-05.** Tras el rechazo, la página sigue mostrando 300 como cambio sin escribir hasta «Descartar». La guía lo dice
+  ahora así.
+- **Un hallazgo, de antes de este lote.** Con ese borrador, «Comprobar» en «Variables» dice «Comprobado: sin errores. «Actualizar»
+  escribirá 1 cambio y redibujará 1 rack.», y «Actualizar» lo rehúsa. Que el medio frente quepa se mide solo al escribir (Lote 02), y
+  «Comprobar» no lo mide. No es de este lote; queda anotado para el Owner.
+- **Lo que no es un fallo.** El tramo 2 sin largueros es el final del rack, y ningún larguero llega al marco del final: ese marco no se
+  dibuja (la regla de los marcos sin larguero, de I-72), y el rack acaba en el poste intermedio.
+
+El Candidato de este lote no cambia. La Owner Validation y la integración siguen sin autorizar.

@@ -8,8 +8,9 @@
 - **Antes:** los Lotes 02 a 08 tienen su propia validación. Este DLL los incluye, pero esta guía no los sustituye.
 - **Orden:** haz los casos en este orden. Cada uno usa lo que dejó el anterior.
 - **Si algo falla:** anota el caso y el texto exacto que sale, y sigue con el siguiente.
-- **Recorrido de la sesión:** no hay. La sesión no recorrió estos casos en AutoCAD; los cubren las pruebas automáticas y una revisión
-  independiente ([contrato §8](../../initiatives/I-74-L09-si-no-que-faltan.md)).
+- **Recorrido de la sesión:** la sesión recorrió los siete casos el 2026-12-15 en su propio AutoCAD, con el DLL del Lote 13, que
+  contiene este Candidato (un smoke, no la Owner Validation): los siete bien; la guía se precisó en OV-02
+  ([contrato §8.4](../../initiatives/I-74-L09-si-no-que-faltan.md)).
 
 ## 1. Preparación
 
@@ -31,8 +32,8 @@ Debe verse: en la lista, `COTA` y `TOPE` valen «No», sin «in».
 Está mal si: alguna sale con un número o con «in».
 
 ### OV-02. Las cotas de una sola vista
-1. **Nuevo rack** `S`. En «Rack» › «Poste y anotaciones», «Cotas» dice «Estándar» y «Mostrar cotas en» tiene marcadas «Frontal»,
-   «Lateral» y «Planta». A la derecha de cada una sale su campo «Variable Sí/No».
+1. **Nuevo rack** `S`. En «Rack» › «Poste y anotaciones», «Cotas» dice «Ninguna»: elige «Estándar». Sale «Mostrar cotas en» con
+   «Frontal», «Lateral» y «Planta» marcadas. A la derecha de cada una sale su campo «Variable Sí/No».
 2. **Vincula** el campo de «Frontal» a `=COTA`. Haz clic en la casilla «Frontal». Después quita y vuelve a poner la marca de «Lateral».
 3. **Insertar 2 vistas**. **Cerrar**.
 
