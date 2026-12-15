@@ -1,0 +1,222 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using RackCad.Application.Persistence;
+using RackCad.Application.Systems.Selective;
+using RackCad.Domain.Systems.Selective;
+
+namespace RackCad.Application.ProjectVariables
+{
+    /// <summary>What kind of element of a rack a linked measure belongs to (I-74 Lote 04, ADR-0056).</summary>
+    public enum SelectivePlaceKind
+    {
+        /// <summary>A line in depth.</summary>
+        Fondo = 1,
+
+        /// <summary>The gap between a fondo and the next one.</summary>
+        Separator,
+
+        /// <summary>A front of a fondo.</summary>
+        Front,
+
+        /// <summary>A cell: a level of a front of a fondo.</summary>
+        Cell,
+
+        /// <summary>A post of the rack, the same one in every fondo.</summary>
+        Post,
+    }
+
+    /// <summary>
+    /// One element of a rack, by its position (zero-based), and its place in a <see cref="PropertyId"/>: <c>base@2</c>, <c>base@1.3</c>,
+    /// <c>base@1.3.2</c>, one-based, as the window numbers it (I-74 Lote 04, ADR-0056). The position is an identity because a rack only grows
+    /// and shrinks at its tail: nothing is inserted or reordered before an element that stays.
+    /// </summary>
+    public readonly record struct SelectivePlace(SelectivePlaceKind Kind, int A, int B = 0, int C = 0)
+    {
+        /// <summary>By fondo, then by front, then by level, as the window lists them.</summary>
+        public static readonly IComparer<SelectivePlace> ByPosition = Comparer<SelectivePlace>.Create(
+            (a, b) => a.A != b.A ? a.A.CompareTo(b.A) : a.B != b.B ? a.B.CompareTo(b.B) : a.C.CompareTo(b.C));
+
+        private const char Mark = '@';
+        private const int Last = 9999;
+
+        public static SelectivePlace Fondo(int fondo) => new SelectivePlace(SelectivePlaceKind.Fondo, fondo);
+
+        public static SelectivePlace Separator(int gap) => new SelectivePlace(SelectivePlaceKind.Separator, gap);
+
+        public static SelectivePlace Front(int fondo, int front) => new SelectivePlace(SelectivePlaceKind.Front, fondo, front);
+
+        public static SelectivePlace Cell(int fondo, int front, int level) => new SelectivePlace(SelectivePlaceKind.Cell, fondo, front, level);
+
+        public static SelectivePlace Post(int post) => new SelectivePlace(SelectivePlaceKind.Post, post);
+
+        /// <summary>The identity of the measure <paramref name="baseProperty"/> in this place.</summary>
+        public PropertyId Of(PropertyId baseProperty)
+            => PropertyId.Parse(baseProperty.Value + Mark + string.Join(".", Coordinates().Select(index => (index + 1).ToString(CultureInfo.InvariantCulture))));
+
+        /// <summary>The measure of <paramref name="property"/> with no place; itself when it has none.</summary>
+        public static PropertyId BaseOf(PropertyId property)
+        {
+            var at = property.Value.IndexOf(Mark);
+            return at <= 0 ? property : PropertyId.Parse(property.Value.Substring(0, at));
+        }
+
+        /// <summary>
+        /// Reads the place of <paramref name="property"/>, of the kind its measure has. Only the canonical form is a place: the exact number
+        /// of coordinates, whole numbers from 1 with no sign, space or leading zero. Anything else is a property this version does not know.
+        /// </summary>
+        internal static bool TryRead(PropertyId property, SelectivePlaceKind kind, out SelectivePlace place)
+        {
+            place = default;
+            var at = property.Value.IndexOf(Mark);
+            if (at <= 0) return false;
+            var parts = property.Value.Substring(at + 1).Split('.');
+            if (parts.Length != CountOf(kind)) return false;
+            var read = new int[3];
+            for (var i = 0; i < parts.Length; i++)
+            {
+                if (!int.TryParse(parts[i], NumberStyles.None, CultureInfo.InvariantCulture, out var number) || number < 1 || number > Last
+                    || number.ToString(CultureInfo.InvariantCulture) != parts[i]) return false;
+                read[i] = number - 1;
+            }
+
+            place = new SelectivePlace(kind, read[0], read[1], read[2]);
+            return true;
+        }
+
+        /// <summary>«F3 · N2 del fondo 1», «F3 del fondo 1», «el fondo 2», «los fondos 1 y 2», «P4».</summary>
+        public string Name => Kind switch
+        {
+            SelectivePlaceKind.Cell => "F" + N(B) + " · N" + N(C) + " del fondo " + N(A),
+            SelectivePlaceKind.Front => "F" + N(B) + " del fondo " + N(A),
+            SelectivePlaceKind.Separator => "los fondos " + N(A) + " y " + N(A + 1),
+            SelectivePlaceKind.Post => "P" + N(A),
+            _ => "el fondo " + N(A),
+        };
+
+        /// <summary>The name after the one of its measure: «… de F3 · N2 del fondo 1», «… del fondo 2», «… entre los fondos 1 y 2».</summary>
+        internal string After => Kind switch
+        {
+            SelectivePlaceKind.Separator => " entre " + Name,
+            SelectivePlaceKind.Fondo => " d" + Name,
+            _ => " de " + Name,
+        };
+
+        /// <summary>What a rack without this element says: «el rack no tiene F3 · N2 del fondo 1».</summary>
+        internal string Missing => Kind == SelectivePlaceKind.Separator ? "el rack no tiene separación entre " + Name : "el rack no tiene " + Name;
+
+        /// <summary>«24 celdas», «2 fondos»: how many elements of a kind a text counts instead of naming them.</summary>
+        internal static string CountText(SelectivePlaceKind kind, int count) => N(count - 1) + " " + (kind switch
+        {
+            SelectivePlaceKind.Cell => count == 1 ? "celda" : "celdas",
+            SelectivePlaceKind.Front => count == 1 ? "frente" : "frentes",
+            SelectivePlaceKind.Separator => count == 1 ? "separación" : "separaciones",
+            SelectivePlaceKind.Post => count == 1 ? "poste" : "postes",
+            _ => count == 1 ? "fondo" : "fondos",
+        });
+
+        private IEnumerable<int> Coordinates() => new[] { A, B, C }.Take(CountOf(Kind));
+
+        private static int CountOf(SelectivePlaceKind kind)
+            => kind switch { SelectivePlaceKind.Cell => 3, SelectivePlaceKind.Front => 2, _ => 1 };
+
+        private static string N(int index) => (index + 1).ToString(CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>
+    /// Finds the element of a place in a document or in a design, and nothing else (I-74 Lote 04, ADR-0056): the rows of the catalogue move one
+    /// field of what this hands them. A fondo with no matrix of its own (a document of before the fondos had one) has no fronts or cells here.
+    /// </summary>
+    internal static class SelectivePlaces
+    {
+        internal static bool Exists(SelectivePalletDesignDocument document, SelectivePlace place)
+            => place.Kind switch
+            {
+                SelectivePlaceKind.Fondo => place.A < FondosOf(document.DepthCount ?? 1),
+                SelectivePlaceKind.Separator => place.A < FondosOf(document.DepthCount ?? 1) - 1,
+                SelectivePlaceKind.Front => Bay(document, place) != null,
+                SelectivePlaceKind.Cell => Cell(document, place) != null,
+                _ => place.A < PostsOf(Enumerable.Range(0, FondosOf(document.DepthCount ?? 1)).Select(fondo => Bays(document, fondo)?.Count ?? 0)),
+            };
+
+        internal static bool Exists(SelectivePalletDesign design, SelectivePlace place)
+            => place.Kind switch
+            {
+                SelectivePlaceKind.Fondo => place.A < FondosOf(design.DepthCount),
+                SelectivePlaceKind.Separator => place.A < FondosOf(design.DepthCount) - 1,
+                SelectivePlaceKind.Front => Bay(design, place) != null,
+                SelectivePlaceKind.Cell => Cell(design, place) != null,
+                _ => place.A < PostsOf(Enumerable.Range(0, FondosOf(design.DepthCount)).Select(fondo => Bays(design, fondo)?.Count ?? 0)),
+            };
+
+        /// <summary>Every element of <paramref name="kind"/> the design has, in its order.</summary>
+        internal static IEnumerable<SelectivePlace> All(SelectivePalletDesign design, SelectivePlaceKind kind)
+        {
+            var fondos = FondosOf(design.DepthCount);
+            switch (kind)
+            {
+                case SelectivePlaceKind.Fondo:
+                    return Enumerable.Range(0, fondos).Select(SelectivePlace.Fondo);
+                case SelectivePlaceKind.Separator:
+                    return Enumerable.Range(0, fondos - 1).Select(SelectivePlace.Separator);
+                case SelectivePlaceKind.Post:
+                    return Enumerable.Range(0, PostsOf(Enumerable.Range(0, fondos).Select(fondo => Bays(design, fondo)?.Count ?? 0))).Select(SelectivePlace.Post);
+                default:
+                    var fronts = Enumerable.Range(0, fondos)
+                        .SelectMany(fondo => Enumerable.Range(0, Bays(design, fondo)?.Count ?? 0).Select(front => SelectivePlace.Front(fondo, front)));
+                    return kind == SelectivePlaceKind.Front ? fronts
+                        : fronts.SelectMany(at => Enumerable.Range(0, Bay(design, at)?.Levels.Count ?? 0).Select(level => SelectivePlace.Cell(at.A, at.B, level)));
+            }
+        }
+
+        internal static SelectiveBayDocument Bay(SelectivePalletDesignDocument document, SelectivePlace place)
+            => Bays(document, place.A) is { } bays && place.B < bays.Count ? bays[place.B] : null;
+
+        internal static SelectiveBayDesign Bay(SelectivePalletDesign design, SelectivePlace place)
+            => Bays(design, place.A) is { } bays && place.B < bays.Count ? bays[place.B] : null;
+
+        internal static SelectiveCellDocument Cell(SelectivePalletDesignDocument document, SelectivePlace place)
+            => Bay(document, place)?.Levels is { } levels && place.C < levels.Count ? levels[place.C] : null;
+
+        internal static SelectiveCell Cell(SelectivePalletDesign design, SelectivePlace place)
+            => Bay(design, place)?.Levels is { } levels && place.C < levels.Count ? levels[place.C] : null;
+
+        /// <summary>
+        /// How many fronts the fondo <paramref name="fondo"/> has (I-74 Lote 08, ADR-0060): a fondo with no matrix of its own in a document of
+        /// before has the ones of the first, as the design read from it.
+        /// </summary>
+        internal static int FrontCount(SelectivePalletDesignDocument document, int fondo)
+            => Bays(document, fondo)?.Count ?? document.Bays?.Count ?? 0;
+
+        internal static int FrontCount(SelectivePalletDesign design, int fondo) => Bays(design, fondo)?.Count ?? design.Bays.Count;
+
+        /// <summary>The number at <paramref name="index"/>; null when the list does not reach it.</summary>
+        internal static double? At(IList<double> values, int index) => values != null && index < values.Count ? values[index] : null;
+
+        /// <summary>Puts a number in a list that may be shorter: what is missing before it keeps the meaning it had (<paramref name="missing"/>).</summary>
+        internal static void Put(IList<double> values, int index, double value, Func<int, double> missing)
+        {
+            for (var i = values.Count; i <= index; i++) values.Add(missing(i));
+            values[index] = value;
+        }
+
+        internal static double Zero(int index) => 0.0;
+
+        /// <summary>The depth of the pallet of a fondo: its own one, else the one of the first fondo, else the one of a document with none.</summary>
+        internal static double Depth(double first, IList<double> others, int fondo)
+            => fondo > 0 && At(others, fondo - 1) is > 0.0 and var own ? own : first > 0.0 ? first : SelectiveRackDefaults.DefaultPalletDepth;
+
+        private static IList<SelectiveBayDocument> Bays(SelectivePalletDesignDocument document, int fondo)
+            => fondo == 0 ? document.Bays
+                : fondo < FondosOf(document.DepthCount ?? 1) && fondo <= (document.ExtraFondoBays?.Count ?? 0) ? document.ExtraFondoBays[fondo - 1] : null;
+
+        private static IList<SelectiveBayDesign> Bays(SelectivePalletDesign design, int fondo)
+            => fondo == 0 ? design.Bays
+                : fondo < FondosOf(design.DepthCount) && fondo <= design.ExtraFondoBays.Count ? design.ExtraFondoBays[fondo - 1] : null;
+
+        private static int FondosOf(int depthCount) => Math.Max(1, depthCount);
+
+        private static int PostsOf(IEnumerable<int> fronts) => fronts.Max() + 1;
+    }
+}

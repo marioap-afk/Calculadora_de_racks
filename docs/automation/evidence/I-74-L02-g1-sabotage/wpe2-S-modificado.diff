@@ -1,0 +1,13 @@
+diff --git a/src/RackCad.UI/VentanaRackCad/SelectiveEditorViewModel.cs b/src/RackCad.UI/VentanaRackCad/SelectiveEditorViewModel.cs
+index f1343dd0..8a524e8a 100644
+--- a/src/RackCad.UI/VentanaRackCad/SelectiveEditorViewModel.cs
++++ b/src/RackCad.UI/VentanaRackCad/SelectiveEditorViewModel.cs
+@@ -1926,7 +1926,7 @@ namespace RackCad.UI.VentanaRackCad
+         {
+             var pending = MeasurePendingSegments();
+             var dirty = _designDirty || pending || CabeceraPending || PropertiesDirty // T4 cb: a cabecera with changes not applied (D-08); T4 va: the tab «Propiedades» (VA-07)
+-                        || LinkedPending || _unconfirmed; // I-74 (Proposal V5 §§4, 6.3; Lote 02, V3 §4.1)
++                        || _linkedItems.Values.Any(item => item.IsPending && item.Key == "peralte") || _unconfirmed; // I-74 (Proposal V5 §§4, 6.3; Lote 02, V3 §4.1)
+             if (dirty == _dirty && pending == _segmentsPending) return;
+             _segmentsPending = pending;
+             _dirty = dirty;

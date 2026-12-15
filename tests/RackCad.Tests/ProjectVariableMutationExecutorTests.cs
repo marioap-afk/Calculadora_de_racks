@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using RackCad.Application.Persistence;
 using RackCad.Application.ProjectVariables;
+using RackCad.Application.Systems.Shared;
 using RackCad.Domain.Systems.Selective;
 using Xunit;
 
@@ -243,11 +244,14 @@ namespace RackCad.Tests
             Assert.DoesNotContain("Editor.Regen()", source);
         }
 
-        /// <summary>Una operación que solo toca el registro no redibuja nada, así que tampoco regenera.</summary>
+        /// <summary>
+        /// Una operación que solo toca el registro no redibuja nada, así que tampoco regenera. I-74 Lote 08: borrar una vista también cambia
+        /// el dibujo, y regenera.
+        /// </summary>
         [Fact]
         public void EL_REGEN_ESTA_CONDICIONADO_A_QUE_HAYA_VISTAS()
         {
-            Assert.Contains("ApplyRegen(document, prepared.Count > 0)", Executor());
+            Assert.Contains("ApplyRegen(document, prepared.Count > 0 || erasing.Count > 0)", Executor());
         }
 
         // ---------------------------------------------------------------- PREPARE fuera, MUTATE dentro
@@ -275,6 +279,46 @@ namespace RackCad.Tests
             var source = Executor();
 
             Assert.True(At(source, "Commit()") < At(source, "PurgeAfterCommit"));
+        }
+
+        /// <summary>
+        /// I-74 Lote 08 (ADR-0060 §4), revisión única: un conteo que quita un fondo o un poste deja vistas sin su elemento. Como «Actualizar»,
+        /// se borran; pero DENTRO de la misma transacción, después de escribir las demás y antes del único Commit, para que un fallo no deje
+        /// medio dibujo. Si el rack se quedaría sin vistas, se cancela antes de abrirla. Ya no se cancela por una vista huérfana.
+        /// </summary>
+        [Fact]
+        public void LAS_VISTAS_DE_LO_QUE_SE_QUITA_SE_BORRAN_EN_LA_MISMA_TRANSACCION()
+        {
+            var source = Executor();
+
+            Assert.DoesNotContain("Aborted(Orphan(", source);
+            Assert.True(At(source, "orphans.Count == views.Count") < At(source, "StartTransaction()"));
+            Assert.True(At(source, "destination.Write(") < At(source, "EraseView(transaction, orphan, stale)"));
+            Assert.True(At(source, "EraseView(transaction, orphan, stale)") < At(source, "transaction.Commit()"));
+            Assert.Contains("ApplyRegen(document, prepared.Count > 0 || erasing.Count > 0)", source);
+        }
+
+        /// <summary>
+        /// I-74 Lote 08, smoke de 19cba596: con «FON» de 2 a 1 por «Variables», la frontal seguía llamándose «S - frente F1», y de 1 a
+        /// 2 seguía «S»; el «Actualizar» del editor sí la renombraba. Ahora cada frontal redibujada toma el nombre de la misma regla, con
+        /// el número de fondos NUEVO, y se renombra DESPUÉS del único Commit, con el renombrador que nunca hace fallar la operación.
+        /// </summary>
+        [Fact]
+        public void LAS_FRONTALES_TOMAN_EL_NOMBRE_QUE_LES_DA_ACTUALIZAR()
+        {
+            var source = Executor();
+            var editor = File.ReadAllText(Path.Combine(RepoRoot().FullName, "src", "RackCad.Plugin", "RackSelectivoCommands.cs"));
+
+            Assert.Contains("RackViewBaseName.LinkedSelectiveFrontal(baseName, fondo, fondoCount)", editor);
+            Assert.Equal(1, Count(source, "RackViewBaseName.LinkedSelectiveFrontal(name, fondo, fondoCount)"));
+            Assert.True(At(source, "frontal.PrepareRedraw(") < At(source, "RackViewBaseName.LinkedSelectiveFrontal(name, fondo, fondoCount)"));
+            Assert.True(At(source, "transaction.Commit()") < At(source, "PurgeAfterCommit(database, stale)"));
+            Assert.True(At(source, "PurgeAfterCommit(database, stale)") < At(source, "in renaming)"));
+            Assert.True(At(source, "in renaming)") < At(source, "RackBlockRenamer.SyncName(document, blockId, desired)"));
+            Assert.True(At(source, "RackBlockRenamer.SyncName(document, blockId, desired)") < At(source, "ApplyRegen("));
+
+            Assert.Equal("S", RackViewBaseName.LinkedSelectiveFrontal("S", fondo: 0, fondoCount: 1));
+            Assert.Equal("S - frente F1", RackViewBaseName.LinkedSelectiveFrontal("S", fondo: 0, fondoCount: 2));
         }
 
         // ---------------------------------------------------------------- la envolvente es POR HERMANO
