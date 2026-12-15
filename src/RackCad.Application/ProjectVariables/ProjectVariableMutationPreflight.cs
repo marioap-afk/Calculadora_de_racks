@@ -784,6 +784,16 @@ namespace RackCad.Application.ProjectVariables
                 if (context.Properties.TryGetDescriptor(missing.PropertyId, out var row)) SelectiveLinkedValues.AdmitPeralte(row, authored, context);
             }
 
+            // I-74 Lote 13 con I-76: un «larguero a piso» que vuelve a gobernar lleva el tope y la parrilla que dan las plantillas de su frente.
+            if (authored.SystemTemplates is { Count: > 0 } && Resolver.ResolveAgainst(authored, usable, context) is { IsSuccess: true } repaired)
+            {
+                foreach (var missing in assessment.Missing)
+                {
+                    if (context.Properties.TryGetDescriptor(missing.PropertyId, out var row))
+                        RackCad.Application.VentanaRackCad.SelectiveTemplateLinkGuard.KeepSafety(row, authored, repaired.Design, context);
+                }
+            }
+
             var effective = Resolver.ResolveAgainst(authored, usable, context);
 
             var decisions = assessment.Missing.Select(item => RepairDecisionObservation.Capture(
@@ -813,6 +823,8 @@ namespace RackCad.Application.ProjectVariables
 
             // I-74 Lote 07 (re-revisión, A): «conserva su valor de ahora» is the larguero with the peralte it has now.
             SelectiveLinkedValues.KeepPeralte(row, authored, effective);
+            // I-74 Lote 13 with I-76: and a «larguero a piso» keeps the tope and the parrilla that the templates of its front give.
+            RackCad.Application.VentanaRackCad.SelectiveTemplateLinkGuard.KeepSafety(row, authored, effective, context);
             return true;
         }
 

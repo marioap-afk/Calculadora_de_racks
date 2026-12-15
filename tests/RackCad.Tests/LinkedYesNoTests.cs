@@ -25,7 +25,7 @@ namespace RackCad.Tests
 
         private static SelectiveLinkedContext Context => SelectiveLinkedContext.Of(Catalog);
 
-        private static string YesNoJson(string id, string name, bool value)
+        internal static string YesNoJson(string id, string name, bool value)
             => G9ContractTestSupport.Literal(id, name, value ? 1.0 : 0.0).Replace("\"Type\":\"Length\"", "\"Type\":\"Boolean\"");
 
         private static ProjectVariablesDocument Register(bool placa, double x = 5.0)

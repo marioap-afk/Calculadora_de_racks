@@ -284,7 +284,8 @@ namespace RackCad.Application.ProjectVariables
 
             // The candidate is the register the commit will write: the accredited product of the mutation, or the re-read itself for
             // None (nothing is written and TryWrite is not called).
-            var refusal = AccreditRacksInScope(plan, accreditation.Registry, afterRegistry, currentRacks, context);
+            var refusal = AccreditRacksInScope(plan, accreditation.Registry, afterRegistry, currentRacks, context)
+                          ?? TemplateRefusal(plan, accreditation.Registry, context);
             if (refusal != null)
             {
                 return RegistryCommitPreparation.Blocked(refusal);
@@ -455,6 +456,24 @@ namespace RackCad.Application.ProjectVariables
                     return RackReasonText.Subject(rack.RackId, rack.AuthoredOutput.Name)
                            + " no admite el cambio de variables: " + parrillas + " No se escribió nada.";
                 }
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// Why a rack of the plan is refused for its frente or level templates (I-76; <see cref="SelectiveTemplateLinkGuard"/>): a variable
+        /// does not change what a template gives, as the window does not. Null when every rack keeps them.
+        /// </summary>
+        private static string TemplateRefusal(MutationPlan plan, UsableProjectVariablesRegistry reread, SelectiveLinkedContext context)
+        {
+            foreach (var rack in plan.RackMutations.Where(rack => rack?.AuthoredOutput != null && rack.Destinations is { Count: > 0 })
+                         .OrderBy(rack => rack.RackId ?? string.Empty, StringComparer.Ordinal))
+            {
+                if (rack.Destinations[0]?.Authored is not { SystemTemplates.Count: > 0 } drawn) continue;
+                if (PreviousOf(drawn, reread, context, out _, out _) is not { } previous) continue;
+                if (RackCad.Application.VentanaRackCad.SelectiveTemplateLinkGuard.Refusal(previous, rack.EffectiveOutput, rack.AuthoredOutput, context) is { } reason)
+                    return RackReasonText.Subject(rack.RackId, rack.AuthoredOutput.Name) + " no admite el cambio de variables: " + reason + " No se escribió nada.";
             }
 
             return null;

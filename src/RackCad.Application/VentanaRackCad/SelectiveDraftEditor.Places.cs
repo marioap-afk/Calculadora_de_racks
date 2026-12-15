@@ -233,7 +233,7 @@ namespace RackCad.Application.VentanaRackCad
 
         /// <summary><see cref="AdmitLinked(PropertyId, LinkedPropertyEditState, double)"/> for several elements of one measure, in one check.</summary>
         public string AdmitLinked(IReadOnlyList<PropertyId> elements, LinkedPropertyEditState candidate, double effective)
-            => CalculatedSegmentRefusal(elements, candidate) ?? Admit(WritesOf(elements, candidate, effective));
+            => CalculatedSegmentRefusal(elements, candidate) ?? TemplatedRefusal(WritesOf(elements, candidate, effective), out var free) ?? Admit(free);
 
         /// <summary>I-74 Lote 10: why the length of the calculated tramo is not linked: it has none, it is what is left of the front.</summary>
         public const string CalculatedSegmentText = "El tramo calculado no lleva longitud: es lo que sobra del frente. Vincula la longitud de otro tramo, o marca otro como calculado.";
@@ -290,10 +290,33 @@ namespace RackCad.Application.VentanaRackCad
 
         /// <summary>
         /// <see cref="SetLinkedSource(PropertyId, LinkedPropertyEditState, double)"/> for several elements of one measure: all of them take the
-        /// source and the value, or none does. Each one keeps its OWN number behind the link.
+        /// source and the value, or none does. Each one keeps its OWN number behind the link. What a frente or level template gives is left out
+        /// and said (<see cref="SelectiveDraftEdit.Templated"/>), as the other writes of the cells and the fronts do (I-76).
         /// </summary>
         public SelectiveDraftEdit SetLinkedSource(IReadOnlyList<PropertyId> elements, LinkedPropertyEditState state, double effective)
-            => CalculatedSegmentRefusal(elements, state) is { } refusal ? SelectiveDraftEdit.Refuse(refusal) : Write(WritesOf(elements, state, effective));
+        {
+            if (CalculatedSegmentRefusal(elements, state) is { } refusal) return SelectiveDraftEdit.Refuse(refusal);
+            var asked = WritesOf(elements, state, effective);
+            if (TemplatedRefusal(asked, out var free) is { } templated) return SelectiveDraftEdit.Refuse(templated);
+            var edit = Write(free);
+            return edit.Refused ? edit : edit with { Templated = asked.Count - free.Count };
+        }
+
+        // The writes of elements no template gives; why none is left, or null. A number that leaves the value as it is (an unlink) changes
+        // nothing the template gives.
+        private string TemplatedRefusal(IReadOnlyList<LinkedWrite> writes, out IReadOnlyList<LinkedWrite> free)
+        {
+            free = writes.Where(write => !IsTemplated(write.Row) || (!write.IsLinked && EffectiveOf(write.Property) == write.Effective)).ToList();
+            return writes.Count > 0 && free.Count == 0 ? TemplatedCellsText : null;
+        }
+
+        private bool IsTemplated(SelectiveLinkedPropertyDescriptor row)
+        {
+            if (row.Place is not { } at) return false;
+            var measure = SelectivePlace.BaseOf(row.PropertyId);
+            return SelectiveTemplateLinkGuard.IsOfCell(measure) ? SystemTemplateGiving(at.A, at.B, at.C) != null
+                : SelectiveTemplateLinkGuard.IsOfFrente(measure) && FrenteTemplateAt(at.A, at.B) != null;
+        }
 
         /// <summary>«Desvincular» of several elements that are not governed alike: each linked one stays with the value it has now.</summary>
         public SelectiveDraftEdit Unlink(IReadOnlyList<PropertyId> elements)

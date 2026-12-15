@@ -221,6 +221,7 @@ namespace RackCad.Application.VentanaRackCad
                 return Refused(string.Join(" ", broken.Select(split => "El medio frente de " + split.Place + " dejaría de caber. " + split.Text)));
             if (SelectiveChangeReview.ParrillaWidthMoved(original.Design, reconciled.Effective, context)
                 && SelectiveChangeReview.ParrillaWidthRefusal(before, after, context) is { } parrillas) return Refused(parrillas);
+            if (SelectiveTemplateLinkGuard.Refusal(original.Design, reconciled.Effective, reconciled.Authored, context) is { } templates) return Refused(templates);
 
             var notices = Moved(original.Design, reconciled, context).Select(row => row.Title + " pasó de " + row.Then + " a " + row.Now + row.Unit + ".").ToList();
             notices.Add(SelectiveChangeReview.Contained(() => SelectiveChangeReview.Of(before, after, context).NoticeText()));
