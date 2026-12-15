@@ -137,3 +137,32 @@ Las tres corrieron sobre el código del Candidato, con los arreglos de la revisi
 Copia limpia para la validación: `D:\i74-l13-ov` (el Candidato, sin cambios), con su DLL Debug de SHA-256
 `CBD72FAA94B72BFE9B392AF7298E792FF3BFF6383335BB17C7A560012234CB42`. Guía: [I-74-L13-ov-guide.md](../automation/evidence/I-74-L13-ov-guide.md).
 La sesión no recorrió la guía en AutoCAD. La Owner Validation y la integración siguen sin autorizar.
+
+### 8.4 Smoke de la sesión y Candidato nuevo (2026-12-15)
+
+Con los lotes siguientes parados en decisiones del Owner, la sesión recorrió la guía en su propio AutoCAD (sin otro AutoCAD abierto), con el
+DLL de `70e214b0`, en un dibujo nuevo en pulgadas. **No es la Owner Validation.**
+
+- **Siete casos bien.** El peralte vinculado se dibuja solo en su celda (5.5 in y, al poner `PERALTE` = 6, 6 in); su lista queda en gris;
+  los peraltes y los largueros que no casan se rehúsan con el motivo.
+- **Un fallo de pantalla en OV-05.** Al elegir en «Larguero» uno que no admite el peralte vinculado, el aviso salía bien y no se aplicaba
+  nada, pero la lista seguía mostrando el larguero rehusado hasta volver a elegir la celda. Causa: un cambio rehusado no reconstruye los
+  campos, y la lista no volvía a su valor. **Corregido en `af2ec5e4`**: una lista que rehúsa la elección vuelve al valor que mostraba, con
+  el motivo; vale para todas las listas del editor Selectivo. Prueba nueva en `SelectiveBeamPeralteLinksTests`, con sensibilidad (sin el
+  arreglo falla; con la fuente repuesta y recompilada, 4/4). Comprobado después en AutoCAD con el DLL nuevo.
+- **Guía precisada.** OV-02: tras «Insertar» el editor se cierra solo. OV-05: la lista vuelve al de antes. OV-07: un cambio de variable
+  que no casa apaga «Actualizar» con «Hay 1 valor no válido.», y el motivo sale con «Comprobar».
+- **Observación, no corregida:** los avisos nombran el larguero por su id del catálogo («LARGUERO_TUBO_1_9_3_REMACHES»), no por el nombre
+  de la lista.
+
+**Candidato nuevo: `af2ec5e441e7406e17d50ede4e24ef7c340a7117`** (sustituye a `70e214b0`).
+
+| Comprobación sobre el Candidato nuevo | Resultado |
+|---|---|
+| Ventana completa, desde su proyecto | 3998 correctas, 0 fallos, 48 omitidas |
+| Solución en Release | 0 errores |
+| CI del Candidato | run 49511648370, correcta en los 4 trabajos |
+
+El cambio es solo de la ventana; el núcleo lo corrió la CI. Copia limpia `D:\i74-l13-ov`, ahora en `af2ec5e4`, con su DLL Debug de
+SHA-256 `DD42D4F3B4CC4DC527F893C1AB770FD84AFBACD58528E67BE765AEC314D1DDED`. La guía lleva el Candidato y el SHA-256 nuevos. La Owner
+Validation y la integración siguen sin autorizar.
