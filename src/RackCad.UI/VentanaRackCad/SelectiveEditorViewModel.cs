@@ -194,6 +194,15 @@ namespace RackCad.UI.VentanaRackCad
                 _committing = false;
             }
 
+            // I-74 Lote 13 (smoke, OV-05): a choice the draft refused applied nothing and rebuilt nothing, so the list still holds the
+            // refused value; it goes back to the value it showed, with the reason. A change that rebuilt the fields brought its own value.
+            if (Error.Length > 0 && string.Equals(_selectedValue, pushed, StringComparison.Ordinal)
+                && !string.Equals(_shownValue, pushed, StringComparison.Ordinal))
+            {
+                _selectedValue = _shownValue;
+                _showAgain = true;
+            }
+
             // I-72 A-9 (H-1): the control that pushed the value is still inside its own selection change, and what it is told
             // there it does not select. A value the draft refused, or changed, is shown again once the control is done.
             var showAgain = _showAgain || !string.Equals(_selectedValue, pushed, StringComparison.Ordinal);

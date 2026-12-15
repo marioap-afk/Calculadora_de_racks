@@ -142,3 +142,17 @@ paralelismo. El producto del Candidato es el de `7b5aa55e`. La CI corrió sobre 
 Copia limpia para la validación: `D:\i74-l12-ov` (el Candidato, sin cambios), con su DLL Debug de SHA-256
 `8EE76A743305DEBD77A4E0CD2033B0E670D57DC1C01FF7B4D7048D273C9C5983`. Guía: [I-74-L12-ov-guide.md](../automation/evidence/I-74-L12-ov-guide.md).
 La sesión no recorrió la guía en AutoCAD. La Owner Validation y la integración siguen sin autorizar.
+
+### 8.4 Smoke de la sesión (2026-12-15)
+
+Con los lotes siguientes parados en decisiones del Owner, la sesión recorrió la guía en su propio AutoCAD (sin otro AutoCAD abierto), con
+el DLL del Lote 13 (`70e214b0`), que contiene este Candidato, en un dibujo nuevo en pulgadas. **No es la Owner Validation.**
+
+- **Los siete casos, bien.** El trasero vinculado se dibuja en la lateral de P1 solo en su nivel; su lista queda en gris; uno que no casa se
+  rehúsa con el motivo; la variable redibuja el rack; y el delantero no se vincula mientras una variable gobierna el trasero.
+- **Guía precisada en OV-06.** Un cambio de variable que no casa no sale como aviso al escribirlo: «Actualizar» se apaga con «Hay 1 valor
+  no válido.», y el motivo sale con «Comprobar». La guía lo dice ahora así.
+- **Lo que salió en el Lote 13 vale aquí.** En una lista del editor Selectivo, una elección rehusada dejaba la lista mostrando lo
+  rehusado hasta volver a elegir la celda; se corrigió en el Candidato nuevo del Lote 13 (`af2ec5e4`), que va apilado sobre este.
+
+El Candidato de este lote no cambia. La Owner Validation y la integración siguen sin autorizar.

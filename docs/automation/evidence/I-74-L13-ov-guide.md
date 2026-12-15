@@ -1,6 +1,6 @@
 # I-74 Lote 13: guía de la Owner Validation
 
-- **Candidato:** `70e214b032fa16eb896bf73cf705e95cf0fd8d72`.
+- **Candidato:** `af2ec5e441e7406e17d50ede4e24ef7c340a7117` (sustituye a `70e214b0`).
 - **Qué se prueba:** que el peralte del larguero de cada celda del Selectivo se vincula a una variable de longitud. Mientras la variable lo
   gobierna, su lista no se cambia a mano. Como a mano, el larguero de la celda (y su trasero propio) tiene que admitir ese peralte en el
   catálogo; lo que no lo admite se rehúsa con el motivo. La lista «Larguero» solo cambia a uno que lo admite. Son ocho casos.
@@ -8,14 +8,15 @@
 - **Antes:** los Lotes 02 a 12 tienen su propia validación. Este DLL los incluye, pero esta guía no los sustituye.
 - **Orden:** haz los casos en este orden. Cada uno usa lo que dejó el anterior.
 - **Si algo falla:** anota el caso y el texto exacto que sale, y sigue con el siguiente.
-- **Recorrido de la sesión:** no hay. La sesión no recorrió estos casos en AutoCAD; los cubren las pruebas automáticas
-  ([contrato §8](../../initiatives/I-74-L13-peralte-del-larguero.md)).
+- **Recorrido de la sesión:** la sesión recorrió los ocho casos el 2026-12-15 en su propio AutoCAD (un smoke, no la Owner Validation).
+  En OV-05 la lista «Larguero» se quedaba mostrando el larguero rehusado; está corregido en este Candidato. La guía se precisó en OV-02 y
+  OV-07 ([contrato §8.4](../../initiatives/I-74-L13-peralte-del-larguero.md)).
 
 ## 1. Preparación
 
 1. Abre AutoCAD con un dibujo nuevo en pulgadas (`INSUNITS` = 1). `NETLOAD` › `D:\i74-l13-ov\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll`; si pregunta, «Load Once». Si ya tenías cargado
    otro DLL de RackCad, cierra antes AutoCAD del todo.
-   Su SHA-256 es `CBD72FAA94B72BFE9B392AF7298E792FF3BFF6383335BB17C7A560012234CB42`; si no coincide, el DLL no es el de este Candidato.
+   Su SHA-256 es `DD42D4F3B4CC4DC527F893C1AB770FD84AFBACD58528E67BE765AEC314D1DDED`; si no coincide, el DLL no es el de este Candidato.
 2. Escribe `RACKCAD`: se abre la ventana.
 
 Los **gestos que se repiten** (Crear variable, Poner X = …, Nuevo rack, Vincular, Insertar, Cerrar, Abrir) son los del §3 de la
@@ -35,7 +36,7 @@ Está mal si: alguna no se crea.
 
 ### OV-02. Vincular el peralte de una celda
 1. **Nuevo rack** `T`. Haz clic en F1 · N2. En la «Variable del peralte» escribe `=PERALTE` y pulsa Enter.
-2. **Insertar**. **Cerrar**.
+2. **Insertar**. El editor se cierra solo.
 
 Debe verse: en el 1, «Peralte del larguero» dice 5.5, en gris, y debajo «Lo decide su variable…». Las demás celdas conservan su peralte. En
 el dibujo, el larguero de F1 · N2 tiene 5.5 in de peralte; los demás, el de siempre.
@@ -59,8 +60,8 @@ Está mal si: se acepta.
 2. En «Larguero» elige el larguero escalón con ángulo.
 
 Debe verse: en el 1, un aviso que dice que una variable gobierna el peralte del larguero de esa celda y que ese larguero no admite un
-peralte de 5.5 in; el larguero no cambia. En el 2, el larguero cambia y el peralte sigue en 5.5.
-Está mal si: el 1 se acepta, o en el 2 cambia el peralte.
+peralte de 5.5 in; el larguero no cambia, y la lista vuelve a mostrar el de antes. En el 2, el larguero cambia y el peralte sigue en 5.5.
+Está mal si: el 1 se acepta, la lista se queda mostrando el tubo, o en el 2 cambia el peralte.
 
 ### OV-06. La variable cambia el rack dibujado
 1. **Cerrar** sin guardar el cambio del larguero (si pregunta, descarta). **Pon PERALTE = 6**. Mira el dibujo.
@@ -71,7 +72,8 @@ Está mal si: el cambio se rehúsa o el dibujo no cambia.
 ### OV-07. El cambio de variable que no se admite se rehúsa
 1. **Pon PERALTE = 7**.
 
-Debe verse: el cambio se rehúsa, el aviso nombra el «Peralte del larguero de …» y el peralte de 7 in; `PERALTE` sigue en 6.
+Debe verse: «Actualizar» se apaga y dice «Hay 1 valor no válido.». Pulsa «Comprobar»: el aviso nombra el «Peralte del larguero de …» y
+el peralte de 7 in. Pulsa «Descartar»: `PERALTE` sigue en 6.
 Está mal si: se acepta.
 
 ### OV-08. Un larguero de otra variable
