@@ -127,3 +127,18 @@ La revisión del cambio, antes del commit, encontró dos fallos: «Restaurar lay
 «Aplicar tramos» se rehusaba con una longitud vinculada de más de tres decimales. Los dos están corregidos y probados. Un tercer caso posible
 (quitar un tramo de en medio igual al siguiente) se acepta así: el resultado es el mismo. El detalle, en la sección 5 de las
 [decisiones](../automation/decisions/I-74-L10.md).
+
+### 8.3 Candidato (2026-12-15)
+
+**READY FOR OWNER VALIDATION.** Candidato `ffbb31b335da2ff8a8f2405db9b438ad165f9dad`.
+
+| Comprobación sobre el Candidato | Resultado |
+|---|---|
+| Núcleo completo (sin Legacy) | 22028 correctas, 0 fallos, 403 omitidas |
+| Ventana completa, desde su proyecto | 3987 correctas, 0 fallos, 48 omitidas |
+| Solución en Release, sin avisos del compilador | 0 avisos, 0 errores |
+| CI del Candidato | run 49476110841, correcta en los 4 trabajos |
+
+Copia limpia para la validación: `D:\i74-l10-ov` (el Candidato, sin cambios), con su DLL Debug de SHA-256
+`9C3D8FD8262B9536FE20B52E85DA583BE24BBE0A96392BF36431F543117810DB`. Guía: [I-74-L10-ov-guide.md](../automation/evidence/I-74-L10-ov-guide.md).
+La sesión no recorrió la guía en AutoCAD. La Owner Validation y la integración siguen sin autorizar.
