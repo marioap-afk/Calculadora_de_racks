@@ -401,9 +401,7 @@ namespace RackCad.Application.VentanaRackCad
                     ? SelectiveElementMeasures.TopeCell : SelectiveElementMeasures.ParrillaCell;
                 var box = SelectivePlace.SafetyCell(demand.Front, demand.Grid).Of(measure);
                 if (!IsLinked(box) || EffectiveOf(box) is not double value || SelectiveYesNoProperties.Is(value) == demand.On) continue;
-                var row = DescriptorOf(box);
-                return "Una variable de proyecto gobierna " + (row.Text?.WithArticle ?? TitleOf(row)) + " y la plantilla «" + demand.Template.Name
-                       + "» dice otra cosa. Desvincula la casilla o cambia la plantilla de ese frente.";
+                return SelectiveTemplateLinkGuard.BoxText(DescriptorOf(box), demand);
             }
 
             return null;
