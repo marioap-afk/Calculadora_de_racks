@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using RackCad.Application.ProjectVariables;
 using RackCad.Application.Systems.Selective;
+using RackCad.Domain.RackFrames;
 using RackCad.Domain.Systems.Selective;
 
 namespace RackCad.Application.VentanaRackCad
@@ -62,11 +63,42 @@ namespace RackCad.Application.VentanaRackCad
             // I-74 Lote 09 (ADR-0062): the tope and the parrilla of a box of the grid of the safety, in the selection that governs.
             [SelectiveElementMeasures.TopeCell] = OfSafetyCell(SelectiveElementMeasures.TopeCell),
             [SelectiveElementMeasures.ParrillaCell] = OfSafetyCell(SelectiveElementMeasures.ParrillaCell),
+            // I-74 Lote 11: the railing of the front and the back post of a post line (I-75); null where the field is read only (a structural
+            // rack, or a post its fondo does not reach), so it has no element to link there.
+            [SelectiveElementMeasures.RailingFront] = OfRailing(back: false),
+            [SelectiveElementMeasures.RailingBack] = OfRailing(back: true),
             // I-74 Lote 10: a tramo of the «medio frente» of a front, in its fondo. The calculated one takes no length: it is what is left.
             [SelectiveElementMeasures.SegmentLength] = OfSegment(segment => segment.Length, (segment, value) => segment.Length = value, skipCalculated: true),
             [SelectiveElementMeasures.SegmentLoaded] = OfSegment(segment => SelectiveYesNoProperties.Of(segment.Loaded),
                 (segment, value) => segment.Loaded = SelectiveYesNoProperties.Is(value), skipCalculated: false),
         };
+
+        private static PlaceField OfRailing(bool back) => new PlaceField(
+            (draft, at) => draft.HasRailing(at.A, back) ? draft.PostExtension(at.A, back) ?? 0.0 : null,
+            (draft, at, value) =>
+            {
+                var list = back ? draft._state.PostBackExtensions : draft._state.PostFrontExtensions;
+                while (list.Count < draft._state.PostPeraltes.Count) list.Add(0.0);
+                list[at.A] = value;
+            });
+
+        // Whether the post line «post» has a front (or back) post that rises as a railing: formed cabeceras, and a fondo that reaches it.
+        private bool HasRailing(int post, bool back)
+            => RackFrames.HeaderConstructionRules.For(HeaderConstruction).HasRailingPosts && post >= 0 && post < _state.PostPeraltes.Count
+               && PostExtensionReaches(post, back);
+
+        /// <summary>
+        /// I-74 Lote 11: why the rack cannot take a cabecera of <paramref name="construction"/>: it is structural, where no post rises as a
+        /// railing, and a variable governs the railing of a post. Null when it can.
+        /// </summary>
+        private string RailingRefusal(FrameConstruction construction)
+            => RackFrames.HeaderConstructionRules.For(construction).HasRailingPosts ? null
+                : LinkedElements().FirstOrDefault(row => row.Place is { Kind: SelectivePlaceKind.FrontPost or SelectivePlaceKind.BackPost }) is { } row
+                    ? StructuralRailingText + " " + LinkedElementReason(row)
+                    : null;
+
+        /// <summary>What the refusal of a structural cabecera with a railing linked says first (I-74 Lote 11).</summary>
+        public const string StructuralRailingText = "No se cambió el tipo de cabecera: en una cabecera estructural los postes no suben como barandal.";
 
         private static PlaceField OfSegment(Func<SelectiveSegment, double> read, Action<SelectiveSegment, double> write, bool skipCalculated) => new PlaceField(
             (draft, at) => draft.SegmentsOf(at) is { } segments ? read(segments[at.C]) : null,

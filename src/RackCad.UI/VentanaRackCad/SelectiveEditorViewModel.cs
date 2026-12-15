@@ -2611,7 +2611,9 @@ namespace RackCad.UI.VentanaRackCad
 
         private void MergePosts(IReadOnlyList<SelectivePostRow> next)
         {
-            if (_postRows.Count == next.Count)
+            // I-74 Lote 11 (revisión independiente): a railing that becomes linkable or stops being it (another type of cabecera, a fondo that
+            // reaches the post or no more) is another kind of field: the rows are replaced, as when the posts are not as many.
+            if (_postRows.Count == next.Count && _postRows.Zip(next, SameFields).All(same => same))
             {
                 for (var i = 0; i < next.Count; i++) _postRows[i].Refresh(next[i]);
                 return;
@@ -2620,6 +2622,10 @@ namespace RackCad.UI.VentanaRackCad
             _postRows = next;
             OnPropertyChanged(nameof(PostRows));
         }
+
+        private static bool SameFields(SelectivePostRow now, SelectivePostRow next)
+            => now.Field?.GetType() == next.Field?.GetType() && now.FrontRailing?.GetType() == next.FrontRailing?.GetType()
+               && now.BackRailing?.GetType() == next.BackRailing?.GetType();
 
         // ------------------------------------------------------------------ internals: the fields
 
@@ -3019,8 +3025,10 @@ namespace RackCad.UI.VentanaRackCad
                 var cabeceras = reach.Select(k => (_editor.FondoCount > 1 ? "Fondo " + (k + 1) + ": " : string.Empty)
                     + (_editor.HasCustomCabecera(k, post) ? "personalizada" : _editor.CabeceraTemplateAt(k, post) != null ? "de plantilla" : "calculada"));
                 var heights = string.Join(" / ", reach.Select(k => PostHeight(k, post)).Where(h => h > 0.0).Select(h => Num(h) + " in")); // T4 seg, SD-14: exact, no «≈»
+                // I-74 Lote 11: the railing of each side is linkable where it can rise (formed cabeceras, a fondo that reaches the post).
                 rows.Add(new SelectivePostRow(post, field, "Cabecera " + string.Join(" · ", cabeceras), heights,
-                    RailingField(post, back: false), RailingField(post, back: true)));
+                    Linkable(RailingField(post, back: false), SelectiveElementMeasures.RailingFront, new[] { SelectivePlace.FrontPost(post) }),
+                    Linkable(RailingField(post, back: true), SelectiveElementMeasures.RailingBack, new[] { SelectivePlace.BackPost(post) })));
             }
 
             return rows;

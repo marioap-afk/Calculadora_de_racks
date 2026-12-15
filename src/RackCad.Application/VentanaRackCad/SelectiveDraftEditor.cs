@@ -1077,6 +1077,13 @@ namespace RackCad.Application.VentanaRackCad
                 return SelectiveDraftEdit.Refuse(refusal + " " + (IsLinked(Peralte) ? UnlinkPeralteFirstText : UnlinkPostFirstText));
             }
 
+            // I-74 Lote 11: a structural cabecera has no railing; a railing a variable governs is unlinked first, as the peralte.
+            if (RailingRefusal(construction) is { } railing)
+            {
+                change = null;
+                return SelectiveDraftEdit.Refuse(railing);
+            }
+
             // I-74 Lote 07 (ADR-0059): a post that a variable governs is changed in its field.
             if (IsLinked(SelectiveChoiceProperties.Post) && !string.Equals(profile.Id?.Trim(), PostId?.Trim(), StringComparison.OrdinalIgnoreCase))
             {

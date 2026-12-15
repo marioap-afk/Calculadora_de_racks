@@ -3,7 +3,9 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using RackCad.Application.Persistence;
+using RackCad.Application.RackFrames;
 using RackCad.Application.Systems.Selective;
+using RackCad.Domain.RackFrames;
 using RackCad.Domain.Systems.Selective;
 
 namespace RackCad.Application.ProjectVariables
@@ -34,6 +36,15 @@ namespace RackCad.Application.ProjectVariables
 
         /// <summary>I-74 Lote 10: a tramo of the «medio frente» of a front of a fondo, counted from the left.</summary>
         Segment,
+
+        /// <summary>
+        /// I-74 Lote 11: the front post of a post line, the one of the fondo 1, where the railing of a mezzanine rises (I-75). It is there only
+        /// in a rack of formed cabeceras and where the fondo 1 reaches.
+        /// </summary>
+        FrontPost,
+
+        /// <summary>I-74 Lote 11: the back post of a post line, the one of the last fondo; the same rules as <see cref="FrontPost"/>.</summary>
+        BackPost,
     }
 
     /// <summary>
@@ -65,6 +76,12 @@ namespace RackCad.Application.ProjectVariables
 
         /// <summary>The tramo <paramref name="tramo"/> of the front <paramref name="front"/> of the fondo <paramref name="fondo"/> (I-74 Lote 10).</summary>
         public static SelectivePlace Segment(int fondo, int front, int tramo) => new SelectivePlace(SelectivePlaceKind.Segment, fondo, front, tramo);
+
+        /// <summary>The front post (fondo 1) of the post line <paramref name="post"/>, where its railing rises (I-74 Lote 11).</summary>
+        public static SelectivePlace FrontPost(int post) => new SelectivePlace(SelectivePlaceKind.FrontPost, post);
+
+        /// <summary>The back post (last fondo) of the post line <paramref name="post"/>, where its railing rises (I-74 Lote 11).</summary>
+        public static SelectivePlace BackPost(int post) => new SelectivePlace(SelectivePlaceKind.BackPost, post);
 
         /// <summary>The identity of the measure <paramref name="baseProperty"/> in this place.</summary>
         public PropertyId Of(PropertyId baseProperty)
@@ -108,7 +125,7 @@ namespace RackCad.Application.ProjectVariables
             SelectivePlaceKind.SafetyCell => "F" + N(A) + " · larguero " + N(B),
             SelectivePlaceKind.Front => "F" + N(B) + " del fondo " + N(A),
             SelectivePlaceKind.Separator => "los fondos " + N(A) + " y " + N(A + 1),
-            SelectivePlaceKind.Post => "P" + N(A),
+            SelectivePlaceKind.Post or SelectivePlaceKind.FrontPost or SelectivePlaceKind.BackPost => "P" + N(A),
             _ => "el fondo " + N(A),
         };
 
@@ -121,7 +138,13 @@ namespace RackCad.Application.ProjectVariables
         };
 
         /// <summary>What a rack without this element says: «el rack no tiene F3 · N2 del fondo 1».</summary>
-        internal string Missing => Kind == SelectivePlaceKind.Separator ? "el rack no tiene separación entre " + Name : "el rack no tiene " + Name;
+        internal string Missing => Kind switch
+        {
+            SelectivePlaceKind.Separator => "el rack no tiene separación entre " + Name,
+            SelectivePlaceKind.FrontPost => "en " + Name + " no hay poste de adelante que suba (solo en cabecera formada, donde llega el fondo 1)",
+            SelectivePlaceKind.BackPost => "en " + Name + " no hay poste de atrás que suba (solo en cabecera formada, donde llega el último fondo)",
+            _ => "el rack no tiene " + Name,
+        };
 
         /// <summary>«24 celdas», «2 fondos»: how many elements of a kind a text counts instead of naming them.</summary>
         internal static string CountText(SelectivePlaceKind kind, int count) => N(count - 1) + " " + (kind switch
@@ -129,7 +152,7 @@ namespace RackCad.Application.ProjectVariables
             SelectivePlaceKind.Cell => count == 1 ? "celda" : "celdas",
             SelectivePlaceKind.Front => count == 1 ? "frente" : "frentes",
             SelectivePlaceKind.Separator => count == 1 ? "separación" : "separaciones",
-            SelectivePlaceKind.Post => count == 1 ? "poste" : "postes",
+            SelectivePlaceKind.Post or SelectivePlaceKind.FrontPost or SelectivePlaceKind.BackPost => count == 1 ? "poste" : "postes",
             SelectivePlaceKind.SafetyCell => count == 1 ? "casilla" : "casillas",
             SelectivePlaceKind.Segment => count == 1 ? "tramo" : "tramos",
             _ => count == 1 ? "fondo" : "fondos",
@@ -160,6 +183,9 @@ namespace RackCad.Application.ProjectVariables
                 SelectivePlaceKind.SafetyCell => place.B < GridLevels(Enumerable.Range(0, FondosOf(document.DepthCount ?? 1))
                     .Select(fondo => Bays(document, fondo) is { } bays && place.A < bays.Count && bays[place.A] is { } bay
                         ? Largueros(bay.Levels?.Count ?? 0, bay.FloorBeam) : 0)),
+                SelectivePlaceKind.FrontPost => Railing(document.HeaderConstruction ?? FrameConstruction.Formed) && place.A <= FrontCount(document, 0),
+                SelectivePlaceKind.BackPost => Railing(document.HeaderConstruction ?? FrameConstruction.Formed)
+                                               && place.A <= FrontCount(document, FondosOf(document.DepthCount ?? 1) - 1),
                 _ => place.A < PostsOf(Enumerable.Range(0, FondosOf(document.DepthCount ?? 1)).Select(fondo => Bays(document, fondo)?.Count ?? 0)),
             };
 
@@ -172,8 +198,13 @@ namespace RackCad.Application.ProjectVariables
                 SelectivePlaceKind.Cell => Cell(design, place) != null,
                 SelectivePlaceKind.Segment => Segment(design, place) != null,
                 SelectivePlaceKind.SafetyCell => place.B < GridLevels(design, place.A),
+                SelectivePlaceKind.FrontPost => Railing(design.HeaderConstruction) && place.A <= FrontCount(design, 0),
+                SelectivePlaceKind.BackPost => Railing(design.HeaderConstruction) && place.A <= FrontCount(design, FondosOf(design.DepthCount) - 1),
                 _ => place.A < PostsOf(Enumerable.Range(0, FondosOf(design.DepthCount)).Select(fondo => Bays(design, fondo)?.Count ?? 0)),
             };
+
+        // Whether the posts of a rack of that construction rise as a railing (I-75): only formed cabeceras.
+        private static bool Railing(FrameConstruction construction) => HeaderConstructionRules.For(construction).HasRailingPosts;
 
         /// <summary>Every element of <paramref name="kind"/> the design has, in its order.</summary>
         internal static IEnumerable<SelectivePlace> All(SelectivePalletDesign design, SelectivePlaceKind kind)
@@ -187,6 +218,12 @@ namespace RackCad.Application.ProjectVariables
                     return Enumerable.Range(0, fondos - 1).Select(SelectivePlace.Separator);
                 case SelectivePlaceKind.Post:
                     return Enumerable.Range(0, PostsOf(Enumerable.Range(0, fondos).Select(fondo => Bays(design, fondo)?.Count ?? 0))).Select(SelectivePlace.Post);
+                case SelectivePlaceKind.FrontPost:
+                    return Railing(design.HeaderConstruction) ? Enumerable.Range(0, FrontCount(design, 0) + 1).Select(SelectivePlace.FrontPost) : Enumerable.Empty<SelectivePlace>();
+                case SelectivePlaceKind.BackPost:
+                    return Railing(design.HeaderConstruction)
+                        ? Enumerable.Range(0, FrontCount(design, fondos - 1) + 1).Select(SelectivePlace.BackPost)
+                        : Enumerable.Empty<SelectivePlace>();
                 case SelectivePlaceKind.SafetyCell:
                     return Enumerable.Range(0, Enumerable.Range(0, fondos).Max(fondo => Bays(design, fondo)?.Count ?? 0))
                         .SelectMany(front => Enumerable.Range(0, GridLevels(design, front)).Select(level => SelectivePlace.SafetyCell(front, level)));

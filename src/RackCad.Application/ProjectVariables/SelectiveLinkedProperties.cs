@@ -426,6 +426,12 @@ namespace RackCad.Application.ProjectVariables
         /// </summary>
         public static readonly PropertyId SegmentLength = PropertyId.Parse("selective.segment.length");
         public static readonly PropertyId SegmentLoaded = PropertyId.Parse("selective.segment.loaded");
+
+        /// <summary>I-74 Lote 11: how much the front post of a post line rises above its cabecera, as a railing (I-75); 0 = none.</summary>
+        public static readonly PropertyId RailingFront = PropertyId.Parse("selective.post.railingFront");
+
+        /// <summary>I-74 Lote 11: the same for the back post (the last fondo).</summary>
+        public static readonly PropertyId RailingBack = PropertyId.Parse("selective.post.railingBack");
     }
 
     /// <summary>The numbers with no unit that a variable of number can govern (I-74 Lote 08, ADR-0060), but for those of a cell.</summary>
@@ -908,6 +914,23 @@ namespace RackCad.Application.ProjectVariables
                         (design, at) => SelectivePlaces.Segment(design, at) is { } segment ? SelectiveYesNoProperties.Of(segment.Loaded) : null,
                         (design, at, value) => SelectivePlaces.Segment(design, at).Loaded = SelectiveYesNoProperties.Is(value.Value)),
                     new SelectiveLinkedText("Con largueros", "«Con largueros» del tramo", "su «Con largueros»", "«Con largueros»", false, 46)),
+
+                // I-74 Lote 11: the railing of the front and the back post of a post line (I-75), 0 = none. Its place is there only in a rack of
+                // formed cabeceras and where the fondo reaches, the rules of the field: a structural rack has no railing to link.
+                OfElement(SelectiveElementMeasures.RailingFront, false,
+                    new SelectiveLinkedTarget.Place(SelectivePlaceKind.FrontPost, false,
+                        (authored, at) => SelectivePlaces.At(authored.PostFrontExtensions, at.A) ?? 0.0,
+                        (authored, at, value) => SelectivePlaces.Put(authored.PostFrontExtensions ??= new List<double>(), at.A, value ?? 0.0, SelectivePlaces.Zero),
+                        (design, at) => SelectivePlaces.At(design.PostFrontExtensions, at.A) ?? 0.0,
+                        (design, at, value) => SelectivePlaces.Put(design.PostFrontExtensions, at.A, value ?? 0.0, SelectivePlaces.Zero)),
+                    "Barandal adelante", "barandal de adelante", 47, domain: LinkedPropertyDomain.NonNegative),
+                OfElement(SelectiveElementMeasures.RailingBack, false,
+                    new SelectiveLinkedTarget.Place(SelectivePlaceKind.BackPost, false,
+                        (authored, at) => SelectivePlaces.At(authored.PostBackExtensions, at.A) ?? 0.0,
+                        (authored, at, value) => SelectivePlaces.Put(authored.PostBackExtensions ??= new List<double>(), at.A, value ?? 0.0, SelectivePlaces.Zero),
+                        (design, at) => SelectivePlaces.At(design.PostBackExtensions, at.A) ?? 0.0,
+                        (design, at, value) => SelectivePlaces.Put(design.PostBackExtensions, at.A, value ?? 0.0, SelectivePlaces.Zero)),
+                    "Barandal atrás", "barandal de atrás", 48, domain: LinkedPropertyDomain.NonNegative),
 
                 // The counts of the structure (ADR-0060 §§4-5). Their accessors read the structure and write nothing: the count is the structure,
                 // and a different one is put by SelectiveStructureCounts, as typing it in the field does. A count equal to the structure is done.

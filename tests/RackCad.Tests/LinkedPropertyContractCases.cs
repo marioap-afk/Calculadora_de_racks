@@ -199,13 +199,19 @@ namespace RackCad.Tests
         /// </summary>
         internal static readonly IReadOnlyList<string> SegmentLengthRows = new[] { "selective.segment.length" };
 
+        /// <summary>
+        /// El barandal adelante y atrás de cada poste (I-74 Lote 11). Fuera de <see cref="ElementTokens"/>: su lugar depende de la cabecera y
+        /// de hasta dónde llega cada fondo; sus casos están en <c>LinkedRailingTests</c>.
+        /// </summary>
+        internal static readonly IReadOnlyList<string> RailingRows = new[] { "selective.post.railingBack", "selective.post.railingFront" };
+
         /// <summary>Las filas del rack y de sus familias, medidas, sí/no, elecciones y números, en orden Ordinal: lo que <c>Ordered()</c> da.</summary>
         internal static IReadOnlyList<string> CatalogTokens { get; } =
             ProductionTokens.Concat(YesNoTokens).Concat(ChoiceTokens).Concat(NumberTokens).OrderBy(token => token, StringComparer.Ordinal).ToList();
 
         /// <summary>Las filas de un elemento, medidas, sí/no, elecciones y números, en orden Ordinal.</summary>
         internal static IReadOnlyList<string> CatalogElementRows { get; } =
-            ElementRows.Concat(YesNoElementRows).Concat(ChoiceElementRows).Concat(NumberElementRows).Concat(SegmentLengthRows)
+            ElementRows.Concat(YesNoElementRows).Concat(ChoiceElementRows).Concat(NumberElementRows).Concat(SegmentLengthRows).Concat(RailingRows)
                 .OrderBy(token => token, StringComparer.Ordinal).ToList();
 
         internal static readonly IReadOnlyList<string> SyntheticTokens = new[] { PalletDepthToken, ParrillaFrenteToken };
