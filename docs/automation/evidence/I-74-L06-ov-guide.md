@@ -8,6 +8,8 @@
 - **Antes:** los Lotes 02 a 05 tienen su propia validación. Este DLL los incluye, pero esta guía no los sustituye.
 - **Orden:** haz los casos en este orden. Cada uno usa lo que dejó el anterior.
 - **Si algo falla:** anota el caso y el texto exacto que sale, y sigue con el siguiente.
+- **Recorrido de la sesión:** la sesión recorrió los siete casos el 2026-12-15 en su propio AutoCAD, con el DLL del Lote 13, que
+  contiene este Candidato (un smoke, no la Owner Validation): los siete bien ([contrato §8.1](../../initiatives/I-74-L06-variables-si-no.md)).
 
 ## 1. Preparación
 
