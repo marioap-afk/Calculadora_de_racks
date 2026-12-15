@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using RackCad.Application.Catalogs;
 using RackCad.Domain.Systems.Selective;
@@ -29,6 +30,9 @@ namespace RackCad.Application.Systems.Selective
     public static class SelectiveDesviadorPlan
     {
         public const double BeamYOffset = 6.0;
+
+        /// <summary>The noise of subtracting two Y: a clear, or what it lacks, that differs by less is the same.</summary>
+        private const double ClearTolerance = 1e-6;
 
         /// <summary>
         /// PB-002 (I-32) — THE rule that turns a post index into the off-cell key of a desviador grid, so the lateral,
@@ -94,6 +98,7 @@ namespace RackCad.Application.Systems.Selective
                 Spots = spots;
                 LevelCounts = levelCounts;
                 ClearanceIssues = clearanceIssues;
+                NarrowestClearance = clearanceIssues.OrderBy(issue => issue.Clear).FirstOrDefault();
                 Longitud = longitud;
                 FirstLevelHeight = firstLevelHeight;
                 this.offCells = offCells;
@@ -102,6 +107,10 @@ namespace RackCad.Application.Systems.Selective
             public IReadOnlyList<Spot> Spots { get; }
             public IReadOnlyList<int> LevelCounts { get; }
             public IReadOnlyList<ClearanceIssue> ClearanceIssues { get; }
+
+            /// <summary>The one issue a rack is told about: the one with the smallest clear; null without any (I-74 Lote 03, Proposal V3 §8.1).</summary>
+            public ClearanceIssue NarrowestClearance { get; }
+
             public double Longitud { get; }
             public double FirstLevelHeight { get; }
             public int PhysicalQuantity => Spots.Count(s => s.Enabled);
@@ -129,6 +138,23 @@ namespace RackCad.Application.Systems.Selective
 
             return ((long)Math.Round(value)) % 2L == 0L;
         }
+
+        /// <summary>The note of <paramref name="issue"/> for desviadores of <paramref name="longitud"/>; <paramref name="post"/> is the name of its post.</summary>
+        public static string ClearanceText(ClearanceIssue issue, double longitud, string post)
+        {
+            string Num(double value) => value.ToString("0.###", CultureInfo.InvariantCulture);
+            var recommended = Math.Floor(issue.Clear / 2.0) * 2.0;
+            return "Nota: el claro mínimo entre niveles con desviador es de " + Num(issue.Clear) + " in en " + post + ", menor que la longitud de "
+                   + Num(longitud) + " in. "
+                   + (recommended > 8.0 ? "Prueba " + Num(recommended) + " in o menos, o quita ese nivel en la tabla." : "Quita ese nivel en la tabla.");
+        }
+
+        /// <summary>The name of the post of <paramref name="issue"/> for who has no better one: «P2».</summary>
+        public static string PostName(ClearanceIssue issue) => "P" + (issue.PostIndex + 1).ToString(CultureInfo.InvariantCulture);
+
+        /// <summary>Whether the narrowest clear of <paramref name="after"/> lacks more to its longitud than the one of <paramref name="before"/>.</summary>
+        internal static bool LacksMore(Result before, Result after)
+            => after.Longitud - after.NarrowestClearance.Clear > before.Longitud - before.NarrowestClearance.Clear + ClearTolerance;
 
         public static Result Build(SelectiveRackSystem system, RackCatalog catalog)
         {
@@ -214,7 +240,7 @@ namespace RackCad.Application.Systems.Selective
                 for (var i = 1; i < ordered.Count; i++)
                 {
                     var clear = ordered[i].Y - ordered[i - 1].Y;
-                    if (clear + 1e-6 < longitud)
+                    if (clear + ClearTolerance < longitud)
                     {
                         issues.Add(new ClearanceIssue
                         {

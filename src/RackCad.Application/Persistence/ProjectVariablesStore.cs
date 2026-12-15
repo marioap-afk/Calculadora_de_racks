@@ -195,8 +195,31 @@ namespace RackCad.Application.Persistence
                     entry.Definition.Kind, LiteralKind, StringComparison.OrdinalIgnoreCase);
                 var isExpression = string.Equals(
                     entry.Definition.Kind, ExpressionKind, StringComparison.OrdinalIgnoreCase);
+                var isChoice = string.Equals(
+                    entry.Definition.Kind, ProjectVariableDefinitionDocument.ChoiceKind, StringComparison.OrdinalIgnoreCase);
 
-                if (!isLiteral && !isExpression)
+                // I-74 Lote 07 (ADR-0059): a variable of a list stores only the text of its option, and no other type stores one.
+                VariableTypes.TryParseToken(entry.Type, out var type);
+                if (VariableTypes.IsChoice(type) != isChoice)
+                {
+                    return "La variable de proyecto " + id + " declara una definición que no es de su tipo ('" +
+                           (entry.Definition.Kind ?? "<null>") + "').";
+                }
+
+                if (isChoice &&
+                    (string.IsNullOrWhiteSpace(entry.Definition.Text) ||
+                     entry.Definition.Value.HasValue ||
+                     entry.Definition.Expression != null))
+                {
+                    return "La variable de proyecto " + id + " no declara la opción de su lista.";
+                }
+
+                if (!isChoice && entry.Definition.Text != null)
+                {
+                    return "La variable de proyecto " + id + " declara una opción de lista y no es de una lista.";
+                }
+
+                if (!isLiteral && !isExpression && !isChoice)
                 {
                     return "La variable de proyecto " + id + " declara una definición de clase desconocida ('" +
                            (entry.Definition.Kind ?? "<null>") + "').";

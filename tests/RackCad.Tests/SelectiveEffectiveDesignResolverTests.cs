@@ -189,7 +189,9 @@ namespace RackCad.Tests
         {
             var resultado = Resolver(Vinculado(6.0), Registro());
 
-            Assert.Contains(RackId, resultado.Error);
+            // The rack is named by its name, not by its id (smoke of I-74 Lote 04).
+            Assert.StartsWith("El rack «Rack 1»", resultado.Error);
+            Assert.DoesNotContain(RackId, resultado.Error);
             Assert.Contains(ProjectPropertyIds.SelectiveVerticalClearanceToken, resultado.Error);
             Assert.Contains(VarId, resultado.Error);
         }
@@ -508,7 +510,7 @@ namespace RackCad.Tests
             Assert.Equal(SelectiveEffectiveOutcome.IncompatibleHeaderConstruction, resultado.Outcome);
             Assert.Null(resultado.Design);
             Assert.Equal(PeralteToken, resultado.PropertyId.Value);
-            Assert.Contains(RackId, resultado.Error);
+            Assert.StartsWith("El rack «Rack 1»", resultado.Error);
             Assert.Contains(SelectiveFormedOnlyBinding.RefusalText, resultado.Error);
             Assert.Equal(VarId, resultado.VariableId);
         }

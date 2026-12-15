@@ -468,8 +468,10 @@ namespace RackCad.Application.VentanaRackCad
                     {
                         port.Rollback();
                         var cause = string.IsNullOrWhiteSpace(result.Reason) ? "No se pudo escribir." : result.Reason.Trim();
+                        // A cause that already says «No se escribió nada» (the refusals of a change of variables) is not told so twice.
+                        var head = cause.IndexOf("no se escribió nada", StringComparison.OrdinalIgnoreCase) >= 0 ? "Falló " : "No se escribió nada: falló ";
                         return Answer(write, false,
-                            "No se escribió nada: falló " + UpdateAllText.Quoted(items[index].Name) + ". " + UpdateAllText.Sentence(cause),
+                            head + UpdateAllText.Quoted(items[index].Name) + ". " + UpdateAllText.Sentence(cause),
                             Enumerable.Range(0, total).Select(i => i == index
                                 ? NotWritten(write.RequestId, items[i], UpdateAllOutcome.Failed, cause)
                                 : NotWritten(write.RequestId, items[i], UpdateAllOutcome.NotAppliedOtherFailed, UpdateAllText.OtherFailed)).ToList());

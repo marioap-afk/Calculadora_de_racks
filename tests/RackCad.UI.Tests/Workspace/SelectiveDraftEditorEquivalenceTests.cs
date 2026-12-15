@@ -123,11 +123,31 @@ namespace RackCad.UI.Tests
 
         // I-74 (P-02): the catalogue holds a third entry, the post peralte, that the classic window does not declare. The draft of an opened
         // rack carries it as a literal read from the design, so its states are the classic window's plus that literal.
-        private static IEnumerable<string> WithPostPeralte(IReadOnlyDictionary<PropertyId, LinkedPropertyEditState> states, double peralte)
+        // I-74 Lote 06 (ADR-0058): and the five yes/no of the rack, each one the literal of the box of the classic design.
+        // I-74 Lote 07 (ADR-0059): and the two choices of the rack, the post and the cotas, each one the literal of its option (a number
+        // of this process, never written).
+        // I-74 Lote 08 (ADR-0060): and the two numbers of the rack, the scale of the text and the fondos, each one the literal of the design.
+        private static IEnumerable<string> WithPostPeralte(IReadOnlyDictionary<PropertyId, LinkedPropertyEditState> states, SelectivePalletDesign classic)
             => States(new Dictionary<PropertyId, LinkedPropertyEditState>(states)
             {
-                [ProjectPropertyIds.SelectivePostPeralte] = LinkedPropertyEditState.Literal(peralte),
+                [ProjectPropertyIds.SelectivePostPeralte] = LinkedPropertyEditState.Literal(classic.PostPeralte),
+                [SelectiveYesNoProperties.DrawBasePlate] = LinkedPropertyEditState.Literal(SelectiveYesNoProperties.Of(classic.DrawBasePlate)),
+                [SelectiveYesNoProperties.NumberFronts] = LinkedPropertyEditState.Literal(SelectiveYesNoProperties.Of(classic.NumberFronts)),
+                [SelectiveYesNoProperties.NumberLevels] = LinkedPropertyEditState.Literal(SelectiveYesNoProperties.Of(classic.NumberLevels)),
+                [SelectiveYesNoProperties.DrawRackName] = LinkedPropertyEditState.Literal(SelectiveYesNoProperties.Of(classic.DrawRackName)),
+                [SelectiveYesNoProperties.DrawPallets] = LinkedPropertyEditState.Literal(SelectiveYesNoProperties.Of(classic.DrawPallets)),
+                [SelectiveChoiceProperties.Post] = LinkedPropertyEditState.Literal(ChoiceCodes.Of(classic.PostId)),
+                [SelectiveChoiceProperties.Dimensions] = LinkedPropertyEditState.Literal(ChoiceCodes.Of(classic.Dimensions.ToString())),
+                [SelectiveNumberProperties.TextScale] = LinkedPropertyEditState.Literal(classic.AnnotationScale),
+                [SelectiveCountProperties.Fondos] = LinkedPropertyEditState.Literal(System.Math.Max(1, classic.DepthCount)),
+                // I-74 Lote 09 (ADR-0062): each view of the dimensions is a yes/no of its own; the classic editor does not declare them.
+                [SelectiveYesNoProperties.DimensionsFrontal] = View(classic, DimensionViewKind.Frontal),
+                [SelectiveYesNoProperties.DimensionsLateral] = View(classic, DimensionViewKind.Lateral),
+                [SelectiveYesNoProperties.DimensionsPlanta] = View(classic, DimensionViewKind.Planta),
             });
+
+        private static LinkedPropertyEditState View(SelectivePalletDesign classic, DimensionViewKind kind)
+            => LinkedPropertyEditState.Literal(SelectiveYesNoProperties.Of(DimensionViewPolicy.Shows(classic.DimensionViews, kind)));
 
         private static void Type(Window window, string name, string text)
         {
@@ -175,7 +195,7 @@ namespace RackCad.UI.Tests
                     Assert.Null(error);
 
                     Assert.Equal(Json(classic), Json(draft.Design));
-                    Assert.Equal(WithPostPeralte(window.LinkedPropertyFinalStates, classic!.PostPeralte), States(draft.LinkedPropertyFinalStates));
+                    Assert.Equal(WithPostPeralte(window.LinkedPropertyFinalStates, classic!), States(draft.LinkedPropertyFinalStates));
                     Assert.Equal("Selectivo A", draft.Name);
                     Assert.Null(draft.LoadNotice);
                     Assert.Equal(new[] { 3, 2 }, new[] { draft.LevelCount(0, 0), draft.LevelCount(0, 1) });
@@ -240,7 +260,7 @@ namespace RackCad.UI.Tests
                     Assert.True(draft.Recompose(), draft.LastError);
 
                     Assert.Equal(Json(classic), Json(draft.Design));
-                    Assert.Equal(WithPostPeralte(window.LinkedPropertyFinalStates, classic!.PostPeralte), States(draft.LinkedPropertyFinalStates));
+                    Assert.Equal(WithPostPeralte(window.LinkedPropertyFinalStates, classic!), States(draft.LinkedPropertyFinalStates));
                     Assert.Equal(3, draft.Design!.Bays.Count);
                     Assert.Equal(180.0, draft.Front(0, 0)!.HeightOverride);
                 }
@@ -440,7 +460,7 @@ namespace RackCad.UI.Tests
                     Assert.Null(error);
                     Assert.Equal(Json(classic), Json(draft.Design));
                     Assert.Equal(10.0, draft.Design!.VerticalClearance);
-                    Assert.Equal(WithPostPeralte(window.LinkedPropertyFinalStates, classic!.PostPeralte), States(draft.LinkedPropertyFinalStates));
+                    Assert.Equal(WithPostPeralte(window.LinkedPropertyFinalStates, classic!), States(draft.LinkedPropertyFinalStates));
                     Assert.True(draft.VerticalClearanceIsLinked);
                     Assert.False(draft.PalletToleranceIsLinked);
                     Assert.Equal("La gobierna la variable de proyecto «Holgura estándar»: en esta ventana es de solo lectura.",

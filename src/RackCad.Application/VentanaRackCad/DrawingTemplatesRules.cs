@@ -73,7 +73,7 @@ namespace RackCad.Application.VentanaRackCad
                 if (systems)
                 {
                     // I-76: a Selectivo with frente or level templates is opened once for both.
-                    var open = Open(rack, variables, out _, out _);
+                    var open = Open(rack, variables, SelectiveLinkedContext.Of(catalog), out _, out _);
                     if (open == null)
                     {
                         unread.Add(name);
@@ -169,7 +169,7 @@ namespace RackCad.Application.VentanaRackCad
         {
             if (rack.RackKind == TemplateRackKind.Selective)
             {
-                var open = Open(rack, variables, out _, out _);
+                var open = Open(rack, variables, SelectiveLinkedContext.Of(catalog), out _, out _);
                 return open == null ? null : UsesOf(rack.RackId, name, open.Design, catalog == null ? null : Resolve(open.Design, catalog)).ToList();
             }
 
@@ -218,7 +218,9 @@ namespace RackCad.Application.VentanaRackCad
             }
         }
 
-        private static SelectiveEditorOpenResult Open(TemplateRackSource rack, ProjectVariablesReadResult variables, out SelectivePalletDesignDocument saved, out string reason)
+        // Copia combinada de validación: con I-74 L03, un Selectivo se abre con el contexto de sus vínculos y los productos del catálogo.
+        private static SelectiveEditorOpenResult Open(TemplateRackSource rack, ProjectVariablesReadResult variables, SelectiveLinkedContext context,
+            out SelectivePalletDesignDocument saved, out string reason)
         {
             saved = null;
             try
@@ -237,7 +239,7 @@ namespace RackCad.Application.VentanaRackCad
                 return null;
             }
 
-            var open = SelectiveEditorOpen.Resolve(saved, variables);
+            var open = SelectiveEditorOpen.Resolve(saved, variables, context);
             reason = open.IsOpen ? null : open.Error;
             return open.IsOpen ? open : null;
         }
@@ -437,11 +439,12 @@ namespace RackCad.Application.VentanaRackCad
             TemplateChange change, out UpdateAllItem item)
         {
             item = null;
-            var open = Open(source, variables, out var saved, out var reason);
+            var context = SelectiveLinkedContext.Of(catalog);
+            var open = Open(source, variables, context, out var saved, out var reason);
             if (open == null) return reason;
             var draft = new SelectiveDraftEditor(catalog);
             if (!draft.LoadFrom(open.Design, open.LinkedPropertyStates, saved.Name)) return draft.LastError ?? "No se pudo resolver el rack.";
-            draft.SetOpening(SelectiveOpeningObservation.Observe(open));
+            draft.SetOpening(SelectiveOpeningObservation.Observe(open, context));
             var edit = change.Releases ? draft.ReleaseTemplate(change.Id)
                 : change.Updates ? draft.UpdateTemplate(change.Template)
                 : draft.ReplaceTemplate(change.Id, change.Template);
