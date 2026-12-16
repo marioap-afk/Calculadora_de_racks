@@ -431,6 +431,7 @@
                                 <CheckBox x:Name="SelectionGuideBox" Content="{Binding SelectionGuideLabel}" Margin="0,0,0,8" IsThreeState="False"
                                           IsChecked="{Binding SelectionGuide, Mode=TwoWay}" IsEnabled="{Binding CanEditSelectionGuide}"
                                           AutomationProperties.Name="Guía de entrada en las celdas de la selección" />
+                                <ContentControl x:Name="GuideLink" Content="{Binding GuideLink}" Margin="0,0,0,8" Focusable="False" />
                                 <TextBlock Text="Frentes de la selección" FontWeight="SemiBold" Margin="0,6,0,4"
                                            Foreground="{DynamicResource ShellTextPrimaryBrush}" />
                                 <ItemsControl x:Name="FrontFieldList" ItemsSource="{Binding FrontFields}"

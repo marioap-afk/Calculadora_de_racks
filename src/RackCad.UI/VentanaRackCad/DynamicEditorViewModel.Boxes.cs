@@ -51,6 +51,9 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>The field of the variable of «Frente en blanco» of the fronts of the selection, under its buttons.</summary>
         public DynamicFieldItem BlankLink => Beside(DynamicLinkedProperties.Blank);
 
+        /// <summary>The field of the variable of the guide of the cells of the selection, under its box; null when the rack has no guide.</summary>
+        public DynamicFieldItem GuideLink => Beside(DynamicSafetyProperties.Guide);
+
         public bool NumberFrontsEditable => ByHand(DynamicLinkedProperties.NumberFronts);
 
         public bool NumberLevelsEditable => ByHand(DynamicLinkedProperties.NumberLevels);
@@ -97,8 +100,12 @@ namespace RackCad.UI.VentanaRackCad
         }
 
         private void RebuildBlankLink()
-            => PlaceBeside(DynamicLinkedProperties.Blank,
+        {
+            PlaceBeside(DynamicLinkedProperties.Blank,
                 LinkBeside("fBlank", "Frente en blanco: variable Sí/No", DynamicLinkedProperties.Blank, PlacesOf(SelectedFronts())), nameof(BlankLink));
+            PlaceBeside(DynamicSafetyProperties.Guide,
+                LinkBeside("cGuide", "Guía de entrada: variable Sí/No", DynamicSafetyProperties.Guide, PlacesOf(SelectedActiveCells())), nameof(GuideLink));
+        }
 
         // Why the post cannot be given to a variable now; null when it can, or when it has one.
         private string PostLocked()
@@ -128,6 +135,15 @@ namespace RackCad.UI.VentanaRackCad
         }
 
         private Func<string, string> OptionLabelOf(PropertyId measure)
-            => DynamicDraftEditor.VariableTypeOf(measure) is var type && VariableTypes.IsChoice(type) ? text => SelectiveChoiceOffers.Label(type, text, _editor.Catalog) : null;
+        {
+            var type = DynamicDraftEditor.VariableTypeOf(measure);
+            if (type == VariableType.ChoiceSide) return text => SideLabel(measure, text); // the words of this system
+            return VariableTypes.IsChoice(type) ? text => SelectiveChoiceOffers.Label(type, text, _editor.Catalog) : null;
+        }
+
+        private static string SideLabel(PropertyId measure, string text)
+            => SafetySides.Of(text) is not { } side ? SelectiveChoiceOffers.Label(VariableType.ChoiceSide, text, null)
+                : measure == DynamicSafetyProperties.LateralPost ? RackCadSafetyWords.SideGuard(RackCadSafetySystem.Dynamic, side)
+                : RackCadSafetyWords.Side(RackCadSafetySystem.Dynamic, side);
     }
 }

@@ -29,7 +29,7 @@ namespace RackCad.UI.VentanaRackCad
         {
             if (!_linkOptions.TryGetValue(measure, out var options)) return field;
             var asked = places?.ToList() ?? new List<SelectivePlace>();
-            var elements = places == null ? new[] { measure } : _editor.ElementsOf(measure, asked);
+            var elements = places != null ? _editor.ElementsOf(measure, asked) : _editor.ValueOf(measure).HasValue ? new[] { measure } : Array.Empty<PropertyId>();
             if (elements.Count == 0 || !offered)
             {
                 if (_linkItems.Remove(field.Key, out var gone) && gone.Linked?.IsPending == true) Drop(gone.Linked.NamedLabel, gone.Error);

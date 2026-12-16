@@ -51,6 +51,8 @@ namespace RackCad.Application.ProjectVariables
                     return Ordered(RackHeaderPosts.For(catalog, FrameConstruction.Formed));
                 case VariableType.ChoiceRoller:
                     return Ordered(DynamicBedRules.Rollers(catalog));
+                case VariableType.ChoiceSide:
+                    return SafetySides.Options;
                 default:
                     var family = FamilyOf(type);
                     return family == null
@@ -105,6 +107,11 @@ namespace RackCad.Application.ProjectVariables
                 return DimensionLevels.Any(level => ChoiceCodes.Same(level.Text, text)) ? null : "«" + text + "» no es un nivel de cotas";
             }
 
+            if (type == VariableType.ChoiceSide)
+            {
+                return SafetySides.Refusal(value.Value)?.TrimEnd('.');
+            }
+
             if (products == null)
             {
                 return "el catálogo de productos no se pudo leer, y no se puede comprobar «" + text + "»";
@@ -155,6 +162,13 @@ namespace RackCad.Application.ProjectVariables
             var allowed = PeralteList.Parse(beam?.Peraltes);
             return allowed.Count == 0 || allowed.Any(p => Shown(p) == Shown(peralte)) ? (double?)null : allowed[0];
         }
+
+        /// <summary>
+        /// The words of an option that is not of the catalog: a level of dimensions or a side. Null for any other text: the ones of the catalog
+        /// need it.
+        /// </summary>
+        internal static string FixedLabel(string text)
+            => DimensionLevels.Concat(SafetySides.Options).FirstOrDefault(option => ChoiceCodes.Same(option.Text, text))?.Label;
 
         /// <summary>The text of the level of dimensions stored as <paramref name="stored"/> (the clamp of the document: anything else is «None»).</summary>
         internal static string DimensionsText(int? stored)

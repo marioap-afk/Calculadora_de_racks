@@ -140,6 +140,11 @@ namespace RackCad.Application.VentanaRackCad
                 return (elements.Count == 1 ? row : measure).Text.Title + ": " + (row.EmptyIsAutomatic ? asks.TrimEnd('.') + ", o vacío para automático." : asks);
             }
 
+            foreach (var element in elements)
+            {
+                if (DynamicLinkedProperties.TryGet(element, out var asked) && asked.Refuses(value, Catalog) is { } never) return asked.Text.Title + ": " + never;
+            }
+
             if (Design == null) return null;
             var probe = new DynamicDraftEditor(Catalog) { VariableName = VariableName };
             probe.LoadFrom(Design, Name, _links.ToDictionary(pair => pair.Key, pair => NameOf(pair.Value)));
@@ -229,7 +234,7 @@ namespace RackCad.Application.VentanaRackCad
         {
             foreach (var pair in _links)
             {
-                if (DynamicLinkedProperties.TryGet(pair.Key, out var row) && DynamicLinkedProperties.Exists(design, row))
+                if (DynamicLinkedProperties.TryGet(pair.Key, out var row) && DynamicLinkedProperties.Exists(design, row, Catalog))
                     design.ValueLinks[pair.Key.Value] = DynamicLinks.Write(pair.Value.Source);
             }
 
@@ -243,7 +248,7 @@ namespace RackCad.Application.VentanaRackCad
         }
 
         private bool Has(DynamicLinkedProperty row)
-            => row.Place is not { } at
-               || (at.A < Matrix.Count && (at.Kind != SelectivePlaceKind.DynamicCell || at.B < Matrix.Fronts[at.A].LoadLevels));
+            => DynamicLinkedProperties.HasPlace(row.Place, Matrix.Count, front => Matrix.Fronts[front].LoadLevels)
+               && (row.Safety == null || row.Safety.Of(SafetySelections, Catalog) != null);
     }
 }

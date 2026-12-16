@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using RackCad.Application.Expressions;
+using RackCad.Application.Catalogs;
 using RackCad.Application.Persistence;
 
 namespace RackCad.Application.ProjectVariables
@@ -551,13 +552,14 @@ namespace RackCad.Application.ProjectVariables
                 }
             }
 
-            FindBrokenDynamics(entries, registry, rows, unresolvable);
+            FindBrokenDynamics(entries, registry, rows, unresolvable, context?.Products);
             return new RepairProjection(rows, unresolvable);
         }
 
         // The same for the Dinámicos with links (I-74 Lote 15, ADR-0064): the number that governs after a repair is the one the rack has.
         private static void FindBrokenDynamics(
-            IReadOnlyList<ProjectVariableScanEntry> entries, UsableProjectVariablesRegistry registry, List<BrokenBindingRow> rows, List<RackWithoutAuthority> unresolvable)
+            IReadOnlyList<ProjectVariableScanEntry> entries, UsableProjectVariablesRegistry registry, List<BrokenBindingRow> rows, List<RackWithoutAuthority> unresolvable,
+            RackCatalog catalog)
         {
             foreach (var (rackId, views) in DynamicVariableRacks.Linked(entries))
             {
@@ -567,9 +569,9 @@ namespace RackCad.Application.ProjectVariables
                     continue;
                 }
 
-                var assessment = DynamicLinks.Assess(rack.Design, registry);
+                var assessment = DynamicLinks.Assess(rack.Design, registry, catalog);
                 if (assessment.Outcome == RackRepairability.Healthy) continue;
-                double NumberOf(BindingInspection link) => DynamicLinkedProperties.TryGet(link.PropertyId, out var row) ? row.Read(rack.Design) : 0.0;
+                double NumberOf(BindingInspection link) => DynamicLinkedProperties.TryGet(link.PropertyId, out var row) && row.Read(rack.Design, catalog) is var number && double.IsFinite(number) ? number : 0.0;
                 var batch = assessment.CanRepair
                     ? new RackRepairBatch(rackId, rack.Name, assessment.Missing.Select(link => new RepairBinding(link.PropertyToken, link.RawVariableId, NumberOf(link))).ToList())
                     : null;

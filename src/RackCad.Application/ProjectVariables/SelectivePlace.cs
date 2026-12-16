@@ -53,6 +53,9 @@ namespace RackCad.Application.ProjectVariables
 
         /// <summary>A cell of a Dinámico: a level of a front.</summary>
         DynamicCell,
+
+        /// <summary>I-74 Lote 16: a level of the grid of the desviador at a post of the rack (decision 9 of the Owner).</summary>
+        PostLevel,
     }
 
     /// <summary>
@@ -96,6 +99,9 @@ namespace RackCad.Application.ProjectVariables
 
         /// <summary>The level <paramref name="level"/> of the front <paramref name="front"/> of a Dinámico (I-74 Lote 15).</summary>
         public static SelectivePlace DynamicCell(int front, int level) => new SelectivePlace(SelectivePlaceKind.DynamicCell, front, level);
+
+        /// <summary>The level <paramref name="level"/> of the desviador at the post <paramref name="post"/> (I-74 Lote 16).</summary>
+        public static SelectivePlace PostLevel(int post, int level) => new SelectivePlace(SelectivePlaceKind.PostLevel, post, level);
 
         /// <summary>The identity of the measure <paramref name="baseProperty"/> in this place.</summary>
         public PropertyId Of(PropertyId baseProperty)
@@ -142,6 +148,7 @@ namespace RackCad.Application.ProjectVariables
             SelectivePlaceKind.DynamicFront => "F" + N(A),
             SelectivePlaceKind.DynamicCell => "F" + N(A) + " · N" + N(B),
             SelectivePlaceKind.Post or SelectivePlaceKind.FrontPost or SelectivePlaceKind.BackPost => "P" + N(A),
+            SelectivePlaceKind.PostLevel => "P" + N(A) + " · N" + N(B),
             _ => "el fondo " + N(A),
         };
 
@@ -171,13 +178,14 @@ namespace RackCad.Application.ProjectVariables
             SelectivePlaceKind.Post or SelectivePlaceKind.FrontPost or SelectivePlaceKind.BackPost => count == 1 ? "poste" : "postes",
             SelectivePlaceKind.SafetyCell => count == 1 ? "casilla" : "casillas",
             SelectivePlaceKind.Segment => count == 1 ? "tramo" : "tramos",
+            SelectivePlaceKind.PostLevel => count == 1 ? "nivel de un poste" : "niveles de los postes",
             _ => count == 1 ? "fondo" : "fondos",
         });
 
         private IEnumerable<int> Coordinates() => new[] { A, B, C }.Take(CountOf(Kind));
 
         private static int CountOf(SelectivePlaceKind kind)
-            => kind switch { SelectivePlaceKind.Cell or SelectivePlaceKind.Segment => 3, SelectivePlaceKind.Front or SelectivePlaceKind.SafetyCell or SelectivePlaceKind.DynamicCell => 2, _ => 1 };
+            => kind switch { SelectivePlaceKind.Cell or SelectivePlaceKind.Segment => 3, SelectivePlaceKind.Front or SelectivePlaceKind.SafetyCell or SelectivePlaceKind.DynamicCell or SelectivePlaceKind.PostLevel => 2, _ => 1 };
 
         private static string N(int index) => (index + 1).ToString(CultureInfo.InvariantCulture);
     }

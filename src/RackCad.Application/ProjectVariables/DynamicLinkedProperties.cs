@@ -2,10 +2,12 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Globalization;
+using RackCad.Application.Catalogs;
 using RackCad.Application.Systems.Dynamic;
 using RackCad.Application.Systems.Shared;
 using RackCad.Application.VentanaRackCad;
 using RackCad.Domain.Systems.Dynamic;
+using RackCad.Domain.Systems.Selective;
 using RackCad.Domain.Systems.Shared;
 
 namespace RackCad.Application.ProjectVariables
@@ -34,6 +36,21 @@ namespace RackCad.Application.ProjectVariables
             Place = place;
         }
 
+        /// <summary>A field of the safety (I-74 Lote 16): it lives in the selection of its family.</summary>
+        internal DynamicLinkedProperty(
+            PropertyId propertyId, VariableType variableType, LinkedPropertyDomain domain, SelectivePlaceKind? elementKind, SelectiveLinkedText text,
+            DynamicSafetyField safety, SelectivePlace? place, double? automatic)
+            : base(propertyId, variableType, domain, text, null)
+        {
+            Safety = safety ?? throw new ArgumentNullException(nameof(safety));
+            ElementKind = elementKind;
+            Place = place;
+            Automatic = automatic;
+        }
+
+        /// <summary>Where the field of the safety lives; null for any other field.</summary>
+        internal DynamicSafetyField Safety { get; }
+
         private Func<DynamicRackDesign, SelectivePlace, double> ReadAt { get; }
 
         private Func<DynamicDraftEditor, SelectivePlace, double> ReadDraftAt { get; }
@@ -61,14 +78,32 @@ namespace RackCad.Application.ProjectVariables
 
         internal override SelectivePlaceKind? ElementKind { get; }
 
-        /// <summary>The number of the design.</summary>
-        internal double Read(DynamicRackDesign design) => ReadAt(design, Place ?? default);
+        /// <summary>
+        /// The number of the design. The catalog says which selection is of which family of the safety: with none, a field of the safety has no
+        /// number to give.
+        /// </summary>
+        internal double Read(DynamicRackDesign design, RackCatalog catalog = null)
+            => Safety == null ? ReadAt(design, Place ?? default) : ReadSafety(design.SafetySelections, catalog, design.Fronts.Count);
 
         /// <summary>The number of the draft.</summary>
-        internal double ReadDraft(DynamicDraftEditor draft) => ReadDraftAt(draft, Place ?? default);
+        internal double ReadDraft(DynamicDraftEditor draft)
+            => Safety == null ? ReadDraftAt(draft, Place ?? default) : ReadSafety(draft.SafetySelections, draft.Catalog, draft.Matrix.Count);
+
+        private double ReadSafety(IEnumerable<SelectiveSafetySelection> safety, RackCatalog catalog, int fronts)
+            => Safety.Of(safety, catalog) is { } selection ? Safety.Read(selection, Place ?? default, fronts + 1) : double.NaN;
 
         /// <summary>Puts the number in the draft, which is not recomposed.</summary>
-        internal void Put(DynamicDraftEditor draft, double value) => PutAt(draft, Place ?? default, value);
+        internal void Put(DynamicDraftEditor draft, double value)
+        {
+            if (Safety == null) PutAt(draft, Place ?? default, value);
+            else if (Safety.Of(draft.SafetySelections, draft.Catalog) is { } selection) Safety.Put(selection, Place ?? default, draft.Matrix.Count + 1, value);
+        }
+
+        /// <summary>
+        /// Why this field never takes that value («el lado general no puede ser «Automático»…»), or null: asked before it is put, because a
+        /// variant of another family would take the piece out of the rack.
+        /// </summary>
+        internal string Refuses(double value, RackCatalog catalog) => Safety?.Refusal?.Invoke(catalog, value);
 
         /// <summary>
         /// Why the number this field has in the draft does not go with the rest of the rack («debe ser uno del catálogo: 3, 4 y 5 in.»), or null:
@@ -78,12 +113,14 @@ namespace RackCad.Application.ProjectVariables
 
         /// <summary>This row in <paramref name="place"/>, with the identity and the texts of that element.</summary>
         internal DynamicLinkedProperty In(SelectivePlace place)
-            => new DynamicLinkedProperty(place.Of(PropertyId), VariableType, Domain, ElementKind, IsCount, ReadAt, ReadDraftAt, PutAt, TextAt(place), place, Automatic, Judge);
+            => Safety != null
+                ? new DynamicLinkedProperty(place.Of(PropertyId), VariableType, Domain, ElementKind, TextAt(place), Safety, place, Automatic)
+                : new DynamicLinkedProperty(place.Of(PropertyId), VariableType, Domain, ElementKind, IsCount, ReadAt, ReadDraftAt, PutAt, TextAt(place), place, Automatic, Judge);
     }
 
     /// <summary>
     /// The catalogue of the linkable properties of a Dinámico (I-74, ADR-0064 §1): the eleven fields of «Lo esencial» (Lote 15) and those of
-    /// the post, the annotations, the cells, the fronts, the bed and «Avanzado» (Lote 16). A field of an element has one link for each element
+    /// the post, the annotations, the cells, the fronts, the bed, «Avanzado» and the safety (Lote 16). A field of an element has one link for each element
     /// (<see cref="SelectivePlace"/>, ADR-0056), and the field of the page governs all of them.
     /// </summary>
     public static class DynamicLinkedProperties
@@ -100,7 +137,7 @@ namespace RackCad.Application.ProjectVariables
         public static readonly PropertyId PalletWeight = PropertyId.Parse("dynamic.cell.palletWeight");
         public static readonly PropertyId Clear = PropertyId.Parse("dynamic.cell.clear");
 
-        // I-74 Lote 16: the rest of the window but the type of cabecera and the safety.
+        // I-74 Lote 16: the rest of the window but the type of cabecera; the ones of the safety are in DynamicSafetyProperties.
         public static readonly PropertyId Post = PropertyId.Parse("dynamic.post");
         public static readonly PropertyId ManualHeight = PropertyId.Parse("dynamic.manualHeight");
         public static readonly PropertyId SeparatorCount = PropertyId.Parse("dynamic.separatorCount");
@@ -249,7 +286,7 @@ namespace RackCad.Application.ProjectVariables
                 (level, design) => level.IntermediateBeamDepth, cell => cell.IntermediateBeamDepth, (cell, value) => cell.IntermediateBeamDepth = value,
                 "Peralte intermedio", "peralte intermedio", 33,
                 judge: (draft, at) => PeralteMisfit(draft, CellOf(draft, at).IntermediateBeamCatalogId, DynamicRackDefaults.DefaultIntermediateBeamDepth, CellOf(draft, at).IntermediateBeamDepth)),
-        };
+        }.Concat(DynamicSafetyProperties.Rows(FirstOrder + 34)).ToList();
 
         private static readonly IReadOnlyDictionary<PropertyId, DynamicLinkedProperty> ById = Rows.ToDictionary(row => row.PropertyId);
 
@@ -286,11 +323,34 @@ namespace RackCad.Application.ProjectVariables
             return true;
         }
 
-        /// <summary>True when the design has the element of <paramref name="row"/>: always for a field of the rack.</summary>
-        internal static bool Exists(DynamicRackDesign design, DynamicLinkedProperty row)
-            => row.Place is not { } place
-               || (place.A < design.Fronts.Count && design.Fronts[place.A] != null
-                   && (place.Kind != SelectivePlaceKind.DynamicCell || place.B < LevelsOf(design, place.A)));
+        /// <summary>
+        /// True when the design has the element of <paramref name="row"/>: always for a field of the rack, but one of a family of the safety
+        /// needs its piece, which only the catalog tells (with none, it is not judged).
+        /// </summary>
+        internal static bool Exists(DynamicRackDesign design, DynamicLinkedProperty row, RackCatalog catalog = null)
+            => HasPlace(row.Place, design.Fronts.Count, front => design.Fronts[front] == null ? 0 : LevelsOf(design, front))
+               && (row.Safety == null || catalog == null || row.Safety.Of(design.SafetySelections, catalog) != null);
+
+        /// <summary>
+        /// Whether a rack of those fronts has that place. The levels of a post are the ones of its highest front, also when that front is in
+        /// blank: its cells are kept, and so are their links.
+        /// </summary>
+        internal static bool HasPlace(SelectivePlace? place, int fronts, Func<int, int> levelsOf)
+        {
+            if (place is not { } at) return true;
+            int Levels(int front) => front >= 0 && front < fronts ? levelsOf(front) : 0;
+            return at.Kind switch
+            {
+                SelectivePlaceKind.Post => at.A <= fronts,
+                SelectivePlaceKind.PostLevel => at.A <= fronts && at.B < Math.Max(Levels(at.A - 1), Levels(at.A)),
+                SelectivePlaceKind.DynamicCell => at.B < Levels(at.A),
+                _ => at.A < fronts,
+            };
+        }
+
+        /// <summary>Why the design has not that element: «el rack no tiene F3», «el rack no tiene botas».</summary>
+        internal static string MissingText(DynamicRackDesign design, DynamicLinkedProperty row)
+            => row.Safety == null || !Exists(design, row) ? row.Place.Value.Missing : row.Safety.Missing;
 
         internal static int LevelsOf(DynamicRackDesign design, int front) => design.Fronts[front].LoadLevels ?? design.LoadLevels;
 

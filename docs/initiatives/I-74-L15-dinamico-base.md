@@ -73,7 +73,7 @@ los once campos de «Lo esencial», en la ventana RackCad:
   frente en blanco, guía de entrada, cama, avanzado, anotaciones, cotas, cabecera y seguridad.
 - Push Back. Sigue sin vínculos, y un cambio de variables no lo toca.
 - **Vínculos en la biblioteca.** Un Dinámico guardado en la biblioteca lleva sus números, sin vínculos. En el Selectivo los conserva desde el
-  Lote 05; en Dinámico queda para un lote posterior.
+  Lote 05; en Dinámico lo hace el Lote 16.
 - Condiciones. El editor clásico (ADR-0052) y Cantiléver.
 
 ## 3. Cómo funciona

@@ -506,7 +506,8 @@ namespace RackCad.UI.VentanaRackCad
         /// «Guía de entrada» of the inspector can be written: the rack has a guide, nothing is being written, and the selection has an
         /// active cell (a selection only in a blank front has none: the box is disabled, M-01 of the review of the fix).
         /// </summary>
-        public bool CanEditSelectionGuide => CanEditGuide && SelectedActiveCells().Any();
+        public bool CanEditSelectionGuide => CanEditGuide
+            && SelectedActiveCells().Any(cell => !_editor.IsLinked(SelectivePlace.DynamicCell(cell.Front, cell.Level).Of(DynamicSafetyProperties.Guide)));
 
         /// <summary>The label of «Guía de entrada»: with a mixed selection it says that marking it puts the guide in all the cells.</summary>
         public string SelectionGuideLabel => SelectionGuide.HasValue ? "Guía de entrada" : "Guía de entrada (varía; marcar la pone en todas)";

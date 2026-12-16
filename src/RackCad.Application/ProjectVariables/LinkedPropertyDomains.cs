@@ -122,15 +122,12 @@ namespace RackCad.Application.ProjectVariables
         /// A value of a property of <paramref name="domain"/> as the texts say it: «Sí» or «No» for a yes/no, and the number with its inches
         /// for a measure («42 in», «3.5 in»). Every text that names the value of a linked property goes through here (I-74 Lote 06).
         /// </summary>
+        // An option of «Cotas» or of the sides is kept by its name (Minimal) and said by its label (Mínimo), as its list shows it (verificación
+        // de la re-revisión de I-74 Lote 07). The options of the catalog are said by their text: their label needs the catalog.
         public static string Text(LinkedPropertyDomain? domain, double value)
             => domain == LinkedPropertyDomain.YesNo && VariableTypes.YesNoText(value) is { } yesNo ? yesNo
-                : domain == LinkedPropertyDomain.Choice && ChoiceCodes.TextOf(value) is { } option ? LevelLabel(option) ?? option
+                : domain == LinkedPropertyDomain.Choice && ChoiceCodes.TextOf(value) is { } option ? SelectiveChoiceOffers.FixedLabel(option) ?? option
                 : value.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) + UnitText(domain);
-
-        // An option of «Cotas» is kept by its name (Minimal) and said by its label (Mínimo), as its list shows it (verificación de la
-        // re-revisión de I-74 Lote 07). The options of the catalog are said by their text: their label needs the catalog.
-        private static string LevelLabel(string option)
-            => System.Linq.Enumerable.FirstOrDefault(SelectiveChoiceOffers.DimensionLevels, level => ChoiceCodes.Same(level.Text, option))?.Label;
 
         /// <summary>True when a value of <paramref name="domain"/> is said in words and not in inches: a yes/no or an option of a list.</summary>
         public static bool InWords(LinkedPropertyDomain? domain) => domain is LinkedPropertyDomain.YesNo or LinkedPropertyDomain.Choice;

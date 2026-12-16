@@ -414,7 +414,7 @@ namespace RackCad.Application.ProjectVariables
             var decisions = new List<RepairDecisionObservation>();
             foreach (var rack in repairs)
             {
-                if (DynamicVariableRacks.Find(entries, rack) is { } broken && DynamicLinks.Assess(broken.Design, baseUsable) is { CanRepair: true } damage)
+                if (DynamicVariableRacks.Find(entries, rack) is { } broken && DynamicLinks.Assess(broken.Design, baseUsable, context?.Products) is { CanRepair: true } damage)
                 {
                     decisions.AddRange(damage.Missing.Select(link => RepairDecisionObservation.Capture(
                         broken.RackId, link.PropertyId, ValueLinksJson.Read(broken.Design.ValueLinks[link.PropertyToken]), link.RepairReason)));

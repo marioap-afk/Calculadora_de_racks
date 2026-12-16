@@ -110,7 +110,7 @@ namespace RackCad.Application.Systems.Dynamic
         {
             if (!DynamicLinks.Any(design)) return DynamicEffectiveDesignResult.Of(design);
 
-            var assessment = DynamicLinks.Assess(design, registry);
+            var assessment = DynamicLinks.Assess(design, registry, catalog);
             if (assessment.Outcome != RackRepairability.Healthy)
             {
                 var broken = assessment.Inspections.FirstOrDefault(link => !link.IsHealthy);
@@ -126,7 +126,12 @@ namespace RackCad.Application.Systems.Dynamic
                 if (inspection.Target is { } target) names[row.PropertyId] = target.Name;
             }
 
-            var moved = values.Where(value => !Same(value.Row, value.Row.Read(design), value.Value)).OrderBy(value => value.Row.Text.Order)
+            foreach (var (row, value) in values)
+            {
+                if (row.Refuses(value, catalog) is { } refused) return DynamicEffectiveDesignResult.Failed(row.Text.Title + ": " + refused);
+            }
+
+            var moved = values.Where(value => !Same(value.Row, value.Row.Read(design, catalog), value.Value)).OrderBy(value => value.Row.Text.Order)
                 .Select(value => value.Row.PropertyId).ToList();
             return moved.Count == 0 ? DynamicEffectiveDesignResult.Of(design, names) : Put(design, values, names, moved, catalog);
         }

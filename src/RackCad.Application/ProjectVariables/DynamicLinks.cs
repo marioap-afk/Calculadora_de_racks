@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using RackCad.Application.Catalogs;
 using RackCad.Application.Expressions;
 using RackCad.Application.Persistence;
 using RackCad.Application.Systems.Selective;
@@ -48,7 +49,7 @@ namespace RackCad.Application.ProjectVariables
                 : SelectivePropertyValueDocument.ToProjectVariable(source.VariableId.Value));
 
         /// <summary>What every link of the design gives, in the order of its identities, with the verdict of the rack.</summary>
-        internal static RackRepairabilityAssessment Assess(DynamicRackDesign design, UsableProjectVariablesRegistry registry)
+        internal static RackRepairabilityAssessment Assess(DynamicRackDesign design, UsableProjectVariablesRegistry registry, RackCatalog catalog = null)
         {
             if (design == null) throw new ArgumentNullException(nameof(design));
             if (registry == null) throw new ArgumentNullException(nameof(registry));
@@ -57,7 +58,7 @@ namespace RackCad.Application.ProjectVariables
             foreach (var token in design.ValueLinks.Keys.OrderBy(key => key, StringComparer.Ordinal))
             {
                 evaluation ??= RegistryEvaluation.Evaluate(ProjectVariablesExpressionAdapter.From(registry));
-                inspections.Add(Inspect(design, token, registry, evaluation));
+                inspections.Add(Inspect(design, token, registry, evaluation, catalog));
             }
 
             return RackRepairabilityAssessment.Of(inspections,
@@ -76,7 +77,7 @@ namespace RackCad.Application.ProjectVariables
         }
 
         private static BindingInspection Inspect(
-            DynamicRackDesign design, string token, UsableProjectVariablesRegistry registry, RegistryEvaluation evaluation)
+            DynamicRackDesign design, string token, UsableProjectVariablesRegistry registry, RegistryEvaluation evaluation, RackCatalog catalog)
         {
             var link = ValueLinksJson.Read(design.ValueLinks[token]);
             if (!PropertyId.TryParse(token, out var property) || !DynamicLinkedProperties.TryGet(property, out var row))
@@ -85,9 +86,9 @@ namespace RackCad.Application.ProjectVariables
                     "declara un vinculo sobre una propiedad que esta version no conoce ('" + (token ?? "<null>") + "').");
             }
 
-            return DynamicLinkedProperties.Exists(design, row)
+            return DynamicLinkedProperties.Exists(design, row, catalog)
                 ? LinkedPropertyInspection.InspectSource(token, property, row, link, registry, evaluation)
-                : BindingInspection.UnusableTarget(token, property, link?.VariableId, "propiedad '" + property + "': " + row.Place.Value.Missing + ".");
+                : BindingInspection.UnusableTarget(token, property, link?.VariableId, "propiedad '" + property + "': " + DynamicLinkedProperties.MissingText(design, row) + ".");
         }
 
         /// <summary>The properties whose link names <paramref name="variable"/>, directly or in its formula, in the order of their identities.</summary>

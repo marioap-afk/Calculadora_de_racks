@@ -248,7 +248,7 @@ namespace RackCad.Application.ProjectVariables
             {
                 if (DynamicVariableRacks.Find(currentRacks, observation.RackId) is { } broken)
                 {
-                    var now = DynamicLinks.Assess(broken.Design, accreditation.Registry).Inspections
+                    var now = DynamicLinks.Assess(broken.Design, accreditation.Registry, context?.Products).Inspections
                         .FirstOrDefault(link => link.PropertyToken == observation.PropertyId.Value);
                     if (now?.RepairReason == null || !observation.Matches(now.RepairReason))
                     {

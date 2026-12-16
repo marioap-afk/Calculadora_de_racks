@@ -127,6 +127,19 @@ namespace RackCad.Tests
                 ["dynamic.front.slope"] = (VariableType.Number, LinkedPropertyDomain.NonNegativeNumber, SelectivePlaceKind.DynamicFront),
                 ["dynamic.cell.inOutPeralte"] = (VariableType.Length, LinkedPropertyDomain.Positive, SelectivePlaceKind.DynamicCell),
                 ["dynamic.cell.intermediatePeralte"] = (VariableType.Length, LinkedPropertyDomain.Positive, SelectivePlaceKind.DynamicCell),
+                ["dynamic.safety.botaVariante"] = (VariableType.ChoiceBotaVariant, LinkedPropertyDomain.Choice, null),
+                ["dynamic.safety.botaLado"] = (VariableType.ChoiceSide, LinkedPropertyDomain.Choice, null),
+                ["dynamic.safetyPost.botaLado"] = (VariableType.ChoiceSide, LinkedPropertyDomain.Choice, SelectivePlaceKind.Post),
+                ["dynamic.safety.lateralVariante"] = (VariableType.ChoiceLateralVariant, LinkedPropertyDomain.Choice, null),
+                ["dynamic.safetyPost.lateralLado"] = (VariableType.ChoiceSide, LinkedPropertyDomain.Choice, SelectivePlaceKind.Post),
+                ["dynamic.safety.desviadorVariante"] = (VariableType.ChoiceDesviadorVariant, LinkedPropertyDomain.Choice, null),
+                ["dynamic.safety.desviadorLado"] = (VariableType.ChoiceSide, LinkedPropertyDomain.Choice, null),
+                ["dynamic.safety.desviadorLongitud"] = (VariableType.Length, LinkedPropertyDomain.EvenIntegerAbove8, null),
+                ["dynamic.safety.desviadorPrimerNivel"] = (VariableType.Length, LinkedPropertyDomain.EvenIntegerAbove8, null),
+                ["dynamic.safetyPostLevel.desviador"] = (VariableType.Boolean, LinkedPropertyDomain.YesNo, SelectivePlaceKind.PostLevel),
+                ["dynamic.safetyPost.defensaSalida"] = (VariableType.Length, LinkedPropertyDomain.NonNegative, SelectivePlaceKind.Post),
+                ["dynamic.safetyPost.defensaEntrada"] = (VariableType.Length, LinkedPropertyDomain.NonNegative, SelectivePlaceKind.Post),
+                ["dynamic.cell.guia"] = (VariableType.Boolean, LinkedPropertyDomain.YesNo, SelectivePlaceKind.DynamicCell),
             }, types);
         }
 
@@ -264,7 +277,7 @@ namespace RackCad.Tests
         {
             if (VariableTypes.IsChoice(row.VariableType))
             {
-                var text = SelectiveChoiceOffers.Options(row.VariableType, WiderCatalog).Select(option => option.Text).First(option => !ChoiceCodes.Same(option, ChoiceCodes.TextOf(now)));
+                var text = SelectiveChoiceOffers.Options(row.VariableType, WiderCatalog).Select(option => option.Text).First(option => !ChoiceCodes.Same(option, ChoiceCodes.TextOf(now)) && row.Refuses(ChoiceCodes.Of(option), WiderCatalog) == null);
                 return (G9ContractTestSupport.Registry(LinkedChoiceTests.ChoiceJson(X, "V", row.VariableType, text)), ChoiceCodes.Of(text));
             }
 
@@ -281,6 +294,8 @@ namespace RackCad.Tests
                         .First(peralte => Math.Abs(peralte - now) > 1e-6),
                 "dynamic.front.depthStart" => 2.0,
                 "dynamic.front.slope" => 0.0, // a bed with no slope is a value of its own
+                "dynamic.safetyPost.defensaEntrada" => 0.0, // no defense
+                _ when row.Domain == LinkedPropertyDomain.EvenIntegerAbove8 => 24.0,
                 _ => row.VariableType == VariableType.Number ? 4.0 : 61.0,
             };
             return (G9ContractTestSupport.Registry(row.VariableType == VariableType.Number ? LinkedNumberTests.NumberJson(X, "V", value) : G9ContractTestSupport.Literal(X, "V", value)), value);
@@ -298,21 +313,27 @@ namespace RackCad.Tests
                     Assert.True(draft.Recompose(), draft.LastError);
                 }
 
-                var at = row.ElementKind == SelectivePlaceKind.DynamicCell ? SelectivePlace.DynamicCell(1, 2) : SelectivePlace.DynamicFront(1);
+                var at = row.ElementKind switch
+                {
+                    SelectivePlaceKind.DynamicCell => SelectivePlace.DynamicCell(1, 2),
+                    SelectivePlaceKind.Post => SelectivePlace.Post(1),
+                    SelectivePlaceKind.PostLevel => SelectivePlace.PostLevel(2, 1), // the last post: its desviador is its own
+                    _ => SelectivePlace.DynamicFront(1),
+                };
                 var element = row.ElementKind.HasValue ? at.Of(row.PropertyId) : row.PropertyId;
                 Assert.True(DynamicLinkedProperties.TryGet(element, out var there));
                 var now = draft.ValueOf(element).Value;
                 Link(draft, X, now, element.Value);
-                Assert.Equal(now, there.Read(draft.Design)); // the document says what the draft says
+                Assert.Equal(now, there.Read(draft.Design, WiderCatalog)); // the document says what the draft says
 
                 var (register, given) = Giving(there, now);
                 var resolution = Resolve(RoundTrip(draft.Design).DynamicDesign, register, WiderCatalog);
                 Assert.True(resolution.IsSuccess, element + ": " + resolution.Error);
                 Assert.True(resolution.Changed, element.Value);
-                Assert.Equal(given, there.Read(resolution.Design));
+                Assert.Equal(given, there.Read(resolution.Design, WiderCatalog));
                 Assert.True(resolution.Design.ValueLinks.ContainsKey(element.Value), element.Value);
                 // The stored design is not touched: the drawing takes the new one only when everything is redrawn.
-                Assert.NotEqual(there.Read(draft.Design), there.Read(resolution.Design));
+                Assert.NotEqual(there.Read(draft.Design, WiderCatalog), there.Read(resolution.Design, WiderCatalog));
 
                 // Written and read again, the same value is no change.
                 var again = Resolve(RoundTrip(resolution.Design).DynamicDesign, register, WiderCatalog);
