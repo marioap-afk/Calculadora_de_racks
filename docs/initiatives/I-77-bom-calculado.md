@@ -98,4 +98,4 @@ Cada unidad con su CI, sus pruebas de sensibilidad y su guía de validación.
 
 ## 7. Estado
 
-**Propuesta escrita; espera la decisión del Owner sobre ADR-0063 (P-1 a P-6).** No hay código.
+**ADR-0063 aceptado por el Owner el 2026-12-15, con P-1 a P-6 contestadas.** El código empieza al terminar los sistemas de I-74.

@@ -1,6 +1,6 @@
 # ADR-0063: Partidas calculadas del BOM: cantidades con fórmula sobre las métricas del rack
 
-- **Estado:** propuesto (2026-12-15). Lo decide el Owner; hasta entonces no se programa.
+- **Estado:** aceptado (2026-12-15, por el Owner en el chat; literal en [decisiones](../automation/decisions/I-77.md) §4)
 - **Fecha:** 2026-12-15
 - **Decisores:** Owner del repositorio. Redactado por la sesión de I-77 (Claude).
 - **Iniciativa relacionada:** I-77 — `architecture/bom-calculado` ([contrato](../initiatives/I-77-bom-calculado.md),
@@ -34,13 +34,12 @@
   regla de dibujo ya se cuenta con una cantidad escrita a mano (`SelectiveSafetySelection.Quantity`).
 - El documento del rack conserva en su raíz los campos que no conoce (I-11): una versión anterior no borra una lista nueva al reescribirlo.
 
-## Decisión propuesta
+## Decisión
 
 1. **Una partida calculada es del rack.** El documento del rack guarda una lista de partidas; cada una tiene su identidad (un GUID), su
    pieza y la fórmula de su cantidad. Viaja con el rack: al copiarlo, al duplicarlo y en una plantilla (ADR-0061; y en la biblioteca con
    vínculos de ADR-0057, que está en la rama del Lote 05 de I-74, sin integrar).
-2. **La pieza** es una del catálogo (perfil, sección, elemento de seguridad), por su id. Si el Owner lo pide (P-2), también un texto libre
-   con su categoría.
+2. **La pieza** es una del catálogo (perfil, sección, elemento de seguridad), por su id (P-2).
 3. **La fórmula** usa el mismo motor y la misma gramática que las variables (ADR-0038): números, `+ - * /`, paréntesis, `MIN`, `MAX`,
    `ABS`, las variables del proyecto y las métricas `Rack.*` del rack de la partida. Se escribe en el mismo editor de fórmulas
    (`LinkedPropertyEditor`).
@@ -50,16 +49,18 @@
 5. **La cantidad es entera.** El resultado se redondea hacia arriba (P-3); uno negativo, o que no se puede calcular (una métrica que el
    sistema no soporta, una variable rota), es un error visible en el BOM y en la ventana, nunca un cero.
 6. **El BOM** del rack y el total suman cada partida como un componente más, con su pieza; las iguales se consolidan como las demás.
-7. **Métricas.** Se amplía el catálogo de métricas del rack (I-63 D-05, «ampliarlo exige una enmienda o una iniciativa») con las que el
-   Owner elija (P-4), cada una con su definición escrita. Primero solo el Selectivo.
+7. **Métricas.** Se amplía el catálogo de métricas del rack (I-63 D-05, «ampliarlo exige una enmienda o una iniciativa») con las de
+   P-4, cada una con su definición escrita. Primero solo el Selectivo.
 8. **Lo que no cambia.** El editor clásico no gana partidas (ADR-0052). Los otros sistemas, después, cuando tengan sus métricas.
 
-## Preguntas al Owner
+## Preguntas al Owner, contestadas
 
-| # | Pregunta | Recomendación |
+El Owner aceptó las seis recomendaciones (2026-12-15).
+
+| # | Pregunta | Respuesta |
 |---|---|---|
 | P-1 | ¿Las partidas son de cada rack, o reglas del proyecto que se aplican a todos los racks de un sistema («2 anclas por placa base» en todo el dibujo)? | De cada rack; para repetirlas, una plantilla. Las reglas del proyecto, después, si hacen falta. |
-| P-2 | ¿Una partida puede ser un texto libre (por ejemplo «Flete»), o solo una pieza del catálogo? | Del catálogo, para que el BOM consolide por id; el texto libre, si lo necesitas. |
+| P-2 | ¿Una partida puede ser un texto libre (por ejemplo «Flete»), o solo una pieza del catálogo? | Solo una pieza del catálogo, para que el BOM consolide por id. |
 | P-3 | ¿Redondeo siempre hacia arriba, o elegible por partida? | Siempre hacia arriba: nunca falta una pieza. |
 | P-4 | ¿Qué métricas del rack necesitas primero? | Frentes (ya está), fondos, niveles, postes, placas base, largueros y posiciones de tarima. |
 | P-5 | ¿La cantidad a mano de un elemento de seguridad sin regla de dibujo puede ser también una fórmula? | Sí, en un segundo paso. |
