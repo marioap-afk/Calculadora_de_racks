@@ -98,7 +98,7 @@ en una sesión. Esas van en comentarios de código o en el cuerpo del commit.
 | [0060](0060-variables-de-numero-y-conteos.md) | Variables de proyecto de número, y los números y conteos del Selectivo se vinculan a ellas, también los que cambian su estructura | aceptado |
 | [0061](0061-plantillas-de-dibujo-copia-por-rack-y-enlace-por-id.md) | Plantillas de dibujo: copia en cada rack, registro en el dibujo y enlace por identificador | propuesto |
 | [0062](0062-vinculos-en-la-rejilla-de-seguridad.md) | El tope y la parrilla de cada celda se vinculan en la casilla de la rejilla de seguridad, y cada vista de «Mostrar cotas en» es un sí/no | propuesto |
-| [0064](0064-variables-en-dinamico-y-push-back.md) | Variables en Dinámico y Push Back: un catálogo de campos por sistema sobre las piezas comunes | propuesto |
+| [0064](0064-variables-en-dinamico-y-push-back.md) | Variables en Dinámico y Push Back: un catálogo de campos por sistema sobre las piezas comunes | aceptado |
 
 Iniciativa `docs/adr-retroactivos` (I-07): los ADR-0006…0018 retro-documentan las trece decisiones de la
 antigua tabla de HANDOFF §7, una por ADR, y fueron **aceptados por el dueño el 2026-07-22** («Sí,
@@ -329,6 +329,7 @@ la casilla de la rejilla de seguridad (un frente y un larguero, iguales en todos
 de una familia; y cada vista de «Mostrar cotas en» es un sí/no del rack. Extiende ADR-0055, ADR-0056 y ADR-0058; no reemplaza a ningún
 ADR. Registro en [`docs/automation/decisions/I-74-L09.md`](../automation/decisions/I-74-L09.md).
 
-**ADR-0064 nació `propuesto` el 2026-12-15** con el Lote 14 de I-74, antes de cualquier código: da variables a Dinámico y Push Back
-con un catálogo de campos por sistema. Su aceptación es del Owner, con sus preguntas Q-1 a Q-5. El número 0063 lo usa la propuesta del
-BOM calculado (I-77), todavía sin integrar. Registro en [`docs/automation/decisions/I-74-L14.md`](../automation/decisions/I-74-L14.md).
+**ADR-0064 nació `propuesto` el 2026-12-15** con el Lote 14 de I-74, antes de cualquier código, **y quedó `aceptado` ese mismo día** por el
+Owner («Sí, la acepto»), con sus cinco respuestas: da variables a Dinámico y Push Back con un catálogo de campos por sistema. No reemplaza a
+ningún ADR. El número 0063 lo usa la propuesta del BOM calculado (I-77), todavía sin integrar. Registro en
+[`docs/automation/decisions/I-74-L14.md`](../automation/decisions/I-74-L14.md) §5.

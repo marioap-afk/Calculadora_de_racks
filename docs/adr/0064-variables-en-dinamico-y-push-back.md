@@ -1,6 +1,6 @@
 # ADR-0064: Variables en Dinámico y Push Back: un catálogo de campos por sistema sobre las piezas comunes
 
-- **Estado:** propuesto (2026-12-15). Lo decide el Owner; hasta entonces no se programa.
+- **Estado:** aceptado (2026-12-15, por el Owner en el chat; literal en [decisiones](../automation/decisions/I-74-L14.md) §5)
 - **Fecha:** 2026-12-15
 - **Decisores:** Owner del repositorio. Redactado por la sesión de I-74-L14 (Claude).
 - **Iniciativa relacionada:** I-74-L14 — `architecture/ampliacion-sistema-parametrico-l14`
@@ -33,7 +33,7 @@ Inventario de la ventana RackCad sobre la punta del Lote 13 (`2a930997`); detall
 - **Un riesgo de guardado**: el documento de Dinámico no conserva los campos que no conoce (no tiene `[JsonExtensionData]`); el de Push Back
   sí. Una versión anterior que reescriba un Dinámico con vínculos los perdería en silencio.
 
-## Decisión propuesta
+## Decisión
 
 1. **Un catálogo de campos por sistema**, con una fila por propiedad, como ADR-0055: `dynamic.*` para Dinámico y `pushback.*` para Push
    Back. Push Back reutiliza las filas de la estructura de Dinámico sobre su `Structure`, y añade las suyas.
@@ -47,9 +47,11 @@ Inventario de la ventana RackCad sobre la punta del Lote 13 (`2a930997`); detall
    lo que no conoce, y el primer vínculo sube su versión de esquema, como el Selectivo, para que una versión anterior no lo pise.
 6. **Lo que no cambia**: el editor clásico (ADR-0052), el Selectivo, y Cantiléver, que no está en la ventana RackCad.
 
-## Preguntas al Owner
+## Preguntas al Owner, contestadas
 
-| # | Pregunta | Recomendación |
+El Owner aceptó las cinco recomendaciones (2026-12-15).
+
+| # | Pregunta | Respuesta |
 |---|---|---|
 | Q-1 | ¿Se empieza por Dinámico y después Push Back, o por los dos a la vez? | Dinámico primero: Push Back usa su estructura. |
 | Q-2 | En Push Back, una celda con lado A y B: ¿cada lado su vínculo? | Sí: cada elemento su vínculo; «Ambos» vincula los dos. |

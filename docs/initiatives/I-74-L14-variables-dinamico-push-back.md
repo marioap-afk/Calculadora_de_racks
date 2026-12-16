@@ -20,7 +20,7 @@ coordination_strategy: rama propia desde main 9bddb466 (con I-75 e I-76), apilad
 context_packs: [architecture-kernel, system-dynamic-flowbed, ui-editors, persistence]
 consumes: [I-74-L13 (READY FOR OWNER VALIDATION, Candidato 70e214b0; consumido desde su rama)]
 extends: [Linked Properties — extensión de I-74 a Dinámico y Push Back (propuesta)]
-introduces: [ADR-0064 propuesto]
+introduces: [ADR-0064]
 discovery_ref: docs/initiatives/I-74-L14-variables-dinamico-push-back.md §3
 freeze_ref:
 freeze_delta_ref:
@@ -44,7 +44,7 @@ automation:
 
 Proceso corto (CD-L03-05): **este es el único documento del lote**. Decisiones y literal de la orden:
 [decisiones](../automation/decisions/I-74-L14.md). La propuesta es el [ADR-0064](../adr/0064-variables-en-dinamico-y-push-back.md),
-**propuesto**. Este lote no tiene código.
+**aceptado** por el Owner el 2026-12-15. Este lote no tiene código.
 
 ## 1. Objetivo
 
@@ -54,7 +54,7 @@ tienen, qué falta para vincularlos y cómo se haría, para que el Owner decida.
 
 ## 2. Fuera
 
-- Código: nada se programa hasta que el Owner acepte el ADR-0064 y conteste Q-1 a Q-5.
+- Código: va en los lotes siguientes.
 - Cantiléver: no está en la ventana RackCad.
 - El editor clásico (ADR-0052).
 
@@ -123,4 +123,4 @@ Lote de documentos: la CI comprueba que la rama compila y pasa las pruebas; no h
 
 ## 7. Estado
 
-**Propuesta escrita; espera la decisión del Owner sobre ADR-0064 (Q-1 a Q-5).**
+**ADR-0064 aceptado por el Owner el 2026-12-15, con Q-1 a Q-5 contestadas.** El código empieza en el Lote 15.
