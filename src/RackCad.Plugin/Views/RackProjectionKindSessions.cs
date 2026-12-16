@@ -276,7 +276,7 @@ namespace RackCad.Plugin.Views
                 RackAuthoredComparatorPorts.Selective(),
                 resolvePort: RackResolvePorts.Selective<SelectivePalletDesignDocument, SelectiveRackSystem>(authored =>
                 {
-                    var effective = new SelectiveEffectiveDesignResolver().ResolveAccredited(authored, facts.Variables);
+                    var effective = new SelectiveEffectiveDesignResolver().ResolveAccredited(authored, facts.Variables, SelectiveLinkedContext.Of(catalog));
                     if (!effective.IsSuccess)
                         throw new RackProjectionResolveException(
                             RackProjectionResolveFailure.BrokenReference, effective.Error);
@@ -306,8 +306,14 @@ namespace RackCad.Plugin.Views
                 rackId, RackEmbedDocument.KindDynamic, RackSystemKind.PalletFlow, selected, facts,
                 session => session.SiblingInput(),
                 RackAuthoredComparatorPorts.Dynamic(),
-                resolvePort: RackResolvePorts.Dynamic<DynamicRackDesign, DynamicRackSystem>(
-                    design => new DynamicRackSystemResolver(catalog).Resolve(design).System),
+                resolvePort: RackResolvePorts.Dynamic<DynamicRackDesign, DynamicRackSystem>(design =>
+                {
+                    // I-74 Lote 15: with what its variables give; a link that gives no value stops it, as in the Selectivo.
+                    var effective = DynamicEffectiveDesign.Resolve(design, facts.Variables, catalog);
+                    if (!effective.IsSuccess)
+                        throw new RackProjectionResolveException(RackProjectionResolveFailure.BrokenReference, effective.Error);
+                    return new DynamicRackSystemResolver(catalog).Resolve(effective.Design).System;
+                }),
                 outputBlocking: system => null,
                 availability: system => new DynamicViewAvailabilityFacts(
                     new DynamicSystemLateralBuilder().Cortes(system, catalog).Select(cut => cut.PostIndex)),
@@ -331,8 +337,14 @@ namespace RackCad.Plugin.Views
                 rackId, RackEmbedDocument.KindPushBack, RackSystemKind.PushBack, selected, facts,
                 session => session.SiblingInput(),
                 RackAuthoredComparatorPorts.PushBack(),
-                resolvePort: RackResolvePorts.PushBack<PushBackDesign, PushBackSystem>(
-                    design => new PushBackResolver(catalog).Resolve(design)),
+                resolvePort: RackResolvePorts.PushBack<PushBackDesign, PushBackSystem>(design =>
+                {
+                    // I-74 Lote 17: with what its variables give, as a Dinámico.
+                    var effective = PushBackEffectiveDesign.Resolve(design, facts.Variables, catalog);
+                    if (!effective.IsSuccess)
+                        throw new RackProjectionResolveException(RackProjectionResolveFailure.BrokenReference, effective.Error);
+                    return new PushBackResolver(catalog).Resolve(effective.Design);
+                }),
                 outputBlocking: system => RackCad.Application.Bom.RackBomOutputGate.For(system).Reason,
                 availability: system => new PushBackViewAvailabilityFacts(
                     new PushBackSystemLateralBuilder().Cortes(system, catalog).Select(cut => cut.PostIndex),

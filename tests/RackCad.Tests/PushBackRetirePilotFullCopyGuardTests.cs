@@ -71,8 +71,11 @@ namespace RackCad.Tests
              "73a491cf46d161186d02aba330136fc1b08dc67cd1b71d53db99b3a8946fc8df", 1),
             ("tests/RackCad.Tests/Workspace/WorkspacePilotUpdateHostTests.cs",
              "d602daf657aae175f9972052e1594034959c0706fd2466644f740d981bfa18fe", 35),
+            // I-74 Lote 17 (ADR-0064): re-pinned (was df9f8ef808307b71a925cf97a38863abcc50247dddc5df6b4c839d8488b94103). Its guard G1 names one more
+            // exact file that redraws a Push Back, the executor of the page «Variables», which is not the pilot; only that changed, and its Skip
+            // count stays 2.
             ("tests/RackCad.Tests/Workspace/WorkspacePilotUpdateIntegrationGuardTests.cs",
-             "df9f8ef808307b71a925cf97a38863abcc50247dddc5df6b4c839d8488b94103", 2),
+             "abfaaf745b6627677c8011fa3a017c0c35a1c941502264e81719d8bab1a1fdf2", 2),
             ("tests/RackCad.Tests/Workspace/WorkspacePilotUpdateRequestTests.cs",
              "cabfb232768fe69e1e7b686722fa87d05efe97b44474c1b4b8a411db598b130e", 44),
             ("tests/RackCad.UI.Tests/Workspace/WorkspacePilotReconciliationTests.cs",

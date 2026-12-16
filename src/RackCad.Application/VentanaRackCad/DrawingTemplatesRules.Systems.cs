@@ -29,7 +29,7 @@ namespace RackCad.Application.VentanaRackCad
             var uses = new List<TemplateSystemUse>();
             foreach (var rack in (racks ?? Enumerable.Empty<TemplateRackSource>()).Where(MayUseSystems))
             {
-                var open = Open(rack, variables, out _, out _);
+                var open = Open(rack, variables, SelectiveLinkedContext.Of(null), out _, out _); // solo lee qué plantilla usa: no hace falta el catálogo
                 if (open != null) uses.AddRange(SystemUsesOf(rack.RackId, NameOf(rack), open.Design));
             }
 
@@ -207,11 +207,12 @@ namespace RackCad.Application.VentanaRackCad
             SystemChange change, out UpdateAllItem item)
         {
             item = null;
-            var open = Open(source, variables, out var saved, out var reason);
+            var context = SelectiveLinkedContext.Of(catalog);
+            var open = Open(source, variables, context, out var saved, out var reason);
             if (open == null) return reason;
             var draft = new SelectiveDraftEditor(catalog);
             if (!draft.LoadFrom(open.Design, open.LinkedPropertyStates, saved.Name)) return draft.LastError ?? "No se pudo resolver el rack.";
-            draft.SetOpening(SelectiveOpeningObservation.Observe(open));
+            draft.SetOpening(SelectiveOpeningObservation.Observe(open, context));
             var before = draft.CabecerasBelowTop();
             var edit = change.Releases ? draft.ReleaseSystemTemplate(change.Id) : draft.ReplaceSystemTemplate(change.Id, change.Template);
             if (edit.Refused) return edit.Error;

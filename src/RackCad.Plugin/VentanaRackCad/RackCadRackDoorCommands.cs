@@ -1,6 +1,7 @@
 using Autodesk.AutoCAD.Runtime;
 using RackCad.Application.Diagnostics;
 using RackCad.Application.Persistence;
+using RackCad.Application.ProjectVariables;
 using RackCad.Application.VentanaRackCad;
 using RackCad.Application.Views.Placement; // T6 ui (O-3): RackJigPrompt
 using AcApplication = Autodesk.AutoCAD.ApplicationServices.Application;
@@ -68,6 +69,8 @@ namespace RackCad.Plugin.VentanaRackCad
                     RackPropertiesDoorData.Read(document, blocks[0].BlockId)) // T4 va: the tab «Propiedades» (VA-07)
                 {
                     Templates = DrawingTemplatesData.Offered(document), // I-76
+                    Variables = string.Equals(embed.Kind, RackEmbedDocument.KindDynamic, System.StringComparison.OrdinalIgnoreCase)
+                        ? RackSelectivoCommands.ReadProjectVariables(document) : null, // I-74 Lote 15
                 });
             }
             catch (System.Exception ex)
@@ -76,6 +79,10 @@ namespace RackCad.Plugin.VentanaRackCad
                 door?.AnswerRead(new RackDesignRead(pending.RequestId, pending.RackId, false, null, null, null, ex.Message));
             }
         }
+
+        // I-74 Lote 15 (ADR-0064): the draft of a Dinámico is written only with the numbers its variables give now.
+        private static string VariablesRefusal(Autodesk.AutoCAD.ApplicationServices.Document document, RackCad.Domain.Systems.Dynamic.DynamicRackDesign design, bool newRack = false)
+            => RackDoorRules.DynamicWriteRefusal(design, RackSelectivoCommands.ReadProjectVariables(document), RackCad.Plugin.Drawing.LateralHeaderDrawService.LoadCatalog(), newRack);
 
         [CommandMethod("RACKDINAMICOAPLICAR")]
         public void WriteDesign()
@@ -121,6 +128,12 @@ namespace RackCad.Plugin.VentanaRackCad
                 if (project?.DynamicDesign == null)
                 {
                     door?.AnswerWrite(new RackDesignWritten(pending.RequestId, pending.RackId, false, "El rack del dibujo no es un Dinámico legible: no se escribió nada."));
+                    return;
+                }
+
+                if (VariablesRefusal(document, pending.Design) is { } stale)
+                {
+                    door?.AnswerWrite(new RackDesignWritten(pending.RequestId, pending.RackId, false, stale));
                     return;
                 }
 
@@ -192,6 +205,12 @@ namespace RackCad.Plugin.VentanaRackCad
                     return;
                 }
 
+                if (VariablesRefusal(document, pending.Design) is { } stale)
+                {
+                    door?.AnswerWrite(new RackDesignWritten(pending.RequestId, pending.RackId, false, stale));
+                    return;
+                }
+
                 var (redrawn, erased) = RackDinamicoCommands.ApplyDynamicEdit(
                     document, blockId, embed, project,
                     RackCad.UI.Systems.Dynamic.DynamicDraftOutcome.Inserting(pending.RackId, pending.Name, pending.Design, pending.System, pending.Views));
@@ -237,6 +256,12 @@ namespace RackCad.Plugin.VentanaRackCad
                 if (RackCommandSupport.FindRackBlocks(document, pending.RackId).Count > 0)
                 {
                     door?.AnswerWrite(new RackDesignWritten(pending.RequestId, pending.RackId, false, "Ya hay un rack con esa identidad en el dibujo: no se insertó nada."));
+                    return;
+                }
+
+                if (VariablesRefusal(document, pending.Design, newRack: true) is { } stale)
+                {
+                    door?.AnswerWrite(new RackDesignWritten(pending.RequestId, pending.RackId, false, stale, StaleDraft: true)); // with «Volver a abrir»
                     return;
                 }
 
@@ -305,7 +330,8 @@ namespace RackCad.Plugin.VentanaRackCad
                 }
 
                 var registry = RackSelectivoCommands.ReadProjectVariables(document, out _);
-                var answer = RackDoorRules.AnswerForSelectiveOpen(pending.RequestId, pending.RackId, embed.Kind, embed.Design, registry);
+                var answer = RackDoorRules.AnswerForSelectiveOpen(pending.RequestId, pending.RackId, embed.Kind, embed.Design, registry,
+                    SelectiveLinkedContext.Of(RackCad.Plugin.Drawing.LateralHeaderDrawService.LoadCatalog()));
 
                 // The dimension styles of the drawing, as RACKEDITAR gives them to its list (S-27): only for a rack that opens.
                 if (answer.Opens) answer = answer with { DimensionStyles = RackCommandSupport.ReadDimensionStyleNames(document) };
@@ -368,7 +394,7 @@ namespace RackCad.Plugin.VentanaRackCad
                 var write = pending.Write;
                 var registry = RackSelectivoCommands.ReadProjectVariables(document, out _);
                 var catalog = RackCad.Plugin.Drawing.LateralHeaderDrawService.LoadCatalog(); // I-74 (Proposal V5 §6.1): R3, with what the Plugin draws with
-                var plan = RackDoorRules.PlanSelectiveApply(embed?.Kind, embed?.Design, registry, write, catalog);
+                var plan = RackDoorRules.PlanSelectiveApply(embed?.Kind, embed?.Design, registry, write, RackCommandSupport.LinkedContext(document, catalog));
                 if (!plan.CanWrite)
                 {
                     door?.AnswerWrite(new RackDesignWritten(pending.RequestId, pending.RackId, false, plan.Reason));
@@ -383,7 +409,7 @@ namespace RackCad.Plugin.VentanaRackCad
                     document, blockId, embed, plan.Saved, registry,
                     new RackCad.UI.Systems.Selective.SelectiveDraftOutcome(write.RackId, write.Name, write.Design, write.System,
                         write.LinkedPropertyFinalStates),
-                    report);
+                    report, catalog);
                 var answer = RackPropertiesDoorData.WithRackProperties(document, pending.RackId, write.Properties,
                     RackDoorRules.AnswerForApply(pending.RequestId, pending.RackId, redrawn, erased)); // T4 va: and its properties (VA-07)
                 if (answer.Written)
@@ -391,7 +417,8 @@ namespace RackCad.Plugin.VentanaRackCad
                     var after = RackCommandSupport.FindRackBlocks(document, pending.RackId);
                     answer = answer with
                     {
-                        Confirmed = RackDoorRules.ConfirmSelectiveWrite(pending.RequestId, pending.RackId, report.PersistedJson, report.RedrawConfirmed, Views(after), registry),
+                        Confirmed = RackDoorRules.ConfirmSelectiveWrite(pending.RequestId, pending.RackId, report.PersistedJson, report.RedrawConfirmed, Views(after), registry,
+                            SelectiveLinkedContext.Of(catalog)),
                     };
                 }
 
@@ -471,7 +498,7 @@ namespace RackCad.Plugin.VentanaRackCad
 
                 var registry = RackSelectivoCommands.ReadProjectVariables(document, out _);
                 var catalog = RackCad.Plugin.Drawing.LateralHeaderDrawService.LoadCatalog(); // I-74 (Proposal V5 §6.1): R3, with what the Plugin draws with
-                var plan = RackDoorRules.PlanSelectiveApply(embed?.Kind, embed?.Design, registry, write, catalog);
+                var plan = RackDoorRules.PlanSelectiveApply(embed?.Kind, embed?.Design, registry, write, RackCommandSupport.LinkedContext(document, catalog));
                 if (!plan.CanWrite)
                 {
                     door?.AnswerWrite(new RackDesignWritten(pending.RequestId, pending.RackId, false, plan.Reason));
@@ -492,7 +519,7 @@ namespace RackCad.Plugin.VentanaRackCad
                     document, blockId, embed, plan.Saved, registry,
                     new RackCad.UI.Systems.Selective.SelectiveDraftOutcome(write.RackId, write.Name, write.Design, write.System,
                         write.LinkedPropertyFinalStates),
-                    views, report);
+                    views, report, catalog);
 
                 // I-74 (Proposal V5 §6.3): «written» follows the redraw of the views that existed as the half measured it (committed in its
                 // one transaction before placing, or the mutation deferred to the first placement applied), not the views counted after.
@@ -512,7 +539,8 @@ namespace RackCad.Plugin.VentanaRackCad
                 {
                     answer = answer with
                     {
-                        Confirmed = RackDoorRules.ConfirmSelectiveWrite(pending.RequestId, pending.RackId, report.PersistedJson, report.RedrawConfirmed, Views(after), registry),
+                        Confirmed = RackDoorRules.ConfirmSelectiveWrite(pending.RequestId, pending.RackId, report.PersistedJson, report.RedrawConfirmed, Views(after), registry,
+                            SelectiveLinkedContext.Of(catalog)),
                     };
                 }
 
@@ -557,18 +585,26 @@ namespace RackCad.Plugin.VentanaRackCad
                 }
 
                 var write = pending.Write;
+                // I-74 Lote 03 (Proposal V3 §6.3): one load of the products decides, draws and confirms. With links, the register is read before
+                // too and the document is sealed with the name it will have; the seal never leaves this command.
+                var products = RackCad.Plugin.Drawing.LateralHeaderDrawService.LoadCatalog();
+                var context = RackCommandSupport.LinkedContext(document, products); // with the styles of the drawing (Lote 18)
+                var linked = SelectiveDoorInsertion.IsLinked(write);
+                var name = !linked ? write.Name : Systems.Shared.RackNewRackName.Resolve(
+                    document, RackCad.Domain.Systems.Shared.RackSystemKind.SelectiveRack, write.Name);
                 var plan = SelectiveDoorInsertion.PlanNewRack(
                     write,
                     RackCommandSupport.FindRackBlocks(document, pending.RackId).Count > 0,
-                    RackCad.Plugin.Drawing.LateralHeaderDrawService.LoadCatalog());
+                    context,
+                    linked ? RackSelectivoCommands.ReadProjectVariables(document, out _) : null, name);
                 if (!plan.CanInsert)
                 {
-                    door?.AnswerWrite(new RackDesignWritten(pending.RequestId, pending.RackId, false, plan.Reason));
+                    door?.AnswerWrite(new RackDesignWritten(pending.RequestId, pending.RackId, false, plan.Reason, StaleDraft: plan.StaleDraft));
                     return;
                 }
 
                 RackMenuCommands.DispatchInsertion(document,
-                    RackCad.UI.Systems.Selective.SelectiveDraftOutcome.NewRackRequest(write.RackId, write.Name, write.Design, write.System, plan.Views));
+                    RackCad.UI.Systems.Selective.SelectiveDraftOutcome.NewRackRequest(write.RackId, name, write.Design, write.System, plan.Views, plan.SealedJson, products));
                 var placed = RackCommandSupport.FindRackBlocks(document, pending.RackId);
 
                 // I-74 (Proposal V5 §6.3): the register is read after the dispatch. Once the answer (with its tab «Propiedades», the last
@@ -580,10 +616,10 @@ namespace RackCad.Plugin.VentanaRackCad
                     { Written: true } inserted => inserted with
                     {
                         Confirmed = RackDoorRules.ConfirmSelectiveInsertion(pending.RequestId, pending.RackId,
-                            Views(RackCommandSupport.FindRackBlocks(document, pending.RackId)), registry),
+                            Views(RackCommandSupport.FindRackBlocks(document, pending.RackId)), registry, context, plan),
                     },
                     var answer => answer,
-                });
+                } switch { var answer => SelectiveDoorInsertion.WithMovedValue(answer, plan, registry, context) });
             }
             catch (System.Exception ex)
             {

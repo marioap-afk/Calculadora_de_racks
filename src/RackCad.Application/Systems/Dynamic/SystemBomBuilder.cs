@@ -367,8 +367,8 @@ namespace RackCad.Application.Systems.Dynamic
             var text = string.Empty;
             if (!string.IsNullOrWhiteSpace(front.RollerId) && !string.Equals(front.RollerId, RackCad.Domain.Systems.FlowBed.FlowBedDefaults.RollerId, StringComparison.OrdinalIgnoreCase))
                 text += " · rodillo " + RollerName(front.RollerId, catalog);
-            if (front.RollerPitch.HasValue && front.RollerPitch.Value > 0.0)
-                text += string.Format(CultureInfo.InvariantCulture, " · paso {0:0.##}\"", front.RollerPitch.Value);
+            if (DynamicBedRules.OwnPitch(front, catalog) is double pitch) // I-74 Lote 16: the one of its roller is not said, whoever wrote it
+                text += string.Format(CultureInfo.InvariantCulture, " · paso {0:0.##}\"", pitch);
             if (front.BrakeEveryRollers.HasValue && front.BrakeEveryRollers.Value > 0)
                 text += " · freno cada " + front.BrakeEveryRollers.Value.ToString(CultureInfo.InvariantCulture) + " rodillos";
             return text;

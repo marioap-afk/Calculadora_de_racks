@@ -75,6 +75,12 @@ namespace RackCad.Domain.Systems.PushBack
             DefaultTopology = PushBackCellTopology.SoloA
         };
 
+        /// <summary>
+        /// The fields governed by a project variable (I-74 Lote 17, ADR-0064 §3), as <see cref="DynamicRackDesign.ValueLinks"/> of a Dinámico: the
+        /// identity of the property and the text of its link. They are of the whole rack, both sides: the ones of <see cref="Structure"/> stay empty.
+        /// </summary>
+        public IDictionary<string, string> ValueLinks { get; } = new Dictionary<string, string>(System.StringComparer.Ordinal);
+
         /// <summary>Convenience accessor for the composed pallet spec (the structural intent owns it).</summary>
         public PalletSpecification Pallet => Structure?.Pallet;
 

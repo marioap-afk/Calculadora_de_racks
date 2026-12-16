@@ -539,6 +539,7 @@ namespace RackCad.UI.Tests
             var rig = new Rig();
             var editor = (DynamicEditorViewModel)rig.Open(Dynamic);
             rig.Window.StartNewDynamic();
+            rig.Door.AnswerVariablesRead(VariablesReadOf(rig.Door.PageRequests.Last().RequestId)); // I-74 Lote 15: it waits for the variables
             var draft = rig.Window.NewDynamicEditor!;
             Assert.True(draft.IsNewRack);
 
@@ -685,6 +686,7 @@ namespace RackCad.UI.Tests
                     break;
                 case "Nuevo":
                     rig.Window.StartNewDynamic();
+                    rig.Door.AnswerVariablesRead(VariablesReadOf(rig.Door.PageRequests.Last().RequestId));
                     var draft = rig.Window.NewDynamicEditor!;
                     Run(_ => rig.Door.AnswerLastWrite(true));
                     draft.InsertWith(planta); // RACKDINAMICONUEVO: the point of the new rack

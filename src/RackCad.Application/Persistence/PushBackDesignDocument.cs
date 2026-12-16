@@ -71,9 +71,27 @@ namespace RackCad.Application.Persistence
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public PushBackCompositeDocument Composite { get; set; }
 
+        /// <summary>
+        /// The fields governed by a project variable (I-74 Lote 17, ADR-0064 §3), by the token of their property: one for the whole rack, both
+        /// sides. Null, and then not written, in a rack with no variables. The numbers beside it are already the ones these links give. With it
+        /// present, the wrapper is on the line of the links (<see cref="LinkedSystemSchema"/>).
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public Dictionary<string, SelectivePropertyValueDocument> PropertyValues { get; set; }
+
+        /// <summary>
+        /// Only in a design of the LIBRARY (ADR-0057): the formula of each of its links as it is typed, by the token of its field, as
+        /// <see cref="DynamicRackSystemDocument.TemplateFormulas"/>.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public Dictionary<string, string> TemplateFormulas { get; set; }
+
         /// <summary>JSON fields this build does not know about, preserved verbatim across a load/save (I-11, D3).</summary>
         [JsonExtensionData]
         public Dictionary<string, JsonElement> ExtensionData { get; set; }
+
+        /// <summary>True when the rack has a field governed by a variable. A method, not a property: a property would be serialized.</summary>
+        public bool CarriesLinks() => PropertyValues != null && PropertyValues.Count > 0;
 
         public static PushBackDesignDocument FromDomain(PushBackDesign design) => FromDomain(design, null);
 
@@ -142,6 +160,7 @@ namespace RackCad.Application.Persistence
 
             document.SideB = PushBackSideDocument.From(design.SideB);
             document.Composite = PushBackCompositeDocument.From(design.Composite);
+            document.PropertyValues = ValueLinksJson.ToDocument(design.ValueLinks);
 
             if (design.RearTope != null && design.RearTope.OffCells.Count > 0)
             {
@@ -160,6 +179,13 @@ namespace RackCad.Application.Persistence
         /// </summary>
         public PushBackDesign ToDomain(bool allowStructural = false)
         {
+            // ADR-0064: the links of a Push Back are its own, of the whole rack. Links in its structure are of a later version, and they are not
+            // dropped in silence.
+            if (Structure?.CarriesLinks() == true)
+            {
+                throw new System.InvalidOperationException("El Push Back tiene en su estructura campos gobernados por variables que esta versión de RackCad no conoce.");
+            }
+
             var design = new PushBackDesign
             {
                 Structure = Structure?.ToDesign(allowStructural) ?? new DynamicRackDesign(),
@@ -218,6 +244,7 @@ namespace RackCad.Application.Persistence
                 }
             }
 
+            ValueLinksJson.Put(design.ValueLinks, PropertyValues);
             return design;
         }
     }

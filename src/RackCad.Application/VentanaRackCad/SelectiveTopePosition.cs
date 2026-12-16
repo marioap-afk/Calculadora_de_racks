@@ -188,6 +188,31 @@ namespace RackCad.Application.VentanaRackCad
             return null;
         }
 
+        /// <summary>
+        /// Puts back a place the rack had before a variable governed it (I-74 Lote 18), also the two that are only read; one the rack cannot have
+        /// with its fondos of now leaves the tope as it is.
+        /// </summary>
+        internal static void Restore(SelectiveSafetySelection selection, int fondos, string where)
+        {
+            var n = Math.Max(1, fondos);
+            if (where == Nothing)
+            {
+                selection.Side = SafetySide.None;
+            }
+            else if (where == LegacyGapAndRight)
+            {
+                if (n == 1) return;
+                selection.Tope.Face = SelectiveTopeFace.None;
+                selection.TopeFondo = Index(n - 1, n);
+                selection.TopeShared = false;
+                selection.Side = SafetySide.Both;
+            }
+            else
+            {
+                WriteWhere(selection, n, where);
+            }
+        }
+
         /// <summary>Proposal §3.5: writes «Contra qué fondo» in the gap the panel shows; null, or why it refuses.</summary>
         public static string WriteAgainst(SelectiveSafetySelection selection, int fondos, string against)
         {

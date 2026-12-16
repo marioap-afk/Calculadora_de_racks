@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using RackCad.Application.Catalogs;
 using RackCad.Application.Persistence;
+using RackCad.Application.ProjectVariables;
 using RackCad.Application.RackFrames;
 using RackCad.Application.Systems.Dynamic;
 using RackCad.Application.Systems.Selective;
@@ -33,7 +34,7 @@ namespace RackCad.Application.VentanaRackCad
     /// and keeps the last valid system and design, exactly as the classic editor keeps its last valid preview. Nothing here writes the
     /// drawing.
     /// </summary>
-    public sealed partial class DynamicDraftEditor
+    public sealed partial class DynamicDraftEditor : LinkedDraftEditor
     {
         private readonly DynamicRackSystemBuilder _builder;
         private readonly DynamicRackSystemResolver _resolver;
@@ -257,7 +258,13 @@ namespace RackCad.Application.VentanaRackCad
         /// matrix and the scalar inputs are taken from the resolved system, and the design itself is kept as the current one. It does not
         /// recompose, so a design opened and not touched is written back as it was read.
         /// </summary>
-        public void LoadFrom(DynamicRackDesign loaded, string name)
+        public void LoadFrom(DynamicRackDesign loaded, string name) => LoadFrom(loaded, name, null);
+
+        /// <summary>
+        /// The same load with what the variables of its links are called (I-74 Lote 15): the numbers of <paramref name="loaded"/> are the ones its
+        /// links give, because whoever opens the rack resolves it before (<see cref="DynamicEffectiveDesign"/>).
+        /// </summary>
+        public void LoadFrom(DynamicRackDesign loaded, string name, IReadOnlyDictionary<ProjectVariables.PropertyId, string> variables)
         {
             if (loaded == null) throw new ArgumentNullException(nameof(loaded));
 
@@ -311,6 +318,7 @@ namespace RackCad.Application.VentanaRackCad
             // catalog does not have gives way to the default post of the catalog, and the editor says so (the classic one does it silently).
             PostCatalogId = Catalog.Defaults?.Post;
             LoadNotice = null;
+            MissingPost = null;
             if (HeaderConstruction == FrameConstruction.StructuralBolted)
             {
                 PostCatalogId = DynamicFrontGeometry.PostId(System, Catalog);
@@ -320,12 +328,21 @@ namespace RackCad.Application.VentanaRackCad
                 var posts = Catalog.PostProfiles ?? Array.Empty<ProfileCatalogEntry>();
                 var known = posts.FirstOrDefault(p => string.Equals(p?.Id, postId.Trim(), StringComparison.OrdinalIgnoreCase));
                 if (known != null || posts.Count == 0) PostCatalogId = known?.Id ?? postId;
-                else LoadNotice = "El poste «" + postId + "» no está en el catálogo: se usa «" + PostCatalogId + "», como en el editor clásico.";
+                else
+                {
+                    MissingPost = postId;
+                    LoadNotice = "El poste «" + postId + "» no está en el catálogo: se usa «" + PostCatalogId + "», como en el editor clásico.";
+                }
             }
+
+            LoadLinks(loaded.ValueLinks, variables); // the last one: each link keeps the number its field has now, the post among them
         }
 
         /// <summary>What the last load had to change to open the design (a post that the catalog does not have); null when nothing.</summary>
         public string LoadNotice { get; private set; }
+
+        /// <summary>The post of the last design that the catalog does not have; null when it has it.</summary>
+        internal string MissingPost { get; private set; }
 
         /// <summary>
         /// Recomposes the rack from the current state, with the rules of the classic editor: the inputs are validated with its messages,
@@ -340,6 +357,13 @@ namespace RackCad.Application.VentanaRackCad
             if (!TryValidateFronts(out var error) || !TryReadPallet(out var pallet, out error))
             {
                 LastError = error;
+                return false;
+            }
+
+            // I-74 Lote 15: a change that went round the link of an element is not composed.
+            if (LinkRefusal() is { } linked)
+            {
+                LastError = linked;
                 return false;
             }
 
@@ -442,6 +466,7 @@ namespace RackCad.Application.VentanaRackCad
                     DynamicRackDefaults.DefaultPalletTolerance,
                     Annotations,
                     SafetySelections);
+                WriteLinks(LinkedRackDesign.Of(design));
                 var resolution = _resolver.Resolve(design);
                 System = resolution.System;
                 if (HeaderConstruction == FrameConstruction.StructuralBolted)
@@ -454,6 +479,7 @@ namespace RackCad.Application.VentanaRackCad
                 System.Name = Name?.Trim();
                 OutputBlockReason = DynamicSeparatorGeometry.BlockReason(System, Catalog);
                 Design = design;
+                KeepLinksOf(LinkedRackDesign.Of(design));
                 Matrix.RefreshFromResolved(System.Fronts);
                 _palletsDeepTotal = palletsDeep;
                 DerivedHeight = derived;
@@ -549,6 +575,13 @@ namespace RackCad.Application.VentanaRackCad
                     error = "Revisa los valores de tarima, claro y largueros de cada celda.";
                     return false;
                 }
+            }
+
+            // I-74 Lote 16: a variable, or a count that takes fronts away, could leave only fronts in blank.
+            if (!Matrix.Fronts.Any(row => row.IsActive))
+            {
+                error = DynamicFrontActivation.AllBlankMessage;
+                return false;
             }
 
             return true;

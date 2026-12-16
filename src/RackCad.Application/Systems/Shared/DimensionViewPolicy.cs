@@ -68,6 +68,29 @@ namespace RackCad.Application.Systems.Shared
             return ((loaded ?? DimensionViewVisibility.None) & ~Known) | checkboxes;
         }
 
+        /// <summary>
+        /// I-74 Lote 09 (ADR-0062): si ese tipo de vista dibuja cotas con esta política, como lo enseñan las casillas de «Mostrar cotas en».
+        /// Una política <c>null</c> las dibuja en todas.
+        /// </summary>
+        public static bool Shows(DimensionViewVisibility? policy, DimensionViewKind viewKind)
+            => EffectiveDetail(DimensionDetail.Minimal, policy, viewKind) != DimensionDetail.None;
+
+        /// <summary>
+        /// I-74 Lote 09 (ADR-0062): la política con la casilla de UN tipo de vista puesta. Cuando la casilla ya dice eso, devuelve el
+        /// mismo valor (un <c>null</c> sigue <c>null</c>); si no, las otras dos casillas quedan como se ven y cualquier otro bit se
+        /// conserva, como en <see cref="FromEditor"/>.
+        /// </summary>
+        public static DimensionViewVisibility? With(DimensionViewVisibility? policy, DimensionViewKind viewKind, bool shows)
+        {
+            if (Shows(policy, viewKind) == shows)
+            {
+                return policy;
+            }
+
+            bool Box(DimensionViewKind kind) => kind == viewKind ? shows : Shows(policy, kind);
+            return FromEditor(policy, true, Box(DimensionViewKind.Frontal), Box(DimensionViewKind.Lateral), Box(DimensionViewKind.Planta));
+        }
+
         private static DimensionViewVisibility BitOf(DimensionViewKind viewKind)
         {
             switch (viewKind)

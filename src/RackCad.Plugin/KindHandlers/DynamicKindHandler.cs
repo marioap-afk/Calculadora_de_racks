@@ -21,7 +21,8 @@ namespace RackCad.Plugin.KindHandlers
         public void Edit(Document document, ObjectId blockId, RackEmbedDocument embed)
         {
             // I-72 A-7 (ADR-0054): el editor clasico no conoce la cabecera estructural y la guardaria como formada.
-            var notice = StructuralRack.ClassicEditNotice(Kind, embed?.Design);
+            // I-74 Lote 15 (ADR-0064): ni los campos gobernados por variables, que perderia al guardar.
+            var notice = StructuralRack.ClassicEditNotice(Kind, embed?.Design) ?? DynamicEffectiveDesign.ClassicEditNotice(embed?.Design);
             if (notice != null)
             {
                 document.Editor.WriteMessage("\nRackCad: " + notice);
@@ -32,27 +33,29 @@ namespace RackCad.Plugin.KindHandlers
         }
 
         /// <summary>
-        /// I-47 G13 — el contrato compartido lleva ahora el registro de variables del dibujo. Este kind no tiene
-        /// vinculos en ID22A, asi que lo IGNORA: resolver donde nada esta vinculado seria trabajo inventado para
-        /// parecer uniforme.
+        /// El diseno con lo que dan sus variables (I-74 Lote 15, ADR-0064) y de ahi el sistema y su BOM. Un vinculo que no
+        /// da valor aborta con el campo y el motivo, como en el Selectivo (I-47 G13): nunca se cotiza el numero de antes.
         /// </summary>
         public BomBuildResult BuildBom(
             RackEmbedDocument embed, RackCatalog catalog, ProjectVariablesDocument projectVariables)
         {
-            var bom = Build(embed, catalog);
-
-            return bom == null
-                ? BomBuildResult.UnreadablePayload(embed.Id, embed.Name, "El diseno embebido no se pudo interpretar.")
-                : BomBuildResult.Success(bom);
-        }
-
-        private BillOfMaterials Build(RackEmbedDocument embed, RackCatalog catalog)
-        {
             var project = new RackProjectStore().Deserialize(embed.Design);
-            var system = project?.DynamicDesign == null
-                ? project?.DynamicSystem
-                : new DynamicRackSystemResolver(catalog).Resolve(project.DynamicDesign).System;
-            return system == null ? null : SystemBomBuilder.Build(system, catalog);
+            var system = project?.DynamicSystem;
+            if (project?.DynamicDesign != null)
+            {
+                var resolution = DynamicEffectiveDesign.ResolveDocument(project.DynamicDesign, projectVariables, catalog);
+                if (!resolution.IsSuccess)
+                {
+                    return BomBuildResult.BrokenProjectVariableReference(
+                        embed.Id, embed.Name, resolution.FailedProperty, resolution.FailedVariable, resolution.Error);
+                }
+
+                system = new DynamicRackSystemResolver(catalog).Resolve(resolution.Design).System;
+            }
+
+            return system == null
+                ? BomBuildResult.UnreadablePayload(embed.Id, embed.Name, "El diseno embebido no se pudo interpretar.")
+                : BomBuildResult.Success(SystemBomBuilder.Build(system, catalog));
         }
 
         /// <summary>
@@ -61,6 +64,10 @@ namespace RackCad.Plugin.KindHandlers
         /// </summary>
         public string OutputBlockedReason(RackEmbedDocument embed, RackCatalog catalog)
             => RackOutputVerdict.HandlerBlockedReason(Kind, embed?.Design, catalog);
+
+        /// <summary>I-74 Lote 15: with the register, the gate judges the Dinámico as it is drawn.</summary>
+        public string OutputBlockedReason(RackEmbedDocument embed, RackCatalog catalog, ProjectVariablesDocument projectVariables)
+            => RackOutputVerdict.HandlerBlockedReason(Kind, embed?.Design, catalog, projectVariables);
 
         public RestampResult RestampDesign(string designJson, string newId, string copyName) => RestampResult.Success(designJson);
     }

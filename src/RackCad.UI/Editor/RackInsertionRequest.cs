@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using RackCad.Application.Catalogs;
 using RackCad.Application.Persistence;
 using RackCad.Application.Systems.Cantilever;
 using RackCad.Application.Systems.PushBack;
@@ -263,8 +264,11 @@ namespace RackCad.UI.Editor
     public sealed class SelectiveInsertionRequest : RackInsertionRequest
     {
         public SelectiveInsertionRequest(
-            SelectiveRackSystem system, SelectivePalletDesign design, string rackId, string rackName, string view)
+            SelectiveRackSystem system, SelectivePalletDesign design, string rackId, string rackName, string view,
+            string sealedDesignJson = null, RackCatalog products = null)
         {
+            SealedDesignJson = sealedDesignJson;
+            Products = products;
             System = system; // see HeaderInsertionRequest: the Plugin's Draw* guards null, preserving "null → no draw"
             Design = design;
             RackId = rackId;
@@ -283,6 +287,12 @@ namespace RackCad.UI.Editor
         }
 
         public override RackSystemKind Kind => RackSystemKind.SelectiveRack;
+
+        /// <summary>The document to write as it is (a new rack with links, I-74 Lote 03); null: the one of the design.</summary>
+        public string SealedDesignJson { get; }
+
+        /// <summary>The products to draw with; null: the ones the insertion loads.</summary>
+        public RackCatalog Products { get; }
 
         public SelectiveRackSystem System { get; }
 

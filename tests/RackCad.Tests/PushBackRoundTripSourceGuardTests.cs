@@ -105,8 +105,10 @@ namespace RackCad.Tests
         {
             Assert.Contains("new RackProjectStore().Deserialize(embed.Design)", Handler);
             Assert.Contains("project?.PushBackDesign == null", Handler);
-            Assert.Contains("new PushBackResolver(catalog).Resolve(project.PushBackDesign)", Handler);
-            Assert.Contains("PushBackBomBuilder.Build(system, catalog)", Handler);
+            // I-74 Lote 17 (ADR-0064): the design with what its variables give, and never the stored one when a link gives no value.
+            Assert.Contains("PushBackEffectiveDesign.ResolveDocument(project.PushBackDesign, projectVariables, catalog)", Handler);
+            Assert.Contains("PushBackBomBuilder.Build(new PushBackResolver(catalog).Resolve(resolution.Design), catalog)", Handler);
+            Assert.Contains("BomBuildResult.BrokenProjectVariableReference(", Handler);
         }
 
         [Fact]

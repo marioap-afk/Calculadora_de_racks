@@ -1,0 +1,248 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using RackCad.Application.Catalogs;
+using RackCad.Application.Expressions;
+using RackCad.Application.Persistence;
+using RackCad.Application.Systems.Selective;
+using RackCad.Application.Systems.Shared;
+using RackCad.Application.VentanaRackCad;
+using RackCad.Domain.RackFrames;
+using RackCad.Domain.Systems.Dynamic;
+using RackCad.Domain.Systems.PushBack;
+
+namespace RackCad.Application.ProjectVariables
+{
+    /// <summary>
+    /// The design of a rack whose links travel in it (I-74 Lote 17, ADR-0064): the Dinámico and the Push Back. The sweep of the drawing, the plan
+    /// of «Variables», its commit and the resolver ask this, and only who draws the rack asks of which system it is.
+    /// </summary>
+    public abstract class LinkedRackDesign
+    {
+        public static LinkedRackDesign Of(DynamicRackDesign design) => design == null ? null : new DynamicLinkedRackDesign(design);
+
+        public static LinkedRackDesign Of(PushBackDesign design) => design == null ? null : new PushBackLinkedRackDesign(design);
+
+        /// <summary>The design of a project that was read, when it is of one of these systems; null for any other.</summary>
+        internal static LinkedRackDesign Of(RackProject project) => Of(project?.DynamicDesign) ?? Of(project?.PushBackDesign);
+
+        internal const string DynamicName = "Dinámico";
+        internal const string PushBackName = "Push Back";
+
+        /// <summary>How the system of the rack is called, for what is said of it.</summary>
+        internal abstract string SystemName { get; }
+
+        /// <summary>The design of a Dinámico; null when it is of another system.</summary>
+        public virtual DynamicRackDesign Dynamic => null;
+
+        /// <summary>The design of a Push Back; null when it is of another system.</summary>
+        public virtual PushBackDesign PushBack => null;
+
+        /// <summary>The links of the design, by the token of their property.</summary>
+        internal abstract IDictionary<string, string> Links { get; }
+
+        public bool HasLinks => Links.Count > 0;
+
+        /// <summary>The row of an element in the catalogue of this system.</summary>
+        internal abstract bool TryGet(PropertyId property, out DraftLinkedProperty row);
+
+        /// <summary>True when the design has the element of that row. With no catalog, the pieces it depends on are not judged.</summary>
+        internal abstract bool Exists(DraftLinkedProperty row, RackCatalog catalog);
+
+        /// <summary>Why the design has not that element: «el rack no tiene F3», «el rack no tiene botas».</summary>
+        internal abstract string MissingText(DraftLinkedProperty row);
+
+        /// <summary>The number the design has there; not a number when there is none.</summary>
+        internal abstract double NumberOf(DraftLinkedProperty row, RackCatalog catalog);
+
+        /// <summary>Why the editor of the rack cannot read its design, or null.</summary>
+        internal virtual string ReadError(RackCatalog catalog) => null;
+
+        /// <summary>Why a link of the post or of its peralte does not go on the cabeceras of this rack, or null.</summary>
+        internal abstract string StructuralRefusal { get; }
+
+        /// <summary>A copy of the design, as it is stored.</summary>
+        internal abstract LinkedRackDesign Copy();
+
+        /// <summary>The same design, value by value, with the same links.</summary>
+        internal abstract bool SameAs(LinkedRackDesign other);
+
+        /// <summary>
+        /// The draft of its editor with the design in it, to put the values of its variables; null when a value cannot be put there, and then
+        /// <paramref name="refused"/> says why.
+        /// </summary>
+        internal abstract LinkedDraftEditor Edit(RackCatalog catalog, IReadOnlyDictionary<PropertyId, string> names, out string refused);
+
+        /// <summary>What passing to <paramref name="after"/> does to the structure of the rack («pasa de 2 frentes a 3 frentes»), or null.</summary>
+        internal abstract string StructureNotice(LinkedRackDesign after);
+
+        /// <summary>Whether a link of the design gives that property.</summary>
+        internal bool Gives(PropertyId property) => Links.ContainsKey(property.Value);
+
+        /// <summary>What every link of the design gives, in the order of its identities, with the verdict of the rack.</summary>
+        internal RackRepairabilityAssessment Assess(UsableProjectVariablesRegistry registry, RackCatalog catalog = null)
+        {
+            if (registry == null) throw new ArgumentNullException(nameof(registry));
+            var inspections = new List<BindingInspection>();
+            RegistryEvaluation evaluation = null;
+            foreach (var token in Links.Keys.OrderBy(key => key, StringComparer.Ordinal))
+            {
+                evaluation ??= RegistryEvaluation.Evaluate(ProjectVariablesExpressionAdapter.From(registry));
+                inspections.Add(Inspect(token, registry, evaluation, catalog));
+            }
+
+            return RackRepairabilityAssessment.Of(inspections, StructuralRefusal);
+        }
+
+        private BindingInspection Inspect(string token, UsableProjectVariablesRegistry registry, RegistryEvaluation evaluation, RackCatalog catalog)
+        {
+            var link = ValueLinksJson.Read(Links[token]);
+            if (!PropertyId.TryParse(token, out var property) || !TryGet(property, out var row))
+            {
+                return BindingInspection.UnknownProperty(token, property,
+                    "declara un vinculo sobre una propiedad que esta version no conoce ('" + (token ?? "<null>") + "').");
+            }
+
+            return Exists(row, catalog)
+                ? LinkedPropertyInspection.InspectSource(token, property, row, link, registry, evaluation)
+                : BindingInspection.UnusableTarget(token, property, link?.VariableId, "propiedad '" + property + "': " + MissingText(row) + ".");
+        }
+
+        /// <summary>A copy of the design without the links of <paramref name="tokens"/>: their numbers stay.</summary>
+        internal LinkedRackDesign Without(IEnumerable<string> tokens)
+        {
+            var copy = Copy();
+            foreach (var token in tokens) copy.Links.Remove(token);
+            return copy;
+        }
+
+        // A post the catalog does not have would give way to the default one: a change of a variable does not change the post of a rack, unless it is
+        // the variable of its post.
+        private static string MissingPostText(string post)
+            => "El poste «" + post + "» del rack no está en el catálogo, y una variable no cambia el poste de un rack. Elige antes un poste del catálogo en su editor.";
+
+        private sealed class DynamicLinkedRackDesign : LinkedRackDesign
+        {
+            internal DynamicLinkedRackDesign(DynamicRackDesign design) => Dynamic = design;
+
+            public override DynamicRackDesign Dynamic { get; }
+
+            internal override string SystemName => DynamicName;
+
+            internal override IDictionary<string, string> Links => Dynamic.ValueLinks;
+
+            internal override bool TryGet(PropertyId property, out DraftLinkedProperty row)
+            {
+                row = DynamicLinkedProperties.TryGet(property, out var found) ? found : null;
+                return row != null;
+            }
+
+            internal override bool Exists(DraftLinkedProperty row, RackCatalog catalog) => DynamicLinkedProperties.Exists(Dynamic, (DynamicLinkedProperty)row, catalog);
+
+            internal override string MissingText(DraftLinkedProperty row) => DynamicLinkedProperties.MissingText(Dynamic, (DynamicLinkedProperty)row);
+
+            internal override double NumberOf(DraftLinkedProperty row, RackCatalog catalog) => ((DynamicLinkedProperty)row).Read(Dynamic, catalog);
+
+            internal override string StructuralRefusal
+                => SelectiveFormedOnlyBinding.Refusal(Dynamic.HeaderConstruction, Gives(DynamicLinkedProperties.PostPeralte), Gives(DynamicLinkedProperties.Post));
+
+            internal override LinkedRackDesign Copy() => Of(DynamicRackSystemDocument.From(Dynamic).ToDesign(allowStructural: true));
+
+            internal override bool SameAs(LinkedRackDesign other)
+                => other?.Dynamic != null && AuthoredTypedValues.Same(DynamicRackSystemDocument.From(Dynamic), DynamicRackSystemDocument.From(other.Dynamic));
+
+            internal override string StructureNotice(LinkedRackDesign after) => DynamicStructureCounts.Notice(Dynamic, after?.Dynamic);
+
+            internal override LinkedDraftEditor Edit(RackCatalog catalog, IReadOnlyDictionary<PropertyId, string> names, out string refused)
+            {
+                var draft = new DynamicDraftEditor(catalog);
+                draft.LoadFrom(Dynamic, null, names);
+                refused = draft.MissingPost is { } post && !Gives(DynamicLinkedProperties.Post) ? MissingPostText(post) : null;
+                return refused == null ? draft : null;
+            }
+        }
+
+        /// <summary>
+        /// The design of a Push Back, read through the draft of its editor: only the draft knows what a cell takes from its front, and the two
+        /// sides of the rack by themselves.
+        /// </summary>
+        private sealed class PushBackLinkedRackDesign : LinkedRackDesign
+        {
+            private PushBackDraftEditor _draft;
+            private string _unread;
+
+            internal PushBackLinkedRackDesign(PushBackDesign design) => PushBack = design;
+
+            public override PushBackDesign PushBack { get; }
+
+            internal override string SystemName => PushBackName;
+
+            internal override IDictionary<string, string> Links => PushBack.ValueLinks;
+
+            internal override bool TryGet(PropertyId property, out DraftLinkedProperty row)
+            {
+                row = PushBackLinkedProperties.TryGet(property, out var found) ? found : null;
+                return row != null;
+            }
+
+            internal override bool Exists(DraftLinkedProperty row, RackCatalog catalog)
+                => PushBackLinkedProperties.HasPlace(PushBack, (PushBackLinkedProperty)row)
+                   && (catalog == null || DraftIn(catalog) is { } draft && PushBackLinkedProperties.Has(draft, (PushBackLinkedProperty)row));
+
+            internal override string MissingText(DraftLinkedProperty row) => _unread ?? PushBackLinkedProperties.MissingText(PushBack, (PushBackLinkedProperty)row);
+
+            internal override string ReadError(RackCatalog catalog) => DraftIn(catalog) == null ? _unread : null;
+
+            internal override double NumberOf(DraftLinkedProperty row, RackCatalog catalog)
+                => catalog != null && Exists(row, catalog) ? row.ReadDraft(DraftIn(catalog)) : double.NaN;
+
+            internal override string StructuralRefusal
+                => SelectiveFormedOnlyBinding.Refusal(
+                    PushBack.Structure.HeaderConstruction, Gives(PushBackLinkedProperties.PostPeralte), Gives(PushBackLinkedProperties.Post));
+
+            internal override LinkedRackDesign Copy() => Of(PushBackDesignDocument.FromDomain(PushBack).ToDomain(allowStructural: true));
+
+            internal override bool SameAs(LinkedRackDesign other)
+                => other?.PushBack != null && AuthoredTypedValues.Same(PushBackDesignDocument.FromDomain(PushBack), PushBackDesignDocument.FromDomain(other.PushBack));
+
+            internal override string StructureNotice(LinkedRackDesign after) => PushBackStructureCounts.Notice(PushBack, after?.PushBack);
+
+            internal override LinkedDraftEditor Edit(RackCatalog catalog, IReadOnlyDictionary<PropertyId, string> names, out string refused)
+            {
+                var draft = DraftIn(catalog);
+                _draft = null; // it goes with its changes: whoever reads the design again loads it again
+                if (draft == null)
+                {
+                    refused = _unread;
+                    return null;
+                }
+
+                draft.NameLinks(PushBack, names);
+                var structure = PushBack.Structure;
+                refused = structure.HeaderConstruction != FrameConstruction.StructuralBolted && !string.IsNullOrWhiteSpace(structure.HeaderPostCatalogId)
+                          && !Gives(PushBackLinkedProperties.Post) && !ChoiceCodes.Same(structure.HeaderPostCatalogId, draft.State.PostCatalogId)
+                    ? MissingPostText(structure.HeaderPostCatalogId) : null;
+                return refused == null ? draft : null;
+            }
+
+            // Null, with the reason, for a design its editor cannot read: one rack of the drawing must not stop the reading of the others.
+            private PushBackDraftEditor DraftIn(RackCatalog catalog)
+            {
+                if (_draft?.Catalog == catalog) return _draft;
+                _unread = null;
+                try
+                {
+                    var draft = new PushBackDraftEditor(catalog);
+                    draft.LoadFrom(PushBack, null);
+                    return _draft = draft;
+                }
+                catch (Exception ex)
+                {
+                    _draft = null;
+                    _unread = "el diseño del rack no se puede leer (" + ex.Message.TrimEnd('.') + ")";
+                    return null;
+                }
+            }
+        }
+    }
+}

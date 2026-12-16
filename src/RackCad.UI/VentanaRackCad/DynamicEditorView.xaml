@@ -56,6 +56,17 @@
                                Foreground="{DynamicResource ShellStatusErrorBrush}" />
                 </StackPanel>
             </DataTemplate>
+            <!-- I-74 Lote 15 (ADR-0064): in «Lo esencial» and in the inspector of «Matriz» a field may be one that a variable governs: the control
+                 the Selectivo has. -->
+            <DataTemplate DataType="{x:Type local:DynamicFieldItem}">
+                <ContentControl Content="{Binding}" ContentTemplate="{StaticResource FieldTemplate}" Focusable="False" />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type local:SelectiveElementFieldItem}">
+                <ContentControl Content="{Binding Linked}" Focusable="False" />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type local:SelectiveLinkedFieldItem}">
+                <local:SelectiveLinkedFieldControl Width="190" Margin="0,0,12,10" Failed="OnLinkedFieldFailed" />
+            </DataTemplate>
             <ItemsPanelTemplate x:Key="WrapItems">
                 <WrapPanel />
             </ItemsPanelTemplate>
@@ -222,7 +233,10 @@
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
-                        <ItemsControl x:Name="EssentialsList" ItemsSource="{Binding Essentials}" ItemTemplate="{StaticResource FieldTemplate}"
+                        <!-- I-74 Lotes 18 and 16: the type of cabecera and the post by a variable of their lists. -->
+                        <ContentControl x:Name="HeaderTypeLink" Content="{Binding HeaderTypeLink}" Focusable="False" />
+                        <ContentControl x:Name="PostLink" Content="{Binding PostLink}" Focusable="False" />
+                        <ItemsControl x:Name="EssentialsList" ItemsSource="{Binding Essentials}"
                                       ItemsPanel="{StaticResource WrapItems}" />
                         <TextBlock Text="Calculado" Style="{StaticResource GroupTitle}" />
                         <ItemsControl x:Name="CalculatedList" ItemsSource="{Binding Calculated}" MaxWidth="520" HorizontalAlignment="Left">
@@ -248,29 +262,55 @@
                             <StackPanel Margin="0,8,0,0">
                                 <!-- I-71: «Cotas» next to the fields of the rack, as the Selectivo (ADR-0035: the detail is global; «Ninguna» draws none). -->
                                 <WrapPanel>
-                                    <ItemsControl ItemsSource="{Binding PostFields}" ItemTemplate="{StaticResource FieldTemplate}"
+                                    <ItemsControl ItemsSource="{Binding PostFields}"
                                                   ItemsPanel="{StaticResource WrapItems}" />
                                     <StackPanel x:Name="DimensionsChoicePanel" Width="190" Margin="0,0,12,10" DataContext="{Binding DimensionsChoice}">
                                         <TextBlock Text="{Binding Label}" TextWrapping="Wrap" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
                                         <ComboBox x:Name="DimensionsChoiceBox" Margin="0,2,0,0" ItemsSource="{Binding Options}" DisplayMemberPath="Label"
                                                   SelectedValuePath="Value" SelectedValue="{Binding SelectedValue, Mode=TwoWay}" IsEnabled="{Binding IsEnabled}"
                                                   AutomationProperties.Name="{Binding Label}" />
+                                        <TextBlock Text="{Binding Hint}" Style="{StaticResource OptionalText}" FontStyle="Italic"
+                                                   Foreground="{DynamicResource ShellTextSecondaryBrush}" />
                                         <TextBlock Text="{Binding Error}" Style="{StaticResource OptionalText}"
                                                    Foreground="{DynamicResource ShellStatusErrorBrush}" />
                                     </StackPanel>
+                                    <ContentControl x:Name="DimensionsLink" Content="{Binding DimensionsLink}" Focusable="False" />
                                 </WrapPanel>
-                                <CheckBox Content="Numerar frentes" Margin="0,2" IsChecked="{Binding NumberFronts, Mode=TwoWay}" IsEnabled="{Binding CanEdit}" />
-                                <CheckBox Content="Numerar niveles" Margin="0,2" IsChecked="{Binding NumberLevels, Mode=TwoWay}" IsEnabled="{Binding CanEdit}" />
-                                <CheckBox Content="Colocar nombre de rack" Margin="0,2" IsChecked="{Binding DrawRackName, Mode=TwoWay}" IsEnabled="{Binding CanEdit}" />
+                                <WrapPanel>
+                                    <CheckBox Content="Numerar frentes" Margin="0,2" MinWidth="200" VerticalAlignment="Center"
+                                              IsChecked="{Binding NumberFronts, Mode=TwoWay}" IsEnabled="{Binding NumberFrontsEditable}" />
+                                    <ContentControl x:Name="NumberFrontsLink" Content="{Binding NumberFrontsLink}" Focusable="False" />
+                                </WrapPanel>
+                                <WrapPanel>
+                                    <CheckBox Content="Numerar niveles" Margin="0,2" MinWidth="200" VerticalAlignment="Center"
+                                              IsChecked="{Binding NumberLevels, Mode=TwoWay}" IsEnabled="{Binding NumberLevelsEditable}" />
+                                    <ContentControl x:Name="NumberLevelsLink" Content="{Binding NumberLevelsLink}" Focusable="False" />
+                                </WrapPanel>
+                                <WrapPanel>
+                                    <CheckBox Content="Colocar nombre de rack" Margin="0,2" MinWidth="200" VerticalAlignment="Center"
+                                              IsChecked="{Binding DrawRackName, Mode=TwoWay}" IsEnabled="{Binding DrawRackNameEditable}" />
+                                    <ContentControl x:Name="DrawRackNameLink" Content="{Binding DrawRackNameLink}" Focusable="False" />
+                                </WrapPanel>
                                 <!-- I-71: the dimensions by kind of view (ADR-0035): Frontal is the exit and the entrance, Lateral the lateral and its cuts. -->
                                 <TextBlock Text="Mostrar cotas en:" Margin="0,8,0,2" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
+                                <!-- I-74 Lote 16: each box with the field of its variable Sí/No beside it, as in the Selectivo. -->
                                 <WrapPanel>
-                                    <CheckBox x:Name="DimensionsFrontalCheck" Content="Frontal" Margin="0,2,12,2" IsChecked="{Binding DimensionsFrontal, Mode=TwoWay}"
-                                              IsEnabled="{Binding CanEdit}" AutomationProperties.Name="Mostrar cotas en la frontal" />
-                                    <CheckBox x:Name="DimensionsLateralCheck" Content="Lateral" Margin="0,2,12,2" IsChecked="{Binding DimensionsLateral, Mode=TwoWay}"
-                                              IsEnabled="{Binding CanEdit}" AutomationProperties.Name="Mostrar cotas en la lateral" />
-                                    <CheckBox x:Name="DimensionsPlantaCheck" Content="Planta" Margin="0,2,12,2" IsChecked="{Binding DimensionsPlanta, Mode=TwoWay}"
-                                              IsEnabled="{Binding CanEdit}" AutomationProperties.Name="Mostrar cotas en la planta" />
+                                    <CheckBox x:Name="DimensionsFrontalCheck" Content="Frontal" Margin="0,2" MinWidth="200" VerticalAlignment="Center"
+                                              IsChecked="{Binding DimensionsFrontal, Mode=TwoWay}" IsEnabled="{Binding DimensionsFrontalEditable}"
+                                              AutomationProperties.Name="Mostrar cotas en la frontal" />
+                                    <ContentControl x:Name="DimensionsFrontalLink" Content="{Binding DimensionsFrontalLink}" Focusable="False" />
+                                </WrapPanel>
+                                <WrapPanel>
+                                    <CheckBox x:Name="DimensionsLateralCheck" Content="Lateral" Margin="0,2" MinWidth="200" VerticalAlignment="Center"
+                                              IsChecked="{Binding DimensionsLateral, Mode=TwoWay}" IsEnabled="{Binding DimensionsLateralEditable}"
+                                              AutomationProperties.Name="Mostrar cotas en la lateral" />
+                                    <ContentControl x:Name="DimensionsLateralLink" Content="{Binding DimensionsLateralLink}" Focusable="False" />
+                                </WrapPanel>
+                                <WrapPanel>
+                                    <CheckBox x:Name="DimensionsPlantaCheck" Content="Planta" Margin="0,2" MinWidth="200" VerticalAlignment="Center"
+                                              IsChecked="{Binding DimensionsPlanta, Mode=TwoWay}" IsEnabled="{Binding DimensionsPlantaEditable}"
+                                              AutomationProperties.Name="Mostrar cotas en la planta" />
+                                    <ContentControl x:Name="DimensionsPlantaLink" Content="{Binding DimensionsPlantaLink}" Focusable="False" />
                                 </WrapPanel>
                             </StackPanel>
                         </Expander>
@@ -385,16 +425,17 @@
                                            Foreground="{DynamicResource ShellStatusWarningBrush}" />
                                 <TextBlock Text="Tarima y largueros de la selección" FontWeight="SemiBold" Margin="0,0,0,4"
                                            Foreground="{DynamicResource ShellTextPrimaryBrush}" />
-                                <ItemsControl x:Name="CellFieldList" ItemsSource="{Binding CellFields}" ItemTemplate="{StaticResource FieldTemplate}"
+                                <ItemsControl x:Name="CellFieldList" ItemsSource="{Binding CellFields}"
                                               ItemsPanel="{StaticResource WrapItems}" />
                                 <!-- With a mixed selection the box is indeterminate and says so; a click puts the guide in every cell (I-01).
                                      Without an active cell in the selection it is disabled: there is nothing to write (M-01). -->
                                 <CheckBox x:Name="SelectionGuideBox" Content="{Binding SelectionGuideLabel}" Margin="0,0,0,8" IsThreeState="False"
                                           IsChecked="{Binding SelectionGuide, Mode=TwoWay}" IsEnabled="{Binding CanEditSelectionGuide}"
                                           AutomationProperties.Name="Guía de entrada en las celdas de la selección" />
+                                <ContentControl x:Name="GuideLink" Content="{Binding GuideLink}" Margin="0,0,0,8" Focusable="False" />
                                 <TextBlock Text="Frentes de la selección" FontWeight="SemiBold" Margin="0,6,0,4"
                                            Foreground="{DynamicResource ShellTextPrimaryBrush}" />
-                                <ItemsControl x:Name="FrontFieldList" ItemsSource="{Binding FrontFields}" ItemTemplate="{StaticResource FieldTemplate}"
+                                <ItemsControl x:Name="FrontFieldList" ItemsSource="{Binding FrontFields}"
                                               ItemsPanel="{StaticResource WrapItems}" />
                                 <WrapPanel Margin="0,4,0,0">
                                     <Button x:Name="BlankFrontButton" Content="Dejar el frente en blanco" Margin="0,0,6,0" Padding="10,3"
@@ -402,6 +443,7 @@
                                     <Button x:Name="ActivateFrontButton" Content="Activar el frente" Padding="10,3"
                                             Style="{StaticResource SecondaryButtonStyle}" IsEnabled="{Binding CanEdit}" Click="OnActivateFrontClick" />
                                 </WrapPanel>
+                                <ContentControl x:Name="BlankLink" Content="{Binding BlankLink}" Margin="0,6,0,0" Focusable="False" />
                             </StackPanel>
                         </ScrollViewer>
                     </Border>
@@ -478,14 +520,18 @@
             <TabItem x:Name="AdvancedTab" Header="Avanzado">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel Margin="10">
-                        <ItemsControl x:Name="AdvancedFieldList" ItemsSource="{Binding AdvancedFields}" ItemTemplate="{StaticResource FieldTemplate}"
+                        <ItemsControl x:Name="AdvancedFieldList" ItemsSource="{Binding AdvancedFields}"
                                       ItemsPanel="{StaticResource WrapItems}" />
-                        <CheckBox Content="Reforzar el poste derivado" Margin="0,2,0,8" IsChecked="{Binding DerivedPostReinforced, Mode=TwoWay}" IsEnabled="{Binding CanEdit}" />
+                        <WrapPanel>
+                            <CheckBox Content="Reforzar el poste derivado" Margin="0,2" MinWidth="200" VerticalAlignment="Center"
+                                      IsChecked="{Binding DerivedPostReinforced, Mode=TwoWay}" IsEnabled="{Binding DerivedPostReinforcedEditable}" />
+                            <ContentControl x:Name="DerivedPostReinforcedLink" Content="{Binding DerivedPostReinforcedLink}" Focusable="False" />
+                        </WrapPanel>
                         <!-- Step 3 of Dinámico: the bed and the slope, by front (the fronts of the selection of «Matriz»). -->
                         <TextBlock Text="Cama y pendiente" Style="{StaticResource GroupTitle}" />
                         <TextBlock x:Name="BedScopeText" Text="{Binding BedScopeText}" TextWrapping="Wrap" Margin="0,0,0,6"
                                    Foreground="{DynamicResource ShellTextSecondaryBrush}" />
-                        <ItemsControl x:Name="BedFieldList" ItemsSource="{Binding BedFields}" ItemTemplate="{StaticResource FieldTemplate}"
+                        <ItemsControl x:Name="BedFieldList" ItemsSource="{Binding BedFields}"
                                       ItemsPanel="{StaticResource WrapItems}" />
                         <TextBlock Text="Módulos" Style="{StaticResource GroupTitle}" />
                         <DataGrid x:Name="ModulesGrid" ItemsSource="{Binding Modules}" AutoGenerateColumns="False" IsReadOnly="True"

@@ -19,6 +19,13 @@ namespace RackCad.UI.Tests
             return Choose(editor.InsertPanel, views);
         }
 
+        /// <summary>«Insertar vista…» of a Push Back with these views, in this order.</summary>
+        public static RackViewInsertPanelViewModel? InsertWith(this PushBackEditorViewModel editor, params RackViewAddress[] views)
+        {
+            editor.InsertView();
+            return Choose(editor.InsertPanel, views);
+        }
+
         /// <summary>«Insertar vista…» of a Dinámico with these views, in this order.</summary>
         public static RackViewInsertPanelViewModel? InsertWith(this DynamicEditorViewModel editor, params RackViewAddress[] views)
         {

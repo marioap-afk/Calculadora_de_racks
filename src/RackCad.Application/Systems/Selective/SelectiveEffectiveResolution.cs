@@ -25,6 +25,11 @@ namespace RackCad.Application.Systems.Selective
         /// The post peralte is bound on a structural rack, which does not admit that binding (I-74, <see cref="SelectiveFormedOnlyBinding"/>).
         /// </summary>
         IncompatibleHeaderConstruction = 6,
+
+        /// <summary>
+        /// A linked value has no ONE element to apply to in this rack, or there are no products to tell (I-74 Lote 03, Proposal V3 §5).
+        /// </summary>
+        UnusableTarget = 7,
     }
 
     /// <summary>
@@ -68,6 +73,12 @@ namespace RackCad.Application.Systems.Selective
         /// <summary>The visible reason, naming the rack, the property and the variable. Null on success.</summary>
         public string Error { get; }
 
+        /// <summary>
+        /// When a variable gives a value its field does not take, the same reason with the name of the field: «el ancho de tarima de F1 · N1 debe ser
+        /// un número mayor que cero.» (I-74 Lote 18, a length may be 0); null for any other failure.
+        /// </summary>
+        internal string FieldReason { get; init; }
+
         /// <summary>The property the failure is about. Empty on success.</summary>
         public PropertyId PropertyId { get; }
 
@@ -89,5 +100,9 @@ namespace RackCad.Application.Systems.Selective
             string error,
             string variableId = null)
             => new SelectiveEffectiveResolution(outcome, null, error, propertyId, variableId);
+
+        internal static SelectiveEffectiveResolution Failure(
+            SelectiveEffectiveOutcome outcome, PropertyId propertyId, string error, string variableId, string fieldReason)
+            => new SelectiveEffectiveResolution(outcome, null, error, propertyId, variableId) { FieldReason = fieldReason };
     }
 }

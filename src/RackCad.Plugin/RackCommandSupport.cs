@@ -146,6 +146,11 @@ namespace RackCad.Plugin
             return results;
         }
 
+        /// <summary>What a write of a Selectivo, or of the variables, is decided with: the products and the dimension styles of the drawing as it
+        /// is now (I-74 Lote 18).</summary>
+        internal static RackCad.Application.ProjectVariables.SelectiveLinkedContext LinkedContext(Document document, RackCad.Application.Catalogs.RackCatalog products)
+            => RackCad.Application.ProjectVariables.SelectiveLinkedContext.Of(products).WithDimensionStyles(ReadDimensionStyleNames(document));
+
         /// <summary>The names of the dimension styles defined in the drawing (for the cotas style combo). Sorted,
         /// best-effort — a read failure just yields an empty list so the editor falls back to "(Automático)".</summary>
         public static System.Collections.Generic.List<string> ReadDimensionStyleNames(Document document)
@@ -175,8 +180,9 @@ namespace RackCad.Plugin
             }
             catch (System.Exception ex)
             {
-                // Best effort: no styles listed → the editor uses "(Automático)".
+                // Best effort: no styles listed → the editor uses "(Automático)". A list half read would say a style is missing that is there.
                 RackLog.Exception("Leer estilos de cota", ex);
+                names.Clear();
             }
 
             names.Sort(System.StringComparer.OrdinalIgnoreCase);

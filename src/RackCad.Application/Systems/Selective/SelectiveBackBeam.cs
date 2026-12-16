@@ -32,6 +32,10 @@ namespace RackCad.Application.Systems.Selective
                 : "El larguero trasero «" + back + "» no tiene la ménsula del delantero: los postes no le quedan a la distancia.";
         }
 
+        /// <summary>Whether <paramref name="backBeamId"/> has the ménsula of <paramref name="frontBeamId"/> (I-74 Lote 13). Without a catalog, yes.</summary>
+        public static bool HasFrontMensula(RackCatalog catalog, string backBeamId, string frontBeamId)
+            => catalog == null || Shown(ProfileStartX(catalog, backBeamId?.Trim())) == Shown(ProfileStartX(catalog, frontBeamId?.Trim()));
+
         /// <summary>
         /// The back larguero a cell draws: its own one when it names one that holds with the front one, else the front one. Without a
         /// catalog nothing can be checked and its own one stands.
@@ -43,6 +47,19 @@ namespace RackCad.Application.Systems.Selective
             if (string.Equals(back, frontBeamId?.Trim(), StringComparison.OrdinalIgnoreCase)) return frontBeamId;
             return Refusal(catalog, back, frontBeamId, peralte) == null ? back : frontBeamId;
         }
+
+        /// <summary>
+        /// I-74 Lote 12: the back larguero a cell keeps of its own for <paramref name="beamId"/>: none when it is blank or the front one
+        /// itself, as the list does by hand («igual que el delantero»).
+        /// </summary>
+        public static string Own(string beamId, string frontBeamId)
+            => string.IsNullOrWhiteSpace(beamId) || string.Equals(beamId.Trim(), frontBeamId?.Trim(), StringComparison.OrdinalIgnoreCase)
+                ? null
+                : beamId.Trim();
+
+        /// <summary>I-74 Lote 12: the back larguero a cell names: its own one, or the front one when it has none.</summary>
+        public static string OrFront(string backBeamId, string frontBeamId)
+            => string.IsNullOrWhiteSpace(backBeamId) ? frontBeamId : backBeamId.Trim();
 
         private static double ProfileStartX(RackCatalog catalog, string beamId)
             => catalog.ConnectionLayout?.FindConnectionLayout(beamId, SelectiveRackDefaults.BeamProfileStartPoint, SelectiveRackDefaults.View)?.LocalX ?? 0.0;
