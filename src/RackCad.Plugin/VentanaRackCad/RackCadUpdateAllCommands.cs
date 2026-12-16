@@ -2,8 +2,10 @@ using System.Collections.Generic;
 using Autodesk.AutoCAD.ApplicationServices;
 using Autodesk.AutoCAD.DatabaseServices;
 using Autodesk.AutoCAD.Runtime;
+using RackCad.Application.Catalogs;
 using RackCad.Application.Diagnostics;
 using RackCad.Application.Persistence;
+using RackCad.Application.ProjectVariables;
 using RackCad.Application.VentanaRackCad;
 using RackCad.Plugin.Drawing;
 using RackCad.Plugin.Systems.Shared;
@@ -89,6 +91,8 @@ namespace RackCad.Plugin.VentanaRackCad
         private readonly string _label;
         private RackUpdateAllTransaction _transaction;
         private ProgressMeter _meter;
+        private RackCatalog _variablesProducts; // what «Variables» was planned with; its write draws with the same
+        private RackCatalog _rackProducts; // what the Selectivo being written was planned with; it is confirmed with the same
 
         internal RackCadUpdateAllUnits(Document document, long requestId, string label = "Actualizar todo") // I-76: «Plantillas» writes its racks here too
         {
@@ -203,7 +207,7 @@ namespace RackCad.Plugin.VentanaRackCad
                     return PreflightRack(item.RackId, "El rack ya no está en el dibujo.", blocks =>
                         new RackProjectStore().Deserialize(blocks[0].Embed.Design)?.DynamicDesign == null
                             ? UpdateAllCheck.Refused("El rack del dibujo no es un Dinámico legible.")
-                            : Ready(blocks, null));
+                            : DynamicRefusal(item.Dynamic) is { } stale ? UpdateAllCheck.Refused(stale) : Ready(blocks, null));
                 case UpdateAllSystem.Selective:
                     return PreflightRack(item.RackId, "El rack ya no está en el dibujo.", blocks =>
                     {
@@ -217,7 +221,8 @@ namespace RackCad.Plugin.VentanaRackCad
                     return PreflightRack(item.RackId, "El rack ya no está en el dibujo.", blocks =>
                     {
                         var plan = PushBackDoorRules.PlanApply(blocks[0].Embed?.Kind, blocks[0].Embed?.Design, item.PushBack);
-                        return plan.CanWrite ? Ready(blocks, plan) : UpdateAllCheck.Refused(plan.Reason);
+                        if (!plan.CanWrite) return UpdateAllCheck.Refused(plan.Reason);
+                        return PushBackRefusal(item.PushBack) is { } stale ? UpdateAllCheck.Refused(stale) : Ready(blocks, plan);
                     });
                 case UpdateAllSystem.Cantilever:
                     return PreflightRack(item.RackId, "La línea ya no está en el dibujo.", blocks =>
@@ -260,7 +265,8 @@ namespace RackCad.Plugin.VentanaRackCad
         {
             var registry = RackSelectivoCommands.ReadProjectVariables(_document, out var entries);
             var properties = CustomPropertiesExecutor.ReadProject(_document).Collection;
-            var plan = VariablesDoorRules.PlanWrite(registry, entries, properties, write);
+            _variablesProducts = LateralHeaderDrawService.LoadCatalog();
+            var plan = VariablesDoorRules.PlanWrite(registry, entries, properties, write, SelectiveLinkedContext.Of(_variablesProducts));
             return plan.CanWrite ? UpdateAllCheck.Ready(plan, plan.RedrawnRackIds) : UpdateAllCheck.Refused(plan.Reason);
         }
 
@@ -283,18 +289,31 @@ namespace RackCad.Plugin.VentanaRackCad
             return applied with { Warning = warning, PendingImports = pending.Count == 0 ? null : new List<string>(pending) };
         }
 
+        // I-74 Lote 15 (ADR-0064): the draft of a Dinámico is written only with the numbers its variables give now.
+        private string DynamicRefusal(RackDoorWrite write)
+            => RackDoorRules.DynamicWriteRefusal(write.Design, RackSelectivoCommands.ReadProjectVariables(_document), LateralHeaderDrawService.LoadCatalog());
+
+        // The same for a Push Back (I-74 Lote 17).
+        private string PushBackRefusal(PushBackDoorWrite write)
+            => RackDoorRules.PushBackWriteRefusal(write.Design, RackSelectivoCommands.ReadProjectVariables(_document), LateralHeaderDrawService.LoadCatalog());
+
         private UpdateAllApplied ApplyOne(UpdateAllItem item, UpdateAllCheck check)
         {
             if (item.System == UpdateAllSystem.Variables) return ApplyVariables(item.Variables, (VariablesWritePlan)check.State);
 
             var state = (RackState)check.State;
-            var (blockId, embed) = state.Blocks[0];
-            var views = state.Blocks.Count;
+            // I-74 Lote 08 (ADR-0060 §4): «Variables» went first, and a count it changed may have erased the view of a fondo or of a post
+            // that left (as «Actualizar» does). The rack is written from a view that is still there, and only those are counted.
+            var alive = state.Blocks.FindAll(block => !block.BlockId.IsErased);
+            if (alive.Count == 0) return UpdateAllApplied.Failed("Las vistas del rack ya no están en el dibujo: «Variables» quitó lo que mostraban.");
+            var (blockId, embed) = alive[0];
+            var views = alive.Count;
             switch (item.System)
             {
                 case UpdateAllSystem.Dynamic:
                 {
                     var write = item.Dynamic;
+                    if (DynamicRefusal(write) is { } stale) return UpdateAllApplied.Failed(stale); // again, with the variables of now
                     var project = new RackProjectStore().Deserialize(embed.Design);
                     var (redrawn, erased) = RackDinamicoCommands.ApplyDynamicEdit(_document, blockId, embed, project,
                         new RackCad.UI.Systems.Dynamic.DynamicDraftOutcome(write.RackId, write.Name, write.Design, write.System));
@@ -312,9 +331,10 @@ namespace RackCad.Plugin.VentanaRackCad
                     var catalog = LateralHeaderDrawService.LoadCatalog();
                     var plan = RackDoorRules.PlanSelectiveApply(embed?.Kind, embed?.Design, registry, write, catalog);
                     if (!plan.CanWrite) return UpdateAllApplied.Failed(plan.Reason);
+                    _rackProducts = catalog;
                     var report = new SelectiveWriteReport();
                     var (redrawn, erased) = RackSelectivoCommands.ApplySelectiveEdit(_document, blockId, embed, plan.Saved, registry,
-                        new RackCad.UI.Systems.Selective.SelectiveDraftOutcome(write.RackId, write.Name, write.Design, write.System, write.LinkedPropertyFinalStates), report);
+                        new RackCad.UI.Systems.Selective.SelectiveDraftOutcome(write.RackId, write.Name, write.Design, write.System, write.LinkedPropertyFinalStates), report, catalog);
                     return RackWritten(write.RackId, views, redrawn, erased, write.Properties, RackDoorRules.AnswerForApply(_requestId, write.RackId, redrawn, erased),
                         report, registry);
                 }
@@ -322,6 +342,7 @@ namespace RackCad.Plugin.VentanaRackCad
                 case UpdateAllSystem.PushBack:
                 {
                     var write = item.PushBack;
+                    if (PushBackRefusal(write) is { } stale) return UpdateAllApplied.Failed(stale); // again, with the variables of now
                     var plan = (PushBackApplyPlan)state.Plan;
                     var system = PushBackDoorRules.Named(write.System, write.Name, embed.Name);
                     var (redrawn, erased) = RackPushBackWindowDrawing.Apply(_document, blockId, embed, plan.Project, write.Design, system, write.RackId, null);
@@ -386,7 +407,8 @@ namespace RackCad.Plugin.VentanaRackCad
             {
                 withProperties = withProperties with
                 {
-                    Confirmed = RackDoorRules.ConfirmSelectiveWrite(_requestId, rackId, selective.PersistedJson, selective.RedrawConfirmed, Views(after), registry),
+                    Confirmed = RackDoorRules.ConfirmSelectiveWrite(_requestId, rackId, selective.PersistedJson, selective.RedrawConfirmed, Views(after), registry,
+                        SelectiveLinkedContext.Of(_rackProducts)),
                 };
             }
 
@@ -401,7 +423,7 @@ namespace RackCad.Plugin.VentanaRackCad
             var views = 0;
             if (!plan.Variables.IsEmpty)
             {
-                var execution = ProjectVariableMutationExecutor.Execute(_document, plan.Variables);
+                var execution = ProjectVariableMutationExecutor.Execute(_document, plan.Variables, _variablesProducts);
                 if (!execution.IsApplied) return UpdateAllApplied.Failed(execution.Error ?? "No había nada que aplicar.");
                 variablesWritten = true;
                 views = execution.ViewsRedrawn;
@@ -416,8 +438,8 @@ namespace RackCad.Plugin.VentanaRackCad
             }
 
             var answer = VariablesDoorRules.AnswerForWrite(_requestId, variablesWritten, variablesWritten ? plan.RedrawnRackIds : new List<string>(), views,
-                plan.ProjectProperties != null, null);
-            return new UpdateAllApplied(true, null, null, VariablesAnswer: answer);
+                plan.ProjectProperties != null, null, registryWritten: variablesWritten && plan.ChangesRegistry);
+            return new UpdateAllApplied(true, null, VariablesDoorRules.WarningOf(plan.Notices), VariablesAnswer: answer);
         }
 
         // The views of the rack for RackSiblingDesigns: each block definition by its handle, with its envelope.

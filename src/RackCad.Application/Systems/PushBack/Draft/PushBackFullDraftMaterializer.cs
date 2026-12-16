@@ -63,6 +63,9 @@ namespace RackCad.Application.Systems.PushBack.Draft
                 var design = project?.PushBackDesign;
                 if (design == null) return PushBackFullDraftMaterialization.Failed(PushBackPilotMaterializer.NoDesignDiagnostic);
 
+                if (design.ValueLinks.Count > 0)
+                    return PushBackFullDraftMaterialization.OutOfPilot(PushBackPilotMaterializer.LinkedOutOfPilotReason);
+
                 if (PushBackEditableState.SupportOf(design) == PushBackEditableSupport.DormantCompositeTail)
                     return PushBackFullDraftMaterialization.OutOfPilot(PushBackPilotMaterializer.DormantTailOutOfPilotReason);
 

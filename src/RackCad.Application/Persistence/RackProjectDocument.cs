@@ -17,11 +17,15 @@ namespace RackCad.Application.Persistence
 
         /// <summary>
         /// The line a wrapper moves to when its Dinámico or its Push Back carries structural bolted cabeceras
-        /// (ADR-0054), and the highest one this build READS. Reading and writing stop sharing a constant here, as they
-        /// already do in the Selectivo: a build that only knows <see cref="CurrentSchemaVersion"/> refuses the wrapper
-        /// instead of reading those cabeceras as formed.
+        /// (ADR-0054). Reading and writing stop sharing a constant here, as they already do in the Selectivo: a build that
+        /// only knows <see cref="CurrentSchemaVersion"/> refuses the wrapper instead of reading those cabeceras as formed.
         /// </summary>
         public const string StructuralSchemaVersion = StructuralSystemSchema.Version;
+
+        /// <summary>
+        /// The line a wrapper moves to when its Dinámico has a field governed by a variable (ADR-0064), and the highest one this build READS.
+        /// </summary>
+        public const string LinkedSchemaVersion = LinkedSystemSchema.Version;
 
         public string SchemaVersion { get; set; } = CurrentSchemaVersion;
         public RackSystemKind Kind { get; set; } = RackSystemKind.Selective;

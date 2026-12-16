@@ -116,6 +116,13 @@ namespace RackCad.Domain.Systems.Dynamic
         /// de comportamiento. El sistema Dinamico jamas la enciende.
         /// </summary>
         public bool AllowsNonNestedDepthRanges { get; set; }
+
+        /// <summary>
+        /// The fields governed by a project variable (I-74 Lote 15, ADR-0064 §3): the identity of the property, as its catalogue writes it, and
+        /// the text of its link. Domain neither reads nor decides anything with it: the numbers of this design are already the ones the links
+        /// give. Empty in every rack with no variables.
+        /// </summary>
+        public IDictionary<string, string> ValueLinks { get; } = new Dictionary<string, string>(System.StringComparer.Ordinal);
     }
 
     /// <summary>Editable intent for one longitudinal module; calculated X coordinates deliberately do not live here.</summary>

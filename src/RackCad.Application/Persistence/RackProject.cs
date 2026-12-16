@@ -1,4 +1,5 @@
-﻿using RackCad.Domain.RackFrames;
+﻿using System.Collections.Generic;
+using RackCad.Domain.RackFrames;
 using RackCad.Application.Systems.Cantilever;
 using RackCad.Domain.Systems.Cantilever;
 using RackCad.Domain.Systems.Dynamic;
@@ -58,6 +59,20 @@ namespace RackCad.Application.Persistence
         /// never leaks JSON metadata into the Domain. Set only by the store on load.
         /// </summary>
         internal RackProjectDocument SourceDocument { get; set; }
+
+        /// <summary>
+        /// The formulas of the links of a design of the library, by the token of its field (I-74 Lote 16, ADR-0057): what the opening of the
+        /// window types again in its drawing. Only a file has them (<see cref="RackProjectStore.Save"/> and <see cref="RackProjectStore.Load"/>);
+        /// null for a project of a drawing, and for a Selectivo, whose own document carries them.
+        /// </summary>
+        public IReadOnlyDictionary<string, string> TemplateFormulas { get; private set; }
+
+        /// <summary>The same project with the formulas of its links, for «Guardar en biblioteca…».</summary>
+        public RackProject WithTemplateFormulas(IReadOnlyDictionary<string, string> formulas)
+        {
+            TemplateFormulas = formulas;
+            return this;
+        }
 
         /// <summary>The source FlowBed document this project was loaded with, if any (its unknown fields + schema version),
         /// so a library→drawing insert can carry it to the new embed via <see cref="WithSourceFlowBed"/> (I-11). Null unless

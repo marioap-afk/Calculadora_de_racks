@@ -33,7 +33,7 @@ namespace RackCad.UI.Tests
                 write.System, write.InsertViews, write.SourceDesignJson));
             var inner = LibraryUnknownFields.InnerDesign(RackProject.ForPushBack(write.Design), request.SourceProject);
             Assert.Equal(LibraryUnknownFields.InnerDesign(RackProject.ForPushBack(write.Design), library), inner);
-            LibraryUnknownFields.AssertCarried(inner, "PushBack", payloadKeepsItsFields: true);
+            LibraryUnknownFields.AssertCarried(inner, "PushBack", payloadHasVersion: true);
 
             // Inserted, it is a Push Back of the drawing: «Actualizar» redraws its blocks in place, each with its own metadata, and sends no source.
             rig.Door.AnswerLastWrite(true, "AutoCAD insertó el rack nuevo «Diseño PB» con 1 vista.", "Diseño PB");

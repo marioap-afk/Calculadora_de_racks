@@ -599,7 +599,7 @@ namespace RackCad.UI.Tests
             Assert.True(bound.HasPropertyValues);
             var linked = rig.Window.OpenAsNewDraft(RackCadDraftSeed.FromProject(RackProject.ForSelectiveRack(bound), "de la biblioteca"));
             Assert.True(linked.Opened, linked.Reason);
-            Assert.EndsWith("Las holguras vinculadas a variables se abren con el valor literal guardado en el diseño, no con el de la variable: un rack nuevo de la ventana no lleva vínculos.",
+            Assert.EndsWith("Las holguras vinculadas a variables se abren con el valor literal guardado en el diseño, no con el de la variable: un diseño de la biblioteca se abre sin vínculos.",
                 rig.Window.NewSelectiveEditor!.Message);
         }
 
@@ -1094,10 +1094,10 @@ namespace RackCad.UI.Tests
         // ------------------------------------------------------------------ I-74 (Proposal V5 §§4, 5.1): the peralte linked in a seed
 
         private const string LinkedPeralteText = "El peralte del poste vinculado se abre con el valor literal guardado en el diseño, no con el de su variable o su fórmula: "
-            + "un rack nuevo de la ventana no lleva vínculos.";
+            + "un diseño de la biblioteca se abre sin vínculos.";
 
         private const string LinkedHolgurasText = "Las holguras vinculadas a variables se abren con el valor literal guardado en el diseño, no con el de la variable: "
-            + "un rack nuevo de la ventana no lleva vínculos.";
+            + "un diseño de la biblioteca se abre sin vínculos.";
 
         // A seed of the nine cases of the rule «bindable only on a formed rack» (map of the gate, §1; assumption D-06): its construction
         // (absent, explicitly formed, structural bolted) × the entry of the post peralte (none, a healthy link, an entry this build cannot
@@ -1235,6 +1235,123 @@ namespace RackCad.UI.Tests
             var persisted = Store.Deserialize(Persisted(write));
             Assert.False(persisted.HasBindingEntry(Peralte));
             Assert.Equal(3.14159, persisted.PostPeralte);
+        }
+
+        // ------------------------------------------------------------------ I-74 Lote 02 (Proposal V3 §§4.1, 4.2): the holguras in a draft
+
+        /// <summary>The hint of today of each holgura in «Lo esencial».</summary>
+        private static string HintOf(string key) => key == ToleranceKey ? "A los lados de cada tarima." : "Sobre cada tarima.";
+
+        /// <summary>A design whose property of that key is 3.14159 in, saved linked to A (the template of the library).</summary>
+        private static SelectivePalletDesignDocument LinkedTemplate(string key)
+        {
+            var design = Structure();
+            if (key == ToleranceKey) design.PalletTolerance = 3.14159;
+            else if (key == ClearanceKey) design.VerticalClearance = 3.14159;
+            else design.PostPeralte = 3.14159;
+            var template = Store.Deserialize(AuthoredWith(design, key, LinkedTo(VarA)));
+            Assert.True(template.HasBindingEntry(PropertyOf(key)));
+            return template;
+        }
+
+        /// <summary>
+        /// P-L02-10 (K). «Duplicar» copies what is COMMITTED: a text written in the field of the draft and not applied does not travel, and the
+        /// copy is born literal with the effective of the committed source (ADR-0032 D5). A draft of «Nuevo» has only literal fields.
+        /// </summary>
+        [Theory]
+        [InlineData(ToleranceKey)]
+        [InlineData(ClearanceKey)]
+        [InlineData(PeralteKey)]
+        public void DuplicarWithLiveTextInALinkableFieldCopiesWhatIsCommitted(string key)
+        {
+            var rig = new Rig();
+            var opening = rig.Window.OpenAsNewDraft(RackCadDraftSeed.FromProject(RackProject.ForSelectiveRack(LinkedTemplate(key)), "de la biblioteca"));
+            Assert.True(opening.Opened, opening.Reason);
+            var source = rig.Window.NewSelectiveEditor!;
+            Assert.Equal(3.14159, ValueOf(source, key));
+            var field = Field(source.Essentials, key);
+            field.Text = "5"; // written, not applied
+
+            var copied = rig.Window.DuplicateDraft(opening.Draft!);
+            Assert.True(copied.Opened, copied.Reason);
+            var copy = rig.Window.NewSelectiveEditor!;
+            Assert.NotSame(source, copy);
+            Assert.Equal(3.14159, ValueOf(copy, key));
+            Assert.False(copy.Draft.IsLinked(PropertyOf(key)));
+            Assert.NotEqual("5", Field(copy.Essentials, key).Text);
+
+            copy.InsertWith(Planta);
+            var write = Assert.Single(rig.Door.SelectiveWrites);
+            Assert.Equal(3.14159, ValueOf(write.Design, key));
+            Assert.True(!write.LinkedPropertyFinalStates.TryGetValue(PropertyOf(key), out var final) || final.Source.Kind == LinkedPropertySourceKind.Literal);
+            var persisted = Store.Deserialize(Persisted(write));
+            Assert.False(persisted.HasBindingEntry(PropertyOf(key)));
+        }
+
+        /// <summary>P-L02-20. A new Selectivo offers each holgura as a literal whose hint says it is linked once inserted, as the peralte.</summary>
+        [Theory]
+        [InlineData(ToleranceKey)]
+        [InlineData(ClearanceKey)]
+        public void ANewSelectivoOffersTheHolgurasAsALiteralThatSaysItIsLinkedOnceInserted(string key)
+        {
+            var rig = new Rig();
+            var editor = rig.NewSelective();
+
+            var field = LiteralHolgura(editor, key);
+
+            Assert.Equal(HintOf(key) + " Se vincula una vez insertado el rack.", field.Hint);
+            Assert.EndsWith(" Se vincula una vez insertado el rack.", field.Hint);
+            Assert.False(editor.Draft.IsLinked(PropertyOf(key)));
+        }
+
+        /// <summary>P-L02-20. A duplicate and a template of the library (with that holgura linked) offer it only as a literal, with the same hint.</summary>
+        [Theory]
+        [InlineData("duplicado", ToleranceKey)]
+        [InlineData("duplicado", ClearanceKey)]
+        [InlineData("plantilla", ToleranceKey)]
+        [InlineData("plantilla", ClearanceKey)]
+        public void ADuplicateAndATemplateOfTheLibraryOfferTheHolgurasOnlyAsALiteral(string origin, string key)
+        {
+            var rig = new Rig();
+            var opening = rig.Window.OpenAsNewDraft(RackCadDraftSeed.FromLibrary(RackProject.ForSelectiveRack(LinkedTemplate(key)), "Plantilla"));
+            Assert.True(opening.Opened, opening.Reason);
+            var editor = rig.Window.NewSelectiveEditor!;
+            if (origin == "duplicado")
+            {
+                var copy = rig.Window.DuplicateDraft(opening.Draft!);
+                Assert.True(copy.Opened, copy.Reason);
+                Assert.NotSame(editor, rig.Window.NewSelectiveEditor);
+                editor = rig.Window.NewSelectiveEditor!;
+            }
+
+            var field = LiteralHolgura(editor, key);
+
+            Assert.EndsWith(" Se vincula una vez insertado el rack.", field.Hint);
+            Assert.Equal(3.14159, ValueOf(editor, key));
+            Assert.False(editor.Draft.IsLinked(PropertyOf(key)));
+        }
+
+        /// <summary>P-L02-20 (K). A template with both holguras linked opens with their literals and the notice of the holguras of today.</summary>
+        [Fact]
+        public void ATemplateWithLinkedHolgurasOpensWithItsLiteralAndTheNoticeOfToday()
+        {
+            var rig = new Rig();
+            var template = Store.Deserialize(Authored(Structure(), tolerance: LinkedTo(VarA), clearance: LinkedTo(VarB)));
+            Assert.True(template.HasBindingEntry(Tolerance));
+            Assert.True(template.HasBindingEntry(Clearance));
+
+            var opening = rig.Window.OpenAsNewDraft(RackCadDraftSeed.FromProject(RackProject.ForSelectiveRack(template), "de la biblioteca"));
+
+            Assert.True(opening.Opened, opening.Reason);
+            var editor = rig.Window.NewSelectiveEditor!;
+            Assert.Equal(4.0, editor.Draft.PalletTolerance); // the literals saved in the design
+            Assert.Equal(6.0, editor.Draft.VerticalClearance);
+            Assert.False(editor.Draft.IsLinked(Tolerance));
+            Assert.False(editor.Draft.IsLinked(Clearance));
+            Assert.Contains(LinkedHolgurasText, editor.Message);
+            Assert.DoesNotContain(LinkedPeralteText, editor.Message);
+            LiteralHolgura(editor, ToleranceKey);
+            LiteralHolgura(editor, ClearanceKey);
         }
     }
 }

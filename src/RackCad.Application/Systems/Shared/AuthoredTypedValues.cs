@@ -50,6 +50,7 @@ namespace RackCad.Application.Systems.Shared
                 && Sequence(a.SafetySelections, b.SafetySelections, Same)
                 && Sequence(a.Fronts, b.Fronts, Same)
                 && Sequence(a.Modules, b.Modules, Same)
+                && ValueLinksJson.Same(a.PropertyValues, b.PropertyValues)
                 ;
 
         internal static bool Same(DrawingCabeceraTemplateDocument a, DrawingCabeceraTemplateDocument b)
@@ -273,6 +274,7 @@ namespace RackCad.Application.Systems.Shared
                 && Sequence(a.RearTopeOffCells, b.RearTopeOffCells, Same)
                 && Same(a.SideB, b.SideB)
                 && Same(a.Composite, b.Composite)
+                && ValueLinksJson.Same(a.PropertyValues, b.PropertyValues)
                 ;
 
         internal static bool Same(PushBackFrontDocument a, PushBackFrontDocument b)

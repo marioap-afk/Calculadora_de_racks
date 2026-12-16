@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using RackCad.Application.ProjectVariables;
 using RackCad.Application.RackFrames;
 using RackCad.Application.VentanaRackCad;
 using RackCad.Domain.RackFrames;
@@ -41,16 +42,19 @@ namespace RackCad.UI.VentanaRackCad
             }, null);
         }
 
-        // «Altura de cabecera»: a template of fixed height gives it, and it is not written apart.
+        // «Altura de cabecera»: a template of fixed height gives it, and it is not written apart. A variable of before stays, without effect while
+        // the template gives the height, and its field says so (I-74 Lote 17, as the Dinámico).
         private DynamicFieldItem ManualHeightField()
         {
             var template = _draft.State.CabeceraTemplate;
-            if (DrawingCabeceraTemplates.IsUsable(template) && !template.EachPostHeight)
-                return new DynamicFieldItem("manual", "Altura de cabecera (vacío = calculada)", "in", Num(template.Cabecera.Height),
-                    "La da la plantilla «" + template.Name + "».", null, isReadOnly: true);
+            var given = DrawingCabeceraTemplates.IsUsable(template) && !template.EachPostHeight;
             var a = _draft.State.Advanced;
-            return OptionalNumber("manual", "Altura de cabecera (vacío = calculada)", "in", a.ManualHeaderHeightOverride,
-                "Altura manual inválida (debe ser mayor que cero).", v => a.ManualHeaderHeightOverride = v);
+            var field = given
+                ? new DynamicFieldItem("manual", "Altura de cabecera (vacío = calculada)", "in", Num(template.Cabecera.Height),
+                    "La da la plantilla «" + template.Name + "».", null, isReadOnly: true)
+                : OptionalNumber("manual", "Altura de cabecera (vacío = calculada)", "in", a.ManualHeaderHeightOverride,
+                    "Altura manual inválida (debe ser mayor que cero).", v => a.ManualHeaderHeightOverride = v);
+            return Linkable(field, PushBackLinkedProperties.ManualHeight, offered: !given || _draft.IsLinked(PushBackLinkedProperties.ManualHeight));
         }
 
         // How «Calculado» names the height of the cabeceras.

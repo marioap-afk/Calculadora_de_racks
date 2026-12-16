@@ -70,6 +70,9 @@ namespace RackCad.UI.VentanaRackCad
 
         private void OnFieldLostFocus(object sender, RoutedEventArgs e) => Commit(sender);
 
+        // I-74 Lote 15: a failure of the control of a linkable field is contained, as the ones of this view.
+        private void OnLinkedFieldFailed(object sender, Exception ex) => _viewModel.Say("El editor tuvo un fallo contenido: " + ex.Message, error: true);
+
         private void Commit(object sender) => Contained(() =>
         {
             if ((sender as FrameworkElement)?.DataContext is DynamicFieldItem field) field.Commit();

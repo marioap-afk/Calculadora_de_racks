@@ -252,6 +252,9 @@ namespace RackCad.UI.VentanaRackCad
 
         public string Hint { get => _hint; private set => SetProperty(ref _hint, value ?? string.Empty); }
 
+        /// <summary>The same box, read only, with why (I-74 Lote 06: a variable Sí/No governs it).</summary>
+        internal RackCadSafetyCheckField Governed(string why) => new RackCadSafetyCheckField(Key, Label, _isChecked, false, why, _write);
+
         internal void Refresh(RackCadSafetyCheckField next)
         {
             _write = next._write;

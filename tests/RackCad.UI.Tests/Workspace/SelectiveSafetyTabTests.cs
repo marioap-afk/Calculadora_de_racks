@@ -559,6 +559,43 @@ namespace RackCad.UI.Tests
             Assert.False(vm.MessageIsError, vm.Message);
         }
 
+        // I-74 Lote 02 (Proposal V3 §4.1, P-L02-10): a text still live in a linkable field («Holgura horizontal», «Holgura vertical», «Peralte del
+        // poste»), typed and with the focus gone, stops «Editar seguridad…» too, and the editor names the field.
+        [Theory]
+        [InlineData(ToleranceKey, "=A")]
+        [InlineData(ToleranceKey, "2,5")]
+        [InlineData(ClearanceKey, "=A")]
+        [InlineData(ClearanceKey, "2,5")]
+        [InlineData(PeralteKey, "=A")]
+        [InlineData(PeralteKey, "2,5")]
+        public void Edit_safety_does_not_open_with_a_text_still_pending_in_a_linkable_field(string key, string text)
+        {
+            var vm = Linkable(With(Structure(), SelectiveSafetyDefaults.TopeType), Holguras());
+            var opened = 0;
+            vm.SafetyEditor = draft =>
+            {
+                opened++;
+                return draft.CopySafety();
+            };
+            var item = LinkableItem(vm, key);
+            item.Type(text);
+            Assert.False(item.CommitByLostFocus()); // a lost focus does not confirm it: the text stays live
+
+            vm.EditSafety();
+
+            Assert.Equal(0, opened);
+            Assert.Equal("No se puede abrir «Editar seguridad…»: «" + TitleOf(key) + "» tiene un valor sin confirmar: confírmalo con Enter o cancélalo con Escape.",
+                vm.Message);
+            Assert.True(vm.MessageIsError);
+            Assert.Equal(text, item.Text);
+            Assert.True(item.IsPending);
+
+            // Cancelled with Escape, it opens.
+            item.Cancel();
+            vm.EditSafety();
+            Assert.Equal(1, opened);
+        }
+
         /// <summary>The window over a door of Selectivo (only what «Editar aquí» needs) and, optionally, the modal port of the host.</summary>
         private sealed class WindowRig
         {

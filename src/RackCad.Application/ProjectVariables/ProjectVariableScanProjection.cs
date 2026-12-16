@@ -41,6 +41,11 @@ namespace RackCad.Application.ProjectVariables
                 return ProjectVariableScanEntry.UnreadableEnvelope(definitionId, directReferenceCount);
             }
 
+            if (ProjectVariableScanEntry.KeepsLinksInTheDesign(embed.Kind))
+            {
+                return HoldingItsLinks(definitionId, embed, directReferenceCount);
+            }
+
             if (!string.Equals(embed.Kind, RackEmbedDocument.KindSelective, StringComparison.OrdinalIgnoreCase))
             {
                 return ProjectVariableScanEntry.Foreign(definitionId, embed.Id, embed.Kind, directReferenceCount);
@@ -62,6 +67,26 @@ namespace RackCad.Application.ProjectVariables
             }
 
             return ProjectVariableScanEntry.Selective(definitionId, embed.Id, authored, directReferenceCount);
+        }
+
+        // I-74 Lote 15 (ADR-0064): a Dinámico or a Push Back is read only when its design says that it has links, so a drawing without them costs the
+        // same as before, and a rack of another version that has none does not stop the variables of the rest.
+        private static ProjectVariableScanEntry HoldingItsLinks(string definitionId, RackEmbedDocument embed, int directReferenceCount)
+        {
+            if (embed.Design?.Contains(nameof(DynamicRackSystemDocument.PropertyValues), StringComparison.OrdinalIgnoreCase) != true)
+                return ProjectVariableScanEntry.HoldingItsLinks(definitionId, embed, null, false, directReferenceCount);
+
+            LinkedRackDesign design;
+            try
+            {
+                design = LinkedRackDesign.Of(new RackProjectStore().Deserialize(embed.Design));
+            }
+            catch (InvalidOperationException)
+            {
+                design = null;
+            }
+
+            return ProjectVariableScanEntry.HoldingItsLinks(definitionId, embed, design is { HasLinks: true } ? design : null, design == null, directReferenceCount);
         }
     }
 }

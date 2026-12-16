@@ -13,7 +13,7 @@ namespace RackCad.Application.Systems.Shared
     // Closed raw vocabulary. These checks run before deserialization or any authored exclusion.
     internal static partial class AuthoredRawReader
     {
-        private static void DynamicRackSystemDocument(JsonElement node, string path, StructuralCabecera construction)
+        private static void DynamicRackSystemDocument(JsonElement node, string path, StructuralCabecera construction, bool links = false)
         {
             var allowed = construction == StructuralCabecera.Allowed;
             foreach (var member in Members(node, path))
@@ -60,7 +60,29 @@ namespace RackCad.Application.Systems.Shared
                     case "SAFETYSELECTIONS": Array(value, p, (v, p) => SafetySelectionDocument(v, p)); break;
                     case "FRONTS": Array(value, p, (v, p) => DynamicRackFrontDocument(v, p)); break;
                     case "MODULES": Array(value, p, (v, p) => DynamicRackModuleDocument(v, p, construction)); break;
+                    case "PROPERTYVALUES" when links: Nullable(value, p, PropertyValues); break; // ADR-0064: the structure of a Push Back has them
                     default: throw Invalid(p, "unknown member");
+                }
+            }
+        }
+
+        // The fields governed by a variable (ADR-0064): each one by its property, with the source the Selectivo also writes.
+        private static void PropertyValues(JsonElement node, string path)
+        {
+            foreach (var member in Members(node, path))
+            {
+                foreach (var part in Members(member.Value, path + "." + member.Name))
+                {
+                    var p = path + "." + member.Name + "." + part.Name;
+                    switch (part.Name.ToUpperInvariant())
+                    {
+                        case "KIND": String(part.Value, p); break;
+                        case "VARIABLEID": String(part.Value, p); break;
+                        case "EXPRESSION":
+                            if (part.Value.ValueKind is not (JsonValueKind.Object or JsonValueKind.Null)) throw Invalid(p, "bound expression required");
+                            break;
+                        default: throw Invalid(p, "unknown member");
+                    }
                 }
             }
         }
@@ -474,6 +496,7 @@ namespace RackCad.Application.Systems.Shared
                     case "REARTOPEOFFCELLS": Array(value, p, (v, p) => PushBackCellDocument(v, p)); break;
                     case "SIDEB": Nullable(value, p, (v, q) => PushBackSideDocument(v, q)); break;
                     case "COMPOSITE": Nullable(value, p, (v, q) => PushBackCompositeDocument(v, q)); break;
+                    case "PROPERTYVALUES": Nullable(value, p, PropertyValues); break; // ADR-0064: the links of the whole rack
                     default: throw Invalid(p, "unknown member");
                 }
             }

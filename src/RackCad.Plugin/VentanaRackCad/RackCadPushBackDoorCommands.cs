@@ -65,7 +65,9 @@ namespace RackCad.Plugin.VentanaRackCad
                 var (blockId, embed) = blocks[0];
                 var answer = PushBackDoorRules.AnswerForOpen(pending.RequestId, pending.RackId, embed?.Kind, embed?.Name, embed?.Design,
                     RackPropertiesDoorData.Read(document, blockId));
-                door?.AnswerPushBackRead(answer.Found ? answer with { Templates = DrawingTemplatesData.Offered(document) } : answer); // I-76
+                door?.AnswerPushBackRead(answer.Found
+                    ? answer with { Templates = DrawingTemplatesData.Offered(document), Variables = RackSelectivoCommands.ReadProjectVariables(document) } // I-76; I-74 Lote 17
+                    : answer);
             }
             catch (System.Exception ex)
             {
@@ -117,6 +119,12 @@ namespace RackCad.Plugin.VentanaRackCad
                 }
 
                 var write = pending.Write;
+                if (VariablesRefusal(document, write.Design, newRack: true) is { } stale)
+                {
+                    door?.AnswerWrite(new RackDesignWritten(pending.RequestId, pending.RackId, false, stale));
+                    return;
+                }
+
                 // T6 ui (O-3): the dispatch of «Nuevo» names the view of the Push Back in the prompt of the jig (RackJigPrompt.ForSystem).
                 RackMenuCommands.DispatchInsertion(document,
                     RackCad.UI.VentanaRackCad.PushBackDoorInsertion.NewRackRequest(write.RackId, write.Name, write.Design, write.System, write.InsertViews,
@@ -131,6 +139,10 @@ namespace RackCad.Plugin.VentanaRackCad
                 door?.AnswerWrite(new RackDesignWritten(pending.RequestId, pending.RackId, false, "No se pudo insertar el rack nuevo: " + ex.Message));
             }
         }
+
+        // I-74 Lote 17 (ADR-0064): the draft of a Push Back is written only with the numbers its variables give now.
+        private static string VariablesRefusal(Autodesk.AutoCAD.ApplicationServices.Document document, RackCad.Domain.Systems.PushBack.PushBackDesign design, bool newRack = false)
+            => RackDoorRules.PushBackWriteRefusal(design, RackSelectivoCommands.ReadProjectVariables(document), RackCad.Plugin.Drawing.LateralHeaderDrawService.LoadCatalog(), newRack);
 
         // RACKPUSHBACKAPLICAR and RACKPUSHBACKINSERTAR: the same checks, then the drawing half with or without views to insert.
         private static void Write(RackCadRackDoorPort.PendingPushBackWrite pending, string command, string nothing)
@@ -175,6 +187,12 @@ namespace RackCad.Plugin.VentanaRackCad
                 if (!plan.CanWrite)
                 {
                     door?.AnswerWrite(new RackDesignWritten(pending.RequestId, pending.RackId, false, plan.Reason));
+                    return;
+                }
+
+                if (VariablesRefusal(document, write.Design) is { } stale)
+                {
+                    door?.AnswerWrite(new RackDesignWritten(pending.RequestId, pending.RackId, false, stale));
                     return;
                 }
 

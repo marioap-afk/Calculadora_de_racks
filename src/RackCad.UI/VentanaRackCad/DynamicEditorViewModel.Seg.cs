@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using RackCad.Application.Catalogs;
+using RackCad.Application.ProjectVariables;
 using RackCad.Application.Systems.Dynamic;
 using RackCad.Application.Systems.Selective;
 using RackCad.Application.VentanaRackCad;
@@ -44,6 +45,7 @@ namespace RackCad.UI.VentanaRackCad
             _safetyRows = _editor.System == null || _editor.Catalog == null
                 ? Array.Empty<RackCadSafetyRow>()
                 : DynamicSafetyRows.Build(_editor.System, _editor.Catalog, summary);
+            DropGoneSafety();
             _safetyPanel?.Refresh();
         }
 
@@ -103,5 +105,76 @@ namespace RackCad.UI.VentanaRackCad
         }
 
         void IRackCadSafetyPanelHost.ShowMatrix() => SelectedTab = 1;
+
+        // ------------------------------------------------------------------ the fields a variable can govern (I-74 Lote 16, ADR-0064)
+
+        // A link of the side guard of a post takes the rack out of the rule of the ends, as its box does, and that is said with the same words.
+        private string SayingTheRule(Func<string> write)
+        {
+            bool ByRule() => RackCadSafetyEdit.Selected(_editor.SafetySelections, _editor.Catalog, SelectiveSafetyDefaults.LateralType) is { } lateral
+                             && RackCadSafetyEdit.LateralFollowsRule(lateral, RackCadSafetySystem.Dynamic);
+            var rule = ByRule();
+            var error = write();
+            if (error == null && rule && !ByRule()) Say(Join(Message, RackCadSafetyPanelViewModel.LateralByPostText), error: false);
+            return error;
+        }
+
+        // The key of a field: «s:» + its family, and the key of the one by hand it goes with, when there is one.
+        private const string SafetyKey = "s:";
+
+        IReadOnlyList<SelectiveLinkedFieldItem> IRackCadSafetyPanelHost.SafetyLinkedFields(string type)
+            => SelectiveSafetyDefaults.IsType(type, SelectiveSafetyDefaults.BotaType) ? Linked(
+                    (DynamicSafetyProperties.BotaVariant, "bota:variante", "Variante", null, null, null),
+                    (DynamicSafetyProperties.BotaSide, "bota:side", "Lado general: variable de lista", null, null, null))
+                : SelectiveSafetyDefaults.IsType(type, SelectiveSafetyDefaults.LateralType) ? Linked(
+                    (DynamicSafetyProperties.LateralVariant, "lateral:variante", "Variante", null, null, null))
+                : SelectiveSafetyDefaults.IsType(type, SelectiveSafetyDefaults.DesviadorType) ? Linked(
+                    (DynamicSafetyProperties.DesviadorVariant, "desviador:variante", "Variante", null, null, null),
+                    (DynamicSafetyProperties.DesviadorSide, "desviador:side", "Lado: variable de lista", null, null, null),
+                    (DynamicSafetyProperties.DesviadorLength, "desviador:length", "Longitud", "in", "Entero par mayor de 8.", null),
+                    (DynamicSafetyProperties.DesviadorFirst, "desviador:first", "Primer nivel sobre el primer troquel", "in",
+                        "Entero par mayor de 8. N1 existe aunque no haya larguero a piso.", null))
+                : Array.Empty<SelectiveLinkedFieldItem>();
+
+        bool IRackCadSafetyPanelHost.LinksSafetyByPost(string type)
+            => _links.Offers(DynamicSafetyProperties.BotaPost)
+               && RackCadSafetyEdit.FamiliesOf(RackCadSafetySystem.Dynamic).Any(family => SelectiveSafetyDefaults.IsType(family, type))
+               && !SelectiveSafetyDefaults.IsType(type, SelectiveSafetyDefaults.GuiaType);
+
+        IReadOnlyList<SelectiveLinkedFieldItem> IRackCadSafetyPanelHost.SafetyPostLinkedFields(string type, int post)
+        {
+            var name = "P" + (post + 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            var at = SelectivePlace.Post(post);
+            if (SelectiveSafetyDefaults.IsType(type, SelectiveSafetyDefaults.BotaType))
+                return Linked((DynamicSafetyProperties.BotaPost, "bota:" + name, "Botas en " + name, null, "«Automático» es el lado general.", at));
+            if (SelectiveSafetyDefaults.IsType(type, SelectiveSafetyDefaults.LateralType))
+                return Linked((DynamicSafetyProperties.LateralPost, "lateral:" + name, "Protector lateral en " + name, null, null, at));
+            if (SelectiveSafetyDefaults.IsType(type, SelectiveSafetyDefaults.DefensaType))
+            {
+                const string Hint = "Vacía = automática; 0 = sin defensa.";
+                return Linked((DynamicSafetyProperties.DefenseExit, "defensa:" + name + ".S", "Defensa en salida en " + name, "in", Hint, at),
+                    (DynamicSafetyProperties.DefenseEntrance, "defensa:" + name + ".E", "Defensa en entrada en " + name, "in", Hint, at));
+            }
+
+            var levels = _editor.DeflectorLevelsPerPost();
+            return Linked(Enumerable.Range(0, post < levels.Count ? levels[post] : 0).Select(level => (
+                DynamicSafetyProperties.DesviadorLevel, "desviador:" + SelectivePlace.PostLevel(post, level).Name, "Desviador en " + SelectivePlace.PostLevel(post, level).Name,
+                (string)null, (string)null, (SelectivePlace?)SelectivePlace.PostLevel(post, level))).ToArray());
+        }
+
+        // «el vínculo de «Lado de las botas de P2»», as the question of removing a family says what goes with it.
+        IReadOnlyList<string> IRackCadSafetyPanelHost.SafetyLinkLosses(string type)
+            => _editor.LinkedElements
+                .Where(element => SelectivePlace.BaseOf(element) != element && SelectiveSafetyDefaults.IsType(DynamicSafetyProperties.FamilyOf(element), type))
+                .Select(element => "el vínculo de «" + SelectiveLinkedPropertyLabels.Title(element) + "»").OrderBy(text => text, StringComparer.CurrentCulture).ToList();
+
+        // Each field as the linkable one of the editor; none when the variables were not read or the rack has not the piece.
+        private IReadOnlyList<SelectiveLinkedFieldItem> Linked(params (PropertyId Measure, string Key, string Label, string Unit, string Hint, SelectivePlace? At)[] fields)
+            => fields.Select(field => Linkable(new DynamicFieldItem(SafetyKey + field.Key, field.Label, field.Unit ?? string.Empty, string.Empty, field.Hint ?? string.Empty, null, !CanEdit),
+                    field.Measure, field.At is { } at ? new[] { at } : null) as SelectiveElementFieldItem)
+                .Where(item => item?.Linked != null).Select(item => item.Linked).ToList();
+
+        // A family, a post or a level that left takes its fields, also the ones the inspector does not show now.
+        private void DropGoneSafety() => _links.DropGone(SafetyKey);
     }
 }

@@ -73,6 +73,9 @@ namespace RackCad.Application.Systems.PushBack.Pilot
 
         public const string DormantTailOutOfPilotReason = "El diseño aparca una cola compuesta: fuera del piloto.";
 
+        /// <summary>I-74 Lote 17 (ADR-0064): the pilot does not know the links, and it would write the design without them.</summary>
+        public const string LinkedOutOfPilotReason = "El rack tiene campos gobernados por variables: fuera del piloto. Edítalo en la ventana RackCad.";
+
         public const string CatalogRequiredDiagnostic = "Se necesita el catálogo para materializar el diseño.";
 
         public const string NonPilotContentReason = "El borrador cambia contenido que el piloto no edita: no se compone.";
@@ -109,6 +112,8 @@ namespace RackCad.Application.Systems.PushBack.Pilot
 
                 var design = project?.PushBackDesign;
                 if (design == null) return PushBackPilotMaterialization.Failed(NoDesignDiagnostic);
+
+                if (design.ValueLinks.Count > 0) return PushBackPilotMaterialization.OutOfPilot(LinkedOutOfPilotReason);
 
                 // A single-sided design is `!IsComposite` (the composite assembler always writes a Composite block).
                 if (design.IsComposite) return PushBackPilotMaterialization.OutOfPilot(CompositeOutOfPilotReason);

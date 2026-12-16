@@ -3,9 +3,11 @@ using System.Collections.Generic;
 using System.Linq;
 using RackCad.Application.Persistence;
 using RackCad.Application.ProjectVariables;
+using RackCad.Application.Systems.Dynamic;
 using RackCad.Application.Systems.Selective;
 using RackCad.Application.VentanaRackCad;
 using RackCad.Application.Workspace;
+using RackCad.Domain.Systems.Selective;
 using RackCad.Domain.Systems.Shared;
 
 namespace RackCad.UI.VentanaRackCad
@@ -51,9 +53,11 @@ namespace RackCad.UI.VentanaRackCad
 
             public SessionId Session { get; }
 
-            public object Editor { get; }
+            public object Editor { get; set; } // «Volver a abrir» puts another one in its place
 
             public RackCadDraftItem Item { get; }
+
+            public string BaseName { get; init; } // the name «Modificado» compares with
 
             public string RackId => Item.RackId;
         }
@@ -99,7 +103,7 @@ namespace RackCad.UI.VentanaRackCad
         /// not inserted yet. <see cref="RackCadDraftSeed.Defaults"/> gives the defaults of the classic editor of the system;
         /// <see cref="RackCadDraftSeed.FromProject"/> opens a design the library loaded (its name, or none: then it takes the automatic one
         /// of I-60 at insertion). The draft gets the next «Borrador N» of its drawing, and «Nuevo» shows its editor; «Insertar en el
-        /// dibujo…» places it. Nothing is read from or written to the drawing.
+        /// dibujo…» places it. Nothing is written to the drawing. A new Selectivo, or the copy of one, waits for its variables.
         ///
         /// It refuses, says why in the message of the window and returns the reason, when: there is no seed; the system has no editor in
         /// the window yet (<see cref="RackCadDraftNaming.NoEditorText"/>); the window has no door that writes that system; there is no
@@ -128,13 +132,20 @@ namespace RackCad.UI.VentanaRackCad
                 return RefuseDraft(RackCadDraftNaming.LimitText);
             }
 
+            // I-74 Lote 03 (Proposal V3 §4.2): a new Selectivo, or the copy of one, comes back here with the variables of the drawing. I-74 Lote 05
+            // (ADR-0057 §5): a design of the library too, which opens linkable and with the links of its template. I-74 Lotes 15 to 17
+            // (ADR-0064): a Dinámico and a Push Back as well. The rest are born at once.
+            if (_variablesDoor != null && seed.Variables == null && seed.Kind is RackSystemKind.SelectiveRack or RackSystemKind.PalletFlow or RackSystemKind.PushBack)
+                return AskForDraft(new DraftWait(++_lastRequestId, session, seed, null));
+
             var number = RackCadDraftNaming.NextNumber(used);
             var rackId = Guid.NewGuid().ToString();
             var editor = CreateDraftEditor(seed, session, rackId, RackCadDraftNaming.Label(number), out var failure);
             if (editor == null) return RefuseDraft(failure);
-            LoadNewRackProperties(editor); // T6 pr: the tab «Propiedades» of a new rack, written at its insertion (VA-S9)
+            if (seed.LibrarySource != null) _librarySources[editor] = seed.LibrarySource; // when it is born, also after the wait (I-74 Lote 05)
+            LoadNewRackProperties(editor, seed.Rows); // T6 pr: the tab «Propiedades» of a new rack, written at its insertion (VA-S9)
 
-            var entry = new DraftEntry(session, editor, new RackCadDraftItem(number, seed.Kind, rackId));
+            var entry = new DraftEntry(session, editor, new RackCadDraftItem(number, seed.Kind, rackId)) { BaseName = seed.Name };
             _draftEntries.Add(entry);
             RefreshEntry(entry);
             ShowPage(RackCadWindowPage.Nuevo);
@@ -142,6 +153,107 @@ namespace RackCad.UI.VentanaRackCad
             SetActiveDraft(entry);
             RaiseDynamic();
             return new RackCadDraftOpening(true, null, entry.Item);
+        }
+
+        // ------------------------------------------------------------------ the wait for the variables (I-74 Lote 03, Proposal V3 §4.2)
+
+        // What waits for the variables of its drawing: a new draft (its seed), or the one «Volver a abrir» opens again.
+        private sealed record DraftWait(long Id, SessionId Session, RackCadDraftSeed Seed, DraftEntry Reopened)
+        {
+            public RackCadDraftOpening Opening { get; set; }
+        }
+
+        private DraftWait _draftWait;
+
+        private DraftWait DraftWaitOf(DoorRequest request) => _draftWait?.Id == request.Id ? _draftWait : null;
+
+        // Nothing is queued. The request waits BEFORE it is handed over: AutoCAD may answer during the call (M-22).
+        private RackCadDraftOpening AskForDraft(DraftWait wait)
+        {
+            if (_inFlight != null) return RefuseDraft(DoorBusyText);
+            Say(string.Empty, failed: false);
+            _draftWait = wait;
+            _inFlight = new DoorRequest(wait.Id, false, wait.Session, null, null, null, IsVariables: true);
+            RaiseWaiting();
+
+            var result = AskForVariables(wait.Id, wait.Session);
+            if (!result.IsStarted && ReferenceEquals(_draftWait, wait))
+            {
+                _inFlight = null;
+                RaiseWaiting();
+                DraftRead(wait, VariablesDoorRead.Refused(wait.Id, RefusalText(result)));
+            }
+
+            return wait.Opening ?? new RackCadDraftOpening(false, null, null, IsWaiting: true);
+        }
+
+        private void DraftRead(DraftWait wait, VariablesDoorRead read)
+        {
+            _draftWait = null;
+            if (!Panel.PresentedSession.HasValue || Panel.PresentedSession.Value != wait.Session)
+                wait.Opening = RefuseDraft(RackCadDraftNaming.NothingDoneText("La ventana ya muestra otro dibujo", wait.Reopened?.Item.Label));
+            else if (wait.Reopened == null) wait.Opening = OpenDraftCore(wait.Seed with { Variables = read });
+            else Reopen(wait.Reopened.Item, read);
+        }
+
+        /// <summary>
+        /// «Volver a abrir» (CD-L03-65, AR-L03-20): the draft again in its place, with the values and the products in force. It copies what
+        /// the draft holds when AutoCAD answers; with something the copy would not carry, then or at the click, it does nothing and says what.
+        /// </summary>
+        public void ReopenDraft(RackCadDraftItem item) => Contained(() =>
+        {
+            if (_variablesDoor != null && ReopenableOf(item) is DraftEntry entry) AskForDraft(new DraftWait(++_lastRequestId, entry.Session, null, entry));
+        });
+
+        // The draft «Volver a abrir» can open again now; null when it cannot, and the window says why.
+        private DraftEntry ReopenableOf(RackCadDraftItem item)
+        {
+            var entry = LiveEntryOf(item);
+            var blocked = entry == null ? NotHereText(item, "volver a abrirlo")
+                : (entry.Editor as SelectiveEditorViewModel)?.ReopenBlockedText() ?? (entry.Editor as IDraftLinkHost)?.ReopenBlockedText();
+            if (blocked != null) RefuseDraft(blocked);
+            return blocked == null && entry.Editor is SelectiveEditorViewModel or IDraftLinkHost ? entry : null;
+        }
+
+        private void Reopen(RackCadDraftItem item, VariablesDoorRead read)
+        {
+            if (!(ReopenableOf(item) is DraftEntry entry)) return;
+            if (entry.Editor is IDraftLinkHost linked)
+            {
+                ReopenInPlace(linked, read);
+                return;
+            }
+
+            var seed = CopySeedOf(entry, RackCadDraftNaming.ReopenedOrigin) with { Name = entry.BaseName, Variables = read };
+            var editor = CreateSelectiveDraft(seed, entry.Session, entry.RackId, item.Label, out var failure);
+            if (editor == null)
+            {
+                RefuseDraft(failure);
+                return;
+            }
+
+            LoadNewRackProperties(editor, seed.Rows);
+            entry.Editor = editor;
+            Say(string.Empty, failed: false);
+            RaiseDynamic();
+            EchoHiddenDraft(editor, editor.Message, failed: false);
+        }
+
+        // «Volver a abrir» of a Dinámico or a Push Back (I-74 Lotes 15 and 17): the same editor takes the variables of now and the values they give.
+        private void ReopenInPlace(IDraftLinkHost editor, VariablesDoorRead read)
+        {
+            LinkedPropertyOptions.ForDynamic(read.Registry, out var unreadable);
+            if (unreadable != null)
+            {
+                RefuseDraft("No se pudo volver a abrir y el borrador sigue como estaba: " + (read.Reason ?? unreadable));
+                return;
+            }
+
+            Say(string.Empty, failed: false);
+            editor.Say("Las variables se volvieron a leer.", error: false);
+            editor.TakeVariables(read.Registry);
+            RaiseDynamic();
+            EchoHiddenDraft(editor, editor.Message, editor.MessageIsError);
         }
 
         private RackCadDraftOpening RefuseDraft(string reason)
@@ -209,49 +321,95 @@ namespace RackCad.UI.VentanaRackCad
                 return null;
             }
 
-            SelectiveDraftEditor draft;
+            var context = LinkedContextOf(_catalog());
+            var draft = new SelectiveDraftEditor(context);
+            SelectivePalletDesign design;
             string linkedNote = null;
             if (seed.Project == null)
             {
-                draft = SelectiveDraftEditor.CreateNew(_catalog());
+                draft.Recompose(); // the defaults
+                design = draft.Design;
             }
             else
             {
                 var document = seed.Project.SelectiveRack;
-                var design = document?.ToDomain();
+                design = document?.ToDomain();
                 if (design == null)
                 {
                     failure = "El diseño no tiene un Selectivo que abrir.";
                     return null;
                 }
 
-                draft = new SelectiveDraftEditor(_catalog());
-                if (!draft.LoadFrom(design, null, seed.Name, null))
-                {
-                    failure = "No se pudo abrir el diseño como borrador: " + (string.IsNullOrWhiteSpace(draft.LastError) ? "sin detalle." : draft.LastError);
-                    return null;
-                }
-
-                // A new rack of the window carries literal holguras (decision 12; RACKSELECTIVONUEVO refuses a linked one, A2-01). The
-                // classic editor opened from the library loads the same literals (the overload without the register).
+                // The binding entries a design of the library may carry are not applied (decision 12; I-74 Lote 03, A-2): its links, when
+                // it is a template, are its formulas (I-74 Lote 05, below). The classic editor opened from the library loads the same literals.
                 if (HasLinkedHolgura(document)) linkedNote = LinkedHolgurasText;
 
                 // I-74 (Proposal V5 §4): so does the peralte of the post, with a notice of its own; the one of the holguras does not change.
                 if (document.HasBindingEntry(ProjectPropertyIds.SelectivePostPeralte)) linkedNote = linkedNote == null ? LinkedPeralteText : linkedNote + " " + LinkedPeralteText;
             }
 
-            var editor = SelectiveEditorViewModel.ForNewRack(draft, rackId, UpdateSelective, DimensionStylesOf(session));
-            if (seed.Edit != null && !editor.TakeDesignAsEdit(seed.Edit.SelectiveRack?.ToDomain()))
+            // I-74 Lote 03 (Proposal V3 §§4.2, 6.4): a copy takes the values in force of its links, or there is none; a new rack opens as one of
+            // the drawing. Without a usable register, what has no links is literal and says why, but a draft opened again stays as it was.
+            var reopens = _selectiveDrafts.TryGetValue((session, rackId), out var before);
+            var refused = reopens ? "No se pudo volver a abrir y el borrador sigue como estaba: " : "No se pudo copiar el diseño: ";
+            var name = reopens ? before.Editor.Name : null;
+            var variables = design == null ? null : seed.Variables;
+            var plan = variables == null || seed.Photo == null ? null : SelectiveDoorInsertion.PlanCopy(seed.Photo, rackId, name, variables.Registry, context);
+
+            // I-74 Lote 05 (ADR-0057): a template of the library brings the links whose formulas hold in this drawing. Like the links of a
+            // copy, they come as an edit over its numbers, which are the base of «Modificado» and of «Descartar» (the review of the lote): a
+            // draft born linked over a base that is not would lose them at «Descartar» or at «Duplicar». Its formulas stay in the template:
+            // the carrier is made anew, so they never reach the drawing.
+            var template = variables == null || seed.Photo != null || reopens ? null
+                : SelectiveTemplateFormulas.Plan(seed.Project?.SelectiveRack, rackId, name, variables.Registry, context);
+            var copied = plan?.CanCopy != false;
+            var carrier = plan?.Document ?? template?.Document
+                ?? (design == null ? null : SelectivePalletDesignDocument.From(seed.Photo?.Design ?? design, rackId, null));
+            var read = plan?.Read ?? template?.Read;
+            if (variables != null && copied && read == null)
+                read = RackDoorRules.AnswerForSelectiveOpen(variables.RequestId, rackId, RackEmbedDocument.KindSelective,
+                    new SelectivePalletDesignStore().Serialize(carrier), variables.Registry, context);
+
+            string literal = null;
+            if (!copied || read?.Opens == false)
             {
-                failure = "No se pudo copiar el diseño: " + (string.IsNullOrWhiteSpace(draft.LastError) ? "sin detalle." : draft.LastError);
+                var why = variables.Reason ?? (copied ? read.Reason : plan.Reason);
+                if (!copied || reopens)
+                {
+                    failure = refused + why;
+                    return null;
+                }
+
+                literal = RackCadDraftNaming.LiteralText(why);
+                read = null;
+            }
+
+            // The base is literal; the links of a copy, or of a template, come over it, as an edit.
+            var linkedEdit = seed.Photo != null || template?.Document != null;
+            var own = linkedEdit ? null : read;
+            draft.SetCarrier(carrier);
+            if (design != null && !draft.LoadFrom(own?.EffectiveDesign() ?? design, own?.LinkedPropertyStates, seed.Name, own?.LinkedVariableNames))
+            {
+                failure = "No se pudo abrir el diseño como borrador: " + (string.IsNullOrWhiteSpace(draft.LastError) ? "sin detalle." : draft.LastError);
+                return null;
+            }
+
+            var editor = SelectiveEditorViewModel.ForNewRack(draft, rackId, UpdateSelective, DimensionStylesOf(session), read);
+            if (linkedEdit && !editor.TakeDesignAsEdit(read?.EffectiveDesign() ?? seed.Photo.Design, read?.LinkedPropertyStates, name, read?.LinkedVariableNames,
+                    seed.Photo == null ? false : before?.Editor.IsCopy ?? true))
+            {
+                failure = refused + (string.IsNullOrWhiteSpace(draft.LastError) ? "sin detalle." : draft.LastError);
                 return null;
             }
 
             WireSelective(editor);
+            if (reopens) ForgetSelective((session, rackId), before);
             _selectiveDrafts[(session, rackId)] = new SelectiveDraftEntry(session, editor);
             WireTemplates(session, editor); // I-76
             NeedTemplates(session);
-            if (seed.Project != null) editor.Say(OpenedText(label, seed, draft.LoadNotice, linkedNote), error: false);
+            if (literal != null) editor.OfferReopen();
+            if (seed.Project != null) editor.Say(OpenedText(label, seed, draft.LoadNotice, linkedNote, plan?.Notice, template?.Notice, literal), error: false);
+            else if (literal != null) editor.Say(editor.Message + " " + literal, error: false);
             return editor;
         }
 
@@ -276,24 +434,48 @@ namespace RackCad.UI.VentanaRackCad
                 draft.LoadFrom(design, seed.Name);
             }
 
-            var editor = new DynamicEditorViewModel(draft, rackId, UpdateDynamic, isNewRack: true);
-            if (seed.Edit != null && !editor.TakeDesignAsEdit(CopyOfDynamicDesign(seed.Edit.DynamicDesign)))
+            // I-74 Lote 15 (ADR-0064): a copy keeps its links, with the values they give now, or there is none. Without the variables of the
+            // drawing, a rack with no links is born with numbers and says why.
+            string literal = null, taken = null;
+            var options = LinkedPropertyOptions.ForDynamic(seed.Variables?.Registry, out var unreadable);
+            if (unreadable != null && seed.Variables != null) literal = RackCadDraftNaming.LiteralText(seed.Variables.Reason ?? unreadable);
+            var editor = new DynamicEditorViewModel(draft, rackId, UpdateDynamic, isNewRack: true, linked: options);
+            if (seed.Edit != null)
             {
-                failure = "No se pudo copiar el diseño.";
-                return null;
+                var copy = DynamicEffectiveDesign.Resolve(CopyOfDynamicDesign(seed.Edit.DynamicDesign), seed.Variables?.Registry, draft.Catalog);
+                if (!editor.TakeDesignAsEdit(copy.Design))
+                {
+                    failure = "No se pudo copiar el diseño" + (copy.Error == null ? "." : ": " + copy.Error);
+                    return null;
+                }
+
+                taken = RackDoorRules.ValuesTaken(copy);
+            }
+
+            // I-74 Lote 16 (ADR-0057, decision 12 of the Owner): a design of the library brings the links whose formulas hold in this drawing, as
+            // an edit over its numbers, which are the base of «Modificado» and of «Descartar», as a Selectivo does.
+            var changedByTheLoad = draft.LoadNotice; // before another load of the same draft, which has nothing to change
+            var template = seed.Edit != null || seed.Variables == null ? null
+                : DynamicTemplateFormulas.Plan(seed.Project?.DynamicDesign, seed.Project?.TemplateFormulas, seed.Variables.Registry, draft.Catalog);
+            if (template?.Read != null)
+            {
+                editor.TakeDesignAsEdit(template.Read.Design, isCopy: false);
+                taken = RackDoorRules.ValuesTaken(template.Read);
             }
 
             Wire(editor);
             _dynamicDrafts[(session, rackId)] = new DynamicDraftEntry(session, editor);
             WireTemplates(session, editor); // I-76
             NeedTemplates(session);
-            if (seed.Project != null) editor.Say(OpenedText(label, seed, draft.LoadNotice, null), error: false);
+            if (literal != null) editor.OfferReopen();
+            if (seed.Project != null) editor.Say(OpenedText(label, seed, changedByTheLoad, taken, template?.Notice, literal), error: false);
+            else if ((taken ?? literal) is { } note) editor.Say(note, error: false);
             return editor;
         }
 
         /// <summary>What a Selectivo of the library with holguras bound to variables says when it opens as a draft (point 4 of the review).</summary>
         internal const string LinkedHolgurasText =
-            "Las holguras vinculadas a variables se abren con el valor literal guardado en el diseño, no con el de la variable: un rack nuevo de la ventana no lleva vínculos.";
+            "Las holguras vinculadas a variables se abren con el valor literal guardado en el diseño, no con el de la variable: un diseño de la biblioteca se abre sin vínculos.";
 
         // I-74 (Proposal V5 §5.1, site 7): the reason of the rule for a document of the seed; null when there is none or it is compatible.
         private static string FormedOnlyRefusal(SelectivePalletDesignDocument document)
@@ -301,7 +483,7 @@ namespace RackCad.UI.VentanaRackCad
 
         /// <summary>What a Selectivo of the library with the peralte of the post linked says when it opens as a draft (I-74, Proposal V5 §4).</summary>
         internal const string LinkedPeralteText =
-            "El peralte del poste vinculado se abre con el valor literal guardado en el diseño, no con el de su variable o su fórmula: un rack nuevo de la ventana no lleva vínculos.";
+            "El peralte del poste vinculado se abre con el valor literal guardado en el diseño, no con el de su variable o su fórmula: un diseño de la biblioteca se abre sin vínculos.";
 
         // Whether a holgura of the design carries a binding entry (presence, as the document answers it): the window never names the map
         // of the links itself (ProjectVariablesConformanceTests: nobody outside Application touches it).
@@ -309,13 +491,11 @@ namespace RackCad.UI.VentanaRackCad
             => document.HasBindingEntry(ProjectPropertyIds.SelectiveVerticalClearance) || document.HasBindingEntry(ProjectPropertyIds.SelectivePalletTolerance);
 
         // What the editor of a draft opened from a design says first: what it is, where it comes from and what the load had to change.
-        private static string OpenedText(string label, RackCadDraftSeed seed, string loadNotice, string linkedNote)
+        private static string OpenedText(string label, RackCadDraftSeed seed, params string[] notes)
         {
             var text = label + ": " + RackCadDraftNaming.NewText(RackCadDraftNaming.SystemLabel(seed.Kind)) + " en esta ventana" // T5 cm: «Cama nueva»
                        + (seed.Origin == null ? ", con el diseño abierto" : ", " + seed.Origin) + ". Todavía no está en el dibujo.";
-            if (!string.IsNullOrWhiteSpace(loadNotice)) text += " " + loadNotice.Trim();
-            if (!string.IsNullOrWhiteSpace(linkedNote)) text += " " + linkedNote;
-            return text;
+            return string.Join(" ", notes.Where(note => !string.IsNullOrWhiteSpace(note)).Select(note => note.Trim()).Prepend(text));
         }
 
         // The editor of Dinámico keeps the design it loads as its own (DynamicDraftEditor.LoadFrom): a copy through the store, so nothing
@@ -353,7 +533,7 @@ namespace RackCad.UI.VentanaRackCad
         /// «Modificado» of its original (point 1 of the review): a copy of a draft with changes is «Modificado» too, so its work vetoes
         /// the close, is named by the prune and asks before «Descartar el borrador» or «Cerrar el editor», whatever happens to its original;
         /// its «Descartar» goes back to that base (the defaults, or the design of the library). Written tramos not applied (S-21) are not
-        /// part of the design and are not copied. Contained, as every action of the window.
+        /// part of the design and are not copied. A Selectivo keeps its links (I-74 Lote 03). Contained, as every action of the window.
         /// </summary>
         public RackCadDraftOpening DuplicateDraft(RackCadDraftItem item)
         {
@@ -368,9 +548,19 @@ namespace RackCad.UI.VentanaRackCad
             if (entry == null) return RefuseDraft(NotHereText(item, "duplicarlo"));
             if (StateOf(entry).Writing) return RefuseDraft("AutoCAD está escribiendo " + item.Label + ": espera a que termine para duplicarlo.");
 
+            var seed = CopySeedOf(entry, "copia de " + item.Title);
+            return seed == null ? RefuseDraft("No hay un diseño válido de " + item.Label + " que copiar.") : OpenAsNewDraft(seed);
+        }
+
+        // All a copy takes from a draft, as it is now: nothing is read from it again (AR-L03-19). Null without a valid design.
+        private static RackCadDraftSeed CopySeedOf(DraftEntry entry, string origin)
+        {
             var copy = CopyOf(entry);
-            if (copy.Copied == null) return RefuseDraft("No hay un diseño válido de " + item.Label + " que copiar.");
-            return WithPropertiesOf(entry.Editor, OpenAsNewDraft(RackCadDraftSeed.CopyOf(copy.Base, copy.Copied, "copia de " + item.Title))); // T6 pr
+            return copy.Copied == null ? null : RackCadDraftSeed.CopyOf(copy.Base, copy.Copied, origin) with
+            {
+                Photo = (entry.Editor as SelectiveEditorViewModel)?.Draft.SnapshotForWrite(),
+                Rows = PropertiesTabOf(entry.Editor)?.CopiedRows(), // T6 pr
+            };
         }
 
         /// <summary>
@@ -562,13 +752,13 @@ namespace RackCad.UI.VentanaRackCad
         private static void RefreshEntry(DraftEntry entry)
         {
             var state = StateOf(entry);
-            entry.Item.Refresh(state.Name, state.Dirty, state.Writing);
+            entry.Item.Refresh(state.Name, state.Dirty, state.Writing, (entry.Editor as SelectiveEditorViewModel)?.OffersReopen == true || (entry.Editor as IDraftLinkHost)?.OffersReopen == true);
         }
 
         // An editor of the window changed: when it is a draft, its item follows its name and its state.
         private void RefreshDraftOf(object editor, string propertyName)
         {
-            if (!string.IsNullOrEmpty(propertyName) && propertyName != "Name" && propertyName != "IsDirty" && propertyName != "IsWriting") return;
+            if (!string.IsNullOrEmpty(propertyName) && propertyName != "Name" && propertyName != "IsDirty" && propertyName != "IsWriting" && propertyName != "OffersReopen") return;
             var entry = _draftEntries.FirstOrDefault(e => ReferenceEquals(e.Editor, editor));
             if (entry != null) RefreshEntry(entry);
         }

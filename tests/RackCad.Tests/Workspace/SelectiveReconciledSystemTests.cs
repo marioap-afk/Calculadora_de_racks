@@ -87,9 +87,21 @@ public class SelectiveReconciledSystemTests
         Assert.Same(editorSystem, SelectiveReconciledSystem.For(edited, editorSystem, Copy(edited), Catalog, out var error));
         Assert.Null(error);
 
+        // I-74 Lote 06: «Numerar frentes» is a row of the catalogue now (ADR-0058); Lote 08 (ADR-0060): the scale of the annotations too. The
+        // style of the dimensions is still outside it.
         var other = Copy(edited);
-        other.NumberFronts = !edited.NumberFronts;
+        other.DimensionStyle = "OTRO_ESTILO";
         Assert.Same(editorSystem, SelectiveReconciledSystem.For(edited, editorSystem, other, Catalog, out error));
+        Assert.Null(error);
+
+        var scaled = Copy(edited);
+        scaled.AnnotationScale = edited.AnnotationScale + 1.0;
+        Assert.NotSame(editorSystem, SelectiveReconciledSystem.For(edited, editorSystem, scaled, Catalog, out error));
+        Assert.Null(error);
+
+        var numbered = Copy(edited);
+        numbered.NumberFronts = !edited.NumberFronts;
+        Assert.NotSame(editorSystem, SelectiveReconciledSystem.For(edited, editorSystem, numbered, Catalog, out error));
         Assert.Null(error);
 
         // What decides is a property of the catalogue: the same reconciled design with the full e is derived again.
