@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using RackCad.Application.Formatting;
 
 namespace RackCad.Application.ProjectVariables
 {
@@ -117,6 +118,9 @@ namespace RackCad.Application.ProjectVariables
 
         /// <summary>The measure may be left empty, and then it is computed: its literal is 0, and an empty text is that literal (Lote 04).</summary>
         private readonly bool _emptyIsAutomatic;
+
+        /// <summary>A number by hand may be written with decimal comma (Lote 15).</summary>
+        private readonly bool _readsDecimalComma;
         private LinkedPropertyEditState _committed;
         private string _text;
         private bool _dirty;
@@ -154,6 +158,7 @@ namespace RackCad.Application.ProjectVariables
                 authoringContext ?? throw new ArgumentNullException(nameof(authoringContext)));
             _domain = authoringContext.Domain;
             _emptyIsAutomatic = authoringContext.EmptyIsAutomatic;
+            _readsDecimalComma = authoringContext.ReadsDecimalComma;
             _text = DisplayOf(committed);
         }
 
@@ -688,7 +693,8 @@ namespace RackCad.Application.ProjectVariables
             return IsNumber(text, out value) && !(_emptyIsAutomatic && value == 0.0);
         }
 
-        private static bool IsNumber(string text, out double value)
-            => double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out value) && !double.IsNaN(value) && !double.IsInfinity(value);
+        private bool IsNumber(string text, out double value)
+            => (_readsDecimalComma && LocalizedNumberParser.TryDouble(text, out value))
+               || double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out value) && !double.IsNaN(value) && !double.IsInfinity(value);
     }
 }

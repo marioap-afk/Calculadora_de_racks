@@ -117,6 +117,9 @@ namespace RackCad.UI.Tests
         [InlineData("fLevels", "1")]
         [InlineData("fDeep", "5")]
         [InlineData("fFirst", "9")]
+        [InlineData("depth", "50,5")] // decimal comma, as the other fields of the editor
+        [InlineData("front", "44,5")]
+        [InlineData("clear", "0")]
         public void ANumberByHandDoesWhatItAlwaysDid(string key, string text)
         {
             var always = Editor(linkable: false);
@@ -131,6 +134,34 @@ namespace RackCad.UI.Tests
             Assert.Equal(Json(always.Draft), Json(now.Draft));
             Assert.Equal(always.Message, now.Message);
             Assert.Empty(Linked(now));
+        }
+
+        /// <summary>A number the field never took is still refused, by hand, whether a variable governed the field or not; and its link stays.</summary>
+        [Theory]
+        [InlineData("fronts", "=N", "Frentes: debe ser un entero mayor o igual que 1.", "3.5", "2,5", "0", "-1")]
+        [InlineData("levels", "=N", "Niveles: debe ser un entero mayor o igual que 1.", "2.5", "3.5", "0", "-1")]
+        [InlineData("fLevels", "=N", "Niveles de F1: debe ser un entero mayor o igual que 1.", "2.5", "0")]
+        [InlineData("positions", "=N", "Carriles por frente: debe ser un entero mayor o igual que 1.", "1.5", "0")]
+        [InlineData("deep", "=N", "Posiciones de fondo: debe ser un entero mayor o igual que 2.", "2.5", "1", "0", "-3")]
+        [InlineData("depth", "=X", "Profundidad de tarima: debe ser un número mayor que cero.", "0", "-1")]
+        [InlineData("front", "=X", "Ancho de tarima: debe ser un número mayor que cero.", "0", "-1")]
+        [InlineData("height", "=X", "Alto de tarima: debe ser un número mayor que cero.", "0", "-1")]
+        [InlineData("weight", "=PESO", "Peso de tarima: debe ser un número mayor o igual que cero.", "-1")]
+        [InlineData("clear", "=X", "Claro libre: debe ser un número mayor o igual que cero.", "-1")]
+        [InlineData("first", "=X", "Inicio del 1er larguero: debe ser un número mayor o igual que cero.", "-1")]
+        [InlineData("peralte", "=X", "Peralte del poste: debe ser un número mayor que cero.", "0", "-1")]
+        public void ANumberTheFieldNeverTookIsStillRefusedAndTheLinkStays(string key, string link, string reason, params string[] texts)
+        {
+            foreach (var linked in new[] { false, true })
+            {
+                var vm = Editor();
+                vm.ClickCell(0, 0, control: false, shift: false);
+                if (linked) Write(Plain(vm, key), link);
+                var before = (Json(vm.Draft), string.Join(",", Linked(vm)), vm.Draft.Matrix.Count);
+                Assert.Equal(linked, Linked(vm).Length > 0);
+                foreach (var text in texts) Assert.Equal((text, reason), (text, Refused(Element(vm, key), text)));
+                Assert.Equal(before, (Json(vm.Draft), string.Join(",", Linked(vm)), vm.Draft.Matrix.Count));
+            }
         }
 
         [Fact]

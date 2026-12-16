@@ -111,11 +111,18 @@ namespace RackCad.Application.VentanaRackCad
         }
 
         /// <summary>
-        /// Why the rack would not take that source there, or null: the change is tried on a copy of the draft, which is recomposed, and this one
-        /// is not touched.
+        /// Why the rack would not take that source there, or null: a number by hand has to be one its field admits, and the change is tried on a
+        /// copy of the draft, which is recomposed; this one is not touched.
         /// </summary>
         public string RefusalOf(IReadOnlyList<PropertyId> elements, LinkedPropertyEditState state, double value)
         {
+            if (state.Source.Kind == LinkedPropertySourceKind.Literal && elements.Count > 0
+                && DynamicLinkedProperties.TryGet(elements[0], out var row) && !(double.IsFinite(value) && row.AdmitsLiteral(value)))
+            {
+                var measure = DynamicLinkedProperties.TryGetRow(SelectivePlace.BaseOf(elements[0]), out var whole) ? whole : row;
+                return (elements.Count == 1 ? row : measure).Text.Title + ": " + LinkedPropertyDomains.Requirement(row.Domain);
+            }
+
             if (Design == null) return null;
             var probe = new DynamicDraftEditor(Catalog) { VariableName = VariableName };
             probe.LoadFrom(Design, Name, _links.ToDictionary(pair => pair.Key, pair => NameOf(pair.Value)));

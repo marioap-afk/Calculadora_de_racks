@@ -950,6 +950,15 @@ namespace RackCad.Application.ProjectVariables
             consumer = null;
             failure = null;
 
+            // I-74 Lote 15: the classic window of variables repairs and unlinks no Dinámico, though it lists its broken links.
+            var dynamic = entries?.FirstOrDefault(entry => entry is { IsDynamic: true } && string.Equals(entry.RackId, rackId, StringComparison.OrdinalIgnoreCase));
+            if (dynamic != null)
+            {
+                failure = VariableMutationPreflightResult.Failed(RackReasonText.Subject(rackId, dynamic.Envelope?.Name)
+                    + " es Dinámico: haz el cambio en la página «Variables» de la ventana RackCad.");
+                return false;
+            }
+
             var resolved = ProjectVariableConsumerDiscovery.ResolveTargetRack(entries, rackId);
 
             if (!resolved.IsSuccess)

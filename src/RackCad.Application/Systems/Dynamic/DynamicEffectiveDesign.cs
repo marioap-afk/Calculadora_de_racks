@@ -139,7 +139,11 @@ namespace RackCad.Application.Systems.Dynamic
             var draft = new DynamicDraftEditor(catalog);
             draft.LoadFrom(design, null, names);
             // A post the catalog does not have would give way to the default one: a change of a variable does not change the post of a rack.
-            if (draft.LoadNotice != null) return DynamicEffectiveDesignResult.Failed(draft.LoadNotice);
+            if (draft.MissingPost is { } post)
+            {
+                return DynamicEffectiveDesignResult.Failed(
+                    "El poste «" + post + "» del rack no está en el catálogo, y una variable no cambia el poste de un rack. Elige antes un poste del catálogo en su editor.");
+            }
 
             // The fronts first, then the counts of each front that stays, and then the measures of what there is.
             foreach (var (row, value) in values.OrderBy(value => value.Row.IsCount ? value.Row.Place.HasValue ? 1 : 0 : 2).ThenBy(value => value.Row.Text.Order))
@@ -153,7 +157,11 @@ namespace RackCad.Application.Systems.Dynamic
                 : DynamicEffectiveDesignResult.Failed(draft.LastError);
         }
 
-        // A count is written rounded, so it is compared as the whole number it is.
-        private static bool Same(DynamicLinkedProperty row, double now, double value) => row.IsCount ? now == Math.Round(value) : now == value;
+        // A count is written rounded, so it is compared as the whole number it is; and a depth that the rack would not tell from the one it has
+        // (48 in from a formula in millimeters is 48.00000000000001) is the same: it is never written, so it would look changed for ever.
+        private static bool Same(DynamicLinkedProperty row, double now, double value)
+            => row.IsCount ? now == Math.Round(value)
+                : row.PropertyId == DynamicLinkedProperties.PalletDepth ? Math.Abs(now - value) < DynamicEditorDesignAssembler.SameDepth
+                : now == value;
     }
 }

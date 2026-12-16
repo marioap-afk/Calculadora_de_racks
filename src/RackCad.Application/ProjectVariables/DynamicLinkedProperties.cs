@@ -40,6 +40,9 @@ namespace RackCad.Application.ProjectVariables
         /// <summary>No field of «Lo esencial» of a Dinámico may be left empty.</summary>
         internal override bool EmptyIsAutomatic => false;
 
+        /// <summary>The fields of the Dinámico always took «96,5», and they still do.</summary>
+        internal override bool ReadsDecimalComma => true;
+
         internal override SelectivePlace? Place { get; }
 
         internal override SelectivePlaceKind? ElementKind { get; }
