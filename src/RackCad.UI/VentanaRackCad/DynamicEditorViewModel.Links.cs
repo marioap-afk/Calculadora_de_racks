@@ -10,8 +10,8 @@ using RackCad.Application.VentanaRackCad;
 namespace RackCad.UI.VentanaRackCad
 {
     /// <summary>
-    /// The fields of a Dinámico that a project variable or a formula can govern (I-74 Lote 15, ADR-0064): the eleven of «Lo esencial», and the
-    /// same measures in the inspector of «Matriz». Each builder gives its field as always and says which elements it writes
+    /// The fields of a Dinámico that a project variable or a formula can govern (I-74 Lotes 15 and 16, ADR-0064): the measures of «Lo esencial»,
+    /// of the inspector of «Matriz», of the bed and of «Avanzado»; its boxes and its lists are in the part «Boxes». Each builder gives its field as always and says which elements it writes
     /// (<see cref="Linkable"/>); when the variables of the drawing were read, the field is the linkable one over those elements, all at once, with
     /// the same item and the same control as the Selectivo.
     /// </summary>
@@ -24,20 +24,20 @@ namespace RackCad.UI.VentanaRackCad
 
         // The linkable field in the place of «field», which writes «measure» in those elements, or in the rack when there are none; «field» itself
         // when the variables were not read, or when there is no element. «byHand» is what a number typed in «Frentes» does: the new ones copy
-        // the selected front, as always, and not the last one, as with a variable.
-        private DynamicFieldItem Linkable(DynamicFieldItem field, PropertyId measure, IEnumerable<SelectivePlace> places = null, Action<int> byHand = null)
+        // the selected front, as always, and not the last one, as with a variable. Not «offered»: something else gives the value now.
+        private DynamicFieldItem Linkable(DynamicFieldItem field, PropertyId measure, IEnumerable<SelectivePlace> places = null, Action<int> byHand = null, bool offered = true)
         {
             if (!_linkOptions.TryGetValue(measure, out var options)) return field;
             var asked = places?.ToList() ?? new List<SelectivePlace>();
             var elements = places == null ? new[] { measure } : _editor.ElementsOf(measure, asked);
-            if (elements.Count == 0)
+            if (elements.Count == 0 || !offered)
             {
-                if (_linkItems.Remove(field.Key, out var gone) && gone.Linked?.IsPending == true) Drop(field, gone.Error);
+                if (_linkItems.Remove(field.Key, out var gone) && gone.Linked?.IsPending == true) Drop(gone.Linked.NamedLabel, gone.Error);
                 return field;
             }
 
             if (!_linkItems.TryGetValue(field.Key, out var item)) _linkItems[field.Key] = item = new SelectiveElementFieldItem(field);
-            var refusal = item.Error;
+            var (refusal, written) = (item.Error, item.Linked?.NamedLabel);
             var dropped = item.Take(asked, elements, () => new SelectiveLinkedFieldItem(
                 elements.Count == 1 ? elements[0] : measure, field.Key, field.Unit, _editor.StateOf(elements), options,
                 (candidate, effective) => _editor.RefusalOf(elements, candidate, effective),
@@ -52,25 +52,28 @@ namespace RackCad.UI.VentanaRackCad
                     _editor.Unlink(elements);
                     byHand((int)Math.Round(effective));
                 }, null),
-                LinkChanged, field.Label, UnknownVariableText, () => Apply(() => _editor.Unlink(elements), null)));
-            if (dropped) Drop(field, refusal);
+                LinkChanged, field.Label, UnknownTextOf(measure), () => Apply(() => _editor.Unlink(elements), null), OptionLabelOf(measure)));
+            if (dropped) Drop(written, refusal);
 
             // That it varies with links is said by the line of its source.
             var now = _editor.StateOf(elements);
-            item.Linked.Refresh(now, _editor.ValueOf(elements[0]) ?? 0.0, now.VariesLinked ? string.Empty : now.IsVaried ? Varies : field.Hint,
+            item.Linked.Refresh(now, _editor.ValueOf(elements[0]) is double value && double.IsFinite(value) ? value : 0.0, now.VariesLinked ? string.Empty : now.IsVaried ? Varies : field.Hint,
                 !CanEdit ? WritingText : !field.IsReadOnly ? null : string.IsNullOrWhiteSpace(field.Hint) ? "No se puede cambiar aquí." : field.Hint,
                 canUnlink: CanEdit);
             return item;
         }
 
-        private void Drop(DynamicFieldItem field, string refusal)
-            => _droppedFields.Add("Se descartó lo escrito sin confirmar en «" + field.Label + "»" + (refusal.Length == 0 ? "." : ": " + refusal));
+        private void Drop(string field, string refusal)
+            => _droppedFields.Add("Se descartó lo escrito sin confirmar en «" + field + "»" + (refusal.Length == 0 ? "." : ": " + refusal));
 
         private static IEnumerable<SelectivePlace> PlacesOf(IEnumerable<(int Front, int Level)> cells)
             => cells.Select(cell => SelectivePlace.DynamicCell(cell.Front, cell.Level));
 
         private IEnumerable<SelectivePlace> PlacesOf(IEnumerable<DynamicEditorFront> fronts)
             => fronts.Select(front => SelectivePlace.DynamicFront(IndexOf(front)));
+
+        /// <summary>The options of a field from the last read, for the names a design of the library writes its formulas with (ADR-0057).</summary>
+        internal LinkedPropertyOptionsResult LinkedOptionsOf(PropertyId measure) => _linkOptions.TryGetValue(measure, out var options) ? options : null;
 
         /// <summary>The text of a linkable field is not confirmed: «Modificado», and no write of the editor runs.</summary>
         private bool LinkPending => _linkItems.Values.Any(item => item.Linked?.IsPending == true);
@@ -135,7 +138,7 @@ namespace RackCad.UI.VentanaRackCad
                 var values = DynamicEffectiveDesign.Resolve(_editor.Design, registry, _editor.Catalog);
                 if (!values.IsSuccess)
                 {
-                    Say("Una variable de este rack ya no da su valor: " + values.Error + " Escribe un número en su campo, o elige otra variable.", error: true);
+                    Say("Una variable de este rack ya no da su valor: " + values.Error + " Cambia el valor en su campo, o elige otra variable.", error: true);
                 }
                 else if (TakeValues(values))
                 {

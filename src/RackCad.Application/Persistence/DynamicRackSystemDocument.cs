@@ -100,6 +100,13 @@ namespace RackCad.Application.Persistence
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public Dictionary<string, SelectivePropertyValueDocument> PropertyValues { get; set; }
 
+        /// <summary>
+        /// Only in a design of the LIBRARY (I-74 Lote 16, ADR-0057 carried to the Dinámico): the formula of each of its links as it is typed, by
+        /// the token of its field. A drawing never has it: there the links are <see cref="PropertyValues"/>.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public Dictionary<string, string> TemplateFormulas { get; set; }
+
         /// <summary>What a newer build wrote here and this one does not know: it is kept (ADR-0064 §3).</summary>
         [JsonExtensionData]
         public IDictionary<string, JsonElement> ExtensionData { get; set; }

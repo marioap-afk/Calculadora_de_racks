@@ -46,6 +46,14 @@ namespace RackCad.Application.ProjectVariables
 
         /// <summary>A weight in kilograms, greater than or equal to zero (the weight of the pallet): a number, said with its «kg».</summary>
         Weight,
+
+        // I-74 Lote 16: the bed of a Dinámico.
+
+        /// <summary>A whole number of inches greater than or equal to one (the pitch of the rollers, which hang on the troqueles).</summary>
+        WholeInches,
+
+        /// <summary>A number with no unit of length greater than or equal to zero (the slope of the bed, in inches per foot).</summary>
+        NonNegativeNumber,
     }
 
     /// <summary>
@@ -78,6 +86,8 @@ namespace RackCad.Application.ProjectVariables
                 LinkedPropertyDomain.WholeAtLeast1 => IsWhole(value) && System.Math.Round(value) >= 1.0,
                 LinkedPropertyDomain.WholeAtLeast2 => IsWhole(value) && System.Math.Round(value) >= 2.0,
                 LinkedPropertyDomain.Weight => value >= 0.0,
+                LinkedPropertyDomain.WholeInches => IsWhole(value) && System.Math.Round(value) >= 1.0,
+                LinkedPropertyDomain.NonNegativeNumber => value >= 0.0,
                 LinkedPropertyDomain.FondoCount => IsWhole(value) && System.Math.Round(value) >= 1.0 && System.Math.Round(value) <= SelectiveRackDefaults.MaxDepthCount,
                 _ => false,
             };
@@ -91,10 +101,15 @@ namespace RackCad.Application.ProjectVariables
 
         private const double WholeTolerance = 1e-6;
 
+        /// <summary>True for the domains of a whole number: the value is written rounded, so it is compared as the whole number it is.</summary>
+        internal static bool IsWholeNumber(LinkedPropertyDomain domain)
+            => domain is LinkedPropertyDomain.WholeAtLeast1 or LinkedPropertyDomain.WholeAtLeast2 or LinkedPropertyDomain.FondoCount
+                or LinkedPropertyDomain.WholeInches;
+
         /// <summary>True for the domains of a number with no unit (I-74 Lote 08, ADR-0060): their value is said with no inches.</summary>
         public static bool IsUnitless(LinkedPropertyDomain? domain)
             => domain is LinkedPropertyDomain.PositiveNumber or LinkedPropertyDomain.WholeAtLeast1 or LinkedPropertyDomain.FondoCount
-                or LinkedPropertyDomain.WholeAtLeast2 or LinkedPropertyDomain.Weight;
+                or LinkedPropertyDomain.WholeAtLeast2 or LinkedPropertyDomain.Weight or LinkedPropertyDomain.NonNegativeNumber;
 
         /// <summary>The unit a text says after a number of <paramref name="domain"/>, with its space: « in», « kg» or nothing.</summary>
         public static string UnitText(LinkedPropertyDomain? domain)
@@ -133,6 +148,8 @@ namespace RackCad.Application.ProjectVariables
                 LinkedPropertyDomain.WholeAtLeast1 => "debe ser un entero mayor o igual que 1.",
                 LinkedPropertyDomain.WholeAtLeast2 => "debe ser un entero mayor o igual que 2.",
                 LinkedPropertyDomain.Weight => "debe ser un número mayor o igual que cero.",
+                LinkedPropertyDomain.WholeInches => "debe ser un número entero de pulgadas, mayor que cero.",
+                LinkedPropertyDomain.NonNegativeNumber => "debe ser un número mayor o igual que cero.",
                 LinkedPropertyDomain.FondoCount => "debe ser un entero de 1 a " + SelectiveRackDefaults.MaxDepthCount.ToString(System.Globalization.CultureInfo.InvariantCulture) + ".",
                 _ => "no se puede comprobar en esta versión.",
             };

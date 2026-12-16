@@ -30,7 +30,7 @@ namespace RackCad.Tests
         /// <summary>The catalog of the tests, with a second formed post and a second parrilla, so every list has two options to move between.</summary>
         private static RackCatalog Catalog { get; } = WithSecondOptions(PostPeralteCommitFixture.Catalog());
 
-        private static RackCatalog WithSecondOptions(RackCatalog shared)
+        internal static RackCatalog WithSecondOptions(RackCatalog shared)
         {
             // A copy: the catalog of the base directory is shared by the other tests, and the two lists it changes are new lists.
             var catalog = (RackCatalog)typeof(object).GetMethod("MemberwiseClone", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
@@ -112,12 +112,13 @@ namespace RackCad.Tests
         [Fact]
         public void ThereIsOneTypeOfVariableForEachList()
         {
-            Assert.Equal(8, VariableTypes.Choices.Count);
+            Assert.Equal(9, VariableTypes.Choices.Count); // I-74 Lote 16: the roller of a bed
             Assert.All(VariableTypes.Choices, type => Assert.True(VariableTypes.IsSupported(type) && VariableTypes.IsChoice(type)));
             Assert.False(VariableTypes.IsChoice(VariableType.Length));
             Assert.False(VariableTypes.IsChoice(VariableType.Boolean));
             Assert.Equal("Lista: Larguero", VariableTypes.Name(VariableType.ChoiceBeam));
             Assert.Equal("Variante de tope", VariableTypes.ListName(VariableType.ChoiceTopeVariant));
+            Assert.Equal("Rodillo", VariableTypes.ListName(VariableType.ChoiceRoller));
             Assert.True(VariableTypes.TryParseToken("ChoicePost", out var post));
             Assert.Equal(VariableType.ChoicePost, post);
 

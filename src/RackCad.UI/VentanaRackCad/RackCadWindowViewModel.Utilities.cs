@@ -240,14 +240,17 @@ namespace RackCad.UI.VentanaRackCad
             return (RackProject.ForSelectiveRack(document).WithSourceMetadataFrom(source), null);
         }
 
-        // What is saved for a Dinámico: the design and the system of the draft, as «Guardar proyecto» of the classic editor saves them.
+        // What is saved for a Dinámico: the design and the system of the draft, as «Guardar proyecto» of the classic editor saves them, and the
+        // formulas of its links, as a Selectivo (I-74 Lote 16).
         private (RackProject Project, string Error) BuildDynamicProject(DynamicEditorViewModel editor, string name)
         {
             var snapshot = editor.Draft.SnapshotForWrite();
             if (snapshot == null) return (null, "no hay un borrador válido que guardar.");
+            var links = DynamicTemplateFormulas.Capture(editor.Draft, editor.LinkedOptionsOf);
+            if (SelectiveTemplateFormulas.UnnamedRefusal(links.Unnamed) is { } unnamed) return (null, unnamed);
             snapshot.System.Name = name;
             _librarySources.TryGetValue(editor, out var source);
-            return (RackProject.ForDynamic(snapshot.Design, snapshot.System).WithSourceMetadataFrom(source), null);
+            return (RackProject.ForDynamic(snapshot.Design, snapshot.System).WithTemplateFormulas(links.Formulas).WithSourceMetadataFrom(source), null);
         }
 
         private bool IsEditorAlive(object editor) =>

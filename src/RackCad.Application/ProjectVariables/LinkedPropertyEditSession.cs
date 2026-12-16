@@ -116,8 +116,14 @@ namespace RackCad.Application.ProjectVariables
         /// <summary>The domain of the accredited property, or null for a session without accreditation.</summary>
         private readonly LinkedPropertyDomain? _domain;
 
-        /// <summary>The measure may be left empty, and then it is computed: its literal is 0, and an empty text is that literal (Lote 04).</summary>
+        /// <summary>The measure may be left empty, and then it is computed: its literal is <see cref="_automatic"/>, and an empty text is that literal (Lote 04).</summary>
         private readonly bool _emptyIsAutomatic;
+
+        /// <summary>The literal of the empty field: 0, or another one where 0 is a value of the measure (Lote 16).</summary>
+        private readonly double _automatic;
+
+        /// <summary>«Desvincular» leaves the measure empty (Lote 16, ADR-0064 Q-3).</summary>
+        private readonly bool _unlinksToAutomatic;
 
         /// <summary>A number by hand may be written with decimal comma (Lote 15).</summary>
         private readonly bool _readsDecimalComma;
@@ -158,6 +164,8 @@ namespace RackCad.Application.ProjectVariables
                 authoringContext ?? throw new ArgumentNullException(nameof(authoringContext)));
             _domain = authoringContext.Domain;
             _emptyIsAutomatic = authoringContext.EmptyIsAutomatic;
+            _automatic = authoringContext.AutomaticValue;
+            _unlinksToAutomatic = authoringContext.UnlinksToAutomatic;
             _readsDecimalComma = authoringContext.ReadsDecimalComma;
             _text = DisplayOf(committed);
         }
@@ -485,6 +493,7 @@ namespace RackCad.Application.ProjectVariables
                 return false;
             }
 
+            if (_unlinksToAutomatic) effective = _automatic; // the measure is computed again (ADR-0064, Q-3)
             return CommitState(LinkedPropertyEditState.Literal(effective), effective, out error);
         }
 
@@ -565,7 +574,7 @@ namespace RackCad.Application.ProjectVariables
 
             if (!state.IsReference)
             {
-                if (state.IsVaried || (_emptyIsAutomatic && state.CommittedLiteral == 0.0)) return string.Empty;
+                if (state.IsVaried || (_emptyIsAutomatic && state.CommittedLiteral == _automatic)) return string.Empty;
                 if (_domain == LinkedPropertyDomain.YesNo && VariableTypes.YesNoText(state.CommittedLiteral) is { } yesNo) return yesNo;
                 if (_domain == LinkedPropertyDomain.Choice) return string.Empty; // its value is in its list beside it (I-74 Lote 07)
                 return state.CommittedLiteral.ToString("0.###", CultureInfo.InvariantCulture);
@@ -600,10 +609,13 @@ namespace RackCad.Application.ProjectVariables
         /// <summary>A 0 written in an optional measure (I-74 Lote 04): only the empty field means «automatic».</summary>
         public const string ZeroIsNotEmptyMessage = "Debe ser un número mayor que cero, o vacío para automático.";
 
+        /// <summary>The same where 0 is a value of the measure (I-74 Lote 16): only the empty field means «automatic».</summary>
+        public const string NegativeIsNotEmptyMessage = "Debe ser un número mayor o igual que cero, o vacío para automático.";
+
         private string InvalidLiteralMessage(string text)
             => _domain == LinkedPropertyDomain.YesNo ? YesNoLiteralMessage
                 : _domain == LinkedPropertyDomain.Choice ? ChoiceLiteralMessage
-                : _emptyIsAutomatic && IsNumber(text, out _) ? ZeroIsNotEmptyMessage : "'" + text + "' no es un numero valido.";
+                : _emptyIsAutomatic && IsNumber(text, out _) ? _automatic == 0.0 ? ZeroIsNotEmptyMessage : NegativeIsNotEmptyMessage : "'" + text + "' no es un numero valido.";
 
         /// <summary>What a yes/no admits when what was written is neither (I-74 Lote 06, ADR-0058).</summary>
         public const string YesNoLiteralMessage = "Escribe Sí, No o el nombre de una variable Sí/No con «=».";
@@ -689,8 +701,13 @@ namespace RackCad.Application.ProjectVariables
             value = 0.0;
             if (_domain == LinkedPropertyDomain.YesNo) return VariableTypes.TryParseYesNo(text, out value); // a yes/no is never a number
             if (_domain == LinkedPropertyDomain.Choice) return false; // a choice is chosen in its list, never written (I-74 Lote 07)
-            if (_emptyIsAutomatic && string.IsNullOrWhiteSpace(text)) return true;
-            return IsNumber(text, out value) && !(_emptyIsAutomatic && value == 0.0);
+            if (_emptyIsAutomatic && string.IsNullOrWhiteSpace(text))
+            {
+                value = _automatic;
+                return true;
+            }
+
+            return IsNumber(text, out value) && !(_emptyIsAutomatic && value == _automatic);
         }
 
         private bool IsNumber(string text, out double value)

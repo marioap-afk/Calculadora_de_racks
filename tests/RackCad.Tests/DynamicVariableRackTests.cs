@@ -17,7 +17,7 @@ using static RackCad.Tests.PostPeralteCommitFixture;
 namespace RackCad.Tests
 {
     /// <summary>
-    /// I-74 Lote 15 (ADR-0064): un Dinámico vinculado dentro del dibujo. Qué racks lee una variable, qué plan hace cada cambio de la página
+    /// I-74 Lotes 15 y 16 (ADR-0064): un Dinámico vinculado dentro del dibujo. Qué racks lee una variable, qué plan hace cada cambio de la página
     /// «Variables», qué se comprueba al escribir, y cómo lo leen la cubicación, la biblioteca, las plantillas y el editor clásico.
     /// </summary>
     public class DynamicVariableRackTests
@@ -433,6 +433,146 @@ namespace RackCad.Tests
             Assert.All(output.Fronts, front => Assert.Equal(4, front.LoadLevels));
             Assert.Equal("t1", output.CabeceraTemplate.Id);
             Assert.Equal(480.0, output.CabeceraTemplate.Cabecera.Height);
+        }
+
+        // ------------------------------------------------------------------ I-74 Lote 16: el poste, la altura, los frentes en blanco y la cama
+
+        private static ProjectVariablesDocument OfType(VariableType type, string text)
+            => G9ContractTestSupport.Registry(LinkedChoiceTests.ChoiceJson(X, "V", type, text));
+
+        private static ProjectVariablesDocument YesNo(bool value) => G9ContractTestSupport.Registry(LinkedYesNoTests.YesNoJson(X, "V", value));
+
+        [Fact]
+        public void ThePostOfItsVariableIsTakenAlsoWhenTheOneOfTheRackIsNotInTheCatalog()
+        {
+            var catalog = DynamicLinkedPropertyTests.WiderCatalog;
+            var posts = SelectiveChoiceOffers.Options(VariableType.ChoicePost, catalog).Select(option => option.Text).ToList();
+            var draft = DynamicLinkedPropertyTests.Draft(catalog: catalog);
+            draft.PostCatalogId = posts[0];
+            DynamicLinkedPropertyTests.Link(draft, X, ChoiceCodes.Of(posts[0]), "dynamic.post");
+            var peralte = draft.PostPeralte;
+            var design = draft.Design;
+            design.HeaderPostCatalogId = "UNO_QUE_YA_NO_ESTA";
+
+            var taken = DynamicEffectiveDesign.Resolve(design, Read(OfType(VariableType.ChoicePost, posts[1])), catalog);
+            Assert.True(taken.IsSuccess, taken.Error);
+            Assert.Equal((posts[1], peralte), (taken.Design.HeaderPostCatalogId, taken.Design.PostPeralte)); // the peralte is its own field
+
+            var gone = DynamicEffectiveDesign.Resolve(design, Read(OfType(VariableType.ChoicePost, "UNO_QUE_YA_NO_ESTA")), catalog);
+            Assert.True(gone.IsSuccess && !gone.Changed, gone.Error); // the same one of the rack: as any rack whose post left the catalog
+            var other = DynamicEffectiveDesign.Resolve(design, Read(OfType(VariableType.ChoicePost, "OTRO")), catalog);
+            Assert.Contains("no es uno de los postes formados del catálogo", other.Error);
+        }
+
+        /// <summary>La plantilla de cabecera formada da el poste (I-76): una variable no puede dar otro, y la plantilla nueva no cambia el poste de la variable.</summary>
+        [Fact]
+        public void ATemplateThatGivesThePostAndAVariableThatGivesAnotherDoNotLiveTogether()
+        {
+            var catalog = DynamicLinkedPropertyTests.WiderCatalog;
+            var posts = SelectiveChoiceOffers.Options(VariableType.ChoicePost, catalog).Select(option => option.Text).ToList();
+            var draft = DynamicLinkedPropertyTests.Draft(catalog: catalog);
+            draft.PostCatalogId = posts[0];
+            Assert.True(draft.Recompose(), draft.LastError);
+            var header = draft.System.Modules.First(module => module.IsHeader).AssociatedFrameConfiguration;
+            draft.CabeceraTemplate = new RackCad.Domain.RackFrames.DrawingCabeceraTemplate
+            {
+                Id = "t1", Name = "Reforzada", EachPostHeight = true, Cabecera = new RackFrameProjectStore().DeepCopy(header),
+            };
+            DynamicLinkedPropertyTests.Link(draft, X, ChoiceCodes.Of(posts[0]), "dynamic.post");
+
+            Assert.True(DynamicEffectiveDesign.Resolve(draft.Design, Read(OfType(VariableType.ChoicePost, posts[0])), catalog).IsSuccess);
+            var other = DynamicEffectiveDesign.Resolve(draft.Design, Read(OfType(VariableType.ChoicePost, posts[1])), catalog);
+            Assert.Contains("lo da la plantilla de cabecera «Reforzada»", other.Error);
+        }
+
+        /// <summary>Una plantilla de altura fija duerme la variable de la altura manual; «Dejar como está» no la puede dejar, y lo dice.</summary>
+        [Fact]
+        public void ATemplateOfFixedHeightPutsTheVariableOfTheHeightToSleep()
+        {
+            var design = Linked(X, 300.0, "dynamic.manualHeight");
+            design.CabeceraTemplate = SelectiveTemplateFixtures.Template("t1", "Reforzada", 240.0);
+            double Height(DynamicRackDesign rack) => new DynamicRackSystemResolver(DynamicLinkedPropertyTests.Catalog).Resolve(rack).System
+                .Modules.First(module => module.IsHeader).AssociatedFrameConfiguration.Height;
+            Assert.Equal(240.0, Height(design));
+
+            var moved = DynamicEffectiveDesign.Resolve(design, Read(Register(x: 320.0)), DynamicLinkedPropertyTests.Catalog);
+            Assert.True(moved.IsSuccess, moved.Error);
+            Assert.Equal((320.0, 240.0), (moved.Design.ManualHeaderHeightOverride, Height(moved.Design)));
+
+            var updated = Template(design, Register(x: 300.0), 264.0);
+            Assert.True(updated.CanWrite, updated.Reason);
+            Assert.True(updated.Racks.Single().Dynamic.Design.ValueLinks.ContainsKey("dynamic.manualHeight"));
+            var kept = Template(design, Register(x: 300.0), 264.0, keep: true);
+            Assert.False(kept.CanWrite);
+            Assert.Contains("Altura manual de cabecera: la gobierna la variable", kept.Reason);
+        }
+
+        [Fact]
+        public void TheLastActiveFrontIsNotLeftInBlankByAVariable()
+        {
+            var design = Linked(X, 0.0, "dynamic.front.blank@1");
+            design.Fronts[1].IsActive = false;
+            var result = Plan(YesNo(false), Views(design), null, new ProjectVariableDraftRow(X, false, "V", "Sí", Type: VariableType.Boolean));
+            Assert.False(result.IsSuccess);
+            Assert.Contains("Dinámico A", Errors(result));
+            Assert.Contains("Al menos un frente", Errors(result));
+            Assert.Empty(result.Plan.DynamicMutations);
+
+            design.Fronts[1].IsActive = true;
+            var blank = Plan(YesNo(false), Views(design), null, new ProjectVariableDraftRow(X, false, "V", "Sí", Type: VariableType.Boolean));
+            Assert.True(blank.IsSuccess, Errors(blank));
+            var output = blank.Plan.DynamicMutations.Single().Output;
+            Assert.Equal((false, true), (output.Fronts[0].IsActive, output.Fronts[1].IsActive));
+            Assert.Equal(design.Fronts[0].LoadLevels, output.Fronts[0].LoadLevels); // it keeps its configuration, as the button does
+        }
+
+        /// <summary>El paso que da la variable, si es el del rodillo, no parte la cama en dos: ni en el BOM ni en la vista lateral.</summary>
+        [Fact]
+        public void APitchThatIsTheOneOfItsRollerIsTheSameBed()
+        {
+            var catalog = DynamicLinkedPropertyTests.Catalog;
+            string Bom(DynamicRackDesign rack) => string.Join("\n", SystemBomBuilder.Build(new DynamicRackSystemResolver(catalog).Resolve(rack).System, catalog)
+                .Components.Select(item => item.Quantity + " " + item.Description));
+            var plain = DynamicLinkedPropertyTests.Draft().Design;
+            var linked = DynamicEffectiveDesign.Resolve(Linked(X, 3.0, "dynamic.front.rollerPitch@1"), Read(Register(x: 2.0)), catalog);
+            Assert.True(linked.IsSuccess, linked.Error);
+            Assert.Equal(2.0, linked.Design.Fronts[0].RollerPitch);
+            Assert.Equal(Bom(plain), Bom(linked.Design));
+            Assert.NotEqual(Bom(plain), Bom(Linked(X, 3.0, "dynamic.front.rollerPitch@1")));
+        }
+
+        [Theory]
+        [InlineData("dynamic.front.rollerPitch@1", 3.0, 1.0, "menor que su rodillo")]
+        [InlineData("dynamic.front.rollerPitch@1", 3.0, 3.5, "número entero de pulgadas")]
+        [InlineData("dynamic.cell.intermediatePeralte@1.2", 4.0, 50.0, "debe ser uno del catálogo")]
+        [InlineData("dynamic.manualHeight", 300.0, 0.0, "mayor que cero")]
+        public void AValueItsFieldRefusesByHandRefusesTheRack(string token, double linked, double given, string reason)
+        {
+            var resolution = DynamicEffectiveDesign.Resolve(Linked(X, linked, token), Read(Register(x: given)), DynamicLinkedPropertyTests.Catalog);
+            Assert.False(resolution.IsSuccess);
+            Assert.Contains(reason, resolution.Error);
+        }
+
+        /// <summary>Un número entero que sale de una cuenta con decimales es ese entero: el rack no queda siempre «cambiado».</summary>
+        [Fact]
+        public void AWholeNumberFromAFormulaIsNotAChangeForEver()
+        {
+            const double Almost = 3.0000000000000004;
+            var design = Linked(X, 3.0, "dynamic.front.rollerPitch@1");
+            var resolution = DynamicEffectiveDesign.Resolve(design, Read(Register(x: Almost)), DynamicLinkedPropertyTests.Catalog);
+            Assert.True(resolution.IsSuccess && !resolution.Changed, resolution.Error);
+        }
+
+        [Fact]
+        public void ALengthKeptByFrontInAnEarlierRackIsReadAsTheOneOfItsFront()
+        {
+            var design = DynamicLinkedPropertyTests.Draft().Design;
+            foreach (var level in design.Fronts[0].Levels) level.BeamLengthOverride = null;
+            design.Fronts[0].BeamLengthOverride = 120.0; // as a version before the lengths by level kept it
+            Assert.True(DynamicLinkedProperties.TryGet(PropertyId.Parse("dynamic.front.beamLength@1"), out var row));
+            Assert.Equal(120.0, row.Read(design));
+            design.Fronts[0].Levels[1].BeamLengthOverride = 130.0;
+            Assert.True(double.IsNaN(row.Read(design)));
         }
     }
 }

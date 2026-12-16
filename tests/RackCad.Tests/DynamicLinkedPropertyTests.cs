@@ -29,9 +29,9 @@ namespace RackCad.Tests
             => G9ContractTestSupport.Registry(G9ContractTestSupport.Literal(X, "Peralte", x), LinkedNumberTests.NumberJson(N, "N", n));
 
         /// <summary>Un rack nuevo con los frentes y los niveles que se pidan.</summary>
-        internal static DynamicDraftEditor Draft(int fronts = 2, int levels = 3)
+        internal static DynamicDraftEditor Draft(int fronts = 2, int levels = 3, RackCatalog catalog = null)
         {
-            var draft = DynamicDraftEditor.CreateNew(Catalog);
+            var draft = DynamicDraftEditor.CreateNew(catalog ?? Catalog);
             draft.Matrix.SetFrontCount(fronts);
             foreach (var front in draft.Matrix.Fronts)
             {
@@ -56,8 +56,24 @@ namespace RackCad.Tests
             Assert.True(draft.Recompose(), draft.LastError);
         }
 
-        private static DynamicEffectiveDesignResult Resolve(DynamicRackDesign design, ProjectVariablesDocument register)
-            => DynamicEffectiveDesign.Resolve(design, ProjectVariablesReadResult.Readable(register), Catalog);
+        private static DynamicEffectiveDesignResult Resolve(DynamicRackDesign design, ProjectVariablesDocument register, RackCatalog catalog = null)
+            => DynamicEffectiveDesign.Resolve(design, ProjectVariablesReadResult.Readable(register), catalog ?? Catalog);
+
+        /// <summary>El catálogo del producto con un poste formado más y con dos peraltes en el larguero IN/OUT: con los del producto esas dos listas tienen una sola opción.</summary>
+        internal static RackCatalog WiderCatalog { get; } = Wider();
+
+        private static RackCatalog Wider()
+        {
+            var catalog = LinkedChoiceTests.WithSecondOptions(PostPeralteCommitFixture.Catalog()); // a copy: the one of the product is shared by the tests
+            catalog.BeamProfiles = catalog.BeamProfiles.Select(beam =>
+            {
+                if (beam.Id != DynamicRackDefaults.InOutBeamCatalogId) return beam;
+                var copy = JsonSerializer.Deserialize<BeamProfileCatalogEntry>(JsonSerializer.Serialize(beam));
+                copy.Peraltes = "6;8";
+                return copy;
+            }).ToList();
+            return catalog;
+        }
 
         private static RackProject RoundTrip(DynamicRackDesign design, RackProject source = null)
         {
@@ -70,7 +86,7 @@ namespace RackCad.Tests
         // ------------------------------------------------------------------ el catálogo
 
         [Fact]
-        public void TheCatalogueHasTheElevenFieldsOfTheEssentialPage()
+        public void TheCatalogueHasEveryFieldOfTheWindow()
         {
             var types = DynamicLinkedProperties.Catalogue.ToDictionary(row => row.PropertyId.Value, row => (row.VariableType, row.Domain, row.ElementKind));
             Assert.Equal(new Dictionary<string, (VariableType, LinkedPropertyDomain, SelectivePlaceKind?)>
@@ -86,6 +102,31 @@ namespace RackCad.Tests
                 ["dynamic.cell.clear"] = (VariableType.Length, LinkedPropertyDomain.NonNegative, SelectivePlaceKind.DynamicCell),
                 ["dynamic.front.firstLevel"] = (VariableType.Length, LinkedPropertyDomain.NonNegative, SelectivePlaceKind.DynamicFront),
                 ["dynamic.postPeralte"] = (VariableType.Length, LinkedPropertyDomain.Positive, null),
+
+                // I-74 Lote 16.
+                ["dynamic.post"] = (VariableType.ChoicePost, LinkedPropertyDomain.Choice, null),
+                ["dynamic.manualHeight"] = (VariableType.Length, LinkedPropertyDomain.Positive, null),
+                ["dynamic.separatorCount"] = (VariableType.Number, LinkedPropertyDomain.WholeAtLeast1, null),
+                ["dynamic.separatorSpacing"] = (VariableType.Length, LinkedPropertyDomain.Positive, null),
+                ["dynamic.reinforced"] = (VariableType.Boolean, LinkedPropertyDomain.YesNo, null),
+                ["dynamic.reinforcement"] = (VariableType.Length, LinkedPropertyDomain.Positive, null),
+                ["dynamic.textScale"] = (VariableType.Number, LinkedPropertyDomain.PositiveNumber, null),
+                ["dynamic.numberFronts"] = (VariableType.Boolean, LinkedPropertyDomain.YesNo, null),
+                ["dynamic.numberLevels"] = (VariableType.Boolean, LinkedPropertyDomain.YesNo, null),
+                ["dynamic.drawRackName"] = (VariableType.Boolean, LinkedPropertyDomain.YesNo, null),
+                ["dynamic.dimensions"] = (VariableType.ChoiceDimensions, LinkedPropertyDomain.Choice, null),
+                ["dynamic.dimensionsFrontal"] = (VariableType.Boolean, LinkedPropertyDomain.YesNo, null),
+                ["dynamic.dimensionsLateral"] = (VariableType.Boolean, LinkedPropertyDomain.YesNo, null),
+                ["dynamic.dimensionsPlanta"] = (VariableType.Boolean, LinkedPropertyDomain.YesNo, null),
+                ["dynamic.front.depthStart"] = (VariableType.Number, LinkedPropertyDomain.WholeAtLeast1, SelectivePlaceKind.DynamicFront),
+                ["dynamic.front.beamLength"] = (VariableType.Length, LinkedPropertyDomain.Positive, SelectivePlaceKind.DynamicFront),
+                ["dynamic.front.blank"] = (VariableType.Boolean, LinkedPropertyDomain.YesNo, SelectivePlaceKind.DynamicFront),
+                ["dynamic.front.roller"] = (VariableType.ChoiceRoller, LinkedPropertyDomain.Choice, SelectivePlaceKind.DynamicFront),
+                ["dynamic.front.rollerPitch"] = (VariableType.Length, LinkedPropertyDomain.WholeInches, SelectivePlaceKind.DynamicFront),
+                ["dynamic.front.brakes"] = (VariableType.Number, LinkedPropertyDomain.WholeAtLeast1, SelectivePlaceKind.DynamicFront),
+                ["dynamic.front.slope"] = (VariableType.Number, LinkedPropertyDomain.NonNegativeNumber, SelectivePlaceKind.DynamicFront),
+                ["dynamic.cell.inOutPeralte"] = (VariableType.Length, LinkedPropertyDomain.Positive, SelectivePlaceKind.DynamicCell),
+                ["dynamic.cell.intermediatePeralte"] = (VariableType.Length, LinkedPropertyDomain.Positive, SelectivePlaceKind.DynamicCell),
             }, types);
         }
 
@@ -218,25 +259,64 @@ namespace RackCad.Tests
             Assert.Equal("Peralte", resolution.Variables[DynamicLinkedProperties.PalletDepth]);
         }
 
+        /// <summary>Un registro con una sola variable del tipo de esa fila, que vale algo que su campo admite y que el rack nuevo no tiene.</summary>
+        private static (ProjectVariablesDocument Register, double Value) Giving(DynamicLinkedProperty row, double now)
+        {
+            if (VariableTypes.IsChoice(row.VariableType))
+            {
+                var text = SelectiveChoiceOffers.Options(row.VariableType, WiderCatalog).Select(option => option.Text).First(option => !ChoiceCodes.Same(option, ChoiceCodes.TextOf(now)));
+                return (G9ContractTestSupport.Registry(LinkedChoiceTests.ChoiceJson(X, "V", row.VariableType, text)), ChoiceCodes.Of(text));
+            }
+
+            if (row.VariableType == VariableType.Boolean)
+            {
+                var yes = now == VariableTypes.No;
+                return (G9ContractTestSupport.Registry(LinkedYesNoTests.YesNoJson(X, "V", yes)), SelectiveYesNoProperties.Of(yes));
+            }
+
+            var value = SelectivePlace.BaseOf(row.PropertyId).Value switch
+            {
+                "dynamic.cell.inOutPeralte" or "dynamic.cell.intermediatePeralte" =>
+                    DynamicRackLevelGeometry.AllowedPeraltes(WiderCatalog, row.PropertyId.Value.Contains("inOut") ? DynamicRackDefaults.InOutBeamCatalogId : DynamicRackDefaults.IntermediateBeamCatalogId)
+                        .First(peralte => Math.Abs(peralte - now) > 1e-6),
+                "dynamic.front.depthStart" => 2.0,
+                "dynamic.front.slope" => 0.0, // a bed with no slope is a value of its own
+                _ => row.VariableType == VariableType.Number ? 4.0 : 61.0,
+            };
+            return (G9ContractTestSupport.Registry(row.VariableType == VariableType.Number ? LinkedNumberTests.NumberJson(X, "V", value) : G9ContractTestSupport.Literal(X, "V", value)), value);
+        }
+
         [Fact]
         public void EveryFieldOfTheCatalogueTakesWhatItsVariableGives()
         {
             foreach (var row in DynamicLinkedProperties.Catalogue)
             {
-                var draft = Draft();
+                var draft = Draft(catalog: WiderCatalog);
+                if (row.PropertyId == DynamicLinkedProperties.DepthStart) // a front may start later only when it is the shallow one
+                {
+                    draft.Matrix.Fronts[1].PalletsDeep = 4;
+                    Assert.True(draft.Recompose(), draft.LastError);
+                }
+
                 var at = row.ElementKind == SelectivePlaceKind.DynamicCell ? SelectivePlace.DynamicCell(1, 2) : SelectivePlace.DynamicFront(1);
                 var element = row.ElementKind.HasValue ? at.Of(row.PropertyId) : row.PropertyId;
-                var variable = row.VariableType == VariableType.Number ? N : X;
-                Link(draft, variable, draft.ValueOf(element).Value, element.Value);
+                Assert.True(DynamicLinkedProperties.TryGet(element, out var there));
+                var now = draft.ValueOf(element).Value;
+                Link(draft, X, now, element.Value);
+                Assert.Equal(now, there.Read(draft.Design)); // the document says what the draft says
 
-                var resolution = Resolve(draft.Design, Register(n: 4.0, x: 61.0));
+                var (register, given) = Giving(there, now);
+                var resolution = Resolve(RoundTrip(draft.Design).DynamicDesign, register, WiderCatalog);
                 Assert.True(resolution.IsSuccess, element + ": " + resolution.Error);
                 Assert.True(resolution.Changed, element.Value);
-                Assert.True(DynamicLinkedProperties.TryGet(element, out var there));
-                Assert.Equal(row.VariableType == VariableType.Number ? 4.0 : 61.0, there.Read(resolution.Design));
+                Assert.Equal(given, there.Read(resolution.Design));
                 Assert.True(resolution.Design.ValueLinks.ContainsKey(element.Value), element.Value);
                 // The stored design is not touched: the drawing takes the new one only when everything is redrawn.
                 Assert.NotEqual(there.Read(draft.Design), there.Read(resolution.Design));
+
+                // Written and read again, the same value is no change.
+                var again = Resolve(RoundTrip(resolution.Design).DynamicDesign, register, WiderCatalog);
+                Assert.True(again.IsSuccess && !again.Changed, element.Value);
             }
         }
 

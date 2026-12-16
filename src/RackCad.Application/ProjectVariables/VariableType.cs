@@ -63,6 +63,9 @@ namespace RackCad.Application.ProjectVariables
 
         /// <summary>A variant of the desviador in the safety catalog (its id).</summary>
         ChoiceDesviadorVariant = 17,
+
+        /// <summary>A roller of the beds in the catalog (its id): the bed of a Dinámico (I-74 Lote 16, ADR-0064 Q-4).</summary>
+        ChoiceRoller = 18,
     }
 
     /// <summary>Which <see cref="VariableType"/> values this build can actually resolve.</summary>
@@ -77,6 +80,7 @@ namespace RackCad.Application.ProjectVariables
             VariableType.Length, VariableType.Boolean, VariableType.Number,
             VariableType.ChoiceBeam, VariableType.ChoicePost, VariableType.ChoiceDimensions, VariableType.ChoiceTopeVariant,
             VariableType.ChoiceParrillaVariant, VariableType.ChoiceBotaVariant, VariableType.ChoiceLateralVariant, VariableType.ChoiceDesviadorVariant,
+            VariableType.ChoiceRoller,
         };
 
         /// <summary>The types of a list, in the order the window offers them (I-74 Lote 07, ADR-0059).</summary>
@@ -84,6 +88,7 @@ namespace RackCad.Application.ProjectVariables
         {
             VariableType.ChoiceBeam, VariableType.ChoicePost, VariableType.ChoiceDimensions, VariableType.ChoiceTopeVariant,
             VariableType.ChoiceParrillaVariant, VariableType.ChoiceBotaVariant, VariableType.ChoiceLateralVariant, VariableType.ChoiceDesviadorVariant,
+            VariableType.ChoiceRoller,
         };
 
         /// <summary>True when <paramref name="type"/> is the type of a list (ADR-0059).</summary>
@@ -122,6 +127,7 @@ namespace RackCad.Application.ProjectVariables
                 VariableType.ChoiceBotaVariant => "Variante de bota",
                 VariableType.ChoiceLateralVariant => "Variante de protector lateral",
                 VariableType.ChoiceDesviadorVariant => "Variante de desviador",
+                VariableType.ChoiceRoller => "Rodillo",
                 _ => null,
             };
 

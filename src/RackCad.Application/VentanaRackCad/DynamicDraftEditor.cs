@@ -576,6 +576,13 @@ namespace RackCad.Application.VentanaRackCad
                 }
             }
 
+            // I-74 Lote 16: a variable, or a count that takes fronts away, could leave only fronts in blank.
+            if (!Matrix.Fronts.Any(row => row.IsActive))
+            {
+                error = DynamicFrontActivation.AllBlankMessage;
+                return false;
+            }
+
             return true;
         }
 

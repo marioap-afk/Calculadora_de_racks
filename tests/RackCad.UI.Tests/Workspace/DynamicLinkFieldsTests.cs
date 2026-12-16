@@ -5,6 +5,7 @@ using System.Linq;
 using RackCad.Application.Catalogs;
 using RackCad.Application.Persistence;
 using RackCad.Application.ProjectVariables;
+using RackCad.Application.Systems.Dynamic;
 using RackCad.Application.VentanaRackCad;
 using RackCad.Domain.Systems.Dynamic;
 using RackCad.Domain.Systems.Shared;
@@ -26,8 +27,33 @@ namespace RackCad.UI.Tests
         internal const string VarW = "7b2e1d4f-3c5a-4f9b-8d2e-1a4c6e8b0e03";
 
         /// <summary>X, a length (50 in); N (3) and PESO (1500), numbers.</summary>
-        internal static ProjectVariablesReadResult Register(double x = 50.0, double n = 3.0, double weight = 1500.0)
-            => Variables(Length(VarX, "X", x), Number(VarN, "N", n), Number(VarW, "PESO", weight));
+        internal static ProjectVariablesReadResult Register(double x = 50.0, double n = 3.0, double weight = 1500.0, bool yes = true, string roller = BigRoller)
+            => Variables(Length(VarX, "X", x), Number(VarN, "N", n), Number(VarW, "PESO", weight), YesNo(VarB, "SI", yes),
+                List(VarR, "RODILLO", VariableType.ChoiceRoller, roller), List(VarC, "COTAS", VariableType.ChoiceDimensions, "Detailed"),
+                List(VarP, "POSTE", VariableType.ChoicePost, UiSupport.LoadCatalogSafe().PostProfiles[0].Id.Trim()));
+
+        // I-74 Lote 16: a yes/no and three lists.
+        private const string VarB = "7b2e1d4f-3c5a-4f9b-8d2e-1a4c6e8b0e04";
+        private const string VarR = "7b2e1d4f-3c5a-4f9b-8d2e-1a4c6e8b0e05";
+        private const string VarC = "7b2e1d4f-3c5a-4f9b-8d2e-1a4c6e8b0e06";
+        private const string VarP = "7b2e1d4f-3c5a-4f9b-8d2e-1a4c6e8b0e07";
+        internal const string BigRoller = "RODILLO_DE_TUBO_DE_2.5_CALIBRE_14";
+
+        private static ProjectVariableDocument YesNo(string id, string name, bool value) => new ProjectVariableDocument
+        {
+            VariableId = id,
+            Name = name,
+            Type = VariableType.Boolean.ToString(),
+            Definition = new ProjectVariableDefinitionDocument { Kind = "literal", Value = SelectiveYesNoProperties.Of(value) },
+        };
+
+        private static ProjectVariableDocument List(string id, string name, VariableType type, string text) => new ProjectVariableDocument
+        {
+            VariableId = id,
+            Name = name,
+            Type = type.ToString(),
+            Definition = new ProjectVariableDefinitionDocument { Kind = "choice", Text = text },
+        };
 
         private static ProjectVariableDocument Number(string id, string name, double value) => new ProjectVariableDocument
         {
@@ -58,7 +84,10 @@ namespace RackCad.UI.Tests
         private static DynamicEditorViewModel Editor(bool linkable = true, int start = 1)
             => new DynamicEditorViewModel(Draft(start), "DIN-1", _ => { }, linked: linkable ? LinkedPropertyOptions.ForDynamic(Register(), out _) : null);
 
-        private static IEnumerable<DynamicFieldItem> All(DynamicEditorViewModel vm) => vm.Essentials.Concat(vm.CellFields).Concat(vm.FrontFields);
+        private static IEnumerable<DynamicFieldItem> All(DynamicEditorViewModel vm) => vm.Essentials.Concat(vm.CellFields).Concat(vm.FrontFields)
+            .Concat(vm.PostFields).Concat(vm.AdvancedFields).Concat(vm.BedFields)
+            .Concat(new[] { vm.PostLink, vm.DimensionsLink, vm.BlankLink, vm.NumberFrontsLink, vm.NumberLevelsLink, vm.DrawRackNameLink, vm.DimensionsFrontalLink,
+                vm.DimensionsLateralLink, vm.DimensionsPlantaLink, vm.DerivedPostReinforcedLink }.Where(field => field != null));
 
         private static DynamicFieldItem Plain(DynamicEditorViewModel vm, string key) => Assert.Single(All(vm), field => field.Key == key);
 
@@ -83,15 +112,20 @@ namespace RackCad.UI.Tests
         // ------------------------------------------------------------------ which fields
 
         [Fact]
-        public void WithTheVariablesTheElevenAndTheSameMeasuresOfTheInspectorAreLinkable()
+        public void WithTheVariablesEveryFieldIsLinkable()
         {
             Assert.DoesNotContain(All(Editor(linkable: false)), field => field is SelectiveElementFieldItem);
 
             var vm = Editor();
             Assert.Equal(EssentialKeys, vm.Essentials.Select(field => field.Key).ToArray());
             Assert.All(vm.Essentials, field => Assert.IsType<SelectiveElementFieldItem>(field));
-            Assert.Equal(new[] { "cFront", "cHeight", "cWeight", "cClear", "fPositions", "fLevels", "fDeep", "fFirst" },
-                vm.CellFields.Concat(vm.FrontFields).OfType<SelectiveElementFieldItem>().Select(field => field.Key).ToArray());
+            // I-74 Lote 16: every field but the roller by hand, which has the field of its variable beside it; and the boxes and the lists.
+            Assert.Equal(new[] { "bRoller" }, All(vm).Where(field => field is not SelectiveElementFieldItem).Select(field => field.Key).ToArray());
+            Assert.Equal(new[] { "cFront", "cHeight", "cWeight", "cClear", "cInOut", "cInter", "fPositions", "fLevels", "fDeep", "fStart", "fFirst", "fLength", "scale",
+                    "manual", "sepCount", "sepSpacing", "reinforcement", "bRoller", "bRollerLink", "bPitch", "bBrakes", "bSlope", "kPost", "kDimensions", "fBlank",
+                    "kNumberFronts", "kNumberLevels", "kDrawRackName", "kDimensionsFrontal", "kDimensionsLateral", "kDimensionsPlanta", "kDerivedPostReinforced" },
+                All(vm).Skip(EssentialKeys.Length).Select(field => field.Key).ToArray());
+            Assert.Null(Editor(linkable: false).BlankLink);
             Assert.Equal("Limpio", vm.StatusText);
             Assert.All(All(vm).OfType<SelectiveElementFieldItem>(), field => Assert.False(field.Linked.ShowsSource));
         }
@@ -120,6 +154,18 @@ namespace RackCad.UI.Tests
         [InlineData("depth", "50,5")] // decimal comma, as the other fields of the editor
         [InlineData("front", "44,5")]
         [InlineData("clear", "0")]
+        [InlineData("scale", "2")] // I-74 Lote 16
+        [InlineData("scale", "1,5")]
+        [InlineData("manual", "300")]
+        [InlineData("sepCount", "3")]
+        [InlineData("sepSpacing", "40")]
+        [InlineData("reinforcement", "60")]
+        [InlineData("cInter", "4")]
+        [InlineData("fLength", "120")]
+        [InlineData("bPitch", "3")]
+        [InlineData("bBrakes", "5")]
+        [InlineData("bSlope", "0.5")]
+        [InlineData("bSlope", "0")]
         public void ANumberByHandDoesWhatItAlwaysDid(string key, string text)
         {
             var always = Editor(linkable: false);
@@ -134,6 +180,39 @@ namespace RackCad.UI.Tests
             Assert.Equal(Json(always.Draft), Json(now.Draft));
             Assert.Equal(always.Message, now.Message);
             Assert.Empty(Linked(now));
+        }
+
+        /// <summary>An optional field: emptied by hand or unlinked, it is computed again, as before it had a number (ADR-0064, Q-3).</summary>
+        [Theory]
+        [InlineData("manual", "300", "=X*6", "dynamic.manualHeight")]
+        [InlineData("sepCount", "3", "=N", "dynamic.separatorCount")]
+        [InlineData("sepSpacing", "40", "=X", "dynamic.separatorSpacing")]
+        [InlineData("reinforcement", "60", "=X", "dynamic.reinforcement")]
+        [InlineData("fLength", "120", "=X*2", "dynamic.front.beamLength@1")]
+        [InlineData("bPitch", "3", "=X/10", "dynamic.front.rollerPitch@1")]
+        [InlineData("bBrakes", "5", "=N+1", "dynamic.front.brakes@1")]
+        [InlineData("bSlope", "0", "=N/4", "dynamic.front.slope@1")]
+        public void AnOptionalFieldGoesBackToAutomatic(string key, string number, string formula, string token)
+        {
+            var vm = Editor();
+            vm.ClickCell(0, 2, control: false, shift: false);
+            var before = Json(vm.Draft);
+            Assert.Equal(string.Empty, Plain(vm, key).Text);
+
+            Write(Plain(vm, key), number);
+            Assert.NotEqual(before, Json(vm.Draft));
+            Assert.Equal(number, Plain(vm, key).Text);
+            Write(Plain(vm, key), string.Empty);
+            Assert.Equal(before, Json(vm.Draft));
+
+            Enter(Element(vm, key), formula);
+            Assert.Equal(new[] { token }, Linked(vm));
+            var refused = Refused(Element(vm, key), formula.Replace("=", "=(", StringComparison.Ordinal) + ")*0-1");
+            Assert.False(string.IsNullOrWhiteSpace(refused));
+            Assert.Equal(new[] { token }, Linked(vm));
+            Assert.True(Element(vm, key).Unlink(), Element(vm, key).Error);
+            Assert.Equal(before, Json(vm.Draft));
+            Assert.Equal(string.Empty, Plain(vm, key).Text);
         }
 
         /// <summary>A number the field never took is still refused, by hand, whether a variable governed the field or not; and its link stays.</summary>
@@ -218,6 +297,152 @@ namespace RackCad.UI.Tests
             Assert.True(Element(vm, key).Unlink(), Element(vm, key).Error);
             Assert.Empty(Linked(vm));
             Assert.All(tokens.Split(','), token => Assert.Equal(value, vm.Draft.ValueOf(PropertyId.Parse(token))));
+        }
+
+        // ------------------------------------------------------------------ I-74 Lote 16: the boxes, the lists, the bed and the peraltes
+
+        [Theory]
+        [InlineData("kNumberFronts", "dynamic.numberFronts", nameof(DynamicEditorViewModel.NumberFronts))]
+        [InlineData("kNumberLevels", "dynamic.numberLevels", nameof(DynamicEditorViewModel.NumberLevels))]
+        [InlineData("kDrawRackName", "dynamic.drawRackName", nameof(DynamicEditorViewModel.DrawRackName))]
+        [InlineData("kDimensionsFrontal", "dynamic.dimensionsFrontal", nameof(DynamicEditorViewModel.DimensionsFrontal))]
+        [InlineData("kDimensionsLateral", "dynamic.dimensionsLateral", nameof(DynamicEditorViewModel.DimensionsLateral))]
+        [InlineData("kDimensionsPlanta", "dynamic.dimensionsPlanta", nameof(DynamicEditorViewModel.DimensionsPlanta))]
+        [InlineData("kDerivedPostReinforced", "dynamic.reinforced", nameof(DynamicEditorViewModel.DerivedPostReinforced))]
+        public void ABoxIsGovernedByItsVariableAndIsNotChangedByHandMeanwhile(string key, string token, string box)
+        {
+            var vm = Editor();
+            bool Value() => (bool)typeof(DynamicEditorViewModel).GetProperty(box)!.GetValue(vm)!;
+            bool Editable() => (bool)typeof(DynamicEditorViewModel).GetProperty(box + "Editable")!.GetValue(vm)!;
+            Assert.True(Editable());
+            foreach (var yes in new[] { false, true })
+            {
+                vm.TakeVariables(Register(yes: yes));
+                if (!Element(vm, key).IsLinked) Enter(Element(vm, key), "=SI");
+                Assert.Equal((yes, false), (Value(), Editable()));
+                Assert.Equal(new[] { token }, Linked(vm));
+            }
+
+            typeof(DynamicEditorViewModel).GetProperty(box)!.SetValue(vm, false); // round the box: said, and nothing changes
+            Assert.True(Value());
+            Assert.Contains("cambia la variable o desvincúlalo", vm.Message);
+
+            Assert.True(Element(vm, key).Unlink(), Element(vm, key).Error);
+            Assert.Equal((true, true, 0), (Value(), Editable(), Linked(vm).Length)); // it stays as it was
+        }
+
+        [Fact]
+        public void TheListsAreGovernedByAVariableOfTheirList()
+        {
+            var vm = Editor();
+            vm.ClickCell(0, 0, control: false, shift: false);
+            Enter(Element(vm, "kDimensions"), "=COTAS");
+            Assert.Equal((DimensionDetail.Detailed, "Detailed", true), (vm.Draft.Annotations.Dimensions, vm.DimensionsChoice.SelectedValue, vm.DimensionsChoice.IsReadOnly));
+            Assert.Equal(SelectiveEditorViewModel.GovernedListText, vm.DimensionsChoice.Hint);
+
+            Enter(Element(vm, "kPost"), "=POSTE");
+            Assert.True(vm.HeaderChoices.Single(choice => choice.Key == "post").IsReadOnly);
+
+            Enter(Element(vm, "bRollerLink"), "=RODILLO");
+            Assert.Equal((BigRoller, null), (vm.Draft.Matrix.Fronts[0].RollerId, vm.Draft.Matrix.Fronts[1].RollerId));
+            Assert.Equal(("2.5", true), (Plain(vm, "bRoller").Text, Plain(vm, "bRoller").IsReadOnly));
+            Assert.Equal(new[] { "dynamic.dimensions", "dynamic.front.roller@1", "dynamic.post" }, Linked(vm));
+            Assert.StartsWith("Ese nombre no es de una variable de la lista", Refused(Element(vm, "kPost"), "=COTAS"));
+
+            Assert.True(Element(vm, "bRollerLink").Unlink());
+            Assert.Equal((BigRoller, false), (vm.Draft.Matrix.Fronts[0].RollerId, Plain(vm, "bRoller").IsReadOnly));
+        }
+
+        [Fact]
+        public void AStructuralRackOrATemplateThatGivesThePostDoesNotLinkIt()
+        {
+            var vm = Editor();
+            Enter(Element(vm, "kPost"), "=POSTE");
+            SelectiveChoiceItem Construction() => vm.HeaderChoices.Single(choice => choice.Key == "headerConstruction");
+            var structural = Construction().Options.Single(option => option.Value.Contains("Structural", StringComparison.OrdinalIgnoreCase)).Value;
+            Construction().SelectedValue = structural;
+            Assert.Equal(RackCad.Application.Systems.Selective.SelectiveFormedOnlyBinding.PostRefusalText, vm.Message);
+            Assert.Equal(RackCad.Domain.RackFrames.FrameConstruction.Formed, vm.Draft.HeaderConstruction);
+
+            Assert.True(Element(vm, "kPost").Unlink());
+            Construction().SelectedValue = structural;
+            Assert.Equal((true, SelectiveEditorViewModel.StructuralPostText), (Element(vm, "kPost").IsReadOnly, Element(vm, "kPost").Hint));
+        }
+
+        [Fact]
+        public void AFrontIsLeftInBlankByItsVariableAndTheLastActiveOneIsNot()
+        {
+            var vm = Editor();
+            vm.ClickCell(0, 0, control: false, shift: false);
+            Enter(Element(vm, "fBlank"), "=SI");
+            Assert.Equal((false, true), (vm.Draft.Matrix.IsActive(0), vm.Draft.Matrix.IsActive(1)));
+            Assert.Equal(new[] { "dynamic.front.blank@1" }, Linked(vm));
+
+            vm.SetFrontBlank(0, false); // its button, round the variable
+            Assert.False(vm.Draft.Matrix.IsActive(0));
+            Assert.StartsWith("Frente en blanco de F1: lo gobierna la variable de proyecto «SI».", vm.Message);
+
+            vm.ClickCell(1, 0, control: false, shift: false);
+            Assert.Equal(DynamicFrontActivation.AllBlankMessage, Refused(Element(vm, "fBlank"), "=SI"));
+            Assert.Equal(DynamicFrontActivation.AllBlankMessage, Refused(Element(vm, "fronts"), "1")); // and the count does not leave only the one in blank
+            Assert.Equal(2, vm.Draft.Matrix.Count);
+        }
+
+        [Fact]
+        public void ThePitchAndTheRollerAreCheckedTogetherAndThePeraltesAgainstTheCatalog()
+        {
+            var vm = Editor();
+            vm.ClickCell(0, 0, control: false, shift: false);
+            Assert.Contains("menor que su rodillo: mínimo 2 in", Refused(Element(vm, "bPitch"), "=X/50"));
+            Assert.Contains("número entero de pulgadas", Refused(Element(vm, "bPitch"), "=X/20"));
+            Enter(Element(vm, "bPitch"), "=X/25");
+            Assert.Equal(2.0, vm.Draft.Matrix.Fronts[0].RollerPitch);
+            Assert.Contains("cambia antes el paso", Refused(Element(vm, "bRollerLink"), "=RODILLO"));
+
+            // By hand, the pitch of its roller is written as nothing, linked or not: the bed and its line of the BOM stay as before.
+            Write(Plain(vm, "bPitch"), "2");
+            Assert.Equal((null, 0), (vm.Draft.Matrix.Fronts[0].RollerPitch, Linked(vm).Length));
+            Enter(Element(vm, "bPitch"), "=X/25");
+
+            Assert.Contains("debe ser uno del catálogo", Refused(Element(vm, "cInter"), "=X"));
+            Enter(Element(vm, "cInter"), "=X/10");
+            Assert.Equal(5.0, vm.Draft.Matrix.Fronts[0].Cells[0].IntermediateBeamDepth);
+            Assert.Equal(new[] { "dynamic.cell.intermediatePeralte@1.1", "dynamic.front.rollerPitch@1" }, Linked(vm));
+        }
+
+        [Fact]
+        public void TheLengthOfAFrontWhoseLevelsDifferSaysItVaries()
+        {
+            var vm = Editor();
+            vm.Draft.Matrix.Fronts[0].Cells[1].BeamLengthOverride = 130.0; // the classic editor writes it by level
+            Assert.True(vm.Draft.Recompose(), vm.Draft.LastError);
+            vm.ClickCell(0, 0, control: false, shift: false);
+            Assert.Equal((string.Empty, "Varía"), (Plain(vm, "fLength").Text, Plain(vm, "fLength").Hint));
+            Enter(Element(vm, "fLength"), "=X*3");
+            Assert.All(vm.Draft.Matrix.Fronts[0].Cells.Take(3), cell => Assert.Equal(150.0, cell.BeamLengthOverride));
+        }
+
+        /// <summary>I-76 with variables: a template of fixed height gives the height; the variable of before stays, says so and can be unlinked.</summary>
+        [Fact]
+        public void ATemplateOfFixedHeightPutsTheVariableOfTheHeightToSleep()
+        {
+            var vm = Editor();
+            Enter(Element(vm, "manual"), "=X*6");
+            vm.Draft.CabeceraTemplate = new RackCad.Domain.RackFrames.DrawingCabeceraTemplate
+            {
+                Id = "t1", Name = "Reforzada",
+                Cabecera = new RackCad.Application.RackFrames.RackFrameConfigurationFactory(UiSupport.LoadCatalogSafe()).Build(
+                    RackCad.Application.RackFrames.RackFrameTemplateCatalog.FindStandardOrDefault(), vm.Draft.PostCatalogId, 480.0, 36.0),
+            };
+            Assert.True(vm.Draft.Recompose(), vm.Draft.LastError);
+            vm.TakeVariables(Register());
+            Assert.Equal((true, "La da la plantilla «Reforzada»."), (Element(vm, "manual").IsReadOnly, Element(vm, "manual").Hint));
+            Assert.Equal(480.0, vm.Draft.HeaderHeight);
+
+            Assert.True(Element(vm, "manual").Unlink());
+            Assert.Empty(Linked(vm));
+            Assert.Equal(("480", true), (Plain(vm, "manual").Text, Plain(vm, "manual").IsReadOnly));
+            Assert.IsNotType<SelectiveElementFieldItem>(Plain(vm, "manual")); // nothing to link while the template gives it
         }
 
         [Fact]

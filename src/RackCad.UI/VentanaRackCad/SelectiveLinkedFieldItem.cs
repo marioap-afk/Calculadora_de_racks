@@ -142,7 +142,7 @@ namespace RackCad.UI.VentanaRackCad
         public string EffectiveText => _session.Committed.IsVaried ? string.Empty
             : _options.Domain == LinkedPropertyDomain.YesNo ? VariableTypes.YesNoText(_effective) ?? string.Empty // I-74 Lote 06
             : IsChoice ? (ChoiceCodes.TextOf(_effective) is { } option ? _optionLabel?.Invoke(option) ?? option : string.Empty) // I-74 Lote 07
-            : _effective == 0.0 && _options.AuthoringContext?.EmptyIsAutomatic == true ? "automático"
+            : _options.AuthoringContext is { EmptyIsAutomatic: true } optional && _effective == optional.AutomaticValue ? "automático"
             : _effective.ToString("0.###", CultureInfo.InvariantCulture) + (string.IsNullOrEmpty(Unit) ? string.Empty : " " + Unit);
 
         public string Hint => _hint;
@@ -200,6 +200,8 @@ namespace RackCad.UI.VentanaRackCad
         /// </summary>
         public string UnlinkToolTip => _property == ProjectPropertyIds.SelectivePostPeralte
             ? "El peralte queda como un número: el valor en vigor, completo."
+            : _options.AuthoringContext?.UnlinksToAutomatic == true
+                ? (_session.Committed.VariesLinked ? "Cada valor vinculado vuelve a quedar en automático." : Capitalized(WithArticle()) + " vuelve a quedar en automático.") // I-74 Lote 16
             : _session.Committed.VariesLinked ? (IsChoice ? "Cada elección vinculada se queda con la opción que tiene ahora." : "Cada valor vinculado queda como un número: el que tiene en vigor, completo.")
             : IsChoice ? Capitalized(WithArticle()) + " se queda con la opción que tiene ahora." // I-74 Lote 07
             : Capitalized(WithArticle()) + " queda como un número: el valor en vigor, completo.";
@@ -500,7 +502,7 @@ namespace RackCad.UI.VentanaRackCad
                 }
             }
 
-            if (error == LinkedPropertyEditSession.ZeroIsNotEmptyMessage || error == LinkedPropertyEditSession.YesNoLiteralMessage
+            if (error == LinkedPropertyEditSession.ZeroIsNotEmptyMessage || error == LinkedPropertyEditSession.NegativeIsNotEmptyMessage || error == LinkedPropertyEditSession.YesNoLiteralMessage
                 || error == LinkedPropertyEditSession.ChoiceLiteralMessage) return error;
             if (_session.Draft == LinkedPropertyDraftKind.InvalidDraft)
                 return "«" + text + "» no es un número válido" + (text.IndexOf(',') >= 0 ? ": usa punto decimal." : ".");

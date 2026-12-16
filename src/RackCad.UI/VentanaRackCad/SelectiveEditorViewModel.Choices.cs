@@ -29,12 +29,15 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>Why the field of the post is read only in a structural rack: there the post gives the peralte (ADR-0059 §5).</summary>
         public const string StructuralPostText = "En una cabecera estructural el poste no se vincula: de él sale el peralte.";
 
+        /// <summary>What a new rack says of a name that is not of one of the variables of that list.</summary>
+        internal const string UnknownChoiceText = "No es una de las variables de esa lista que había al abrir este borrador. Si la acabas de crear, pulsa Esc y después «Volver a abrir». Si no, elige una de la lista.";
+
         // The same for a choice: its list has only the variables of that list.
         private string UnknownChoiceVariableText()
         {
             if (!_isNewRack) return null;
             OfferReopen();
-            return "No es una de las variables de esa lista que había al abrir este borrador. Si la acabas de crear, pulsa Esc y después «Volver a abrir». Si no, elige una de la lista.";
+            return UnknownChoiceText;
         }
 
         // How the field of the variable of «property» is called, what it says of a name it does not know, and the words of an option.

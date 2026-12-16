@@ -2,13 +2,14 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using RackCad.Application.ProjectVariables;
+using RackCad.Application.Systems.Dynamic;
 using RackCad.Application.Systems.Selective;
 using RackCad.Domain.Systems.Dynamic;
 
 namespace RackCad.Application.VentanaRackCad
 {
     /// <summary>
-    /// The fields of «Lo esencial» governed by a project variable, in the draft of a Dinámico (I-74 Lote 15, ADR-0064). Each element (a front, a
+    /// The fields governed by a project variable, in the draft of a Dinámico (I-74 Lotes 15 and 16, ADR-0064). Each element (a front, a
     /// cell) has its own link, by its position (ADR-0056): the link leaves with its element, and an element that appears is born with a number.
     /// The number of the draft is always the one its link gives. A change that would leave a linked element with another number is not composed:
     /// the reason says what governs it and the two ways out. A write through the linked field itself is the one that changes or takes the link.
@@ -66,8 +67,9 @@ namespace RackCad.Application.VentanaRackCad
 
         /// <summary>What governs that element: its link, or its number.</summary>
         public LinkedPropertyEditState StateOf(PropertyId element)
-            => _links.TryGetValue(element, out var link) ? LinkedPropertyEditState.Create(link.Value, link.Source)
-                : ValueOf(element) is double value ? LinkedPropertyEditState.Literal(value) : LinkedPropertyEditState.Absent;
+            => _links.TryGetValue(element, out var link) ? LinkedPropertyEditState.Create(double.IsFinite(link.Value) ? link.Value : 0.0, link.Source)
+                : ValueOf(element) is not double value ? LinkedPropertyEditState.Absent
+                : double.IsFinite(value) ? LinkedPropertyEditState.Literal(value) : LinkedPropertyEditState.Varied; // the levels of a front, when they differ
 
         /// <summary>
         /// What governs those elements as one field shows it: the source they share, or the same number; «varied» when they do not, and absent
@@ -80,7 +82,7 @@ namespace RackCad.Application.VentanaRackCad
             foreach (var state in elements.Select(StateOf))
             {
                 first ??= state;
-                same &= state.Source.Equals(first.Source) && (state.Source.Kind != LinkedPropertySourceKind.Literal || state.CommittedLiteral.Equals(first.CommittedLiteral));
+                same &= state.Source.Equals(first.Source) && state.IsVaried == first.IsVaried && (state.Source.Kind != LinkedPropertySourceKind.Literal || state.CommittedLiteral.Equals(first.CommittedLiteral));
             }
 
             return first == null ? LinkedPropertyEditState.Absent
@@ -98,16 +100,30 @@ namespace RackCad.Application.VentanaRackCad
             foreach (var element in elements)
             {
                 if (!DynamicLinkedProperties.TryGet(element, out var row) || !Has(row)) continue;
-                row.Put(this, value);
+                row.Put(this, state.Source.Kind == LinkedPropertySourceKind.Literal ? ByHand(row, value) : value);
                 if (state.Source.Kind == LinkedPropertySourceKind.Literal) _links.Remove(element);
                 else _links[element] = new Link(state.Source, row.ReadDraft(this), variable);
             }
         }
 
-        /// <summary>«Desvincular» of several elements: each linked one stays with the number it has.</summary>
+        // By hand, the pitch of its roller is no pitch of its own: its field always kept it as nothing, so the bed stays as before.
+        private double ByHand(DynamicLinkedProperty row, double value)
+            => SelectivePlace.BaseOf(row.PropertyId) == DynamicLinkedProperties.RollerPitch && row.Place is { } at
+               && Math.Abs(value - DynamicBedRules.MinimumPitch(Matrix.Fronts[at.A].RollerId, Catalog)) < 1e-9 ? row.AutomaticValue : value;
+
+        /// <summary>The type of variable a field of the catalogue takes, the one of an element with no place.</summary>
+        public static VariableType VariableTypeOf(PropertyId measure) => DynamicLinkedProperties.Catalogue.First(row => row.PropertyId == measure).VariableType;
+
+        /// <summary>
+        /// «Desvincular» of several elements: each linked one stays with the number it has, and one that may be left empty is computed again
+        /// (ADR-0064, Q-3).
+        /// </summary>
         public void Unlink(IEnumerable<PropertyId> elements)
         {
-            foreach (var element in (elements ?? Enumerable.Empty<PropertyId>()).ToList()) _links.Remove(element);
+            foreach (var element in (elements ?? Enumerable.Empty<PropertyId>()).ToList())
+            {
+                if (_links.Remove(element) && DynamicLinkedProperties.TryGet(element, out var row) && row.EmptyIsAutomatic && Has(row)) row.Put(this, row.AutomaticValue);
+            }
         }
 
         /// <summary>
@@ -120,13 +136,19 @@ namespace RackCad.Application.VentanaRackCad
                 && DynamicLinkedProperties.TryGet(elements[0], out var row) && !(double.IsFinite(value) && row.AdmitsLiteral(value)))
             {
                 var measure = DynamicLinkedProperties.TryGetRow(SelectivePlace.BaseOf(elements[0]), out var whole) ? whole : row;
-                return (elements.Count == 1 ? row : measure).Text.Title + ": " + LinkedPropertyDomains.Requirement(row.Domain);
+                var asks = LinkedPropertyDomains.Requirement(row.Domain);
+                return (elements.Count == 1 ? row : measure).Text.Title + ": " + (row.EmptyIsAutomatic ? asks.TrimEnd('.') + ", o vacío para automático." : asks);
             }
 
             if (Design == null) return null;
             var probe = new DynamicDraftEditor(Catalog) { VariableName = VariableName };
             probe.LoadFrom(Design, Name, _links.ToDictionary(pair => pair.Key, pair => NameOf(pair.Value)));
             probe.SetSource(elements, state, value);
+            foreach (var element in elements)
+            {
+                if (DynamicLinkedProperties.TryGet(element, out var written) && probe.Has(written) && written.Misfit(probe) is { } misfit) return written.Text.Title + ": " + misfit;
+            }
+
             return probe.Recompose() ? null : probe.LastError;
         }
 
@@ -175,11 +197,18 @@ namespace RackCad.Application.VentanaRackCad
         private string LinkRefusal()
         {
             // On a structural rack the peralte is the one of its post: the same rule, and the same reason, as in the Selectivo.
-            if (SelectiveFormedOnlyBinding.Refusal(HeaderConstruction, IsLinked(DynamicLinkedProperties.PostPeralte)) is { } structural) return structural;
+            if (SelectiveFormedOnlyBinding.Refusal(HeaderConstruction, IsLinked(DynamicLinkedProperties.PostPeralte), IsLinked(DynamicLinkedProperties.Post)) is { } structural)
+                return structural;
             foreach (var pair in _links)
             {
                 // An element the rack no longer has takes its link with it.
                 if (DynamicLinkedProperties.TryGet(pair.Key, out var row) && Has(row) && !row.ReadDraft(this).Equals(pair.Value.Value)) return LinkReason(row, pair.Value);
+            }
+
+            // And a link gives a value that goes with the rest of the rack, as its field by hand (I-74 Lote 16).
+            foreach (var element in _links.Keys)
+            {
+                if (DynamicLinkedProperties.TryGet(element, out var row) && Has(row) && row.Misfit(this) is { } misfit) return row.Text.Title + ": " + misfit;
             }
 
             return null;
@@ -191,7 +220,8 @@ namespace RackCad.Application.VentanaRackCad
             return row.Text.Title + ": " + (feminine ? "la" : "lo") + " gobierna "
                    + (link.Source.IsExpression ? "una fórmula"
                        : NameOf(link) is { } name && !string.IsNullOrWhiteSpace(name) ? "la variable de proyecto «" + name.Trim() + "»" : "una variable de proyecto")
-                   + ". Para " + (feminine ? "cambiarla" : "cambiarlo") + ", escribe un número en su campo o " + (feminine ? "desvincúlala." : "desvincúlalo.");
+                   + ". Para " + (feminine ? "cambiarla" : "cambiarlo") + ", " + (LinkedPropertyDomains.InWords(row.Domain) ? "cambia la variable o " : "escribe un número en su campo o ")
+                   + (feminine ? "desvincúlala." : "desvincúlalo.");
         }
 
         // The design that was just assembled takes the links of the elements it has.

@@ -452,12 +452,22 @@ namespace RackCad.UI.VentanaRackCad
                 taken = RackDoorRules.DynamicValuesTaken(copy);
             }
 
+            // I-74 Lote 16 (ADR-0057, decision 12 of the Owner): a design of the library brings the links whose formulas hold in this drawing, as
+            // an edit over its numbers, which are the base of «Modificado» and of «Descartar», as a Selectivo does.
+            var template = seed.Edit != null || seed.Variables == null ? null
+                : DynamicTemplateFormulas.Plan(seed.Project?.DynamicDesign, seed.Project?.TemplateFormulas, seed.Variables.Registry, draft.Catalog);
+            if (template?.Read != null)
+            {
+                editor.TakeDesignAsEdit(template.Read.Design, isCopy: false);
+                taken = RackDoorRules.DynamicValuesTaken(template.Read);
+            }
+
             Wire(editor);
             _dynamicDrafts[(session, rackId)] = new DynamicDraftEntry(session, editor);
             WireTemplates(session, editor); // I-76
             NeedTemplates(session);
             if (literal != null) editor.OfferReopen();
-            if (seed.Project != null) editor.Say(OpenedText(label, seed, draft.LoadNotice, taken, literal), error: false);
+            if (seed.Project != null) editor.Say(OpenedText(label, seed, draft.LoadNotice, taken, template?.Notice, literal), error: false);
             else if ((taken ?? literal) is { } note) editor.Say(note, error: false);
             return editor;
         }

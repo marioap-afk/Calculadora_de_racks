@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using RackCad.Application.Catalogs;
 using RackCad.Application.RackFrames;
+using RackCad.Application.Systems.Dynamic;
 using RackCad.Application.Systems.Selective;
 using RackCad.Domain.RackFrames;
 using RackCad.Domain.Systems.Selective;
@@ -48,6 +49,8 @@ namespace RackCad.Application.ProjectVariables
                     return Ordered(catalog?.BeamProfiles);
                 case VariableType.ChoicePost:
                     return Ordered(RackHeaderPosts.For(catalog, FrameConstruction.Formed));
+                case VariableType.ChoiceRoller:
+                    return Ordered(DynamicBedRules.Rollers(catalog));
                 default:
                     var family = FamilyOf(type);
                     return family == null
@@ -122,6 +125,8 @@ namespace RackCad.Application.ProjectVariables
                     return RackHeaderPosts.For(products, construction).Any(post => ChoiceCodes.Same(post?.Id, text))
                         ? null
                         : "el poste «" + text + "» no es uno de los postes formados del catálogo";
+                case VariableType.ChoiceRoller:
+                    return DynamicBedRules.Rollers(products).Any(roller => ChoiceCodes.Same(roller.Id, text)) ? null : "el rodillo «" + text + "» no está en el catálogo";
                 default:
                     var family = FamilyOf(type);
                     if (family == null)

@@ -61,7 +61,8 @@ namespace RackCad.Application.ProjectVariables
             }
 
             return RackRepairabilityAssessment.Of(inspections,
-                SelectiveFormedOnlyBinding.Refusal(design.HeaderConstruction, design.ValueLinks.ContainsKey(DynamicLinkedProperties.PostPeralte.Value)));
+                SelectiveFormedOnlyBinding.Refusal(design.HeaderConstruction, design.ValueLinks.ContainsKey(DynamicLinkedProperties.PostPeralte.Value),
+                    design.ValueLinks.ContainsKey(DynamicLinkedProperties.Post.Value)));
         }
 
         /// <summary>What is wrong with a link, with its field by its name and never by an identity; null for none.</summary>

@@ -101,12 +101,14 @@ namespace RackCad.Application.Persistence
 
         /// <summary>
         /// The variables are of the drawing and a design file is not: a Dinámico is saved with the numbers in force, without its links and on
-        /// the line of a design that has none (I-74 Lote 15, ADR-0064), as <c>SelectiveLibraryExport</c> does with a Selectivo.
+        /// the line of a design that has none (I-74 Lote 15, ADR-0064), as <c>SelectiveLibraryExport</c> does with a Selectivo. The formulas of
+        /// its links go beside the numbers, by the names of their variables (Lote 16, ADR-0057): an earlier build does not see them.
         /// </summary>
-        private static void LeaveLinksInTheDrawing(RackProjectDocument document, RackProjectDocument source)
+        private static void LeaveLinksInTheDrawing(RackProjectDocument document, RackProjectDocument source, IReadOnlyDictionary<string, string> formulas)
         {
             if (document.DynamicSystem == null) return;
             document.DynamicSystem.PropertyValues = null;
+            document.DynamicSystem.TemplateFormulas = formulas == null || formulas.Count == 0 ? null : new Dictionary<string, string>(formulas, StringComparer.Ordinal);
             document.SchemaVersion = LinkedSystemSchema.ResolveWrapperWriteVersion(
                 SchemaVersionPolicy.MajorOf(source?.SchemaVersion) == LinkedSystemSchema.Major ? null : source?.SchemaVersion, CarriesStructuralCabeceras(document), false);
         }
@@ -399,7 +401,7 @@ namespace RackCad.Application.Persistence
             // project that destroys the previous good copy. Load already distinguishes missing from unreadable.
             var document = Write(project);
             RefuseStructuralInTheLibrary(document);
-            LeaveLinksInTheDrawing(document, project.SourceDocument);
+            LeaveLinksInTheDrawing(document, project.SourceDocument, project.TemplateFormulas);
             AtomicFile.WriteAllText(path, JsonSerializer.Serialize(document, SerializerOptions));
         }
 
@@ -413,7 +415,7 @@ namespace RackCad.Application.Persistence
             var project = Deserialize(File.ReadAllText(path));
             RefuseStructuralInTheLibrary(project.SourceDocument);
             project.DynamicDesign?.ValueLinks.Clear(); // a design of the library opens with its numbers and without links, as a Selectivo does
-            return project;
+            return project.WithTemplateFormulas(project.SourceDocument?.DynamicSystem?.TemplateFormulas);
         }
 
         private RackProject DeserializeWrapper(string json)

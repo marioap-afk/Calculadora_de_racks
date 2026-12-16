@@ -1,9 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Globalization;
 using RackCad.Application.Systems.Dynamic;
+using RackCad.Application.Systems.Shared;
 using RackCad.Application.VentanaRackCad;
 using RackCad.Domain.Systems.Dynamic;
+using RackCad.Domain.Systems.Shared;
 
 namespace RackCad.Application.ProjectVariables
 {
@@ -17,9 +20,12 @@ namespace RackCad.Application.ProjectVariables
         internal DynamicLinkedProperty(
             PropertyId propertyId, VariableType variableType, LinkedPropertyDomain domain, SelectivePlaceKind? elementKind, bool isCount,
             Func<DynamicRackDesign, SelectivePlace, double> read, Func<DynamicDraftEditor, SelectivePlace, double> readDraft,
-            Action<DynamicDraftEditor, SelectivePlace, double> put, SelectiveLinkedText text, SelectivePlace? place = null)
+            Action<DynamicDraftEditor, SelectivePlace, double> put, SelectiveLinkedText text, SelectivePlace? place = null,
+            double? automatic = null, Func<DynamicDraftEditor, SelectivePlace, string> judge = null)
             : base(propertyId, variableType, domain, text, null)
         {
+            Automatic = automatic;
+            Judge = judge;
             ElementKind = elementKind;
             IsCount = isCount;
             ReadAt = read ?? throw new ArgumentNullException(nameof(read));
@@ -34,11 +40,19 @@ namespace RackCad.Application.ProjectVariables
 
         private Action<DynamicDraftEditor, SelectivePlace, double> PutAt { get; }
 
+        private double? Automatic { get; }
+
+        private Func<DynamicDraftEditor, SelectivePlace, string> Judge { get; }
+
         /// <summary>A count of the structure: it is put before the measures, because it adds and takes the elements they are of.</summary>
         internal bool IsCount { get; }
 
-        /// <summary>No field of «Lo esencial» of a Dinámico may be left empty.</summary>
-        internal override bool EmptyIsAutomatic => false;
+        /// <summary>The field may be left empty, and then it is computed (I-74 Lote 16): none of «Lo esencial».</summary>
+        internal override bool EmptyIsAutomatic => Automatic.HasValue;
+
+        internal override double AutomaticValue => Automatic ?? 0.0;
+
+        internal override bool UnlinksToAutomatic => true;
 
         /// <summary>The fields of the Dinámico always took «96,5», and they still do.</summary>
         internal override bool ReadsDecimalComma => true;
@@ -56,14 +70,21 @@ namespace RackCad.Application.ProjectVariables
         /// <summary>Puts the number in the draft, which is not recomposed.</summary>
         internal void Put(DynamicDraftEditor draft, double value) => PutAt(draft, Place ?? default, value);
 
+        /// <summary>
+        /// Why the number this field has in the draft does not go with the rest of the rack («debe ser uno del catálogo: 3, 4 y 5 in.»), or null:
+        /// what its field refuses by hand beyond its domain (I-74 Lote 16). Asked of a value written there and of every link.
+        /// </summary>
+        internal string Misfit(DynamicDraftEditor draft) => Judge?.Invoke(draft, Place ?? default);
+
         /// <summary>This row in <paramref name="place"/>, with the identity and the texts of that element.</summary>
         internal DynamicLinkedProperty In(SelectivePlace place)
-            => new DynamicLinkedProperty(place.Of(PropertyId), VariableType, Domain, ElementKind, IsCount, ReadAt, ReadDraftAt, PutAt, TextAt(place), place);
+            => new DynamicLinkedProperty(place.Of(PropertyId), VariableType, Domain, ElementKind, IsCount, ReadAt, ReadDraftAt, PutAt, TextAt(place), place, Automatic, Judge);
     }
 
     /// <summary>
-    /// The catalogue of the linkable properties of a Dinámico (I-74 Lote 15, ADR-0064 §1): «Lo esencial», its eleven fields. A field of an
-    /// element has one link for each element (<see cref="SelectivePlace"/>, ADR-0056), and the field of the page governs all of them.
+    /// The catalogue of the linkable properties of a Dinámico (I-74, ADR-0064 §1): the eleven fields of «Lo esencial» (Lote 15) and those of
+    /// the post, the annotations, the cells, the fronts, the bed and «Avanzado» (Lote 16). A field of an element has one link for each element
+    /// (<see cref="SelectivePlace"/>, ADR-0056), and the field of the page governs all of them.
     /// </summary>
     public static class DynamicLinkedProperties
     {
@@ -78,6 +99,31 @@ namespace RackCad.Application.ProjectVariables
         public static readonly PropertyId PalletHeight = PropertyId.Parse("dynamic.cell.palletHeight");
         public static readonly PropertyId PalletWeight = PropertyId.Parse("dynamic.cell.palletWeight");
         public static readonly PropertyId Clear = PropertyId.Parse("dynamic.cell.clear");
+
+        // I-74 Lote 16: the rest of the window but the type of cabecera and the safety.
+        public static readonly PropertyId Post = PropertyId.Parse("dynamic.post");
+        public static readonly PropertyId ManualHeight = PropertyId.Parse("dynamic.manualHeight");
+        public static readonly PropertyId SeparatorCount = PropertyId.Parse("dynamic.separatorCount");
+        public static readonly PropertyId SeparatorSpacing = PropertyId.Parse("dynamic.separatorSpacing");
+        public static readonly PropertyId Reinforced = PropertyId.Parse("dynamic.reinforced");
+        public static readonly PropertyId Reinforcement = PropertyId.Parse("dynamic.reinforcement");
+        public static readonly PropertyId TextScale = PropertyId.Parse("dynamic.textScale");
+        public static readonly PropertyId NumberFronts = PropertyId.Parse("dynamic.numberFronts");
+        public static readonly PropertyId NumberLevels = PropertyId.Parse("dynamic.numberLevels");
+        public static readonly PropertyId DrawRackName = PropertyId.Parse("dynamic.drawRackName");
+        public static readonly PropertyId Dimensions = PropertyId.Parse("dynamic.dimensions");
+        public static readonly PropertyId DimensionsFrontal = PropertyId.Parse("dynamic.dimensionsFrontal");
+        public static readonly PropertyId DimensionsLateral = PropertyId.Parse("dynamic.dimensionsLateral");
+        public static readonly PropertyId DimensionsPlanta = PropertyId.Parse("dynamic.dimensionsPlanta");
+        public static readonly PropertyId DepthStart = PropertyId.Parse("dynamic.front.depthStart");
+        public static readonly PropertyId BeamLength = PropertyId.Parse("dynamic.front.beamLength");
+        public static readonly PropertyId Blank = PropertyId.Parse("dynamic.front.blank");
+        public static readonly PropertyId Roller = PropertyId.Parse("dynamic.front.roller");
+        public static readonly PropertyId RollerPitch = PropertyId.Parse("dynamic.front.rollerPitch");
+        public static readonly PropertyId Brakes = PropertyId.Parse("dynamic.front.brakes");
+        public static readonly PropertyId Slope = PropertyId.Parse("dynamic.front.slope");
+        public static readonly PropertyId InOutPeralte = PropertyId.Parse("dynamic.cell.inOutPeralte");
+        public static readonly PropertyId IntermediatePeralte = PropertyId.Parse("dynamic.cell.intermediatePeralte");
 
         /// <summary>The start of every identity of this catalogue.</summary>
         internal const string Prefix = "dynamic.";
@@ -122,6 +168,87 @@ namespace RackCad.Application.ProjectVariables
             OfRack(PostPeralte, VariableType.Length, LinkedPropertyDomain.Positive, false,
                 design => design.PostPeralte, draft => draft.PostPeralte, (draft, value) => draft.PostPeralte = value,
                 "Peralte del poste", "peralte del poste", false, 10),
+
+            // I-74 Lote 16. The post of the cabeceras: only on a formed rack (SelectiveFormedOnlyBinding), and the one of its template when it gives one.
+            OfRack(Post, VariableType.ChoicePost, LinkedPropertyDomain.Choice, false,
+                design => ChoiceCodes.OfOrNull(design.HeaderPostCatalogId) ?? 0.0, draft => ChoiceCodes.OfOrNull(draft.PostCatalogId) ?? 0.0,
+                (draft, value) => draft.PostCatalogId = ChoiceCodes.TextOf(value) ?? draft.PostCatalogId,
+                "Poste", "poste", false, 11, judge: (draft, at) => PostMisfit(draft)),
+            OfRack(ManualHeight, VariableType.Length, LinkedPropertyDomain.Positive, false,
+                design => design.ManualHeaderHeightOverride ?? Empty, draft => draft.ManualHeaderHeight ?? Empty, (draft, value) => draft.ManualHeaderHeight = OrEmpty(value),
+                "Altura manual de cabecera", "altura manual de cabecera", true, 12, automatic: Empty),
+            OfRack(SeparatorCount, VariableType.Number, LinkedPropertyDomain.WholeAtLeast1, false,
+                design => design.SeparatorCountOverride ?? Empty, draft => draft.SeparatorCountOverride ?? Empty,
+                (draft, value) => draft.SeparatorCountOverride = value == Empty ? null : Count(value),
+                "Cantidad de separadores", "cantidad de separadores", true, 13, automatic: Empty),
+            OfRack(SeparatorSpacing, VariableType.Length, LinkedPropertyDomain.Positive, false,
+                design => design.SeparatorSpacingOverride ?? Empty, draft => draft.SeparatorSpacingOverride ?? Empty, (draft, value) => draft.SeparatorSpacingOverride = OrEmpty(value),
+                "Separación de separadores", "separación de separadores", true, 14, automatic: Empty),
+            YesNoOfRack(Reinforced, design => design.DerivedPostReinforced, draft => draft.DerivedPostReinforced, (draft, value) => draft.DerivedPostReinforced = value,
+                "Reforzar el poste derivado", "reforzar el poste derivado", 15),
+            OfRack(Reinforcement, VariableType.Length, LinkedPropertyDomain.Positive, false,
+                design => design.DerivedPostReinforcementHeight ?? Empty, draft => draft.DerivedPostReinforcementHeight ?? Empty,
+                (draft, value) => draft.DerivedPostReinforcementHeight = OrEmpty(value),
+                "Longitud del refuerzo", "longitud del refuerzo", true, 16, automatic: Empty),
+            OfRack(TextScale, VariableType.Number, LinkedPropertyDomain.PositiveNumber, false,
+                design => design.AnnotationScale, draft => draft.Annotations.AnnotationScale, (draft, value) => draft.Annotations.AnnotationScale = value,
+                "Escala de texto", "escala de texto", true, 17),
+            YesNoOfRack(NumberFronts, design => design.NumberFronts, draft => draft.Annotations.NumberFronts, (draft, value) => draft.Annotations.NumberFronts = value,
+                "Numerar frentes", "numerar los frentes", 18),
+            YesNoOfRack(NumberLevels, design => design.NumberLevels, draft => draft.Annotations.NumberLevels, (draft, value) => draft.Annotations.NumberLevels = value,
+                "Numerar niveles", "numerar los niveles", 19),
+            YesNoOfRack(DrawRackName, design => design.DrawRackName, draft => draft.Annotations.DrawRackName, (draft, value) => draft.Annotations.DrawRackName = value,
+                "Colocar nombre de rack", "colocar el nombre del rack", 20),
+            OfRack(Dimensions, VariableType.ChoiceDimensions, LinkedPropertyDomain.Choice, false,
+                design => ChoiceCodes.Of(SelectiveChoiceOffers.DimensionsText((int)design.Dimensions)), draft => ChoiceCodes.Of(draft.Annotations.Dimensions.ToString()),
+                (draft, value) => draft.Annotations.Dimensions = SelectiveChoiceOffers.DimensionsOf(ChoiceCodes.TextOf(value)) ?? draft.Annotations.Dimensions,
+                "Detalle de cotas", "detalle de cotas", false, 21),
+            DimensionViewOfRack(DimensionsFrontal, DimensionViewKind.Frontal, "Cotas en la frontal", "mostrar cotas en la frontal", 22),
+            DimensionViewOfRack(DimensionsLateral, DimensionViewKind.Lateral, "Cotas en la lateral", "mostrar cotas en la lateral", 23),
+            DimensionViewOfRack(DimensionsPlanta, DimensionViewKind.Planta, "Cotas en la planta", "mostrar cotas en la planta", 24),
+
+            OfFront(DepthStart, VariableType.Number, LinkedPropertyDomain.WholeAtLeast1, false,
+                (front, design) => front.DepthStartPosition ?? 1, front => front.DepthStartPosition,
+                (draft, at, value) => draft.Matrix.Fronts[at.A].DepthStartPosition = Count(value),
+                "Inicio en fondo", "inicio en fondo", false, 25),
+            // A value of the whole front, kept in each of its levels (decision 3 of the Owner on the prototype): levels that differ have no number here.
+            OfFront(BeamLength, VariableType.Length, LinkedPropertyDomain.Positive, false,
+                (front, design) => Shared(Enumerable.Range(0, Math.Max(1, front.LoadLevels ?? design.LoadLevels))
+                    .Select(level => DynamicRackLevelGeometry.ManualBeamLength(level < front.Levels.Count ? front.Levels[level] : null, front))),
+                front => Shared(CellsOf(front).Select(cell => cell.BeamLengthOverride)),
+                (draft, at, value) =>
+                {
+                    foreach (var cell in CellsOf(draft.Matrix.Fronts[at.A])) cell.BeamLengthOverride = OrEmpty(value);
+                },
+                "Largo manual IN/OUT", "largo manual IN/OUT", false, 26, automatic: Empty),
+            Of(Blank, VariableType.Boolean, LinkedPropertyDomain.YesNo, SelectivePlaceKind.DynamicFront, false,
+                (design, at) => SelectiveYesNoProperties.Of(!design.Fronts[at.A].IsActive), (draft, at) => SelectiveYesNoProperties.Of(!draft.Matrix.Fronts[at.A].IsActive),
+                (draft, at, value) => draft.Matrix.Fronts[at.A].IsActive = !SelectiveYesNoProperties.Is(value), YesNoText("Frente en blanco", "dejar el frente en blanco", 27)),
+            OfFront(Roller, VariableType.ChoiceRoller, LinkedPropertyDomain.Choice, false,
+                (front, design) => ChoiceCodes.Of(DynamicBedRules.RollerOf(front.RollerId)), front => ChoiceCodes.Of(DynamicBedRules.RollerOf(front.RollerId)),
+                (draft, at, value) => draft.Matrix.Fronts[at.A].RollerId = DynamicBedRules.OwnRoller(ChoiceCodes.TextOf(value)),
+                "Rodillo", "rodillo", false, 28, judge: (draft, at) => RollerMisfit(draft, draft.Matrix.Fronts[at.A])),
+            OfFront(RollerPitch, VariableType.Length, LinkedPropertyDomain.WholeInches, false,
+                (front, design) => front.RollerPitch ?? Empty, front => front.RollerPitch ?? Empty,
+                (draft, at, value) => draft.Matrix.Fronts[at.A].RollerPitch = value == Empty ? null : Count(value),
+                "Paso de rodillos", "paso de rodillos", false, 29, automatic: Empty, judge: (draft, at) => PitchMisfit(draft, draft.Matrix.Fronts[at.A])),
+            OfFront(Brakes, VariableType.Number, LinkedPropertyDomain.WholeAtLeast1, false,
+                (front, design) => front.BrakeEveryRollers ?? Empty, front => front.BrakeEveryRollers ?? Empty,
+                (draft, at, value) => draft.Matrix.Fronts[at.A].BrakeEveryRollers = value == Empty ? null : Count(value),
+                "Rodillos por freno", "número de rodillos por freno", false, 30, automatic: Empty),
+            // A bed with no slope is a bed: the empty field is another number.
+            OfFront(Slope, VariableType.Number, LinkedPropertyDomain.NonNegativeNumber, false,
+                (front, design) => front.SlopePerFoot ?? NoSlope, front => front.SlopePerFoot ?? NoSlope,
+                (draft, at, value) => draft.Matrix.Fronts[at.A].SlopePerFoot = value == NoSlope ? null : value,
+                "Pendiente de la cama", "pendiente de la cama", true, 31, automatic: NoSlope),
+            OfCell(InOutPeralte, VariableType.Length, LinkedPropertyDomain.Positive,
+                (level, design) => level.InOutBeamDepth ?? design.BeamDepth, cell => cell.InOutBeamDepth, (cell, value) => cell.InOutBeamDepth = value,
+                "Peralte IN/OUT", "peralte IN/OUT", 32,
+                judge: (draft, at) => PeralteMisfit(draft, CellOf(draft, at).InOutBeamCatalogId, DynamicRackDefaults.DefaultBeamDepth, CellOf(draft, at).InOutBeamDepth)),
+            OfCell(IntermediatePeralte, VariableType.Length, LinkedPropertyDomain.Positive,
+                (level, design) => level.IntermediateBeamDepth, cell => cell.IntermediateBeamDepth, (cell, value) => cell.IntermediateBeamDepth = value,
+                "Peralte intermedio", "peralte intermedio", 33,
+                judge: (draft, at) => PeralteMisfit(draft, CellOf(draft, at).IntermediateBeamCatalogId, DynamicRackDefaults.DefaultIntermediateBeamDepth, CellOf(draft, at).IntermediateBeamDepth)),
         };
 
         private static readonly IReadOnlyDictionary<PropertyId, DynamicLinkedProperty> ById = Rows.ToDictionary(row => row.PropertyId);
@@ -170,38 +297,117 @@ namespace RackCad.Application.ProjectVariables
         // A count is judged whole within a millionth (LinkedPropertyDomains): it is written rounded.
         private static int Count(double value) => (int)Math.Round(value);
 
+        // ------------------------------------------------------------------ the optional fields (I-74 Lote 16)
+
+        /// <summary>The number of the empty field of an optional measure: no measure of them can be 0.</summary>
+        private const double Empty = 0.0;
+
+        /// <summary>The one of the slope, where 0 is a bed with no slope.</summary>
+        private const double NoSlope = -1.0;
+
+        private static double? OrEmpty(double value) => value == Empty ? null : value;
+
+        // The number the levels of a front share; none (NaN) when they differ.
+        private static double Shared(IEnumerable<double?> values)
+        {
+            var distinct = values.Select(value => value ?? Empty).Distinct().ToList();
+            return distinct.Count == 1 ? distinct[0] : double.NaN;
+        }
+
+        // ------------------------------------------------------------------ what the rest of the rack asks of a value (I-74 Lote 16)
+
+        private static string PostMisfit(DynamicDraftEditor draft)
+        {
+            if (SelectiveChoiceOffers.Refusal(VariableType.ChoicePost, draft.Catalog, draft.HeaderConstruction, ChoiceCodes.OfOrNull(draft.PostCatalogId)) is { } refused)
+                return refused + ".";
+            var template = draft.CabeceraTemplate;
+            return RackCabeceraTemplateChoice.GivesPost(template) && !ChoiceCodes.Same(RackCabeceraTemplateChoice.PostOf(template, null), draft.PostCatalogId)
+                ? "lo da la plantilla de cabecera «" + template.Name + "». Desvincula el poste, o elige «Calculadas» en «Plantilla de cabecera»."
+                : null;
+        }
+
+        private static string RollerMisfit(DynamicDraftEditor draft, DynamicEditorFront front)
+        {
+            if (SelectiveChoiceOffers.Refusal(VariableType.ChoiceRoller, draft.Catalog, draft.HeaderConstruction, ChoiceCodes.Of(DynamicBedRules.RollerOf(front.RollerId))) is { } refused)
+                return refused + ".";
+            var minimum = DynamicBedRules.MinimumPitch(front.RollerId, draft.Catalog);
+            return front.RollerPitch < minimum
+                ? "su paso de rodillos (" + Number(front.RollerPitch.Value) + " in) es menor que el mínimo de ese rodillo (" + Number(minimum) + " in): cambia antes el paso."
+                : null;
+        }
+
+        private static string PitchMisfit(DynamicDraftEditor draft, DynamicEditorFront front)
+        {
+            var minimum = DynamicBedRules.MinimumPitch(front.RollerId, draft.Catalog);
+            return front.RollerPitch < minimum ? "no puede ser menor que su rodillo: mínimo " + Number(minimum) + " in." : null;
+        }
+
+        private static string PeralteMisfit(DynamicDraftEditor draft, string beam, double fallback, double peralte)
+        {
+            var allowed = DynamicRackLevelGeometry.AllowedPeraltes(draft.Catalog, beam);
+            if (allowed.Count == 0) allowed = new[] { fallback };
+            return allowed.Any(value => Math.Abs(value - peralte) < 1e-6) ? null : "debe ser uno del catálogo: " + string.Join(", ", allowed.Select(Number)) + " in.";
+        }
+
+        private static string Number(double value) => value.ToString("0.###", CultureInfo.InvariantCulture);
+
         private static DynamicLinkedProperty Of(
             PropertyId property, VariableType type, LinkedPropertyDomain domain, SelectivePlaceKind? kind, bool isCount,
             Func<DynamicRackDesign, SelectivePlace, double> read, Func<DynamicDraftEditor, SelectivePlace, double> readDraft,
-            Action<DynamicDraftEditor, SelectivePlace, double> put, string title, string noun, bool feminine, int order)
-            => new DynamicLinkedProperty(property, type, domain, kind, isCount, read, readDraft, put,
-                new SelectiveLinkedText(title, (feminine ? "la " : "el ") + noun, "su " + noun, (feminine ? "una " : "un ") + noun, feminine, FirstOrder + order));
+            Action<DynamicDraftEditor, SelectivePlace, double> put, SelectiveLinkedText text, double? automatic = null,
+            Func<DynamicDraftEditor, SelectivePlace, string> judge = null)
+            => new DynamicLinkedProperty(property, type, domain, kind, isCount, read, readDraft, put, text, null, automatic, judge);
+
+        private static SelectiveLinkedText Text(string title, string noun, bool feminine, int order)
+            => new SelectiveLinkedText(title, (feminine ? "la " : "el ") + noun, "su " + noun, (feminine ? "una " : "un ") + noun, feminine, FirstOrder + order);
+
+        // A yes/no is named by its words, as in the Selectivo.
+        private static SelectiveLinkedText YesNoText(string title, string action, int order)
+            => new SelectiveLinkedText(title, "«" + title + "»", "su «" + action + "»", "«" + title + "»", false, FirstOrder + order);
+
+        private static DynamicLinkedProperty YesNoOfRack(
+            PropertyId property, Func<DynamicRackDesign, bool> read, Func<DynamicDraftEditor, bool> readDraft, Action<DynamicDraftEditor, bool> put,
+            string title, string action, int order)
+            => Of(property, VariableType.Boolean, LinkedPropertyDomain.YesNo, null, false, (design, at) => SelectiveYesNoProperties.Of(read(design)),
+                (draft, at) => SelectiveYesNoProperties.Of(readDraft(draft)), (draft, at, value) => put(draft, SelectiveYesNoProperties.Is(value)), YesNoText(title, action, order));
+
+        // Each box of «Mostrar cotas en» puts only the mark of its view (ADR-0062 §6).
+        private static DynamicLinkedProperty DimensionViewOfRack(PropertyId property, DimensionViewKind kind, string title, string action, int order)
+            => YesNoOfRack(property, design => DimensionViewPolicy.Shows(design.DimensionViews, kind), draft => DimensionViewPolicy.Shows(draft.Annotations.DimensionViews, kind),
+                (draft, value) => draft.Annotations.DimensionViews = DimensionViewPolicy.With(draft.Annotations.DimensionViews, kind, value), title, action, order);
 
         private static DynamicLinkedProperty OfRack(
             PropertyId property, VariableType type, LinkedPropertyDomain domain, bool isCount,
             Func<DynamicRackDesign, double> read, Func<DynamicDraftEditor, double> readDraft, Action<DynamicDraftEditor, double> put,
-            string title, string noun, bool feminine, int order)
+            string title, string noun, bool feminine, int order, double? automatic = null, Func<DynamicDraftEditor, SelectivePlace, string> judge = null)
             => Of(property, type, domain, null, isCount, (design, at) => read(design), (draft, at) => readDraft(draft), (draft, at, value) => put(draft, value),
-                title, noun, feminine, order);
+                Text(title, noun, feminine, order), automatic, judge);
 
         private static DynamicLinkedProperty OfFront(
             PropertyId property, VariableType type, LinkedPropertyDomain domain, bool isCount,
             Func<DynamicRackFrontDesign, DynamicRackDesign, double> read, Func<DynamicEditorFront, double> readDraft,
-            Action<DynamicDraftEditor, SelectivePlace, double> put, string title, string noun, bool feminine, int order)
+            Action<DynamicDraftEditor, SelectivePlace, double> put, string title, string noun, bool feminine, int order,
+            double? automatic = null, Func<DynamicDraftEditor, SelectivePlace, string> judge = null)
             => Of(property, type, domain, SelectivePlaceKind.DynamicFront, isCount,
-                (design, at) => read(design.Fronts[at.A], design), (draft, at) => readDraft(draft.Matrix.Fronts[at.A]), put, title, noun, feminine, order);
+                (design, at) => read(design.Fronts[at.A], design), (draft, at) => readDraft(draft.Matrix.Fronts[at.A]), put, Text(title, noun, feminine, order), automatic, judge);
 
         private static DynamicLinkedProperty OfCell(
             PropertyId property, VariableType type, LinkedPropertyDomain domain,
             Func<DynamicRackLevelDesign, DynamicRackDesign, double?> read, Func<DynamicEditorCell, double> readDraft, Action<DynamicEditorCell, double> put,
-            string title, string noun, int order)
+            string title, string noun, int order, Func<DynamicDraftEditor, SelectivePlace, string> judge = null)
             => Of(property, type, domain, SelectivePlaceKind.DynamicCell, false,
                 (design, at) =>
                 {
                     var levels = design.Fronts[at.A].Levels;
                     return read(at.B < levels.Count && levels[at.B] != null ? levels[at.B] : new DynamicRackLevelDesign(), design) ?? 0.0;
                 },
-                (draft, at) => readDraft(CellOf(draft, at)), (draft, at, value) => put(CellOf(draft, at), value), title, noun, false, order);
+                (draft, at) => readDraft(CellOf(draft, at)), (draft, at, value) => put(CellOf(draft, at), value), Text(title, noun, false, order), judge: judge);
+
+        private static IEnumerable<DynamicEditorCell> CellsOf(DynamicEditorFront front)
+        {
+            front.EnsureCellCount(front.LoadLevels);
+            return front.Cells.Take(Math.Max(1, front.LoadLevels));
+        }
 
         private static DynamicEditorCell CellOf(DynamicDraftEditor draft, SelectivePlace at)
         {

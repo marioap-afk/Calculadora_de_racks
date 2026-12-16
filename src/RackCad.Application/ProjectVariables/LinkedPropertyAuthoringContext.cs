@@ -44,6 +44,8 @@ namespace RackCad.Application.ProjectVariables
             IReadOnlyList<LinkedPropertyAuthoringSymbol> symbols,
             LinkedPropertyDomain domain,
             bool emptyIsAutomatic,
+            double automaticValue,
+            bool unlinksToAutomatic,
             bool readsDecimalComma,
             VariableType variableType)
         {
@@ -51,6 +53,8 @@ namespace RackCad.Application.ProjectVariables
             Symbols = symbols ?? throw new ArgumentNullException(nameof(symbols));
             Domain = domain;
             EmptyIsAutomatic = emptyIsAutomatic;
+            AutomaticValue = automaticValue;
+            UnlinksToAutomatic = unlinksToAutomatic;
             ReadsDecimalComma = readsDecimalComma;
             VariableType = variableType;
         }
@@ -71,6 +75,12 @@ namespace RackCad.Application.ProjectVariables
 
         /// <summary>The measure may be left empty, and then it is computed (I-74 Lote 04, ADR-0056).</summary>
         public bool EmptyIsAutomatic { get; }
+
+        /// <summary>The number that stands for the empty field of an optional measure (I-74 Lote 16).</summary>
+        public double AutomaticValue { get; }
+
+        /// <summary>«Desvincular» leaves the optional measure empty, and not with the number it had (I-74 Lote 16, ADR-0064 Q-3).</summary>
+        public bool UnlinksToAutomatic { get; }
 
         /// <summary>A number by hand may be written with decimal comma (I-74 Lote 15: the fields of a Dinámico).</summary>
         public bool ReadsDecimalComma { get; }
@@ -116,6 +126,8 @@ namespace RackCad.Application.ProjectVariables
                 new ReadOnlyCollection<LinkedPropertyAuthoringSymbol>(symbols),
                 descriptor.Domain,
                 descriptor.EmptyIsAutomatic,
+                descriptor.AutomaticValue,
+                descriptor.EmptyIsAutomatic && descriptor.UnlinksToAutomatic,
                 descriptor.ReadsDecimalComma,
                 descriptor.VariableType);
         }

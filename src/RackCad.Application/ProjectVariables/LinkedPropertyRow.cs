@@ -44,8 +44,17 @@ namespace RackCad.Application.ProjectVariables
         /// <summary>The field of the window that edits it; null when the row does not declare it.</summary>
         internal SelectiveLinkedField Field { get; }
 
-        /// <summary>True when the measure can be left empty, and then it is computed: its literal is 0, which no link can give.</summary>
+        /// <summary>True when the measure can be left empty, and then it is computed: its literal is <see cref="AutomaticValue"/>, which no link can give.</summary>
         internal abstract bool EmptyIsAutomatic { get; }
+
+        /// <summary>The number that stands for the empty field of an optional measure: 0, or another one where 0 is a value (I-74 Lote 16).</summary>
+        internal virtual double AutomaticValue => 0.0;
+
+        /// <summary>
+        /// «Desvincular» leaves an optional measure empty, computed again, and not with the number it had (ADR-0064, Q-3: the Dinámico). In the
+        /// Selectivo it keeps the number (ADR-0056).
+        /// </summary>
+        internal virtual bool UnlinksToAutomatic => false;
 
         /// <summary>A number by hand may be written with decimal comma, «96,5», as the other fields of its editor (I-74 Lote 15).</summary>
         internal virtual bool ReadsDecimalComma => false;
@@ -57,7 +66,7 @@ namespace RackCad.Application.ProjectVariables
         internal abstract SelectivePlaceKind? ElementKind { get; }
 
         /// <summary>Whether <paramref name="value"/> is a number a user may write: one of the domain, or the empty field of an optional measure.</summary>
-        internal bool AdmitsLiteral(double value) => LinkedPropertyDomains.Accepts(Domain, value) || (EmptyIsAutomatic && value == 0.0);
+        internal bool AdmitsLiteral(double value) => LinkedPropertyDomains.Accepts(Domain, value) || (EmptyIsAutomatic && value == AutomaticValue);
 
         /// <summary>How the texts name this row in <paramref name="place"/>: «Ancho de tarima de F3 · N2».</summary>
         private protected SelectiveLinkedText TextAt(SelectivePlace place)

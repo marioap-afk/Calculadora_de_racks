@@ -100,38 +100,8 @@ namespace RackCad.Application.VentanaRackCad
             var design = template.ToDomain();
             if (design == null) return new SelectiveTemplatePlan(null, null, NumbersText(null));
 
-            var finals = new Dictionary<PropertyId, LinkedPropertyEditState>();
-            var missing = new List<(PropertyId Property, string Why)>();
-            foreach (var pair in template.TemplateFormulas.OrderBy(pair => pair.Key, StringComparer.Ordinal))
-            {
-                if (string.IsNullOrWhiteSpace(pair.Value) || !PropertyId.TryParse(pair.Key, out var property)
-                    || !context.Properties.TryGetDescriptor(property, out var row)) continue;
-                var value = SelectiveLinkedValues.Value(row, design, context);
-                if (!value.HasValue) continue; // the element is not in the rack: there is nothing to link
-
-                var authored = new LinkedPropertyExpressionAuthoring(LinkedPropertyAuthoringContext.For(row, accreditation.Registry)).Run(pair.Value);
-                if (!authored.Succeeded)
-                {
-                    missing.Add((property, WhyText(pair.Value, authored.Diagnostics, row.Domain, value.Value)));
-                    continue;
-                }
-
-                switch (authored.Shape.Kind)
-                {
-                    case CanonicalShapeKind.DirectReference:
-                        finals[property] = LinkedPropertyEditState.Reference(value.Value, VariableId.Parse(authored.Shape.Reference.Key));
-                        break;
-                    case CanonicalShapeKind.Expression:
-                        finals[property] = LinkedPropertyEditState.Expression(value.Value, authored.Expression);
-                        break;
-                }
-            }
-
-            // Several elements that stay the same way are one («Ancho de tarima (8 celdas)»), as the notices of a copy (ADR-0056).
-            var notices = (from item in missing
-                           group item.Property by item.Why into same
-                           let titles = SelectiveLinkedPropertyLabels.Grouped(SelectiveLinkedPropertyLabels.Ordered(same), NameOf).Select(Quoted).ToList()
-                           select RackDoorRules.Enumerate(titles) + (titles.Count == 1 ? " queda con " : " quedan con ") + same.Key).ToList();
+            var (finals, notices) = Typed(template.TemplateFormulas, accreditation.Registry, property =>
+                context.Properties.TryGetDescriptor(property, out var row) && SelectiveLinkedValues.Value(row, design, context) is double value ? (row, value) : null);
             if (finals.Count == 0) return new SelectiveTemplatePlan(null, null, Join(notices));
 
             SelectiveCopyPlan copy;
@@ -149,6 +119,46 @@ namespace RackCad.Application.VentanaRackCad
             if (!copy.CanCopy || copy.Read == null) return new SelectiveTemplatePlan(null, null, NumbersText(copy.Reason));
             notices.Add(copy.Notice);
             return new SelectiveTemplatePlan(copy.Document, copy.Read, Join(notices));
+        }
+
+        /// <summary>
+        /// The formulas of a template typed again in this drawing, with the same rules as by hand (ADR-0057 §3), for any system: the links that
+        /// hold, over the number the template has, and what is said of the others. <paramref name="at"/> gives the row and the number of a field;
+        /// null when the rack does not have it, and then there is nothing to link.
+        /// </summary>
+        internal static (Dictionary<PropertyId, LinkedPropertyEditState> Finals, List<string> Notices) Typed(
+            IReadOnlyDictionary<string, string> formulas, UsableProjectVariablesRegistry registry, Func<PropertyId, (LinkedPropertyRow Row, double Value)?> at)
+        {
+            var finals = new Dictionary<PropertyId, LinkedPropertyEditState>();
+            var missing = new List<(PropertyId Property, string Why)>();
+            foreach (var pair in formulas.OrderBy(pair => pair.Key, StringComparer.Ordinal))
+            {
+                if (string.IsNullOrWhiteSpace(pair.Value) || !PropertyId.TryParse(pair.Key, out var property) || at(property) is not var (row, value)) continue;
+
+                var authored = new LinkedPropertyExpressionAuthoring(LinkedPropertyAuthoringContext.For(row, registry)).Run(pair.Value);
+                if (!authored.Succeeded)
+                {
+                    missing.Add((property, WhyText(pair.Value, authored.Diagnostics, row.Domain, value)));
+                    continue;
+                }
+
+                switch (authored.Shape.Kind)
+                {
+                    case CanonicalShapeKind.DirectReference:
+                        finals[property] = LinkedPropertyEditState.Reference(value, VariableId.Parse(authored.Shape.Reference.Key));
+                        break;
+                    case CanonicalShapeKind.Expression:
+                        finals[property] = LinkedPropertyEditState.Expression(value, authored.Expression);
+                        break;
+                }
+            }
+
+            // Several elements that stay the same way are one («Ancho de tarima (8 celdas)»), as the notices of a copy (ADR-0056).
+            var notices = (from item in missing
+                           group item.Property by item.Why into same
+                           let titles = SelectiveLinkedPropertyLabels.Grouped(SelectiveLinkedPropertyLabels.Ordered(same), NameOf).Select(Quoted).ToList()
+                           select RackDoorRules.Enumerate(titles) + (titles.Count == 1 ? " queda con " : " quedan con ") + same.Key).ToList();
+            return (finals, notices);
         }
 
         /// <summary>How the links of a template that opened with its numbers come back: «Volver a abrir» does not bring them.</summary>
@@ -184,7 +194,7 @@ namespace RackCad.Application.VentanaRackCad
             }
         }
 
-        private static string Join(IEnumerable<string> notices)
+        internal static string Join(IEnumerable<string> notices)
         {
             var text = string.Join(" ", notices.Where(notice => !string.IsNullOrWhiteSpace(notice)).Select(notice => notice.Trim()));
             return text.Length == 0 ? null : text;
