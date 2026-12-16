@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using RackCad.Application.Catalogs;
 using RackCad.Application.Persistence;
+using RackCad.Application.ProjectVariables;
 using RackCad.Application.RackFrames;
 using RackCad.Application.Systems.Dynamic;
 using RackCad.Application.Systems.Selective;
@@ -33,7 +34,7 @@ namespace RackCad.Application.VentanaRackCad
     /// and keeps the last valid system and design, exactly as the classic editor keeps its last valid preview. Nothing here writes the
     /// drawing.
     /// </summary>
-    public sealed partial class DynamicDraftEditor
+    public sealed partial class DynamicDraftEditor : LinkedDraftEditor
     {
         private readonly DynamicRackSystemBuilder _builder;
         private readonly DynamicRackSystemResolver _resolver;
@@ -305,7 +306,7 @@ namespace RackCad.Application.VentanaRackCad
             DerivedHeight = resolution.Height;
             HeaderHeight = DynamicCabeceraTemplate.HeightOverride(System.CabeceraTemplate, System.ManualHeaderHeightOverride) ?? resolution.Height.HeaderHeight;
 
-            LoadLinks(loaded, variables);
+            LoadLinks(loaded.ValueLinks, variables);
 
             var postId = loaded.HeaderPostCatalogId;
             if (string.IsNullOrWhiteSpace(postId))
@@ -465,7 +466,7 @@ namespace RackCad.Application.VentanaRackCad
                     DynamicRackDefaults.DefaultPalletTolerance,
                     Annotations,
                     SafetySelections);
-                WriteLinks(design);
+                WriteLinks(LinkedRackDesign.Of(design));
                 var resolution = _resolver.Resolve(design);
                 System = resolution.System;
                 if (HeaderConstruction == FrameConstruction.StructuralBolted)
@@ -478,7 +479,7 @@ namespace RackCad.Application.VentanaRackCad
                 System.Name = Name?.Trim();
                 OutputBlockReason = DynamicSeparatorGeometry.BlockReason(System, Catalog);
                 Design = design;
-                KeepLinksOf(design);
+                KeepLinksOf(LinkedRackDesign.Of(design));
                 Matrix.RefreshFromResolved(System.Fronts);
                 _palletsDeepTotal = palletsDeep;
                 DerivedHeight = derived;

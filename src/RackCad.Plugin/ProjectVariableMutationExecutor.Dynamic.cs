@@ -26,7 +26,7 @@ namespace RackCad.Plugin
         /// Nothing is written here. It answers why the plan cannot be executed, or null.
         /// </summary>
         private static string PrepareDynamic(
-            Document document, DynamicRackMutation rack, RackCatalog catalog, List<PreparedDestination> prepared, List<ObjectId> erasing)
+            Document document, LinkedRackMutation rack, RackCatalog catalog, List<PreparedDestination> prepared, List<ObjectId> erasing)
         {
             var views = RackCommandSupport.FindRackBlocks(document, rack.RackId);
             var present = new List<string>();
@@ -39,7 +39,7 @@ namespace RackCad.Plugin
             if (sources.Aborted) return sources.ErrorMessage;
 
             var database = document.Database;
-            var system = new DynamicRackSystemResolver(catalog).Resolve(rack.Output).System;
+            var system = new DynamicRackSystemResolver(catalog).Resolve(rack.Output.Dynamic).System;
             system.Name = rack.Name;
             var cortes = new DynamicSystemLateralBuilder().Cortes(system, catalog);
             var facts = new DynamicViewAvailabilityFacts(cortes.Select(item => item.PostIndex));
@@ -47,7 +47,7 @@ namespace RackCad.Plugin
             foreach (var view in views)
             {
                 string Payload(string kind, int section) => RackDinamicoCommands.BuildDynamicPayload(
-                    rack.Output, rack.RackId, rack.Name, kind, section, view.Embed, sources.ResolvedByBlock[view.BlockId]);
+                    rack.Output.Dynamic, rack.RackId, rack.Name, kind, section, view.Embed, sources.ResolvedByBlock[view.BlockId]);
 
                 var decoded = RackCommandSupport.DecodeView(view.Embed);
                 if (decoded.HasAddress && decoded.Address.Kind == DimensionViewKind.Planta)

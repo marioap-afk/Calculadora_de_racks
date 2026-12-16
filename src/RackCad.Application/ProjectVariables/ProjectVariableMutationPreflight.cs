@@ -294,9 +294,9 @@ namespace RackCad.Application.ProjectVariables
                 return VariableMutationPreflightResult.Failed(discovery.Error);
             }
 
-            if (ClassicDynamicRefusal(discovery) is { } dynamicRefusal)
+            if (ClassicLinkedRefusal(discovery) is { } linkedRefusal)
             {
-                return VariableMutationPreflightResult.Failed(dynamicRefusal);
+                return VariableMutationPreflightResult.Failed(linkedRefusal);
             }
 
             var racks = new List<RackMutation>();
@@ -442,9 +442,9 @@ namespace RackCad.Application.ProjectVariables
                 return VariableMutationPreflightResult.Failed(discovery.Error);
             }
 
-            if (ClassicDynamicRefusal(discovery) is { } dynamicRefusal)
+            if (ClassicLinkedRefusal(discovery) is { } linkedRefusal)
             {
-                return VariableMutationPreflightResult.Failed(dynamicRefusal);
+                return VariableMutationPreflightResult.Failed(linkedRefusal);
             }
 
             foreach (var consumer in discovery.Consumers)
@@ -950,12 +950,12 @@ namespace RackCad.Application.ProjectVariables
             consumer = null;
             failure = null;
 
-            // I-74 Lote 15: the classic window of variables repairs and unlinks no Dinámico, though it lists its broken links.
-            var dynamic = entries?.FirstOrDefault(entry => entry is { IsDynamic: true } && string.Equals(entry.RackId, rackId, StringComparison.OrdinalIgnoreCase));
-            if (dynamic != null)
+            // I-74 Lote 15: the classic window of variables repairs and unlinks no rack whose links travel in its design, though it lists its broken links.
+            var linked = entries?.FirstOrDefault(entry => entry is { HoldsItsLinks: true } && string.Equals(entry.RackId, rackId, StringComparison.OrdinalIgnoreCase));
+            if (linked != null)
             {
-                failure = VariableMutationPreflightResult.Failed(RackReasonText.Subject(rackId, dynamic.Envelope?.Name)
-                    + " es Dinámico: haz el cambio en la página «Variables» de la ventana RackCad.");
+                failure = VariableMutationPreflightResult.Failed(RackReasonText.Subject(rackId, linked.Envelope?.Name)
+                    + " es " + linked.SystemName + ": haz el cambio en la página «Variables» de la ventana RackCad.");
                 return false;
             }
 
@@ -1016,13 +1016,13 @@ namespace RackCad.Application.ProjectVariables
 
         /// <summary>The racks of a discovery, of every system, with the fields of each one that use the variable (I-74 Lote 15).</summary>
         internal static IReadOnlyList<VariableConsumerSummary> Summarize(ConsumerDiscoveryResult discovery, VariableId variableId)
-            => Summarize(discovery.Consumers, variableId).Concat(DynamicVariableRacks.Summarize(discovery.Dynamics, variableId)).ToList();
+            => Summarize(discovery.Consumers, variableId).Concat(LinkedVariableRacks.Summarize(discovery.Linked, variableId)).ToList();
 
-        // I-74 Lote 15 (ADR-0064 with ADR-0052): the classic window of variables does not write Dinámicos; the page «Variables» does.
-        private static string ClassicDynamicRefusal(ConsumerDiscoveryResult discovery)
-            => discovery.Dynamics.Count == 0 ? null
-                : RackReasonText.Subject(discovery.Dynamics[0].RackId, discovery.Dynamics[0].Name)
-                  + " es Dinámico y usa esta variable: haz el cambio en la página «Variables» de la ventana RackCad.";
+        // I-74 Lote 15 (ADR-0064 with ADR-0052): the classic window of variables writes no rack whose links travel in its design; the page «Variables» does.
+        private static string ClassicLinkedRefusal(ConsumerDiscoveryResult discovery)
+            => discovery.Linked.Count == 0 ? null
+                : RackReasonText.Subject(discovery.Linked[0].RackId, discovery.Linked[0].Name)
+                  + " es " + discovery.Linked[0].Design.SystemName + " y usa esta variable: haz el cambio en la página «Variables» de la ventana RackCad.";
 
         private static VariableMutationPreflightResult Missing(VariableId variableId)
             => VariableMutationPreflightResult.Failed(

@@ -6,6 +6,7 @@ using RackCad.Application.ProjectVariables;
 using RackCad.Application.Systems.Dynamic;
 using RackCad.Application.Systems.Selective;
 using RackCad.Application.VentanaRackCad;
+using RackCad.Domain.Systems.Dynamic;
 
 namespace RackCad.UI.VentanaRackCad
 {
@@ -154,7 +155,7 @@ namespace RackCad.UI.VentanaRackCad
         /// The draft takes the values its variables give now, as an edit over what it was opened with: «Descartar» goes back to that. False when
         /// they are the ones it has.
         /// </summary>
-        internal bool TakeValues(DynamicEffectiveDesignResult values)
+        internal bool TakeValues(EffectiveDesignResult<DynamicRackDesign> values)
         {
             if (values?.IsSuccess != true || !values.Changed) return false;
             var selection = CaptureSelection();
@@ -162,7 +163,7 @@ namespace RackCad.UI.VentanaRackCad
             RestoreSelection(selection);
             Rebuild();
             UpdateDirty();
-            Say(Join(RackDoorRules.DynamicValuesTaken(values), TakeDropped()), error: false);
+            Say(Join(RackDoorRules.ValuesTaken(values), TakeDropped()), error: false);
             return true;
         }
 

@@ -5,11 +5,9 @@ using System.Linq;
 using System.Text;
 using RackCad.Application.Expressions;
 using RackCad.Application.Persistence;
-using RackCad.Application.Systems.Dynamic;
 using RackCad.Application.Systems.Selective;
 using RackCad.Application.VentanaRackCad;
 using RackCad.Application.Units;
-using RackCad.Domain.Systems.Dynamic;
 
 namespace RackCad.Application.ProjectVariables
 {
@@ -359,7 +357,7 @@ namespace RackCad.Application.ProjectVariables
                     }
                     else if (discovery.Count > 0)
                     {
-                        var names = discovery.Consumers.Select(c => RackLabel(c.Authored?.Name)).Concat(discovery.Dynamics.Select(rack => RackLabel(rack.Name))).Distinct().ToList();
+                        var names = discovery.Consumers.Select(c => RackLabel(c.Authored?.Name)).Concat(discovery.Linked.Select(rack => RackLabel(rack.Name))).Distinct().ToList();
                         errors.Add(new ProjectVariableDraftError(row.Key, ProjectVariableDraftField.Removal,
                             (names.Count == 1 ? "La usa " : "La usan ") + List(names) + ", así que no se puede eliminar sin más: usa «Desvincular todos y eliminar…», que conserva su valor."));
                     }
@@ -407,18 +405,18 @@ namespace RackCad.Application.ProjectVariables
             var siblings = new Dictionary<string, IReadOnlyList<ProjectVariableScanEntry>>(StringComparer.OrdinalIgnoreCase);
             var rackNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
-            // I-74 Lote 15 (ADR-0064): the Dinámicos, each with the design it is left with. Their numbers are in the design, so a link that goes
+            // I-74 Lotes 15 and 17 (ADR-0064): the racks whose links travel in their design, each with the design it is left with. Their numbers are in the design, so a link that goes
             // leaves the number it has.
-            var dynamics = new Dictionary<string, (DynamicVariableRack Rack, DynamicRackDesign Design)>(StringComparer.OrdinalIgnoreCase);
+            var linked = new Dictionary<string, (LinkedVariableRack Rack, LinkedRackDesign Design)>(StringComparer.OrdinalIgnoreCase);
 
             var decisions = new List<RepairDecisionObservation>();
             foreach (var rack in repairs)
             {
-                if (DynamicVariableRacks.Find(entries, rack) is { } broken && DynamicLinks.Assess(broken.Design, baseUsable, context?.Products) is { CanRepair: true } damage)
+                if (LinkedVariableRacks.Find(entries, rack) is { } broken && broken.Design.Assess(baseUsable, context?.Products) is { CanRepair: true } damage)
                 {
                     decisions.AddRange(damage.Missing.Select(link => RepairDecisionObservation.Capture(
-                        broken.RackId, link.PropertyId, ValueLinksJson.Read(broken.Design.ValueLinks[link.PropertyToken]), link.RepairReason)));
-                    dynamics[rack] = (broken, DynamicLinks.Without(broken.Design, damage.Missing.Select(link => link.PropertyToken)));
+                        broken.RackId, link.PropertyId, ValueLinksJson.Read(broken.Design.Links[link.PropertyToken]), link.RepairReason)));
+                    linked[rack] = (broken, broken.Design.Without(damage.Missing.Select(link => link.PropertyToken)));
                     continue;
                 }
 
@@ -493,18 +491,18 @@ namespace RackCad.Application.ProjectVariables
                     }
                 }
 
-                foreach (var rack in discovery.Dynamics)
+                foreach (var rack in discovery.Linked)
                 {
-                    var bound = DynamicLinks.PropertiesBoundTo(rack.Design, id);
-                    if (bound.Count != DynamicLinks.PropertiesReading(rack.Design, id).Count)
+                    var bound = DesignLinks.PropertiesBoundTo(rack.Design.Links, id);
+                    if (bound.Count != DesignLinks.PropertiesReading(rack.Design.Links, id).Count)
                     {
                         errors.Add(new ProjectVariableDraftError(row.Key, ProjectVariableDraftField.Removal,
                             RackLabel(rack.Name) + " la usa dentro de una fórmula de propiedad: no se puede desvincular desde aquí."));
                         continue;
                     }
 
-                    var source = dynamics.TryGetValue(rack.RackId, out var planned) ? planned.Design : rack.Design;
-                    var current = DynamicEffectiveDesign.ResolveAgainst(source, baseUsable, context.Products);
+                    var source = linked.TryGetValue(rack.RackId, out var planned) ? planned.Design : rack.Design;
+                    var current = EffectiveDesigns.ResolveAgainst(source, baseUsable, context.Products);
                     if (!current.IsSuccess)
                     {
                         errors.Add(new ProjectVariableDraftError(rack.RackId, ProjectVariableDraftField.Rack,
@@ -512,7 +510,7 @@ namespace RackCad.Application.ProjectVariables
                         continue;
                     }
 
-                    dynamics[rack.RackId] = (rack, DynamicLinks.Without(current.Design, bound.Select(property => property.Value)));
+                    linked[rack.RackId] = (rack, current.Design.Without(bound.Select(property => property.Value)));
                 }
             }
 
@@ -544,7 +542,7 @@ namespace RackCad.Application.ProjectVariables
                             siblings[consumer.RackId] = consumer.Siblings;
                         }
 
-                        foreach (var rack in discovery.Dynamics) dynamics.TryAdd(rack.RackId, (rack, rack.Design));
+                        foreach (var rack in discovery.Linked) linked.TryAdd(rack.RackId, (rack, rack.Design));
                     }
                 }
             }
@@ -563,13 +561,13 @@ namespace RackCad.Application.ProjectVariables
                 racks.Add(new RackMutation(rack, SelectiveStructureCounts.Follow(authored[rack], effective.Design, context), effective.Design, siblings[rack]));
             }
 
-            var dynamicRacks = new List<DynamicRackMutation>();
-            foreach (var (rack, design) in dynamics.OrderBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase).Select(pair => pair.Value))
+            var linkedRacks = new List<LinkedRackMutation>();
+            foreach (var (rack, design) in linked.OrderBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase).Select(pair => pair.Value))
             {
-                var effective = DynamicEffectiveDesign.ResolveAgainst(design, finalUsable, context.Products);
+                var effective = EffectiveDesigns.ResolveAgainst(design, finalUsable, context.Products);
                 if (effective.IsSuccess)
                 {
-                    dynamicRacks.Add(new DynamicRackMutation(rack.RackId, rack.Name, rack.Design, effective.Design, rack.Siblings, effective.Report));
+                    linkedRacks.Add(new LinkedRackMutation(rack.RackId, rack.Name, rack.Design, effective.Design, rack.Siblings, effective.Report));
                 }
                 else
                 {
@@ -585,12 +583,12 @@ namespace RackCad.Application.ProjectVariables
 
             // I-74 Lote 03 (Proposal V3 §8.2): the commit looks again at each repair of the batch and at the variables its racks keep. Those
             // are measured here, once each, over the register the batch leaves: a repair measured its own over the one it found.
-            var retained = repairs.SelectMany(rack => dynamics.TryGetValue(rack, out var repaired) ? DynamicVariableRacks.SymbolsOf(repaired.Design)
+            var retained = repairs.SelectMany(rack => linked.TryGetValue(rack, out var repaired) ? LinkedVariableRacks.SymbolsOf(repaired.Design)
                     : ProjectVariableMutationPreflight.ReadSymbols(authored[rack])).Distinct()
                 .Select(symbol => SymbolResultObservation.Capture(symbol, SymbolObservationPhase.After, finalEvaluation.Result(symbol)));
             var plan = MutationPlan.Of(registryChanges ? RegistryMutation.Replace(document, baseDocument) : RegistryMutation.None, racks,
-                new PlanReadSet(retained, decisions), dynamicRacks);
-            return Done(plan, racks.Select(r => r.RackId).Concat(dynamicRacks.Select(r => r.RackId)).OrderBy(id => id, StringComparer.OrdinalIgnoreCase).ToList());
+                new PlanReadSet(retained, decisions), linkedRacks);
+            return Done(plan, racks.Select(r => r.RackId).Concat(linkedRacks.Select(r => r.RackId)).OrderBy(id => id, StringComparer.OrdinalIgnoreCase).ToList());
         }
 
         // ------------------------------------------------------------------ helpers

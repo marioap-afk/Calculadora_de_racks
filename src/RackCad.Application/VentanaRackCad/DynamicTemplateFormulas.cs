@@ -12,7 +12,7 @@ namespace RackCad.Application.VentanaRackCad
     /// How a Dinámico of the library opens in a drawing: the design with the links that hold here and the values their variables give, or none
     /// (<see cref="Read"/> null: it opens with its numbers), and what the window says about it.
     /// </summary>
-    public sealed record DynamicTemplatePlan(DynamicEffectiveDesignResult Read, string Notice);
+    public sealed record DynamicTemplatePlan(EffectiveDesignResult<DynamicRackDesign> Read, string Notice);
 
     /// <summary>
     /// The links of a Dinámico of the library (I-74 Lote 16; decision 12 of the Owner, ADR-0057), with the rules and the words of the Selectivo

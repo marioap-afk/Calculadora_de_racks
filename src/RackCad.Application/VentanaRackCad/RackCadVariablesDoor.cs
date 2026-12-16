@@ -203,9 +203,9 @@ namespace RackCad.Application.VentanaRackCad
             }
 
             // I-74 Lote 15 (ADR-0064): the Dinámicos, with the change of their structure and what rebuilding them left to say.
-            foreach (var rack in plan.DynamicMutations)
+            foreach (var rack in plan.LinkedMutations)
             {
-                var text = string.Join(" ", new[] { DynamicStructureCounts.Notice(rack.Before, rack.Output), rack.Report }.Where(part => part != null));
+                var text = string.Join(" ", new[] { rack.Before.StructureNotice(rack.Output), rack.Report }.Where(part => part != null));
                 if (text.Length > 0) notices.Add(new VariablesRackNotice(rack.RackId, text, rack.Name));
             }
 

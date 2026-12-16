@@ -105,9 +105,9 @@ namespace RackCad.Application.Bom
 
             var representative = siblings[0].DefinitionId;
 
-            if (siblings[0].IsDynamic && DynamicVariableRacks.Linked(siblings).Count > 0)
+            if (siblings[0].HoldsItsLinks && LinkedVariableRacks.Linked(siblings).Count > 0)
             {
-                return DynamicVariableRacks.One(rackId, siblings, out var error) != null
+                return LinkedVariableRacks.One(rackId, siblings, out var error) != null
                     ? BomAuthorityResult.Success(null, representative)
                     : BomAuthorityResult.NoAuthority(
                         siblings.Any(view => view.UnreadableLinks) ? BomAuthorityOutcome.UnreadableSibling : BomAuthorityOutcome.DivergentSiblings, error);

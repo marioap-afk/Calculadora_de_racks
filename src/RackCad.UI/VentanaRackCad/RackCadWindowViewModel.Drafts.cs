@@ -449,7 +449,7 @@ namespace RackCad.UI.VentanaRackCad
                     return null;
                 }
 
-                taken = RackDoorRules.DynamicValuesTaken(copy);
+                taken = RackDoorRules.ValuesTaken(copy);
             }
 
             // I-74 Lote 16 (ADR-0057, decision 12 of the Owner): a design of the library brings the links whose formulas hold in this drawing, as
@@ -459,7 +459,7 @@ namespace RackCad.UI.VentanaRackCad
             if (template?.Read != null)
             {
                 editor.TakeDesignAsEdit(template.Read.Design, isCopy: false);
-                taken = RackDoorRules.DynamicValuesTaken(template.Read);
+                taken = RackDoorRules.ValuesTaken(template.Read);
             }
 
             Wire(editor);

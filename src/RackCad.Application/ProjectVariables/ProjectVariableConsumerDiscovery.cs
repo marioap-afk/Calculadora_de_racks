@@ -44,11 +44,11 @@ namespace RackCad.Application.ProjectVariables
             ConsumerDiscoveryOutcome outcome,
             IReadOnlyList<ProjectVariableConsumer> consumers,
             string error,
-            IReadOnlyList<DynamicVariableRack> dynamics = null)
+            IReadOnlyList<LinkedVariableRack> linked = null)
         {
             Outcome = outcome;
             Consumers = consumers;
-            Dynamics = dynamics ?? new DynamicVariableRack[0];
+            Linked = linked ?? new LinkedVariableRack[0];
             Error = error;
         }
 
@@ -62,14 +62,14 @@ namespace RackCad.Application.ProjectVariables
         public bool IsSuccess => Outcome == ConsumerDiscoveryOutcome.Success;
 
         /// <summary>The Dinámicos that use it (I-74 Lote 15, ADR-0064), beside the racks of the Selectivo in <see cref="Consumers"/>.</summary>
-        public IReadOnlyList<DynamicVariableRack> Dynamics { get; }
+        public IReadOnlyList<LinkedVariableRack> Linked { get; }
 
         /// <summary>How many racks use it, of every system.</summary>
-        public int Count => Consumers.Count + Dynamics.Count;
+        public int Count => Consumers.Count + Linked.Count;
 
         public static ConsumerDiscoveryResult Success(
-            IReadOnlyList<ProjectVariableConsumer> consumers, IReadOnlyList<DynamicVariableRack> dynamics = null)
-            => new ConsumerDiscoveryResult(ConsumerDiscoveryOutcome.Success, consumers ?? None, null, dynamics);
+            IReadOnlyList<ProjectVariableConsumer> consumers, IReadOnlyList<LinkedVariableRack> linked = null)
+            => new ConsumerDiscoveryResult(ConsumerDiscoveryOutcome.Success, consumers ?? None, null, linked);
 
         public static ConsumerDiscoveryResult Abort(string error)
             => new ConsumerDiscoveryResult(ConsumerDiscoveryOutcome.Abort, None, error);
@@ -171,8 +171,8 @@ namespace RackCad.Application.ProjectVariables
                 consumers.Add(new ProjectVariableConsumer(group.Key, authority.Authored, group.Value));
             }
 
-            var dynamics = DynamicVariableRacks.Reading(entries, targets, out var dynamicError);
-            return dynamicError == null ? ConsumerDiscoveryResult.Success(consumers, dynamics) : ConsumerDiscoveryResult.Abort(dynamicError);
+            var linked = LinkedVariableRacks.Reading(entries, targets, out var linkedError);
+            return linkedError == null ? ConsumerDiscoveryResult.Success(consumers, linked) : ConsumerDiscoveryResult.Abort(linkedError);
         }
 
         /// <summary>

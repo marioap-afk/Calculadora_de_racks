@@ -68,14 +68,14 @@ namespace RackCad.Tests
         public void ARackWithNoLinksTakesNoPartAndItsDesignIsNotEvenRead()
         {
             var plain = View(Json(DynamicLinkedPropertyTests.Draft().Design));
-            Assert.True(plain.IsDynamic);
-            Assert.Null(plain.LinkedDynamic);
+            Assert.True(plain.HoldsItsLinks);
+            Assert.Null(plain.LinkedDesign);
             Assert.False(plain.UnreadableLinks);
             Assert.False(View("{ esto no es un diseño").UnreadableLinks); // it has no links to speak of, as before this lot
 
             var result = Plan(Register(), new List<ProjectVariableScanEntry> { plain }, null, PeralteRow("60"));
             Assert.True(result.IsSuccess, Errors(result));
-            Assert.Empty(result.Plan.DynamicMutations);
+            Assert.Empty(result.Plan.LinkedMutations);
             Assert.Empty(result.RedrawnRackIds);
         }
 
@@ -88,7 +88,7 @@ namespace RackCad.Tests
             var result = Plan(Register(), new List<ProjectVariableScanEntry> { later }, null, PeralteRow("60"));
             Assert.False(result.IsSuccess);
             Assert.Contains("no puede interpretar", Errors(result));
-            Assert.Empty(result.Plan.DynamicMutations);
+            Assert.Empty(result.Plan.LinkedMutations);
         }
 
         [Fact]
@@ -106,7 +106,7 @@ namespace RackCad.Tests
             {
                 var result = Plan(Register(), views, null, PeralteRow("60"));
                 Assert.False(result.IsSuccess);
-                Assert.Empty(result.Plan.DynamicMutations);
+                Assert.Empty(result.Plan.LinkedMutations);
             }
         }
 
@@ -120,12 +120,12 @@ namespace RackCad.Tests
 
             Assert.True(result.IsSuccess, Errors(result));
             Assert.Equal(new[] { RackA }, result.RedrawnRackIds); // the other one reads «N»
-            var rack = Assert.Single(result.Plan.DynamicMutations);
+            var rack = Assert.Single(result.Plan.LinkedMutations);
             Assert.Equal("Dinámico A", rack.Name);
             Assert.Equal(2, rack.Destinations.Count);
-            Assert.Equal(50.0, rack.Before.Pallet.Depth);
-            Assert.Equal(60.0, rack.Output.Pallet.Depth);
-            Assert.Equal(rack.Before.ValueLinks[Depth.Value], rack.Output.ValueLinks[Depth.Value]);
+            Assert.Equal(50.0, rack.Before.Dynamic.Pallet.Depth);
+            Assert.Equal(60.0, rack.Output.Dynamic.Pallet.Depth);
+            Assert.Equal(rack.Before.Dynamic.ValueLinks[Depth.Value], rack.Output.Dynamic.ValueLinks[Depth.Value]);
             Assert.Equal(1, result.Plan.RackCount);
             Assert.Empty(result.Plan.RackMutations);
         }
@@ -143,7 +143,7 @@ namespace RackCad.Tests
 
             Assert.True(plan.CanWrite, plan.Reason);
             Assert.Equal(new[] { RackA }, plan.RedrawnRackIds);
-            Assert.Equal(4, plan.Variables.DynamicMutations.Single().Output.Fronts[0].LoadLevels);
+            Assert.Equal(4, plan.Variables.LinkedMutations.Single().Output.Dynamic.Fronts[0].LoadLevels);
             var notice = Assert.Single(plan.Notices);
             Assert.Equal((RackA, "Dinámico A"), (notice.RackId, notice.Name));
             Assert.Contains("F1 pasa de 3 niveles a 4 niveles", notice.Text);
@@ -157,7 +157,7 @@ namespace RackCad.Tests
             Assert.False(result.IsSuccess);
             Assert.Contains("Dinámico A no se podría redibujar con este borrador", Errors(result));
             Assert.Contains("entero mayor o igual que 2", Errors(result));
-            Assert.Empty(result.Plan.DynamicMutations);
+            Assert.Empty(result.Plan.LinkedMutations);
         }
 
         [Fact]
@@ -170,10 +170,10 @@ namespace RackCad.Tests
 
             var result = Plan(Register(), entries, null, PeralteRow(null, ProjectVariableDraftRemoval.UnlinkAllAndDelete));
             Assert.True(result.IsSuccess, Errors(result));
-            var rack = Assert.Single(result.Plan.DynamicMutations);
-            Assert.Equal(50.0, rack.Output.Pallet.Depth);
-            Assert.Empty(rack.Output.ValueLinks);
-            Assert.Single(rack.Before.ValueLinks); // the design of the plan is a copy
+            var rack = Assert.Single(result.Plan.LinkedMutations);
+            Assert.Equal(50.0, rack.Output.Dynamic.Pallet.Depth);
+            Assert.Empty(rack.Output.Dynamic.ValueLinks);
+            Assert.Single(rack.Before.Dynamic.ValueLinks); // the design of the plan is a copy
             Assert.DoesNotContain(Written(result, Register()).Variables, variable => variable.VariableId == X);
         }
 
@@ -193,9 +193,9 @@ namespace RackCad.Tests
 
             var result = Plan(register, entries, new[] { RackA });
             Assert.True(result.IsSuccess, Errors(result));
-            var rack = Assert.Single(result.Plan.DynamicMutations);
-            Assert.Equal(50.0, rack.Output.Pallet.Depth);
-            Assert.Equal(new[] { "dynamic.front.levels@1" }, rack.Output.ValueLinks.Keys);
+            var rack = Assert.Single(result.Plan.LinkedMutations);
+            Assert.Equal(50.0, rack.Output.Dynamic.Pallet.Depth);
+            Assert.Equal(new[] { "dynamic.front.levels@1" }, rack.Output.Dynamic.ValueLinks.Keys);
             Assert.Equal(Depth, Assert.Single(result.Plan.PlanReadSet.RepairDecisionObservations).PropertyId);
 
             var commit = Commit(result.Plan, register, entries);
@@ -429,7 +429,7 @@ namespace RackCad.Tests
             design.CabeceraTemplate = SelectiveTemplateFixtures.Template("t1", "Reforzada", 480.0);
             var result = Plan(Register(), Views(design), null, new ProjectVariableDraftRow(N, false, "N", "4"));
             Assert.True(result.IsSuccess, Errors(result));
-            var output = result.Plan.DynamicMutations.Single().Output;
+            var output = result.Plan.LinkedMutations.Single().Output.Dynamic;
             Assert.All(output.Fronts, front => Assert.Equal(4, front.LoadLevels));
             Assert.Equal("t1", output.CabeceraTemplate.Id);
             Assert.Equal(480.0, output.CabeceraTemplate.Cabecera.Height);
@@ -516,12 +516,12 @@ namespace RackCad.Tests
             Assert.False(result.IsSuccess);
             Assert.Contains("Dinámico A", Errors(result));
             Assert.Contains("Al menos un frente", Errors(result));
-            Assert.Empty(result.Plan.DynamicMutations);
+            Assert.Empty(result.Plan.LinkedMutations);
 
             design.Fronts[1].IsActive = true;
             var blank = Plan(YesNo(false), Views(design), null, new ProjectVariableDraftRow(X, false, "V", "Sí", Type: VariableType.Boolean));
             Assert.True(blank.IsSuccess, Errors(blank));
-            var output = blank.Plan.DynamicMutations.Single().Output;
+            var output = blank.Plan.LinkedMutations.Single().Output.Dynamic;
             Assert.Equal((false, true), (output.Fronts[0].IsActive, output.Fronts[1].IsActive));
             Assert.Equal(design.Fronts[0].LoadLevels, output.Fronts[0].LoadLevels); // it keeps its configuration, as the button does
         }

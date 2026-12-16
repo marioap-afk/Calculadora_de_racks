@@ -284,7 +284,7 @@ namespace RackCad.Plugin
                         erasing.AddRange(orphans);
                     }
 
-                    foreach (var rack in plan.DynamicMutations)
+                    foreach (var rack in plan.LinkedMutations)
                     {
                         if (PrepareDynamic(document, rack, catalog, prepared, erasing) is { } refusal)
                         {

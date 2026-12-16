@@ -308,24 +308,24 @@ namespace RackCad.Application.VentanaRackCad
             var now = DynamicEffectiveDesign.Resolve(design, registry, catalog);
             if (!now.IsSuccess) return UpdateAllText.Sentence(now.Error) + " No se escribió nada.";
             if (!now.Changed) return null;
-            return DynamicMovedText(now) + (newRack
+            return MovedText(now) + (newRack
                 ? " desde que se abrió el borrador: no se insertó nada. Pulsa «Volver a abrir» para seguir con los de ahora."
                 : " desde que se abrió el rack aquí: no se escribió nada." + ReopenText);
         }
 
         // «El valor de lo que gobierna el claro libre cambió», «Los valores de lo que gobierna … y … cambiaron».
-        private static string DynamicMovedText(DynamicEffectiveDesignResult now)
+        private static string MovedText(EffectiveDesignResult now)
             => (now.Moved.Count == 1 ? "El valor de lo que gobierna " : "Los valores de lo que gobierna ")
                + Enumerate(SelectiveLinkedPropertyLabels.Grouped(SelectiveLinkedPropertyLabels.Ordered(now.Moved), Named))
                + (now.Moved.Count == 1 ? " cambió" : " cambiaron");
 
         /// <summary>
-        /// What the editor of a Dinámico says when its draft takes the values its variables give now (I-74 Lote 15): which ones, and what the
+        /// What the editor of a Dinámico or of a Push Back says when its draft takes the values its variables give now (I-74 Lote 15): which ones, and what the
         /// change did to the rack; null when no value changed.
         /// </summary>
-        public static string DynamicValuesTaken(DynamicEffectiveDesignResult now)
+        public static string ValuesTaken(EffectiveDesignResult now)
             => now == null || !now.Changed ? null
-                : DynamicMovedText(now) + ": el borrador ya los tiene." + (now.Report == null ? string.Empty : " " + now.Report);
+                : MovedText(now) + ": el borrador ya los tiene." + (now.Report == null ? string.Empty : " " + now.Report);
 
         // What the window can do after a refusal of S-04: «Descartar» goes back to what it opened, so only a new opening reads the drawing again
         // (S-24, M-06 of the review of the entrega 1).

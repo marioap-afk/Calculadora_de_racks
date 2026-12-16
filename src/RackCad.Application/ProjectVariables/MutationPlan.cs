@@ -228,19 +228,19 @@ namespace RackCad.Application.ProjectVariables
             RegistryMutation registryMutation,
             IReadOnlyList<RackMutation> rackMutations,
             PlanReadSet planReadSet,
-            IReadOnlyList<DynamicRackMutation> dynamicMutations = null)
+            IReadOnlyList<LinkedRackMutation> linkedMutations = null)
         {
             RegistryMutation = registryMutation;
             RackMutations = rackMutations;
             PlanReadSet = planReadSet;
-            DynamicMutations = dynamicMutations ?? Array.Empty<DynamicRackMutation>();
+            LinkedMutations = linkedMutations ?? Array.Empty<LinkedRackMutation>();
         }
 
         /// <summary>The Dinámicos the plan writes (I-74 Lote 15, ADR-0064), beside the racks of the Selectivo in <see cref="RackMutations"/>.</summary>
-        public IReadOnlyList<DynamicRackMutation> DynamicMutations { get; }
+        public IReadOnlyList<LinkedRackMutation> LinkedMutations { get; }
 
         /// <summary>How many racks the plan writes, of every system.</summary>
-        public int RackCount => RackMutations.Count + DynamicMutations.Count;
+        public int RackCount => RackMutations.Count + LinkedMutations.Count;
 
         public RegistryMutation RegistryMutation { get; }
 
@@ -260,8 +260,8 @@ namespace RackCad.Application.ProjectVariables
             RegistryMutation registry,
             IReadOnlyList<RackMutation> racks,
             PlanReadSet planReadSet,
-            IReadOnlyList<DynamicRackMutation> dynamics = null)
-            => new MutationPlan(registry ?? RegistryMutation.None, racks ?? NoRacks, planReadSet ?? PlanReadSet.Empty, dynamics);
+            IReadOnlyList<LinkedRackMutation> linked = null)
+            => new MutationPlan(registry ?? RegistryMutation.None, racks ?? NoRacks, planReadSet ?? PlanReadSet.Empty, linked);
     }
 
     /// <summary>

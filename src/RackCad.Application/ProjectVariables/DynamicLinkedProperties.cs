@@ -17,14 +17,14 @@ namespace RackCad.Application.ProjectVariables
     /// put in the draft. Both are mechanical: they move one value. A value is put through the draft, and not in the design, because the pallet and
     /// the positions of a Dinámico rebuild its modules: <see cref="DynamicDraftEditor"/> is the one piece that knows how.
     /// </summary>
-    internal sealed class DynamicLinkedProperty : LinkedPropertyRow
+    internal sealed class DynamicLinkedProperty : DraftLinkedProperty
     {
         internal DynamicLinkedProperty(
             PropertyId propertyId, VariableType variableType, LinkedPropertyDomain domain, SelectivePlaceKind? elementKind, bool isCount,
             Func<DynamicRackDesign, SelectivePlace, double> read, Func<DynamicDraftEditor, SelectivePlace, double> readDraft,
             Action<DynamicDraftEditor, SelectivePlace, double> put, SelectiveLinkedText text, SelectivePlace? place = null,
             double? automatic = null, Func<DynamicDraftEditor, SelectivePlace, string> judge = null)
-            : base(propertyId, variableType, domain, text, null)
+            : base(propertyId, variableType, domain, text)
         {
             Automatic = automatic;
             Judge = judge;
@@ -40,7 +40,7 @@ namespace RackCad.Application.ProjectVariables
         internal DynamicLinkedProperty(
             PropertyId propertyId, VariableType variableType, LinkedPropertyDomain domain, SelectivePlaceKind? elementKind, SelectiveLinkedText text,
             DynamicSafetyField safety, SelectivePlace? place, double? automatic)
-            : base(propertyId, variableType, domain, text, null)
+            : base(propertyId, variableType, domain, text)
         {
             Safety = safety ?? throw new ArgumentNullException(nameof(safety));
             ElementKind = elementKind;
@@ -61,18 +61,19 @@ namespace RackCad.Application.ProjectVariables
 
         private Func<DynamicDraftEditor, SelectivePlace, string> Judge { get; }
 
-        /// <summary>A count of the structure: it is put before the measures, because it adds and takes the elements they are of.</summary>
-        internal bool IsCount { get; }
+        private bool IsCount { get; }
+
+        // The fronts first, then the counts of each front that stays, and then the measures of what there is.
+        internal override int PutOrder => !IsCount ? 2 : Place.HasValue ? 1 : 0;
+
+        // 48 in from a formula in millimeters is 48.00000000000001, and the rack would not write it: it is the depth it has, or it would look changed for ever.
+        internal override bool Same(double now, double value)
+            => PropertyId == DynamicLinkedProperties.PalletDepth ? Math.Abs(now - value) < DynamicEditorDesignAssembler.SameDepth : base.Same(now, value);
 
         /// <summary>The field may be left empty, and then it is computed (I-74 Lote 16): none of «Lo esencial».</summary>
         internal override bool EmptyIsAutomatic => Automatic.HasValue;
 
         internal override double AutomaticValue => Automatic ?? 0.0;
-
-        internal override bool UnlinksToAutomatic => true;
-
-        /// <summary>The fields of the Dinámico always took «96,5», and they still do.</summary>
-        internal override bool ReadsDecimalComma => true;
 
         internal override SelectivePlace? Place { get; }
 
@@ -86,15 +87,19 @@ namespace RackCad.Application.ProjectVariables
             => Safety == null ? ReadAt(design, Place ?? default) : ReadSafety(design.SafetySelections, catalog, design.Fronts.Count);
 
         /// <summary>The number of the draft.</summary>
-        internal double ReadDraft(DynamicDraftEditor draft)
-            => Safety == null ? ReadDraftAt(draft, Place ?? default) : ReadSafety(draft.SafetySelections, draft.Catalog, draft.Matrix.Count);
+        internal override double ReadDraft(LinkedDraftEditor editor)
+        {
+            var draft = (DynamicDraftEditor)editor;
+            return Safety == null ? ReadDraftAt(draft, Place ?? default) : ReadSafety(draft.SafetySelections, draft.Catalog, draft.Matrix.Count);
+        }
 
         private double ReadSafety(IEnumerable<SelectiveSafetySelection> safety, RackCatalog catalog, int fronts)
             => Safety.Of(safety, catalog) is { } selection ? Safety.Read(selection, Place ?? default, fronts + 1) : double.NaN;
 
         /// <summary>Puts the number in the draft, which is not recomposed.</summary>
-        internal void Put(DynamicDraftEditor draft, double value)
+        internal override void Put(LinkedDraftEditor editor, double value)
         {
+            var draft = (DynamicDraftEditor)editor;
             if (Safety == null) PutAt(draft, Place ?? default, value);
             else if (Safety.Of(draft.SafetySelections, draft.Catalog) is { } selection) Safety.Put(selection, Place ?? default, draft.Matrix.Count + 1, value);
         }
@@ -103,13 +108,13 @@ namespace RackCad.Application.ProjectVariables
         /// Why this field never takes that value («el lado general no puede ser «Automático»…»), or null: asked before it is put, because a
         /// variant of another family would take the piece out of the rack.
         /// </summary>
-        internal string Refuses(double value, RackCatalog catalog) => Safety?.Refusal?.Invoke(catalog, value);
+        internal override string Refuses(double value, RackCatalog catalog) => Safety?.Refusal?.Invoke(catalog, value);
 
         /// <summary>
         /// Why the number this field has in the draft does not go with the rest of the rack («debe ser uno del catálogo: 3, 4 y 5 in.»), or null:
         /// what its field refuses by hand beyond its domain (I-74 Lote 16). Asked of a value written there and of every link.
         /// </summary>
-        internal string Misfit(DynamicDraftEditor draft) => Judge?.Invoke(draft, Place ?? default);
+        internal override string Misfit(LinkedDraftEditor draft) => Judge?.Invoke((DynamicDraftEditor)draft, Place ?? default);
 
         /// <summary>This row in <paramref name="place"/>, with the identity and the texts of that element.</summary>
         internal DynamicLinkedProperty In(SelectivePlace place)

@@ -56,7 +56,7 @@ namespace RackCad.Tests
             Assert.True(draft.Recompose(), draft.LastError);
         }
 
-        private static DynamicEffectiveDesignResult Resolve(DynamicRackDesign design, ProjectVariablesDocument register, RackCatalog catalog = null)
+        private static EffectiveDesignResult<DynamicRackDesign> Resolve(DynamicRackDesign design, ProjectVariablesDocument register, RackCatalog catalog = null)
             => DynamicEffectiveDesign.Resolve(design, ProjectVariablesReadResult.Readable(register), catalog ?? Catalog);
 
         /// <summary>El catálogo del producto con un poste formado más y con dos peraltes en el larguero IN/OUT: con los del producto esas dos listas tienen una sola opción.</summary>

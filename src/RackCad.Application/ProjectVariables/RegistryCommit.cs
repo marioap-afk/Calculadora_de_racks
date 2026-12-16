@@ -163,7 +163,7 @@ namespace RackCad.Application.ProjectVariables
 
             return plan.RegistryMutation.Kind != RegistryMutationKind.None
                    || !plan.PlanReadSet.IsEmpty
-                   || plan.DynamicMutations.Count > 0 // I-74 Lote 15: a Dinámico is written only over the design the plan was made from
+                   || plan.LinkedMutations.Count > 0 // I-74 Lote 15: a rack with its links in its design is written only over the design the plan was made from
                    || plan.RackMutations.Any(IsInScope);
         }
 
@@ -246,9 +246,9 @@ namespace RackCad.Application.ProjectVariables
 
             foreach (var observation in repairObservations)
             {
-                if (DynamicVariableRacks.Find(currentRacks, observation.RackId) is { } broken)
+                if (LinkedVariableRacks.Find(currentRacks, observation.RackId) is { } broken)
                 {
-                    var now = DynamicLinks.Assess(broken.Design, accreditation.Registry, context?.Products).Inspections
+                    var now = broken.Design.Assess(accreditation.Registry, context?.Products).Inspections
                         .FirstOrDefault(link => link.PropertyToken == observation.PropertyId.Value);
                     if (now?.RepairReason == null || !observation.Matches(now.RepairReason))
                     {
@@ -299,7 +299,7 @@ namespace RackCad.Application.ProjectVariables
             // None (nothing is written and TryWrite is not called).
             var refusal = AccreditRacksInScope(plan, accreditation.Registry, afterRegistry, currentRacks, context)
                           ?? TemplateRefusal(plan, accreditation.Registry, context)
-                          ?? DynamicRefusal(plan, afterRegistry, currentRacks, context);
+                          ?? LinkedRefusal(plan, afterRegistry, currentRacks, context);
             if (refusal != null)
             {
                 return RegistryCommitPreparation.Blocked(refusal);
@@ -479,20 +479,20 @@ namespace RackCad.Application.ProjectVariables
         /// Why a rack of the plan is refused for its frente or level templates (I-76; <see cref="SelectiveTemplateLinkGuard"/>): a variable
         /// does not change what a template gives, as the window does not. Null when every rack keeps them.
         /// </summary>
-        // I-74 Lote 15 (ADR-0064): each Dinámico of the plan is still the one it was made from, and the variables that will be written give exactly
+        // I-74 Lote 15 (ADR-0064): each rack of the plan whose links travel in its design is still the one it was made from, and the variables that will be written give exactly
         // the numbers of the design its views will hold.
-        private static string DynamicRefusal(
+        private static string LinkedRefusal(
             MutationPlan plan, UsableProjectVariablesRegistry candidate, IReadOnlyList<ProjectVariableScanEntry> currentRacks, SelectiveLinkedContext context)
         {
-            foreach (var rack in plan.DynamicMutations)
+            foreach (var rack in plan.LinkedMutations)
             {
-                var drawn = DynamicVariableRacks.Find(currentRacks, rack.RackId);
-                if (drawn == null || !Same(drawn.Design, rack.Before))
+                var drawn = LinkedVariableRacks.Find(currentRacks, rack.RackId);
+                if (drawn == null || !drawn.Design.SameAs(rack.Before))
                 {
                     return SelectiveSplitFitGuard.StalePlanText;
                 }
 
-                var resolution = RackCad.Application.Systems.Dynamic.DynamicEffectiveDesign.ResolveAgainst(rack.Output, candidate, context.Products);
+                var resolution = EffectiveDesigns.ResolveAgainst(rack.Output, candidate, context.Products);
                 if (!resolution.IsSuccess || resolution.Changed)
                 {
                     return SelectiveSplitFitGuard.StalePlanText;
@@ -501,9 +501,6 @@ namespace RackCad.Application.ProjectVariables
 
             return null;
         }
-
-        private static bool Same(RackCad.Domain.Systems.Dynamic.DynamicRackDesign a, RackCad.Domain.Systems.Dynamic.DynamicRackDesign b)
-            => RackCad.Application.Systems.Shared.AuthoredTypedValues.Same(DynamicRackSystemDocument.From(a), DynamicRackSystemDocument.From(b));
 
         private static string TemplateRefusal(MutationPlan plan, UsableProjectVariablesRegistry reread, SelectiveLinkedContext context)
         {
