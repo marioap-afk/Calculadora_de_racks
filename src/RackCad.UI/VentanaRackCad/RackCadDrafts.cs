@@ -142,7 +142,7 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>Where the design of a draft that was opened again comes from.</summary>
         internal const string ReopenedOrigin = "abierto otra vez con las variables y los productos de ahora";
 
-        /// <summary>I-74 Lote 03 (Proposal V3 §4.2): what a Selectivo born without the variables of the drawing adds to its first message.</summary>
+        /// <summary>I-74 Lote 03 (Proposal V3 §4.2): what a Selectivo, or a Dinámico (Lote 15), born without the variables of the drawing adds to its first message.</summary>
         internal static string LiteralText(string why)
             => "Sus campos solo admiten números: no se pudieron leer las variables del proyecto. " + why?.TrimEnd('.') + ". Para vincularlos, pulsa «Volver a abrir».";
 

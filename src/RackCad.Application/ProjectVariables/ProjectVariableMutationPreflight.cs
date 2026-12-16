@@ -294,6 +294,11 @@ namespace RackCad.Application.ProjectVariables
                 return VariableMutationPreflightResult.Failed(discovery.Error);
             }
 
+            if (ClassicDynamicRefusal(discovery) is { } dynamicRefusal)
+            {
+                return VariableMutationPreflightResult.Failed(dynamicRefusal);
+            }
+
             var racks = new List<RackMutation>();
             var finalReads = new HashSet<SymbolId>();
 
@@ -375,13 +380,13 @@ namespace RackCad.Application.ProjectVariables
                 return VariableMutationPreflightResult.Failed(discovery.Error);
             }
 
-            if (discovery.Consumers.Count > 0)
+            if (discovery.Count > 0)
             {
                 return VariableMutationPreflightResult.Blocked(
                     "No se puede borrar la variable " + variableId + ": todavia la usan " +
-                    discovery.Consumers.Count + " rack(s). Desvinculalos primero, o usa la accion explicita " +
+                    discovery.Count + " rack(s). Desvinculalos primero, o usa la accion explicita " +
                     "que desvincula todos materializando el valor y despues borra.",
-                    Summarize(discovery.Consumers, variableId));
+                    Summarize(discovery, variableId));
             }
 
             return VariableMutationPreflightResult.Success(
@@ -435,6 +440,11 @@ namespace RackCad.Application.ProjectVariables
             if (!discovery.IsSuccess)
             {
                 return VariableMutationPreflightResult.Failed(discovery.Error);
+            }
+
+            if (ClassicDynamicRefusal(discovery) is { } dynamicRefusal)
+            {
+                return VariableMutationPreflightResult.Failed(dynamicRefusal);
             }
 
             foreach (var consumer in discovery.Consumers)
@@ -994,6 +1004,16 @@ namespace RackCad.Application.ProjectVariables
 
             return summaries;
         }
+
+        /// <summary>The racks of a discovery, of every system, with the fields of each one that use the variable (I-74 Lote 15).</summary>
+        internal static IReadOnlyList<VariableConsumerSummary> Summarize(ConsumerDiscoveryResult discovery, VariableId variableId)
+            => Summarize(discovery.Consumers, variableId).Concat(DynamicVariableRacks.Summarize(discovery.Dynamics, variableId)).ToList();
+
+        // I-74 Lote 15 (ADR-0064 with ADR-0052): the classic window of variables does not write Dinámicos; the page «Variables» does.
+        private static string ClassicDynamicRefusal(ConsumerDiscoveryResult discovery)
+            => discovery.Dynamics.Count == 0 ? null
+                : RackReasonText.Subject(discovery.Dynamics[0].RackId, discovery.Dynamics[0].Name)
+                  + " es Dinámico y usa esta variable: haz el cambio en la página «Variables» de la ventana RackCad.";
 
         private static VariableMutationPreflightResult Missing(VariableId variableId)
             => VariableMutationPreflightResult.Failed(

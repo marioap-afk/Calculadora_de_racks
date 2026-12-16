@@ -46,8 +46,15 @@ namespace RackCad.Application.VentanaRackCad
         /// <summary>The elements a variable or a formula governs now.</summary>
         public IReadOnlyCollection<PropertyId> LinkedElements => _links.Keys;
 
+        /// <summary>How the window calls a variable, for a link the draft does not know the name of: one that was just made.</summary>
+        public Func<VariableId, string> VariableName { get; set; }
+
         /// <summary>What the variable of that element is called; null when it has none or its name is not known.</summary>
-        public string VariableOf(PropertyId element) => _links.TryGetValue(element, out var link) ? link.Variable : null;
+        public string VariableOf(PropertyId element) => _links.TryGetValue(element, out var link) ? NameOf(link) : null;
+
+        private string NameOf(Link link)
+            => !string.IsNullOrWhiteSpace(link.Variable) ? link.Variable
+                : link.Source.Kind == LinkedPropertySourceKind.ProjectVariableReference ? VariableName?.Invoke(link.Source.VariableId) : null;
 
         /// <summary>The number the draft has there; null when the rack has no such element.</summary>
         public double? ValueOf(PropertyId element)
@@ -110,8 +117,8 @@ namespace RackCad.Application.VentanaRackCad
         public string RefusalOf(IReadOnlyList<PropertyId> elements, LinkedPropertyEditState state, double value)
         {
             if (Design == null) return null;
-            var probe = new DynamicDraftEditor(Catalog);
-            probe.LoadFrom(Design, Name);
+            var probe = new DynamicDraftEditor(Catalog) { VariableName = VariableName };
+            probe.LoadFrom(Design, Name, _links.ToDictionary(pair => pair.Key, pair => NameOf(pair.Value)));
             probe.SetSource(elements, state, value);
             return probe.Recompose() ? null : probe.LastError;
         }
@@ -171,12 +178,12 @@ namespace RackCad.Application.VentanaRackCad
             return null;
         }
 
-        private static string LinkReason(DynamicLinkedProperty row, Link link)
+        private string LinkReason(DynamicLinkedProperty row, Link link)
         {
             var feminine = row.Text.Feminine;
             return row.Text.Title + ": " + (feminine ? "la" : "lo") + " gobierna "
                    + (link.Source.IsExpression ? "una fórmula"
-                       : !string.IsNullOrWhiteSpace(link.Variable) ? "la variable de proyecto «" + link.Variable.Trim() + "»" : "una variable de proyecto")
+                       : NameOf(link) is { } name && !string.IsNullOrWhiteSpace(name) ? "la variable de proyecto «" + name.Trim() + "»" : "una variable de proyecto")
                    + ". Para " + (feminine ? "cambiarla" : "cambiarlo") + ", escribe un número en su campo o " + (feminine ? "desvincúlala." : "desvincúlalo.");
         }
 

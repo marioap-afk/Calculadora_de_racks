@@ -192,11 +192,14 @@ namespace RackCad.Application.VentanaRackCad
         internal static string Notice(SelectivePalletDesign before, SelectivePalletDesign after)
         {
             var changes = Changes(before, after);
-            if (changes.Count == 0) return null;
-            return "Cambia su estructura: " + string.Join("; ", changes) + "."
-                   + (Grows(after, before) ? " Lo que se quita se va con sus vínculos y con sus vistas colocadas." : string.Empty) // what shrinks is what grows the other way
-                   + (Grows(before, after) ? " Lo nuevo es copia de lo que ya había, sin vínculos." : string.Empty);
+            return changes.Count == 0 ? null : Notice(changes, shrinks: Grows(after, before), grows: Grows(before, after)); // what shrinks is what grows the other way
         }
+
+        /// <summary>The same words for the racks of every system (I-74 Lote 15).</summary>
+        internal static string Notice(IReadOnlyList<string> changes, bool shrinks, bool grows)
+            => "Cambia su estructura: " + string.Join("; ", changes) + "."
+               + (shrinks ? " Lo que se quita se va con sus vínculos y con sus vistas colocadas." : string.Empty)
+               + (grows ? " Lo nuevo es copia de lo que ya había, sin vínculos." : string.Empty);
 
         // Whether a count of the structure grows from before to after.
         private static bool Grows(SelectivePalletDesign before, SelectivePalletDesign after)
@@ -218,6 +221,6 @@ namespace RackCad.Application.VentanaRackCad
 
         private static string N(int index) => (index + 1).ToString(CultureInfo.InvariantCulture);
 
-        private static string Count(int count, string one, string many) => count.ToString(CultureInfo.InvariantCulture) + " " + (count == 1 ? one : many);
+        internal static string Count(int count, string one, string many) => count.ToString(CultureInfo.InvariantCulture) + " " + (count == 1 ? one : many);
     }
 }

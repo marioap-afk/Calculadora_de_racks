@@ -227,12 +227,20 @@ namespace RackCad.Application.ProjectVariables
         private MutationPlan(
             RegistryMutation registryMutation,
             IReadOnlyList<RackMutation> rackMutations,
-            PlanReadSet planReadSet)
+            PlanReadSet planReadSet,
+            IReadOnlyList<DynamicRackMutation> dynamicMutations = null)
         {
             RegistryMutation = registryMutation;
             RackMutations = rackMutations;
             PlanReadSet = planReadSet;
+            DynamicMutations = dynamicMutations ?? Array.Empty<DynamicRackMutation>();
         }
+
+        /// <summary>The Dinámicos the plan writes (I-74 Lote 15, ADR-0064), beside the racks of the Selectivo in <see cref="RackMutations"/>.</summary>
+        public IReadOnlyList<DynamicRackMutation> DynamicMutations { get; }
+
+        /// <summary>How many racks the plan writes, of every system.</summary>
+        public int RackCount => RackMutations.Count + DynamicMutations.Count;
 
         public RegistryMutation RegistryMutation { get; }
 
@@ -241,7 +249,7 @@ namespace RackCad.Application.ProjectVariables
         public PlanReadSet PlanReadSet { get; }
 
         public bool IsEmpty
-            => RegistryMutation.Kind == RegistryMutationKind.None && RackMutations.Count == 0;
+            => RegistryMutation.Kind == RegistryMutationKind.None && RackCount == 0;
 
         public static MutationPlan Empty { get; } = new MutationPlan(RegistryMutation.None, NoRacks, PlanReadSet.Empty);
 
@@ -251,8 +259,9 @@ namespace RackCad.Application.ProjectVariables
         public static MutationPlan Of(
             RegistryMutation registry,
             IReadOnlyList<RackMutation> racks,
-            PlanReadSet planReadSet)
-            => new MutationPlan(registry ?? RegistryMutation.None, racks ?? NoRacks, planReadSet ?? PlanReadSet.Empty);
+            PlanReadSet planReadSet,
+            IReadOnlyList<DynamicRackMutation> dynamics = null)
+            => new MutationPlan(registry ?? RegistryMutation.None, racks ?? NoRacks, planReadSet ?? PlanReadSet.Empty, dynamics);
     }
 
     /// <summary>

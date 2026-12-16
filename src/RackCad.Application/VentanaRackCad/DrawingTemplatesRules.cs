@@ -177,6 +177,14 @@ namespace RackCad.Application.VentanaRackCad
             if (project == null) return null;
             var template = project.DynamicDesign?.CabeceraTemplate ?? project.PushBackDesign?.Structure?.CabeceraTemplate;
             if (template == null) return Array.Empty<TemplateRackUse>();
+            if (catalog != null && project.DynamicDesign != null)
+            {
+                // I-74 Lote 15: its levels are the ones its variables give; a link that gives none is a rack that cannot be read.
+                var effective = DynamicEffectiveDesign.Resolve(project.DynamicDesign, variables, catalog);
+                if (!effective.IsSuccess) return null;
+                project = RackProject.ForDynamic(effective.Design);
+            }
+
             var top = catalog == null ? 0.0 : DynamicCabeceraTemplate.TopLoadLevel(StructureOf(project, catalog));
             return new[]
             {
@@ -423,7 +431,7 @@ namespace RackCad.Application.VentanaRackCad
                 UpdateAllItem item;
                 var reason = use.Kind switch
                 {
-                    TemplateRackKind.Dynamic => EditDynamic(use, source, catalog, write, change(use), out item),
+                    TemplateRackKind.Dynamic => EditDynamic(use, source, variables, catalog, write, change(use), out item),
                     TemplateRackKind.PushBack => EditPushBack(use, source, catalog, write, change(use), out item),
                     _ => EditOne(use, source, variables, catalog, write, change(use), out item),
                 };
@@ -459,14 +467,16 @@ namespace RackCad.Application.VentanaRackCad
         }
 
         // A Dinámico, as the window opens it (DynamicDraftEditor.LoadFrom), takes the change and is handed as its «Actualizar» hands it.
-        private static string EditDynamic(TemplateRackUse use, TemplateRackSource source, RackCatalog catalog, TemplatesDoorWrite write, TemplateChange change,
-            out UpdateAllItem item)
+        private static string EditDynamic(TemplateRackUse use, TemplateRackSource source, ProjectVariablesReadResult variables, RackCatalog catalog, TemplatesDoorWrite write,
+            TemplateChange change, out UpdateAllItem item)
         {
             item = null;
             var project = ProjectOf(source, out var reason);
             if (project == null) return reason;
             var draft = new DynamicDraftEditor(catalog);
-            draft.LoadFrom(project.DynamicDesign, source.Name);
+            var effective = DynamicEffectiveDesign.Resolve(project.DynamicDesign, variables, catalog);
+            if (!effective.IsSuccess) return effective.Error;
+            draft.LoadFrom(effective.Design, source.Name, effective.Variables);
             var refusal = change.Releases ? draft.ReleaseCabeceraTemplate(change.Id)
                 : change.Updates ? draft.UpdateCabeceraTemplate(change.Template)
                 : draft.ReplaceCabeceraTemplate(change.Id, change.Template);

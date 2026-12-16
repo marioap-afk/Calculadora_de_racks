@@ -69,6 +69,8 @@ namespace RackCad.Plugin.VentanaRackCad
                     RackPropertiesDoorData.Read(document, blocks[0].BlockId)) // T4 va: the tab «Propiedades» (VA-07)
                 {
                     Templates = DrawingTemplatesData.Offered(document), // I-76
+                    Variables = string.Equals(embed.Kind, RackEmbedDocument.KindDynamic, System.StringComparison.OrdinalIgnoreCase)
+                        ? RackSelectivoCommands.ReadProjectVariables(document) : null, // I-74 Lote 15
                 });
             }
             catch (System.Exception ex)
@@ -77,6 +79,10 @@ namespace RackCad.Plugin.VentanaRackCad
                 door?.AnswerRead(new RackDesignRead(pending.RequestId, pending.RackId, false, null, null, null, ex.Message));
             }
         }
+
+        // I-74 Lote 15 (ADR-0064): the draft of a Dinámico is written only with the numbers its variables give now.
+        private static string VariablesRefusal(Autodesk.AutoCAD.ApplicationServices.Document document, RackCad.Domain.Systems.Dynamic.DynamicRackDesign design, bool newRack = false)
+            => RackDoorRules.DynamicWriteRefusal(design, RackSelectivoCommands.ReadProjectVariables(document), RackCad.Plugin.Drawing.LateralHeaderDrawService.LoadCatalog(), newRack);
 
         [CommandMethod("RACKDINAMICOAPLICAR")]
         public void WriteDesign()
@@ -122,6 +128,12 @@ namespace RackCad.Plugin.VentanaRackCad
                 if (project?.DynamicDesign == null)
                 {
                     door?.AnswerWrite(new RackDesignWritten(pending.RequestId, pending.RackId, false, "El rack del dibujo no es un Dinámico legible: no se escribió nada."));
+                    return;
+                }
+
+                if (VariablesRefusal(document, pending.Design) is { } stale)
+                {
+                    door?.AnswerWrite(new RackDesignWritten(pending.RequestId, pending.RackId, false, stale));
                     return;
                 }
 
@@ -193,6 +205,12 @@ namespace RackCad.Plugin.VentanaRackCad
                     return;
                 }
 
+                if (VariablesRefusal(document, pending.Design) is { } stale)
+                {
+                    door?.AnswerWrite(new RackDesignWritten(pending.RequestId, pending.RackId, false, stale));
+                    return;
+                }
+
                 var (redrawn, erased) = RackDinamicoCommands.ApplyDynamicEdit(
                     document, blockId, embed, project,
                     RackCad.UI.Systems.Dynamic.DynamicDraftOutcome.Inserting(pending.RackId, pending.Name, pending.Design, pending.System, pending.Views));
@@ -238,6 +256,12 @@ namespace RackCad.Plugin.VentanaRackCad
                 if (RackCommandSupport.FindRackBlocks(document, pending.RackId).Count > 0)
                 {
                     door?.AnswerWrite(new RackDesignWritten(pending.RequestId, pending.RackId, false, "Ya hay un rack con esa identidad en el dibujo: no se insertó nada."));
+                    return;
+                }
+
+                if (VariablesRefusal(document, pending.Design, newRack: true) is { } stale)
+                {
+                    door?.AnswerWrite(new RackDesignWritten(pending.RequestId, pending.RackId, false, stale, StaleDraft: true)); // with «Volver a abrir»
                     return;
                 }
 

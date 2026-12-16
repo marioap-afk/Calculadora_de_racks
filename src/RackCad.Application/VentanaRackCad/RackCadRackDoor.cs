@@ -4,6 +4,7 @@ using System.Linq;
 using RackCad.Application.Catalogs;
 using RackCad.Application.Persistence;
 using RackCad.Application.ProjectVariables;
+using RackCad.Application.Systems.Dynamic;
 using RackCad.Application.Systems.Selective;
 using RackCad.Application.Systems.Shared;
 using RackCad.Application.Workspace;
@@ -41,6 +42,9 @@ namespace RackCad.Application.VentanaRackCad
     {
         /// <summary>I-76: the templates of the drawing a Dinámico or a Push Back can choose; null when the read did not bring them.</summary>
         public IReadOnlyList<DrawingCabeceraTemplate> Templates { get; init; }
+
+        /// <summary>I-74 Lote 15: the variables of the drawing, for the fields of a Dinámico; null when the read did not bring them.</summary>
+        public ProjectVariablesReadResult Variables { get; init; }
     }
 
     /// <summary>
@@ -293,6 +297,35 @@ namespace RackCad.Application.VentanaRackCad
             return new RackDesignWritten(requestId, rackId, false,
                 "AutoCAD no insertó el rack nuevo: se canceló la colocación o no se pudo preparar. El borrador sigue en la ventana; revisa la línea de órdenes de AutoCAD.");
         }
+
+        /// <summary>
+        /// Why a Dinámico of the window is not written now, or null (I-74 Lote 15, ADR-0064): the variables of the drawing are read again when
+        /// the command runs, and they must still give the numbers of the draft. The window is not modal, so they may have changed since the
+        /// rack was opened. A rack with no field governed by a variable is never refused here.
+        /// </summary>
+        public static string DynamicWriteRefusal(DynamicRackDesign design, ProjectVariablesReadResult registry, RackCatalog catalog, bool newRack = false)
+        {
+            var now = DynamicEffectiveDesign.Resolve(design, registry, catalog);
+            if (!now.IsSuccess) return UpdateAllText.Sentence(now.Error) + " No se escribió nada.";
+            if (!now.Changed) return null;
+            return DynamicMovedText(now) + (newRack
+                ? " desde que se abrió el borrador: no se insertó nada. Pulsa «Volver a abrir» para seguir con los de ahora."
+                : " desde que se abrió el rack aquí: no se escribió nada." + ReopenText);
+        }
+
+        // «El valor de lo que gobierna el claro libre cambió», «Los valores de lo que gobierna … y … cambiaron».
+        private static string DynamicMovedText(DynamicEffectiveDesignResult now)
+            => (now.Moved.Count == 1 ? "El valor de lo que gobierna " : "Los valores de lo que gobierna ")
+               + Enumerate(SelectiveLinkedPropertyLabels.Grouped(SelectiveLinkedPropertyLabels.Ordered(now.Moved), Named))
+               + (now.Moved.Count == 1 ? " cambió" : " cambiaron");
+
+        /// <summary>
+        /// What the editor of a Dinámico says when its draft takes the values its variables give now (I-74 Lote 15): which ones, and what the
+        /// change did to the rack; null when no value changed.
+        /// </summary>
+        public static string DynamicValuesTaken(DynamicEffectiveDesignResult now)
+            => now == null || !now.Changed ? null
+                : DynamicMovedText(now) + ": el borrador ya los tiene." + (now.Report == null ? string.Empty : " " + now.Report);
 
         // What the window can do after a refusal of S-04: «Descartar» goes back to what it opened, so only a new opening reads the drawing again
         // (S-24, M-06 of the review of the entrega 1).

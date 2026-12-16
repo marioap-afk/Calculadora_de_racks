@@ -100,6 +100,18 @@ namespace RackCad.Application.Persistence
         }
 
         /// <summary>
+        /// The variables are of the drawing and a design file is not: a Dinámico is saved with the numbers in force, without its links and on
+        /// the line of a design that has none (I-74 Lote 15, ADR-0064), as <c>SelectiveLibraryExport</c> does with a Selectivo.
+        /// </summary>
+        private static void LeaveLinksInTheDrawing(RackProjectDocument document, RackProjectDocument source)
+        {
+            if (document.DynamicSystem == null) return;
+            document.DynamicSystem.PropertyValues = null;
+            document.SchemaVersion = LinkedSystemSchema.ResolveWrapperWriteVersion(
+                SchemaVersionPolicy.MajorOf(source?.SchemaVersion) == LinkedSystemSchema.Major ? null : source?.SchemaVersion, CarriesStructuralCabeceras(document), false);
+        }
+
+        /// <summary>
         /// Carry the JSON fields this build does not know about from the loaded <paramref name="source"/> onto the freshly
         /// written <paramref name="document"/> (I-11 D3). Only UNKNOWN keys move: wrapper-level extension data, plus the
         /// extension data of the two I-11 payloads (FlowBed / Larguero) and of the Dinámico (ADR-0064) when the active payload matches. Known payload slots
@@ -387,6 +399,7 @@ namespace RackCad.Application.Persistence
             // project that destroys the previous good copy. Load already distinguishes missing from unreadable.
             var document = Write(project);
             RefuseStructuralInTheLibrary(document);
+            LeaveLinksInTheDrawing(document, project.SourceDocument);
             AtomicFile.WriteAllText(path, JsonSerializer.Serialize(document, SerializerOptions));
         }
 
@@ -399,6 +412,7 @@ namespace RackCad.Application.Persistence
 
             var project = Deserialize(File.ReadAllText(path));
             RefuseStructuralInTheLibrary(project.SourceDocument);
+            project.DynamicDesign?.ValueLinks.Clear(); // a design of the library opens with its numbers and without links, as a Selectivo does
             return project;
         }
 

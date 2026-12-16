@@ -35,10 +35,28 @@ namespace RackCad.Application.Systems.Dynamic
 
         public bool IsSuccess => Design != null;
 
-        internal static DynamicEffectiveDesignResult Of(DynamicRackDesign design, bool changed, IReadOnlyDictionary<PropertyId, string> variables = null)
-            => new DynamicEffectiveDesignResult(design, null, changed, variables);
+        /// <summary>The properties whose link gives another number than the one the rack had, in the order of the fields.</summary>
+        public IReadOnlyList<PropertyId> Moved { get; private init; } = Array.Empty<PropertyId>();
 
-        internal static DynamicEffectiveDesignResult Failed(string error) => new DynamicEffectiveDesignResult(null, error, false, null);
+        /// <summary>What rebuilding the rack left to say, as its editor says it; null when there is nothing.</summary>
+        public string Report { get; private init; }
+
+        /// <summary>The property of the link that gives no value, as it is stored; null when the failure is not of one link.</summary>
+        public string FailedProperty { get; private init; }
+
+        /// <summary>The variable that link names, as it is stored; null for none.</summary>
+        public string FailedVariable { get; private init; }
+
+        internal static DynamicEffectiveDesignResult Of(
+            DynamicRackDesign design, IReadOnlyDictionary<PropertyId, string> variables = null, IReadOnlyList<PropertyId> moved = null, string report = null)
+            => new DynamicEffectiveDesignResult(design, null, moved is { Count: > 0 }, variables)
+            {
+                Moved = moved ?? Array.Empty<PropertyId>(),
+                Report = string.IsNullOrWhiteSpace(report) ? null : report,
+            };
+
+        internal static DynamicEffectiveDesignResult Failed(string error, BindingInspection link = null)
+            => new DynamicEffectiveDesignResult(null, error, false, null) { FailedProperty = link?.PropertyId.Value, FailedVariable = link?.RawVariableId };
     }
 
     /// <summary>
@@ -49,11 +67,33 @@ namespace RackCad.Application.Systems.Dynamic
     /// </summary>
     public static class DynamicEffectiveDesign
     {
+        /// <summary>
+        /// What RACKEDITAR says instead of opening the classic editor on a Dinámico with fields governed by variables: that editor is Legacy
+        /// (ADR-0052), knows no link and would drop them all when it saves. Null for any other, and for a design that cannot be read.
+        /// </summary>
+        public static string ClassicEditNotice(string designJson)
+        {
+            try
+            {
+                return !string.IsNullOrWhiteSpace(designJson) && DynamicLinks.Any(new RackProjectStore().Deserialize(designJson)?.DynamicDesign)
+                    ? "Este rack tiene campos gobernados por variables: se edita en la ventana RackCad (comando RACKCAD), no en el editor clásico."
+                    : null;
+            }
+            catch (InvalidOperationException)
+            {
+                return null; // the classic path reports its own failure, as it always did
+            }
+        }
+
+        /// <summary>The same with the register as a document, for who already read it: null is a drawing with no variables.</summary>
+        public static DynamicEffectiveDesignResult ResolveDocument(DynamicRackDesign design, ProjectVariablesDocument registry, RackCatalog catalog)
+            => Resolve(design, registry == null ? ProjectVariablesReadResult.Absent() : ProjectVariablesReadResult.Readable(registry), catalog);
+
         /// <summary>The design with what the variables of the drawing give (<paramref name="registry"/> as it was read there).</summary>
         public static DynamicEffectiveDesignResult Resolve(DynamicRackDesign design, ProjectVariablesReadResult registry, RackCatalog catalog)
         {
             if (design == null) return DynamicEffectiveDesignResult.Failed("No se pudieron leer los datos del rack.");
-            if (!DynamicLinks.Any(design)) return DynamicEffectiveDesignResult.Of(design, false);
+            if (!DynamicLinks.Any(design)) return DynamicEffectiveDesignResult.Of(design);
             if (registry == null)
             {
                 return DynamicEffectiveDesignResult.Failed(
@@ -68,12 +108,13 @@ namespace RackCad.Application.Systems.Dynamic
 
         internal static DynamicEffectiveDesignResult ResolveAgainst(DynamicRackDesign design, UsableProjectVariablesRegistry registry, RackCatalog catalog)
         {
-            if (!DynamicLinks.Any(design)) return DynamicEffectiveDesignResult.Of(design, false);
+            if (!DynamicLinks.Any(design)) return DynamicEffectiveDesignResult.Of(design);
 
             var assessment = DynamicLinks.Assess(design, registry);
             if (assessment.Outcome != RackRepairability.Healthy)
             {
-                return DynamicEffectiveDesignResult.Failed(assessment.BlockingReason ?? assessment.Missing.First().Detail);
+                var broken = assessment.Inspections.FirstOrDefault(link => !link.IsHealthy);
+                return DynamicEffectiveDesignResult.Failed(DynamicLinks.Say(broken) ?? assessment.BlockingReason, broken);
             }
 
             var names = new Dictionary<PropertyId, string>();
@@ -85,14 +126,14 @@ namespace RackCad.Application.Systems.Dynamic
                 if (inspection.Target is { } target) names[row.PropertyId] = target.Name;
             }
 
-            return values.All(value => Same(value.Row, value.Row.Read(design), value.Value))
-                ? DynamicEffectiveDesignResult.Of(design, false, names)
-                : Put(design, values, names, catalog);
+            var moved = values.Where(value => !Same(value.Row, value.Row.Read(design), value.Value)).OrderBy(value => value.Row.Text.Order)
+                .Select(value => value.Row.PropertyId).ToList();
+            return moved.Count == 0 ? DynamicEffectiveDesignResult.Of(design, names) : Put(design, values, names, moved, catalog);
         }
 
         private static DynamicEffectiveDesignResult Put(
             DynamicRackDesign design, IReadOnlyList<(DynamicLinkedProperty Row, double Value)> values, IReadOnlyDictionary<PropertyId, string> names,
-            RackCatalog catalog)
+            IReadOnlyList<PropertyId> moved, RackCatalog catalog)
         {
             if (catalog == null) return DynamicEffectiveDesignResult.Failed("Sin el catálogo no se pueden poner en el rack los valores de sus variables.");
             var draft = new DynamicDraftEditor(catalog);
@@ -108,7 +149,7 @@ namespace RackCad.Application.Systems.Dynamic
             }
 
             return draft.Recompose()
-                ? DynamicEffectiveDesignResult.Of(draft.Design, true, names)
+                ? DynamicEffectiveDesignResult.Of(draft.Design, names, moved, draft.LastRebuildReport)
                 : DynamicEffectiveDesignResult.Failed(draft.LastError);
         }
 

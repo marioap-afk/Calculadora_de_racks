@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using RackCad.Application.Persistence;
 using RackCad.Application.VentanaRackCad;
 using RackCad.Application.Workspace;
 using RackCad.UI.Workspace;
@@ -135,7 +136,14 @@ namespace RackCad.UI.VentanaRackCad
                 RaiseWaiting();
                 if (wait != null) DraftRead(wait, read);
                 else if (_variablesPages.TryGetValue(request.Session, out var page)) page.Load(read, RackList.ListedNameOf);
+                if (read.Read) DynamicsTakeVariables(request.Session, read.Registry);
             });
+        }
+
+        // I-74 Lote 15: the variables of the drawing were read again, so the Dinámicos open in the window offer the ones of now.
+        private void DynamicsTakeVariables(SessionId session, ProjectVariablesReadResult registry)
+        {
+            foreach (var pair in _dynamicDrafts.Where(p => p.Key.Session == session).ToList()) pair.Value.Editor.TakeVariables(registry);
         }
 
         // «Actualizar» of the page: the whole draft, with what the page read, in ONE request of the door (VA-02).
@@ -211,17 +219,15 @@ namespace RackCad.UI.VentanaRackCad
             {
                 if (written == null || !written.Written) return;
                 if (written.RegistryWritten) // AR-L03-26: a new Selectivo holds the variables it was born with, whatever the page or the racks redrawn
-                    foreach (var entry in _draftEntries.Where(e => e.Session == session)) (entry.Editor as SelectiveEditorViewModel)?.OfferReopen();
+                    foreach (var entry in _draftEntries.Where(e => e.Session == session))
+                    {
+                        (entry.Editor as SelectiveEditorViewModel)?.OfferReopen();
+                        (entry.Editor as DynamicEditorViewModel)?.OfferReopen(); // I-74 Lote 15: until the page reads the variables again, below
+                    }
 
                 if (!_variablesPages.TryGetValue(session, out var page)) return;
                 TemplatesDrawingChanged(session); // I-76: a rack may have another name or other levels now
-                var marked = new List<string>();
-                foreach (var rack in written.RedrawnRackIds ?? Array.Empty<string>())
-                {
-                    if (MarkRedrawnByVariables(session, rack) && _selectiveDrafts.TryGetValue((session, rack), out var entry))
-                        marked.Add(SelectiveNameOf(entry));
-                }
-
+                var marked = (written.RedrawnRackIds ?? Array.Empty<string>()).Select(rack => MarkRedrawn(session, rack)).Where(name => name != null).ToList();
                 if (marked.Count > 0)
                 {
                     page.Say(page.Message + " El editor de " + string.Join(", ", marked)
@@ -235,8 +241,8 @@ namespace RackCad.UI.VentanaRackCad
             });
         }
 
-        // VA-04: the racks, among the ones the page would redraw, that have an unwritten draft in the window (Selectivo: the only one
-        // with linked properties).
+        // VA-04: the racks, among the ones the page would redraw, that have an unwritten draft in the window: a Selectivo, or a Dinámico (I-74
+        // Lote 15). The page «Plantillas» asks it too.
         private IReadOnlyList<(string RackId, string Name)> VariablesConflictsOf(SessionId session, IReadOnlyList<string> racks)
         {
             var conflicts = new List<(string RackId, string Name)>();
@@ -244,6 +250,8 @@ namespace RackCad.UI.VentanaRackCad
             {
                 if (_selectiveDrafts.TryGetValue((session, rack), out var entry) && (entry.Editor.IsDirty || entry.Editor.IsWriting))
                     conflicts.Add((rack, SelectiveNameOf(entry)));
+                else if (_dynamicDrafts.TryGetValue((session, rack), out var dynamic) && (dynamic.Editor.IsDirty || dynamic.Editor.IsWriting))
+                    conflicts.Add((rack, DynamicNameOf(dynamic.Editor)));
             }
 
             return conflicts;

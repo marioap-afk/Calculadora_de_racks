@@ -5,6 +5,8 @@ using System.Globalization;
 using System.Linq;
 using RackCad.Application.Catalogs;
 using RackCad.Application.Persistence;
+using RackCad.Application.ProjectVariables;
+using RackCad.Application.Systems.Dynamic;
 using RackCad.Application.Systems.Shared;
 using RackCad.Domain.Systems.Dynamic;
 using RackCad.Application.VentanaRackCad;
@@ -782,11 +784,21 @@ namespace RackCad.UI.VentanaRackCad
                     return;
                 }
 
+                // I-74 Lote 15 (ADR-0064): it opens with the numbers its variables give now, and a link that gives none is said and opens nothing.
+                var catalog = _catalog();
+                var values = DynamicEffectiveDesign.Resolve(project.DynamicDesign, read.Variables, catalog);
+                if (!values.IsSuccess)
+                {
+                    Say("No se pudo abrir el rack: " + values.Error + " Repáralo en «Variables».", failed: true);
+                    return;
+                }
+
                 if (existing != null) Forget(key, existing);
 
-                var draft = new DynamicDraftEditor(_catalog());
-                draft.LoadFrom(project.DynamicDesign, read.Name);
-                var editor = new DynamicEditorViewModel(draft, request.RackId, UpdateDynamic);
+                var draft = new DynamicDraftEditor(catalog);
+                draft.LoadFrom(project.DynamicDesign, read.Name, values.Variables);
+                var editor = new DynamicEditorViewModel(draft, request.RackId, UpdateDynamic, linked: LinkedPropertyOptions.ForDynamic(read.Variables, out _));
+                editor.TakeValues(values); // over what the drawing has: they are written with «Actualizar»
                 editor.LoadProperties(read.Properties); // T4 va: the tab «Propiedades» (VA-07)
                 Wire(editor);
                 _dynamicDrafts[key] = new DynamicDraftEntry(request.Session, editor);
@@ -804,6 +816,8 @@ namespace RackCad.UI.VentanaRackCad
             if (e.PropertyName != nameof(DynamicEditorViewModel.IsDirty) && e.PropertyName != nameof(DynamicEditorViewModel.IsWriting)) return;
             RackList.RefreshStates();
             OnPropertyChanged(nameof(HeaderText));
+            RefreshVariablesConflicts(); // I-74 Lote 15: a Dinámico has linked fields too
+            RefreshTemplatesConflicts();
         }
 
         // «Actualizar» of the Dinámico editor: COPIES of the draft go to AutoCAD, which redraws the rack with the drawing half of RACKEDITAR.
@@ -933,7 +947,7 @@ namespace RackCad.UI.VentanaRackCad
                     editor.WriteHandedOver(); // T4 ins: AutoCAD ran the command (correction 1)
                     editor.EndWriting();
                     if (written.Written) editor.MarkWritten(written.Message, request.SentJson, request.SentName);
-                    else editor.Say(written.Message, error: true);
+                    else editor.WriteRefused(written); // I-74 Lote 15: with «Volver a abrir» when its variables changed
                     if (!written.Written) EchoHiddenDraft(editor, written.Message, failed: true); // T4 new: a draft not on screen
                     editor.PropertiesWritten(written); // T4 va
                     if (written.Written) RackTemplateWritten(request.Session, editor.RackTemplate); // I-76

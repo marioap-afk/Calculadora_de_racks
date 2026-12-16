@@ -379,7 +379,7 @@ namespace RackCad.Application.ProjectVariables
                     evaluated.Succeeded
                         ? null
                         : string.Join(", ", evaluated.Diagnostics.Select(diagnostic => diagnostic.Code.ToString())),
-                    ProjectVariableMutationPreflight.Summarize(discovery.Consumers, target.VariableId)));
+                    ProjectVariableMutationPreflight.Summarize(discovery, target.VariableId)));
             }
 
             return new ProjectVariablesWorkspace(
@@ -551,7 +551,31 @@ namespace RackCad.Application.ProjectVariables
                 }
             }
 
+            FindBrokenDynamics(entries, registry, rows, unresolvable);
             return new RepairProjection(rows, unresolvable);
+        }
+
+        // The same for the Dinámicos with links (I-74 Lote 15, ADR-0064): the number that governs after a repair is the one the rack has.
+        private static void FindBrokenDynamics(
+            IReadOnlyList<ProjectVariableScanEntry> entries, UsableProjectVariablesRegistry registry, List<BrokenBindingRow> rows, List<RackWithoutAuthority> unresolvable)
+        {
+            foreach (var (rackId, views) in DynamicVariableRacks.Linked(entries))
+            {
+                if (DynamicVariableRacks.One(rackId, views, out var error) is not { } rack)
+                {
+                    unresolvable.Add(new RackWithoutAuthority(rackId, error));
+                    continue;
+                }
+
+                var assessment = DynamicLinks.Assess(rack.Design, registry);
+                if (assessment.Outcome == RackRepairability.Healthy) continue;
+                double NumberOf(BindingInspection link) => DynamicLinkedProperties.TryGet(link.PropertyId, out var row) ? row.Read(rack.Design) : 0.0;
+                var batch = assessment.CanRepair
+                    ? new RackRepairBatch(rackId, rack.Name, assessment.Missing.Select(link => new RepairBinding(link.PropertyToken, link.RawVariableId, NumberOf(link))).ToList())
+                    : null;
+                rows.AddRange(assessment.Inspections.Where(link => !link.IsHealthy).Select(link => new BrokenBindingRow(
+                    rackId, rack.Name, link.PropertyToken, link.RawVariableId, NumberOf(link), link.Detail, batch, batch == null ? assessment.BlockingReason : null)));
+            }
         }
 
         /// <summary>

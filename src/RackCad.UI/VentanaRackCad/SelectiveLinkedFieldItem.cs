@@ -10,7 +10,7 @@ using RackCad.Application.VentanaRackCad;
 namespace RackCad.UI.VentanaRackCad
 {
     /// <summary>
-    /// A linkable field of a Selectivo of the drawing in the editor of the window, in «Lo esencial» or in «Variante y medidas» of a family of
+    /// A linkable field of a Selectivo of the drawing (and of a Dinámico: Lote 15, ADR-0064) in the editor of the window, in «Lo esencial» or in «Variante y medidas» of a family of
     /// the safety (I-74, Proposal V5 §4; Lote 02, V3 §4.1; Lote 03, V3 §4.3): a field that a literal, a project variable or a
     /// formula can govern. Its title and the words of its texts are the ones of <see cref="SelectiveLinkedPropertyLabels"/>, and the domain
     /// it says is the one its property declares (<see cref="LinkedPropertyDomains"/>). Its only authority of edition is a <see cref="LinkedPropertyEditSession"/> that
@@ -341,6 +341,15 @@ namespace RackCad.UI.VentanaRackCad
             if (options != null && options.IsUsable) _options = options;
             SetError(string.Empty);
             Reopen(committed ?? _session.Committed, keepText: false);
+        }
+
+        /// <summary>The variables were read again (I-74 Lote 15): the field offers the ones of now, and a text that was not confirmed stays.</summary>
+        internal void TakeOptions(LinkedPropertyOptionsResult options)
+        {
+            if (options?.IsUsable != true) return;
+            _options = options;
+            SetError(string.Empty);
+            Reopen(_session.Committed, keepText: true);
         }
 
         // ------------------------------------------------------------------ internals

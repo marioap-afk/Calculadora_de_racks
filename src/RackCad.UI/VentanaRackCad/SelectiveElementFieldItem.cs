@@ -9,7 +9,8 @@ namespace RackCad.UI.VentanaRackCad
     /// <summary>
     /// A field of the elements of a Selectivo that a project variable or a formula can govern (I-74 Lote 04, ADR-0056): the field of always,
     /// with its key and its label, over one <see cref="SelectiveLinkedFieldItem"/> for the elements it writes now. Other elements (another
-    /// selection, another fondo of the view) are another field: its session starts again on what they have.
+    /// selection, another fondo of the view) are another field: its session starts again on what they have. The fields of a Dinámico are it too
+    /// (Lote 15, ADR-0064), and the ones of its whole rack, whose element is the rack.
     /// </summary>
     public sealed class SelectiveElementFieldItem : DynamicFieldItem
     {

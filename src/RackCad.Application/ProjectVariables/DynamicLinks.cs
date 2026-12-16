@@ -64,6 +64,16 @@ namespace RackCad.Application.ProjectVariables
                 SelectiveFormedOnlyBinding.Refusal(design.HeaderConstruction, design.ValueLinks.ContainsKey(DynamicLinkedProperties.PostPeralte.Value)));
         }
 
+        /// <summary>What is wrong with a link, with its field by its name and never by an identity; null for none.</summary>
+        internal static string Say(BindingInspection link)
+        {
+            if (link?.Detail == null) return null;
+            var said = link.Detail.Replace("la variable de proyecto '" + link.RawVariableId + "'", "su variable de proyecto", StringComparison.Ordinal);
+            return DynamicLinkedProperties.TryGet(link.PropertyId, out _)
+                ? said.Replace("propiedad '" + link.PropertyId + "'", "«" + SelectiveLinkedPropertyLabels.Title(link.PropertyId) + "»", StringComparison.Ordinal)
+                : said;
+        }
+
         private static BindingInspection Inspect(
             DynamicRackDesign design, string token, UsableProjectVariablesRegistry registry, RegistryEvaluation evaluation)
         {
@@ -90,6 +100,20 @@ namespace RackCad.Application.ProjectVariables
             }
 
             return properties;
+        }
+
+        /// <summary>The properties linked to <paramref name="variable"/> by its name, not inside a formula.</summary>
+        internal static IReadOnlyList<PropertyId> PropertiesBoundTo(DynamicRackDesign design, VariableId variable)
+            => PropertiesReading(design, variable)
+                .Where(property => VariableId.TryParse(ValueLinksJson.Read(design.ValueLinks[property.Value])?.VariableId, out var direct) && direct.Equals(variable))
+                .ToList();
+
+        /// <summary>A copy of the design, as it is stored, without the links of <paramref name="tokens"/>: their numbers stay.</summary>
+        internal static DynamicRackDesign Without(DynamicRackDesign design, IEnumerable<string> tokens)
+        {
+            var copy = DynamicRackSystemDocument.From(design).ToDesign(allowStructural: true);
+            foreach (var token in tokens) copy.ValueLinks.Remove(token);
+            return copy;
         }
 
         /// <summary>Every variable the links of the design name, directly or in a formula.</summary>

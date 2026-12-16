@@ -32,7 +32,11 @@ namespace RackCad.UI.Tests
             Host = new WorkspacePortDouble { Snapshot = WorkspacePanelFixtures.Ready(session: 7) };
             var summary = new WorkspaceBrowserSummaryPortDouble
             {
-                ListResponder = (_, _) => BrowserRackList.Ready(new[] { new BrowserRackListEntry("SEL-1", "Selectivo A", "selective", new[] { "frontal" }) }),
+                ListResponder = (_, _) => BrowserRackList.Ready(new[]
+                {
+                    new BrowserRackListEntry("SEL-1", "Selectivo A", "selective", new[] { "frontal" }),
+                    new BrowserRackListEntry("DIN-1", "DIN 1", "dynamic", new[] { "lateral" }),
+                }),
             };
             var panel = new WorkspacePanelViewModel(Host, _ => { }, new WorkspaceNavigationPortDouble(), summary, new WorkspacePilotEditPortDouble());
             Window = new RackCadWindowViewModel(panel, null, library == null ? null : new LibraryFolder(library), Door, catalog ?? UiSupport.LoadCatalogSafe);
@@ -158,7 +162,7 @@ namespace RackCad.UI.Tests
         }
     }
 
-    internal sealed class DraftDoor : IRackCadSelectiveDoorPort, IRackCadVariablesDoorPort, IRackCadUpdateAllDoorPort
+    internal sealed class DraftDoor : IRackCadSelectiveDoorPort, IRackCadVariablesDoorPort, IRackCadUpdateAllDoorPort, IRackCadPushBackDoorPort
     {
         private int _answered;
 
@@ -180,7 +184,28 @@ namespace RackCad.UI.Tests
         /// <summary>AutoCAD runs the command, and answers with this register, before the call returns.</summary>
         public ProjectVariablesReadResult? DuringTheCall { get; set; }
 
-        public event Action<RackDesignRead>? DesignRead { add { } remove { } }
+        public event Action<RackDesignRead>? DesignRead;
+
+        /// <summary>What the window asked of a Dinámico: its reads and its writes (I-74 Lote 15).</summary>
+        public List<RackDoorRequest> DynamicOpenings { get; } = new();
+
+        public List<RackDoorWrite> DynamicWrites { get; } = new();
+
+        public event Action<RackDesignRead>? PushBackRead { add { } remove { } }
+
+        public RackCadClassicResult RequestPushBackDesign(RackDoorRequest request) => RackCadClassicResult.Started();
+
+        public RackCadClassicResult RequestPushBackUpdate(PushBackDoorWrite write) => RackCadClassicResult.Started();
+
+        /// <summary>RACKDINAMICOABRIR: the design of the drawing, and its variables.</summary>
+        public void AnswerTheDynamicOpening(string json, ProjectVariablesReadResult register, string name = "DIN 1")
+        {
+            var request = DynamicOpenings.Last();
+            DesignRead?.Invoke(new RackDesignRead(request.RequestId, request.RackId, true, "dynamic", name, json, null) { Variables = register });
+        }
+
+        public void AnswerTheDynamicWrite(bool written, string message, bool stale = false)
+            => DesignWritten?.Invoke(new RackDesignWritten(DynamicWrites.Last().RequestId, DynamicWrites.Last().RackId, written, message, StaleDraft: stale));
 
         public event Action<RackDesignWritten>? DesignWritten;
 
@@ -194,9 +219,17 @@ namespace RackCad.UI.Tests
 
         public event Action<UpdateAllWritten>? UpdateAllWritten;
 
-        public RackCadClassicResult RequestDesign(RackDoorRequest request) => RackCadClassicResult.Started();
+        public RackCadClassicResult RequestDesign(RackDoorRequest request)
+        {
+            DynamicOpenings.Add(request);
+            return RackCadClassicResult.Started();
+        }
 
-        public RackCadClassicResult RequestDynamicUpdate(RackDoorWrite write) => RackCadClassicResult.Started();
+        public RackCadClassicResult RequestDynamicUpdate(RackDoorWrite write)
+        {
+            DynamicWrites.Add(write);
+            return RackCadClassicResult.Started();
+        }
 
         public RackCadClassicResult RequestSelectiveDesign(RackDoorRequest request)
         {

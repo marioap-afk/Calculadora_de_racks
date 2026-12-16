@@ -211,6 +211,25 @@ namespace RackCad.Application.ProjectVariables
 
         public static LinkedPropertyOptionsResult ForProperty(PropertyId propertyId, Persistence.ProjectVariablesReadResult read)
             => ForProperty(propertyId, read, SelectiveLinkedContext.WithoutProducts);
+
+        /// <summary>
+        /// The options of every linkable field of a Dinámico (I-74 Lote 15, ADR-0064), from one accreditation of the read; the one of an element
+        /// with no place, because every element has the same. A register that is not usable gives none, and <paramref name="error"/> says why.
+        /// </summary>
+        public static IReadOnlyDictionary<PropertyId, LinkedPropertyOptionsResult> ForDynamic(Persistence.ProjectVariablesReadResult read, out string error)
+        {
+            var options = new Dictionary<PropertyId, LinkedPropertyOptionsResult>();
+            var accreditation = read == null ? null : UsableProjectVariablesRegistry.Accredit(read);
+            error = accreditation == null ? "Las variables de este dibujo no se consultaron." : accreditation.IsUsable ? null : accreditation.Error;
+            if (error != null) return options;
+            foreach (var row in DynamicLinkedProperties.Catalogue)
+            {
+                var authoring = LinkedPropertyAuthoringContext.For(row, accreditation.Registry);
+                options[row.PropertyId] = LinkedPropertyOptionsResult.Usable(authoring.DirectSelectionOptions(), authoring);
+            }
+
+            return options;
+        }
     }
 
     /// <summary>The options, or the visible reason there are none.</summary>

@@ -100,7 +100,7 @@ namespace RackCad.Plugin
     /// owned by G16.
     /// </para>
     /// </summary>
-    internal static class ProjectVariableMutationExecutor
+    internal static partial class ProjectVariableMutationExecutor
     {
         /// <summary>How one prepared view is written. Each facade owns its own caller-owned primitive (G9.1).</summary>
         private delegate LateralHeaderDrawOutcome ViewWriter(
@@ -284,6 +284,14 @@ namespace RackCad.Plugin
                         erasing.AddRange(orphans);
                     }
 
+                    foreach (var rack in plan.DynamicMutations)
+                    {
+                        if (PrepareDynamic(document, rack, catalog, prepared, erasing) is { } refusal)
+                        {
+                            return MutationExecutionResult.Aborted(refusal);
+                        }
+                    }
+
                     // ==================================================== MUTATE
                     var stale = new List<ObjectId>();
                     var registryWritten = false;
@@ -360,7 +368,7 @@ namespace RackCad.Plugin
                     SystemBlockWriter.ApplyRegen(document, prepared.Count > 0 || erasing.Count > 0);
 
                     return MutationExecutionResult.Applied(
-                        plan.RackMutations.Count, prepared.Count, registryWritten);
+                        plan.RackCount, prepared.Count, registryWritten);
                 }
             }
             catch (System.Exception ex)

@@ -207,7 +207,7 @@ namespace RackCad.Plugin.VentanaRackCad
                     return PreflightRack(item.RackId, "El rack ya no está en el dibujo.", blocks =>
                         new RackProjectStore().Deserialize(blocks[0].Embed.Design)?.DynamicDesign == null
                             ? UpdateAllCheck.Refused("El rack del dibujo no es un Dinámico legible.")
-                            : Ready(blocks, null));
+                            : DynamicRefusal(item.Dynamic) is { } stale ? UpdateAllCheck.Refused(stale) : Ready(blocks, null));
                 case UpdateAllSystem.Selective:
                     return PreflightRack(item.RackId, "El rack ya no está en el dibujo.", blocks =>
                     {
@@ -288,6 +288,10 @@ namespace RackCad.Plugin.VentanaRackCad
             return applied with { Warning = warning, PendingImports = pending.Count == 0 ? null : new List<string>(pending) };
         }
 
+        // I-74 Lote 15 (ADR-0064): the draft of a Dinámico is written only with the numbers its variables give now.
+        private string DynamicRefusal(RackDoorWrite write)
+            => RackDoorRules.DynamicWriteRefusal(write.Design, RackSelectivoCommands.ReadProjectVariables(_document), LateralHeaderDrawService.LoadCatalog());
+
         private UpdateAllApplied ApplyOne(UpdateAllItem item, UpdateAllCheck check)
         {
             if (item.System == UpdateAllSystem.Variables) return ApplyVariables(item.Variables, (VariablesWritePlan)check.State);
@@ -304,6 +308,7 @@ namespace RackCad.Plugin.VentanaRackCad
                 case UpdateAllSystem.Dynamic:
                 {
                     var write = item.Dynamic;
+                    if (DynamicRefusal(write) is { } stale) return UpdateAllApplied.Failed(stale); // again, with the variables of now
                     var project = new RackProjectStore().Deserialize(embed.Design);
                     var (redrawn, erased) = RackDinamicoCommands.ApplyDynamicEdit(_document, blockId, embed, project,
                         new RackCad.UI.Systems.Dynamic.DynamicDraftOutcome(write.RackId, write.Name, write.Design, write.System));
