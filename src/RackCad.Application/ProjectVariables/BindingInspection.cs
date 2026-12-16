@@ -123,6 +123,12 @@ namespace RackCad.Application.ProjectVariables
         /// <summary>The visible reason. Null when healthy.</summary>
         internal string Detail { get; }
 
+        /// <summary>
+        /// Why the property has no value, in the words of the page «Variables»: it follows the name of the field, where <see cref="Detail"/> has
+        /// the code of the diagnostic. Null when the outcome is another one.
+        /// </summary>
+        internal string Words { get; private init; }
+
         /// <summary>Which malformed shape it was, when the outcome is the malformed one.</summary>
         internal MalformedReferenceReason Malformed { get; }
 
@@ -167,9 +173,10 @@ namespace RackCad.Application.ProjectVariables
             PropertyId propertyId,
             RepairDecisionReason reason,
             IReadOnlyList<SymbolId> reads,
-            string detail)
+            string detail,
+            string words = null)
             => new BindingInspection(outcome, token, propertyId, null, default, null, detail,
-                repairReason: reason, readSymbols: reads);
+                repairReason: reason, readSymbols: reads) { Words = words };
 
         internal static BindingInspection Incompatible(
             string token, PropertyId propertyId, VariableId variableId, VariableTargetSnapshot target, string detail)
@@ -382,7 +389,8 @@ namespace RackCad.Application.ProjectVariables
                     RepairDecisionReason.Upstream(new[] { new KeyValuePair<SymbolId, RegistrySymbolResult>(symbol, variableResult) }),
                     new[] { symbol },
                     "propiedad '" + propertyId + "': la variable referida fallo: " +
-                    string.Join(", ", variableResult.RootCauses.Select(root => root.Code.ToString())) + ".");
+                    string.Join(", ", variableResult.RootCauses.Select(root => root.Code.ToString())) + ".",
+                    "su variable no se puede calcular: " + Causes(variableResult.RootCauses) + ".");
             }
 
             if (!LinkedPropertyDomains.Accepts(descriptor.Domain, variableResult.Value))
@@ -485,7 +493,8 @@ namespace RackCad.Application.ProjectVariables
                     RepairDecisionReason.Upstream(failedReads),
                     reads,
                     "propiedad '" + propertyId + "': una variable leida fallo: " + string.Join(", ",
-                        failedReads.SelectMany(read => read.Value.RootCauses).Select(root => root.Code.ToString()).Distinct()) + ".");
+                        failedReads.SelectMany(read => read.Value.RootCauses).Select(root => root.Code.ToString()).Distinct()) + ".",
+                    "su fórmula usa una variable que no se puede calcular: " + Causes(failedReads.SelectMany(read => read.Value.RootCauses)) + ".");
             }
 
             var numeric = ExpressionEvaluator.Evaluate(source.Expression, evaluation.Context, inputs);
@@ -499,7 +508,8 @@ namespace RackCad.Application.ProjectVariables
                         IntrinsicDiagnosticSignature.ForCode(item.Code))),
                     reads,
                     "propiedad '" + propertyId + "': la expresion tiene un fallo numerico: " +
-                    string.Join(", ", numeric.Diagnostics.Select(item => item.Code.ToString())) + ".");
+                    string.Join(", ", numeric.Diagnostics.Select(item => item.Code.ToString())) + ".",
+                    "su fórmula no da un número: " + InWords(numeric.Diagnostics.Select(item => item.Code)) + ".");
             }
 
             if (!LinkedPropertyDomains.Accepts(descriptor.Domain, numeric.Value))
@@ -553,5 +563,13 @@ namespace RackCad.Application.ProjectVariables
 
             return new ReadOnlyCollection<IntrinsicDiagnosticSignature>(failures.ToArray());
         }
+
+        // Why a variable has no value, in the words of the page «Variables» and not with the code of its diagnostic.
+        private static string Causes(IEnumerable<RootSignature> roots)
+            => InWords(roots.Select(root => root.Code));
+
+        private static string InWords(IEnumerable<ExpressionDiagnosticCode> codes)
+            => string.Join("; ", codes.Select(code => ProjectVariableDiagnosticText.Describe(new[] { code }, null, null).TrimEnd('.')).Distinct()
+                .Select(text => char.ToLowerInvariant(text[0]) + text.Substring(1)));
     }
 }

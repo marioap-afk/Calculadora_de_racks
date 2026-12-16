@@ -69,7 +69,8 @@ namespace RackCad.Application.Systems.Selective
 
         /// <summary>
         /// The levels a desviador has off, taken from the columns of this rack to those of <paramref name="after"/>, so each post keeps its own
-        /// when a medio frente appears, changes or leaves before it. The marks of a column that left go when another post takes its place.
+        /// when a medio frente appears, changes or leaves before it. The marks of a post that left go: kept by their column, they would turn
+        /// off the level of whatever post takes it, also one its variable governs (revisión independiente, hallazgo 3).
         /// </summary>
         public void Move(SelectiveSafetySelection desviador, SelectiveDesviadorColumns after)
         {
@@ -78,14 +79,8 @@ namespace RackCad.Application.Systems.Selective
             foreach (var cell in desviador.DesviadorOffCells.Where(cell => cell != null))
             {
                 var key = cell.Frente;
-                if (key >= 0 && key < _columns.Count)
-                {
-                    var to = after.IndexOf(_columns[key]);
-                    if (to < 0 && key < after._columns.Count) continue; // its post left and its column is of another one now
-                    if (to >= 0) key = to;
-                }
-
-                moved.Add(new SelectiveGridCell { Frente = key, Level = cell.Level });
+                var to = key >= 0 && key < _columns.Count ? after.IndexOf(_columns[key]) : -1;
+                if (to >= 0) moved.Add(new SelectiveGridCell { Frente = to, Level = cell.Level });
             }
 
             desviador.DesviadorOffCells.Clear();

@@ -466,7 +466,7 @@ namespace RackCad.Application.ProjectVariables
                     if (!current.IsSuccess)
                     {
                         errors.Add(new ProjectVariableDraftError(consumer.RackId, ProjectVariableDraftField.Rack,
-                            RackLabel(consumer.Authored?.Name) + " no tiene un valor que conservar: " + current.Error));
+                            RackLabel(consumer.Authored?.Name) + " no tiene un valor que conservar: " + ReasonOf(current, source)));
                         continue;
                     }
 
@@ -554,12 +554,13 @@ namespace RackCad.Application.ProjectVariables
                 if (!effective.IsSuccess)
                 {
                     errors.Add(new ProjectVariableDraftError(rack, ProjectVariableDraftField.Rack,
-                        RackLabel(rackNames.TryGetValue(rack, out var n) ? n : null) + " no se podría redibujar con este borrador: " + (effective.FieldReason ?? effective.Error)));
+                        RackLabel(rackNames.TryGetValue(rack, out var n) ? n : null) + " no se podría redibujar con este borrador: " + ReasonOf(effective, authored[rack])));
                     continue;
                 }
 
                 // I-74 Lote 18: every rack this batch draws again, whatever changed in it.
-                if (DrawingDimensionStyles.Refusal(authored[rack], effective.Design, context) is { } style)
+                var before = entries.FirstOrDefault(entry => entry?.Authored != null && string.Equals(entry.RackId, rack, StringComparison.OrdinalIgnoreCase))?.Authored;
+                if ((SelectiveEffectiveDesignResolver.NewDrawProblem(effective.Design, before, baseUsable, context) ?? DrawingDimensionStyles.Refusal(authored[rack], effective.Design, context)) is { } style)
                 {
                     errors.Add(new ProjectVariableDraftError(rack, ProjectVariableDraftField.Rack,
                         RackLabel(rackNames.TryGetValue(rack, out var named) ? named : null) + " no se podría redibujar con este borrador: " + style));
@@ -600,6 +601,10 @@ namespace RackCad.Application.ProjectVariables
         }
 
         // ------------------------------------------------------------------ helpers
+
+        // Why a rack gives no value, without its name: the sentence already begins with it.
+        private static string ReasonOf(SelectiveEffectiveResolution failed, SelectivePalletDesignDocument rack)
+            => failed.FieldReason ?? RackReasonText.Unnamed(failed.Error, rack.Id, rack.Name);
 
         private static UsableProjectVariablesRegistry Accredited(ProjectVariablesDocument document)
         {

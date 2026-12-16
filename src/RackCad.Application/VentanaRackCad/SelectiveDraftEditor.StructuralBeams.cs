@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using RackCad.Application.ProjectVariables;
 using RackCad.Application.Systems.Selective;
@@ -76,9 +77,13 @@ namespace RackCad.Application.VentanaRackCad
                         if (IsLinked(SelectivePlace.Cell(fondo, front, level).Of(SelectiveElementMeasures.BeamPeralte))
                             && string.Equals(cell.BeamId?.Trim(), from, StringComparison.OrdinalIgnoreCase)
                             && allowed.Count > 0 && !allowed.Any(p => Shown(p) == Shown(cell.BeamPeralte))) continue;
+                        // I-74 Lote 18 (revisión independiente, hallazgo 5): nor one whose back larguero its variable governs, when the two
+                        // would not hold together: its front one waits for that variable, and the output says which does not bolt.
+                        var backLinked = IsLinked(SelectivePlace.Cell(fondo, front, level).Of(SelectiveChoiceProperties.BackBeam));
+                        if (backLinked && BackBeamRefusal(SelectiveBackBeam.OrFront(cell.BackBeamId, cell.BeamId), to, TakenPeralte(cell.BeamPeralte, allowed)) != null) continue;
                         // I-75: a back larguero that is the old default follows it too (a blank one already follows the front).
                         var touched = false;
-                        if (string.Equals(cell.BackBeamId?.Trim(), from, StringComparison.OrdinalIgnoreCase))
+                        if (!backLinked && string.Equals(cell.BackBeamId?.Trim(), from, StringComparison.OrdinalIgnoreCase))
                         {
                             cell.BackBeamId = to;
                             touched = true;
@@ -87,7 +92,7 @@ namespace RackCad.Application.VentanaRackCad
                         if (string.Equals(cell.BeamId?.Trim(), from, StringComparison.OrdinalIgnoreCase))
                         {
                             cell.BeamId = to;
-                            if (allowed.Count > 0 && !allowed.Any(p => Shown(p) == Shown(cell.BeamPeralte))) cell.BeamPeralte = allowed[0];
+                            cell.BeamPeralte = TakenPeralte(cell.BeamPeralte, allowed);
                             touched = true;
                         }
 
@@ -96,7 +101,7 @@ namespace RackCad.Application.VentanaRackCad
 
                         // I-75: what the change left behind holds the rule of the back larguero: the front one itself is «igual que el
                         // delantero», and one that no longer holds with the front one (peralte, ménsula) goes back to it.
-                        if (cell.BackBeamId != null
+                        if (!backLinked && cell.BackBeamId != null
                             && (string.Equals(cell.BackBeamId.Trim(), cell.BeamId?.Trim(), StringComparison.OrdinalIgnoreCase)
                                 || BackBeamRefusal(cell.BackBeamId, cell.BeamId, cell.BeamPeralte) != null))
                         {
@@ -109,5 +114,9 @@ namespace RackCad.Application.VentanaRackCad
             if (changed) Commit();
             return now;
         }
+
+        // The peralte a cell takes with a larguero that admits those: its own one, else the first.
+        private static double TakenPeralte(double peralte, IReadOnlyList<double> allowed)
+            => allowed.Count == 0 || allowed.Any(p => Shown(p) == Shown(peralte)) ? peralte : allowed[0];
     }
 }

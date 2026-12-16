@@ -226,8 +226,9 @@ namespace RackCad.Application.Systems.Selective
                         inspection.PropertyId,
                         rack + ", " + inspection.Detail,
                         inspection.RawVariableId,
-                        inspection.Outcome == BindingInspectionOutcome.RepairableDomain && SelectiveLinkedPropertyLabels.WithArticle(propertyId) is { } field
-                            ? field + " " + LinkedPropertyDomains.Requirement(descriptor.Domain) : null);
+                        SelectiveLinkedPropertyLabels.WithArticle(propertyId) is not { } field ? null
+                            : inspection.Outcome == BindingInspectionOutcome.RepairableDomain ? field + " " + LinkedPropertyDomains.Requirement(descriptor.Domain)
+                            : inspection.Words != null ? field + ": " + inspection.Words : null);
                 }
 
                 effectiveValues.Add((descriptor, inspection.EffectiveValue.Value));
@@ -309,9 +310,30 @@ namespace RackCad.Application.Systems.Selective
             return SelectiveEffectiveResolution.Success(design);
         }
 
+        /// <summary>
+        /// Why a structural rack that resolves could not be drawn or counted with these values, as the window says before it writes it; null when it
+        /// can, and for a formed one. A change of variables asks it of every rack it would draw again (revisión independiente, hallazgo 6); a
+        /// rack that is only opened does not, so it can be corrected.
+        /// </summary>
+        internal static string DrawProblem(SelectivePalletDesign design, SelectiveLinkedContext context)
+            => design != null && RackCad.Application.RackFrames.HeaderConstructionRules.For(design.HeaderConstruction).IsStructural ? BlockedOf(design, context.Products) : null;
+
+        /// <summary>
+        /// The same question of a rack that a change of variables would draw again, when the change is what brings the problem: a rack that
+        /// could not be drawn before it either is written as it always was, with its notice, so a change never waits for another rack.
+        /// </summary>
+        internal static string NewDrawProblem(
+            SelectivePalletDesign after, SelectivePalletDesignDocument before, UsableProjectVariablesRegistry registry, SelectiveLinkedContext context)
+        {
+            if (DrawProblem(after, context) is not { } problem) return null;
+            var was = before == null || registry == null ? null : new SelectiveEffectiveDesignResolver().ResolveAgainst(before, registry, context);
+            return was?.IsSuccess == true && DrawProblem(was.Design, context) != null ? null : problem;
+        }
+
         private static string BlockedOf(SelectivePalletDesign design, RackCad.Application.Catalogs.RackCatalog products)
         {
             if (products == null) return null;
+            design = SelectivePalletDesignDocument.From(design, null, null).ToDomain(); // the depth of each fondo is put on the custom cabeceras it counts
             try
             {
                 return RackCad.Application.VentanaRackCad.SelectiveDraftEditor.BlockReasonOf(new SelectiveGeometryResolver().Resolve(design, products), products);

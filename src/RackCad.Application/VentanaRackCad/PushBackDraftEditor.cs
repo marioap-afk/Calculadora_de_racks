@@ -257,7 +257,7 @@ namespace RackCad.Application.VentanaRackCad
             }
             catch (Exception ex)
             {
-                return ex.Message;
+                return RackReasonText.Of(ex);
             }
         }
 

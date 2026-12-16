@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using RackCad.Application.Persistence;
 using RackCad.Application.ProjectVariables;
+using RackCad.Application.Systems.Selective;
 using RackCad.Domain.Systems.Selective;
 
 namespace RackCad.Application.VentanaRackCad
@@ -132,6 +133,7 @@ namespace RackCad.Application.VentanaRackCad
             next.DimensionViews = authored.DimensionViews;
             if (next.PropertyValues == null) return next;
             var boxes = GoneBoxes(next, effective, context);
+            boxes.AddRange(GoneLevels(next, effective, context));
             foreach (var token in next.PropertyValues.Keys.ToList())
             {
                 if (boxes.Contains(token) || (PropertyId.TryParse(token, out var property) && context.Properties.TryGetDescriptor(property, out var row)
@@ -151,6 +153,16 @@ namespace RackCad.Application.VentanaRackCad
                         && context.Properties.TryGetDescriptor(property, out var row)
                         && row.Place is { Kind: SelectivePlaceKind.SafetyCell or SelectivePlaceKind.PostLevel } box && !SelectivePlaces.Exists(effective, box))
                     .ToList();
+
+        // The links of the levels of the desviador a post no longer has (revisión independiente del Lote 18, hallazgo 8): they are counted over the
+        // rack resolved, as the window counts them, because two fronts with a larguero at the same height give one level.
+        private static IEnumerable<string> GoneLevels(SelectivePalletDesignDocument document, SelectivePalletDesign effective, SelectiveLinkedContext context)
+        {
+            var levels = context.Properties.RowsFor(document.PropertyValues.Keys).Where(row => row.ElementKind == SelectivePlaceKind.PostLevel && row.Place.HasValue).ToList();
+            return levels.Count == 0 || SelectiveDesviadorColumns.Of(effective, context.Products) is not { } columns
+                ? Enumerable.Empty<string>()
+                : levels.Where(row => row.Place.Value.B >= columns.LevelsAt(row.Place.Value.A)).Select(row => row.PropertyId.Value);
+        }
 
         /// <summary>
         /// What a change of the counts does to a rack, for its notice (ADR-0060 §4): «pasa de 2 a 3 fondos», «el fondo 1 pasa de 5 a 3 frentes»,
