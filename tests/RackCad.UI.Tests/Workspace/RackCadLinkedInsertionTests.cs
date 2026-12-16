@@ -55,7 +55,7 @@ namespace RackCad.UI.Tests
         /// RACKSELECTIVONUEVO over the last write of the window: <paramref name="before"/> is the register it reads to decide, <paramref name="after"/>
         /// the one it reads once it placed <paramref name="views"/> of the two views. It returns the document of the drawing; null when it placed nothing.
         /// </summary>
-        private static string? Place(DraftRig rig, ProjectVariablesReadResult? before = null, ProjectVariablesReadResult? after = null, RackCatalog? products = null, int views = 2)
+        internal static string? Place(DraftRig rig, ProjectVariablesReadResult? before = null, ProjectVariablesReadResult? after = null, RackCatalog? products = null, int views = 2)
         {
             before ??= Holguras();
             after ??= before;

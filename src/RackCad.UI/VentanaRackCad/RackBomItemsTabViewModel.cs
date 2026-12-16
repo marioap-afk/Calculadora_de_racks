@@ -203,7 +203,13 @@ namespace RackCad.UI.VentanaRackCad
         internal void TakeVariables(ProjectVariablesReadResult variables)
         {
             _variables = variables;
-            Fill(Draft());
+            _measured = false;
+            Measure(Items.Count > 0);
+
+            // A row with something wrong keeps its texts, so none of them is lost (a length that is not a number would become an empty one).
+            var rows = Items.Select((row, at) => at < _readings.Count && _readings[at].Item is { } item
+                ? BomItemsDraft.RowsOf(new[] { item }, _context)[0] : row.ToDraft()).ToList();
+            Show(rows);
         }
 
         /// <summary>The answer of a write: confirmed, the base is what the drawing holds now. Without a confirmation the draft stays as it was.</summary>
@@ -234,6 +240,7 @@ namespace RackCad.UI.VentanaRackCad
 
         public void AddItem()
         {
+            Measure(true);
             if (!CanAddItem) return;
             Items.Add(RowOf(new BomItemDraftRow(Guid.NewGuid().ToString("D"), string.Empty, string.Empty, string.Empty)));
             Recompute();
@@ -256,8 +263,13 @@ namespace RackCad.UI.VentanaRackCad
                 .Distinct(StringComparer.OrdinalIgnoreCase).Select(id => new BomPiece(id, "no está en el catálogo", id)).ToList();
             Pieces = unknown.Count == 0 ? _catalogue : _catalogue.Concat(unknown).ToList();
             OnPropertyChanged(nameof(Pieces));
+            Show(BomItemsDraft.RowsOf(items, _context));
+        }
+
+        private void Show(IReadOnlyList<BomItemDraftRow> rows)
+        {
             Items.Clear();
-            foreach (var row in BomItemsDraft.RowsOf(items, _context)) Items.Add(RowOf(row));
+            foreach (var row in rows) Items.Add(RowOf(row));
             Recompute();
         }
 

@@ -232,10 +232,7 @@ namespace RackCad.UI.VentanaRackCad
             // The BOM of a draft is the one of its handler, computed on copies here (SD-02 / BM-02: the BOM of the draft of the classic):
             // a Selectivo over a system resolved from a COPY of its last valid design (ResolveCopy: the BOM imposes on what it reads), a
             // Dinámico over the system of its snapshot for the write (also a copy).
-            if (_selectiveDrafts.TryGetValue((session, rackId), out var selective) && !selective.Editor.IsNewRack && selective.Editor.IsDirty)
-            {
-                return DraftBomOf(selective.Editor)?.Bom;
-            }
+            if (UnwrittenSelective(session, rackId) is { } selective) return DraftBomOf(selective)?.Bom;
 
             if (_dynamicDrafts.TryGetValue((session, rackId), out var dynamic) && !dynamic.Editor.IsNewRack && dynamic.Editor.IsDirty)
             {
@@ -254,8 +251,10 @@ namespace RackCad.UI.VentanaRackCad
         }
 
         string IRackBomPageHost.DraftBomProblem(SessionId session, string rackId)
-            => !string.IsNullOrWhiteSpace(rackId) && _selectiveDrafts.TryGetValue((session, rackId), out var selective) && DraftBomOf(selective.Editor) is { IsSuccess: false } blocked
-                ? blocked.Error : null;
+            => !string.IsNullOrWhiteSpace(rackId) && UnwrittenSelective(session, rackId) is { } selective && DraftBomOf(selective) is { IsSuccess: false } blocked ? blocked.Error : null;
+
+        private SelectiveEditorViewModel UnwrittenSelective(SessionId session, string rackId)
+            => _selectiveDrafts.TryGetValue((session, rackId), out var entry) && !entry.Editor.IsNewRack && entry.Editor.IsDirty ? entry.Editor : null;
 
         bool IRackBomPageHost.HasUnwrittenDraft(SessionId session, string rackId)
         {
