@@ -482,6 +482,42 @@ namespace RackCad.Tests
             Assert.Equal((null, 0.0, 0), (opened.ValueOf(stop), End(opened.Design).ExtraStopHeight, opened.Design.ValueLinks.Count));
         }
 
+        /// <summary>
+        /// La excepcion de una celda hecha a mano sigue ahi aunque la variable deje el brazo por omision igual que ella por un rato: al volver, la
+        /// celda es la de antes y se cuenta lo mismo.
+        /// </summary>
+        [Theory]
+        [InlineData("Cap", "Stop")]
+        [InlineData("None", "Stop")]
+        [InlineData("None", "Cap")]
+        public void AnExceptionMadeByHandOutlivesADefaultArmLikeIt(string byHand, string first)
+        {
+            string Bom(CantileverLineDesign design) => System.Text.Json.JsonSerializer.Serialize(CantileverLineBomBuilder.Build(Resolved(design)));
+            ProjectVariablesDocument Both(string end) => G9ContractTestSupport.Registry(
+                LinkedChoiceTests.ChoiceJson(X, "V", VariableType.ChoiceArmEnd, end), G9ContractTestSupport.Literal(N, "W", 3.0));
+
+            var draft = Draft();
+            Link(draft, X, ChoiceCodes.Of("Cap"), DefaultArm(CantileverArmField.EndPlate));
+            Link(draft, N, 3.0, DefaultArm(CantileverArmField.ExtraStopHeight));
+            var design = Resolve(RoundTrip(draft.Design), Both(first)).Design;
+            var own = new CantileverDraftEditor(Catalog);
+            own.Load(design, "D");
+            var cell = new CantileverLineCell(1, 1, CantileverArmSide.PositiveY);
+            Assert.Null(own.WriteArm(new[] { cell }, CantileverArmField.EndPlate, byHand));
+            var start = Bom(own.Design);
+
+            design = RoundTrip(own.Design);
+            foreach (var end in new[] { byHand, first, "Stop", byHand, "None", "Cap", first })
+            {
+                var next = Resolve(design, Both(end));
+                Assert.True(next.IsSuccess, end + ": " + next.Error);
+                Assert.Equal((end, byHand), (next.Design.DefaultArmTemplate.EndPlate.Mode.ToString(), next.Design.EffectiveArm(1, 1, CantileverArmSide.PositiveY).EndPlate.Mode.ToString()));
+                design = RoundTrip(next.Design);
+            }
+
+            Assert.Equal(start, Bom(design));
+        }
+
         private static CantileverLineAssembly Resolved(CantileverLineDesign design)
         {
             var draft = new CantileverDraftEditor(Catalog);
@@ -706,6 +742,66 @@ namespace RackCad.Tests
                 Assert.Null(none.Read);
                 Assert.NotNull(none.Notice);
                 Assert.Null(CantileverTemplateFormulas.Plan(project.CantileverLineDesign, null, Register(3.0, 30.0), Catalog));
+            }
+            finally
+            {
+                File.Delete(path);
+            }
+        }
+
+        /// <summary>
+        /// La altura que espera al tope va a la biblioteca con las formulas, y no en el brazo: el archivo, que se abre sin vinculos, no tiene un brazo
+        /// sin tope con altura de tope. Al abrirlo, la altura vuelve a esperar, sea un numero o una variable.
+        /// </summary>
+        [Theory]
+        [InlineData(false, false)]
+        [InlineData(false, true)]
+        [InlineData(true, false)]
+        [InlineData(true, true)]
+        public void TheHeightThatWaitsForItsStopGoesToTheLibrary(bool ofCell, bool heightLinked)
+        {
+            PropertyId Field(CantileverArmField field) => ofCell ? CellArm(field) : DefaultArm(field);
+            CantileverArmEndPlateDesign End(CantileverLineDesign design) => (ofCell ? design.EffectiveArm(1, 1, CantileverArmSide.PositiveY) : design.DefaultArmTemplate).EndPlate;
+            ProjectVariablesReadResult Register(string end, double height) => ProjectVariablesReadResult.Readable(G9ContractTestSupport.Registry(
+                LinkedChoiceTests.ChoiceJson(X, "V", VariableType.ChoiceArmEnd, end), G9ContractTestSupport.Literal(N, "W", height)));
+
+            var draft = Draft();
+            var (plate, stop) = (Field(CantileverArmField.EndPlate), Field(CantileverArmField.ExtraStopHeight));
+            Link(draft, X, ChoiceCodes.Of("Cap"), plate);
+            if (heightLinked) Link(draft, N, 3.25, stop);
+            else Assert.Null(draft.Change(() => draft.SetSource(new[] { stop }, LinkedPropertyEditState.Literal(3.25), 3.25)));
+            Assert.Equal(("Cap", 3.25), (End(draft.Design).Mode.ToString(), End(draft.Design).ExtraStopHeight));
+
+            var options = LinkedPropertyOptions.ForCantilever(Register("Cap", 3.25), out var unreadable);
+            Assert.Null(unreadable);
+            var capture = LinkedTemplateFormulas.Capture(draft, element => options[SelectivePlace.BaseOf(element)]);
+            Assert.Equal(heightLinked ? 2 : 1, capture.Formulas.Count);
+            var path = Path.Combine(Path.GetTempPath(), "rackcad-l20-" + Guid.NewGuid().ToString("N") + ".rackcad.json");
+            try
+            {
+                var store = new RackProjectStore();
+                store.Save(RackProject.ForCantilever(draft.Design).WithTemplateFormulas(capture.Formulas), path);
+                Assert.Equal(3.25, End(draft.Design).ExtraStopHeight); // guardar no cambia lo que esta abierto
+                var project = store.Load(path);
+                Assert.Equal(("Cap", 0.0), (End(project.CantileverLineDesign).Mode.ToString(), End(project.CantileverLineDesign).ExtraStopHeight));
+                Assert.Equal(2, project.TemplateFormulas.Count);
+                if (!heightLinked) Assert.Equal("=3.25", project.TemplateFormulas[stop.Value]);
+
+                foreach (var end in new[] { "Cap", "Stop", "None" })
+                {
+                    var plan = CantileverTemplateFormulas.Plan(project.CantileverLineDesign, project.TemplateFormulas, Register(end, 4.5), Catalog);
+                    Assert.True(plan.Read != null, end + ": " + plan.Notice);
+                    Assert.Null(plan.Notice);
+                    Assert.Equal((end, heightLinked ? 4.5 : 3.25, heightLinked ? 2 : 1),
+                        (End(plan.Read.Design).Mode.ToString(), End(plan.Read.Design).ExtraStopHeight, plan.Read.Design.ValueLinks.Count));
+                }
+
+                // Sin esa variable en el dibujo, se abre con sus numeros: un brazo sin tope, y sin altura de tope.
+                var other = CantileverTemplateFormulas.Plan(project.CantileverLineDesign, project.TemplateFormulas,
+                    ProjectVariablesReadResult.Readable(G9ContractTestSupport.Registry(G9ContractTestSupport.Literal(N, "W", 4.5))), Catalog);
+                Assert.Null(other.Read);
+                Assert.Contains("no existe en este dibujo", other.Notice);
+                Assert.True(new[] { project.CantileverLineDesign }.All(design => Resolved(design) != null));
             }
             finally
             {

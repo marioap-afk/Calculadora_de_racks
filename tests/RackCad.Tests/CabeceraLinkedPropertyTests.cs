@@ -349,6 +349,118 @@ namespace RackCad.Tests
             Assert.Equal((90.0, 80.0), (shorter.Design.Height, shorter.Design.LeftPost.ReinforcementHeight));
         }
 
+        /// <summary>
+        /// Los cierres se calculan en cada alto, asi que no son algo hecho a mano: un claro o un travesaño de abajo cambiado a mano no detiene el
+        /// alto, y al volver es la misma cabecera, con los cierres donde la regla los pone (en una estructural, un claro de abajo se los lleva).
+        /// </summary>
+        [Fact]
+        public void WhatIsByHandUnderTheClosingsDoesNotStopTheHeight()
+        {
+            (string Name, Func<CabeceraDraftEditor, CabeceraEdit> Edit)[] edits =
+            {
+                ("claro de P1", draft => draft.SetPanelClear(new[] { 0 }, 40.0)),
+                ("claro de P2", draft => draft.SetPanelClear(new[] { 1 }, 40.0)),
+                ("H2 dos pulgadas mas alto", draft => draft.SetElevation(1, draft.Configuration.Horizontals[1].Elevation + 2.0)),
+            };
+            foreach (var structural in new[] { false, true })
+            {
+                foreach (var (name, edit) in edits)
+                {
+                    var draft = Draft(structural ? Structural() : Formed());
+                    Assert.True(draft.Change(() => edit(draft)).Applied, name);
+                    if (draft.Height != 132.0) Assert.True(draft.Change(() => draft.SetHeight(132.0)).Applied, name); // en una formada, el claro sube el poste
+                    var original = WithHeightOf(draft.Snapshot());
+                    var below = original.Horizontals.Take(3).Select(h => h.Elevation).ToList();
+                    var back = Json(At(At(original, 200.0), 132.0));
+                    foreach (var other in new[] { 138.0, 144.0, 156.0, 180.0, 200.0, 244.0 })
+                    {
+                        var moved = At(original, other);
+                        Assert.Equal(below, moved.Horizontals.Take(3).Select(h => h.Elevation));
+                        Assert.Equal(back, Json(At(moved, 132.0)));
+                        Assert.Equal(Json(At(original, 168.0)), Json(At(moved, 168.0)));
+                    }
+
+                    if (!structural) Assert.Equal(back, Json(original));
+                }
+            }
+        }
+
+        /// <summary>La nota de un cierre que la regla ya no pone se iria con el: o se rehusa, o sigue en la cabecera y vuelve con su alto.</summary>
+        [Fact]
+        public void TheNoteOfAClosingIsNotLostWithoutSayingIt()
+        {
+            var (kept, refused) = (0, 0);
+            foreach (var clear in Enumerable.Range(4, 13).Select(step => step * 4.0))
+            {
+                var draft = Draft(Structural());
+                if (!draft.Change(() => draft.SetPanelClear(new[] { 0 }, clear)).Applied) continue;
+                for (var i = 2; i < draft.HorizontalCount; i++)
+                {
+                    var noted = Draft(draft.Snapshot());
+                    Assert.True(noted.Change(() => noted.SetHorizontalNotes(new[] { i }, "SOLDAR")).Applied);
+                    var original = WithHeightOf(noted.Snapshot());
+                    foreach (var other in new[] { 120.0, 134.0, 144.0, 200.0 })
+                    {
+                        var moved = Resolve(RoundTrip(original), Lengths(other));
+                        if (!moved.IsSuccess)
+                        {
+                            refused++;
+                            Assert.Contains("hecho a mano", moved.Error);
+                            continue;
+                        }
+
+                        kept++;
+                        Assert.Contains(moved.Design.Horizontals, h => h.Notes == "SOLDAR");
+                        Assert.Contains(At(moved.Design, 132.0).Horizontals, h => h.Notes == "SOLDAR");
+                    }
+                }
+            }
+
+            Assert.True(kept > 50 && refused > 0, kept + " / " + refused);
+        }
+
+        /// <summary>Un cierre movido a mano si lo es: en otro alto la regla lo pondria donde ella dice, y se dice cual es.</summary>
+        [Fact]
+        public void AClosingMovedByHandStopsTheHeight()
+        {
+            foreach (var cabecera in new[] { Formed(), Structural() })
+            {
+                var draft = Draft(cabecera);
+                var closing = draft.HorizontalCount - 2;
+                Assert.True(draft.Change(() => draft.SetElevation(closing, draft.Configuration.Horizontals[closing].Elevation - 4.0)).Applied);
+                var own = WithHeightOf(draft.Snapshot());
+                foreach (var other in new[] { 60.0, 144.0, 200.0 })
+                {
+                    var result = Resolve(RoundTrip(own), Lengths(other));
+                    Assert.False(result.IsSuccess, other.ToString());
+                    Assert.Contains("hecho a mano («H" + (closing + 1) + ": ", result.Error);
+                }
+            }
+        }
+
+        /// <summary>El tipo, la plantilla y el alto cambian a la vez: cada uno espera al que le falta, y se toman los tres.</summary>
+        [Fact]
+        public void TheTypeTheTemplateAndTheHeightAreTakenTogether()
+        {
+            const string Third = G9ContractTestSupport.IdC;
+            var cabecera = At(WithHeightOf(Formed()), 12.0);
+            cabecera.ValueLinks[CabeceraLinkedProperties.Type.Value] = LinkTextOf(CabeceraLinkedProperties.Type).Replace(X, N, StringComparison.OrdinalIgnoreCase);
+            cabecera.ValueLinks[CabeceraLinkedProperties.Template.Value] = LinkTextOf(CabeceraLinkedProperties.Template).Replace(X, Third, StringComparison.OrdinalIgnoreCase);
+            EffectiveDesignResult<RackFrameConfiguration> Of(RackFrameConfiguration own, string type, string template, double height) => Resolve(RoundTrip(own), G9ContractTestSupport.Registry(
+                G9ContractTestSupport.Literal(X, "V", height), LinkedChoiceTests.ChoiceJson(N, "T", VariableType.ChoiceHeaderType, type),
+                LinkedChoiceTests.ChoiceJson(Third, "P", VariableType.ChoiceCabeceraTemplate, template)));
+
+            var structural = Of(cabecera, "StructuralBolted", "EST-CPS3", 60.0);
+            Assert.True(structural.IsSuccess, structural.Error);
+            Assert.Equal((FrameConstruction.StructuralBolted, 60.0, 3), (structural.Design.Construction, structural.Design.Height, structural.Design.ValueLinks.Count));
+            Assert.False(Of(structural.Design, "StructuralBolted", "EST-CPS3", 60.0).Changed);
+
+            var formed = Of(structural.Design, "Formed", "COMPACT-2P", 96.0);
+            Assert.True(formed.IsSuccess, formed.Error);
+            Assert.Equal((FrameConstruction.Formed, 96.0, "COMPACT-2P"), (formed.Design.Construction, formed.Design.Height, Draft(formed.Design).TemplateId));
+            Assert.Empty(Draft(formed.Design).Changes());
+        }
+
         /// <summary>El tipo y el alto cambian a la vez: el tipo que no cabia en el alto de antes cabe en el de ahora.</summary>
         [Fact]
         public void ATypeThatDoesNotFitInTheHeightOfBeforeIsTakenInTheNewOne()

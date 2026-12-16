@@ -131,17 +131,38 @@ namespace RackCad.Application.VentanaRackCad
             if (!accreditation.IsUsable) return Numbers(null, SelectiveTemplateFormulas.AgainText);
             if (open() is not { } draft) return null; // it cannot be opened at all, and who opens it says why
 
-            var (finals, notices) = SelectiveTemplateFormulas.Typed(formulas, accreditation.Registry,
-                property => DraftLinkedProperties.TryGet(property, out var row) && draft.ValueOf(property) is double value && double.IsFinite(value) ? (row, value) : null);
-            if (finals.Count == 0) return (null, SelectiveTemplateFormulas.Join(notices));
+            // A field may be there only because the one it depends on has its link (the height of a stop, with the end plate of its arm in a
+            // variable: Lote 20): what is not there yet is typed after the others.
+            var pending = new Dictionary<string, string>(formulas, System.StringComparer.Ordinal);
+            var notices = new List<string>();
+            var linked = false;
+            while (pending.Where(pair => Number(draft, pair.Key).HasValue).ToDictionary(pair => pair.Key, pair => pair.Value) is { Count: > 0 } there)
+            {
+                foreach (var token in there.Keys) pending.Remove(token);
+                var (finals, said) = SelectiveTemplateFormulas.Typed(there, accreditation.Registry,
+                    property => DraftLinkedProperties.TryGet(property, out var row) && Number(draft, property.Value) is double value ? (row, value) : null);
+                notices.AddRange(said);
 
-            // The links go over the numbers of the template, and then every field takes what its variable gives here, all of them together: a
-            // rack that cannot be made that way opens with its numbers.
-            foreach (var pair in finals) draft.SetSource(new[] { pair.Key }, pair.Value, pair.Value.CommittedLiteral);
+                // The links go over the numbers of the template, and then every field takes what its variable gives here, all of them together: a
+                // rack that cannot be made that way opens with its numbers.
+                foreach (var pair in finals) draft.SetSource(new[] { pair.Key }, pair.Value, pair.Value.CommittedLiteral);
+                linked |= finals.Count > 0;
+                foreach (var pair in there)
+                {
+                    var property = PropertyId.Parse(pair.Key);
+                    if (CantileverLinkedProperties.WaitingStop(property, pair.Value) is double number)
+                        draft.SetSource(new[] { property }, LinkedPropertyEditState.Literal(number), number);
+                }
+            }
+
+            if (!linked) return (null, SelectiveTemplateFormulas.Join(notices));
             if (!draft.ComposeLinks(out var error)) return Numbers(error);
             var read = EffectiveDesigns.Resolve(draft.ComposedDesign, registry, catalog);
             return read.IsSuccess ? (read, SelectiveTemplateFormulas.Join(notices)) : Numbers(read.Error);
         }
+
+        private static double? Number(LinkedDraftEditor draft, string token)
+            => PropertyId.TryParse(token, out var property) && draft.ValueOf(property) is double value && double.IsFinite(value) ? value : null;
 
         private static (EffectiveDesignResult<LinkedRackDesign> Read, string Notice) Numbers(string why, string then = null)
             => (null, SelectiveTemplateFormulas.Join(new[] { SelectiveTemplateFormulas.NumbersText(why), then }));

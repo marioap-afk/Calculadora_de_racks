@@ -62,8 +62,9 @@ namespace RackCad.Application.VentanaRackCad
             return cells == null ? Of(null, _design.DefaultArmTemplate) : cells.Count > 0 && cells.All(cell => Of(cell, Matrix.Effective(cell)));
         }
 
-        // The height of a stop the arm does not have is kept only for the variable that may give it: without one, it goes. An arm of a cell that was
-        // copied from the default one keeps the height that one keeps, so it is still the same arm.
+        // The height of a stop the arm does not have is kept only for the variable that may give it: without one, it goes. An arm of a cell that has the
+        // end plate of the default one keeps the height that one keeps, so writing it as the default one is still the same arm. It is put in the
+        // exception as it is, and not through the matrix: an exception made by hand stays, though the default arm becomes like it for a while.
         private void DropIdleStops()
         {
             static CantileverArmEndPlateMode ModeOf(CantileverArmTemplateDesign arm) => arm?.EndPlate?.Mode ?? CantileverArmEndPlateMode.None;
@@ -77,12 +78,7 @@ namespace RackCad.Application.VentanaRackCad
             foreach (var cell in matrix.Cells.Where(matrix.HasOverride).ToList())
             {
                 var arm = matrix.Effective(cell);
-                if (!IsIdle(arm, cell)) continue;
-                var kept = ModeOf(byDefault) == ModeOf(arm) ? byDefault?.EndPlate?.ExtraStopHeight ?? 0.0 : 0.0;
-                if (arm.EndPlate.ExtraStopHeight.Equals(kept)) continue;
-                arm = arm.DeepCopy();
-                arm.EndPlate.ExtraStopHeight = kept;
-                matrix.Apply(CantileverLineApplyScope.Cell, cell, arm);
+                if (IsIdle(arm, cell)) arm.EndPlate.ExtraStopHeight = ModeOf(byDefault) == ModeOf(arm) ? byDefault?.EndPlate?.ExtraStopHeight ?? 0.0 : 0.0;
             }
         }
 

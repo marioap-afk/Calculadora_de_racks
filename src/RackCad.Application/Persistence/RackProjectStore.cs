@@ -4,6 +4,7 @@ using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
+using RackCad.Application.ProjectVariables;
 using RackCad.Application.RackFrames;
 using RackCad.Application.Systems.Shared;
 using RackCad.Domain.Systems.Shared;
@@ -135,7 +136,7 @@ namespace RackCad.Application.Persistence
             else if (document.Cantilever is { } cantilever)
             {
                 cantilever.PropertyValues = null;
-                cantilever.TemplateFormulas = typed;
+                cantilever.TemplateFormulas = CantileverLinkedProperties.LeaveWaitingStops(cantilever.Line, typed);
             }
             else
             {

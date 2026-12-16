@@ -48,12 +48,11 @@ namespace RackCad.Application.VentanaRackCad
             if (row.PutOrder < CabeceraLinkedProperty.Pieces) PutAgain(other => other.PutOrder > row.PutOrder);
             if (!row.PropertyId.Equals(CabeceraLinkedProperties.Height)) return;
 
-            // A type or a template that did not fit in the height of before may fit in this one.
-            foreach (var element in new[] { CabeceraLinkedProperties.Type, CabeceraLinkedProperties.Template })
-            {
-                if (_refusedPuts.TryGetValue(element, out var refused) && IsLinked(element))
-                    SetSource(new[] { element }, StateOf(element), refused.Value, VariableOf(element));
-            }
+            // A type or a template that did not fit in the height of before may fit in this one. A type that is taken puts the template its link had
+            // again, so what each one was refused is read before.
+            var again = new[] { CabeceraLinkedProperties.Type, CabeceraLinkedProperties.Template }
+                .Where(element => IsLinked(element) && _refusedPuts.ContainsKey(element)).Select(element => (Element: element, _refusedPuts[element].Value)).ToList();
+            foreach (var (element, value) in again) SetSource(new[] { element }, StateOf(element), value, VariableOf(element));
         }
 
         internal override bool ComposeLinks(out string error)
@@ -149,7 +148,7 @@ namespace RackCad.Application.VentanaRackCad
             RackFrameConfiguration fitted;
             try
             {
-                fitted = CabeceraHeightFit.At(frame, height, _catalog, Build(_templateId, height));
+                fitted = CabeceraHeightFit.OfVariable(frame, height, _catalog, Build(_templateId, height));
             }
             catch (RackOutputBlockedException ex)
             {
@@ -163,30 +162,78 @@ namespace RackCad.Application.VentanaRackCad
             return null;
         }
 
-        // What was made by hand and would not come back if the height did: the first change, as the list of changes says it. Null when nothing goes. A
-        // panel like the one under it is not lost: the rule gives it again.
+        // What was made by hand and would not come back if the height did, as the list of changes says it. Null when nothing goes. A panel like the one
+        // under it is not lost: the rule gives it again. And the closings only fill the top: every height makes them again, so the ones the rule
+        // gives are not something by hand, even when a clear that was changed below moved them.
         private string LostIn(RackFrameConfiguration fitted)
         {
-            if (Changes().Count == 0 && !ReplacementLosses(null, horizontals: true, panels: true).Any()) return null;
-            var back = WithLinkedValues(FittedTo(fitted, Height, out _));
-            if (back == null) return "lo que tiene a mano";
-            return Compare(_config, back).Select(change => change.Line).FirstOrDefault() ?? NoteOrFaceOtherIn(back);
+            var byHand = Changes();
+            if (byHand.Count == 0 && !ReplacementLosses(null, horizontals: true, panels: true).Any()) return null;
+            int moved;
+            try
+            {
+                moved = CabeceraHeightFit.ClosingByHand(_config, _catalog);
+            }
+            catch (RackOutputBlockedException ex)
+            {
+                return ex.Message;
+            }
+
+            if (moved >= 0)
+            {
+                var piece = "H" + (moved + 1);
+                return (byHand.FirstOrDefault(hand => hand.Piece == piece) ?? byHand.FirstOrDefault())?.Line ?? piece + ": a " + Inches(Ordered(_config)[moved].Elevation);
+            }
+
+            var (own, back) = (FittedTo(_config, Height, out _), WithLinkedValues(FittedTo(fitted, Height, out _)));
+            if (own == null || back == null) return "lo que tiene a mano";
+            if (_config.BracingPanels.Any(panel => panel.Arrangement != BracingPattern.NoBracing && StandardPanelAt(own, panel.StartElevation, panel.EndElevation) == null))
+                return byHand.FirstOrDefault()?.Line ?? "lo que tiene a mano"; // a panel with celosía that the rule would take for a closing
+
+            if (ClosingValueOtherIn(own) is { } value) return value;
+            for (var i = 0; i < Math.Min(own.BracingPanels.Count, back.BracingPanels.Count); i++)
+            {
+                // Of a panel with no celosía, what its diagonals would be like is nothing.
+                if (own.BracingPanels[i].Arrangement == BracingPattern.NoBracing && back.BracingPanels[i].Arrangement == BracingPattern.NoBracing)
+                    CopyPanelValues(own.BracingPanels[i], back.BracingPanels[i]);
+            }
+
+            // What the user did is what is said: it may be the cause of what goes in another piece, as the panels that would come back like it.
+            var lost = Compare(own, back);
+            return lost.Count > 0 ? (lost.FirstOrDefault(change => byHand.Any(hand => hand.Piece == change.Piece)) ?? byHand.FirstOrDefault() ?? lost[0]).Line
+                : NoteOrFaceOtherIn(own, back);
+        }
+
+        // What a travesaño has of its own when the closings that are made again are other ones, and none of them (from the floor or from the top) has it.
+        private string ClosingValueOtherIn(RackFrameConfiguration own)
+        {
+            var (before, now) = (_config.Horizontals.Count, own.Horizontals.Count);
+            for (var i = 0; i < before; i++)
+            {
+                var piece = _config.Horizontals[i];
+                bool IsAt(int at) => at >= 0 && at < now && own.Horizontals[at] is var other && Same(piece.ProfileId, other.ProfileId) && piece.Quantity == other.Quantity
+                    && piece.MountingFace == other.MountingFace && piece.UpperMountingFace == other.UpperMountingFace && Same(piece.Notes, other.Notes);
+                if (IsAt(i) || IsAt(now - before + i)) continue;
+                return string.IsNullOrWhiteSpace(piece.Notes) ? "H" + (i + 1) + ": sus valores" : "H" + (i + 1) + ": nota «" + piece.Notes.Trim() + "»";
+            }
+
+            return null;
         }
 
         // The notes and, in a formed cabecera, the faces of its pieces: the list of changes does not say them.
-        private string NoteOrFaceOtherIn(RackFrameConfiguration back)
+        private string NoteOrFaceOtherIn(RackFrameConfiguration own, RackFrameConfiguration back)
         {
-            for (var i = 0; i < Math.Min(_config.Horizontals.Count, back.Horizontals.Count); i++)
+            for (var i = 0; i < Math.Min(own.Horizontals.Count, back.Horizontals.Count); i++)
             {
-                var (own, other) = (_config.Horizontals[i], back.Horizontals[i]);
-                if (!string.IsNullOrWhiteSpace(own.Notes) && !string.Equals(own.Notes.Trim(), (other.Notes ?? string.Empty).Trim(), StringComparison.Ordinal))
-                    return "H" + (i + 1) + ": nota «" + own.Notes.Trim() + "»";
-                if (!IsStructural && own.MountingFace != other.MountingFace) return "H" + (i + 1) + ": " + FaceLabel(own.MountingFace);
+                var (piece, other) = (own.Horizontals[i], back.Horizontals[i]);
+                if (!string.IsNullOrWhiteSpace(piece.Notes) && !string.Equals(piece.Notes.Trim(), (other.Notes ?? string.Empty).Trim(), StringComparison.Ordinal))
+                    return "H" + (i + 1) + ": nota «" + piece.Notes.Trim() + "»";
+                if (!IsStructural && piece.MountingFace != other.MountingFace) return "H" + (i + 1) + ": " + FaceLabel(piece.MountingFace);
             }
 
-            for (var i = 0; !IsStructural && i < Math.Min(_config.BracingPanels.Count, back.BracingPanels.Count); i++)
+            for (var i = 0; !IsStructural && i < Math.Min(own.BracingPanels.Count, back.BracingPanels.Count); i++)
             {
-                if (_config.BracingPanels[i].MountingFace != back.BracingPanels[i].MountingFace) return "P" + (i + 1) + ": " + FaceLabel(_config.BracingPanels[i].MountingFace);
+                if (own.BracingPanels[i].MountingFace != back.BracingPanels[i].MountingFace) return "P" + (i + 1) + ": " + FaceLabel(own.BracingPanels[i].MountingFace);
             }
 
             return null;

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using RackCad.Application.Catalogs;
 using RackCad.Application.StructuralSections;
@@ -215,6 +216,38 @@ namespace RackCad.Application.ProjectVariables
         /// <summary>The end plate of the default arm, or of the arm of that cell.</summary>
         internal static PropertyId EndPlateOf(CantileverLineCell? cell)
             => cell is { } at ? PlaceOf(at).Of(ArmOf(CantileverArmField.EndPlate, ofCell: true)) : ArmOf(CantileverArmField.EndPlate, ofCell: false);
+
+        private static PropertyId StopHeightOf(CantileverLineCell? cell)
+            => cell is { } at ? PlaceOf(at).Of(ArmOf(CantileverArmField.ExtraStopHeight, ofCell: true)) : ArmOf(CantileverArmField.ExtraStopHeight, ofCell: false);
+
+        /// <summary>
+        /// A design of the library opens without links, so in its file an arm with no stop has no height of one: the height that waited for the
+        /// variable of its end plate goes with the formulas, as «=3», and it waits again when they are typed (<see cref="WaitingStop"/>).
+        /// <paramref name="line"/> is the line of the file, and nobody else's.
+        /// </summary>
+        internal static Dictionary<string, string> LeaveWaitingStops(CantileverLineDesign line, Dictionary<string, string> formulas)
+        {
+            void Leave(CantileverArmTemplateDesign arm, CantileverLineCell? cell)
+            {
+                if (arm?.EndPlate is not { } end || end.Mode == CantileverArmEndPlateMode.Stop || end.ExtraStopHeight == 0.0) return;
+                if (formulas != null && formulas.ContainsKey(EndPlateOf(cell).Value))
+                    formulas.TryAdd(StopHeightOf(cell).Value, "=" + end.ExtraStopHeight.ToString("R", CultureInfo.InvariantCulture));
+                end.ExtraStopHeight = 0.0;
+            }
+
+            if (line == null) return formulas;
+            Leave(line.DefaultArmTemplate, null);
+            foreach (var own in line.ArmCellOverrides ?? new List<CantileverArmCellOverride>())
+                Leave(own.Arm, new CantileverLineCell(own.StationIndex, own.LevelIndex, own.Side));
+            return formulas;
+        }
+
+        /// <summary>The height that waits for the stop of its arm, when that is what the file of the library says of it; null for any other formula.</summary>
+        internal static double? WaitingStop(PropertyId property, string formula)
+            => (property == ArmOf(CantileverArmField.ExtraStopHeight, ofCell: false)
+                    || SelectivePlace.BaseOf(property) == ArmOf(CantileverArmField.ExtraStopHeight, ofCell: true))
+                && formula?.StartsWith('=') == true && double.TryParse(formula.AsSpan(1), NumberStyles.Float, CultureInfo.InvariantCulture, out var value) && value >= 0.0
+                    && double.IsFinite(value) ? value : null;
 
         /// <summary>Why the line has not that element: «el rack no tiene E5 · N1 +Y».</summary>
         internal static string MissingText(CantileverLineDesign design, CantileverLinkedProperty row)

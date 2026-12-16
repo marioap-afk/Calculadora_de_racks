@@ -225,8 +225,9 @@ no lo es, se rehúsa y se dice por qué.
 - **Las listas y las casillas** llevan al lado su propio campo, donde se escribe `=VARIABLE` con una variable de esa lista, o
   de Sí/No. Mientras la variable manda, la lista o la casilla se ve pero no se cambia.
 - **Un campo vacío es «automático».** Para volver a automático, desvincula y vacía el campo.
-- **En una cabecera suelta, una variable no borra lo hecho a mano.** El alto ajusta la misma cabecera, y se rehúsa si algo
-  hecho a mano no cabe; otra plantilla u otro tipo se rehúsan mientras haya cambios a mano. Los dos postes comparten el vínculo.
+- **En una cabecera suelta, una variable no borra lo hecho a mano.** El alto ajusta la misma cabecera y vuelve a calcular los
+  cierres de arriba; si algo hecho a mano cambiaría (un cierre movido, un panel que ya no cabe), se rehúsa y dice qué es. Otra
+  plantilla u otro tipo se rehúsan mientras haya cambios a mano. Los dos postes comparten el vínculo.
 - **El tope de un brazo de Cantiléver** se puede poner y quitar con una variable. Escribe antes su altura extra: con la placa
   de extremo en una variable, el campo está abierto aunque todavía no haya tope.
 - **Siguen a mano** el larguero suelto, los tramos de la secuencia «Avanzada» de un Cantiléver, y los paneles y horizontales
