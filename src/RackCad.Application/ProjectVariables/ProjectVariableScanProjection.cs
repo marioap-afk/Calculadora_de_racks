@@ -87,7 +87,7 @@ namespace RackCad.Application.ProjectVariables
             LinkedRackDesign design;
             try
             {
-                design = LinkedRackDesign.Of(new RackProjectStore().Deserialize(embed.Design));
+                design = LinkedRackDesign.Read(embed.Kind, embed.Design);
             }
             catch (InvalidOperationException)
             {

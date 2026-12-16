@@ -63,6 +63,8 @@ namespace RackCad.Application.ProjectVariables
                     return HeaderTypes.Options;
                 case VariableType.ChoiceProfile:
                     return StructuralProfiles.Options;
+                case VariableType.ChoiceBedType:
+                    return CamaBedTypes.Options;
                 case var fixedList when CantileverChoices.Of(fixedList) is { } options:
                     return options;
                 default:
@@ -153,6 +155,11 @@ namespace RackCad.Application.ProjectVariables
                 return fixedList.Any(option => ChoiceCodes.Same(option.Text, text)) ? null : "«" + text + "» no es una opción de la lista «" + VariableTypes.ListName(type) + "»";
             }
 
+            if (type == VariableType.ChoiceBedType)
+            {
+                return CamaBedTypes.Of(value.Value).HasValue ? null : "«" + text + "» no es una opción de la lista «" + VariableTypes.ListName(type) + "»";
+            }
+
             if (type == VariableType.ChoiceProfile)
             {
                 return StructuralProfiles.Refusal(text);
@@ -215,7 +222,7 @@ namespace RackCad.Application.ProjectVariables
         /// </summary>
         internal static string FixedLabel(string text)
             => DimensionLevels.Concat(SafetySides.Options).Concat(PushBackBeds.Options).Concat(TopePositions.WhereOptions).Concat(TopePositions.AgainstOptions).Concat(HeaderTypes.Options)
-                .Concat(CantileverChoices.All)
+                .Concat(CantileverChoices.All).Concat(CamaBedTypes.Options)
                 .FirstOrDefault(option => ChoiceCodes.Same(option.Text, text))?.Label ?? StructuralProfiles.LabelOf(text);
 
         /// <summary>The text of the level of dimensions stored as <paramref name="stored"/> (the clamp of the document: anything else is «None»).</summary>

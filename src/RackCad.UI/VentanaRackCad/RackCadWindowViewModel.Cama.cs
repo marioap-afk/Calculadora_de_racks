@@ -4,6 +4,7 @@ using System.ComponentModel;
 using System.Linq;
 using RackCad.Application.Bom;
 using RackCad.Application.Persistence;
+using RackCad.Application.ProjectVariables;
 using RackCad.Application.Systems.Shared;
 using RackCad.Application.VentanaRackCad;
 using RackCad.Application.Workspace;
@@ -149,8 +150,19 @@ namespace RackCad.UI.VentanaRackCad
                     return;
                 }
 
+                // I-74 Lote 20 (ADR-0064): it opens with the numbers its variables give now, and a link that gives none is said and opens nothing.
+                var catalog = _catalog();
+                var values = CamaEffectiveDesign.Resolve(bed, read.Variables, catalog);
+                if (!values.IsSuccess)
+                {
+                    Say("No se pudo abrir la cama: " + values.Error + " Repáralo en «Variables».", failed: true);
+                    return;
+                }
+
                 if (existing != null) ForgetCama(key, existing);
-                var editor = new CamaEditorViewModel(new CamaDraftEditor(_catalog(), bed, read.Name, document), request.RackId, UpdateCama);
+                var editor = new CamaEditorViewModel(new CamaDraftEditor(catalog, bed, read.Name, document, values.Variables), request.RackId, UpdateCama,
+                    linked: LinkedPropertyOptions.ForCama(read.Variables, out _));
+                editor.TakeValues(values); // over what the drawing has: they are written with «Actualizar»
                 editor.LoadProperties(read.Properties); // VA-07
                 WireCama(editor);
                 _camaDrafts[key] = new CamaDraftEntry(request.Session, editor, RackList.ListedNameOf(request.RackId));
@@ -175,6 +187,8 @@ namespace RackCad.UI.VentanaRackCad
             if (e.PropertyName != nameof(CamaEditorViewModel.IsDirty) && e.PropertyName != nameof(CamaEditorViewModel.IsWriting)) return;
             RackList.RefreshStates();
             OnPropertyChanged(nameof(HeaderText));
+            RefreshVariablesConflicts(); // I-74 Lote 20: a cama has linked fields too
+            RefreshTemplatesConflicts();
         }
 
         // «Actualizar» of a cama of the drawing and «Insertar en el dibujo…» of a new one: the same write, a COPY of the bed to AutoCAD; the
@@ -259,7 +273,7 @@ namespace RackCad.UI.VentanaRackCad
             var editor = entry.Editor;
             editor.EndWriting();
             if (written.Written) editor.MarkWritten(written.Message, request.SentJson, request.SentName);
-            else editor.Say(written.Message, error: true);
+            else editor.WriteRefused(written); // I-74 Lote 20: with «Volver a abrir» when its variables changed
             if (!written.Written) EchoHiddenDraft(editor, written.Message, failed: true); // a draft not on screen says it in the window too
             editor.PropertiesWritten(written);
 
@@ -386,10 +400,11 @@ namespace RackCad.UI.VentanaRackCad
         private CamaEditorViewModel CreateCamaDraft(RackCadDraftSeed seed, SessionId session, string rackId, string label, out string failure)
         {
             failure = null;
+            var catalog = _catalog();
             CamaDraftEditor draft;
             if (seed.Project == null)
             {
-                draft = CamaDraftEditor.CreateNew(_catalog());
+                draft = CamaDraftEditor.CreateNew(catalog);
             }
             else
             {
@@ -400,19 +415,41 @@ namespace RackCad.UI.VentanaRackCad
                     return null;
                 }
 
-                draft = new CamaDraftEditor(_catalog(), bed, seed.Name, seed.Project.SourceFlowBedDocument);
+                draft = new CamaDraftEditor(catalog, bed, seed.Name, seed.Project.SourceFlowBedDocument);
             }
 
-            var editor = new CamaEditorViewModel(draft, rackId, UpdateCama, isNewRack: true);
-            if (seed.Edit != null && !editor.TakeDesignAsEdit(CamaDraftRules.Copy(seed.Edit.FlowBed)))
+            // I-74 Lote 20 (ADR-0064): as the other systems, a copy keeps its links, with the values they give now, or there is none; without the
+            // variables of the drawing, the draft is born with numbers and says why.
+            string literal = null, taken = null;
+            var options = LinkedPropertyOptions.ForCama(seed.Variables?.Registry, out var unreadable);
+            if (unreadable != null && seed.Variables != null) literal = RackCadDraftNaming.LiteralText(seed.Variables.Reason ?? unreadable);
+            var editor = new CamaEditorViewModel(draft, rackId, UpdateCama, isNewRack: true, linked: options);
+            if (seed.Edit != null)
             {
-                failure = "No se pudo copiar el diseño.";
-                return null;
+                var copy = CamaEffectiveDesign.Resolve(seed.Edit.FlowBed, seed.Variables?.Registry, catalog);
+                if (!editor.TakeDesignAsEdit(copy.Design, variables: copy.Variables))
+                {
+                    failure = "No se pudo copiar el diseño" + (copy.Error == null ? "." : ": " + copy.Error);
+                    return null;
+                }
+
+                taken = RackDoorRules.ValuesTaken(copy);
+            }
+
+            // The links of a design of the library whose formulas hold in this drawing, as an edit over its numbers (ADR-0057).
+            var template = seed.Edit != null || seed.Variables == null ? null
+                : CamaTemplateFormulas.Plan(seed.Project?.FlowBed, seed.Project?.TemplateFormulas, seed.Variables.Registry, catalog);
+            if (template?.Read != null)
+            {
+                taken = editor.TakeDesignAsEdit(template.Read.Design, isCopy: false, template.Read.Variables) ? RackDoorRules.ValuesTaken(template.Read)
+                    : "Se abrió con sus números, sin sus variables.";
             }
 
             WireCama(editor);
             _camaDrafts[(session, rackId)] = new CamaDraftEntry(session, editor);
-            if (seed.Project != null) editor.Say(OpenedText(label, seed, null, null), error: false);
+            if (literal != null) editor.OfferReopen();
+            if (seed.Project != null) editor.Say(OpenedText(label, seed, taken, template?.Notice, literal), error: false);
+            else if ((taken ?? literal) is { } note) editor.Say(note, error: false);
             return editor;
         }
 
@@ -442,7 +479,11 @@ namespace RackCad.UI.VentanaRackCad
         private (RackProject Project, string Error) BuildCamaProject(CamaEditorViewModel editor)
         {
             if (editor.Draft.Problems().Count > 0) return (null, "la cama tiene valores marcados que corregir.");
-            var project = RackProject.ForCama(editor.Draft.Snapshot());
+
+            // I-74 Lote 20 (ADR-0057): the numbers, and apart the links with the names of their variables.
+            var links = LinkedTemplateFormulas.Capture(editor.Draft, editor.LinkedOptionsOf);
+            if (SelectiveTemplateFormulas.UnnamedRefusal(links.Unnamed) is { } unnamed) return (null, unnamed);
+            var project = RackProject.ForCama(editor.Draft.Snapshot()).WithTemplateFormulas(links.Formulas);
             return (_librarySources.TryGetValue(editor, out var source) ? project.WithSourceMetadataFrom(source) : project.WithSourceFlowBed(editor.Draft.Source), null);
         }
 

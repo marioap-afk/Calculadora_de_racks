@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using RackCad.Application.Persistence;
+using RackCad.Application.ProjectVariables;
 using RackCad.Application.VentanaRackCad;
 using RackCad.Domain.Systems.FlowBed;
 
@@ -202,6 +203,8 @@ namespace RackCad.UI.VentanaRackCad
         private const string TakenWriteText = "AutoCAD ya tomó la escritura de la cama: espera a que termine, o termina o cancela la orden en AutoCAD; la ventana recibirá su respuesta.";
         private const string NothingManualText = "No hay nada manual que quitar: la cama ya es la que sale del rodillo y de la tarima.";
 
+        private const string NothingManualButVariablesText = "No hay nada escrito a mano que quitar: lo que no es automático lo da una variable. Para quitarla, deja vacío su campo en «Avanzado».";
+
         private static readonly FlowBedConfigurationStore Store = new();
 
         private readonly CamaDraftEditor _draft;
@@ -236,7 +239,9 @@ namespace RackCad.UI.VentanaRackCad
         /// <param name="rackId">The identity of the cama in the drawing (for a new one, the identity the window gave it).</param>
         /// <param name="update">What «Actualizar» does with this editor (the window writes the drawing); null when it is not offered.</param>
         /// <param name="isNewRack">A new cama of «Nuevo», not in the drawing until «Insertar en el dibujo…» places it.</param>
-        public CamaEditorViewModel(CamaDraftEditor draft, string rackId, Action<CamaEditorViewModel> update = null, bool isNewRack = false)
+        /// <param name="linked">The variables of the drawing for each linkable field (I-74 Lote 20); null when nobody read them.</param>
+        public CamaEditorViewModel(CamaDraftEditor draft, string rackId, Action<CamaEditorViewModel> update = null, bool isNewRack = false,
+            IReadOnlyDictionary<PropertyId, LinkedPropertyOptionsResult> linked = null)
         {
             _draft = draft ?? throw new ArgumentNullException(nameof(draft));
             RackId = rackId;
@@ -249,8 +254,8 @@ namespace RackCad.UI.VentanaRackCad
             PalletField = new CamaFieldItem(CamaDraftRules.PalletKey, "Profundidad de tarima", "in", text => CommitField(CamaDraftRules.PalletKey, text));
             PitchField = new CamaFieldItem(CamaDraftRules.PitchKey, "Paso de rodillos", "in", text => CommitField(CamaDraftRules.PitchKey, text));
             BrakesField = new CamaFieldItem(CamaDraftRules.BrakesKey, "Freno cada N rodillos", string.Empty, text => CommitField(CamaDraftRules.BrakesKey, text));
-            Essentials = new object[] { TypeField, RollerField, LaneField, PalletField };
-            AdvancedFields = new[] { PitchField, BrakesField };
+            _links = new DraftLinkFields(this);
+            _links.SetOptions(linked);
 
             TakeBaseline();
             // Question 4: a cama read with a value the window does not accept opens marked; a problem of «Avanzado» opens it.
@@ -322,14 +327,7 @@ namespace RackCad.UI.VentanaRackCad
             get
             {
                 if (!_dirty || _baselineBed == null) return string.Empty;
-                var now = _draft.Snapshot();
-                var count = 0;
-                if (now.BedType != _baselineBed.BedType) count++;
-                if (!string.Equals(now.RollerId, _baselineBed.RollerId, StringComparison.OrdinalIgnoreCase)) count++;
-                if (Math.Abs(now.LaneDepth - _baselineBed.LaneDepth) > 1e-9) count++;
-                if (Math.Abs(now.PalletDepth - _baselineBed.PalletDepth) > 1e-9) count++;
-                if (now.RollerPitchOverride != _baselineBed.RollerPitchOverride) count++;
-                if (now.BrakeEveryRollers != _baselineBed.BrakeEveryRollers) count++;
+                var count = CamaDraftRules.ChangedFields(_draft.Snapshot(), _baselineBed);
                 if (!string.Equals((Name ?? string.Empty).Trim(), _baselineName, StringComparison.Ordinal)) count++;
                 return count == 0 ? string.Empty : count == 1 ? "1 valor cambiado" : count.ToString(CultureInfo.InvariantCulture) + " valores cambiados";
             }
@@ -358,11 +356,11 @@ namespace RackCad.UI.VentanaRackCad
 
         public CamaFieldItem BrakesField { get; }
 
-        /// <summary>«Lo esencial»: the type, the roller, the depth of the bed and the depth of the pallet.</summary>
-        public IReadOnlyList<object> Essentials { get; }
+        /// <summary>«Lo esencial»: the type, the roller, the depth of the bed and the depth of the pallet, or their linkable fields (I-74 Lote 20).</summary>
+        public IReadOnlyList<object> Essentials => _essentials;
 
-        /// <summary>«Avanzado»: the pitch of the rollers and a brake every N rollers (question 3).</summary>
-        public IReadOnlyList<CamaFieldItem> AdvancedFields { get; }
+        /// <summary>«Avanzado»: the pitch of the rollers and a brake every N rollers (question 3), or their linkable fields.</summary>
+        public IReadOnlyList<object> AdvancedFields => _advancedFields;
 
         /// <summary>How many values are marked now: the refused ones and the problems of what was read (question 4).</summary>
         public int MarkedCount => MarkedKeys().Count;
@@ -373,7 +371,7 @@ namespace RackCad.UI.VentanaRackCad
         /// The BOM of the draft for the page «BOM y lista de racks» (a copy), with the rule of «Calculado» and the scheme (CM-S5, point 4 of the
         /// review): while a value is marked, there is none, and the page shows the one of the drawing.
         /// </summary>
-        public RackCad.Application.Bom.BillOfMaterials DraftBom() => HasMarks ? null : _draft.Bom();
+        public RackCad.Application.Bom.BillOfMaterials DraftBom() => HasMarks || LinkPending ? null : _draft.Bom();
 
         // ------------------------------------------------------------------ «Calculado» and «Esquema de la cama»
 
@@ -443,7 +441,7 @@ namespace RackCad.UI.VentanaRackCad
         {
             get
             {
-                var pitch = _draft.RollerPitch.HasValue ? "Paso manual: " + CamaDraftRules.Num(_draft.RollerPitch.Value) + " in" : "Paso del rodillo (" + CamaDraftRules.Num(_draft.MinimumPitch) + " in)";
+                var pitch = _draft.RollerPitch.HasValue ? (_draft.HasPitchByHand ? "Paso manual: " : "Paso de una variable: ") + CamaDraftRules.Num(_draft.RollerPitch.Value) + " in" : "Paso del rodillo (" + CamaDraftRules.Num(_draft.MinimumPitch) + " in)";
                 var brakes = !_draft.IsDynamic ? "Sin frenos" : _draft.BrakeEveryRollers.HasValue ? "Freno cada " + _draft.BrakeEveryRollers.Value.ToString(CultureInfo.InvariantCulture) + " rodillos" : "Frenos por la tarima";
                 return pitch + " · " + brakes + (AdvancedHasProblem ? " · con valores marcados" : string.Empty);
             }
@@ -489,6 +487,7 @@ namespace RackCad.UI.VentanaRackCad
                 if (_writing) return WritingText;
                 if (_isNewRack && _insertNew == null) return "Aquí no se puede insertar la cama nueva.";
                 if (!_isNewRack && _update == null) return "Aquí no se puede escribir el dibujo.";
+                if (LinkPendingText is { } pending) return pending; // I-74 Lote 20: the text of a linkable field is not confirmed
                 var marked = MarkedCount;
                 if (marked > 0)
                     return "Corrige " + (marked == 1 ? "el valor marcado" : "los " + marked.ToString(CultureInfo.InvariantCulture) + " valores marcados")
@@ -527,6 +526,7 @@ namespace RackCad.UI.VentanaRackCad
             _draft.LoadFrom(_baselineBed, _baselineName);
             _refused.Clear();
             _choiceErrors.Clear();
+            _links.Reset();
             _propertiesTab?.Reset();
             SetRestoreOpen(false);
             SetConfirmingClose(false);
@@ -539,13 +539,13 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>The inline question of «Restaurar layout…» is open (question 6).</summary>
         public bool IsRestoreOpen => _restoreOpen;
 
-        public bool CanRestorePitch => _draft.RollerPitch.HasValue && CanEdit;
+        public bool CanRestorePitch => _draft.HasPitchByHand && CanEdit;
 
-        public bool CanRestoreBrakes => _draft.BrakeEveryRollers.HasValue && CanEdit;
+        public bool CanRestoreBrakes => _draft.HasBrakesByHand && CanEdit;
 
-        public string RestorePitchLabel => "Paso de rodillos manual" + (_draft.RollerPitch.HasValue ? " (" + CamaDraftRules.Num(_draft.RollerPitch.Value) + " in)" : " (ninguno)");
+        public string RestorePitchLabel => "Paso de rodillos manual" + (IsGoverned(CamaLinkedProperties.RollerPitch) ? " (lo da " + SourceOf(CamaLinkedProperties.RollerPitch) + ")" : _draft.RollerPitch.HasValue ? " (" + CamaDraftRules.Num(_draft.RollerPitch.Value) + " in)" : " (ninguno)");
 
-        public string RestoreBrakesLabel => "Freno cada N rodillos" + (_draft.BrakeEveryRollers.HasValue ? " (" + _draft.BrakeEveryRollers.Value.ToString(CultureInfo.InvariantCulture) + ")" : " (ninguno)");
+        public string RestoreBrakesLabel => "Freno cada N rodillos" + (IsGoverned(CamaLinkedProperties.Brakes) ? " (lo da " + SourceOf(CamaLinkedProperties.Brakes) + ")" : _draft.BrakeEveryRollers.HasValue ? " (" + _draft.BrakeEveryRollers.Value.ToString(CultureInfo.InvariantCulture) + ")" : " (ninguno)");
 
         public bool RestorePitch
         {
@@ -581,10 +581,10 @@ namespace RackCad.UI.VentanaRackCad
             }
 
             SetConfirmingClose(false);
-            if (!_draft.RollerPitch.HasValue && !_draft.BrakeEveryRollers.HasValue)
+            if (!_draft.HasPitchByHand && !_draft.HasBrakesByHand)
             {
                 SetRestoreOpen(false);
-                Say(NothingManualText, error: false);
+                Say(!_draft.RollerPitch.HasValue && !_draft.BrakeEveryRollers.HasValue ? NothingManualText : NothingManualButVariablesText, error: false);
                 return;
             }
 
@@ -600,7 +600,13 @@ namespace RackCad.UI.VentanaRackCad
             if (!_restoreOpen || !CanEdit || !CanConfirmRestore) return;
             var pitch = RestorePitch;
             var brakes = RestoreBrakes;
-            var gone = _draft.Restore(pitch, brakes);
+            IReadOnlyList<string> gone = Array.Empty<string>();
+            if (_draft.Change(() => gone = _draft.Restore(pitch, brakes)) is { } kept)
+            {
+                Say(kept, error: true);
+                return;
+            }
+
             if (pitch) _refused.Remove(CamaDraftRules.PitchKey);
             if (brakes) _refused.Remove(CamaDraftRules.BrakesKey);
             SetRestoreOpen(false);
@@ -667,6 +673,8 @@ namespace RackCad.UI.VentanaRackCad
         private void ForgetRefusalsThatDoNotApply()
         {
             if (_draft.IsDynamic) return;
+            _links.Forget(CamaLinkedProperties.PalletDepth); // I-74 Lote 20: what was being written there cannot be confirmed any more
+            _links.Forget(CamaLinkedProperties.Brakes);
             _refused.Remove(CamaDraftRules.PalletKey);
             _refused.Remove(CamaDraftRules.BrakesKey);
         }
@@ -723,6 +731,7 @@ namespace RackCad.UI.VentanaRackCad
             }
 
             OnPropertyChanged(nameof(IsNewRack));
+            OnPropertyChanged(nameof(OffersReopen));
             OnPropertyChanged(nameof(NameHint));
             OnPropertyChanged(nameof(SubLine));
             OnPropertyChanged(nameof(PrimaryLabel));
@@ -745,12 +754,15 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>The base of «Modificado» and of «Descartar» (a copy), for the copy of «Duplicar».</summary>
         public FlowBedConfiguration BaselineBed => CamaDraftRules.Copy(_baselineBed);
 
-        /// <summary>«Duplicar»: the copy opens over the base of its original and takes the copied bed as an edit, so it is «Modificado» when its original was.</summary>
-        public bool TakeDesignAsEdit(FlowBedConfiguration bed)
+        /// <summary>
+        /// «Duplicar»: the copy opens over the base of its original and takes the copied bed as an edit, so it is «Modificado» when its original was.
+        /// Not <paramref name="isCopy"/>: the links of a design of the library, over its numbers (I-74 Lote 20, ADR-0057).
+        /// </summary>
+        public bool TakeDesignAsEdit(FlowBedConfiguration bed, bool isCopy = true, IReadOnlyDictionary<PropertyId, string> variables = null)
         {
             if (bed == null || !CanEdit) return false;
-            _draft.LoadFrom(bed, _draft.Name);
-            _isCopy = true; // T6 ui (correction 1 of the review): only a copy of «Duplicar» takes a design as an edit
+            _draft.LoadFrom(bed, _draft.Name, variables);
+            _isCopy = isCopy; // T6 ui (correction 1 of the review): only a copy of «Duplicar» says how its original opened
             Rebuild();
             UpdateDirty();
             return true;
@@ -857,6 +869,7 @@ namespace RackCad.UI.VentanaRackCad
                            + "). Corrígelo o vuelve a escribir el que tenía.";
             }
 
+            if (LinkPendingText is { } pending) return pending; // I-74 Lote 20
             var problems = _draft.Problems();
             if (problems.Count > 0)
                 return "No se puede guardar en la biblioteca: " + string.Join(" ", problems.Values.Distinct()) + " Corrígelo antes de guardar.";
@@ -929,14 +942,11 @@ namespace RackCad.UI.VentanaRackCad
             }
 
             var type = string.Equals(value, nameof(FlowBedType.Pushback), StringComparison.Ordinal) ? FlowBedType.Pushback : FlowBedType.Dynamic;
-            _draft.SetBedType(type, out var note);
-            // Question 8: the pallet that was empty is now a value of the draft; a mark of the pallet goes with it.
-            if (note != null) _refused.Remove(CamaDraftRules.PalletKey);
-            ForgetRefusalsThatDoNotApply(); // point 6 of the review
-            _choiceErrors.Clear();
-            Say(note ?? string.Empty, error: false);
-            Rebuild();
-            UpdateDirty();
+            ChangeByHand(CamaDraftRules.TypeKey, () =>
+            {
+                _draft.PutBedType(type);
+                return null;
+            });
         }
 
         private void ChooseRoller(string value)
@@ -948,10 +958,22 @@ namespace RackCad.UI.VentanaRackCad
                 return;
             }
 
-            var error = _draft.SetRoller(value);
+            ChangeByHand(CamaDraftRules.RollerKey, () => _draft.SetRoller(value));
+        }
+
+        // A choice of a list: it stays as it was, marked with why, when the draft does not take it or a field of a variable does not go with it.
+        private void ChangeByHand(string key, Func<string> choose)
+        {
+            string error = null;
+            error = _draft.Change(() => error = choose()) ?? error;
+            if (error == null)
+            {
+                AfterChange(_draft.Notice);
+                return;
+            }
+
             _choiceErrors.Clear();
-            if (error != null) _choiceErrors[CamaDraftRules.RollerKey] = error;
-            else Say(string.Empty, error: false);
+            _choiceErrors[key] = error;
             Rebuild();
             UpdateDirty();
         }
@@ -1020,7 +1042,7 @@ namespace RackCad.UI.VentanaRackCad
         {
             var dirty = !string.Equals(_draft.Json, _baselineJson, StringComparison.Ordinal)
                         || !string.Equals((_draft.Name ?? string.Empty).Trim(), _baselineName, StringComparison.Ordinal)
-                        || PropertiesDirty;
+                        || PropertiesDirty || LinkPending;
             if (dirty != _dirty)
             {
                 _dirty = dirty;
@@ -1057,15 +1079,16 @@ namespace RackCad.UI.VentanaRackCad
             var minimum = _draft.MinimumPitch;
 
             TypeField.Show(new[] { new CamaChoiceOption(nameof(FlowBedType.Dynamic), "Dinámica"), new CamaChoiceOption(nameof(FlowBedType.Pushback), "Pushback") },
-                dynamic ? nameof(FlowBedType.Dynamic) : nameof(FlowBedType.Pushback), string.Empty,
-                dynamic ? "Lleva frenos según la tarima." : "Sin frenos: la tarima no aplica.", locked);
+                dynamic ? nameof(FlowBedType.Dynamic) : nameof(FlowBedType.Pushback), _choiceErrors.TryGetValue(CamaDraftRules.TypeKey, out var kept) ? kept : string.Empty,
+                IsGoverned(CamaLinkedProperties.Type) ? SelectiveEditorViewModel.GovernedListText : dynamic ? "Lleva frenos según la tarima." : "Sin frenos: la tarima no aplica.",
+                locked || IsGoverned(CamaLinkedProperties.Type));
 
             var options = _draft.RollerOptions.Select(r => new CamaChoiceOption(r.Id, r.Label)).ToList();
             if (roller == null && !string.IsNullOrWhiteSpace(_draft.RollerId)) options.Add(new CamaChoiceOption(_draft.RollerId, _draft.RollerId + " (no está en el catálogo)"));
             var rollerError = _choiceErrors.TryGetValue(CamaDraftRules.RollerKey, out var chosen) ? chosen : ErrorOf(CamaDraftRules.RollerKey);
             RollerField.Show(options, roller?.Id ?? _draft.RollerId, rollerError,
-                roller == null ? string.Empty : "Capacidad del catálogo: " + CamaDraftRules.Num(roller.CapacityKg) + " kg. Paso automático: " + CamaDraftRules.Num(roller.AutomaticPitch) + " in.",
-                locked);
+                IsGoverned(CamaLinkedProperties.Roller) ? SelectiveEditorViewModel.GovernedListText : roller == null ? string.Empty : "Capacidad del catálogo: " + CamaDraftRules.Num(roller.CapacityKg) + " kg. Paso automático: " + CamaDraftRules.Num(roller.AutomaticPitch) + " in.",
+                locked || IsGoverned(CamaLinkedProperties.Roller));
 
             LaneField.Show(TextOf(CamaDraftRules.LaneKey), ErrorOf(CamaDraftRules.LaneKey), "Largo del riel («Fondo de cama» en el editor clásico).", locked);
             PalletField.Show(TextOf(CamaDraftRules.PalletKey), ErrorOf(CamaDraftRules.PalletKey),
@@ -1075,6 +1098,7 @@ namespace RackCad.UI.VentanaRackCad
                 "Vacío = automático, según el rodillo (" + CamaDraftRules.Num(minimum) + " in con este). Un entero de pulgadas, no menor que el rodillo.", locked);
             BrakesField.Show(TextOf(CamaDraftRules.BrakesKey), ErrorOf(CamaDraftRules.BrakesKey),
                 dynamic ? "Vacío = según la profundidad de tarima, como siempre." : "No aplica en Pushback. Conserva su valor.", locked || !dynamic);
+            PlaceFields(); // I-74 Lote 20
 
             _layout = MarkedCount > 0 ? null : _draft.Layout();
             _calculated = BuildCalculated(roller);
@@ -1124,7 +1148,7 @@ namespace RackCad.UI.VentanaRackCad
                 new CamaCalcItem("Riel", CamaDraftRules.Num(_layout.RailLength) + " in", "Largo = profundidad de la cama.", false),
                 new CamaCalcItem("Rodillos", _layout.Rollers.Count.ToString(CultureInfo.InvariantCulture), rollerHint, false),
                 new CamaCalcItem("Frenos", _layout.Brakes.Count.ToString(CultureInfo.InvariantCulture), brakesHint, false),
-                new CamaCalcItem("Paso", CamaDraftRules.Num(_layout.Pitch) + " in", _layout.ManualPitch ? "Manual (en «Avanzado»)." : "El del rodillo.", _layout.ManualPitch),
+                new CamaCalcItem("Paso", CamaDraftRules.Num(_layout.Pitch) + " in", !_layout.ManualPitch ? "El del rodillo." : _draft.HasPitchByHand ? "Manual (en «Avanzado»)." : "Lo da " + SourceOf(CamaLinkedProperties.RollerPitch) + ".", _draft.HasPitchByHand),
                 new CamaCalcItem("Tope", "1", "Ocupa " + CamaDraftRules.Num(_layout.TopeLength) + " in desde el primer troquel.", false),
             };
         }

@@ -45,6 +45,22 @@ namespace RackCad.Plugin.Systems.FlowBed
                 payloadJson,
                 regen: true);
 
+        /// <summary>PREPARE of the redraw of the bed by a change of variables (I-74 Lote 20): nothing of the block is written here.</summary>
+        internal PreparedViewRedraw PrepareRedraw(Database database, ObjectId blockId, FlowBedConfiguration config, string payloadJson)
+            => ViewBlockDraw.PrepareRedraw(
+                database,
+                blockId,
+                config != null && !blockId.IsNull,
+                "No hay cama para actualizar.",
+                drawer,
+                catalog => new HeaderRunPlan(new List<HeaderGroup>(), builder.Build(config, catalog)),
+                payloadJson);
+
+        /// <summary>EXECUTE of the same redraw, inside the transaction of the caller.</summary>
+        internal LateralHeaderDrawOutcome RedrawInTransaction(
+            Database database, Transaction transaction, PreparedViewRedraw prepared, out IReadOnlyCollection<ObjectId> staleDefinitions)
+            => ViewBlockDraw.RedrawInTransaction(database, transaction, prepared, out staleDefinitions);
+
         private static string BlockName(FlowBedConfiguration config, string rackName)
             => RackViewBaseName.Cama(config, rackName);
     }

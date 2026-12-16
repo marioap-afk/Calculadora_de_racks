@@ -38,6 +38,7 @@ namespace RackCad.UI.Tests
                     new BrowserRackListEntry("DIN-1", "DIN 1", "dynamic", new[] { "lateral" }),
                     new BrowserRackListEntry("PB-1", "PB 1", "pushback", new[] { "lateral" }),
                     new BrowserRackListEntry("CAN-1", "CAN 1", RackEmbedDocument.KindCantilever, new[] { "lateral" }),
+                    new BrowserRackListEntry("CAMA-1", "CAMA 1", RackEmbedDocument.KindCama, new[] { "lateral" }),
                 }),
             };
             var panel = new WorkspacePanelViewModel(Host, _ => { }, new WorkspaceNavigationPortDouble(), summary, new WorkspacePilotEditPortDouble());
@@ -252,12 +253,34 @@ namespace RackCad.UI.Tests
         public void AnswerTheCantileverWrite(bool written, string message, bool stale = false)
             => DesignWritten?.Invoke(new RackDesignWritten(CantileverWrites.Last().RequestId, CantileverWrites.Last().RackId, written, message, StaleDraft: stale));
 
-        // A cama has no variables: its draft is born at once.
-        public event Action<CamaDesignRead>? CamaRead { add { } remove { } }
+        /// <summary>What the window asked of a loose cama: its reads and its writes (I-74 Lote 20).</summary>
+        public List<RackDoorRequest> CamaOpenings { get; } = new();
 
-        public RackCadClassicResult RequestCamaDesign(RackDoorRequest request) => RackCadClassicResult.Started();
+        public List<CamaDoorWrite> CamaWrites { get; } = new();
 
-        public RackCadClassicResult RequestCamaWrite(CamaDoorWrite write) => RackCadClassicResult.Started();
+        public event Action<CamaDesignRead>? CamaRead;
+
+        public RackCadClassicResult RequestCamaDesign(RackDoorRequest request)
+        {
+            CamaOpenings.Add(request);
+            return RackCadClassicResult.Started();
+        }
+
+        public RackCadClassicResult RequestCamaWrite(CamaDoorWrite write)
+        {
+            CamaWrites.Add(write);
+            return RackCadClassicResult.Started();
+        }
+
+        /// <summary>RACKCAMAABRIR: the design of the drawing, and its variables.</summary>
+        public void AnswerTheCamaOpening(string json, ProjectVariablesReadResult register, string name = "CAMA 1")
+        {
+            var request = CamaOpenings.Last();
+            CamaRead?.Invoke(CamaDoorRules.AnswerForOpen(request.RequestId, request.RackId, RackEmbedDocument.KindCama, name, null, -1, json) with { Variables = register });
+        }
+
+        public void AnswerTheCamaWrite(bool written, string message, bool stale = false)
+            => DesignWritten?.Invoke(new RackDesignWritten(CamaWrites.Last().RequestId, CamaWrites.Last().RackId, written, message, StaleDraft: stale));
 
         /// <summary>RACKDINAMICOABRIR: the design of the drawing, and its variables.</summary>
         public void AnswerTheDynamicOpening(string json, ProjectVariablesReadResult register, string name = "DIN 1")

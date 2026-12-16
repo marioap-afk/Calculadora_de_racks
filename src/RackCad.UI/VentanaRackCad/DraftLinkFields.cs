@@ -191,6 +191,17 @@ namespace RackCad.UI.VentanaRackCad
             }
         }
 
+        /// <summary>What was written and not confirmed in the field of <paramref name="measure"/> goes: it does not apply to the rack of now, and it could not be confirmed.</summary>
+        internal void Forget(PropertyId measure)
+        {
+            foreach (var item in _items.Values)
+            {
+                if (item.Linked?.IsPending != true || item.Elements.Count == 0 || !SelectivePlace.BaseOf(item.Elements[0]).Equals(measure)) continue;
+                Drop(item.Linked.NamedLabel, item.Error);
+                item.Linked.Reset(Draft.StateOf(item.Elements));
+            }
+        }
+
         /// <summary>What was written and not confirmed in a field that is of other elements now; empty when nothing was dropped.</summary>
         internal string TakeDropped()
         {

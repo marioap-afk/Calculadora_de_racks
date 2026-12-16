@@ -13,6 +13,7 @@ using RackCad.Application.Systems.Shared;
 using RackCad.Application.Workspace;
 using RackCad.Domain.RackFrames;
 using RackCad.Domain.Systems.Dynamic;
+using RackCad.Domain.Systems.FlowBed;
 using RackCad.Domain.Systems.Cantilever;
 using RackCad.Domain.Systems.PushBack;
 using RackCad.Domain.Systems.Selective;
@@ -327,6 +328,10 @@ namespace RackCad.Application.VentanaRackCad
         /// <summary>The same for a Cantilever (I-74 Lote 20).</summary>
         public static string CantileverWriteRefusal(CantileverLineDesign design, ProjectVariablesReadResult registry, bool newRack = false)
             => WriteRefusal(CantileverEffectiveDesign.Resolve(design, registry), newRack);
+
+        /// <summary>The same for a loose cama (I-74 Lote 20).</summary>
+        public static string CamaWriteRefusal(FlowBedConfiguration design, ProjectVariablesReadResult registry, RackCatalog catalog, bool newRack = false)
+            => WriteRefusal(CamaEffectiveDesign.Resolve(design, registry, catalog), newRack);
 
         private static string WriteRefusal(EffectiveDesignResult now, bool newRack)
         {

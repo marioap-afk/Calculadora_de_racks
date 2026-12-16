@@ -234,6 +234,12 @@ namespace RackCad.UI.VentanaRackCad
                 return CantileverNameOf(cantilever);
             }
 
+            if (_camaDrafts.TryGetValue(key, out var cama) && !cama.Editor.IsNewRack && !cama.Editor.IsDirty && !cama.Editor.IsWriting)
+            {
+                Mark(cama.Editor.DrawingChange, key, EditCamaHere); // Lote 20 too
+                return CamaNameOf(cama);
+            }
+
             return null;
         }
 

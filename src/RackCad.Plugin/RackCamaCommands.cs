@@ -194,8 +194,7 @@ namespace RackCad.Plugin
             }
 
             var designDocument = FlowBedDocument.FromDomain(config);
-            designDocument.SchemaVersion = SchemaVersionPolicy.ResolveWriteVersion(
-                sourceDesign?.SchemaVersion, FlowBedDocument.CurrentSchemaVersion);
+            designDocument.SchemaVersion = FlowBedDocument.ResolveWriteVersion(sourceDesign?.SchemaVersion, designDocument.CarriesLinks()); // I-74 Lote 20
             designDocument.ExtensionData = sourceDesign?.ExtensionData;
 
             var designJson = new FlowBedConfigurationStore().SerializeDocument(designDocument);

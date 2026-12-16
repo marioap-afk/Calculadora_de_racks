@@ -227,6 +227,10 @@ namespace RackCad.Application.ProjectVariables
         public static IReadOnlyDictionary<PropertyId, LinkedPropertyOptionsResult> ForCantilever(Persistence.ProjectVariablesReadResult read, out string error)
             => ForRows(CantileverLinkedProperties.Catalogue, read, out error);
 
+        /// <summary>The same for the linkable fields of a loose cama (I-74 Lote 20).</summary>
+        public static IReadOnlyDictionary<PropertyId, LinkedPropertyOptionsResult> ForCama(Persistence.ProjectVariablesReadResult read, out string error)
+            => ForRows(CamaLinkedProperties.Catalogue, read, out error);
+
         private static IReadOnlyDictionary<PropertyId, LinkedPropertyOptionsResult> ForRows(
             IEnumerable<DraftLinkedProperty> rows, Persistence.ProjectVariablesReadResult read, out string error)
         {

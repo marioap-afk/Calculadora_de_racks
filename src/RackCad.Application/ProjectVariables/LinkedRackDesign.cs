@@ -11,13 +11,14 @@ using RackCad.Application.VentanaRackCad;
 using RackCad.Domain.RackFrames;
 using RackCad.Domain.Systems.Cantilever;
 using RackCad.Domain.Systems.Dynamic;
+using RackCad.Domain.Systems.FlowBed;
 using RackCad.Domain.Systems.PushBack;
 
 namespace RackCad.Application.ProjectVariables
 {
     /// <summary>
-    /// The design of a rack whose links travel in it (I-74 Lote 17, ADR-0064): the Dinámico, the Push Back and the Cantilever. The sweep of the drawing, the plan
-    /// of «Variables», its commit and the resolver ask this, and only who draws the rack asks of which system it is.
+    /// The design of a rack whose links travel in it (I-74 Lote 17, ADR-0064): the Dinámico, the Push Back, the Cantilever and the loose cama. The sweep of the drawing, the
+    /// plan of «Variables», its commit and the resolver ask this, and only who draws the rack asks of which system it is.
     /// </summary>
     public abstract class LinkedRackDesign
     {
@@ -27,12 +28,24 @@ namespace RackCad.Application.ProjectVariables
 
         public static LinkedRackDesign Of(CantileverLineDesign design) => design == null ? null : new CantileverLinkedRackDesign(design);
 
+        public static LinkedRackDesign Of(FlowBedConfiguration design) => design == null ? null : new CamaLinkedRackDesign(design);
+
+        /// <summary>
+        /// The design a view of a rack of that kind carries, when it is of one of these systems; null for any other, or for a cama that cannot be
+        /// read. A cama writes its document as it is and the others inside a project, which says why it cannot be read by throwing.
+        /// </summary>
+        internal static LinkedRackDesign Read(string kind, string designJson)
+            => string.Equals(kind, RackEmbedDocument.KindCama, StringComparison.OrdinalIgnoreCase)
+                ? Of(new FlowBedConfigurationStore().Deserialize(designJson))
+                : Of(new RackProjectStore().Deserialize(designJson));
+
         /// <summary>The design of a project that was read, when it is of one of these systems; null for any other.</summary>
         internal static LinkedRackDesign Of(RackProject project) => Of(project?.DynamicDesign) ?? Of(project?.PushBackDesign) ?? Of(project?.CantileverLineDesign);
 
         internal const string DynamicName = "Dinámico";
         internal const string PushBackName = "Push Back";
         internal const string CantileverName = "Cantilever";
+        internal const string CamaName = "Cama";
 
         /// <summary>How the system of the rack is called, for what is said of it.</summary>
         internal abstract string SystemName { get; }
@@ -45,6 +58,9 @@ namespace RackCad.Application.ProjectVariables
 
         /// <summary>The design of a Cantilever; null when it is of another system.</summary>
         public virtual CantileverLineDesign Cantilever => null;
+
+        /// <summary>The design of a loose cama; null when it is of another system.</summary>
+        public virtual FlowBedConfiguration Cama => null;
 
         /// <summary>The values of its variables are put with the catalog of products; a Cantilever has its own, the one of the structural profiles.</summary>
         internal virtual bool NeedsProducts => true;
@@ -216,6 +232,47 @@ namespace RackCad.Application.ProjectVariables
                 draft.Load(Cantilever, null, names);
                 return draft;
             }
+        }
+
+        /// <summary>The design of a loose cama (I-74 Lote 20): the rail, its rollers and its brakes are the ones its builder places.</summary>
+        private sealed class CamaLinkedRackDesign : LinkedRackDesign
+        {
+            internal CamaLinkedRackDesign(FlowBedConfiguration design) => Cama = design;
+
+            public override FlowBedConfiguration Cama { get; }
+
+            internal override string SystemName => CamaName;
+
+            internal override IDictionary<string, string> Links => Cama.ValueLinks;
+
+            internal override bool TryGet(PropertyId property, out DraftLinkedProperty row)
+            {
+                row = CamaLinkedProperties.TryGet(property, out var found) ? found : null;
+                return row != null;
+            }
+
+            internal override bool Exists(DraftLinkedProperty row, RackCatalog catalog) => true;
+
+            internal override string MissingText(DraftLinkedProperty row) => "la cama no tiene ese campo";
+
+            internal override double NumberOf(DraftLinkedProperty row, RackCatalog catalog) => ((CamaLinkedProperty)row).Read(Cama);
+
+            internal override string StructuralRefusal => null; // a cama has no cabeceras
+
+            internal override LinkedRackDesign Copy() => Of(CamaDraftRules.Copy(Cama));
+
+            internal override bool SameAs(LinkedRackDesign other)
+                => other?.Cama != null && string.Equals(Store.Serialize(Cama), Store.Serialize(other.Cama), StringComparison.Ordinal);
+
+            internal override string StructureNotice(LinkedRackDesign after) => after?.Cama == null ? null : CamaDraftRules.TypeNotice(Cama.BedType, after.Cama.BedType);
+
+            internal override LinkedDraftEditor Edit(RackCatalog catalog, IReadOnlyDictionary<PropertyId, string> names, out string refused)
+            {
+                refused = null;
+                return new CamaDraftEditor(catalog, Cama, null, names: names);
+            }
+
+            private static readonly FlowBedConfigurationStore Store = new FlowBedConfigurationStore();
         }
 
         /// <summary>

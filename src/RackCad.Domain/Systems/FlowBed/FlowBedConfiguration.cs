@@ -1,3 +1,7 @@
+using System;
+using System.Collections.Generic;
+using System.Text.Json.Serialization;
+
 namespace RackCad.Domain.Systems.FlowBed
 {
     /// <summary>
@@ -23,5 +27,12 @@ namespace RackCad.Domain.Systems.FlowBed
 
         /// <summary>A brake every N rollers (dynamic beds); null/&lt;=0 = a brake about every pallet depth + 1", as before.</summary>
         public int? BrakeEveryRollers { get; set; }
+
+        /// <summary>
+        /// The fields governed by a project variable (I-74 Lote 20, ADR-0064 §3), as the ones of a Dinámico: the identity of the property and the
+        /// text of its link. Only a loose cama has them; its document writes them beside its fields (<c>FlowBedDocument</c>).
+        /// </summary>
+        [JsonIgnore]
+        public IDictionary<string, string> ValueLinks { get; } = new Dictionary<string, string>(StringComparer.Ordinal);
     }
 }

@@ -7,8 +7,8 @@ namespace RackCad.Application.ProjectVariables
     /// <summary>
     /// How a linkable property is named (I-74 Lote 02, Proposal V3 §§2, 4.5) and which field of the window edits it: a read-only view of the
     /// rows of <see cref="SelectiveLinkedProperties"/>, which declare it (Lote 03, Proposal V3 §2.1), and of those of
-    /// <see cref="DynamicLinkedProperties"/>, <see cref="PushBackLinkedProperties"/> and <see cref="CantileverLinkedProperties"/> (Lotes 15, 17
-    /// and 20, ADR-0064). It is the one authority of those words for the reconciler, the door of the
+    /// <see cref="DynamicLinkedProperties"/>, <see cref="PushBackLinkedProperties"/>, <see cref="CantileverLinkedProperties"/> and
+    /// <see cref="CamaLinkedProperties"/> (Lotes 15, 17 and 20, ADR-0064). It is the one authority of those words for the reconciler, the door of the
     /// window and the page «Variables», and it holds no data of its own.
     /// </summary>
     public static class SelectiveLinkedPropertyLabels
@@ -16,7 +16,7 @@ namespace RackCad.Application.ProjectVariables
         private static readonly IReadOnlyDictionary<PropertyId, SelectiveLinkedText> Entries =
             SelectiveLinkedProperties.All.Ordered().Concat(SelectiveLinkedProperties.All.OfElements())
                 .Concat<LinkedPropertyRow>(DynamicLinkedProperties.Catalogue).Concat(PushBackLinkedProperties.Catalogue)
-                .Concat(CantileverLinkedProperties.Catalogue)
+                .Concat(CantileverLinkedProperties.Catalogue).Concat(CamaLinkedProperties.Catalogue)
                 .Where(row => row.Text != null).ToDictionary(row => row.PropertyId, row => row.Text);
 
         /// <summary>The order given to a property that is not in the table: after every known one.</summary>

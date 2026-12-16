@@ -287,6 +287,7 @@ namespace RackCad.Plugin
                     foreach (var rack in plan.LinkedMutations)
                     {
                         var refusal = rack.Output.Cantilever != null ? PrepareCantilever(document, rack, prepared, erasing)
+                            : rack.Output.Cama != null ? PrepareCama(document, rack, prepared)
                             : rack.Output.Dynamic != null ? PrepareDynamic(document, rack, catalog, prepared, erasing)
                             : PreparePushBack(document, rack, catalog, prepared, erasing, renaming);
                         if (refusal != null)

@@ -6,6 +6,7 @@ using RackCad.Application.ProjectVariables;
 using RackCad.Application.StructuralSections;
 using RackCad.Domain.Systems.Cantilever;
 using RackCad.Domain.Systems.Dynamic;
+using RackCad.Domain.Systems.FlowBed;
 using RackCad.Domain.Systems.PushBack;
 
 namespace RackCad.Application.VentanaRackCad
@@ -80,7 +81,22 @@ namespace RackCad.Application.VentanaRackCad
         }
     }
 
-    /// <summary>What the three do with the draft of their editor (ADR-0057).</summary>
+    /// <summary>The same for a loose cama of the library (I-74 Lote 20).</summary>
+    public sealed record CamaTemplatePlan(EffectiveDesignResult<FlowBedConfiguration> Read, string Notice);
+
+    /// <summary>The links of a loose cama of the library (I-74 Lote 20), as those of a Dinámico.</summary>
+    public static class CamaTemplateFormulas
+    {
+        /// <summary>How <paramref name="bed"/> opens with those formulas and the variables of the drawing; null when there are none. Nothing is written.</summary>
+        public static CamaTemplatePlan Plan(FlowBedConfiguration bed, IReadOnlyDictionary<string, string> formulas, ProjectVariablesReadResult registry, RackCatalog catalog)
+        {
+            if (bed == null) return null;
+            var plan = LinkedTemplateFormulas.Plan(() => new CamaDraftEditor(catalog, bed, null), formulas, registry, catalog); // it copies it
+            return plan == null ? null : new CamaTemplatePlan(plan.Value.Read?.As(effective => effective.Cama), plan.Value.Notice);
+        }
+    }
+
+    /// <summary>What all of them do with the draft of their editor (ADR-0057).</summary>
     public static class LinkedTemplateFormulas
     {
         /// <summary>The formulas of the links of <paramref name="draft"/>, with the names <paramref name="optionsOf"/> offers for each field.</summary>

@@ -107,8 +107,19 @@ namespace RackCad.Application.Persistence
         /// </summary>
         private static void LeaveLinksInTheDrawing(RackProjectDocument document, RackProjectDocument source, IReadOnlyDictionary<string, string> formulas)
         {
-            if (document.DynamicSystem == null && document.PushBack == null && document.Cantilever == null) return;
             var typed = formulas == null || formulas.Count == 0 ? null : new Dictionary<string, string>(formulas, StringComparer.Ordinal);
+            if (document.FlowBed is { } bed)
+            {
+                // A cama has a version of its own, and it is the one that says it has links (I-74 Lote 20).
+                bed.PropertyValues = null;
+                bed.TemplateFormulas = typed;
+                var stored = source?.FlowBed?.SchemaVersion;
+                bed.SchemaVersion = FlowBedDocument.ResolveWriteVersion(
+                    SchemaVersionPolicy.MajorOf(stored) == SchemaVersionPolicy.MajorOf(FlowBedDocument.LinkedSchemaVersion) ? null : stored, carriesLinks: false);
+                return;
+            }
+
+            if (document.DynamicSystem == null && document.PushBack == null && document.Cantilever == null) return;
             if (document.DynamicSystem is { } dynamic)
             {
                 dynamic.PropertyValues = null;
@@ -150,7 +161,7 @@ namespace RackCad.Application.Persistence
 
             if (document.FlowBed != null && source.FlowBed != null)
             {
-                document.FlowBed.SchemaVersion = SchemaVersionPolicy.ResolveWriteVersion(source.FlowBed.SchemaVersion, FlowBedDocument.CurrentSchemaVersion);
+                document.FlowBed.SchemaVersion = FlowBedDocument.ResolveWriteVersion(source.FlowBed.SchemaVersion, document.FlowBed.CarriesLinks());
                 document.FlowBed.ExtensionData = source.FlowBed.ExtensionData;
             }
 
@@ -433,8 +444,9 @@ namespace RackCad.Application.Persistence
             project.DynamicDesign?.ValueLinks.Clear(); // a design of the library opens with its numbers and without links, as a Selectivo does
             project.PushBackDesign?.ValueLinks.Clear();
             project.CantileverLineDesign?.ValueLinks.Clear();
+            project.FlowBed?.ValueLinks.Clear();
             return project.WithTemplateFormulas(project.SourceDocument?.DynamicSystem?.TemplateFormulas ?? project.SourceDocument?.PushBack?.TemplateFormulas
-                ?? project.SourceDocument?.Cantilever?.TemplateFormulas);
+                ?? project.SourceDocument?.Cantilever?.TemplateFormulas ?? project.SourceDocument?.FlowBed?.TemplateFormulas);
         }
 
         private RackProject DeserializeWrapper(string json)

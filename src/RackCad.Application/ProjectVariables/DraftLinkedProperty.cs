@@ -5,7 +5,7 @@ namespace RackCad.Application.ProjectVariables
 {
     /// <summary>
     /// One linkable property of a system whose links travel in its design and whose values are put through the draft of its editor (I-74 Lote 17,
-    /// ADR-0064): the Dinámico, the Push Back and the Cantilever. A value is put through the draft, and not in the design, because only the draft knows what it
+    /// ADR-0064): the Dinámico, the Push Back, the Cantilever and the loose cama. A value is put through the draft, and not in the design, because only the draft knows what it
     /// rebuilds. Everything here is mechanical: it moves one value.
     /// </summary>
     internal abstract class DraftLinkedProperty : LinkedPropertyRow
@@ -55,7 +55,8 @@ namespace RackCad.Application.ProjectVariables
         {
             row = DynamicLinkedProperties.TryGet(property, out var dynamic) ? dynamic
                 : PushBackLinkedProperties.TryGet(property, out var pushBack) ? pushBack
-                : CantileverLinkedProperties.TryGet(property, out var cantilever) ? cantilever : null;
+                : CantileverLinkedProperties.TryGet(property, out var cantilever) ? cantilever
+                : CamaLinkedProperties.TryGet(property, out var cama) ? cama : null;
             return row != null;
         }
 
@@ -64,7 +65,8 @@ namespace RackCad.Application.ProjectVariables
         {
             row = DynamicLinkedProperties.TryGetRow(property, out var dynamic) ? dynamic
                 : PushBackLinkedProperties.TryGetRow(property, out var pushBack) ? pushBack
-                : CantileverLinkedProperties.TryGetRow(property, out var cantilever) ? cantilever : null;
+                : CantileverLinkedProperties.TryGetRow(property, out var cantilever) ? cantilever
+                : CamaLinkedProperties.TryGet(property, out var cama) ? cama : null;
             return row != null;
         }
     }

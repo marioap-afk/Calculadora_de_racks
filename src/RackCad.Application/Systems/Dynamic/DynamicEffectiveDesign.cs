@@ -13,11 +13,11 @@ namespace RackCad.Application.Systems.Dynamic
         /// What RACKEDITAR says instead of opening the classic editor on a rack with fields governed by variables: that editor is Legacy
         /// (ADR-0052), knows no link and would drop them all when it saves. Null for any other, and for a design that cannot be read.
         /// </summary>
-        public static string ClassicEditNotice(string designJson)
+        public static string ClassicEditNotice(string designJson, string kind = null)
         {
             try
             {
-                return !string.IsNullOrWhiteSpace(designJson) && LinkedRackDesign.Of(new RackProjectStore().Deserialize(designJson)) is { HasLinks: true }
+                return !string.IsNullOrWhiteSpace(designJson) && LinkedRackDesign.Read(kind, designJson) is { HasLinks: true }
                     ? "Este rack tiene campos gobernados por variables: se edita en la ventana RackCad (comando RACKCAD), no en el editor clásico."
                     : null;
             }

@@ -107,6 +107,9 @@ namespace RackCad.Application.ProjectVariables
 
         /// <summary>What a brace of a Cantilever is made of (<see cref="CantileverChoices.Braces"/>).</summary>
         ChoiceBraceKind = 30,
+
+        /// <summary>The type of a loose cama (<see cref="CamaBedTypes"/>): the list «Tipo de cama» (I-74 Lote 20).</summary>
+        ChoiceBedType = 31,
     }
 
     /// <summary>Which <see cref="VariableType"/> values this build can actually resolve.</summary>
@@ -125,6 +128,7 @@ namespace RackCad.Application.ProjectVariables
             VariableType.ChoiceTopeWhere, VariableType.ChoiceTopeAgainst, VariableType.ChoiceHeaderType, VariableType.ChoiceDimensionStyle,
             VariableType.Text,
             VariableType.ChoiceProfile, VariableType.ChoiceArmSide, VariableType.ChoiceArmBody, VariableType.ChoiceArmEnd, VariableType.ChoiceBraceKind,
+            VariableType.ChoiceBedType,
         };
 
         /// <summary>The types of a list, in the order the window offers them (I-74 Lote 07, ADR-0059).</summary>
@@ -135,6 +139,7 @@ namespace RackCad.Application.ProjectVariables
             VariableType.ChoiceRoller, VariableType.ChoiceSide, VariableType.ChoiceBeds,
             VariableType.ChoiceTopeWhere, VariableType.ChoiceTopeAgainst, VariableType.ChoiceHeaderType, VariableType.ChoiceDimensionStyle,
             VariableType.ChoiceProfile, VariableType.ChoiceArmSide, VariableType.ChoiceArmBody, VariableType.ChoiceArmEnd, VariableType.ChoiceBraceKind,
+            VariableType.ChoiceBedType,
         };
 
         /// <summary>True when <paramref name="type"/> is the type of a list (ADR-0059).</summary>
@@ -191,6 +196,7 @@ namespace RackCad.Application.ProjectVariables
                 VariableType.ChoiceArmBody => "Arreglo del brazo",
                 VariableType.ChoiceArmEnd => "Placa de extremo",
                 VariableType.ChoiceBraceKind => "Tipo de tensor",
+                VariableType.ChoiceBedType => "Tipo de cama",
                 _ => null,
             };
 

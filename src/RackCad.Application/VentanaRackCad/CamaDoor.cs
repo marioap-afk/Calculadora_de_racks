@@ -28,6 +28,9 @@ namespace RackCad.Application.VentanaRackCad
         public static CamaDesignRead Refused(long requestId, string rackId, string kind, string name, string reason)
             => new CamaDesignRead(requestId, rackId, false, kind, name, null, reason);
 
+        /// <summary>The variables of the drawing, as they were read with the bed (I-74 Lote 20); null when nobody read them.</summary>
+        public ProjectVariablesReadResult Variables { get; init; }
+
         /// <summary>The document of the bed read, as a new object (with its unknown fields, I-11); null when it does not open or cannot be read.</summary>
         public FlowBedDocument Document() => Opens ? new FlowBedConfigurationStore().DeserializeDocument(DesignJson) : null;
 

@@ -145,7 +145,7 @@ namespace RackCad.Application.ProjectVariables
         /// <summary>A rack that has links and whose design this version cannot read: nothing can be affirmed about what it uses.</summary>
         public bool UnreadableLinks { get; private init; }
 
-        /// <summary>A view of a rack whose links travel in its design (I-74 Lotes 15, 17 and 20, ADR-0064): a Dinámico, a Push Back or a Cantilever.</summary>
+        /// <summary>A view of a rack whose links travel in its design (I-74 Lotes 15, 17 and 20, ADR-0064): a Dinámico, a Push Back, a Cantilever or a loose cama.</summary>
         internal static ProjectVariableScanEntry HoldingItsLinks(
             string definitionId, RackEmbedDocument envelope, LinkedRackDesign linked, bool unreadableLinks, int directReferenceCount)
             => new ProjectVariableScanEntry(definitionId, true, envelope.Id, envelope.Kind, false, null, directReferenceCount)
@@ -155,18 +155,20 @@ namespace RackCad.Application.ProjectVariables
                 UnreadableLinks = unreadableLinks,
             };
 
-        /// <summary>A Dinámico, a Push Back or a Cantilever, with links or without them: the links of those systems travel in their design.</summary>
+        /// <summary>A Dinámico, a Push Back, a Cantilever or a loose cama, with links or without them: the links of those systems travel in their design.</summary>
         public bool HoldsItsLinks => OuterEnvelopeInterpretable && KeepsLinksInTheDesign(Kind);
 
         internal static bool KeepsLinksInTheDesign(string kind)
             => string.Equals(kind, RackEmbedDocument.KindDynamic, System.StringComparison.OrdinalIgnoreCase)
                || string.Equals(kind, RackEmbedDocument.KindPushBack, System.StringComparison.OrdinalIgnoreCase)
-               || string.Equals(kind, RackEmbedDocument.KindCantilever, System.StringComparison.OrdinalIgnoreCase); // Lote 20
+               || string.Equals(kind, RackEmbedDocument.KindCantilever, System.StringComparison.OrdinalIgnoreCase) // Lote 20
+               || string.Equals(kind, RackEmbedDocument.KindCama, System.StringComparison.OrdinalIgnoreCase);
 
         /// <summary>How that system is called, for what is said of the rack.</summary>
         internal string SystemName
             => string.Equals(Kind, RackEmbedDocument.KindPushBack, System.StringComparison.OrdinalIgnoreCase) ? LinkedRackDesign.PushBackName
                 : string.Equals(Kind, RackEmbedDocument.KindCantilever, System.StringComparison.OrdinalIgnoreCase) ? LinkedRackDesign.CantileverName
+                : string.Equals(Kind, RackEmbedDocument.KindCama, System.StringComparison.OrdinalIgnoreCase) ? LinkedRackDesign.CamaName
                 : LinkedRackDesign.DynamicName;
 
         /// <summary>True when this entry is a selective view, readable or not.</summary>

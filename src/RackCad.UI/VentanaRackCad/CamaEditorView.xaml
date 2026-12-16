@@ -84,6 +84,13 @@
                                Foreground="{DynamicResource ShellTextSecondaryBrush}" />
                 </StackPanel>
             </DataTemplate>
+            <!-- I-74 Lote 20 (ADR-0064): a field may be one that a variable governs: the control the rest of the systems have. -->
+            <DataTemplate DataType="{x:Type local:SelectiveElementFieldItem}">
+                <ContentControl Content="{Binding Linked}" Focusable="False" />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type local:SelectiveLinkedFieldItem}">
+                <local:SelectiveLinkedFieldControl Width="230" Margin="0,0,14,10" Failed="OnLinkedFieldFailed" />
+            </DataTemplate>
             <!-- One value of «Calculado»: the value keeps a gap from its label and a manual one says so (dolor 7). -->
             <DataTemplate DataType="{x:Type local:CamaCalcItem}">
                 <Border Width="170" Margin="0,0,10,10" Padding="10,6" BorderThickness="1" CornerRadius="6"

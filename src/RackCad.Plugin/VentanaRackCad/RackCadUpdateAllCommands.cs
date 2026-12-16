@@ -238,7 +238,8 @@ namespace RackCad.Plugin.VentanaRackCad
                     {
                         var embed = blocks[0].Embed;
                         var plan = CamaDoorRules.PlanApply(embed?.Kind, embed?.View, embed?.Section ?? -1, embed?.Design, item.Cama);
-                        return plan.CanWrite ? Ready(blocks, plan) : UpdateAllCheck.Refused(plan.Reason);
+                        if (!plan.CanWrite) return UpdateAllCheck.Refused(plan.Reason);
+                        return CamaRefusal(item.Cama) is { } stale ? UpdateAllCheck.Refused(stale) : Ready(blocks, plan);
                     });
                 case UpdateAllSystem.Cabecera:
                     return PreflightRack(item.RackId, "La cabecera ya no está en el dibujo.", blocks =>
@@ -304,6 +305,10 @@ namespace RackCad.Plugin.VentanaRackCad
         // The same for a Cantilever (I-74 Lote 20).
         private string CantileverRefusal(CantileverDoorWrite write)
             => RackDoorRules.CantileverWriteRefusal(write.Design, RackSelectivoCommands.ReadProjectVariables(_document));
+
+        // The same for a loose cama (I-74 Lote 20).
+        private string CamaRefusal(CamaDoorWrite write)
+            => RackDoorRules.CamaWriteRefusal(write.Bed, RackSelectivoCommands.ReadProjectVariables(_document), LateralHeaderDrawService.LoadCatalog());
 
         private UpdateAllApplied ApplyOne(UpdateAllItem item, UpdateAllCheck check)
         {
@@ -371,6 +376,7 @@ namespace RackCad.Plugin.VentanaRackCad
                 case UpdateAllSystem.Cama:
                 {
                     var write = item.Cama;
+                    if (CamaRefusal(write) is { } stale) return UpdateAllApplied.Failed(stale); // again, with the variables of now
                     var plan = (CamaApplyPlan)state.Plan;
                     // I-74 Lote 19 (ADR-0065): «Variables» went first, and a variable of text it changed wrote the properties of this block too.
                     // The other systems read their views again when they redraw them; the cama is redrawn with the envelope it has NOW, never
