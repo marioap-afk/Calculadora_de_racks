@@ -53,15 +53,22 @@ namespace RackCad.Application.RackFrames
         /// <summary>
         /// The first closing of a loose cabecera that the rule does not give (its index, from the floor), or -1 (I-74 Lote 20): someone moved it. What
         /// was changed below does not make them of someone: a clear takes with it all that is above, and a travesaño that moves alone leaves them where
-        /// they were, so they are the ones the rule gave to the last whole panel before that.
+        /// they were, so they are the ones the rule gave to the last whole panel before that. And when every whole panel has another clear, the
+        /// closings are still the ones of the general one, which is the clear they were made with.
         /// </summary>
         internal static int ClosingByHand(RackFrameConfiguration cabecera, RackCatalog catalog)
         {
             var source = cabecera.Horizontals.OrderBy(h => h.Elevation).ToList();
             if (source.Count == 0) return -1;
             var clear = ClearOf(cabecera, source, ofVariable: true);
-            var closings = ClosingPanels(source, clear);
+            var closings = ClosingPanelsOfVariable(cabecera, source, clear);
             if (closings == 0) return -1;
+            var other = ClosingByHand(cabecera, catalog, source, closings, clear);
+            return other < 0 || ClosingByHand(cabecera, catalog, source, closings, GeneralOf(cabecera)) < 0 ? -1 : other;
+        }
+
+        private static int ClosingByHand(RackFrameConfiguration cabecera, RackCatalog catalog, IReadOnlyList<FrameHorizontal> source, int closings, double clear)
+        {
             var regular = source.Count - closings;
             var structural = cabecera.Construction == FrameConstruction.StructuralBolted;
             var plate = structural ? LatticePlateHeight(cabecera, catalog) : 0.0;
@@ -69,7 +76,16 @@ namespace RackCad.Application.RackFrames
             // The closings the rule gives over a last whole panel that ended «before» higher, taken down «with it» (or not).
             int FirstOther(double before, double with)
             {
-                var rule = Above(cabecera, cabecera.Height, source[regular - 1].Elevation + before, clear, structural, plate, out _);
+                IReadOnlyList<double> rule;
+                try
+                {
+                    rule = Above(cabecera, cabecera.Height, source[regular - 1].Elevation + before, clear, structural, plate, out _);
+                }
+                catch (RackOutputBlockedException)
+                {
+                    return regular; // out of the post: it did not end there
+                }
+
                 for (var i = regular; i < source.Count; i++)
                 {
                     if (i - regular + 1 >= rule.Count || Math.Abs(rule[i - regular + 1] - with - source[i].Elevation) >= Tolerance) return i;
@@ -95,7 +111,7 @@ namespace RackCad.Application.RackFrames
             var source = copy.Horizontals.OrderBy(h => h.Elevation).ToList();
             var panels = PanelsOf(copy, source);
             var clear = ClearOf(copy, source, ofVariable);
-            var closings = ClosingPanels(source, clear);
+            var closings = ofVariable ? ClosingPanelsOfVariable(copy, source, clear) : ClosingPanels(source, clear);
             var regular = source.Count - closings; // the travesaños below the closings; at least one
 
             var structural = copy.Construction == FrameConstruction.StructuralBolted;
@@ -162,7 +178,7 @@ namespace RackCad.Application.RackFrames
         // nothing about its clear: the general one. With the height of a variable, the closings are not counted: two equal ones are no clear.
         private static double ClearOf(RackFrameConfiguration recipe, IReadOnlyList<FrameHorizontal> source, bool ofVariable)
         {
-            var general = recipe.PanelClear > 0.0 ? recipe.PanelClear : 44.0;
+            var general = GeneralOf(recipe);
             if (source[source.Count - 1].Elevation - source[0].Elevation < general - Tolerance) return general;
             var clears = Enumerable.Range(1, source.Count - 1).Select(i => source[i].Elevation - source[i - 1].Elevation).ToList();
             if (clears.Any(c => Math.Abs(c - general) < Tolerance)) return general;
@@ -170,6 +186,26 @@ namespace RackCad.Application.RackFrames
             if (clears.Count == 0) return general;
             var repeated = clears.GroupBy(c => Math.Round(c, 2)).OrderByDescending(g => g.Count()).First();
             return repeated.Count() >= 2 && repeated.Key > 0.0 ? repeated.Key : general;
+        }
+
+        private static double GeneralOf(RackFrameConfiguration recipe) => recipe.PanelClear > 0.0 ? recipe.PanelClear : 44.0;
+
+        // With the height of a variable: two closings that together are as tall as the panels the user made shorter are still two closings, so a whole
+        // panel is the taller of the two clears, or one with celosía that has the clear of the others. Else, the panels that are added would have none.
+        private static int ClosingPanelsOfVariable(RackFrameConfiguration recipe, IReadOnlyList<FrameHorizontal> source, double clear)
+        {
+            var panels = PanelsOf(recipe, source);
+            var whole = Math.Max(clear, GeneralOf(recipe));
+            var (count, sum) = (0, 0.0);
+            for (var i = source.Count - 1; i >= 1 && count < 2; i--)
+            {
+                var size = source[i].Elevation - source[i - 1].Elevation;
+                sum += size;
+                if (sum >= whole - Tolerance || (size >= clear - Tolerance && panels[i - 1]?.Arrangement != BracingPattern.NoBracing)) break;
+                count++;
+            }
+
+            return count;
         }
 
         // How many of the last panels only fill the top: one or two that together are shorter than a whole panel.

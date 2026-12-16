@@ -385,6 +385,54 @@ namespace RackCad.Tests
             }
         }
 
+        /// <summary>
+        /// Todos los paneles enteros a otro claro: los cierres siguen siendo los del claro general, el alto se toma, los paneles que se añaden llevan
+        /// ese claro y su celosia, y al volver queda la misma cabecera.
+        /// </summary>
+        [Theory]
+        [InlineData(true, 144.0, 40.0)]
+        [InlineData(true, 144.0, 36.0)]
+        [InlineData(true, 144.0, 28.0)]
+        [InlineData(true, 144.0, 24.0)]
+        [InlineData(false, 136.0, 40.0)]
+        [InlineData(false, 136.0, 30.0)]
+        public void AnotherClearInEveryPanelDoesNotStopTheHeightNorItsCelosia(bool structural, double start, double clear)
+        {
+            var draft = Draft(structural ? Structural() : Formed(start));
+            if (structural) Assert.True(draft.Change(() => draft.SetHeight(start)).Applied);
+            var panels = draft.Configuration.BracingPanels.Select((panel, i) => (panel, i)).Where(p => p.panel.Arrangement != BracingPattern.NoBracing).Select(p => p.i).ToArray();
+            Assert.True(panels.Length >= 2);
+            Assert.True(draft.Change(() => draft.SetPanelClear(panels, clear)).Applied);
+            var original = WithHeightOf(draft.Snapshot());
+            var (own, taken) = (original.Height, 0);
+            foreach (var other in Enumerable.Range(0, 17).Select(step => 192.0 + step * 6.0))
+            {
+                var moved = Resolve(RoundTrip(original), Lengths(other));
+                Assert.True(moved.IsSuccess, other + ": " + moved.Error);
+                taken++;
+                Assert.Equal(original.Horizontals.Take(panels.Length + 1).Select(h => h.Elevation), moved.Design.Horizontals.Take(panels.Length + 1).Select(h => h.Elevation));
+                var bare = moved.Design.BracingPanels.Where(panel => panel.Arrangement == BracingPattern.NoBracing).ToList();
+                Assert.True(bare.Count <= 2 && bare.Sum(panel => panel.EndElevation - panel.StartElevation) < 44.0, other + ": " + bare.Count + " paneles sin celosia");
+                var back = At(moved.Design, own);
+                Assert.Equal(original.Horizontals.Take(panels.Length + 1).Select(h => h.Elevation), back.Horizontals.Take(panels.Length + 1).Select(h => h.Elevation));
+                Assert.Equal(Json(back), Json(At(At(back, 240.0), own)));
+            }
+
+            Assert.Equal(17, taken);
+        }
+
+        /// <summary>Dos claros cambiados en sentidos opuestos: una de las cuentas se sale del poste, y no es el motivo de nada.</summary>
+        [Fact]
+        public void TwoClearsThatCancelOutDoNotStopTheHeight()
+        {
+            var draft = Draft(Structural());
+            Assert.True(draft.Change(() => draft.SetHeight(152.0)).Applied);
+            Assert.True(draft.Change(() => draft.SetPanelClear(new[] { 0 }, 24.0)).Applied);
+            Assert.True(draft.Change(() => draft.SetPanelClear(new[] { 1 }, 60.0)).Applied);
+            var moved = At(WithHeightOf(draft.Snapshot()), 156.0);
+            Assert.Equal(new[] { 8.0, 32.0, 92.0 }, moved.Horizontals.Take(3).Select(h => h.Elevation));
+        }
+
         /// <summary>La nota de un cierre que la regla ya no pone se iria con el: o se rehusa, o sigue en la cabecera y vuelve con su alto.</summary>
         [Fact]
         public void TheNoteOfAClosingIsNotLostWithoutSayingIt()
