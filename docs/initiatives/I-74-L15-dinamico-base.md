@@ -103,7 +103,8 @@ los once campos de «Lo esencial», en la ventana RackCad:
 10. **La cubicación y las demás salidas** usan los números de ahora, o dicen qué campo no da su valor. `RACKEDITAR` no abre un Dinámico
     vinculado en el editor clásico, que perdería los vínculos al guardar: dice que se edita en la ventana RackCad.
 11. **Compatibilidad.** Los vínculos van en el documento del Dinámico. El primero sube su esquema a 4.0: una versión anterior de RackCad
-    rechaza ese rack sin dañarlo. Un Dinámico sin vínculos se guarda como antes.
+    rechaza ese rack sin dañarlo. Un Dinámico sin vínculos no cambia de esquema. Todos conservan
+    ahora los datos de una versión posterior que esta no conoce (ADR-0064 §3); antes se perdían al guardar.
 
 ## 4. Puntos que toca
 
