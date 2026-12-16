@@ -78,10 +78,10 @@ Está mal si: solo cambia un poste en el 1, o el mensaje no sale.
 ### OV-06. Defensa y desviador por poste
 1. **Abrir** `D`. Defensa › «Con variable, en el poste» P1 › «Defensa en salida en P1»: `=DEF` y Enter.
 2. Desviador › «Con variable, en el poste» P3 › «Desviador en P3 · N2»: `=SI` y Enter. «Actualizar». Mira la lateral y la planta.
-3. **Poner DEF = 0**. Mira la planta.
+3. **Poner DEF = 36**. Mira la planta.
 
-Debe verse: en el 1 y el 2, una defensa de 24 in en la salida de P1, y P3 · N2 sin desviador (porque `SI` es No). En el 3, P1 se queda sin
-defensa en la salida.
+Debe verse: en el 1 y el 2, una defensa de 24 in en la salida de P1, y P3 · N2 sin desviador (porque `SI` es No). En el 3, la
+defensa de P1 pasa a 36 in.
 Está mal si: cambian otros postes u otros niveles.
 
 ### OV-07. Guía de entrada y peralte de una celda
