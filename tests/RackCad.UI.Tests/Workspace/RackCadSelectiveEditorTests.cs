@@ -654,8 +654,9 @@ namespace RackCad.UI.Tests
 
                     // Census (E2 seguridad): «Extremos y seguridad» goes between Matriz and Avanzado, as in Dinámico; its bindings are checked by
                     // SelectiveSafetyTabTests.
+                    // I-77: «Partidas del BOM» goes before «Propiedades»; its bindings are checked by SelectiveBomItemsTests.
                     // Cuarta tanda (va), VA-07: «Propiedades» goes at the end of the editor; its bindings are checked by RackCadRackPropertiesTabTests.
-                    Assert.Equal(new object[] { "Rack", "Matriz", "Extremos y seguridad", "Avanzado", "Propiedades" }, view.Tabs.Items.Cast<TabItem>().Select(t => t.Header).ToArray());
+                    Assert.Equal(new object[] { "Rack", "Matriz", "Extremos y seguridad", "Avanzado", "Partidas del BOM", "Propiedades" }, view.Tabs.Items.Cast<TabItem>().Select(t => t.Header).ToArray());
                     Assert.Same(view.MatrixTab, view.Tabs.SelectedItem);
                     // I-75: the back larguero is drawn in the group of the larguero, beside the front one.
                     Assert.Contains(Descendants<ComboBox>(view.BeamFieldList), c => System.Windows.Automation.AutomationProperties.GetName(c) == "Larguero trasero");
