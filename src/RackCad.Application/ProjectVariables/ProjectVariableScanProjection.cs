@@ -31,6 +31,12 @@ namespace RackCad.Application.ProjectVariables
             string definitionId,
             RackEmbedDocument embed,
             int directReferenceCount)
+            => Classify(definitionId, embed, directReferenceCount).Carrying(embed); // I-74 Lote 19: and its properties, of any system
+
+        private static ProjectVariableScanEntry Classify(
+            string definitionId,
+            RackEmbedDocument embed,
+            int directReferenceCount)
         {
             // No envelope, or an envelope whose identity cannot be used to classify it. Both are the same
             // thing downstream: a block carrying RackCad data that this build cannot attribute to a rack.

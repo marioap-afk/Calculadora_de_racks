@@ -16,6 +16,11 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>The negation of a flag, for the read only of the boxes.</summary>
         public static readonly IValueConverter Not = new NotConverter();
 
+        /// <summary>
+        /// The read only of the value (I-74 Lote 19, ADR-0065), from whether the table can be edited and whether the property follows a variable.
+        /// </summary>
+        public static readonly IMultiValueConverter ReadOnlyValue = new ReadOnlyValueConverter();
+
         public CustomPropertiesTableView()
         {
             InitializeComponent();
@@ -45,6 +50,14 @@ namespace RackCad.UI.VentanaRackCad
             {
                 System.Diagnostics.Debug.WriteLine("CustomPropertiesTableView: " + ex);
             }
+        }
+
+        private sealed class ReadOnlyValueConverter : IMultiValueConverter
+        {
+            public object Convert(object[] values, Type targetType, object parameter, CultureInfo culture)
+                => !(values[0] is true) || values[1] is true;
+
+            public object[] ConvertBack(object value, Type[] targetTypes, object parameter, CultureInfo culture) => throw new NotSupportedException();
         }
 
         private sealed class NotConverter : IValueConverter

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 
 namespace RackCad.UI.VentanaRackCad
@@ -26,6 +27,12 @@ namespace RackCad.UI.VentanaRackCad
         bool CanEditProperties { get; }
 
         bool HasNoProperties { get; }
+
+        /// <summary>The list «Variable» of each property (I-74 Lote 19, ADR-0065): the same instance until the variables are read again.</summary>
+        IReadOnlyList<PropertyVariableOption> PropertyVariables { get; }
+
+        /// <summary>Whether the list is shown: the drawing has text variables, or a property follows one.</summary>
+        bool ShowsPropertyVariables { get; }
 
         void AddProperty();
 

@@ -228,13 +228,21 @@ namespace RackCad.Application.ProjectVariables
             RegistryMutation registryMutation,
             IReadOnlyList<RackMutation> rackMutations,
             PlanReadSet planReadSet,
-            IReadOnlyList<LinkedRackMutation> linkedMutations = null)
+            IReadOnlyList<LinkedRackMutation> linkedMutations = null,
+            IReadOnlyList<RackPropertiesMutation> propertyMutations = null)
         {
             RegistryMutation = registryMutation;
             RackMutations = rackMutations;
             PlanReadSet = planReadSet;
             LinkedMutations = linkedMutations ?? Array.Empty<LinkedRackMutation>();
+            PropertyMutations = propertyMutations ?? Array.Empty<RackPropertiesMutation>();
         }
+
+        /// <summary>
+        /// The racks whose custom properties follow a text variable (I-74 Lote 19, ADR-0065). They are not drawn again, so they are not part of
+        /// <see cref="RackCount"/>; a rack can be in both.
+        /// </summary>
+        public IReadOnlyList<RackPropertiesMutation> PropertyMutations { get; }
 
         /// <summary>The Dinámicos the plan writes (I-74 Lote 15, ADR-0064), beside the racks of the Selectivo in <see cref="RackMutations"/>.</summary>
         public IReadOnlyList<LinkedRackMutation> LinkedMutations { get; }
@@ -249,7 +257,7 @@ namespace RackCad.Application.ProjectVariables
         public PlanReadSet PlanReadSet { get; }
 
         public bool IsEmpty
-            => RegistryMutation.Kind == RegistryMutationKind.None && RackCount == 0;
+            => RegistryMutation.Kind == RegistryMutationKind.None && RackCount == 0 && PropertyMutations.Count == 0;
 
         public static MutationPlan Empty { get; } = new MutationPlan(RegistryMutation.None, NoRacks, PlanReadSet.Empty);
 
@@ -260,8 +268,9 @@ namespace RackCad.Application.ProjectVariables
             RegistryMutation registry,
             IReadOnlyList<RackMutation> racks,
             PlanReadSet planReadSet,
-            IReadOnlyList<LinkedRackMutation> linked = null)
-            => new MutationPlan(registry ?? RegistryMutation.None, racks ?? NoRacks, planReadSet ?? PlanReadSet.Empty, linked);
+            IReadOnlyList<LinkedRackMutation> linked = null,
+            IReadOnlyList<RackPropertiesMutation> properties = null)
+            => new MutationPlan(registry ?? RegistryMutation.None, racks ?? NoRacks, planReadSet ?? PlanReadSet.Empty, linked, properties);
     }
 
     /// <summary>
@@ -290,6 +299,12 @@ namespace RackCad.Application.ProjectVariables
         /// <see cref="PropertyIds"/>: «Desvincular todos y eliminar» cannot keep the value of a formula.
         /// </summary>
         public IReadOnlyList<string> FormulaPropertyIds { get; }
+
+        /// <summary>
+        /// The custom properties of that rack («Propiedades») linked to the variable, by their name (I-74 Lote 19, ADR-0065): only a variable of
+        /// text has them.
+        /// </summary>
+        public IReadOnlyList<string> CustomProperties { get; init; } = Array.Empty<string>();
 
         /// <summary>Whether the rack reads the variable inside a formula of one of its properties.</summary>
         public bool UsesItInAFormula => FormulaPropertyIds.Count > 0;

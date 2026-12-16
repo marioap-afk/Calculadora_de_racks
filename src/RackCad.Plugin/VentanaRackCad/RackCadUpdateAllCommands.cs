@@ -431,14 +431,14 @@ namespace RackCad.Plugin.VentanaRackCad
 
             if (plan.ProjectProperties != null)
             {
-                var projectWrite = CustomPropertiesExecutor.ExecuteProjectDraft(_document, write.PropertiesFingerprint, write.ProjectProperties);
+                var projectWrite = CustomPropertiesExecutor.ExecuteProjectDraft(_document, write.PropertiesFingerprint, plan.ProjectEntries, plan.Texts);
                 if (!projectWrite.IsWritten)
                     return UpdateAllApplied.Failed("Las propiedades del proyecto no se pudieron escribir: "
                                                    + (string.IsNullOrWhiteSpace(projectWrite.Error) ? "sin detalle." : projectWrite.Error));
             }
 
             var answer = VariablesDoorRules.AnswerForWrite(_requestId, variablesWritten, variablesWritten ? plan.RedrawnRackIds : new List<string>(), views,
-                plan.ProjectProperties != null, null, registryWritten: variablesWritten && plan.ChangesRegistry);
+                plan.ProjectProperties != null, null, registryWritten: variablesWritten && plan.ChangesRegistry, properties: plan.Variables.PropertyMutations);
             return new UpdateAllApplied(true, null, VariablesDoorRules.WarningOf(plan.Notices), VariablesAnswer: answer);
         }
 

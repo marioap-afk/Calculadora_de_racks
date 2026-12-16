@@ -205,6 +205,8 @@ namespace RackCad.Application.ProjectVariables
                     : "Una variable Sí/No solo vale Sí o No, sin fórmula.";
             }
 
+            if (type == VariableType.Text) return TextElsewhereText; // I-74 Lote 19 (ADR-0065 with ADR-0052)
+
             if (VariableTypes.IsChoice(type))
             {
                 if (definition.Kind != VariableDefinitionKind.Literal || !VariableTypes.Admits(type, definition.LiteralValue))
@@ -225,8 +227,14 @@ namespace RackCad.Application.ProjectVariables
         /// ««LARGUERO_A» es una variable de lista (Larguero): no entra en una fórmula.» (ADR-0058 §2, ADR-0059 §3).
         /// </summary>
         internal static string NotInAFormulaText(string name, VariableType type)
-            => "«" + name + "» es una variable " + (type == VariableType.Boolean ? "Sí/No" : "de lista (" + VariableTypes.ListName(type) + ")")
+            => "«" + name + "» es una variable " + (type == VariableType.Boolean ? "Sí/No" : type == VariableType.Text ? "de texto" : "de lista (" + VariableTypes.ListName(type) + ")")
                + ": no entra en una fórmula.";
+
+        /// <summary>
+        /// I-74 Lote 19 (ADR-0065 with ADR-0052): the operations of this file are the ones of the classic window, which reads no property of a
+        /// rack nor of the project. So a variable of text is changed and deleted only in the page «Variables», which does.
+        /// </summary>
+        internal const string TextElsewhereText = "Es una variable de texto: se cambia y se elimina en la página «Variables» de la ventana RackCad.";
 
         /// <summary>Changes either a literal or expression definition and validates its complete dependent closure.</summary>
         public static VariableMutationPreflightResult ChangeDefinition(
@@ -359,10 +367,12 @@ namespace RackCad.Application.ProjectVariables
                 return failure;
             }
 
-            if (!usable.TryGetTarget(variableId, out _))
+            if (!usable.TryGetTarget(variableId, out var target))
             {
                 return Missing(variableId);
             }
+
+            if (target.VariableType == VariableType.Text) return VariableMutationPreflightResult.Failed(TextElsewhereText);
 
             var evaluation = RegistryEvaluation.Evaluate(ProjectVariablesExpressionAdapter.From(usable));
             var dependents = evaluation.DependencyGraph.DirectDependents(SymbolId.ProjectVariable(variableId.Value));
@@ -420,10 +430,12 @@ namespace RackCad.Application.ProjectVariables
                 return failure;
             }
 
-            if (!usable.TryGetTarget(variableId, out _))
+            if (!usable.TryGetTarget(variableId, out var target))
             {
                 return Missing(variableId);
             }
+
+            if (target.VariableType == VariableType.Text) return VariableMutationPreflightResult.Failed(TextElsewhereText);
 
             var beforeEvaluation = RegistryEvaluation.Evaluate(ProjectVariablesExpressionAdapter.From(usable));
             var symbol = SymbolId.ProjectVariable(variableId.Value);

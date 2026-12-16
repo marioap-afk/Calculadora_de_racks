@@ -161,6 +161,10 @@
                                             <Button x:Name="NewNumberVariableButton" Content="Nueva variable de número" Margin="8,8,0,4" Padding="10,3"
                                                     Style="{StaticResource SecondaryButtonStyle}" IsEnabled="{Binding CanEditVariables}"
                                                     AutomationProperties.Name="Nueva variable de número" Click="OnNewNumberVariableClick" />
+                                            <!-- I-74 Lote 19 (ADR-0065): a variable that is a text, for the custom properties of the racks and of the project. -->
+                                            <Button x:Name="NewTextVariableButton" Content="Nueva variable de texto" Margin="8,8,0,4" Padding="10,3"
+                                                    Style="{StaticResource SecondaryButtonStyle}" IsEnabled="{Binding CanEditVariables}"
+                                                    AutomationProperties.Name="Nueva variable de texto" Click="OnNewTextVariableClick" />
                                             <!-- I-74 Lote 07 (ADR-0059): a variable that is an option of a list, for the lists of the Selectivo; the list is chosen in its menu. -->
                                             <Button x:Name="NewChoiceVariableButton" Content="Nueva variable de lista ▾" Margin="8,8,0,4" Padding="10,3"
                                                     Style="{StaticResource SecondaryButtonStyle}" IsEnabled="{Binding CanEditVariables}"
@@ -372,12 +376,12 @@
                                                            Text="Va al borrador al elegirla. Gobierna las listas del Selectivo que la nombran, y no entra en las fórmulas." />
                                             </StackPanel>
                                             <StackPanel x:Name="DefinitionPanel" Visibility="{Binding InspectorIsLength, Converter={StaticResource FlagToVisibility}}">
-                                            <TextBlock Text="Valor o fórmula" Margin="0,8,0,0" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
+                                            <TextBlock x:Name="DefinitionLabel" Text="{Binding InspectorDefinitionLabel}" Margin="0,8,0,0" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
                                             <DockPanel Margin="0,2,0,0">
                                                 <TextBlock DockPanel.Dock="Right" Text="{Binding InspectorUnit}" Margin="6,0,0,0" VerticalAlignment="Center"
                                                            Foreground="{DynamicResource ShellTextSecondaryBrush}" />
                                                 <TextBox x:Name="DefinitionBox" Padding="4,3" IsReadOnly="{Binding InspectorReadOnly}"
-                                                         AutomationProperties.Name="Valor o fórmula de la variable"
+                                                         AutomationProperties.Name="{Binding InspectorDefinitionAccessibleText}"
                                                          Text="{Binding InspectorDefinition, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                                          KeyDown="OnDefinitionKeyDown" LostFocus="OnDefinitionLostFocus" />
                                             </DockPanel>
@@ -401,6 +405,8 @@
                                             </ItemsControl>
                                             <TextBlock x:Name="NoConsumersText" Text="{Binding NoConsumersText}" Style="{StaticResource HintText}"
                                                        Visibility="{Binding HasNoConsumers, Converter={StaticResource FlagToVisibility}}" />
+                                            <TextBlock x:Name="ProjectUseText" Text="{Binding ProjectUseText}" Style="{StaticResource OptionalText}"
+                                                       Foreground="{DynamicResource ShellTextPrimaryBrush}" />
                                             <TextBlock Text="Fórmulas que la usan" Style="{StaticResource GroupTitle}"
                                                        Visibility="{Binding HasDependents, Converter={StaticResource FlagToVisibility}}" />
                                             <TextBlock x:Name="DependentsText" Text="{Binding DependentsText}" Style="{StaticResource OptionalText}"

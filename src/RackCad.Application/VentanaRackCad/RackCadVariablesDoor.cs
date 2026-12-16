@@ -61,7 +61,11 @@ namespace RackCad.Application.VentanaRackCad
 
     /// <summary>The answer of RACKVARIABLESAPLICAR: whether it wrote, what to tell, the racks it redrew and what each one leaves to check.</summary>
     public sealed record VariablesDoorWritten(long RequestId, bool Written, string Message, IReadOnlyList<string> RedrawnRackIds = null, int ViewsRedrawn = 0,
-        string PropertiesError = null, IReadOnlyList<VariablesRackNotice> Notices = null, bool RegistryWritten = false);
+        string PropertiesError = null, IReadOnlyList<VariablesRackNotice> Notices = null, bool RegistryWritten = false)
+    {
+        /// <summary>The racks whose custom properties got the text of a variable (I-74 Lote 19, ADR-0065), by their name; they were not drawn again.</summary>
+        public IReadOnlyList<string> PropertyRacks { get; init; } = Array.Empty<string>();
+    }
 
     /// <summary>
     /// The door of the page «Variables» to the drawing (cuarta tanda, va). The same rules as the door of a rack: a number per request,
@@ -90,6 +94,14 @@ namespace RackCad.Application.VentanaRackCad
     {
         public static VariablesWritePlan Refused(string reason)
             => new VariablesWritePlan(false, MutationPlan.Empty, null, Array.Empty<string>(), reason);
+
+        /// <summary>
+        /// The properties of the project as they are written, and the texts of the variables they are written with (I-74 Lote 19, ADR-0065): the
+        /// draft of the page, or the ones of the drawing when only a variable of text changes. With <see cref="ProjectProperties"/>.
+        /// </summary>
+        public IReadOnlyList<CustomPropertyDraftEntry> ProjectEntries { get; init; }
+
+        public PropertyTexts Texts { get; init; } = PropertyTexts.Unknown;
 
         /// <summary>Whether the plan writes the register, and not only racks or properties.</summary>
         public bool ChangesRegistry => Variables.RegistryMutation.Kind != RegistryMutationKind.None;
@@ -141,19 +153,31 @@ namespace RackCad.Application.VentanaRackCad
             if (!string.Equals(RegistryFingerprint(registry), write.RegistryFingerprint, StringComparison.Ordinal))
                 return VariablesWritePlan.Refused("El registro de variables" + ChangedSinceRead);
 
-            CustomPropertiesDocument properties = null;
             if (write.ProjectProperties != null)
             {
                 if (!string.Equals(PropertiesFingerprint(projectProperties), write.PropertiesFingerprint, StringComparison.Ordinal))
                     return VariablesWritePlan.Refused("Las propiedades del proyecto" + ChangedSinceRead.Replace("cambió", "cambiaron"));
-                var applied = CustomPropertiesBatch.Apply(projectProperties, write.ProjectProperties);
+                var applied = CustomPropertiesBatch.Apply(projectProperties, write.ProjectProperties, ProjectVariableTexts.Of(registry));
                 if (!applied.Succeeded) return VariablesWritePlan.Refused("Propiedades del proyecto: " + applied.Error + " No se escribió nada.");
-                properties = applied.Document;
             }
 
-            var batch = ProjectVariablesBatch.Plan(registry, entries, write.Batch, context);
+            // I-74 Lote 19 (ADR-0065): the properties of the project follow the variables of text too, also when the page does not change them.
+            var desired = write.ProjectProperties ?? (projectProperties?.CanWrite == true ? CustomPropertiesBatch.DraftOf(projectProperties.Document) : null);
+            var batch = ProjectVariablesBatch.Plan(registry, entries, write.Batch with { ProjectProperties = desired }, context);
             if (!batch.IsSuccess)
                 return VariablesWritePlan.Refused(batch.Errors[0].Text + " No se escribió nada.");
+
+            CustomPropertiesDocument properties = null;
+            if (desired != null)
+            {
+                desired = Released(desired, ProjectVariableTexts.Of(registry), batch.Texts);
+                var final = CustomPropertiesBatch.Apply(projectProperties, desired, batch.Texts);
+                if (!final.Succeeded) return VariablesWritePlan.Refused("Propiedades del proyecto: " + final.Error + " No se escribió nada.");
+                var store = new CustomPropertiesStore();
+                if (write.ProjectProperties != null
+                    || !string.Equals(store.Serialize(final.Document), store.Serialize(projectProperties.Document), StringComparison.Ordinal))
+                    properties = final.Document;
+            }
 
             // The repairs are the ones the user confirmed, with their sources and their causes, or nothing is written (I-74 Lote 03,
             // Proposal V3 §8.2). Both lists come in the order of their rack and their property.
@@ -162,8 +186,18 @@ namespace RackCad.Application.VentanaRackCad
             if (planned.Count != confirmed.Count || planned.Where((decision, i) => !decision.IsSameDecision(confirmed[i])).Any())
                 return VariablesWritePlan.Refused("Los vínculos por reparar" + ChangedSinceRead.Replace("cambió", "cambiaron"));
             if (batch.Plan.IsEmpty && properties == null) return VariablesWritePlan.Refused("El borrador no cambia nada del dibujo.");
-            return new VariablesWritePlan(true, batch.Plan, properties, batch.RedrawnRackIds, null, NoticesOf(batch.Plan, registry, context));
+            return new VariablesWritePlan(true, batch.Plan, properties, batch.RedrawnRackIds, null, NoticesOf(batch.Plan, registry, context))
+            {
+                ProjectEntries = properties == null ? null : desired,
+                Texts = batch.Texts,
+            };
         }
+
+        // A property of the project whose variable the draft deletes («Desvincular todos y eliminar») keeps the text it had, without the link.
+        private static IReadOnlyList<CustomPropertyDraftEntry> Released(IReadOnlyList<CustomPropertyDraftEntry> entries, PropertyTexts before, PropertyTexts after)
+            => entries.Select(entry => entry.IsLinked && after.TextOf(entry.VariableId) == null && before.TextOf(entry.VariableId) is { } text
+                ? entry with { VariableId = null, Value = text }
+                : entry).ToList();
 
         /// <summary>
         /// What each rack of the plan leaves to check (I-74 Lote 03, Proposal V3 §8.3); it never refuses the write. Both sides are resolved
@@ -220,24 +254,33 @@ namespace RackCad.Application.VentanaRackCad
             => notices is not { Count: > 0 } ? null : string.Join(" ", notices.Select(notice => notice.RackId == null ? notice.Text
                 : (string.IsNullOrWhiteSpace(notice.Name) ? "un rack sin nombre" : notice.Name.Trim()) + ": " + notice.Text));
 
+        /// <summary>«; las propiedades de A y B tienen ya el texto nuevo», or empty when no rack follows a text that changed (I-74 Lote 19).</summary>
+        public static string PropertiesText(IReadOnlyList<string> racks)
+            => racks is not { Count: > 0 } ? string.Empty : "; las propiedades de " + ProjectVariablesBatch.List(racks) + " tienen ya el texto nuevo";
+
         /// <summary>The answer to a write: the racks it redrew, by number, and that one «U» undoes it all.</summary>
         public static VariablesDoorWritten AnswerForWrite(long requestId, bool variablesWritten, IReadOnlyList<string> redrawnRacks, int viewsRedrawn,
-            bool propertiesWritten, string propertiesError, IReadOnlyList<VariablesRackNotice> notices = null, bool registryWritten = false)
+            bool propertiesWritten, string propertiesError, IReadOnlyList<VariablesRackNotice> notices = null, bool registryWritten = false,
+            IReadOnlyList<RackPropertiesMutation> properties = null)
         {
+            // I-74 Lote 19 (ADR-0065): the racks whose properties follow a text, by their name: they are not drawn again.
+            var followed = !variablesWritten || properties == null ? Array.Empty<string>()
+                : properties.Select(rack => string.IsNullOrWhiteSpace(rack.RackName) ? "un rack sin nombre" : rack.RackName.Trim()).ToArray();
             var racks = redrawnRacks ?? Array.Empty<string>();
             var written = variablesWritten ? notices : null; // of what was not written there is nothing to check
             if (propertiesError != null)
             {
                 return new VariablesDoorWritten(requestId, variablesWritten, variablesWritten
                     ? "AutoCAD escribió las variables, pero no las propiedades del proyecto: " + propertiesError + " Las propiedades siguen sin escribir."
-                    : "No se escribió nada: " + propertiesError, variablesWritten ? racks : Array.Empty<string>(), viewsRedrawn, propertiesError, written, registryWritten);
+                    : "No se escribió nada: " + propertiesError, variablesWritten ? racks : Array.Empty<string>(), viewsRedrawn, propertiesError, written, registryWritten) { PropertyRacks = followed };
             }
 
             return new VariablesDoorWritten(requestId, variablesWritten || propertiesWritten,
                 "AutoCAD escribió el borrador de «Variables»" + (racks.Count == 0
                     ? " sin redibujar ningún rack"
                     : " y redibujó " + racks.Count + (racks.Count == 1 ? " rack" : " racks") + " (" + viewsRedrawn + (viewsRedrawn == 1 ? " vista" : " vistas") + ")")
-                + ". Un «U» en AutoCAD lo deshace todo.", racks, viewsRedrawn, Notices: written, RegistryWritten: registryWritten);
+                + PropertiesText(followed)
+                + ". Un «U» en AutoCAD lo deshace todo.", racks, viewsRedrawn, Notices: written, RegistryWritten: registryWritten) { PropertyRacks = followed };
         }
     }
 }

@@ -68,8 +68,9 @@ namespace RackCad.Application.ProjectVariables
             }
         }
 
-        /// <summary>The number the variable of a list of <paramref name="type"/> carries for <paramref name="text"/>.</summary>
-        public static double Of(VariableType type, string text) => type == VariableType.ChoiceDimensionStyle ? Exact(text) : Of(text);
+        /// <summary>The number the variable of a list of <paramref name="type"/>, or of a text, carries for <paramref name="text"/>.</summary>
+        public static double Of(VariableType type, string text)
+            => type == VariableType.ChoiceDimensionStyle || type == VariableType.Text ? Exact(text) : Of(text); // a text is the one written (I-74 Lote 19)
 
         /// <summary>The number of <paramref name="text"/>, or null for an empty one.</summary>
         public static double? OfOrNull(string text) => string.IsNullOrWhiteSpace(text) ? (double?)null : Of(text);

@@ -118,7 +118,8 @@ namespace RackCad.Plugin.VentanaRackCad
                 {
                     try
                     {
-                        var projectWrite = CustomPropertiesExecutor.ExecuteProjectDraft(document, write.PropertiesFingerprint, write.ProjectProperties);
+                        var projectWrite = CustomPropertiesExecutor.ExecuteProjectDraft(
+                            document, VariablesDoorRules.PropertiesFingerprint(properties), plan.ProjectEntries, plan.Texts);
                         if (!projectWrite.IsWritten) propertiesError = string.IsNullOrWhiteSpace(projectWrite.Error) ? "no se pudieron escribir." : projectWrite.Error;
                     }
                     catch (System.Exception ex)
@@ -130,7 +131,7 @@ namespace RackCad.Plugin.VentanaRackCad
 
                 var answer = VariablesDoorRules.AnswerForWrite(pending.RequestId, variablesWritten,
                     variablesWritten ? plan.RedrawnRackIds : new List<string>(), views, plan.ProjectProperties != null && propertiesError == null,
-                    propertiesError, plan.Notices, variablesWritten && plan.ChangesRegistry);
+                    propertiesError, plan.Notices, variablesWritten && plan.ChangesRegistry, plan.Variables.PropertyMutations);
                 document.Editor.WriteMessage("\nRackCad: " + answer.Message);
                 door?.AnswerVariablesWrite(answer);
             }

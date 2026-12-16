@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using RackCad.Application.CustomProperties;
 using RackCad.Application.Persistence;
 using RackCad.Application.VentanaRackCad;
 using RackCad.Domain.Systems.Shared;
@@ -50,7 +51,7 @@ namespace RackCad.UI.VentanaRackCad
         internal SelectiveDraftSnapshot Photo { get; init; }
 
         /// <summary>The rows of «Propiedades» a copy takes; null when there are none to take.</summary>
-        internal IReadOnlyList<(string Name, string Value)> Rows { get; init; }
+        internal IReadOnlyList<CustomPropertyDraftEntry> Rows { get; init; }
 
         /// <summary>
         /// The design of the library the draft is opened from, for «Guardar en biblioteca…» and «Insertar en el dibujo…» (UT-S10); the window

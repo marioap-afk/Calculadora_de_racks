@@ -163,6 +163,7 @@ namespace RackCad.Application.ProjectVariables
 
             return plan.RegistryMutation.Kind != RegistryMutationKind.None
                    || !plan.PlanReadSet.IsEmpty
+                   || plan.PropertyMutations.Count > 0 // I-74 Lote 19: the properties are written only over the ones the plan was made from
                    || plan.LinkedMutations.Count > 0 // I-74 Lote 15: a rack with its links in its design is written only over the design the plan was made from
                    || plan.RackMutations.Any(IsInScope);
         }
@@ -299,7 +300,8 @@ namespace RackCad.Application.ProjectVariables
             // None (nothing is written and TryWrite is not called).
             var refusal = AccreditRacksInScope(plan, accreditation.Registry, afterRegistry, currentRacks, context)
                           ?? TemplateRefusal(plan, accreditation.Registry, context)
-                          ?? LinkedRefusal(plan, afterRegistry, currentRacks, context);
+                          ?? LinkedRefusal(plan, afterRegistry, currentRacks, context)
+                          ?? RackPropertyLinks.Refusal(plan.PropertyMutations, currentRacks);
             if (refusal != null)
             {
                 return RegistryCommitPreparation.Blocked(refusal);

@@ -298,6 +298,7 @@ namespace RackCad.Plugin
                     // ==================================================== MUTATE
                     var stale = new List<ObjectId>();
                     var registryWritten = false;
+                    var swept = new Dictionary<string, ObjectId>(StringComparer.Ordinal);
 
                     using (var transaction = database.TransactionManager.StartTransaction())
                     {
@@ -310,6 +311,7 @@ namespace RackCad.Plugin
                             foreach (var envelope in RackBlockFinder.ScanEnvelopes(
                                          transaction, database, includeReferenceCount: true))
                             {
+                                swept[envelope.DefinitionId.Handle.ToString()] = envelope.DefinitionId;
                                 currentEntries.Add(ProjectVariableScanProjection.Project(
                                     envelope.DefinitionId.Handle.ToString(), envelope.Embed, envelope.DirectReferenceCount));
                             }
@@ -355,6 +357,7 @@ namespace RackCad.Plugin
                             EraseView(transaction, orphan, stale);
                         }
 
+                        WriteProperties(transaction, plan, swept);
                         transaction.Commit();
                     }
 
@@ -378,6 +381,25 @@ namespace RackCad.Plugin
             {
                 RackLog.Exception("Ejecutar mutacion de variables de proyecto", ex);
                 return MutationExecutionResult.Aborted(ex.Message);
+            }
+        }
+
+        /// <summary>
+        /// The custom properties that follow a text variable (I-74 Lote 19, ADR-0065): only the data of each view, inside the transaction of the
+        /// plan and after its redraws, over the envelope the view holds then. The commit already checked that they are the ones the plan was
+        /// made from. A view this plan erased has nothing to write.
+        /// </summary>
+        private static void WriteProperties(Transaction transaction, MutationPlan plan, IReadOnlyDictionary<string, ObjectId> swept)
+        {
+            foreach (var rack in plan.PropertyMutations)
+            {
+                foreach (var view in rack.Views)
+                {
+                    var definitionId = swept[view.DefinitionId];
+                    if (definitionId.IsErased) continue;
+                    var envelope = new RackEmbedStore().Deserialize(RackBlockData.Read(transaction, definitionId));
+                    RackBlockData.Write(transaction, definitionId, RackPropertyLinks.Payload(envelope, view));
+                }
             }
         }
 

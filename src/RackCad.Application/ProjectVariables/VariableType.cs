@@ -84,6 +84,12 @@ namespace RackCad.Application.ProjectVariables
 
         /// <summary>A dimension style of the drawing, or «(Automático)» (<see cref="DrawingDimensionStyles"/>): the list «Estilo de cota» (I-74 Lote 18).</summary>
         ChoiceDimensionStyle = 24,
+
+        /// <summary>
+        /// A text (I-74 Lote 19, ADR-0065): «Texto» in the window. It is written by hand, it has no formula, it never enters one, and only a
+        /// custom property is linked to it. The register stores its text as the option of a list is stored.
+        /// </summary>
+        Text = 25,
     }
 
     /// <summary>Which <see cref="VariableType"/> values this build can actually resolve.</summary>
@@ -100,6 +106,7 @@ namespace RackCad.Application.ProjectVariables
             VariableType.ChoiceParrillaVariant, VariableType.ChoiceBotaVariant, VariableType.ChoiceLateralVariant, VariableType.ChoiceDesviadorVariant,
             VariableType.ChoiceRoller, VariableType.ChoiceSide, VariableType.ChoiceBeds,
             VariableType.ChoiceTopeWhere, VariableType.ChoiceTopeAgainst, VariableType.ChoiceHeaderType, VariableType.ChoiceDimensionStyle,
+            VariableType.Text,
         };
 
         /// <summary>The types of a list, in the order the window offers them (I-74 Lote 07, ADR-0059).</summary>
@@ -121,6 +128,12 @@ namespace RackCad.Application.ProjectVariables
 
             return false;
         }
+
+        /// <summary>
+        /// True for the types whose value is a text: the option of a list or a text (I-74 Lote 19, ADR-0065). The register stores the text,
+        /// and inside RackCad it travels by its number (<see cref="ChoiceCodes"/>).
+        /// </summary>
+        public static bool StoresText(VariableType type) => type == VariableType.Text || IsChoice(type);
 
         /// <summary>
         /// True for the two types whose value is a number to compute with: a length and a number (I-74 Lote 08, ADR-0060). Only they enter
@@ -163,9 +176,9 @@ namespace RackCad.Application.ProjectVariables
         /// <summary>The value of «No» of a <see cref="VariableType.Boolean"/> (ADR-0058).</summary>
         public const double No = 0.0;
 
-        /// <summary>What the window calls the type: «Longitud», «Número», «Sí/No» or «Lista: …».</summary>
+        /// <summary>What the window calls the type: «Longitud», «Número», «Sí/No», «Texto» or «Lista: …».</summary>
         public static string Name(VariableType type)
-            => type == VariableType.Boolean ? "Sí/No" : type == VariableType.Number ? "Número" : ListName(type) is { } list ? "Lista: " + list : "Longitud";
+            => type == VariableType.Boolean ? "Sí/No" : type == VariableType.Number ? "Número" : type == VariableType.Text ? "Texto" : ListName(type) is { } list ? "Lista: " + list : "Longitud";
 
         /// <summary>
         /// True when <paramref name="value"/> is one a variable of <paramref name="type"/> may hold. A length may be 0 (decision 10 of the Owner,
@@ -174,7 +187,7 @@ namespace RackCad.Application.ProjectVariables
         /// </summary>
         public static bool Admits(VariableType type, double value)
             => !double.IsNaN(value) && !double.IsInfinity(value)
-               && (type == VariableType.Boolean ? value == Yes || value == No : IsChoice(type) ? ChoiceCodes.TryText(value, out _)
+               && (type == VariableType.Boolean ? value == Yes || value == No : StoresText(type) ? ChoiceCodes.TryText(value, out _)
                    : type == VariableType.Length ? value >= 0.0 : value > 0.0);
 
         /// <summary>What <see cref="Admits"/> asks of a variable of a length or of a number, as its texts say it: «mayor o igual que cero» or «mayor que cero».</summary>

@@ -49,6 +49,12 @@ namespace RackCad.Application.CustomProperties
 
         /// <summary>Creating would take the collection above the entries admitted on create.</summary>
         TooManyEntries = 15,
+
+        /// <summary>The value belongs to a linked property: it is the text of its variable, and it is changed there or after unlinking (I-74 Lote 19).</summary>
+        ValueIsLinked = 16,
+
+        /// <summary>The variable of a link is not a text variable of the drawing (I-74 Lote 19).</summary>
+        VariableMissing = 17,
     }
 
     /// <summary>The outcome of one pure mutation: a new document, or a typed refusal and no document at all.</summary>
@@ -157,6 +163,12 @@ namespace RackCad.Application.CustomProperties
                 case CustomPropertiesIntentKind.Delete:
                     return Delete(source, intent.Id);
 
+                case CustomPropertiesIntentKind.Link:
+                    return Link(source, intent.Id, intent.VariableId, intent.Value);
+
+                case CustomPropertiesIntentKind.Unlink:
+                    return Unlink(source, intent.Id);
+
                 default:
                     throw new InvalidOperationException("Operación de propiedades personalizadas no reconocida: " + intent.Kind + ".");
             }
@@ -218,6 +230,13 @@ namespace RackCad.Application.CustomProperties
                 return NotFound(id);
             }
 
+            if (source.Entries[index].IsLinked)
+            {
+                return Refuse(
+                    CustomPropertiesRejection.ValueIsLinked,
+                    "«" + source.Entries[index].Name + "» sigue a una variable de texto: cambia la variable, o quita su vínculo en la ventana RackCad.");
+            }
+
             if (!TryValidateValue(value, out var refusal))
             {
                 return refusal;
@@ -225,6 +244,41 @@ namespace RackCad.Application.CustomProperties
 
             var copy = Copy(source);
             copy.Entries[index].Value = value;
+            return CustomPropertiesMutationResult.Success(copy);
+        }
+
+        // I-74 Lote 19 (ADR-0065): the value is the text of the variable, with the rules of every value.
+        private static CustomPropertiesMutationResult Link(CustomPropertiesDocument source, CustomPropertyId id, string variableId, string text)
+        {
+            var index = IndexOf(source.Entries, id);
+
+            if (index < 0)
+            {
+                return NotFound(id);
+            }
+
+            if (!TryValidateValue(text, out var refusal))
+            {
+                return refusal;
+            }
+
+            var copy = Copy(source);
+            copy.Entries[index].Value = text;
+            copy.Entries[index].VariableId = variableId;
+            return CustomPropertiesMutationResult.Success(copy);
+        }
+
+        private static CustomPropertiesMutationResult Unlink(CustomPropertiesDocument source, CustomPropertyId id)
+        {
+            var index = IndexOf(source.Entries, id);
+
+            if (index < 0)
+            {
+                return NotFound(id);
+            }
+
+            var copy = Copy(source);
+            copy.Entries[index].VariableId = null;
             return CustomPropertiesMutationResult.Success(copy);
         }
 
@@ -323,6 +377,9 @@ namespace RackCad.Application.CustomProperties
             return true;
         }
 
+        /// <summary>Why a text is not a value a property can have; null when it is one. The text of a variable follows it too (I-74 Lote 19).</summary>
+        internal static string ValueProblem(string value) => TryValidateValue(value, out var refusal) ? null : refusal.Error;
+
         /// <summary>The value rules (D-05.4): well-formed UTF-16 first, then length, then only tab, LF and CR as controls. Never normalized.</summary>
         private static bool TryValidateValue(string value, out CustomPropertiesMutationResult refusal)
         {
@@ -403,6 +460,7 @@ namespace RackCad.Application.CustomProperties
                 Id = entry.Id,
                 Name = entry.Name,
                 Value = entry.Value,
+                VariableId = entry.VariableId,
                 ExtensionData = CopyExtension(entry.ExtensionData),
             };
 

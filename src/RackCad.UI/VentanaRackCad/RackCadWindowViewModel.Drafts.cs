@@ -143,7 +143,7 @@ namespace RackCad.UI.VentanaRackCad
             var editor = CreateDraftEditor(seed, session, rackId, RackCadDraftNaming.Label(number), out var failure);
             if (editor == null) return RefuseDraft(failure);
             if (seed.LibrarySource != null) _librarySources[editor] = seed.LibrarySource; // when it is born, also after the wait (I-74 Lote 05)
-            LoadNewRackProperties(editor, seed.Rows); // T6 pr: the tab «Propiedades» of a new rack, written at its insertion (VA-S9)
+            LoadNewRackProperties(session, editor, seed.Rows); // T6 pr: the tab «Propiedades» of a new rack, written at its insertion (VA-S9)
 
             var entry = new DraftEntry(session, editor, new RackCadDraftItem(number, seed.Kind, rackId)) { BaseName = seed.Name };
             _draftEntries.Add(entry);
@@ -232,7 +232,7 @@ namespace RackCad.UI.VentanaRackCad
                 return;
             }
 
-            LoadNewRackProperties(editor, seed.Rows);
+            LoadNewRackProperties(entry.Session, editor, seed.Rows);
             entry.Editor = editor;
             Say(string.Empty, failed: false);
             RaiseDynamic();

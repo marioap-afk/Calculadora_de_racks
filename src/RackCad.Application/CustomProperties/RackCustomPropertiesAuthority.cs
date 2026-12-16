@@ -45,6 +45,7 @@ namespace RackCad.Application.CustomProperties
             Definition = definition;
             Collection = collection;
             CanonicalForm = collection.CanWrite ? CustomPropertiesCanonicalForm.Of(collection) : null;
+            DraftForm = collection.CanWrite ? CustomPropertiesCanonicalForm.OfDraft(collection) : null;
         }
 
         public RackCustomPropertiesDefinition Definition { get; }
@@ -66,6 +67,9 @@ namespace RackCad.Application.CustomProperties
 
         /// <summary>The canonical text of the collection (D-09.7); null when the collection is not writable.</summary>
         public string CanonicalForm { get; }
+
+        /// <summary>The same without the text of the linked properties (I-74 Lote 19, ADR-0065): what the draft of an editor is compared with.</summary>
+        internal string DraftForm { get; }
     }
 
     /// <summary>

@@ -176,7 +176,7 @@ namespace RackCad.Application.Persistence
                 throw new System.ArgumentNullException(nameof(definition));
             }
 
-            if (!VariableTypes.IsChoice(type))
+            if (!VariableTypes.StoresText(type))
             {
                 return From(definition);
             }
@@ -196,7 +196,7 @@ namespace RackCad.Application.Persistence
         /// </summary>
         public VariableDefinition ToDefinition(VariableType type)
         {
-            if (VariableTypes.IsChoice(type))
+            if (VariableTypes.StoresText(type))
             {
                 return string.Equals(Kind, ChoiceKind, System.StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(Text)
                     ? VariableDefinition.Literal(ChoiceCodes.Of(type, Text))

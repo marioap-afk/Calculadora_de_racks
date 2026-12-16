@@ -366,12 +366,19 @@ namespace RackCad.Application.ProjectVariables
                     return Blocked(discovery.Error, broken, repairs.Unresolvable);
                 }
 
+                // I-74 Lote 19 (ADR-0065): a text is used by the custom properties of the racks, never by their designs.
+                var consumers = ProjectVariableMutationPreflight.Summarize(discovery, target.VariableId);
+                if (target.VariableType == VariableType.Text)
+                {
+                    consumers = RackPropertyLinks.UsesOf(present, target.VariableId).Select(use => new VariableConsumerSummary(use.RackId, use.RackName, new string[0]) { CustomProperties = use.Properties }).ToList();
+                }
+
                 rows.Add(new ProjectVariableRow(
                     target.VariableId,
                     target.Name,
                     target.VariableType,
                     target.Definition,
-                    VariableTypes.IsChoice(target.VariableType) // I-74 Lote 07: a variable of a list says its option
+                    VariableTypes.StoresText(target.VariableType) // I-74 Lote 07: a variable of a list says its option; one of text, its text (Lote 19)
                         ? (target.Definition.Kind == VariableDefinitionKind.Literal ? ChoiceCodes.TextOf(target.Definition.LiteralValue) : null) ?? string.Empty
                     : target.Definition.Kind == VariableDefinitionKind.Literal
                         ? target.Definition.LiteralValue.ToString("G17", CultureInfo.InvariantCulture)
@@ -380,7 +387,7 @@ namespace RackCad.Application.ProjectVariables
                     evaluated.Succeeded
                         ? null
                         : string.Join(", ", evaluated.Diagnostics.Select(diagnostic => diagnostic.Code.ToString())),
-                    ProjectVariableMutationPreflight.Summarize(discovery, target.VariableId)));
+                    consumers));
             }
 
             return new ProjectVariablesWorkspace(

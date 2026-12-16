@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text;
+using RackCad.Application.CustomProperties;
 using RackCad.Application.Expressions;
 using RackCad.Application.Persistence;
 using RackCad.Application.Systems.Selective;
@@ -43,7 +44,14 @@ namespace RackCad.Application.ProjectVariables
     }
 
     /// <summary>The whole draft of the page: its variables and the racks whose broken references it repairs.</summary>
-    public sealed record ProjectVariablesBatchRequest(IReadOnlyList<ProjectVariableDraftRow> Rows, IReadOnlyList<string> RepairRacks);
+    public sealed record ProjectVariablesBatchRequest(IReadOnlyList<ProjectVariableDraftRow> Rows, IReadOnlyList<string> RepairRacks)
+    {
+        /// <summary>
+        /// The custom properties of the project as the draft leaves them (I-74 Lote 19, ADR-0065), to know which variable of text they follow;
+        /// null when they were not read. The batch does not write them: the door does, with the texts the batch leaves.
+        /// </summary>
+        public IReadOnlyList<CustomPropertyDraftEntry> ProjectProperties { get; init; }
+    }
 
     /// <summary>The field of a row an error belongs to.</summary>
     public enum ProjectVariableDraftField
@@ -95,6 +103,9 @@ namespace RackCad.Application.ProjectVariables
 
         /// <summary>The racks the plan redraws, in order of their id. Empty on any error.</summary>
         public IReadOnlyList<string> RedrawnRackIds { get; }
+
+        /// <summary>The texts of the variables of text after the draft (I-74 Lote 19, ADR-0065); unknown on any error.</summary>
+        public PropertyTexts Texts { get; init; } = PropertyTexts.Unknown;
 
         /// <summary>The value of each live variable after the draft (by key); null when it has none.</summary>
         public IReadOnlyDictionary<string, double?> FinalValues { get; }
@@ -157,6 +168,7 @@ namespace RackCad.Application.ProjectVariables
             var dependents = new Dictionary<string, IReadOnlyList<string>>(StringComparer.OrdinalIgnoreCase);
             var kept = new Dictionary<string, double?>(StringComparer.OrdinalIgnoreCase);
             var noRacks = Array.Empty<string>();
+            var texts = PropertyTexts.Unknown;
             entries ??= Array.Empty<ProjectVariableScanEntry>();
             var rows = request?.Rows ?? Array.Empty<ProjectVariableDraftRow>();
             var repairs = (request?.RepairRacks ?? Array.Empty<string>())
@@ -164,7 +176,10 @@ namespace RackCad.Application.ProjectVariables
                 .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 
             ProjectVariablesBatchResult Done(MutationPlan plan = null, IReadOnlyList<string> redrawn = null)
-                => new ProjectVariablesBatchResult(errors, plan, errors.Count == 0 ? redrawn ?? noRacks : noRacks, finalValues, baseValues, dependents, kept);
+                => new ProjectVariablesBatchResult(errors, plan, errors.Count == 0 ? redrawn ?? noRacks : noRacks, finalValues, baseValues, dependents, kept)
+                {
+                    Texts = texts,
+                };
 
             var baseAccreditation = UsableProjectVariablesRegistry.Accredit(registry);
             if (!baseAccreditation.IsUsable)
@@ -278,7 +293,7 @@ namespace RackCad.Application.ProjectVariables
 
                 // A provisional literal until its definition is bound below, so the names are all there to bind against. A variable of a
                 // list stores the text of an option, so its provisional one is an option too (ADR-0059 §2).
-                var provisional = VariableTypes.IsChoice(row.Type)
+                var provisional = VariableTypes.StoresText(row.Type)
                     ? VariableDefinition.Literal(ChoiceCodes.Of(row.Type, string.IsNullOrWhiteSpace(row.DefinitionText) ? "?" : row.DefinitionText))
                     : VariableDefinition.Literal(1.0);
                 document = RegistryMutation.Add(ProjectVariable.Create(
@@ -297,6 +312,20 @@ namespace RackCad.Application.ProjectVariables
             foreach (var row in live)
             {
                 if (!row.IsNew && row.DefinitionText == null) continue;
+                if (row.Type == VariableType.Text)
+                {
+                    // I-74 Lote 19 (ADR-0065): a text is what is written, whatever it looks like: it is never read as a formula.
+                    if (TextProblem(row.DefinitionText) is { } problem)
+                    {
+                        errors.Add(new ProjectVariableDraftError(row.Key, ProjectVariableDraftField.Definition, problem));
+                        continue;
+                    }
+
+                    document = RegistryMutation.ChangeValue(idOf[row.Key], VariableDefinition.Literal(ChoiceCodes.Of(row.Type, row.DefinitionText))).ApplyTo(document);
+                    redefined.Add(row.Key);
+                    continue;
+                }
+
                 var text = ProjectVariableFormulaText.Substitute(row.DefinitionText, key =>
                     !idOf.ContainsKey(key) && !byKey.ContainsKey(key) ? null : finalName.TryGetValue(key, out var n) ? n : null, out var missing);
                 if (missing != null)
@@ -346,6 +375,16 @@ namespace RackCad.Application.ProjectVariables
                     errors.Add(new ProjectVariableDraftError(row.Key, ProjectVariableDraftField.Removal,
                         "La usa la fórmula de " + List(users.Select(k => "«" + Display(finalName, k) + "»")) + ": cámbiala antes de eliminar esta variable."));
                 }
+                else if (row.Removal == ProjectVariableDraftRemoval.Delete && row.Type == VariableType.Text)
+                {
+                    // I-74 Lote 19 (ADR-0065): a text is used by the custom properties, of the racks and of the project.
+                    var names = (request?.ProjectProperties ?? Array.Empty<CustomPropertyDraftEntry>())
+                        .Where(property => CustomPropertiesBatch.SameVariable(property.VariableId, row.Key)).Select(property => "la propiedad «" + (property.Name ?? string.Empty).Trim() + "» del proyecto")
+                        .Concat(RackPropertyLinks.UsesOf(entries, idOf[row.Key]).Select(use => RackLabel(use.RackName))).Distinct().ToList();
+                    if (names.Count > 0)
+                        errors.Add(new ProjectVariableDraftError(row.Key, ProjectVariableDraftField.Removal,
+                            (names.Count == 1 ? "La usa " : "La usan ") + List(names) + ", así que no se puede eliminar sin más: usa «Desvincular todos y eliminar…», que conserva su texto."));
+                }
                 else if (row.Removal == ProjectVariableDraftRemoval.Delete)
                 {
                     // On the sweep of NOW (the command plans again on a fresh read): a rack linked after the page read it, or a «U» that
@@ -393,6 +432,7 @@ namespace RackCad.Application.ProjectVariables
 
                 var why = result.Succeeded
                     ? row.Type == VariableType.Boolean ? "Tiene que ser Sí o No."
+                    : row.Type == VariableType.Text ? "Escribe el texto de la variable."
                     : VariableTypes.IsChoice(row.Type) ? "Elige una opción de la lista."
                     : "El resultado tiene que ser " + VariableTypes.Bound(row.Type) + " (da " + Format(result.Value) + ")."
                     : Explain(result, finalUsable, keyOfId, finalName);
@@ -584,6 +624,18 @@ namespace RackCad.Application.ProjectVariables
                 }
             }
 
+            // I-74 Lote 19 (ADR-0065): the custom properties that follow a text that changes, or whose variable goes away. They are written with the
+            // rest, in the same transaction, and nothing is drawn again for them.
+            var finalTexts = ProjectVariableTexts.Of(finalUsable);
+            var baseTexts = ProjectVariableTexts.Of(baseUsable);
+            var followed = baseTexts.Variables.Where(variable => !removed.Contains(variable.VariableId)
+                && !string.Equals(finalTexts.TextOf(variable.VariableId), variable.Text, StringComparison.Ordinal)).Select(variable => variable.VariableId).ToList();
+            var released = baseTexts.Variables.Where(variable => removed.Contains(variable.VariableId)).Select(variable => variable.VariableId).ToList();
+            var properties = RackPropertyLinks.Follow(entries, baseTexts, finalTexts, followed, released, out var propertiesError);
+            if (properties == null) errors.Add(new ProjectVariableDraftError(null, ProjectVariableDraftField.None, propertiesError));
+            else if (properties.Count > 0 && ProjectVariableConsumerDiscovery.FirstUnclassifiable(entries) is { } unclassifiable)
+                errors.Add(new ProjectVariableDraftError(null, ProjectVariableDraftField.None, unclassifiable));
+
             if (errors.Count > 0) return Done();
 
             var registryChanges = !string.Equals(
@@ -595,7 +647,8 @@ namespace RackCad.Application.ProjectVariables
                     : ProjectVariableMutationPreflight.ReadSymbols(authored[rack])).Distinct()
                 .Select(symbol => SymbolResultObservation.Capture(symbol, SymbolObservationPhase.After, finalEvaluation.Result(symbol)));
             var plan = MutationPlan.Of(registryChanges ? RegistryMutation.Replace(document, baseDocument) : RegistryMutation.None, racks,
-                new PlanReadSet(retained, decisions), linkedRacks);
+                new PlanReadSet(retained, decisions), linkedRacks, properties);
+            texts = finalTexts;
             return Done(plan, racks.Select(r => r.RackId).Concat(linkedRacks.Select(r => r.RackId)).OrderBy(id => id, StringComparer.OrdinalIgnoreCase).ToList());
         }
 
@@ -681,6 +734,14 @@ namespace RackCad.Application.ProjectVariables
             definition = VariableDefinition.Expression(bound.Expression);
             return true;
         }
+
+        /// <summary>
+        /// Why a text is not the one of a variable of text; null when it is (I-74 Lote 19, ADR-0065). It is never empty, and it is one a custom
+        /// property can have, because it is what its properties say.
+        /// </summary>
+        internal static string TextProblem(string text)
+            => string.IsNullOrWhiteSpace(text) ? "Escribe el texto de la variable."
+                : CustomPropertiesMutations.ValueProblem(text.Trim()) is { } problem ? problem.Replace("El valor", "El texto", StringComparison.Ordinal) : null;
 
         // The definition of a Sí/No: «1» or «0», as the page sends it, or «Sí» or «No» written by hand.
         private static bool TryBindYesNo(string text, out VariableDefinition definition, out string error)
@@ -841,7 +902,7 @@ namespace RackCad.Application.ProjectVariables
         /// <summary>The key form of a definition of the drawing: its formula with each reference as the key of its variable.</summary>
         /// <summary>The same for a variable of <paramref name="type"/>: a variable of a list shows the text of its option (I-74 Lote 07).</summary>
         public static string FromDefinition(VariableDefinition definition, IReadOnlyList<(string Key, string Name)> variables, VariableType type)
-            => VariableTypes.IsChoice(type)
+            => VariableTypes.StoresText(type)
                 ? definition?.Kind == VariableDefinitionKind.Literal ? ChoiceCodes.TextOf(definition.LiteralValue) ?? string.Empty : string.Empty
                 : FromDefinition(definition, variables);
 

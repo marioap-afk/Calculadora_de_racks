@@ -119,6 +119,23 @@ namespace RackCad.Application.ProjectVariables
         /// </summary>
         public bool RackCadDataPresent => true;
 
+        /// <summary>
+        /// The custom properties the view carries and the name of its rack (I-74 Lote 19, ADR-0065), of every system: what a text variable is
+        /// followed with (<see cref="RackPropertyLinks"/>). Null when the envelope carries none.
+        /// </summary>
+        internal System.Text.Json.JsonElement? CustomProperties { get; private set; }
+
+        /// <summary>The name of the rack in the envelope of this view.</summary>
+        internal string RackName { get; private set; }
+
+        /// <summary>This entry with what every envelope carries, whatever its system (<see cref="CustomProperties"/>).</summary>
+        internal ProjectVariableScanEntry Carrying(RackEmbedDocument envelope)
+        {
+            CustomProperties = envelope?.CustomProperties;
+            RackName = envelope?.Name;
+            return this;
+        }
+
         /// <summary>The envelope of a view of a rack whose links travel in its design, to compare it with its siblings (I-74 Lote 15); null for any other kind.</summary>
         internal RackEmbedDocument Envelope { get; private init; }
 

@@ -215,7 +215,7 @@ namespace RackCad.Application.ProjectVariables
         /// The diagnostic names the DEFINITION and says the rack could not be determined — a RackId is never
         /// invented.
         /// </summary>
-        private static string FirstUnclassifiable(IReadOnlyList<ProjectVariableScanEntry> entries)
+        internal static string FirstUnclassifiable(IReadOnlyList<ProjectVariableScanEntry> entries)
         {
             if (entries == null)
             {

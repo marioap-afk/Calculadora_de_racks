@@ -134,6 +134,7 @@ namespace RackCad.UI.VentanaRackCad
                 _inFlight = null;
                 var wait = DraftWaitOf(request);
                 RaiseWaiting();
+                if (read.Read) TabsTakeTexts(request.Session, read.Registry); // I-74 Lote 19: before the draft that waited for them is born
                 if (wait != null) DraftRead(wait, read);
                 else if (_variablesPages.TryGetValue(request.Session, out var page)) page.Load(read, RackList.ListedNameOf);
                 if (read.Read) EditorsTakeVariables(request.Session, read.Registry);
@@ -272,6 +273,7 @@ namespace RackCad.UI.VentanaRackCad
         // The page of a drawing that was closed has nowhere to be written: it is forgotten, and a lost draft is said.
         private void PruneVariables(IWorkspaceBrowserSummaryPort port)
         {
+            foreach (var session in _propertyTexts.Keys.Where(session => !IsAlive(port, session)).ToList()) _propertyTexts.Remove(session); // I-74 Lote 19
             var dead = _variablesPages.Where(p => !IsAlive(port, p.Key)).ToList();
             if (dead.Count == 0) return;
             var lost = dead.Any(p => p.Value.IsDirty || p.Value.IsWriting);

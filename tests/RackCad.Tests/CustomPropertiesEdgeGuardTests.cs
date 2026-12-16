@@ -91,7 +91,7 @@ namespace RackCad.Tests
         // ================================================================ T-GRD-05 independencia de Proyecto
 
         [Fact]
-        public void TGrd05_PropiedadesYProjectVariablesNoSeConocenEnNingunSentido()
+        public void TGrd05_PropiedadesYProjectVariablesSoloSeConocenPorLaPuertaDeLosTextos()
         {
             var sources = CustomPropertiesEdgeSources.ProductionSources();
 
@@ -103,6 +103,10 @@ namespace RackCad.Tests
             Assert.Contains(sources, source => source.Path == "src/RackCad.Plugin/ProjectVariablesData.cs");
 
             Assert.Empty(CustomPropertiesEdgeSources.IndependenceViolations(sources));
+
+            // La puerta (I-74 Lote 19) no tiene un archivo de mas: cada uno existe y nombra las propiedades.
+            Assert.All(CustomPropertiesEdgeSources.TextDoor, door => Assert.Contains(sources,
+                source => source.Path == door && source.Code.Contains("CustomPropert", StringComparison.Ordinal)));
         }
 
         [Theory]
@@ -112,6 +116,8 @@ namespace RackCad.Tests
         [InlineData("src/RackCad.Plugin/ProjectVariablesOtro.cs", "class X { object M() => CustomPropertiesData.Read(null, null); }")]
         [InlineData("src/RackCad.Application/ProjectVariables/Otro.cs", "class X { const string Key = \"RACKCAD_CUSTOM_PROPERTIES\"; }")]
         [InlineData("src/RackCad.Plugin/RackVariablesCommands.cs", "class X { CustomPropertiesWorkspace Workspace; }")]
+        [InlineData("src/RackCad.Application/ProjectVariables/ProjectVariablesBatch.cs", "class X { const string Key = \"RACKCAD_CUSTOM_PROPERTIES\"; }")]
+        [InlineData("src/RackCad.Application/CustomProperties/CustomPropertiesBatch.cs", "class X { object M() => ProjectVariableTexts.Of(null); }")]
         public void TGrd05_LaGuardaDetectaUnCruce(string path, string violation)
         {
             var sources = CustomPropertiesEdgeSources.ProductionSources()
@@ -774,6 +780,22 @@ namespace RackCad.Tests
 
         // ------------------------------------------------------------ T-GRD-05
 
+        /// <summary>
+        /// I-74 Lote 19 (ADR-0065, que complementa la independencia de ADR-0039): una variable de texto la siguen las propiedades de los racks
+        /// y del proyecto, asi que estos archivos del lado de las variables, y ningun otro, las nombran. Ninguno lee la clave del NOD, y ningun
+        /// archivo de las propiedades conoce las variables: quien escribe les da los textos.
+        /// </summary>
+        internal static readonly string[] TextDoor =
+        {
+            "src/RackCad.Application/ProjectVariables/ProjectVariableTexts.cs",
+            "src/RackCad.Application/ProjectVariables/RackPropertyLinks.cs",
+            "src/RackCad.Application/ProjectVariables/ProjectVariableScanEntry.cs",
+            "src/RackCad.Application/ProjectVariables/ProjectVariablesBatch.cs",
+            "src/RackCad.Application/ProjectVariables/ProjectVariablesWorkspace.cs",
+            "src/RackCad.Application/ProjectVariables/MutationPlan.cs",
+            "src/RackCad.UI/RackProjectVariablesWindow.xaml.cs",
+        };
+
         internal static IReadOnlyList<string> IndependenceViolations(IEnumerable<Source> sources)
         {
             var violations = new List<string>();
@@ -795,7 +817,7 @@ namespace RackCad.Tests
 
                 if (IsProjectVariablesFile(source.Path))
                 {
-                    if (source.Code.Contains("CustomPropert", StringComparison.Ordinal))
+                    if (source.Code.Contains("CustomPropert", StringComparison.Ordinal) && !TextDoor.Contains(source.Path))
                     {
                         violations.Add(source.Path + " nombra propiedades personalizadas");
                     }

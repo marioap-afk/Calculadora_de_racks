@@ -99,6 +99,7 @@ en una sesión. Esas van en comentarios de código o en el cuerpo del commit.
 | [0061](0061-plantillas-de-dibujo-copia-por-rack-y-enlace-por-id.md) | Plantillas de dibujo: copia en cada rack, registro en el dibujo y enlace por identificador | aceptado |
 | [0062](0062-vinculos-en-la-rejilla-de-seguridad.md) | El tope y la parrilla de cada celda se vinculan en la casilla de la rejilla de seguridad, y cada vista de «Mostrar cotas en» es un sí/no | aceptado |
 | [0064](0064-variables-en-dinamico-y-push-back.md) | Variables en Dinámico y Push Back: un catálogo de campos por sistema sobre las piezas comunes | aceptado |
+| [0065](0065-variables-de-texto-y-propiedades-que-las-siguen.md) | Variables de texto, y propiedades personalizadas de racks y proyecto que las siguen | aceptado |
 
 Iniciativa `docs/adr-retroactivos` (I-07): los ADR-0006…0018 retro-documentan las trece decisiones de la
 antigua tabla de HANDOFF §7, una por ADR, y fueron **aceptados por el dueño el 2026-07-22** («Sí,
@@ -333,3 +334,7 @@ ADR. Registro en [`docs/automation/decisions/I-74-L09.md`](../automation/decisio
 Owner («Sí, la acepto»), con sus cinco respuestas: da variables a Dinámico y Push Back con un catálogo de campos por sistema. No reemplaza a
 ningún ADR. El número 0063 lo usa la propuesta del BOM calculado (I-77), todavía sin integrar. Registro en
 [`docs/automation/decisions/I-74-L14.md`](../automation/decisions/I-74-L14.md) §5.
+
+**ADR-0065 nació `aceptado` el 2026-12-16** con el Lote 19 de I-74, por delegación del Owner (decisión 14 de «Acepto todo»,
+[decisiones](../automation/decisions/I-74-L15.md) §5): una variable de texto y las propiedades que la siguen. Complementa ADR-0039; no
+reemplaza a ninguno. Registro en [`docs/automation/decisions/I-74-L19.md`](../automation/decisions/I-74-L19.md).

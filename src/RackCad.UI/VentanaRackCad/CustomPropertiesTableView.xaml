@@ -58,9 +58,23 @@
                         <StackPanel Grid.Column="1" Margin="8,0,0,0">
                             <TextBox Padding="4,3" MinHeight="40" AcceptsReturn="True" AcceptsTab="True" TextWrapping="Wrap"
                                      Text="{Binding Value, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                     IsReadOnly="{Binding DataContext.CanEditProperties, ElementName=Root, Converter={x:Static local:CustomPropertiesTableView.Not}}"
-                                     AutomationProperties.Name="{Binding ValueAutomationName}" LostFocus="OnBoxLostFocus" />
+                                     AutomationProperties.Name="{Binding ValueAutomationName}" LostFocus="OnBoxLostFocus">
+                                <!-- I-74 Lote 19 (ADR-0065): the value of a property that follows a variable is the text of the variable. -->
+                                <TextBox.IsReadOnly>
+                                    <MultiBinding Converter="{x:Static local:CustomPropertiesTableView.ReadOnlyValue}">
+                                        <Binding Path="DataContext.CanEditProperties" ElementName="Root" />
+                                        <Binding Path="IsLinked" />
+                                    </MultiBinding>
+                                </TextBox.IsReadOnly>
+                            </TextBox>
                             <TextBlock Text="{Binding ValueError}" Style="{StaticResource OptionalText}" Foreground="{DynamicResource ShellStatusErrorBrush}" />
+                            <DockPanel Margin="0,2,0,0" Visibility="{Binding DataContext.ShowsPropertyVariables, ElementName=Root, Converter={StaticResource FlagToVisibility}}">
+                                <TextBlock Text="Variable" Margin="0,0,6,0" VerticalAlignment="Center" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
+                                <ComboBox ItemsSource="{Binding DataContext.PropertyVariables, ElementName=Root}" DisplayMemberPath="Label" SelectedValuePath="VariableId"
+                                          SelectedValue="{Binding VariableChoice, Mode=TwoWay}" IsEnabled="{Binding DataContext.CanEditProperties, ElementName=Root}"
+                                          AutomationProperties.Name="{Binding VariableAutomationName}" />
+                            </DockPanel>
+                            <TextBlock Text="{Binding VariableNote}" Style="{StaticResource OptionalText}" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
                         </StackPanel>
                         <WrapPanel Grid.Column="2" Margin="8,0,0,0">
                             <TextBlock Text="{Binding Tag}" FontStyle="Italic" Margin="0,4,8,0" Foreground="{DynamicResource ShellTextSecondaryBrush}" />

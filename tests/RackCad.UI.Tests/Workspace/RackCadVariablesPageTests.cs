@@ -990,5 +990,44 @@ namespace RackCad.UI.Tests
                 Assert.Equal(Visibility.Collapsed, view.VariablesPage.Visibility);
             });
         }
+
+        // ------------------------------------------------------------------ I-74 Lote 19 (ADR-0065): the texts reach every tab «Propiedades»
+
+        private static VariablesDoorRead TextOf(long requestId, string text)
+            => new(requestId, true, new ProjectVariablesStore().Deserialize("{\"SchemaVersion\":\"1.0\",\"Variables\":[{\"VariableId\":\"" + VarId
+                    + "\",\"Name\":\"CLIENTE\",\"Type\":\"Text\",\"Definition\":{\"Kind\":\"choice\",\"Text\":\"" + text + "\"}}]}"),
+                Array.Empty<ProjectVariableScanEntry>(), new CustomPropertiesStore().Read(CustomPropertiesPayload.Absent()), null);
+
+        [Fact]
+        public void TheTextsOfTheDrawingReachTheTabOfAnOpenEditorAndTheOneOfANewDraft()
+        {
+            var rig = new Rig();
+            rig.Window.OpenRack("SEL-1");
+            rig.Window.EditSelectiveHere();
+            rig.Door.AnswerLastSelectiveRead(bound: false);
+            var tab = rig.Window.ActiveSelectiveEditor!.PropertiesTab;
+            tab.Load(new RackPropertiesRead(true, false, null, Array.Empty<CustomPropertyDraftEntry>(), Array.Empty<RackPropertiesViewSummary>(), 1, "fp"));
+            Assert.False(tab.ShowsPropertyVariables);
+
+            rig.Window.ShowPage(RackCadWindowPage.Variables);
+            rig.Door.AnswerVariablesRead(TextOf(rig.Door.VariablesReads.Last().RequestId, "Acme"));
+            Assert.Equal("CLIENTE", tab.PropertyVariables.Last().Label);
+            tab.AddProperty();
+            tab.Properties[0].Name = "Cliente";
+            tab.Properties[0].VariableChoice = VarId;
+            Assert.Equal("Acme", tab.Properties[0].Value);
+
+            // A draft of «Nuevo» is born with them, and the text of a later read is the one of its property.
+            rig.Window.StartNewDynamic();
+            rig.Door.AnswerVariablesRead(TextOf(rig.Door.VariablesReads.Last().RequestId, "Beta"));
+            var draft = rig.Window.NewDynamicEditor!.PropertiesTab;
+            Assert.Equal("CLIENTE", draft.PropertyVariables.Last().Label);
+            Assert.Equal("Beta", tab.Properties[0].Value);
+            draft.AddProperty();
+            draft.Properties[0].Name = "Cliente";
+            draft.Properties[0].VariableChoice = VarId;
+            Assert.Equal("Beta", draft.Properties[0].Value);
+            Assert.Equal(VarId, draft.BuildWrite()!.Entries.Single().VariableId);
+        }
     }
 }

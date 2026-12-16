@@ -176,7 +176,7 @@ namespace RackCad.Tests
             // «Actualizar» at the door takes that rule for a write with no fingerprint, before the edge, and the fingerprint of the tab otherwise.
             var body = WorkspaceHostSource.BodyOf(WorkspaceHostSource.Code(Door), @"internal\s+static\s+RackDesignWritten\s+WithRackProperties\s*\(");
             var rule = body.IndexOf("var fingerprint = write.Fingerprint ?? RackPropertiesRules.NewRackFingerprint(read.Authority, out error);", StringComparison.Ordinal);
-            var edge = body.IndexOf("CustomPropertiesExecutor.ExecuteRackDraft(document, read.Selection, fingerprint, write.Entries, write.UnifiedFrom)", StringComparison.Ordinal);
+            var edge = body.IndexOf("CustomPropertiesExecutor.ExecuteRackDraft(document, read.Selection, fingerprint, write.Entries, write.UnifiedFrom, TextsOf(document))", StringComparison.Ordinal);
             Assert.True(rule >= 0 && edge > rule, "WithRackProperties no decide con la regla de Application antes del borde");
             Assert.Equal(1, WorkspaceHostSource.Count(body, @"\bExecuteRackDraft\b"));
         }
@@ -250,7 +250,7 @@ namespace RackCad.Tests
                 "if (answer == null || !answer.Written) return answer;",
                 "CustomPropertiesExecutor.ReadRack(document, blocks[0].BlockId)",
                 "RackPropertiesRules.NewRackFingerprint(read.Authority, out error)",
-                "CustomPropertiesExecutor.ExecuteRackDraft(document, read.Selection, fingerprint, write.Entries, null)",
+                "CustomPropertiesExecutor.ExecuteRackDraft(document, read.Selection, fingerprint, write.Entries, null, TextsOf(document))",
                 "after = Read(document, placed[0].BlockId)",
                 "return RackPropertiesRules.AnswerForNewRack(answer, write, error, after);",
             };
