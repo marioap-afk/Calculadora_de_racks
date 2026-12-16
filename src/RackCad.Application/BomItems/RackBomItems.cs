@@ -1,0 +1,97 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using RackCad.Application.Bom;
+using RackCad.Application.Catalogs;
+using RackCad.Application.Persistence;
+using RackCad.Application.Systems.Selective;
+using RackCad.Domain.Systems.Selective;
+
+namespace RackCad.Application.BomItems
+{
+    /// <summary>
+    /// The BOM of a rack with its calculated items (I-77, ADR-0063 §5 and §6): what the rack draws, counted as always, and then each item as
+    /// one more component with its one piece. The quantity is computed now and stored nowhere, so it is the one of the rack as it is; an item
+    /// with no quantity leaves no BOM, as a broken link does, and it is never a zero in silence.
+    /// </summary>
+    public static class RackBomItems
+    {
+        /// <summary>The BOM of a Selectivo, or why one of its items has no quantity. With no items it is the BOM of always.</summary>
+        public static BomBuildResult Build(string rackId, string rackName, SelectiveRackSystem system, RackCatalog catalog, IReadOnlyList<BomItemDocument> items,
+            ProjectVariablesReadResult variables)
+        {
+            var drawn = SelectiveBomBuilder.Build(system, catalog);
+            if (items == null || items.Count == 0) return BomBuildResult.Success(drawn);
+
+            var context = BomItemContext.For(rackId, system, catalog, drawn, variables, out var unread);
+            if (context == null) return BomBuildResult.ItemNotComputable(rackId, rackName, "Sus partidas calculadas no se pueden contar: " + unread);
+            return Add(drawn, items, context, BomPieces.Of(catalog), out var problem) is { } bom
+                ? BomBuildResult.Success(bom)
+                : BomBuildResult.ItemNotComputable(rackId, rackName, problem);
+        }
+
+        /// <summary>The same BOM with the items added, or null with the reason of every item that has no quantity.</summary>
+        internal static BillOfMaterials Add(BillOfMaterials drawn, IReadOnlyList<BomItemDocument> items, BomItemContext context, IReadOnlyList<BomPiece> pieces,
+            out string problem)
+        {
+            var problems = new List<string>();
+            var components = drawn.Components.ToList();
+            foreach (var item in items)
+            {
+                var piece = BomPieces.Find(pieces, item.PieceId);
+                var count = context.Count(item.Quantity);
+                var error = PieceProblem(item, piece) ?? count.Error;
+                if (error != null) problems.Add("la partida «" + (piece?.Label ?? NameOf(item)) + "»: " + char.ToLowerInvariant(error[0]) + error.Substring(1));
+                else if (count.Quantity > 0) Join(components, ComponentOf(piece, item.Length ?? 0.0, count.Quantity.Value));
+            }
+
+            problem = problems.Count == 0 ? null : "No se puede calcular " + string.Join(" Tampoco ", problems);
+            return problem == null ? new BillOfMaterials(components) : null;
+        }
+
+        /// <summary>Why the piece or the length of an item cannot be counted, or null.</summary>
+        public static string PieceProblem(BomItemDocument item, BomPiece piece)
+            => string.IsNullOrWhiteSpace(item.PieceId) ? "Falta elegir la pieza."
+                : piece == null ? "La pieza «" + item.PieceId.Trim() + "» no está en el catálogo."
+                : item.Length is double length && !(length > 0.0 && length < 1e6) ? "Su longitud debe ser un número mayor que cero, o vacía."
+                : null;
+
+        private static string NameOf(BomItemDocument item) => string.IsNullOrWhiteSpace(item.PieceId) ? "sin pieza" : item.PieceId.Trim();
+
+        private static BomComponent ComponentOf(BomPiece piece, double length, int quantity) => new BomComponent
+        {
+            Category = piece.Category,
+            ProfileId = piece.Id,
+            Description = piece.Label,
+            Length = length,
+            Quantity = quantity,
+            Calculated = quantity,
+            Pieces = new List<BomLine> { new BomLine { Category = piece.Category, ProfileId = piece.Id, Description = piece.Label, Length = length, Quantity = 1 } },
+        };
+
+        // The same piece the rack draws, or another item with it, is one line, with the rule of the total of the drawing.
+        private static void Join(List<BomComponent> components, BomComponent more)
+        {
+            var key = ConsolidatedBomBuilder.KeyOf(more);
+            var at = components.FindIndex(component => ConsolidatedBomBuilder.KeyOf(component) == key);
+            if (at < 0)
+            {
+                components.Add(more);
+                return;
+            }
+
+            var same = components[at];
+            components[at] = new BomComponent
+            {
+                Category = same.Category,
+                ProfileId = same.ProfileId,
+                Description = same.Description,
+                Length = same.Length,
+                Quantity = same.Quantity + more.Quantity,
+                Calculated = same.Calculated + more.Calculated,
+                Pieces = same.Pieces,
+            };
+        }
+    }
+}

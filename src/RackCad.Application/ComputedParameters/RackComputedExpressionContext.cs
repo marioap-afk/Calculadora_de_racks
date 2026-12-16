@@ -190,7 +190,7 @@ namespace RackCad.Application.ComputedParameters
                 entries.Add(entry);
             }
 
-            foreach (var metric in RackMetricIds.RackMetrics)
+            foreach (var metric in results.Metrics) // las de I-63 en el resumen; en una partida del BOM, las suyas (I-77)
             {
                 entries.Add(new SymbolEntry(
                     new SymbolId(SymbolNamespace.Rack, metric.Token),
@@ -275,7 +275,9 @@ namespace RackCad.Application.ComputedParameters
             {
                 case RackMetricIds.FrentesToken: return "Frentes";
                 case RackMetricIds.FrentesVaciosToken: return "FrentesVacios";
-                default: throw new InvalidOperationException("La metrica " + metric + " no declara nombre de miembro.");
+                default:
+                    return BomItems.RackItemMetrics.NameOf(metric)
+                        ?? throw new InvalidOperationException("La metrica " + metric + " no declara nombre de miembro.");
             }
         }
     }

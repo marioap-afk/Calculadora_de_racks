@@ -170,10 +170,13 @@ namespace RackCad.Application.ComputedParameters
     {
         private readonly Dictionary<MetricId, MetricValue> _values;
 
-        private RackMetricResults(string rackId, Dictionary<MetricId, MetricValue> values)
+        private readonly IReadOnlyList<MetricId> _metrics;
+
+        private RackMetricResults(string rackId, Dictionary<MetricId, MetricValue> values, IReadOnlyList<MetricId> metrics)
         {
             RackId = rackId;
             _values = values;
+            _metrics = metrics;
         }
 
         /// <summary>La grafia canonica del RackId (D-11), o null si ninguna hermana tiene identidad atribuible.</summary>
@@ -196,10 +199,14 @@ namespace RackCad.Application.ComputedParameters
 
         /// <summary>Las metricas presentes, en el orden del catalogo.</summary>
         public IReadOnlyList<MetricId> Metrics
-            => RackMetricIds.RackMetrics.Where(_values.ContainsKey).ToList();
+            => _metrics.Where(_values.ContainsKey).ToList();
 
         /// <summary>Construye los resultados exigiendo un valor para CADA metrica <c>(Rack, *)</c>.</summary>
         public static RackMetricResults Create(string rackId, IReadOnlyDictionary<MetricId, MetricValue> values)
+            => Create(rackId, values, RackMetricIds.RackMetrics);
+
+        /// <summary>Los resultados de otro catalogo de metricas de rack: el de las partidas del BOM (I-77, ADR-0063 §7), que amplia el de I-63.</summary>
+        internal static RackMetricResults Create(string rackId, IReadOnlyDictionary<MetricId, MetricValue> values, IReadOnlyList<MetricId> metrics)
         {
             if (values == null)
             {
@@ -207,7 +214,7 @@ namespace RackCad.Application.ComputedParameters
             }
 
             var copy = new Dictionary<MetricId, MetricValue>();
-            foreach (var metric in RackMetricIds.RackMetrics)
+            foreach (var metric in metrics)
             {
                 if (!values.TryGetValue(metric, out var value) || value == null)
                 {
@@ -217,7 +224,7 @@ namespace RackCad.Application.ComputedParameters
                 copy.Add(metric, value);
             }
 
-            return new RackMetricResults(rackId, copy);
+            return new RackMetricResults(rackId, copy, metrics);
         }
 
         /// <summary>Todas las metricas <c>(Rack, *)</c> con el mismo valor.</summary>

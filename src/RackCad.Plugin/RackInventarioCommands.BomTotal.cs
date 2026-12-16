@@ -206,6 +206,16 @@ namespace RackCad.Plugin
                         return;
                     }
 
+                    if (result.Outcome == BomBuildOutcome.ItemNotComputable)
+                    {
+                        // I-77 (ADR-0063 §5): la cantidad de una partida calculada no se puede calcular. Nunca se cuenta como cero.
+                        editor.WriteMessage("\n" + RackBomOutputGate.DescribeBlocked(new[]
+                        {
+                            new KeyValuePair<string, string>(result.RackName, result.Error),
+                        }));
+                        return;
+                    }
+
                     if (!result.IsSuccess)
                     {
                         // Payload ilegible: se salta, pero NUNCA en silencio — el listado que sale es mas corto y

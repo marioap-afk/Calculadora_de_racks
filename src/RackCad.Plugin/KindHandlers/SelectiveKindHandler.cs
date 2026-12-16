@@ -1,6 +1,7 @@
 using Autodesk.AutoCAD.ApplicationServices;
 using Autodesk.AutoCAD.DatabaseServices;
 using RackCad.Application.Bom;
+using RackCad.Application.BomItems;
 using RackCad.Application.Catalogs;
 using RackCad.Application.ComputedParameters;
 using RackCad.Application.Diagnostics;
@@ -79,7 +80,9 @@ namespace RackCad.Plugin.KindHandlers
             }
 
             var system = new SelectiveGeometryResolver().Resolve(resolution.Design, catalog);
-            return BomBuildResult.Success(SelectiveBomBuilder.Build(system, catalog));
+            // I-77 (ADR-0063): what it draws, and the calculated items of the rack with the variables of this same reading.
+            return RackBomItems.Build(embed.Id, embed.Name, system, catalog, authored.BomItems,
+                projectVariables == null ? ProjectVariablesReadResult.Absent() : ProjectVariablesReadResult.Readable(projectVariables));
         }
 
         /// <summary>

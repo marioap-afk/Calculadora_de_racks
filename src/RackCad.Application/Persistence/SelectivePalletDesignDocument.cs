@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using RackCad.Application.BomItems;
 using RackCad.Application.ProjectVariables;
 using RackCad.Application.Systems.Selective;
 using RackCad.Domain.RackFrames;
@@ -200,6 +201,14 @@ namespace RackCad.Application.Persistence
         /// </summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public Dictionary<string, string> TemplateFormulas { get; set; }
+
+        /// <summary>
+        /// The calculated items of the BOM of this rack (I-77, ADR-0063): pieces that are counted and not drawn. They are of the rack and not of
+        /// its design: nothing of the drawing reads them, and a rewrite of the design carries them (<see cref="WithDesign(SelectivePalletDesign)"/>).
+        /// They do not move the line of the schema: a build that does not know them keeps them, draws the same rack and does not count them.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public List<BomItemDocument> BomItems { get; set; }
 
         /// <summary>Whether this document is a template that carries the formulas of its links (I-74 Lote 05).</summary>
         [JsonIgnore]
@@ -499,6 +508,7 @@ namespace RackCad.Application.Persistence
                 ? StructuralSchemaVersion
                 : SchemaVersion;
             next.PropertyValues = CopyPropertyValues(PropertyValues);
+            next.BomItems = BomItemDocument.Copy(BomItems);
             next.ExtensionData = CopyExtensionData(ExtensionData);
 
             foreach (var row in context.Properties.RowsFor(this))
@@ -544,7 +554,7 @@ namespace RackCad.Application.Persistence
 
         // The unknown fields, in a new dictionary with the same order (and the same comparer when it has one). The
         // values are JsonElements of a parsed document, which nobody writes.
-        private static IDictionary<string, JsonElement> CopyExtensionData(IDictionary<string, JsonElement> extensionData)
+        internal static IDictionary<string, JsonElement> CopyExtensionData(IDictionary<string, JsonElement> extensionData)
         {
             if (extensionData == null)
             {

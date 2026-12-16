@@ -4,7 +4,8 @@ namespace RackCad.Application.Bom
 {
     /// <summary>Renders a <see cref="BillOfMaterials"/> as a real <c>.xlsx</c> (one sheet). A component BOM exports two
     /// levels (a "Componente" row per component, then its "Pieza" rows with TOTAL quantities = per-unit × component qty);
-    /// a flat/piece BOM keeps the classic single-level columns. Same data as <see cref="BomCsvExporter"/>, in Excel.</summary>
+    /// a flat/piece BOM keeps the classic single-level columns. Same data as <see cref="BomCsvExporter"/>, in Excel,
+    /// with the same «Calculadas» when there are calculated items (I-77).</summary>
     public static class BomXlsxExporter
     {
         public static byte[] ToXlsx(BillOfMaterials bom)
@@ -17,13 +18,16 @@ namespace RackCad.Application.Bom
 
             if (bom != null && bom.IsComponentBased)
             {
-                rows.Add(Header("Nivel", "Categoria", "Perfil", "Descripcion", "Longitud (in)", "Cantidad"));
+                var marks = bom.HasCalculated;
+                rows.Add(Header(Marked(marks, "Nivel", "Categoria", "Perfil", "Descripcion", "Longitud (in)", "Cantidad")));
                 foreach (var component in bom.Components)
                 {
-                    rows.Add(Row("Componente", component.Category, component.ProfileId, component.Description, component.Length, component.Quantity));
+                    rows.Add(Row("Componente", component.Category, component.ProfileId, component.Description, component.Length, component.Quantity,
+                        marks ? component.Calculated : (int?)null));
                     foreach (var piece in component.Pieces)
                     {
-                        rows.Add(Row("Pieza", piece.Category, piece.ProfileId, piece.Description, piece.Length, piece.Quantity * component.Quantity));
+                        rows.Add(Row("Pieza", piece.Category, piece.ProfileId, piece.Description, piece.Length, piece.Quantity * component.Quantity,
+                            marks ? piece.Quantity * component.Calculated : (int?)null));
                     }
                 }
 
@@ -56,8 +60,18 @@ namespace RackCad.Application.Bom
             return cells;
         }
 
-        private static IReadOnlyList<XlsxCell> Row(string level, string category, string profileId, string description, double length, int quantity)
-            => new List<XlsxCell>
+        /// <summary>The titles, with «Calculadas» at the end when the BOM has calculated items (I-77): with none, the file is the one of always.</summary>
+        internal static string[] Marked(bool marks, params string[] titles)
+        {
+            if (!marks) return titles;
+            var all = new List<string>(titles) { "Calculadas" };
+            return all.ToArray();
+        }
+
+        /// <summary>A row of two levels, with how many of its quantity are calculated when the table says it.</summary>
+        internal static IReadOnlyList<XlsxCell> Row(string level, string category, string profileId, string description, double length, int quantity, int? calculated)
+        {
+            var cells = new List<XlsxCell>
             {
                 XlsxCell.Str(level),
                 XlsxCell.Str(category),
@@ -66,5 +80,8 @@ namespace RackCad.Application.Bom
                 XlsxCell.Num(length),
                 XlsxCell.Num(quantity)
             };
+            if (calculated.HasValue) cells.Add(XlsxCell.Num(calculated.Value));
+            return cells;
+        }
     }
 }

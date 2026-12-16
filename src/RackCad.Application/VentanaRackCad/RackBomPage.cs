@@ -320,6 +320,13 @@ namespace RackCad.Application.VentanaRackCad
                     continue;
                 }
 
+                if (result.Outcome == BomBuildOutcome.ItemNotComputable)
+                {
+                    // I-77 (ADR-0063 §5): a calculated item without a quantity is never a zero in silence; a BOM without it would look complete.
+                    racks.Add(Rack(RackBomRackState.Blocked, result.Error, null));
+                    continue;
+                }
+
                 racks.Add(Rack(RackBomRackState.Quoted, null, result.Bom));
                 quoted.Add(new ConsolidatedRackBom { Name = name, Kind = handler.Label, Copies = copies[rackId], Bom = result.Bom });
             }

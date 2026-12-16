@@ -37,6 +37,9 @@ namespace RackCad.Application.Bom
         public IReadOnlyList<ConsolidatedRackBom> Racks { get; }
         public BillOfMaterials GrandTotal { get; }
 
+        /// <summary>Whether some rack has calculated items (I-77): only then the files have the column «Calculadas».</summary>
+        public bool HasCalculated => Racks.Any(rack => rack?.Bom?.HasCalculated == true);
+
         public int RackCount => Racks.Count;
         public int TotalCopies => Racks.Sum(r => Math.Max(1, r.Copies));
     }
@@ -76,6 +79,7 @@ namespace RackCad.Application.Bom
                     }
 
                     total.Quantity += component.Quantity * copies;
+                    total.Calculated += component.Calculated * copies;
                 }
             }
 
@@ -141,7 +145,7 @@ namespace RackCad.Application.Bom
         }
 
         // The key of the merge of the grand total: category, length and recipe (the separator is the control character U+0001).
-        private static string KeyOf(BomComponent component)
+        internal static string KeyOf(BomComponent component)
             => (component.Category ?? string.Empty) + KeySeparator
                + Math.Round(component.Length, 4).ToString("R", CultureInfo.InvariantCulture) + KeySeparator
                + Signature(component.Pieces);

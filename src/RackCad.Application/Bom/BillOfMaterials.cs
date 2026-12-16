@@ -12,6 +12,9 @@ namespace RackCad.Application.Bom
         public string Description { get; set; }
         public double Length { get; set; }
         public int Quantity { get; set; }
+
+        /// <summary>How many of <see cref="Quantity"/> come from the calculated items of the rack and not from what it draws (I-77, ADR-0063 P-6).</summary>
+        public int Calculated { get; set; }
     }
 
     /// <summary>
@@ -26,6 +29,9 @@ namespace RackCad.Application.Bom
         public string Description { get; set; }
         public double Length { get; set; }
         public int Quantity { get; set; }
+
+        /// <summary>How many of <see cref="Quantity"/> come from the calculated items of the rack and not from what it draws (I-77, ADR-0063 P-6).</summary>
+        public int Calculated { get; set; }
 
         /// <summary>The pieces of ONE unit of this component (per-unit recipe). Flattened ×Quantity for the piece total.</summary>
         public IReadOnlyList<BomLine> Pieces { get; set; } = new List<BomLine>();
@@ -63,6 +69,9 @@ namespace RackCad.Application.Bom
 
         public int TotalPieces => Lines.Sum(line => line.Quantity);
 
+        /// <summary>Whether some quantity comes from a calculated item (I-77): only then the BOM and its files have the column «Calculadas».</summary>
+        public bool HasCalculated => Components.Any(component => component.Calculated > 0);
+
         /// <summary>Total number of component units (across all component groups); 0 for a piece-only BOM.</summary>
         public int TotalComponents => Components.Sum(c => c.Quantity);
 
@@ -91,6 +100,7 @@ namespace RackCad.Application.Bom
                     }
 
                     line.Quantity += piece.Quantity * component.Quantity;
+                    line.Calculated += piece.Quantity * component.Calculated;
                 }
             }
 
