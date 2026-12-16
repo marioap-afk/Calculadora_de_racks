@@ -234,6 +234,7 @@ namespace RackCad.Application.VentanaRackCad
             LastError = null;
             WriteLinks(ComposedDesign);
             KeepLinksOf(ComposedDesign);
+            KeepLinkedReinforcement();
             return true;
         }
 

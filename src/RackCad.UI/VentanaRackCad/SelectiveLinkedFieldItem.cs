@@ -285,7 +285,7 @@ namespace RackCad.UI.VentanaRackCad
                 return refusal == null;
             }
 
-            return Conclude(_session.TryUnlink(out var error), error);
+            return Conclude(_session.TryUnlink(out var error), error, typed: false);
         }
 
         /// <summary>Escape: the committed text again, with no admission asked.</summary>
@@ -408,8 +408,9 @@ namespace RackCad.UI.VentanaRackCad
 
         // After a gesture: a committed state goes to the draft (atomically: a refusal of the draft puts the field back on what the draft
         // holds, with the reason); a refusal is said as RefusalText says it and the text stays live. A choice of the view model says so
-        // (choice), and whether the domain refused it (byTheDomain); the control does not say which gesture it refused.
-        private bool Conclude(bool committed, string error, bool choice = false, bool byTheDomain = false)
+        // (choice), and whether the domain refused it (byTheDomain); the control does not say which gesture it refused. Only a text somebody
+        // typed stays written when the draft refuses it: «Desvincular» types none.
+        private bool Conclude(bool committed, string error, bool choice = false, bool byTheDomain = false, bool typed = true)
         {
             var byTheAdmission = error != null && ReferenceEquals(error, _refusedByAdmission);
             _refusedByAdmission = null;
@@ -424,7 +425,7 @@ namespace RackCad.UI.VentanaRackCad
             var state = _session.Committed;
             var effective = _admitted.HasValue && ReferenceEquals(_admitted.Value.State, state) ? _admitted.Value.Effective : Effective();
             _admitted = null;
-            var written = KeepsRefusedText && !state.IsReference && !state.IsExpression ? _session.DisplayOf(state) : null;
+            var written = typed && KeepsRefusedText && !state.IsReference && !state.IsExpression ? _session.DisplayOf(state) : null;
             var refusal = _write(state, effective);
             if (refusal != null && written != null && !Equals(_session.Committed, state)) Reopen(_session.Committed, written);
             SetError(refusal ?? string.Empty);

@@ -382,6 +382,77 @@ namespace RackCad.Tests
                 ? null : "tras editar otro campo: " + (after.Error ?? "cambia otra vez");
         }
 
+        /// <summary>
+        /// Cada campo del rack con cada Sí/No del rack al revés de como nace: lo que el diseño guarda de un campo no depende de otro que lo apaga
+        /// («Reforzar poste derivado» en No borraba la altura del refuerzo: segunda pasada de la revisión independiente).
+        /// </summary>
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void NoFieldOfTheRackLosesItsNumberWhenAnotherIsSwitched(bool twoWay)
+        {
+            var failures = new List<string>();
+            var tried = 0;
+            var ofTheRack = PushBackLinkedProperties.Catalogue.Where(row => PlacesOf(row, twoWay).All(at => !at.HasValue)).ToList();
+            foreach (var flag in ofTheRack.Where(row => row.VariableType == VariableType.Boolean))
+            {
+                foreach (var row in ofTheRack.Where(row => row != flag))
+                {
+                    PushBackDraftEditor Switched()
+                    {
+                        var draft = Draft(twoWay, fronts: 1, levels: 1, catalog: WiderCatalog); // the smallest one: there are many pairs
+                        if (draft.ValueOf(flag.PropertyId) is not double now) return null;
+                        flag.Put(draft, now == VariableTypes.Yes ? VariableTypes.No : VariableTypes.Yes);
+                        return draft.Recompose() && draft.ValueOf(row.PropertyId).HasValue ? draft : null;
+                    }
+
+                    if (Switched() is not { } first) continue;
+                    var own = first.ValueOf(row.PropertyId).Value;
+                    if (VariableTypes.IsChoice(row.VariableType) && !(own > 0.0)) continue;
+                    var value = row.EmptyIsAutomatic && own == row.AutomaticValue ? LinkedPropertyDomains.IsWholeNumber(row.Domain) ? 3.0 : 45.0 : own;
+                    tried++;
+                    if (ReadBack(first, row.PropertyId, row, value, blank: false) is { } failure) failures.Add(flag.PropertyId + " al revés, " + row.PropertyId + ": " + failure);
+                }
+            }
+
+            Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
+            Assert.True(tried >= 100, tried.ToString());
+        }
+
+        /// <summary>La altura del refuerzo con su variable espera mientras el poste no se refuerza, a mano y por variable, y no llega al dibujo ni al BOM.</summary>
+        [Fact]
+        public void TheHeightOfTheReinforcementWaitsWhileThePostIsNotReinforced()
+        {
+            var draft = Draft();
+            var element = PushBackLinkedProperties.Reinforcement;
+            var flag = PushBackLinkedProperties.Reinforced;
+            Link(draft, X, 50.0, element.Value);
+            draft.State.Advanced.DerivedPostReinforced = false;
+            Assert.True(draft.Recompose(), draft.LastError);
+            Assert.Equal(50.0, NumberOf(RoundTrip(draft.Design).PushBackDesign, element.Value));
+            Assert.Null(draft.Computation.System.Structure.DerivedPostReinforcementHeight);
+
+            ProjectVariablesDocument Values(bool yes) => G9ContractTestSupport.Registry(G9ContractTestSupport.Literal(X, "V", 50.0), LinkedYesNoTests.YesNoJson(Y, "R", yes));
+            Assert.False(Resolve(RoundTrip(draft.Design).PushBackDesign, Values(false)).Changed);
+
+            draft.State.Advanced.DerivedPostReinforced = true;
+            Link(draft, Y, VariableTypes.Yes, flag.Value);
+            var off = Resolve(RoundTrip(draft.Design).PushBackDesign, Values(false));
+            Assert.True(off.IsSuccess && off.Changed, off.Error ?? "no cambió");
+            Assert.False(off.Design.Structure.DerivedPostReinforced);
+            Assert.False(Resolve(RoundTrip(off.Design).PushBackDesign, Values(false)).Changed);
+            var on = Resolve(RoundTrip(off.Design).PushBackDesign, Values(true));
+            Assert.True(on.IsSuccess && on.Changed, on.Error ?? "no cambió");
+            Assert.Equal(50.0, on.Design.Structure.DerivedPostReinforcementHeight);
+
+            // With no variable, as always: a post with no reinforcement has no height of it.
+            draft.Unlink(new[] { element, flag });
+            draft.State.Advanced.DerivedPostReinforcementHeight = 50.0;
+            draft.State.Advanced.DerivedPostReinforced = false;
+            Assert.True(draft.Recompose(), draft.LastError);
+            Assert.Null(draft.Design.Structure.DerivedPostReinforcementHeight);
+        }
+
         [Fact]
         public void ACellThatComesToHaveTheFondoOfItsFrontKeepsTheNumberOfItsVariable()
         {
@@ -446,6 +517,26 @@ namespace RackCad.Tests
             var read = Resolve(RoundTrip(draft.Design).PushBackDesign, G9ContractTestSupport.Registry(LinkedNumberTests.NumberJson(X, "V", 3.0)));
             Assert.True(read.IsSuccess, read.Error);
             Assert.Equal(3.0, NumberOf(read.Design, "pushback.front.depthStart@2.1"));
+        }
+
+        /// <summary>También con un solo frente fuera de la posición 1, que el lado B solo no admitía (segunda pasada de la revisión independiente).</summary>
+        [Theory]
+        [InlineData(3, 3, 1, 2)]
+        [InlineData(3, 4, 1, 2)]
+        [InlineData(4, 3, 2, 1)]
+        [InlineData(4, 3, 1, 2)]
+        public void ASideBOfAnyStartsIsReadBack(int firstDeep, int secondDeep, int firstStart, int secondStart)
+        {
+            var draft = Draft(twoWay: true, fronts: 2);
+            var fronts = draft.Side(PushBackSide.B).Structure.Fronts;
+            (fronts[0].PalletsDeep, fronts[1].PalletsDeep) = (firstDeep, secondDeep);
+            (fronts[0].DepthStartPosition, fronts[1].DepthStartPosition) = (firstStart, secondStart);
+            Assert.True(draft.Recompose(), draft.LastError);
+            var opened = new PushBackDraftEditor(Catalog);
+            Assert.True(opened.LoadFrom(RoundTrip(draft.Design).PushBackDesign, "D"), opened.LastError);
+            Assert.Equal(new[] { firstStart, secondStart }, opened.Side(PushBackSide.B).Structure.Fronts.Select(front => front.DepthStartPosition));
+            Assert.Equal(new[] { firstDeep, secondDeep }, opened.Side(PushBackSide.B).Structure.Fronts.Select(front => front.PalletsDeep));
+            Assert.Equal(draft.DesignJson(), opened.DesignJson());
         }
 
         /// <summary>Un frente en blanco junto a otro de distinto fondo detenía el rack entero con «Index was out of range» (revisión independiente).</summary>

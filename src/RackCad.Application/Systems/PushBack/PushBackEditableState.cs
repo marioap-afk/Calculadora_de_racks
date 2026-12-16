@@ -363,17 +363,14 @@ namespace RackCad.Application.Systems.PushBack
                 }
 
                 // «Empieza en la posición» of side B is stored and the rack of two ways does not use it: each side is built from its own first
-                // position. Alone, a side with no front at position 1 could not be resolved, and a rack that was drawn could not be opened again:
-                // it is read from position 1 and each front keeps its number (revisión independiente del Lote 17, menor 1).
+                // position. Alone, with a front that starts later, the side could be one its structure does not admit, and a rack that was drawn
+                // could not be opened again: it is always read from position 1 and each front keeps its number (revisión independiente del Lote 17).
                 var starts = sideDesign.Structure.Fronts.Select(front => front.DepthStartPosition).ToList();
-                var fromFirst = starts.Count == 0 || starts.Min(start => start ?? 1) == 1;
-                if (!fromFirst)
+                var fromFirst = starts.All(start => (start ?? 1) == 1);
+                for (var slot = 0; !fromFirst && slot < starts.Count; slot++)
                 {
-                    for (var slot = 0; slot < starts.Count; slot++)
-                    {
-                        sideDesign.Structure.Fronts[slot] = PushBackSideDesign.CopyFront(sideDesign.Structure.Fronts[slot]);
-                        sideDesign.Structure.Fronts[slot].DepthStartPosition = 1;
-                    }
+                    sideDesign.Structure.Fronts[slot] = PushBackSideDesign.CopyFront(sideDesign.Structure.Fronts[slot]);
+                    sideDesign.Structure.Fronts[slot].DepthStartPosition = 1;
                 }
 
                 Editor.SideB.LoadFromDesign(sideDesign, resolver);
