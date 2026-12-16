@@ -91,6 +91,24 @@ namespace RackCad.Tests
             Assert.True(system.CabeceraTemplate.EachPostHeight); // fitted to the calculated height: its panels are the ones of that height
         }
 
+        /// <summary>The template at a short clear of <see cref="SelectiveTemplateFixtures.ShortClear"/>: every cabecera taller than it has its celosía.</summary>
+        [Fact]
+        public void Resolver_ATemplateAtAShortClearHasItsCelosiaInATallerRack()
+        {
+            var design = DynamicDesign(SelectiveTemplateFixtures.ShortClear());
+            design.ManualHeaderHeightOverride = 288.0;
+            var system = Resolve(design);
+
+            var headers = CalculatedHeaders(system);
+            Assert.NotEmpty(headers);
+            Assert.All(headers, module =>
+            {
+                Assert.Equal(288.0, module.AssociatedFrameConfiguration.Height, 6);
+                SelectiveTemplateFixtures.AssertOnlyTheClosingsAreBare(module.AssociatedFrameConfiguration);
+                SelectiveTemplateFixtures.AssertOnlyTheClosingsAreBare(DynamicFrontGeometry.HeaderConfigurationAtPost(system, module, Catalog, 0));
+            });
+        }
+
         [Fact]
         public void Resolver_ACabeceraOfItsOwnKeepsIt_AndAnUnusableTemplateIsTheCalculatedOne()
         {

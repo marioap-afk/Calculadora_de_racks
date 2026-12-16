@@ -4,6 +4,7 @@ using RackCad.Application.Catalogs;
 using RackCad.Application.Persistence;
 using RackCad.Application.RackFrames;
 using RackCad.Application.Systems.Shared;
+using RackCad.Application.VentanaRackCad;
 using RackCad.Domain.RackFrames;
 using Xunit;
 
@@ -151,6 +152,132 @@ namespace RackCad.Tests
                 Assert.Equal(2, fitted.Horizontals[fitted.Horizontals.Count - 1].Quantity);
                 Assert.All(fitted.Horizontals.Take(fitted.Horizontals.Count - 1), h => Assert.Equal(1, h.Quantity));
             }
+        }
+
+        // ------------------------------------------------------------------ the panels at a short clear
+
+        /// <summary>A cabecera whose panels with celosía the user put at another clear, in its editor.</summary>
+        private static RackFrameConfiguration WithClear(RackFrameConfiguration cabecera, double clear, Action<CabeceraDraftEditor> and = null)
+        {
+            var draft = new CabeceraDraftEditor(cabecera, Catalog, HeaderTemplateLibrary.Shipped(), null);
+            var whole = cabecera.BracingPanels.Select((panel, i) => (panel, i)).Where(p => p.panel.Arrangement != BracingPattern.NoBracing).Select(p => p.i).ToArray();
+            Assert.True(draft.SetPanelClear(whole, clear).Applied);
+            and?.Invoke(draft);
+            return draft.Snapshot();
+        }
+
+        private static double[] Elevations(RackFrameConfiguration cabecera) => cabecera.Horizontals.Select(h => h.Elevation).ToArray();
+
+        private static double[] Clears(RackFrameConfiguration cabecera)
+            => Enumerable.Range(1, cabecera.Horizontals.Count - 1).Select(i => Math.Round(cabecera.Horizontals[i].Elevation - cabecera.Horizontals[i - 1].Elevation, 4)).ToArray();
+
+        private static string Celosia(RackFrameConfiguration cabecera)
+            => string.Concat(cabecera.BracingPanels.Select(p => p.Arrangement == BracingPattern.NoBracing ? '-' : p.Arrangement == BracingPattern.XBracing ? 'X' : '/'));
+
+        [Fact]
+        public void WithTheirPanelsAtAShortClear_TheClosingsAreNotTakenForAWholePanel()
+        {
+            var formed = WithClear(Standard(136.0), 40.0);
+            var structural = WithClear(Structural(144.0), 36.0);
+            Assert.Equal((128.0, "//--"), (formed.Height, Celosia(formed)));
+            Assert.Equal(new[] { 4.0, 44.0, 84.0, 104.0, 124.0 }, Elevations(formed));
+            Assert.Equal(new[] { 8.0, 44.0, 80.0, 100.0, 122.0 }, Elevations(structural));
+
+            var (tallFormed, tallStructural) = (CabeceraHeightFit.At(formed, 288.0, Catalog), CabeceraHeightFit.At(structural, 288.0, Catalog));
+
+            Assert.Equal(new[] { 4.0, 44.0, 84.0, 124.0, 164.0, 204.0, 244.0, 284.0 }, Elevations(tallFormed));
+            Assert.Equal("///////", Celosia(tallFormed));
+            Assert.Equal(new[] { 8.0, 44.0, 80.0, 116.0, 152.0, 188.0, 224.0, 260.0, 282.0 }, Elevations(tallStructural));
+            Assert.Equal("///////-", Celosia(tallStructural));
+        }
+
+        /// <summary>
+        /// Two closings as tall as a panel, and one closing taller than it (the clears under 24 in): in every height, what has no celosía over the
+        /// last panel of the template is less than a panel, and the panels that are added are like it.
+        /// </summary>
+        [Theory]
+        [InlineData(false, 136.0, 40.0)]
+        [InlineData(false, 136.0, 34.0)]
+        [InlineData(false, 136.0, 20.0)]
+        [InlineData(false, 120.0, 22.0)]
+        [InlineData(false, 120.0, 16.0)]
+        [InlineData(false, 240.0, 12.0)]
+        [InlineData(true, 144.0, 36.0)]
+        [InlineData(true, 144.0, 28.0)]
+        [InlineData(true, 132.0, 20.0)]
+        public void WhereAWholePanelFits_ItHasTheClearAndTheCelosiaOfTheOthers(bool structural, double start, double clear)
+        {
+            var recipe = WithClear(structural ? Structural(start) : Standard(start), clear, draft => draft.SetPanelArrangement(new[] { 1 }, BracingPattern.XBracing));
+            var whole = recipe.BracingPanels.Count(p => p.Arrangement != BracingPattern.NoBracing);
+            for (var height = recipe.Height + 1.0; height <= 396.0; height += 7.0)
+            {
+                var fitted = CabeceraHeightFit.At(recipe, height, Catalog);
+
+                var like = Celosia(recipe)[whole - 1];
+                var added = Celosia(fitted).Skip(whole).TakeWhile(panel => panel == like).Count();
+                Assert.Equal(Elevations(recipe).Take(whole + 1), Elevations(fitted).Take(whole + 1));
+                Assert.Equal(Celosia(recipe).Substring(0, whole), Celosia(fitted).Substring(0, whole));
+                Assert.All(Clears(fitted).Skip(whole).Take(added), each => Assert.Equal(clear, each));
+                Assert.All(Celosia(fitted).Skip(whole + added), panel => Assert.Equal('-', panel));
+                Assert.True(Clears(fitted).Skip(whole + added).Sum() < clear, height + ": " + string.Join(" ", Elevations(fitted)) + " " + Celosia(fitted));
+            }
+        }
+
+        /// <summary>Two equal closings are not the clear of a recipe whose panels have another one each: the panels that are added take the general one.</summary>
+        [Fact]
+        public void TwoEqualClosingsAreNotTheClearOfTheRecipe()
+        {
+            var recipe = WithClear(Standard(136.0), 40.0, draft => draft.SetPanelClear(new[] { 1 }, 36.0));
+            Assert.Equal(new[] { 4.0, 44.0, 80.0, 100.0, 120.0 }, Elevations(recipe));
+
+            var taller = CabeceraHeightFit.At(recipe, 240.0, Catalog);
+
+            Assert.Equal(new[] { 4.0, 44.0, 80.0, 124.0, 168.0, 212.0, 236.0 }, Elevations(taller));
+            Assert.Equal("/////-", Celosia(taller));
+        }
+
+        /// <summary>The templates already saved: where no whole panel fits over the last one, the top is the one they have always given.</summary>
+        [Theory]
+        [InlineData(96.0, new[] { 4.0, 44.0, 84.0, 92.0 }, "//-")]
+        [InlineData(120.0, new[] { 4.0, 44.0, 84.0, 104.0, 116.0 }, "//--")]
+        [InlineData(127.0, new[] { 4.0, 44.0, 84.0, 104.0, 123.0 }, "//--")]
+        [InlineData(128.0, new[] { 4.0, 44.0, 84.0, 104.0, 124.0 }, "//--")]
+        public void WhereNoWholePanelFits_TheTopStaysAsItWas(double height, double[] elevations, string celosia)
+        {
+            var fitted = CabeceraHeightFit.At(WithClear(Standard(136.0), 40.0), height, Catalog);
+
+            Assert.Equal(elevations, Elevations(fitted));
+            Assert.Equal(celosia, Celosia(fitted));
+        }
+
+        /// <summary>The user took the celosía of the last whole panel away: those that are added are like it, whatever their clear and their closings.</summary>
+        [Theory]
+        [InlineData(false, 184.0, 44.0, "///-", new[] { 180.0, 224.0, 268.0 })]
+        [InlineData(false, 184.0, 36.0, "///-", new[] { 148.0, 184.0, 220.0, 256.0 })]
+        [InlineData(false, 108.0, 28.0, "/--", new[] { 60.0, 88.0, 116.0, 144.0 })]
+        [InlineData(false, 128.0, 40.0, "/---", new[] { 84.0, 124.0, 164.0, 204.0 })]
+        [InlineData(true, 156.0, 24.0, "//--", new[] { 80.0, 104.0, 128.0, 152.0 })]
+        public void AWholePanelWithoutCelosiaByHandIsNotAClosing(bool structural, double start, double clear, string celosia, double[] above)
+        {
+            var recipe = WithClear(structural ? Structural(start) : Standard(start), clear,
+                draft => draft.SetPanelArrangement(new[] { celosia.IndexOf('-') }, BracingPattern.NoBracing));
+            Assert.Equal(celosia, Celosia(recipe));
+
+            var taller = CabeceraHeightFit.At(recipe, 340.0, Catalog);
+
+            var whole = celosia.IndexOf('-') + 1;
+            Assert.Equal(above, Elevations(taller).Skip(whole).Take(above.Length));
+            Assert.Equal(celosia.Substring(0, whole - 1), Celosia(taller).TrimEnd('-'));
+        }
+
+        /// <summary>A closing the user gave celosía to says what the panels above are like, as it always has.</summary>
+        [Fact]
+        public void AClosingWithCelosiaByHandStaysAsItWas()
+        {
+            var braced = WithClear(Standard(136.0), 40.0, draft => draft.SetPanelArrangement(new[] { 2 }, BracingPattern.XBracing));
+            var taller = CabeceraHeightFit.At(braced, 240.0, Catalog);
+            Assert.Equal(new[] { 4.0, 44.0, 84.0, 104.0, 144.0, 184.0, 224.0, 236.0 }, Elevations(taller));
+            Assert.Equal("//XXXX-", Celosia(taller));
         }
     }
 }
