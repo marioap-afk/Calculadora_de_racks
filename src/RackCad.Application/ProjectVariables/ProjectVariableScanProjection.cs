@@ -31,6 +31,12 @@ namespace RackCad.Application.ProjectVariables
             string definitionId,
             RackEmbedDocument embed,
             int directReferenceCount)
+            => Classify(definitionId, embed, directReferenceCount).Carrying(embed); // I-74 Lote 19: and its properties, of any system
+
+        private static ProjectVariableScanEntry Classify(
+            string definitionId,
+            RackEmbedDocument embed,
+            int directReferenceCount)
         {
             // No envelope, or an envelope whose identity cannot be used to classify it. Both are the same
             // thing downstream: a block carrying RackCad data that this build cannot attribute to a rack.
@@ -39,6 +45,11 @@ namespace RackCad.Application.ProjectVariables
                 string.IsNullOrWhiteSpace(embed.Kind))
             {
                 return ProjectVariableScanEntry.UnreadableEnvelope(definitionId, directReferenceCount);
+            }
+
+            if (ProjectVariableScanEntry.KeepsLinksInTheDesign(embed.Kind))
+            {
+                return HoldingItsLinks(definitionId, embed, directReferenceCount);
             }
 
             if (!string.Equals(embed.Kind, RackEmbedDocument.KindSelective, StringComparison.OrdinalIgnoreCase))
@@ -62,6 +73,26 @@ namespace RackCad.Application.ProjectVariables
             }
 
             return ProjectVariableScanEntry.Selective(definitionId, embed.Id, authored, directReferenceCount);
+        }
+
+        // I-74 Lote 15 (ADR-0064): a Dinámico or a Push Back is read only when its design says that it has links, so a drawing without them costs the
+        // same as before, and a rack of another version that has none does not stop the variables of the rest.
+        private static ProjectVariableScanEntry HoldingItsLinks(string definitionId, RackEmbedDocument embed, int directReferenceCount)
+        {
+            if (embed.Design?.Contains(nameof(DynamicRackSystemDocument.PropertyValues), StringComparison.OrdinalIgnoreCase) != true)
+                return ProjectVariableScanEntry.HoldingItsLinks(definitionId, embed, null, false, directReferenceCount);
+
+            LinkedRackDesign design;
+            try
+            {
+                design = LinkedRackDesign.Of(new RackProjectStore().Deserialize(embed.Design));
+            }
+            catch (InvalidOperationException)
+            {
+                design = null;
+            }
+
+            return ProjectVariableScanEntry.HoldingItsLinks(definitionId, embed, design is { HasLinks: true } ? design : null, design == null, directReferenceCount);
         }
     }
 }

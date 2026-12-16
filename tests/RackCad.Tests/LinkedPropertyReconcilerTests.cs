@@ -349,6 +349,19 @@ namespace RackCad.Tests
         }
 
         [Fact]
+        public void UNA_FILA_DE_RACK_NO_PUEDE_QUEDAR_AUSENTE()
+        {
+            // «Ausente» es de un elemento que se quitó (I-74 Lote 03 G3): una medida del rack siempre está.
+            var authored = Authored(4.0, boundTo: IdX);
+
+            var result = Reconcile(authored, editedClearance: 10.0, LinkedPropertyEditState.Absent);
+
+            Assert.Equal(LinkedPropertyReconcileOutcome.InvalidFinalState, result.Outcome);
+            Assert.Null(result.Authored);
+            Assert.Equal((4.0, IdX), (authored.VerticalClearance, authored.PropertyValues[Token].VariableId));
+        }
+
+        [Fact]
         public void SIN_ESTADOS_FINALES_RECONCILIAR_ES_EL_CAMINO_NORMAL_DEL_EDITOR()
         {
             // Un rack sin ninguna propiedad vinculable editada: el reconciler no puede ser un camino aparte que
@@ -606,5 +619,47 @@ namespace RackCad.Tests
                     Expression = BoundExpression.Reference(SymbolId.ProjectVariable(referenced)),
                 },
             };
+
+        // ================================================================ I-74 Lote 02 (P-L02-19): la tabla unica de etiquetas
+
+        [Theory]
+        [InlineData(ProjectPropertyIds.SelectivePalletToleranceToken, "La holgura horizontal")]
+        [InlineData(ProjectPropertyIds.SelectiveVerticalClearanceToken, "La holgura vertical")]
+        [InlineData(ProjectPropertyIds.SelectivePostPeralteToken, "El peralte del poste")]
+        public void UNA_PROPIEDAD_NO_DECLARADA_SE_NOMBRA_CON_LA_TABLA_UNICA(string token, string nombre)
+        {
+            // V3 §4.5: el rechazo de una propiedad vinculada que el editor no declaro la nombra con la tabla unica
+            // (SelectiveLinkedPropertyLabels), no con una etiqueta propia del reconciliador.
+            var propiedad = PropertyId.Parse(token);
+            var descriptorFound = false;
+            foreach (var descriptor in SelectiveLinkedProperties.All.Ordered())
+            {
+                if (descriptor.PropertyId != propiedad) continue;
+                descriptorFound = true;
+
+                var dibujado = DisenoPeralte(3.0);
+                descriptor.WriteEffective(dibujado, 3.0);
+                var authored = SelectivePalletDesignDocument.From(dibujado, RackId, "Rack A");
+                authored.PropertyValues = new Dictionary<string, SelectivePropertyValueDocument>
+                {
+                    [token] = SelectivePropertyValueDocument.ToProjectVariable(IdX),
+                };
+                authored.SchemaVersion = SelectiveDesignSchema.ResolveWriteVersion(
+                    authored.SchemaVersion, true, authored.CarriesStructuralCabeceras());
+
+                // El diseno editado trae 7 y el valor vigente (X) es 10: ni igual ni el de la caja del clasico.
+                var editado = DisenoPeralte(3.0);
+                descriptor.WriteEffective(editado, 7.0);
+
+                var result = LinkedPropertyReconciler.Reconcile(
+                    authored, editado, new Dictionary<PropertyId, LinkedPropertyEditState>(), Registro());
+
+                Assert.Equal(LinkedPropertyReconcileOutcome.IncompatibleUndeclaredEdit, result.Outcome);
+                Assert.StartsWith(nombre + " tiene en el dibujo un vínculo que este editor no gestiona, ", result.Error);
+                Assert.Null(result.Authored);
+            }
+
+            Assert.True(descriptorFound);
+        }
     }
 }

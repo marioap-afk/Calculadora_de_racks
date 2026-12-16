@@ -19,8 +19,9 @@ namespace RackCad.Application.Systems.Selective
     /// function of Application. This is that function.
     /// </para>
     /// <para>
-    /// It is PURE: two documents in, one domain design out. No AutoCAD, no I/O, no catalog. That is what
-    /// makes the whole semantics of binding, breakage and precedence verifiable in the Core suite.
+    /// It is PURE: two documents and the context of the decision in, one domain design out. No AutoCAD, no I/O: the
+    /// products are a value somebody else loaded, and only say which safety selection a linked value applies to
+    /// (I-74 Lote 03). That is what makes the whole semantics of binding, breakage and precedence verifiable in the Core suite.
     /// </para>
     /// <para>
     /// The property that makes it work is that NOBODY ELSE resolves. Geometry, BOM and preview receive a
@@ -40,11 +41,19 @@ namespace RackCad.Application.Systems.Selective
         public SelectiveEffectiveResolution Resolve(
             SelectivePalletDesignDocument authored,
             ProjectVariablesDocument projectVariables)
+            => Resolve(authored, projectVariables, SelectiveLinkedContext.WithoutProducts);
+
+        /// <summary>The same, with the context of the decision (I-74 Lote 03, Proposal V3 §2.3).</summary>
+        public SelectiveEffectiveResolution Resolve(
+            SelectivePalletDesignDocument authored,
+            ProjectVariablesDocument projectVariables,
+            SelectiveLinkedContext context)
             => ResolveAccredited(
                 authored,
                 projectVariables == null
                     ? ProjectVariablesReadResult.Absent()
-                    : ProjectVariablesReadResult.Readable(projectVariables));
+                    : ProjectVariablesReadResult.Readable(projectVariables),
+                context);
 
         /// <summary>
         /// Resolves against a READ, so the accreditation belongs to THAT read. An unreadable register, an
@@ -52,6 +61,11 @@ namespace RackCad.Application.Systems.Selective
         /// </summary>
         public SelectiveEffectiveResolution ResolveAccredited(
             SelectivePalletDesignDocument authored, ProjectVariablesReadResult read)
+            => ResolveAccredited(authored, read, SelectiveLinkedContext.WithoutProducts);
+
+        /// <summary>The same, with the context of the decision (I-74 Lote 03, Proposal V3 §2.3).</summary>
+        public SelectiveEffectiveResolution ResolveAccredited(
+            SelectivePalletDesignDocument authored, ProjectVariablesReadResult read, SelectiveLinkedContext context)
         {
             if (authored == null)
             {
@@ -61,7 +75,7 @@ namespace RackCad.Application.Systems.Selective
             var accreditation = UsableProjectVariablesRegistry.Accredit(read);
 
             return accreditation.IsUsable
-                ? ResolveAgainst(authored, accreditation.Registry)
+                ? ResolveAgainst(authored, accreditation.Registry, context)
                 : SelectiveEffectiveResolution.Failure(
                     SelectiveEffectiveOutcome.BrokenProjectVariableReference,
                     default,
@@ -94,12 +108,11 @@ namespace RackCad.Application.Systems.Selective
         /// </summary>
         internal SelectiveEffectiveResolution ResolveAgainst(
             SelectivePalletDesignDocument authored, UsableProjectVariablesRegistry registry)
-            => ResolveWith(authored, registry, SelectiveLinkedProperties.All);
+            => ResolveAgainst(authored, registry, SelectiveLinkedContext.WithoutProducts);
 
         /// <summary>
-        /// The same resolution over an EXPLICIT descriptor set. Pure-function seam, not runtime extensibility
-        /// (V4-R02/V4-R04): it is internal, it is never populated from configuration, and production has exactly
-        /// one caller, which passes <see cref="SelectiveLinkedProperties.All"/>.
+        /// The same resolution over an EXPLICIT descriptor set and no products. Pure-function seam, not runtime extensibility
+        /// (V4-R02/V4-R04): it is internal, it is never populated from configuration, and only tests call it.
         ///
         /// <para>
         /// It exists because genericity is not observable through a catalogue of one. With a single registered
@@ -113,6 +126,11 @@ namespace RackCad.Application.Systems.Selective
             SelectivePalletDesignDocument authored,
             UsableProjectVariablesRegistry registry,
             LinkedPropertyDescriptorSet descriptors)
+            => ResolveAgainst(authored, registry, new SelectiveLinkedContext(descriptors, null));
+
+        /// <summary>The same, with the context of the decision (I-74 Lote 03, Proposal V3 §2.3): its rows and its products.</summary>
+        internal SelectiveEffectiveResolution ResolveAgainst(
+            SelectivePalletDesignDocument authored, UsableProjectVariablesRegistry registry, SelectiveLinkedContext context)
         {
             if (authored == null)
             {
@@ -124,9 +142,9 @@ namespace RackCad.Application.Systems.Selective
                 throw new ArgumentNullException(nameof(registry));
             }
 
-            if (descriptors == null)
+            if (context == null)
             {
-                throw new ArgumentNullException(nameof(descriptors));
+                throw new ArgumentNullException(nameof(context));
             }
 
             var rack = Describe(authored);
@@ -136,6 +154,41 @@ namespace RackCad.Application.Systems.Selective
             // inspeccionar ningun vinculo: un estructural con la entrada del peralte es incompatible tenga el
             // vinculo sano, roto o de clase desconocida. El registro ya se acredito antes de llegar aqui.
             var design = authored.ToDomain();
+            RegistryEvaluation evaluation = null;
+
+            // I-74 Lote 18: the type of the cabeceras a variable gives goes first, with the post and the largueros of that type, so every other
+            // link is judged against the rack it will be in. What does not go on it is refused, and no link leaves in silence.
+            var typed = authored.HasBindingEntry(SelectiveChoiceProperties.HeaderType);
+            if (typed && context.Properties.TryGetDescriptor(SelectiveChoiceProperties.HeaderType, out var typeRow))
+            {
+                evaluation = RegistryEvaluation.Evaluate(ProjectVariablesExpressionAdapter.From(registry));
+                var token = SelectiveChoiceProperties.HeaderType.Value;
+                var type = LinkedPropertyInspection.InspectBinding(token, authored.PropertyValues[token], authored, context, registry, evaluation);
+                if (!type.IsHealthy || HeaderTypes.Of(type.EffectiveValue ?? 0.0) is not { } construction)
+                {
+                    return SelectiveEffectiveResolution.Failure(OutcomeOf(type), type.PropertyId, rack + ", " + type.Detail, type.RawVariableId);
+                }
+
+                if (construction != design.HeaderConstruction)
+                {
+                    if (TypeRefusal(authored, construction, context) is { } unfit)
+                    {
+                        return SelectiveEffectiveResolution.Failure(
+                            SelectiveEffectiveOutcome.IncompatibleHeaderConstruction, SelectiveChoiceProperties.HeaderType, rack + ": " + unfit, type.RawVariableId);
+                    }
+
+                    design = RackCad.Application.VentanaRackCad.SelectiveStructureCounts.Apply(
+                        design, new[] { (typeRow, type.EffectiveValue.Value) }, context, authored.Name, out var problem);
+                    if (design == null)
+                    {
+                        return SelectiveEffectiveResolution.Failure(SelectiveEffectiveOutcome.UnusableTarget, SelectiveChoiceProperties.HeaderType,
+                            rack + ": " + problem.TrimEnd().TrimEnd('.') + ".");
+                    }
+
+                    authored = RackCad.Application.VentanaRackCad.SelectiveStructureCounts.Follow(authored, design, context);
+                }
+            }
+
             var refusal = SelectiveFormedOnlyBinding.Refusal(authored);
             if (refusal != null)
             {
@@ -146,8 +199,7 @@ namespace RackCad.Application.Systems.Selective
                     PersistedVariableId(authored, ProjectPropertyIds.SelectivePostPeralteToken));
             }
 
-            var context = ProjectVariablesExpressionAdapter.From(registry);
-            var evaluation = RegistryEvaluation.Evaluate(context);
+            evaluation ??= RegistryEvaluation.Evaluate(ProjectVariablesExpressionAdapter.From(registry));
             var effectiveValues = new List<(SelectiveLinkedPropertyDescriptor Descriptor, double Value)>();
             var tokens = authored.PropertyValues == null
                 ? new List<string>()
@@ -156,7 +208,7 @@ namespace RackCad.Application.Systems.Selective
             foreach (var token in tokens)
             {
                 if (!PropertyId.TryParse(token, out var propertyId) ||
-                    !descriptors.TryGetDescriptor(propertyId, out var descriptor))
+                    !context.Properties.TryGetDescriptor(propertyId, out var descriptor))
                 {
                     return SelectiveEffectiveResolution.Failure(
                         SelectiveEffectiveOutcome.UnknownPropertyId,
@@ -166,25 +218,151 @@ namespace RackCad.Application.Systems.Selective
 
                 var source = authored.PropertyValues[token];
                 var inspection = LinkedPropertyInspection.InspectBinding(
-                    token, source, descriptors, registry, evaluation);
+                    token, source, authored, context, registry, evaluation);
                 if (!inspection.IsHealthy || !inspection.EffectiveValue.HasValue)
                 {
                     return SelectiveEffectiveResolution.Failure(
                         OutcomeOf(inspection),
                         inspection.PropertyId,
                         rack + ", " + inspection.Detail,
-                        inspection.RawVariableId);
+                        inspection.RawVariableId,
+                        inspection.Outcome == BindingInspectionOutcome.RepairableDomain && SelectiveLinkedPropertyLabels.WithArticle(propertyId) is { } field
+                            ? field + " " + LinkedPropertyDomains.Requirement(descriptor.Domain) : null);
                 }
 
-                var value = inspection.EffectiveValue.Value;                effectiveValues.Add((descriptor, value));
+                effectiveValues.Add((descriptor, inspection.EffectiveValue.Value));
             }
 
+            // I-74 Lote 08 (ADR-0060 §4): the counts of the structure go last, as typed in their fields, once every other value is in.
+            var counts = effectiveValues.Where(effective => SelectiveCountProperties.IsCount(effective.Descriptor.PropertyId)).ToList();
+            // I-74 Lote 09 (ADR-0062): a box of the grid of the safety goes after the larguero a piso of its front. When a variable took its
+            // larguero away, the box is not there: nothing to put, and the document written leaves its link out (SelectiveStructureCounts.Follow).
+            foreach (var effective in effectiveValues.Where(effective => !SelectiveCountProperties.IsCount(effective.Descriptor.PropertyId) && !GoesLast(effective.Descriptor))
+                         .OrderBy(effective => effective.Descriptor.Target is SelectiveLinkedTarget.FamilyPlace ? 1 : 0))
+            {
+                if (effective.Descriptor.Target is SelectiveLinkedTarget.FamilyPlace { At: { } box } && !SelectivePlaces.Exists(design, box)) continue;
+                // The inspection found the target in the document and the design carries the same selections: only an option its field does not
+                // take (I-74 Lote 18) is refused here, and never in silence.
+                if (Put(effective.Descriptor, design, effective.Value, context) is { } problem)
+                {
+                    return SelectiveEffectiveResolution.Failure(
+                        SelectiveEffectiveOutcome.UnusableTarget, effective.Descriptor.PropertyId, rack + ": " + problem + ".");
+                }
+            }
+
+            // I-74 Lote 12: a back larguero a variable gives holds with the front one of its cell, as the list does by hand; judged with every
+            // value in. Its front one is never linked too (the window does not link both): the larguero of a variable (Lote 07) with a back
+            // one of the cell's own still draws the front one when they do not hold, as before.
+            var linked = new HashSet<PropertyId>(effectiveValues.Select(effective => effective.Descriptor.PropertyId));
+            foreach (var effective in effectiveValues.Where(effective => SelectivePlace.BaseOf(effective.Descriptor.PropertyId) == SelectiveChoiceProperties.BackBeam))
+            {
+                if ((SelectiveLinkedValues.BothLinkedRefusal(effective.Descriptor, linked.Contains)
+                     ?? SelectiveLinkedValues.BackBeamRefusal(effective.Descriptor, design, context)) is { } backBeam)
+                {
+                    return SelectiveEffectiveResolution.Failure(
+                        SelectiveEffectiveOutcome.UnusableTarget, effective.Descriptor.PropertyId, rack + ": " + backBeam + ".");
+                }
+            }
+
+            // I-74 Lote 13: a peralte of a variable goes with the larguero of its cell (written before it) and with its back one.
             foreach (var effective in effectiveValues)
             {
-                effective.Descriptor.WriteEffective(design, effective.Value);
+                if (SelectiveLinkedValues.PeralteRefusal(effective.Descriptor, design, context) is { } peralte)
+                {
+                    return SelectiveEffectiveResolution.Failure(
+                        SelectiveEffectiveOutcome.UnusableTarget, effective.Descriptor.PropertyId, rack + ": " + peralte + ".");
+                }
+            }
+
+            if (counts.Count > 0)
+            {
+                design = RackCad.Application.VentanaRackCad.SelectiveStructureCounts.Apply(design, counts, context, authored.Name, out var problem);
+                if (design == null)
+                {
+                    return SelectiveEffectiveResolution.Failure(
+                        SelectiveEffectiveOutcome.UnusableTarget, counts[0].Descriptor.PropertyId, rack + ": " + problem.TrimEnd().TrimEnd('.') + "."); // the draft's errors end in one
+                }
+            }
+
+            // I-74 Lote 18: what asks for the rack as the counts leave it. The place of the tope before the fondo it goes against, and each level
+            // of the desviador in the column its post has now.
+            foreach (var effective in effectiveValues.Where(effective => GoesLast(effective.Descriptor))
+                         .OrderBy(effective => effective.Descriptor.PropertyId == SelectiveSafetyProperties.TopeWhere ? 0 : 1))
+            {
+                if (effective.Descriptor.Place is { } at && !SelectivePlaces.Exists(design, at)) continue;
+                if (Put(effective.Descriptor, design, effective.Value, context) is { } problem)
+                {
+                    return SelectiveEffectiveResolution.Failure(
+                        SelectiveEffectiveOutcome.UnusableTarget, effective.Descriptor.PropertyId, rack + ": " + problem + ".");
+                }
+            }
+
+            if (effectiveValues.Count > 0) GiveTemplateSafety(design, effectiveValues, context);
+
+            // What the window does not write, a variable does not either (I-74 Lote 18): a larguero that does not bolt to the posts of the type.
+            if (typed && BlockedOf(design, context.Products) is { } blocked)
+            {
+                return SelectiveEffectiveResolution.Failure(
+                    SelectiveEffectiveOutcome.UnusableTarget, SelectiveChoiceProperties.HeaderType, rack + ": " + blocked);
             }
 
             return SelectiveEffectiveResolution.Success(design);
+        }
+
+        private static string BlockedOf(SelectivePalletDesign design, RackCad.Application.Catalogs.RackCatalog products)
+        {
+            if (products == null) return null;
+            try
+            {
+                return RackCad.Application.VentanaRackCad.SelectiveDraftEditor.BlockReasonOf(new SelectiveGeometryResolver().Resolve(design, products), products);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return ex.Message;
+            }
+        }
+
+        // Why the cabeceras of a rack do not pass to that type with the links it has, or null: the post and its peralte (a structural post gives
+        // it), and the railings, which a structural cabecera has not. The variant of the tope is judged with its own link.
+        private static string TypeRefusal(SelectivePalletDesignDocument authored, RackCad.Domain.RackFrames.FrameConstruction construction, SelectiveLinkedContext context)
+        {
+            if (SelectiveFormedOnlyBinding.Refusal(authored, construction) is { } formed) return formed;
+            if (RackCad.Application.RackFrames.HeaderConstructionRules.For(construction).HasRailingPosts) return null;
+            return context.Properties.RowsFor(authored).Any(row => row.Place is { Kind: SelectivePlaceKind.FrontPost or SelectivePlaceKind.BackPost })
+                ? RackCad.Application.VentanaRackCad.SelectiveDraftEditor.StructuralRailingText + " Desvincula primero el barandal de sus postes."
+                : null;
+        }
+
+        private static bool GoesLast(SelectiveLinkedPropertyDescriptor row)
+            => SelectiveSafetyProperties.IsOfTope(row.PropertyId) || row.ElementKind == SelectivePlaceKind.PostLevel;
+
+        // Puts the value a link gives; why the design does not take it, or null.
+        private static string Put(SelectiveLinkedPropertyDescriptor row, SelectivePalletDesign design, double value, SelectiveLinkedContext context)
+            => SelectiveLinkedValues.LinkRefusal(row, design, value, context)
+               ?? (SelectiveLinkedValues.TryWrite(row, design, value, context, out var problem) ? null : problem);
+
+        // I-74 Lote 13 with I-76: a variable that gives the «larguero a piso» of a front moves its largueros, and the tope and the parrilla its
+        // templates give go with them, as the editor puts them on every recomposition; only in those fronts: a link of anything else says
+        // nothing of them (the levels are put by the draft, SelectiveStructureCounts). A box a variable governs keeps what the variable says,
+        // also after that draft, which knows no links.
+        private static void GiveTemplateSafety(
+            SelectivePalletDesign design, IReadOnlyList<(SelectiveLinkedPropertyDescriptor Descriptor, double Value)> values, SelectiveLinkedContext context)
+        {
+            if (design.SystemTemplates.Count == 0) return;
+            var governed = new HashSet<(string, int, int)>();
+            var moved = new HashSet<int>();
+            foreach (var (row, value) in values)
+            {
+                if (SelectivePlace.BaseOf(row.PropertyId) == SelectiveElementMeasures.FloorBeam && row.Place is { } front) moved.Add(front.B);
+                if (RackCad.Application.VentanaRackCad.SelectiveTemplateLinkGuard.BoxOf(row) is not { } box) continue;
+                governed.Add(box);
+                if (SelectivePlaces.Exists(design, row.Place.Value) && SelectiveLinkedValues.Value(row, design, context) != value)
+                    SelectiveLinkedValues.TryWrite(row, design, value, context, out _);
+            }
+
+            if (moved.Count == 0) return;
+            SelectiveSystemTemplateSafety.Impose(design, design.SafetySelections, context.Products?.SafetyElements, out _,
+                demand => !moved.Contains(demand.Front) || governed.Contains((demand.Type, demand.Front, demand.Grid)));
         }
 
         /// <summary>The variable of the entry exactly as it was persisted (null for an expression or a null entry).</summary>
@@ -204,6 +382,9 @@ namespace RackCad.Application.Systems.Selective
                 case BindingInspectionOutcome.FatalUnknownProperty:
                     return SelectiveEffectiveOutcome.UnknownPropertyId;
 
+                case BindingInspectionOutcome.FatalUnusableTarget:
+                    return SelectiveEffectiveOutcome.UnusableTarget;
+
                 case BindingInspectionOutcome.FatalMalformedReference:
                     return inspection.Malformed == MalformedReferenceReason.UnknownKind
                         ? SelectiveEffectiveOutcome.UnknownReferenceKind
@@ -216,10 +397,11 @@ namespace RackCad.Application.Systems.Selective
         }
 
 
-        /// <summary>The rack, named the way a user can find it: by id, and by name when it has one.</summary>
+        /// <summary>
+        /// The rack, named the way a user can find it: by its name, and by its id only when it has none (the id reached the user inside the
+        /// reasons of a change of variables; smoke of I-74 Lote 04).
+        /// </summary>
         private static string Describe(SelectivePalletDesignDocument authored)
-            => string.IsNullOrWhiteSpace(authored.Name)
-                ? "El rack " + authored.Id
-                : "El rack " + authored.Id + " (" + authored.Name + ")";
+            => RackCad.Application.ProjectVariables.RackReasonText.Subject(authored.Id, authored.Name);
     }
 }

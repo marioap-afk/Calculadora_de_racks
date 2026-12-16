@@ -32,7 +32,11 @@ namespace RackCad.Application.VentanaRackCad
         IReadOnlyList<RackPropertiesViewSummary> Views,
         int ViewCount,
         string Fingerprint,
-        bool NewRack = false); // T6 pr
+        bool NewRack = false) // T6 pr
+    {
+        /// <summary>The variables of text of the drawing when the properties were read (I-74 Lote 19, ADR-0065), for the list «Variable» of each property.</summary>
+        public PropertyTexts Texts { get; init; } = PropertyTexts.Unknown;
+    }
 
     /// <summary>What «Actualizar» of the editor writes in the properties of the rack: the whole draft, and the view it was unified from (VA-08).</summary>
     public sealed record RackPropertiesWrite(string Fingerprint, IReadOnlyList<CustomPropertyDraftEntry> Entries, string UnifiedFrom = null);
@@ -76,10 +80,10 @@ namespace RackCad.Application.VentanaRackCad
         public static string Fingerprint(RackCustomPropertiesAuthorityResult authority) => CustomPropertiesCommit.DraftFingerprint(authority);
 
         /// <summary>The payloads «Actualizar» writes over the authority of NOW (<see cref="CustomPropertiesCommit.PlanDraft"/>).</summary>
-        public static CustomPropertiesCommitResult Plan(RackCustomPropertiesAuthorityResult now, RackPropertiesWrite write)
+        public static CustomPropertiesCommitResult Plan(RackCustomPropertiesAuthorityResult now, RackPropertiesWrite write, PropertyTexts texts = null)
             => write == null
                 ? CustomPropertiesCommit.PlanDraft(null, null, null, null)
-                : CustomPropertiesCommit.PlanDraft(now, write.Fingerprint, write.Entries, write.UnifiedFrom);
+                : CustomPropertiesCommit.PlanDraft(now, write.Fingerprint, write.Entries, write.UnifiedFrom, texts);
 
         // ------------------------------------------------------------------ T6 pr: the tab of a new rack (VA-S9)
 

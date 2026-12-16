@@ -194,7 +194,7 @@ namespace RackCad.UI.VentanaRackCad
                 if (written.Written)
                 {
                     var marked = (written.RedrawnRackIds ?? Array.Empty<string>())
-                        .Select(rack => MarkRedrawnByTemplates(request.Session, rack)).Where(name => name != null).ToList();
+                        .Select(rack => MarkRedrawn(request.Session, rack)).Where(name => name != null).ToList();
                     if (marked.Count > 0)
                     {
                         page.Say(page.Message + " El editor de " + string.Join(", ", marked)
@@ -210,12 +210,12 @@ namespace RackCad.UI.VentanaRackCad
             });
         }
 
-        // A rack the page redrew whose editor, opened and not touched, shows what there was before: it says so and offers to read it again.
-        // Its name; null when no editor of the window has it like that.
-        private string MarkRedrawnByTemplates(SessionId session, string rackId)
+        // A rack that a write of «Plantillas» or of «Variables» redrew, whose editor, opened and not touched, shows what there was before: it
+        // says so and offers to read it again. Its name; null when no editor of the window has it like that.
+        private string MarkRedrawn(SessionId session, string rackId)
         {
             var key = (session, rackId);
-            if (MarkRedrawnByVariables(session, rackId)) return SelectiveNameOf(_selectiveDrafts[key]);
+            if (MarkRedrawnSelective(session, rackId)) return SelectiveNameOf(_selectiveDrafts[key]);
             if (_dynamicDrafts.TryGetValue(key, out var dynamic) && !dynamic.Editor.IsNewRack && !dynamic.Editor.IsDirty && !dynamic.Editor.IsWriting)
             {
                 Mark(dynamic.Editor.DrawingChange, key, EditDynamicHere);

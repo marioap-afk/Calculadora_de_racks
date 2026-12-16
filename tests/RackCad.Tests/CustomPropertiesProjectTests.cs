@@ -197,14 +197,18 @@ namespace RackCad.Tests
         /// candidato no toque ningun archivo <c>ProjectVariables*</c> se comprueba sobre el diff al commitear, no aqui.
         /// </summary>
         [Fact]
-        public void TPrj03_ProjectVariablesNoConoceLasPropiedades()
+        public void TPrj03_ProjectVariablesSoloConoceLasPropiedadesPorLaPuertaDeLosTextos()
         {
             Assert.Equal(new[] { typeof(ProjectVariablesPayload) }, ParameterTypes(typeof(ProjectVariablesStore), nameof(ProjectVariablesStore.Read)));
 
             var registerTypes = ApplicationTypes().Where(IsProjectVariablesType).ToList();
 
             Assert.True(registerTypes.Count >= 20, "la barrida apenas ve tipos de Project Variables.");
-            Assert.Empty(SignatureCrossings(registerTypes, IsPropertyType));
+
+            // I-74 Lote 19 (ADR-0065): una variable de texto la siguen las propiedades, asi que el lado de las variables tiene una puerta, y
+            // solo esa: los tipos que la forman. Las propiedades siguen sin conocer las variables (TPrj02).
+            Assert.All(SignatureCrossings(registerTypes, IsPropertyType), crossing => Assert.Contains(TextDoor, door => crossing.StartsWith(
+                "RackCad.Application.ProjectVariables." + door + ".", StringComparison.Ordinal)));
 
             var sources = CustomPropertiesEdgeSources.ProductionSources()
                 .Where(source => CustomPropertiesEdgeSources.IsProjectVariablesFile(source.Path))
@@ -237,7 +241,7 @@ namespace RackCad.Tests
             { "el borrador escribe sin comparar con lo leido", "if (!string.Equals(CustomPropertiesBatch.Fingerprint(fresh), fingerprint, StringComparison.Ordinal))", "if (false)" },
             { "el borrador no consulta la guarda", "if (!CustomPropertiesWriteGuard.CanOverwrite(fresh, out var draftRefusal))", "if (false)" },
             { "el borrador escribe otra cosa que lo serializado", "CustomPropertiesData.Write(transaction, database, store.Serialize(applied.Document));", "CustomPropertiesData.Write(transaction, database, fresh.Error); store.Serialize(applied.Document);" },
-            { "el borrador aplica por intent", "var applied = CustomPropertiesBatch.Apply(fresh, entries);", "var applied = CustomPropertiesMutations.Apply(fresh, null);" },
+            { "el borrador aplica por intent", "var applied = CustomPropertiesBatch.Apply(fresh, entries, texts);", "var applied = CustomPropertiesMutations.Apply(fresh, null);" },
         };
 
         [Theory]
@@ -332,6 +336,9 @@ namespace RackCad.Tests
 
         private static IEnumerable<Type> ApplicationTypes()
             => typeof(CustomPropertiesStore).Assembly.GetTypes().Where(type => type.IsPublic || type.IsNestedPublic);
+
+        /// <summary>Los tipos de las variables que pueden exponer uno de las propiedades (I-74 Lote 19, ADR-0065).</summary>
+        private static readonly string[] TextDoor = { "ProjectVariableTexts", "ProjectVariablesBatchRequest", "ProjectVariablesBatchResult" };
 
         private static bool IsPropertyType(Type type)
             => type.Namespace == "RackCad.Application.CustomProperties"

@@ -151,7 +151,7 @@ namespace RackCad.UI.Tests
                     Racks.Single(r => r.RackId == request.RackId).DesignJson, ProjectVariablesReadResult.Absent());
                 SelectiveRead?.Invoke(read with
                 {
-                    PostPeralteOptions = null,
+                    LinkedOptions = null,
                     Templates = DrawingTemplatesRules.Offered(Register, Racks, ProjectVariablesReadResult.Absent()),
                     SystemTemplates = DrawingTemplatesRules.OfferedSystems(Register, Racks, ProjectVariablesReadResult.Absent()),
                 });

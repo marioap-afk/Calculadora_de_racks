@@ -32,7 +32,17 @@ namespace RackCad.Application.Persistence
                 document.HasPropertyValues,
                 document.CarriesStructuralCabeceras());
 
-            return JsonSerializer.Serialize(document, SerializerOptions);
+            // The formulas of a template never go into a drawing (I-74 Lote 05, ADR-0057 §6): the rack keeps its links where it always did.
+            var formulas = document.TemplateFormulas;
+            document.TemplateFormulas = null;
+            try
+            {
+                return JsonSerializer.Serialize(document, SerializerOptions);
+            }
+            finally
+            {
+                document.TemplateFormulas = formulas;
+            }
         }
 
         public SelectivePalletDesignDocument Deserialize(string json)

@@ -1,5 +1,10 @@
+using System.Collections.Generic;
 using System.Linq;
+using RackCad.Application.CustomProperties;
+using RackCad.Application.Persistence;
+using RackCad.Application.ProjectVariables;
 using RackCad.Application.VentanaRackCad;
+using RackCad.Application.Workspace;
 
 namespace RackCad.UI.VentanaRackCad
 {
@@ -31,15 +36,31 @@ namespace RackCad.UI.VentanaRackCad
         }
 
         // A new draft (the defaults, a design of the library or a copy) opens with the tab of a new rack: nothing was read, nothing is lost.
-        private static void LoadNewRackProperties(object editor) => PropertiesTabOf(editor)?.Load(RackPropertiesRules.ForNewRack());
-
-        // «Duplicar»: the copy that opened takes the rows of its original as rows of its own draft (they are not part of the design).
-        private RackCadDraftOpening WithPropertiesOf(object original, RackCadDraftOpening opening)
+        // A copy takes the rows of its original as rows of its own draft (they are not part of the design).
+        private void LoadNewRackProperties(SessionId session, object editor, IReadOnlyList<CustomPropertyDraftEntry> rows)
         {
-            if (opening == null || !opening.Opened || opening.Draft == null) return opening;
-            var copy = _draftEntries.FirstOrDefault(e => ReferenceEquals(e.Item, opening.Draft));
-            if (copy != null) PropertiesTabOf(copy.Editor)?.CopyRowsOf(PropertiesTabOf(original));
-            return opening;
+            var tab = PropertiesTabOf(editor);
+            tab?.Load(RackPropertiesRules.ForNewRack() with { Texts = _propertyTexts.TryGetValue(session, out var texts) ? texts : PropertyTexts.Unknown });
+            if (rows != null) tab?.TakeRows(rows);
+        }
+
+        // I-74 Lote 19 (ADR-0065): the text variables of each drawing, as the window read them last; a draft of «Nuevo» is born with them.
+        private readonly Dictionary<SessionId, PropertyTexts> _propertyTexts = new();
+
+        // The variables of a drawing were read: the tabs «Propiedades» open in the window offer its text variables, whatever their system.
+        private void TabsTakeTexts(SessionId session, ProjectVariablesReadResult registry)
+        {
+            var texts = ProjectVariableTexts.Of(registry);
+            if (!texts.IsKnown) return;
+            _propertyTexts[session] = texts;
+            var editors = _selectiveDrafts.Where(p => p.Key.Session == session).Select(p => (object)p.Value.Editor)
+                .Concat(_dynamicDrafts.Where(p => p.Key.Session == session).Select(p => (object)p.Value.Editor))
+                .Concat(_pushBackDrafts.Where(p => p.Key.Session == session).Select(p => (object)p.Value.Editor))
+                .Concat(_cantileverDrafts.Where(p => p.Key.Session == session).Select(p => (object)p.Value.Editor))
+                .Concat(_camaDrafts.Where(p => p.Key.Session == session).Select(p => (object)p.Value.Editor))
+                .Concat(_cabeceraDrafts.Where(p => p.Key.Session == session).Select(p => (object)p.Value.Editor))
+                .Concat(_draftEntries.Where(entry => entry.Session == session).Select(entry => entry.Editor)).ToList();
+            foreach (var editor in editors) PropertiesTabOf(editor)?.TakeTexts(texts);
         }
     }
 }

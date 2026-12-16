@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using RackCad.Application.Catalogs;
+using RackCad.Application.ProjectVariables;
 using RackCad.Application.Systems.Shared;
 using RackCad.Application.VentanaRackCad;
 using RackCad.Application.Workspace;
@@ -18,15 +20,19 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>The name of a new Selectivo of the window with no name, in the veto of the close and in the notice of a closed drawing.</summary>
         internal const string NewSelectiveName = "un Selectivo nuevo";
 
+        /// <summary>The context of the Selectivo drafts for a catalogue; only a test gives another one.</summary>
+        internal Func<RackCatalog, SelectiveLinkedContext> LinkedContextOf { get; set; } = SelectiveLinkedContext.Of;
+
         // M-3 of the review of the entrega 2: the dimension styles of each drawing, as the last Selectivo read from it gave them (S-27). The
         // classic editor opened from RACKNUEVO reads them from the drawing; a new Selectivo of the window takes these, because reading the
         // drawing for it would wait on AutoCAD. A drawing with no Selectivo read yet has none, and the list offers «(Automático)» only.
         private readonly Dictionary<SessionId, IReadOnlyList<string>> _dimensionStylesOfDrawing = new();
 
-        // What a Selectivo read from that drawing said of its styles; a read that did not read them (null) keeps what the window had.
+        // What a Selectivo, or the variables, read from that drawing said of its styles; a read that could not read them keeps what the window had
+        // (a drawing always has one).
         private void RememberDimensionStyles(SessionId session, IReadOnlyList<string> styles)
         {
-            if (styles != null) _dimensionStylesOfDrawing[session] = styles.ToList();
+            if (styles?.Count > 0) _dimensionStylesOfDrawing[session] = styles.ToList();
         }
 
         private IReadOnlyList<string> DimensionStylesOf(SessionId session)
@@ -92,7 +98,7 @@ namespace RackCad.UI.VentanaRackCad
         // says where it is. The list is not read again (D-10, O-18): the notice asks to read it and open the rack.
         private void NewSelectiveInserted(SelectiveEditorViewModel editor, RackDesignWritten written)
         {
-            editor.MarkInserted(written.Name, written.Confirmed); // I-74 (Proposal V5 §6.3)
+            editor.MarkInserted(written.Name, written.Confirmed, written.StaleDraft ? written.Message : null); // I-74 (Proposal V5 §6.3)
             Say(written.Message, failed: false);
             RaiseDynamic();
         }

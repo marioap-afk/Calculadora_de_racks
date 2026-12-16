@@ -119,6 +119,53 @@ namespace RackCad.Application.ProjectVariables
         /// </summary>
         public bool RackCadDataPresent => true;
 
+        /// <summary>
+        /// The custom properties the view carries and the name of its rack (I-74 Lote 19, ADR-0065), of every system: what a text variable is
+        /// followed with (<see cref="RackPropertyLinks"/>). Null when the envelope carries none.
+        /// </summary>
+        internal System.Text.Json.JsonElement? CustomProperties { get; private set; }
+
+        /// <summary>The name of the rack in the envelope of this view.</summary>
+        internal string RackName { get; private set; }
+
+        /// <summary>This entry with what every envelope carries, whatever its system (<see cref="CustomProperties"/>).</summary>
+        internal ProjectVariableScanEntry Carrying(RackEmbedDocument envelope)
+        {
+            CustomProperties = envelope?.CustomProperties;
+            RackName = envelope?.Name;
+            return this;
+        }
+
+        /// <summary>The envelope of a view of a rack whose links travel in its design, to compare it with its siblings (I-74 Lote 15); null for any other kind.</summary>
+        internal RackEmbedDocument Envelope { get; private init; }
+
+        /// <summary>That design when it has fields governed by variables; null when it has none, or when it could not be read.</summary>
+        public LinkedRackDesign LinkedDesign { get; private init; }
+
+        /// <summary>A rack that has links and whose design this version cannot read: nothing can be affirmed about what it uses.</summary>
+        public bool UnreadableLinks { get; private init; }
+
+        /// <summary>A view of a rack whose links travel in its design (I-74 Lotes 15 and 17, ADR-0064): a Dinámico or a Push Back.</summary>
+        internal static ProjectVariableScanEntry HoldingItsLinks(
+            string definitionId, RackEmbedDocument envelope, LinkedRackDesign linked, bool unreadableLinks, int directReferenceCount)
+            => new ProjectVariableScanEntry(definitionId, true, envelope.Id, envelope.Kind, false, null, directReferenceCount)
+            {
+                Envelope = envelope,
+                LinkedDesign = linked,
+                UnreadableLinks = unreadableLinks,
+            };
+
+        /// <summary>A Dinámico or a Push Back, with links or without them: the links of those systems travel in their design.</summary>
+        public bool HoldsItsLinks => OuterEnvelopeInterpretable && KeepsLinksInTheDesign(Kind);
+
+        internal static bool KeepsLinksInTheDesign(string kind)
+            => string.Equals(kind, RackEmbedDocument.KindDynamic, System.StringComparison.OrdinalIgnoreCase)
+               || string.Equals(kind, RackEmbedDocument.KindPushBack, System.StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>How that system is called, for what is said of the rack.</summary>
+        internal string SystemName
+            => string.Equals(Kind, RackEmbedDocument.KindPushBack, System.StringComparison.OrdinalIgnoreCase) ? LinkedRackDesign.PushBackName : LinkedRackDesign.DynamicName;
+
         /// <summary>True when this entry is a selective view, readable or not.</summary>
         public bool IsSelective
             => OuterEnvelopeInterpretable &&

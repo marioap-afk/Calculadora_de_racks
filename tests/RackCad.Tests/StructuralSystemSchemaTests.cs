@@ -396,7 +396,7 @@ namespace RackCad.Tests
         [MemberData(nameof(Racks))]
         public void AMajorAboveTheStructuralLineIsStillRefused(Rack rack)
         {
-            var future = AtVersion(Json(rack, Structural.RackDefault), "4.0");
+            var future = AtVersion(Json(rack, Structural.RackDefault), "5.0");
 
             var error = Assert.Throws<InvalidOperationException>(() => Read(rack, future));
             Assert.Contains("versión más nueva", error.Message);

@@ -28,6 +28,13 @@ namespace RackCad.Application.Persistence
         /// <summary>The version this build writes. The format is born here, so there is no legacy line below it.</summary>
         public const string CurrentSchemaVersion = "1.0";
 
+        /// <summary>
+        /// The version of a collection with a property linked to a text variable (I-74 Lote 19, ADR-0065): <see cref="CustomPropertyEntryDocument.VariableId"/>
+        /// is an informative member, so it is a new MINOR (ADR-0039). A collection with no link is written with <see cref="CurrentSchemaVersion"/>,
+        /// byte by byte as before.
+        /// </summary>
+        public const string LinkedSchemaVersion = "1.1";
+
         /// <summary>The highest MAJOR this build reads. A document above it is read-only, never rewritten.</summary>
         public const int SupportedMajor = 1;
 
@@ -70,6 +77,16 @@ namespace RackCad.Application.Persistence
 
         /// <summary>Always a string, possibly empty. No type field in V1.</summary>
         public string Value { get; set; }
+
+        /// <summary>
+        /// The text variable of the drawing this property is linked to (I-74 Lote 19, ADR-0065); null when its value is written by hand.
+        /// <see cref="Value"/> is always the text to read, linked or not: a reader that knows nothing of the link (an older build, the BOM)
+        /// reads the same property.
+        /// </summary>
+        public string VariableId { get; set; }
+
+        /// <summary>Whether the property is linked to a text variable.</summary>
+        internal bool IsLinked => !string.IsNullOrWhiteSpace(VariableId);
 
         /// <summary>Entry members a later MINOR wrote and this build does not understand, preserved verbatim. Null when there are none.</summary>
         [JsonExtensionData]

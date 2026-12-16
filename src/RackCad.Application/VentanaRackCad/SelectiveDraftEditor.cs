@@ -19,7 +19,7 @@ namespace RackCad.Application.VentanaRackCad
     /// reader of the system, such as the cuts, never changes the design that is written), the trimmed name and the
     /// final state of every linked property, which the drawing half of RACKEDITAR reconciles onto the authored document so a binding the
     /// user did not touch is kept exactly as it was read. <paramref name="Opening"/> (I-74, Proposal V5 §6.1) is the observation of the
-    /// opening the draft carries, untouched; null for a new rack.
+    /// opening the draft carries, untouched; null for a new rack, which brings its document (<paramref name="Carrier"/>) and its products.
     /// </summary>
     public sealed record SelectiveDraftSnapshot(
         string DesignJson,
@@ -27,7 +27,8 @@ namespace RackCad.Application.VentanaRackCad
         SelectivePalletDesign Design,
         SelectiveRackSystem System,
         IReadOnlyDictionary<PropertyId, LinkedPropertyEditState> LinkedPropertyFinalStates,
-        SelectiveOpeningObservation Opening = null);
+        SelectiveOpeningObservation Opening = null,
+        SelectivePalletDesignDocument Carrier = null, RackCatalog Products = null);
 
     /// <summary>
     /// The outcome of one write of the draft: how many cells, fronts or fondos it wrote, how many of the asked ones do not exist in a fondo
@@ -156,17 +157,25 @@ namespace RackCad.Application.VentanaRackCad
     /// </summary>
     public sealed partial class SelectiveDraftEditor
     {
-        private const string AutomaticDimensionStyle = "(Automático)";
-
         private static readonly PropertyId Tolerance = ProjectPropertyIds.SelectivePalletTolerance;
         private static readonly PropertyId Clearance = ProjectPropertyIds.SelectiveVerticalClearance;
         private static readonly PropertyId Peralte = ProjectPropertyIds.SelectivePostPeralte;
+
+        // The two holguras: a draft has their literal state from the start, as the classic editor (the peralte has a state when one is read).
+        private static readonly PropertyId[] Holguras = { Clearance, Tolerance };
 
         private readonly SelectiveEditorState _state = new SelectiveEditorState();
         private readonly SelectiveGeometryResolver _resolver = new SelectiveGeometryResolver();
         private readonly SelectivePalletDesignStore _store = new SelectivePalletDesignStore();
         private readonly List<double> _separators = new List<double>();
         private readonly List<SelectiveSafetySelection> _safety = new List<SelectiveSafetySelection>();
+
+        // I-74 Lote 03 (Proposal V3 §2): the rack rows of the context and the value of each one, the only place that holds it. The value of
+        // a family row lives in the selection that governs, in _safety.
+        private readonly IReadOnlyList<SelectiveLinkedPropertyDescriptor> _rackRows;
+        private readonly IReadOnlyList<SelectiveLinkedPropertyDescriptor> _familyRows;
+        private readonly Dictionary<PropertyId, double> _values = new Dictionary<PropertyId, double>();
+        private SelectivePalletDesignDocument _carrier;
         private readonly Dictionary<PropertyId, LinkedPropertyEditState> _linkedStates = new Dictionary<PropertyId, LinkedPropertyEditState>();
         private readonly Dictionary<PropertyId, double> _linkedEffective = new Dictionary<PropertyId, double>();
         private readonly Dictionary<PropertyId, string> _linkedNames = new Dictionary<PropertyId, string>();
@@ -185,9 +194,14 @@ namespace RackCad.Application.VentanaRackCad
         // The dimension views as loaded: the choice of the user keeps its unknown bits (I-50, ADR-0035).
         private DimensionViewVisibility? _loadedDimensionViews;
 
-        public SelectiveDraftEditor(RackCatalog catalog)
+        public SelectiveDraftEditor(RackCatalog catalog) : this(SelectiveLinkedContext.Of(catalog)) { }
+
+        public SelectiveDraftEditor(SelectiveLinkedContext context)
         {
-            Catalog = catalog ?? throw new ArgumentNullException(nameof(catalog));
+            LinkedContext = context ?? throw new ArgumentNullException(nameof(context));
+            Catalog = context.Products ?? throw new ArgumentNullException(nameof(context));
+            _rackRows = context.Properties.Ordered().Where(row => row.Target is SelectiveLinkedTarget.Rack).ToList();
+            _familyRows = context.Properties.Ordered().Where(row => row.Target is SelectiveLinkedTarget.Family).ToList();
 
             // The defaults of the classic editor's constructor: the first larguero of its list, 2 fronts × 4 levels, one fondo of 48 in.
             _state.DefaultBeamId = BeamChoices.FirstOrDefault()?.Id?.Trim();
@@ -198,12 +212,9 @@ namespace RackCad.Application.VentanaRackCad
             _state.MaterializeFloorBeamRises(_legacyFloorBeamRise);
             _state.SyncPostCabeceras();
 
-            PostId = ChoosePost(catalog.Defaults?.Post, out _);
-            var defaults = new SelectivePalletDesign();
-            PalletTolerance = defaults.PalletTolerance;
-            VerticalClearance = defaults.VerticalClearance;
-            _linkedStates[Clearance] = LinkedPropertyEditState.Literal(defaults.VerticalClearance);
-            _linkedStates[Tolerance] = LinkedPropertyEditState.Literal(defaults.PalletTolerance);
+            PostId = ChoosePost(Catalog.Defaults?.Post, out _);
+            ReadValues(new SelectivePalletDesign { PostPeralte = NewFormedPeralte, PostId = PostId }); // the post is a rack row too (I-74 Lote 07)
+            DeclareLiterals();
             AimAtScope();
         }
 
@@ -211,44 +222,152 @@ namespace RackCad.Application.VentanaRackCad
 
         public RackCatalog Catalog { get; }
 
+        /// <summary>The rows and the products the draft decides with.</summary>
+        public SelectiveLinkedContext LinkedContext { get; }
+
+        /// <summary>The fields of the window that edit a rack row of the context, in their order.</summary>
+        public IReadOnlyList<SelectiveLinkedField> RackFields => _rackRows.Where(row => row.Field != null).Select(row => row.Field).OrderBy(field => field.Order).ToList();
+
+        /// <summary>The fields of the window that edit a row of the family <paramref name="type"/>, in their order.</summary>
+        public IReadOnlyList<SelectiveLinkedField> FamilyFields(string type)
+            => _familyRows.Where(row => row.Field != null && SelectiveSafetyDefaults.IsType(((SelectiveLinkedTarget.Family)row.Target).Type, type))
+                .Select(row => row.Field).OrderBy(field => field.Order).ToList();
+
+        /// <summary>What governs <paramref name="property"/> now; null when its element is not in the rack.</summary>
+        public double? EffectiveOf(PropertyId property)
+            => property == SelectiveCountProperties.Fondos ? FondoCount // the count is the structure (I-74 Lote 08, ADR-0060 §5)
+                : property == SelectiveChoiceProperties.HeaderType ? HeaderTypes.Of(HeaderConstruction) // and so is the type (Lote 18)
+                : _values.TryGetValue(property, out var value) ? value
+                : !LinkedContext.Properties.TryGetDescriptor(property, out var row) ? null
+                : row.Place.HasValue ? ReadPlace(row) : SelectiveLinkedValues.Value(row, Holding(_safety), LinkedContext);
+
+        /// <summary>Whether a link of that property has one piece to follow in this rack; without it, only its number can be written (CD-L03-124).</summary>
+        public bool CanLink(PropertyId property)
+            => LinkedContext.Properties.TryGetDescriptor(property, out var row)
+               && (row.Place.HasValue ? ReadPlace(row).HasValue
+                   : SelectiveLinkedValues.Locate(row, Holding(_safety), LinkedContext).State == SelectiveLinkedTargetState.Present
+                     && (property != SelectiveSafetyProperties.TopeAgainst || EffectiveOf(property) > 0.0)); // in a face there is nothing to choose
+
         /// <summary>The name of the rack (trimmed when written).</summary>
         public string Name { get; set; }
 
-        /// <summary>The post of the rack, by its catalog id.</summary>
-        public string PostId { get; set; }
+        /// <summary>The post of the rack, by its catalog id. A rack row (I-74 Lote 07, ADR-0059): read only while a variable of posts governs it.</summary>
+        public string PostId { get => Choice(SelectiveChoiceProperties.Post); set => PutChoice(SelectiveChoiceProperties.Post, value); }
 
         /// <summary>«Peralte poste», in inches.</summary>
-        public double PostPeralte { get; set; } = 3.0;
+        public double PostPeralte { get => ValueOf(Peralte); set => PutValue(Peralte, value); }
 
         public FrameConstruction HeaderConstruction { get; set; }
 
         /// <summary>The horizontal tolerance, in inches. Read only while a project variable or a formula governs it (<see cref="IsLinked"/>).</summary>
-        public double PalletTolerance { get; set; }
+        public double PalletTolerance { get => ValueOf(Tolerance); set => PutValue(Tolerance, value); }
 
         /// <summary>The vertical clearance, in inches. Read only while a project variable or a formula governs it (<see cref="IsLinked"/>).</summary>
-        public double VerticalClearance { get; set; }
+        public double VerticalClearance { get => ValueOf(Clearance); set => PutValue(Clearance, value); }
 
-        public bool DrawBasePlate { get; set; } = true;
+        // I-74 Lote 06 (ADR-0058): the five yes/no of the rack are rack rows, held as 1 or 0 where the measures keep their number, so a
+        // variable Sí/No can govern them. Read only while one does (IsLinked).
+        public bool DrawBasePlate { get => YesNo(SelectiveYesNoProperties.DrawBasePlate); set => PutYesNo(SelectiveYesNoProperties.DrawBasePlate, value); }
 
-        public bool NumberFronts { get; set; }
+        public bool NumberFronts { get => YesNo(SelectiveYesNoProperties.NumberFronts); set => PutYesNo(SelectiveYesNoProperties.NumberFronts, value); }
 
-        public bool NumberLevels { get; set; }
+        public bool NumberLevels { get => YesNo(SelectiveYesNoProperties.NumberLevels); set => PutYesNo(SelectiveYesNoProperties.NumberLevels, value); }
 
-        public bool DrawRackName { get; set; }
+        public bool DrawRackName { get => YesNo(SelectiveYesNoProperties.DrawRackName); set => PutYesNo(SelectiveYesNoProperties.DrawRackName, value); }
 
         /// <summary>«Mostrar tarimas»: a visual reference in the frontal only; not in the BOM (decision 10).</summary>
-        public bool DrawPallets { get; set; }
+        public bool DrawPallets { get => YesNo(SelectiveYesNoProperties.DrawPallets); set => PutYesNo(SelectiveYesNoProperties.DrawPallets, value); }
 
-        /// <summary>The annotation scale (1 = 6"); a value that is not positive is written as 1, as the classic editor does.</summary>
-        public double AnnotationScale { get; set; } = 1.0;
+        // A context built for a test may leave a yes/no out of its rows: then the draft holds it apart, as it did before the lote.
+        private readonly Dictionary<PropertyId, bool> _unlinkableYesNo = new Dictionary<PropertyId, bool> { [SelectiveYesNoProperties.DrawBasePlate] = true };
 
-        public DimensionDetail Dimensions { get; set; } = DimensionDetail.None;
+        private bool YesNo(PropertyId property)
+            => _values.TryGetValue(property, out var value) ? SelectiveYesNoProperties.Is(value) : _unlinkableYesNo.TryGetValue(property, out var held) && held;
 
-        /// <summary>The dimension views that are written: the loaded policy, exact, until <see cref="SetDimensionViews"/> chooses them.</summary>
-        public DimensionViewVisibility? DimensionViews { get; set; }
+        private void PutYesNo(PropertyId property, bool value)
+        {
+            if (_values.ContainsKey(property)) _values[property] = SelectiveYesNoProperties.Of(value);
+            else _unlinkableYesNo[property] = value;
+        }
 
-        /// <summary>The dimension style; blank (or «(Automático)») is the automatic one.</summary>
-        public string DimensionStyle { get; set; }
+        /// <summary>
+        /// The annotation scale (1 = 6"); a value that is not positive is written as 1, as the classic editor does. A rack row (I-74 Lote 08,
+        /// ADR-0060): read only while a variable of number governs it.
+        /// </summary>
+        public double AnnotationScale
+        {
+            get => _values.TryGetValue(SelectiveNumberProperties.TextScale, out var value) ? value : _unlinkableScale;
+            set
+            {
+                if (_values.ContainsKey(SelectiveNumberProperties.TextScale)) _values[SelectiveNumberProperties.TextScale] = value;
+                else _unlinkableScale = value;
+            }
+        }
+
+        // A context built for a test may leave the scale out of its rows: then the draft holds it apart, as it did before the lote.
+        private double _unlinkableScale = 1.0;
+
+        /// <summary>«Cotas». A rack row (I-74 Lote 07, ADR-0059): read only while a variable of the list «Cotas» governs it.</summary>
+        public DimensionDetail Dimensions
+        {
+            get => SelectiveChoiceOffers.DimensionsOf(Choice(SelectiveChoiceProperties.Dimensions)) ?? DimensionDetail.None;
+            set => PutChoice(SelectiveChoiceProperties.Dimensions, value.ToString());
+        }
+
+        // A context built for a test may leave a choice out of its rows: then the draft holds its text apart, as it did before the lote.
+        private readonly Dictionary<PropertyId, string> _unlinkableChoice = new Dictionary<PropertyId, string>();
+
+        private string Choice(PropertyId property)
+            => _values.TryGetValue(property, out var value) ? ChoiceCodes.TextOf(value) : _unlinkableChoice.TryGetValue(property, out var held) ? held : null;
+
+        private void PutChoice(PropertyId property, string text)
+        {
+            if (_values.ContainsKey(property)) _values[property] = ChoiceCodes.OfOrNull(text) ?? 0.0;
+            else _unlinkableChoice[property] = text;
+        }
+
+        /// <summary>
+        /// The dimension views that are written: the loaded policy, exact, until <see cref="SetDimensionViews"/> or a variable chooses them.
+        /// I-74 Lote 09 (ADR-0062 §6): its three boxes are yes/no rows of the rack, so a variable Sí/No can govern each one; the policy is
+        /// the one the boxes say, with the rule of the classic editor (<see cref="DimensionViewPolicy.FromEditor"/>).
+        /// </summary>
+        public DimensionViewVisibility? DimensionViews
+        {
+            get
+            {
+                if (!SelectiveYesNoProperties.DimensionViews.All(box => _values.ContainsKey(box.Property))) return _unlinkableViews;
+                return Views(YesNo(SelectiveYesNoProperties.DimensionsFrontal), YesNo(SelectiveYesNoProperties.DimensionsLateral),
+                    YesNo(SelectiveYesNoProperties.DimensionsPlanta));
+            }
+            set
+            {
+                _unlinkableViews = value;
+                foreach (var (property, kind) in SelectiveYesNoProperties.DimensionViews)
+                {
+                    if (_values.ContainsKey(property)) _values[property] = SelectiveYesNoProperties.Of(DimensionViewPolicy.Shows(value, kind));
+                }
+            }
+        }
+
+        // A context built for a test may leave the boxes out of its rows: then the draft holds the policy apart, as it did before the lote.
+        private DimensionViewVisibility? _unlinkableViews;
+
+        /// <summary>
+        /// The dimension style; null (or «(Automático)») is the automatic one. A rack row (I-74 Lote 18): read only while a variable of the list
+        /// «Estilo de cota» governs it.
+        /// </summary>
+        public string DimensionStyle
+        {
+            get => _values.TryGetValue(SelectiveChoiceProperties.DimensionStyle, out var value) ? DrawingDimensionStyles.Of(value) : _unlinkableStyle;
+            set
+            {
+                if (_values.ContainsKey(SelectiveChoiceProperties.DimensionStyle)) _values[SelectiveChoiceProperties.DimensionStyle] = DrawingDimensionStyles.Code(value);
+                else _unlinkableStyle = DrawingDimensionStyles.Named(value);
+            }
+        }
+
+        // A context built for a test may leave the style out of its rows: then the draft holds it apart, as it did before the lote.
+        private string _unlinkableStyle;
 
         /// <summary>
         /// The views chosen by the user: the policy of the classic editor, keeping the unknown bits of the loaded one. Boxes that are back to
@@ -257,10 +376,16 @@ namespace RackCad.Application.VentanaRackCad
         /// </summary>
         public void SetDimensionViews(bool frontal, bool lateral, bool planta)
         {
+            DimensionViews = Views(frontal, lateral, planta);
+        }
+
+        // The policy the three boxes say: the loaded one, exactly, while they say what it shows; otherwise the rule of the classic editor.
+        private DimensionViewVisibility? Views(bool frontal, bool lateral, bool planta)
+        {
             var touched = frontal != Shows(_loadedDimensionViews, DimensionViewKind.Frontal)
                           || lateral != Shows(_loadedDimensionViews, DimensionViewKind.Lateral)
                           || planta != Shows(_loadedDimensionViews, DimensionViewKind.Planta);
-            DimensionViews = DimensionViewPolicy.FromEditor(_loadedDimensionViews, touched, frontal, lateral, planta);
+            return DimensionViewPolicy.FromEditor(_loadedDimensionViews, touched, frontal, lateral, planta);
         }
 
         /// <summary>Whether that type of view draws dimensions with the current policy (the rule of ADR-0035, as the classic boxes show it).</summary>
@@ -299,10 +424,13 @@ namespace RackCad.Application.VentanaRackCad
         public string LinkedReadOnlyReason(PropertyId property)
         {
             if (!IsLinked(property)) return null;
-            if (_linkedStates[property].IsExpression) return "La gobierna una fórmula del dibujo: en esta ventana es de solo lectura.";
-            return _linkedNames.TryGetValue(property, out var name) && !string.IsNullOrWhiteSpace(name)
-                ? "La gobierna la variable de proyecto «" + name.Trim() + "»: en esta ventana es de solo lectura."
-                : "La gobierna una variable de proyecto: en esta ventana es de solo lectura.";
+            var known = LinkedContext.Properties.TryGetDescriptor(property, out var row);
+            var governs = known && row.Text?.WithArticle?.StartsWith("las ", StringComparison.Ordinal) == true ? "Las gobierna " // «Cotas» (Lote 07)
+                : known && row.Text?.Feminine == false ? "Lo gobierna " : "La gobierna ";
+            if (_linkedStates[property].IsExpression) return governs + "una fórmula del dibujo: en esta ventana es de solo lectura.";
+            return governs + (_linkedNames.TryGetValue(property, out var name) && !string.IsNullOrWhiteSpace(name)
+                ? "la variable de proyecto «" + name.Trim() + "»: en esta ventana es de solo lectura."
+                : "una variable de proyecto: en esta ventana es de solo lectura.");
         }
 
         /// <summary>
@@ -575,6 +703,7 @@ namespace RackCad.Application.VentanaRackCad
             // I-73 (Proposal §3.6): the tope is read with the number of before; a face stays that face with the new one.
             var before = FondoCount;
             var tope = SelectiveSafetyFamilies.SelectedOfType(_safety, Catalog.SafetyElements, SelectiveSafetyDefaults.TopeType);
+            if (TopeRefusal(count) is { } held) return SelectiveDraftEdit.Refuse(held);
 
             var matrices = _state.FondoMatrices;
             var first = matrices[0];
@@ -586,13 +715,39 @@ namespace RackCad.Application.VentanaRackCad
             _separators.Clear();
             for (var gap = 0; gap < count - 1; gap++) _separators.Add(SelectiveDepthLayout.Separator(current, gap));
             if (tope != null) SelectiveTopePosition.KeepFace(tope, before, count);
+            PutTope(); // I-74 Lote 18: a gap is kept counting from an end, so the one a variable gives is written again for this number
 
             _state.SyncTargetFondos();
             Commit();
-            _state.SyncPostCabeceras();
+            SyncPosts();
             if (FondoScope is int f && f >= count) FondoScope = null;
             AimAtScope();
             return new SelectiveDraftEdit(1, 0, null);
+        }
+
+        // I-74 Lote 18: why the rack cannot have «count» fondos while a variable says where its tope goes: it would lose that place.
+        private string TopeRefusal(int count)
+            => IsLinked(SelectiveSafetyProperties.TopeWhere) && _linkedEffective.TryGetValue(SelectiveSafetyProperties.TopeWhere, out var where)
+               && TopePositions.WhereRefusal(count, where) != null
+               && LinkedContext.Properties.TryGetDescriptor(SelectiveSafetyProperties.TopeWhere, out var row)
+                ? "No se cambió el número de fondos: con " + count.ToString(CultureInfo.InvariantCulture) + (count == 1 ? " fondo" : " fondos") + " el tope no puede ir en «"
+                  + LinkedPropertyDomains.Text(row.Domain, where) + "». " + LinkedElementReason(row)
+                : null;
+
+        // Puts again where the tope goes and the fondo it goes against, as their variables say.
+        private void PutTope()
+        {
+            PutLinked(SelectiveSafetyProperties.TopeWhere);
+            PutAgainst();
+        }
+
+        // Another place of the tope starts against the fondo of the left; the one a variable gives is put again (in a face it has none).
+        private void PutAgainst() => PutLinked(SelectiveSafetyProperties.TopeAgainst);
+
+        private void PutLinked(PropertyId property)
+        {
+            if (IsLinked(property) && _linkedEffective.TryGetValue(property, out var value) && LinkedContext.Properties.TryGetDescriptor(property, out var row))
+                SelectiveLinkedValues.TryWrite(row, Holding(_safety), value, LinkedContext, out _);
         }
 
         /// <summary>«Frentes» of every fondo of the scope: each one is resized on its own; a new front copies the last one.</summary>
@@ -603,7 +758,7 @@ namespace RackCad.Application.VentanaRackCad
             var result = _state.ApplyBayCountToTargets(fronts);
             _state.MaterializeFloorBeamRises(_legacyFloorBeamRise); // the fronts that just appeared get a direct value
             Commit();
-            _state.SyncPostCabeceras();
+            SyncPosts();
             return new SelectiveDraftEdit(result.AppliedFondos.Count, result.OmittedFondos.Count, null);
         }
 
@@ -662,24 +817,101 @@ namespace RackCad.Application.VentanaRackCad
                 && string.Equals(b.Id.Trim(), beamId?.Trim(), StringComparison.OrdinalIgnoreCase));
             if (beam == null) return SelectiveDraftEdit.Refuse(string.IsNullOrWhiteSpace(beamId) ? "Selecciona un larguero." : "El larguero «" + beamId.Trim() + "» no está en el catálogo.");
 
+            // I-74 Lote 07 (ADR-0059): the list does not write a cell whose larguero a variable governs.
+            var chosen = (cells ?? Enumerable.Empty<SelectiveMatrixPosition>()).ToList();
+            var governed = GovernedBeams(chosen);
+            if (governed > 0) return SelectiveDraftEdit.Refuse(BeamLinkedText(governed));
+
             var id = beam.Id.Trim();
             var allowed = BeamPeraltes(id);
+            var linkedBacks = LinkedBackCells(chosen); // I-74 Lote 12: their back larguero is what its variable says, not cleared
+            var linkedPeraltes = LinkedCells(chosen, SelectiveElementMeasures.BeamPeralte); // I-74 Lote 13: their peralte is what its variable says
             return WriteCells(
-                cells,
+                chosen,
                 cell =>
                 {
+                    // I-74 Lote 13: a peralte its variable governs stays, and the larguero must admit it.
+                    if (linkedPeraltes.Contains(cell) && !allowed.Any(p => Shown(p) == Shown(cell.BeamPeralte)))
+                        return LinkedPeralteText(id, cell.BeamPeralte);
+
                     // I-75: the back larguero shares the peralte, so the one the front larguero leaves must suit it too.
-                    var peralte = allowed.Count > 0 && !allowed.Any(p => Shown(p) == Shown(cell.BeamPeralte)) ? allowed[0] : cell.BeamPeralte;
+                    var peralte = !linkedPeraltes.Contains(cell) && allowed.Count > 0 && !allowed.Any(p => Shown(p) == Shown(cell.BeamPeralte)) ? allowed[0] : cell.BeamPeralte;
                     return string.Equals(cell.BackBeamId?.Trim(), id, StringComparison.OrdinalIgnoreCase) ? null : BackBeamRefusal(cell.BackBeamId, id, peralte);
                 },
-                cell =>
-                {
-                    cell.BeamId = id;
-                    if (allowed.Count > 0 && !allowed.Any(p => Shown(p) == Shown(cell.BeamPeralte))) cell.BeamPeralte = allowed[0];
-                    // A back larguero equal to the new front one says nothing of its own: it goes back to «igual que el delantero».
-                    if (string.Equals(cell.BackBeamId?.Trim(), id, StringComparison.OrdinalIgnoreCase)) cell.BackBeamId = null;
-                });
+                cell => PutBeam(cell, id, linkedBacks.Contains(cell), linkedPeraltes.Contains(cell)));
         }
+
+        /// <summary>Why the list «Larguero» did not change: a variable governs the peralte of a cell, and <paramref name="beamId"/> does not admit it.</summary>
+        public static string LinkedPeralteText(string beamId, double peralte)
+            => "Una variable gobierna el peralte del larguero de esa celda, y el larguero «" + beamId + "» no admite un peralte de " + Shown(peralte)
+               + " in en el catálogo. No se aplicó nada.";
+
+        // I-74 Lote 13: the cells of those positions, in the fondos of the scope, whose «measure» a variable governs.
+        private HashSet<SelectiveEditorCell> LinkedCells(IReadOnlyList<SelectiveMatrixPosition> positions, PropertyId measure)
+        {
+            AimAtScope();
+            var plan = SelectiveTargetResolver.Resolve(SelectiveTopology.From(_state), _state.TargetFondos, SelectiveApplyScope.Selected,
+                new SelectiveCellAddress(0, 0, 0), positions);
+            return new HashSet<SelectiveEditorCell>(plan.Targets
+                .Where(at => IsLinked(SelectivePlace.Cell(at.FondoIndex, at.FrontIndex, at.LevelIndex).Of(measure)))
+                .Select(_state.CellAt).Where(cell => cell != null), ReferenceEqualityComparer.Instance);
+        }
+
+        /// <summary>How many cells of those positions, in the fondos of the scope, have the peralte of their larguero governed by a variable (I-74 Lote 13).</summary>
+        public int GovernedPeraltes(IEnumerable<SelectiveMatrixPosition> cells)
+        {
+            var positions = (cells ?? Enumerable.Empty<SelectiveMatrixPosition>()).ToList();
+            if (positions.Count == 0 || !LinkedContext.Properties.TryGetRow(SelectiveElementMeasures.BeamPeralte, out _)) return 0;
+            return LinkedCells(positions, SelectiveElementMeasures.BeamPeralte).Count;
+        }
+
+        /// <summary>Why the list «Peralte del larguero» did not change: a variable governs the peralte of <paramref name="count"/> cells.</summary>
+        public static string PeralteLinkedText(int count)
+            => "Una variable gobierna el peralte del larguero de " + (count == 1 ? "esa celda" : "esas celdas")
+               + ": cámbialo en su campo, o desvincúlalo antes. No se aplicó nada.";
+
+        // I-74 Lote 12: the cells of those positions, in the fondos of the scope, whose back larguero a variable governs.
+        private HashSet<SelectiveEditorCell> LinkedBackCells(IReadOnlyList<SelectiveMatrixPosition> positions)
+        {
+            AimAtScope();
+            var plan = SelectiveTargetResolver.Resolve(SelectiveTopology.From(_state), _state.TargetFondos, SelectiveApplyScope.Selected,
+                new SelectiveCellAddress(0, 0, 0), positions);
+            return new HashSet<SelectiveEditorCell>(plan.Targets
+                .Where(at => IsLinked(SelectivePlace.Cell(at.FondoIndex, at.FrontIndex, at.LevelIndex).Of(SelectiveChoiceProperties.BackBeam)))
+                .Select(_state.CellAt).Where(cell => cell != null), ReferenceEqualityComparer.Instance);
+        }
+
+        /// <summary>How many cells of those positions, in the fondos of the scope, have their larguero governed by a variable (I-74 Lote 07).</summary>
+        public int GovernedBeams(IEnumerable<SelectiveMatrixPosition> cells)
+        {
+            var positions = (cells ?? Enumerable.Empty<SelectiveMatrixPosition>()).ToList();
+            if (positions.Count == 0 || !LinkedContext.Properties.TryGetRow(SelectiveChoiceProperties.Beam, out _)) return 0;
+            AimAtScope();
+            var plan = SelectiveTargetResolver.Resolve(SelectiveTopology.From(_state), _state.TargetFondos, SelectiveApplyScope.Selected,
+                new SelectiveCellAddress(0, 0, 0), positions);
+            return plan.Targets.Count(at => IsLinked(SelectivePlace.Cell(at.FondoIndex, at.FrontIndex, at.LevelIndex).Of(SelectiveChoiceProperties.Beam)));
+        }
+
+        /// <summary>How many cells of those positions, in the fondos of the scope, have their back larguero governed by a variable (I-74 Lote 12).</summary>
+        public int GovernedBackBeams(IEnumerable<SelectiveMatrixPosition> cells)
+        {
+            var positions = (cells ?? Enumerable.Empty<SelectiveMatrixPosition>()).ToList();
+            if (positions.Count == 0 || !LinkedContext.Properties.TryGetRow(SelectiveChoiceProperties.BackBeam, out _)) return 0;
+            AimAtScope();
+            var plan = SelectiveTargetResolver.Resolve(SelectiveTopology.From(_state), _state.TargetFondos, SelectiveApplyScope.Selected,
+                new SelectiveCellAddress(0, 0, 0), positions);
+            return plan.Targets.Count(at => IsLinked(SelectivePlace.Cell(at.FondoIndex, at.FrontIndex, at.LevelIndex).Of(SelectiveChoiceProperties.BackBeam)));
+        }
+
+        /// <summary>Why the list «Larguero trasero» did not change: a variable governs the back larguero of <paramref name="count"/> cells.</summary>
+        public static string BackBeamLinkedText(int count)
+            => "Una variable de la lista «Larguero» gobierna el larguero trasero de " + (count == 1 ? "esa celda" : "esas celdas")
+               + ": cámbialo en su campo, o desvincúlalo antes. No se aplicó nada.";
+
+        /// <summary>Why the list «Larguero» did not change: a variable governs the larguero of <paramref name="count"/> cells.</summary>
+        public static string BeamLinkedText(int count)
+            => "Una variable de la lista «Larguero» gobierna el larguero de " + (count == 1 ? "esa celda" : "esas celdas")
+               + ": cámbialo en su campo, o desvincúlalo antes. No se aplicó nada.";
 
         /// <summary>
         /// I-75: the BACK larguero of those cells (the one on the back posts); blank = the same as the front one. It shares the
@@ -688,6 +920,11 @@ namespace RackCad.Application.VentanaRackCad
         /// </summary>
         public SelectiveDraftEdit SetBackBeam(IEnumerable<SelectiveMatrixPosition> cells, string beamId)
         {
+            // I-74 Lote 12: the list does not write a cell whose back larguero a variable governs, as the front one (Lote 07).
+            var chosen = (cells ?? Enumerable.Empty<SelectiveMatrixPosition>()).ToList();
+            var governed = GovernedBackBeams(chosen);
+            if (governed > 0) return SelectiveDraftEdit.Refuse(BackBeamLinkedText(governed));
+            cells = chosen;
             if (string.IsNullOrWhiteSpace(beamId)) return WriteCells(cells, null, cell => cell.BackBeamId = null);
 
             var beam = Catalog.BeamProfiles?.FirstOrDefault(b => !string.IsNullOrWhiteSpace(b?.Id)
@@ -711,8 +948,12 @@ namespace RackCad.Application.VentanaRackCad
         public SelectiveDraftEdit SetBeamPeralte(IEnumerable<SelectiveMatrixPosition> cells, double peralte)
         {
             if (!(peralte > 0.0) || double.IsInfinity(peralte)) return SelectiveDraftEdit.Refuse("Selecciona un peralte de larguero.");
+            // I-74 Lote 13: the list does not write a cell whose peralte a variable governs, as the larguero (Lote 07).
+            var chosen = (cells ?? Enumerable.Empty<SelectiveMatrixPosition>()).ToList();
+            var governed = GovernedPeraltes(chosen);
+            if (governed > 0) return SelectiveDraftEdit.Refuse(PeralteLinkedText(governed));
             return WriteCells(
-                cells,
+                chosen,
                 cell =>
                 {
                     var allowed = BeamPeraltes(cell.BeamId);
@@ -738,7 +979,31 @@ namespace RackCad.Application.VentanaRackCad
 
         /// <summary>«Larguero a piso» of those fronts; their elevations stay as they are.</summary>
         public SelectiveDraftEdit SetFloorBeam(IEnumerable<int> fronts, bool floorBeam)
-            => WriteFronts(fronts, front => _state.ApplyFloorBeamToTargets(SelectiveFrontApplyScope.Front, front, floorBeam), templateOwns: true);
+        {
+            // I-74 Lote 06 (ADR-0058): the box does not write a front whose «Larguero a piso» a variable Sí/No governs.
+            var chosen = (fronts ?? Enumerable.Empty<int>()).ToList();
+            var governed = ScopeFondos.SelectMany(fondo => chosen.Select(front => SelectivePlace.Front(fondo, front).Of(SelectiveElementMeasures.FloorBeam)))
+                .Count(IsLinked);
+            if (governed > 0) return SelectiveDraftEdit.Refuse(FloorBeamLinkedText(governed));
+            return WriteFronts(chosen, front => _state.ApplyFloorBeamToTargets(SelectiveFrontApplyScope.Front, front, floorBeam), templateOwns: true);
+        }
+
+        /// <summary>Why the box «Larguero a piso» did not change: a variable Sí/No governs it in <paramref name="count"/> fronts.</summary>
+        public static string FloorBeamLinkedText(int count)
+            => "Una variable Sí/No gobierna el larguero a piso de " + (count == 1 ? "ese frente" : "esos frentes")
+               + ": cámbialo en su campo, o desvincúlalo antes. No se aplicó nada.";
+
+        /// <summary>A yes/no of the catalogue (I-74 Lote 06, ADR-0058): its field is a box, and only a variable Sí/No links it.</summary>
+        public bool IsYesNo(PropertyId property)
+            => LinkedContext.Properties.TryGetRow(property, out var row) && row.Domain == LinkedPropertyDomain.YesNo;
+
+        /// <summary>A choice of a list of the catalogue (I-74 Lote 07, ADR-0059): its field is a list, and only a variable of that list links it.</summary>
+        public bool IsChoice(PropertyId property)
+            => LinkedContext.Properties.TryGetRow(property, out var row) && row.Domain == LinkedPropertyDomain.Choice;
+
+        /// <summary>The type of variable that governs <paramref name="property"/>; null for a property that is not in the catalogue.</summary>
+        public VariableType? VariableTypeOf(PropertyId property)
+            => LinkedContext.Properties.TryGetRow(property, out var row) ? row.VariableType : (VariableType?)null;
 
         /// <summary>The elevation of the floor larguero of those fronts (a direct value of each front; 0 is a value).</summary>
         public SelectiveDraftEdit SetFloorBeamRise(IEnumerable<int> fronts, double rise)
@@ -771,6 +1036,7 @@ namespace RackCad.Application.VentanaRackCad
         {
             var working = (segments ?? Enumerable.Empty<SelectiveSegment>()).Where(s => s != null)
                 .Select(s => new SelectiveSegment { Length = s.Length, Loaded = s.Loaded }).ToList();
+            HoldLinkedLengths(front, working);
             if (working.Count < 2)
             {
                 working.Clear();
@@ -807,6 +1073,7 @@ namespace RackCad.Application.VentanaRackCad
                 if (refusal != null) return SelectiveDraftEdit.Refuse(refusal);
             }
 
+            if (LinkedSegmentRefusal(front, working) is { } governed) return SelectiveDraftEdit.Refuse(governed);
             AimAtScope();
             var result = _state.ApplySegmentsToTargets(front, working);
             Commit();
@@ -897,6 +1164,9 @@ namespace RackCad.Application.VentanaRackCad
         /// <summary>What the refusal of <see cref="ChangeHeaderType"/> adds to the reason of the formed-only rule.</summary>
         public const string UnlinkPeralteFirstText = "Desvincula primero el peralte del poste.";
 
+        /// <summary>What a structural type asks while the post is linked (I-74 Lote 07, ADR-0059).</summary>
+        public const string UnlinkPostFirstText = "Desvincula primero el poste.";
+
         /// <summary>
         /// «Tipo de cabecera» of the rack (I-74, Proposal V5 §5.1, site 5; decision D-01 of the map): the type <paramref name="construction"/>
         /// with <paramref name="profile"/>, the post the rack derives for it, through the memory of the types of the editor
@@ -912,11 +1182,21 @@ namespace RackCad.Application.VentanaRackCad
             out RackHeaderTypeChange change)
         {
             if (profile == null) throw new ArgumentNullException(nameof(profile));
-            var refusal = SelectiveFormedOnlyBinding.Refusal(construction, IsLinked(Peralte));
+            // I-74 Lote 18: a type that a variable governs is changed in its field.
+            var refusal = IsLinked(SelectiveChoiceProperties.HeaderType) && construction != HeaderConstruction
+                ? LinkedReadOnlyReason(SelectiveChoiceProperties.HeaderType)
+                : HeaderTypeRefusal(construction);
             if (refusal != null)
             {
                 change = null;
-                return SelectiveDraftEdit.Refuse(refusal + " " + UnlinkPeralteFirstText);
+                return SelectiveDraftEdit.Refuse(refusal);
+            }
+
+            // I-74 Lote 07 (ADR-0059): a post that a variable governs is changed in its field.
+            if (IsLinked(SelectiveChoiceProperties.Post) && !string.Equals(profile.Id?.Trim(), PostId?.Trim(), StringComparison.OrdinalIgnoreCase))
+            {
+                change = null;
+                return SelectiveDraftEdit.Refuse(LinkedReadOnlyReason(SelectiveChoiceProperties.Post) + " " + UnlinkPostFirstText);
             }
 
             change = (memory ?? new RackHeaderTypeMemory()).Choose(Catalog, HeaderConstruction, PostId, PostPeralte, construction, profile);
@@ -926,17 +1206,132 @@ namespace RackCad.Application.VentanaRackCad
             return new SelectiveDraftEdit(1, 0, null);
         }
 
+        /// <summary>The peralte of the formed post of a new rack, and of one that a variable makes formed (I-74 Lote 18).</summary>
+        private const double NewFormedPeralte = 3.0;
+
+        /// <summary>
+        /// Why the rack cannot take a cabecera of <paramref name="construction"/> with what its variables govern: the post or its peralte (a
+        /// structural post gives it), a railing, which is unlinked first (Lote 11), or a tope that does not go on its posts. Null when it can.
+        /// </summary>
+        private string HeaderTypeRefusal(FrameConstruction construction)
+        {
+            if (SelectiveFormedOnlyBinding.Refusal(construction, IsLinked(Peralte), IsLinked(SelectiveChoiceProperties.Post)) is { } formed)
+                return formed + " " + (IsLinked(Peralte) ? UnlinkPeralteFirstText : UnlinkPostFirstText);
+            if (RailingRefusal(construction) is { } railing) return railing;
+            return construction != HeaderConstruction && IsLinked(SelectiveChoiceProperties.TopeVariant)
+                   && SelectiveChoiceOffers.Refusal(VariableType.ChoiceTopeVariant, Catalog, construction, EffectiveOf(SelectiveChoiceProperties.TopeVariant)) is { } tope
+                ? "No se cambió el tipo de cabecera: " + tope + ". " + LinkedReadOnlyReason(SelectiveChoiceProperties.TopeVariant)
+                : null;
+        }
+
+        /// <summary>
+        /// The type of the cabeceras a variable gives (I-74 Lote 18, decision 7 of the Owner): the rack takes it with the post of a new rack of
+        /// that type and its peralte; the type it already has changes nothing, so a post chosen by hand stays. Why it cannot, or null.
+        /// </summary>
+        internal string PutHeaderType(double value)
+        {
+            if (HeaderTypes.Of(value) is not { } construction) return "No es una opción de la lista «" + VariableTypes.ListName(VariableType.ChoiceHeaderType) + "».";
+            if (construction == HeaderConstruction) return null;
+            if (RackHeaderPosts.Default(Catalog, construction) is not { } post)
+                return "El catálogo no tiene postes para una cabecera «" + HeaderTypes.Label(construction) + "».";
+            HeaderConstruction = construction;
+            PostId = post.Id.Trim();
+            PostPeralte = construction == FrameConstruction.StructuralBolted ? post.Width : NewFormedPeralte;
+            return null;
+        }
+
         // ------------------------------------------------------------------ safety (kept; edited in entrega 2)
 
         /// <summary>Copies of the safety of the draft.</summary>
         public IReadOnlyList<SelectiveSafetySelection> CopySafety() => _safety.Select(s => s.DeepCopy()).ToList();
 
-        /// <summary>The safety of the draft becomes copies of these selections (only those that draw or count, as in the classic editor).</summary>
+        /// <summary>
+        /// The safety of the draft becomes copies of these selections (only those that draw or count, as in the classic editor). It is the one
+        /// place where the link of a family leaves with its element (I-74 Lote 03, Proposal V3 §6.1): put back, the element has no link.
+        /// </summary>
         public void ReplaceSafety(IEnumerable<SelectiveSafetySelection> selections)
         {
-            var copies = (selections ?? Enumerable.Empty<SelectiveSafetySelection>()).Where(Draws).Select(s => s.DeepCopy()).ToList();
+            TakeSafety((selections ?? Enumerable.Empty<SelectiveSafetySelection>()).Where(Stays).Select(s => s.DeepCopy()));
+            PutAgainst();
+            SyncLinks(_familyRows.Select(row => row.PropertyId));
+            SyncLinksOfElements(); // I-74 Lote 09 (ADR-0062 §5): the boxes of a family leave with it too
+        }
+
+        private void TakeSafety(IEnumerable<SelectiveSafetySelection> own)
+        {
+            var taken = own.ToList();
             _safety.Clear();
-            _safety.AddRange(copies);
+            _safety.AddRange(taken);
+        }
+
+        // I-74 Lote 18: a variable takes no safety out of the rack. A family with a side that a variable governs stays also when they all say
+        // «Ninguno»: it draws nothing, and its links keep the piece they follow. With none linked, it leaves as by hand.
+        private bool Stays(SelectiveSafetySelection selection)
+            => Draws(selection) || (selection != null && !string.IsNullOrWhiteSpace(selection.ElementId) && (KeepsIdleSafety || IsGoverned(selection)));
+
+        private bool IsGoverned(SelectiveSafetySelection selection)
+        {
+            var type = Catalog.SafetyElements?.FirstOrDefault(e => string.Equals(e?.Id?.Trim(), selection.ElementId.Trim(), StringComparison.OrdinalIgnoreCase))?.Type;
+            return type != null && _linkedStates.Keys.Where(SelectiveSafetyProperties.IsOfSide).Where(IsLinked).Any(property => LinkedContext.Properties.TryGetDescriptor(property, out var row)
+                && SelectiveSafetyDefaults.IsType(row.Target is SelectiveLinkedTarget.Family family ? family.Type : (row.Target as SelectiveLinkedTarget.FamilyPlace)?.Type, type));
+        }
+
+        /// <summary>The draft keeps the safety that draws nothing: the one that only changes the structure of a design (I-74 Lote 18).</summary>
+        internal bool KeepsIdleSafety { get; set; }
+
+        // What no longer stays leaves with its links, once the links of a write are in their place.
+        private void DropIdleSafety()
+        {
+            if (!_safety.All(Stays)) ReplaceSafety(CopySafety());
+        }
+
+        /// <summary>Why the safety of «Editar seguridad…» cannot be applied: it changes or removes what a link governs. Null when it can.</summary>
+        public string SafetyEditRefusal(IEnumerable<SelectiveSafetySelection> result)
+        {
+            var kept = (result ?? Enumerable.Empty<SelectiveSafetySelection>()).Where(Stays).ToList();
+            var after = Holding(kept);
+            var families = _familyRows
+                .Where(row => IsLinked(row.PropertyId) && SelectiveLinkedValues.Value(row, after, LinkedContext) != EffectiveOf(row.PropertyId))
+                .Select(row => row.Text?.WithArticle ?? TitleOf(row))
+                .ToList();
+            // I-74 Lote 09 (ADR-0062 §4): a linked box of the grid of the safety, the tope or the parrilla of one larguero; it is unlinked in
+            // «Matriz», next to its box. What is of a post (Lote 18) is in «Extremos y seguridad», as the fields of the family.
+            var touched = LinkedElements().Where(row => row.Target is SelectiveLinkedTarget.FamilyPlace && SafetyWith(row, kept) != EffectiveOf(row.PropertyId)).ToList();
+            families.AddRange(touched.Where(row => row.ElementKind != SelectivePlaceKind.SafetyCell).Select(row => row.Text?.WithArticle ?? TitleOf(row)));
+            var boxes = touched.Where(row => row.ElementKind == SelectivePlaceKind.SafetyCell).Select(row => row.Text?.WithArticle ?? TitleOf(row)).ToList();
+            if (families.Count + boxes.Count == 0) return null;
+            var where = boxes.Count == 0 ? "Eso se hace en «Extremos y seguridad»."
+                : "Desvincula " + (boxes.Count == 1 ? "la casilla" : "las casillas") + " en «Matriz» › «Seguridad de la celda»"
+                  + (families.Count == 0 ? "." : "; lo demás se hace en «Extremos y seguridad».");
+            return "No se aplicó nada de «Editar seguridad…»: cambia o quita algo vinculado ("
+                   + RackDoorRules.Enumerate(families.Concat(boxes).ToList()) + "). " + where;
+        }
+
+        /// <summary>
+        /// Why these selections cannot replace the safety of the draft from «Matriz» or a card of a family (I-74 Lote 09, ADR-0062 §4): they
+        /// change what a variable governs, the tope or the parrilla of a box, or a side, a place or a level of «Extremos y seguridad» (Lote 18).
+        /// Null when they can. «Editar seguridad…» says it with its own words.
+        /// </summary>
+        public string SafetyCellsRefusal(IEnumerable<SelectiveSafetySelection> result)
+        {
+            var kept = (result ?? Enumerable.Empty<SelectiveSafetySelection>()).ToList();
+            var touched = LinkedElements().Where(row => row.Target is SelectiveLinkedTarget.FamilyPlace && SafetyWith(row, kept) != EffectiveOf(row.PropertyId))
+                .OrderBy(row => row.Place.Value, SelectivePlace.ByPosition).ToList();
+            if (touched.FirstOrDefault(row => row.ElementKind != SelectivePlaceKind.SafetyCell) is { } ofPost) return "No se cambió nada. " + LinkedElementReason(ofPost);
+            if (touched.Count == 0) return null;
+            var names = touched.Select(row => row.Text?.WithArticle ?? TitleOf(row)).ToList();
+            return "No se cambió nada: una variable de proyecto gobierna " + RackDoorRules.Enumerate(names.Take(6).Concat(names.Count > 6
+                       ? new[] { (names.Count - 6).ToString(CultureInfo.InvariantCulture) + " más" } : Array.Empty<string>()))
+                   + ". Escribe Sí o No en su campo «Variable Sí/No» o desvincula " + (touched.Count == 1 ? "la casilla." : "las casillas.");
+        }
+
+        // A design with only those selections, the same objects: what is written in it is written in them. It has the fondos of the draft: the
+        // place of the tope is read and written with them (I-74 Lote 18).
+        private SelectivePalletDesign Holding(IEnumerable<SelectiveSafetySelection> safety)
+        {
+            var design = new SelectivePalletDesign { DepthCount = FondoCount };
+            foreach (var selection in safety) design.SafetySelections.Add(selection);
+            return design;
         }
 
         // ------------------------------------------------------------------ what the last recomposition produced
@@ -994,16 +1389,25 @@ namespace RackCad.Application.VentanaRackCad
             _linkedStates.Clear();
             _linkedEffective.Clear();
             _linkedNames.Clear();
-            _linkedStates[Clearance] = LinkedPropertyEditState.Literal(VerticalClearance);
-            _linkedStates[Tolerance] = LinkedPropertyEditState.Literal(PalletTolerance);
+            DeclareLiterals();
             foreach (var pair in linkedPropertyStates ?? new Dictionary<PropertyId, LinkedPropertyEditState>())
             {
                 if (pair.Value != null) _linkedStates[pair.Key] = pair.Value;
             }
 
-            _linkedEffective[Clearance] = VerticalClearance;
-            _linkedEffective[Tolerance] = PalletTolerance;
-            _linkedEffective[Peralte] = PostPeralte; // I-74: the effective a source of the peralte gives (the design opened is the effective)
+            // I-74 Lote 18: no rack was recomposed yet, and a linked level of the desviador is read in the column of its post. A level the rack
+            // does not have keeps no link: it draws nothing, and nothing would show it.
+            _columnsOf = null;
+            TakeSafety(_safety.Where(Stays).ToList());
+            _columns = LinkedElements().Any(row => row.ElementKind == SelectivePlaceKind.PostLevel) ? SelectiveDesviadorColumns.Of(effective, Catalog) : null;
+            DropGoneLevels();
+
+            // I-74: the effective a source of each property gives (the design opened is the effective).
+            foreach (var row in _rackRows.Concat(_familyRows).Concat(LinkedElements()))
+            {
+                if (EffectiveOf(row.PropertyId) is { } governs) _linkedEffective[row.PropertyId] = governs;
+            }
+
             foreach (var pair in linkedVariableNames ?? new Dictionary<PropertyId, string>())
             {
                 _linkedNames[pair.Key] = pair.Value;
@@ -1054,12 +1458,9 @@ namespace RackCad.Application.VentanaRackCad
                 return false;
             }
 
-            if (!CheckHolgura(Tolerance, PalletTolerance, "Tolerancia horizontal", out var error)
-                || !CheckHolgura(Clearance, VerticalClearance, "Holgura vertical", out error))
-            {
-                LastError = error;
-                return false;
-            }
+            LastError = _rackRows.Where(row => row.PropertyId != Peralte).Concat(_familyRows.Where(row => IsLinked(row.PropertyId)))
+                .Concat(LinkedElements()).Select(ProblemOf).FirstOrDefault(problem => problem != null);
+            if (LastError != null) return false;
 
             try
             {
@@ -1078,6 +1479,7 @@ namespace RackCad.Application.VentanaRackCad
                 // I-72 A-8: asked here, before the copy through the document, so the editor says what to do (the read of that copy
                 // refuses the same design, with the words of a stored design that is not read).
                 SelectiveGeometryResolver.RequireOneHeaderType(built);
+                foreach (var row in _rackRows) SelectiveLinkedValues.TryWrite(row, built, ValueOf(row.PropertyId), LinkedContext, out _);
 
                 // The published design is a copy through its document, never the objects of the state (the custom cabeceras are shared
                 // with the state, and a later depth change imposes itself on them). The system is resolved from ANOTHER copy: the resolver
@@ -1093,12 +1495,13 @@ namespace RackCad.Application.VentanaRackCad
                 }
 
                 system.Name = Name?.Trim();
+                MoveDesviador(design, system); // I-74 Lote 18
                 Design = design;
                 System = system;
+                DropGoneLevels();
                 _validLinked.AddOrUpdate(design, new LinkedSnapshot(_linkedStates, _linkedEffective, _linkedNames));
                 _proposedFor = proposedFor;
-                OutputBlockReason = SelectiveCabeceraAuthority.SeparatorBlockReason(system, Catalog)
-                    ?? SelectiveStructuralBeams.BlockReason(system, Catalog);
+                OutputBlockReason = BlockReasonOf(system, Catalog);
                 return true;
             }
             catch (Exception ex)
@@ -1107,6 +1510,10 @@ namespace RackCad.Application.VentanaRackCad
                 return false;
             }
         }
+
+        /// <summary>Why a rack that resolves cannot be written: a separator or a larguero that does not go on its posts; null when it can.</summary>
+        internal static string BlockReasonOf(SelectiveRackSystem system, RackCatalog catalog)
+            => SelectiveCabeceraAuthority.SeparatorBlockReason(system, catalog) ?? SelectiveStructuralBeams.BlockReason(system, catalog);
 
         /// <summary>
         /// Puts every input back as it was at the last valid recomposition (the rollback of a change that could not be recomposed), and
@@ -1134,6 +1541,9 @@ namespace RackCad.Application.VentanaRackCad
         /// </summary>
         public void SetOpening(SelectiveOpeningObservation opening) => _opening = opening;
 
+        /// <summary>The document a new rack is written over (I-74 Lote 03): handed before <see cref="LoadFrom"/>.</summary>
+        public void SetCarrier(SelectivePalletDesignDocument authored) => _carrier = authored;
+
         /// <summary>
         /// Copies for «Actualizar»: the design through its JSON, the system resolved again from ANOTHER copy of that JSON, the trimmed name
         /// and the final states of the linked properties for that design. Nothing the editor does afterwards reaches them, and the design
@@ -1154,7 +1564,7 @@ namespace RackCad.Application.VentanaRackCad
             var name = Name?.Trim();
             var system = _resolver.Resolve(source, Catalog);
             system.Name = name;
-            return new SelectiveDraftSnapshot(json, name, design, system, FinalStatesFor(design), _opening);
+            return new SelectiveDraftSnapshot(json, name, design, system, FinalStatesFor(design), _opening, _carrier, LinkedContext.Products);
         }
 
         // ------------------------------------------------------------------ the load and the inputs of the classic editor
@@ -1175,7 +1585,7 @@ namespace RackCad.Application.VentanaRackCad
 
             HeaderConstruction = design.HeaderConstruction;
             SyncDefaultBeam();
-            PostPeralte = design.PostPeralte;
+            ReadValues(design);
             if (HeaderConstruction == FrameConstruction.StructuralBolted)
             {
                 var post = RackHeaderPosts.Select(Catalog, HeaderConstruction, design.PostId, PostPeralte);
@@ -1194,8 +1604,6 @@ namespace RackCad.Application.VentanaRackCad
                 PostId = ChoosePost(design.PostId, out var postNotice);
                 if (postNotice != null) notices.Add(postNotice);
             }
-            PalletTolerance = design.PalletTolerance;
-            VerticalClearance = design.VerticalClearance;
             // 0 is a legitimate rise ("no elevation at all"), so only a NEGATIVE value falls back to the default.
             _legacyFloorBeamRise = design.FloorBeamRise >= 0.0 ? design.FloorBeamRise : SelectiveRackDefaults.DefaultFloorBeamRise;
 
@@ -1275,7 +1683,7 @@ namespace RackCad.Application.VentanaRackCad
             DimensionViews = design.DimensionViews;
             DimensionStyle = design.DimensionStyle;
 
-            ReplaceSafety(design.SafetySelections);
+            TakeSafety(design.SafetySelections.Select(s => s?.DeepCopy()).Where(s => s != null)); // LoadFrom leaves out what draws nothing, once it has the links
 
             _state.SelBay = 0;
             _state.SelLevel = 0;
@@ -1301,7 +1709,6 @@ namespace RackCad.Application.VentanaRackCad
         {
             var slot = _state.FondoMatrices.Count > 0 ? _state.FondoMatrices[0] : null;
             var depth = slot != null && slot.Depth > 0.0 ? slot.Depth : SelectiveRackDefaults.DefaultPalletDepth;
-            var style = string.IsNullOrWhiteSpace(DimensionStyle) || DimensionStyle.Trim() == AutomaticDimensionStyle ? null : DimensionStyle.Trim();
             return new SelectiveDesignInputs
             {
                 PostId = PostId.Trim(),
@@ -1323,50 +1730,74 @@ namespace RackCad.Application.VentanaRackCad
                 AnnotationScale = AnnotationScale > 0.0 ? AnnotationScale : 1.0,
                 Dimensions = Dimensions >= DimensionDetail.None && Dimensions <= DimensionDetail.Detailed ? Dimensions : DimensionDetail.None,
                 DimensionViews = DimensionViews,
-                DimensionStyle = style,
-                SafetySelections = _safety.Where(Draws).Select(s => s.DeepCopy()).ToList(),
+                DimensionStyle = DimensionStyle,
+                SafetySelections = _safety.Where(Stays).Select(s => s.DeepCopy()).ToList(),
             };
         }
 
-        private bool CheckHolgura(PropertyId property, double value, string label, out string error)
+        private void ReadValues(SelectivePalletDesign design)
         {
-            error = null;
-            if (double.IsNaN(value) || double.IsInfinity(value) || value < 0.0)
-            {
-                error = label + " inválida.";
-                return false;
-            }
+            foreach (var row in _rackRows) _values[row.PropertyId] = SelectiveLinkedValues.Value(row, design, LinkedContext).Value;
+        }
 
-            if (IsLinked(property) && _linkedEffective.TryGetValue(property, out var effective) && value != effective)
-            {
-                error = label + ": " + LinkedReadOnlyReason(property);
-                return false;
-            }
+        // The literal state of every rack row of a draft that brings its document (a new rack); without it, the two holguras, as always.
+        private void DeclareLiterals()
+        {
+            foreach (var property in _carrier == null ? Holguras : _values.Keys.ToArray()) _linkedStates[property] = LinkedPropertyEditState.Literal(ValueOf(property));
+        }
 
-            return true;
+        // Why the value of a row cannot be composed: its link has no element, it is out of its domain, or it is not the one its source
+        // gives; null when it can. The literal of a family is not asked: a sentinel draws its fallback.
+        private string ProblemOf(SelectiveLinkedPropertyDescriptor row)
+        {
+            if (row.Place.HasValue)
+                return ReadPlace(row) is not { } held
+                    ? (FamilyProblemOf(row) ?? "El vínculo de «" + TitleOf(row) + "» no tiene a qué aplicarse: " + row.Place.Value.Missing) + "."
+                    : _linkedEffective.TryGetValue(row.PropertyId, out var given) && held != given ? LinkedElementReason(row) : null;
+            var missing = SelectiveLinkedValues.Locate(row, Holding(_safety), LinkedContext).Problem;
+            if (missing != null) return missing + ".";
+            // I-74 Lote 18: what its variable gives has no place here any more (the tope went to a face, where no fondo is chosen).
+            if (IsLinked(row.PropertyId) && _linkedEffective.TryGetValue(row.PropertyId, out var asked)
+                && SelectiveLinkedValues.LinkRefusal(row, Holding(_safety), asked, LinkedContext) is { } refused)
+                return refused + ". " + LinkedElementReason(row);
+            // A count with no link is the structure as it came (I-74 Lote 08, ADR-0060 §5): an older drawing may bring more fondos than its field
+            // gives, and opens as it always did. Only a variable is held to the domain.
+            if (SelectiveCountProperties.IsCount(row.PropertyId) && !IsLinked(row.PropertyId)) return null;
+            var value = EffectiveOf(row.PropertyId).Value;
+            var label = row.PropertyId == Tolerance ? "Tolerancia horizontal" : TitleOf(row);
+            if (!LinkedPropertyDomains.Accepts(row.Domain, value)) return label + (row.Text?.Feminine == false ? " inválido." : " inválida.");
+            return IsLinked(row.PropertyId) && _linkedEffective.TryGetValue(row.PropertyId, out var effective) && value != effective
+                ? label + ": " + LinkedReadOnlyReason(row.PropertyId)
+                : null;
         }
 
         // The final state of every property the draft declares (I-74, Proposal V5 §6.2, I-12): a linked one is its state; the literal of one
         // of the rack is read from the design by its descriptor, so a literal written in the draft (the peralte of «Lo esencial» included)
         // is the one that reaches the document, never the literal committed when it opened. With no design yet, the value the draft holds.
+        // A row without its element stays «absent». And the link of a family the document of a new rack brings is always answered, or a copy
+        // that was discarded would be written with a link nobody sees (CD-L03-107).
         private IReadOnlyDictionary<PropertyId, LinkedPropertyEditState> FinalStatesFor(SelectivePalletDesign design)
         {
             var states = new Dictionary<PropertyId, LinkedPropertyEditState>();
             foreach (var pair in _linkedStates)
             {
-                if (pair.Value.Source.Kind != LinkedPropertySourceKind.Literal)
+                if (pair.Value.IsAbsent || pair.Value.Source.Kind != LinkedPropertySourceKind.Literal)
                 {
                     states[pair.Key] = pair.Value;
                     continue;
                 }
 
-                var value = design != null && SelectiveLinkedProperties.All.TryGetDescriptor(pair.Key, out var descriptor)
-                    ? descriptor.ReadEffective(design)
-                    : pair.Key == Clearance ? VerticalClearance
-                    : pair.Key == Tolerance ? PalletTolerance
-                    : pair.Key == Peralte ? PostPeralte
-                    : pair.Value.CommittedLiteral;
+                var value = !LinkedContext.Properties.TryGetDescriptor(pair.Key, out var descriptor) ? pair.Value.CommittedLiteral
+                    : design != null ? SelectiveLinkedValues.Value(descriptor, design, LinkedContext) ?? pair.Value.CommittedLiteral
+                    : _values.TryGetValue(pair.Key, out var held) ? held : pair.Value.CommittedLiteral;
                 states[pair.Key] = LinkedPropertyEditState.Literal(value);
+            }
+
+            foreach (var row in LinkedContext.Properties.RowsFor(_carrier).Where(row => row.Target is not SelectiveLinkedTarget.Rack
+                && _carrier?.HasBindingEntry(row.PropertyId) == true && !states.ContainsKey(row.PropertyId)))
+            {
+                var value = design == null ? EffectiveOf(row.PropertyId) : SelectiveLinkedValues.Value(row, design, LinkedContext);
+                states[row.PropertyId] = value.HasValue ? LinkedPropertyEditState.Literal(value.Value) : LinkedPropertyEditState.Absent;
             }
 
             return states;
@@ -1412,6 +1843,7 @@ namespace RackCad.Application.VentanaRackCad
         {
             var slot = _state.FondoMatrices.Count > 0 ? _state.FondoMatrices[0] : null;
             _state.SaveWorkingToSelected(slot?.Depth ?? SelectiveRackDefaults.DefaultPalletDepth, slot?.CabeceraOverride ?? 0.0);
+            SyncLinksOfElements(); // every write that takes fondos, fronts or levels away ends here
         }
 
         private void AimAtScope()

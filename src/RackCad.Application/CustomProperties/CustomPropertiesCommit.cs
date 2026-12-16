@@ -354,14 +354,7 @@ namespace RackCad.Application.CustomProperties
         private static IReadOnlyList<CustomPropertiesPlanEntry> PlanFor(
             IEnumerable<RackCustomPropertiesMember> members, CustomPropertiesDocument document)
         {
-            var text = new CustomPropertiesStore().Serialize(document);
-            JsonElement collection;
-
-            using (var parsed = JsonDocument.Parse(text))
-            {
-                collection = parsed.RootElement.Clone();
-            }
-
+            var collection = new CustomPropertiesStore().ToElement(document);
             var store = new RackEmbedStore();
             var plan = new List<CustomPropertiesPlanEntry>();
 

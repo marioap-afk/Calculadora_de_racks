@@ -10,11 +10,14 @@ namespace RackCad.Application.Systems.Shared
     // Local to AUTH-13: no store policy, serializers, or public persistence contracts are changed.
     internal static partial class AuthoredRawReader
     {
-        private static readonly JsonSerializerOptions Options = new JsonSerializerOptions
+        private static readonly JsonSerializerOptions Options = CreateOptions();
+
+        private static JsonSerializerOptions CreateOptions()
         {
-            PropertyNameCaseInsensitive = true,
-            Converters = { new JsonStringEnumConverter() }
-        };
+            var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true, Converters = { new JsonStringEnumConverter() } };
+            PersistedBoundExpressionJson.AddConverter(options); // ADR-0064: a field of a Dinámico may be governed by a formula
+            return options;
+        }
 
         internal static (string Name, JsonElement Payload) Read(RackAuthoredSibling sibling, string rackId, string kind)
         {
@@ -114,7 +117,7 @@ namespace RackCad.Application.Systems.Shared
             }
             switch (kind)
             {
-                case RackEmbedDocument.KindDynamic: DynamicRackSystemDocument(payload, slot, nested); break;
+                case RackEmbedDocument.KindDynamic: DynamicRackSystemDocument(payload, slot, nested, links: true); break;
                 case RackEmbedDocument.KindPushBack: PushBackDesignDocument(payload, slot, nested); break;
                 case RackEmbedDocument.KindCantilever:
                     CantileverLineDocument(payload, slot);
@@ -164,7 +167,7 @@ namespace RackCad.Application.Systems.Shared
             if (value.ValueKind != JsonValueKind.String)
                 throw Invalid(path, "unrecognized schema");
             var version = value.GetString().Trim();
-            if (!(version == "1.0" || (wrapper && (version == "2.0" || version == StructuralSystemSchema.Version))))
+            if (!(version == "1.0" || (wrapper && (version == "2.0" || version == StructuralSystemSchema.Version || version == LinkedSystemSchema.Version))))
                 throw Invalid(path, "unrecognized schema");
         }
         private static void Nullable(JsonElement value, string path, Action<JsonElement, string> check)

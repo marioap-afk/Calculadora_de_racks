@@ -90,8 +90,17 @@ en una sesión. Esas van en comentarios de código o en el cuerpo del commit.
 | [0052](0052-editor-clasico-legacy-ventana-rackcad-soportada.md) | El editor clásico queda como legacy; la ventana RackCad es el editor soportado | aceptado |
 | [0053](0053-cabecera-estructural-construccion-catalogo-y-frontera-de-persistencia.md) | La cabecera declara su construcción; el catálogo legado reparte por `construccion` y una estructural se rechaza por defecto | aceptado |
 | [0054](0054-rack-con-cabeceras-estructurales-linea-de-esquema-y-entradas.md) | Un rack con cabeceras estructurales vive en una línea de esquema propia; las entradas que no lo conocen lo rechazan o avisan | aceptado |
-| [0061](0061-plantillas-de-dibujo-copia-por-rack-y-enlace-por-id.md) | Plantillas de dibujo: copia en cada rack, registro en el dibujo y enlace por identificador | propuesto |
+| [0055](0055-propiedades-vinculables-una-fila-validador-unico-e-insercion-acreditada.md) | Una propiedad vinculable del Selectivo es una fila de catálogo; un solo validador compara antes y después, y un rack nuevo se inserta con sus vínculos acreditados | aceptado |
+| [0056](0056-vinculos-por-elemento-del-selectivo.md) | Cada fondo, frente, celda o poste del Selectivo guarda su propio vínculo, identificado por su posición | aceptado |
+| [0057](0057-plantillas-de-la-biblioteca-con-vinculos.md) | Las plantillas del Selectivo guardan sus vínculos, y al abrirlas cada uno busca su variable por el nombre | aceptado |
+| [0058](0058-variables-si-no.md) | Variables de proyecto Sí/No, y los sí/no del Selectivo se vinculan a ellas por referencia directa | aceptado |
+| [0059](0059-variables-de-lista.md) | Variables de proyecto de lista, y las elecciones de lista del Selectivo se vinculan a ellas por referencia directa | aceptado |
+| [0060](0060-variables-de-numero-y-conteos.md) | Variables de proyecto de número, y los números y conteos del Selectivo se vinculan a ellas, también los que cambian su estructura | aceptado |
+| [0061](0061-plantillas-de-dibujo-copia-por-rack-y-enlace-por-id.md) | Plantillas de dibujo: copia en cada rack, registro en el dibujo y enlace por identificador | aceptado |
+| [0062](0062-vinculos-en-la-rejilla-de-seguridad.md) | El tope y la parrilla de cada celda se vinculan en la casilla de la rejilla de seguridad, y cada vista de «Mostrar cotas en» es un sí/no | aceptado |
 | [0063](0063-partidas-calculadas-del-bom.md) | Partidas calculadas del BOM: cantidades con fórmula sobre las métricas del rack | aceptado |
+| [0064](0064-variables-en-dinamico-y-push-back.md) | Variables en Dinámico y Push Back: un catálogo de campos por sistema sobre las piezas comunes | aceptado |
+| [0065](0065-variables-de-texto-y-propiedades-que-las-siguen.md) | Variables de texto, y propiedades personalizadas de racks y proyecto que las siguen | aceptado |
 
 Iniciativa `docs/adr-retroactivos` (I-07): los ADR-0006…0018 retro-documentan las trece decisiones de la
 antigua tabla de HANDOFF §7, una por ADR, y fueron **aceptados por el dueño el 2026-07-22** («Sí,
@@ -289,10 +298,48 @@ decisiones 2, 4 y 6 de ADR-0053 para los racks de Selectivo, Dinámico y Push Ba
 esquema `3.0`, aviso de `RACKEDITAR`, frontera de la biblioteca de diseños y puerta de salida única. **No reemplaza a ADR-0053**,
 que recibió una nota posterior fechada. Registro en [`docs/automation/decisions/I-72.md`](../automation/decisions/I-72.md) §§21–23.
 
-**ADR-0061 nació `propuesto` el 2026-12-14** al integrar I-75 e I-76, ramas rápidas sin contrato ni Architect. Por eso se
+**ADR-0056 nació `propuesto` el 2026-12-12** con el Lote 04 de I-74 **y quedó `aceptado` ese mismo día** por el Owner («Sí, la acepto»).
+Extiende ADR-0055 a las medidas que viven en un fondo, una separación, un frente, una celda o un poste. No reemplaza a ningún ADR. Registro en
+[`docs/automation/decisions/I-74-L04.md`](../automation/decisions/I-74-L04.md) §5.
+
+**ADR-0057 nació `propuesto` el 2026-12-13** con el Lote 05 de I-74 **y quedó `aceptado` ese mismo día** por el Owner («Sí, lo acepto»): las plantillas del Selectivo guardan sus vínculos y, al abrirlas en la
+ventana RackCad, cada uno busca su variable por el nombre; si falta, la medida entra con el número y avisa. **Reemplaza en parte ADR-0043 D11**
+(la exportación a biblioteca, P24.9); ADR-0043 sigue `aceptado` y recibió una nota posterior fechada. Registro en
+[`docs/automation/decisions/I-74-L05.md`](../automation/decisions/I-74-L05.md) §5.
+
+**ADR-0058 nació `propuesto` el 2026-12-13** con el Lote 06 de I-74 **y quedó `aceptado` ese mismo día** por el Owner («Sí, lo acepto»): un tipo de variable nuevo, Sí/No, y los sí/no del Selectivo se vinculan
+a una variable Sí/No por su nombre, sin condiciones. Una versión anterior no lee el registro de un dibujo que tenga una. Extiende ADR-0055 a
+ADR-0057; no reemplaza a ningún ADR. Registro en [`docs/automation/decisions/I-74-L06.md`](../automation/decisions/I-74-L06.md) §5.
+
+**ADR-0059 nació `propuesto` el 2026-12-14** con el Lote 07 de I-74 **y quedó `aceptado` ese mismo día** por el Owner («Acepto el adr»): un tipo de variable por lista (Larguero, Poste, Cotas, la variante de
+cada familia de seguridad), que guarda el texto de la opción, y las elecciones de lista del Selectivo se vinculan a una variable de su lista
+por su nombre, sin condiciones. Una versión anterior no lee el registro de un dibujo que tenga una. Extiende ADR-0055 a ADR-0058; no
+reemplaza a ningún ADR. Registro en [`docs/automation/decisions/I-74-L07.md`](../automation/decisions/I-74-L07.md) §8.
+
+**ADR-0060 nació `propuesto` el 2026-12-14** con el Lote 08 de I-74 **y quedó `aceptado` ese mismo día** por el Owner («Acepto el ADR-0060»): un tipo de variable nuevo, Número (sin unidad, con fórmula), y
+la escala de texto, las tarimas por nivel, la cantidad de parrillas y los conteos del Selectivo (fondos, frentes, niveles) se vinculan a
+una variable de número; un conteo vinculado cambia la forma del rack como si se escribiera el número, y lo que se quita se lleva sus
+vínculos. Una versión anterior no lee el registro de un dibujo que tenga una. Extiende ADR-0055, ADR-0056, ADR-0058 y ADR-0059; no
+reemplaza a ningún ADR. Registro en [`docs/automation/decisions/I-74-L08.md`](../automation/decisions/I-74-L08.md) §9.
+
+**ADR-0061 nació `propuesto` el 2026-12-14** y quedó `aceptado` el 2026-12-15 por el Owner («Acepto todo», [decisiones](../automation/decisions/I-74-L15.md) §5). Nació al integrar I-75 e I-76, ramas rápidas sin contrato ni Architect. Por eso se
 redactó después de implementar. Registra cómo quedan guardadas en el DWG las plantillas de dibujo de I-76, que sustituyen la
 «cabecera tipo» de I-75. Los números 0055 a 0060 ya los usan los ADR de las ramas de I-74 (Lotes 02 a 08), todavía sin integrar.
 
+**ADR-0062 nació `propuesto` el 2026-12-14** con el Lote 09 de I-74 y quedó `aceptado` el 2026-12-15 por el Owner («Acepto todo», [decisiones](../automation/decisions/I-74-L15.md) §5): el tope y la parrilla de cada celda se vinculan a una variable Sí/No en
+la casilla de la rejilla de seguridad (un frente y un larguero, iguales en todos los fondos), con un destino nuevo, el campo de un elemento
+de una familia; y cada vista de «Mostrar cotas en» es un sí/no del rack. Extiende ADR-0055, ADR-0056 y ADR-0058; no reemplaza a ningún
+ADR. Registro en [`docs/automation/decisions/I-74-L09.md`](../automation/decisions/I-74-L09.md).
+
 **ADR-0063 nació `propuesto` el 2026-12-15** con la propuesta de I-77 (ID23, BOM calculado), antes de cualquier código, y quedó `aceptado` ese mismo
-día por el Owner («Acepto todo»).
-Su aceptación es del Owner, con sus preguntas P-1 a P-6. El número 0062 lo usa el ADR del Lote 09 de I-74, todavía sin integrar.
+día por el Owner («Acepto todo»), con sus preguntas P-1 a P-6 contestadas. Extiende ADR-0038 y ADR-0049; no reemplaza a ninguno. Registro en
+[`docs/automation/decisions/I-77.md`](../automation/decisions/I-77.md) §4.
+
+**ADR-0064 nació `propuesto` el 2026-12-15** con el Lote 14 de I-74, antes de cualquier código, **y quedó `aceptado` ese mismo día** por el
+Owner («Sí, la acepto»), con sus cinco respuestas: da variables a Dinámico y Push Back con un catálogo de campos por sistema. No reemplaza a
+ningún ADR. El número 0063 lo usa la propuesta del BOM calculado (I-77), todavía sin integrar. Registro en
+[`docs/automation/decisions/I-74-L14.md`](../automation/decisions/I-74-L14.md) §5.
+
+**ADR-0065 nació `aceptado` el 2026-12-16** con el Lote 19 de I-74, por delegación del Owner (decisión 14 de «Acepto todo»,
+[decisiones](../automation/decisions/I-74-L15.md) §5): una variable de texto y las propiedades que la siguen. Complementa ADR-0039; no
+reemplaza a ninguno. Registro en [`docs/automation/decisions/I-74-L19.md`](../automation/decisions/I-74-L19.md).

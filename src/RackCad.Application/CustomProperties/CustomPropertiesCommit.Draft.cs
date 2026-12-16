@@ -16,11 +16,12 @@ namespace RackCad.Application.CustomProperties
 
         /// <summary>
         /// What the editor read of the properties: the rack and the distinct collections of its views (not their handles, so a view that the
-        /// redraw of the same «Actualizar» removes does not count as a change).
+        /// redraw of the same «Actualizar» removes does not count as a change). The text of a linked property is not part of it (I-74 Lote 19,
+        /// ADR-0065): it is the one of its variable, and it is written with the text the variable has then.
         /// </summary>
         public static string DraftFingerprint(RackCustomPropertiesAuthorityResult authority)
             => authority == null ? null
-                : (authority.RackId ?? string.Empty) + "|" + string.Join("|", authority.Members.Select(m => m.CanonicalForm ?? string.Empty)
+                : (authority.RackId ?? string.Empty) + "|" + string.Join("|", authority.Members.Select(m => m.DraftForm ?? string.Empty)
                     .Distinct(StringComparer.Ordinal).OrderBy(f => f, StringComparer.Ordinal));
 
         /// <summary>
@@ -34,16 +35,18 @@ namespace RackCad.Application.CustomProperties
             Func<string, bool> isKnownKind,
             string fingerprint,
             IReadOnlyList<CustomPropertyDraftEntry> entries,
-            string unifiedFrom)
+            string unifiedFrom,
+            PropertyTexts texts = null)
         {
             var now = FreshAuthority(fresh, selection, isKnownKind, out var missing);
             if (missing != null) return missing;
-            return PlanDraft(now, fingerprint, entries, unifiedFrom);
+            return PlanDraft(now, fingerprint, entries, unifiedFrom, texts);
         }
 
         /// <summary>The plan of a draft over an authority already evaluated (the pure half of <see cref="ForRackDraft"/>).</summary>
         public static CustomPropertiesCommitResult PlanDraft(
-            RackCustomPropertiesAuthorityResult now, string fingerprint, IReadOnlyList<CustomPropertyDraftEntry> entries, string unifiedFrom)
+            RackCustomPropertiesAuthorityResult now, string fingerprint, IReadOnlyList<CustomPropertyDraftEntry> entries, string unifiedFrom,
+            PropertyTexts texts = null)
         {
             if (now == null)
                 return CustomPropertiesCommitResult.Refused(CustomPropertiesCommitRefusal.SelectionMissing, "No hay propiedades que escribir.", null);
@@ -66,7 +69,7 @@ namespace RackCad.Application.CustomProperties
                 over = source.Collection;
             }
 
-            var applied = CustomPropertiesBatch.Apply(over, entries);
+            var applied = CustomPropertiesBatch.Apply(over, entries, texts ?? PropertyTexts.Unknown);
             if (!applied.Succeeded)
                 return CustomPropertiesCommitResult.Refused(CustomPropertiesCommitRefusal.MutationRejected, applied.Error, now.Outcome, applied.Rejection);
 

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using RackCad.Application.Systems.Dynamic;
 using RackCad.Domain.RackFrames;
@@ -90,6 +91,28 @@ namespace RackCad.Application.Persistence
         public List<SafetySelectionDocument> SafetySelections { get; set; }
         public List<DynamicRackFrontDocument> Fronts { get; set; }
         public List<DynamicRackModuleDocument> Modules { get; set; } = new List<DynamicRackModuleDocument>();
+
+        /// <summary>
+        /// I-74 Lote 15 (ADR-0064): the fields of the rack governed by a project variable, by the identity of the property. Absent in every rack
+        /// with no variables. The numbers beside it are already the ones these links give. With it present, the wrapper is on the line of the
+        /// links (<see cref="LinkedSystemSchema"/>).
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public Dictionary<string, SelectivePropertyValueDocument> PropertyValues { get; set; }
+
+        /// <summary>
+        /// Only in a design of the LIBRARY (I-74 Lote 16, ADR-0057 carried to the Dinámico): the formula of each of its links as it is typed, by
+        /// the token of its field. A drawing never has it: there the links are <see cref="PropertyValues"/>.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public Dictionary<string, string> TemplateFormulas { get; set; }
+
+        /// <summary>What a newer build wrote here and this one does not know: it is kept (ADR-0064 §3).</summary>
+        [JsonExtensionData]
+        public IDictionary<string, JsonElement> ExtensionData { get; set; }
+
+        /// <summary>True when the rack has a field governed by a variable. A method, not a property: a property would be serialized.</summary>
+        public bool CarriesLinks() => PropertyValues != null && PropertyValues.Count > 0;
 
         public static DynamicRackSystemDocument From(DynamicRackSystem system)
         {
@@ -192,6 +215,7 @@ namespace RackCad.Application.Persistence
                 Dimensions = (int)design.Dimensions,
                 DimensionViews = (int?)design.DimensionViews, // I-50 C-11: el int exacto; null no se escribe
                 DimensionStyle = design.DimensionStyle,
+                PropertyValues = ValueLinksJson.ToDocument(design.ValueLinks),
                 SafetySelections = design.SafetySelections.Where(s => s != null).Select(SafetySelectionDocument.From).ToList()
             };
 
@@ -337,6 +361,7 @@ namespace RackCad.Application.Persistence
                 }
             }
 
+            ValueLinksJson.Put(design.ValueLinks, PropertyValues);
             return design;
         }
 
