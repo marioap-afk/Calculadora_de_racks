@@ -483,7 +483,7 @@ namespace RackCad.UI.VentanaRackCad
                     _draft.State.PostPeralte = change.Peralte;
                 }, null), change);
             }, !CanEdit, _draft.State.CabeceraTemplate)
-            .Select(list => list.Key == "post" ? _links.Governed(list, PushBackLinkedProperties.Post) : list).Append(TemplateChoice()).ToList();
+            .Select(list => _links.Governed(list, list.Key == "post" ? PushBackLinkedProperties.Post : PushBackLinkedProperties.HeaderType)).Append(TemplateChoice()).ToList();
 
         public IReadOnlyList<SelectiveChoiceItem> PostChoices => _postChoices;
 

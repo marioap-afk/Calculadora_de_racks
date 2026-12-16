@@ -18,6 +18,7 @@ namespace RackCad.Application.VentanaRackCad
             if (before?.Structure == null || after?.Structure == null) return null;
             var changes = new List<string>();
             var (shrinks, grows) = (false, false);
+            if (HeaderTypes.Change(before.Structure.HeaderConstruction, after.Structure.HeaderConstruction) is { } type) changes.Add(type); // I-74 Lote 18
             if (before.IsComposite != after.IsComposite)
             {
                 (shrinks, grows) = (before.IsComposite, after.IsComposite);

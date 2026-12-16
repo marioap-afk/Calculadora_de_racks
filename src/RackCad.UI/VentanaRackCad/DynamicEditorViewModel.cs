@@ -689,7 +689,7 @@ namespace RackCad.UI.VentanaRackCad
                     _editor.PostPeralte = change.Peralte;
                 }, null), change);
             }, !CanEdit, _editor.CabeceraTemplate)
-            .Select(list => list.Key == "post" ? Governed(list, DynamicLinkedProperties.Post) : list).Append(TemplateChoice()).ToList();
+            .Select(list => Governed(list, list.Key == "post" ? DynamicLinkedProperties.Post : DynamicLinkedProperties.HeaderType)).Append(TemplateChoice()).ToList();
 
         private SelectiveChoiceItem BuildDimensionsChoice() =>
             Governed(new SelectiveChoiceItem("dims", "Cotas", DimensionDetails.Select(d => new SelectiveChoiceOption(d.Detail.ToString(), d.Label)).ToList(),

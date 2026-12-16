@@ -104,6 +104,7 @@ namespace RackCad.Tests
                 ["dynamic.postPeralte"] = (VariableType.Length, LinkedPropertyDomain.Positive, null),
 
                 // I-74 Lote 16.
+                ["dynamic.headerType"] = (VariableType.ChoiceHeaderType, LinkedPropertyDomain.Choice, null), // I-74 Lote 18
                 ["dynamic.post"] = (VariableType.ChoicePost, LinkedPropertyDomain.Choice, null),
                 ["dynamic.manualHeight"] = (VariableType.Length, LinkedPropertyDomain.Positive, null),
                 ["dynamic.separatorCount"] = (VariableType.Number, LinkedPropertyDomain.WholeAtLeast1, null),

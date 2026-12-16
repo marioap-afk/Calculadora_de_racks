@@ -27,16 +27,18 @@ namespace RackCad.UI.Tests
         internal const string VarW = "7b2e1d4f-3c5a-4f9b-8d2e-1a4c6e8b0e03";
 
         /// <summary>X, a length (50 in); N (3) and PESO (1500), numbers.</summary>
-        internal static ProjectVariablesReadResult Register(double x = 50.0, double n = 3.0, double weight = 1500.0, bool yes = true, string roller = BigRoller)
+        internal static ProjectVariablesReadResult Register(double x = 50.0, double n = 3.0, double weight = 1500.0, bool yes = true, string roller = BigRoller, string type = "StructuralBolted")
             => Variables(Length(VarX, "X", x), Number(VarN, "N", n), Number(VarW, "PESO", weight), YesNo(VarB, "SI", yes),
                 List(VarR, "RODILLO", VariableType.ChoiceRoller, roller), List(VarC, "COTAS", VariableType.ChoiceDimensions, "Detailed"),
-                List(VarP, "POSTE", VariableType.ChoicePost, UiSupport.LoadCatalogSafe().PostProfiles[0].Id.Trim()));
+                List(VarP, "POSTE", VariableType.ChoicePost, UiSupport.LoadCatalogSafe().PostProfiles[0].Id.Trim()),
+                List(VarT, "TIPO", VariableType.ChoiceHeaderType, type));
 
         // I-74 Lote 16: a yes/no and three lists.
         private const string VarB = "7b2e1d4f-3c5a-4f9b-8d2e-1a4c6e8b0e04";
         private const string VarR = "7b2e1d4f-3c5a-4f9b-8d2e-1a4c6e8b0e05";
         private const string VarC = "7b2e1d4f-3c5a-4f9b-8d2e-1a4c6e8b0e06";
         private const string VarP = "7b2e1d4f-3c5a-4f9b-8d2e-1a4c6e8b0e07";
+        private const string VarT = "7b2e1d4f-3c5a-4f9b-8d2e-1a4c6e8b0e08"; // I-74 Lote 18
         internal const string BigRoller = "RODILLO_DE_TUBO_DE_2.5_CALIBRE_14";
 
         private static ProjectVariableDocument YesNo(string id, string name, bool value) => new ProjectVariableDocument
@@ -86,7 +88,7 @@ namespace RackCad.UI.Tests
 
         private static IEnumerable<DynamicFieldItem> All(DynamicEditorViewModel vm) => vm.Essentials.Concat(vm.CellFields).Concat(vm.FrontFields)
             .Concat(vm.PostFields).Concat(vm.AdvancedFields).Concat(vm.BedFields)
-            .Concat(new[] { vm.PostLink, vm.DimensionsLink, vm.BlankLink, vm.NumberFrontsLink, vm.NumberLevelsLink, vm.DrawRackNameLink, vm.DimensionsFrontalLink,
+            .Concat(new[] { vm.HeaderTypeLink, vm.PostLink, vm.DimensionsLink, vm.BlankLink, vm.NumberFrontsLink, vm.NumberLevelsLink, vm.DrawRackNameLink, vm.DimensionsFrontalLink,
                 vm.DimensionsLateralLink, vm.DimensionsPlantaLink, vm.DerivedPostReinforcedLink }.Where(field => field != null));
 
         private static DynamicFieldItem Plain(DynamicEditorViewModel vm, string key) => Assert.Single(All(vm), field => field.Key == key);
@@ -122,7 +124,7 @@ namespace RackCad.UI.Tests
             // I-74 Lote 16: every field but the roller by hand, which has the field of its variable beside it; and the boxes and the lists.
             Assert.Equal(new[] { "bRoller" }, All(vm).Where(field => field is not SelectiveElementFieldItem).Select(field => field.Key).ToArray());
             Assert.Equal(new[] { "cFront", "cHeight", "cWeight", "cClear", "cInOut", "cInter", "fPositions", "fLevels", "fDeep", "fStart", "fFirst", "fLength", "scale",
-                    "manual", "sepCount", "sepSpacing", "reinforcement", "bRoller", "bRollerLink", "bPitch", "bBrakes", "bSlope", "kPost", "kDimensions", "fBlank",
+                    "manual", "sepCount", "sepSpacing", "reinforcement", "bRoller", "bRollerLink", "bPitch", "bBrakes", "bSlope", "kHeaderType", "kPost", "kDimensions", "fBlank",
                     "kNumberFronts", "kNumberLevels", "kDrawRackName", "kDimensionsFrontal", "kDimensionsLateral", "kDimensionsPlanta", "kDerivedPostReinforced" },
                 All(vm).Skip(EssentialKeys.Length).Select(field => field.Key).ToArray());
             Assert.Null(Editor(linkable: false).BlankLink);
@@ -351,6 +353,31 @@ namespace RackCad.UI.Tests
 
             Assert.True(Element(vm, "bRollerLink").Unlink());
             Assert.Equal((BigRoller, false), (vm.Draft.Matrix.Fronts[0].RollerId, Plain(vm, "bRoller").IsReadOnly));
+        }
+
+        /// <summary>I-74 Lote 18: the type of cabecera by a variable, with the post of that type; its list is governed, and the one of the post is not.</summary>
+        [Fact]
+        public void TheTypeOfCabeceraIsGovernedByItsVariable()
+        {
+            var vm = Editor();
+            SelectiveChoiceItem List(string key) => vm.HeaderChoices.Single(choice => choice.Key == key);
+            Assert.StartsWith("Ese nombre no es de una variable de la lista", Refused(Element(vm, "kHeaderType"), "=COTAS"));
+            Enter(Element(vm, "kHeaderType"), "=TIPO");
+            Assert.Equal(("StructuralBolted", true, "Estructural atornillada"), (List("headerConstruction").SelectedValue, List("headerConstruction").IsReadOnly, Element(vm, "kHeaderType").EffectiveText));
+            Assert.Equal(new[] { "dynamic.headerType" }, Linked(vm));
+            Assert.False(List("post").IsReadOnly);
+            Assert.True(Element(vm, "kPost").IsReadOnly);
+
+            vm.TakeVariables(Register(type: "Formed"));
+            Assert.Equal(("Formed", false), (List("headerConstruction").SelectedValue, Element(vm, "kPost").IsReadOnly));
+            Enter(Element(vm, "kPost"), "=POSTE");
+            vm.TakeVariables(Register());
+            Assert.Contains("El poste está vinculado y el rack es estructural", vm.Message);
+            Assert.Equal("Formed", List("headerConstruction").SelectedValue);
+
+            Assert.True(Element(vm, "kPost").Unlink());
+            Assert.True(Element(vm, "kHeaderType").Unlink());
+            Assert.False(List("headerConstruction").IsReadOnly);
         }
 
         [Fact]

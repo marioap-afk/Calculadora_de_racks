@@ -40,7 +40,10 @@ namespace RackCad.UI.VentanaRackCad
 
         public DynamicFieldItem DerivedPostReinforcedLink => Beside(DynamicLinkedProperties.Reinforced);
 
-        /// <summary>The field of the variable of the post of the rack, under its list; null when the read carried no variables.</summary>
+        /// <summary>The field of the variable of the type of cabecera, under its list (I-74 Lote 18); null when the read carried no variables.</summary>
+        public DynamicFieldItem HeaderTypeLink => Beside(DynamicLinkedProperties.HeaderType);
+
+        /// <summary>The field of the variable of the post of the rack, under its list.</summary>
         public DynamicFieldItem PostLink => Beside(DynamicLinkedProperties.Post);
 
         /// <summary>The field of the variable of the detail of the dimensions, beside its list.</summary>
@@ -80,6 +83,8 @@ namespace RackCad.UI.VentanaRackCad
         {
             foreach (var (property, name) in RackBoxes)
                 PlaceBeside(property, LinkBeside("k" + name, SelectiveEditorViewModel.YesNoLinkLabel, property), name + "Link");
+            PlaceBeside(DynamicLinkedProperties.HeaderType,
+                LinkBeside("kHeaderType", "Tipo de cabecera: variable de lista", DynamicLinkedProperties.HeaderType, locked: TypeLocked()), nameof(HeaderTypeLink));
             PlaceBeside(DynamicLinkedProperties.Post, LinkBeside("kPost", "Poste: variable de lista", DynamicLinkedProperties.Post, locked: PostLocked()), nameof(PostLink));
             PlaceBeside(DynamicLinkedProperties.Dimensions, LinkBeside("kDimensions", SelectiveEditorViewModel.ChoiceLinkLabel, DynamicLinkedProperties.Dimensions), nameof(DimensionsLink));
             RaiseBoxes();
@@ -97,6 +102,10 @@ namespace RackCad.UI.VentanaRackCad
             PlaceBeside(DynamicSafetyProperties.Guide,
                 LinkBeside("cGuide", "Guía de entrada: variable Sí/No", DynamicSafetyProperties.Guide, PlacesOf(SelectedActiveCells())), nameof(GuideLink));
         }
+
+        // The same for the type of cabecera: the template of the rack gives it (I-74 Lote 18).
+        private string TypeLocked()
+            => _editor.CabeceraTemplate is { } template && !_editor.IsLinked(DynamicLinkedProperties.HeaderType) ? "Lo da la plantilla «" + template.Name + "»." : null;
 
         // Why the post cannot be given to a variable now; null when it can, or when it has one.
         private string PostLocked()

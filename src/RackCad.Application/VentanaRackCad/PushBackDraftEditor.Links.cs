@@ -4,6 +4,8 @@ using System.Linq;
 using RackCad.Application.Catalogs;
 using RackCad.Application.ProjectVariables;
 using RackCad.Application.Systems.Selective;
+using RackCad.Application.Systems.PushBack;
+using RackCad.Domain.RackFrames;
 using RackCad.Domain.Systems.PushBack;
 
 namespace RackCad.Application.VentanaRackCad
@@ -69,6 +71,18 @@ namespace RackCad.Application.VentanaRackCad
         }
 
         // ------------------------------------------------------------------ how the structure is put
+
+        /// <summary>
+        /// The type of cabecera of a variable (I-74 Lote 18): the rack takes the post a new one of that type has, with its peralte. With the type it
+        /// has nothing changes, so a post chosen by hand stays.
+        /// </summary>
+        internal void PutHeaderType(double value)
+        {
+            if (HeaderTypes.Of(value) is not { } type || type == State.HeaderConstruction || RackHeaderPosts.Default(Catalog, type) is not { } post) return;
+            State.HeaderConstruction = type;
+            State.PostCatalogId = post.Id.Trim();
+            State.PostPeralte = type == FrameConstruction.StructuralBolted ? post.Width : PushBackEditorInputs.NewDesign().PostPeralte;
+        }
 
         /// <summary>The rack has a side B that holds something: what its design calls a rack of two ways. «Dos sentidos» with every front in blank is not one yet.</summary>
         public bool HasSideB => IsTwoSided && Side(PushBackSide.B).Structure.Fronts.Any(front => front.IsActive);

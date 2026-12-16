@@ -122,7 +122,7 @@ namespace RackCad.Application.ProjectVariables
 
             if (type == VariableType.ChoiceHeaderType)
             {
-                return HeaderTypes.Of(value.Value).HasValue ? null : "«" + text + "» no es una opción de la lista «" + VariableTypes.ListName(type) + "»";
+                return HeaderTypes.Refusal(value.Value, text, products);
             }
 
             if (type == VariableType.ChoiceBeds)

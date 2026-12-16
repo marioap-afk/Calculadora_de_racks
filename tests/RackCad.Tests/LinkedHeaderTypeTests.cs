@@ -126,6 +126,21 @@ namespace RackCad.Tests
             Assert.Contains(says, refused.Error);
         }
 
+        /// <summary>Una cabecera propia es de un tipo, y la variable no la cambia por otra: el rack se rehúsa y dice qué cabecera es.</summary>
+        [Fact]
+        public void AnOwnCabeceraOfTheOtherTypeStopsTheChange()
+        {
+            var design = Draft().Design;
+            design.PostCabeceras[0] = new RackFrameConfigurationFactory(Catalog).Build(
+                RackFrameTemplateCatalog.FindStandardOrDefault(), design.PostId, 120.0, 42.0);
+            var rack = Rack(design, RackA, (Type, T));
+            var formed = Resolve(rack, FrameConstruction.Formed);
+            Assert.True(formed.IsSuccess, formed.Error);
+            var refused = Resolve(rack, FrameConstruction.StructuralBolted);
+            Assert.False(refused.IsSuccess);
+            Assert.Contains("este tiene cabeceras personalizadas de otro tipo", refused.Error);
+        }
+
         /// <summary>Un larguero elegido a mano que no atornilla detiene el cambio: la ventana no escribiría ese rack.</summary>
         [Fact]
         public void ALargueroThatDoesNotBoltStopsTheChange()

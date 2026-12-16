@@ -5,6 +5,7 @@ using RackCad.Application.Catalogs;
 using RackCad.Application.ProjectVariables;
 using RackCad.Application.Systems.Dynamic;
 using RackCad.Application.Systems.Selective;
+using RackCad.Domain.RackFrames;
 
 namespace RackCad.Application.VentanaRackCad
 {
@@ -53,6 +54,18 @@ namespace RackCad.Application.VentanaRackCad
             => SelectiveFormedOnlyBinding.Refusal(HeaderConstruction, IsLinked(DynamicLinkedProperties.PostPeralte), IsLinked(DynamicLinkedProperties.Post));
 
         // ------------------------------------------------------------------ how the counts of the structure are put
+
+        /// <summary>
+        /// The type of cabecera of a variable (I-74 Lote 18): the rack takes the post a new one of that type has, with its peralte. With the type it
+        /// has nothing changes, so a post chosen by hand stays.
+        /// </summary>
+        internal void PutHeaderType(double value)
+        {
+            if (HeaderTypes.Of(value) is not { } type || type == HeaderConstruction || RackHeaderPosts.Default(Catalog, type) is not { } post) return;
+            HeaderConstruction = type;
+            PostCatalogId = post.Id.Trim();
+            PostPeralte = type == FrameConstruction.StructuralBolted ? post.Width : DefaultPostPeralte(Catalog, PostCatalogId);
+        }
 
         /// <summary>The fronts of the rack become <paramref name="count"/>: the new ones copy the last one, and the rest leave from the end.</summary>
         internal void PutFrontCount(int count)

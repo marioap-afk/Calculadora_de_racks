@@ -233,7 +233,8 @@
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
-                        <!-- I-74 Lote 16: the post by a variable of its list. -->
+                        <!-- I-74 Lotes 18 and 16: the type of cabecera and the post by a variable of their lists. -->
+                        <ContentControl x:Name="HeaderTypeLink" Content="{Binding HeaderTypeLink}" Focusable="False" />
                         <ContentControl x:Name="PostLink" Content="{Binding PostLink}" Focusable="False" />
                         <ItemsControl x:Name="EssentialsList" ItemsSource="{Binding Essentials}"
                                       ItemsPanel="{StaticResource WrapItems}" />

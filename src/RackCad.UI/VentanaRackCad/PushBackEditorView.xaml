@@ -288,7 +288,8 @@
                                    Text="Escribe en todo el rack, en los dos lados. Para un frente, un nivel o una celda, usa «Matriz»." />
                         <ItemsControl ItemsSource="{Binding HeaderChoices}" ItemTemplate="{StaticResource ChoiceTemplate}"
                                       ItemsPanel="{StaticResource WrapItems}" />
-                        <!-- I-74 Lote 17: the post by a variable of its list. -->
+                        <!-- I-74 Lotes 18 and 17: the type of cabecera and the post by a variable of their lists. -->
+                        <ContentControl x:Name="HeaderTypeLink" Content="{Binding HeaderTypeLink}" Focusable="False" />
                         <ContentControl x:Name="PostLink" Content="{Binding PostLink}" Focusable="False" />
                         <ItemsControl x:Name="EssentialsList" ItemsSource="{Binding Essentials}"
                                       ItemsPanel="{StaticResource WrapItems}" />

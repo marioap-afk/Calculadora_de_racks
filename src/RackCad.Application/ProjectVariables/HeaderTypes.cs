@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using RackCad.Application.Catalogs;
 using RackCad.Domain.RackFrames;
+using RackCad.Domain.Systems.Shared;
 
 namespace RackCad.Application.ProjectVariables
 {
@@ -29,6 +31,23 @@ namespace RackCad.Application.ProjectVariables
         }
 
         public static string Label(FrameConstruction construction) => Options.First(option => option.Text == construction.ToString()).Label;
+
+        /// <summary>
+        /// Why a rack does not take that option: it is not one of the list, or the catalog has no post for a cabecera of that type; null when it
+        /// does. With no catalog only the list is judged.
+        /// </summary>
+        internal static string Refusal(double value, string text, RackCatalog catalog)
+            => Of(value) is not { } type ? "«" + text + "» no es una opción de la lista «" + VariableTypes.ListName(VariableType.ChoiceHeaderType) + "»"
+                : catalog != null && RackHeaderPosts.Default(catalog, type) == null ? "el catálogo no tiene postes para una cabecera «" + Label(type) + "»"
+                : null;
+
+        /// <summary>
+        /// Why that type does not go with the template of cabecera of a Dinámico or of a Push Back (I-76), which gives its own; null when it does.
+        /// </summary>
+        internal static string Misfit(DrawingCabeceraTemplate template, FrameConstruction type)
+            => template?.Cabecera is { } cabecera && cabecera.Construction != type
+                ? "lo da la plantilla de cabecera «" + template.Name + "». Desvincula el tipo de cabecera, o elige «Calculadas» en «Plantilla de cabecera»."
+                : null;
 
         /// <summary>The words of a change of the type, for the notice of a rack.</summary>
         internal static string Change(FrameConstruction before, FrameConstruction after)

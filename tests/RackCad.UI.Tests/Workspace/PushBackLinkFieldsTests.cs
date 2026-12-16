@@ -33,13 +33,15 @@ namespace RackCad.UI.Tests
         };
 
         /// <summary>X (50 in), N (3), PESO (1500), SI, and the lists of the post, the dimensions, the beds and the tope.</summary>
-        internal static ProjectVariablesReadResult Register(double x = 50.0, double n = 3.0, double weight = 1500.0, bool yes = true, string beds = nameof(PushBackCellBeds.SoloA))
+        internal static ProjectVariablesReadResult Register(double x = 50.0, double n = 3.0, double weight = 1500.0, bool yes = true, string beds = nameof(PushBackCellBeds.SoloA),
+            string type = "StructuralBolted")
         {
             var catalog = UiSupport.LoadCatalogSafe();
             return Variables(Variable(1, "X", VariableType.Length, x), Variable(2, "N", VariableType.Number, n), Variable(3, "PESO", VariableType.Number, weight),
                 Variable(4, "SI", VariableType.Boolean, SelectiveYesNoProperties.Of(yes)), Variable(5, "COTAS", VariableType.ChoiceDimensions, null, "Detailed"),
                 Variable(6, "POSTE", VariableType.ChoicePost, null, catalog.PostProfiles[0].Id.Trim()), Variable(7, "CAMAS", VariableType.ChoiceBeds, null, beds),
-                Variable(8, "TOPE", VariableType.ChoiceTopeVariant, null, SelectiveChoiceOffers.Options(VariableType.ChoiceTopeVariant, catalog)[0].Text));
+                Variable(8, "TOPE", VariableType.ChoiceTopeVariant, null, SelectiveChoiceOffers.Options(VariableType.ChoiceTopeVariant, catalog)[0].Text),
+                Variable(9, "TIPO", VariableType.ChoiceHeaderType, null, type)); // I-74 Lote 18
         }
 
         /// <summary>Two fronts of 3 levels; with side B, the two sides the same.</summary>
@@ -61,7 +63,7 @@ namespace RackCad.UI.Tests
 
         private static IEnumerable<DynamicFieldItem> All(PushBackEditorViewModel vm) => vm.Essentials.Concat(vm.TwoWayFields).Concat(vm.CellFields).Concat(vm.DepthFields)
             .Concat(vm.BeamFields).Concat(vm.FrontFields).Concat(vm.PostFields).Concat(vm.AdvancedFields).Concat(vm.TopeFields).Concat(vm.StructureRows.Select(row => row.Override))
-            .Concat(new[] { vm.PostLink, vm.DimensionsLink, vm.BlankLink, vm.DrawPalletLink, vm.TopeLink, vm.BedsLink, vm.TwoWayLink, vm.CentralSeparatorLink,
+            .Concat(new[] { vm.HeaderTypeLink, vm.PostLink, vm.DimensionsLink, vm.BlankLink, vm.DrawPalletLink, vm.TopeLink, vm.BedsLink, vm.TwoWayLink, vm.CentralSeparatorLink,
                 vm.NumberFrontsLink, vm.NumberLevelsLink, vm.DrawRackNameLink, vm.DimensionsFrontalLink, vm.DimensionsLateralLink, vm.DimensionsPlantaLink,
                 vm.DerivedPostReinforcedLink }.Where(field => field != null));
 
@@ -449,6 +451,30 @@ namespace RackCad.UI.Tests
             item.Cancel();
             Assert.Equal(string.Empty, item.Error);
             Assert.False(item.IsPending);
+        }
+
+        /// <summary>I-74 Lote 18: the type of cabecera by a variable, with the post of that type; its list is governed, and the one of the post is not.</summary>
+        [Fact]
+        public void TheTypeOfCabeceraIsGovernedByItsVariable()
+        {
+            var vm = Editor();
+            Assert.StartsWith("Ese nombre no es de una variable de la lista", Refused(Element(vm, "kHeaderType"), "=COTAS"));
+            Enter(Element(vm, "kHeaderType"), "=TIPO");
+            Assert.Equal(("StructuralBolted", true, "Estructural atornillada"), (List(vm, "headerConstruction").SelectedValue, List(vm, "headerConstruction").IsReadOnly, Element(vm, "kHeaderType").EffectiveText));
+            Assert.Equal(new[] { "pushback.headerType" }, Linked(vm));
+            Assert.False(List(vm, "post").IsReadOnly);
+            Assert.True(Element(vm, "kPost").IsReadOnly);
+
+            vm.TakeVariables(Register(type: "Formed"));
+            Assert.Equal(("Formed", false), (List(vm, "headerConstruction").SelectedValue, Element(vm, "kPost").IsReadOnly));
+            Enter(Element(vm, "kPost"), "=POSTE");
+            vm.TakeVariables(Register());
+            Assert.Contains("El poste está vinculado y el rack es estructural", vm.Message);
+            Assert.Equal("Formed", List(vm, "headerConstruction").SelectedValue);
+
+            Assert.True(Element(vm, "kPost").Unlink());
+            Assert.True(Element(vm, "kHeaderType").Unlink());
+            Assert.False(List(vm, "headerConstruction").IsReadOnly);
         }
 
         [Fact]

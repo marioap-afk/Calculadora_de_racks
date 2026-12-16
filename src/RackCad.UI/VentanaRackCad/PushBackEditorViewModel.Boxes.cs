@@ -46,6 +46,9 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>The field of the variable of «Separador central», beside its box.</summary>
         public DynamicFieldItem CentralSeparatorLink => _links.Beside(PushBackLinkedProperties.CentralSeparator);
 
+        /// <summary>The field of the variable of the type of cabecera, under its list (I-74 Lote 18).</summary>
+        public DynamicFieldItem HeaderTypeLink => _links.Beside(PushBackLinkedProperties.HeaderType);
+
         /// <summary>The field of the variable of the post of the rack, under its list.</summary>
         public DynamicFieldItem PostLink => _links.Beside(PushBackLinkedProperties.Post);
 
@@ -99,6 +102,8 @@ namespace RackCad.UI.VentanaRackCad
                 hint: IsTwoSided && !_draft.HasSideB ? "El lado B está en blanco: todavía no es un rack de dos sentidos." : null), nameof(TwoWayLink));
             _links.PlaceBeside(PushBackLinkedProperties.CentralSeparator, _links.LinkBeside("kCentralSeparator", SelectiveEditorViewModel.YesNoLinkLabel,
                 PushBackLinkedProperties.CentralSeparator, offered: _draft.HasSideB), nameof(CentralSeparatorLink));
+            _links.PlaceBeside(PushBackLinkedProperties.HeaderType,
+                _links.LinkBeside("kHeaderType", "Tipo de cabecera: variable de lista", PushBackLinkedProperties.HeaderType, locked: TypeLocked()), nameof(HeaderTypeLink));
             _links.PlaceBeside(PushBackLinkedProperties.Post,
                 _links.LinkBeside("kPost", "Poste: variable de lista", PushBackLinkedProperties.Post, locked: PostLocked()), nameof(PostLink));
             _links.PlaceBeside(PushBackLinkedProperties.Dimensions,
@@ -138,6 +143,10 @@ namespace RackCad.UI.VentanaRackCad
                 _links.LinkBeside("lRearPeralte", "Peralte posterior: con variable", PushBackLinkedProperties.RearPeralte, at, unit: "in"),
             }.Where(item => item != null);
         }
+
+        // The same for the type of cabecera: the template of the rack gives it (I-74 Lote 18).
+        private string TypeLocked()
+            => _draft.State.CabeceraTemplate is { } template && !_draft.IsLinked(PushBackLinkedProperties.HeaderType) ? "Lo da la plantilla «" + template.Name + "»." : null;
 
         // Why the post cannot be given to a variable now; null when it can, or when it has one.
         private string PostLocked()

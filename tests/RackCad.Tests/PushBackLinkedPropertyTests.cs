@@ -121,6 +121,7 @@ namespace RackCad.Tests
                 ["pushback.tolerance"] = (VariableType.Length, LinkedPropertyDomain.Positive, null),
                 ["pushback.gap"] = (VariableType.Length, LinkedPropertyDomain.NonNegative, null),
                 ["pushback.centralSeparator"] = (VariableType.Boolean, LinkedPropertyDomain.YesNo, null),
+                ["pushback.headerType"] = (VariableType.ChoiceHeaderType, LinkedPropertyDomain.Choice, null), // I-74 Lote 18
                 ["pushback.post"] = (VariableType.ChoicePost, LinkedPropertyDomain.Choice, null),
                 ["pushback.postPeralte"] = (VariableType.Length, LinkedPropertyDomain.NonNegative, null),
                 ["pushback.textScale"] = (VariableType.Number, LinkedPropertyDomain.PositiveNumber, null),

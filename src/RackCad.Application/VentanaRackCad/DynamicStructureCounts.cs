@@ -16,6 +16,7 @@ namespace RackCad.Application.VentanaRackCad
         {
             if (before == null || after == null) return null;
             var changes = new List<string>();
+            if (HeaderTypes.Change(before.HeaderConstruction, after.HeaderConstruction) is { } type) changes.Add(type); // I-74 Lote 18
             var (was, now) = (before.Fronts.Count, after.Fronts.Count);
             var (shrinks, grows) = (now < was, now > was);
             if (was != now) changes.Add("pasa de " + SelectiveStructureCounts.Count(was, "frente", "frentes") + " a " + SelectiveStructureCounts.Count(now, "frente", "frentes"));

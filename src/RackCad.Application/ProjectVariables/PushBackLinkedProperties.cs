@@ -106,6 +106,7 @@ namespace RackCad.Application.ProjectVariables
         public static readonly PropertyId Tolerance = PropertyId.Parse("pushback.tolerance");
         public static readonly PropertyId Gap = PropertyId.Parse("pushback.gap");
         public static readonly PropertyId CentralSeparator = PropertyId.Parse("pushback.centralSeparator");
+        public static readonly PropertyId HeaderType = PropertyId.Parse("pushback.headerType"); // I-74 Lote 18
         public static readonly PropertyId Post = PropertyId.Parse("pushback.post");
         public static readonly PropertyId PostPeralte = PropertyId.Parse("pushback.postPeralte");
         public static readonly PropertyId TextScale = PropertyId.Parse("pushback.textScale");
@@ -156,11 +157,12 @@ namespace RackCad.Application.ProjectVariables
         internal const string Prefix = "pushback.";
 
         /// <summary>
-        /// The order the values are put in: whether there is a side B, then the fronts, then what each front is made of, then the pieces, and then
+        /// The order the values are put in: the type of cabecera, which brings its post (Lote 18); whether there is a side B, then the fronts, then what each front is made of, then the pieces, and then
         /// the measures of what there is (a peralte goes after its larguero).
         /// </summary>
         internal static class Order
         {
+            internal const int HeaderType = -1;
             internal const int TwoWay = 0;
             internal const int Fronts = 1;
             internal const int Shape = 2;
@@ -302,7 +304,16 @@ namespace RackCad.Application.ProjectVariables
                 with { Misfit = (draft, at) => PeralteMisfit(draft.AllowedRearPeraltes(), PushCellOf(draft, at).HighEndBeamPeralte) },
             OfCell(BeamLength, LinkedPropertyDomain.Positive, cell => cell.BeamLengthOverride ?? Empty, (cell, value) => cell.BeamLengthOverride = OrEmpty(value),
                 "Largo manual", "largo manual", 45) with { Automatic = Empty },
-        }.Concat(PushBackSafetyProperties.Fields(FirstOrder + 46)).Select(field => new PushBackLinkedProperty(field)).ToList();
+            // I-74 Lote 18: with another type the rack takes the post of a new one of that type; the template, when there is one, gives its own.
+            OfRack(HeaderType, VariableType.ChoiceHeaderType, LinkedPropertyDomain.Choice, draft => HeaderTypes.Of(draft.State.HeaderConstruction),
+                (draft, value) => draft.PutHeaderType(value), "Tipo de cabecera", "tipo de cabecera", false, 46)
+                with
+                {
+                    PutOrder = Order.HeaderType,
+                    Refuses = (catalog, value) => Sentence(SelectiveChoiceOffers.Refusal(VariableType.ChoiceHeaderType, catalog, FrameConstruction.Formed, value)),
+                    Misfit = (draft, at) => HeaderTypes.Misfit(draft.State.CabeceraTemplate, draft.State.HeaderConstruction),
+                },
+        }.Concat(PushBackSafetyProperties.Fields(FirstOrder + 47)).Select(field => new PushBackLinkedProperty(field)).ToList();
 
         private static readonly IReadOnlyDictionary<PropertyId, PushBackLinkedProperty> ById = Rows.ToDictionary(row => row.PropertyId);
 

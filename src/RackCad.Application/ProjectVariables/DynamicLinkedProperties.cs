@@ -63,8 +63,9 @@ namespace RackCad.Application.ProjectVariables
 
         private bool IsCount { get; }
 
-        // The fronts first, then the counts of each front that stays, and then the measures of what there is.
-        internal override int PutOrder => !IsCount ? 2 : Place.HasValue ? 1 : 0;
+        // The type of cabecera brings its post, so it goes before everything (Lote 18); then the fronts, then the counts of each front that stays, and
+        // then the measures of what there is.
+        internal override int PutOrder => PropertyId == DynamicLinkedProperties.HeaderType ? -1 : !IsCount ? 2 : Place.HasValue ? 1 : 0;
 
         // 48 in from a formula in millimeters is 48.00000000000001, and the rack would not write it: it is the depth it has, or it would look changed for ever.
         internal override bool Same(double now, double value)
@@ -108,7 +109,9 @@ namespace RackCad.Application.ProjectVariables
         /// Why this field never takes that value («el lado general no puede ser «Automático»…»), or null: asked before it is put, because a
         /// variant of another family would take the piece out of the rack.
         /// </summary>
-        internal override string Refuses(double value, RackCatalog catalog) => Safety?.Refusal?.Invoke(catalog, value);
+        internal override string Refuses(double value, RackCatalog catalog)
+            => PropertyId != DynamicLinkedProperties.HeaderType ? Safety?.Refusal?.Invoke(catalog, value)
+                : SelectiveChoiceOffers.Refusal(VariableType.ChoiceHeaderType, catalog, default, value) is { } refused ? refused + "." : null;
 
         /// <summary>
         /// Why the number this field has in the draft does not go with the rest of the rack («debe ser uno del catálogo: 3, 4 y 5 in.»), or null:
@@ -144,7 +147,10 @@ namespace RackCad.Application.ProjectVariables
         public static readonly PropertyId PalletWeight = PropertyId.Parse("dynamic.cell.palletWeight");
         public static readonly PropertyId Clear = PropertyId.Parse("dynamic.cell.clear");
 
-        // I-74 Lote 16: the rest of the window but the type of cabecera; the ones of the safety are in DynamicSafetyProperties.
+        // I-74 Lote 18: the type of every cabecera of the rack.
+        public static readonly PropertyId HeaderType = PropertyId.Parse("dynamic.headerType");
+
+        // I-74 Lote 16: the rest of the window; the ones of the safety are in DynamicSafetyProperties.
         public static readonly PropertyId Post = PropertyId.Parse("dynamic.post");
         public static readonly PropertyId ManualHeight = PropertyId.Parse("dynamic.manualHeight");
         public static readonly PropertyId SeparatorCount = PropertyId.Parse("dynamic.separatorCount");
@@ -293,7 +299,11 @@ namespace RackCad.Application.ProjectVariables
                 (level, design) => level.IntermediateBeamDepth, cell => cell.IntermediateBeamDepth, (cell, value) => cell.IntermediateBeamDepth = value,
                 "Peralte intermedio", "peralte intermedio", 33,
                 judge: (draft, at) => PeralteMisfit(draft, CellOf(draft, at).IntermediateBeamCatalogId, DynamicRackDefaults.DefaultIntermediateBeamDepth, CellOf(draft, at).IntermediateBeamDepth)),
-        }.Concat(DynamicSafetyProperties.Rows(FirstOrder + 34)).ToList();
+            // I-74 Lote 18: with another type the rack takes the post of a new one of that type; the template, when there is one, gives its own.
+            OfRack(HeaderType, VariableType.ChoiceHeaderType, LinkedPropertyDomain.Choice, false,
+                design => HeaderTypes.Of(design.HeaderConstruction), draft => HeaderTypes.Of(draft.HeaderConstruction), (draft, value) => draft.PutHeaderType(value),
+                "Tipo de cabecera", "tipo de cabecera", false, 34, judge: (draft, at) => HeaderTypes.Misfit(draft.CabeceraTemplate, draft.HeaderConstruction)),
+        }.Concat(DynamicSafetyProperties.Rows(FirstOrder + 35)).ToList();
 
         private static readonly IReadOnlyDictionary<PropertyId, DynamicLinkedProperty> ById = Rows.ToDictionary(row => row.PropertyId);
 
