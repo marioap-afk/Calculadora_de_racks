@@ -110,7 +110,7 @@ namespace RackCad.Plugin
             var referenceCount = includeReferenceCount
                 ? record.GetBlockReferenceIds(directOnly: true, forceValidity: false).Count
                 : 0;
-            envelope = new RackEnvelopeScan(id, embed, referenceCount, record.Name);
+            envelope = new RackEnvelopeScan(id, embed, referenceCount, record.Name, record.IsDependent);
             return true;
         }
     }
@@ -122,12 +122,13 @@ namespace RackCad.Plugin
     /// </summary>
     internal readonly struct RackEnvelopeScan
     {
-        public RackEnvelopeScan(ObjectId definitionId, RackEmbedDocument embed, int directReferenceCount, string blockName = null)
+        public RackEnvelopeScan(ObjectId definitionId, RackEmbedDocument embed, int directReferenceCount, string blockName = null, bool isDependent = false)
         {
             DefinitionId = definitionId;
             Embed = embed;
             DirectReferenceCount = directReferenceCount;
             BlockName = blockName;
+            IsDependent = isDependent;
         }
 
         public ObjectId DefinitionId { get; }
@@ -141,5 +142,8 @@ namespace RackCad.Plugin
         /// cannot be interpreted -- there is no RackId to name it by, and inventing one is forbidden (I-47 G13).
         /// </summary>
         public string BlockName { get; }
+
+        /// <summary>The definition comes with an external reference: this drawing does not own its data (ADR-0039 §8).</summary>
+        public bool IsDependent { get; }
     }
 }

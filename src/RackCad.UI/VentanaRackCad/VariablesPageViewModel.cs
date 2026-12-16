@@ -390,8 +390,15 @@ namespace RackCad.UI.VentanaRackCad
 
         public bool IsWriting => _isWriting;
 
-        public bool IsDirty => IsLoaded && (Rows.Any(r => r.IsNew || r.IsRemoved || r.NameChanged || r.DefinitionChanged)
-                                            || Broken.Any(b => b.IsQueued) || PropertiesChanged);
+        /// <summary>There is something «Actualizar» would write: the draft, or a property of the project whose text is behind its variable.</summary>
+        public bool IsDirty => HasDraft || PropertiesChanged;
+
+        /// <summary>
+        /// Something the user changed: what «Descartar» drops, and what a read or the end of the drawing would lose. A text that is behind its
+        /// variable is not (I-74 Lote 19): nobody wrote it, and it would stop the page from reading the drawing again.
+        /// </summary>
+        public bool HasDraft => IsLoaded && (Rows.Any(r => r.IsNew || r.IsRemoved || r.NameChanged || r.DefinitionChanged)
+                                             || Broken.Any(b => b.IsQueued) || PropertiesEdited);
 
         public string StatusText => _isWriting ? "Escribiendo" : IsDirty ? "Modificado" : "Limpio";
 
@@ -429,9 +436,9 @@ namespace RackCad.UI.VentanaRackCad
 
         public bool CanUpdate => CanEdit && IsDirty && UpdateBlockedText.Length == 0;
 
-        public bool CanDiscard => CanEdit && IsDirty;
+        public bool CanDiscard => CanEdit && HasDraft;
 
-        public bool CanRead => !_isWriting && !_isReading && !IsDirty;
+        public bool CanRead => !_isWriting && !_isReading && !HasDraft;
 
         /// <summary>Why «Actualizar» cannot write the draft now; empty when it can or there is nothing to write.</summary>
         public string UpdateBlockedText
@@ -741,8 +748,10 @@ namespace RackCad.UI.VentanaRackCad
         public string PropertiesHelp =>
             "Hasta 50 propiedades. El nombre es obligatorio, de hasta 80 caracteres y sin repetir otro. El valor puede quedar vacío, admite varias líneas y llega a 1000 caracteres.";
 
-        private bool PropertiesChanged => IsLoaded && ProjectPropertiesWritable
-                                           && (_propertiesBehind || !CustomPropertiesBatch.IsUnchanged(_read.ProjectProperties.Document, PropertyDrafts()));
+        private bool PropertiesChanged => PropertiesEdited || (IsLoaded && ProjectPropertiesWritable && _propertiesBehind);
+
+        private bool PropertiesEdited => IsLoaded && ProjectPropertiesWritable
+                                         && !CustomPropertiesBatch.IsUnchanged(_read.ProjectProperties.Document, PropertyDrafts());
 
         private IReadOnlyList<CustomPropertyDraftEntry> PropertyDrafts() => Properties.Select(p => p.ToDraft()).ToList();
 
@@ -785,7 +794,7 @@ namespace RackCad.UI.VentanaRackCad
                 return false;
             }
 
-            if (IsDirty || _isWriting)
+            if (HasDraft || _isWriting)
             {
                 Say("La página tiene un borrador con cambios: no se reemplazó con la lectura.", false);
                 RaiseAll();
@@ -1607,7 +1616,7 @@ namespace RackCad.UI.VentanaRackCad
         {
             foreach (var name in new[]
                      {
-                         nameof(IsDirty), nameof(StatusText), nameof(DiffText), nameof(CanUpdate), nameof(CanDiscard), nameof(CanRead),
+                         nameof(IsDirty), nameof(HasDraft), nameof(StatusText), nameof(DiffText), nameof(CanUpdate), nameof(CanDiscard), nameof(CanRead),
                          nameof(UpdateBlockedText), nameof(Changes), nameof(HasChanges), nameof(RedrawText), nameof(Conflicts), nameof(WritingText),
                          nameof(VariablesTabHeader), nameof(PropertiesTabHeader), nameof(RedrawnRackIds),
                      })

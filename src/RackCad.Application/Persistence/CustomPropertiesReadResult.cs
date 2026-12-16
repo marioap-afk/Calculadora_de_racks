@@ -73,6 +73,18 @@ namespace RackCad.Application.Persistence
         public bool CanWrite
             => Outcome == CustomPropertiesReadOutcome.Absent || Outcome == CustomPropertiesReadOutcome.Readable;
 
+        /// <summary>
+        /// The text of a collection that was there and cannot be written, to say whether it names a variable (I-74 Lote 19, ADR-0065); null for
+        /// the rest, and when there was no text to keep.
+        /// </summary>
+        internal string UnwritableText { get; private set; }
+
+        internal CustomPropertiesReadResult KeepingItsText(string text)
+        {
+            if (!CanWrite) UnwritableText = text;
+            return this;
+        }
+
         internal static CustomPropertiesReadResult Absent()
             => new CustomPropertiesReadResult(CustomPropertiesReadOutcome.Absent, CustomPropertiesDocument.CreateNew(), null, NoIds);
 

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -24,6 +25,11 @@ namespace RackCad.Application.Persistence
         /// text, so changing it would orphan them.
         /// </summary>
         public const string KindCantilever = "cantilever";
+
+        /// <summary>The kinds this version knows, compared without case; a rack of another one is of a later version, and only that one writes it.</summary>
+        internal static bool IsKnownKind(string kind)
+            => new[] { KindSelective, KindDynamic, KindCabecera, KindCama, KindPushBack, KindCantilever }
+                .Any(known => string.Equals(known, kind, StringComparison.OrdinalIgnoreCase));
 
         public const string ViewFrontal = "frontal";
         public const string ViewLateral = "lateral";

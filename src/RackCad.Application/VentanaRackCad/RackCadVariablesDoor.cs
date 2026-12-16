@@ -167,6 +167,8 @@ namespace RackCad.Application.VentanaRackCad
             if (!batch.IsSuccess)
                 return VariablesWritePlan.Refused(batch.Errors[0].Text + " No se escribió nada.");
 
+            if (UnwritableUse(registry, projectProperties, batch.Texts) is { } unwritable) return VariablesWritePlan.Refused(unwritable);
+
             CustomPropertiesDocument properties = null;
             if (desired != null)
             {
@@ -191,6 +193,18 @@ namespace RackCad.Application.VentanaRackCad
                 ProjectEntries = properties == null ? null : desired,
                 Texts = batch.Texts,
             };
+        }
+
+        // The properties of the project that this version cannot write and that name a text the draft changes or deletes: as the ones of a rack
+        // (RackPropertyLinks), they stop the write, because leaving them behind would be a change that looks complete and is not.
+        private static string UnwritableUse(ProjectVariablesReadResult registry, CustomPropertiesReadResult properties, PropertyTexts after)
+        {
+            if (properties == null || properties.CanWrite || properties.UnwritableText == null) return null;
+            var used = ProjectVariableTexts.Of(registry).Variables.FirstOrDefault(variable =>
+                !string.Equals(after?.TextOf(variable.VariableId), variable.Text, StringComparison.Ordinal)
+                && properties.UnwritableText.Contains(variable.VariableId, StringComparison.OrdinalIgnoreCase));
+            return used == null ? null
+                : "Las propiedades del proyecto usan la variable «" + used.Name + "» y esta versión no las puede escribir: " + properties.Error + " No se escribió nada.";
         }
 
         // A property of the project whose variable the draft deletes («Desvincular todos y eliminar») keeps the text it had, without the link.

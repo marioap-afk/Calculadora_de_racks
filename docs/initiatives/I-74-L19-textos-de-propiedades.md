@@ -67,7 +67,9 @@ Que un dato que se repite, como el cliente o la obra, se escriba una vez. El Own
 5. «Eliminar» no se ofrece mientras alguna propiedad la sigue. «Desvincular todos y eliminar…» conserva el texto en cada una.
 6. Un rack traído de otro dibujo, cuya variable no está en este, conserva su texto y lo dice. Si la variable está con otro texto, su pestaña queda
    «Modificada» y «Actualizar» escribe el de este dibujo.
-7. El BOM, el Excel y una versión anterior leen la propiedad como siempre.
+7. Un rack que esta versión no puede escribir, o las propiedades de un proyecto de una versión posterior, detienen solo el cambio de la variable que usan,
+   y se dice cuál. Los racks de una referencia externa no cuentan.
+8. El BOM, el Excel y una versión anterior leen la propiedad como siempre.
 
 ## 4. Puntos que toca
 

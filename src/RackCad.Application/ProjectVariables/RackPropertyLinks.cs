@@ -47,7 +47,7 @@ namespace RackCad.Application.ProjectVariables
             var uses = new List<(string RackId, string Name, List<string> Properties)>();
             foreach (var (entry, read) in Naming(entries, new[] { variable.Value }))
             {
-                var names = !read.CanWrite
+                var names = !CanWrite(entry, read)
                     ? new List<string> { UnreadableName }
                     : read.Document.Entries.Where(property => CustomPropertiesBatch.SameVariable(property.VariableId, variable.Value)).Select(property => property.Name).ToList();
                 if (names.Count == 0) continue;
@@ -153,10 +153,11 @@ namespace RackCad.Application.ProjectVariables
             error = null;
             foreach (var (entry, read) in Naming(entries, variables))
             {
-                if (!read.CanWrite)
+                if (!CanWrite(entry, read))
                 {
                     error = "Las propiedades de " + (string.IsNullOrWhiteSpace(entry.RackName) ? "un rack sin nombre" : entry.RackName.Trim())
-                            + " usan esta variable de texto y esta versión no las puede escribir: " + read.Error;
+                            + " usan esta variable de texto y esta versión no las puede escribir: "
+                            + (read.CanWrite ? "el rack es de un tipo que no conoce («" + entry.Kind + "»)." : read.Error);
                     return false;
                 }
 
@@ -166,6 +167,9 @@ namespace RackCad.Application.ProjectVariables
 
             return true;
         }
+
+        // A rack of a kind this version does not know is not written either, as its tab «Propiedades» (ADR-0039 §7).
+        private static bool CanWrite(ProjectVariableScanEntry entry, CustomPropertiesReadResult read) => read.CanWrite && RackEmbedDocument.IsKnownKind(entry.Kind);
 
         // The views whose collection names one of the variables in its text, read.
         private static IEnumerable<(ProjectVariableScanEntry Entry, CustomPropertiesReadResult Read)> Naming(

@@ -516,7 +516,7 @@ namespace RackCad.Plugin
                              transaction, document.Database, includeReferenceCount: true))
                 {
                     swept.Add(ProjectVariableScanProjection.Project(
-                        envelope.DefinitionId.Handle.ToString(), envelope.Embed, envelope.DirectReferenceCount));
+                        envelope.DefinitionId.Handle.ToString(), envelope.Embed, envelope.DirectReferenceCount, envelope.IsDependent));
                 }
 
                 transaction.Commit();
