@@ -5,14 +5,16 @@ using System.Linq;
 namespace RackCad.Application.ProjectVariables
 {
     /// <summary>
-    /// How a linkable property of the Selectivo is named (I-74 Lote 02, Proposal V3 §§2, 4.5) and which field of the window edits it:
-    /// a read-only view of the rows of <see cref="SelectiveLinkedProperties"/>, which declare it (Lote 03, Proposal V3 §2.1). It is the
-    /// one authority of those words for the reconciler, the door of the window and the page «Variables», and it holds no data of its own.
+    /// How a linkable property is named (I-74 Lote 02, Proposal V3 §§2, 4.5) and which field of the window edits it: a read-only view of the
+    /// rows of <see cref="SelectiveLinkedProperties"/>, which declare it (Lote 03, Proposal V3 §2.1), and of those of
+    /// <see cref="DynamicLinkedProperties"/> (Lote 15, ADR-0064). It is the one authority of those words for the reconciler, the door of the
+    /// window and the page «Variables», and it holds no data of its own.
     /// </summary>
     public static class SelectiveLinkedPropertyLabels
     {
         private static readonly IReadOnlyDictionary<PropertyId, SelectiveLinkedText> Entries =
             SelectiveLinkedProperties.All.Ordered().Concat(SelectiveLinkedProperties.All.OfElements())
+                .Concat<LinkedPropertyRow>(DynamicLinkedProperties.Catalogue)
                 .Where(row => row.Text != null).ToDictionary(row => row.PropertyId, row => row.Text);
 
         /// <summary>The order given to a property that is not in the table: after every known one.</summary>
@@ -56,19 +58,19 @@ namespace RackCad.Application.ProjectVariables
 
         /// <summary>The element of the rack <paramref name="property"/> is about; null when it is of the whole rack or of a family.</summary>
         public static SelectivePlace? PlaceOf(PropertyId property)
-            => SelectiveLinkedProperties.All.TryGetDescriptor(property, out var row) ? row.Place : null;
+            => Row(property)?.Place;
 
         /// <summary>A yes/no of the catalogue (I-74 Lote 06, ADR-0058).</summary>
         public static bool IsYesNo(PropertyId property)
-            => SelectiveLinkedProperties.All.TryGetDescriptor(property, out var row) && row.Domain == LinkedPropertyDomain.YesNo;
+            => Row(property)?.Domain == LinkedPropertyDomain.YesNo;
 
         /// <summary>A choice of a list of the catalogue (I-74 Lote 07, ADR-0059).</summary>
         public static bool IsChoice(PropertyId property)
-            => SelectiveLinkedProperties.All.TryGetDescriptor(property, out var row) && row.Domain == LinkedPropertyDomain.Choice;
+            => Row(property)?.Domain == LinkedPropertyDomain.Choice;
 
         /// <summary>The list of a choice («Larguero», «Variante de tope»); null for a property that is not one.</summary>
         public static string ListName(PropertyId property)
-            => SelectiveLinkedProperties.All.TryGetDescriptor(property, out var row) && row.Domain == LinkedPropertyDomain.Choice
+            => Row(property) is { Domain: LinkedPropertyDomain.Choice } row
                 ? VariableTypes.ListName(row.VariableType)
                 : null;
 
@@ -76,7 +78,7 @@ namespace RackCad.Application.ProjectVariables
         /// A value of <paramref name="property"/> as a text says it: «Sí» or «No» for a yes/no, the option for a choice, else «3.5 in».
         /// </summary>
         public static string ValueText(PropertyId property, double value)
-            => LinkedPropertyDomains.Text(SelectiveLinkedProperties.All.TryGetDescriptor(property, out var row) ? row.Domain : (LinkedPropertyDomain?)null, value);
+            => LinkedPropertyDomains.Text(Row(property)?.Domain, value);
 
         /// <summary>
         /// <paramref name="properties"/> as a text lists them, in the order they come (I-74 Lote 04, ADR-0056): each one by its
@@ -99,6 +101,8 @@ namespace RackCad.Application.ProjectVariables
         private static SelectiveLinkedText Find(PropertyId propertyId)
             => propertyId.IsEmpty ? null
                 : Entries.TryGetValue(propertyId, out var entry) ? entry
-                : SelectiveLinkedProperties.All.TryGetDescriptor(propertyId, out var row) ? row.Text : null;
+                : Row(propertyId)?.Text;
+
+        private static LinkedPropertyRow Row(PropertyId property) => property.IsEmpty ? null : LinkedPropertyCatalogues.Find(property);
     }
 }

@@ -73,8 +73,9 @@ namespace RackCad.Application.Persistence
 
             // The wrapper answers for a Dinámico and a Push Back, which have no version that an earlier build checks:
             // with structural cabeceras it moves to their line, and it never comes back (ADR-0054).
-            document.SchemaVersion = StructuralSystemSchema.ResolveWrapperWriteVersion(
-                project.SourceDocument?.SchemaVersion, CarriesStructuralCabeceras(document));
+            // With a field governed by a variable it moves to the line of the links (ADR-0064), with the same rule.
+            document.SchemaVersion = LinkedSystemSchema.ResolveWrapperWriteVersion(
+                project.SourceDocument?.SchemaVersion, CarriesStructuralCabeceras(document), document.DynamicSystem?.CarriesLinks() == true);
             return document;
         }
 
@@ -101,7 +102,7 @@ namespace RackCad.Application.Persistence
         /// <summary>
         /// Carry the JSON fields this build does not know about from the loaded <paramref name="source"/> onto the freshly
         /// written <paramref name="document"/> (I-11 D3). Only UNKNOWN keys move: wrapper-level extension data, plus the
-        /// extension data of the two I-11 payloads (FlowBed / Larguero) when the active payload matches. Known payload slots
+        /// extension data of the two I-11 payloads (FlowBed / Larguero) and of the Dinámico (ADR-0064) when the active payload matches. Known payload slots
         /// are typed properties, never extension data, so an inactive known payload is never resurrected; the fresh
         /// document's own known fields (just written from the possibly-edited model) always win.
         /// </summary>
@@ -127,6 +128,12 @@ namespace RackCad.Application.Persistence
             {
                 document.Larguero.SchemaVersion = SchemaVersionPolicy.ResolveWriteVersion(source.Larguero.SchemaVersion, LargueroDocument.CurrentSchemaVersion);
                 document.Larguero.ExtensionData = source.Larguero.ExtensionData;
+            }
+
+            // ADR-0064 §3: the Dinámico also keeps what it does not know. It has no version of its own: its wrapper answers for it.
+            if (document.DynamicSystem != null && source.DynamicSystem != null)
+            {
+                document.DynamicSystem.ExtensionData = source.DynamicSystem.ExtensionData;
             }
         }
 
@@ -200,7 +207,7 @@ namespace RackCad.Application.Persistence
                 return DeserializeWrapper(json);
             }
 
-            SchemaGuard.CheckReadable(document.SchemaVersion, RackProjectDocument.StructuralSchemaVersion, "El proyecto");
+            SchemaGuard.CheckReadable(document.SchemaVersion, RackProjectDocument.LinkedSchemaVersion, "El proyecto");
             SchemaGuard.CheckReadable(document.StructuralHeader.SchemaVersion, RackFrameProjectDocument.CurrentSchemaVersion, "La cabecera");
 
             if (document.Header != null || document.Kind != RackSystemKind.Selective || !document.StructuralHeader.IsStructural())
@@ -310,7 +317,7 @@ namespace RackCad.Application.Persistence
                 }
 
                 var current = isWrapper
-                    ? RackProjectDocument.StructuralSchemaVersion
+                    ? RackProjectDocument.LinkedSchemaVersion
                     : RackFrameProjectDocument.CurrentSchemaVersion;
                 return SchemaVersionPolicy.IsReadable(version, current);
             }
@@ -413,7 +420,7 @@ namespace RackCad.Application.Persistence
                 throw new InvalidOperationException("El proyecto esta vacio o es invalido.");
             }
 
-            SchemaGuard.CheckReadable(document.SchemaVersion, RackProjectDocument.StructuralSchemaVersion, "El proyecto");
+            SchemaGuard.CheckReadable(document.SchemaVersion, RackProjectDocument.LinkedSchemaVersion, "El proyecto");
 
             if (document.StructuralHeader != null)
             {
@@ -572,6 +579,7 @@ namespace RackCad.Application.Persistence
             };
 
             options.Converters.Add(new JsonStringEnumConverter());
+            PersistedBoundExpressionJson.AddConverter(options); // ADR-0064: a field of a Dinámico may be governed by a formula
 
             // The two Cantilever punch margins are LEGACY: the owner retired them as parameters without product
             // utility (I-37D, ronda 2). They survive on the design type because it belongs to the I-37A contract

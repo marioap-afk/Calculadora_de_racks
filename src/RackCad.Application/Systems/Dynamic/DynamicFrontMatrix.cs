@@ -98,8 +98,10 @@ namespace RackCad.Application.Systems.Dynamic
         }
 
         /// <summary>Grow (cloning the selected front as template) or shrink to <paramref name="requested"/> fronts, renumber
-        /// and re-clamp the primary front (was the structural core of ApplyFrontCount). Requests below 1 are ignored.</summary>
-        public void SetFrontCount(int requested)
+        /// and re-clamp the primary front (was the structural core of ApplyFrontCount). Requests below 1 are ignored. With
+        /// <paramref name="templateIndex"/> that front is the template and the selection is left alone (I-74 Lote 15: a count a variable gives
+        /// copies the last front, whatever is selected).</summary>
+        public void SetFrontCount(int requested, int? templateIndex = null)
         {
             if (requested < 1)
             {
@@ -107,7 +109,7 @@ namespace RackCad.Application.Systems.Dynamic
             }
 
             selectedFrontIndex = Math.Max(0, Math.Min(selectedFrontIndex, fronts.Count - 1));
-            var template = fronts.Count > 0 ? fronts[selectedFrontIndex] : null;
+            var template = fronts.Count > 0 ? fronts[Math.Max(0, Math.Min(templateIndex ?? selectedFrontIndex, fronts.Count - 1))] : null;
             while (fronts.Count < requested)
             {
                 var newFront = new DynamicEditorFront

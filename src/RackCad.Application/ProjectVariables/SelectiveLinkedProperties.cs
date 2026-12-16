@@ -116,7 +116,7 @@ namespace RackCad.Application.ProjectVariables
     /// what keeps this type from becoming a bag of behaviour (I-48 G4B).
     /// </para>
     /// </summary>
-    internal sealed class SelectiveLinkedPropertyDescriptor
+    internal sealed class SelectiveLinkedPropertyDescriptor : LinkedPropertyRow
     {
         /// <summary>A descriptor whose domain is <see cref="LinkedPropertyDomain.Positive"/>, the one every descriptor had before.</summary>
         internal SelectiveLinkedPropertyDescriptor(
@@ -155,63 +155,32 @@ namespace RackCad.Application.ProjectVariables
             SelectiveLinkedText text = null,
             SelectiveLinkedField field = null,
             SelectiveLinkedFit fit = null)
+            : base(propertyId, variableType, domain, text, field)
         {
-            if (propertyId.IsEmpty)
-            {
-                throw new ArgumentException(
-                    "Un descriptor de propiedad vinculable necesita un PropertyId.", nameof(propertyId));
-            }
-
-            PropertyId = propertyId;
-            VariableType = variableType;
-            Domain = domain;
             Target = target ?? throw new ArgumentNullException(nameof(target));
-            Text = text;
-            Field = field;
             Fit = fit;
         }
-
-        /// <summary>The persisted identity of the property. Compared Ordinal, like <see cref="ProjectVariables.PropertyId"/>.</summary>
-        internal PropertyId PropertyId { get; }
-
-        /// <summary>The type this property REQUIRES of the variable that governs it.</summary>
-        internal VariableType VariableType { get; }
-
-        /// <summary>
-        /// The domain of the value that governs this property (I-74 Lote 02, Proposal V3 §2; ADR-0043 D2). DATA, like the type: the
-        /// judgement is <see cref="LinkedPropertyDomains.Accepts"/>, not this descriptor.
-        /// </summary>
-        internal LinkedPropertyDomain Domain { get; }
 
         /// <summary>Where the value lives.</summary>
         internal SelectiveLinkedTarget Target { get; }
 
-        /// <summary>How the texts name the property; null when the row does not declare it.</summary>
-        internal SelectiveLinkedText Text { get; }
-
-        /// <summary>The field of the window that edits it; null when the row does not declare it.</summary>
-        internal SelectiveLinkedField Field { get; }
-
         /// <summary>Its part in the fit of the «medios frentes»; null when its value does not enter it.</summary>
         internal SelectiveLinkedFit Fit { get; }
 
-        /// <summary>True when the measure can be left empty, and then it is computed: its literal is 0, which no link can give.</summary>
-        internal bool EmptyIsAutomatic
+        /// <inheritdoc />
+        internal override bool EmptyIsAutomatic
             => Target is SelectiveLinkedTarget.Place { EmptyIsAutomatic: true } or SelectiveLinkedTarget.Family { EmptyIsAutomatic: true };
 
-        /// <summary>Whether <paramref name="value"/> is a number a user may write: one of the domain, or the empty field of an optional measure.</summary>
-        internal bool AdmitsLiteral(double value) => LinkedPropertyDomains.Accepts(Domain, value) || (EmptyIsAutomatic && value == 0.0);
-
-        /// <summary>The element of the rack this descriptor is about; null for a row of the whole rack, of a family, or with no place yet.</summary>
-        internal SelectivePlace? Place => Target switch
+        /// <inheritdoc />
+        internal override SelectivePlace? Place => Target switch
         {
             SelectiveLinkedTarget.Place place => place.At,
             SelectiveLinkedTarget.FamilyPlace element => element.At, // I-74 Lote 09 (ADR-0062): an element of a family is an element too
             _ => null,
         };
 
-        /// <summary>The kind of element this row lives in; null for a row of the whole rack or of a family.</summary>
-        internal SelectivePlaceKind? ElementKind => Target switch
+        /// <inheritdoc />
+        internal override SelectivePlaceKind? ElementKind => Target switch
         {
             SelectiveLinkedTarget.Place place => place.Kind,
             SelectiveLinkedTarget.FamilyPlace element => element.Kind,
@@ -227,14 +196,7 @@ namespace RackCad.Application.ProjectVariables
                 SelectiveLinkedTarget.FamilyPlace element => element with { At = place },
                 _ => throw new InvalidOperationException("La fila '" + PropertyId + "' no es de un elemento."),
             };
-            var text = Text == null ? null : Text with
-            {
-                Title = Text.Title + place.After,
-                WithArticle = Text.WithArticle + place.After,
-                Possessive = Text.Possessive + place.After,
-                Indefinite = Text.Indefinite + place.After,
-            };
-            return new SelectiveLinkedPropertyDescriptor(place.Of(PropertyId), VariableType, Domain, target, text, Field, Fit);
+            return new SelectiveLinkedPropertyDescriptor(place.Of(PropertyId), VariableType, Domain, target, TextAt(place), Field, Fit);
         }
 
         // The four accessors below are those of a row of the RACK. A family has no such shortcut: its selection has to be found first.

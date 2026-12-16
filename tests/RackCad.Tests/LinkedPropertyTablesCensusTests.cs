@@ -121,7 +121,8 @@ namespace RackCad.Tests
                 Assert.Equal(fila.Text?.Feminine, SelectiveLinkedPropertyLabels.IsFeminine(id));
                 Assert.Equal(fila.Text?.Order, SelectiveLinkedPropertyLabels.Order(id));
             });
-            Assert.Equal(filas.OrderBy(fila => fila.Text.Order).Select(fila => fila.PropertyId), SelectiveLinkedPropertyLabels.Known);
+            // I-74 Lote 15 (ADR-0064): después de las del Selectivo, las del catálogo de Dinámico, en el orden de su página.
+            Assert.Equal(filas.OrderBy(fila => fila.Text.Order).Select(fila => fila.PropertyId).Concat(DynamicLinkedProperties.All), SelectiveLinkedPropertyLabels.Known);
 
             Assert.Equal(
                 new[]
@@ -189,7 +190,8 @@ namespace RackCad.Tests
             var conocidas = SelectiveLinkedPropertyLabels.Known.ToArray();
             Assert.Equal(new[] { Vertical, Horizontal, Peralte }, conocidas.Take(3));
             Assert.Equal(
-                LinkedPropertyContractCases.CatalogTokens.Concat(LinkedPropertyContractCases.CatalogElementRows).OrderBy(token => token, System.StringComparer.Ordinal),
+                LinkedPropertyContractCases.CatalogTokens.Concat(LinkedPropertyContractCases.CatalogElementRows)
+                    .Concat(DynamicLinkedProperties.All.Select(id => id.Value)).OrderBy(token => token, System.StringComparer.Ordinal),
                 conocidas.Select(id => id.Value).OrderBy(token => token, System.StringComparer.Ordinal));
             var otra = PropertyId.Parse("selective.otraCosa");
             Assert.Equal(conocidas.Append(otra), SelectiveLinkedPropertyLabels.Ordered(conocidas.Reverse().Prepend(otra)).ToArray());

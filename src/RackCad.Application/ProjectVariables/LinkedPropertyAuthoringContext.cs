@@ -73,7 +73,7 @@ namespace RackCad.Application.ProjectVariables
         internal ExpressionContext ExpressionContext { get; }
 
         internal static LinkedPropertyAuthoringContext For(
-            SelectiveLinkedPropertyDescriptor descriptor,
+            LinkedPropertyRow descriptor,
             UsableProjectVariablesRegistry registry)
         {
             if (descriptor == null) throw new ArgumentNullException(nameof(descriptor));

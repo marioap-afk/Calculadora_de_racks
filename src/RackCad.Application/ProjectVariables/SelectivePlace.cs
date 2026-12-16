@@ -45,6 +45,14 @@ namespace RackCad.Application.ProjectVariables
 
         /// <summary>I-74 Lote 11: the back post of a post line, the one of the last fondo; the same rules as <see cref="FrontPost"/>.</summary>
         BackPost,
+
+        // I-74 Lote 15 (ADR-0064): a Dinámico has no fondos as elements; its position is its front and, for a cell, its level.
+
+        /// <summary>A front of a Dinámico.</summary>
+        DynamicFront,
+
+        /// <summary>A cell of a Dinámico: a level of a front.</summary>
+        DynamicCell,
     }
 
     /// <summary>
@@ -82,6 +90,12 @@ namespace RackCad.Application.ProjectVariables
 
         /// <summary>The back post (last fondo) of the post line <paramref name="post"/>, where its railing rises (I-74 Lote 11).</summary>
         public static SelectivePlace BackPost(int post) => new SelectivePlace(SelectivePlaceKind.BackPost, post);
+
+        /// <summary>The front <paramref name="front"/> of a Dinámico (I-74 Lote 15).</summary>
+        public static SelectivePlace DynamicFront(int front) => new SelectivePlace(SelectivePlaceKind.DynamicFront, front);
+
+        /// <summary>The level <paramref name="level"/> of the front <paramref name="front"/> of a Dinámico (I-74 Lote 15).</summary>
+        public static SelectivePlace DynamicCell(int front, int level) => new SelectivePlace(SelectivePlaceKind.DynamicCell, front, level);
 
         /// <summary>The identity of the measure <paramref name="baseProperty"/> in this place.</summary>
         public PropertyId Of(PropertyId baseProperty)
@@ -125,6 +139,8 @@ namespace RackCad.Application.ProjectVariables
             SelectivePlaceKind.SafetyCell => "F" + N(A) + " · larguero " + N(B),
             SelectivePlaceKind.Front => "F" + N(B) + " del fondo " + N(A),
             SelectivePlaceKind.Separator => "los fondos " + N(A) + " y " + N(A + 1),
+            SelectivePlaceKind.DynamicFront => "F" + N(A),
+            SelectivePlaceKind.DynamicCell => "F" + N(A) + " · N" + N(B),
             SelectivePlaceKind.Post or SelectivePlaceKind.FrontPost or SelectivePlaceKind.BackPost => "P" + N(A),
             _ => "el fondo " + N(A),
         };
@@ -149,8 +165,8 @@ namespace RackCad.Application.ProjectVariables
         /// <summary>«24 celdas», «2 fondos»: how many elements of a kind a text counts instead of naming them.</summary>
         internal static string CountText(SelectivePlaceKind kind, int count) => N(count - 1) + " " + (kind switch
         {
-            SelectivePlaceKind.Cell => count == 1 ? "celda" : "celdas",
-            SelectivePlaceKind.Front => count == 1 ? "frente" : "frentes",
+            SelectivePlaceKind.Cell or SelectivePlaceKind.DynamicCell => count == 1 ? "celda" : "celdas",
+            SelectivePlaceKind.Front or SelectivePlaceKind.DynamicFront => count == 1 ? "frente" : "frentes",
             SelectivePlaceKind.Separator => count == 1 ? "separación" : "separaciones",
             SelectivePlaceKind.Post or SelectivePlaceKind.FrontPost or SelectivePlaceKind.BackPost => count == 1 ? "poste" : "postes",
             SelectivePlaceKind.SafetyCell => count == 1 ? "casilla" : "casillas",
@@ -161,7 +177,7 @@ namespace RackCad.Application.ProjectVariables
         private IEnumerable<int> Coordinates() => new[] { A, B, C }.Take(CountOf(Kind));
 
         private static int CountOf(SelectivePlaceKind kind)
-            => kind switch { SelectivePlaceKind.Cell or SelectivePlaceKind.Segment => 3, SelectivePlaceKind.Front or SelectivePlaceKind.SafetyCell => 2, _ => 1 };
+            => kind switch { SelectivePlaceKind.Cell or SelectivePlaceKind.Segment => 3, SelectivePlaceKind.Front or SelectivePlaceKind.SafetyCell or SelectivePlaceKind.DynamicCell => 2, _ => 1 };
 
         private static string N(int index) => (index + 1).ToString(CultureInfo.InvariantCulture);
     }

@@ -168,7 +168,7 @@ namespace RackCad.Application.ProjectVariables
         /// it takes the accredited authority, which no surface may hold.
         /// </summary>
         internal static IReadOnlyList<LinkedPropertyOption> For(
-            SelectiveLinkedPropertyDescriptor descriptor, UsableProjectVariablesRegistry registry)
+            LinkedPropertyRow descriptor, UsableProjectVariablesRegistry registry)
         {
             if (descriptor == null)
             {

@@ -38,6 +38,14 @@ namespace RackCad.Application.ProjectVariables
 
         /// <summary>A whole number of fondos, from 1 to <see cref="SelectiveRackDefaults.MaxDepthCount"/>, as its field.</summary>
         FondoCount,
+
+        // I-74 Lote 15 (ADR-0064): the two domains the structure of the Dinámico asks for.
+
+        /// <summary>A whole number greater than or equal to two (the positions of fondo of a front of a Dinámico, as its field).</summary>
+        WholeAtLeast2,
+
+        /// <summary>A weight in kilograms, greater than or equal to zero (the weight of the pallet): a number, said with its «kg».</summary>
+        Weight,
     }
 
     /// <summary>
@@ -68,6 +76,8 @@ namespace RackCad.Application.ProjectVariables
                 LinkedPropertyDomain.PositiveNumber => value > 0.0,
                 // The bounds are those of the whole number it is: 0.9999999999999999 is 1, and the page shows 1.
                 LinkedPropertyDomain.WholeAtLeast1 => IsWhole(value) && System.Math.Round(value) >= 1.0,
+                LinkedPropertyDomain.WholeAtLeast2 => IsWhole(value) && System.Math.Round(value) >= 2.0,
+                LinkedPropertyDomain.Weight => value >= 0.0,
                 LinkedPropertyDomain.FondoCount => IsWhole(value) && System.Math.Round(value) >= 1.0 && System.Math.Round(value) <= SelectiveRackDefaults.MaxDepthCount,
                 _ => false,
             };
@@ -83,11 +93,15 @@ namespace RackCad.Application.ProjectVariables
 
         /// <summary>True for the domains of a number with no unit (I-74 Lote 08, ADR-0060): their value is said with no inches.</summary>
         public static bool IsUnitless(LinkedPropertyDomain? domain)
-            => domain is LinkedPropertyDomain.PositiveNumber or LinkedPropertyDomain.WholeAtLeast1 or LinkedPropertyDomain.FondoCount;
+            => domain is LinkedPropertyDomain.PositiveNumber or LinkedPropertyDomain.WholeAtLeast1 or LinkedPropertyDomain.FondoCount
+                or LinkedPropertyDomain.WholeAtLeast2 or LinkedPropertyDomain.Weight;
 
-        /// <summary>The domain the production catalogue declares for <paramref name="propertyId"/>; null for a property that is not in it.</summary>
-        public static LinkedPropertyDomain? Of(PropertyId propertyId)
-            => SelectiveLinkedProperties.All.TryGetRow(propertyId, out var row) ? row.Domain : null;
+        /// <summary>The unit a text says after a number of <paramref name="domain"/>, with its space: « in», « kg» or nothing.</summary>
+        public static string UnitText(LinkedPropertyDomain? domain)
+            => domain == LinkedPropertyDomain.Weight ? " kg" : IsUnitless(domain) ? string.Empty : " in";
+
+        /// <summary>The domain the production catalogues declare for <paramref name="propertyId"/>; null for a property that is in none.</summary>
+        public static LinkedPropertyDomain? Of(PropertyId propertyId) => LinkedPropertyCatalogues.MeasureOf(propertyId)?.Domain;
 
         /// <summary>
         /// A value of a property of <paramref name="domain"/> as the texts say it: «Sí» or «No» for a yes/no, and the number with its inches
@@ -96,7 +110,7 @@ namespace RackCad.Application.ProjectVariables
         public static string Text(LinkedPropertyDomain? domain, double value)
             => domain == LinkedPropertyDomain.YesNo && VariableTypes.YesNoText(value) is { } yesNo ? yesNo
                 : domain == LinkedPropertyDomain.Choice && ChoiceCodes.TextOf(value) is { } option ? LevelLabel(option) ?? option
-                : value.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) + (IsUnitless(domain) ? string.Empty : " in");
+                : value.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) + UnitText(domain);
 
         // An option of «Cotas» is kept by its name (Minimal) and said by its label (Mínimo), as its list shows it (verificación de la
         // re-revisión de I-74 Lote 07). The options of the catalog are said by their text: their label needs the catalog.
@@ -117,6 +131,8 @@ namespace RackCad.Application.ProjectVariables
                 LinkedPropertyDomain.Choice => "debe ser una opción de su lista.",
                 LinkedPropertyDomain.PositiveNumber => "debe ser un número mayor que cero.",
                 LinkedPropertyDomain.WholeAtLeast1 => "debe ser un entero mayor o igual que 1.",
+                LinkedPropertyDomain.WholeAtLeast2 => "debe ser un entero mayor o igual que 2.",
+                LinkedPropertyDomain.Weight => "debe ser un número mayor o igual que cero.",
                 LinkedPropertyDomain.FondoCount => "debe ser un entero de 1 a " + SelectiveRackDefaults.MaxDepthCount.ToString(System.Globalization.CultureInfo.InvariantCulture) + ".",
                 _ => "no se puede comprobar en esta versión.",
             };

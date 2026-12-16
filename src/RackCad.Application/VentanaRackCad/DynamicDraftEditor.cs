@@ -257,7 +257,13 @@ namespace RackCad.Application.VentanaRackCad
         /// matrix and the scalar inputs are taken from the resolved system, and the design itself is kept as the current one. It does not
         /// recompose, so a design opened and not touched is written back as it was read.
         /// </summary>
-        public void LoadFrom(DynamicRackDesign loaded, string name)
+        public void LoadFrom(DynamicRackDesign loaded, string name) => LoadFrom(loaded, name, null);
+
+        /// <summary>
+        /// The same load with what the variables of its links are called (I-74 Lote 15): the numbers of <paramref name="loaded"/> are the ones its
+        /// links give, because whoever opens the rack resolves it before (<see cref="DynamicEffectiveDesign"/>).
+        /// </summary>
+        public void LoadFrom(DynamicRackDesign loaded, string name, IReadOnlyDictionary<ProjectVariables.PropertyId, string> variables)
         {
             if (loaded == null) throw new ArgumentNullException(nameof(loaded));
 
@@ -298,6 +304,8 @@ namespace RackCad.Application.VentanaRackCad
             ManualHeaderHeight = System.ManualHeaderHeightOverride;
             DerivedHeight = resolution.Height;
             HeaderHeight = DynamicCabeceraTemplate.HeightOverride(System.CabeceraTemplate, System.ManualHeaderHeightOverride) ?? resolution.Height.HeaderHeight;
+
+            LoadLinks(loaded, variables);
 
             var postId = loaded.HeaderPostCatalogId;
             if (string.IsNullOrWhiteSpace(postId))
@@ -340,6 +348,13 @@ namespace RackCad.Application.VentanaRackCad
             if (!TryValidateFronts(out var error) || !TryReadPallet(out var pallet, out error))
             {
                 LastError = error;
+                return false;
+            }
+
+            // I-74 Lote 15: a change that went round the link of an element is not composed.
+            if (LinkRefusal() is { } linked)
+            {
+                LastError = linked;
                 return false;
             }
 
@@ -442,6 +457,7 @@ namespace RackCad.Application.VentanaRackCad
                     DynamicRackDefaults.DefaultPalletTolerance,
                     Annotations,
                     SafetySelections);
+                WriteLinks(design);
                 var resolution = _resolver.Resolve(design);
                 System = resolution.System;
                 if (HeaderConstruction == FrameConstruction.StructuralBolted)
@@ -454,6 +470,7 @@ namespace RackCad.Application.VentanaRackCad
                 System.Name = Name?.Trim();
                 OutputBlockReason = DynamicSeparatorGeometry.BlockReason(System, Catalog);
                 Design = design;
+                KeepLinksOf(design);
                 Matrix.RefreshFromResolved(System.Fronts);
                 _palletsDeepTotal = palletsDeep;
                 DerivedHeight = derived;

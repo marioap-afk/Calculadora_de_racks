@@ -280,6 +280,21 @@ namespace RackCad.Application.ProjectVariables
                     rawPropertyToken, propertyId, rawReference?.VariableId, "propiedad '" + propertyId + "': " + location.Problem + ".");
             }
 
+            return InspectSource(rawPropertyToken, propertyId, descriptor, rawReference, registry, evaluation);
+        }
+
+        /// <summary>
+        /// What the source of a link gives, once its property and its element are known (I-74 Lote 15, ADR-0064): the same rules for every
+        /// system, which only need what the row declares (its type and its domain).
+        /// </summary>
+        internal static BindingInspection InspectSource(
+            string rawPropertyToken,
+            PropertyId propertyId,
+            LinkedPropertyRow descriptor,
+            SelectivePropertyValueDocument rawReference,
+            UsableProjectVariablesRegistry registry,
+            RegistryEvaluation evaluation)
+        {
             if (rawReference == null)
             {
                 return BindingInspection.MalformedReference(
@@ -388,7 +403,7 @@ namespace RackCad.Application.ProjectVariables
             string token,
             PropertyId propertyId,
             SelectivePropertyValueDocument source,
-            SelectiveLinkedPropertyDescriptor descriptor,
+            LinkedPropertyRow descriptor,
             UsableProjectVariablesRegistry registry,
             RegistryEvaluation evaluation)
         {
