@@ -73,8 +73,12 @@ namespace RackCad.Application.VentanaRackCad
                     cell.BackBeamId = ChoiceCodes.TextOf(value)?.Trim() ?? cell.BackBeamId;
                 }),
             // I-74 Lote 09 (ADR-0062): the tope and the parrilla of a box of the grid of the safety, in the selection that governs.
-            [SelectiveElementMeasures.TopeCell] = OfSafetyCell(SelectiveElementMeasures.TopeCell),
-            [SelectiveElementMeasures.ParrillaCell] = OfSafetyCell(SelectiveElementMeasures.ParrillaCell),
+            [SelectiveElementMeasures.TopeCell] = OfSafety(SelectiveElementMeasures.TopeCell),
+            [SelectiveElementMeasures.ParrillaCell] = OfSafety(SelectiveElementMeasures.ParrillaCell),
+            // I-74 Lote 18: the sides of the botas and of the protector lateral of a post, and each level of its desviador.
+            [SelectiveSafetyProperties.BotaPost] = OfSafety(SelectiveSafetyProperties.BotaPost),
+            [SelectiveSafetyProperties.LateralPost] = OfSafety(SelectiveSafetyProperties.LateralPost),
+            [SelectiveSafetyProperties.DesviadorLevel] = OfSafety(SelectiveSafetyProperties.DesviadorLevel),
             // I-74 Lote 11: the railing of the front and the back post of a post line (I-75); null where the field is read only (a structural
             // rack, or a post its fondo does not reach), so it has no element to link there.
             [SelectiveElementMeasures.RailingFront] = OfRailing(back: false),
@@ -125,31 +129,84 @@ namespace RackCad.Application.VentanaRackCad
         private List<SelectiveSegment> SegmentsOf(SelectivePlace at)
             => Front(at.A, at.B)?.Segments is { Count: >= 2 } segments && at.C < segments.Count ? segments.ToList() : null;
 
-        private static PlaceField OfSafetyCell(PropertyId measure) => new PlaceField(
-            (draft, at) => draft.SafetyCellRow(measure, at) is { } row ? SelectiveLinkedValues.InFamily(row, Holding(draft._safety), draft.LinkedContext) : null,
+        private static PlaceField OfSafety(PropertyId measure) => new PlaceField(
+            (draft, at) => draft.SafetyRow(measure, at) is { } row
+                ? SelectiveLinkedValues.InFamily(row, draft.Holding(draft._safety), draft.LinkedContext, draft.StoredAt(at)) : null,
             (draft, at, value) =>
             {
-                if (draft.SafetyCellRow(measure, at) is { } row) SelectiveLinkedValues.WriteInFamily(row, Holding(draft._safety), value, draft.LinkedContext);
+                if (draft.SafetyRow(measure, at) is { } row)
+                    SelectiveLinkedValues.WriteInFamily(row, draft.Holding(draft._safety), value, draft.LinkedContext, draft.StoredAt(at));
             });
 
-        // The row of a box of the grid of the safety, when the draft has the box; null otherwise. Its family is asked by the reader.
-        private SelectiveLinkedPropertyDescriptor SafetyCellRow(PropertyId measure, SelectivePlace at)
-            => HasSafetyCell(at) && LinkedContext.Properties.TryGetDescriptor(at.Of(measure), out var row) ? row : null;
+        // The row of an element of the safety, when the draft has the element; null otherwise. Its family is asked by the reader.
+        private SelectiveLinkedPropertyDescriptor SafetyRow(PropertyId measure, SelectivePlace at)
+            => HasSafety(at) && LinkedContext.Properties.TryGetDescriptor(at.Of(measure), out var row) ? row : null;
 
         /// <summary>
-        /// The value of a linked box of the grid with these selections instead of those of the draft (what «Editar seguridad…» would leave);
-        /// null when they do not keep it.
+        /// The value of a linked element of the safety with these selections instead of those of the draft (what «Editar seguridad…» would
+        /// leave); null when they do not keep it.
         /// </summary>
-        private double? SafetyCellWith(SelectiveLinkedPropertyDescriptor row, IEnumerable<SelectiveSafetySelection> selections)
-            => HasSafetyCell(row.Place.Value) ? SelectiveLinkedValues.InFamily(row, Holding(selections), LinkedContext) : null;
+        private double? SafetyWith(SelectiveLinkedPropertyDescriptor row, IEnumerable<SelectiveSafetySelection> selections)
+            => HasSafety(row.Place.Value) ? SelectiveLinkedValues.InFamily(row, Holding(selections), LinkedContext, StoredAt(row.Place.Value)) : null;
 
-        // A box of the grid exists while some fondo has that front with that larguero (ADR-0062 §1), read on the matrix of the draft.
-        private bool HasSafetyCell(SelectivePlace at)
-            => Enumerable.Range(0, FondoCount).Any(fondo => Front(fondo, at.A) is { } front && at.B < SelectivePlaces.Largueros(front.LevelCount, front.FloorBeam));
+        // A box of the grid exists while some fondo has that front with that larguero (ADR-0062 §1), read on the matrix of the draft; a post,
+        // while the rack has it, and a level of its desviador, while the table of the safety shows it (I-74 Lote 18).
+        private bool HasSafety(SelectivePlace at)
+            => at.Kind switch
+            {
+                SelectivePlaceKind.Post => at.A < PostCount,
+                SelectivePlaceKind.PostLevel => at.A < PostCount && (DesviadorColumns is not { } columns || at.B < columns.LevelsAt(at.A)),
+                _ => Enumerable.Range(0, FondoCount).Any(fondo => Front(fondo, at.A) is { } front && at.B < SelectivePlaces.Largueros(front.LevelCount, front.FloorBeam)),
+            };
 
-        // Why the draft cannot read the family of a box of the grid that is there (missing, twice or unknown), in a sentence; null otherwise.
+        // Where the family keeps an element: a level of the desviador, in the column its post has in the grid (I-74 Lote 18).
+        private SelectivePlace StoredAt(SelectivePlace at)
+            => at.Kind == SelectivePlaceKind.PostLevel && DesviadorColumns?.KeyOf(at.A) is int key ? at with { A = key } : at;
+
+        // The columns of the desviador in the last valid rack, or in the one that is being opened; null when neither is known.
+        private SelectiveDesviadorColumns DesviadorColumns
+        {
+            get
+            {
+                if (System != null && !ReferenceEquals(_columnsOf, System))
+                {
+                    _columns = SelectiveDesviadorColumns.Of(System, Catalog);
+                    _columnsOf = System;
+                }
+
+                return _columns;
+            }
+        }
+
+        private SelectiveDesviadorColumns _columns;
+        private SelectiveRackSystem _columnsOf;
+
+        /// <summary>The levels of the desviador of each post of the rack, as the table of the safety shows them (I-74 Lote 18).</summary>
+        public IReadOnlyList<int> DesviadorLevelsPerPost()
+            => Enumerable.Range(0, PostCount).Select(post => System == null ? 0 : DesviadorColumns.LevelsAt(post)).ToList();
+
+        /// <summary>
+        /// I-74 Lote 18: the levels the desviador has off are kept by column of its grid, and a medio frente that appears or leaves moves the
+        /// columns after it. Each post keeps its levels: the marks go with it, in the draft and in what this recomposition publishes.
+        /// </summary>
+        private void MoveDesviador(SelectivePalletDesign design, SelectiveRackSystem system)
+        {
+            if (System == null || DesviadorOf(_safety)?.DesviadorOffCells.Count is null or 0) return;
+            var before = DesviadorColumns;
+            var after = SelectiveDesviadorColumns.Of(system, Catalog);
+            if (!before.Shifts(after)) return;
+            foreach (var selections in new IEnumerable<SelectiveSafetySelection>[] { _safety, design.SafetySelections, system.SafetySelections })
+            {
+                before.Move(DesviadorOf(selections), after);
+            }
+        }
+
+        private SelectiveSafetySelection DesviadorOf(IEnumerable<SelectiveSafetySelection> selections)
+            => SelectiveSafetyFamilies.SelectedOfType(selections, Catalog.SafetyElements, SelectiveSafetyDefaults.DesviadorType);
+
+        // Why the draft cannot read the family of an element that is there (missing, twice or unknown), in a sentence; null otherwise.
         private string FamilyProblemOf(SelectiveLinkedPropertyDescriptor row)
-            => row.Target is SelectiveLinkedTarget.FamilyPlace && HasSafetyCell(row.Place.Value)
+            => row.Target is SelectiveLinkedTarget.FamilyPlace && HasSafety(row.Place.Value)
                 ? SelectiveLinkedValues.LocateFamily(row, Holding(_safety), LinkedContext).Problem
                 : null;
 
@@ -364,6 +421,18 @@ namespace RackCad.Application.VentanaRackCad
                 _linkedStates[property] = value.HasValue ? LinkedPropertyEditState.Literal(value.Value) : LinkedPropertyEditState.Absent;
                 _linkedEffective.Remove(property);
                 _linkedNames.Remove(property);
+            }
+        }
+
+        // I-74 Lote 18: a level of the desviador is counted over the rack resolved (two largueros at the same height are one), so the link of one
+        // that is no longer there leaves when the rack is recomposed, and not with the larguero that took it away.
+        private void DropGoneLevels()
+        {
+            foreach (var row in LinkedElements().Where(row => row.ElementKind == SelectivePlaceKind.PostLevel && !HasSafety(row.Place.Value)).ToList())
+            {
+                _linkedStates[row.PropertyId] = LinkedPropertyEditState.Absent;
+                _linkedEffective.Remove(row.PropertyId);
+                _linkedNames.Remove(row.PropertyId);
             }
         }
 

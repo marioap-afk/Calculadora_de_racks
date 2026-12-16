@@ -191,7 +191,12 @@ namespace RackCad.Application.VentanaRackCad
             }
 
             if (row.Target is SelectiveLinkedTarget.Family)
-                return SelectiveLinkedValues.TryWrite(row, Holding(_safety), value, LinkedContext, out var problem) ? null : problem + ".";
+            {
+                if (!SelectiveLinkedValues.TryWrite(row, Holding(_safety), value, LinkedContext, out var problem)) return problem + ".";
+                if (row.PropertyId == SelectiveSafetyProperties.TopeWhere) PutAgainst();
+                return null;
+            }
+
             PutValue(row.PropertyId, value);
             return null;
         }
@@ -265,6 +270,8 @@ namespace RackCad.Application.VentanaRackCad
                 var copy = Copy(Design);
                 foreach (var write in writes)
                 {
+                    // I-74 Lote 18: an option this rack does not take from a variable; a number by hand is judged where it is written.
+                    if (write.IsLinked && SelectiveLinkedValues.LinkRefusal(write.Row, copy, write.Effective, LinkedContext) is { } refused) return refused + ".";
                     if (!SelectiveLinkedValues.TryWrite(write.Row, copy, write.Effective, LinkedContext, out var problem)) return problem + ".";
                 }
 
@@ -379,6 +386,7 @@ namespace RackCad.Application.VentanaRackCad
             var previousBlock = OutputBlockReason;
             var previousError = LastError;
             var previousScope = FondoScope; // a count of fondos takes the view off a fondo it removes
+            var previousSafety = CopySafety(); // a tramo moves the columns of the desviador and the place of the tope its fondo (I-74 Lote 18)
 
             // The links are put first, so no element that a write finds linked is asked with the value of before.
             foreach (var write in writes)
@@ -391,6 +399,7 @@ namespace RackCad.Application.VentanaRackCad
             }
 
             var refusal = HoldAll(writes.Select(write => (write.Row, write.Effective)), elements);
+            DropIdleSafety(); // I-74 Lote 18: a side unlinked at «Ninguno» leaves as by hand
             if (refusal != null) { /* said below, with everything put back */ }
             else if (!Recompose()) refusal = LastError;
             else if (previousSystem != null && SelectiveSplitFitGuard.HasCatalog(Catalog))
@@ -417,12 +426,13 @@ namespace RackCad.Application.VentanaRackCad
                 return SelectiveDraftEdit.Refuse(refusal);
             }
 
+            Design = previousDesign;
+            System = previousSystem;
+            TakeSafety(previousSafety);
             HoldAll(previousValues, elements);
             linked.RestoreInto(_linkedStates, _linkedEffective, _linkedNames);
             PostPeralte = previousPeralte; // a recomposition of a structural rack puts the peralte of its post
             PostId = previousPost;
-            Design = previousDesign;
-            System = previousSystem;
             _proposedFor = previousProposed;
             OutputBlockReason = previousBlock;
             LastError = previousError;
@@ -461,6 +471,7 @@ namespace RackCad.Application.VentanaRackCad
         private string KeepingTheSplits(double peralte, Action write, Action undo)
         {
             var before = SelectiveSplitFitGuard.Fit(System, Catalog);
+            var (design, system, safety) = (Design, System, CopySafety());
             write();
             if (!Recompose()) return null;
             var after = SelectiveSplitFitGuard.Fit(System, Catalog);
@@ -468,6 +479,8 @@ namespace RackCad.Application.VentanaRackCad
             if (broken.Count == 0) return null;
 
             undo();
+            (Design, System) = (design, system); // the safety was moved with the posts of the rack refused: back over the one it is of (I-74 Lote 18)
+            TakeSafety(safety);
             Recompose();
             return SelectiveSplitFitGuard.PeralteRefusal(peralte, broken, after);
         }

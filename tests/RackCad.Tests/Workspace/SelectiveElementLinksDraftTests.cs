@@ -146,7 +146,9 @@ public class SelectiveElementLinksDraftTests
 
             // The length of the calculated tramo is not written: it is what is left of its front.
             var places = SelectivePlaces.All(draft.Design, KindOf(row))
-                .Where(place => row.PropertyId != SelectiveElementMeasures.SegmentLength || place.C != 2).ToList();
+                .Where(place => row.PropertyId != SelectiveElementMeasures.SegmentLength || place.C != 2)
+                // I-74 Lote 18: the levels of the desviador are the ones its table shows; the design only bounds them.
+                .Where(place => place.Kind != SelectivePlaceKind.PostLevel || place.B < draft.DesviadorLevelsPerPost()[place.A]).ToList();
             var elements = draft.ElementsOf(row.PropertyId, places);
             Assert.True(places.Count == elements.Count && places.Count > 1, row.PropertyId + " no está en el borrador");
 
@@ -154,7 +156,9 @@ public class SelectiveElementLinksDraftTests
             // A yes/no (I-74 Lote 06) holds Sí or No: they alternate, and the last one turns to the other.
             // A choice (Lote 07) holds an option of its list: they take the options in turn, and the last one turns to another.
             var yesNo = row.Domain == LinkedPropertyDomain.YesNo;
-            var options = SelectiveChoiceOffers.Options(row.VariableType, draft.Catalog).Select(option => ChoiceCodes.Of(option.Text)).ToList();
+            // I-74 Lote 18: and a side field, the options it takes.
+            var options = SelectiveChoiceOffers.Options(row.VariableType, draft.Catalog).Select(option => ChoiceCodes.Of(option.Text))
+                .Where(code => row.Refuses?.Invoke(null!, 3, code) == null).ToList();
             var choice = row.Domain == LinkedPropertyDomain.Choice;
             Assert.True(!choice || options.Count > 1, row.PropertyId + " necesita dos opciones");
             var values = elements.Select((element, index) => (element, Value: yesNo ? index % 2 : choice ? options[index % options.Count] : 20.0 + index))

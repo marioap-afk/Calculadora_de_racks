@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using RackCad.Application.ProjectVariables;
@@ -62,7 +63,18 @@ namespace RackCad.UI.VentanaRackCad
         // The elements the window draws no more (a fondo or a post that left) are forgotten, with what was written in their fields.
         private void ForgetElementsNotDrawn()
         {
-            foreach (var key in _elementItems.Keys.Where(key => !_elementsDrawn.Contains(key)).ToList()) _elementItems.Remove(key);
+            foreach (var key in _elementItems.Keys.Where(key => !_elementsDrawn.Contains(key) && !key.StartsWith(SafetyKey, StringComparison.Ordinal)).ToList()) _elementItems.Remove(key);
+
+            // I-74 Lote 18: the fields of the posts in «Extremos y seguridad» are drawn by its panel, one post at a time: they leave with their
+            // family, their post or their level, and what was written in one is said.
+            foreach (var key in _elementItems.Keys.Where(key => key.StartsWith(SafetyKey, StringComparison.Ordinal)).ToList())
+            {
+                var item = _elementItems[key];
+                if (item.Elements.All(element => _editor.EffectiveOf(element).HasValue)) continue;
+                _elementItems.Remove(key);
+                if (item.Linked?.IsPending == true)
+                    _droppedFields.Add("Se descartó lo escrito sin confirmar en «" + item.Linked.NamedLabel + "»" + (item.Error.Length == 0 ? "." : ": " + item.Error));
+            }
         }
 
         private static IEnumerable<SelectivePlace> CellPlaces(IEnumerable<SelectiveMatrixPosition> cells, IEnumerable<int> fondos)

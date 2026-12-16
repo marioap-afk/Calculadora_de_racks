@@ -193,20 +193,21 @@ namespace RackCad.Application.Systems.Selective
                         inspection.RawVariableId);
                 }
 
-                var value = inspection.EffectiveValue.Value;                effectiveValues.Add((descriptor, value));
+                effectiveValues.Add((descriptor, inspection.EffectiveValue.Value));
             }
 
             // I-74 Lote 08 (ADR-0060 §4): the counts of the structure go last, as typed in their fields, once every other value is in.
             var counts = effectiveValues.Where(effective => SelectiveCountProperties.IsCount(effective.Descriptor.PropertyId)).ToList();
             // I-74 Lote 09 (ADR-0062): a box of the grid of the safety goes after the larguero a piso of its front. When a variable took its
             // larguero away, the box is not there: nothing to put, and the document written leaves its link out (SelectiveStructureCounts.Follow).
-            foreach (var effective in effectiveValues.Where(effective => !SelectiveCountProperties.IsCount(effective.Descriptor.PropertyId))
+            foreach (var effective in effectiveValues.Where(effective => !SelectiveCountProperties.IsCount(effective.Descriptor.PropertyId) && !GoesLast(effective.Descriptor))
                          .OrderBy(effective => effective.Descriptor.Target is SelectiveLinkedTarget.FamilyPlace ? 1 : 0))
             {
                 if (effective.Descriptor.Target is SelectiveLinkedTarget.FamilyPlace { At: { } box } && !SelectivePlaces.Exists(design, box)) continue;
-                if (!SelectiveLinkedValues.TryWrite(effective.Descriptor, design, effective.Value, context, out var problem))
+                // The inspection found the target in the document and the design carries the same selections: only an option its field does not
+                // take (I-74 Lote 18) is refused here, and never in silence.
+                if (Put(effective.Descriptor, design, effective.Value, context) is { } problem)
                 {
-                    // The inspection found the target in the document and the design carries the same selections: not reachable, and never silent.
                     return SelectiveEffectiveResolution.Failure(
                         SelectiveEffectiveOutcome.UnusableTarget, effective.Descriptor.PropertyId, rack + ": " + problem + ".");
                 }
@@ -246,9 +247,30 @@ namespace RackCad.Application.Systems.Selective
                 }
             }
 
+            // I-74 Lote 18: what asks for the rack as the counts leave it. The place of the tope before the fondo it goes against, and each level
+            // of the desviador in the column its post has now.
+            foreach (var effective in effectiveValues.Where(effective => GoesLast(effective.Descriptor))
+                         .OrderBy(effective => effective.Descriptor.PropertyId == SelectiveSafetyProperties.TopeWhere ? 0 : 1))
+            {
+                if (effective.Descriptor.Place is { } at && !SelectivePlaces.Exists(design, at)) continue;
+                if (Put(effective.Descriptor, design, effective.Value, context) is { } problem)
+                {
+                    return SelectiveEffectiveResolution.Failure(
+                        SelectiveEffectiveOutcome.UnusableTarget, effective.Descriptor.PropertyId, rack + ": " + problem + ".");
+                }
+            }
+
             if (effectiveValues.Count > 0) GiveTemplateSafety(design, effectiveValues, context);
             return SelectiveEffectiveResolution.Success(design);
         }
+
+        private static bool GoesLast(SelectiveLinkedPropertyDescriptor row)
+            => SelectiveSafetyProperties.IsOfTope(row.PropertyId) || row.ElementKind == SelectivePlaceKind.PostLevel;
+
+        // Puts the value a link gives; why the design does not take it, or null.
+        private static string Put(SelectiveLinkedPropertyDescriptor row, SelectivePalletDesign design, double value, SelectiveLinkedContext context)
+            => SelectiveLinkedValues.LinkRefusal(row, design, value, context)
+               ?? (SelectiveLinkedValues.TryWrite(row, design, value, context, out var problem) ? null : problem);
 
         // I-74 Lote 13 with I-76: a variable that gives the «larguero a piso» of a front moves its largueros, and the tope and the parrilla its
         // templates give go with them, as the editor puts them on every recomposition; only in those fronts: a link of anything else says

@@ -255,6 +255,14 @@ namespace RackCad.Application.ProjectVariables
                 if (at.Index >= 0 || (family == null && at.State == SelectiveLinkedTargetState.Present))
                 {
                     if (final?.IsAbsent != true) continue;
+                    if (row.ElementKind == SelectivePlaceKind.PostLevel)
+                    {
+                        // I-74 Lote 18: the levels of the desviador of a post are counted over the rack resolved; the document only bounds them, so
+                        // the draft that says one is gone is the one that knows.
+                        authored.PropertyValues?.Remove(row.PropertyId.Value);
+                        continue;
+                    }
+
                     return LinkedPropertyReconciliation.Failed(LinkedPropertyReconcileOutcome.InvalidFinalState,
                         "Se declaró ausente " + Of(row) + ", pero su elemento sigue en el diseño editado.");
                 }

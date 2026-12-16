@@ -291,10 +291,10 @@ namespace RackCad.Tests
         public void TheseAreEveryYesNoOfTheCatalogue()
         {
             // «Con largueros» of a tramo (I-74 Lote 10) needs a split front, which no sample rack of the battery has: LinkedSegmentTests opens
-            // it and links it in the draft.
+            // it and links it in the draft. The desviador of a post and level (Lote 18) is in LinkedSafetyFieldTests, with the racks that have one.
             var tokens = EveryYesNo.Select(row => (string)row[0]).Select(token => token.Split('@')[0]).OrderBy(token => token, StringComparer.Ordinal);
             Assert.Equal(LinkedPropertyContractCases.YesNoTokens.Concat(LinkedPropertyContractCases.YesNoElementRows)
-                .Where(token => token != "selective.segment.loaded").OrderBy(token => token, StringComparer.Ordinal), tokens);
+                .Where(token => token is not ("selective.segment.loaded" or "selective.safetyPostLevel.desviador")).OrderBy(token => token, StringComparer.Ordinal), tokens);
         }
 
         [Theory]

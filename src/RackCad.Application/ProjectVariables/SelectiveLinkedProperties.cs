@@ -54,11 +54,24 @@ namespace RackCad.Application.ProjectVariables
             string Plural,
             bool Feminine,
             double Fallback,
-            Func<SafetySelectionDocument, double?> ReadAuthored,
-            Action<SafetySelectionDocument, double?> WriteAuthored,
-            Func<SelectiveSafetySelection, double> ReadEffective,
-            Action<SelectiveSafetySelection, double> WriteEffective,
-            bool EmptyIsAutomatic = false) : SelectiveLinkedTarget;
+            Func<SafetySelectionDocument, int, double?> ReadAuthored,
+            Action<SafetySelectionDocument, int, double?> WriteAuthored,
+            Func<SelectiveSafetySelection, int, double> ReadEffective,
+            Action<SelectiveSafetySelection, int, double> WriteEffective,
+            bool EmptyIsAutomatic = false) : SelectiveLinkedTarget
+        {
+            /// <summary>A field that does not ask how many fondos the rack has (the second number of the accessors, I-74 Lote 18).</summary>
+            internal Family(
+                string Type, string Noun, string Plural, bool Feminine, double Fallback,
+                Func<SafetySelectionDocument, double?> readAuthored, Action<SafetySelectionDocument, double?> writeAuthored,
+                Func<SelectiveSafetySelection, double> readEffective, Action<SelectiveSafetySelection, double> writeEffective,
+                bool EmptyIsAutomatic = false)
+                : this(Type, Noun, Plural, Feminine, Fallback,
+                    (authored, fondos) => readAuthored(authored), (authored, fondos, value) => writeAuthored(authored, value),
+                    (selection, fondos) => readEffective(selection), (selection, fondos, value) => writeEffective(selection, value), EmptyIsAutomatic)
+            {
+            }
+        }
 
         /// <summary>
         /// One field of one element (I-74 Lote 04, ADR-0056). The row of the catalogue has no <c>At</c>: it says the kind of element its
@@ -167,6 +180,13 @@ namespace RackCad.Application.ProjectVariables
         /// <summary>Its part in the fit of the «medios frentes»; null when its value does not enter it.</summary>
         internal SelectiveLinkedFit Fit { get; }
 
+        /// <summary>
+        /// Why the field does not take an option of its list from a variable, in a selection of a rack with that many fondos (I-74 Lote 18); null
+        /// when it does. A row with none is judged by its list alone (<see cref="SelectiveChoiceOffers.Refusal"/>). It is asked of the value of
+        /// a link and not of what the rack already had, which goes back as it was.
+        /// </summary>
+        internal Func<SelectiveSafetySelection, int, double, string> Refuses { get; init; }
+
         /// <inheritdoc />
         internal override bool EmptyIsAutomatic
             => Target is SelectiveLinkedTarget.Place { EmptyIsAutomatic: true } or SelectiveLinkedTarget.Family { EmptyIsAutomatic: true };
@@ -196,7 +216,7 @@ namespace RackCad.Application.ProjectVariables
                 SelectiveLinkedTarget.FamilyPlace element => element with { At = place },
                 _ => throw new InvalidOperationException("La fila '" + PropertyId + "' no es de un elemento."),
             };
-            return new SelectiveLinkedPropertyDescriptor(place.Of(PropertyId), VariableType, Domain, target, TextAt(place), Field, Fit);
+            return new SelectiveLinkedPropertyDescriptor(place.Of(PropertyId), VariableType, Domain, target, TextAt(place), Field, Fit) { Refuses = Refuses };
         }
 
         // The four accessors below are those of a row of the RACK. A family has no such shortcut: its selection has to be found first.
@@ -937,7 +957,7 @@ namespace RackCad.Application.ProjectVariables
                     new SelectiveLinkedText("Niveles", "el número de niveles", "su número de niveles", "un número de niveles", false, 39)),
             };
 
-            if (!TryCreate(descriptors, out var set, out var error))
+            if (!TryCreate(descriptors.Concat(SelectiveSafetyProperties.Rows()), out var set, out var error))
             {
                 // Unreachable with a literal, unique table. Reaching it means the catalogue itself is
                 // malformed, which is an invariant violation and not something to resolve silently.
@@ -971,10 +991,10 @@ namespace RackCad.Application.ProjectVariables
 
         // The tope or the parrilla of a box of the grid of the safety (ADR-0062 §3): Sí when the family does not keep the box off. A write
         // that says what the box already is touches nothing, so the list keeps its order.
-        private static SelectiveLinkedPropertyDescriptor SafetyCellOfFamily(
+        internal static SelectiveLinkedPropertyDescriptor SafetyCellOfFamily(
             PropertyId property, string type, string noun, string plural, bool feminine, string title, int textOrder,
             Func<SafetySelectionDocument, List<GridCellDocument>> cellsOf, Action<SafetySelectionDocument, List<GridCellDocument>> putCells,
-            Func<SelectiveSafetySelection, IList<SelectiveGridCell>> offCellsOf)
+            Func<SelectiveSafetySelection, IList<SelectiveGridCell>> offCellsOf, SelectivePlaceKind kind = SelectivePlaceKind.SafetyCell)
         {
             static bool Is(int frente, int level, SelectivePlace at) => frente == at.A && level == at.B;
             bool OnAuthored(SafetySelectionDocument authored, SelectivePlace at)
@@ -982,7 +1002,7 @@ namespace RackCad.Application.ProjectVariables
             bool OnEffective(SelectiveSafetySelection selection, SelectivePlace at)
                 => !offCellsOf(selection).Any(cell => cell != null && Is(cell.Frente, cell.Level, at));
             return new SelectiveLinkedPropertyDescriptor(property, VariableType.Boolean, LinkedPropertyDomain.YesNo,
-                new SelectiveLinkedTarget.FamilyPlace(type, noun, plural, feminine, SelectivePlaceKind.SafetyCell,
+                new SelectiveLinkedTarget.FamilyPlace(type, noun, plural, feminine, kind,
                     (authored, at) => SelectiveYesNoProperties.Of(OnAuthored(authored, at)),
                     (authored, at, value) =>
                     {

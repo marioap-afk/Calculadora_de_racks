@@ -67,10 +67,10 @@ namespace RackCad.Application.ProjectVariables
             {
                 SelectiveLinkedTarget.Rack rack => rack.ReadAuthored(authored),
                 SelectiveLinkedTarget.Family family when Locate(row, authored, context).Index is >= 0 and var index
-                    => family.ReadAuthored(authored.SafetySelections[index]),
+                    => family.ReadAuthored(authored.SafetySelections[index], FondosOf(authored)),
                 SelectiveLinkedTarget.Place { At: { } at } place when SelectivePlaces.Exists(authored, at) => place.ReadAuthored(authored, at),
                 SelectiveLinkedTarget.FamilyPlace { At: { } at } element when Locate(row, authored, context).Index is >= 0 and var index
-                    => element.ReadAuthored(authored.SafetySelections[index], at),
+                    => StoredAt(at, authored, context) is { } held ? element.ReadAuthored(authored.SafetySelections[index], held) : 1.0,
                 _ => null,
             };
 
@@ -80,10 +80,10 @@ namespace RackCad.Application.ProjectVariables
             {
                 SelectiveLinkedTarget.Rack rack => rack.ReadEffective(design),
                 SelectiveLinkedTarget.Family family when Locate(row, design, context).Index is >= 0 and var index
-                    => family.ReadEffective(design.SafetySelections[index]),
+                    => family.ReadEffective(design.SafetySelections[index], FondosOf(design)),
                 SelectiveLinkedTarget.Place { At: { } at } place when SelectivePlaces.Exists(design, at) => place.ReadEffective(design, at),
                 SelectiveLinkedTarget.FamilyPlace { At: { } at } element when Locate(row, design, context).Index is >= 0 and var index
-                    => element.ReadEffective(design.SafetySelections[index], at),
+                    => StoredAt(at, design, context) is { } held ? element.ReadEffective(design.SafetySelections[index], held) : 1.0,
                 _ => null,
             };
 
@@ -97,10 +97,10 @@ namespace RackCad.Application.ProjectVariables
             {
                 SelectiveLinkedTarget.Rack rack => rack.ReadAuthored(authored),
                 SelectiveLinkedTarget.Family family when Locate(row, authored, context).Index is >= 0 and var index
-                    => Governing(row.Domain, family, family.ReadAuthored(authored.SafetySelections[index])),
+                    => Governing(row.Domain, family, family.ReadAuthored(authored.SafetySelections[index], FondosOf(authored))),
                 SelectiveLinkedTarget.Place { At: { } at } place when SelectivePlaces.Exists(authored, at) => Governing(place, place.ReadAuthored(authored, at)),
                 SelectiveLinkedTarget.FamilyPlace { At: { } at } element when Locate(row, authored, context).Index is >= 0 and var index
-                    => element.ReadAuthored(authored.SafetySelections[index], at),
+                    => StoredAt(at, authored, context) is { } held ? element.ReadAuthored(authored.SafetySelections[index], held) : 1.0,
                 _ => null,
             };
 
@@ -114,10 +114,10 @@ namespace RackCad.Application.ProjectVariables
             {
                 SelectiveLinkedTarget.Rack rack => rack.ReadEffective(design),
                 SelectiveLinkedTarget.Family family when Locate(row, design, context).Index is >= 0 and var index
-                    => Governing(row.Domain, family, family.ReadEffective(design.SafetySelections[index])),
+                    => Governing(row.Domain, family, family.ReadEffective(design.SafetySelections[index], FondosOf(design))),
                 SelectiveLinkedTarget.Place { At: { } at } place when SelectivePlaces.Exists(design, at) => Governing(place, place.ReadEffective(design, at)),
                 SelectiveLinkedTarget.FamilyPlace { At: { } at } element when Locate(row, design, context).Index is >= 0 and var index
-                    => element.ReadEffective(design.SafetySelections[index], at),
+                    => StoredAt(at, design, context) is { } held ? element.ReadEffective(design.SafetySelections[index], held) : 1.0,
                 _ => null,
             };
 
@@ -137,9 +137,12 @@ namespace RackCad.Application.ProjectVariables
                 return false;
             }
 
-            if (row.Target is SelectiveLinkedTarget.Family family) family.WriteAuthored(authored.SafetySelections[location.Index], value);
+            if (row.Target is SelectiveLinkedTarget.Family family) family.WriteAuthored(authored.SafetySelections[location.Index], FondosOf(authored), value);
             else if (row.Target is SelectiveLinkedTarget.Place place) place.WriteAuthored(authored, place.At.Value, Stored(place, value));
-            else if (row.Target is SelectiveLinkedTarget.FamilyPlace element) element.WriteAuthored(authored.SafetySelections[location.Index], element.At.Value, value.Value);
+            else if (row.Target is SelectiveLinkedTarget.FamilyPlace element)
+            {
+                if (StoredAt(element.At.Value, authored, context) is { } held) element.WriteAuthored(authored.SafetySelections[location.Index], held, value.Value);
+            }
             else ((SelectiveLinkedTarget.Rack)row.Target).WriteAuthored(authored, value.Value);
 
             // The literal of a larguero kept here is the one the cell had before its variable: its peralte is the cell's own, not linked, and
@@ -162,9 +165,12 @@ namespace RackCad.Application.ProjectVariables
                 return false;
             }
 
-            if (row.Target is SelectiveLinkedTarget.Family family) family.WriteEffective(design.SafetySelections[location.Index], value);
+            if (row.Target is SelectiveLinkedTarget.Family family) family.WriteEffective(design.SafetySelections[location.Index], FondosOf(design), value);
             else if (row.Target is SelectiveLinkedTarget.Place place) place.WriteEffective(design, place.At.Value, Stored(place, value));
-            else if (row.Target is SelectiveLinkedTarget.FamilyPlace element) element.WriteEffective(design.SafetySelections[location.Index], element.At.Value, value);
+            else if (row.Target is SelectiveLinkedTarget.FamilyPlace element)
+            {
+                if (StoredAt(element.At.Value, design, context) is { } held) element.WriteEffective(design.SafetySelections[location.Index], held, value);
+            }
             else ((SelectiveLinkedTarget.Rack)row.Target).WriteEffective(design, value);
 
             // A larguero takes a peralte it admits, as the list of the cell does by hand (I-74 Lote 07, ADR-0059 §5).
@@ -274,10 +280,33 @@ namespace RackCad.Application.ProjectVariables
             return refusal == null ? null : "«" + row.Text.Title + "»: " + char.ToLowerInvariant(refusal[0]) + refusal.Substring(1).TrimEnd('.');
         }
 
+        private static int FondosOf(SelectivePalletDesignDocument authored) => Math.Max(1, authored.DepthCount ?? 1);
+
+        private static int FondosOf(SelectivePalletDesign design) => Math.Max(1, design.DepthCount);
+
+        // Where the family keeps an element (I-74 Lote 18): a level of the desviador at a post, in the column of that post in its grid; null when
+        // the grid has none, and then nothing is off there. Any other element, where it says.
+        private static SelectivePlace? StoredAt(SelectivePlace at, SelectivePalletDesign design, SelectiveLinkedContext context)
+            => at.Kind != SelectivePlaceKind.PostLevel ? at : SelectiveDesviadorColumns.KeyOf(design, context.Products, at.A) is int key ? at with { A = key } : null;
+
+        private static SelectivePlace? StoredAt(SelectivePlace at, SelectivePalletDesignDocument authored, SelectiveLinkedContext context)
+            => at.Kind != SelectivePlaceKind.PostLevel ? at : SelectiveDesviadorColumns.KeyOf(authored, context.Products, at.A) is int key ? at with { A = key } : null;
+
+        /// <summary>
+        /// I-74 Lote 18: why <paramref name="design"/> does not take from a link the option <paramref name="value"/> of a field that judges it
+        /// itself (<see cref="SelectiveLinkedPropertyDescriptor.Refuses"/>); null when it does, and for any other row. What the rack already had
+        /// is not asked: it goes back as it was.
+        /// </summary>
+        internal static string LinkRefusal(SelectiveLinkedPropertyDescriptor row, SelectivePalletDesign design, double value, SelectiveLinkedContext context)
+            => row.Refuses != null && LocateFamily(row, design, context).Index is >= 0 and var index
+               && row.Refuses(design.SafetySelections[index], FondosOf(design), value) is { } refusal
+                ? "«" + (row.Text?.Title ?? row.PropertyId.ToString()) + "»: " + refusal.TrimEnd('.')
+                : null;
+
         // A choice writes only an option its rack takes (I-74 Lote 07, ADR-0059 §5): a variant of another family would make the rack lose the
         // one it has, so nothing of a choice is written before this says yes. Null for any other row.
         private static string ChoiceRefusal(SelectiveLinkedPropertyDescriptor row, FrameConstruction construction, double? value, SelectiveLinkedContext context)
-            => row.Domain == LinkedPropertyDomain.Choice
+            => row.Domain == LinkedPropertyDomain.Choice && row.Refuses == null
                && SelectiveChoiceOffers.Refusal(row.VariableType, context.Products, construction, value) is { } refusal
                 ? "«" + (row.Text?.Title ?? row.PropertyId.ToString()) + "»: " + refusal
                 : null;
@@ -292,12 +321,20 @@ namespace RackCad.Application.ProjectVariables
                {
                    var places = SelectivePlaces.All(a, row.ElementKind.Value).ToList();
                    if (!places.SequenceEqual(SelectivePlaces.All(b, row.ElementKind.Value))) return false;
+                   // I-74 Lote 18: the columns of the desviador are the same in both (one of another structure went out above), so its marks are
+                   // compared as they are kept.
+                   if (row.ElementKind == SelectivePlaceKind.PostLevel) return MarksOf(row, a, context).SetEquals(MarksOf(row, b, context));
                    if (row.Target is SelectiveLinkedTarget.Place element)
                        return places.All(at => Governing(element, element.ReadEffective(a, at)).Equals(Governing(element, element.ReadEffective(b, at))));
 
                    // I-74 Lote 09 (ADR-0062): an element of a family is read through its family, which one of the two may not have.
                    return places.All(at => Value(row.AtPlace(at), a, context).Equals(Value(row.AtPlace(at), b, context)));
                });
+
+        private static HashSet<(int, int)> MarksOf(SelectiveLinkedPropertyDescriptor row, SelectivePalletDesign design, SelectiveLinkedContext context)
+            => new HashSet<(int, int)>(LocateFamily(row, design, context).Index is >= 0 and var index
+                ? design.SafetySelections[index].DesviadorOffCells.Where(cell => cell != null).Select(cell => (cell.Frente, cell.Level))
+                : Enumerable.Empty<(int, int)>());
 
         private static readonly string[] NoIds = new string[0];
 
@@ -317,11 +354,12 @@ namespace RackCad.Application.ProjectVariables
 
         /// <summary>
         /// The value of an element of a family in the selection that governs, the element asked by its caller (<see cref="LocateFamily"/>);
-        /// null when no selection governs.
+        /// null when no selection governs. <paramref name="held"/> is where the family keeps it, when the caller knows it is another place than
+        /// the one it says (the column of a post in the grid of the desviador, I-74 Lote 18).
         /// </summary>
-        internal static double? InFamily(SelectiveLinkedPropertyDescriptor row, SelectivePalletDesign design, SelectiveLinkedContext context)
+        internal static double? InFamily(SelectiveLinkedPropertyDescriptor row, SelectivePalletDesign design, SelectiveLinkedContext context, SelectivePlace? held = null)
             => row.Target is SelectiveLinkedTarget.FamilyPlace { At: { } at } element && Governing(row, design, context) is int index
-                ? element.ReadEffective(design.SafetySelections[index], at)
+                ? element.ReadEffective(design.SafetySelections[index], held ?? at)
                 : null;
 
         // The selection that governs: the family is there and only once (two of them, or an unknown piece before it, govern nothing).
@@ -329,11 +367,12 @@ namespace RackCad.Application.ProjectVariables
             => LocateFamily(row, design, context) is { State: SelectiveLinkedTargetState.Present, Index: >= 0 and var index } ? index : null;
 
         /// <summary>Writes <see cref="InFamily"/>; false when no selection governs.</summary>
-        internal static bool WriteInFamily(SelectiveLinkedPropertyDescriptor row, SelectivePalletDesign design, double value, SelectiveLinkedContext context)
+        internal static bool WriteInFamily(
+            SelectiveLinkedPropertyDescriptor row, SelectivePalletDesign design, double value, SelectiveLinkedContext context, SelectivePlace? held = null)
         {
             if (row.Target is not SelectiveLinkedTarget.FamilyPlace { At: { } at } element || Governing(row, design, context) is not int index)
                 return false;
-            element.WriteEffective(design.SafetySelections[index], at, value);
+            element.WriteEffective(design.SafetySelections[index], held ?? at, value);
             return true;
         }
 

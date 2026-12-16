@@ -259,6 +259,9 @@ namespace RackCad.Application.ProjectVariables
                 SelectivePlaceKind.FrontPost => Railing(document.HeaderConstruction ?? FrameConstruction.Formed) && place.A <= FrontCount(document, 0),
                 SelectivePlaceKind.BackPost => Railing(document.HeaderConstruction ?? FrameConstruction.Formed)
                                                && place.A <= FrontCount(document, FondosOf(document.DepthCount ?? 1) - 1),
+                SelectivePlaceKind.PostLevel => place.A < PostsOf(Enumerable.Range(0, FondosOf(document.DepthCount ?? 1)).Select(fondo => Bays(document, fondo)?.Count ?? 0))
+                    && place.B < DeflectorLevels(Enumerable.Range(0, FondosOf(document.DepthCount ?? 1)).SelectMany(fondo => Beside(place.A)
+                        .Select(front => Bays(document, fondo) is { } bays && front < bays.Count ? bays[front]?.Levels?.Count ?? 0 : 0))),
                 _ => place.A < PostsOf(Enumerable.Range(0, FondosOf(document.DepthCount ?? 1)).Select(fondo => Bays(document, fondo)?.Count ?? 0)),
             };
 
@@ -273,6 +276,8 @@ namespace RackCad.Application.ProjectVariables
                 SelectivePlaceKind.SafetyCell => place.B < GridLevels(design, place.A),
                 SelectivePlaceKind.FrontPost => Railing(design.HeaderConstruction) && place.A <= FrontCount(design, 0),
                 SelectivePlaceKind.BackPost => Railing(design.HeaderConstruction) && place.A <= FrontCount(design, FondosOf(design.DepthCount) - 1),
+                SelectivePlaceKind.PostLevel => place.A < PostsOf(Enumerable.Range(0, FondosOf(design.DepthCount)).Select(fondo => Bays(design, fondo)?.Count ?? 0))
+                    && place.B < DeflectorLevels(design, place.A),
                 _ => place.A < PostsOf(Enumerable.Range(0, FondosOf(design.DepthCount)).Select(fondo => Bays(design, fondo)?.Count ?? 0)),
             };
 
@@ -297,6 +302,9 @@ namespace RackCad.Application.ProjectVariables
                     return Railing(design.HeaderConstruction)
                         ? Enumerable.Range(0, FrontCount(design, fondos - 1) + 1).Select(SelectivePlace.BackPost)
                         : Enumerable.Empty<SelectivePlace>();
+                case SelectivePlaceKind.PostLevel:
+                    return All(design, SelectivePlaceKind.Post)
+                        .SelectMany(post => Enumerable.Range(0, DeflectorLevels(design, post.A)).Select(level => SelectivePlace.PostLevel(post.A, level)));
                 case SelectivePlaceKind.SafetyCell:
                     return Enumerable.Range(0, Enumerable.Range(0, fondos).Max(fondo => Bays(design, fondo)?.Count ?? 0))
                         .SelectMany(front => Enumerable.Range(0, GridLevels(design, front)).Select(level => SelectivePlace.SafetyCell(front, level)));
@@ -388,5 +396,16 @@ namespace RackCad.Application.ProjectVariables
         internal static int Largueros(int levels, bool floorBeam) => levels <= 0 ? 0 : floorBeam ? levels : levels - 1;
 
         private static int PostsOf(IEnumerable<int> fronts) => fronts.Max() + 1;
+
+        // I-74 Lote 18: the most levels a desviador can have at a post: its first one, and one under each larguero above it of the fronts beside
+        // it in every fondo. The rack has fewer when two largueros are at the same height (SelectiveDesviadorPlan counts them); a mark above
+        // what it has draws nothing.
+        private static int DeflectorLevels(SelectivePalletDesign design, int post)
+            => DeflectorLevels(Enumerable.Range(0, FondosOf(design.DepthCount)).SelectMany(fondo => Beside(post)
+                .Select(front => Bays(design, fondo) is { } bays && front < bays.Count ? bays[front]?.Levels.Count ?? 0 : 0)));
+
+        private static int DeflectorLevels(IEnumerable<int> levels) => 1 + levels.Sum(count => Math.Max(0, count - 1));
+
+        private static IEnumerable<int> Beside(int post) => post > 0 ? new[] { post - 1, post } : new[] { post };
     }
 }

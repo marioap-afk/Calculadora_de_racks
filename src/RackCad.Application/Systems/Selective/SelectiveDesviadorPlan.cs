@@ -93,9 +93,11 @@ namespace RackCad.Application.Systems.Selective
                 IReadOnlyList<ClearanceIssue> clearanceIssues,
                 double longitud,
                 double firstLevelHeight,
-                HashSet<(int Frente, int Level)> offCells = null)
+                HashSet<(int Frente, int Level)> offCells = null,
+                IReadOnlyList<double> columnXs = null)
             {
                 Spots = spots;
+                ColumnXs = columnXs ?? Array.Empty<double>();
                 LevelCounts = levelCounts;
                 ClearanceIssues = clearanceIssues;
                 NarrowestClearance = clearanceIssues.OrderBy(issue => issue.Clear).FirstOrDefault();
@@ -106,6 +108,10 @@ namespace RackCad.Application.Systems.Selective
 
             public IReadOnlyList<Spot> Spots { get; }
             public IReadOnlyList<int> LevelCounts { get; }
+
+            /// <summary>Where each column of the grid is along the rack, also one whose cabecera is not placed (I-74 Lote 18).</summary>
+            public IReadOnlyList<double> ColumnXs { get; }
+
             public IReadOnlyList<ClearanceIssue> ClearanceIssues { get; }
 
             /// <summary>The one issue a rack is told about: the one with the smallest clear; null without any (I-74 Lote 03, Proposal V3 §8.1).</summary>
@@ -253,7 +259,7 @@ namespace RackCad.Application.Systems.Selective
                 }
             }
 
-            return new Result(spots, levelCounts, issues, longitud, firstHeight, off);
+            return new Result(spots, levelCounts, issues, longitud, firstHeight, off, postXs);
         }
 
         private static void AddFace(

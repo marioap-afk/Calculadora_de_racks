@@ -32,7 +32,7 @@ namespace RackCad.Application.VentanaRackCad
                 return null;
             }
 
-            var draft = new SelectiveDraftEditor(context);
+            var draft = new SelectiveDraftEditor(context) { KeepsIdleSafety = true }; // it has no link that says why a family draws nothing
             if (!draft.LoadFrom(design, new Dictionary<PropertyId, LinkedPropertyEditState>(), name))
             {
                 problem = draft.LastError ?? "no se pudo leer el rack para cambiar su estructura";
@@ -143,7 +143,7 @@ namespace RackCad.Application.VentanaRackCad
             => document.PropertyValues == null ? new List<string>()
                 : document.PropertyValues.Keys.Where(token => PropertyId.TryParse(token, out var property)
                         && context.Properties.TryGetDescriptor(property, out var row)
-                        && row.Place is { Kind: SelectivePlaceKind.SafetyCell } box && !SelectivePlaces.Exists(effective, box))
+                        && row.Place is { Kind: SelectivePlaceKind.SafetyCell or SelectivePlaceKind.PostLevel } box && !SelectivePlaces.Exists(effective, box))
                     .ToList();
 
         /// <summary>

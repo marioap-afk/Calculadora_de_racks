@@ -48,7 +48,8 @@ namespace RackCad.UI.VentanaRackCad
             => _editor.IsYesNo(property) ? UnknownYesNoVariableText : _editor.IsChoice(property) ? UnknownChoiceVariableText : UnknownVariableText;
 
         private System.Func<string, string> OptionLabelOf(PropertyId property)
-            => _editor.VariableTypeOf(property) is { } type && VariableTypes.IsChoice(type)
+            => _editor.VariableTypeOf(property) == VariableType.ChoiceSide ? text => SideLabel(property, text) // the words of each family (I-74 Lote 18)
+                : _editor.VariableTypeOf(property) is { } type && VariableTypes.IsChoice(type)
                 ? text => SelectiveChoiceOffers.Label(type, text, _editor.Catalog)
                 : (System.Func<string, string>)null;
 

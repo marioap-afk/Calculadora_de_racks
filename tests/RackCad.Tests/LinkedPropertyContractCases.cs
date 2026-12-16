@@ -154,6 +154,7 @@ namespace RackCad.Tests
             "selective.front.floorBeam",
             "selective.safetyCell.parrilla",
             "selective.safetyCell.tope",
+            "selective.safetyPostLevel.desviador", // I-74 Lote 18: un nivel del desviador de un poste
             "selective.segment.loaded", // I-74 Lote 10: «Con largueros» de un tramo
         };
 
@@ -165,15 +166,32 @@ namespace RackCad.Tests
         {
             "selective.dimensions",
             "selective.postProfile",
+            "selective.safety.botaLado", // I-74 Lote 18: los lados y el lugar del tope; sus casos, en LinkedSafetyFieldTests
             "selective.safety.botaVariante",
+            "selective.safety.desviadorLado",
             "selective.safety.desviadorVariante",
             "selective.safety.lateralVariante",
             "selective.safety.parrillaVariante",
+            "selective.safety.topeContra",
+            "selective.safety.topeDonde",
             "selective.safety.topeVariante",
         };
 
-        /// <summary>Las elecciones de un elemento: el larguero de la celda (I-74 Lote 07) y su larguero trasero (Lote 12), en orden Ordinal.</summary>
-        internal static readonly IReadOnlyList<string> ChoiceElementRows = new[] { "selective.cell.backBeam", "selective.cell.beam" };
+        /// <summary>Las elecciones de la seguridad del Lote 18: el lado de las botas, del protector lateral y del desviador, y el lugar del tope.</summary>
+        internal static readonly IReadOnlyList<string> SafetyChoiceRows = new[]
+        {
+            "selective.safety.botaLado", "selective.safety.desviadorLado", "selective.safety.topeContra", "selective.safety.topeDonde",
+            "selective.safetyPost.botaLado", "selective.safetyPost.lateralLado",
+        };
+
+        /// <summary>
+        /// Las elecciones de un elemento: el larguero de la celda (I-74 Lote 07), su larguero trasero (Lote 12) y el lado de las botas y del
+        /// protector lateral de un poste (Lote 18), en orden Ordinal.
+        /// </summary>
+        internal static readonly IReadOnlyList<string> ChoiceElementRows = new[]
+        {
+            "selective.cell.backBeam", "selective.cell.beam", "selective.safetyPost.botaLado", "selective.safetyPost.lateralLado",
+        };
 
         /// <summary>
         /// Los números sin unidad del rack y de sus familias (I-74 Lote 08, ADR-0060), en orden Ordinal, escritos a mano. La batería de las

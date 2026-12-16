@@ -55,6 +55,10 @@ namespace RackCad.Application.ProjectVariables
                     return SafetySides.Options;
                 case VariableType.ChoiceBeds:
                     return PushBackBeds.Options;
+                case VariableType.ChoiceTopeWhere:
+                    return TopePositions.WhereOptions;
+                case VariableType.ChoiceTopeAgainst:
+                    return TopePositions.AgainstOptions;
                 default:
                     var family = FamilyOf(type);
                     return family == null
@@ -175,7 +179,7 @@ namespace RackCad.Application.ProjectVariables
         /// need it.
         /// </summary>
         internal static string FixedLabel(string text)
-            => DimensionLevels.Concat(SafetySides.Options).Concat(PushBackBeds.Options).FirstOrDefault(option => ChoiceCodes.Same(option.Text, text))?.Label;
+            => DimensionLevels.Concat(SafetySides.Options).Concat(PushBackBeds.Options).Concat(TopePositions.WhereOptions).Concat(TopePositions.AgainstOptions).FirstOrDefault(option => ChoiceCodes.Same(option.Text, text))?.Label;
 
         /// <summary>The text of the level of dimensions stored as <paramref name="stored"/> (the clamp of the document: anything else is «None»).</summary>
         internal static string DimensionsText(int? stored)

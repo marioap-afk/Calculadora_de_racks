@@ -246,7 +246,8 @@ namespace RackCad.Application.VentanaRackCad
         public bool CanLink(PropertyId property)
             => LinkedContext.Properties.TryGetDescriptor(property, out var row)
                && (row.Place.HasValue ? ReadPlace(row).HasValue
-                   : SelectiveLinkedValues.Locate(row, Holding(_safety), LinkedContext).State == SelectiveLinkedTargetState.Present);
+                   : SelectiveLinkedValues.Locate(row, Holding(_safety), LinkedContext).State == SelectiveLinkedTargetState.Present
+                     && (property != SelectiveSafetyProperties.TopeAgainst || EffectiveOf(property) > 0.0)); // in a face there is nothing to choose
 
         /// <summary>The name of the rack (trimmed when written).</summary>
         public string Name { get; set; }
@@ -689,6 +690,7 @@ namespace RackCad.Application.VentanaRackCad
             // I-73 (Proposal §3.6): the tope is read with the number of before; a face stays that face with the new one.
             var before = FondoCount;
             var tope = SelectiveSafetyFamilies.SelectedOfType(_safety, Catalog.SafetyElements, SelectiveSafetyDefaults.TopeType);
+            if (TopeRefusal(count) is { } held) return SelectiveDraftEdit.Refuse(held);
 
             var matrices = _state.FondoMatrices;
             var first = matrices[0];
@@ -700,6 +702,7 @@ namespace RackCad.Application.VentanaRackCad
             _separators.Clear();
             for (var gap = 0; gap < count - 1; gap++) _separators.Add(SelectiveDepthLayout.Separator(current, gap));
             if (tope != null) SelectiveTopePosition.KeepFace(tope, before, count);
+            PutTope(); // I-74 Lote 18: a gap is kept counting from an end, so the one a variable gives is written again for this number
 
             _state.SyncTargetFondos();
             Commit();
@@ -707,6 +710,31 @@ namespace RackCad.Application.VentanaRackCad
             if (FondoScope is int f && f >= count) FondoScope = null;
             AimAtScope();
             return new SelectiveDraftEdit(1, 0, null);
+        }
+
+        // I-74 Lote 18: why the rack cannot have «count» fondos while a variable says where its tope goes: it would lose that place.
+        private string TopeRefusal(int count)
+            => IsLinked(SelectiveSafetyProperties.TopeWhere) && _linkedEffective.TryGetValue(SelectiveSafetyProperties.TopeWhere, out var where)
+               && TopePositions.WhereRefusal(count, where) != null
+               && LinkedContext.Properties.TryGetDescriptor(SelectiveSafetyProperties.TopeWhere, out var row)
+                ? "No se cambió el número de fondos: con " + count.ToString(CultureInfo.InvariantCulture) + (count == 1 ? " fondo" : " fondos") + " el tope no puede ir en «"
+                  + LinkedPropertyDomains.Text(row.Domain, where) + "». " + LinkedElementReason(row)
+                : null;
+
+        // Puts again where the tope goes and the fondo it goes against, as their variables say.
+        private void PutTope()
+        {
+            PutLinked(SelectiveSafetyProperties.TopeWhere);
+            PutAgainst();
+        }
+
+        // Another place of the tope starts against the fondo of the left; the one a variable gives is put again (in a face it has none).
+        private void PutAgainst() => PutLinked(SelectiveSafetyProperties.TopeAgainst);
+
+        private void PutLinked(PropertyId property)
+        {
+            if (IsLinked(property) && _linkedEffective.TryGetValue(property, out var value) && LinkedContext.Properties.TryGetDescriptor(property, out var row))
+                SelectiveLinkedValues.TryWrite(row, Holding(_safety), value, LinkedContext, out _);
         }
 
         /// <summary>«Frentes» of every fondo of the scope: each one is resized on its own; a new front copies the last one.</summary>
@@ -1180,27 +1208,54 @@ namespace RackCad.Application.VentanaRackCad
         /// </summary>
         public void ReplaceSafety(IEnumerable<SelectiveSafetySelection> selections)
         {
-            var copies = (selections ?? Enumerable.Empty<SelectiveSafetySelection>()).Where(Draws).Select(s => s.DeepCopy()).ToList();
-            _safety.Clear();
-            _safety.AddRange(copies);
+            TakeSafety((selections ?? Enumerable.Empty<SelectiveSafetySelection>()).Where(Stays).Select(s => s.DeepCopy()));
+            PutAgainst();
             SyncLinks(_familyRows.Select(row => row.PropertyId));
             SyncLinksOfElements(); // I-74 Lote 09 (ADR-0062 §5): the boxes of a family leave with it too
+        }
+
+        private void TakeSafety(IEnumerable<SelectiveSafetySelection> own)
+        {
+            var taken = own.ToList();
+            _safety.Clear();
+            _safety.AddRange(taken);
+        }
+
+        // I-74 Lote 18: a variable takes no safety out of the rack. A family with a side that a variable governs stays also when they all say
+        // «Ninguno»: it draws nothing, and its links keep the piece they follow. With none linked, it leaves as by hand.
+        private bool Stays(SelectiveSafetySelection selection)
+            => Draws(selection) || (selection != null && !string.IsNullOrWhiteSpace(selection.ElementId) && (KeepsIdleSafety || IsGoverned(selection)));
+
+        private bool IsGoverned(SelectiveSafetySelection selection)
+        {
+            var type = Catalog.SafetyElements?.FirstOrDefault(e => string.Equals(e?.Id?.Trim(), selection.ElementId.Trim(), StringComparison.OrdinalIgnoreCase))?.Type;
+            return type != null && _linkedStates.Keys.Where(SelectiveSafetyProperties.IsOfSide).Where(IsLinked).Any(property => LinkedContext.Properties.TryGetDescriptor(property, out var row)
+                && SelectiveSafetyDefaults.IsType(row.Target is SelectiveLinkedTarget.Family family ? family.Type : (row.Target as SelectiveLinkedTarget.FamilyPlace)?.Type, type));
+        }
+
+        /// <summary>The draft keeps the safety that draws nothing: the one that only changes the structure of a design (I-74 Lote 18).</summary>
+        internal bool KeepsIdleSafety { get; set; }
+
+        // What no longer stays leaves with its links, once the links of a write are in their place.
+        private void DropIdleSafety()
+        {
+            if (!_safety.All(Stays)) ReplaceSafety(CopySafety());
         }
 
         /// <summary>Why the safety of «Editar seguridad…» cannot be applied: it changes or removes what a link governs. Null when it can.</summary>
         public string SafetyEditRefusal(IEnumerable<SelectiveSafetySelection> result)
         {
-            var kept = (result ?? Enumerable.Empty<SelectiveSafetySelection>()).Where(Draws).ToList();
+            var kept = (result ?? Enumerable.Empty<SelectiveSafetySelection>()).Where(Stays).ToList();
             var after = Holding(kept);
             var families = _familyRows
                 .Where(row => IsLinked(row.PropertyId) && SelectiveLinkedValues.Value(row, after, LinkedContext) != EffectiveOf(row.PropertyId))
                 .Select(row => row.Text?.WithArticle ?? TitleOf(row))
                 .ToList();
             // I-74 Lote 09 (ADR-0062 §4): a linked box of the grid of the safety, the tope or the parrilla of one larguero; it is unlinked in
-            // «Matriz», next to its box.
-            var boxes = LinkedElements().Where(row => row.Target is SelectiveLinkedTarget.FamilyPlace && SafetyCellWith(row, kept) != EffectiveOf(row.PropertyId))
-                .Select(row => row.Text?.WithArticle ?? TitleOf(row))
-                .ToList();
+            // «Matriz», next to its box. What is of a post (Lote 18) is in «Extremos y seguridad», as the fields of the family.
+            var touched = LinkedElements().Where(row => row.Target is SelectiveLinkedTarget.FamilyPlace && SafetyWith(row, kept) != EffectiveOf(row.PropertyId)).ToList();
+            families.AddRange(touched.Where(row => row.ElementKind != SelectivePlaceKind.SafetyCell).Select(row => row.Text?.WithArticle ?? TitleOf(row)));
+            var boxes = touched.Where(row => row.ElementKind == SelectivePlaceKind.SafetyCell).Select(row => row.Text?.WithArticle ?? TitleOf(row)).ToList();
             if (families.Count + boxes.Count == 0) return null;
             var where = boxes.Count == 0 ? "Eso se hace en «Extremos y seguridad»."
                 : "Desvincula " + (boxes.Count == 1 ? "la casilla" : "las casillas") + " en «Matriz» › «Seguridad de la celda»"
@@ -1211,13 +1266,15 @@ namespace RackCad.Application.VentanaRackCad
 
         /// <summary>
         /// Why these selections cannot replace the safety of the draft from «Matriz» or a card of a family (I-74 Lote 09, ADR-0062 §4): they
-        /// change the tope or the parrilla of a box a variable governs. Null when they can. «Editar seguridad…» says it with its own words.
+        /// change what a variable governs, the tope or the parrilla of a box, or a side, a place or a level of «Extremos y seguridad» (Lote 18).
+        /// Null when they can. «Editar seguridad…» says it with its own words.
         /// </summary>
         public string SafetyCellsRefusal(IEnumerable<SelectiveSafetySelection> result)
         {
             var kept = (result ?? Enumerable.Empty<SelectiveSafetySelection>()).ToList();
-            var touched = LinkedElements().Where(row => row.Target is SelectiveLinkedTarget.FamilyPlace && SafetyCellWith(row, kept) != EffectiveOf(row.PropertyId))
+            var touched = LinkedElements().Where(row => row.Target is SelectiveLinkedTarget.FamilyPlace && SafetyWith(row, kept) != EffectiveOf(row.PropertyId))
                 .OrderBy(row => row.Place.Value, SelectivePlace.ByPosition).ToList();
+            if (touched.FirstOrDefault(row => row.ElementKind != SelectivePlaceKind.SafetyCell) is { } ofPost) return "No se cambió nada. " + LinkedElementReason(ofPost);
             if (touched.Count == 0) return null;
             var names = touched.Select(row => row.Text?.WithArticle ?? TitleOf(row)).ToList();
             return "No se cambió nada: una variable de proyecto gobierna " + RackDoorRules.Enumerate(names.Take(6).Concat(names.Count > 6
@@ -1225,10 +1282,11 @@ namespace RackCad.Application.VentanaRackCad
                    + ". Escribe Sí o No en su campo «Variable Sí/No» o desvincula " + (touched.Count == 1 ? "la casilla." : "las casillas.");
         }
 
-        // A design with only those selections, the same objects: what is written in it is written in them.
-        private static SelectivePalletDesign Holding(IEnumerable<SelectiveSafetySelection> safety)
+        // A design with only those selections, the same objects: what is written in it is written in them. It has the fondos of the draft: the
+        // place of the tope is read and written with them (I-74 Lote 18).
+        private SelectivePalletDesign Holding(IEnumerable<SelectiveSafetySelection> safety)
         {
-            var design = new SelectivePalletDesign();
+            var design = new SelectivePalletDesign { DepthCount = FondoCount };
             foreach (var selection in safety) design.SafetySelections.Add(selection);
             return design;
         }
@@ -1293,6 +1351,13 @@ namespace RackCad.Application.VentanaRackCad
             {
                 if (pair.Value != null) _linkedStates[pair.Key] = pair.Value;
             }
+
+            // I-74 Lote 18: no rack was recomposed yet, and a linked level of the desviador is read in the column of its post. A level the rack
+            // does not have keeps no link: it draws nothing, and nothing would show it.
+            _columnsOf = null;
+            TakeSafety(_safety.Where(Stays).ToList());
+            _columns = LinkedElements().Any(row => row.ElementKind == SelectivePlaceKind.PostLevel) ? SelectiveDesviadorColumns.Of(effective, Catalog) : null;
+            DropGoneLevels();
 
             // I-74: the effective a source of each property gives (the design opened is the effective).
             foreach (var row in _rackRows.Concat(_familyRows).Concat(LinkedElements()))
@@ -1387,8 +1452,10 @@ namespace RackCad.Application.VentanaRackCad
                 }
 
                 system.Name = Name?.Trim();
+                MoveDesviador(design, system); // I-74 Lote 18
                 Design = design;
                 System = system;
+                DropGoneLevels();
                 _validLinked.AddOrUpdate(design, new LinkedSnapshot(_linkedStates, _linkedEffective, _linkedNames));
                 _proposedFor = proposedFor;
                 OutputBlockReason = SelectiveCabeceraAuthority.SeparatorBlockReason(system, Catalog)
@@ -1570,7 +1637,7 @@ namespace RackCad.Application.VentanaRackCad
             DimensionViews = design.DimensionViews;
             DimensionStyle = design.DimensionStyle;
 
-            ReplaceSafety(design.SafetySelections);
+            TakeSafety(design.SafetySelections.Select(s => s?.DeepCopy()).Where(s => s != null)); // LoadFrom leaves out what draws nothing, once it has the links
 
             _state.SelBay = 0;
             _state.SelLevel = 0;
@@ -1619,7 +1686,7 @@ namespace RackCad.Application.VentanaRackCad
                 Dimensions = Dimensions >= DimensionDetail.None && Dimensions <= DimensionDetail.Detailed ? Dimensions : DimensionDetail.None,
                 DimensionViews = DimensionViews,
                 DimensionStyle = style,
-                SafetySelections = _safety.Where(Draws).Select(s => s.DeepCopy()).ToList(),
+                SafetySelections = _safety.Where(Stays).Select(s => s.DeepCopy()).ToList(),
             };
         }
 
@@ -1644,6 +1711,10 @@ namespace RackCad.Application.VentanaRackCad
                     : _linkedEffective.TryGetValue(row.PropertyId, out var given) && held != given ? LinkedElementReason(row) : null;
             var missing = SelectiveLinkedValues.Locate(row, Holding(_safety), LinkedContext).Problem;
             if (missing != null) return missing + ".";
+            // I-74 Lote 18: what its variable gives has no place here any more (the tope went to a face, where no fondo is chosen).
+            if (IsLinked(row.PropertyId) && _linkedEffective.TryGetValue(row.PropertyId, out var asked)
+                && SelectiveLinkedValues.LinkRefusal(row, Holding(_safety), asked, LinkedContext) is { } refused)
+                return refused + ". " + LinkedElementReason(row);
             // A count with no link is the structure as it came (I-74 Lote 08, ADR-0060 §5): an older drawing may bring more fondos than its field
             // gives, and opens as it always did. Only a variable is held to the domain.
             if (SelectiveCountProperties.IsCount(row.PropertyId) && !IsLinked(row.PropertyId)) return null;

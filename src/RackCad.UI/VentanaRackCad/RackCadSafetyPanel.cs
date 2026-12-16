@@ -826,7 +826,7 @@ namespace RackCad.UI.VentanaRackCad
             var asking = selection != null && string.Equals(_asking, type, StringComparison.Ordinal);
             Inspector.Set(type, name, Letter(type), sub, variant, selection != null, asking, "¿Quitar " + name.ToLowerInvariant() + "?",
                 "Quitar " + name.ToLowerInvariant(), loss, fields, warning, notes, pieces, actions,
-                IsDynamic || IsSelective && Is(type, SelectiveSafetyDefaults.TopeType)); // I-73 (A-1): the fields of the tope are merged by parts, and those by post (I-74 Lote 16)
+                IsDynamic || IsSelective && !Is(type, SelectiveSafetyDefaults.ParrillaType)); // I-73 (A-1): the fields of the tope are merged by parts, and those by post (I-74 Lotes 16 and 18)
         }
 
         // The fields with a variable by post (I-74 Lote 16): a list asks of which post, and they go under it.
@@ -852,8 +852,8 @@ namespace RackCad.UI.VentanaRackCad
         internal const string LateralByPostText =
             "El protector lateral va ahora por poste: ya no se recalcula al añadir o quitar frentes. «Volver a la regla de los extremos» lo deshace.";
 
-        // The variable of the variant of the family, and not the one of a side.
-        private static bool IsVariant(SelectiveLinkedFieldItem item) => item.IsChoice && !item.Key.EndsWith(":side", StringComparison.Ordinal);
+        // The variable of the variant of the family («topeVariante», «bota:variante»), and not the one of a side or a place.
+        private static bool IsVariant(SelectiveLinkedFieldItem item) => item.IsChoice && item.Key.EndsWith("ariante", StringComparison.Ordinal);
 
         // The key of the field by hand a linkable one goes with: its own one, or what follows the family («s:desviador:length»).
         private static string PlaceOf(SelectiveLinkedFieldItem item) => item.Key.Substring(item.Key.LastIndexOf(':') + 1);

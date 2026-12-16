@@ -106,6 +106,45 @@ namespace RackCad.UI.VentanaRackCad
                 return "el vínculo " + (box.WithArticle.StartsWith("el ", StringComparison.Ordinal) ? "d" : "de ") + box.WithArticle + " a " + by;
             }).ToList();
 
+        // ------------------------------------------------------------------ the fields by post a variable can govern (I-74 Lote 18)
+
+        // The key of a field of the panel: «s:», its family and its post.
+        private const string SafetyKey = "s:";
+
+        bool IRackCadSafetyPanelHost.LinksSafetyByPost(string type)
+            => _elementOptions.ContainsKey(SelectiveSafetyProperties.BotaPost)
+               && (SelectiveSafetyDefaults.IsType(type, SelectiveSafetyDefaults.BotaType) || SelectiveSafetyDefaults.IsType(type, SelectiveSafetyDefaults.LateralType)
+                   || SelectiveSafetyDefaults.IsType(type, SelectiveSafetyDefaults.DesviadorType));
+
+        // The posts of the rack; the intermediate ones of a medio frente are chosen by hand in the table, as the Owner decided (decision 9).
+        IReadOnlyList<SelectiveLinkedFieldItem> IRackCadSafetyPanelHost.SafetyPostLinkedFields(string type, int post)
+        {
+            var at = SelectivePlace.Post(post);
+            if (SelectiveSafetyDefaults.IsType(type, SelectiveSafetyDefaults.BotaType))
+                return PostField(SelectiveSafetyProperties.BotaPost, "bota:" + at.Name, "Botas en " + at.Name, "«Automático» es el lado general.", at);
+            if (SelectiveSafetyDefaults.IsType(type, SelectiveSafetyDefaults.LateralType))
+                return PostField(SelectiveSafetyProperties.LateralPost, "lateral:" + at.Name, "Protector lateral en " + at.Name, string.Empty, at);
+            var levels = _editor.DesviadorLevelsPerPost();
+            return Enumerable.Range(0, post < levels.Count ? levels[post] : 0).Select(level => SelectivePlace.PostLevel(post, level))
+                .SelectMany(level => PostField(SelectiveSafetyProperties.DesviadorLevel, "desviador:" + level.Name, "Desviador en " + level.Name, string.Empty, level)).ToList();
+        }
+
+        // The field as the linkable one of the editor; none when the variables were not read or the rack has not the piece.
+        private IReadOnlyList<SelectiveLinkedFieldItem> PostField(PropertyId measure, string key, string label, string hint, SelectivePlace at)
+            => Linkable(new DynamicFieldItem(SafetyKey + key, label, string.Empty, string.Empty, hint, _ => null, !CanEdit), measure, new[] { at }) is SelectiveElementFieldItem { Linked: { } linked }
+                ? new[] { linked }
+                : Array.Empty<SelectiveLinkedFieldItem>();
+
+        // The words of a side in its field: those of the table (SG-02), and what «Automático» is there.
+        private string SideLabel(PropertyId property, string text)
+        {
+            var measure = SelectivePlace.BaseOf(property);
+            return SafetySides.Of(text) is not { } side ? (measure == SelectiveSafetyProperties.BotaPost ? "Automático (el lado general)" : "Automático")
+                : measure == SelectiveSafetyProperties.LateralPost ? RackCadSafetyWords.SideGuard(RackCadSafetySystem.Selective, side)
+                : measure == SelectiveSafetyProperties.DesviadorSide ? RackCadSafetyWords.DeflectorSide(RackCadSafetySystem.Selective, side, _editor.FondoCount)
+                : RackCadSafetyWords.Side(RackCadSafetySystem.Selective, side);
+        }
+
         // The name of a variable among those an element of that measure is offered; null when it is not one of them.
         private string VariableNameOf(PropertyId element, VariableId variable)
         {
