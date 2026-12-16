@@ -62,11 +62,11 @@ namespace RackCad.Application.ProjectVariables
             SelectiveTopePosition.Restore(tope, fondos, code);
         }
 
-        /// <summary>Puts the side in the tope; nothing while it goes in a face.</summary>
+        /// <summary>Puts the side in the tope; in a face it is kept for the gap that the variable of «Dónde va el tope» may give.</summary>
         internal static void PutAgainst(SelectiveSafetySelection tope, int fondos, double value)
         {
             if (Against(tope, fondos) == value || Code(Sides, value) is not { } code) return;
-            SelectiveTopePosition.WriteAgainst(tope, fondos, code);
+            SelectiveTopePosition.KeepAgainst(tope, fondos, code);
         }
 
         /// <summary>Why a rack of <paramref name="fondos"/> fondos does not take that place from a variable; null when it does.</summary>

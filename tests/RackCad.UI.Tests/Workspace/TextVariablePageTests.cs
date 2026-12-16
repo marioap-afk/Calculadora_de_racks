@@ -245,6 +245,38 @@ namespace RackCad.UI.Tests
             Assert.NotNull(tab.BuildWrite());
         }
 
+        /// <summary>
+        /// Revisión independiente del Lote 19, hallazgo 3: a property of the project behind its variable is nobody's draft. The page reads the
+        /// drawing again and has nothing to discard; «Actualizar» still writes it.
+        /// </summary>
+        [Fact]
+        public void APropertyOfTheProjectBehindItsVariableIsNotADraft()
+        {
+            var page = Page(Collection((P1, "Cliente", "Viejo", Client), (P2, "Nota", "a", null)));
+            Assert.Equal("Acme", page.Properties[0].Value);
+            Assert.True(page.IsDirty);
+            Assert.False(page.HasDraft);
+            Assert.True(page.CanUpdate, page.UpdateBlockedText);
+            Assert.True(page.CanRead);
+            Assert.False(page.CanDiscard);
+            Assert.NotNull(page.BuildWrite(1).ProjectProperties);
+
+            // The drawing changed: the page reads it.
+            Assert.True(page.Load(new VariablesDoorRead(2, true, Register("Beta"), Array.Empty<ProjectVariableScanEntry>(),
+                new CustomPropertiesStore().Read(CustomPropertiesPayload.Present(Collection((P1, "Cliente", "Viejo", Client), (P2, "Nota", "b", null)))), null)));
+            Assert.Equal(new[] { "Beta", "b" }, page.Properties.Select(row => row.Value));
+
+            // What the user writes is a draft: it is discarded, and a read does not take it.
+            page.Properties[1].Value = "c";
+            page.CommitProperties();
+            Assert.True(page.HasDraft);
+            Assert.False(page.CanRead);
+            Assert.True(page.CanDiscard);
+            page.Discard();
+            Assert.False(page.HasDraft);
+            Assert.Equal(new[] { "Beta", "b" }, page.Properties.Select(row => row.Value));
+        }
+
         [Fact]
         public void APropertyWhoseVariableIsNotThereKeepsItsTextAndSaysIt()
         {

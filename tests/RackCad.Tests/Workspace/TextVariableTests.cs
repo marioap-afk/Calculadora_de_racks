@@ -4,6 +4,7 @@ using System.Linq;
 using RackCad.Application.CustomProperties;
 using RackCad.Application.Persistence;
 using RackCad.Application.ProjectVariables;
+using RackCad.Application.Systems.Selective;
 using RackCad.Application.VentanaRackCad;
 using RackCad.Application.Workspace;
 using Xunit;
@@ -241,7 +242,70 @@ namespace RackCad.Tests
             Assert.False(RackPropertiesRules.Plan(other, write, Texts()).IsPlanned);
         }
 
+        /// <summary>
+        /// Revisión independiente, hallazgo 2: «Desvincular todos y eliminar» took the link away with an editor of the rack open. Its draft is
+        /// still the one of the rack, also when it did not touch that row; any other difference is another collection, as always.
+        /// </summary>
+        [Fact]
+        public void TheDraftOfARackIsStillWrittenAfterItsVariableWasDeletedWithItsLinks()
+        {
+            var read = Kit.Authority("H1", Kit.View("H1", properties: LinkedProps(Linked(P1, "Cliente \"A|B\"", "Acme", Client), Linked(P2, "Lugar", "Nave 3", Place), Entry(P3, "Nota", "a"))));
+            var fingerprint = RackPropertiesRules.Read(read).Fingerprint;
+            var left = ProjectVariableTexts.Of(Read(ReadRegistry(RegistryJson(TextJson(Place, "UBICACION", "Nave 3")))));
+            RackCustomPropertiesAuthorityResult Now(string client, string place, string note)
+                => Kit.Authority("H1", Kit.View("H1", properties: LinkedProps(client, place, Entry(P3, "Nota", note))));
+            IReadOnlyList<CustomPropertyEntryDocument> After(CustomPropertiesCommitResult result)
+                => ReadAsElement(new RackEmbedStore().Deserialize(result.Plan.Single().Payload).CustomProperties.Value.GetRawText()).Document.Entries;
+
+            var released = Entry(P1, "Cliente \"A|B\"", "Acme \"Norte\"");
+            var lugar = Linked(P2, "Lugar", "Nave 3", Place);
+            var now = Now(released, lugar, "a");
+            foreach (var row in new[] { Draft(P1, "Cliente \"A|B\"", "Acme", Client), Draft(P1, "Cliente \"A|B\"", "Acme \"Norte\"") })
+            {
+                var result = RackPropertiesRules.Plan(now, new RackPropertiesWrite(fingerprint, new[] { row, Draft(P2, "Lugar", "Nave 3", Place), Draft(P3, "Nota", "b") }), left);
+                Assert.True(result.IsPlanned, result.Error);
+                Assert.Equal(new[] { "Acme \"Norte\"", "Nave 3", "b" }, After(result).Select(entry => entry.Value));
+                Assert.Equal(new[] { null, Place, null }, After(result).Select(entry => entry.VariableId));
+            }
+
+            var write = new RackPropertiesWrite(fingerprint, new[] { Draft(P1, "Cliente", "x"), Draft(P2, "Lugar", "Nave 3", Place), Draft(P3, "Nota", "a") });
+            Assert.False(RackPropertiesRules.Plan(now, write, Texts()).IsPlanned);                                        // the variable is there: someone took the link away
+            Assert.False(RackPropertiesRules.Plan(now, write, PropertyTexts.Unknown).IsPlanned);                          // nobody knows
+            Assert.False(RackPropertiesRules.Plan(Now(released, lugar, "otra"), write, left).IsPlanned);                  // and the note changed
+            Assert.False(RackPropertiesRules.Plan(Now(released, Entry(P2, "Lugar", "Nave 3"), "a"), write, left).IsPlanned);
+            Assert.False(RackPropertiesRules.Plan(Now(Entry(P1, "Otro", "Acme"), lugar, "a"), write, left).IsPlanned);
+        }
+
         // ------------------------------------------------------------------ a change of the variable, over the racks
+
+        /// <summary>Hallazgos 5 y 6: a rack of a later version is not written, and one that comes with an external reference is of another drawing.</summary>
+        [Fact]
+        public void ARackOfAKindThisVersionDoesNotKnowStopsTheChangeAndOneOfAnXrefDoesNotCount()
+        {
+            var linked = LinkedProps(Linked(P1, "Cliente", "Acme", Client));
+            var unknown = new[] { Scan("D1", linked, kind: "entrepiso") };
+            var refused = Plan(unknown, ClientTo("Beta"));
+            Assert.False(refused.IsSuccess);
+            Assert.Contains("el rack es de un tipo que no conoce («entrepiso»)", Why(refused));
+            Assert.False(Plan(unknown, Remove(ProjectVariableDraftRemoval.Delete)).IsSuccess);
+            Assert.False(Plan(unknown, Remove(ProjectVariableDraftRemoval.UnlinkAllAndDelete)).IsSuccess);
+            Assert.Equal(new[] { "(esta versión no la puede leer)" },
+                ProjectVariablesWorkspace.Build(Read(Registry()), unknown).Variables.Single(variable => variable.Id.Value == Client).Consumers.Single().CustomProperties);
+            Assert.True(Plan(new[] { Scan("D1", LinkedProps(Linked(P1, "Lugar", "Nave 3", Place)), kind: "entrepiso") }, ClientTo("Beta")).IsSuccess);
+
+            var xref = ProjectVariableScanProjection.Project("D1", new RackEmbedStore().Deserialize(Kit.EnvelopeText(Kit.RackA, linked, "cama")), 1, isDependent: true);
+            var own = Scan("D2", linked, kind: "cama");
+            var plan = Plan(new[] { xref, own }, ClientTo("Beta"));
+            Assert.True(plan.IsSuccess, Why(plan));
+            Assert.Equal(new[] { "D2" }, plan.Plan.PropertyMutations.Single().Views.Select(view => view.DefinitionId));
+            Assert.True(Plan(new[] { xref }, Remove(ProjectVariableDraftRemoval.Delete)).IsSuccess);
+
+            // The kinds this version knows are the ones of the envelope, all of them.
+            var kinds = typeof(RackEmbedDocument).GetFields().Where(field => field.IsLiteral && field.Name.StartsWith("Kind", StringComparison.Ordinal)).Select(field => (string)field.GetValue(null)).ToList();
+            Assert.Equal(6, kinds.Count);
+            Assert.All(kinds, kind => Assert.True(RackEmbedDocument.IsKnownKind(kind.ToUpperInvariant()), kind));
+            Assert.False(RackEmbedDocument.IsKnownKind(null));
+        }
 
         [Fact]
         public void ATextThatChangesIsWrittenInEveryViewOfEverySystemAndNothingIsDrawnAgain()
@@ -343,6 +407,20 @@ namespace RackCad.Tests
             Assert.Empty(workspace.Variables.Single(variable => variable.Id.Value == Place).Consumers);
         }
 
+        /// <summary>A template whose formula names a variable that in this drawing is a text opens with its numbers, and says why (ADR-0057).</summary>
+        [Fact]
+        public void ATemplateWithAFormulaThatNamesATextOpensWithItsNumbers()
+        {
+            var draft = SelectiveDraftEditor.CreateNew(LinkedPropertyContractCases.Catalog);
+            var template = SelectiveLibraryExport.FromEffective(draft.Design, "plantilla", "Plantilla");
+            template.TemplateFormulas = new Dictionary<string, string>(StringComparer.Ordinal) { ["selective.palletTolerance"] = "=CLIENTE" };
+
+            var plan = SelectiveTemplateFormulas.Plan(template, Guid.NewGuid().ToString(), null, Read(Registry()), SelectiveLinkedContext.Of(LinkedPropertyContractCases.Catalog));
+
+            Assert.Null(plan.Document);
+            Assert.Equal("«Holgura horizontal» queda con 4 in: su fórmula «=CLIENTE» nombra una variable de otro tipo en este dibujo.", plan.Notice);
+        }
+
         // ------------------------------------------------------------------ the properties of the project, at the door
 
         private static VariablesDoorWrite Write(CustomPropertiesReadResult properties, IReadOnlyList<CustomPropertyDraftEntry> draft, params ProjectVariableDraftRow[] rows)
@@ -386,6 +464,62 @@ namespace RackCad.Tests
             // A draft that stops following it lets it go at once.
             var draft = Door(properties, Write(properties, new[] { Draft(P1, "Cliente", "Acme") }, Remove(ProjectVariableDraftRemoval.Delete)));
             Assert.True(draft.CanWrite, draft.Reason);
+        }
+
+        /// <summary>Hallazgo 4: the properties of the project of a later version that name the text stop its change, and only its change.</summary>
+        [Fact]
+        public void TheProjectPropertiesThatCannotBeWrittenStopTheChangeOfATheirText()
+        {
+            var later = ReadText(Kit.PropsAt("2.0", Linked(P1, "Cliente", "Acme", Client)));
+            Assert.False(later.CanWrite);
+
+            foreach (var row in new[] { ClientTo("Beta"), Remove(ProjectVariableDraftRemoval.Delete), Remove(ProjectVariableDraftRemoval.UnlinkAllAndDelete) })
+            {
+                var refused = Door(later, Write(later, null, row));
+                Assert.False(refused.CanWrite);
+                Assert.StartsWith("Las propiedades del proyecto usan la variable «CLIENTE» y esta versión no las puede escribir: ", refused.Reason);
+            }
+
+            var other = Door(later, Write(later, null, new ProjectVariableDraftRow(Place, false, "UBICACION", "Nave 4", ProjectVariableDraftRemoval.None, VariableType.Text)));
+            Assert.True(other.CanWrite, other.Reason);
+            var renamed = Door(later, Write(later, null, new ProjectVariableDraftRow(Client, false, "EMPRESA", "Acme", ProjectVariableDraftRemoval.None, VariableType.Text)));
+            Assert.True(renamed.CanWrite, renamed.Reason);
+        }
+
+        /// <summary>
+        /// Hallazgos 1, 6, 7 y 10, in the half no test loads (ADR-0003): the properties are written after the redraws and before the one commit;
+        /// the cama is redrawn with the envelope it has after «Variables»; the properties of the project are written over the ones the plan read,
+        /// and every sweep of the variables says what comes with an external reference.
+        /// </summary>
+        [Fact]
+        public void ThePluginWritesThePropertiesOverTheDrawingOfNow()
+        {
+            var executor = Code("RackCad.Plugin", "ProjectVariableMutationExecutor.cs");
+            InOrder(executor, "destination.Write(", "EraseView(transaction, orphan, stale);", "WriteProperties(transaction, plan, swept);", "transaction.Commit();", "SystemBlockWriter.PurgeAfterCommit(");
+            Assert.Single(System.Text.RegularExpressions.Regex.Matches(executor, @"(?<!void )WriteProperties\("));
+
+            var all = Code("RackCad.Plugin", "VentanaRackCad", "RackCadUpdateAllCommands.cs");
+            var cama = all.Substring(all.LastIndexOf("case UpdateAllSystem.Cama:", StringComparison.Ordinal));
+            InOrder(cama, "RackCommandSupport.FindRackBlocks(_document, write.RackId).Find(block => block.BlockId == blockId).Embed;",
+                "RackCamaCommands.ApplyCamaUpdate(_document, blockId, now, plan.Source,");
+            InOrder(all, "_projectFingerprint = VariablesDoorRules.PropertiesFingerprint(properties);", "ExecuteProjectDraft(_document, _projectFingerprint, plan.ProjectEntries, plan.Texts)");
+
+            foreach (var sweep in new[] { executor, Code("RackCad.Plugin", "RackVariablesCommands.cs"), Code("RackCad.Plugin", "RackSelectivoCommands.cs") })
+                Assert.Contains("envelope.DirectReferenceCount, envelope.IsDependent)", sweep, StringComparison.Ordinal);
+            Assert.Contains("record.IsDependent)", Code("RackCad.Plugin", "RackBlockFinder.cs"), StringComparison.Ordinal);
+        }
+
+        private static string Code(params string[] path) => WorkspaceHostSource.Code("src/" + string.Join("/", path));
+
+        private static void InOrder(string text, params string[] parts)
+        {
+            var at = 0;
+            foreach (var part in parts)
+            {
+                var found = text.IndexOf(part, at, StringComparison.Ordinal);
+                Assert.True(found >= 0, part);
+                at = found + part.Length;
+            }
         }
 
         [Fact]

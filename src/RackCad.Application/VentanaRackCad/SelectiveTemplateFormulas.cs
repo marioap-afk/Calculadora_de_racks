@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Text.RegularExpressions;
 using RackCad.Application.Expressions;
 using RackCad.Application.Persistence;
 using RackCad.Application.ProjectVariables;
@@ -138,7 +139,7 @@ namespace RackCad.Application.VentanaRackCad
                 var authored = new LinkedPropertyExpressionAuthoring(LinkedPropertyAuthoringContext.For(row, registry)).Run(pair.Value);
                 if (!authored.Succeeded)
                 {
-                    missing.Add((property, WhyText(pair.Value, authored.Diagnostics, row.Domain, value)));
+                    missing.Add((property, WhyText(pair.Value, authored.Diagnostics, row.Domain, value, NamesAnotherType(pair.Value, row.VariableType, registry))));
                     continue;
                 }
 
@@ -169,7 +170,12 @@ namespace RackCad.Application.VentanaRackCad
             => "La plantilla se abrió con sus números, sin sus vínculos" + (string.IsNullOrWhiteSpace(why) ? "." : ": " + why.Trim().TrimEnd('.') + ".");
 
         // «3 in: su fórmula «=CLA» nombra una variable que no existe en este dibujo.»; a yes/no keeps «Sí» or «No» (I-74 Lote 06).
-        private static string WhyText(string formula, IReadOnlyList<LinkedPropertyEditDiagnostic> diagnostics, LinkedPropertyDomain domain, double value)
+        // A name the field does not know may be there with a type no formula of it reads (a text, a list): «no existe» would send to create it again.
+        private static bool NamesAnotherType(string formula, VariableType type, UsableProjectVariablesRegistry registry)
+            => registry.Targets().Any(target => !string.IsNullOrWhiteSpace(target.Name) && !VariableTypes.EntersFormulaOf(type, target.VariableType)
+                && Regex.IsMatch(formula ?? string.Empty, @"(?<!\w)" + Regex.Escape(target.Name.Trim()) + @"(?!\w)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant));
+
+        private static string WhyText(string formula, IReadOnlyList<LinkedPropertyEditDiagnostic> diagnostics, LinkedPropertyDomain domain, double value, bool otherType)
         {
             var head = LinkedPropertyDomains.Text(domain, value) + ": su fórmula «" + (formula ?? string.Empty).Trim() + "»";
             switch (diagnostics?.FirstOrDefault()?.Code)
@@ -181,7 +187,7 @@ namespace RackCad.Application.VentanaRackCad
                 case LinkedPropertyEditDiagnosticCode.OtherType: // I-74 Lote 08 (ADR-0060 §2)
                     return head + " nombra una variable de otro tipo en este dibujo.";
                 case LinkedPropertyEditDiagnosticCode.UnknownSymbol:
-                    return head + " nombra una variable que no existe en este dibujo.";
+                    return head + (otherType ? " nombra una variable de otro tipo en este dibujo." : " nombra una variable que no existe en este dibujo.");
                 case LinkedPropertyEditDiagnosticCode.AmbiguousName:
                     return head + " nombra una variable que en este dibujo tiene más de una con ese nombre.";
                 case LinkedPropertyEditDiagnosticCode.DependencyFailed:

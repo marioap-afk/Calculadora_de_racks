@@ -313,7 +313,7 @@ namespace RackCad.Plugin
                             {
                                 swept[envelope.DefinitionId.Handle.ToString()] = envelope.DefinitionId;
                                 currentEntries.Add(ProjectVariableScanProjection.Project(
-                                    envelope.DefinitionId.Handle.ToString(), envelope.Embed, envelope.DirectReferenceCount));
+                                    envelope.DefinitionId.Handle.ToString(), envelope.Embed, envelope.DirectReferenceCount, envelope.IsDependent));
                             }
 
                             // The re-read is a DIFFERENT document from the one the plan was decided against, so

@@ -268,7 +268,7 @@ namespace RackCad.UI.VentanaRackCad
 
         // D-08: the page with changes (or writing) is work not written of its drawing, named «Variables».
         private IEnumerable<string> UnwrittenVariablesNames(SessionId session)
-            => _variablesPages.TryGetValue(session, out var page) && (page.IsDirty || page.IsWriting) ? new[] { VariablesName } : Array.Empty<string>();
+            => _variablesPages.TryGetValue(session, out var page) && (page.HasDraft || page.IsWriting) ? new[] { VariablesName } : Array.Empty<string>();
 
         // The page of a drawing that was closed has nowhere to be written: it is forgotten, and a lost draft is said.
         private void PruneVariables(IWorkspaceBrowserSummaryPort port)
@@ -276,7 +276,7 @@ namespace RackCad.UI.VentanaRackCad
             foreach (var session in _propertyTexts.Keys.Where(session => !IsAlive(port, session)).ToList()) _propertyTexts.Remove(session); // I-74 Lote 19
             var dead = _variablesPages.Where(p => !IsAlive(port, p.Key)).ToList();
             if (dead.Count == 0) return;
-            var lost = dead.Any(p => p.Value.IsDirty || p.Value.IsWriting);
+            var lost = dead.Any(p => p.Value.HasDraft || p.Value.IsWriting);
             foreach (var pair in dead) _variablesPages.Remove(pair.Key);
             if (lost) LostOnPrune("«" + VariablesName + "»"); // T5 cm: said once, with what the other prunes lost (RackCadWindowViewModel.Prune.cs)
             OnPropertyChanged(nameof(VariablesPage));

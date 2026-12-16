@@ -92,6 +92,8 @@ namespace RackCad.Plugin.VentanaRackCad
         private RackUpdateAllTransaction _transaction;
         private ProgressMeter _meter;
         private RackCatalog _variablesProducts; // what «Variables» was planned with; its write draws with the same
+
+        private string _projectFingerprint; // and the properties of the project it was planned over
         private RackCatalog _rackProducts; // what the Selectivo being written was planned with; it is confirmed with the same
 
         internal RackCadUpdateAllUnits(Document document, long requestId, string label = "Actualizar todo") // I-76: «Plantillas» writes its racks here too
@@ -265,6 +267,7 @@ namespace RackCad.Plugin.VentanaRackCad
         {
             var registry = RackSelectivoCommands.ReadProjectVariables(_document, out var entries);
             var properties = CustomPropertiesExecutor.ReadProject(_document).Collection;
+            _projectFingerprint = VariablesDoorRules.PropertiesFingerprint(properties); // the ones the plan is made over, as RACKVARIABLESAPLICAR
             _variablesProducts = LateralHeaderDrawService.LoadCatalog();
             var plan = VariablesDoorRules.PlanWrite(registry, entries, properties, write, RackCommandSupport.LinkedContext(_document, _variablesProducts));
             return plan.CanWrite ? UpdateAllCheck.Ready(plan, plan.RedrawnRackIds) : UpdateAllCheck.Refused(plan.Reason);
@@ -363,8 +366,13 @@ namespace RackCad.Plugin.VentanaRackCad
                 {
                     var write = item.Cama;
                     var plan = (CamaApplyPlan)state.Plan;
+                    // I-74 Lote 19 (ADR-0065): «Variables» went first, and a variable of text it changed wrote the properties of this block too.
+                    // The other systems read their views again when they redraw them; the cama is redrawn with the envelope it has NOW, never
+                    // with the one of the check, which would bring the old text back.
+                    var now = RackCommandSupport.FindRackBlocks(_document, write.RackId).Find(block => block.BlockId == blockId).Embed;
+                    if (now == null) return UpdateAllApplied.Failed("La cama ya no está en el dibujo.");
                     // One block, redrawn in place (its missing pieces are the notice of Apply, as in the other systems).
-                    var result = RackCamaCommands.ApplyCamaUpdate(_document, blockId, embed, plan.Source, write.Bed, write.RackId, write.Name);
+                    var result = RackCamaCommands.ApplyCamaUpdate(_document, blockId, now, plan.Source, write.Bed, write.RackId, write.Name);
                     var success = result != null && result.Success;
                     return RackWritten(write.RackId, views, success ? 1 : 0, 0, write.Properties,
                         CamaDoorRules.AnswerForApply(_requestId, write.RackId, success, result?.ErrorMessage));
@@ -431,7 +439,7 @@ namespace RackCad.Plugin.VentanaRackCad
 
             if (plan.ProjectProperties != null)
             {
-                var projectWrite = CustomPropertiesExecutor.ExecuteProjectDraft(_document, write.PropertiesFingerprint, plan.ProjectEntries, plan.Texts);
+                var projectWrite = CustomPropertiesExecutor.ExecuteProjectDraft(_document, _projectFingerprint, plan.ProjectEntries, plan.Texts);
                 if (!projectWrite.IsWritten)
                     return UpdateAllApplied.Failed("Las propiedades del proyecto no se pudieron escribir: "
                                                    + (string.IsNullOrWhiteSpace(projectWrite.Error) ? "sin detalle." : projectWrite.Error));

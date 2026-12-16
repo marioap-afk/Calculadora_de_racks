@@ -73,13 +73,15 @@ Además, **una variable de longitud puede valer 0**.
 1. **Una variable no pone ni quita una familia de seguridad.** Dice el lado, el sitio o el nivel de una que ya está.
 2. **Lado de las botas.** «Automático» es una opción más de la lista y significa lo mismo que en el campo. El protector lateral y el desviador no lo admiten.
 3. **Sitio del tope.** Los huecos van numerados («Hueco 1 (entre el fondo 1 y el 2)»). Si el rack no tiene ese hueco, se rehúsa y lo dice.
-4. **Desviador por poste y nivel.** Cada poste del rack tiene su casilla por nivel. Si cambian los frentes, los niveles siguen a su poste.
+4. **Desviador por poste y nivel.** Cada poste del rack tiene su casilla por nivel. Si cambian los frentes, los niveles siguen a su poste, y los de un
+   poste que se va se van con él.
 5. **Tipo de cabecera.** La variable elige «Formada» o «Estructural atornillada», y el rack toma el poste y el peralte propios de ese tipo. Se rehúsa si algo
    vinculado no cabe en el otro tipo: el poste, su peralte, un barandal o una cabecera personalizada.
 6. **Estilo de cota.** Las opciones son «(Automático)» y los estilos del dibujo, leídos cada vez que se leen las variables. No se escribe ningún rack con un
    estilo que el dibujo no tiene: ni al cambiar la variable, ni al actualizar, ni al insertar. **Abrir el rack siempre se puede**, para elegir otro.
 7. **Longitud 0.** Sirve donde el campo lo admite: una holgura, un claro, un barandal («sin barandal») o una defensa («sin defensa»). Una tarima o un
-   peralte siguen pidiendo más de 0, y el cambio se rehúsa con el nombre del rack y del campo. Una variable de número sigue siendo mayor que 0.
+   peralte siguen pidiendo más de 0, y el cambio se rehúsa con el nombre del rack y del campo. La excepción es el peralte del poste de Push Back, donde 0
+   es «el de la cabecera», como dice su campo. Una variable de número sigue siendo mayor que 0.
 8. **Biblioteca.** Las fórmulas de estos campos se guardan como las demás (ADR-0057).
 
 ## 4. Puntos que toca

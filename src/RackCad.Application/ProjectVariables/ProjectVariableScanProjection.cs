@@ -25,13 +25,15 @@ namespace RackCad.Application.ProjectVariables
         /// <summary>
         /// Projects one definition. <paramref name="embed"/> is null when the outer envelope did not
         /// deserialize; <paramref name="directReferenceCount"/> is what the drawing measured, independently
-        /// of that.
+        /// of that. One that comes with an external reference (<paramref name="isDependent"/>) gives no properties: they are of the other
+        /// drawing (ADR-0039 §8), and this one neither follows nor writes them.
         /// </summary>
         public static ProjectVariableScanEntry Project(
             string definitionId,
             RackEmbedDocument embed,
-            int directReferenceCount)
-            => Classify(definitionId, embed, directReferenceCount).Carrying(embed); // I-74 Lote 19: and its properties, of any system
+            int directReferenceCount,
+            bool isDependent = false)
+            => Classify(definitionId, embed, directReferenceCount).Carrying(isDependent ? null : embed); // I-74 Lote 19: and its properties, of any system
 
         private static ProjectVariableScanEntry Classify(
             string definitionId,

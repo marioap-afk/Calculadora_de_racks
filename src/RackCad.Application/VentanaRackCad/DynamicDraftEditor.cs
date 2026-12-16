@@ -380,7 +380,7 @@ namespace RackCad.Application.VentanaRackCad
             }
             catch (ArgumentException ex)
             {
-                LastError = ex.Message;
+                LastError = RackReasonText.Of(ex);
                 return false;
             }
 
@@ -490,7 +490,7 @@ namespace RackCad.Application.VentanaRackCad
             catch (Exception ex)
             {
                 // The last valid system and design stay: the recomposition worked on a copy.
-                LastError = "No se pudo generar el sistema: " + ex.Message;
+                LastError = "No se pudo generar el sistema: " + RackReasonText.Of(ex);
                 return false;
             }
         }

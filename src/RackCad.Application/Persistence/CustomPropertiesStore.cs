@@ -76,7 +76,7 @@ namespace RackCad.Application.Persistence
                     return Unreadable(payload.Error ?? "la entrada del dibujo existe pero no contiene texto utilizable");
 
                 case CustomPropertiesPayloadState.Present:
-                    return ReadText(payload.Text);
+                    return ReadText(payload.Text).KeepingItsText(payload.Text);
 
                 default:
                     return Unreadable("el estado físico de la entrada no es reconocible");

@@ -41,7 +41,7 @@ namespace RackCad.UI.VentanaRackCad
         }
 
         // A page of another drawing keeps its view while it has changes (the window keeps its draft).
-        private static bool IsKept(VariablesPageViewModel page) => page.IsDirty || page.IsWriting;
+        private static bool IsKept(VariablesPageViewModel page) => page.HasDraft || page.IsWriting;
 
         private sealed class AllFlagsConverter : IMultiValueConverter
         {

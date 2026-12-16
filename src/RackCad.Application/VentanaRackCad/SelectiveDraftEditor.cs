@@ -1511,9 +1511,13 @@ namespace RackCad.Application.VentanaRackCad
             }
         }
 
-        /// <summary>Why a rack that resolves cannot be written: a separator or a larguero that does not go on its posts; null when it can.</summary>
+        /// <summary>
+        /// Why a rack that resolves cannot be written: a separator or a larguero that does not go on its posts, or a structural cabecera whose
+        /// celosía does not fit on them; null when it can.
+        /// </summary>
         internal static string BlockReasonOf(SelectiveRackSystem system, RackCatalog catalog)
-            => SelectiveCabeceraAuthority.SeparatorBlockReason(system, catalog) ?? SelectiveStructuralBeams.BlockReason(system, catalog);
+            => SelectiveCabeceraAuthority.SeparatorBlockReason(system, catalog) ?? SelectiveStructuralBeams.BlockReason(system, catalog)
+               ?? SelectiveBomBuilder.CabeceraBlockReason(system, catalog);
 
         /// <summary>
         /// Puts every input back as it was at the last valid recomposition (the rollback of a change that could not be recomposed), and

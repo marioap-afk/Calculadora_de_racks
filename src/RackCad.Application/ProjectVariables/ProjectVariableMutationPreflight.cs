@@ -329,6 +329,11 @@ namespace RackCad.Application.ProjectVariables
                     return VariableMutationPreflightResult.Failed(effective.Error);
                 }
 
+                if (Systems.Selective.SelectiveEffectiveDesignResolver.NewDrawProblem(effective.Design, consumer.Authored, usable, context) is { } undrawable)
+                {
+                    return VariableMutationPreflightResult.Failed(RackReasonText.Subject(authored.Id, authored.Name) + ": " + undrawable);
+                }
+
                 finalReads.UnionWith(ReadSymbols(authored));
 
                 racks.Add(new RackMutation(consumer.RackId, SelectiveStructureCounts.Follow(authored, effective.Design, context), effective.Design, consumer.Siblings));
