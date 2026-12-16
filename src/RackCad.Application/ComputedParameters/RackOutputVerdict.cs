@@ -91,7 +91,7 @@ namespace RackCad.Application.ComputedParameters
         /// The same, with the register of the drawing (I-74 Lote 07, re-revisión, B): a Selectivo on the structural line is judged as it is
         /// drawn, with its links resolved against <paramref name="projectVariables"/>, so a larguero its variable governs is judged by what
         /// the variable says and not by the literal kept from before the link. Without the register, or when a link does not resolve, it is
-        /// judged by its literals, as before; the BOM of the rack says then why it cannot. A Dinámico, the same (Lote 15, ADR-0064).
+        /// judged by its literals, as before; the BOM of the rack says then why it cannot. A Dinámico and a Push Back, the same (Lotes 15 and 17, ADR-0064).
         /// </summary>
         public static RackOutputDecision Evaluate(string kindToken, string designJson, RackCatalogInput catalog, ProjectVariablesDocument projectVariables)
         {
@@ -142,7 +142,8 @@ namespace RackCad.Application.ComputedParameters
 
             try
             {
-                var system = new PushBackResolver(catalog.Catalog).Resolve(project.PushBackDesign);
+                var system = new PushBackResolver(catalog.Catalog).Resolve(
+                    AsDrawn(project.PushBackDesign, projectVariables, (design, variables) => PushBackEffectiveDesign.ResolveDocument(design, variables, catalog.Catalog).Design));
                 var reason = RackBomOutputGate.For(system).Reason;
                 if (reason != null) return RackOutputDecision.Deny(reason);
                 return structural ? Produce(() => PushBackBomBuilder.Build(system, catalog.Catalog))
@@ -216,22 +217,26 @@ namespace RackCad.Application.ComputedParameters
                 return RackOutputDecision.Undetermined(RackOutputUndeterminedReason.DesignUnreadable);
             }
 
-            // I-74 Lote 15: with the register, the design as drawn; a link that gives no value is judged by the stored numbers.
-            var drawn = project.DynamicDesign;
-            if (projectVariables != null)
-            {
-                try
-                {
-                    drawn = DynamicEffectiveDesign.ResolveDocument(drawn, projectVariables, catalog.Catalog).Design ?? drawn;
-                }
-                catch (Exception)
-                {
-                    // Judged as it is stored, as without the register.
-                }
-            }
-
+            var drawn = AsDrawn(project.DynamicDesign, projectVariables, (design, variables) => DynamicEffectiveDesign.ResolveDocument(design, variables, catalog.Catalog).Design);
             return Produce(() => SystemBomBuilder.Build(
                 new DynamicRackSystemResolver(catalog.Catalog).Resolve(drawn).System, catalog.Catalog));
+        }
+
+        /// <summary>
+        /// I-74 Lote 15: with the register, the design as drawn; without it, or when a link gives no value, it is judged by the stored numbers.
+        /// </summary>
+        private static TDesign AsDrawn<TDesign>(TDesign stored, ProjectVariablesDocument projectVariables, Func<TDesign, ProjectVariablesDocument, TDesign> resolve)
+            where TDesign : class
+        {
+            if (projectVariables == null) return stored;
+            try
+            {
+                return resolve(stored, projectVariables) ?? stored;
+            }
+            catch (Exception)
+            {
+                return stored;
+            }
         }
 
         /// <summary>

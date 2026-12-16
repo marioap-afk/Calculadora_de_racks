@@ -286,7 +286,10 @@ namespace RackCad.Plugin
 
                     foreach (var rack in plan.LinkedMutations)
                     {
-                        if (PrepareDynamic(document, rack, catalog, prepared, erasing) is { } refusal)
+                        var refusal = rack.Output.Dynamic != null
+                            ? PrepareDynamic(document, rack, catalog, prepared, erasing)
+                            : PreparePushBack(document, rack, catalog, prepared, erasing, renaming);
+                        if (refusal != null)
                         {
                             return MutationExecutionResult.Aborted(refusal);
                         }

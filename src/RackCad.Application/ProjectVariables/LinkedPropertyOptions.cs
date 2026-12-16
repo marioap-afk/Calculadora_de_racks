@@ -217,12 +217,20 @@ namespace RackCad.Application.ProjectVariables
         /// with no place, because every element has the same. A register that is not usable gives none, and <paramref name="error"/> says why.
         /// </summary>
         public static IReadOnlyDictionary<PropertyId, LinkedPropertyOptionsResult> ForDynamic(Persistence.ProjectVariablesReadResult read, out string error)
+            => ForRows(DynamicLinkedProperties.Catalogue, read, out error);
+
+        /// <summary>The same for the linkable fields of a Push Back (I-74 Lote 17).</summary>
+        public static IReadOnlyDictionary<PropertyId, LinkedPropertyOptionsResult> ForPushBack(Persistence.ProjectVariablesReadResult read, out string error)
+            => ForRows(PushBackLinkedProperties.Catalogue, read, out error);
+
+        private static IReadOnlyDictionary<PropertyId, LinkedPropertyOptionsResult> ForRows(
+            IEnumerable<DraftLinkedProperty> rows, Persistence.ProjectVariablesReadResult read, out string error)
         {
             var options = new Dictionary<PropertyId, LinkedPropertyOptionsResult>();
             var accreditation = read == null ? null : UsableProjectVariablesRegistry.Accredit(read);
             error = accreditation == null ? "Las variables de este dibujo no se consultaron." : accreditation.IsUsable ? null : accreditation.Error;
             if (error != null) return options;
-            foreach (var row in DynamicLinkedProperties.Catalogue)
+            foreach (var row in rows)
             {
                 var authoring = LinkedPropertyAuthoringContext.For(row, accreditation.Registry);
                 options[row.PropertyId] = LinkedPropertyOptionsResult.Usable(authoring.DirectSelectionOptions(), authoring);

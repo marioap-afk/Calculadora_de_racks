@@ -7,7 +7,9 @@ using RackCad.Application.Persistence;
 using RackCad.Application.Systems.Selective;
 using RackCad.Application.Systems.Shared;
 using RackCad.Application.VentanaRackCad;
+using RackCad.Domain.RackFrames;
 using RackCad.Domain.Systems.Dynamic;
+using RackCad.Domain.Systems.PushBack;
 
 namespace RackCad.Application.ProjectVariables
 {
@@ -19,8 +21,10 @@ namespace RackCad.Application.ProjectVariables
     {
         public static LinkedRackDesign Of(DynamicRackDesign design) => design == null ? null : new DynamicLinkedRackDesign(design);
 
+        public static LinkedRackDesign Of(PushBackDesign design) => design == null ? null : new PushBackLinkedRackDesign(design);
+
         /// <summary>The design of a project that was read, when it is of one of these systems; null for any other.</summary>
-        internal static LinkedRackDesign Of(RackProject project) => Of(project?.DynamicDesign);
+        internal static LinkedRackDesign Of(RackProject project) => Of(project?.DynamicDesign) ?? Of(project?.PushBackDesign);
 
         internal const string DynamicName = "Dinámico";
         internal const string PushBackName = "Push Back";
@@ -30,6 +34,9 @@ namespace RackCad.Application.ProjectVariables
 
         /// <summary>The design of a Dinámico; null when it is of another system.</summary>
         public virtual DynamicRackDesign Dynamic => null;
+
+        /// <summary>The design of a Push Back; null when it is of another system.</summary>
+        public virtual PushBackDesign PushBack => null;
 
         /// <summary>The links of the design, by the token of their property.</summary>
         internal abstract IDictionary<string, string> Links { get; }
@@ -149,6 +156,69 @@ namespace RackCad.Application.ProjectVariables
                 draft.LoadFrom(Dynamic, null, names);
                 refused = draft.MissingPost is { } post && !Gives(DynamicLinkedProperties.Post) ? MissingPostText(post) : null;
                 return refused == null ? draft : null;
+            }
+        }
+
+        /// <summary>
+        /// The design of a Push Back, read through the draft of its editor: only the draft knows what a cell takes from its front, and the two
+        /// sides of the rack by themselves.
+        /// </summary>
+        private sealed class PushBackLinkedRackDesign : LinkedRackDesign
+        {
+            private PushBackDraftEditor _draft;
+
+            internal PushBackLinkedRackDesign(PushBackDesign design) => PushBack = design;
+
+            public override PushBackDesign PushBack { get; }
+
+            internal override string SystemName => PushBackName;
+
+            internal override IDictionary<string, string> Links => PushBack.ValueLinks;
+
+            internal override bool TryGet(PropertyId property, out DraftLinkedProperty row)
+            {
+                row = PushBackLinkedProperties.TryGet(property, out var found) ? found : null;
+                return row != null;
+            }
+
+            internal override bool Exists(DraftLinkedProperty row, RackCatalog catalog)
+                => PushBackLinkedProperties.HasPlace(PushBack, (PushBackLinkedProperty)row)
+                   && (catalog == null || PushBackLinkedProperties.Has(DraftIn(catalog), (PushBackLinkedProperty)row));
+
+            internal override string MissingText(DraftLinkedProperty row) => PushBackLinkedProperties.MissingText(PushBack, (PushBackLinkedProperty)row);
+
+            internal override double NumberOf(DraftLinkedProperty row, RackCatalog catalog)
+                => catalog != null && Exists(row, catalog) ? row.ReadDraft(DraftIn(catalog)) : double.NaN;
+
+            internal override string StructuralRefusal
+                => SelectiveFormedOnlyBinding.Refusal(
+                    PushBack.Structure.HeaderConstruction, Gives(PushBackLinkedProperties.PostPeralte), Gives(PushBackLinkedProperties.Post));
+
+            internal override LinkedRackDesign Copy() => Of(PushBackDesignDocument.FromDomain(PushBack).ToDomain(allowStructural: true));
+
+            internal override bool SameAs(LinkedRackDesign other)
+                => other?.PushBack != null && AuthoredTypedValues.Same(PushBackDesignDocument.FromDomain(PushBack), PushBackDesignDocument.FromDomain(other.PushBack));
+
+            internal override string StructureNotice(LinkedRackDesign after) => PushBackStructureCounts.Notice(PushBack, after?.PushBack);
+
+            internal override LinkedDraftEditor Edit(RackCatalog catalog, IReadOnlyDictionary<PropertyId, string> names, out string refused)
+            {
+                var draft = DraftIn(catalog);
+                _draft = null; // it goes with its changes: whoever reads the design again loads it again
+                draft.NameLinks(PushBack, names);
+                var structure = PushBack.Structure;
+                refused = structure.HeaderConstruction != FrameConstruction.StructuralBolted && !string.IsNullOrWhiteSpace(structure.HeaderPostCatalogId)
+                          && !Gives(PushBackLinkedProperties.Post) && !ChoiceCodes.Same(structure.HeaderPostCatalogId, draft.State.PostCatalogId)
+                    ? MissingPostText(structure.HeaderPostCatalogId) : null;
+                return refused == null ? draft : null;
+            }
+
+            private PushBackDraftEditor DraftIn(RackCatalog catalog)
+            {
+                if (_draft?.Catalog == catalog) return _draft;
+                _draft = new PushBackDraftEditor(catalog);
+                _draft.LoadFrom(PushBack, null);
+                return _draft;
             }
         }
     }

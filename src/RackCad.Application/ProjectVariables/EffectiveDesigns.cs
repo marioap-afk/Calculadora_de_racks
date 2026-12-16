@@ -134,9 +134,9 @@ namespace RackCad.Application.ProjectVariables
                 draft.SetSource(new[] { row.PropertyId }, draft.StateOf(row.PropertyId), value, names.TryGetValue(row.PropertyId, out var name) ? name : null);
             }
 
-            return draft.ComposeLinks(out var error)
-                ? EffectiveDesignResult<LinkedRackDesign>.Of(draft.ComposedDesign, names, moved, draft.ComposedReport)
-                : Failed(error);
+            if (!draft.ComposeLinks(out var error)) return Failed(error);
+            // What its editor does not let be written by hand, a variable does not write either.
+            return draft.ComposedBlock is { } blocked ? Failed(blocked) : EffectiveDesignResult<LinkedRackDesign>.Of(draft.ComposedDesign, names, moved, draft.ComposedReport);
         }
 
         private static EffectiveDesignResult<LinkedRackDesign> Failed(string error, BindingInspection link = null) => EffectiveDesignResult<LinkedRackDesign>.Failed(error, link);

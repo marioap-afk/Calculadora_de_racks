@@ -47,6 +47,8 @@ namespace RackCad.Application.VentanaRackCad
 
         internal override string ComposedReport => LastRebuildReport;
 
+        internal override string ComposedBlock => OutputBlockReason;
+
         private protected override string StructuralLinkRefusal()
             => SelectiveFormedOnlyBinding.Refusal(HeaderConstruction, IsLinked(DynamicLinkedProperties.PostPeralte), IsLinked(DynamicLinkedProperties.Post));
 

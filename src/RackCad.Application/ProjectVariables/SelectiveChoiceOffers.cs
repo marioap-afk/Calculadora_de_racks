@@ -53,6 +53,8 @@ namespace RackCad.Application.ProjectVariables
                     return Ordered(DynamicBedRules.Rollers(catalog));
                 case VariableType.ChoiceSide:
                     return SafetySides.Options;
+                case VariableType.ChoiceBeds:
+                    return PushBackBeds.Options;
                 default:
                     var family = FamilyOf(type);
                     return family == null
@@ -112,6 +114,11 @@ namespace RackCad.Application.ProjectVariables
                 return SafetySides.Refusal(value.Value)?.TrimEnd('.');
             }
 
+            if (type == VariableType.ChoiceBeds)
+            {
+                return PushBackBeds.Of(value.Value).HasValue ? null : "«" + text + "» no es una opción de la lista «" + VariableTypes.ListName(type) + "»";
+            }
+
             if (products == null)
             {
                 return "el catálogo de productos no se pudo leer, y no se puede comprobar «" + text + "»";
@@ -164,11 +171,11 @@ namespace RackCad.Application.ProjectVariables
         }
 
         /// <summary>
-        /// The words of an option that is not of the catalog: a level of dimensions or a side. Null for any other text: the ones of the catalog
+        /// The words of an option that is not of the catalog: a level of dimensions, a side or the beds of a cell. Null for any other text: the ones of the catalog
         /// need it.
         /// </summary>
         internal static string FixedLabel(string text)
-            => DimensionLevels.Concat(SafetySides.Options).FirstOrDefault(option => ChoiceCodes.Same(option.Text, text))?.Label;
+            => DimensionLevels.Concat(SafetySides.Options).Concat(PushBackBeds.Options).FirstOrDefault(option => ChoiceCodes.Same(option.Text, text))?.Label;
 
         /// <summary>The text of the level of dimensions stored as <paramref name="stored"/> (the clamp of the document: anything else is «None»).</summary>
         internal static string DimensionsText(int? stored)

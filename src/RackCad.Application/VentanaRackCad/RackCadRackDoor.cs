@@ -5,11 +5,13 @@ using RackCad.Application.Catalogs;
 using RackCad.Application.Persistence;
 using RackCad.Application.ProjectVariables;
 using RackCad.Application.Systems.Dynamic;
+using RackCad.Application.Systems.PushBack;
 using RackCad.Application.Systems.Selective;
 using RackCad.Application.Systems.Shared;
 using RackCad.Application.Workspace;
 using RackCad.Domain.RackFrames;
 using RackCad.Domain.Systems.Dynamic;
+using RackCad.Domain.Systems.PushBack;
 using RackCad.Domain.Systems.Selective;
 
 namespace RackCad.Application.VentanaRackCad
@@ -304,8 +306,14 @@ namespace RackCad.Application.VentanaRackCad
         /// rack was opened. A rack with no field governed by a variable is never refused here.
         /// </summary>
         public static string DynamicWriteRefusal(DynamicRackDesign design, ProjectVariablesReadResult registry, RackCatalog catalog, bool newRack = false)
+            => WriteRefusal(DynamicEffectiveDesign.Resolve(design, registry, catalog), newRack);
+
+        /// <summary>The same for a Push Back (I-74 Lote 17).</summary>
+        public static string PushBackWriteRefusal(PushBackDesign design, ProjectVariablesReadResult registry, RackCatalog catalog, bool newRack = false)
+            => WriteRefusal(PushBackEffectiveDesign.Resolve(design, registry, catalog), newRack);
+
+        private static string WriteRefusal(EffectiveDesignResult now, bool newRack)
         {
-            var now = DynamicEffectiveDesign.Resolve(design, registry, catalog);
             if (!now.IsSuccess) return UpdateAllText.Sentence(now.Error) + " No se escribió nada.";
             if (!now.Changed) return null;
             return MovedText(now) + (newRack

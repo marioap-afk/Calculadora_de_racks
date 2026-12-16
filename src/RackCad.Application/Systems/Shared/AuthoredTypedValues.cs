@@ -274,6 +274,7 @@ namespace RackCad.Application.Systems.Shared
                 && Sequence(a.RearTopeOffCells, b.RearTopeOffCells, Same)
                 && Same(a.SideB, b.SideB)
                 && Same(a.Composite, b.Composite)
+                && ValueLinksJson.Same(a.PropertyValues, b.PropertyValues)
                 ;
 
         internal static bool Same(PushBackFrontDocument a, PushBackFrontDocument b)

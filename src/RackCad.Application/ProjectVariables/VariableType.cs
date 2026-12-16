@@ -69,6 +69,9 @@ namespace RackCad.Application.ProjectVariables
 
         /// <summary>A side of a safety piece, or «Automático» (<see cref="SafetySides"/>): the list «Lado de seguridad» (I-74 Lote 16).</summary>
         ChoiceSide = 19,
+
+        /// <summary>The beds of a cell of a Push Back of two ways (<see cref="PushBackBeds"/>): the list «Camas» (I-74 Lote 17).</summary>
+        ChoiceBeds = 20,
     }
 
     /// <summary>Which <see cref="VariableType"/> values this build can actually resolve.</summary>
@@ -83,7 +86,7 @@ namespace RackCad.Application.ProjectVariables
             VariableType.Length, VariableType.Boolean, VariableType.Number,
             VariableType.ChoiceBeam, VariableType.ChoicePost, VariableType.ChoiceDimensions, VariableType.ChoiceTopeVariant,
             VariableType.ChoiceParrillaVariant, VariableType.ChoiceBotaVariant, VariableType.ChoiceLateralVariant, VariableType.ChoiceDesviadorVariant,
-            VariableType.ChoiceRoller, VariableType.ChoiceSide,
+            VariableType.ChoiceRoller, VariableType.ChoiceSide, VariableType.ChoiceBeds,
         };
 
         /// <summary>The types of a list, in the order the window offers them (I-74 Lote 07, ADR-0059).</summary>
@@ -91,7 +94,7 @@ namespace RackCad.Application.ProjectVariables
         {
             VariableType.ChoiceBeam, VariableType.ChoicePost, VariableType.ChoiceDimensions, VariableType.ChoiceTopeVariant,
             VariableType.ChoiceParrillaVariant, VariableType.ChoiceBotaVariant, VariableType.ChoiceLateralVariant, VariableType.ChoiceDesviadorVariant,
-            VariableType.ChoiceRoller, VariableType.ChoiceSide,
+            VariableType.ChoiceRoller, VariableType.ChoiceSide, VariableType.ChoiceBeds,
         };
 
         /// <summary>True when <paramref name="type"/> is the type of a list (ADR-0059).</summary>
@@ -132,6 +135,7 @@ namespace RackCad.Application.ProjectVariables
                 VariableType.ChoiceDesviadorVariant => "Variante de desviador",
                 VariableType.ChoiceRoller => "Rodillo",
                 VariableType.ChoiceSide => "Lado de seguridad",
+                VariableType.ChoiceBeds => "Camas de la celda",
                 _ => null,
             };
 

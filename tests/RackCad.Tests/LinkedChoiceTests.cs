@@ -112,7 +112,7 @@ namespace RackCad.Tests
         [Fact]
         public void ThereIsOneTypeOfVariableForEachList()
         {
-            Assert.Equal(10, VariableTypes.Choices.Count); // I-74 Lote 16: the roller of a bed and the side of a safety piece
+            Assert.Equal(11, VariableTypes.Choices.Count); // I-74 Lote 16: the roller of a bed and the side of a safety piece; Lote 17: the beds of a Push Back
             Assert.All(VariableTypes.Choices, type => Assert.True(VariableTypes.IsSupported(type) && VariableTypes.IsChoice(type)));
             Assert.False(VariableTypes.IsChoice(VariableType.Length));
             Assert.False(VariableTypes.IsChoice(VariableType.Boolean));
@@ -120,6 +120,7 @@ namespace RackCad.Tests
             Assert.Equal("Variante de tope", VariableTypes.ListName(VariableType.ChoiceTopeVariant));
             Assert.Equal("Rodillo", VariableTypes.ListName(VariableType.ChoiceRoller));
             Assert.Equal("Lado de seguridad", VariableTypes.ListName(VariableType.ChoiceSide));
+            Assert.Equal(PushBackBeds.Options.Select(option => option.Text), SelectiveChoiceOffers.Options(VariableType.ChoiceBeds, null).Select(option => option.Text));
             Assert.True(VariableTypes.TryParseToken("ChoicePost", out var post));
             Assert.Equal(VariableType.ChoicePost, post);
 

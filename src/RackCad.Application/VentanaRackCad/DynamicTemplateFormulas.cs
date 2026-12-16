@@ -3,8 +3,8 @@ using System.Linq;
 using RackCad.Application.Catalogs;
 using RackCad.Application.Persistence;
 using RackCad.Application.ProjectVariables;
-using RackCad.Application.Systems.Dynamic;
 using RackCad.Domain.Systems.Dynamic;
+using RackCad.Domain.Systems.PushBack;
 
 namespace RackCad.Application.VentanaRackCad
 {
@@ -20,9 +20,6 @@ namespace RackCad.Application.VentanaRackCad
     /// </summary>
     public static class DynamicTemplateFormulas
     {
-        /// <summary>The formulas of the links of <paramref name="draft"/>, with the names <paramref name="optionsOf"/> offers for each field.</summary>
-        public static SelectiveTemplateCapture Capture(DynamicDraftEditor draft, System.Func<PropertyId, LinkedPropertyOptionsResult> optionsOf)
-            => SelectiveTemplateFormulas.Capture(draft.LinkedElements.ToDictionary(element => element, element => draft.StateOf(element)), optionsOf);
 
         /// <summary>
         /// How <paramref name="design"/> opens with those formulas and the variables of the drawing; null when there are none (it opens as any
@@ -30,26 +27,65 @@ namespace RackCad.Application.VentanaRackCad
         /// </summary>
         public static DynamicTemplatePlan Plan(DynamicRackDesign design, IReadOnlyDictionary<string, string> formulas, ProjectVariablesReadResult registry, RackCatalog catalog)
         {
-            if (design == null || formulas == null || formulas.Count == 0) return null;
+            if (design == null) return null;
+            var plan = LinkedTemplateFormulas.Plan(() =>
+            {
+                var draft = new DynamicDraftEditor(catalog);
+                draft.LoadFrom(LinkedRackDesign.Of(design).Copy().Dynamic, string.Empty); // its own copy: the draft keeps it
+                return draft;
+            }, formulas, registry, catalog);
+            return plan == null ? null : new DynamicTemplatePlan(plan.Value.Read?.As(effective => effective.Dynamic), plan.Value.Notice);
+        }
+    }
+
+    /// <summary>The same for a Push Back of the library (I-74 Lote 17).</summary>
+    public sealed record PushBackTemplatePlan(EffectiveDesignResult<PushBackDesign> Read, string Notice);
+
+    /// <summary>The links of a Push Back of the library (I-74 Lote 17), as those of a Dinámico.</summary>
+    public static class PushBackTemplateFormulas
+    {
+        /// <summary>How <paramref name="design"/> opens with those formulas and the variables of the drawing; null when there are none. Nothing is written.</summary>
+        public static PushBackTemplatePlan Plan(PushBackDesign design, IReadOnlyDictionary<string, string> formulas, ProjectVariablesReadResult registry, RackCatalog catalog)
+        {
+            if (design == null) return null;
+            var plan = LinkedTemplateFormulas.Plan(() =>
+            {
+                var draft = new PushBackDraftEditor(catalog);
+                return draft.LoadFrom(LinkedRackDesign.Of(design).Copy().PushBack, string.Empty) ? draft : null;
+            }, formulas, registry, catalog);
+            return plan == null ? null : new PushBackTemplatePlan(plan.Value.Read?.As(effective => effective.PushBack), plan.Value.Notice);
+        }
+    }
+
+    /// <summary>What both do with the draft of their editor (ADR-0057).</summary>
+    public static class LinkedTemplateFormulas
+    {
+        /// <summary>The formulas of the links of <paramref name="draft"/>, with the names <paramref name="optionsOf"/> offers for each field.</summary>
+        public static SelectiveTemplateCapture Capture(LinkedDraftEditor draft, System.Func<PropertyId, LinkedPropertyOptionsResult> optionsOf)
+            => SelectiveTemplateFormulas.Capture(draft.LinkedElements.ToDictionary(element => element, element => draft.StateOf(element)), optionsOf);
+
+        // Null when there are no formulas; a null read opens the design with its numbers, and the notice says why.
+        internal static (EffectiveDesignResult<LinkedRackDesign> Read, string Notice)? Plan(
+            System.Func<LinkedDraftEditor> open, IReadOnlyDictionary<string, string> formulas, ProjectVariablesReadResult registry, RackCatalog catalog)
+        {
+            if (formulas == null || formulas.Count == 0) return null;
             var accreditation = UsableProjectVariablesRegistry.Accredit(registry);
             if (!accreditation.IsUsable) return Numbers(null, SelectiveTemplateFormulas.AgainText);
+            if (open() is not { } draft) return null; // it cannot be opened at all, and who opens it says why
 
-            var draft = new DynamicDraftEditor(catalog);
-            var store = new RackProjectStore();
-            draft.LoadFrom(store.Deserialize(store.Serialize(RackProject.ForDynamic(design))).DynamicDesign, string.Empty); // its own copy: the draft keeps it
             var (finals, notices) = SelectiveTemplateFormulas.Typed(formulas, accreditation.Registry,
-                property => DynamicLinkedProperties.TryGet(property, out var row) && draft.ValueOf(property) is double value && double.IsFinite(value) ? (row, value) : null);
-            if (finals.Count == 0) return new DynamicTemplatePlan(null, SelectiveTemplateFormulas.Join(notices));
+                property => DraftLinkedProperties.TryGet(property, out var row) && draft.ValueOf(property) is double value && double.IsFinite(value) ? (row, value) : null);
+            if (finals.Count == 0) return (null, SelectiveTemplateFormulas.Join(notices));
 
             // The links go over the numbers of the template, and then every field takes what its variable gives here, all of them together: a
             // rack that cannot be made that way opens with its numbers.
             foreach (var pair in finals) draft.SetSource(new[] { pair.Key }, pair.Value, pair.Value.CommittedLiteral);
-            if (!draft.Recompose()) return Numbers(draft.LastError);
-            var read = DynamicEffectiveDesign.Resolve(draft.Design, registry, catalog);
-            return read.IsSuccess ? new DynamicTemplatePlan(read, SelectiveTemplateFormulas.Join(notices)) : Numbers(read.Error);
+            if (!draft.ComposeLinks(out var error)) return Numbers(error);
+            var read = EffectiveDesigns.Resolve(draft.ComposedDesign, registry, catalog);
+            return read.IsSuccess ? (read, SelectiveTemplateFormulas.Join(notices)) : Numbers(read.Error);
         }
 
-        private static DynamicTemplatePlan Numbers(string why, string then = null)
-            => new DynamicTemplatePlan(null, SelectiveTemplateFormulas.Join(new[] { SelectiveTemplateFormulas.NumbersText(why), then }));
+        private static (EffectiveDesignResult<LinkedRackDesign> Read, string Notice) Numbers(string why, string then = null)
+            => (null, SelectiveTemplateFormulas.Join(new[] { SelectiveTemplateFormulas.NumbersText(why), then }));
     }
 }

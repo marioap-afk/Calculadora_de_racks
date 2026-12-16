@@ -221,7 +221,8 @@ namespace RackCad.Plugin.VentanaRackCad
                     return PreflightRack(item.RackId, "El rack ya no está en el dibujo.", blocks =>
                     {
                         var plan = PushBackDoorRules.PlanApply(blocks[0].Embed?.Kind, blocks[0].Embed?.Design, item.PushBack);
-                        return plan.CanWrite ? Ready(blocks, plan) : UpdateAllCheck.Refused(plan.Reason);
+                        if (!plan.CanWrite) return UpdateAllCheck.Refused(plan.Reason);
+                        return PushBackRefusal(item.PushBack) is { } stale ? UpdateAllCheck.Refused(stale) : Ready(blocks, plan);
                     });
                 case UpdateAllSystem.Cantilever:
                     return PreflightRack(item.RackId, "La línea ya no está en el dibujo.", blocks =>
@@ -292,6 +293,10 @@ namespace RackCad.Plugin.VentanaRackCad
         private string DynamicRefusal(RackDoorWrite write)
             => RackDoorRules.DynamicWriteRefusal(write.Design, RackSelectivoCommands.ReadProjectVariables(_document), LateralHeaderDrawService.LoadCatalog());
 
+        // The same for a Push Back (I-74 Lote 17).
+        private string PushBackRefusal(PushBackDoorWrite write)
+            => RackDoorRules.PushBackWriteRefusal(write.Design, RackSelectivoCommands.ReadProjectVariables(_document), LateralHeaderDrawService.LoadCatalog());
+
         private UpdateAllApplied ApplyOne(UpdateAllItem item, UpdateAllCheck check)
         {
             if (item.System == UpdateAllSystem.Variables) return ApplyVariables(item.Variables, (VariablesWritePlan)check.State);
@@ -337,6 +342,7 @@ namespace RackCad.Plugin.VentanaRackCad
                 case UpdateAllSystem.PushBack:
                 {
                     var write = item.PushBack;
+                    if (PushBackRefusal(write) is { } stale) return UpdateAllApplied.Failed(stale); // again, with the variables of now
                     var plan = (PushBackApplyPlan)state.Plan;
                     var system = PushBackDoorRules.Named(write.System, write.Name, embed.Name);
                     var (redrawn, erased) = RackPushBackWindowDrawing.Apply(_document, blockId, embed, plan.Project, write.Design, system, write.RackId, null);

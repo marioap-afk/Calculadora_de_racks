@@ -50,14 +50,14 @@ namespace RackCad.Application.ProjectVariables
     {
         internal static bool TryGet(PropertyId property, out DraftLinkedProperty row)
         {
-            row = DynamicLinkedProperties.TryGet(property, out var dynamic) ? dynamic : null;
+            row = DynamicLinkedProperties.TryGet(property, out var dynamic) ? dynamic : PushBackLinkedProperties.TryGet(property, out var pushBack) ? pushBack : null;
             return row != null;
         }
 
         /// <summary>The row of a property with no place.</summary>
         internal static bool TryGetRow(PropertyId property, out DraftLinkedProperty row)
         {
-            row = DynamicLinkedProperties.TryGetRow(property, out var dynamic) ? dynamic : null;
+            row = DynamicLinkedProperties.TryGetRow(property, out var dynamic) ? dynamic : PushBackLinkedProperties.TryGetRow(property, out var pushBack) ? pushBack : null;
             return row != null;
         }
     }

@@ -190,8 +190,10 @@ namespace RackCad.Tests
 
             // (a) El OutputBlockedReason ACTUAL del handler real: debe pasar. Antes del cambio autorizado, el metodo
             // vigente (819955d6) compone el solo y esta asercion falla.
-            var current = Assert.Single(MethodTexts(ReadHandler("PushBackKindHandler.cs"), "OutputBlockedReason"));
-            var currentViolations = DelegationViolations(current);
+            // I-74 Lote 17 (ADR-0064): son dos, sin el registro de variables y con el; las dos delegan.
+            var current = MethodTexts(ReadHandler("PushBackKindHandler.cs"), "OutputBlockedReason").ToList();
+            Assert.Equal(2, current.Count);
+            var currentViolations = current.SelectMany(DelegationViolations).ToList();
 
             Assert.True(
                 currentViolations.Count == 0,

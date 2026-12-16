@@ -246,7 +246,7 @@ namespace RackCad.UI.VentanaRackCad
         {
             var snapshot = editor.Draft.SnapshotForWrite();
             if (snapshot == null) return (null, "no hay un borrador válido que guardar.");
-            var links = DynamicTemplateFormulas.Capture(editor.Draft, editor.LinkedOptionsOf);
+            var links = LinkedTemplateFormulas.Capture(editor.Draft, editor.LinkedOptionsOf);
             if (SelectiveTemplateFormulas.UnnamedRefusal(links.Unnamed) is { } unnamed) return (null, unnamed);
             snapshot.System.Name = name;
             _librarySources.TryGetValue(editor, out var source);

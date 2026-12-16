@@ -488,11 +488,11 @@ namespace RackCad.Application.ProjectVariables
         /// <summary>The row of a property with no place; null when no catalogue has it.</summary>
         internal static LinkedPropertyRow MeasureOf(PropertyId property)
             => SelectiveLinkedProperties.All.TryGetRow(property, out var selective) ? selective
-                : DynamicLinkedProperties.TryGetRow(property, out var dynamic) ? dynamic : null;
+                : DraftLinkedProperties.TryGetRow(property, out var draft) ? draft : null;
 
         /// <summary>The row of a property in its place; null when no catalogue has it.</summary>
         internal static LinkedPropertyRow Find(PropertyId property)
             => SelectiveLinkedProperties.All.TryGetDescriptor(property, out var selective) ? selective
-                : DynamicLinkedProperties.TryGet(property, out var dynamic) ? dynamic : null;
+                : DraftLinkedProperties.TryGet(property, out var draft) ? draft : null;
     }
 }

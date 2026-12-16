@@ -161,6 +161,9 @@ namespace RackCad.Application.VentanaRackCad
         /// <summary>Whether the rack has the element of that row now.</summary>
         private protected abstract bool Has(DraftLinkedProperty row);
 
+        /// <summary>Whether the design that was just assembled has the element of that row, and its link with it.</summary>
+        private protected virtual bool Stays(DraftLinkedProperty row, LinkedRackDesign design) => design.Exists(row, LinkCatalog);
+
         /// <summary>The number a value typed by hand is kept as: the same one, but where its field keeps it as nothing.</summary>
         private protected virtual double LinkedByHand(DraftLinkedProperty row, double value) => value;
 
@@ -175,6 +178,9 @@ namespace RackCad.Application.VentanaRackCad
 
         /// <summary>What rebuilding the rack left to say; null when there is nothing.</summary>
         internal virtual string ComposedReport => null;
+
+        /// <summary>Why the rack of the last recomposition cannot be written; null when it can.</summary>
+        internal abstract string ComposedBlock { get; }
 
         /// <summary>On a structural rack the post gives its peralte: why a link of them does not go there, or null.</summary>
         private protected abstract string StructuralLinkRefusal();
@@ -234,7 +240,7 @@ namespace RackCad.Application.VentanaRackCad
         {
             foreach (var pair in _links)
             {
-                if (TryGetLinked(pair.Key, out var row) && design.Exists(row, LinkCatalog))
+                if (TryGetLinked(pair.Key, out var row) && Stays(row, design))
                     design.Links[pair.Key.Value] = DesignLinks.Write(pair.Value.Source);
             }
 

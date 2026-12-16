@@ -177,12 +177,13 @@ namespace RackCad.Application.VentanaRackCad
             if (project == null) return null;
             var template = project.DynamicDesign?.CabeceraTemplate ?? project.PushBackDesign?.Structure?.CabeceraTemplate;
             if (template == null) return Array.Empty<TemplateRackUse>();
-            if (catalog != null && project.DynamicDesign != null)
+            if (catalog != null)
             {
-                // I-74 Lote 15: its levels are the ones its variables give; a link that gives none is a rack that cannot be read.
-                var effective = DynamicEffectiveDesign.Resolve(project.DynamicDesign, variables, catalog);
-                if (!effective.IsSuccess) return null;
-                project = RackProject.ForDynamic(effective.Design);
+                // I-74 Lotes 15 and 17: its levels are the ones its variables give; a link that gives none is a rack that cannot be read.
+                project = project.DynamicDesign != null
+                    ? DynamicEffectiveDesign.Resolve(project.DynamicDesign, variables, catalog) is { IsSuccess: true } dynamic ? RackProject.ForDynamic(dynamic.Design) : null
+                    : PushBackEffectiveDesign.Resolve(project.PushBackDesign, variables, catalog) is { IsSuccess: true } pushBack ? RackProject.ForPushBack(pushBack.Design) : null;
+                if (project == null) return null;
             }
 
             var top = catalog == null ? 0.0 : DynamicCabeceraTemplate.TopLoadLevel(StructureOf(project, catalog));
@@ -432,7 +433,7 @@ namespace RackCad.Application.VentanaRackCad
                 var reason = use.Kind switch
                 {
                     TemplateRackKind.Dynamic => EditDynamic(use, source, variables, catalog, write, change(use), out item),
-                    TemplateRackKind.PushBack => EditPushBack(use, source, catalog, write, change(use), out item),
+                    TemplateRackKind.PushBack => EditPushBack(use, source, variables, catalog, write, change(use), out item),
                     _ => EditOne(use, source, variables, catalog, write, change(use), out item),
                 };
                 if (reason == null) items.Add(item);
@@ -491,14 +492,16 @@ namespace RackCad.Application.VentanaRackCad
         }
 
         // A Push Back, as the window opens it (PushBackDraftEditor.LoadFrom), takes the change and is handed as its «Actualizar» hands it.
-        private static string EditPushBack(TemplateRackUse use, TemplateRackSource source, RackCatalog catalog, TemplatesDoorWrite write, TemplateChange change,
-            out UpdateAllItem item)
+        private static string EditPushBack(TemplateRackUse use, TemplateRackSource source, ProjectVariablesReadResult variables, RackCatalog catalog, TemplatesDoorWrite write,
+            TemplateChange change, out UpdateAllItem item)
         {
             item = null;
             var project = ProjectOf(source, out var reason);
             if (project == null) return reason;
             var draft = new PushBackDraftEditor(catalog);
-            if (!draft.LoadFrom(project.PushBackDesign, source.Name)) return draft.LastError ?? "No se pudo resolver el rack.";
+            var effective = PushBackEffectiveDesign.Resolve(project.PushBackDesign, variables, catalog);
+            if (!effective.IsSuccess) return effective.Error;
+            if (!draft.LoadFrom(effective.Design, source.Name, effective.Variables)) return draft.LastError ?? "No se pudo resolver el rack.";
             var refusal = change.Releases ? draft.ReleaseCabeceraTemplate(change.Id)
                 : change.Updates ? draft.UpdateCabeceraTemplate(change.Template)
                 : draft.ReplaceCabeceraTemplate(change.Id, change.Template);

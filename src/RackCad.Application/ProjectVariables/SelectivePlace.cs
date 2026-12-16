@@ -56,6 +56,21 @@ namespace RackCad.Application.ProjectVariables
 
         /// <summary>I-74 Lote 16: a level of the grid of the desviador at a post of the rack (decision 9 of the Owner).</summary>
         PostLevel,
+
+        // I-74 Lote 17 (ADR-0064, Q-2): in a Push Back each side has its own link, so the side goes first (1 is A and 2 is B). What is of the
+        // rack and not of a side (the beds of a cell, the desviador) keeps the places of above.
+
+        /// <summary>A side of a Push Back.</summary>
+        Side,
+
+        /// <summary>A front of a side of a Push Back.</summary>
+        SideFront,
+
+        /// <summary>A cell of a side of a Push Back: a level of a front.</summary>
+        SideCell,
+
+        /// <summary>A post of the rack, seen from a side of a Push Back: its botas and its defense there.</summary>
+        SidePost,
     }
 
     /// <summary>
@@ -103,6 +118,22 @@ namespace RackCad.Application.ProjectVariables
         /// <summary>The level <paramref name="level"/> of the desviador at the post <paramref name="post"/> (I-74 Lote 16).</summary>
         public static SelectivePlace PostLevel(int post, int level) => new SelectivePlace(SelectivePlaceKind.PostLevel, post, level);
 
+        /// <summary>A side of a Push Back (I-74 Lote 17): 0 is A and 1 is B.</summary>
+        public static SelectivePlace Side(int side) => new SelectivePlace(SelectivePlaceKind.Side, side);
+
+        /// <summary>The front <paramref name="front"/> of a side of a Push Back (I-74 Lote 17).</summary>
+        public static SelectivePlace SideFront(int side, int front) => new SelectivePlace(SelectivePlaceKind.SideFront, side, front);
+
+        /// <summary>The level <paramref name="level"/> of the front <paramref name="front"/> of a side of a Push Back (I-74 Lote 17).</summary>
+        public static SelectivePlace SideCell(int side, int front, int level) => new SelectivePlace(SelectivePlaceKind.SideCell, side, front, level);
+
+        /// <summary>The post <paramref name="post"/> of the rack in a side of a Push Back (I-74 Lote 17).</summary>
+        public static SelectivePlace SidePost(int side, int post) => new SelectivePlace(SelectivePlaceKind.SidePost, side, post);
+
+        /// <summary>True for the places that start with a side.</summary>
+        internal static bool IsSided(SelectivePlaceKind kind)
+            => kind is SelectivePlaceKind.Side or SelectivePlaceKind.SideFront or SelectivePlaceKind.SideCell or SelectivePlaceKind.SidePost;
+
         /// <summary>The identity of the measure <paramref name="baseProperty"/> in this place.</summary>
         public PropertyId Of(PropertyId baseProperty)
             => PropertyId.Parse(baseProperty.Value + Mark + string.Join(".", Coordinates().Select(index => (index + 1).ToString(CultureInfo.InvariantCulture))));
@@ -133,6 +164,8 @@ namespace RackCad.Application.ProjectVariables
                 read[i] = number - 1;
             }
 
+            if (IsSided(kind) && read[0] > 1) return false; // a rack has two sides
+
             place = new SelectivePlace(kind, read[0], read[1], read[2]);
             return true;
         }
@@ -149,14 +182,22 @@ namespace RackCad.Application.ProjectVariables
             SelectivePlaceKind.DynamicCell => "F" + N(A) + " · N" + N(B),
             SelectivePlaceKind.Post or SelectivePlaceKind.FrontPost or SelectivePlaceKind.BackPost => "P" + N(A),
             SelectivePlaceKind.PostLevel => "P" + N(A) + " · N" + N(B),
+            SelectivePlaceKind.Side => A == 0 ? "el lado A" : "el lado B",
+            SelectivePlaceKind.SideFront => "F" + N(B) + OfSide,
+            SelectivePlaceKind.SideCell => "F" + N(B) + " · N" + N(C) + OfSide,
+            SelectivePlaceKind.SidePost => "P" + N(B) + OfSide,
             _ => "el fondo " + N(A),
         };
+
+        // Side A says nothing: it is the one a rack of one way has.
+        private string OfSide => A == 0 ? string.Empty : " del lado B";
 
         /// <summary>The name after the one of its measure: «… de F3 · N2 del fondo 1», «… del fondo 2», «… entre los fondos 1 y 2».</summary>
         internal string After => Kind switch
         {
             SelectivePlaceKind.Separator => " entre " + Name,
             SelectivePlaceKind.Fondo => " d" + Name,
+            SelectivePlaceKind.Side => OfSide,
             _ => " de " + Name,
         };
 
@@ -166,16 +207,18 @@ namespace RackCad.Application.ProjectVariables
             SelectivePlaceKind.Separator => "el rack no tiene separación entre " + Name,
             SelectivePlaceKind.FrontPost => "en " + Name + " no hay poste de adelante que suba (solo en cabecera formada, donde llega el fondo 1)",
             SelectivePlaceKind.BackPost => "en " + Name + " no hay poste de atrás que suba (solo en cabecera formada, donde llega el último fondo)",
+            SelectivePlaceKind.Side => A == 0 ? "el rack no tiene lado A" : "el rack no tiene lado B",
             _ => "el rack no tiene " + Name,
         };
 
         /// <summary>«24 celdas», «2 fondos»: how many elements of a kind a text counts instead of naming them.</summary>
         internal static string CountText(SelectivePlaceKind kind, int count) => N(count - 1) + " " + (kind switch
         {
-            SelectivePlaceKind.Cell or SelectivePlaceKind.DynamicCell => count == 1 ? "celda" : "celdas",
-            SelectivePlaceKind.Front or SelectivePlaceKind.DynamicFront => count == 1 ? "frente" : "frentes",
+            SelectivePlaceKind.Cell or SelectivePlaceKind.DynamicCell or SelectivePlaceKind.SideCell => count == 1 ? "celda" : "celdas",
+            SelectivePlaceKind.Front or SelectivePlaceKind.DynamicFront or SelectivePlaceKind.SideFront => count == 1 ? "frente" : "frentes",
+            SelectivePlaceKind.Side => count == 1 ? "lado" : "lados",
             SelectivePlaceKind.Separator => count == 1 ? "separación" : "separaciones",
-            SelectivePlaceKind.Post or SelectivePlaceKind.FrontPost or SelectivePlaceKind.BackPost => count == 1 ? "poste" : "postes",
+            SelectivePlaceKind.Post or SelectivePlaceKind.FrontPost or SelectivePlaceKind.BackPost or SelectivePlaceKind.SidePost => count == 1 ? "poste" : "postes",
             SelectivePlaceKind.SafetyCell => count == 1 ? "casilla" : "casillas",
             SelectivePlaceKind.Segment => count == 1 ? "tramo" : "tramos",
             SelectivePlaceKind.PostLevel => count == 1 ? "nivel de un poste" : "niveles de los postes",
@@ -185,7 +228,13 @@ namespace RackCad.Application.ProjectVariables
         private IEnumerable<int> Coordinates() => new[] { A, B, C }.Take(CountOf(Kind));
 
         private static int CountOf(SelectivePlaceKind kind)
-            => kind switch { SelectivePlaceKind.Cell or SelectivePlaceKind.Segment => 3, SelectivePlaceKind.Front or SelectivePlaceKind.SafetyCell or SelectivePlaceKind.DynamicCell or SelectivePlaceKind.PostLevel => 2, _ => 1 };
+            => kind switch
+            {
+                SelectivePlaceKind.Cell or SelectivePlaceKind.Segment or SelectivePlaceKind.SideCell => 3,
+                SelectivePlaceKind.Front or SelectivePlaceKind.SafetyCell or SelectivePlaceKind.DynamicCell or SelectivePlaceKind.PostLevel
+                    or SelectivePlaceKind.SideFront or SelectivePlaceKind.SidePost => 2,
+                _ => 1,
+            };
 
         private static string N(int index) => (index + 1).ToString(CultureInfo.InvariantCulture);
     }

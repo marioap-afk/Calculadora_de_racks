@@ -165,6 +165,13 @@ namespace RackCad.Application.Systems.PushBack
             rows.Add(new PushBackOwnershipRow(
                 PushBackDocumentLevel.Payload, "$.SchemaVersion", PushBackFieldOwner.Envelope, PayloadDocument));
 
+            // I-74 Lote 17 (ADR-0064): the links of the drawing and the formulas of the library. The draft of the pilot has neither: it does not
+            // admit a design with links (PushBackPilotMaterializer.LinkedOutOfPilotReason).
+            foreach (var path in new[] { "$.PropertyValues", "$.TemplateFormulas" })
+            {
+                rows.Add(new PushBackOwnershipRow(PushBackDocumentLevel.Payload, path, PushBackFieldOwner.Envelope, PayloadDocument));
+            }
+
             foreach (var path in new[]
                      {
                          "$.Structure", "$.Fronts", "$.LegacyHighEndBeamPeralte", "$.RearTopeSaque", "$.RearTopePieceId",
