@@ -24,7 +24,10 @@ namespace RackCad.UI.Tests
     /// choice. The inspector replaced its whole list of fields while WPF was still applying the choice, the window threw («Can only change
     /// SelectedItems collection in multiple selection modes») and AutoCAD aborted. Now the fields that stay are kept: the same list is still
     /// there and the draft has the choice. Generic sample racks of <see cref="SelectiveWindowFixtures"/>, no data of a client.
+    /// In the collection of the real focus (<see cref="RealFocusWindowCollection"/>): its keyboard case asks where the focus is, and the CI of
+    /// the Candidate <c>7b5aa55e</c> of I-74 Lote 12 failed there when a window of another class took it.
     /// </summary>
+    [Collection(RealFocusWindowCollection.Name)]
     public sealed class SelectiveTopeWhereMouseTests
     {
         private static string Tope => SelectiveSafetyDefaults.TopeType;

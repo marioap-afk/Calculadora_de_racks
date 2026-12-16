@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using RackCad.Application.Expressions;
 using RackCad.Application.Persistence;
 using RackCad.Application.Systems.Selective;
 
@@ -139,6 +140,13 @@ namespace RackCad.Application.ProjectVariables
             SelectivePalletDesignDocument authored,
             LinkedPropertyDescriptorSet descriptors,
             UsableProjectVariablesRegistry registry)
+            => InspectBindings(authored, new SelectiveLinkedContext(descriptors, null), registry);
+
+        /// <summary>The same scan with the context of the decision (I-74 Lote 03, Proposal V3 §2.3).</summary>
+        internal static IReadOnlyList<BindingInspection> InspectBindings(
+            SelectivePalletDesignDocument authored,
+            SelectiveLinkedContext context,
+            UsableProjectVariablesRegistry registry)
         {
             if (authored == null)
             {
@@ -155,11 +163,13 @@ namespace RackCad.Application.ProjectVariables
             var tokens = new List<string>(authored.PropertyValues.Keys);
             tokens.Sort(static (left, right) => string.Compare(left, right, StringComparison.Ordinal));
 
+            RegistryEvaluation evaluation = null;
             foreach (var token in tokens)
             {
+                evaluation ??= RegistryEvaluation.Evaluate(ProjectVariablesExpressionAdapter.From(registry));
                 inspections.Add(
                     LinkedPropertyInspection.InspectBinding(
-                        token, authored.PropertyValues[token], descriptors, registry));
+                        token, authored.PropertyValues[token], authored, context, registry, evaluation));
             }
 
             return inspections;
@@ -179,6 +189,13 @@ namespace RackCad.Application.ProjectVariables
             SelectivePalletDesignDocument authored,
             LinkedPropertyDescriptorSet descriptors,
             UsableProjectVariablesRegistry registry)
+            => Assess(authored, new SelectiveLinkedContext(descriptors, null), registry);
+
+        /// <summary>The same verdict with the context of the decision (I-74 Lote 03, Proposal V3 §2.3).</summary>
+        internal static RackRepairabilityAssessment Assess(
+            SelectivePalletDesignDocument authored,
+            SelectiveLinkedContext context,
+            UsableProjectVariablesRegistry registry)
         {
             if (authored == null)
             {
@@ -186,7 +203,7 @@ namespace RackCad.Application.ProjectVariables
             }
 
             var refusal = SelectiveFormedOnlyBinding.Refusal(authored);
-            return RackRepairabilityAssessment.Of(InspectBindings(authored, descriptors, registry), refusal);
+            return RackRepairabilityAssessment.Of(InspectBindings(authored, context, registry), refusal);
         }
 
         /// <summary>

@@ -1,0 +1,79 @@
+### variant state
+diff --git a/src/RackCad.Application/VentanaRackCad/SelectiveDraftEditor.AllPosts.cs b/src/RackCad.Application/VentanaRackCad/SelectiveDraftEditor.AllPosts.cs
+index c01fae43..11b81503 100644
+--- a/src/RackCad.Application/VentanaRackCad/SelectiveDraftEditor.AllPosts.cs
++++ b/src/RackCad.Application/VentanaRackCad/SelectiveDraftEditor.AllPosts.cs
+@@ -279,7 +279,6 @@ namespace RackCad.Application.VentanaRackCad
+ 
+             if (refusal == null) return new SelectiveDraftEdit(1, 0, null);
+ 
+-            Put(_linkedStates, property, hadState, previousState);
+             Put(_linkedEffective, property, hadEffective, previousEffective);
+             Put(_linkedNames, property, hadName, previousName);
+             PutValue(property, previousValue);
+### variant effective
+diff --git a/src/RackCad.Application/VentanaRackCad/SelectiveDraftEditor.AllPosts.cs b/src/RackCad.Application/VentanaRackCad/SelectiveDraftEditor.AllPosts.cs
+index c01fae43..21663698 100644
+--- a/src/RackCad.Application/VentanaRackCad/SelectiveDraftEditor.AllPosts.cs
++++ b/src/RackCad.Application/VentanaRackCad/SelectiveDraftEditor.AllPosts.cs
+@@ -280,7 +280,6 @@ namespace RackCad.Application.VentanaRackCad
+             if (refusal == null) return new SelectiveDraftEdit(1, 0, null);
+ 
+             Put(_linkedStates, property, hadState, previousState);
+-            Put(_linkedEffective, property, hadEffective, previousEffective);
+             Put(_linkedNames, property, hadName, previousName);
+             PutValue(property, previousValue);
+             PostPeralte = previousPeralte; // a recomposition of a structural rack puts the peralte of its post
+### variant name
+diff --git a/src/RackCad.Application/VentanaRackCad/SelectiveDraftEditor.AllPosts.cs b/src/RackCad.Application/VentanaRackCad/SelectiveDraftEditor.AllPosts.cs
+index c01fae43..96b54d3a 100644
+--- a/src/RackCad.Application/VentanaRackCad/SelectiveDraftEditor.AllPosts.cs
++++ b/src/RackCad.Application/VentanaRackCad/SelectiveDraftEditor.AllPosts.cs
+@@ -281,7 +281,6 @@ namespace RackCad.Application.VentanaRackCad
+ 
+             Put(_linkedStates, property, hadState, previousState);
+             Put(_linkedEffective, property, hadEffective, previousEffective);
+-            Put(_linkedNames, property, hadName, previousName);
+             PutValue(property, previousValue);
+             PostPeralte = previousPeralte; // a recomposition of a structural rack puts the peralte of its post
+             PostId = previousPost;
+### variant value
+diff --git a/src/RackCad.Application/VentanaRackCad/SelectiveDraftEditor.AllPosts.cs b/src/RackCad.Application/VentanaRackCad/SelectiveDraftEditor.AllPosts.cs
+index c01fae43..4aed7db6 100644
+--- a/src/RackCad.Application/VentanaRackCad/SelectiveDraftEditor.AllPosts.cs
++++ b/src/RackCad.Application/VentanaRackCad/SelectiveDraftEditor.AllPosts.cs
+@@ -282,7 +282,6 @@ namespace RackCad.Application.VentanaRackCad
+             Put(_linkedStates, property, hadState, previousState);
+             Put(_linkedEffective, property, hadEffective, previousEffective);
+             Put(_linkedNames, property, hadName, previousName);
+-            PutValue(property, previousValue);
+             PostPeralte = previousPeralte; // a recomposition of a structural rack puts the peralte of its post
+             PostId = previousPost;
+             Design = previousDesign;
+### variant designsystem
+diff --git a/src/RackCad.Application/VentanaRackCad/SelectiveDraftEditor.AllPosts.cs b/src/RackCad.Application/VentanaRackCad/SelectiveDraftEditor.AllPosts.cs
+index c01fae43..23abf4f7 100644
+--- a/src/RackCad.Application/VentanaRackCad/SelectiveDraftEditor.AllPosts.cs
++++ b/src/RackCad.Application/VentanaRackCad/SelectiveDraftEditor.AllPosts.cs
+@@ -285,8 +285,6 @@ namespace RackCad.Application.VentanaRackCad
+             PutValue(property, previousValue);
+             PostPeralte = previousPeralte; // a recomposition of a structural rack puts the peralte of its post
+             PostId = previousPost;
+-            Design = previousDesign;
+-            System = previousSystem;
+             _proposedFor = previousProposed;
+             OutputBlockReason = previousBlock;
+             LastError = previousError;
+### variant lasterror
+diff --git a/src/RackCad.Application/VentanaRackCad/SelectiveDraftEditor.AllPosts.cs b/src/RackCad.Application/VentanaRackCad/SelectiveDraftEditor.AllPosts.cs
+index c01fae43..4589f85c 100644
+--- a/src/RackCad.Application/VentanaRackCad/SelectiveDraftEditor.AllPosts.cs
++++ b/src/RackCad.Application/VentanaRackCad/SelectiveDraftEditor.AllPosts.cs
+@@ -289,7 +289,6 @@ namespace RackCad.Application.VentanaRackCad
+             System = previousSystem;
+             _proposedFor = previousProposed;
+             OutputBlockReason = previousBlock;
+-            LastError = previousError;
+             return SelectiveDraftEdit.Refuse(refusal);
+         }
+ 

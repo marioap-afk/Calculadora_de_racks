@@ -1,0 +1,13 @@
+diff --git a/src/RackCad.UI/VentanaRackCad/SelectiveEditorViewModel.Insert.cs b/src/RackCad.UI/VentanaRackCad/SelectiveEditorViewModel.Insert.cs
+index c7cf8d60..5abc5f0c 100644
+--- a/src/RackCad.UI/VentanaRackCad/SelectiveEditorViewModel.Insert.cs
++++ b/src/RackCad.UI/VentanaRackCad/SelectiveEditorViewModel.Insert.cs
+@@ -100,7 +100,7 @@ namespace RackCad.UI.VentanaRackCad
+                 if (!string.IsNullOrEmpty(drawing)) return drawing;
+                 var other = OtherRequestBlockedText;
+                 if (!string.IsNullOrEmpty(other)) return other;
+-                if (LinkedPending) return LinkedPendingText; // I-74: the text of a linkable field is not confirmed (Proposal V5 §4; Lote 02, V3 §4.1)
++                if (System.Linq.Enumerable.Any(_linkedItems.Values, item => item.IsPending && item.Key == "peralte")) return LinkedPendingText; // I-74: the text of a linkable field is not confirmed (Proposal V5 §4; Lote 02, V3 §4.1)
+                 if (_segmentsPending) return PendingSegmentsText;
+                 if (_drawingChange?.IsChanged == true) return _drawingChange.InsertBlockedText; // T6 st: it would write the draft over the drawing
+                 if (_editor.Design == null) return "No hay un borrador válido que escribir.";

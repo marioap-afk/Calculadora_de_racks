@@ -1,0 +1,13 @@
+diff --git a/src/RackCad.UI/VentanaRackCad/SelectiveEditorView.xaml.cs b/src/RackCad.UI/VentanaRackCad/SelectiveEditorView.xaml.cs
+index 3aae882c..7d70694b 100644
+--- a/src/RackCad.UI/VentanaRackCad/SelectiveEditorView.xaml.cs
++++ b/src/RackCad.UI/VentanaRackCad/SelectiveEditorView.xaml.cs
+@@ -123,7 +123,7 @@ namespace RackCad.UI.VentanaRackCad
+                 {
+                     if (args.Key != Key.Escape) return;
+                     var item = ItemOf(editor);
+-                    if (item != null && ReferenceEquals(editor.Session, item.Session)) item.CancelledInTheControl();
++                    if (item != null && item.Key == "peralte" && ReferenceEquals(editor.Session, item.Session)) item.CancelledInTheControl();
+                 })), handledEventsToo: true);
+             }
+ 
