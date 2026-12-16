@@ -412,5 +412,16 @@ namespace RackCad.Tests
                 Assert.Equal(2, Llamadas(Src.Code(Plugin + service), @"\bViewBlockDraw\.(?:RedrawInPlace|PrepareRedraw)").Count(arguments => arguments[^1] == "products"));
             Assert.Equal(2, Src.Count(Src.Code(Plugin + "Systems/Shared/ViewBlockDraw.cs"), @"var catalog = products \?\? RackCatalogLoader\.Load\(\);"));
         }
+
+        /// <summary>I-74 Lote 20 — un rack nuevo que AutoCAD no inserta porque cambiaron sus variables ofrece «Volver a abrir», que es lo que dice su texto, en todas las puertas.</summary>
+        [Fact]
+        public void LA_PUERTA_OFRECE_VOLVER_A_ABRIR_EL_RACK_NUEVO_CON_VARIABLES_QUE_CAMBIARON()
+        {
+            foreach (var door in new[] { "Rack", "PushBack", "Cantilever", "Cama", "Cabecera" })
+            {
+                var refused = Regex.Matches(Src.Code(Plugin + "VentanaRackCad/RackCad" + door + "DoorCommands.cs"), @"newRack: true\) is \{ \} stale\)\s*\{\s*([^;]+);");
+                Assert.EndsWith(", false, stale, StaleDraft: true))", Assert.Single(refused).Groups[1].Value);
+            }
+        }
     }
 }

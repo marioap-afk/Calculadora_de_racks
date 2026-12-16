@@ -245,7 +245,8 @@ namespace RackCad.Plugin.VentanaRackCad
                     return PreflightRack(item.RackId, "La cabecera ya no está en el dibujo.", blocks =>
                     {
                         var plan = CabeceraDoorRules.PlanApply(blocks[0].Embed?.Kind, blocks[0].Embed?.Design, item.Cabecera);
-                        return plan.CanWrite ? Ready(blocks, plan) : UpdateAllCheck.Refused(plan.Reason);
+                        if (!plan.CanWrite) return UpdateAllCheck.Refused(plan.Reason);
+                        return CabeceraRefusal(item.Cabecera) is { } stale ? UpdateAllCheck.Refused(stale) : Ready(blocks, plan);
                     });
                 default:
                     return UpdateAllCheck.Refused("«Actualizar todo» no escribe este sistema.");
@@ -309,6 +310,10 @@ namespace RackCad.Plugin.VentanaRackCad
         // The same for a loose cama (I-74 Lote 20).
         private string CamaRefusal(CamaDoorWrite write)
             => RackDoorRules.CamaWriteRefusal(write.Bed, RackSelectivoCommands.ReadProjectVariables(_document), LateralHeaderDrawService.LoadCatalog());
+
+        // And for a loose cabecera (I-74 Lote 20).
+        private string CabeceraRefusal(CabeceraDoorWrite write)
+            => RackDoorRules.CabeceraWriteRefusal(write.Cabecera, RackSelectivoCommands.ReadProjectVariables(_document), LateralHeaderDrawService.LoadCatalog());
 
         private UpdateAllApplied ApplyOne(UpdateAllItem item, UpdateAllCheck check)
         {
@@ -394,6 +399,7 @@ namespace RackCad.Plugin.VentanaRackCad
                 {
                     // The rule of RACKCABECERAAPLICAR (correction 7 of its review): the blocks take the inner name, or the one of the envelope.
                     var write = item.Cabecera;
+                    if (CabeceraRefusal(write) is { } stale) return UpdateAllApplied.Failed(stale); // again, with the variables of now
                     var plan = (CabeceraApplyPlan)state.Plan;
                     var name = string.IsNullOrWhiteSpace(write.Cabecera.Name) ? embed.Name : write.Cabecera.Name;
                     var (redrawn, erased) = RackCabeceraCommands.ApplyCabeceraUpdate(_document, plan.Project, write.Cabecera, write.RackId, name);

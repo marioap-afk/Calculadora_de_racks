@@ -111,21 +111,21 @@ namespace RackCad.UI.Tests
         }
 
         [Fact]
-        public void TheLimitIsCheckedAtTheClickAndAtTheAnswer()
+        public void TheLimitIsCheckedAtTheClick()
         {
             var rig = new DraftRig();
             for (var i = 0; i < RackCadDraftNaming.MaxPerDrawing - 1; i++) rig.Template();
-            rig.Window.StartNewSelective();
-            Assert.Equal(RackCadDraftNaming.MaxPerDrawing - 1, rig.Window.Drafts.Count);
 
-            // A cama, which is born at once, took the last place meanwhile.
+            // While one waits, no other draft is asked for: none can take its place.
+            rig.Window.StartNewSelective();
             rig.Window.StartNewCama();
+            Assert.Equal((RackCadDraftNaming.MaxPerDrawing, true), (rig.Door.Reads.Count, rig.Window.ActionFailed));
             rig.Door.AnswerTheRead(Holguras());
             Assert.Equal(RackCadDraftNaming.MaxPerDrawing, rig.Window.Drafts.Count);
-            Assert.Equal((RackCadDraftNaming.LimitText, true), (rig.Window.ActionMessage, rig.Window.ActionFailed));
 
             // With no place left, the click asks nothing.
             rig.Window.StartNewSelective();
+            Assert.Equal((RackCadDraftNaming.LimitText, true), (rig.Window.ActionMessage, rig.Window.ActionFailed));
             Assert.Equal(RackCadDraftNaming.LimitText, rig.Window.DuplicateDraft(rig.Window.Drafts[0]).Reason);
             Assert.Equal(RackCadDraftNaming.MaxPerDrawing, rig.Door.Reads.Count); // one for each template, one for the click
             Assert.False(rig.Window.IsWaitingForAutoCad);
@@ -182,15 +182,19 @@ namespace RackCad.UI.Tests
         }
 
         [Fact]
-        public void OtherSystemsAreBornAtOnce()
+        public void EverySystemWaitsForTheVariables()
         {
             var rig = new DraftRig();
-            rig.Window.StartNewCama(); // a Dinámico waits since I-74 Lote 15 and a Push Back since Lote 17 (DynamicLinksWindowTests, PushBackLinksWindowTests)
-            Assert.Equal(new[] { "Cama" }, rig.Window.Drafts.Select(draft => draft.SystemLabel).ToArray());
-            Assert.True(rig.Window.DuplicateDraft(rig.Window.Drafts[0]).Opened);
+            foreach (var kind in new[] { RackSystemKind.SelectiveRack, RackSystemKind.PalletFlow, RackSystemKind.PushBack, RackSystemKind.Cantilever, RackSystemKind.Cama, RackSystemKind.Selective })
+            {
+                var before = (Drafts: rig.Window.Drafts.Count, Reads: rig.Door.Reads.Count);
+                Assert.True(rig.Window.OpenAsNewDraft(RackCadDraftSeed.Defaults(kind)).IsWaiting);
+                Assert.Equal((before.Drafts, before.Reads + 1), (rig.Window.Drafts.Count, rig.Door.Reads.Count));
+                rig.Door.AnswerTheRead(Holguras());
+                Assert.Equal(before.Drafts + 1, rig.Window.Drafts.Count);
+            }
 
-            Assert.Equal(2, rig.Window.Drafts.Count);
-            Assert.Empty(rig.Door.Reads);
+            Assert.Equal(6, rig.Window.Drafts.Select(draft => draft.SystemLabel).Distinct().Count());
             Assert.False(rig.Window.IsWaitingForAutoCad);
         }
 

@@ -201,7 +201,7 @@ namespace RackCad.Plugin.VentanaRackCad
                 var write = pending.Write;
                 if (VariablesRefusal(document, write.Design, newRack: true) is { } stale)
                 {
-                    door?.AnswerWrite(new RackDesignWritten(pending.RequestId, pending.RackId, false, stale));
+                    door?.AnswerWrite(new RackDesignWritten(pending.RequestId, pending.RackId, false, stale, StaleDraft: true)); // with «Volver a abrir»
                     return;
                 }
 

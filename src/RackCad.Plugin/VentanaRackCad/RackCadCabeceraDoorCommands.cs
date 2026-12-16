@@ -65,8 +65,10 @@ namespace RackCad.Plugin.VentanaRackCad
                 }
 
                 var (blockId, embed) = blocks[0];
-                door?.AnswerCabeceraRead(CabeceraDoorRules.AnswerForOpen(pending.RequestId, pending.RackId, embed?.Kind, embed?.Name, embed?.Design,
-                    RackPropertiesDoorData.Read(document, blockId))); // T7 cab: and the properties of the rack (VA-07)
+                var answer = CabeceraDoorRules.AnswerForOpen(pending.RequestId, pending.RackId, embed?.Kind, embed?.Name, embed?.Design,
+                    RackPropertiesDoorData.Read(document, blockId)); // T7 cab: and the properties of the rack (VA-07)
+                if (answer.Opens) answer = answer with { Variables = RackSelectivoCommands.ReadProjectVariables(document) }; // I-74 Lote 20
+                door?.AnswerCabeceraRead(answer);
             }
             catch (System.Exception ex)
             {
@@ -119,6 +121,12 @@ namespace RackCad.Plugin.VentanaRackCad
                 if (!plan.CanWrite)
                 {
                     door?.AnswerWrite(new RackDesignWritten(pending.RequestId, pending.RackId, false, plan.Reason));
+                    return;
+                }
+
+                if (VariablesRefusal(document, pending.Write.Cabecera) is { } stale)
+                {
+                    door?.AnswerWrite(new RackDesignWritten(pending.RequestId, pending.RackId, false, stale));
                     return;
                 }
 
@@ -188,6 +196,12 @@ namespace RackCad.Plugin.VentanaRackCad
                     return;
                 }
 
+                if (VariablesRefusal(document, pending.Write.Cabecera) is { } stale)
+                {
+                    door?.AnswerWrite(new RackDesignWritten(pending.RequestId, pending.RackId, false, stale));
+                    return;
+                }
+
                 // The name of the blocks is the rule of RACKCABECERAAPLICAR and of EditCabecera (the inner one, else the one of the envelope).
                 var cabecera = pending.Write.Cabecera;
                 var name = string.IsNullOrWhiteSpace(cabecera.Name) ? embed.Name : cabecera.Name;
@@ -235,6 +249,12 @@ namespace RackCad.Plugin.VentanaRackCad
                     return;
                 }
 
+                if (VariablesRefusal(document, pending.Write.Cabecera, newRack: true) is { } stale)
+                {
+                    door?.AnswerWrite(new RackDesignWritten(pending.RequestId, pending.RackId, false, stale, StaleDraft: true)); // with «Volver a abrir»
+                    return;
+                }
+
                 var write = pending.Write;
                 // The dispatch of «Nuevo» names the cabecera (I-60) and places every view with the batch of the classic configurator; the jig
                 // asks «Punto de insercion de la cabecera» (RackJigPrompt.ForSystem of a cabecera keeps it).
@@ -250,6 +270,10 @@ namespace RackCad.Plugin.VentanaRackCad
                 door?.AnswerWrite(new RackDesignWritten(pending.RequestId, pending.RackId, false, "No se pudo insertar la cabecera nueva: " + ex.Message));
             }
         }
+
+        // I-74 Lote 20 (ADR-0064): the draft of a cabecera is written only with the values its variables give now.
+        private static string VariablesRefusal(Autodesk.AutoCAD.ApplicationServices.Document document, RackCad.Domain.RackFrames.RackFrameConfiguration cabecera, bool newRack = false)
+            => RackDoorRules.CabeceraWriteRefusal(cabecera, RackSelectivoCommands.ReadProjectVariables(document), RackCad.Plugin.Drawing.LateralHeaderDrawService.LoadCatalog(), newRack);
 
         // The views of the rack for RackSiblingDesigns: each block definition by its handle, with its envelope.
         private static System.Collections.Generic.List<RackSiblingView> Views(

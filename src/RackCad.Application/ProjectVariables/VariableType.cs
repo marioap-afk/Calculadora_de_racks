@@ -110,6 +110,12 @@ namespace RackCad.Application.ProjectVariables
 
         /// <summary>The type of a loose cama (<see cref="CamaBedTypes"/>): the list «Tipo de cama» (I-74 Lote 20).</summary>
         ChoiceBedType = 31,
+
+        /// <summary>The template of a loose cabecera (<see cref="CabeceraTemplateOptions"/>): the list «Plantilla de cabecera suelta» (I-74 Lote 20).</summary>
+        ChoiceCabeceraTemplate = 32,
+
+        /// <summary>The base plate of a loose cabecera: the list «Placa base», with the ones of a formed cabecera and of a structural one (I-74 Lote 20).</summary>
+        ChoiceBasePlate = 33,
     }
 
     /// <summary>Which <see cref="VariableType"/> values this build can actually resolve.</summary>
@@ -128,7 +134,7 @@ namespace RackCad.Application.ProjectVariables
             VariableType.ChoiceTopeWhere, VariableType.ChoiceTopeAgainst, VariableType.ChoiceHeaderType, VariableType.ChoiceDimensionStyle,
             VariableType.Text,
             VariableType.ChoiceProfile, VariableType.ChoiceArmSide, VariableType.ChoiceArmBody, VariableType.ChoiceArmEnd, VariableType.ChoiceBraceKind,
-            VariableType.ChoiceBedType,
+            VariableType.ChoiceBedType, VariableType.ChoiceCabeceraTemplate, VariableType.ChoiceBasePlate,
         };
 
         /// <summary>The types of a list, in the order the window offers them (I-74 Lote 07, ADR-0059).</summary>
@@ -139,7 +145,7 @@ namespace RackCad.Application.ProjectVariables
             VariableType.ChoiceRoller, VariableType.ChoiceSide, VariableType.ChoiceBeds,
             VariableType.ChoiceTopeWhere, VariableType.ChoiceTopeAgainst, VariableType.ChoiceHeaderType, VariableType.ChoiceDimensionStyle,
             VariableType.ChoiceProfile, VariableType.ChoiceArmSide, VariableType.ChoiceArmBody, VariableType.ChoiceArmEnd, VariableType.ChoiceBraceKind,
-            VariableType.ChoiceBedType,
+            VariableType.ChoiceBedType, VariableType.ChoiceCabeceraTemplate, VariableType.ChoiceBasePlate,
         };
 
         /// <summary>True when <paramref name="type"/> is the type of a list (ADR-0059).</summary>
@@ -197,6 +203,8 @@ namespace RackCad.Application.ProjectVariables
                 VariableType.ChoiceArmEnd => "Placa de extremo",
                 VariableType.ChoiceBraceKind => "Tipo de tensor",
                 VariableType.ChoiceBedType => "Tipo de cama",
+                VariableType.ChoiceCabeceraTemplate => "Plantilla de cabecera suelta",
+                VariableType.ChoiceBasePlate => "Placa base",
                 _ => null,
             };
 

@@ -123,7 +123,7 @@ namespace RackCad.Tests
             });
             // I-74 Lotes 15 y 17 (ADR-0064): después de las del Selectivo, las del catálogo de Dinámico y las del de Push Back, en el orden de su página.
             Assert.Equal(filas.OrderBy(fila => fila.Text.Order).Select(fila => fila.PropertyId).Concat(DynamicLinkedProperties.All).Concat(PushBackLinkedProperties.All)
-                    .Concat(CantileverLinkedProperties.All).Concat(CamaLinkedProperties.All),
+                    .Concat(CantileverLinkedProperties.All).Concat(CamaLinkedProperties.All).Concat(CabeceraLinkedProperties.All),
                 SelectiveLinkedPropertyLabels.Known);
 
             Assert.Equal(
@@ -195,7 +195,7 @@ namespace RackCad.Tests
             Assert.Equal(new[] { Vertical, Horizontal, Peralte }, conocidas.Take(3));
             Assert.Equal(
                 LinkedPropertyContractCases.CatalogTokens.Concat(LinkedPropertyContractCases.CatalogElementRows)
-                    .Concat(DynamicLinkedProperties.All.Concat(PushBackLinkedProperties.All).Concat(CantileverLinkedProperties.All).Concat(CamaLinkedProperties.All).Select(id => id.Value)).OrderBy(token => token, System.StringComparer.Ordinal),
+                    .Concat(DynamicLinkedProperties.All.Concat(PushBackLinkedProperties.All).Concat(CantileverLinkedProperties.All).Concat(CamaLinkedProperties.All).Concat(CabeceraLinkedProperties.All).Select(id => id.Value)).OrderBy(token => token, System.StringComparer.Ordinal),
                 conocidas.Select(id => id.Value).OrderBy(token => token, System.StringComparer.Ordinal));
             var otra = PropertyId.Parse("selective.otraCosa");
             Assert.Equal(conocidas.Append(otra), SelectiveLinkedPropertyLabels.Ordered(conocidas.Reverse().Prepend(otra)).ToArray());

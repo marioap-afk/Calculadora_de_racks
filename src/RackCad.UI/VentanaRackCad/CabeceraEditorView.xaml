@@ -87,6 +87,13 @@
                                Foreground="{DynamicResource ShellStatusErrorBrush}" />
                 </StackPanel>
             </DataTemplate>
+            <!-- I-74 Lote 20 (ADR-0064): a field may be one that a variable governs: the control the rest of the systems have. -->
+            <DataTemplate DataType="{x:Type local:SelectiveElementFieldItem}">
+                <ContentControl Content="{Binding Linked}" Focusable="False" />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type local:SelectiveLinkedFieldItem}">
+                <local:SelectiveLinkedFieldControl Width="200" Margin="0,0,12,10" Failed="OnLinkedFieldFailed" />
+            </DataTemplate>
             <DataTemplate x:Key="CalcTemplate">
                 <DockPanel Margin="0,0,0,4" MaxWidth="560" HorizontalAlignment="Left">
                     <TextBlock DockPanel.Dock="Right" Text="{Binding Value}" FontWeight="SemiBold" Margin="16,0,0,0"

@@ -333,6 +333,10 @@ namespace RackCad.Application.VentanaRackCad
         public static string CamaWriteRefusal(FlowBedConfiguration design, ProjectVariablesReadResult registry, RackCatalog catalog, bool newRack = false)
             => WriteRefusal(CamaEffectiveDesign.Resolve(design, registry, catalog), newRack);
 
+        /// <summary>The same for a loose cabecera (I-74 Lote 20).</summary>
+        public static string CabeceraWriteRefusal(RackFrameConfiguration design, ProjectVariablesReadResult registry, RackCatalog catalog, bool newRack = false)
+            => WriteRefusal(CabeceraEffectiveDesign.Resolve(design, registry, catalog), newRack);
+
         private static string WriteRefusal(EffectiveDesignResult now, bool newRack)
         {
             if (!now.IsSuccess) return UpdateAllText.Sentence(now.Error) + " No se escribió nada.";

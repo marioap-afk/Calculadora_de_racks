@@ -114,7 +114,7 @@ namespace RackCad.Tests
         {
             // I-74 Lote 16: the roller of a bed and the side of a safety piece; Lote 17: the beds of a Push Back; Lote 18: where the tope goes and against what, the type of cabecera and the dimension style;
             // Lote 20: the profile, the sides, the arrangement, the end plate and the brace of a Cantiléver, and the type of a loose cama.
-            Assert.Equal(21, VariableTypes.Choices.Count);
+            Assert.Equal(23, VariableTypes.Choices.Count);
             Assert.All(VariableTypes.Choices, type => Assert.True(VariableTypes.IsSupported(type) && VariableTypes.IsChoice(type)));
             Assert.False(VariableTypes.IsChoice(VariableType.Length));
             Assert.False(VariableTypes.IsChoice(VariableType.Boolean));

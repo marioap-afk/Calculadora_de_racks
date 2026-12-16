@@ -39,6 +39,7 @@ namespace RackCad.UI.Tests
                     new BrowserRackListEntry("PB-1", "PB 1", "pushback", new[] { "lateral" }),
                     new BrowserRackListEntry("CAN-1", "CAN 1", RackEmbedDocument.KindCantilever, new[] { "lateral" }),
                     new BrowserRackListEntry("CAMA-1", "CAMA 1", RackEmbedDocument.KindCama, new[] { "lateral" }),
+                    new BrowserRackListEntry("CAB-1", "CAB 1", RackEmbedDocument.KindCabecera, new[] { "lateral" }),
                 }),
             };
             var panel = new WorkspacePanelViewModel(Host, _ => { }, new WorkspaceNavigationPortDouble(), summary, new WorkspacePilotEditPortDouble());
@@ -166,7 +167,7 @@ namespace RackCad.UI.Tests
     }
 
     internal sealed class DraftDoor : IRackCadSelectiveDoorPort, IRackCadVariablesDoorPort, IRackCadUpdateAllDoorPort, IRackCadPushBackDoorPort,
-        IRackCadCamaDoorPort, IRackCadCantileverDoorPort
+        IRackCadCamaDoorPort, IRackCadCantileverDoorPort, IRackCadCabeceraDoorPort
     {
         private int _answered;
 
@@ -281,6 +282,35 @@ namespace RackCad.UI.Tests
 
         public void AnswerTheCamaWrite(bool written, string message, bool stale = false)
             => DesignWritten?.Invoke(new RackDesignWritten(CamaWrites.Last().RequestId, CamaWrites.Last().RackId, written, message, StaleDraft: stale));
+
+        /// <summary>What the window asked of a loose cabecera: its reads and its writes (I-74 Lote 20).</summary>
+        public List<RackDoorRequest> CabeceraOpenings { get; } = new();
+
+        public List<CabeceraDoorWrite> CabeceraWrites { get; } = new();
+
+        public event Action<CabeceraDesignRead>? CabeceraRead;
+
+        public RackCadClassicResult RequestCabeceraDesign(RackDoorRequest request)
+        {
+            CabeceraOpenings.Add(request);
+            return RackCadClassicResult.Started();
+        }
+
+        public RackCadClassicResult RequestCabeceraUpdate(CabeceraDoorWrite write)
+        {
+            CabeceraWrites.Add(write);
+            return RackCadClassicResult.Started();
+        }
+
+        /// <summary>RACKCABECERAABRIR: the design of the drawing, and its variables.</summary>
+        public void AnswerTheCabeceraOpening(string json, ProjectVariablesReadResult register, string name = "CAB 1")
+        {
+            var request = CabeceraOpenings.Last();
+            CabeceraRead?.Invoke(CabeceraDoorRules.AnswerForOpen(request.RequestId, request.RackId, RackEmbedDocument.KindCabecera, name, json) with { Variables = register });
+        }
+
+        public void AnswerTheCabeceraWrite(bool written, string message, bool stale = false)
+            => DesignWritten?.Invoke(new RackDesignWritten(CabeceraWrites.Last().RequestId, CabeceraWrites.Last().RackId, written, message, StaleDraft: stale));
 
         /// <summary>RACKDINAMICOABRIR: the design of the drawing, and its variables.</summary>
         public void AnswerTheDynamicOpening(string json, ProjectVariablesReadResult register, string name = "DIN 1")

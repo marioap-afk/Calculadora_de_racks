@@ -173,6 +173,17 @@ namespace RackCad.Plugin.Drawing
                 payloadJson,
                 regen);
 
+        /// <summary>PREPARE of the same redraw by a change of variables (I-74 Lote 20); its MUTATE is <see cref="RedrawInTransaction"/>.</summary>
+        internal PreparedViewRedraw PrepareStructuralRedraw(Database database, ObjectId blockId, StructuralCabeceraModel model, string payloadJson)
+            => ViewBlockDraw.PrepareRedraw(
+                database,
+                blockId,
+                model != null && !blockId.IsNull,
+                "No hay cabecera para actualizar.",
+                drawer,
+                catalog => StructuralCabeceraDraw.LateralPlan(model, ReadBlockName(database, blockId)),
+                payloadJson);
+
         /// <summary>
         /// I-72 A-9 (H-4) — redraws in place the lateral CORTE of a RACK: the cabecera of the cut, of the type the rack
         /// has, with the largueros of the cut. A rack has one type of cabecera (ADR-0054) and its cut is built by the

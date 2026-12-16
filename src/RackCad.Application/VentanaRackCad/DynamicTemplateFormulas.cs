@@ -3,7 +3,9 @@ using System.Linq;
 using RackCad.Application.Catalogs;
 using RackCad.Application.Persistence;
 using RackCad.Application.ProjectVariables;
+using RackCad.Application.RackFrames;
 using RackCad.Application.StructuralSections;
+using RackCad.Domain.RackFrames;
 using RackCad.Domain.Systems.Cantilever;
 using RackCad.Domain.Systems.Dynamic;
 using RackCad.Domain.Systems.FlowBed;
@@ -93,6 +95,23 @@ namespace RackCad.Application.VentanaRackCad
             if (bed == null) return null;
             var plan = LinkedTemplateFormulas.Plan(() => new CamaDraftEditor(catalog, bed, null), formulas, registry, catalog); // it copies it
             return plan == null ? null : new CamaTemplatePlan(plan.Value.Read?.As(effective => effective.Cama), plan.Value.Notice);
+        }
+    }
+
+    /// <summary>The same for a loose cabecera of the library (I-74 Lote 20).</summary>
+    public sealed record CabeceraTemplatePlan(EffectiveDesignResult<RackFrameConfiguration> Read, string Notice);
+
+    /// <summary>The links of a loose cabecera of the library (I-74 Lote 20), as those of a Dinámico.</summary>
+    public static class CabeceraTemplateFormulas
+    {
+        /// <summary>How <paramref name="cabecera"/> opens with those formulas and the variables of the drawing; null when there are none. Nothing is written.</summary>
+        public static CabeceraTemplatePlan Plan(
+            RackFrameConfiguration cabecera, IReadOnlyDictionary<string, string> formulas, ProjectVariablesReadResult registry, RackCatalog catalog)
+        {
+            if (cabecera == null) return null;
+            var plan = LinkedTemplateFormulas.Plan(
+                () => new CabeceraDraftEditor(cabecera, catalog, HeaderTemplateLibrary.Load(), null), formulas, registry, catalog); // it copies it
+            return plan == null ? null : new CabeceraTemplatePlan(plan.Value.Read?.As(effective => effective.Cabecera), plan.Value.Notice);
         }
     }
 

@@ -65,6 +65,10 @@ namespace RackCad.Application.ProjectVariables
                     return StructuralProfiles.Options;
                 case VariableType.ChoiceBedType:
                     return CamaBedTypes.Options;
+                case VariableType.ChoiceCabeceraTemplate:
+                    return CabeceraTemplateOptions.Options;
+                case VariableType.ChoiceBasePlate:
+                    return Ordered((catalog?.BasePlates ?? Enumerable.Empty<BasePlateCatalogEntry>()).Concat(catalog?.StructuralBasePlates ?? Enumerable.Empty<BasePlateCatalogEntry>()));
                 case var fixedList when CantileverChoices.Of(fixedList) is { } options:
                     return options;
                 default:
@@ -160,6 +164,11 @@ namespace RackCad.Application.ProjectVariables
                 return CamaBedTypes.Of(value.Value).HasValue ? null : "«" + text + "» no es una opción de la lista «" + VariableTypes.ListName(type) + "»";
             }
 
+            if (type == VariableType.ChoiceCabeceraTemplate)
+            {
+                return CabeceraTemplateOptions.ConstructionOf(text).HasValue ? null : "«" + text + "» no es una opción de la lista «" + VariableTypes.ListName(type) + "»";
+            }
+
             if (type == VariableType.ChoiceProfile)
             {
                 return StructuralProfiles.Refusal(text);
@@ -185,6 +194,11 @@ namespace RackCad.Application.ProjectVariables
                     return RackHeaderPosts.For(products, construction).Any(post => ChoiceCodes.Same(post?.Id, text))
                         ? null
                         : "el poste «" + text + "» no es uno de los postes formados del catálogo";
+                case VariableType.ChoiceBasePlate:
+                    var structural = HeaderConstructionRules.For(construction).IsStructural;
+                    return (structural ? products.StructuralBasePlates : products.BasePlates).FindBasePlate(text) != null
+                        ? null
+                        : "la placa base «" + text + "» no es de una cabecera " + (structural ? "estructural" : "formada");
                 case VariableType.ChoiceRoller:
                     return DynamicBedRules.Rollers(products).Any(roller => ChoiceCodes.Same(roller.Id, text)) ? null : "el rodillo «" + text + "» no está en el catálogo";
                 default:
@@ -222,7 +236,7 @@ namespace RackCad.Application.ProjectVariables
         /// </summary>
         internal static string FixedLabel(string text)
             => DimensionLevels.Concat(SafetySides.Options).Concat(PushBackBeds.Options).Concat(TopePositions.WhereOptions).Concat(TopePositions.AgainstOptions).Concat(HeaderTypes.Options)
-                .Concat(CantileverChoices.All).Concat(CamaBedTypes.Options)
+                .Concat(CantileverChoices.All).Concat(CamaBedTypes.Options).Concat(CabeceraTemplateOptions.Options)
                 .FirstOrDefault(option => ChoiceCodes.Same(option.Text, text))?.Label ?? StructuralProfiles.LabelOf(text);
 
         /// <summary>The text of the level of dimensions stored as <paramref name="stored"/> (the clamp of the document: anything else is «None»).</summary>

@@ -133,7 +133,9 @@ namespace RackCad.Application.Systems.Shared
             Required
         }
 
-        private static void RackFrameProjectDocument(JsonElement node, string path, StructuralCabecera structural = StructuralCabecera.Forbidden)
+        // The links (ADR-0064) are only of a loose cabecera: the one nested in a rack takes its values from its rack.
+        private static void RackFrameProjectDocument(
+            JsonElement node, string path, StructuralCabecera structural = StructuralCabecera.Forbidden, bool links = false)
         {
             bool isStructural = false;
             foreach (var member in Members(node, path))
@@ -169,6 +171,7 @@ namespace RackCad.Application.Systems.Shared
                     case "RIGHTBASEPLATE": Nullable(value, p, (v, q) => PlateDocument(v, q)); break;
                     case "HORIZONTALS": Array(value, p, (v, p) => HorizontalDocument(v, p)); break;
                     case "PANELS": Array(value, p, (v, p) => PanelDocument(v, p)); break;
+                    case "PROPERTYVALUES" when links: Nullable(value, p, PropertyValues); break;
                     default: throw Invalid(p, "unknown member");
                 }
             }

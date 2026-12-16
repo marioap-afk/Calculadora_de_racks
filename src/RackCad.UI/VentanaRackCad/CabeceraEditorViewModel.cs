@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using System.Windows.Media;
 using RackCad.Application.Catalogs;
+using RackCad.Application.ProjectVariables;
 using RackCad.Application.RackFrames;
 using RackCad.Application.VentanaRackCad;
 using RackCad.Domain.RackFrames;
@@ -346,9 +347,12 @@ namespace RackCad.UI.VentanaRackCad
         private IReadOnlyList<string> _restoreLosses = Array.Empty<string>();
         private IReadOnlyList<CabeceraCopyTargetItem> _copyTargets = Array.Empty<CabeceraCopyTargetItem>();
 
-        private CabeceraEditorViewModel(CabeceraDraftEditor editor, ICabeceraEditorHost host, Action<CabeceraEditorViewModel> update, bool wasCustom, string rackId)
+        private CabeceraEditorViewModel(CabeceraDraftEditor editor, ICabeceraEditorHost host, Action<CabeceraEditorViewModel> update, bool wasCustom, string rackId,
+            IReadOnlyDictionary<PropertyId, LinkedPropertyOptionsResult> linked = null)
         {
             _editor = editor ?? throw new ArgumentNullException(nameof(editor));
+            _links = new DraftLinkFields(this); // I-74 Lote 20
+            _links.SetOptions(linked);
             _host = host;
             _update = update;
             _wasCustom = wasCustom;
@@ -366,8 +370,10 @@ namespace RackCad.UI.VentanaRackCad
             => new CabeceraEditorViewModel(editor, host ?? throw new ArgumentNullException(nameof(host)), null, wasCustom, null);
 
         /// <summary>A cabecera of its own (a rack «Cabecera N» of the list, CB-01, A): «Actualizar» hands the editor to the window.</summary>
-        public static CabeceraEditorViewModel Standalone(CabeceraDraftEditor editor, string rackId, Action<CabeceraEditorViewModel> update)
-            => new CabeceraEditorViewModel(editor, null, update, false, rackId);
+        /// <param name="linked">The variables of the drawing for each linkable field (I-74 Lote 20); null when nobody read them.</param>
+        public static CabeceraEditorViewModel Standalone(CabeceraDraftEditor editor, string rackId, Action<CabeceraEditorViewModel> update,
+            IReadOnlyDictionary<PropertyId, LinkedPropertyOptionsResult> linked = null)
+            => new CabeceraEditorViewModel(editor, null, update, false, rackId, linked);
 
         public CabeceraDraftEditor Editor => _editor;
 
@@ -408,7 +414,7 @@ namespace RackCad.UI.VentanaRackCad
 
         public bool CanEdit => !_writing;
 
-        public bool IsDirty => _editor.IsDirty || PropertiesDirty; // T7 cab: the tab «Propiedades» is part of the draft (VA-07)
+        public bool IsDirty => _editor.IsDirty || PropertiesDirty || LinkPending; // T7 cab: the tab «Propiedades» is part of the draft (VA-07)
 
         public bool IsCustom => _editor.Changes().Count > 0 || (_wasCustom && !IsDirty);
 
@@ -443,7 +449,7 @@ namespace RackCad.UI.VentanaRackCad
 
         // ------------------------------------------------------------------ the head: standalone
 
-        public bool CanUpdate => IsStandalone && !_writing && IsDirty && _update != null && !_isNewRack && !PropertiesBlockUpdate // T7 cab
+        public bool CanUpdate => IsStandalone && !_writing && IsDirty && _update != null && !_isNewRack && !PropertiesBlockUpdate && !LinkPending // T7 cab; I-74 Lote 20
                                  && _outputBlocked == null; // I-72: a structural cabecera that does not resolve is not written
 
         /// <summary>
@@ -460,6 +466,7 @@ namespace RackCad.UI.VentanaRackCad
                 if (_isNewRack) return NewRackUpdateText; // T7 cab
                 if (_writing) return _writeTaken ? TakenWriteText : WaitingWriteText;
                 if (_update == null) return "La ventana no tiene la puerta de AutoCAD para escribir la cabecera.";
+                if (LinkPendingText is { } pending) return pending; // I-74 Lote 20: the text of a linkable field is not confirmed
                 if (PropertiesBlockUpdate) return PropertiesTab.BlockedText; // T7 cab: VA-07
                 if (_outputBlocked != null) return _outputBlocked; // I-72
                 return string.Empty;
@@ -754,6 +761,7 @@ namespace RackCad.UI.VentanaRackCad
         {
             if (!CanDiscard) return;
             _editor.Discard();
+            _links.Reset();
             _propertiesTab?.Reset(); // T7 cab: the rows of the tab are part of the draft
             _sidesTogether = _editor.SidesAreEqual;
             CloseInlinePanels(except: null);
@@ -804,7 +812,7 @@ namespace RackCad.UI.VentanaRackCad
         {
             if (!CanConfirmRestore) return;
             var categories = _restoreBoxes.Where(b => b.IsChecked && b.IsEnabled).Select(b => b.Category).ToList();
-            var result = _editor.Restore(categories);
+            var result = Attempt(() => _editor.Restore(categories));
             IsRestoreOpen = false;
             if (!result.Applied)
             {
@@ -845,9 +853,9 @@ namespace RackCad.UI.VentanaRackCad
             }
         }
 
-        public string RegenTitle { get; private set; } = "¿Regenerar desde la plantilla?";
+        public string RegenTitle { get; private set; } = RegenerateTitle;
 
-        public string RegenApplyText { get; private set; } = "Regenerar y perder estos cambios";
+        public string RegenApplyText { get; private set; } = RegenerateApplyText;
 
         public string RegenText => _regenText;
 
@@ -887,7 +895,8 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>A failure of the view, contained and said in the message of the editor.</summary>
         public void Fail(Exception ex) => Say("El editor de cabeceras tuvo un fallo contenido: " + ex?.Message, true);
 
-        private void Say(string text, bool error)
+        /// <summary>The message of the editor, also what the window says in it.</summary>
+        public void Say(string text, bool error)
         {
             Message = text ?? string.Empty;
             MessageIsError = error && !string.IsNullOrEmpty(text);
@@ -1111,7 +1120,7 @@ namespace RackCad.UI.VentanaRackCad
         public void AddPanel()
         {
             if (!CanAddPanel || !TryNumber(_addClear, out var clear)) return;
-            var result = _editor.AddPanelOnTop(clear);
+            var result = Attempt(() => _editor.AddPanelOnTop(clear));
             if (!result.Applied)
             {
                 Say(result.Error, true);
@@ -1136,7 +1145,7 @@ namespace RackCad.UI.VentanaRackCad
             if (!CanDuplicate) return;
             var source = SelectedHorizontals[0];
             var target = _editor.Horizontals[source].Elevation + (_editor.Configuration.PanelClear > 0.0 ? _editor.Configuration.PanelClear : 44.0);
-            var result = _editor.DuplicateAbove(source);
+            var result = Attempt(() => _editor.DuplicateAbove(source));
             if (!result.Applied)
             {
                 Say(result.Error, true);
@@ -1165,8 +1174,13 @@ namespace RackCad.UI.VentanaRackCad
                 if (!CanEdit || _sidesTogether == value) return;
                 if (value && !_editor.SidesAreEqual)
                 {
-                    var result = _editor.MakeSidesEqual();
-                    Say(result.Notice, false);
+                    var result = Attempt(_editor.MakeSidesEqual);
+                    Say(result.Applied ? result.Notice : result.Error, !result.Applied);
+                    if (!result.Applied)
+                    {
+                        OnPropertyChanged();
+                        return;
+                    }
                 }
 
                 _sidesTogether = value;
@@ -1258,7 +1272,7 @@ namespace RackCad.UI.VentanaRackCad
                 text =>
                 {
                     if (!TryNumber(text, out var value) || !(value > 0.0)) return "El alto debe ser un número mayor que cero.";
-                    return Regenerate(() => _editor.SetHeight(value), "Cambiar el alto a " + CabeceraDraftEditor.Inches(value), _editor.RegenerationLossesForHeight(value));
+                    return Regenerate(() => _editor.SetHeight(value), HeightChangeText(value), _editor.RegenerationLossesForHeight(value));
                 }, readOnly);
             var depthLocked = context.LockedDepth.HasValue;
             var depth = new DynamicFieldItem("depth", "Profundidad", "in", CabeceraDraftEditor.Num(_editor.Configuration.Depth),
@@ -1297,9 +1311,7 @@ namespace RackCad.UI.VentanaRackCad
                 value => Regenerate(() => _editor.SetTemplate(value),
                     "Cambiar a la plantilla «" + (templates.FirstOrDefault(t => t.Value == value)?.Label ?? string.Empty) + "»",
                     _editor.RegenerationLossesForTemplate(value)), readOnly);
-            var fields = new List<object> { template, post, height, depth, peralte };
-
-            if (!_editor.CanChangeConstruction) return fields;
+            if (!_editor.CanChangeConstruction) return LinkEssentials(null, template, post, height, depth, peralte);
             var types = new[] { FrameConstruction.Formed, FrameConstruction.StructuralBolted }
                 .Select(t => new SelectiveChoiceOption(t.ToString(), CabeceraDraftEditor.ConstructionLabel(t))).ToList();
             var type = new SelectiveChoiceItem("tipo", "Tipo de cabecera", types, _editor.Construction.ToString(),
@@ -1310,8 +1322,7 @@ namespace RackCad.UI.VentanaRackCad
                     return Regenerate(() => _editor.SetConstruction(next), "Cambiar el tipo a «" + CabeceraDraftEditor.ConstructionLabel(next) + "»",
                         _editor.RegenerationLossesForConstruction(next));
                 }, readOnly);
-            fields.Insert(0, type);
-            return fields;
+            return LinkEssentials(type, template, post, height, depth, peralte);
         }
 
         private IReadOnlyList<SelectiveCalcItem> BuildCalculated()
@@ -1566,8 +1577,8 @@ namespace RackCad.UI.VentanaRackCad
 
         private IReadOnlyList<CabeceraSideColumn> BuildSideColumns()
         {
-            if (_sidesTogether) return new[] { SideColumn(new[] { PostSide.Left, PostSide.Right }, "Los dos postes", "both") };
-            return new[] { SideColumn(new[] { PostSide.Left }, "Poste izquierdo", "left"), SideColumn(new[] { PostSide.Right }, "Poste derecho", "right") };
+            if (_sidesTogether) return new[] { SideColumn(BothSides, "Los dos postes", BothKey) };
+            return LinkColumns(new[] { SideColumn(new[] { PostSide.Left }, "Poste izquierdo", "left"), SideColumn(new[] { PostSide.Right }, "Poste derecho", "right") });
         }
 
         private CabeceraSideColumn SideColumn(PostSide[] sides, string title, string key)
@@ -1621,7 +1632,7 @@ namespace RackCad.UI.VentanaRackCad
                     "Fijo: la placa base se monta por su punto sobre el origen del poste.", value => Apply(() => _editor.SetSidePlatePoint(sides, value)), true);
             }
 
-            return new CabeceraSideColumn(title, fields);
+            return new CabeceraSideColumn(title, LinkSide(fields, key));
         }
 
         private IReadOnlyList<object> BuildCelosiaFields()
@@ -1648,9 +1659,9 @@ namespace RackCad.UI.VentanaRackCad
 
             return new object[]
             {
-                Int("celStart", "Inicio de la celosía (troquel)", c.CelosiaStartTroquel, 1, "La primera horizontal va en el troquel n: (n − 1) × 2 in.", v => _editor.SetCelosiaStart(v), readOnly),
-                Int("celLow", "Separación de la diagonal abajo (troqueles)", c.DiagonalStartOffsetTroqueles, 0, "Sobre la horizontal de abajo de cada panel.", v => _editor.SetDiagonalStartOffset(v), readOnly),
-                Int("celHigh", "Separación de la diagonal arriba (troqueles)", c.DiagonalEndOffsetTroqueles, 0, "Bajo la horizontal de arriba.", v => _editor.SetDiagonalEndOffset(v), readOnly),
+                _links.Linkable(Int("celStart", "Inicio de la celosía (troquel)", c.CelosiaStartTroquel, 1, "La primera horizontal va en el troquel n: (n − 1) × 2 in.", v => _editor.SetCelosiaStart(v), readOnly), CabeceraLinkedProperties.CelosiaStart),
+                _links.Linkable(Int("celLow", "Separación de la diagonal abajo (troqueles)", c.DiagonalStartOffsetTroqueles, 0, "Sobre la horizontal de abajo de cada panel.", v => _editor.SetDiagonalStartOffset(v), readOnly), CabeceraLinkedProperties.DiagonalStart),
+                _links.Linkable(Int("celHigh", "Separación de la diagonal arriba (troqueles)", c.DiagonalEndOffsetTroqueles, 0, "Bajo la horizontal de arriba.", v => _editor.SetDiagonalEndOffset(v), readOnly), CabeceraLinkedProperties.DiagonalEnd),
             };
         }
 
@@ -1682,21 +1693,8 @@ namespace RackCad.UI.VentanaRackCad
 
         private string Apply(Func<CabeceraEdit> write)
         {
-            if (!CanEdit) return _writeTaken ? TakenWriteText : WaitingWriteText;
-            CabeceraEdit result;
-            try
-            {
-                result = write();
-            }
-            catch (InvalidOperationException ex)
-            {
-                result = CabeceraEdit.Refuse(ex.Message);
-            }
-            catch (ArgumentException ex)
-            {
-                result = CabeceraEdit.Refuse(ex.Message);
-            }
-
+            if (!CanEdit) return WritingText;
+            var result = Attempt(write);
             if (!result.Applied) return result.Error;
             if (!string.IsNullOrEmpty(result.Notice)) Say(result.Notice, false);
             else if (_messageIsError) Say(string.Empty, false);
@@ -1707,10 +1705,10 @@ namespace RackCad.UI.VentanaRackCad
         // CB-02: the template and the height regenerate; with own changes the window asks inline first and lists what is lost.
         private string Regenerate(Func<CabeceraEdit> regenerate, string what, IReadOnlyList<CabeceraChange> losses)
         {
-            if (!CanEdit) return _writeTaken ? TakenWriteText : WaitingWriteText;
+            if (!CanEdit) return WritingText;
             if (losses.Count == 0)
             {
-                var result = regenerate();
+                var result = Attempt(regenerate);
                 if (!result.Applied) return result.Error;
                 CleanSelection(resetToFirst: true);
                 Say(result.Notice, false);
@@ -1718,16 +1716,18 @@ namespace RackCad.UI.VentanaRackCad
                 return null;
             }
 
-            ShowRegeneration(regenerate, "¿Regenerar desde la plantilla?", "Regenerar y perder estos cambios",
-                what + " vuelve a calcular horizontales, paneles, postes y placas desde la plantilla. Se perderán estos cambios:",
-                losses.Select(c => c.Line).ToList());
+            ShowRegeneration(regenerate, RegenerateTitle, RegenerateApplyText, what + RegenerateText, losses.Select(c => c.Line).ToList());
             return null;
         }
+
+        private const string RegenerateTitle = "¿Regenerar desde la plantilla?";
+        private const string RegenerateApplyText = "Regenerar y perder estos cambios";
+        private const string RegenerateText = " vuelve a calcular horizontales, paneles, postes y placas desde la plantilla. Se perderán estos cambios:";
 
         private void ShowRegeneration(Func<CabeceraEdit> apply, string title, string applyText, string text,
             IReadOnlyList<string> changes, bool keepSelection = false)
         {
-            _pendingRegen = apply;
+            _pendingRegen = () => Attempt(apply);
             _regenKeepsSelection = keepSelection;
             RegenTitle = title;
             RegenApplyText = applyText;
@@ -1744,7 +1744,7 @@ namespace RackCad.UI.VentanaRackCad
         {
             if (!allowed) return;
             var next = select?.Invoke()?.ToList();
-            var result = write();
+            var result = Attempt(write);
             if (!result.Applied)
             {
                 Say(result.Error, true);
@@ -1907,12 +1907,14 @@ namespace RackCad.UI.VentanaRackCad
             for (var i = 0; i < current.Count; i++)
             {
                 if (current[i]?.GetType() != next[i]?.GetType() || KeyOf(current[i]) != KeyOf(next[i])) return false;
+                if (current[i] is SelectiveElementFieldItem && !ReferenceEquals(current[i], next[i])) return false; // I-74 Lote 20
             }
 
             for (var i = 0; i < current.Count; i++)
             {
                 switch (current[i])
                 {
+                    case SelectiveElementFieldItem: break; // the same one: it follows the draft by itself
                     case DynamicFieldItem field: field.Refresh((DynamicFieldItem)next[i]); break;
                     case SelectiveChoiceItem choice: choice.Refresh((SelectiveChoiceItem)next[i]); break;
                     case CabeceraCheckItem check: check.Refresh((CabeceraCheckItem)next[i]); break;

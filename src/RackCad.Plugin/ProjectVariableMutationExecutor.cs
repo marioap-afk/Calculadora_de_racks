@@ -288,6 +288,7 @@ namespace RackCad.Plugin
                     {
                         var refusal = rack.Output.Cantilever != null ? PrepareCantilever(document, rack, prepared, erasing)
                             : rack.Output.Cama != null ? PrepareCama(document, rack, prepared)
+                            : rack.Output.Cabecera != null ? PrepareCabecera(document, rack, catalog, prepared)
                             : rack.Output.Dynamic != null ? PrepareDynamic(document, rack, catalog, prepared, erasing)
                             : PreparePushBack(document, rack, catalog, prepared, erasing, renaming);
                         if (refusal != null)

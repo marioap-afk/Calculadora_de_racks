@@ -242,7 +242,7 @@ namespace RackCad.Plugin
         /// <summary>Wraps a cabecera (RackFrameConfiguration) in the uniform embed envelope; reuses the project store.
         /// <paramref name="view"/> tags which view this block draws (lateral default, or planta) so a cabecera can have
         /// several view-blocks sharing its id — the same multi-view round-trip as the selective.</summary>
-        private static string BuildCabeceraPayload(
+        internal static string BuildCabeceraPayload(
             RackFrameConfiguration configuration, string id, string name, string view = null,
             RackEmbedDocument source = null, RackProject innerSource = null)
         {

@@ -370,7 +370,14 @@ namespace RackCad.Plugin.Views
                 rackId, RackEmbedDocument.KindCabecera, RackSystemKind.Selective, selected, facts,
                 session => session.SiblingInput(),
                 RackAuthoredComparatorPorts.Cabecera(),
-                resolvePort: RackResolvePorts.Cabecera<RackFrameConfiguration, RackFrameConfiguration>(design => design),
+                resolvePort: RackResolvePorts.Cabecera<RackFrameConfiguration, RackFrameConfiguration>(design =>
+                {
+                    // I-74 Lote 20: with what its variables give, as a Dinámico.
+                    var effective = CabeceraEffectiveDesign.Resolve(design, facts.Variables, catalog);
+                    if (!effective.IsSuccess)
+                        throw new RackProjectionResolveException(RackProjectionResolveFailure.BrokenReference, effective.Error);
+                    return effective.Design;
+                }),
                 // I-72 (Proposal §6): the projection gets the output block of the cabecera — a structural bolted one that does
                 // not resolve is projected in no view, with its reason. A formed one is not filtered (null), as before.
                 outputBlocking: system => StructuralCabeceraDraw.BlockedReason(system, catalog),

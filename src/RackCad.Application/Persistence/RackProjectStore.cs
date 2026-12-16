@@ -56,7 +56,7 @@ namespace RackCad.Application.Persistence
             if (!(registry.TryGet(project.Kind, out var descriptor) && descriptor.TryWritePayload(project, document)))
             {
                 document.Kind = RackSystemKind.Selective;
-                var header = project.Header == null ? null : RackFrameProjectDocument.FromConfiguration(project.Header);
+                var header = project.Header == null ? null : RackFrameProjectDocument.FromLooseConfiguration(project.Header);
 
                 // A structural bolted cabecera travels in its OWN slot and leaves Header out (ADR-0053).
                 if (header != null && header.IsStructural())
@@ -76,7 +76,8 @@ namespace RackCad.Application.Persistence
             // With a field governed by a variable it moves to the line of the links (ADR-0064), with the same rule.
             document.SchemaVersion = LinkedSystemSchema.ResolveWrapperWriteVersion(
                 project.SourceDocument?.SchemaVersion, CarriesStructuralCabeceras(document),
-                document.DynamicSystem?.CarriesLinks() == true || document.PushBack?.CarriesLinks() == true || document.Cantilever?.CarriesLinks() == true);
+                document.DynamicSystem?.CarriesLinks() == true || document.PushBack?.CarriesLinks() == true || document.Cantilever?.CarriesLinks() == true
+                || (document.Header ?? document.StructuralHeader)?.CarriesLinks() == true);
             return document;
         }
 
@@ -119,7 +120,8 @@ namespace RackCad.Application.Persistence
                 return;
             }
 
-            if (document.DynamicSystem == null && document.PushBack == null && document.Cantilever == null) return;
+            var cabecera = document.Header ?? document.StructuralHeader;
+            if (document.DynamicSystem == null && document.PushBack == null && document.Cantilever == null && cabecera == null) return;
             if (document.DynamicSystem is { } dynamic)
             {
                 dynamic.PropertyValues = null;
@@ -130,10 +132,15 @@ namespace RackCad.Application.Persistence
                 pushBack.PropertyValues = null;
                 pushBack.TemplateFormulas = typed;
             }
+            else if (document.Cantilever is { } cantilever)
+            {
+                cantilever.PropertyValues = null;
+                cantilever.TemplateFormulas = typed;
+            }
             else
             {
-                document.Cantilever.PropertyValues = null;
-                document.Cantilever.TemplateFormulas = typed;
+                cabecera.PropertyValues = null;
+                cabecera.TemplateFormulas = typed;
             }
 
             document.SchemaVersion = LinkedSystemSchema.ResolveWrapperWriteVersion(
@@ -445,8 +452,10 @@ namespace RackCad.Application.Persistence
             project.PushBackDesign?.ValueLinks.Clear();
             project.CantileverLineDesign?.ValueLinks.Clear();
             project.FlowBed?.ValueLinks.Clear();
+            project.Header?.ValueLinks.Clear();
             return project.WithTemplateFormulas(project.SourceDocument?.DynamicSystem?.TemplateFormulas ?? project.SourceDocument?.PushBack?.TemplateFormulas
-                ?? project.SourceDocument?.Cantilever?.TemplateFormulas ?? project.SourceDocument?.FlowBed?.TemplateFormulas);
+                ?? project.SourceDocument?.Cantilever?.TemplateFormulas ?? project.SourceDocument?.FlowBed?.TemplateFormulas
+                ?? project.SourceDocument?.Header?.TemplateFormulas);
         }
 
         private RackProject DeserializeWrapper(string json)

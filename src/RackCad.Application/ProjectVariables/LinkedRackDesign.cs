@@ -4,6 +4,7 @@ using System.Linq;
 using RackCad.Application.Catalogs;
 using RackCad.Application.Expressions;
 using RackCad.Application.Persistence;
+using RackCad.Application.RackFrames;
 using RackCad.Application.StructuralSections;
 using RackCad.Application.Systems.Selective;
 using RackCad.Application.Systems.Shared;
@@ -17,7 +18,7 @@ using RackCad.Domain.Systems.PushBack;
 namespace RackCad.Application.ProjectVariables
 {
     /// <summary>
-    /// The design of a rack whose links travel in it (I-74 Lote 17, ADR-0064): the Dinámico, the Push Back, the Cantilever and the loose cama. The sweep of the drawing, the
+    /// The design of a rack whose links travel in it (I-74 Lote 17, ADR-0064): the Dinámico, the Push Back, the Cantilever, and the loose cama and cabecera. The sweep of the drawing, the
     /// plan of «Variables», its commit and the resolver ask this, and only who draws the rack asks of which system it is.
     /// </summary>
     public abstract class LinkedRackDesign
@@ -30,13 +31,17 @@ namespace RackCad.Application.ProjectVariables
 
         public static LinkedRackDesign Of(FlowBedConfiguration design) => design == null ? null : new CamaLinkedRackDesign(design);
 
+        public static LinkedRackDesign Of(RackFrameConfiguration design) => design == null ? null : new CabeceraLinkedRackDesign(design);
+
         /// <summary>
         /// The design a view of a rack of that kind carries, when it is of one of these systems; null for any other, or for a cama that cannot be
-        /// read. A cama writes its document as it is and the others inside a project, which says why it cannot be read by throwing.
+        /// read. A cama writes its document as it is and the others inside a project, which says why it cannot be read by throwing. A cabecera is read
+        /// by the entry of the loose ones, the only one that takes a structural one (ADR-0053).
         /// </summary>
         internal static LinkedRackDesign Read(string kind, string designJson)
             => string.Equals(kind, RackEmbedDocument.KindCama, StringComparison.OrdinalIgnoreCase)
                 ? Of(new FlowBedConfigurationStore().Deserialize(designJson))
+                : string.Equals(kind, RackEmbedDocument.KindCabecera, StringComparison.OrdinalIgnoreCase) ? Of(LooseCabecera.Read(designJson)?.Header)
                 : Of(new RackProjectStore().Deserialize(designJson));
 
         /// <summary>The design of a project that was read, when it is of one of these systems; null for any other.</summary>
@@ -46,6 +51,7 @@ namespace RackCad.Application.ProjectVariables
         internal const string PushBackName = "Push Back";
         internal const string CantileverName = "Cantilever";
         internal const string CamaName = "Cama";
+        internal const string CabeceraName = "Cabecera";
 
         /// <summary>How the system of the rack is called, for what is said of it.</summary>
         internal abstract string SystemName { get; }
@@ -61,6 +67,9 @@ namespace RackCad.Application.ProjectVariables
 
         /// <summary>The design of a loose cama; null when it is of another system.</summary>
         public virtual FlowBedConfiguration Cama => null;
+
+        /// <summary>The design of a loose cabecera; null when it is of another system.</summary>
+        public virtual RackFrameConfiguration Cabecera => null;
 
         /// <summary>The values of its variables are put with the catalog of products; a Cantilever has its own, the one of the structural profiles.</summary>
         internal virtual bool NeedsProducts => true;
@@ -273,6 +282,54 @@ namespace RackCad.Application.ProjectVariables
             }
 
             private static readonly FlowBedConfigurationStore Store = new FlowBedConfigurationStore();
+        }
+
+        /// <summary>The design of a loose cabecera (I-74 Lote 20), formed or structural.</summary>
+        private sealed class CabeceraLinkedRackDesign : LinkedRackDesign
+        {
+            internal CabeceraLinkedRackDesign(RackFrameConfiguration design) => Cabecera = design;
+
+            public override RackFrameConfiguration Cabecera { get; }
+
+            internal override string SystemName => CabeceraName;
+
+            internal override IDictionary<string, string> Links => Cabecera.ValueLinks;
+
+            internal override bool TryGet(PropertyId property, out DraftLinkedProperty row)
+            {
+                row = CabeceraLinkedProperties.TryGet(property, out var found) ? found : null;
+                return row != null;
+            }
+
+            internal override bool Exists(DraftLinkedProperty row, RackCatalog catalog) => true;
+
+            internal override string MissingText(DraftLinkedProperty row) => "la cabecera no tiene ese campo";
+
+            internal override double NumberOf(DraftLinkedProperty row, RackCatalog catalog) => ((CabeceraLinkedProperty)row).Read(Cabecera);
+
+            internal override string StructuralRefusal => CabeceraLinkedProperties.StructuralRefusal(Cabecera.Construction, Gives);
+
+            internal override LinkedRackDesign Copy() => Of(Store.DeepCopy(Cabecera));
+
+            internal override bool SameAs(LinkedRackDesign other)
+                => other?.Cabecera != null && string.Equals(Store.Serialize(Cabecera), Store.Serialize(other.Cabecera), StringComparison.Ordinal);
+
+            internal override string StructureNotice(LinkedRackDesign after)
+            {
+                if (after?.Cabecera == null) return null;
+                var (was, now) = (CabeceraDraftEditor.BaselineTemplateOf(Cabecera), CabeceraDraftEditor.BaselineTemplateOf(after.Cabecera));
+                var change = HeaderTypes.Change(Cabecera.Construction, after.Cabecera.Construction)
+                    ?? (ChoiceCodes.Same(was, now) ? null : "su plantilla pasa de «" + CabeceraTemplateOptions.Label(was) + "» a «" + CabeceraTemplateOptions.Label(now) + "»");
+                return change == null ? null : "Cambia su estructura: " + change + ".";
+            }
+
+            internal override LinkedDraftEditor Edit(RackCatalog catalog, IReadOnlyDictionary<PropertyId, string> names, out string refused)
+            {
+                refused = null;
+                return new CabeceraDraftEditor(Cabecera, catalog, HeaderTemplateLibrary.Load(), null, names: names);
+            }
+
+            private static readonly RackFrameProjectStore Store = new RackFrameProjectStore();
         }
 
         /// <summary>

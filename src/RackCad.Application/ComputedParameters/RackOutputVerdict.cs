@@ -102,7 +102,7 @@ namespace RackCad.Application.ComputedParameters
 
             if (string.Equals(kindToken, RackEmbedDocument.KindCabecera, StringComparison.Ordinal))
             {
-                return EvaluateCabecera(designJson, catalog);
+                return EvaluateCabecera(designJson, catalog, projectVariables);
             }
 
             var selective = string.Equals(kindToken, RackEmbedDocument.KindSelective, StringComparison.Ordinal);
@@ -266,14 +266,15 @@ namespace RackCad.Application.ComputedParameters
         /// puerta: el handler de cabecera delega aqui y no compone nada. Solo cambia el resultado de un diseno que se
         /// lee como cabecera ESTRUCTURAL: se resuelve, y sin motivos es <c>Allow</c>, con motivos <c>Deny</c> con el
         /// motivo, y sin catalogo o con una excepcion <c>Undetermined</c>. Cualquier otro diseno de cabecera —formada
-        /// o ilegible— sigue en <c>Allow</c> sin leer mas, como antes.
+        /// o ilegible— sigue en <c>Allow</c> sin leer mas, como antes. Con vinculos (I-74 Lote 20) se juzga como se dibuja: una variable puede dar
+        /// el tipo.
         /// </summary>
-        private static RackOutputDecision EvaluateCabecera(string designJson, RackCatalogInput catalog)
+        private static RackOutputDecision EvaluateCabecera(string designJson, RackCatalogInput catalog, ProjectVariablesDocument projectVariables)
         {
-            if (!LooseCabecera.TryRead(designJson, out var header) || header.Construction != FrameConstruction.StructuralBolted)
-            {
-                return RackOutputDecision.Allow;
-            }
+            if (!LooseCabecera.TryRead(designJson, out var header)) return RackOutputDecision.Allow;
+            if (catalog.IsLoaded && header.ValueLinks.Count > 0)
+                header = AsDrawn(header, projectVariables, (design, variables) => CabeceraEffectiveDesign.ResolveDocument(design, variables, catalog.Catalog).Design);
+            if (header.Construction != FrameConstruction.StructuralBolted) return RackOutputDecision.Allow;
 
             if (!catalog.IsLoaded)
             {

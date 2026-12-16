@@ -93,6 +93,7 @@ namespace RackCad.Application.Systems.Shared
                 && Same(a.RightBasePlate, b.RightBasePlate)
                 && Sequence(a.Horizontals, b.Horizontals, Same)
                 && Sequence(a.Panels, b.Panels, Same)
+                && ValueLinksJson.Same(a.PropertyValues, b.PropertyValues)
                 ;
 
         internal static bool Same(PostDocument a, PostDocument b)

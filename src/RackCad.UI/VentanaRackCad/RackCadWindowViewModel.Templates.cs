@@ -240,6 +240,12 @@ namespace RackCad.UI.VentanaRackCad
                 return CamaNameOf(cama);
             }
 
+            if (_cabeceraDrafts.TryGetValue(key, out var cabecera) && !cabecera.Editor.IsNewRack && !cabecera.Editor.IsDirty && !cabecera.Editor.IsWriting)
+            {
+                Mark(cabecera.Editor.DrawingChange, key, EditCabeceraHere);
+                return CabeceraNameOf(cabecera);
+            }
+
             return null;
         }
 

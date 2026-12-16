@@ -59,6 +59,12 @@ namespace RackCad.Plugin.Drawing
                 payloadJson,
                 regen);
 
+        /// <summary>PREPARE of the same redraw by a change of variables (I-74 Lote 20).</summary>
+        internal PreparedViewRedraw PrepareStructuralRedraw(Database database, ObjectId blockId, StructuralCabeceraModel model, string payloadJson)
+            => ViewBlockDraw.PrepareRedraw(database, blockId, model != null && !blockId.IsNull,
+                "No hay cabecera para actualizar.", drawer,
+                catalog => new HeaderRunPlan(new List<HeaderGroup>(), model.Planta), payloadJson);
+
         internal PreparedViewRedraw PrepareRedraw(Database database, ObjectId blockId, RackFrameConfiguration config, string payloadJson)
             => ViewBlockDraw.PrepareRedraw(database, blockId, config != null && !blockId.IsNull,
                 "No hay cabecera para actualizar.", drawer,

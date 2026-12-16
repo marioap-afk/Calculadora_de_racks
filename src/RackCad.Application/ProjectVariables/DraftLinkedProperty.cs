@@ -56,7 +56,8 @@ namespace RackCad.Application.ProjectVariables
             row = DynamicLinkedProperties.TryGet(property, out var dynamic) ? dynamic
                 : PushBackLinkedProperties.TryGet(property, out var pushBack) ? pushBack
                 : CantileverLinkedProperties.TryGet(property, out var cantilever) ? cantilever
-                : CamaLinkedProperties.TryGet(property, out var cama) ? cama : null;
+                : CamaLinkedProperties.TryGet(property, out var cama) ? cama
+                : CabeceraLinkedProperties.TryGet(property, out var cabecera) ? cabecera : null;
             return row != null;
         }
 
@@ -66,7 +67,8 @@ namespace RackCad.Application.ProjectVariables
             row = DynamicLinkedProperties.TryGetRow(property, out var dynamic) ? dynamic
                 : PushBackLinkedProperties.TryGetRow(property, out var pushBack) ? pushBack
                 : CantileverLinkedProperties.TryGetRow(property, out var cantilever) ? cantilever
-                : CamaLinkedProperties.TryGet(property, out var cama) ? cama : null;
+                : CamaLinkedProperties.TryGet(property, out var cama) ? cama
+                : CabeceraLinkedProperties.TryGet(property, out var cabecera) ? cabecera : null;
             return row != null;
         }
     }

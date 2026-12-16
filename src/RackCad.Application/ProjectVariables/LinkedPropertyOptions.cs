@@ -231,6 +231,10 @@ namespace RackCad.Application.ProjectVariables
         public static IReadOnlyDictionary<PropertyId, LinkedPropertyOptionsResult> ForCama(Persistence.ProjectVariablesReadResult read, out string error)
             => ForRows(CamaLinkedProperties.Catalogue, read, out error);
 
+        /// <summary>The same for a loose cabecera (I-74 Lote 20).</summary>
+        public static IReadOnlyDictionary<PropertyId, LinkedPropertyOptionsResult> ForCabecera(Persistence.ProjectVariablesReadResult read, out string error)
+            => ForRows(CabeceraLinkedProperties.Catalogue, read, out error);
+
         private static IReadOnlyDictionary<PropertyId, LinkedPropertyOptionsResult> ForRows(
             IEnumerable<DraftLinkedProperty> rows, Persistence.ProjectVariablesReadResult read, out string error)
         {

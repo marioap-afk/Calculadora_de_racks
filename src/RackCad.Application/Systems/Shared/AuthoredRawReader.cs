@@ -59,7 +59,7 @@ namespace RackCad.Application.Systems.Shared
             if (!wrapper)
             {
                 if (kind != RackEmbedDocument.KindCabecera) throw Invalid("project.Kind", "missing wrapper");
-                // A bare header has no slot to agree with: its own construction decides (ADR-0053).
+                // A bare header has no slot to agree with: its own construction decides (ADR-0053). It is of before the links (ADR-0064).
                 RackFrameProjectDocument(root, "Header", StructuralCabecera.Allowed);
                 return (name, root.Clone());
             }
@@ -128,12 +128,12 @@ namespace RackCad.Application.Systems.Shared
                     if (structuralPayload.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null)
                     {
                         // Slot and field must agree: the Header slot never carries a structural cabecera.
-                        RackFrameProjectDocument(payload, slot, StructuralCabecera.Forbidden);
+                        RackFrameProjectDocument(payload, slot, StructuralCabecera.Forbidden, links: true);
                         break;
                     }
                     if (payload.ValueKind is not (JsonValueKind.Undefined or JsonValueKind.Null))
                         throw Invalid("project", "header and structural header together");
-                    RackFrameProjectDocument(structuralPayload, "StructuralHeader", StructuralCabecera.Required);
+                    RackFrameProjectDocument(structuralPayload, "StructuralHeader", StructuralCabecera.Required, links: true);
                     return (name, structuralPayload.Clone());
             }
             return (name, payload.Clone());

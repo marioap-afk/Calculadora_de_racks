@@ -16,37 +16,7 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>Test seam: where the templates come from (production reads the catalog and %APPDATA%\RackCad\user-templates.json).</summary>
         internal static Func<IReadOnlyList<RackFrameTemplate>> Source { get; set; }
 
-        public static IReadOnlyList<RackFrameTemplate> Load()
-        {
-            if (Source != null) return Source();
-            IReadOnlyList<RackFrameTemplate> catalog;
-            try
-            {
-                catalog = RackFrameTemplateProvider.FromBaseDirectory().Load();
-            }
-            catch (Exception)
-            {
-                catalog = RackFrameTemplateCatalog.All;
-            }
-
-            var merged = (catalog ?? RackFrameTemplateCatalog.All).Where(t => t != null).ToList();
-            try
-            {
-                foreach (var own in new UserTemplateStore(UserTemplateStore.DefaultPath).Load())
-                {
-                    if (own == null) continue;
-                    var at = merged.FindIndex(t => string.Equals(t.Id, own.Id, StringComparison.OrdinalIgnoreCase));
-                    if (at >= 0) merged[at] = own; // the user wins, as in the classic configurator
-                    else merged.Add(own);
-                }
-            }
-            catch (Exception)
-            {
-                // The own templates are best effort, as in the classic configurator.
-            }
-
-            return merged.Count > 0 ? merged : RackFrameTemplateCatalog.All;
-        }
+        public static IReadOnlyList<RackFrameTemplate> Load() => Source != null ? Source() : HeaderTemplateLibrary.Load();
     }
 
     /// <summary>

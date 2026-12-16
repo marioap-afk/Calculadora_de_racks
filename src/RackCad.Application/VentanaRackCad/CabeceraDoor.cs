@@ -31,6 +31,9 @@ namespace RackCad.Application.VentanaRackCad
     public sealed record CabeceraDesignRead(long RequestId, string RackId, bool Opens, string Kind, string Name, string HeaderJson, string Reason,
         RackPropertiesRead Properties = null) // T7 cab
     {
+        /// <summary>The variables of the drawing, as they were read with the cabecera (I-74 Lote 20); null when nobody read them.</summary>
+        public ProjectVariablesReadResult Variables { get; init; }
+
         public static CabeceraDesignRead Refused(long requestId, string rackId, string kind, string name, string reason)
             => new CabeceraDesignRead(requestId, rackId, false, kind, name, null, reason);
 
