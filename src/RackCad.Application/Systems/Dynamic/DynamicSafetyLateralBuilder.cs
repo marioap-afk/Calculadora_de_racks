@@ -260,7 +260,15 @@ namespace RackCad.Application.Systems.Dynamic
             var firstRightY = FirstTroquelY(system, catalog, right.PostId, right.PostPeralte) + firstHeight;
             var off = SelectiveSafetyGrid.OffCellKeys(selection.DesviadorOffCells);
 
-            var fronts = adjacentFronts ?? Array.Empty<DynamicRackFront>();
+            // A front in blank has no larguero to hang from: the desviador of its post follows the front beside it that has them, and with none
+            // there is none. (Asking an empty list for its last level stopped the whole rack.)
+            var adjacent = adjacentFronts ?? Array.Empty<DynamicRackFront>();
+            var fronts = adjacent.Where(front => DynamicFrontGeometry.LoadBeamLevels(system, front).Count > 0).ToList();
+            if (adjacent.Count > 0 && fronts.Count == 0)
+            {
+                return;
+            }
+
             var leftFront = fronts.OrderBy(front => front.StartX).FirstOrDefault();
             var leftLevels = leftFront != null
                 ? DynamicFrontGeometry.LoadBeamLevels(system, leftFront)

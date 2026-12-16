@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using RackCad.Application.Catalogs;
 using RackCad.Application.Persistence;
+using RackCad.Application.ProjectVariables;
 using RackCad.Application.Systems.Dynamic;
 using RackCad.Application.Systems.Shared;
 using RackCad.Domain.Systems.Dynamic;
@@ -121,6 +122,7 @@ namespace RackCad.Application.Systems.PushBack
             Editor.SetSideBPresent(false);
             var inputs = Editor.Active.LoadFromDesign(SideAOnly(design), resolver);
             LoadComposite(design, false, resolver);
+            KeepLinkedCells(design);
             return inputs;
         }
 
@@ -131,6 +133,7 @@ namespace RackCad.Application.Systems.PushBack
             Editor.SetSideBPresent(false);
             var inputs = Editor.Active.LoadFromDesign(SideAOnly(lastValidDesign), resolver);
             LoadComposite(lastValidDesign, true, resolver);
+            KeepLinkedCells(lastValidDesign);
             return inputs;
         }
 
@@ -359,7 +362,25 @@ namespace RackCad.Application.Systems.PushBack
                     sideDesign.Fronts.Add(design.SideB.FrontConfig(slot) ?? new PushBackFrontConfig());
                 }
 
+                // «Empieza en la posición» of side B is stored and the rack of two ways does not use it: each side is built from its own first
+                // position. Alone, a side with no front at position 1 could not be resolved, and a rack that was drawn could not be opened again:
+                // it is read from position 1 and each front keeps its number (revisión independiente del Lote 17, menor 1).
+                var starts = sideDesign.Structure.Fronts.Select(front => front.DepthStartPosition).ToList();
+                var fromFirst = starts.Count == 0 || starts.Min(start => start ?? 1) == 1;
+                if (!fromFirst)
+                {
+                    for (var slot = 0; slot < starts.Count; slot++)
+                    {
+                        sideDesign.Structure.Fronts[slot] = PushBackSideDesign.CopyFront(sideDesign.Structure.Fronts[slot]);
+                        sideDesign.Structure.Fronts[slot].DepthStartPosition = 1;
+                    }
+                }
+
                 Editor.SideB.LoadFromDesign(sideDesign, resolver);
+                for (var slot = 0; !fromFirst && slot < starts.Count && slot < Editor.SideB.Structure.Count; slot++)
+                {
+                    Editor.SideB.Structure.Fronts[slot].DepthStartPosition = starts[slot] ?? 1;
+                }
 
                 // Presence is applied AFTER the matrix is rebuilt: before it, a reopened rack would resurrect side B in
                 // the slots the user left blank.
@@ -372,6 +393,30 @@ namespace RackCad.Application.Systems.PushBack
             // The transverse grid belongs to the RACK also when it comes back from a file: it grows to the larger side,
             // never trimming one and never inventing presence.
             Editor.AlignSlotGrid();
+        }
+
+        /// <summary>
+        /// I-74 Lote 17 (revisión independiente, M2 and M3): a cell governed by a variable keeps the number its design says. Loading reads the
+        /// matrix back from the RESOLVED rack, where the fondo of a cell equal to the one of its front is «inherited», and where a front in blank
+        /// has the ones of a new cell: its link would then say one number and its field another, and the rack could not be written again.
+        /// </summary>
+        private void KeepLinkedCells(PushBackDesign design)
+        {
+            foreach (var token in design.ValueLinks.Keys)
+            {
+                if (!PropertyId.TryParse(token, out var property) || !PushBackLinkedProperties.TryGet(property, out var row)
+                    || row.Place is not { Kind: SelectivePlaceKind.SideCell } at) continue;
+                var side = PushBackLinkedProperties.SideOf(at);
+                if (side == PushBackSide.B && !design.IsComposite) continue;
+                var state = Editor.Of(side);
+                var config = side == PushBackSide.B ? design.SideB?.FrontConfig(at.B) : design.FrontConfig(at.B);
+                if (config == null || at.B >= state.Structure.Count) continue;
+                var cell = state.Cell(at.B, at.C); // one out of range is nobody's, and what is put in it goes nowhere
+                var measure = SelectivePlace.BaseOf(property);
+                if (measure == PushBackLinkedProperties.CellFondo) cell.PalletsDeepOverride = config.PalletsDeepOverrideAt(at.C) ?? state.Structure.Fronts[at.B].PalletsDeep;
+                else if (measure == PushBackLinkedProperties.RearPeralte) cell.HighEndBeamPeralte = config.PeralteAt(at.C) ?? cell.HighEndBeamPeralte;
+                else if (measure == PushBackLinkedProperties.DrawPallet) cell.DrawPallet = config.DrawPalletAt(at.C);
+            }
         }
 
         // ---- Output --------------------------------------------------------------------------------------------------

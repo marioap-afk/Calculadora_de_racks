@@ -118,8 +118,9 @@ namespace RackCad.Application.VentanaRackCad
         }
 
         /// <summary>
-        /// Why the rack would not take that source there, or null: a number by hand has to be one its field admits, and the change is tried on a
-        /// copy of the draft, which is recomposed; this one is not touched.
+        /// Why the rack would not take that source there, or null: a number by hand has to be one its field admits, and a variable or a formula is
+        /// tried on a copy of the draft, which is recomposed; this one is not touched. A number by hand is not tried: writing it recomposes the
+        /// rack, says why not and puts it back, and trying it first made every number of a large rack take twice as long (Lote 17).
         /// </summary>
         public string RefusalOf(IReadOnlyList<PropertyId> elements, LinkedPropertyEditState state, double value)
         {
@@ -136,6 +137,8 @@ namespace RackCad.Application.VentanaRackCad
                 if (TryGetLinked(element, out var asked) && asked.Refuses(value, LinkCatalog) is { } never) return asked.Text.Title + ": " + never;
             }
 
+            var byHand = state.Source.Kind == LinkedPropertySourceKind.Literal;
+            if (byHand && !elements.Any(element => TryGetLinked(element, out var row) && row.Judges)) return null;
             if (LinkProbe(_links.ToDictionary(pair => pair.Key, pair => NameOf(pair.Value))) is not { } probe) return null;
             probe.VariableName = VariableName;
             probe.SetSource(elements, state, value);
@@ -144,7 +147,7 @@ namespace RackCad.Application.VentanaRackCad
                 if (TryGetLinked(element, out var written) && probe.Has(written) && written.Misfit(probe) is { } misfit) return written.Text.Title + ": " + misfit;
             }
 
-            return probe.ComposeLinks(out var error) ? null : error;
+            return byHand || probe.ComposeLinks(out var error) ? null : error;
         }
 
         /// <summary>The type of variable a field of these systems takes, the one of an element with no place.</summary>

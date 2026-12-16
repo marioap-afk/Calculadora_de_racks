@@ -118,6 +118,41 @@ namespace RackCad.Tests
             Assert.True(Commit(result.Plan, Register(x: 51.0), entries).IsBlocked);
         }
 
+        /// <summary>48.00000000000001 in, lo que da 1219.2/25.4, es la profundidad que el rack ya tiene: se escribe, y no deja el cambio pendiente (revisión independiente, M1).</summary>
+        [Fact]
+        public void ADepthTheRackCannotTellFromItsOwnIsNotAChange()
+        {
+            var almost = 1219.2 / 25.4;
+            Assert.NotEqual(48.0, almost);
+            var draft = PushBackLinkedPropertyTests.Draft();
+            Assert.Equal(48.0, draft.State.Pallet.Depth);
+            PushBackLinkedPropertyTests.Link(draft, X, almost, Depth);
+            var values = PushBackEffectiveDesign.Resolve(draft.Design, Read(Register(x: almost)), DynamicLinkedPropertyTests.Catalog);
+            Assert.True(values.IsSuccess, values.Error);
+            Assert.False(values.Changed);
+
+            var entries = Views(Linked(X, 48.0, Depth));
+            var result = Plan(Register(x: 48.0), entries, null, PeralteRow("=1219.2/25.4"));
+            Assert.True(result.IsSuccess, Errors(result));
+            var commit = Commit(result.Plan, Register(x: 48.0), entries);
+            Assert.False(commit.IsBlocked, commit.Error);
+        }
+
+        /// <summary>Un rack que su editor no puede leer se rechaza con su motivo y no detiene la lectura de los demás (revisión independiente, menor 1).</summary>
+        [Fact]
+        public void ARackItsEditorCannotReadIsRefusedAndDoesNotStopTheOthers()
+        {
+            var broken = Linked();
+            foreach (var front in broken.Structure.Fronts) front.DepthStartPosition = 2;
+            var values = PushBackEffectiveDesign.Resolve(broken, Read(Register()), DynamicLinkedPropertyTests.Catalog);
+            Assert.False(values.IsSuccess);
+            Assert.Contains("no se puede leer", values.Error);
+
+            var result = Plan(Register(), Views(Linked(), RackB, "Push Back B").Concat(Views(broken)).ToList(), null, PeralteRow("60"));
+            Assert.False(result.IsSuccess);
+            Assert.Contains("no se puede leer", Errors(result));
+        }
+
         /// <summary>Un Dinámico y un Push Back que leen la misma variable se redibujan los dos, en la misma operación.</summary>
         [Fact]
         public void ADinamicoAndAPushBackThatReadTheSameVariableAreRedrawnTogether()

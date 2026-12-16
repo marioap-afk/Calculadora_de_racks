@@ -60,7 +60,7 @@ namespace RackCad.Application.Systems.Shared
                     case "SAFETYSELECTIONS": Array(value, p, (v, p) => SafetySelectionDocument(v, p)); break;
                     case "FRONTS": Array(value, p, (v, p) => DynamicRackFrontDocument(v, p)); break;
                     case "MODULES": Array(value, p, (v, p) => DynamicRackModuleDocument(v, p, construction)); break;
-                    case "PROPERTYVALUES" when links: Nullable(value, p, PropertyValues); break; // ADR-0064: the structure of a Push Back has them
+                    case "PROPERTYVALUES" when links: Nullable(value, p, PropertyValues); break; // ADR-0064: the links of a Dinámico; the structure of a Push Back has none, they are of its own document
                     default: throw Invalid(p, "unknown member");
                 }
             }

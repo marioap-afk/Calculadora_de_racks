@@ -55,6 +55,9 @@ namespace RackCad.Application.ProjectVariables
         /// <summary>The number the design has there; not a number when there is none.</summary>
         internal abstract double NumberOf(DraftLinkedProperty row, RackCatalog catalog);
 
+        /// <summary>Why the editor of the rack cannot read its design, or null.</summary>
+        internal virtual string ReadError(RackCatalog catalog) => null;
+
         /// <summary>Why a link of the post or of its peralte does not go on the cabeceras of this rack, or null.</summary>
         internal abstract string StructuralRefusal { get; }
 
@@ -166,6 +169,7 @@ namespace RackCad.Application.ProjectVariables
         private sealed class PushBackLinkedRackDesign : LinkedRackDesign
         {
             private PushBackDraftEditor _draft;
+            private string _unread;
 
             internal PushBackLinkedRackDesign(PushBackDesign design) => PushBack = design;
 
@@ -183,9 +187,11 @@ namespace RackCad.Application.ProjectVariables
 
             internal override bool Exists(DraftLinkedProperty row, RackCatalog catalog)
                 => PushBackLinkedProperties.HasPlace(PushBack, (PushBackLinkedProperty)row)
-                   && (catalog == null || PushBackLinkedProperties.Has(DraftIn(catalog), (PushBackLinkedProperty)row));
+                   && (catalog == null || DraftIn(catalog) is { } draft && PushBackLinkedProperties.Has(draft, (PushBackLinkedProperty)row));
 
-            internal override string MissingText(DraftLinkedProperty row) => PushBackLinkedProperties.MissingText(PushBack, (PushBackLinkedProperty)row);
+            internal override string MissingText(DraftLinkedProperty row) => _unread ?? PushBackLinkedProperties.MissingText(PushBack, (PushBackLinkedProperty)row);
+
+            internal override string ReadError(RackCatalog catalog) => DraftIn(catalog) == null ? _unread : null;
 
             internal override double NumberOf(DraftLinkedProperty row, RackCatalog catalog)
                 => catalog != null && Exists(row, catalog) ? row.ReadDraft(DraftIn(catalog)) : double.NaN;
@@ -205,6 +211,12 @@ namespace RackCad.Application.ProjectVariables
             {
                 var draft = DraftIn(catalog);
                 _draft = null; // it goes with its changes: whoever reads the design again loads it again
+                if (draft == null)
+                {
+                    refused = _unread;
+                    return null;
+                }
+
                 draft.NameLinks(PushBack, names);
                 var structure = PushBack.Structure;
                 refused = structure.HeaderConstruction != FrameConstruction.StructuralBolted && !string.IsNullOrWhiteSpace(structure.HeaderPostCatalogId)
@@ -213,12 +225,23 @@ namespace RackCad.Application.ProjectVariables
                 return refused == null ? draft : null;
             }
 
+            // Null, with the reason, for a design its editor cannot read: one rack of the drawing must not stop the reading of the others.
             private PushBackDraftEditor DraftIn(RackCatalog catalog)
             {
                 if (_draft?.Catalog == catalog) return _draft;
-                _draft = new PushBackDraftEditor(catalog);
-                _draft.LoadFrom(PushBack, null);
-                return _draft;
+                _unread = null;
+                try
+                {
+                    var draft = new PushBackDraftEditor(catalog);
+                    draft.LoadFrom(PushBack, null);
+                    return _draft = draft;
+                }
+                catch (Exception ex)
+                {
+                    _draft = null;
+                    _unread = "el diseño del rack no se puede leer (" + ex.Message.TrimEnd('.') + ")";
+                    return null;
+                }
             }
         }
     }
