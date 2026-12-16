@@ -81,6 +81,9 @@ namespace RackCad.Application.ProjectVariables
 
         /// <summary>The type of the cabeceras of a rack (<see cref="HeaderTypes"/>): the list «Tipo de cabecera» (I-74 Lote 18).</summary>
         ChoiceHeaderType = 23,
+
+        /// <summary>A dimension style of the drawing, or «(Automático)» (<see cref="DrawingDimensionStyles"/>): the list «Estilo de cota» (I-74 Lote 18).</summary>
+        ChoiceDimensionStyle = 24,
     }
 
     /// <summary>Which <see cref="VariableType"/> values this build can actually resolve.</summary>
@@ -96,7 +99,7 @@ namespace RackCad.Application.ProjectVariables
             VariableType.ChoiceBeam, VariableType.ChoicePost, VariableType.ChoiceDimensions, VariableType.ChoiceTopeVariant,
             VariableType.ChoiceParrillaVariant, VariableType.ChoiceBotaVariant, VariableType.ChoiceLateralVariant, VariableType.ChoiceDesviadorVariant,
             VariableType.ChoiceRoller, VariableType.ChoiceSide, VariableType.ChoiceBeds,
-            VariableType.ChoiceTopeWhere, VariableType.ChoiceTopeAgainst, VariableType.ChoiceHeaderType,
+            VariableType.ChoiceTopeWhere, VariableType.ChoiceTopeAgainst, VariableType.ChoiceHeaderType, VariableType.ChoiceDimensionStyle,
         };
 
         /// <summary>The types of a list, in the order the window offers them (I-74 Lote 07, ADR-0059).</summary>
@@ -105,7 +108,7 @@ namespace RackCad.Application.ProjectVariables
             VariableType.ChoiceBeam, VariableType.ChoicePost, VariableType.ChoiceDimensions, VariableType.ChoiceTopeVariant,
             VariableType.ChoiceParrillaVariant, VariableType.ChoiceBotaVariant, VariableType.ChoiceLateralVariant, VariableType.ChoiceDesviadorVariant,
             VariableType.ChoiceRoller, VariableType.ChoiceSide, VariableType.ChoiceBeds,
-            VariableType.ChoiceTopeWhere, VariableType.ChoiceTopeAgainst, VariableType.ChoiceHeaderType,
+            VariableType.ChoiceTopeWhere, VariableType.ChoiceTopeAgainst, VariableType.ChoiceHeaderType, VariableType.ChoiceDimensionStyle,
         };
 
         /// <summary>True when <paramref name="type"/> is the type of a list (ADR-0059).</summary>
@@ -150,6 +153,7 @@ namespace RackCad.Application.ProjectVariables
                 VariableType.ChoiceTopeWhere => "Dónde va el tope",
                 VariableType.ChoiceTopeAgainst => "Contra qué fondo",
                 VariableType.ChoiceHeaderType => "Tipo de cabecera",
+                VariableType.ChoiceDimensionStyle => "Estilo de cota",
                 _ => null,
             };
 
@@ -163,10 +167,18 @@ namespace RackCad.Application.ProjectVariables
         public static string Name(VariableType type)
             => type == VariableType.Boolean ? "Sí/No" : type == VariableType.Number ? "Número" : ListName(type) is { } list ? "Lista: " + list : "Longitud";
 
-        /// <summary>True when <paramref name="value"/> is one a variable of <paramref name="type"/> may hold.</summary>
+        /// <summary>
+        /// True when <paramref name="value"/> is one a variable of <paramref name="type"/> may hold. A length may be 0 (decision 10 of the Owner,
+        /// I-74 Lote 18: no railing, no defense, a clearance of 0); whether the field it governs takes a 0 is what its domain judges
+        /// (<see cref="LinkedPropertyDomains.Accepts"/>). A number is greater than zero (ADR-0060 §1).
+        /// </summary>
         public static bool Admits(VariableType type, double value)
             => !double.IsNaN(value) && !double.IsInfinity(value)
-               && (type == VariableType.Boolean ? value == Yes || value == No : IsChoice(type) ? ChoiceCodes.TryText(value, out _) : value > 0.0);
+               && (type == VariableType.Boolean ? value == Yes || value == No : IsChoice(type) ? ChoiceCodes.TryText(value, out _)
+                   : type == VariableType.Length ? value >= 0.0 : value > 0.0);
+
+        /// <summary>What <see cref="Admits"/> asks of a variable of a length or of a number, as its texts say it: «mayor o igual que cero» or «mayor que cero».</summary>
+        internal static string Bound(VariableType type) => type == VariableType.Length ? "mayor o igual que cero" : "mayor que cero";
 
         /// <summary>«Sí» or «No» for 1 or 0; null for any other number.</summary>
         public static string YesNoText(double value) => value == Yes ? "Sí" : value == No ? "No" : null;

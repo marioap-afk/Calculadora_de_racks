@@ -225,7 +225,9 @@ namespace RackCad.Application.Systems.Selective
                         OutcomeOf(inspection),
                         inspection.PropertyId,
                         rack + ", " + inspection.Detail,
-                        inspection.RawVariableId);
+                        inspection.RawVariableId,
+                        inspection.Outcome == BindingInspectionOutcome.RepairableDomain && SelectiveLinkedPropertyLabels.WithArticle(propertyId) is { } field
+                            ? field + " " + LinkedPropertyDomains.Requirement(descriptor.Domain) : null);
                 }
 
                 effectiveValues.Add((descriptor, inspection.EffectiveValue.Value));

@@ -571,7 +571,7 @@ namespace RackCad.Tests
             var command = WorkspaceHostSource.BodyOf(WorkspaceHostSource.Code(Commands), @"public void InsertSelectiveViews\(\)");
             Assert.Matches(@"var\s+registry\s*=\s*RackSelectivoCommands\.ReadProjectVariables\(document,\s*out\s+_\);\s*"
                            + @"var\s+catalog\s*=\s*(RackCad\.Plugin\.Drawing\.)?LateralHeaderDrawService\.LoadCatalog\(\);\s*"
-                           + @"var\s+plan\s*=\s*RackDoorRules\.PlanSelectiveApply\(embed\?\.Kind,\s*embed\?\.Design,\s*registry,\s*write,\s*catalog\);\s*"
+                           + @"var\s+plan\s*=\s*RackDoorRules\.PlanSelectiveApply\(embed\?\.Kind,\s*embed\?\.Design,\s*registry,\s*write,\s*RackCommandSupport\.LinkedContext\(document,\s*catalog\)\);\s*"
                            + @"if\s*\(\s*!plan\.CanWrite\s*\)", command);
             InOrder(command, "if (!plan.CanWrite)", "RackSelectivoCommands.InsertSelectiveViews(");
         }

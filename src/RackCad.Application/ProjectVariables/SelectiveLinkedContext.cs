@@ -38,6 +38,15 @@ namespace RackCad.Application.ProjectVariables
         public RackCatalog Products { get; }
 
         /// <summary>
+        /// The dimension styles of the drawing of the decision (I-74 Lote 18); null when the caller does not know them, and then no style is judged.
+        /// </summary>
+        public IReadOnlyList<string> DimensionStyles { get; private init; }
+
+        /// <summary>The same context for a drawing with those styles. A drawing always has one, so an empty list is one that could not be read.</summary>
+        public SelectiveLinkedContext WithDimensionStyles(IReadOnlyList<string> styles)
+            => new SelectiveLinkedContext(Properties, Products) { DimensionStyles = styles != null && styles.Count > 0 ? styles.ToList() : null };
+
+        /// <summary>
         /// True when the products bring some safety piece, of any type. A catalogue that could not be read arrives empty, so without any
         /// piece nothing can be said about a family: it is not the same as a rack that lacks the element.
         /// </summary>

@@ -154,7 +154,7 @@ namespace RackCad.Tests
                 var nuevo = descriptor.Domain == LinkedPropertyDomain.YesNo
                     ? 1.0 - antes[descriptor.PropertyId]
                     : descriptor.Domain == LinkedPropertyDomain.Choice
-                        ? SelectiveChoiceOffers.Options(descriptor.VariableType, catalog).Select(option => ChoiceCodes.Of(option.Text))
+                        ? SelectiveChoiceOffers.OptionsIn(descriptor.VariableType, SelectiveLinkedContext.Of(catalog).WithDimensionStyles(new[] { "Standard" })).Select(option => ChoiceCodes.Of(option.Text))
                             .OrderBy(code => code == antes[descriptor.PropertyId] ? 1 : 0).First()
                     // Un número sin unidad (Lote 08): uno más que el del rack nuevo; los fondos, 2.
                     : LinkedPropertyDomains.IsUnitless(descriptor.Domain) ? antes[descriptor.PropertyId] + 1.0

@@ -205,6 +205,30 @@ namespace RackCad.UI.Tests
             Assert.False(Choice(editor.Essentials, "headerConstruction").IsReadOnly);
         }
 
+        /// <summary>I-74 Lote 18: «Estilo de cota» with its variable, beside its list, which has the styles of the drawing.</summary>
+        [Fact]
+        public void TheVariableOfTheDimensionStyleGovernsItsList()
+        {
+            var editor = SelectiveEditor(linkable: true, dimensionStyles: new[] { "Standard", "ISO-25" },
+                register: Variables(Length(VarA, "A", 3.0), ListVariable(VarDet, "ESTILO", VariableType.ChoiceDimensionStyle, "ISO-25")));
+            var link = LinkAfter(editor.AnnotationFields, "dimStyle");
+            Assert.Equal((SelectiveEditorViewModel.ChoiceLinkLabel, "Estilo de cota"), (link.Label, link.NamedLabel));
+
+            Enter(link, "=ESTILO");
+            Assert.Equal("ISO-25", editor.Draft.Design!.DimensionStyle);
+            var list = Choice(editor.AnnotationFields, "dimStyle");
+            Assert.True(list.IsReadOnly);
+            Assert.Equal((SelectiveEditorViewModel.GovernedListText, "ISO-25"), (list.Hint, list.SelectedValue));
+            Assert.Equal("ISO-25", LinkAfter(editor.AnnotationFields, "dimStyle").EffectiveText);
+            list.SelectedValue = "Standard"; // even forced, a governed list changes nothing
+            Assert.Equal("ISO-25", editor.Draft.Design!.DimensionStyle);
+
+            Assert.True(LinkAfter(editor.AnnotationFields, "dimStyle").Unlink());
+            Assert.Equal("ISO-25", editor.Draft.Design!.DimensionStyle);
+            Choice(editor.AnnotationFields, "dimStyle").SelectedValue = "(Automático)";
+            Assert.Null(editor.Draft.Design!.DimensionStyle);
+        }
+
         [Fact]
         public void TheFieldOfThePostOfAStructuralRackIsReadOnly()
         {
@@ -327,12 +351,40 @@ namespace RackCad.UI.Tests
 
         // ------------------------------------------------------------------ the page «Variables»
 
-        private static VariablesPageViewModel Page(ProjectVariablesReadResult register)
+        private static VariablesPageViewModel Page(ProjectVariablesReadResult register, params string[] styles)
         {
             var page = new VariablesPageViewModel(new SessionId(7), products: () => Catalog);
-            Assert.True(page.Load(new VariablesDoorRead(1, true, register, new List<ProjectVariableScanEntry>(),
-                new CustomPropertiesStore().Read(CustomPropertiesPayload.Absent()), null)));
+            Assert.True(page.Load(Read(register, styles)));
             return page;
+        }
+
+        private static VariablesDoorRead Read(ProjectVariablesReadResult register, params string[] styles)
+            => new VariablesDoorRead(1, true, register, new List<ProjectVariableScanEntry>(), new CustomPropertiesStore().Read(CustomPropertiesPayload.Absent()), null)
+            {
+                DimensionStyles = styles,
+            };
+
+        /// <summary>I-74 Lote 18: the list «Estilo de cota» is the one of the drawing, read with the variables each time.</summary>
+        [Fact]
+        public void ThePageOffersTheDimensionStylesOfTheDrawing()
+        {
+            var page = Page(Variables(ListVariable(VarDet, "ESTILO", VariableType.ChoiceDimensionStyle, "ISO-25")), "Standard", "ISO-25");
+            page.Select(page.Rows.Single());
+            Assert.Equal("Lista: Estilo de cota", page.InspectorTypeText);
+            Assert.Equal(new[] { "(Automático)", "Standard", "ISO-25" }, page.InspectorChoiceOptions.Select(option => option.Label));
+            Assert.Equal("ISO-25", page.InspectorChoice);
+
+            // The drawing read again: the style of the variable is gone, and another one is there.
+            Assert.True(page.Load(Read(Variables(ListVariable(VarDet, "ESTILO", VariableType.ChoiceDimensionStyle, "ISO-25")), "Standard", "Planos")));
+            page.Select(page.Rows.Single());
+            Assert.Equal(new[] { "(Automático)", "Standard", "Planos", "ISO-25 (no está en el dibujo)" }, page.InspectorChoiceOptions.Select(option => option.Label));
+            Assert.Equal("ISO-25", page.InspectorChoice);
+            page.InspectorChoice = "Planos";
+            Assert.False(page.Rows.Single().HasProblem);
+            Assert.Equal("Planos (antes ISO-25 (no está en el dibujo))", page.Rows.Single().ValueText);
+
+            page.NewChoiceVariable(VariableType.ChoiceDimensionStyle);
+            Assert.Equal("(Automático)", page.InspectorChoice);
         }
 
         [Fact]

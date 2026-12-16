@@ -152,7 +152,7 @@ namespace RackCad.Tests
             Assert.True(number.IsSuccess, string.Join(" | ", number.Errors.Select(error => error.Text)));
             Assert.Equal(4.0, number.FinalValues["nueva"]);
 
-            // As a length, it is a number greater than zero.
+            // A number is greater than zero; only a length may be 0 (I-74 Lote 18).
             Assert.False(Batch(register, new ProjectVariableDraftRow("nueva", true, "CERO", "0", Type: VariableType.Number)).IsSuccess);
         }
 

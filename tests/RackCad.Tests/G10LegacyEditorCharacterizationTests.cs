@@ -104,11 +104,11 @@ namespace RackCad.Tests
             // the eight choices; Lote 08 (ADR-0060): the three numbers and the three counts; Lote 09 (ADR-0062): the three views of the
             // dimensions and the tope and the parrilla of a box of the grid; Lote 10: the length and «Con largueros» of a tramo; Lote 11: the
             // railing of the front and of the back post; Lote 12: the back larguero of a cell; Lote 13: the peralte of the larguero of a cell.
-            // Lote 18: the sides of the botas, the protector lateral and the desviador, its levels by post, where the tope goes, and the type of cabecera.
-            Assert.Equal(59, SelectiveLinkedProperties.All.Count);
+            // Lote 18: the sides of the botas, the protector lateral and the desviador, its levels by post, where the tope goes, the type of cabecera and the dimension style.
+            Assert.Equal(60, SelectiveLinkedProperties.All.Count);
             Assert.Equal(new[]
                 {
-                    "selective.dimensions", "selective.dimensionsFrontal", "selective.dimensionsLateral", "selective.dimensionsPlanta",
+                    "selective.dimensions", "selective.dimensionsFrontal", "selective.dimensionsLateral", "selective.dimensionsPlanta", "selective.dimensionStyle",
                     "selective.drawBasePlate", "selective.drawPallets", "selective.drawRackName", "selective.fondos", "selective.headerType", "selective.numberFronts", "selective.numberLevels",
                     "selective.palletTolerance", "selective.postPeralte", "selective.postProfile", "selective.safety.botaLado", "selective.safety.botaVariante",
                     "selective.safety.desviadorLado", "selective.safety.desviadorLongitud", "selective.safety.desviadorPrimerNivel", "selective.safety.desviadorVariante",

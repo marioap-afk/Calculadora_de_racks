@@ -139,6 +139,7 @@ namespace RackCad.UI.Tests
                 [SelectiveChoiceProperties.HeaderType] = LinkedPropertyEditState.Literal(HeaderTypes.Of(classic.HeaderConstruction)), // Lote 18
                 [SelectiveChoiceProperties.Post] = LinkedPropertyEditState.Literal(ChoiceCodes.Of(classic.PostId)),
                 [SelectiveChoiceProperties.Dimensions] = LinkedPropertyEditState.Literal(ChoiceCodes.Of(classic.Dimensions.ToString())),
+                [SelectiveChoiceProperties.DimensionStyle] = LinkedPropertyEditState.Literal(DrawingDimensionStyles.Code(classic.DimensionStyle)), // Lote 18
                 [SelectiveNumberProperties.TextScale] = LinkedPropertyEditState.Literal(classic.AnnotationScale),
                 [SelectiveCountProperties.Fondos] = LinkedPropertyEditState.Literal(System.Math.Max(1, classic.DepthCount)),
                 // I-74 Lote 09 (ADR-0062): each view of the dimensions is a yes/no of its own; the classic editor does not declare them.

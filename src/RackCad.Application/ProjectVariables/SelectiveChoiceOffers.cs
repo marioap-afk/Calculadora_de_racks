@@ -72,6 +72,10 @@ namespace RackCad.Application.ProjectVariables
             }
         }
 
+        /// <summary>The same, with the styles of the drawing of <paramref name="context"/> for the list «Estilo de cota» (I-74 Lote 18).</summary>
+        public static IReadOnlyList<ChoiceOption> OptionsIn(VariableType type, SelectiveLinkedContext context)
+            => type == VariableType.ChoiceDimensionStyle ? DrawingDimensionStyles.Options(context?.DimensionStyles) : Options(type, context?.Products);
+
         /// <summary>The words of an option («Estándar», the name of a larguero); the text itself when the list does not have it.</summary>
         public static string Label(VariableType type, string text, RackCatalog catalog)
             => Options(type, catalog).FirstOrDefault(option => ChoiceCodes.Same(option.Text, text))?.Label ?? text;
@@ -86,6 +90,11 @@ namespace RackCad.Application.ProjectVariables
             if (options.Count == 0 || options.Any(option => ChoiceCodes.Same(option.Text, text))) return null;
             return "«" + (text ?? string.Empty).Trim() + "» no es una opción de la lista «" + VariableTypes.ListName(type) + "».";
         }
+
+        /// <summary>The same, with the styles of the drawing of <paramref name="context"/>: «El dibujo no tiene el estilo de cota «X».».</summary>
+        internal static string NotAnOptionIn(VariableType type, SelectiveLinkedContext context, string text)
+            => type != VariableType.ChoiceDimensionStyle ? NotAnOption(type, context?.Products, text)
+                : DrawingDimensionStyles.Missing(context?.DimensionStyles, text) is { } missing ? char.ToUpperInvariant(missing[0]) + missing.Substring(1) + "." : null;
 
         /// <summary>The safety family of the list of a variant; null for any other type.</summary>
         public static string FamilyOf(VariableType type)
@@ -118,6 +127,11 @@ namespace RackCad.Application.ProjectVariables
             if (type == VariableType.ChoiceSide)
             {
                 return SafetySides.Refusal(value.Value)?.TrimEnd('.');
+            }
+
+            if (type == VariableType.ChoiceDimensionStyle)
+            {
+                return null; // it is of the drawing, not of the products: judged where its styles are known (DrawingDimensionStyles)
             }
 
             if (type == VariableType.ChoiceHeaderType)

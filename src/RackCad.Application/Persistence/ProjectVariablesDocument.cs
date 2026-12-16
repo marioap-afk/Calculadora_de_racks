@@ -199,7 +199,7 @@ namespace RackCad.Application.Persistence
             if (VariableTypes.IsChoice(type))
             {
                 return string.Equals(Kind, ChoiceKind, System.StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(Text)
-                    ? VariableDefinition.Literal(ChoiceCodes.Of(Text))
+                    ? VariableDefinition.Literal(ChoiceCodes.Of(type, Text))
                     : null;
             }
 

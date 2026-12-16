@@ -1266,7 +1266,7 @@ public class SelectiveRackDoorTests
     public void EveryCallerOfPlanSelectiveApplyPassesTheCatalogAndCallsTheHalfOnlyIfThePlanCanWrite()
     {
         const string Catalog = @"var\s+catalog\s*=\s*(RackCad\.Plugin\.Drawing\.)?LateralHeaderDrawService\.LoadCatalog\(\);\s*";
-        const string Plan = @"var\s+plan\s*=\s*RackDoorRules\.PlanSelectiveApply\(embed\?\.Kind,\s*embed\?\.Design,\s*registry,\s*(write|item\.Selective),\s*catalog\);\s*";
+        const string Plan = @"var\s+plan\s*=\s*RackDoorRules\.PlanSelectiveApply\(embed\?\.Kind,\s*embed\?\.Design,\s*registry,\s*(write|item\.Selective),\s*RackCommandSupport\.LinkedContext\(_?document,\s*catalog\)\);\s*";
 
         var write = Method(WorkspaceHostSource.Code(Commands), "public void WriteSelectiveDesign()");
         Assert.Matches(Catalog + Plan + @"if\s*\(\s*!plan\.CanWrite\s*\)", write);
@@ -1284,7 +1284,7 @@ public class SelectiveRackDoorTests
             .SelectMany(file => System.Text.RegularExpressions.Regex.Matches(file.Code, @"RackDoorRules\.PlanSelectiveApply\([^;]*;").Select(match => match.Value))
             .ToList();
         Assert.Equal(4, calls.Count);
-        Assert.All(calls, call => Assert.Matches(@",\s*catalog\);$", call));
+        Assert.All(calls, call => Assert.Matches(@",\s*RackCommandSupport\.LinkedContext\(_?document,\s*catalog\)\);$", call));
     }
 
     // P-37 (I-74, Proposal V5 §7.3): the «Actualizar» half draws the system derived from the reconciled effective design (the helper of §7.3,

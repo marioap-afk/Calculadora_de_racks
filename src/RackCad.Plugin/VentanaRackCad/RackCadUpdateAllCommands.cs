@@ -214,7 +214,7 @@ namespace RackCad.Plugin.VentanaRackCad
                         var embed = blocks[0].Embed;
                         var registry = RackSelectivoCommands.ReadProjectVariables(_document);
                         var catalog = LateralHeaderDrawService.LoadCatalog(); // I-74 (Proposal V5 §6.1): R3, with what the Plugin draws with
-                        var plan = RackDoorRules.PlanSelectiveApply(embed?.Kind, embed?.Design, registry, item.Selective, catalog);
+                        var plan = RackDoorRules.PlanSelectiveApply(embed?.Kind, embed?.Design, registry, item.Selective, RackCommandSupport.LinkedContext(_document, catalog));
                         return plan.CanWrite ? Ready(blocks, null) : UpdateAllCheck.Refused(plan.Reason);
                     });
                 case UpdateAllSystem.PushBack:
@@ -266,7 +266,7 @@ namespace RackCad.Plugin.VentanaRackCad
             var registry = RackSelectivoCommands.ReadProjectVariables(_document, out var entries);
             var properties = CustomPropertiesExecutor.ReadProject(_document).Collection;
             _variablesProducts = LateralHeaderDrawService.LoadCatalog();
-            var plan = VariablesDoorRules.PlanWrite(registry, entries, properties, write, SelectiveLinkedContext.Of(_variablesProducts));
+            var plan = VariablesDoorRules.PlanWrite(registry, entries, properties, write, RackCommandSupport.LinkedContext(_document, _variablesProducts));
             return plan.CanWrite ? UpdateAllCheck.Ready(plan, plan.RedrawnRackIds) : UpdateAllCheck.Refused(plan.Reason);
         }
 
@@ -329,7 +329,7 @@ namespace RackCad.Plugin.VentanaRackCad
                     var write = item.Selective;
                     var registry = RackSelectivoCommands.ReadProjectVariables(_document);
                     var catalog = LateralHeaderDrawService.LoadCatalog();
-                    var plan = RackDoorRules.PlanSelectiveApply(embed?.Kind, embed?.Design, registry, write, catalog);
+                    var plan = RackDoorRules.PlanSelectiveApply(embed?.Kind, embed?.Design, registry, write, RackCommandSupport.LinkedContext(_document, catalog));
                     if (!plan.CanWrite) return UpdateAllApplied.Failed(plan.Reason);
                     _rackProducts = catalog;
                     var report = new SelectiveWriteReport();

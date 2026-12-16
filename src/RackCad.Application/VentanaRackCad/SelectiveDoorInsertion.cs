@@ -114,7 +114,8 @@ namespace RackCad.Application.VentanaRackCad
             ProjectVariablesReadResult registry = null, string name = null)
             => PlanNewRack(write, identityInDrawing, SelectiveLinkedContext.Of(catalog), registry, name);
 
-        internal static SelectiveNewRackPlan PlanNewRack(SelectiveDoorWrite write, bool identityInDrawing, SelectiveLinkedContext context,
+        /// <summary>The same plan with the whole context of the decision: the products and the dimension styles of the drawing (I-74 Lote 18).</summary>
+        public static SelectiveNewRackPlan PlanNewRack(SelectiveDoorWrite write, bool identityInDrawing, SelectiveLinkedContext context,
             ProjectVariablesReadResult registry, string name)
         {
             if (write?.Design == null || write.System == null) return SelectiveNewRackPlan.Refused("No hay un borrador válido que insertar.");
@@ -155,6 +156,9 @@ namespace RackCad.Application.VentanaRackCad
                 return Refused(titles + (moved.Count == 1 ? " cambió" : " cambiaron") + " desde que se abrió el borrador. Pulsa «Volver a abrir» para seguir con "
                     + RackDoorRules.Enumerate(moved.Select(row => row.Now)) + ", o desvincula " + titles + " para quedarte con "
                     + RackDoorRules.Enumerate(moved.Select(row => row.Then)) + ".", stale: true);
+
+            if (DrawingDimensionStyles.Refusal(reconciled.Authored, reconciled.Effective, context) is { } style) // I-74 Lote 18
+                return Refused(char.ToUpperInvariant(style[0]) + style.Substring(1));
 
             return new SelectiveNewRackPlan(true, null, null, new SelectivePalletDesignStore().Serialize(reconciled.Authored),
                 SelectiveOpeningObservation.Observe(SelectiveEditorOpen.Resolve(reconciled.Authored, registry, context), context));

@@ -826,12 +826,12 @@ namespace RackCad.UI.Tests
             Assert.All(fields, field => Assert.Equal(SelectiveLinkedPropertyLabels.Title(field.Property), field.Title));
             Assert.Equal(new[]
                 {
-                    "basePlate|Dibujar placa base", "clearance|Holgura vertical", "dimensionsFrontal|Cotas en la frontal",
-                    "dimensionsLateral|Cotas en la lateral", "dimensionsPlanta|Cotas en la planta", "dimensions|Cotas", "fondos|Fondos",
+                    "basePlate|Dibujar placa base", "clearance|Holgura vertical", "dimStyle|Estilo de cota", "dimensionsFrontal|Cotas en la frontal",
+                    "dimensionsLateral|Cotas en la lateral", "dimensionsPlanta|Cotas en la planta", "dimensions|Cotas", "fondos|Fondos", "headerConstruction|Tipo de cabecera",
                     "numberFronts|Numerar frentes", "numberLevels|Numerar niveles", "pallets|Mostrar tarimas", "peralte|Peralte del poste", "post|Poste",
                     "rackName|Colocar nombre de rack", "scale|Escala de texto", "tolerance|Holgura horizontal",
                 }, // and the five yes/no of the rack (I-74 Lote 06), its two choices (Lote 07), its two numbers (Lote 08) and the three views of
-                   // its dimensions (Lote 09)
+                   // its dimensions (Lote 09), and the type of its cabeceras and its dimension style (Lote 18)
                 fields.Where(field => open.LinkedPropertyStates.ContainsKey(field.Property))
                     .Select(field => field.Key + "|" + field.Title).OrderBy(text => text, StringComparer.Ordinal).ToArray());
             Assert.Equal(rows.Select(row => row.Field.Key + "|" + row.Text.Title).OrderBy(text => text, StringComparer.Ordinal),
@@ -839,10 +839,11 @@ namespace RackCad.UI.Tests
 
             var vm = Linkable(register: Holguras());
             var items = vm.Essentials.OfType<SelectiveLinkedFieldItem>().ToList();
-            Assert.Equal(new[] { ClearanceKey, FondosKey, PeralteKey, "post", ToleranceKey }, items.Select(item => item.Key).OrderBy(key => key, StringComparer.Ordinal).ToArray());
-            // The three measures are called by their title; the post (I-74 Lote 07) is the field of its variable, under its list.
-            Assert.All(items.Where(item => item.Key != "post"), item => Assert.Equal(TitleOf(item.Key), item.Label));
-            Assert.Equal(SelectiveEditorViewModel.ChoiceLinkLabel, items.Single(item => item.Key == "post").Label);
+            Assert.Equal(new[] { ClearanceKey, FondosKey, "headerConstruction", PeralteKey, "post", ToleranceKey }, items.Select(item => item.Key).OrderBy(key => key, StringComparer.Ordinal).ToArray());
+            // The three measures are called by their title; the post (I-74 Lote 07) and the type (Lote 18) are the field of their variable, under
+            // their list.
+            Assert.All(items.Where(item => item.Key is not ("post" or "headerConstruction")), item => Assert.Equal(TitleOf(item.Key), item.Label));
+            Assert.All(items.Where(item => item.Key is "post" or "headerConstruction"), item => Assert.Equal(SelectiveEditorViewModel.ChoiceLinkLabel, item.Label));
         }
     }
 }

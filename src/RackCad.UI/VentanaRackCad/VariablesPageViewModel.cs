@@ -587,9 +587,9 @@ namespace RackCad.UI.VentanaRackCad
         public string RenameNote => "Renombrar no redibuja ningún rack: los racks y las fórmulas siguen a la variable por su identidad, no por su nombre.";
 
         public string FormulaHelp =>
-            "Una variable de longitud es en pulgadas: su valor es un número mayor que cero, o «=» y una fórmula con otras variables, + − * /, "
+            "Una variable de longitud es en pulgadas: su valor es un número mayor o igual que cero, o «=» y una fórmula con otras variables, + − * /, "
             + "paréntesis, MIN, MAX y ABS, y números con su unidad entre corchetes: 100" + ProjectVariableDiagnosticText.Unit(LengthUnit.Millimeter)
-            + ", 2" + ProjectVariableDiagnosticText.Unit(LengthUnit.Foot) + ". Una variable de número no tiene unidad (una escala, una cantidad) y se escribe igual; "
+            + ", 2" + ProjectVariableDiagnosticText.Unit(LengthUnit.Foot) + ". Una variable de número no tiene unidad (una escala, una cantidad), es mayor que cero y se escribe igual; "
             + "en una fórmula se combina con las de longitud. Una variable Sí/No vale Sí o No, sin fórmula, y no entra en las fórmulas.";
 
         // ------------------------------------------------------------------ the inline repair
@@ -678,7 +678,8 @@ namespace RackCad.UI.VentanaRackCad
             }
 
             _read = read;
-            _context = SelectiveLinkedContext.Of(_products?.Invoke());
+            _context = SelectiveLinkedContext.Of(_products?.Invoke()).WithDimensionStyles(read.DimensionStyles);
+            _choiceOptions.Remove(VariableType.ChoiceDimensionStyle); // the styles are of the drawing: they come with each read (I-74 Lote 18)
             _workspace = read.Workspace(_context);
             _rackNames.Clear();
             foreach (var entry in read.Entries ?? Array.Empty<ProjectVariableScanEntry>())
@@ -940,7 +941,23 @@ namespace RackCad.UI.VentanaRackCad
         // The options of a list, read once from the products of the window: the same instance every time.
         private IReadOnlyList<ChoiceOption> ChoiceOptions(VariableType type)
         {
-            if (!_choiceOptions.TryGetValue(type, out var options)) _choiceOptions[type] = options = SelectiveChoiceOffers.Options(type, _products?.Invoke());
+            if (!_choiceOptions.TryGetValue(type, out var options))
+                _choiceOptions[type] = options = type == VariableType.ChoiceDimensionStyle ? StyleOptions() : SelectiveChoiceOffers.Options(type, _products?.Invoke());
+            return options;
+        }
+
+        // I-74 Lote 18: the styles of the drawing, then the ones a variable read from it names and the drawing does not have any more: the list
+        // shows what the variable holds, and says it.
+        private IReadOnlyList<ChoiceOption> StyleOptions()
+        {
+            var options = SelectiveChoiceOffers.OptionsIn(VariableType.ChoiceDimensionStyle, _context).ToList();
+            foreach (var text in (_workspace?.Variables ?? Array.Empty<ProjectVariableRow>()).Where(variable => variable.Type == VariableType.ChoiceDimensionStyle)
+                         .Select(variable => ChoiceCodes.TextOf(variable.Definition.LiteralValue)))
+            {
+                if (text != null && !options.Any(option => ChoiceCodes.Same(option.Text, text)))
+                    options.Add(new ChoiceOption(text, _context?.DimensionStyles == null ? text : text + " (no está en el dibujo)"));
+            }
+
             return options;
         }
 

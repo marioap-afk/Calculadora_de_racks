@@ -57,7 +57,8 @@ namespace RackCad.Tests
             Assert.True(VariableTypes.Admits(VariableType.Boolean, 0.0));
             Assert.False(VariableTypes.Admits(VariableType.Boolean, 2.0));
             Assert.False(VariableTypes.Admits(VariableType.Boolean, 0.5));
-            Assert.False(VariableTypes.Admits(VariableType.Length, 0.0));
+            Assert.True(VariableTypes.Admits(VariableType.Length, 0.0)); // I-74 Lote 18 (decision 10 of the Owner)
+            Assert.False(VariableTypes.Admits(VariableType.Length, -0.5));
             Assert.True(VariableTypes.Admits(VariableType.Length, 3.5));
 
             foreach (var yes in new[] { "Sí", "si", "SÍ", " verdadero " })

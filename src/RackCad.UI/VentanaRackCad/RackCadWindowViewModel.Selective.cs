@@ -28,10 +28,11 @@ namespace RackCad.UI.VentanaRackCad
         // drawing for it would wait on AutoCAD. A drawing with no Selectivo read yet has none, and the list offers «(Automático)» only.
         private readonly Dictionary<SessionId, IReadOnlyList<string>> _dimensionStylesOfDrawing = new();
 
-        // What a Selectivo read from that drawing said of its styles; a read that did not read them (null) keeps what the window had.
+        // What a Selectivo, or the variables, read from that drawing said of its styles; a read that could not read them keeps what the window had
+        // (a drawing always has one).
         private void RememberDimensionStyles(SessionId session, IReadOnlyList<string> styles)
         {
-            if (styles != null) _dimensionStylesOfDrawing[session] = styles.ToList();
+            if (styles?.Count > 0) _dimensionStylesOfDrawing[session] = styles.ToList();
         }
 
         private IReadOnlyList<string> DimensionStylesOf(SessionId session)

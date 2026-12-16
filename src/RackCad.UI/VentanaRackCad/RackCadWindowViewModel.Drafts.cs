@@ -321,6 +321,7 @@ namespace RackCad.UI.VentanaRackCad
                 return null;
             }
 
+            RememberDimensionStyles(session, seed.Variables?.DimensionStyles); // I-74 Lote 18: the ones read with its variables, just now
             var context = LinkedContextOf(_catalog());
             var draft = new SelectiveDraftEditor(context);
             SelectivePalletDesign design;

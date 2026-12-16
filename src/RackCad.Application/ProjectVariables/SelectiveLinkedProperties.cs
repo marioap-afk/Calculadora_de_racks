@@ -475,6 +475,9 @@ namespace RackCad.Application.ProjectVariables
         /// <summary>I-74 Lote 18: the type of every cabecera of the rack (<see cref="HeaderTypes"/>), which is of its structure.</summary>
         public static readonly PropertyId HeaderType = PropertyId.Parse("selective.headerType");
 
+        /// <summary>I-74 Lote 18: the dimension style of the rack (<see cref="DrawingDimensionStyles"/>).</summary>
+        public static readonly PropertyId DimensionStyle = PropertyId.Parse("selective.dimensionStyle");
+
         public static readonly PropertyId TopeVariant = PropertyId.Parse("selective.safety.topeVariante");
         public static readonly PropertyId ParrillaVariant = PropertyId.Parse("selective.safety.parrillaVariante");
         public static readonly PropertyId BotaVariant = PropertyId.Parse("selective.safety.botaVariante");
@@ -485,7 +488,7 @@ namespace RackCad.Application.ProjectVariables
         public static IReadOnlyList<PropertyId> Variants { get; } = new[] { TopeVariant, ParrillaVariant, BotaVariant, LateralVariant, DesviadorVariant };
 
         /// <summary>The choices of the whole rack: they have a state in every rack, as its measures and its yes/no.</summary>
-        public static IReadOnlyList<PropertyId> OfTheRack { get; } = new[] { HeaderType, Post, Dimensions };
+        public static IReadOnlyList<PropertyId> OfTheRack { get; } = new[] { HeaderType, Post, Dimensions, DimensionStyle };
 
         /// <summary>The number an option travels with (<see cref="ChoiceCodes"/>); null for an empty one.</summary>
         public static double? Of(string text) => ChoiceCodes.OfOrNull(text);
@@ -855,6 +858,14 @@ namespace RackCad.Application.ProjectVariables
                         (design, value) => design.Dimensions = SelectiveChoiceOffers.DimensionsOf(ChoiceCodes.TextOf(value)) ?? design.Dimensions),
                     new SelectiveLinkedText("Cotas", "las cotas", "sus cotas", "unas cotas", true, 28),
                     new SelectiveLinkedField(SelectiveChoiceProperties.Dimensions, "dimensions", "Cotas", null, null, 16)),
+                // I-74 Lote 18: the dimension style, a rack with none being «(Automático)». The one whose style the drawing lacks is judged where
+                // the styles are known (DrawingDimensionStyles), never here.
+                new SelectiveLinkedPropertyDescriptor(SelectiveChoiceProperties.DimensionStyle, VariableType.ChoiceDimensionStyle, LinkedPropertyDomain.Choice,
+                    new SelectiveLinkedTarget.Rack(
+                        authored => DrawingDimensionStyles.Code(authored.DimensionStyle), (authored, value) => authored.DimensionStyle = DrawingDimensionStyles.Of(value),
+                        design => DrawingDimensionStyles.Code(design.DimensionStyle), (design, value) => design.DimensionStyle = DrawingDimensionStyles.Of(value)),
+                    new SelectiveLinkedText("Estilo de cota", "el estilo de cota", "su estilo de cota", "un estilo de cota", false, 59),
+                    new SelectiveLinkedField(SelectiveChoiceProperties.DimensionStyle, "dimStyle", "Estilo de cota", null, null, 33)),
                 ChoiceOfFamily(SelectiveChoiceProperties.TopeVariant, VariableType.ChoiceTopeVariant, SelectiveSafetyDefaults.TopeType,
                     "tope", "topes", false, "topeVariante", "Variante del tope", 29, 17),
                 ChoiceOfFamily(SelectiveChoiceProperties.ParrillaVariant, VariableType.ChoiceParrillaVariant, SelectiveSafetyDefaults.ParrillaType,

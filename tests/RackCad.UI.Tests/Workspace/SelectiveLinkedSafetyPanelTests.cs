@@ -409,6 +409,7 @@ namespace RackCad.UI.Tests
                 "TOPE vinculable topeVariante · Variable de lista ·   · ", // I-74 Lote 07: the variable of the variant first, under its list
                 "TOPE vinculable saque · Saque · 3 in · Cuánto sobresale el bloque. Mayor que cero.",
                 "TOPE lista donde",
+                "TOPE vinculable tope:donde · Variable de lista ·   · ", // I-74 Lote 18: where the tope goes, and the side of the desviador
                 "TOPE casilla frontal",
                 "TOPE vinculable topeFrontal · Variable Sí/No · No  · ", // I-74 Lote 06: each box of a family with its variable after it
                 "PARRILLA vinculable parrillaVariante · Variable de lista ·   · ",
@@ -420,8 +421,13 @@ namespace RackCad.UI.Tests
                 "PARRILLA vinculable count · Cantidad por nivel ·   · Vacía = las que quepan.", // I-74 Lote 08 (ADR-0060)
                 "DESVIADOR vinculable desviadorVariante · Variable de lista ·   · ",
                 "DESVIADOR lista side",
+                "DESVIADOR vinculable desviador:side · Variable de lista ·   · ",
                 "DESVIADOR vinculable length · Longitud · 18 in · Entero par mayor de 8.",
                 "DESVIADOR vinculable first · Primer nivel sobre el primer troquel · 18 in · Entero par mayor de 8. N1 existe aunque no haya larguero a piso.",
+                "DESVIADOR lista linkPost", // I-74 Lote 18: the desviador of each level of the post picked
+                "DESVIADOR vinculable s:desviador:P1 · N1 · Desviador en P1 · N1 · Sí  · ",
+                "DESVIADOR vinculable s:desviador:P1 · N2 · Desviador en P1 · N2 · Sí  · ",
+                "DESVIADOR vinculable s:desviador:P1 · N3 · Desviador en P1 · N3 · Sí  · ",
             }, Fields(vm.SafetyPanel).Select(line => line.Contains(" vinculable ", StringComparison.Ordinal) ? line : line.Split(" · ")[0]));
 
             // The same four with a variable: what the draft draws, and what is written.

@@ -394,7 +394,7 @@ namespace RackCad.Plugin.VentanaRackCad
                 var write = pending.Write;
                 var registry = RackSelectivoCommands.ReadProjectVariables(document, out _);
                 var catalog = RackCad.Plugin.Drawing.LateralHeaderDrawService.LoadCatalog(); // I-74 (Proposal V5 §6.1): R3, with what the Plugin draws with
-                var plan = RackDoorRules.PlanSelectiveApply(embed?.Kind, embed?.Design, registry, write, catalog);
+                var plan = RackDoorRules.PlanSelectiveApply(embed?.Kind, embed?.Design, registry, write, RackCommandSupport.LinkedContext(document, catalog));
                 if (!plan.CanWrite)
                 {
                     door?.AnswerWrite(new RackDesignWritten(pending.RequestId, pending.RackId, false, plan.Reason));
@@ -498,7 +498,7 @@ namespace RackCad.Plugin.VentanaRackCad
 
                 var registry = RackSelectivoCommands.ReadProjectVariables(document, out _);
                 var catalog = RackCad.Plugin.Drawing.LateralHeaderDrawService.LoadCatalog(); // I-74 (Proposal V5 §6.1): R3, with what the Plugin draws with
-                var plan = RackDoorRules.PlanSelectiveApply(embed?.Kind, embed?.Design, registry, write, catalog);
+                var plan = RackDoorRules.PlanSelectiveApply(embed?.Kind, embed?.Design, registry, write, RackCommandSupport.LinkedContext(document, catalog));
                 if (!plan.CanWrite)
                 {
                     door?.AnswerWrite(new RackDesignWritten(pending.RequestId, pending.RackId, false, plan.Reason));
@@ -588,14 +588,14 @@ namespace RackCad.Plugin.VentanaRackCad
                 // I-74 Lote 03 (Proposal V3 §6.3): one load of the products decides, draws and confirms. With links, the register is read before
                 // too and the document is sealed with the name it will have; the seal never leaves this command.
                 var products = RackCad.Plugin.Drawing.LateralHeaderDrawService.LoadCatalog();
-                var context = SelectiveLinkedContext.Of(products);
+                var context = RackCommandSupport.LinkedContext(document, products); // with the styles of the drawing (Lote 18)
                 var linked = SelectiveDoorInsertion.IsLinked(write);
                 var name = !linked ? write.Name : Systems.Shared.RackNewRackName.Resolve(
                     document, RackCad.Domain.Systems.Shared.RackSystemKind.SelectiveRack, write.Name);
                 var plan = SelectiveDoorInsertion.PlanNewRack(
                     write,
                     RackCommandSupport.FindRackBlocks(document, pending.RackId).Count > 0,
-                    products,
+                    context,
                     linked ? RackSelectivoCommands.ReadProjectVariables(document, out _) : null, name);
                 if (!plan.CanInsert)
                 {

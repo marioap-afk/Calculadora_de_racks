@@ -74,7 +74,9 @@ namespace RackCad.UI.Tests
                 Assert.Null(vm.ParrillaLink);
                 var expected = vm.Draft.ElementMeasures.Where(measure => (design.DepthCount > 1 || measure != SelectiveElementMeasures.Separator)
                     && measure != SelectiveElementMeasures.TopeCell && measure != SelectiveElementMeasures.ParrillaCell
-                    && measure != SelectiveElementMeasures.SegmentLength && measure != SelectiveElementMeasures.SegmentLoaded);
+                    && measure != SelectiveElementMeasures.SegmentLength && measure != SelectiveElementMeasures.SegmentLoaded
+                    // The side and the levels of a family of a post (Lote 18) are in «Extremos y seguridad»: SelectiveSafetyFieldLinksTests.
+                    && !measure.Value.StartsWith("selective.safetyPost", StringComparison.Ordinal));
                 Assert.Empty(vm.SegmentLinkFields);
                 Assert.Equal(expected.OrderBy(id => id.Value, StringComparer.Ordinal), measures.OrderBy(id => id.Value, StringComparer.Ordinal));
             }

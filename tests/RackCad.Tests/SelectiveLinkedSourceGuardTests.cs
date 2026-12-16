@@ -224,7 +224,7 @@ namespace RackCad.Tests
                 // Los racks de «Actualizar todo» tienen el suyo, que no es este.
                 var context = Assert.Single(Llamadas(code, @"\b(?:VariablesDoorRules\.PlanWrite|ProjectVariableIntentPreflight\.Run)"))[^1];
                 var local = Regex.Match(code, @"\bvar " + Regex.Escape(context) + @" = ([^;]+);");
-                var planned = Regex.Match(local.Success ? local.Groups[1].Value : context, @"^SelectiveLinkedContext\.Of\((\w+)\)$");
+                var planned = Regex.Match(local.Success ? local.Groups[1].Value : context, @"^(?:SelectiveLinkedContext\.Of\(|RackCommandSupport\.LinkedContext\(\w+, )(\w+)\)$");
                 Assert.True(planned.Success, path + ": las variables se planean con «" + context + "»");
                 var executions = Llamadas(code, @"\bProjectVariableMutationExecutor\.Execute").ToList();
                 Assert.NotEmpty(executions);
@@ -284,7 +284,7 @@ namespace RackCad.Tests
             foreach (var step in new[]
             {
                 "LateralHeaderDrawService.LoadCatalog();",
-                "var context = SelectiveLinkedContext.Of(products);",
+                "var context = RackCommandSupport.LinkedContext(document, products);", // con los estilos de cota del dibujo (Lote 18)
                 "var linked = SelectiveDoorInsertion.IsLinked(write);",
                 "RackNewRackName.Resolve(",
                 "SelectiveDoorInsertion.PlanNewRack(",
@@ -300,7 +300,7 @@ namespace RackCad.Tests
                 at = next;
             }
 
-            Assert.Equal("products", Assert.Single(Llamadas(command, @"\bSelectiveDoorInsertion\.PlanNewRack"))[2]);
+            Assert.Equal("context", Assert.Single(Llamadas(command, @"\bSelectiveDoorInsertion\.PlanNewRack"))[2]);
             Assert.Equal(new[] { "plan.SealedJson", "products" }, Assert.Single(Llamadas(command, @"\bSelectiveDraftOutcome\.NewRackRequest")).Skip(5));
             Assert.Equal(new[] { "registry", "context", "plan" }, Assert.Single(Llamadas(command, @"\bRackDoorRules\.ConfirmSelectiveInsertion")).Skip(3));
             Assert.Equal(new[] { "plan", "registry", "context" }, Assert.Single(Llamadas(command, @"\bSelectiveDoorInsertion\.WithMovedValue")).Skip(1));
@@ -385,7 +385,7 @@ namespace RackCad.Tests
                 var calls = Llamadas(code, @"\bRackSelectivoCommands\.(?:ApplySelectiveEdit|InsertSelectiveViews)").ToList();
                 Assert.Equal(writes, calls.Count);
                 Assert.All(calls, arguments => Assert.Equal("catalog", arguments[^1]));
-                Assert.All(Llamadas(code, @"\bRackDoorRules\.PlanSelectiveApply"), arguments => Assert.Equal("catalog", arguments[^1]));
+                Assert.All(Llamadas(code, @"\bRackDoorRules\.PlanSelectiveApply"), arguments => Assert.Matches(@"^RackCommandSupport\.LinkedContext\(_?document, catalog\)$", arguments[^1]));
             }
         }
 

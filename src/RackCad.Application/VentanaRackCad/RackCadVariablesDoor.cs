@@ -25,6 +25,9 @@ namespace RackCad.Application.VentanaRackCad
         CustomPropertiesReadResult ProjectProperties,
         string Reason)
     {
+        /// <summary>The dimension styles of the drawing, for the list «Estilo de cota» (I-74 Lote 18); null when they were not read.</summary>
+        public IReadOnlyList<string> DimensionStyles { get; init; }
+
         public static VariablesDoorRead Refused(long requestId, string reason)
             => new VariablesDoorRead(requestId, false, null, Array.Empty<ProjectVariableScanEntry>(), null, reason);
 

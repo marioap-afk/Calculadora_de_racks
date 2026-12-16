@@ -87,11 +87,16 @@ public class SelectiveReconciledSystemTests
         Assert.Same(editorSystem, SelectiveReconciledSystem.For(edited, editorSystem, Copy(edited), Catalog, out var error));
         Assert.Null(error);
 
-        // I-74 Lote 06: «Numerar frentes» is a row of the catalogue now (ADR-0058); Lote 08 (ADR-0060): the scale of the annotations too. The
-        // style of the dimensions is still outside it.
+        // I-74 Lote 06: «Numerar frentes» is a row of the catalogue now (ADR-0058); Lote 08 (ADR-0060): the scale of the annotations too; Lote
+        // 18: the style of the dimensions too. The template a level came from is still outside it.
         var other = Copy(edited);
-        other.DimensionStyle = "OTRO_ESTILO";
+        other.Bays[0].Levels[0].NivelTemplateId = "OTRA_PLANTILLA";
         Assert.Same(editorSystem, SelectiveReconciledSystem.For(edited, editorSystem, other, Catalog, out error));
+        Assert.Null(error);
+
+        var styled = Copy(edited);
+        styled.DimensionStyle = "OTRO_ESTILO";
+        Assert.Equal("OTRO_ESTILO", SelectiveReconciledSystem.For(edited, editorSystem, styled, Catalog, out error).DimensionStyle);
         Assert.Null(error);
 
         var scaled = Copy(edited);

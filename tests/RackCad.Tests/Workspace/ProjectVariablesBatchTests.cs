@@ -191,11 +191,12 @@ namespace RackCad.Tests
 
         [Theory]
         [InlineData("6,5", "Usa punto decimal: 6.5.")]
-        [InlineData("0", "Tiene que ser mayor que cero.")]
+        [InlineData("-1", "Tiene que ser mayor o igual que cero.")]
+        [InlineData("", "Escribe un número mayor o igual que cero, o «=» y una fórmula.")]
         [InlineData("=", "Después de «=» va la fórmula.")]
         [InlineData("=Holgura Inexistente + 1", "No hay ninguna variable llamada «Holgura Inexistente».")]
         [InlineData("=FOO(2)", "Función desconocida «FOO»: solo hay MIN, MAX y ABS.")]
-        [InlineData("=2 - 3", "El resultado tiene que ser mayor que cero (da -1).")]
+        [InlineData("=2 - 3", "El resultado tiene que ser mayor o igual que cero (da -1).")]
         public void AWrongDefinitionSaysWhatIsWrongInItsField(string text, string expected)
         {
             var result = Plan(Holguras(), Array.Empty<ProjectVariableScanEntry>(), new ProjectVariableDraftRow(IdA, false, "Holgura General", text));

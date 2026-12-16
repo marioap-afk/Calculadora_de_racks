@@ -157,8 +157,6 @@ namespace RackCad.Application.VentanaRackCad
     /// </summary>
     public sealed partial class SelectiveDraftEditor
     {
-        private const string AutomaticDimensionStyle = "(Automático)";
-
         private static readonly PropertyId Tolerance = ProjectPropertyIds.SelectivePalletTolerance;
         private static readonly PropertyId Clearance = ProjectPropertyIds.SelectiveVerticalClearance;
         private static readonly PropertyId Peralte = ProjectPropertyIds.SelectivePostPeralte;
@@ -354,8 +352,22 @@ namespace RackCad.Application.VentanaRackCad
         // A context built for a test may leave the boxes out of its rows: then the draft holds the policy apart, as it did before the lote.
         private DimensionViewVisibility? _unlinkableViews;
 
-        /// <summary>The dimension style; blank (or «(Automático)») is the automatic one.</summary>
-        public string DimensionStyle { get; set; }
+        /// <summary>
+        /// The dimension style; null (or «(Automático)») is the automatic one. A rack row (I-74 Lote 18): read only while a variable of the list
+        /// «Estilo de cota» governs it.
+        /// </summary>
+        public string DimensionStyle
+        {
+            get => _values.TryGetValue(SelectiveChoiceProperties.DimensionStyle, out var value) ? DrawingDimensionStyles.Of(value) : _unlinkableStyle;
+            set
+            {
+                if (_values.ContainsKey(SelectiveChoiceProperties.DimensionStyle)) _values[SelectiveChoiceProperties.DimensionStyle] = DrawingDimensionStyles.Code(value);
+                else _unlinkableStyle = DrawingDimensionStyles.Named(value);
+            }
+        }
+
+        // A context built for a test may leave the style out of its rows: then the draft holds it apart, as it did before the lote.
+        private string _unlinkableStyle;
 
         /// <summary>
         /// The views chosen by the user: the policy of the classic editor, keeping the unknown bits of the loaded one. Boxes that are back to
@@ -1697,7 +1709,6 @@ namespace RackCad.Application.VentanaRackCad
         {
             var slot = _state.FondoMatrices.Count > 0 ? _state.FondoMatrices[0] : null;
             var depth = slot != null && slot.Depth > 0.0 ? slot.Depth : SelectiveRackDefaults.DefaultPalletDepth;
-            var style = string.IsNullOrWhiteSpace(DimensionStyle) || DimensionStyle.Trim() == AutomaticDimensionStyle ? null : DimensionStyle.Trim();
             return new SelectiveDesignInputs
             {
                 PostId = PostId.Trim(),
@@ -1719,7 +1730,7 @@ namespace RackCad.Application.VentanaRackCad
                 AnnotationScale = AnnotationScale > 0.0 ? AnnotationScale : 1.0,
                 Dimensions = Dimensions >= DimensionDetail.None && Dimensions <= DimensionDetail.Detailed ? Dimensions : DimensionDetail.None,
                 DimensionViews = DimensionViews,
-                DimensionStyle = style,
+                DimensionStyle = DimensionStyle,
                 SafetySelections = _safety.Where(Stays).Select(s => s.DeepCopy()).ToList(),
             };
         }

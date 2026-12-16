@@ -149,6 +149,21 @@ namespace RackCad.Tests
             Assert.Contains("F1 pasa de 3 niveles a 4 niveles", notice.Text);
         }
 
+        /// <summary>I-74 Lote 18 (decisión 10 del Owner): una longitud de 0 vale para un claro y no para una tarima.</summary>
+        [Fact]
+        public void ALengthOfZeroGovernsAClearanceAndNotAPallet()
+        {
+            var clear = Plan(Register(), Views(Linked(X, 50.0, "dynamic.cell.clear@1.1")), null, PeralteRow("0"));
+            Assert.True(clear.IsSuccess, Errors(clear));
+            Assert.Equal(0.0, Assert.Single(clear.Plan.LinkedMutations).Output.Dynamic.Fronts[0].Levels[0].ClearHeight);
+
+            var pallet = Plan(Register(), Views(Linked()), null, PeralteRow("0"));
+            Assert.False(pallet.IsSuccess);
+            Assert.StartsWith("Dinámico A no se podría redibujar con este borrador: «Profundidad de tarima»", Errors(pallet));
+            Assert.Contains("mayor que cero", Errors(pallet));
+            Assert.DoesNotContain("dynamic.", Errors(pallet));
+        }
+
         [Fact]
         public void AValueTheRackCannotTakeRefusesTheWholeDraftNamingTheRackAndTheField()
         {

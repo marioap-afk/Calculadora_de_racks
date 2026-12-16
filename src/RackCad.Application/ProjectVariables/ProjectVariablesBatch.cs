@@ -279,7 +279,7 @@ namespace RackCad.Application.ProjectVariables
                 // A provisional literal until its definition is bound below, so the names are all there to bind against. A variable of a
                 // list stores the text of an option, so its provisional one is an option too (ADR-0059 §2).
                 var provisional = VariableTypes.IsChoice(row.Type)
-                    ? VariableDefinition.Literal(ChoiceCodes.Of(string.IsNullOrWhiteSpace(row.DefinitionText) ? "?" : row.DefinitionText))
+                    ? VariableDefinition.Literal(ChoiceCodes.Of(row.Type, string.IsNullOrWhiteSpace(row.DefinitionText) ? "?" : row.DefinitionText))
                     : VariableDefinition.Literal(1.0);
                 document = RegistryMutation.Add(ProjectVariable.Create(
                     minted, finalName[row.Key].Length > 0 ? finalName[row.Key] : "(sin nombre)", row.Type, provisional))
@@ -314,7 +314,7 @@ namespace RackCad.Application.ProjectVariables
                     continue;
                 }
 
-                if (!TryBind(text, row.Type, namesForBinding, context.Products, out var definition, out var error))
+                if (!TryBind(text, row.Type, namesForBinding, context, out var definition, out var error))
                 {
                     errors.Add(new ProjectVariableDraftError(row.Key, ProjectVariableDraftField.Definition, error));
                     continue;
@@ -385,7 +385,7 @@ namespace RackCad.Application.ProjectVariables
                 var hadValue = !row.IsNew && baseValues.TryGetValue(row.Key, out var before) && before.HasValue;
                 if (!row.IsNew && !redefined.Contains(row.Key) && !hadValue) continue; // it had no value and the draft does not touch it
 
-                // VA-S5: not redefined and with the same result as now (also a value that is not greater than zero): it is how the drawing
+                // VA-S5: not redefined and with the same result as now (also a value its type does not admit): it is how the drawing
                 // is, not something the draft did (correction 6 of the review).
                 if (!row.IsNew && !redefined.Contains(row.Key) && baseEvaluation != null
                     && RegistryResultComparer.Equals(baseEvaluation.Result(SymbolId.ProjectVariable(id.Value)), result)) continue;
@@ -394,7 +394,7 @@ namespace RackCad.Application.ProjectVariables
                 var why = result.Succeeded
                     ? row.Type == VariableType.Boolean ? "Tiene que ser Sí o No."
                     : VariableTypes.IsChoice(row.Type) ? "Elige una opción de la lista."
-                    : "El resultado tiene que ser mayor que cero (da " + Format(result.Value) + ")."
+                    : "El resultado tiene que ser " + VariableTypes.Bound(row.Type) + " (da " + Format(result.Value) + ")."
                     : Explain(result, finalUsable, keyOfId, finalName);
                 errors.Add(new ProjectVariableDraftError(row.Key, ProjectVariableDraftField.Definition,
                     redefined.Contains(row.Key) || row.IsNew ? why : "Con este borrador deja de tener valor. " + why));
@@ -554,7 +554,15 @@ namespace RackCad.Application.ProjectVariables
                 if (!effective.IsSuccess)
                 {
                     errors.Add(new ProjectVariableDraftError(rack, ProjectVariableDraftField.Rack,
-                        RackLabel(rackNames.TryGetValue(rack, out var n) ? n : null) + " no se podría redibujar con este borrador: " + effective.Error));
+                        RackLabel(rackNames.TryGetValue(rack, out var n) ? n : null) + " no se podría redibujar con este borrador: " + (effective.FieldReason ?? effective.Error)));
+                    continue;
+                }
+
+                // I-74 Lote 18: every rack this batch draws again, whatever changed in it.
+                if (DrawingDimensionStyles.Refusal(authored[rack], effective.Design, context) is { } style)
+                {
+                    errors.Add(new ProjectVariableDraftError(rack, ProjectVariableDraftField.Rack,
+                        RackLabel(rackNames.TryGetValue(rack, out var named) ? named : null) + " no se podría redibujar con este borrador: " + style));
                     continue;
                 }
 
@@ -600,18 +608,18 @@ namespace RackCad.Application.ProjectVariables
         }
 
         private static bool TryBind(
-            string text, VariableType type, UsableProjectVariablesRegistry names, Catalogs.RackCatalog products, out VariableDefinition definition,
+            string text, VariableType type, UsableProjectVariablesRegistry names, SelectiveLinkedContext decision, out VariableDefinition definition,
             out string error)
         {
             if (type == VariableType.Boolean) return TryBindYesNo(text, out definition, out error);
-            if (VariableTypes.IsChoice(type)) return TryBindChoice(text, type, products, out definition, out error);
+            if (VariableTypes.IsChoice(type)) return TryBindChoice(text, type, decision, out definition, out error);
 
             definition = null;
             error = null;
             var source = (text ?? string.Empty).Trim();
             if (source.Length == 0)
             {
-                error = "Escribe un número mayor que cero, o «=» y una fórmula.";
+                error = "Escribe un número " + VariableTypes.Bound(type) + ", o «=» y una fórmula.";
                 return false;
             }
 
@@ -620,19 +628,19 @@ namespace RackCad.Application.ProjectVariables
                 if (double.TryParse(source, NumberStyles.Float, CultureInfo.InvariantCulture, out var literal)
                     && !double.IsNaN(literal) && !double.IsInfinity(literal))
                 {
-                    if (literal <= 0.0)
+                    if (!VariableTypes.Admits(type, literal))
                     {
-                        error = "Tiene que ser mayor que cero.";
+                        error = "Tiene que ser " + VariableTypes.Bound(type) + ".";
                         return false;
                     }
 
-                    definition = VariableDefinition.Literal(literal);
+                    definition = VariableDefinition.Literal(literal + 0.0); // «-0» is 0
                     return true;
                 }
 
                 error = source.IndexOf(',') >= 0 && double.TryParse(source.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out _)
                     ? "Usa punto decimal: " + source.Replace(',', '.') + "."
-                    : "Escribe un número mayor que cero" + (type == VariableType.Length ? " (en pulgadas)" : string.Empty) + ", o «=» y una fórmula.";
+                    : "Escribe un número " + VariableTypes.Bound(type) + (type == VariableType.Length ? " (en pulgadas)" : string.Empty) + ", o «=» y una fórmula.";
                 return false;
             }
 
@@ -698,7 +706,7 @@ namespace RackCad.Application.ProjectVariables
 
         // The definition of a variable of a list: the text of its option, as the page sends it (ADR-0059 §2), never a formula. It is an
         // option of its list whenever the list is known: «Cotas» always, the others with the products (revisión única, hallazgo 3).
-        private static bool TryBindChoice(string text, VariableType type, Catalogs.RackCatalog products, out VariableDefinition definition, out string error)
+        private static bool TryBindChoice(string text, VariableType type, SelectiveLinkedContext context, out VariableDefinition definition, out string error)
         {
             definition = null;
             var source = (text ?? string.Empty).Trim();
@@ -714,13 +722,13 @@ namespace RackCad.Application.ProjectVariables
                 return false;
             }
 
-            if (SelectiveChoiceOffers.NotAnOption(type, products, source) is { } notAnOption)
+            if (SelectiveChoiceOffers.NotAnOptionIn(type, context, source) is { } notAnOption)
             {
                 error = notAnOption;
                 return false;
             }
 
-            definition = VariableDefinition.Literal(ChoiceCodes.Of(source));
+            definition = VariableDefinition.Literal(ChoiceCodes.Of(type, source));
             error = null;
             return true;
         }

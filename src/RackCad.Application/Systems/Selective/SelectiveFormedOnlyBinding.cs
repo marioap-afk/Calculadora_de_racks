@@ -50,14 +50,14 @@ namespace RackCad.Application.Systems.Selective
                 throw new ArgumentNullException(nameof(document));
             }
 
-            // An absent construction is formed (ADR-0054): only a present one can be structural.
-            return Refusal(document, document.HeaderConstruction ?? FrameConstruction.Formed);
+            return Refusal(document, document.HeaderConstruction);
         }
 
         /// <summary>The same for a document whose cabeceras are of <paramref name="construction"/>, the one a variable gives (I-74 Lote 18).</summary>
-        internal static string Refusal(SelectivePalletDesignDocument document, FrameConstruction construction)
+        internal static string Refusal(SelectivePalletDesignDocument document, FrameConstruction? construction)
         {
-            var structural = HeaderConstructionRules.For(construction).IsStructural;
+            // An absent construction is formed (ADR-0054): only a present one can be structural.
+            var structural = construction.HasValue && HeaderConstructionRules.For(construction.Value).IsStructural;
             return Refuse(structural, document.HasBindingEntry(ProjectPropertyIds.SelectivePostPeralte))
                    ?? (structural && document.HasBindingEntry(SelectiveChoiceProperties.Post) ? PostRefusalText : null);
         }

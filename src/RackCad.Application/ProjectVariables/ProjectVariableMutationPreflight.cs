@@ -99,7 +99,7 @@ namespace RackCad.Application.ProjectVariables
                         ? "Una variable Sí/No solo vale Sí o No."
                         : VariableTypes.IsChoice(type)
                         ? "Una variable de lista solo vale una opción de su lista."
-                        : "El valor resultante de la nueva variable tiene que ser mayor que cero.",
+                        : "El valor resultante de la nueva variable tiene que ser " + VariableTypes.Bound(type) + ".",
                     new AttemptedStateFailure(symbol, "Domain", new[] { "Domain" }),
                     Array.Empty<string>());
             }

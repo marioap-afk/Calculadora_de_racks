@@ -142,22 +142,21 @@ namespace RackCad.Tests
             Assert.NotEqual(a.Plan.RegistryMutation.VariableId, b.Plan.RegistryMutation.VariableId);
         }
 
+        // I-74 Lote 18 (decisión 10 del Owner): una longitud puede valer 0, y quien no lo admite es el campo; un número sigue siendo mayor que cero.
         [Theory]
-        [InlineData("0")]
-        [InlineData("-0")]
-        public void Create_DE_LONGITUD_CERO_SIGUE_FALLANDO_POR_DOMINIO(string caso)
+        [InlineData(VariableType.Length, 0.0, null)]
+        [InlineData(VariableType.Length, -0.0, null)]
+        [InlineData(VariableType.Length, -1.0, "El valor resultante de la nueva variable tiene que ser mayor o igual que cero.")]
+        [InlineData(VariableType.Number, 0.0, "El valor resultante de la nueva variable tiene que ser mayor que cero.")]
+        public void Create_JUZGA_EL_CERO_SEGUN_EL_TIPO(VariableType tipo, double valor, string motivo)
         {
-            // I-74 Lote 02 (V3 §4.4, P-L02-05): el dominio de una holgura vinculada pasa a >= 0, pero la regla Length > 0 al ESCRIBIR una
-            // definicion no cambia (ProjectVariableMutationPreflight.cs:87).
-            var valor = caso == "-0" ? -0.0 : 0.0;
-            Assert.Equal(caso == "-0", double.IsNegative(valor));
+            var r = ProjectVariableMutationPreflight.Create("Cero", tipo, VariableDefinition.Literal(valor));
 
-            var r = ProjectVariableMutationPreflight.Create("Cero", VariableType.Length, VariableDefinition.Literal(valor));
-
-            Assert.False(r.IsSuccess);
+            Assert.Equal(motivo == null, r.IsSuccess);
+            if (motivo == null) return;
             Assert.Equal(VariableMutationOutcome.Error, r.Outcome);
             Assert.True(r.Plan.IsEmpty);
-            Assert.Equal("El valor resultante de la nueva variable tiene que ser mayor que cero.", r.Error);
+            Assert.Equal(motivo, r.Error);
             Assert.Equal("Domain", r.AttemptedStateFailure.Category);
             Assert.Equal(new[] { "Domain" }, r.AttemptedStateFailure.DiagnosticCodes);
         }

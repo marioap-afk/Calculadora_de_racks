@@ -112,8 +112,8 @@ namespace RackCad.Tests
         [Fact]
         public void ThereIsOneTypeOfVariableForEachList()
         {
-            // I-74 Lote 16: the roller of a bed and the side of a safety piece; Lote 17: the beds of a Push Back; Lote 18: where the tope goes and against what, and the type of cabecera.
-            Assert.Equal(14, VariableTypes.Choices.Count);
+            // I-74 Lote 16: the roller of a bed and the side of a safety piece; Lote 17: the beds of a Push Back; Lote 18: where the tope goes and against what, the type of cabecera and the dimension style.
+            Assert.Equal(15, VariableTypes.Choices.Count);
             Assert.All(VariableTypes.Choices, type => Assert.True(VariableTypes.IsSupported(type) && VariableTypes.IsChoice(type)));
             Assert.False(VariableTypes.IsChoice(VariableType.Length));
             Assert.False(VariableTypes.IsChoice(VariableType.Boolean));
@@ -341,7 +341,7 @@ namespace RackCad.Tests
             var tokens = Eight.Select(row => (string)row[0]).Select(token => token.Split('@')[0]).OrderBy(token => token, StringComparer.Ordinal);
             // I-74 Lote 12: the back larguero holds only with the front one of its cell; its cases are in LinkedBackBeamTests.
             Assert.Equal(LinkedPropertyContractCases.ChoiceTokens.Concat(LinkedPropertyContractCases.ChoiceElementRows)
-                .Where(token => token != "selective.cell.backBeam" && token != "selective.headerType" // LinkedHeaderTypeTests
+                .Where(token => token != "selective.cell.backBeam" && token != "selective.headerType" && token != "selective.dimensionStyle" // LinkedHeaderTypeTests, LinkedDimensionStyleTests
                     && !LinkedPropertyContractCases.SafetyChoiceRows.Contains(token)) // LinkedSafetyFieldTests
                 .OrderBy(token => token, StringComparer.Ordinal), tokens);
         }

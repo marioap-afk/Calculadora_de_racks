@@ -48,7 +48,10 @@ namespace RackCad.Plugin.VentanaRackCad
 
                 var registry = RackSelectivoCommands.ReadProjectVariables(document, out var entries);
                 var properties = CustomPropertiesExecutor.ReadProject(document).Collection;
-                door?.AnswerVariablesRead(new VariablesDoorRead(pending.RequestId, true, registry, entries, properties, null));
+                door?.AnswerVariablesRead(new VariablesDoorRead(pending.RequestId, true, registry, entries, properties, null)
+                {
+                    DimensionStyles = RackCommandSupport.ReadDimensionStyleNames(document), // I-74 Lote 18: the list «Estilo de cota»
+                });
             }
             catch (System.Exception ex)
             {
@@ -85,7 +88,7 @@ namespace RackCad.Plugin.VentanaRackCad
                 var registry = RackSelectivoCommands.ReadProjectVariables(document, out var entries);
                 var properties = CustomPropertiesExecutor.ReadProject(document).Collection;
                 var products = RackCatalogLoader.Load();
-                var plan = VariablesDoorRules.PlanWrite(registry, entries, properties, write, SelectiveLinkedContext.Of(products));
+                var plan = VariablesDoorRules.PlanWrite(registry, entries, properties, write, RackCommandSupport.LinkedContext(document, products));
                 if (!plan.CanWrite)
                 {
                     door?.AnswerVariablesWrite(new VariablesDoorWritten(pending.RequestId, false, plan.Reason));

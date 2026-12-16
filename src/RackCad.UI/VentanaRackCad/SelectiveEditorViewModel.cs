@@ -713,7 +713,7 @@ namespace RackCad.UI.VentanaRackCad
         private const string NotInN1Text = "No en N1";
 
         // S-27 (M-10): the first entry of the list of dimension styles, as in the classic editor (no named style).
-        private const string AutomaticStyle = "(Automático)";
+        private const string AutomaticStyle = DrawingDimensionStyles.Automatic;
 
         // The names of the groups of segmented buttons, for UI Automation.
         private const string ScopeGroup = "Alcance de la edición";
@@ -2783,6 +2783,7 @@ namespace RackCad.UI.VentanaRackCad
         {
             var list = AnnotationFieldsAsBuilt().ToList();
             PlaceRackChoiceLink(list, "dims", SelectiveChoiceProperties.Dimensions); // I-74 Lote 07 (ADR-0059): beside its list
+            PlaceRackChoiceLink(list, "dimStyle", SelectiveChoiceProperties.DimensionStyle); // I-74 Lote 18
 
             // I-74 Lote 08 (ADR-0060): the scale is a rack row, and with variables its linkable field takes the place of the literal one, here;
             // without them it keeps the field of always, as «Fondos».
@@ -2819,11 +2820,12 @@ namespace RackCad.UI.VentanaRackCad
             // with kept even when the drawing does not have it, so it is written back as it was read.
             new SelectiveChoiceItem("dimStyle", "Estilo de cota", StyleOptions(), NamedStyle(_editor.DimensionStyle) ?? AutomaticStyle,
                 "O un estilo del dibujo: la ventana siempre los lee.",
-                value => Apply(() =>
-                {
-                    _editor.DimensionStyle = value == AutomaticStyle ? null : value;
-                    return Done;
-                }), !CanEdit),
+                value => _editor.IsLinked(SelectiveChoiceProperties.DimensionStyle) ? GovernedListText // I-74 Lote 18: its variable governs it
+                    : Apply(() =>
+                    {
+                        _editor.DimensionStyle = value == AutomaticStyle ? null : value;
+                        return Done;
+                    }), !CanEdit),
         };
 
         // «(Automático)», the styles of the drawing, then the style the rack opened with and the current one, when the drawing lacks them.
@@ -2839,11 +2841,7 @@ namespace RackCad.UI.VentanaRackCad
         }
 
         // A style with a name, trimmed; null for the automatic one (blank or «(Automático)»), as the draft writes it.
-        private static string NamedStyle(string style)
-        {
-            var trimmed = style?.Trim();
-            return string.IsNullOrEmpty(trimmed) || trimmed == AutomaticStyle ? null : trimmed;
-        }
+        private static string NamedStyle(string style) => DrawingDimensionStyles.Named(style);
 
         // The inspector of the cells: the pallet, the larguero and its peralte (only those the catalog allows for the larguero of every cell,
         // as the list of the classic editor), and the manual values.

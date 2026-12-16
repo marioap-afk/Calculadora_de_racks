@@ -421,7 +421,8 @@ namespace RackCad.Application.VentanaRackCad
             RackCatalog catalog = null)
             => PlanSelectiveApply(kind, designJson, registry, write, SelectiveLinkedContext.Of(catalog));
 
-        internal static SelectiveApplyPlan PlanSelectiveApply(string kind, string designJson, ProjectVariablesReadResult registry, SelectiveDoorWrite write,
+        /// <summary>The same plan with the whole context of the decision: the products and the dimension styles of the drawing (I-74 Lote 18).</summary>
+        public static SelectiveApplyPlan PlanSelectiveApply(string kind, string designJson, ProjectVariablesReadResult registry, SelectiveDoorWrite write,
             SelectiveLinkedContext context)
         {
             const string NotReadable = "El rack del dibujo no es un Selectivo legible: no se escribió nada.";
@@ -510,6 +511,10 @@ namespace RackCad.Application.VentanaRackCad
                 var refusal = FitRefusal(open.Design, write, reconciled.Effective, changes, context);
                 if (refusal != null) return new SelectiveApplyPlan(false, null, refusal);
             }
+
+            // I-74 Lote 18: the style of a variable that the drawing lacks is not drawn with another one in silence.
+            if (DrawingDimensionStyles.Refusal(reconciled.Authored, reconciled.Effective, context) is { } style)
+                return new SelectiveApplyPlan(false, null, char.ToUpperInvariant(style[0]) + style.Substring(1) + " No se escribió nada.");
 
             return new SelectiveApplyPlan(true, saved, null);
         }
