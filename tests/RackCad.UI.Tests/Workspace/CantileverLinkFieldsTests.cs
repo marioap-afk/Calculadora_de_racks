@@ -129,6 +129,30 @@ namespace RackCad.UI.Tests
             }
         }
 
+        /// <summary>With the end plate of a variable, the thickness and the height of the stop are written before the variable puts them.</summary>
+        [Theory]
+        [InlineData("def")]
+        [InlineData("insp")]
+        public void TheHeightOfAStopIsWrittenBeforeItsVariablePutsIt(string arm)
+        {
+            var none = Variables(Variable(1, "X", VariableType.Length, 3.0), Variable(7, "EXTREMO", VariableType.ChoiceArmEnd, null, "None"));
+            var vm = new CantileverEditorViewModel(Draft(), "CAN-1", _ => { }, linked: LinkedPropertyOptions.ForCantilever(none, out _));
+            if (arm == "insp") vm.ClickCell(new CantileverLineCell(0, 0, CantileverArmSide.PositiveY), control: false, shift: false);
+            Assert.IsNotType<SelectiveElementFieldItem>(Plain(vm, arm + ".stop"));
+            Assert.True(Plain(vm, arm + ".endT").IsReadOnly);
+
+            Enter(Element(vm, arm + ".end.link"), "=EXTREMO");
+            Assert.Equal("Se usa cuando su variable ponga «Placa con tope».", Plain(vm, arm + ".stop").Hint);
+            Enter(Element(vm, arm + ".stop"), "=X");
+            Enter(Element(vm, arm + ".endT"), "0.25");
+            Assert.Equal((2, true), (Linked(vm).Length, vm.CanUpdate)); // the thickness is a number
+
+            vm.TakeVariables(Variables(Variable(1, "X", VariableType.Length, 3.0), Variable(7, "EXTREMO", VariableType.ChoiceArmEnd, null, "Stop")));
+            var end = (arm == "def" ? vm.Draft.Design.DefaultArmTemplate : vm.Draft.Matrix.Effective(new CantileverLineCell(0, 0, CantileverArmSide.PositiveY))).EndPlate;
+            Assert.Equal((CantileverArmEndPlateMode.Stop, 3.0, 0.25), (end.Mode, end.ExtraStopHeight, end.Thickness));
+            Assert.Equal((string.Empty, true), (Plain(vm, arm + ".stop").Hint ?? string.Empty, vm.Draft.IsResolved));
+        }
+
         /// <summary>A new line has no section and no cut, and they can be given to a variable before they have a value.</summary>
         [Fact]
         public void ANewLineIsMadeWithVariablesFromItsFirstField()

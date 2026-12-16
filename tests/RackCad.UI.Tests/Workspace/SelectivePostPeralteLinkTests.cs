@@ -298,7 +298,7 @@ namespace RackCad.UI.Tests
             Assert.Equal("3,5", item.Text);
             Assert.True(item.IsPending);
             Assert.Equal(3.0, vm.Draft.PostPeralte);
-            Assert.Equal("Peralte del poste: '3,5' no es un numero valido.", item.PendingText);
+            Assert.Equal("Peralte del poste: '3,5' no es un número válido.", item.PendingText);
         }
 
         [Theory]

@@ -617,7 +617,7 @@ namespace RackCad.Application.ProjectVariables
         private string InvalidLiteralMessage(string text)
             => _domain == LinkedPropertyDomain.YesNo ? YesNoLiteralMessage
                 : _domain == LinkedPropertyDomain.Choice ? ChoiceLiteralMessage
-                : _emptyIsAutomatic && IsNumber(text, out _) ? _automatic == 0.0 ? ZeroIsNotEmptyMessage : NegativeIsNotEmptyMessage : "'" + text + "' no es un numero valido.";
+                : _emptyIsAutomatic && IsNumber(text, out _) ? _automatic == 0.0 ? ZeroIsNotEmptyMessage : NegativeIsNotEmptyMessage : "'" + text + "' no es un número válido.";
 
         /// <summary>What a yes/no admits when what was written is neither (I-74 Lote 06, ADR-0058).</summary>
         public const string YesNoLiteralMessage = "Escribe Sí, No o el nombre de una variable Sí/No con «=».";

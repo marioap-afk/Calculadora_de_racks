@@ -581,7 +581,7 @@ namespace RackCad.Tests
             session.Type("abc");
             var invalido = session.TryStage();
             Assert.Equal(LinkedPropertyStageOutcome.Blocked, invalido.Outcome);
-            Assert.Equal("'abc' no es un numero valido.", invalido.Error);
+            Assert.Equal("'abc' no es un número válido.", invalido.Error);
         }
 
         [Theory]

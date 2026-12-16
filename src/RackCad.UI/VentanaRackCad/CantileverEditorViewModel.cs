@@ -595,7 +595,8 @@ namespace RackCad.UI.VentanaRackCad
                 Field(CantileverLineField.ColumnBottomPlatePitch, "Paso de placa inferior", "in", null, ro),
             });
 
-            var end = d.DefaultArmTemplate?.EndPlate?.Mode ?? CantileverArmEndPlateMode.None;
+            var plate = _draft.HasEndPlate(null);
+            var stop = _draft.HasStopHeight(null);
             Sync(DefaultArmBodyItems, new object[]
             {
                 ArmPicker("def.section", "Sección del brazo", null, "Un canal doble exige una sección C.", ro),
@@ -613,9 +614,9 @@ namespace RackCad.UI.VentanaRackCad
             {
                 ArmChoice("def.end", "Placa de extremo: tipo", null, CantileverArmField.EndPlate, EndOptions, null, ro),
                 ArmField("def.endT", "Placa de extremo: espesor", "in", null, CantileverArmField.EndPlateThickness,
-                    end == CantileverArmEndPlateMode.None ? "Sin placa de extremo." : null, ro || end == CantileverArmEndPlateMode.None),
+                    plate ? null : "Sin placa de extremo.", ro || !plate),
                 ArmField("def.stop", "Altura extra de tope", "in", null, CantileverArmField.ExtraStopHeight,
-                    end != CantileverArmEndPlateMode.Stop ? "Solo con «Placa con tope»." : null, ro || end != CantileverArmEndPlateMode.Stop),
+                    stop ? StopHeightHint(null) : "Solo con «Placa con tope».", ro || !stop),
             });
             Sync(SeparatorItems, new object[]
             {
@@ -795,6 +796,11 @@ namespace RackCad.UI.VentanaRackCad
                 new DynamicFieldItem(key, label, unit, text.Text, text.Varies ? "Varía" : hint, value => Commit(() => _draft.WriteArm(cells, field, value)), readOnly),
                 MeasureOf(cells, field), PlacesOf(cells));
         }
+
+        // With an end plate of a variable the height is written before the stop comes, and it waits for it.
+        private string StopHeightHint(IReadOnlyCollection<CantileverLineCell> cells)
+            => _draft.ArmText(cells, CantileverArmField.EndPlate) is { Varies: false, Text: nameof(CantileverArmEndPlateMode.Stop) }
+                ? null : "Se usa cuando su variable ponga «Placa con tope».";
 
         private object[] ArmChoice(string key, string label, IReadOnlyCollection<CantileverLineCell> cells, CantileverArmField field,
             (string Value, string Label)[] options, string hint, bool readOnly)

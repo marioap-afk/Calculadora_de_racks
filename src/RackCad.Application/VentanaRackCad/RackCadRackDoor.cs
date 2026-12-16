@@ -329,11 +329,22 @@ namespace RackCad.Application.VentanaRackCad
         public static string CantileverWriteRefusal(CantileverLineDesign design, ProjectVariablesReadResult registry, bool newRack = false)
             => WriteRefusal(CantileverEffectiveDesign.Resolve(design, registry), newRack);
 
-        /// <summary>The same for a loose cama (I-74 Lote 20).</summary>
+        /// <summary>
+        /// Why a Cantilever of the drawing is not handed to another program now, or null (I-74 Lote 20): what is exported is what is drawn, and its
+        /// variables must still give it.
+        /// </summary>
+        public static string CantileverExportRefusal(CantileverLineDesign design, ProjectVariablesReadResult registry)
+        {
+            var now = CantileverEffectiveDesign.Resolve(design, registry);
+            return !now.IsSuccess ? UpdateAllText.Sentence(now.Error) + " No se exportó nada."
+                : now.Changed ? MovedText(now) + " y el dibujo tiene los de antes: no se exportó nada. Actualiza el rack y vuelve a exportarlo." : null;
+        }
+
+        /// <summary><see cref="DynamicWriteRefusal"/> for a loose cama (I-74 Lote 20).</summary>
         public static string CamaWriteRefusal(FlowBedConfiguration design, ProjectVariablesReadResult registry, RackCatalog catalog, bool newRack = false)
             => WriteRefusal(CamaEffectiveDesign.Resolve(design, registry, catalog), newRack);
 
-        /// <summary>The same for a loose cabecera (I-74 Lote 20).</summary>
+        /// <summary><see cref="DynamicWriteRefusal"/> for a loose cabecera (I-74 Lote 20).</summary>
         public static string CabeceraWriteRefusal(RackFrameConfiguration design, ProjectVariablesReadResult registry, RackCatalog catalog, bool newRack = false)
             => WriteRefusal(CabeceraEffectiveDesign.Resolve(design, registry, catalog), newRack);
 

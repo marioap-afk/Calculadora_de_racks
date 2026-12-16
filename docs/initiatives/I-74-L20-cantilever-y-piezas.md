@@ -69,7 +69,7 @@ reglas que en el Selectivo, Dinámico y Push Back: la variable manda, y lo que d
 4. **Los dos postes de una cabecera comparten el vínculo.** Con los postes por separado, los vínculos están en una tercera columna, y lo que da una variable
    se ve sin poder escribirse en cada poste.
 5. **Una variable no borra lo hecho a mano en una cabecera.** El alto de una variable ajusta la misma cabecera, con la regla de las plantillas de dibujo
-   (I-76). Otra plantilla u otro tipo la generan de nuevo: si hay cambios a mano, se rehúsa y lo dice.
+   (I-76); si lo hecho a mano no cabe en ese alto, se rehúsa. Otra plantilla u otro tipo la generan de nuevo: con cambios a mano, se rehúsan. Siempre lo dice.
 6. **Un campo vacío es «automático»**: la altura de columna, los paneles, el paso de rodillos, el freno, los peraltes. Al vincularlo, la variable pone el valor;
    para volver a automático se desvincula y se vacía.
 7. **Todo lo demás es lo de siempre:** cambiar la variable redibuja los racks que la usan; «Actualizar todo», reparar y desvincular valen para los tres; un

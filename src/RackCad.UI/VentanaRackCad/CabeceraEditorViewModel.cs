@@ -882,7 +882,8 @@ namespace RackCad.UI.VentanaRackCad
             }
 
             CleanSelection(resetToFirst: !keepSelection);
-            Say(result.Notice, false);
+            ForgetWhatTheTypeDoesNotHave();
+            Say(DraftLinkFields.Join(result.Notice, _links.TakeDropped()), false);
             Rebuild();
         }
 

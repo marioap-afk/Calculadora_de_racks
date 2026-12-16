@@ -205,7 +205,7 @@ namespace RackCad.Application.VentanaRackCad
         public void Load(CantileverLineDesign design, string name, IReadOnlyDictionary<PropertyId, string> variables = null)
         {
             _design = (design ?? new CantileverLineDesign()).DeepCopy();
-            LoadLinks(_design.ValueLinks, variables);
+            ReadLinks(variables);
             _baselineLinks = SnapshotLinks();
             _name = Trimmed(name);
             _computation = Build(_design);
@@ -226,7 +226,7 @@ namespace RackCad.Application.VentanaRackCad
             if (computation == null) return false;
             _design = copy;
             _computation = computation;
-            LoadLinks(_design.ValueLinks, variables);
+            ReadLinks(variables);
             return true;
         }
 

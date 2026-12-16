@@ -199,6 +199,7 @@ namespace RackCad.UI.VentanaRackCad
 
             if (!edit.Applied) return edit.Error;
             CleanSelection(resetToFirst: byHand.HasValue);
+            ForgetWhatTheTypeDoesNotHave();
             Rebuild();
             Say(DraftLinkFields.Join(edit.Notice ?? _editor.Notice, _links.TakeDropped()), error: false);
             return null;
@@ -207,6 +208,16 @@ namespace RackCad.UI.VentanaRackCad
         private static string HeightChangeText(double height) => "Cambiar el alto a " + CabeceraDraftEditor.Inches(height);
 
         // ------------------------------------------------------------------ what was written and is not confirmed
+
+        // What was being written in a field that a cabecera of this type does not have cannot be confirmed any more: it goes, and it is said. It is
+        // the text of the message when something went.
+        private void ForgetWhatTheTypeDoesNotHave()
+        {
+            foreach (var property in CabeceraLinkedProperties.All)
+            {
+                if (!CabeceraLinkedProperties.IsOf(_editor.Construction, property)) _links.Forget(property);
+            }
+        }
 
         private bool LinkPending => _links.Pending;
 

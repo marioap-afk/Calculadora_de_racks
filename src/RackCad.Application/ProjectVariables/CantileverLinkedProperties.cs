@@ -29,8 +29,8 @@ namespace RackCad.Application.ProjectVariables
         /// <summary>Why the field never takes that value, whatever the line is; null when it takes it.</summary>
         internal Func<double, string> Refuses { get; init; }
 
-        /// <summary>Whether the line has the piece the field is about, and why not when it has none.</summary>
-        internal Func<CantileverLineDesign, SelectivePlace, bool> Has { get; init; }
+        /// <summary>Whether the line has the piece the field is about, knowing which fields a variable gives, and why not when it has none.</summary>
+        internal Func<CantileverLineDesign, SelectivePlace, Func<PropertyId, bool>, bool> Has { get; init; }
 
         internal string Missing { get; init; }
 
@@ -209,8 +209,12 @@ namespace RackCad.Application.ProjectVariables
         }
 
         /// <summary>True when the line has the element of that row now: the arm of the cell, and the piece its field is about.</summary>
-        internal static bool Exists(CantileverLineDesign design, CantileverLinkedProperty row)
-            => HasPlace(design, row) && (row.Of.Has?.Invoke(design, row.Place ?? default) ?? true);
+        internal static bool Exists(CantileverLineDesign design, CantileverLinkedProperty row, Func<PropertyId, bool> linked = null)
+            => HasPlace(design, row) && (row.Of.Has?.Invoke(design, row.Place ?? default, linked ?? (element => design.ValueLinks.ContainsKey(element.Value))) ?? true);
+
+        /// <summary>The end plate of the default arm, or of the arm of that cell.</summary>
+        internal static PropertyId EndPlateOf(CantileverLineCell? cell)
+            => cell is { } at ? PlaceOf(at).Of(ArmOf(CantileverArmField.EndPlate, ofCell: true)) : ArmOf(CantileverArmField.EndPlate, ofCell: false);
 
         /// <summary>Why the line has not that element: «el rack no tiene E5 · N1 +Y».</summary>
         internal static string MissingText(CantileverLineDesign design, CantileverLinkedProperty row)
@@ -373,7 +377,9 @@ namespace RackCad.Application.ProjectVariables
             yield return Of(CantileverArmField.ExtraStopHeight, VariableType.Length, LinkedPropertyDomain.NonNegative, arm => arm.EndPlate?.ExtraStopHeight ?? 0.0,
                 "Altura extra de tope del brazo", "altura extra de tope del brazo", true, Order.Measure) with
             {
-                Has = (design, place) => ArmAt(design, kind, place).EndPlate?.Mode == CantileverArmEndPlateMode.Stop,
+                // With an end plate of a variable the height waits for the stop: it is written before, and it stays when the stop goes.
+                Has = (design, place, linked) => ArmAt(design, kind, place).EndPlate?.Mode == CantileverArmEndPlateMode.Stop
+                    || linked(EndPlateOf(kind == null ? null : CellOf(place))),
                 Missing = "su placa de extremo no es «Placa con tope»",
             };
         }

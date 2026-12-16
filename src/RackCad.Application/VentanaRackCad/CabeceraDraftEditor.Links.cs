@@ -21,7 +21,7 @@ namespace RackCad.Application.VentanaRackCad
     public sealed partial class CabeceraDraftEditor
     {
         // What each field did not take of the value of its variable. A template put before its type may be refused, and taken right after.
-        private readonly Dictionary<PropertyId, string> _refusedPuts = new Dictionary<PropertyId, string>();
+        private readonly Dictionary<PropertyId, (double Value, string Reason)> _refusedPuts = new Dictionary<PropertyId, (double, string)>();
         private bool _onStandard;
 
         /// <summary>What the last change made through a linkable field left to say; null for nothing.</summary>
@@ -46,11 +46,19 @@ namespace RackCad.Application.VentanaRackCad
         private protected override void AfterPut(DraftLinkedProperty row)
         {
             if (row.PutOrder < CabeceraLinkedProperty.Pieces) PutAgain(other => other.PutOrder > row.PutOrder);
+            if (!row.PropertyId.Equals(CabeceraLinkedProperties.Height)) return;
+
+            // A type or a template that did not fit in the height of before may fit in this one.
+            foreach (var element in new[] { CabeceraLinkedProperties.Type, CabeceraLinkedProperties.Template })
+            {
+                if (_refusedPuts.TryGetValue(element, out var refused) && IsLinked(element))
+                    SetSource(new[] { element }, StateOf(element), refused.Value, VariableOf(element));
+            }
         }
 
         internal override bool ComposeLinks(out string error)
         {
-            error = StructuralLinkRefusal() ?? _refusedPuts.Values.FirstOrDefault() ?? LinkRefusal();
+            error = StructuralLinkRefusal() ?? _refusedPuts.Values.Select(refused => refused.Reason).FirstOrDefault() ?? LinkRefusal();
             _refusedPuts.Clear();
             if (error != null) return false;
             _config.ValueLinks.Clear();
@@ -97,11 +105,11 @@ namespace RackCad.Application.VentanaRackCad
 
         // ------------------------------------------------------------------ how a value is put
 
-        internal void TakePut(CabeceraLinkedProperty row, CabeceraEdit edit)
+        internal void TakePut(CabeceraLinkedProperty row, double value, CabeceraEdit edit)
         {
             if (_onStandard) return;
             if (edit.Applied) _refusedPuts.Remove(row.PropertyId);
-            else _refusedPuts[row.PropertyId] = row.Text.Title + ": " + edit.Error;
+            else _refusedPuts[row.PropertyId] = (value, row.Text.Title + ": " + edit.Error);
             Notice = edit.Notice ?? Notice;
         }
 
@@ -115,26 +123,73 @@ namespace RackCad.Application.VentanaRackCad
             return string.IsNullOrWhiteSpace(id) ? null : id.Trim();
         }
 
-        /// <summary>«Alto» of a variable: the same cabecera at that height.</summary>
+        /// <summary>
+        /// «Alto» of a variable: the same cabecera at that height. What was made by hand and does not fit in it would go, and it would not come back
+        /// with the height: that is refused, as a template or a type of a variable is.
+        /// </summary>
         internal CabeceraEdit TakeHeight(double height)
         {
             if (SameHeight(height, Height)) return CabeceraEdit.Done();
-            RackFrameConfiguration fitted;
-            try
+            var fitted = FittedTo(_config, height, out var reason);
+            if (fitted == null) return CabeceraEdit.Refuse(reason);
+            if (LostIn(fitted) is { } lost)
             {
-                fitted = CabeceraHeightFit.At(_config, height, _catalog);
-            }
-            catch (RackOutputBlockedException ex)
-            {
-                return CabeceraEdit.Refuse(ex.Message);
+                return CabeceraEdit.Refuse("en " + Inches(height) + " se perdería lo que esta cabecera tiene hecho a mano («" + lost
+                    + "»), y una variable no lo borra. Quita antes ese cambio en su editor, o usa «Restaurar estándar…».");
             }
 
-            Normalize(fitted, null);
-            if (fitted.Horizontals.Count < 2 || !SameHeight(HeightOf(fitted), height))
-                return CabeceraEdit.Refuse("en " + Inches(height) + " no cabe la celosía de esta cabecera.");
             _config = fitted;
             _generatedHeight = Height;
             return CabeceraEdit.Done();
+        }
+
+        private RackFrameConfiguration FittedTo(RackFrameConfiguration frame, double height, out string reason)
+        {
+            reason = null;
+            RackFrameConfiguration fitted;
+            try
+            {
+                fitted = CabeceraHeightFit.At(frame, height, _catalog, Build(_templateId, height));
+            }
+            catch (RackOutputBlockedException ex)
+            {
+                reason = ex.Message;
+                return null;
+            }
+
+            Normalize(fitted, null);
+            if (fitted.Horizontals.Count >= 2 && SameHeight(HeightOf(fitted), height)) return fitted;
+            reason = "en " + Inches(height) + " no cabe la celosía de esta cabecera.";
+            return null;
+        }
+
+        // What was made by hand and would not come back if the height did: the first change, as the list of changes says it. Null when nothing goes. A
+        // panel like the one under it is not lost: the rule gives it again.
+        private string LostIn(RackFrameConfiguration fitted)
+        {
+            if (Changes().Count == 0 && !ReplacementLosses(null, horizontals: true, panels: true).Any()) return null;
+            var back = WithLinkedValues(FittedTo(fitted, Height, out _));
+            if (back == null) return "lo que tiene a mano";
+            return Compare(_config, back).Select(change => change.Line).FirstOrDefault() ?? NoteOrFaceOtherIn(back);
+        }
+
+        // The notes and, in a formed cabecera, the faces of its pieces: the list of changes does not say them.
+        private string NoteOrFaceOtherIn(RackFrameConfiguration back)
+        {
+            for (var i = 0; i < Math.Min(_config.Horizontals.Count, back.Horizontals.Count); i++)
+            {
+                var (own, other) = (_config.Horizontals[i], back.Horizontals[i]);
+                if (!string.IsNullOrWhiteSpace(own.Notes) && !string.Equals(own.Notes.Trim(), (other.Notes ?? string.Empty).Trim(), StringComparison.Ordinal))
+                    return "H" + (i + 1) + ": nota «" + own.Notes.Trim() + "»";
+                if (!IsStructural && own.MountingFace != other.MountingFace) return "H" + (i + 1) + ": " + FaceLabel(own.MountingFace);
+            }
+
+            for (var i = 0; !IsStructural && i < Math.Min(_config.BracingPanels.Count, back.BracingPanels.Count); i++)
+            {
+                if (_config.BracingPanels[i].MountingFace != back.BracingPanels[i].MountingFace) return "P" + (i + 1) + ": " + FaceLabel(_config.BracingPanels[i].MountingFace);
+            }
+
+            return null;
         }
 
         /// <summary>«Plantilla» of a variable: the frame is generated again, so there must be nothing by hand in it.</summary>
@@ -155,15 +210,19 @@ namespace RackCad.Application.VentanaRackCad
 
         /// <summary>«Tipo de cabecera» of a variable: the pieces and the post a new cabecera of that type has (decision 7 of the Owner).</summary>
         internal CabeceraEdit TakeConstruction(FrameConstruction construction)
-            => construction == Construction ? CabeceraEdit.Done() : ByHandLoss() is { } lost ? CabeceraEdit.Refuse(lost) : SetConstruction(construction);
+            => construction == Construction ? CabeceraEdit.Done()
+                : ByHandLoss(!IsStructural && OwnPostPeralte() is { } peralte && !IsLinked(CabeceraLinkedProperties.PostPeralte) ? "Peralte del poste: " + Inches(peralte) : null) is { } lost
+                    ? CabeceraEdit.Refuse(lost) : SetConstruction(construction);
 
-        // Why a variable does not generate this frame again: what was made by hand would go. Null when there is nothing by hand.
-        private string ByHandLoss()
+        // Why a variable does not generate this frame again: what was made by hand would go. Null when there is nothing by hand. «also» is what goes
+        // with the change besides the frame: another type brings its own post, and the peralte that was written goes with the one there was.
+        private string ByHandLoss(string also = null)
         {
             var standard = Standard();
             if (standard == null) return "no se pudo calcular el estándar de esta cabecera.";
             var lost = Compare(_config, standard).Concat(ReplacementLosses(null, horizontals: true, panels: true)).Select(change => change.Line).ToList();
             if (IsStructural && !Near(CelosiaStart(), StructuralTemplate?.CelosiaStartElevation ?? CelosiaStart())) lost.Add("Celosía: empieza en " + Inches(CelosiaStart()));
+            if (also != null) lost.Add(also);
             return lost.Count == 0 ? null
                 : "la cabecera tiene cambios hechos a mano, y una variable no los borra («" + lost[0] + "»" + (lost.Count == 1 ? string.Empty : " y " + (lost.Count - 1) + " más")
                   + "). Haz el cambio a mano en su editor, o usa antes «Restaurar estándar…».";

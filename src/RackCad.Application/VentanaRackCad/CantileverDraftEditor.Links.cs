@@ -27,7 +27,64 @@ namespace RackCad.Application.VentanaRackCad
             return row != null;
         }
 
-        private protected override bool Has(DraftLinkedProperty row) => CantileverLinkedProperties.Exists(_design, (CantileverLinkedProperty)row);
+        // While the links of a design are read, the ones it has say it; then, the ones of the draft.
+        private protected override bool Has(DraftLinkedProperty row)
+            => CantileverLinkedProperties.Exists(_design, (CantileverLinkedProperty)row, _readingLinks ? null : IsLinked);
+
+        private protected override bool Stays(DraftLinkedProperty row, LinkedRackDesign design) => Has(row);
+
+        private bool _readingLinks;
+
+        private void ReadLinks(IReadOnlyDictionary<PropertyId, string> variables)
+        {
+            _readingLinks = true;
+            try
+            {
+                LoadLinks(_design.ValueLinks, variables);
+            }
+            finally
+            {
+                _readingLinks = false;
+            }
+        }
+
+        /// <summary>True when that arm has a stop, or a variable may give it one: its height can be written.</summary>
+        public bool HasStopHeight(IReadOnlyCollection<CantileverLineCell> cells)
+            => cells == null ? ValueOf(CantileverLinkedProperties.ArmOf(CantileverArmField.ExtraStopHeight, ofCell: false)).HasValue
+                : cells.Count > 0 && cells.All(cell => ValueOf(CantileverLinkedProperties.PlaceOf(cell).Of(CantileverLinkedProperties.ArmOf(CantileverArmField.ExtraStopHeight, ofCell: true))).HasValue);
+
+        /// <summary>True when that arm has an end plate, or a variable may give it one: its thickness can be written.</summary>
+        public bool HasEndPlate(IReadOnlyCollection<CantileverLineCell> cells)
+        {
+            bool Of(CantileverLineCell? cell, CantileverArmTemplateDesign arm)
+                => (arm?.EndPlate?.Mode ?? CantileverArmEndPlateMode.None) != CantileverArmEndPlateMode.None || IsLinked(CantileverLinkedProperties.EndPlateOf(cell));
+
+            return cells == null ? Of(null, _design.DefaultArmTemplate) : cells.Count > 0 && cells.All(cell => Of(cell, Matrix.Effective(cell)));
+        }
+
+        // The height of a stop the arm does not have is kept only for the variable that may give it: without one, it goes. An arm of a cell that was
+        // copied from the default one keeps the height that one keeps, so it is still the same arm.
+        private void DropIdleStops()
+        {
+            static CantileverArmEndPlateMode ModeOf(CantileverArmTemplateDesign arm) => arm?.EndPlate?.Mode ?? CantileverArmEndPlateMode.None;
+
+            bool IsIdle(CantileverArmTemplateDesign arm, CantileverLineCell? cell)
+                => arm?.EndPlate != null && ModeOf(arm) != CantileverArmEndPlateMode.Stop && !IsLinked(CantileverLinkedProperties.EndPlateOf(cell));
+
+            var byDefault = _design.DefaultArmTemplate;
+            if (IsIdle(byDefault, null)) byDefault.EndPlate.ExtraStopHeight = 0.0;
+            var matrix = Matrix;
+            foreach (var cell in matrix.Cells.Where(matrix.HasOverride).ToList())
+            {
+                var arm = matrix.Effective(cell);
+                if (!IsIdle(arm, cell)) continue;
+                var kept = ModeOf(byDefault) == ModeOf(arm) ? byDefault?.EndPlate?.ExtraStopHeight ?? 0.0 : 0.0;
+                if (arm.EndPlate.ExtraStopHeight.Equals(kept)) continue;
+                arm = arm.DeepCopy();
+                arm.EndPlate.ExtraStopHeight = kept;
+                matrix.Apply(CantileverLineApplyScope.Cell, cell, arm);
+            }
+        }
 
         private protected override LinkedDraftEditor LinkProbe(IReadOnlyDictionary<PropertyId, string> names) => new CantileverDraftEditor(this);
 
@@ -36,6 +93,7 @@ namespace RackCad.Application.VentanaRackCad
         internal override bool ComposeLinks(out string error)
         {
             error = null;
+            DropIdleStops();
             var computation = Build(_design);
             if (computation == null) error = "No se pudo recalcular la línea con ese valor: no se aplicó.";
             else error = LinkRefusal();
@@ -52,7 +110,8 @@ namespace RackCad.Application.VentanaRackCad
 
         internal override string ComposedReport => Notice;
 
-        internal override string ComposedBlock => IsResolved || !_wasResolved ? null : Missing.FirstOrDefault()?.Message ?? "La línea no se resuelve.";
+        // The resolver says first which station is not resolved, and last why: the last one is the one that says what to change.
+        internal override string ComposedBlock => IsResolved || !_wasResolved ? null : Missing.LastOrDefault()?.Message ?? "La línea no se resuelve.";
 
         /// <summary>Runs a change made through a linkable field, on a copy of the line; null, or why it was not done and the draft stays as it was.</summary>
         public string Change(Action change)
@@ -160,8 +219,7 @@ namespace RackCad.Application.VentanaRackCad
                 case CantileverArmField.VerticalPunches: plate.VerticalPunchCount = CantileverLinkedProperties.Count(value); break;
                 case CantileverArmField.VerticalMargin: plate.VerticalEndOffset = value; break;
                 case CantileverArmField.EndPlate:
-                    end.Mode = CantileverChoices.ValueOf<CantileverArmEndPlateMode>(value) ?? end.Mode;
-                    if (end.Mode != CantileverArmEndPlateMode.Stop) end.ExtraStopHeight = 0.0;
+                    end.Mode = CantileverChoices.ValueOf<CantileverArmEndPlateMode>(value) ?? end.Mode; // the height of its stop: DropIdleStops
                     break;
                 case CantileverArmField.EndPlateThickness: end.Thickness = value; break;
                 case CantileverArmField.ExtraStopHeight: end.ExtraStopHeight = value; break;

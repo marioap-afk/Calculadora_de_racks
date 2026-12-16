@@ -202,6 +202,40 @@ namespace RackCad.UI.Tests
             Assert.True(vm.IsFormed);
         }
 
+        /// <summary>What was being written in a field that the new type does not have cannot be confirmed: it goes, it is said, and the cabecera can be written.</summary>
+        [Theory]
+        [InlineData("celStart", true)]
+        [InlineData("celStart", false)]
+        [InlineData("celHigh", true)]
+        [InlineData("post.link", true)]
+        [InlineData("peralte", false)]
+        [InlineData("bothRefT.link", true)]
+        [InlineData("bothPlPer", false)]
+        public void ATextThatTheNewTypeDoesNotHaveGoesWithItsField(string key, bool byVariable)
+        {
+            var vm = Editor();
+            Field(vm, key).Type("=NO");
+            Assert.False(Field(vm, key).CommitByEnter());
+            Assert.False(vm.CanUpdate);
+            var label = Field(vm, key).NamedLabel;
+
+            if (byVariable)
+            {
+                Enter(Field(vm, "tipo.link"), "=TIPO");
+            }
+            else
+            {
+                List(vm, "tipo").SelectedValue = StructuralType;
+                Assert.True(vm.IsRegenOpen);
+                vm.ConfirmRegen(true);
+            }
+
+            Assert.True(vm.IsStructural);
+            Assert.True(vm.CanUpdate, vm.UpdateBlockedText);
+            Assert.Contains("Se descartó lo escrito sin confirmar en «" + label + "»", vm.Message);
+            Assert.False(vm.MessageIsError);
+        }
+
         /// <summary>With the posts apart, what is of both has its links in a column of its own, and in each post it is read only.</summary>
         [Fact]
         public void WithThePostsApartTheLinksAreInAColumnOfTheirOwn()

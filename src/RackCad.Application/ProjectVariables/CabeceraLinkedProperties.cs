@@ -91,7 +91,7 @@ namespace RackCad.Application.ProjectVariables
         internal override void Put(LinkedDraftEditor draft, double value)
         {
             var cabecera = (CabeceraDraftEditor)draft;
-            cabecera.TakePut(this, PutIn(cabecera, value));
+            cabecera.TakePut(this, value, PutIn(cabecera, value));
         }
 
         internal override string Refuses(double value, RackCatalog catalog)

@@ -126,7 +126,7 @@ namespace RackCad.Application.Systems.Cantilever
             {
                 diagnostics.Add(CantileverDiagnostic.Blocking(
                     CantileverDiagnostics.LineStationBlocked,
-                    "La estacion " + (blockedProbe + 1) + " de la linea no se pudo resolver."));
+                    "La estación " + (blockedProbe + 1) + " de la línea no se pudo resolver."));
                 diagnostics.AddRange(probes[blockedProbe].Diagnostics.Where(d => d.IsBlocking));
                 return CantileverLineAssembly.Blocked(design, diagnostics);
             }

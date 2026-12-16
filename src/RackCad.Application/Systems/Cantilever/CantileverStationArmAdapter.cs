@@ -41,6 +41,11 @@ namespace RackCad.Application.Systems.Cantilever
             }
 
             var mount = template.MountingPlate ?? new CantileverArmMountingPlateTemplateDesign();
+            var end = template.EndPlate?.DeepCopy() ?? new CantileverArmEndPlateDesign();
+
+            // The height of a stop in a template whose end plate is not one is DORMANT DATA, as its thickness is with no plate: the variable that
+            // gives the end plate may give the stop again, and its height is kept for then (I-74 Lote 20). The arm that is resolved does not have it.
+            if (end.Mode != CantileverArmEndPlateMode.Stop) end.ExtraStopHeight = 0.0;
 
             return new CantileverArmDesign
             {
@@ -56,7 +61,7 @@ namespace RackCad.Application.Systems.Cantilever
                     // one, and the rejection is the whole point.
                     VerticalEndOffset = mount.VerticalEndOffset
                 },
-                EndPlate = template.EndPlate?.DeepCopy() ?? new CantileverArmEndPlateDesign()
+                EndPlate = end
             };
         }
     }

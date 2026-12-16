@@ -256,6 +256,136 @@ namespace RackCad.Tests
             Assert.Equal(new[] { CabeceraChangeCategory.Panels, CabeceraChangeCategory.Posts }, after.Changes().Select(change => change.Category).Distinct().OrderBy(c => c));
         }
 
+        private static RackFrameConfiguration WithHeightOf(RackFrameConfiguration cabecera)
+        {
+            cabecera.ValueLinks[CabeceraLinkedProperties.Height.Value] = LinkTextOf(CabeceraLinkedProperties.Height);
+            return cabecera;
+        }
+
+        /// <summary>La cabecera a ese alto, leida del dibujo cada vez.</summary>
+        private static RackFrameConfiguration At(RackFrameConfiguration cabecera, double height)
+        {
+            var result = Resolve(RoundTrip(cabecera), Lengths(height));
+            Assert.True(result.IsSuccess, height + ": " + result.Error);
+            return result.Design;
+        }
+
+        /// <summary>Un alto que baja y vuelve a subir deja la misma cabecera: con uno tan corto que no queda un panel entero, las diagonales vuelven.</summary>
+        [Fact]
+        public void AHeightThatGoesDownAndUpAgainLeavesTheSameCabecera()
+        {
+            foreach (var (start, type) in new[] { (WithHeightOf(Formed()), FrameConstruction.Formed), (WithHeightOf(Structural()), FrameConstruction.StructuralBolted) })
+            {
+                var tested = 0;
+                foreach (var template in type == FrameConstruction.Formed ? new[] { "STD-3P", "COMPACT-2P", "TALL-4P" } : new string[] { null })
+                {
+                    var draft = Draft(start);
+                    if (template != null) Assert.True(draft.Change(() => draft.SetTemplate(template)).Applied);
+                    var original = At(draft.Snapshot(), 132.0);
+                    foreach (var other in Enumerable.Range(3, 60).Select(step => step * 4.0))
+                    {
+                        var moved = Resolve(RoundTrip(original), Lengths(other));
+                        if (!moved.IsSuccess)
+                        {
+                            Assert.Contains("no cabe", moved.Error); // solo por el alto, nunca por algo a mano: no hay nada
+                            continue;
+                        }
+
+                        tested++;
+                        Assert.Empty(Draft(moved.Design).Changes());
+                        Assert.Equal(Json(original), Json(At(moved.Design, 132.0)));
+                        Assert.Equal(Json(At(original, 200.0)), Json(At(moved.Design, 200.0)));
+                    }
+                }
+
+                Assert.True(tested >= 55, tested.ToString());
+            }
+
+            Assert.Contains(At(At(WithHeightOf(Formed()), 48.0), 132.0).BracingPanels, panel => panel.Arrangement != BracingPattern.NoBracing);
+        }
+
+        /// <summary>Lo hecho a mano que no cabe en otro alto no volveria con el alto: se rechaza, se dice que es, y la cabecera se queda como esta.</summary>
+        [Fact]
+        public void AHeightOfAVariableDoesNotEraseWhatWasMadeByHand()
+        {
+            (string Lost, double Start, double Other, Func<CabeceraDraftEditor, CabeceraEdit> Edit)[] cases =
+            {
+                ("P2", 132.0, 60.0, draft => draft.SetPanelArrangement(new[] { 1 }, BracingPattern.XBracing)),
+                ("P1", 132.0, 48.0, draft => draft.SetPanelArrangement(new[] { 0 }, BracingPattern.XBracing)),
+                ("altura del refuerzo", 200.0, 90.0, draft => draft.SetSideReinforced(new[] { PostSide.Left }, true) is { Applied: true }
+                    ? draft.SetSideReinforcementHeight(new[] { PostSide.Left }, 100.0) : CabeceraEdit.Refuse("sin refuerzo")),
+            };
+            foreach (var (lost, start, other, edit) in cases)
+            {
+                var draft = Draft(WithHeightOf(Formed(start)));
+                Assert.True(draft.Change(() => edit(draft)).Applied);
+                var cabecera = draft.Snapshot();
+                var before = Json(cabecera);
+                var result = Resolve(cabecera, Lengths(other));
+                Assert.False(result.IsSuccess, lost);
+                Assert.Contains("Alto: en " + CabeceraDraftEditor.Inches(other) + " se perdería lo que esta cabecera tiene hecho a mano", result.Error);
+                Assert.Contains(lost, result.Error);
+                Assert.Equal(before, Json(cabecera));
+
+                // En el campo de su editor, lo mismo.
+                Assert.Contains("hecho a mano", TryLink(draft, X, other, CabeceraLinkedProperties.Height));
+                Assert.Equal((start, before), (draft.Height, Json(draft.Snapshot())));
+
+                // Mas alta cabe todo, y al volver es la de antes.
+                Assert.Equal(before, Json(At(At(cabecera, start + 72.0), start)));
+            }
+
+            // Los paneles iguales no son algo que se pierda: la regla los vuelve a dar.
+            var every = Draft(WithHeightOf(Formed()));
+            Assert.True(every.Change(() => every.SetPanelArrangement(new[] { 0, 1 }, BracingPattern.XBracing)).Applied);
+            Assert.Equal(Json(every.Snapshot()), Json(At(At(every.Snapshot(), 60.0), 132.0)));
+
+            // Lo que da otra variable tampoco: vuelve con ella.
+            var both = Draft(WithHeightOf(Formed(200.0)));
+            Assert.True(both.Change(() => both.SetSideReinforced(new[] { PostSide.Left, PostSide.Right }, true)).Applied);
+            Link(both, N, 80.0, CabeceraLinkedProperties.ReinforcementHeight);
+            var shorter = Resolve(both.Snapshot(), G9ContractTestSupport.Registry(G9ContractTestSupport.Literal(X, "V", 90.0), G9ContractTestSupport.Literal(N, "W", 80.0)));
+            Assert.True(shorter.IsSuccess, shorter.Error);
+            Assert.Equal((90.0, 80.0), (shorter.Design.Height, shorter.Design.LeftPost.ReinforcementHeight));
+        }
+
+        /// <summary>El tipo y el alto cambian a la vez: el tipo que no cabia en el alto de antes cabe en el de ahora.</summary>
+        [Fact]
+        public void ATypeThatDoesNotFitInTheHeightOfBeforeIsTakenInTheNewOne()
+        {
+            var cabecera = At(WithHeightOf(Formed()), 12.0);
+            cabecera.ValueLinks[CabeceraLinkedProperties.Type.Value] = LinkTextOf(CabeceraLinkedProperties.Type).Replace(X, N, StringComparison.OrdinalIgnoreCase);
+            ProjectVariablesDocument Both(double height) => G9ContractTestSupport.Registry(
+                G9ContractTestSupport.Literal(X, "V", height), LinkedChoiceTests.ChoiceJson(N, "T", VariableType.ChoiceHeaderType, "StructuralBolted"));
+
+            var taken = Resolve(RoundTrip(cabecera), Both(60.0));
+            Assert.True(taken.IsSuccess, taken.Error);
+            Assert.Equal((FrameConstruction.StructuralBolted, 60.0, 2), (taken.Design.Construction, taken.Design.Height, taken.Design.ValueLinks.Count));
+            Assert.Empty(Draft(taken.Design).Changes());
+            Assert.False(Resolve(RoundTrip(taken.Design), Both(60.0)).Changed);
+
+            var refused = Resolve(RoundTrip(cabecera), Both(12.0));
+            Assert.False(refused.IsSuccess);
+            Assert.Contains("no cabe", refused.Error);
+        }
+
+        /// <summary>El peralte escrito a mano se iria con el poste del otro tipo: una variable no lo borra.</summary>
+        [Fact]
+        public void ATypeOfAVariableDoesNotEraseThePeralteOfThePost()
+        {
+            var cabecera = Formed();
+            cabecera.PostPeralte = 4.0;
+            cabecera.ValueLinks[CabeceraLinkedProperties.Type.Value] = LinkTextOf(CabeceraLinkedProperties.Type);
+            var result = Resolve(cabecera, Choice(VariableType.ChoiceHeaderType, "StructuralBolted"));
+            Assert.False(result.IsSuccess);
+            Assert.Contains("«Peralte del poste: 4 in»", result.Error);
+
+            cabecera.PostPeralte = 0.0;
+            var structural = Resolve(cabecera, Choice(VariableType.ChoiceHeaderType, "StructuralBolted"));
+            Assert.True(structural.IsSuccess, structural.Error);
+            Assert.True(Resolve(structural.Design, Choice(VariableType.ChoiceHeaderType, "Formed")).IsSuccess);
+        }
+
         /// <summary>Otra plantilla u otro tipo si vuelven a generar la cabecera: con cambios a mano se rechazan y se dice, y no se borra nada.</summary>
         [Fact]
         public void ATemplateOrATypeOfAVariableDoesNotEraseWhatWasMadeByHand()

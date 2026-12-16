@@ -21,6 +21,8 @@ namespace RackCad.Application.RackFrames
     /// <item>A panel or a travesaño that stays keeps its values; one that is added above takes those of the last one that is not a closing.
     /// The top is matched from the top down: the top travesaño takes the values of the top one of the recipe, and each closing those of the
     /// closing that is as far from the top; a closing the recipe does not have takes those of the last one that is not a closing.</item>
+    /// <item>A recipe so short that it only has closings says nothing about a whole panel: the ones that are added take those of the standard of
+    /// the new height, when whoever asks gives it (I-74 Lote 20: a height that went down and up again left the cabecera with no diagonals).</item>
     /// <item>A reinforcement as tall as the post stays as tall as the post; a shorter one keeps its height, up to the new post.</item>
     /// </list>
     /// Pure: the recipe is never touched, and what it answers is another instance.
@@ -31,9 +33,10 @@ namespace RackCad.Application.RackFrames
 
         /// <summary>
         /// A copy of <paramref name="recipe"/> that is <paramref name="height"/> tall. Throws <see cref="RackOutputBlockedException"/> with
-        /// its reason when a structural recipe does not fit in that height, as the calculated one does.
+        /// its reason when a structural recipe does not fit in that height, as the calculated one does. <paramref name="standard"/> is the
+        /// standard cabecera of that height, for a recipe with no whole panel.
         /// </summary>
-        public static RackFrameConfiguration At(RackFrameConfiguration recipe, double height, RackCatalog catalog)
+        public static RackFrameConfiguration At(RackFrameConfiguration recipe, double height, RackCatalog catalog, RackFrameConfiguration standard = null)
         {
             if (recipe == null) throw new ArgumentNullException(nameof(recipe));
             var store = new RackFrameProjectStore();
@@ -57,11 +60,14 @@ namespace RackCad.Application.RackFrames
 
             var top = source.Count - 1;
             var lastRegular = Math.Max(0, Math.Min(regular, top) - 1);
+            var model = regular > 1 || standard == null ? null : standard.Horizontals.OrderBy(h => h.Elevation).ToList();
+            var modelPanels = model == null ? null : PanelsOf(standard, model);
             var horizontals = new List<FrameHorizontal>();
             for (var i = 0; i < elevations.Count; i++)
             {
                 var down = elevations.Count - 1 - i; // how far from the top
-                var from = down == 0 || (i >= regularNow && down < closings) ? source[top - down] : source[Math.Min(i, lastRegular)];
+                var from = down == 0 || (i >= regularNow && down < closings) ? source[top - down]
+                    : i > 0 && i < regularNow && model?.ElementAtOrDefault(i) is { } added ? added : source[Math.Min(i, lastRegular)];
                 horizontals.Add(Horizontal(from, i, elevations[i]));
             }
 
@@ -70,7 +76,7 @@ namespace RackCad.Application.RackFrames
             {
                 var closing = i >= regularNow - 1;
                 var from = !closing
-                    ? panels.Count == 0 ? null : panels[Math.Max(0, Math.Min(i, regular - 2))]
+                    ? modelPanels?.ElementAtOrDefault(i) ?? (panels.Count == 0 ? null : panels[Math.Max(0, Math.Min(i, regular - 2))])
                     : closings == 0 ? panels.LastOrDefault() : panels[panels.Count - 1 - Math.Min(elevations.Count - 2 - i, closings - 1)];
                 var panel = Panel(from, i, horizontals[i], horizontals[i + 1]);
                 if (closing && closings == 0) panel.Arrangement = BracingPattern.NoBracing; // the rule of the closings of every cabecera

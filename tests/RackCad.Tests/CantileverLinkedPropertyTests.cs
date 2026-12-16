@@ -439,6 +439,85 @@ namespace RackCad.Tests
             Assert.Empty(draft.Design.ValueLinks);
         }
 
+        /// <summary>
+        /// El tope lo pone y lo quita una variable: su altura se escribe antes, espera mientras no hay tope y vuelve con él; lo que se dibuja y se
+        /// cuenta sin tope es lo de siempre.
+        /// </summary>
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void AVariablePutsTheStopAndTakesItAndItsHeightWaits(bool ofCell)
+        {
+            PropertyId Field(CantileverArmField field) => ofCell ? CellArm(field) : DefaultArm(field);
+            CantileverArmEndPlateDesign End(CantileverLineDesign design) => (ofCell ? design.EffectiveArm(1, 1, CantileverArmSide.PositiveY) : design.DefaultArmTemplate).EndPlate;
+            string Bom(CantileverLineDesign design) => System.Text.Json.JsonSerializer.Serialize(CantileverLineBomBuilder.Build(Resolved(design)));
+            ProjectVariablesDocument Both(string end, double height) => G9ContractTestSupport.Registry(
+                LinkedChoiceTests.ChoiceJson(X, "V", VariableType.ChoiceArmEnd, end), G9ContractTestSupport.Literal(N, "W", height));
+
+            var draft = Draft();
+            var (plate, stop) = (Field(CantileverArmField.EndPlate), Field(CantileverArmField.ExtraStopHeight));
+            Assert.Null(draft.ValueOf(stop));
+            Link(draft, X, ChoiceCodes.Of("None"), plate);
+            Assert.Equal(0.0, draft.ValueOf(stop)); // con la variable, la altura ya se puede dar
+            var without = Bom(draft.Design);
+            Link(draft, N, 3.0, stop);
+            Assert.Equal(without, Bom(draft.Design));
+
+            var design = RoundTrip(draft.Design);
+            foreach (var (mode, height) in new[] { ("None", 3.0), ("Stop", 3.0), ("Cap", 3.0), ("Cap", 4.0), ("Stop", 4.0), ("None", 4.0) })
+            {
+                var next = Resolve(design, Both(mode, height));
+                Assert.True(next.IsSuccess, mode + ": " + next.Error);
+                Assert.Equal((mode, height, 2), (End(next.Design).Mode.ToString(), End(next.Design).ExtraStopHeight, next.Design.ValueLinks.Count));
+                design = RoundTrip(next.Design);
+                Assert.False(Resolve(design, Both(mode, height)).Changed);
+                if (mode == "None") Assert.Equal(without, Bom(design));
+                else Assert.NotEqual(without, Bom(design));
+            }
+
+            // A mano: la placa deja su variable, y la altura que esperaba se va con ella.
+            var opened = new CantileverDraftEditor(Catalog);
+            opened.Load(design, "D");
+            Assert.Null(opened.Change(() => opened.SetSource(new[] { plate }, LinkedPropertyEditState.Literal(ChoiceCodes.Of("Cap")), ChoiceCodes.Of("Cap"))));
+            Assert.Equal((null, 0.0, 0), (opened.ValueOf(stop), End(opened.Design).ExtraStopHeight, opened.Design.ValueLinks.Count));
+        }
+
+        private static CantileverLineAssembly Resolved(CantileverLineDesign design)
+        {
+            var draft = new CantileverDraftEditor(Catalog);
+            draft.Load(design, "D");
+            Assert.True(draft.IsResolved, string.Join(" | ", draft.Missing.Select(missing => missing.Message)));
+            return draft.Computation.Line;
+        }
+
+        /// <summary>Una celda que solo copió el brazo por omisión sigue siendo él, aunque su altura de tope esté esperando.</summary>
+        [Fact]
+        public void AnArmLikeTheDefaultOneIsNotAnExceptionBecauseOfAHeightThatWaits()
+        {
+            var draft = Draft();
+            Link(draft, X, ChoiceCodes.Of("Cap"), DefaultArm(CantileverArmField.EndPlate));
+            Link(draft, N, 3.0, DefaultArm(CantileverArmField.ExtraStopHeight));
+            var cell = new CantileverLineCell(0, 0, CantileverArmSide.PositiveY);
+            Assert.Null(draft.WriteArm(new[] { cell }, CantileverArmField.CutLength, "40"));
+            Assert.True(draft.Matrix.HasOverride(cell));
+            Assert.Null(draft.WriteArm(new[] { cell }, CantileverArmField.CutLength, "36"));
+            Assert.False(draft.Matrix.HasOverride(cell));
+            Assert.Null(draft.WriteArm(new[] { cell }, CantileverArmField.EndPlate, "None"));
+            Assert.Equal(0.0, draft.Matrix.Effective(cell).EndPlate.ExtraStopHeight);
+            Assert.True(draft.IsResolved);
+        }
+
+        /// <summary>Un tope sin altura no se resuelve, y el motivo dice qué falta, no solo en qué estación.</summary>
+        [Fact]
+        public void AStopWithoutItsHeightSaysWhatItLacks()
+        {
+            var draft = Draft();
+            Link(draft, X, ChoiceCodes.Of("Cap"), DefaultArm(CantileverArmField.EndPlate));
+            var read = Resolve(RoundTrip(draft.Design), Choice(VariableType.ChoiceArmEnd, "Stop"));
+            Assert.False(read.IsSuccess);
+            Assert.Contains("Altura extra de tope", read.Error);
+        }
+
         [Fact]
         public void AVariableDoesNotLeaveALineThatResolvedWithoutResolving()
         {
@@ -561,6 +640,12 @@ namespace RackCad.Tests
             Assert.Null(RackDoorRules.CantileverWriteRefusal(Draft().Design, null));
             Assert.Contains("la separación entre centros cambió", RackDoorRules.CantileverWriteRefusal(design, ProjectVariablesReadResult.Readable(Lengths(97.0))));
             Assert.Contains("no existe en este dibujo", RackDoorRules.CantileverWriteRefusal(design, ProjectVariablesReadResult.Absent()));
+
+            // Lo que se exporta a otro programa es lo que sus variables dan ahora (RACKRAMPAQUETE).
+            Assert.Null(RackDoorRules.CantileverExportRefusal(design, ProjectVariablesReadResult.Readable(Lengths(96.0))));
+            Assert.Null(RackDoorRules.CantileverExportRefusal(Draft().Design, null));
+            Assert.EndsWith("Actualiza el rack y vuelve a exportarlo.", RackDoorRules.CantileverExportRefusal(design, ProjectVariablesReadResult.Readable(Lengths(97.0))));
+            Assert.EndsWith("No se exportó nada.", RackDoorRules.CantileverExportRefusal(design, ProjectVariablesReadResult.Absent()));
 
             Assert.True(BomAuthoredAuthority.Resolve(RackA, Views(design)).IsSuccess);
             var divergent = new[] { View(Json(design)), View(Json(Draft().Design), RackEmbedDocument.ViewLateral, section: 0) };

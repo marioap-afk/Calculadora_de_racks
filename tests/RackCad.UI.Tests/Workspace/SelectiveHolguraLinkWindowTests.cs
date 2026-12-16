@@ -278,7 +278,7 @@ namespace RackCad.UI.Tests
 
             PeralteItem(vm).Type("3.5");
             HolguraItem(vm, ClearanceKey).Type("2,5");
-            Assert.Equal("Holgura vertical: '2,5' no es un numero valido.", vm.UpdateBlockedText);
+            Assert.Equal("Holgura vertical: '2,5' no es un número válido.", vm.UpdateBlockedText);
 
             HolguraItem(vm, ToleranceKey).Type("=A");
             var blocked = "Holgura horizontal: " + ConfirmValue;
