@@ -56,6 +56,17 @@
                                Foreground="{DynamicResource ShellStatusErrorBrush}" />
                 </StackPanel>
             </DataTemplate>
+            <!-- I-74 Lote 15 (ADR-0064): in «Lo esencial» and in the inspector of «Matriz» a field may be one that a variable governs: the control
+                 the Selectivo has. -->
+            <DataTemplate DataType="{x:Type local:DynamicFieldItem}">
+                <ContentControl Content="{Binding}" ContentTemplate="{StaticResource FieldTemplate}" Focusable="False" />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type local:SelectiveElementFieldItem}">
+                <ContentControl Content="{Binding Linked}" Focusable="False" />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type local:SelectiveLinkedFieldItem}">
+                <local:SelectiveLinkedFieldControl Width="190" Margin="0,0,12,10" Failed="OnLinkedFieldFailed" />
+            </DataTemplate>
             <ItemsPanelTemplate x:Key="WrapItems">
                 <WrapPanel />
             </ItemsPanelTemplate>
@@ -222,7 +233,7 @@
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
-                        <ItemsControl x:Name="EssentialsList" ItemsSource="{Binding Essentials}" ItemTemplate="{StaticResource FieldTemplate}"
+                        <ItemsControl x:Name="EssentialsList" ItemsSource="{Binding Essentials}"
                                       ItemsPanel="{StaticResource WrapItems}" />
                         <TextBlock Text="Calculado" Style="{StaticResource GroupTitle}" />
                         <ItemsControl x:Name="CalculatedList" ItemsSource="{Binding Calculated}" MaxWidth="520" HorizontalAlignment="Left">
@@ -385,7 +396,7 @@
                                            Foreground="{DynamicResource ShellStatusWarningBrush}" />
                                 <TextBlock Text="Tarima y largueros de la selección" FontWeight="SemiBold" Margin="0,0,0,4"
                                            Foreground="{DynamicResource ShellTextPrimaryBrush}" />
-                                <ItemsControl x:Name="CellFieldList" ItemsSource="{Binding CellFields}" ItemTemplate="{StaticResource FieldTemplate}"
+                                <ItemsControl x:Name="CellFieldList" ItemsSource="{Binding CellFields}"
                                               ItemsPanel="{StaticResource WrapItems}" />
                                 <!-- With a mixed selection the box is indeterminate and says so; a click puts the guide in every cell (I-01).
                                      Without an active cell in the selection it is disabled: there is nothing to write (M-01). -->
@@ -394,7 +405,7 @@
                                           AutomationProperties.Name="Guía de entrada en las celdas de la selección" />
                                 <TextBlock Text="Frentes de la selección" FontWeight="SemiBold" Margin="0,6,0,4"
                                            Foreground="{DynamicResource ShellTextPrimaryBrush}" />
-                                <ItemsControl x:Name="FrontFieldList" ItemsSource="{Binding FrontFields}" ItemTemplate="{StaticResource FieldTemplate}"
+                                <ItemsControl x:Name="FrontFieldList" ItemsSource="{Binding FrontFields}"
                                               ItemsPanel="{StaticResource WrapItems}" />
                                 <WrapPanel Margin="0,4,0,0">
                                     <Button x:Name="BlankFrontButton" Content="Dejar el frente en blanco" Margin="0,0,6,0" Padding="10,3"

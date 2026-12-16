@@ -40,7 +40,7 @@ namespace RackCad.Plugin.Systems.Selective
 
         /// <summary>PREPARE — catalog, plan and imports, before the caller opens its transaction (I-47 G9.1).</summary>
         internal PreparedViewRedraw PrepareRedraw(
-            Database database, ObjectId blockId, SelectiveRackSystem system, string payloadJson)
+            Database database, ObjectId blockId, SelectiveRackSystem system, string payloadJson, RackCad.Application.Catalogs.RackCatalog products = null)
             => ViewBlockDraw.PrepareRedraw(
                 database,
                 blockId,
@@ -48,7 +48,7 @@ namespace RackCad.Plugin.Systems.Selective
                 "No hay rack para actualizar.",
                 drawer,
                 catalog => builder.BuildPlan(system, catalog),
-                payloadJson);
+                payloadJson, products);
 
         /// <summary>MUTATE — redefine inside the CALLER's transaction. No lock, commit, regen or import here.</summary>
         internal LateralHeaderDrawOutcome RedrawInTransaction(
@@ -62,7 +62,7 @@ namespace RackCad.Plugin.Systems.Selective
         /// Redraw an existing rack's block DEFINITION in place (found from a selected reference), keeping its id
         /// and name. Every reference to it — all the copies of that rack — updates on regen.
         /// </summary>
-        public HeaderPlacementResult RedrawInPlace(Document document, ObjectId blockId, SelectiveRackSystem system, string payloadJson, bool regen = true)
+        public HeaderPlacementResult RedrawInPlace(Document document, ObjectId blockId, SelectiveRackSystem system, string payloadJson, bool regen = true, RackCad.Application.Catalogs.RackCatalog products = null)
             => ViewBlockDraw.RedrawInPlace(
                 document,
                 blockId,
@@ -71,7 +71,7 @@ namespace RackCad.Plugin.Systems.Selective
                 drawer,
                 catalog => builder.BuildPlan(system, catalog),
                 payloadJson,
-                regen);
+                regen, products);
 
         private static string BlockName(SelectiveRackSystem system, string rackName)
             => RackViewBaseName.SelectiveFrontal(system, rackName);

@@ -97,7 +97,7 @@ namespace RackCad.UI.VentanaRackCad
         // Review of 5114345e, A1 (the Owner: «Sí, marcarlo»): a write of «Variables» redrew the rack, so its clean Selectivo editor shows what
         // was there before. It is marked, with «Volver a leer del dibujo», where VA closed it. An editor with changes stays protected as before
         // (VA-04 in the page, S-04 in its «Actualizar»). True when it was marked.
-        private bool MarkRedrawnByVariables(SessionId session, string rackId)
+        private bool MarkRedrawnSelective(SessionId session, string rackId)
         {
             var key = (session, rackId);
             if (!_selectiveDrafts.TryGetValue(key, out var entry) || entry.Editor.IsNewRack || entry.Editor.IsDirty || entry.Editor.IsWriting) return false;

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Autodesk.AutoCAD.ApplicationServices;
 using Autodesk.AutoCAD.DatabaseServices;
+using RackCad.Application.Catalogs;
 using RackCad.Application.Diagnostics;
 using RackCad.Application.Drawing;
 using RackCad.Application.Persistence;
@@ -83,8 +84,9 @@ namespace RackCad.Plugin
     /// be one atomic unit over many racks.</item>
     /// <item><b>MUTATE</b> opens ONE transaction for the register and every view of every rack, and confirms
     /// it once. A per-block transaction would leave a half-propagated drawing on the first failure.</item>
-    /// <item><b>POST</b> purges what the redefinitions orphaned and regenerates ONCE — and only if something
-    /// was actually redrawn: an operation that touches only the register draws nothing.</item>
+    /// <item><b>POST</b> purges what the redefinitions orphaned, gives each redrawn frontal the name «Actualizar» gives it (a
+    /// count of fondos changes it; best effort, outside the atomic unit, as in the editor), and regenerates ONCE — and only if
+    /// something was actually redrawn: an operation that touches only the register draws nothing.</item>
     /// </list>
     /// <para>
     /// The envelope is composed PER SIBLING. Every view of a rack carries the same design JSON — that is what
@@ -98,7 +100,7 @@ namespace RackCad.Plugin
     /// owned by G16.
     /// </para>
     /// </summary>
-    internal static class ProjectVariableMutationExecutor
+    internal static partial class ProjectVariableMutationExecutor
     {
         /// <summary>How one prepared view is written. Each facade owns its own caller-owned primitive (G9.1).</summary>
         private delegate LateralHeaderDrawOutcome ViewWriter(
@@ -123,6 +125,13 @@ namespace RackCad.Plugin
 
         internal static MutationExecutionResult Execute(Document document, MutationPlan plan)
         {
+            var catalog = RackCatalogLoader.Load();
+            return Execute(document, plan, catalog);
+        }
+
+        /// <summary>The same with the products the plan was made with: the order loads them once (I-74 Lote 03, Proposal V3 §2.3).</summary>
+        internal static MutationExecutionResult Execute(Document document, MutationPlan plan, RackCatalog catalog)
+        {
             if (document == null)
             {
                 return MutationExecutionResult.Aborted("No hay un dibujo activo en AutoCAD.");
@@ -135,14 +144,14 @@ namespace RackCad.Plugin
 
             var database = document.Database;
             var prepared = new List<PreparedDestination>();
+            var erasing = new List<ObjectId>(); // I-74 Lote 08: the views of what a count of the structure takes away
+            var renaming = new List<(ObjectId BlockId, string Name)>(); // I-74 Lote 08: each frontal, with the name «Actualizar» gives it
 
             try
             {
                 using (document.LockDocument())
                 {
                     // ==================================================== PREPARE
-                    var catalog = RackCatalogLoader.Load();
-
                     foreach (var rack in plan.RackMutations)
                     {
                         var views = RackCommandSupport.FindRackBlocks(document, rack.RackId);
@@ -175,6 +184,7 @@ namespace RackCad.Plugin
 
                         var fondoCount = SelectiveDepthLayout.Count(system);
                         IReadOnlyList<SelectiveCorte> cortes = null;
+                        var orphans = new List<ObjectId>();
 
                         foreach (var view in views)
                         {
@@ -206,10 +216,11 @@ namespace RackCad.Plugin
 
                                 if (corte == null)
                                 {
-                                    // The editor erases views a shrink orphaned; a propagation must not. It was
-                                    // asked to give every view the same value, and a view it cannot draw is a
-                                    // view that would keep the old one.
-                                    return MutationExecutionResult.Aborted(Orphan(rack.RackId, "lateral", embed.Section));
+                                    // I-74 Lote 08 (ADR-0060 §4): a count of the structure took its post away. As «Actualizar»
+                                    // does, the view leaves with it, erased in the same transaction as the rest (MUTATE): a
+                                    // view that cannot be drawn is never left with the old value.
+                                    orphans.Add(view.BlockId);
+                                    continue;
                                 }
                             }
                             else if (!isPlanta && RackViewAvailability.Evaluate(
@@ -217,7 +228,8 @@ namespace RackCad.Plugin
                                          new SelectiveViewAvailabilityFacts(fondoCount, Array.Empty<int>())).Status
                                      == RackViewAvailabilityStatus.VariantNotPresent)
                             {
-                                return MutationExecutionResult.Aborted(Orphan(rack.RackId, "frontal", fondo));
+                                orphans.Add(view.BlockId); // its fondo left (I-74 Lote 08): erased in MUTATE, as above
+                                continue;
                             }
 
                             var payload = new RackEmbedStore().Serialize(
@@ -237,14 +249,14 @@ namespace RackCad.Plugin
                                 var lateral = new LateralHeaderDrawService();
                                 prepared.Add(new PreparedDestination(
                                     lateral.PrepareCorteRedraw(
-                                        database, view.BlockId, corte.Cabecera, payload, corte.Largueros),
+                                        database, view.BlockId, corte.Cabecera, payload, corte.Largueros, catalog),
                                     lateral.RedrawInTransaction));
                             }
                             else if (isPlanta)
                             {
                                 var planta = new SelectivePlantaDrawService();
                                 prepared.Add(new PreparedDestination(
-                                    planta.PrepareRedraw(database, view.BlockId, system, payload),
+                                    planta.PrepareRedraw(database, view.BlockId, system, payload, catalog),
                                     planta.RedrawInTransaction));
                             }
                             else
@@ -253,9 +265,30 @@ namespace RackCad.Plugin
                                 var fondoView = SelectiveDepthLayout.FondoSystemView(system, fondo);
                                 fondoView.Name = name;
                                 prepared.Add(new PreparedDestination(
-                                    frontal.PrepareRedraw(database, view.BlockId, fondoView, payload),
+                                    frontal.PrepareRedraw(database, view.BlockId, fondoView, payload, catalog),
                                     frontal.RedrawInTransaction));
+
+                                // I-74 Lote 08 (smoke of 19cba596): the name of a frontal carries «frente F{n}» only when the rack has more
+                                // than one fondo, so a count of fondos changes it. The same name, by the same rule, as «Actualizar».
+                                renaming.Add((view.BlockId, RackViewBaseName.LinkedSelectiveFrontal(name, fondo, fondoCount)));
                             }
+                        }
+
+                        if (orphans.Count > 0 && orphans.Count == views.Count)
+                        {
+                            // Erasing every view of the rack would erase the rack: as «Actualizar», it is kept, and
+                            // nothing of the plan is written.
+                            return MutationExecutionResult.Aborted(OnlyOrphans(rack.RackId, name));
+                        }
+
+                        erasing.AddRange(orphans);
+                    }
+
+                    foreach (var rack in plan.DynamicMutations)
+                    {
+                        if (PrepareDynamic(document, rack, catalog, prepared, erasing) is { } refusal)
+                        {
+                            return MutationExecutionResult.Aborted(refusal);
                         }
                     }
 
@@ -280,7 +313,7 @@ namespace RackCad.Plugin
 
                             // The re-read is a DIFFERENT document from the one the plan was decided against, so
                             // it gets its own accreditation. Application owns that order — the raw result never
-                            // becomes the thing a change is applied to. It gets the product catalog PREPARE loaded
+                            // becomes the thing a change is applied to. It gets the product catalog PREPARE used
                             // to draw: the guard of the «medios frentes» measures the racks in scope with it.
                             var commit = RegistryCommit.Prepare(plan, lastRead, currentEntries, catalog);
 
@@ -314,15 +347,28 @@ namespace RackCad.Plugin
                             }
                         }
 
+                        foreach (var orphan in erasing)
+                        {
+                            EraseView(transaction, orphan, stale);
+                        }
+
                         transaction.Commit();
                     }
 
                     // ==================================================== POST
                     SystemBlockWriter.PurgeAfterCommit(database, stale);
-                    SystemBlockWriter.ApplyRegen(document, prepared.Count > 0);
+
+                    // As «Actualizar», after its redraw: a scope of its own for each name, which never fails the operation (a name
+                    // that is taken, or a rename that fails, leaves the old one). Inside the same command, so one «U» undoes it too.
+                    foreach (var (blockId, desired) in renaming)
+                    {
+                        RackBlockRenamer.SyncName(document, blockId, desired);
+                    }
+
+                    SystemBlockWriter.ApplyRegen(document, prepared.Count > 0 || erasing.Count > 0);
 
                     return MutationExecutionResult.Applied(
-                        plan.RackMutations.Count, prepared.Count, registryWritten);
+                        plan.RackCount, prepared.Count, registryWritten);
                 }
             }
             catch (System.Exception ex)
@@ -345,10 +391,42 @@ namespace RackCad.Plugin
             return null;
         }
 
-        private static string Orphan(string rackId, string view, int section)
-            => "El rack " + rackId + " tiene una vista " + view + " (" + section.ToString(
-                   System.Globalization.CultureInfo.InvariantCulture) +
-               ") que el diseño resultante ya no tiene, así que se quedaría con el valor anterior. " +
-               "La operación se cancela sin tocar nada.";
+        /// <summary>
+        /// Erases a view whose fondo or post the new structure no longer has (I-74 Lote 08, ADR-0060 §4), inside the transaction of the
+        /// plan: its references and then its definition, as <see cref="RackCommandSupport.EraseViewBlocks"/> does for «Actualizar». The
+        /// definitions it nests go to <paramref name="stale"/>, purged after the commit if nothing else uses them.
+        /// </summary>
+        private static void EraseView(Transaction transaction, ObjectId definitionId, List<ObjectId> stale)
+        {
+            if (definitionId.IsNull || definitionId.IsErased ||
+                !(transaction.GetObject(definitionId, OpenMode.ForRead) is BlockTableRecord definition) || definition.IsLayout)
+            {
+                return;
+            }
+
+            foreach (ObjectId childId in definition)
+            {
+                if (transaction.GetObject(childId, OpenMode.ForRead) is BlockReference nested && !nested.BlockTableRecord.IsNull)
+                {
+                    stale.Add(nested.BlockTableRecord);
+                }
+            }
+
+            foreach (ObjectId referenceId in definition.GetBlockReferenceIds(directOnly: true, forceValidity: true))
+            {
+                if (transaction.GetObject(referenceId, OpenMode.ForWrite) is BlockReference reference)
+                {
+                    reference.Erase();
+                }
+            }
+
+            definition.UpgradeOpen();
+            definition.Erase();
+        }
+
+        private static string OnlyOrphans(string rackId, string name)
+            => "El rack " + (string.IsNullOrWhiteSpace(name) ? rackId : "«" + name.Trim() + "»") +
+               " solo tiene vistas de lo que este cambio de variables le quita, y borrarlas lo borraría del dibujo. " +
+               "Inserta antes otra vista del rack (por ejemplo la planta) y vuelve a aplicarlo. La operación se cancela sin tocar nada.";
     }
 }

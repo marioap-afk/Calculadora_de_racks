@@ -60,8 +60,11 @@ namespace RackCad.Tests
 
             public List<string> Built { get; } = new();
 
-            public string BlockedReason(RackEmbedDocument embed)
+            public List<ProjectVariablesDocument> GatesSeen { get; } = new();
+
+            public string BlockedReason(RackEmbedDocument embed, ProjectVariablesDocument variables)
             {
+                GatesSeen.Add(variables);
                 if (BlockedThrows.Contains(embed.Id)) throw new InvalidOperationException("diagnóstico roto");
                 return Blocked.TryGetValue(embed.Id, out var reason) ? reason : null;
             }
@@ -146,6 +149,9 @@ namespace RackCad.Tests
 
             Assert.Equal(2, kind.RegistersSeen.Count);
             Assert.All(kind.RegistersSeen, seen => Assert.Same(registry.Document, seen));
+            // I-74 Lote 07, re-revisión, B: the gate judges each rack with the same register, as it is drawn.
+            Assert.Equal(2, kind.GatesSeen.Count);
+            Assert.All(kind.GatesSeen, seen => Assert.Same(registry.Document, seen));
         }
 
         [Fact]
@@ -484,7 +490,7 @@ namespace RackCad.Tests
             Assert.Contains("includeReferenceCount: true", code);
             Assert.Contains("RackBomReadingRules.Compose(", code);
             Assert.Contains("KindHandlerRegistry.Default.TryGet(kind, out var handler)", code);
-            Assert.Contains("_handler.OutputBlockedReason(embed, _catalog)", code);
+            Assert.Contains("_handler.OutputBlockedReason(embed, _catalog, variables)", code); // I-74 Lote 07: the gate with the register
             Assert.Contains("_handler.BuildBom(embed, _catalog, variables)", code);
 
             // The request: taken once, for the drawing it was made for, and answered with its number.

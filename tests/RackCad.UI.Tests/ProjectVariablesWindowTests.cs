@@ -208,6 +208,33 @@ namespace RackCad.UI.Tests
             Assert.Equal("Holgura General", intent.Name);
         }
 
+        /// <summary>
+        /// I-74 Lote 08 (ADR-0060, ADR-0052): la ventana clásica enseña una variable de número con su valor, sin «in», y no la cambia: dice
+        /// dónde se cambia y no pide nada.
+        /// </summary>
+        [Fact]
+        public void UNA_VARIABLE_DE_NUMERO_SE_VE_SIN_PULGADAS_Y_NO_SE_CAMBIA_AQUI()
+        {
+            var registro = Registro();
+            registro.Variables[0].Type = VariableType.Number.ToString();
+            registro.Variables[0].Name = "Frentes";
+            registro.Variables[0].Definition = new ProjectVariableDefinitionDocument { Kind = "literal", Value = 4.0 };
+
+            var (seleccion, alCambiar, intent) = StaTestRunner.Run(() =>
+            {
+                var window = new RackProjectVariablesWindow(Workspace(ProjectVariablesReadResult.Readable(registro)));
+                Control<ListBox>(window, "VariablesList").SelectedIndex = 0;
+                var seen = Control<TextBlock>(window, "StatusText").Text;
+                Control<TextBox>(window, "ValueBox").Text = "5";
+                EditorWindowTestSupport.ClickNamed(window, "ChangeValueButton");
+                return (seen, Control<TextBlock>(window, "StatusText").Text, window.Intent);
+            });
+
+            Assert.Equal("Valor evaluado: 4. " + RackProjectVariablesWindow.NumberElsewhereText, seleccion);
+            Assert.Equal("Es una variable de número: se cambia en la ventana RackCad, en «Variables».", alCambiar);
+            Assert.Null(intent);
+        }
+
         // ================================================================ 6: pedir no es cambiar
 
         /// <summary>
@@ -297,7 +324,7 @@ namespace RackCad.UI.Tests
 
             Assert.Equal(1, count);
             Assert.Equal(6.0, literal);
-            Assert.Contains("literal almacenado", warning);
+            Assert.Contains("valor tras reparar", warning);
             Assert.Contains("geometría puede cambiar", warning);
         }
 
@@ -402,8 +429,22 @@ namespace RackCad.UI.Tests
             Assert.Contains("(1)", warning);
             Assert.Contains(Token, warning);
             Assert.Contains(VarId, warning);
-            Assert.Contains("literal almacenado 6", warning);
+            Assert.Contains("valor tras reparar 6", warning);
             Assert.DoesNotContain("test.betaDepth", warning);
+        }
+
+        [Fact]
+        public void EL_AVISO_DE_REPARAR_DICE_LA_OPCION_DE_UNA_LISTA_Y_NO_SU_NUMERO()
+        {
+            // I-74 Lote 07, re-revisión, C: the number of an option lives only in the session; the warning says the option.
+            var code = RackCad.Application.ProjectVariables.ChoiceCodes.Of("Minimal");
+            var batch = new RackRepairBatch(RackA, "Rack A", new[] { new RepairBinding("selective.dimensions", VarId, code) });
+            var row = new BrokenBindingRow(RackA, "Rack A", "selective.dimensions", VarId, code, "detalle", batch, null);
+
+            var warning = ProjectVariableRepairText.Describe(row);
+
+            Assert.Contains("(valor tras reparar Mínimo)", warning);
+            Assert.DoesNotContain("Minimal", warning);
         }
 
         [Fact]
@@ -417,7 +458,7 @@ namespace RackCad.UI.Tests
 
             Assert.Contains("no se puede reparar", warning);
             Assert.Contains("motivo del bloqueo", warning);
-            Assert.DoesNotContain("literal almacenado", warning);
+            Assert.DoesNotContain("valor tras reparar", warning);
         }
 
         [Fact]
@@ -505,7 +546,7 @@ namespace RackCad.UI.Tests
 
             Assert.Contains("no se puede reparar", warning);
             Assert.Contains("diagnóstico", warning);
-            Assert.DoesNotContain("literal almacenado", warning);
+            Assert.DoesNotContain("valor tras reparar", warning);
         }
 
         // ================================================================ 11, 12: el registro que no se lee

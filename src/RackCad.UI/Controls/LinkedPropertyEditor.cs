@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
@@ -60,6 +61,21 @@ namespace RackCad.UI.Controls
 
             Children.Add(box);
             Children.Add(popup);
+
+            // The name a screen reader says is the one given to the editor: the box takes it, because the box is what gets the focus and the
+            // editor, a Grid, is not exposed as a control (smoke of I-74 Lote 04: the linkable fields were read without a name).
+            box.SetBinding(AutomationProperties.NameProperty, new System.Windows.Data.Binding
+            {
+                Source = this,
+                Path = new PropertyPath(AutomationProperties.NameProperty),
+                Mode = System.Windows.Data.BindingMode.OneWay,
+            });
+            box.SetBinding(AutomationProperties.HelpTextProperty, new System.Windows.Data.Binding
+            {
+                Source = this,
+                Path = new PropertyPath(AutomationProperties.HelpTextProperty),
+                Mode = System.Windows.Data.BindingMode.OneWay,
+            });
 
             box.TextChanged += Box_TextChanged;
             box.PreviewKeyDown += Box_PreviewKeyDown;

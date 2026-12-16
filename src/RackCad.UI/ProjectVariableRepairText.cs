@@ -167,7 +167,7 @@ namespace RackCad.UI
             return "Reparar actúa sobre el RACK " + batch.RackId + " completo: se retirarán TODOS los vínculos "
                    + "rotos reparables que tiene (" + batch.Count.ToString(CultureInfo.InvariantCulture) + "), "
                    + "no solo la fila seleccionada. " + Enumerate(batch)
-                   + " No hay valor efectivo que materializar: gobernarán esos literales almacenados, así que la "
+                   + " No hay valor efectivo que materializar: tras reparar gobernarán los valores indicados, así que la "
                    + "geometría puede cambiar.";
         }
 
@@ -216,8 +216,13 @@ namespace RackCad.UI
                 text.Append(binding.PropertyId);
                 text.Append("' -> '");
                 text.Append(binding.VariableId);
-                text.Append("' (literal almacenado ");
-                text.Append(binding.StoredLiteral.ToString("0.###", CultureInfo.InvariantCulture));
+                text.Append("' (valor tras reparar ");
+                // I-74 Lote 07 (re-revisión, C): a yes/no or an option in words, never the number of the session.
+                text.Append(binding.BecomesAutomatic ? "automático"
+                    : PropertyId.TryParse(binding.PropertyId?.ToString(), out var property)
+                      && SelectiveLinkedPropertyLabels.ValueText(property, binding.StoredLiteral) is { } words && !words.EndsWith(" in", System.StringComparison.Ordinal)
+                        ? words
+                        : binding.StoredLiteral.ToString("0.###", CultureInfo.InvariantCulture));
                 text.Append(')');
             }
 

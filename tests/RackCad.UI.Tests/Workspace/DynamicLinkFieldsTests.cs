@@ -1,0 +1,372 @@
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using RackCad.Application.Catalogs;
+using RackCad.Application.Persistence;
+using RackCad.Application.ProjectVariables;
+using RackCad.Application.VentanaRackCad;
+using RackCad.Domain.Systems.Dynamic;
+using RackCad.Domain.Systems.Shared;
+using RackCad.UI.VentanaRackCad;
+using Xunit;
+using static RackCad.UI.Tests.SelectiveWindowFixtures;
+
+namespace RackCad.UI.Tests
+{
+    /// <summary>
+    /// I-74 Lote 15 (ADR-0064): the fields of «Lo esencial» of a Dinámico in the editor of the window, governed by a variable. With the variables
+    /// of the drawing the eleven are linkable, and so are the same measures of the inspector of «Matriz»; a number typed in them does what it
+    /// always did. Generic sample racks, no data of a client.
+    /// </summary>
+    public sealed class DynamicLinkFieldsTests
+    {
+        internal const string VarX = "7b2e1d4f-3c5a-4f9b-8d2e-1a4c6e8b0e01";
+        internal const string VarN = "7b2e1d4f-3c5a-4f9b-8d2e-1a4c6e8b0e02";
+        internal const string VarW = "7b2e1d4f-3c5a-4f9b-8d2e-1a4c6e8b0e03";
+
+        /// <summary>X, a length (50 in); N (3) and PESO (1500), numbers.</summary>
+        internal static ProjectVariablesReadResult Register(double x = 50.0, double n = 3.0, double weight = 1500.0)
+            => Variables(Length(VarX, "X", x), Number(VarN, "N", n), Number(VarW, "PESO", weight));
+
+        private static ProjectVariableDocument Number(string id, string name, double value) => new ProjectVariableDocument
+        {
+            VariableId = id,
+            Name = name,
+            Type = VariableType.Number.ToString(),
+            Definition = new ProjectVariableDefinitionDocument { Kind = "literal", Value = value },
+        };
+
+        /// <summary>Two fronts: F1 with 3 levels and 6 positions deep, F2 with 2 and 4, which starts where it is asked.</summary>
+        internal static DynamicDraftEditor Draft(int start = 1)
+        {
+            var design = new DynamicRackDesign
+            {
+                Pallet = new PalletSpecification(42.0, 48.0, 60.0, 1000.0, "kg"), PalletsDeep = 6, LoadLevels = 3, FirstLevelHeight = 6.0, BeamDepth = 4.0,
+            };
+            design.Fronts.Add(new DynamicRackFrontDesign { PalletCount = 2, LoadLevels = 3, PalletsDeep = 6, DepthStartPosition = 1 });
+            design.Fronts.Add(new DynamicRackFrontDesign { PalletCount = 1, LoadLevels = 2, PalletsDeep = 4, DepthStartPosition = start });
+            var draft = new DynamicDraftEditor(UiSupport.LoadCatalogSafe());
+            draft.LoadFrom(design, "DIN 1");
+            Assert.True(draft.Recompose(), draft.LastError);
+            draft.LoadFrom(new RackProjectStore().Deserialize(Json(draft))!.DynamicDesign, "DIN 1");
+            return draft;
+        }
+
+        internal static string Json(DynamicDraftEditor draft) => new RackProjectStore().Serialize(RackProject.ForDynamic(draft.Design));
+
+        private static DynamicEditorViewModel Editor(bool linkable = true, int start = 1)
+            => new DynamicEditorViewModel(Draft(start), "DIN-1", _ => { }, linked: linkable ? LinkedPropertyOptions.ForDynamic(Register(), out _) : null);
+
+        private static IEnumerable<DynamicFieldItem> All(DynamicEditorViewModel vm) => vm.Essentials.Concat(vm.CellFields).Concat(vm.FrontFields);
+
+        private static DynamicFieldItem Plain(DynamicEditorViewModel vm, string key) => Assert.Single(All(vm), field => field.Key == key);
+
+        internal static SelectiveLinkedFieldItem Element(DynamicEditorViewModel vm, string key) => Assert.IsType<SelectiveElementFieldItem>(Plain(vm, key)).Linked;
+
+        internal static string[] Linked(DynamicEditorViewModel vm)
+            => vm.Draft.Design.ValueLinks.Keys.OrderBy(token => token, StringComparer.Ordinal).ToArray();
+
+        private static string Refused(SelectiveLinkedFieldItem item, string text)
+        {
+            item.Type(text);
+            Assert.False(item.CommitByEnter());
+            var error = item.Error;
+            Assert.False(string.IsNullOrWhiteSpace(error));
+            item.Cancel();
+            return error;
+        }
+
+        private static readonly string[] EssentialKeys =
+            { "depth", "front", "height", "weight", "fronts", "positions", "levels", "deep", "first", "clear", "peralte" };
+
+        // ------------------------------------------------------------------ which fields
+
+        [Fact]
+        public void WithTheVariablesTheElevenAndTheSameMeasuresOfTheInspectorAreLinkable()
+        {
+            Assert.DoesNotContain(All(Editor(linkable: false)), field => field is SelectiveElementFieldItem);
+
+            var vm = Editor();
+            Assert.Equal(EssentialKeys, vm.Essentials.Select(field => field.Key).ToArray());
+            Assert.All(vm.Essentials, field => Assert.IsType<SelectiveElementFieldItem>(field));
+            Assert.Equal(new[] { "cFront", "cHeight", "cWeight", "cClear", "fPositions", "fLevels", "fDeep", "fFirst" },
+                vm.CellFields.Concat(vm.FrontFields).OfType<SelectiveElementFieldItem>().Select(field => field.Key).ToArray());
+            Assert.Equal("Limpio", vm.StatusText);
+            Assert.All(All(vm).OfType<SelectiveElementFieldItem>(), field => Assert.False(field.Linked.ShowsSource));
+        }
+
+        /// <summary>What a field shows, and a number typed in it, are the ones of always, with the variables of the drawing or without them.</summary>
+        [Theory]
+        [InlineData("depth", "50")]
+        [InlineData("front", "44")]
+        [InlineData("height", "66")]
+        [InlineData("weight", "1200")]
+        [InlineData("fronts", "4")]
+        [InlineData("fronts", "1")]
+        [InlineData("positions", "3")]
+        [InlineData("levels", "4")]
+        [InlineData("levels", "1")]
+        [InlineData("deep", "5")]
+        [InlineData("first", "9")]
+        [InlineData("clear", "7")]
+        [InlineData("peralte", "4")]
+        [InlineData("cFront", "44")]
+        [InlineData("cClear", "7")]
+        [InlineData("fPositions", "3")]
+        [InlineData("fLevels", "1")]
+        [InlineData("fDeep", "5")]
+        [InlineData("fFirst", "9")]
+        public void ANumberByHandDoesWhatItAlwaysDid(string key, string text)
+        {
+            var always = Editor(linkable: false);
+            var now = Editor();
+            foreach (var vm in new[] { always, now }) vm.ClickCell(0, 2, control: false, shift: false);
+            Assert.Equal((Plain(always, key).Text, Plain(always, key).Hint), (Plain(now, key).Text, Plain(now, key).Hint));
+
+            Write(Plain(always, key), text);
+            Write(Plain(now, key), text);
+
+            Assert.True(now.IsDirty, now.Message);
+            Assert.Equal(Json(always.Draft), Json(now.Draft));
+            Assert.Equal(always.Message, now.Message);
+            Assert.Empty(Linked(now));
+        }
+
+        [Fact]
+        public void ANumberTheRackDoesNotTakeIsRefusedWithTheReasonOfAlways()
+        {
+            var always = Editor(linkable: false, start: 3);
+            var now = Editor(start: 3);
+            foreach (var vm in new[] { always, now }) Write(Plain(vm, "deep"), "5");
+            Assert.Equal("Los frentes con el menor número de fondos deben compartir la misma posición inicial.", Plain(always, "deep").Error);
+            Assert.Equal(Plain(always, "deep").Error, Plain(now, "deep").Error);
+            Assert.Equal((false, true), (always.IsDirty, now.Draft.Matrix.Fronts[1].PalletsDeep == 4));
+        }
+
+        /// <summary>A front typed copies the selected one, as always; its variable copies the last one, because it has no selection.</summary>
+        [Fact]
+        public void TheFrontsTypedCopyTheSelectedFrontAndTheirVariableTheLastOne()
+        {
+            foreach (var (linkable, text, copied) in new[] { (false, "3", (2, 3)), (true, "3", (2, 3)), (true, "=N", (1, 2)) })
+            {
+                var vm = Editor(linkable);
+                vm.ClickCell(0, 0, control: false, shift: false);
+                Write(Plain(vm, "fronts"), text);
+                Assert.Equal((3, copied), (vm.Draft.Matrix.Count, (vm.Draft.Matrix.Fronts[2].PalletCount, vm.Draft.Matrix.Fronts[2].LoadLevels)));
+            }
+        }
+
+        // ------------------------------------------------------------------ a variable
+
+        [Theory]
+        [InlineData("depth", "=X", 50.0, "dynamic.palletDepth")]
+        [InlineData("front", "=X", 50.0, "dynamic.cell.palletFront@1.1,dynamic.cell.palletFront@1.2,dynamic.cell.palletFront@1.3,dynamic.cell.palletFront@2.1,dynamic.cell.palletFront@2.2")]
+        [InlineData("height", "=X+2", 52.0, "dynamic.cell.palletHeight@1.1,dynamic.cell.palletHeight@1.2,dynamic.cell.palletHeight@1.3,dynamic.cell.palletHeight@2.1,dynamic.cell.palletHeight@2.2")]
+        [InlineData("weight", "=PESO", 1500.0, "dynamic.cell.palletWeight@1.1,dynamic.cell.palletWeight@1.2,dynamic.cell.palletWeight@1.3,dynamic.cell.palletWeight@2.1,dynamic.cell.palletWeight@2.2")]
+        [InlineData("fronts", "=N", 3.0, "dynamic.fronts")]
+        [InlineData("positions", "=N", 3.0, "dynamic.front.lanes@1,dynamic.front.lanes@2")]
+        [InlineData("levels", "=N+1", 4.0, "dynamic.front.levels@1,dynamic.front.levels@2")]
+        [InlineData("deep", "=N+2", 5.0, "dynamic.front.palletsDeep@1,dynamic.front.palletsDeep@2")]
+        [InlineData("first", "=X/5", 10.0, "dynamic.front.firstLevel@1,dynamic.front.firstLevel@2")]
+        [InlineData("clear", "=X/10", 5.0, "dynamic.cell.clear@1.1,dynamic.cell.clear@1.2,dynamic.cell.clear@1.3,dynamic.cell.clear@2.1,dynamic.cell.clear@2.2")]
+        [InlineData("peralte", "=X/10", 5.0, "dynamic.postPeralte")]
+        public void EachFieldOfTheEssentialPageTakesItsVariable(string key, string text, double value, string tokens)
+        {
+            var vm = Editor();
+
+            Enter(Element(vm, key), text);
+
+            Assert.Equal(tokens.Split(','), Linked(vm));
+            Assert.All(tokens.Split(','), token => Assert.Equal(value, vm.Draft.ValueOf(PropertyId.Parse(token))));
+            Assert.True(vm.CanUpdate, vm.UpdateBlockedText);
+            Assert.True(Element(vm, key).ShowsSource);
+            Assert.Equal(text.Contains('+') || text.Contains('/') ? "Fórmula" : "Variable de proyecto «" + text[1..] + "»", Element(vm, key).SourceText);
+
+            // «Desvincular» leaves the number it has.
+            Assert.True(Element(vm, key).Unlink(), Element(vm, key).Error);
+            Assert.Empty(Linked(vm));
+            Assert.All(tokens.Split(','), token => Assert.Equal(value, vm.Draft.ValueOf(PropertyId.Parse(token))));
+        }
+
+        [Fact]
+        public void AVariableOfAnotherKindOrAValueTheFieldDoesNotTakeIsRefusedInItsField()
+        {
+            var vm = Editor();
+            Assert.Equal(SelectiveLinkedFieldItem.OtherTypeText, Refused(Element(vm, "fronts"), "=X"));
+            Assert.Equal(SelectiveLinkedFieldItem.OtherTypeText, Refused(Element(vm, "depth"), "=N"));
+            Assert.Contains("número de posiciones de fondo", Refused(Element(vm, "deep"), "=N-2"));
+            Refused(Element(vm, "clear"), "=X*-1");
+
+            // One the rack cannot be made with: nothing changes, and the field says why.
+            var shifted = Editor(start: 3);
+            Assert.Equal("Los frentes con el menor número de fondos deben compartir la misma posición inicial.", Refused(Element(shifted, "deep"), "=N+2"));
+            foreach (var editor in new[] { vm, shifted }) Assert.Equal((false, 0), (editor.IsDirty, Linked(editor).Length));
+        }
+
+        [Fact]
+        public void OneCellTakesItsVariableAndTheFieldOfTheRackSaysItVaries()
+        {
+            var vm = Editor();
+            vm.ClickCell(1, 0, control: false, shift: false);
+            Enter(Element(vm, "cClear"), "=X/10");
+            Assert.Equal(new[] { "dynamic.cell.clear@2.1" }, Linked(vm));
+
+            var rack = Element(vm, "clear");
+            Assert.Equal("Varía: hay valores con una variable o una fórmula", rack.SourceText);
+            Assert.True(rack.CanUnlink);
+
+            // Another cell shows its own number; a number in the linked one takes its link away, and only that one.
+            vm.ClickCell(0, 0, control: false, shift: false);
+            Assert.False(Element(vm, "cClear").IsLinked);
+            vm.ClickCell(1, 0, control: false, shift: false);
+            Assert.True(Element(vm, "cClear").IsLinked);
+            Write(Plain(vm, "cClear"), "8");
+            Assert.Empty(Linked(vm));
+            Assert.Equal(8.0, vm.Draft.Matrix.Fronts[1].Cells[0].ClearHeight);
+        }
+
+        [Fact]
+        public void UnlinkingSeveralKeepsTheNumberOfEachOne()
+        {
+            var vm = Editor();
+            vm.ClickCell(0, 0, control: false, shift: false);
+            Enter(Element(vm, "cClear"), "=X/10");
+            vm.ClickCell(1, 0, control: false, shift: false);
+            Enter(Element(vm, "cClear"), "=X/5");
+
+            Assert.True(Element(vm, "clear").Unlink());
+            Assert.Empty(Linked(vm));
+            Assert.Equal((5.0, 10.0), (vm.Draft.Matrix.Fronts[0].Cells[0].ClearHeight, vm.Draft.Matrix.Fronts[1].Cells[0].ClearHeight));
+        }
+
+        /// <summary>The links leave with their element, and the fields of the structure do not bring them back.</summary>
+        [Fact]
+        public void AFrontThatLeavesTakesItsLinks()
+        {
+            var vm = Editor();
+            Enter(Element(vm, "positions"), "=N");
+            Write(Plain(vm, "fronts"), "1");
+            Assert.Equal(new[] { "dynamic.front.lanes@1" }, Linked(vm));
+            Write(Plain(vm, "fronts"), "2");
+            Assert.Equal(new[] { "dynamic.front.lanes@1" }, Linked(vm));
+        }
+
+        // ------------------------------------------------------------------ the boundaries
+
+        [Fact]
+        public void ATextThatIsNotConfirmedStopsEveryWrite()
+        {
+            var vm = Editor();
+            Write(Plain(vm, "weight"), "1200");
+            Assert.True(vm.CanUpdate);
+
+            Element(vm, "clear").Type("=X/10");
+            Assert.True(vm.IsDirty);
+            Assert.False(vm.CanUpdate);
+            Assert.StartsWith("Claro libre: ", vm.UpdateBlockedText);
+
+            Element(vm, "clear").Cancel();
+            Assert.True(vm.CanUpdate, vm.UpdateBlockedText);
+            Assert.Empty(Linked(vm));
+        }
+
+        [Fact]
+        public void OtherCellsDropATextThatWasNotConfirmedAndItIsSaid()
+        {
+            var vm = Editor();
+            vm.ClickCell(0, 0, control: false, shift: false);
+            Element(vm, "cClear").Type("=X/10");
+
+            vm.ClickCell(1, 0, control: false, shift: false);
+            Assert.StartsWith("Se descartó lo escrito sin confirmar en «Claro libre»", vm.Message);
+            Assert.False(vm.IsDirty);
+            Assert.Equal("Sin cambios que escribir.", vm.UpdateBlockedText);
+            Assert.Empty(Linked(vm));
+        }
+
+        [Fact]
+        public void DiscardGoesBackToTheNumbersAndTheSources()
+        {
+            var vm = Editor();
+            var before = Json(vm.Draft);
+            Enter(Element(vm, "levels"), "=N+1");
+            Enter(Element(vm, "depth"), "=X");
+            Element(vm, "weight").Type("=PESO");
+
+            vm.Discard();
+            if (vm.IsDirty) vm.Discard();
+
+            Assert.Equal(before, Json(vm.Draft));
+            Assert.Equal("Limpio", vm.StatusText);
+            Assert.False(Element(vm, "depth").IsLinked);
+            Assert.Equal("48", Element(vm, "depth").Text);
+            Assert.False(Element(vm, "weight").IsPending);
+        }
+
+        [Fact]
+        public void AStructuralCabeceraDoesNotTakeALinkedPeralteAndSaysTheWayOut()
+        {
+            var vm = Editor();
+            Enter(Element(vm, "peralte"), "=X/10");
+            var construction = vm.HeaderChoices.Single(choice => choice.Key == "headerConstruction");
+            var structural = construction.Options.Single(option => option.Value.Contains("Structural", StringComparison.OrdinalIgnoreCase));
+
+            construction.SelectedValue = structural.Value;
+
+            Assert.Equal(RackCad.Application.Systems.Selective.SelectiveFormedOnlyBinding.RefusalText, vm.Message);
+            Assert.Equal(new[] { "dynamic.postPeralte" }, Linked(vm));
+            Assert.True(Element(vm, "peralte").IsLinked);
+
+            Assert.True(Element(vm, "peralte").Unlink());
+            vm.HeaderChoices.Single(choice => choice.Key == "headerConstruction").SelectedValue = structural.Value;
+            Assert.Equal(RackCad.Domain.RackFrames.FrameConstruction.StructuralBolted, vm.Draft.HeaderConstruction);
+            Assert.True(Element(vm, "peralte").IsReadOnly);
+        }
+
+        /// <summary>I-76 with variables: a template of the drawing stays when a variable changes the rack, and the links stay when a template is chosen.</summary>
+        [Fact]
+        public void ATemplateOfTheDrawingAndTheVariablesOfTheRackLiveTogether()
+        {
+            var vm = Editor();
+            Enter(Element(vm, "levels"), "=N");
+            Enter(Element(vm, "peralte"), "=X/10");
+            var catalog = UiSupport.LoadCatalogSafe();
+            vm.SetDrawingTemplates(new[]
+            {
+                new RackCad.Domain.RackFrames.DrawingCabeceraTemplate
+                {
+                    Id = "t1", Name = "Reforzada",
+                    Cabecera = new RackCad.Application.RackFrames.RackFrameConfigurationFactory(catalog).Build(
+                        RackCad.Application.RackFrames.RackFrameTemplateCatalog.FindStandardOrDefault(), vm.Draft.PostCatalogId, 480.0, 36.0),
+                },
+            });
+            var choice = vm.HeaderChoices.Single(item => item.Key == "cabeceraTemplate");
+            choice.SelectedValue = choice.Options.Single(option => option.Label == "Reforzada").Value;
+
+            Assert.Equal("t1", vm.Draft.Design.CabeceraTemplate?.Id);
+            Assert.Equal(new[] { "dynamic.front.levels@1", "dynamic.front.levels@2", "dynamic.postPeralte" }, Linked(vm));
+            Assert.Equal((3, 5.0), (vm.Draft.Matrix.Fronts[1].LoadLevels, vm.Draft.PostPeralte));
+
+            vm.TakeVariables(Register(x: 40.0, n: 4.0));
+            Assert.Equal((4, 4.0, "t1"), (vm.Draft.Matrix.Fronts[1].LoadLevels, vm.Draft.PostPeralte, vm.Draft.Design.CabeceraTemplate?.Id));
+            Assert.Equal(3, Linked(vm).Length);
+            Assert.False(vm.MessageIsError, vm.Message);
+        }
+
+        /// <summary>The variables read again: the list is the one of now, and a text that was not confirmed stays.</summary>
+        [Fact]
+        public void TheListOfTheFieldsIsTheOneOfTheLastRead()
+        {
+            var vm = Editor();
+            Element(vm, "depth").Type("=NUEVA");
+            Assert.False(Element(vm, "depth").CommitByEnter());
+
+            vm.TakeVariables(Variables(Length(VarX, "X", 50.0), Length(VarW, "NUEVA", 46.0)));
+            Assert.Equal("=NUEVA", Element(vm, "depth").Text);
+            Assert.True(Element(vm, "depth").CommitByEnter(), Element(vm, "depth").Error);
+            Assert.Equal(46.0, vm.Draft.PalletDepth);
+            Assert.Equal(new[] { "dynamic.palletDepth" }, Linked(vm));
+        }
+    }
+}
