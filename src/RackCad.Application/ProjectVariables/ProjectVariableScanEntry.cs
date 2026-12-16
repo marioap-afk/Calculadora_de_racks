@@ -125,8 +125,8 @@ namespace RackCad.Application.ProjectVariables
         /// </summary>
         internal System.Text.Json.JsonElement? CustomProperties { get; private set; }
 
-        /// <summary>The name of the rack in the envelope of this view.</summary>
-        internal string RackName { get; private set; }
+        /// <summary>The name of the rack in the envelope of this view, whatever its system; null when the envelope carries none.</summary>
+        public string RackName { get; private set; }
 
         /// <summary>This entry with what every envelope carries, whatever its system (<see cref="CustomProperties"/>).</summary>
         internal ProjectVariableScanEntry Carrying(RackEmbedDocument envelope)

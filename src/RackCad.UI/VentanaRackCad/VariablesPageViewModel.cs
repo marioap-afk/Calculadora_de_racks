@@ -448,6 +448,11 @@ namespace RackCad.UI.VentanaRackCad
                 if (!IsLoaded || !IsDirty || _isWriting) return string.Empty;
                 if (_otherRequestWaiting) return "AutoCAD está escribiendo o leyendo otra petición.";
                 var problems = ProblemCount;
+                // Every value is right and it is a rack that does not admit them: no field has the reason, «Comprobar» does.
+                var refused = (_analysis?.Errors ?? Array.Empty<ProjectVariableDraftError>()).Where(e => e.Field == ProjectVariableDraftField.Rack).ToList();
+                if (problems > 0 && refused.Count == problems)
+                    return ProjectVariablesBatch.List(refused.Select(e => NameOfRack(e.Key)))
+                           + (problems == 1 ? " no admite" : " no admiten") + " este borrador: pulsa «Comprobar» para leer el motivo.";
                 if (problems > 0) return problems == 1 ? "Hay 1 valor no válido." : "Hay " + problems + " valores no válidos.";
                 if (_conflicts.Count > 0)
                     return "Antes, escribe o descarta el borrador de " + ProjectVariablesBatch.List(_conflicts.Select(c => NameOfRack(c.RackId))) + ".";
@@ -807,11 +812,12 @@ namespace RackCad.UI.VentanaRackCad
             _context = SelectiveLinkedContext.Of(_products?.Invoke()).WithDimensionStyles(read.DimensionStyles);
             _choiceOptions.Remove(VariableType.ChoiceDimensionStyle); // the styles are of the drawing: they come with each read (I-74 Lote 18)
             _workspace = read.Workspace(_context);
+            // The racks of every system: only the Selectivo has its design here (Authored); the name of the others is in their envelope.
             _rackNames.Clear();
             foreach (var entry in read.Entries ?? Array.Empty<ProjectVariableScanEntry>())
             {
-                if (entry?.RackId == null || entry.Authored == null || _rackNames.ContainsKey(entry.RackId)) continue;
-                var name = !string.IsNullOrWhiteSpace(entry.Authored.Name) ? entry.Authored.Name.Trim() : listedName?.Invoke(entry.RackId);
+                if (entry?.RackId == null || _rackNames.ContainsKey(entry.RackId)) continue;
+                var name = new[] { entry.Authored?.Name, entry.RackName }.FirstOrDefault(n => !string.IsNullOrWhiteSpace(n)) ?? listedName?.Invoke(entry.RackId);
                 if (!string.IsNullOrWhiteSpace(name)) _rackNames[entry.RackId] = name.Trim();
             }
 
