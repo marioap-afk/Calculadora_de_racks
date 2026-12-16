@@ -171,8 +171,7 @@ Desde el Lote 03 de I-74, tres medidas de seguridad del Selectivo también se vi
 | «Primer nivel sobre el primer troquel» (`selective.safety.desviadorPrimerNivel`) | «Primer nivel del desviador» | entero par mayor de 8 | La altura del primer desviador en el dibujo. El BOM no cambia. |
 
 Funcionan como los campos anteriores: las mismas tres fuentes, Enter y Escape, «Desvincular» con el efectivo completo y
-ninguna escritura mientras quede texto sin confirmar. El campo existe mientras el rack lleva ese elemento. Dinámico y Push
-Back siguen con sus medidas literales.
+ninguna escritura mientras quede texto sin confirmar. El campo existe mientras el rack lleva ese elemento.
 
 La seguridad se edita en esa pestaña: la ventana ya no ofrece «Editar seguridad…». `RACKEDITAR` conserva su botón «Elementos
 de seguridad…».
@@ -216,3 +215,19 @@ En estos cuatro casos el rack no abre, la página «Variables» lo muestra bloqu
 - el catálogo no trae ninguna pieza de seguridad: puede que no se haya podido leer.
 
 Mientras siga así, tampoco se puede obtener el BOM total del dibujo ni cambiar las variables que usa ese rack.
+
+## Los demás sistemas en la ventana RackCad
+
+En la ventana `RACKCAD`, los campos de Dinámico, Push Back, Cantiléver, la cama suelta y la cabecera suelta se vinculan igual:
+debajo de cada campo hay un «Variable de…», o el propio campo admite `=VARIABLE` o una fórmula. La variable da un valor que
+tiene que ser válido en ese campo; si no lo es, se rehúsa y se dice por qué.
+
+- **Las listas** (tipo, perfil, rodillo, plantilla…) toman una variable de lista de ese tipo. Mientras la variable manda, la
+  lista se ve pero no se cambia.
+- **Un campo vacío es «automático».** Para volver a automático, desvincula y vacía el campo.
+- **En una cabecera suelta, una variable no borra lo hecho a mano.** El alto ajusta la misma cabecera; otra plantilla u otro
+  tipo se rehúsan mientras haya cambios a mano. Los dos postes comparten el vínculo.
+- **Siguen a mano** el larguero suelto, los tramos de la secuencia «Avanzada» de un Cantiléver, y los paneles y horizontales
+  de una cabecera.
+
+`RACKEDITAR` no edita estos vínculos: un rack de estos sistemas con alguno se edita en la ventana RackCad.
