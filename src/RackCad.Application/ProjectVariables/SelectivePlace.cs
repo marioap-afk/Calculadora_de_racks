@@ -71,6 +71,9 @@ namespace RackCad.Application.ProjectVariables
 
         /// <summary>A post of the rack, seen from a side of a Push Back: its botas and its defense there.</summary>
         SidePost,
+
+        /// <summary>I-74 Lote 20: the arm of a Cantilever at a station, a level and a side (0 is +Y and 1 is −Y), as its matrix names it.</summary>
+        ArmCell,
     }
 
     /// <summary>
@@ -130,6 +133,9 @@ namespace RackCad.Application.ProjectVariables
         /// <summary>The post <paramref name="post"/> of the rack in a side of a Push Back (I-74 Lote 17).</summary>
         public static SelectivePlace SidePost(int side, int post) => new SelectivePlace(SelectivePlaceKind.SidePost, side, post);
 
+        /// <summary>The arm of a Cantilever in that cell of its matrix (I-74 Lote 20).</summary>
+        public static SelectivePlace ArmCell(int station, int level, int side) => new SelectivePlace(SelectivePlaceKind.ArmCell, station, level, side);
+
         /// <summary>True for the places that start with a side.</summary>
         internal static bool IsSided(SelectivePlaceKind kind)
             => kind is SelectivePlaceKind.Side or SelectivePlaceKind.SideFront or SelectivePlaceKind.SideCell or SelectivePlaceKind.SidePost;
@@ -165,6 +171,7 @@ namespace RackCad.Application.ProjectVariables
             }
 
             if (IsSided(kind) && read[0] > 1) return false; // a rack has two sides
+            if (kind == SelectivePlaceKind.ArmCell && read[2] > 1) return false; // and so has a column
 
             place = new SelectivePlace(kind, read[0], read[1], read[2]);
             return true;
@@ -186,6 +193,7 @@ namespace RackCad.Application.ProjectVariables
             SelectivePlaceKind.SideFront => "F" + N(B) + OfSide,
             SelectivePlaceKind.SideCell => "F" + N(B) + " · N" + N(C) + OfSide,
             SelectivePlaceKind.SidePost => "P" + N(B) + OfSide,
+            SelectivePlaceKind.ArmCell => "E" + N(A) + " · N" + N(B) + (C == 0 ? " +Y" : " −Y"),
             _ => "el fondo " + N(A),
         };
 
@@ -222,6 +230,7 @@ namespace RackCad.Application.ProjectVariables
             SelectivePlaceKind.SafetyCell => count == 1 ? "casilla" : "casillas",
             SelectivePlaceKind.Segment => count == 1 ? "tramo" : "tramos",
             SelectivePlaceKind.PostLevel => count == 1 ? "nivel de un poste" : "niveles de los postes",
+            SelectivePlaceKind.ArmCell => count == 1 ? "brazo" : "brazos",
             _ => count == 1 ? "fondo" : "fondos",
         });
 
@@ -230,7 +239,7 @@ namespace RackCad.Application.ProjectVariables
         private static int CountOf(SelectivePlaceKind kind)
             => kind switch
             {
-                SelectivePlaceKind.Cell or SelectivePlaceKind.Segment or SelectivePlaceKind.SideCell => 3,
+                SelectivePlaceKind.Cell or SelectivePlaceKind.Segment or SelectivePlaceKind.SideCell or SelectivePlaceKind.ArmCell => 3,
                 SelectivePlaceKind.Front or SelectivePlaceKind.SafetyCell or SelectivePlaceKind.DynamicCell or SelectivePlaceKind.PostLevel
                     or SelectivePlaceKind.SideFront or SelectivePlaceKind.SidePost => 2,
                 _ => 1,

@@ -3,6 +3,8 @@ using System.Linq;
 using RackCad.Application.Catalogs;
 using RackCad.Application.Persistence;
 using RackCad.Application.ProjectVariables;
+using RackCad.Application.StructuralSections;
+using RackCad.Domain.Systems.Cantilever;
 using RackCad.Domain.Systems.Dynamic;
 using RackCad.Domain.Systems.PushBack;
 
@@ -57,7 +59,28 @@ namespace RackCad.Application.VentanaRackCad
         }
     }
 
-    /// <summary>What both do with the draft of their editor (ADR-0057).</summary>
+    /// <summary>The same for a Cantilever of the library (I-74 Lote 20).</summary>
+    public sealed record CantileverTemplatePlan(EffectiveDesignResult<CantileverLineDesign> Read, string Notice);
+
+    /// <summary>The links of a Cantilever of the library (I-74 Lote 20), as those of a Dinámico; its profiles are of its own catalogue.</summary>
+    public static class CantileverTemplateFormulas
+    {
+        /// <summary>How <paramref name="design"/> opens with those formulas and the variables of the drawing; null when there are none. Nothing is written.</summary>
+        public static CantileverTemplatePlan Plan(
+            CantileverLineDesign design, IReadOnlyDictionary<string, string> formulas, ProjectVariablesReadResult registry, StructuralSectionCatalog sections)
+        {
+            if (design == null || sections == null) return null;
+            var plan = LinkedTemplateFormulas.Plan(() =>
+            {
+                var draft = new CantileverDraftEditor(sections);
+                draft.Load(design, null); // it copies it
+                return draft;
+            }, formulas, registry, null);
+            return plan == null ? null : new CantileverTemplatePlan(plan.Value.Read?.As(effective => effective.Cantilever), plan.Value.Notice);
+        }
+    }
+
+    /// <summary>What the three do with the draft of their editor (ADR-0057).</summary>
     public static class LinkedTemplateFormulas
     {
         /// <summary>The formulas of the links of <paramref name="draft"/>, with the names <paramref name="optionsOf"/> offers for each field.</summary>

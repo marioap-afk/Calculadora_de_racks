@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using RackCad.Application.ProjectVariables;
 using RackCad.Application.Bom;
 using RackCad.Application.Formatting;
 using RackCad.Application.Persistence;
@@ -107,7 +108,7 @@ namespace RackCad.Application.VentanaRackCad
     /// arm; «Todo» writes the exception in every cell (CT-06). The draft is «Modificado» while its JSON differs from its base (what was read
     /// or last written; the defaults for a new line).
     /// </summary>
-    public sealed class CantileverDraftEditor
+    public sealed partial class CantileverDraftEditor : LinkedDraftEditor
     {
         public const string TabLine = "linea";
         public const string TabArms = "brazos";
@@ -138,6 +139,7 @@ namespace RackCad.Application.VentanaRackCad
         private CantileverLineDesign _baseline;
         private string _name;
         private string _baselineName;
+        private LinksSnapshot _baselineLinks;
 
         public CantileverDraftEditor(StructuralSectionCatalog catalogue)
         {
@@ -145,6 +147,17 @@ namespace RackCad.Application.VentanaRackCad
             _assembler = new CantileverLineEditorAssembler(catalogue);
             _columnBasePolicy = CantileverCataloguePolicies.ColumnBase(catalogue);
             Load(new CantileverLineDesign(), null);
+        }
+
+        // A copy to try a change on: the same line, with its links.
+        private CantileverDraftEditor(CantileverDraftEditor other)
+        {
+            _assembler = other._assembler;
+            _columnBasePolicy = other._columnBasePolicy;
+            _design = other._design.DeepCopy();
+            _computation = other._computation;
+            _wasResolved = other._wasResolved;
+            RestoreLinks(other.SnapshotLinks());
         }
 
         /// <summary>A new line with the defaults of the classic editor (<c>LoadNew</c>): no section and no cut, so it does not resolve yet.</summary>
@@ -186,13 +199,17 @@ namespace RackCad.Application.VentanaRackCad
 
         /// <summary>
         /// Loads a design (a copy: the caller keeps its own) as the base of «Modificado», with the name of the line (the one of the envelope for a
-        /// line of the drawing, of the entry for a design of the library). The inner name of the design is not touched.
+        /// line of the drawing, of the entry for a design of the library). The inner name of the design is not touched. <paramref name="variables"/>
+        /// says what the variable of each linked field is called.
         /// </summary>
-        public void Load(CantileverLineDesign design, string name)
+        public void Load(CantileverLineDesign design, string name, IReadOnlyDictionary<PropertyId, string> variables = null)
         {
             _design = (design ?? new CantileverLineDesign()).DeepCopy();
+            LoadLinks(_design.ValueLinks, variables);
+            _baselineLinks = SnapshotLinks();
             _name = Trimmed(name);
             _computation = Build(_design);
+            _wasResolved = IsResolved;
             _baselineJson = DesignJson;
             _baseline = _design.DeepCopy();
             _baselineName = _name;
@@ -200,7 +217,7 @@ namespace RackCad.Application.VentanaRackCad
         }
 
         /// <summary>«Duplicar» of a draft of «Nuevo»: the copied design taken as an edit over the base this draft was opened with.</summary>
-        public bool TakeAsEdit(CantileverLineDesign design)
+        public bool TakeAsEdit(CantileverLineDesign design, IReadOnlyDictionary<PropertyId, string> variables = null)
         {
             if (design == null) return false;
             var copy = design.DeepCopy();
@@ -209,6 +226,7 @@ namespace RackCad.Application.VentanaRackCad
             if (computation == null) return false;
             _design = copy;
             _computation = computation;
+            LoadLinks(_design.ValueLinks, variables);
             return true;
         }
 
@@ -216,6 +234,7 @@ namespace RackCad.Application.VentanaRackCad
         public void Discard()
         {
             _design = _baseline.DeepCopy();
+            RestoreLinks(_baselineLinks);
             _name = _baselineName;
             _computation = Build(_design);
             Notice = null;
@@ -237,6 +256,7 @@ namespace RackCad.Application.VentanaRackCad
             }
 
             _baseline = (sent ?? _design).DeepCopy();
+            _baselineLinks = SnapshotLinks();
             _baselineName = _name;
         }
 
@@ -475,7 +495,7 @@ namespace RackCad.Application.VentanaRackCad
         {
             text = (text ?? string.Empty).Replace('−', '-').Trim();
             if (cells == null)
-                return Edit(d => ApplyArm(d.DefaultArmTemplate ??= new CantileverArmTemplateDesign(), field, text));
+                return Edit(d => ApplyArm(d.DefaultArmTemplate ??= new CantileverArmTemplateDesign(), field, text), () => KeepFollowing(null, field));
 
             if (cells.Count == 0) return "Elige al menos una celda.";
             return Edit(d =>
@@ -491,7 +511,7 @@ namespace RackCad.Application.VentanaRackCad
                 }
 
                 return null;
-            });
+            }, () => KeepFollowing(cells, field));
         }
 
         /// <summary>«Volver al brazo por omisión»: the cells of the selection lose their exception.</summary>
@@ -750,7 +770,8 @@ namespace RackCad.Application.VentanaRackCad
         // ------------------------------------------------------------------ internals
 
         // THE one writer: the mutation runs on a copy of the design, which is recomputed; the copy becomes the draft only when nothing refused.
-        private string Edit(Func<CantileverLineDesign, string> mutate)
+        // <paramref name="settle"/> is what the linked elements that follow the change do (I-74 Lote 20).
+        private string Edit(Func<CantileverLineDesign, string> mutate, Action settle = null)
         {
             var next = _design.DeepCopy();
             Notice = null;
@@ -764,12 +785,19 @@ namespace RackCad.Application.VentanaRackCad
                 refused = ex.Message;
             }
 
-            if (refused != null) return refused;
-            var computation = Build(next);
-            if (computation == null) return "No se pudo recalcular la línea con ese valor: no se aplicó.";
+            return refused ?? Take(next, settle);
+        }
+
+        // The design that was changed becomes the draft, with its links, or the draft stays as it was and the reason says why.
+        private string Take(CantileverLineDesign next, Action settle)
+        {
+            var (before, links) = (_design, SnapshotLinks());
             _design = next;
-            _computation = computation;
-            return null;
+            settle?.Invoke();
+            if (ComposeLinks(out var error)) return null;
+            _design = before;
+            RestoreLinks(links);
+            return error;
         }
 
         private CantileverLineEditorComputation Build(CantileverLineDesign design)
@@ -797,15 +825,7 @@ namespace RackCad.Application.VentanaRackCad
                     if (refused != null) return refused;
                     if (body.Arrangement != CantileverArmBodyArrangement.Single && !IsChannel(section))
                         return "Con canal doble, la sección tiene que ser un canal (C): pasa antes el arreglo a «Sencillo».";
-                    body.SectionId = section;
-                    // The classic rule (CantileverArmWindow.SuggestPunchCountFor): choosing a section derives again how many punches the plate takes.
-                    if (Catalogue.TryGetById(section, out var definition))
-                    {
-                        var height = GeometryFactory.Get(definition.SectionId, SectionDetailLevel.Tabulated).Bounds.Height;
-                        plate.VerticalPunchCount = CantileverArmPunchCountRule.For(height,
-                            plate.VerticalEndOffset ?? CantileverDefaults.ArmMountingPlateVerticalEndOffset, CantileverDefaults.RegularColumnPunchPitch);
-                    }
-
+                    TakeArmSection(arm, section);
                     return null;
                 }
                 case CantileverArmField.Arrangement:
@@ -859,6 +879,17 @@ namespace RackCad.Application.VentanaRackCad
                 default:
                     throw new ArgumentOutOfRangeException(nameof(field), field, "El campo no tiene regla.");
             }
+        }
+
+        // The classic rule (CantileverArmWindow.SuggestPunchCountFor): choosing a section derives again how many punches the plate takes.
+        private void TakeArmSection(CantileverArmTemplateDesign arm, string section)
+        {
+            arm.Body.SectionId = section;
+            if (!Catalogue.TryGetById(section, out var definition)) return;
+            var plate = arm.MountingPlate;
+            var height = GeometryFactory.Get(definition.SectionId, SectionDetailLevel.Tabulated).Bounds.Height;
+            plate.VerticalPunchCount = CantileverArmPunchCountRule.For(height,
+                plate.VerticalEndOffset ?? CantileverDefaults.ArmMountingPlateVerticalEndOffset, CantileverDefaults.RegularColumnPunchPitch);
         }
 
         private static string ArmValue(CantileverArmTemplateDesign arm, CantileverArmField field)

@@ -90,6 +90,23 @@ namespace RackCad.Application.ProjectVariables
         /// custom property is linked to it. The register stores its text as the option of a list is stored.
         /// </summary>
         Text = 25,
+
+        // I-74 Lote 20: the lists of a Cantilever.
+
+        /// <summary>A structural profile of the catalogue of sections (its id), of any family: each piece says which ones it takes (<see cref="StructuralProfiles"/>).</summary>
+        ChoiceProfile = 26,
+
+        /// <summary>The side the arms of a Cantilever of one face go on (<see cref="CantileverChoices.Sides"/>).</summary>
+        ChoiceArmSide = 27,
+
+        /// <summary>How the body of an arm is made (<see cref="CantileverChoices.Bodies"/>).</summary>
+        ChoiceArmBody = 28,
+
+        /// <summary>What closes the end of an arm (<see cref="CantileverChoices.Ends"/>).</summary>
+        ChoiceArmEnd = 29,
+
+        /// <summary>What a brace of a Cantilever is made of (<see cref="CantileverChoices.Braces"/>).</summary>
+        ChoiceBraceKind = 30,
     }
 
     /// <summary>Which <see cref="VariableType"/> values this build can actually resolve.</summary>
@@ -107,6 +124,7 @@ namespace RackCad.Application.ProjectVariables
             VariableType.ChoiceRoller, VariableType.ChoiceSide, VariableType.ChoiceBeds,
             VariableType.ChoiceTopeWhere, VariableType.ChoiceTopeAgainst, VariableType.ChoiceHeaderType, VariableType.ChoiceDimensionStyle,
             VariableType.Text,
+            VariableType.ChoiceProfile, VariableType.ChoiceArmSide, VariableType.ChoiceArmBody, VariableType.ChoiceArmEnd, VariableType.ChoiceBraceKind,
         };
 
         /// <summary>The types of a list, in the order the window offers them (I-74 Lote 07, ADR-0059).</summary>
@@ -116,6 +134,7 @@ namespace RackCad.Application.ProjectVariables
             VariableType.ChoiceParrillaVariant, VariableType.ChoiceBotaVariant, VariableType.ChoiceLateralVariant, VariableType.ChoiceDesviadorVariant,
             VariableType.ChoiceRoller, VariableType.ChoiceSide, VariableType.ChoiceBeds,
             VariableType.ChoiceTopeWhere, VariableType.ChoiceTopeAgainst, VariableType.ChoiceHeaderType, VariableType.ChoiceDimensionStyle,
+            VariableType.ChoiceProfile, VariableType.ChoiceArmSide, VariableType.ChoiceArmBody, VariableType.ChoiceArmEnd, VariableType.ChoiceBraceKind,
         };
 
         /// <summary>True when <paramref name="type"/> is the type of a list (ADR-0059).</summary>
@@ -167,6 +186,11 @@ namespace RackCad.Application.ProjectVariables
                 VariableType.ChoiceTopeAgainst => "Contra qué fondo",
                 VariableType.ChoiceHeaderType => "Tipo de cabecera",
                 VariableType.ChoiceDimensionStyle => "Estilo de cota",
+                VariableType.ChoiceProfile => "Perfil estructural",
+                VariableType.ChoiceArmSide => "Lado de los brazos",
+                VariableType.ChoiceArmBody => "Arreglo del brazo",
+                VariableType.ChoiceArmEnd => "Placa de extremo",
+                VariableType.ChoiceBraceKind => "Tipo de tensor",
                 _ => null,
             };
 

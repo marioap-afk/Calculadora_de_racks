@@ -8,7 +8,7 @@ namespace RackCad.Application.VentanaRackCad
 {
     /// <summary>
     /// The fields governed by a project variable, in the draft of an editor of the window (I-74 Lotes 15 to 17, ADR-0064): the same for the
-    /// Dinámico and the Push Back. Each element (a front, a cell) has its own link, by its position (ADR-0056): the link leaves with its element,
+    /// Dinámico, the Push Back and the Cantilever (Lote 20). Each element (a front, a cell) has its own link, by its position (ADR-0056): the link leaves with its element,
     /// and an element that appears is born with a number. The number of the draft is always the one its link gives. A change that would leave a
     /// linked element with another number is not composed: the reason says what governs it and the two ways out. A write through the linked field
     /// itself is the one that changes or takes the link.
@@ -102,7 +102,29 @@ namespace RackCad.Application.VentanaRackCad
                 row.Put(this, state.Source.Kind == LinkedPropertySourceKind.Literal ? LinkedByHand(row, value) : value);
                 if (state.Source.Kind == LinkedPropertySourceKind.Literal) _links.Remove(element);
                 else _links[element] = new Link(state.Source, row.ReadDraft(this), variable);
+                AfterPut(row);
             }
+        }
+
+        /// <summary>
+        /// What follows a value that was just put: in a Cantilever, the arms that follow the default one, and the punches a profile proposes. A linked
+        /// element that follows it keeps the value of its variable (<see cref="PutAgain"/>).
+        /// </summary>
+        private protected virtual void AfterPut(DraftLinkedProperty row)
+        {
+        }
+
+        /// <summary>The linked elements of <paramref name="which"/> take again the value their links give: something they follow was changed.</summary>
+        private protected void PutAgain(Func<DraftLinkedProperty, bool> which)
+        {
+            if (_links.Count == 0) return;
+            var rows = new List<(DraftLinkedProperty Row, double Value)>();
+            foreach (var pair in _links)
+            {
+                if (TryGetLinked(pair.Key, out var row) && which(row) && Has(row) && !row.ReadDraft(this).Equals(pair.Value.Value)) rows.Add((row, pair.Value.Value));
+            }
+
+            foreach (var (row, value) in rows.OrderBy(entry => entry.Row.PutOrder).ThenBy(entry => entry.Row.Text.Order)) row.Put(this, value);
         }
 
         /// <summary>
@@ -113,7 +135,9 @@ namespace RackCad.Application.VentanaRackCad
         {
             foreach (var element in (elements ?? Enumerable.Empty<PropertyId>()).ToList())
             {
-                if (_links.Remove(element) && TryGetLinked(element, out var row) && row.EmptyIsAutomatic && Has(row)) row.Put(this, row.AutomaticValue);
+                if (!_links.Remove(element) || !TryGetLinked(element, out var row) || !row.EmptyIsAutomatic || !Has(row)) continue;
+                row.Put(this, row.AutomaticValue);
+                AfterPut(row);
             }
         }
 

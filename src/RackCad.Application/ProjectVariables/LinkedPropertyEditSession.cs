@@ -127,6 +127,7 @@ namespace RackCad.Application.ProjectVariables
 
         /// <summary>A number by hand may be written with decimal comma (Lote 15).</summary>
         private readonly bool _readsDecimalComma;
+        private readonly string _numberFormat = LinkedPropertyRow.DefaultNumberFormat;
         private LinkedPropertyEditState _committed;
         private string _text;
         private bool _dirty;
@@ -167,6 +168,7 @@ namespace RackCad.Application.ProjectVariables
             _automatic = authoringContext.AutomaticValue;
             _unlinksToAutomatic = authoringContext.UnlinksToAutomatic;
             _readsDecimalComma = authoringContext.ReadsDecimalComma;
+            _numberFormat = authoringContext.NumberFormat;
             _text = DisplayOf(committed);
         }
 
@@ -577,7 +579,7 @@ namespace RackCad.Application.ProjectVariables
                 if (state.IsVaried || (_emptyIsAutomatic && state.CommittedLiteral == _automatic)) return string.Empty;
                 if (_domain == LinkedPropertyDomain.YesNo && VariableTypes.YesNoText(state.CommittedLiteral) is { } yesNo) return yesNo;
                 if (_domain == LinkedPropertyDomain.Choice) return string.Empty; // its value is in its list beside it (I-74 Lote 07)
-                return state.CommittedLiteral.ToString("0.###", CultureInfo.InvariantCulture);
+                return state.CommittedLiteral.ToString(_numberFormat, CultureInfo.InvariantCulture);
             }
 
             var id = state.Source.VariableId;

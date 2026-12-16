@@ -607,6 +607,7 @@ namespace RackCad.Application.Systems.Shared
                 {
                     case "SCHEMAVERSION": Schema(value, p, false); break;
                     case "LINE": Nullable(value, p, (v, q) => CantileverLineDesign(v, q)); break;
+                    case "PROPERTYVALUES": Nullable(value, p, PropertyValues); break; // ADR-0064: the links of the line (I-74 Lote 20)
                     default: throw Invalid(p, "unknown member");
                 }
             }

@@ -134,9 +134,10 @@ namespace RackCad.UI.VentanaRackCad
             }
 
             // I-74 Lote 03 (Proposal V3 §4.2): a new Selectivo, or the copy of one, comes back here with the variables of the drawing. I-74 Lote 05
-            // (ADR-0057 §5): a design of the library too, which opens linkable and with the links of its template. I-74 Lotes 15 to 17
-            // (ADR-0064): a Dinámico and a Push Back as well. The rest are born at once.
-            if (_variablesDoor != null && seed.Variables == null && seed.Kind is RackSystemKind.SelectiveRack or RackSystemKind.PalletFlow or RackSystemKind.PushBack)
+            // (ADR-0057 §5): a design of the library too, which opens linkable and with the links of its template. I-74 Lotes 15 to 20
+            // (ADR-0064): a Dinámico, a Push Back and a Cantilever as well. The rest are born at once.
+            if (_variablesDoor != null && seed.Variables == null
+                && seed.Kind is RackSystemKind.SelectiveRack or RackSystemKind.PalletFlow or RackSystemKind.PushBack or RackSystemKind.Cantilever)
                 return AskForDraft(new DraftWait(++_lastRequestId, session, seed, null));
 
             var number = RackCadDraftNaming.NextNumber(used);

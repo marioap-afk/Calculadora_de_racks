@@ -371,9 +371,16 @@
                                                 <TextBlock Text="Opción" Margin="0,8,0,0" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
                                                 <ComboBox x:Name="ChoiceBox" Margin="0,4,0,0" ItemsSource="{Binding InspectorChoiceOptions}"
                                                           DisplayMemberPath="Label" SelectedValuePath="Text" SelectedValue="{Binding InspectorChoice, Mode=TwoWay}"
-                                                          IsEnabled="{Binding InspectorEditable}" AutomationProperties.Name="Opción de la variable" />
+                                                          IsEnabled="{Binding InspectorEditable}" AutomationProperties.Name="Opción de la variable">
+                                                    <!-- The list of profiles has about a thousand (I-74 Lote 20): only the ones that show are made. -->
+                                                    <ComboBox.ItemsPanel>
+                                                        <ItemsPanelTemplate>
+                                                            <VirtualizingStackPanel />
+                                                        </ItemsPanelTemplate>
+                                                    </ComboBox.ItemsPanel>
+                                                </ComboBox>
                                                 <TextBlock Style="{StaticResource HintText}"
-                                                           Text="Va al borrador al elegirla. Gobierna las listas del Selectivo que la nombran, y no entra en las fórmulas." />
+                                                           Text="Va al borrador al elegirla: con la lista cerrada, escribe el principio de la opción para ir a ella. Gobierna las listas de los racks que la nombran, y no entra en las fórmulas." />
                                             </StackPanel>
                                             <StackPanel x:Name="DefinitionPanel" Visibility="{Binding InspectorIsLength, Converter={StaticResource FlagToVisibility}}">
                                             <TextBlock x:Name="DefinitionLabel" Text="{Binding InspectorDefinitionLabel}" Margin="0,8,0,0" Foreground="{DynamicResource ShellTextSecondaryBrush}" />

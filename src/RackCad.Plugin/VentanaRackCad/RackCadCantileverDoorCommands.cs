@@ -65,7 +65,15 @@ namespace RackCad.Plugin.VentanaRackCad
 
                 var embed = blocks[0].Embed;
                 var answer = CantileverDoorRules.AnswerForOpen(pending.RequestId, pending.RackId, embed?.Kind, embed?.Name, embed?.Design);
-                if (answer.Opens) answer = answer with { Properties = RackPropertiesDoorData.Read(document, blocks[0].BlockId) }; // the tab «Propiedades» (VA-07)
+                if (answer.Opens)
+                {
+                    answer = answer with
+                    {
+                        Properties = RackPropertiesDoorData.Read(document, blocks[0].BlockId), // the tab «Propiedades» (VA-07)
+                        Variables = RackSelectivoCommands.ReadProjectVariables(document), // I-74 Lote 20
+                    };
+                }
+
                 door?.AnswerCantileverRead(answer);
             }
             catch (System.Exception ex)
@@ -191,6 +199,12 @@ namespace RackCad.Plugin.VentanaRackCad
                 }
 
                 var write = pending.Write;
+                if (VariablesRefusal(document, write.Design, newRack: true) is { } stale)
+                {
+                    door?.AnswerWrite(new RackDesignWritten(pending.RequestId, pending.RackId, false, stale));
+                    return;
+                }
+
                 var views = CantileverDoorRules.DrawableViews(write.InsertViews, write.Line);
                 if (views.Count == 0)
                 {
@@ -250,8 +264,18 @@ namespace RackCad.Plugin.VentanaRackCad
                 return false;
             }
 
+            if (VariablesRefusal(document, pending.Write.Design) is { } stale)
+            {
+                door?.AnswerWrite(new RackDesignWritten(pending.RequestId, pending.RackId, false, stale));
+                return false;
+            }
+
             return true;
         }
+
+        // I-74 Lote 20 (ADR-0064): the draft of a Cantilever is written only with the numbers its variables give now.
+        private static string VariablesRefusal(Autodesk.AutoCAD.ApplicationServices.Document document, RackCad.Domain.Systems.Cantilever.CantileverLineDesign design, bool newRack = false)
+            => RackDoorRules.CantileverWriteRefusal(design, RackSelectivoCommands.ReadProjectVariables(document), newRack);
 
         // The views of the rack for RackSiblingDesigns: each block definition by its handle, with its envelope.
         private static System.Collections.Generic.List<RackSiblingView> Views(

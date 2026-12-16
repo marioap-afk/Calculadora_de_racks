@@ -4,17 +4,19 @@ using System.Linq;
 using RackCad.Application.Catalogs;
 using RackCad.Application.Expressions;
 using RackCad.Application.Persistence;
+using RackCad.Application.StructuralSections;
 using RackCad.Application.Systems.Selective;
 using RackCad.Application.Systems.Shared;
 using RackCad.Application.VentanaRackCad;
 using RackCad.Domain.RackFrames;
+using RackCad.Domain.Systems.Cantilever;
 using RackCad.Domain.Systems.Dynamic;
 using RackCad.Domain.Systems.PushBack;
 
 namespace RackCad.Application.ProjectVariables
 {
     /// <summary>
-    /// The design of a rack whose links travel in it (I-74 Lote 17, ADR-0064): the Dinámico and the Push Back. The sweep of the drawing, the plan
+    /// The design of a rack whose links travel in it (I-74 Lote 17, ADR-0064): the Dinámico, the Push Back and the Cantilever. The sweep of the drawing, the plan
     /// of «Variables», its commit and the resolver ask this, and only who draws the rack asks of which system it is.
     /// </summary>
     public abstract class LinkedRackDesign
@@ -23,11 +25,14 @@ namespace RackCad.Application.ProjectVariables
 
         public static LinkedRackDesign Of(PushBackDesign design) => design == null ? null : new PushBackLinkedRackDesign(design);
 
+        public static LinkedRackDesign Of(CantileverLineDesign design) => design == null ? null : new CantileverLinkedRackDesign(design);
+
         /// <summary>The design of a project that was read, when it is of one of these systems; null for any other.</summary>
-        internal static LinkedRackDesign Of(RackProject project) => Of(project?.DynamicDesign) ?? Of(project?.PushBackDesign);
+        internal static LinkedRackDesign Of(RackProject project) => Of(project?.DynamicDesign) ?? Of(project?.PushBackDesign) ?? Of(project?.CantileverLineDesign);
 
         internal const string DynamicName = "Dinámico";
         internal const string PushBackName = "Push Back";
+        internal const string CantileverName = "Cantilever";
 
         /// <summary>How the system of the rack is called, for what is said of it.</summary>
         internal abstract string SystemName { get; }
@@ -37,6 +42,12 @@ namespace RackCad.Application.ProjectVariables
 
         /// <summary>The design of a Push Back; null when it is of another system.</summary>
         public virtual PushBackDesign PushBack => null;
+
+        /// <summary>The design of a Cantilever; null when it is of another system.</summary>
+        public virtual CantileverLineDesign Cantilever => null;
+
+        /// <summary>The values of its variables are put with the catalog of products; a Cantilever has its own, the one of the structural profiles.</summary>
+        internal virtual bool NeedsProducts => true;
 
         /// <summary>The links of the design, by the token of their property.</summary>
         internal abstract IDictionary<string, string> Links { get; }
@@ -159,6 +170,51 @@ namespace RackCad.Application.ProjectVariables
                 draft.LoadFrom(Dynamic, null, names);
                 refused = draft.MissingPost is { } post && !Gives(DynamicLinkedProperties.Post) ? MissingPostText(post) : null;
                 return refused == null ? draft : null;
+            }
+        }
+
+        /// <summary>The design of a Cantilever (I-74 Lote 20).</summary>
+        private sealed class CantileverLinkedRackDesign : LinkedRackDesign
+        {
+            internal CantileverLinkedRackDesign(CantileverLineDesign design) => Cantilever = design;
+
+            public override CantileverLineDesign Cantilever { get; }
+
+            internal override string SystemName => CantileverName;
+
+            internal override bool NeedsProducts => false;
+
+            internal override IDictionary<string, string> Links => Cantilever.ValueLinks;
+
+            internal override bool TryGet(PropertyId property, out DraftLinkedProperty row)
+            {
+                row = CantileverLinkedProperties.TryGet(property, out var found) ? found : null;
+                return row != null;
+            }
+
+            internal override bool Exists(DraftLinkedProperty row, RackCatalog catalog) => CantileverLinkedProperties.Exists(Cantilever, (CantileverLinkedProperty)row);
+
+            internal override string MissingText(DraftLinkedProperty row) => CantileverLinkedProperties.MissingText(Cantilever, (CantileverLinkedProperty)row);
+
+            internal override double NumberOf(DraftLinkedProperty row, RackCatalog catalog) => ((CantileverLinkedProperty)row).Read(Cantilever);
+
+            internal override string StructuralRefusal => null; // a Cantilever has no cabeceras
+
+            internal override LinkedRackDesign Copy() => Of(Cantilever.DeepCopy());
+
+            internal override bool SameAs(LinkedRackDesign other)
+                => other?.Cantilever != null && AuthoredTypedValues.Same(CantileverLineDocument.FromDomain(Cantilever), CantileverLineDocument.FromDomain(other.Cantilever));
+
+            internal override string StructureNotice(LinkedRackDesign after) => CantileverStructureCounts.Notice(Cantilever, after?.Cantilever);
+
+            internal override LinkedDraftEditor Edit(RackCatalog catalog, IReadOnlyDictionary<PropertyId, string> names, out string refused)
+            {
+                var sections = StructuralSectionCatalogSource.TryLoad();
+                refused = sections.Loaded ? null : sections.PageText;
+                if (refused != null) return null;
+                var draft = new CantileverDraftEditor(sections.Catalog);
+                draft.Load(Cantilever, null, names);
+                return draft;
             }
         }
 

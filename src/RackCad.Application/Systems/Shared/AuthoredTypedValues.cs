@@ -331,6 +331,7 @@ namespace RackCad.Application.Systems.Shared
             => a is null ? b is null : b is not null
                 && a.SchemaVersion == b.SchemaVersion
                 && Same(a.Line, b.Line)
+                && ValueLinksJson.Same(a.PropertyValues, b.PropertyValues)
                 ;
 
         internal static CantileverLineDocument Copy(CantileverLineDocument a)
@@ -338,6 +339,7 @@ namespace RackCad.Application.Systems.Shared
             {
                 SchemaVersion = a.SchemaVersion,
                 Line = Copy(a.Line),
+                PropertyValues = a.PropertyValues,
             };
 
         internal static bool Same(CantileverLineDesign a, CantileverLineDesign b)

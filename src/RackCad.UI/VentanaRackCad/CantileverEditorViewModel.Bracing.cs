@@ -287,7 +287,7 @@ namespace RackCad.UI.VentanaRackCad
             Sync(BracingItems, new object[]
             {
                 Choice(CantileverLineField.PanelCountMode, "Cantidad de paneles", AutoManual, manual ? "La que escribas." : "Regla: máx(1, techo((H − 72) / 60)).", ro),
-                Field(CantileverLineField.ManualPanelCount, "Cantidad manual", "", manual ? null : "Solo con cantidad manual; la que había se conserva.", ro || !manual),
+                Automatic(CantileverLineField.ManualPanelCount, "Cantidad manual", "", manual, null, "Solo con cantidad manual; la que había se conserva.", "Vacía: la da la regla.", ro),
                 Field(CantileverLineField.PanelHeight, "Altura de panel", "in", null, ro),
                 Field(CantileverLineField.CentralGapHeight, "Altura de espacio central", "in", "Entre bloques de dos paneles.", ro),
             });

@@ -37,6 +37,7 @@ namespace RackCad.UI.Tests
                     new BrowserRackListEntry("SEL-1", "Selectivo A", "selective", new[] { "frontal" }),
                     new BrowserRackListEntry("DIN-1", "DIN 1", "dynamic", new[] { "lateral" }),
                     new BrowserRackListEntry("PB-1", "PB 1", "pushback", new[] { "lateral" }),
+                    new BrowserRackListEntry("CAN-1", "CAN 1", RackEmbedDocument.KindCantilever, new[] { "lateral" }),
                 }),
             };
             var panel = new WorkspacePanelViewModel(Host, _ => { }, new WorkspaceNavigationPortDouble(), summary, new WorkspacePilotEditPortDouble());
@@ -164,7 +165,7 @@ namespace RackCad.UI.Tests
     }
 
     internal sealed class DraftDoor : IRackCadSelectiveDoorPort, IRackCadVariablesDoorPort, IRackCadUpdateAllDoorPort, IRackCadPushBackDoorPort,
-        IRackCadCamaDoorPort
+        IRackCadCamaDoorPort, IRackCadCantileverDoorPort
     {
         private int _answered;
 
@@ -221,6 +222,35 @@ namespace RackCad.UI.Tests
 
         public void AnswerThePushBackWrite(bool written, string message, bool stale = false)
             => DesignWritten?.Invoke(new RackDesignWritten(PushBackWrites.Last().RequestId, PushBackWrites.Last().RackId, written, message, StaleDraft: stale));
+
+        /// <summary>What the window asked of a Cantilever: its reads and its writes (I-74 Lote 20).</summary>
+        public List<RackDoorRequest> CantileverOpenings { get; } = new();
+
+        public List<CantileverDoorWrite> CantileverWrites { get; } = new();
+
+        public event Action<CantileverDesignRead>? CantileverRead;
+
+        public RackCadClassicResult RequestCantileverDesign(RackDoorRequest request)
+        {
+            CantileverOpenings.Add(request);
+            return RackCadClassicResult.Started();
+        }
+
+        public RackCadClassicResult RequestCantileverUpdate(CantileverDoorWrite write)
+        {
+            CantileverWrites.Add(write);
+            return RackCadClassicResult.Started();
+        }
+
+        /// <summary>RACKCANTILEVERABRIR: the design of the drawing, and its variables.</summary>
+        public void AnswerTheCantileverOpening(string json, ProjectVariablesReadResult register, string name = "CAN 1")
+        {
+            var request = CantileverOpenings.Last();
+            CantileverRead?.Invoke(CantileverDoorRules.AnswerForOpen(request.RequestId, request.RackId, RackEmbedDocument.KindCantilever, name, json) with { Variables = register });
+        }
+
+        public void AnswerTheCantileverWrite(bool written, string message, bool stale = false)
+            => DesignWritten?.Invoke(new RackDesignWritten(CantileverWrites.Last().RequestId, CantileverWrites.Last().RackId, written, message, StaleDraft: stale));
 
         // A cama has no variables: its draft is born at once.
         public event Action<CamaDesignRead>? CamaRead { add { } remove { } }

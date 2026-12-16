@@ -4,9 +4,12 @@ using Autodesk.AutoCAD.DatabaseServices;
 using RackCad.Application.Bom;
 using RackCad.Application.Catalogs;
 using RackCad.Application.Persistence;
+using RackCad.Application.ProjectVariables;
 using RackCad.Application.StructuralSections;
 using RackCad.Application.StructuralSections.Geometry;
 using RackCad.Application.Systems.Cantilever;
+using RackCad.Application.Systems.Dynamic;
+using RackCad.Domain.Systems.Cantilever;
 
 namespace RackCad.Plugin.KindHandlers
 {
@@ -27,32 +30,44 @@ namespace RackCad.Plugin.KindHandlers
         public string BomLabel => "Cantilever";
 
         public void Edit(Document document, ObjectId blockId, RackEmbedDocument embed)
-            => RackCantileverCommands.EditCantilever(document, blockId, embed);
+        {
+            // I-74 Lote 20 (ADR-0064): el editor clasico no conoce los campos gobernados por variables y los perderia al guardar.
+            if (DynamicEffectiveDesign.ClassicEditNotice(embed?.Design) is { } notice)
+            {
+                document.Editor.WriteMessage("\nRackCad: " + notice);
+                return;
+            }
+
+            RackCantileverCommands.EditCantilever(document, blockId, embed);
+        }
 
         /// <summary>
-        /// I-47 G13 — el contrato compartido lleva ahora el registro de variables del dibujo. Este kind no tiene
-        /// vinculos en ID22A, asi que lo IGNORA: resolver donde nada esta vinculado seria trabajo inventado para
-        /// parecer uniforme.
+        /// El diseno con lo que dan sus variables (I-74 Lote 20, ADR-0064) y de ahi la linea y su BOM. Un vinculo que no da valor aborta con el
+        /// campo y el motivo, como en el Selectivo (I-47 G13): nunca se cotiza el numero de antes.
         /// </summary>
         public BomBuildResult BuildBom(
             RackEmbedDocument embed, RackCatalog catalog, ProjectVariablesDocument projectVariables)
         {
-            var bom = Build(embed, catalog);
-
-            return bom == null
-                ? BomBuildResult.UnreadablePayload(embed.Id, embed.Name, "El diseno embebido no se pudo interpretar.")
-                : BomBuildResult.Success(bom);
-        }
-
-        private BillOfMaterials Build(RackEmbedDocument embed, RackCatalog catalog)
-        {
             var project = new RackProjectStore().Deserialize(embed.Design);
-
+            var unreadable = BomBuildResult.UnreadablePayload(embed.Id, embed.Name, "El diseno embebido no se pudo interpretar.");
             if (project?.CantileverLineDesign == null)
             {
-                return null;
+                return unreadable;
             }
 
+            var resolution = CantileverEffectiveDesign.ResolveDocument(project.CantileverLineDesign, projectVariables);
+            if (!resolution.IsSuccess)
+            {
+                return BomBuildResult.BrokenProjectVariableReference(
+                    embed.Id, embed.Name, resolution.FailedProperty, resolution.FailedVariable, resolution.Error);
+            }
+
+            var bom = Build(resolution.Design);
+            return bom == null ? unreadable : BomBuildResult.Success(bom);
+        }
+
+        private static BillOfMaterials Build(CantileverLineDesign design)
+        {
             // FAIL CLOSED through the Plugin's single owner of that policy, as a best-effort skip: quoting a line
             // whose dimensions failed validation is worse than leaving it out of the total, and the interface's
             // null contract is exactly "this rack could not be turned into a BOM". There is no Editor to write to
@@ -62,7 +77,7 @@ namespace RackCad.Plugin.KindHandlers
                 return null;
             }
 
-            var line = new CantileverLineEditorAssembler(sections).Build(project.CantileverLineDesign);
+            var line = new CantileverLineEditorAssembler(sections).Build(design);
 
             return line.IsValid ? line.Bom : null;
         }

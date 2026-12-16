@@ -5,6 +5,7 @@ using System.Linq;
 using RackCad.Application.Bom;
 using RackCad.Application.Catalogs;
 using RackCad.Application.Persistence;
+using RackCad.Application.ProjectVariables;
 using RackCad.Application.StructuralSections;
 using RackCad.Application.Systems.Shared;
 using RackCad.Application.VentanaRackCad;
@@ -183,13 +184,22 @@ namespace RackCad.UI.VentanaRackCad
                     return;
                 }
 
+                // I-74 Lote 20 (ADR-0064): it opens with the numbers its variables give now, and a link that gives none is said and opens nothing.
+                var values = CantileverEffectiveDesign.Resolve(design, read.Variables);
+                if (!values.IsSuccess)
+                {
+                    Say("No se pudo abrir la línea: " + values.Error + " Repáralo en «Variables».", failed: true);
+                    return;
+                }
+
                 if (existing != null) ForgetCantilever(key, existing);
 
                 // Correction 4 of the review: the rule of RACKEDITAR (LoadExisting(…, embed.Name, …)): the editor shows and writes the name of
                 // the envelope; the inner name of the design is not touched (a design with no name is not given one).
                 var draft = new CantileverDraftEditor(catalogue);
-                draft.Load(design, read.Name);
-                var editor = new CantileverEditorViewModel(draft, request.RackId, UpdateCantilever);
+                draft.Load(design, read.Name, values.Variables);
+                var editor = new CantileverEditorViewModel(draft, request.RackId, UpdateCantilever, linked: LinkedPropertyOptions.ForCantilever(read.Variables, out _));
+                editor.TakeValues(values); // over what the drawing has: they are written with «Actualizar»
                 editor.LoadProperties(read.Properties); // the tab «Propiedades» (VA-07)
                 WireCantilever(editor);
                 _cantileverDrafts[key] = new CantileverDraftEntry(request.Session, editor, RackList.ListedNameOf(request.RackId));
@@ -241,17 +251,38 @@ namespace RackCad.UI.VentanaRackCad
                 draft.Load(design, seed.Name); // the name of the entry, as LoadDesignForNew(…, entry.Name, …); the inner one is not touched
             }
 
-            var editor = new CantileverEditorViewModel(draft, rackId, UpdateCantilever, isNewRack: true);
-            if (seed.Edit != null && !editor.TakeDesignAsEdit(seed.Edit.CantileverLineDesign))
+            // I-74 Lote 20 (ADR-0064): as the Dinámico and the Push Back, a copy keeps its links, with the values they give now, or there is none;
+            // without the variables of the drawing, the draft is born with numbers and says why.
+            string literal = null, taken = null;
+            var options = LinkedPropertyOptions.ForCantilever(seed.Variables?.Registry, out var unreadable);
+            if (unreadable != null && seed.Variables != null) literal = RackCadDraftNaming.LiteralText(seed.Variables.Reason ?? unreadable);
+            var editor = new CantileverEditorViewModel(draft, rackId, UpdateCantilever, isNewRack: true, linked: options);
+            if (seed.Edit != null)
             {
-                failure = "No se pudo copiar el diseño.";
-                return null;
+                var copy = CantileverEffectiveDesign.Resolve(seed.Edit.CantileverLineDesign, seed.Variables?.Registry);
+                if (!editor.TakeDesignAsEdit(copy.Design, variables: copy.Variables))
+                {
+                    failure = "No se pudo copiar el diseño" + (copy.Error == null ? "." : ": " + copy.Error);
+                    return null;
+                }
+
+                taken = RackDoorRules.ValuesTaken(copy);
+            }
+
+            // The links of a design of the library whose formulas hold in this drawing, as an edit over its numbers (ADR-0057).
+            var template = seed.Edit != null || seed.Variables == null ? null
+                : CantileverTemplateFormulas.Plan(seed.Project?.CantileverLineDesign, seed.Project?.TemplateFormulas, seed.Variables.Registry, catalogue);
+            if (template?.Read != null)
+            {
+                taken = editor.TakeDesignAsEdit(template.Read.Design, isCopy: false, template.Read.Variables) ? RackDoorRules.ValuesTaken(template.Read)
+                    : "Se abrió con sus números, sin sus variables.";
             }
 
             WireCantilever(editor);
             _cantileverDrafts[(session, rackId)] = new CantileverDraftEntry(session, editor, null);
-            if (seed.Project != null)
-                editor.Say(label + ": Cantilever nuevo en esta ventana" + (seed.Origin == null ? ", con el diseño abierto" : ", " + seed.Origin) + ". Todavía no está en el dibujo.", error: false);
+            if (literal != null) editor.OfferReopen();
+            if (seed.Project != null) editor.Say(OpenedText(label, seed, taken, template?.Notice, literal), error: false);
+            else if ((taken ?? literal) is { } note) editor.Say(note, error: false);
             return editor;
         }
 
@@ -275,6 +306,8 @@ namespace RackCad.UI.VentanaRackCad
             if (e.PropertyName != nameof(CantileverEditorViewModel.IsDirty) && e.PropertyName != nameof(CantileverEditorViewModel.IsWriting)) return;
             RackList.RefreshStates();
             OnPropertyChanged(nameof(HeaderText));
+            RefreshVariablesConflicts(); // I-74 Lote 20: a Cantilever has linked fields too
+            RefreshTemplatesConflicts();
         }
 
         private void UpdateCantilever(CantileverEditorViewModel editor) => WriteCantilever(editor, null);
@@ -367,7 +400,7 @@ namespace RackCad.UI.VentanaRackCad
             if (written.Written) editor.MarkWritten(written.Message, request.SentJson);
             else
             {
-                editor.Say(written.Message, error: true);
+                editor.WriteRefused(written); // I-74 Lote 20: with «Volver a abrir» when its variables changed
                 EchoHiddenDraft(editor, written.Message, failed: true);
             }
 
@@ -523,8 +556,12 @@ namespace RackCad.UI.VentanaRackCad
             var snapshot = editor.Draft.SnapshotForWrite();
             if (snapshot == null) return (null, "no hay una línea resuelta que guardar.");
             snapshot.Design.Name = name;
+
+            // I-74 Lote 20 (ADR-0057): the numbers, and apart the links with the names of their variables.
+            var links = LinkedTemplateFormulas.Capture(editor.Draft, editor.LinkedOptionsOf);
+            if (SelectiveTemplateFormulas.UnnamedRefusal(links.Unnamed) is { } unnamed) return (null, unnamed);
             _librarySources.TryGetValue(editor, out var source);
-            return (RackProject.ForCantilever(snapshot.Design).WithSourceMetadataFrom(source), null);
+            return (RackProject.ForCantilever(snapshot.Design).WithTemplateFormulas(links.Formulas).WithSourceMetadataFrom(source), null);
         }
     }
 }

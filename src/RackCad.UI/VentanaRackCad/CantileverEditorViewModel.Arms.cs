@@ -195,6 +195,8 @@ namespace RackCad.UI.VentanaRackCad
             _scope = scope;
             RebuildArms(_writing);
             RaiseArms();
+            SayDropped(); // I-74 Lote 20: what was being written was for the arms of before
+            LinkChanged();
         }
 
         private void SelectFirstCell()

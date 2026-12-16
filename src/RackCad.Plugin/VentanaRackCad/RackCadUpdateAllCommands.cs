@@ -230,7 +230,8 @@ namespace RackCad.Plugin.VentanaRackCad
                     return PreflightRack(item.RackId, "La línea ya no está en el dibujo.", blocks =>
                     {
                         var plan = CantileverDoorRules.PlanApply(blocks[0].Embed?.Kind, blocks[0].Embed?.Design, item.Cantilever);
-                        return plan.CanWrite ? Ready(blocks, plan) : UpdateAllCheck.Refused(plan.Reason);
+                        if (!plan.CanWrite) return UpdateAllCheck.Refused(plan.Reason);
+                        return CantileverRefusal(item.Cantilever) is { } stale ? UpdateAllCheck.Refused(stale) : Ready(blocks, plan);
                     });
                 case UpdateAllSystem.Cama:
                     return PreflightRack(item.RackId, "La cama ya no está en el dibujo.", blocks =>
@@ -300,6 +301,10 @@ namespace RackCad.Plugin.VentanaRackCad
         private string PushBackRefusal(PushBackDoorWrite write)
             => RackDoorRules.PushBackWriteRefusal(write.Design, RackSelectivoCommands.ReadProjectVariables(_document), LateralHeaderDrawService.LoadCatalog());
 
+        // The same for a Cantilever (I-74 Lote 20).
+        private string CantileverRefusal(CantileverDoorWrite write)
+            => RackDoorRules.CantileverWriteRefusal(write.Design, RackSelectivoCommands.ReadProjectVariables(_document));
+
         private UpdateAllApplied ApplyOne(UpdateAllItem item, UpdateAllCheck check)
         {
             if (item.System == UpdateAllSystem.Variables) return ApplyVariables(item.Variables, (VariablesWritePlan)check.State);
@@ -356,6 +361,7 @@ namespace RackCad.Plugin.VentanaRackCad
                 case UpdateAllSystem.Cantilever:
                 {
                     var write = item.Cantilever;
+                    if (CantileverRefusal(write) is { } stale) return UpdateAllApplied.Failed(stale); // again, with the variables of now
                     var plan = (CantileverApplyPlan)state.Plan;
                     var (redrawn, erased) = RackCantileverCommands.ApplyCantileverEdit(_document, blockId, embed, plan.Project,
                         new CantileverDraftOutcome(write.RackId, write.Name, write.Design, write.Line));

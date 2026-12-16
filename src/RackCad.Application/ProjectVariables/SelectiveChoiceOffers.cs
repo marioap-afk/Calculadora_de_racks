@@ -61,6 +61,10 @@ namespace RackCad.Application.ProjectVariables
                     return TopePositions.AgainstOptions;
                 case VariableType.ChoiceHeaderType:
                     return HeaderTypes.Options;
+                case VariableType.ChoiceProfile:
+                    return StructuralProfiles.Options;
+                case var fixedList when CantileverChoices.Of(fixedList) is { } options:
+                    return options;
                 default:
                     var family = FamilyOf(type);
                     return family == null
@@ -144,6 +148,16 @@ namespace RackCad.Application.ProjectVariables
                 return PushBackBeds.Of(value.Value).HasValue ? null : "«" + text + "» no es una opción de la lista «" + VariableTypes.ListName(type) + "»";
             }
 
+            if (CantileverChoices.Of(type) is { } fixedList)
+            {
+                return fixedList.Any(option => ChoiceCodes.Same(option.Text, text)) ? null : "«" + text + "» no es una opción de la lista «" + VariableTypes.ListName(type) + "»";
+            }
+
+            if (type == VariableType.ChoiceProfile)
+            {
+                return StructuralProfiles.Refusal(text);
+            }
+
             if (products == null)
             {
                 return "el catálogo de productos no se pudo leer, y no se puede comprobar «" + text + "»";
@@ -196,12 +210,13 @@ namespace RackCad.Application.ProjectVariables
         }
 
         /// <summary>
-        /// The words of an option that is not of the catalog: a level of dimensions, a side or the beds of a cell. Null for any other text: the ones of the catalog
-        /// need it.
+        /// The words of an option that is not of the catalog of products: a level of dimensions, a side, the beds of a cell, a structural profile.
+        /// Null for any other text: the ones of that catalog need it.
         /// </summary>
         internal static string FixedLabel(string text)
             => DimensionLevels.Concat(SafetySides.Options).Concat(PushBackBeds.Options).Concat(TopePositions.WhereOptions).Concat(TopePositions.AgainstOptions).Concat(HeaderTypes.Options)
-                .FirstOrDefault(option => ChoiceCodes.Same(option.Text, text))?.Label;
+                .Concat(CantileverChoices.All)
+                .FirstOrDefault(option => ChoiceCodes.Same(option.Text, text))?.Label ?? StructuralProfiles.LabelOf(text);
 
         /// <summary>The text of the level of dimensions stored as <paramref name="stored"/> (the clamp of the document: anything else is «None»).</summary>
         internal static string DimensionsText(int? stored)

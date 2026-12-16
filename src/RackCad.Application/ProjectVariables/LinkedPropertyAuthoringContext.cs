@@ -47,6 +47,7 @@ namespace RackCad.Application.ProjectVariables
             double automaticValue,
             bool unlinksToAutomatic,
             bool readsDecimalComma,
+            string numberFormat,
             VariableType variableType)
         {
             ExpressionContext = expressionContext ?? throw new ArgumentNullException(nameof(expressionContext));
@@ -56,6 +57,7 @@ namespace RackCad.Application.ProjectVariables
             AutomaticValue = automaticValue;
             UnlinksToAutomatic = unlinksToAutomatic;
             ReadsDecimalComma = readsDecimalComma;
+            NumberFormat = numberFormat;
             VariableType = variableType;
         }
 
@@ -84,6 +86,9 @@ namespace RackCad.Application.ProjectVariables
 
         /// <summary>A number by hand may be written with decimal comma (I-74 Lote 15: the fields of a Dinámico).</summary>
         public bool ReadsDecimalComma { get; }
+
+        /// <summary>How the field writes a number (I-74 Lote 20: the plates of a Cantilever go to the sixteenth, 0.1875).</summary>
+        public string NumberFormat { get; }
 
         internal ExpressionContext ExpressionContext { get; }
 
@@ -129,6 +134,7 @@ namespace RackCad.Application.ProjectVariables
                 descriptor.AutomaticValue,
                 descriptor.EmptyIsAutomatic && descriptor.UnlinksToAutomatic,
                 descriptor.ReadsDecimalComma,
+                descriptor.NumberFormat,
                 descriptor.VariableType);
         }
 

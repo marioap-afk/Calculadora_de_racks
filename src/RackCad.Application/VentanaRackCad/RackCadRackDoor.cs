@@ -6,12 +6,14 @@ using RackCad.Application.Catalogs;
 using RackCad.Application.Persistence;
 using RackCad.Application.ProjectVariables;
 using RackCad.Application.Systems.Dynamic;
+using RackCad.Application.Systems.Cantilever;
 using RackCad.Application.Systems.PushBack;
 using RackCad.Application.Systems.Selective;
 using RackCad.Application.Systems.Shared;
 using RackCad.Application.Workspace;
 using RackCad.Domain.RackFrames;
 using RackCad.Domain.Systems.Dynamic;
+using RackCad.Domain.Systems.Cantilever;
 using RackCad.Domain.Systems.PushBack;
 using RackCad.Domain.Systems.Selective;
 
@@ -322,6 +324,10 @@ namespace RackCad.Application.VentanaRackCad
         public static string PushBackWriteRefusal(PushBackDesign design, ProjectVariablesReadResult registry, RackCatalog catalog, bool newRack = false)
             => WriteRefusal(PushBackEffectiveDesign.Resolve(design, registry, catalog), newRack);
 
+        /// <summary>The same for a Cantilever (I-74 Lote 20).</summary>
+        public static string CantileverWriteRefusal(CantileverLineDesign design, ProjectVariablesReadResult registry, bool newRack = false)
+            => WriteRefusal(CantileverEffectiveDesign.Resolve(design, registry), newRack);
+
         private static string WriteRefusal(EffectiveDesignResult now, bool newRack)
         {
             if (!now.IsSuccess) return UpdateAllText.Sentence(now.Error) + " No se escribió nada.";
@@ -338,7 +344,7 @@ namespace RackCad.Application.VentanaRackCad
                + (now.Moved.Count == 1 ? " cambió" : " cambiaron");
 
         /// <summary>
-        /// What the editor of a Dinámico or of a Push Back says when its draft takes the values its variables give now (I-74 Lote 15): which ones, and what the
+        /// What the editor of a Dinámico, of a Push Back or of a Cantilever says when its draft takes the values its variables give now (I-74 Lote 15): which ones, and what the
         /// change did to the rack; null when no value changed.
         /// </summary>
         public static string ValuesTaken(EffectiveDesignResult now)

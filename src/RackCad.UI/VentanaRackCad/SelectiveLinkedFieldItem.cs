@@ -156,7 +156,7 @@ namespace RackCad.UI.VentanaRackCad
             : _options.Domain == LinkedPropertyDomain.YesNo ? VariableTypes.YesNoText(_effective) ?? string.Empty // I-74 Lote 06
             : IsChoice ? (ChoiceCodes.TextOf(_effective) is { } option ? _optionLabel?.Invoke(option) ?? option : string.Empty) // I-74 Lote 07
             : _options.AuthoringContext is { EmptyIsAutomatic: true } optional && _effective == optional.AutomaticValue ? "automático"
-            : _effective.ToString("0.###", CultureInfo.InvariantCulture) + (string.IsNullOrEmpty(Unit) ? string.Empty : " " + Unit);
+            : _effective.ToString(_options.AuthoringContext?.NumberFormat ?? "0.###", CultureInfo.InvariantCulture) + (string.IsNullOrEmpty(Unit) ? string.Empty : " " + Unit);
 
         public string Hint => _hint;
 

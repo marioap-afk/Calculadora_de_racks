@@ -33,6 +33,9 @@ namespace RackCad.Application.VentanaRackCad
     public sealed record CantileverDesignRead(long RequestId, string RackId, bool Opens, string Kind, string Name, string DesignJson, string Reason,
         RackPropertiesRead Properties = null)
     {
+        /// <summary>The variables of the drawing, as they were read with the line (I-74 Lote 20); null when nobody read them.</summary>
+        public ProjectVariablesReadResult Variables { get; init; }
+
         public static CantileverDesignRead Refused(long requestId, string rackId, string kind, string name, string reason)
             => new CantileverDesignRead(requestId, rackId, false, kind, name, null, reason);
 

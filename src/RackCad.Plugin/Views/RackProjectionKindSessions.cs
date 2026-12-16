@@ -401,12 +401,16 @@ namespace RackCad.Plugin.Views
                 RackAuthoredComparatorPorts.Cantilever(),
                 resolvePort: RackResolvePorts.Cantilever<CantileverLineDesign, CantileverLineAssembly>(authored =>
                 {
-                    design = authored;
                     var catalogue = facts.Sections();
                     if (catalogue == null)
                         throw new RackProjectionResolveException(
                             RackProjectionResolveFailure.DependencyUnavailable, "catalogo de secciones no disponible");
-                    return new CantileverLineEditorAssembler(catalogue).Build(authored).Line;
+                    // I-74 Lote 20: with what its variables give, as a Dinámico.
+                    var effective = CantileverEffectiveDesign.Resolve(authored, facts.Variables);
+                    if (!effective.IsSuccess)
+                        throw new RackProjectionResolveException(RackProjectionResolveFailure.BrokenReference, effective.Error);
+                    design = effective.Design;
+                    return new CantileverLineEditorAssembler(catalogue).Build(design).Line;
                 }),
                 outputBlocking: line => line.IsBlocked ? "CANTILEVER_LINE_BLOCKED" : null,
                 availability: line => new CantileverViewAvailabilityFacts(line.Stations.Count),

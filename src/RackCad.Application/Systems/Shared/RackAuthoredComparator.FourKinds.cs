@@ -23,7 +23,15 @@ namespace RackCad.Application.Systems.Shared
 
         public static IRackAuthoredComparatorPort<RackAuthoredInput, CantileverLineDesign> Cantilever()
             => new AuthoredComparator<CantileverLineDocument, CantileverLineDesign>(RackEmbedDocument.KindCantilever,
-                AuthoredCanonical.Cantilever, AuthoredTypedValues.Same, d => AuthoredTypedValues.Copy(d.Line));
+                AuthoredCanonical.Cantilever, AuthoredTypedValues.Same, WithLinks);
+
+        // The tree of the line has no links of its own: they are of its document (ADR-0064 §3, I-74 Lote 20).
+        private static CantileverLineDesign WithLinks(CantileverLineDocument document)
+        {
+            var line = AuthoredTypedValues.Copy(document.Line);
+            ValueLinksJson.Put(line.ValueLinks, document.PropertyValues);
+            return line;
+        }
 
         public static IRackAuthoredComparatorPort<RackAuthoredInput, RackFrameConfiguration> Cabecera()
             => new AuthoredComparator<RackFrameProjectDocument, RackFrameConfiguration>(RackEmbedDocument.KindCabecera,

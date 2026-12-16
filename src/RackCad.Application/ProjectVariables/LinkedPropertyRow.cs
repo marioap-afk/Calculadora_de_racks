@@ -59,6 +59,11 @@ namespace RackCad.Application.ProjectVariables
         /// <summary>A number by hand may be written with decimal comma, «96,5», as the other fields of its editor (I-74 Lote 15).</summary>
         internal virtual bool ReadsDecimalComma => false;
 
+        /// <summary>How its field writes a number: with the decimals its editor always showed.</summary>
+        internal virtual string NumberFormat => DefaultNumberFormat;
+
+        internal const string DefaultNumberFormat = "0.###";
+
         /// <summary>The element of the rack this row is about; null for a row of the whole rack, of a family, or with no place yet.</summary>
         internal abstract SelectivePlace? Place { get; }
 

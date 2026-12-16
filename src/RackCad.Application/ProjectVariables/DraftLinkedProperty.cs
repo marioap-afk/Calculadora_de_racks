@@ -5,7 +5,7 @@ namespace RackCad.Application.ProjectVariables
 {
     /// <summary>
     /// One linkable property of a system whose links travel in its design and whose values are put through the draft of its editor (I-74 Lote 17,
-    /// ADR-0064): the Dinámico and the Push Back. A value is put through the draft, and not in the design, because only the draft knows what it
+    /// ADR-0064): the Dinámico, the Push Back and the Cantilever. A value is put through the draft, and not in the design, because only the draft knows what it
     /// rebuilds. Everything here is mechanical: it moves one value.
     /// </summary>
     internal abstract class DraftLinkedProperty : LinkedPropertyRow
@@ -53,14 +53,18 @@ namespace RackCad.Application.ProjectVariables
     {
         internal static bool TryGet(PropertyId property, out DraftLinkedProperty row)
         {
-            row = DynamicLinkedProperties.TryGet(property, out var dynamic) ? dynamic : PushBackLinkedProperties.TryGet(property, out var pushBack) ? pushBack : null;
+            row = DynamicLinkedProperties.TryGet(property, out var dynamic) ? dynamic
+                : PushBackLinkedProperties.TryGet(property, out var pushBack) ? pushBack
+                : CantileverLinkedProperties.TryGet(property, out var cantilever) ? cantilever : null;
             return row != null;
         }
 
         /// <summary>The row of a property with no place.</summary>
         internal static bool TryGetRow(PropertyId property, out DraftLinkedProperty row)
         {
-            row = DynamicLinkedProperties.TryGetRow(property, out var dynamic) ? dynamic : PushBackLinkedProperties.TryGetRow(property, out var pushBack) ? pushBack : null;
+            row = DynamicLinkedProperties.TryGetRow(property, out var dynamic) ? dynamic
+                : PushBackLinkedProperties.TryGetRow(property, out var pushBack) ? pushBack
+                : CantileverLinkedProperties.TryGetRow(property, out var cantilever) ? cantilever : null;
             return row != null;
         }
     }

@@ -42,9 +42,27 @@ namespace RackCad.Application.Persistence
         /// </summary>
         public CantileverLineDesign Line { get; set; }
 
+        /// <summary>
+        /// The fields governed by a project variable (I-74 Lote 20, ADR-0064 §3), by the token of their property. Null, and then not written, in a
+        /// line with no variables. The numbers of <see cref="Line"/> are already the ones these links give. With it present, the wrapper is on the
+        /// line of the links (<see cref="LinkedSystemSchema"/>).
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public Dictionary<string, SelectivePropertyValueDocument> PropertyValues { get; set; }
+
+        /// <summary>
+        /// Only in a design of the LIBRARY (ADR-0057): the formula of each of its links as it is typed, by the token of its field, as
+        /// <see cref="DynamicRackSystemDocument.TemplateFormulas"/>.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public Dictionary<string, string> TemplateFormulas { get; set; }
+
         /// <summary>JSON fields this build does not know about, preserved verbatim across a load/save (I-11, D3).</summary>
         [JsonExtensionData]
         public Dictionary<string, JsonElement> ExtensionData { get; set; }
+
+        /// <summary>True when the line has a field governed by a variable. A method, not a property: a property would be serialized.</summary>
+        public bool CarriesLinks() => PropertyValues != null && PropertyValues.Count > 0;
 
         public static CantileverLineDocument FromDomain(CantileverLineDesign design) =>
             FromDomain(design, null);
@@ -66,7 +84,8 @@ namespace RackCad.Application.Persistence
                 // A DEEP COPY. Holding the caller's instance would let an edit made after the save change what
                 // the document says was saved, and the source document is kept alive precisely to be compared
                 // against later.
-                Line = design?.DeepCopy()
+                Line = design?.DeepCopy(),
+                PropertyValues = ValueLinksJson.ToDocument(design?.ValueLinks)
             };
         }
 
@@ -77,6 +96,12 @@ namespace RackCad.Application.Persistence
         /// source for the next save, so handing out its own instance would let the editor mutate the record of
         /// what was on disk.
         /// </summary>
-        public CantileverLineDesign ToDomain() => Line?.DeepCopy() ?? new CantileverLineDesign();
+        public CantileverLineDesign ToDomain()
+        {
+            var design = Line?.DeepCopy() ?? new CantileverLineDesign();
+            design.ValueLinks.Clear(); // the links are the ones of this document, and not of the copy it was made from
+            ValueLinksJson.Put(design.ValueLinks, PropertyValues);
+            return design;
+        }
     }
 }

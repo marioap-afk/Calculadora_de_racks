@@ -146,6 +146,7 @@ namespace RackCad.UI.VentanaRackCad
         {
             foreach (var pair in _dynamicDrafts.Where(p => p.Key.Session == session).ToList()) pair.Value.Editor.TakeVariables(registry);
             foreach (var pair in _pushBackDrafts.Where(p => p.Key.Session == session).ToList()) pair.Value.Editor.TakeVariables(registry);
+            foreach (var pair in _cantileverDrafts.Where(p => p.Key.Session == session).ToList()) pair.Value.Editor.TakeVariables(registry); // Lote 20
         }
 
         // «Actualizar» of the page: the whole draft, with what the page read, in ONE request of the door (VA-02).
@@ -244,7 +245,7 @@ namespace RackCad.UI.VentanaRackCad
         }
 
         // VA-04: the racks, among the ones the page would redraw, that have an unwritten draft in the window: a Selectivo, a Dinámico (I-74
-        // Lote 15) or a Push Back (Lote 17). The page «Plantillas» asks it too.
+        // Lote 15), a Push Back (Lote 17) or a Cantilever (Lote 20). The page «Plantillas» asks it too.
         private IReadOnlyList<(string RackId, string Name)> VariablesConflictsOf(SessionId session, IReadOnlyList<string> racks)
         {
             var conflicts = new List<(string RackId, string Name)>();
@@ -256,6 +257,8 @@ namespace RackCad.UI.VentanaRackCad
                     conflicts.Add((rack, DynamicNameOf(dynamic.Editor)));
                 else if (_pushBackDrafts.TryGetValue((session, rack), out var pushBack) && (pushBack.Editor.IsDirty || pushBack.Editor.IsWriting))
                     conflicts.Add((rack, PushBackNameOf(pushBack)));
+                else if (_cantileverDrafts.TryGetValue((session, rack), out var cantilever) && (cantilever.Editor.IsDirty || cantilever.Editor.IsWriting))
+                    conflicts.Add((rack, CantileverNameOf(cantilever)));
             }
 
             return conflicts;

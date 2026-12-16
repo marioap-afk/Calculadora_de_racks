@@ -228,6 +228,12 @@ namespace RackCad.UI.VentanaRackCad
                 return PushBackNameOf(pushBack);
             }
 
+            if (_cantileverDrafts.TryGetValue(key, out var cantilever) && !cantilever.Editor.IsNewRack && !cantilever.Editor.IsDirty && !cantilever.Editor.IsWriting)
+            {
+                Mark(cantilever.Editor.DrawingChange, key, EditCantileverHere); // I-74 Lote 20: only a write of «Variables» redraws one
+                return CantileverNameOf(cantilever);
+            }
+
             return null;
         }
 

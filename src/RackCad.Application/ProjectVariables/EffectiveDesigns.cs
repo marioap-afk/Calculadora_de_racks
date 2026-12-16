@@ -125,7 +125,7 @@ namespace RackCad.Application.ProjectVariables
             LinkedRackDesign design, IReadOnlyList<(DraftLinkedProperty Row, double Value)> values, IReadOnlyDictionary<PropertyId, string> names,
             IReadOnlyList<PropertyId> moved, RackCatalog catalog)
         {
-            if (catalog == null) return Failed("Sin el catálogo no se pueden poner en el rack los valores de sus variables.");
+            if (catalog == null && design.NeedsProducts) return Failed("Sin el catálogo no se pueden poner en el rack los valores de sus variables.");
             var draft = design.Edit(catalog, names, out var refused);
             if (draft == null) return Failed(refused);
             foreach (var (row, value) in values.OrderBy(value => value.Row.PutOrder).ThenBy(value => value.Row.Text.Order))
