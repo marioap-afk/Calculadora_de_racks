@@ -109,8 +109,8 @@ namespace RackCad.UI.Tests
             var rig = new DraftRig();
             var vm = rig.Edit(Authored(Structure()), Depths(), ContextOf(rig));
             // I-74 Lote 08 (ADR-0060): «Fondos» is linkable too. I-74 Lote 13 (smoke of the Lote 07, OV-05): and the field of the post, which
-            // the groups of the window left out (it has the key of its list).
-            Shown(vm, view => Assert.Equal(5, Descendants<LinkedPropertyEditor>(view)
+            // the groups of the window left out (it has the key of its list). I-74 Lote 18: and «Tipo de cabecera».
+            Shown(vm, view => Assert.Equal(6, Descendants<LinkedPropertyEditor>(view)
                 .Count(e => vm.Essentials.OfType<SelectiveLinkedFieldItem>().Any(item => ReferenceEquals(item.Session, e.Session)))));
             var field = Field(vm.Essentials, "depth");
             Assert.IsType<SelectiveElementFieldItem>(field);
