@@ -338,6 +338,14 @@ namespace RackCad.Tests
                 // Written and read again, the same value is no change.
                 var again = Resolve(RoundTrip(resolution.Design).DynamicDesign, register, WiderCatalog);
                 Assert.True(again.IsSuccess && !again.Changed, element.Value);
+
+                // Opened again, any other field is still edited: the link has the number of the rack, and the change does not go round it.
+                var opened = new DynamicDraftEditor(WiderCatalog);
+                opened.LoadFrom(again.Design, "D", again.Variables);
+                if (row.PropertyId == DynamicLinkedProperties.TextScale) opened.PalletDepth += 1.0;
+                else opened.Annotations.AnnotationScale += 1.0;
+                Assert.True(opened.Recompose(), element + ": " + opened.LastError);
+                Assert.Equal(given, opened.ValueOf(element));
             }
         }
 

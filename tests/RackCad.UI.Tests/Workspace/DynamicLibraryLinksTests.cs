@@ -112,6 +112,18 @@ namespace RackCad.UI.Tests
         }
 
         [Fact]
+        public void APostThatIsNotInTheCatalogIsSaidToo()
+        {
+            var rig = new DraftRig(library: _folder);
+            var post = Save(rig).Draft.PostCatalogId;
+            File.WriteAllText(Saved, File.ReadAllText(Saved).Replace("\"" + post + "\"", "\"POSTE_DE_OTRA_OFICINA\"", StringComparison.Ordinal));
+            var opened = Open(rig, Register());
+
+            Assert.Contains("El poste «POSTE_DE_OTRA_OFICINA» no está en el catálogo", opened.Message);
+            Assert.Contains("dynamic.palletDepth", Linked(opened));
+        }
+
+        [Fact]
         public void ValuesTheRackCannotTakeOpenItWithItsNumbers()
         {
             var rig = new DraftRig(library: _folder);

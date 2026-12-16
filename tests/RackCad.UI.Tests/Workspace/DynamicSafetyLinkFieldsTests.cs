@@ -159,6 +159,19 @@ namespace RackCad.UI.Tests
         }
 
         [Fact]
+        public void AVariableInASideGuardSaysThatTheRuleOfTheEndsIsLeft()
+        {
+            var vm = Editor(family: SelectiveSafetyDefaults.LateralType);
+            Enter(Field(vm, "lateral:P1"), "=LADO");
+            Assert.Contains("ya no se recalcula al añadir o quitar frentes", vm.Message);
+            Assert.False(vm.MessageIsError);
+
+            Post(vm, 1);
+            Enter(Field(vm, "lateral:P2"), "=LADO"); // it was said once: the rule was already left
+            Assert.DoesNotContain("ya no se recalcula", vm.Message);
+        }
+
+        [Fact]
         public void TheLevelsOfTheDesviadorOfAPostAreItsOwn()
         {
             var vm = Editor(family: SelectiveSafetyDefaults.DesviadorType);
