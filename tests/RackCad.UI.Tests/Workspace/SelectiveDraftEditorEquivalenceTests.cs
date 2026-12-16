@@ -136,6 +136,7 @@ namespace RackCad.UI.Tests
                 [SelectiveYesNoProperties.NumberLevels] = LinkedPropertyEditState.Literal(SelectiveYesNoProperties.Of(classic.NumberLevels)),
                 [SelectiveYesNoProperties.DrawRackName] = LinkedPropertyEditState.Literal(SelectiveYesNoProperties.Of(classic.DrawRackName)),
                 [SelectiveYesNoProperties.DrawPallets] = LinkedPropertyEditState.Literal(SelectiveYesNoProperties.Of(classic.DrawPallets)),
+                [SelectiveChoiceProperties.HeaderType] = LinkedPropertyEditState.Literal(HeaderTypes.Of(classic.HeaderConstruction)), // Lote 18
                 [SelectiveChoiceProperties.Post] = LinkedPropertyEditState.Literal(ChoiceCodes.Of(classic.PostId)),
                 [SelectiveChoiceProperties.Dimensions] = LinkedPropertyEditState.Literal(ChoiceCodes.Of(classic.Dimensions.ToString())),
                 [SelectiveNumberProperties.TextScale] = LinkedPropertyEditState.Literal(classic.AnnotationScale),

@@ -28,11 +28,8 @@ namespace RackCad.UI.VentanaRackCad
 
     internal static class SystemCabeceraChoices
     {
-        public static readonly IReadOnlyList<SelectiveChoiceOption> Types = new[]
-        {
-            new SelectiveChoiceOption(nameof(FrameConstruction.Formed), "Formada"),
-            new SelectiveChoiceOption(nameof(FrameConstruction.StructuralBolted), "Estructural atornillada")
-        };
+        public static readonly IReadOnlyList<SelectiveChoiceOption> Types =
+            HeaderTypes.Options.Select(type => new SelectiveChoiceOption(type.Text, type.Label)).ToList(); // the list of its variable too (I-74 Lote 18)
 
         /// <summary>
         /// «Tipo de cabecera» and «Poste» of the rack. <paramref name="template"/> (I-76): the cabecera template the rack uses, which gives
@@ -2719,6 +2716,7 @@ namespace RackCad.UI.VentanaRackCad
                     if (error != null && change == null) Rebuild();
                     return error;
                 }, !CanEdit));
+            PlaceRackChoiceLink(list, "headerConstruction", SelectiveChoiceProperties.HeaderType); // I-74 Lote 18: beside its list
             PlaceRackChoiceLink(list, "post", SelectiveChoiceProperties.Post); // I-74 Lote 07 (ADR-0059): beside its list, formed only
             // I-74 Lote 03 (Proposal V3 §4.1): the field of a rack row goes where one with its key is drawn; with no place, at the end.
             foreach (var field in _editor.RackFields)

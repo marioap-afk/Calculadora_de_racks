@@ -166,6 +166,7 @@ namespace RackCad.Application.VentanaRackCad
         public double ValueOf(PropertyId property)
             => !_values.TryGetValue(property, out var value) ? throw new ArgumentException(NotOfTheDraft(property), nameof(property))
                 : property == SelectiveCountProperties.Fondos ? FondoCount // the count is the structure (I-74 Lote 08, ADR-0060 §5)
+                : property == SelectiveChoiceProperties.HeaderType ? HeaderTypes.Of(HeaderConstruction) // and so is the type (Lote 18)
                 : value;
 
         /// <summary>Puts <paramref name="value"/> as the value of <paramref name="property"/> in the draft (the pair of <see cref="ValueOf"/>).</summary>
@@ -175,6 +176,12 @@ namespace RackCad.Application.VentanaRackCad
             if (property == SelectiveCountProperties.Fondos)
             {
                 SetFondoCount((int)Math.Round(value)); // as typed in «Fondos»: its domain already admitted it (ADR-0060 §4)
+                return;
+            }
+
+            if (property == SelectiveChoiceProperties.HeaderType)
+            {
+                PutHeaderType(value); // the domain of its list already admitted it (Lote 18)
                 return;
             }
 
@@ -197,6 +204,7 @@ namespace RackCad.Application.VentanaRackCad
                 return null;
             }
 
+            if (row.PropertyId == SelectiveChoiceProperties.HeaderType) return PutHeaderType(value);
             PutValue(row.PropertyId, value);
             return null;
         }
@@ -260,6 +268,10 @@ namespace RackCad.Application.VentanaRackCad
             // I-74 Lote 07 (ADR-0059): the post is linked only on a formed rack, as its peralte.
             var post = writes.FirstOrDefault(write => write.Property == SelectiveChoiceProperties.Post);
             if (post != null && SelectiveFormedOnlyBinding.Refusal(HeaderConstruction, false, post.IsLinked) is { } formedPost) return formedPost;
+
+            // I-74 Lote 18: the type of the cabeceras, with what does not go on it.
+            if (writes.FirstOrDefault(write => write.Property == SelectiveChoiceProperties.HeaderType) is { } type && HeaderTypes.Of(type.Effective) is { } construction
+                && HeaderTypeRefusal(construction) is { } unfit) return unfit;
 
             if (Design == null || System == null) return null;
             if (rackPeralte != null && HeaderConstruction == FrameConstruction.StructuralBolted) return null;

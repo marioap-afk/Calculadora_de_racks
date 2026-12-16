@@ -178,6 +178,33 @@ namespace RackCad.UI.Tests
             Assert.Contains(SelectiveDraftEditor.UnlinkPostFirstText, type.Error + Choice(editor.Essentials, "headerConstruction").Error + editor.Message);
         }
 
+        /// <summary>I-74 Lote 18: «Tipo de cabecera» with its variable: the rack takes the type it says, with the post of that type, and its list is governed.</summary>
+        [Fact]
+        public void TheVariableOfTheTypeOfCabeceraGovernsItsListAndBringsThePostOfThatType()
+        {
+            var editor = Linkable(register: Variables(Length(VarA, "A", 3.0),
+                ListVariable(VarDet, "TIPO", VariableType.ChoiceHeaderType, nameof(FrameConstruction.StructuralBolted))));
+            var link = LinkAfter(editor.Essentials, "headerConstruction");
+            Assert.Equal("Tipo de cabecera", link.NamedLabel);
+            var structure = editor.EssentialGroups.Single(group => group.Title == "Estructura").Fields.ToArray();
+            var at = System.Array.FindIndex(structure, item => item is SelectiveChoiceItem { Key: "headerConstruction" });
+            Assert.Same(link, structure[at + 1]);
+
+            Enter(link, "=TIPO");
+            Assert.Equal(FrameConstruction.StructuralBolted, editor.Draft.HeaderConstruction);
+            Assert.Contains(RackHeaderPosts.For(Catalog, FrameConstruction.StructuralBolted), post => ChoiceCodes.Same(post.Id, editor.Draft.PostId));
+            var list = Choice(editor.Essentials, "headerConstruction");
+            Assert.True(list.IsReadOnly);
+            Assert.Equal(SelectiveEditorViewModel.GovernedListText, list.Hint);
+            Assert.Equal("Estructural atornillada", LinkAfter(editor.Essentials, "headerConstruction").EffectiveText);
+            Assert.True(LinkAfter(editor.Essentials, "post").IsReadOnly); // the post of a structural rack is not linked
+            Assert.False(Choice(editor.Essentials, "post").IsReadOnly); // and it is chosen by hand among those of its type
+
+            Assert.True(LinkAfter(editor.Essentials, "headerConstruction").Unlink());
+            Assert.Equal(FrameConstruction.StructuralBolted, editor.Draft.HeaderConstruction);
+            Assert.False(Choice(editor.Essentials, "headerConstruction").IsReadOnly);
+        }
+
         [Fact]
         public void TheFieldOfThePostOfAStructuralRackIsReadOnly()
         {

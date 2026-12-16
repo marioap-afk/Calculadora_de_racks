@@ -39,6 +39,9 @@ namespace RackCad.Application.Catalogs
             return profiles.FindProfile(catalog?.Defaults?.Post) ?? profiles.FirstOrDefault();
         }
 
+        /// <summary>The post a new rack of that construction takes, the one a variable of the type gives (I-74 Lote 18); null when there is none.</summary>
+        internal static ProfileCatalogEntry Default(RackCatalog catalog, FrameConstruction construction) => Select(catalog, construction, null, double.NaN);
+
         internal static string FormedId(RackCatalog catalog, string id)
             => string.IsNullOrWhiteSpace(id) || For(catalog, FrameConstruction.StructuralBolted).FindProfile(id) != null
                 ? catalog?.Defaults?.Post : id;

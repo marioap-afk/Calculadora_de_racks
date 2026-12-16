@@ -328,7 +328,7 @@ public class SelectiveLinkedFamilyDraftTests
         // Those of the rack, measures, yes/no (I-74 Lote 06) and choices (Lote 07); none of a family the rack does not have.
         Assert.Equal(
             new[] { ProjectPropertyIds.SelectivePalletTolerance, ProjectPropertyIds.SelectivePostPeralte, ProjectPropertyIds.SelectiveVerticalClearance }
-                .Concat(SelectiveYesNoProperties.OfTheRack).Concat(new[] { SelectiveChoiceProperties.Post, SelectiveChoiceProperties.Dimensions })
+                .Concat(SelectiveYesNoProperties.OfTheRack).Concat(SelectiveChoiceProperties.OfTheRack)
                 .Concat(LinkedPropertyContractCases.NumberRackTokens.Select(PropertyId.Parse)) // and its numbers (Lote 08)
                 .OrderBy(property => property.Value, StringComparer.Ordinal),
             draft.LinkedPropertyFinalStates.Keys.OrderBy(property => property.Value, StringComparer.Ordinal));

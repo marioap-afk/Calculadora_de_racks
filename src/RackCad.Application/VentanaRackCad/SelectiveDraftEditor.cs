@@ -215,7 +215,7 @@ namespace RackCad.Application.VentanaRackCad
             _state.SyncPostCabeceras();
 
             PostId = ChoosePost(Catalog.Defaults?.Post, out _);
-            ReadValues(new SelectivePalletDesign { PostPeralte = 3.0, PostId = PostId }); // the post is a rack row too (I-74 Lote 07)
+            ReadValues(new SelectivePalletDesign { PostPeralte = NewFormedPeralte, PostId = PostId }); // the post is a rack row too (I-74 Lote 07)
             DeclareLiterals();
             AimAtScope();
         }
@@ -238,6 +238,7 @@ namespace RackCad.Application.VentanaRackCad
         /// <summary>What governs <paramref name="property"/> now; null when its element is not in the rack.</summary>
         public double? EffectiveOf(PropertyId property)
             => property == SelectiveCountProperties.Fondos ? FondoCount // the count is the structure (I-74 Lote 08, ADR-0060 §5)
+                : property == SelectiveChoiceProperties.HeaderType ? HeaderTypes.Of(HeaderConstruction) // and so is the type (Lote 18)
                 : _values.TryGetValue(property, out var value) ? value
                 : !LinkedContext.Properties.TryGetDescriptor(property, out var row) ? null
                 : row.Place.HasValue ? ReadPlace(row) : SelectiveLinkedValues.Value(row, Holding(_safety), LinkedContext);
@@ -1169,18 +1170,14 @@ namespace RackCad.Application.VentanaRackCad
             out RackHeaderTypeChange change)
         {
             if (profile == null) throw new ArgumentNullException(nameof(profile));
-            var refusal = SelectiveFormedOnlyBinding.Refusal(construction, IsLinked(Peralte), IsLinked(SelectiveChoiceProperties.Post));
+            // I-74 Lote 18: a type that a variable governs is changed in its field.
+            var refusal = IsLinked(SelectiveChoiceProperties.HeaderType) && construction != HeaderConstruction
+                ? LinkedReadOnlyReason(SelectiveChoiceProperties.HeaderType)
+                : HeaderTypeRefusal(construction);
             if (refusal != null)
             {
                 change = null;
-                return SelectiveDraftEdit.Refuse(refusal + " " + (IsLinked(Peralte) ? UnlinkPeralteFirstText : UnlinkPostFirstText));
-            }
-
-            // I-74 Lote 11: a structural cabecera has no railing; a railing a variable governs is unlinked first, as the peralte.
-            if (RailingRefusal(construction) is { } railing)
-            {
-                change = null;
-                return SelectiveDraftEdit.Refuse(railing);
+                return SelectiveDraftEdit.Refuse(refusal);
             }
 
             // I-74 Lote 07 (ADR-0059): a post that a variable governs is changed in its field.
@@ -1195,6 +1192,40 @@ namespace RackCad.Application.VentanaRackCad
             PostId = change.PostId;
             PostPeralte = change.Peralte;
             return new SelectiveDraftEdit(1, 0, null);
+        }
+
+        /// <summary>The peralte of the formed post of a new rack, and of one that a variable makes formed (I-74 Lote 18).</summary>
+        private const double NewFormedPeralte = 3.0;
+
+        /// <summary>
+        /// Why the rack cannot take a cabecera of <paramref name="construction"/> with what its variables govern: the post or its peralte (a
+        /// structural post gives it), a railing, which is unlinked first (Lote 11), or a tope that does not go on its posts. Null when it can.
+        /// </summary>
+        private string HeaderTypeRefusal(FrameConstruction construction)
+        {
+            if (SelectiveFormedOnlyBinding.Refusal(construction, IsLinked(Peralte), IsLinked(SelectiveChoiceProperties.Post)) is { } formed)
+                return formed + " " + (IsLinked(Peralte) ? UnlinkPeralteFirstText : UnlinkPostFirstText);
+            if (RailingRefusal(construction) is { } railing) return railing;
+            return construction != HeaderConstruction && IsLinked(SelectiveChoiceProperties.TopeVariant)
+                   && SelectiveChoiceOffers.Refusal(VariableType.ChoiceTopeVariant, Catalog, construction, EffectiveOf(SelectiveChoiceProperties.TopeVariant)) is { } tope
+                ? "No se cambió el tipo de cabecera: " + tope + ". " + LinkedReadOnlyReason(SelectiveChoiceProperties.TopeVariant)
+                : null;
+        }
+
+        /// <summary>
+        /// The type of the cabeceras a variable gives (I-74 Lote 18, decision 7 of the Owner): the rack takes it with the post of a new rack of
+        /// that type and its peralte; the type it already has changes nothing, so a post chosen by hand stays. Why it cannot, or null.
+        /// </summary>
+        internal string PutHeaderType(double value)
+        {
+            if (HeaderTypes.Of(value) is not { } construction) return "No es una opción de la lista «" + VariableTypes.ListName(VariableType.ChoiceHeaderType) + "».";
+            if (construction == HeaderConstruction) return null;
+            if (RackHeaderPosts.Default(Catalog, construction) is not { } post)
+                return "El catálogo no tiene postes para una cabecera «" + HeaderTypes.Label(construction) + "».";
+            HeaderConstruction = construction;
+            PostId = post.Id.Trim();
+            PostPeralte = construction == FrameConstruction.StructuralBolted ? post.Width : NewFormedPeralte;
+            return null;
         }
 
         // ------------------------------------------------------------------ safety (kept; edited in entrega 2)
@@ -1458,8 +1489,7 @@ namespace RackCad.Application.VentanaRackCad
                 DropGoneLevels();
                 _validLinked.AddOrUpdate(design, new LinkedSnapshot(_linkedStates, _linkedEffective, _linkedNames));
                 _proposedFor = proposedFor;
-                OutputBlockReason = SelectiveCabeceraAuthority.SeparatorBlockReason(system, Catalog)
-                    ?? SelectiveStructuralBeams.BlockReason(system, Catalog);
+                OutputBlockReason = BlockReasonOf(system, Catalog);
                 return true;
             }
             catch (Exception ex)
@@ -1468,6 +1498,10 @@ namespace RackCad.Application.VentanaRackCad
                 return false;
             }
         }
+
+        /// <summary>Why a rack that resolves cannot be written: a separator or a larguero that does not go on its posts; null when it can.</summary>
+        internal static string BlockReasonOf(SelectiveRackSystem system, RackCatalog catalog)
+            => SelectiveCabeceraAuthority.SeparatorBlockReason(system, catalog) ?? SelectiveStructuralBeams.BlockReason(system, catalog);
 
         /// <summary>
         /// Puts every input back as it was at the last valid recomposition (the rollback of a change that could not be recomposed), and

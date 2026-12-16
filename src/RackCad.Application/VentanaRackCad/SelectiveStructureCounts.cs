@@ -11,7 +11,7 @@ namespace RackCad.Application.VentanaRackCad
     /// <summary>
     /// The counts of the structure a variable gives (I-74 Lote 08, ADR-0060 §§4-5), put in a design as typing each number in its field puts
     /// it: with the draft of the window, so a new fondo copies the first one and a new front or level copies the last, and what is left out
-    /// leaves. First the fondos, then the fronts of each fondo that stays, then the levels of each front that stays; a count of an element
+    /// leaves. First the type of the cabeceras (Lote 18), then the fondos, then the fronts of each fondo that stays, then the levels of each front that stays; a count of an element
     /// that a count before took away is not put. Nothing here decides a value: the counts come resolved and in their domain.
     /// </summary>
     internal static class SelectiveStructureCounts
@@ -28,7 +28,7 @@ namespace RackCad.Application.VentanaRackCad
             if (counts.All(count => SelectiveLinkedValues.Value(count.Row, design, context) is not double now || Same(now, count.Value))) return design;
             if (context.Products == null)
             {
-                problem = "sin el catálogo no se puede cambiar la estructura que da una variable de número";
+                problem = "sin el catálogo no se puede cambiar la estructura que da una variable";
                 return null;
             }
 
@@ -49,6 +49,11 @@ namespace RackCad.Application.VentanaRackCad
         /// <summary>The counts in their order, in <paramref name="draft"/>; why one cannot be put, or null. The caller recomposes.</summary>
         internal static string Put(SelectiveDraftEditor draft, IReadOnlyList<(SelectiveLinkedPropertyDescriptor Row, double Value)> counts)
         {
+            foreach (var type in counts.Where(count => count.Row.PropertyId == SelectiveChoiceProperties.HeaderType))
+            {
+                if (draft.PutHeaderType(type.Value) is { } error) return error;
+            }
+
             foreach (var count in counts.Where(count => count.Row.PropertyId == SelectiveCountProperties.Fondos))
             {
                 if (Whole(count.Value) != draft.FondoCount && draft.SetFondoCount(Whole(count.Value)).Error is { } error) return error;
@@ -82,14 +87,15 @@ namespace RackCad.Application.VentanaRackCad
         private static bool Same(double a, double b) => Math.Abs(a - b) < 1e-9;
 
         /// <summary>
-        /// Whether <paramref name="a"/> and <paramref name="b"/> have the same structure: the same fondos, the same fronts in each one and the
-        /// same levels in each front.
+        /// Whether <paramref name="a"/> and <paramref name="b"/> have the same structure: the same type of cabecera, the same fondos, the same
+        /// fronts in each one and the same levels in each front.
         /// </summary>
         internal static bool SameStructure(SelectivePalletDesign a, SelectivePalletDesign b)
             => a != null && b != null && Shape(a).SequenceEqual(Shape(b));
 
         private static IEnumerable<int> Shape(SelectivePalletDesign design)
         {
+            yield return (int)design.HeaderConstruction;
             var fondos = Math.Max(1, design.DepthCount);
             yield return fondos;
             for (var fondo = 0; fondo < fondos; fondo++)
@@ -154,6 +160,7 @@ namespace RackCad.Application.VentanaRackCad
         {
             var changes = new List<string>();
             if (before == null || after == null) return changes;
+            if (HeaderTypes.Change(before.HeaderConstruction, after.HeaderConstruction) is { } type) changes.Add(type);
             var fondosBefore = Math.Max(1, before.DepthCount);
             var fondosAfter = Math.Max(1, after.DepthCount);
             if (fondosBefore != fondosAfter) changes.Add("pasa de " + Count(fondosBefore, "fondo", "fondos") + " a " + Count(fondosAfter, "fondo", "fondos"));

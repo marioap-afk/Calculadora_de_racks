@@ -59,6 +59,8 @@ namespace RackCad.Application.ProjectVariables
                     return TopePositions.WhereOptions;
                 case VariableType.ChoiceTopeAgainst:
                     return TopePositions.AgainstOptions;
+                case VariableType.ChoiceHeaderType:
+                    return HeaderTypes.Options;
                 default:
                     var family = FamilyOf(type);
                     return family == null
@@ -116,6 +118,11 @@ namespace RackCad.Application.ProjectVariables
             if (type == VariableType.ChoiceSide)
             {
                 return SafetySides.Refusal(value.Value)?.TrimEnd('.');
+            }
+
+            if (type == VariableType.ChoiceHeaderType)
+            {
+                return HeaderTypes.Of(value.Value).HasValue ? null : "«" + text + "» no es una opción de la lista «" + VariableTypes.ListName(type) + "»";
             }
 
             if (type == VariableType.ChoiceBeds)
@@ -179,7 +186,8 @@ namespace RackCad.Application.ProjectVariables
         /// need it.
         /// </summary>
         internal static string FixedLabel(string text)
-            => DimensionLevels.Concat(SafetySides.Options).Concat(PushBackBeds.Options).Concat(TopePositions.WhereOptions).Concat(TopePositions.AgainstOptions).FirstOrDefault(option => ChoiceCodes.Same(option.Text, text))?.Label;
+            => DimensionLevels.Concat(SafetySides.Options).Concat(PushBackBeds.Options).Concat(TopePositions.WhereOptions).Concat(TopePositions.AgainstOptions).Concat(HeaderTypes.Options)
+                .FirstOrDefault(option => ChoiceCodes.Same(option.Text, text))?.Label;
 
         /// <summary>The text of the level of dimensions stored as <paramref name="stored"/> (the clamp of the document: anything else is «None»).</summary>
         internal static string DimensionsText(int? stored)

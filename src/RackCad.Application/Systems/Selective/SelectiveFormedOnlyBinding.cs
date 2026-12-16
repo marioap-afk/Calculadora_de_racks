@@ -51,7 +51,13 @@ namespace RackCad.Application.Systems.Selective
             }
 
             // An absent construction is formed (ADR-0054): only a present one can be structural.
-            var structural = document.HeaderConstruction is FrameConstruction construction && HeaderConstructionRules.For(construction).IsStructural;
+            return Refusal(document, document.HeaderConstruction ?? FrameConstruction.Formed);
+        }
+
+        /// <summary>The same for a document whose cabeceras are of <paramref name="construction"/>, the one a variable gives (I-74 Lote 18).</summary>
+        internal static string Refusal(SelectivePalletDesignDocument document, FrameConstruction construction)
+        {
+            var structural = HeaderConstructionRules.For(construction).IsStructural;
             return Refuse(structural, document.HasBindingEntry(ProjectPropertyIds.SelectivePostPeralte))
                    ?? (structural && document.HasBindingEntry(SelectiveChoiceProperties.Post) ? PostRefusalText : null);
         }

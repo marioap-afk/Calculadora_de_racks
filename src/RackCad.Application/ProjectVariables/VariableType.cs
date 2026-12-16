@@ -78,6 +78,9 @@ namespace RackCad.Application.ProjectVariables
 
         /// <summary>The post of a gap the tope goes against (<see cref="TopePositions"/>): the list «Contra qué fondo» (I-74 Lote 18).</summary>
         ChoiceTopeAgainst = 22,
+
+        /// <summary>The type of the cabeceras of a rack (<see cref="HeaderTypes"/>): the list «Tipo de cabecera» (I-74 Lote 18).</summary>
+        ChoiceHeaderType = 23,
     }
 
     /// <summary>Which <see cref="VariableType"/> values this build can actually resolve.</summary>
@@ -93,7 +96,7 @@ namespace RackCad.Application.ProjectVariables
             VariableType.ChoiceBeam, VariableType.ChoicePost, VariableType.ChoiceDimensions, VariableType.ChoiceTopeVariant,
             VariableType.ChoiceParrillaVariant, VariableType.ChoiceBotaVariant, VariableType.ChoiceLateralVariant, VariableType.ChoiceDesviadorVariant,
             VariableType.ChoiceRoller, VariableType.ChoiceSide, VariableType.ChoiceBeds,
-            VariableType.ChoiceTopeWhere, VariableType.ChoiceTopeAgainst,
+            VariableType.ChoiceTopeWhere, VariableType.ChoiceTopeAgainst, VariableType.ChoiceHeaderType,
         };
 
         /// <summary>The types of a list, in the order the window offers them (I-74 Lote 07, ADR-0059).</summary>
@@ -102,7 +105,7 @@ namespace RackCad.Application.ProjectVariables
             VariableType.ChoiceBeam, VariableType.ChoicePost, VariableType.ChoiceDimensions, VariableType.ChoiceTopeVariant,
             VariableType.ChoiceParrillaVariant, VariableType.ChoiceBotaVariant, VariableType.ChoiceLateralVariant, VariableType.ChoiceDesviadorVariant,
             VariableType.ChoiceRoller, VariableType.ChoiceSide, VariableType.ChoiceBeds,
-            VariableType.ChoiceTopeWhere, VariableType.ChoiceTopeAgainst,
+            VariableType.ChoiceTopeWhere, VariableType.ChoiceTopeAgainst, VariableType.ChoiceHeaderType,
         };
 
         /// <summary>True when <paramref name="type"/> is the type of a list (ADR-0059).</summary>
@@ -146,6 +149,7 @@ namespace RackCad.Application.ProjectVariables
                 VariableType.ChoiceBeds => "Camas de la celda",
                 VariableType.ChoiceTopeWhere => "Dónde va el tope",
                 VariableType.ChoiceTopeAgainst => "Contra qué fondo",
+                VariableType.ChoiceHeaderType => "Tipo de cabecera",
                 _ => null,
             };
 

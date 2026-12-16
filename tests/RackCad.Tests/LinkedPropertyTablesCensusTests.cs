@@ -167,6 +167,8 @@ namespace RackCad.Tests
                 Assert.Equal(descriptor.ReadEffective(borrador.Design), borrador.ValueOf(descriptor.PropertyId));
                 foreach (var otra in antes.Keys.Where(id => id != descriptor.PropertyId))
                 {
+                    // El tipo de cabecera (I-74 Lote 18) trae su poste y el peralte de ese poste: es de la estructura.
+                    if (descriptor.PropertyId == SelectiveChoiceProperties.HeaderType && (otra == SelectiveChoiceProperties.Post || otra == Peralte)) continue;
                     Assert.Equal(antes[otra], borrador.ValueOf(otra));
                 }
             }

@@ -165,6 +165,7 @@ namespace RackCad.Tests
         internal static readonly IReadOnlyList<string> ChoiceTokens = new[]
         {
             "selective.dimensions",
+            "selective.headerType", // I-74 Lote 18: el tipo de cabecera, que es de la estructura; sus casos, en LinkedHeaderTypeTests
             "selective.postProfile",
             "selective.safety.botaLado", // I-74 Lote 18: los lados y el lugar del tope; sus casos, en LinkedSafetyFieldTests
             "selective.safety.botaVariante",

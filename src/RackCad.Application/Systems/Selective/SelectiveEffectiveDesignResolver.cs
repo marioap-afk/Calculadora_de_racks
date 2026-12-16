@@ -154,6 +154,41 @@ namespace RackCad.Application.Systems.Selective
             // inspeccionar ningun vinculo: un estructural con la entrada del peralte es incompatible tenga el
             // vinculo sano, roto o de clase desconocida. El registro ya se acredito antes de llegar aqui.
             var design = authored.ToDomain();
+            RegistryEvaluation evaluation = null;
+
+            // I-74 Lote 18: the type of the cabeceras a variable gives goes first, with the post and the largueros of that type, so every other
+            // link is judged against the rack it will be in. What does not go on it is refused, and no link leaves in silence.
+            var typed = authored.HasBindingEntry(SelectiveChoiceProperties.HeaderType);
+            if (typed && context.Properties.TryGetDescriptor(SelectiveChoiceProperties.HeaderType, out var typeRow))
+            {
+                evaluation = RegistryEvaluation.Evaluate(ProjectVariablesExpressionAdapter.From(registry));
+                var token = SelectiveChoiceProperties.HeaderType.Value;
+                var type = LinkedPropertyInspection.InspectBinding(token, authored.PropertyValues[token], authored, context, registry, evaluation);
+                if (!type.IsHealthy || HeaderTypes.Of(type.EffectiveValue ?? 0.0) is not { } construction)
+                {
+                    return SelectiveEffectiveResolution.Failure(OutcomeOf(type), type.PropertyId, rack + ", " + type.Detail, type.RawVariableId);
+                }
+
+                if (construction != design.HeaderConstruction)
+                {
+                    if (TypeRefusal(authored, construction, context) is { } unfit)
+                    {
+                        return SelectiveEffectiveResolution.Failure(
+                            SelectiveEffectiveOutcome.IncompatibleHeaderConstruction, SelectiveChoiceProperties.HeaderType, rack + ": " + unfit, type.RawVariableId);
+                    }
+
+                    design = RackCad.Application.VentanaRackCad.SelectiveStructureCounts.Apply(
+                        design, new[] { (typeRow, type.EffectiveValue.Value) }, context, authored.Name, out var problem);
+                    if (design == null)
+                    {
+                        return SelectiveEffectiveResolution.Failure(SelectiveEffectiveOutcome.UnusableTarget, SelectiveChoiceProperties.HeaderType,
+                            rack + ": " + problem.TrimEnd().TrimEnd('.') + ".");
+                    }
+
+                    authored = RackCad.Application.VentanaRackCad.SelectiveStructureCounts.Follow(authored, design, context);
+                }
+            }
+
             var refusal = SelectiveFormedOnlyBinding.Refusal(authored);
             if (refusal != null)
             {
@@ -164,7 +199,7 @@ namespace RackCad.Application.Systems.Selective
                     PersistedVariableId(authored, ProjectPropertyIds.SelectivePostPeralteToken));
             }
 
-            var evaluation = RegistryEvaluation.Evaluate(ProjectVariablesExpressionAdapter.From(registry));
+            evaluation ??= RegistryEvaluation.Evaluate(ProjectVariablesExpressionAdapter.From(registry));
             var effectiveValues = new List<(SelectiveLinkedPropertyDescriptor Descriptor, double Value)>();
             var tokens = authored.PropertyValues == null
                 ? new List<string>()
@@ -261,7 +296,39 @@ namespace RackCad.Application.Systems.Selective
             }
 
             if (effectiveValues.Count > 0) GiveTemplateSafety(design, effectiveValues, context);
+
+            // What the window does not write, a variable does not either (I-74 Lote 18): a larguero that does not bolt to the posts of the type.
+            if (typed && BlockedOf(design, context.Products) is { } blocked)
+            {
+                return SelectiveEffectiveResolution.Failure(
+                    SelectiveEffectiveOutcome.UnusableTarget, SelectiveChoiceProperties.HeaderType, rack + ": " + blocked);
+            }
+
             return SelectiveEffectiveResolution.Success(design);
+        }
+
+        private static string BlockedOf(SelectivePalletDesign design, RackCad.Application.Catalogs.RackCatalog products)
+        {
+            if (products == null) return null;
+            try
+            {
+                return RackCad.Application.VentanaRackCad.SelectiveDraftEditor.BlockReasonOf(new SelectiveGeometryResolver().Resolve(design, products), products);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return ex.Message;
+            }
+        }
+
+        // Why the cabeceras of a rack do not pass to that type with the links it has, or null: the post and its peralte (a structural post gives
+        // it), and the railings, which a structural cabecera has not. The variant of the tope is judged with its own link.
+        private static string TypeRefusal(SelectivePalletDesignDocument authored, RackCad.Domain.RackFrames.FrameConstruction construction, SelectiveLinkedContext context)
+        {
+            if (SelectiveFormedOnlyBinding.Refusal(authored, construction) is { } formed) return formed;
+            if (RackCad.Application.RackFrames.HeaderConstructionRules.For(construction).HasRailingPosts) return null;
+            return context.Properties.RowsFor(authored).Any(row => row.Place is { Kind: SelectivePlaceKind.FrontPost or SelectivePlaceKind.BackPost })
+                ? RackCad.Application.VentanaRackCad.SelectiveDraftEditor.StructuralRailingText + " Desvincula primero el barandal de sus postes."
+                : null;
         }
 
         private static bool GoesLast(SelectiveLinkedPropertyDescriptor row)

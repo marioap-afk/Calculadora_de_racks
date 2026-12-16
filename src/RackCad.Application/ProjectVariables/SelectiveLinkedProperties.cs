@@ -4,6 +4,7 @@ using System.Linq;
 using RackCad.Application.Persistence;
 using RackCad.Application.Systems.Selective;
 using RackCad.Application.Systems.Shared;
+using RackCad.Domain.RackFrames;
 using RackCad.Domain.Systems.Selective;
 using RackCad.Domain.Systems.Shared;
 
@@ -445,11 +446,14 @@ namespace RackCad.Application.ProjectVariables
         /// <summary>«Niveles» of a front of a fondo.</summary>
         public static readonly PropertyId FrontLevels = PropertyId.Parse("selective.front.levels");
 
-        /// <summary>Whether <paramref name="property"/>, or the measure of its element, is a count of the structure.</summary>
+        /// <summary>
+        /// Whether <paramref name="property"/>, or the measure of its element, is a count of the structure, or the type of its cabeceras (Lote 18),
+        /// which is put in the same way: the post, its peralte and the largueros a new rack of that type has go with it.
+        /// </summary>
         public static bool IsCount(PropertyId property)
         {
             var measure = SelectivePlace.BaseOf(property);
-            return measure == Fondos || measure == FondoFronts || measure == FrontLevels;
+            return measure == Fondos || measure == FondoFronts || measure == FrontLevels || measure == SelectiveChoiceProperties.HeaderType;
         }
     }
 
@@ -468,6 +472,9 @@ namespace RackCad.Application.ProjectVariables
         /// <summary>«Cotas»: the level of dimensions of the rack.</summary>
         public static readonly PropertyId Dimensions = PropertyId.Parse("selective.dimensions");
 
+        /// <summary>I-74 Lote 18: the type of every cabecera of the rack (<see cref="HeaderTypes"/>), which is of its structure.</summary>
+        public static readonly PropertyId HeaderType = PropertyId.Parse("selective.headerType");
+
         public static readonly PropertyId TopeVariant = PropertyId.Parse("selective.safety.topeVariante");
         public static readonly PropertyId ParrillaVariant = PropertyId.Parse("selective.safety.parrillaVariante");
         public static readonly PropertyId BotaVariant = PropertyId.Parse("selective.safety.botaVariante");
@@ -478,7 +485,7 @@ namespace RackCad.Application.ProjectVariables
         public static IReadOnlyList<PropertyId> Variants { get; } = new[] { TopeVariant, ParrillaVariant, BotaVariant, LateralVariant, DesviadorVariant };
 
         /// <summary>The choices of the whole rack: they have a state in every rack, as its measures and its yes/no.</summary>
-        public static IReadOnlyList<PropertyId> OfTheRack { get; } = new[] { Post, Dimensions };
+        public static IReadOnlyList<PropertyId> OfTheRack { get; } = new[] { HeaderType, Post, Dimensions };
 
         /// <summary>The number an option travels with (<see cref="ChoiceCodes"/>); null for an empty one.</summary>
         public static double? Of(string text) => ChoiceCodes.OfOrNull(text);
@@ -936,6 +943,14 @@ namespace RackCad.Application.ProjectVariables
                         (design, at) => SelectivePlaces.At(design.PostBackExtensions, at.A) ?? 0.0,
                         (design, at, value) => SelectivePlaces.Put(design.PostBackExtensions, at.A, value ?? 0.0, SelectivePlaces.Zero)),
                     "Barandal atrás", "barandal de atrás", 48, domain: LinkedPropertyDomain.NonNegative),
+
+                // I-74 Lote 18: the type of the cabeceras, read and not written, as the counts below.
+                new SelectiveLinkedPropertyDescriptor(SelectiveChoiceProperties.HeaderType, VariableType.ChoiceHeaderType, LinkedPropertyDomain.Choice,
+                    new SelectiveLinkedTarget.Rack(
+                        authored => HeaderTypes.Of(authored.HeaderConstruction ?? FrameConstruction.Formed), (authored, value) => { },
+                        design => HeaderTypes.Of(design.HeaderConstruction), (design, value) => { }),
+                    new SelectiveLinkedText("Tipo de cabecera", "el tipo de cabecera", "su tipo de cabecera", "un tipo de cabecera", false, 58),
+                    new SelectiveLinkedField(SelectiveChoiceProperties.HeaderType, "headerConstruction", "Tipo de cabecera", null, null, 32)),
 
                 // The counts of the structure (ADR-0060 §§4-5). Their accessors read the structure and write nothing: the count is the structure,
                 // and a different one is put by SelectiveStructureCounts, as typing it in the field does. A count equal to the structure is done.
