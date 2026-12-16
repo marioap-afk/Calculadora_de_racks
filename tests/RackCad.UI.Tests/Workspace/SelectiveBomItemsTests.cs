@@ -171,6 +171,10 @@ namespace RackCad.UI.Tests
             editor.ItemsTab.TakeVariables(Holguras(a: 5.0, nameA: "MODULO"));
             Assert.Equal(("=MODULO * 2", "10"), (editor.ItemsTab.Items[0].Formula, editor.ItemsTab.Items[0].Quantity));
             Assert.Equal(("largo", true), (editor.ItemsTab.Items[1].Length, editor.ItemsTab.HasProblems)); // never an empty length by itself
+
+            editor.ItemsTab.Items[0].Length = "48"; // still being written: the box has not been left
+            editor.ItemsTab.TakeVariables(Holguras(a: 6.0));
+            Assert.Equal(("=A * 2", "48"), (editor.ItemsTab.Items[0].Formula, editor.ItemsTab.Items[0].Length));
         }
 
         /// <summary>A variable of another name is the same formula: nothing to write.</summary>
@@ -286,6 +290,85 @@ namespace RackCad.UI.Tests
             Assert.Equal(2, editor.ItemsTab.Items.Count);
         }
 
+        /// <summary>The independent review of I-77 (M3): a copy has the items as they were typed, also a length that is not a number.</summary>
+        [Fact]
+        public void ACopyKeepsAWrongLengthAsItWasTyped()
+        {
+            var rig = new DraftRig();
+            Add(rig.New(), "=A", length: "1,200");
+            var copy = rig.Duplicate(rig.Window.Drafts.Last(), Holguras(a: 7.0));
+            var row = Assert.Single(copy.ItemsTab.Items);
+            Assert.Equal(("1,200", "=A", "Escribe la longitud sin coma de millares, en pulgadas."), (row.Length, row.Formula, row.LengthError));
+        }
+
+        /// <summary>M4 of the review: «Descartar» of a copy, or of a draft that was opened again, goes back to what its original opened with.</summary>
+        [Fact]
+        public void DiscardGoesBackToTheItemsTheRackOpenedWith()
+        {
+            var rig = new DraftRig();
+            var document = SelectivePalletDesignDocument.From(Structure(), null, "Plantilla");
+            document.BomItems = new List<BomItemDocument> { new() { Id = "1", PieceId = Spacer.Id, Formula = "=A * 2" } };
+            var editor = rig.Template(document);
+            Add(editor, "=1");
+
+            var copy = rig.Duplicate(rig.Window.Drafts.Last());
+            Assert.Equal((2, true), (copy.ItemsTab.Items.Count, copy.ItemsTab.IsDirty));
+            copy.Discard();
+            Assert.Equal(("=A * 2", "6"), (Assert.Single(copy.ItemsTab.Items).Formula, copy.ItemsTab.Items[0].Quantity));
+            Assert.False(copy.ItemsTab.IsDirty);
+
+            rig.Reopen(rig.Window.Drafts.First(), Holguras(a: 5.0));
+            var opened = rig.Window.Drafts.Count;
+            rig.Window.OpenDraft(rig.Window.Drafts.First());
+            var again = rig.Active();
+            Assert.Equal(new[] { ("=A * 2", "10"), ("=1", "1") }, again.ItemsTab.Items.Select(row => (row.Formula, row.Quantity)));
+            again.Discard();
+            Assert.Equal("10", Assert.Single(again.ItemsTab.Items).Quantity);
+            Assert.Equal(opened, rig.Window.Drafts.Count);
+        }
+
+        /// <summary>M1 and m1 of the review: an item of the library that the drawing cannot count is said and stops the insertion, not the total later.</summary>
+        [Fact]
+        public void ADesignWithAPieceThatIsNotInTheCatalogueIsNotInserted()
+        {
+            var rig = new DraftRig();
+            var document = SelectivePalletDesignDocument.From(Structure(), null, "Plantilla");
+            document.BomItems = new List<BomItemDocument> { new() { Id = "1", PieceId = "PIEZA_VIEJA", Formula = "=2" }, new() { Id = "2", Formula = "=2" } };
+            var editor = rig.Template(document);
+            Assert.Contains("Las partidas «PIEZA_VIEJA», «sin pieza» del BOM necesitan revisión: corrígelas en «Partidas del BOM»", editor.Message);
+            Assert.StartsWith("La pieza «PIEZA_VIEJA» no está en el catálogo", editor.ItemsTab.Items[0].PieceError);
+            Assert.Equal("Elige la pieza.", editor.ItemsTab.Items[1].PieceError);
+            Assert.Equal("Partidas del BOM: hay 2 partidas que corregir.", editor.InsertViewBlockedText);
+            editor.InsertWith(Front);
+            Assert.Empty(rig.Door.Writes);
+        }
+
+        /// <summary>M5 of the review: with the variables unread nothing can be corrected, so «Volver a abrir» is not stopped by the items.</summary>
+        [Fact]
+        public void ADesignOpenedWithoutTheVariablesOpensAgain()
+        {
+            var rig = new DraftRig();
+            var document = SelectivePalletDesignDocument.From(Structure(), null, "Plantilla");
+            document.BomItems = new List<BomItemDocument> { new() { Id = "1", PieceId = Spacer.Id, Length = 48.0, Formula = "=A * 2" } };
+            var editor = rig.Template(document, ProjectVariablesReadResult.Unreadable("dañado"));
+            Assert.False(editor.ItemsTab.CanAddItem);
+            rig.Reopen(rig.Window.Drafts.Last(), Holguras(a: 5.0));
+            var row = Assert.Single(rig.Active().ItemsTab.Items);
+            Assert.Equal(("=A * 2", "10", "48"), (row.Formula, row.Quantity, row.Length));
+            Assert.Equal(string.Empty, rig.Active().InsertViewBlockedText);
+        }
+
+        /// <summary>m1 of the review: the variable that is gone leaves the formula of a new rack as it was written, to be corrected.</summary>
+        [Fact]
+        public void AVariableThatIsGoneLeavesTheFormulaWritten()
+        {
+            var rig = new DraftRig();
+            Add(rig.New(), "=A * 2");
+            rig.Reopen(rig.Window.Drafts.Last(), Variables(Length(VarB, "B", 4.0)));
+            var tab = rig.Active().ItemsTab;
+            Assert.Equal(("=A * 2", true), (Assert.Single(tab.Items).Formula, tab.HasProblems));
+        }
+
         [Fact]
         public void TheLibraryKeepsTheFormulasAndAnotherDrawingTypesThem()
         {
@@ -314,16 +397,21 @@ namespace RackCad.UI.Tests
             Assert.Equal(("=A * 2", true), (without.ItemsTab.Items[0].Formula, without.ItemsTab.HasProblems));
         }
 
-        [Fact]
-        public void AWrongItemIsNotSavedInTheLibrary()
+        [Theory]
+        [InlineData("", null, "")]
+        [InlineData("=NADA", null, "")]
+        [InlineData("=2", "", "")]
+        [InlineData("=2", null, "largo")]
+        public void AWrongItemIsNotSavedInTheLibrary(string formula, string? piece, string length)
         {
             var rig = new DraftRig(library: _folder);
             var editor = rig.New();
             editor.Name = "Nave mal";
-            Add(editor, string.Empty);
+            Add(editor, formula, piece, length);
             editor.SaveToLibrary();
             rig.Window.Library.Save();
             Assert.Empty(Directory.GetFiles(_folder));
+            Assert.Contains("partidas del BOM que corregir", rig.Window.ActionMessage + editor.Message);
         }
 
         /// <summary>The BOM of the draft has its items; one without a count leaves no BOM and says which.</summary>

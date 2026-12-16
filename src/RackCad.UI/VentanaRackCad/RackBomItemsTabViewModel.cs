@@ -8,6 +8,9 @@ using RackCad.Application.Persistence;
 
 namespace RackCad.UI.VentanaRackCad
 {
+    /// <summary>The items of a draft for a copy of it: each row as it is written, with the item it gives (null when something is wrong), and those it was opened with.</summary>
+    internal sealed record BomItemsPhoto(IReadOnlyList<(BomItemDraftRow Row, BomItemDocument Item)> Rows, IReadOnlyList<BomItemDocument> Opened);
+
     /// <summary>One measure of the rack a formula may use: how it is written, what it counts and what it is worth in the draft.</summary>
     public sealed record BomItemMeasure(string Written, string Meaning, string Value);
 
@@ -100,6 +103,7 @@ namespace RackCad.UI.VentanaRackCad
 
         private readonly Func<ProjectVariablesReadResult, (BomItemContext Context, string Error)> _measure;
         private readonly IReadOnlyList<BomPiece> _catalogue;
+        private readonly Func<bool> _isNewRack;
         private ProjectVariablesReadResult _variables;
         private BomItemContext _context;
         private string _unread = NotReadText;
@@ -110,8 +114,10 @@ namespace RackCad.UI.VentanaRackCad
         private bool _locked;
 
         /// <param name="measure">What the formulas read with those variables: the measures of the draft as it is now, or why they cannot be read.</param>
-        internal RackBomItemsTabViewModel(Func<ProjectVariablesReadResult, (BomItemContext Context, string Error)> measure, IReadOnlyList<BomPiece> catalogue)
+        /// <param name="isNewRack">Whether the rack is not in the drawing yet: then every item is judged whole.</param>
+        internal RackBomItemsTabViewModel(Func<ProjectVariablesReadResult, (BomItemContext Context, string Error)> measure, IReadOnlyList<BomPiece> catalogue, Func<bool> isNewRack)
         {
+            _isNewRack = isNewRack;
             _measure = measure;
             _catalogue = catalogue ?? Array.Empty<BomPiece>();
             Pieces = _catalogue;
@@ -188,12 +194,26 @@ namespace RackCad.UI.VentanaRackCad
             Fill(_opened);
         }
 
-        /// <summary>A copy of a draft takes the items of its original as items of its own draft, over none.</summary>
-        internal void Take(IReadOnlyList<BomItemDocument> items, ProjectVariablesReadResult variables)
+        /// <summary>The items as they are now and as they were opened, for a copy of the draft or for «Volver a abrir».</summary>
+        internal BomItemsPhoto Photo()
+        {
+            Reread();
+            return new BomItemsPhoto(Items.Select((row, at) => (row.ToDraft(), _readings[at].Item)).ToList(), BomItemDocument.CopyOf(_opened));
+        }
+
+        /// <summary>
+        /// A copy of a draft, or the one that is opened again, takes the items as its original has them, also what is wrong as it is written, over
+        /// those its original was opened with: «Descartar» goes back to them, as it does with the design.
+        /// </summary>
+        internal void Take(BomItemsPhoto photo, ProjectVariablesReadResult variables)
         {
             _variables = variables;
-            _opened = BomItemDocument.CopyOf(null);
-            Fill(BomItemDocument.CopyOf(items));
+            _opened = BomItemDocument.CopyOf(photo?.Opened);
+            var rows = photo?.Rows ?? Array.Empty<(BomItemDraftRow Row, BomItemDocument Item)>();
+            _measured = false;
+            Measure(rows.Count > 0);
+            OfferPieces(rows.Select(row => row.Row.PieceId));
+            Show(rows.Select(row => BomItemsDraft.Renewed(row.Row, row.Item, _context, _isNewRack())).ToList());
         }
 
         /// <summary>«Descartar» of the editor: back to the items read with the rack, or written last.</summary>
@@ -202,14 +222,12 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>The variables were read again: the formulas are shown with their names of now and counted with their values.</summary>
         internal void TakeVariables(ProjectVariablesReadResult variables)
         {
+            Reread(); // what is being written in a box counts too, with the variables it was written with
+            var items = _readings.Select(reading => reading.Item).ToList();
             _variables = variables;
             _measured = false;
             Measure(Items.Count > 0);
-
-            // A row with something wrong keeps its texts, so none of them is lost (a length that is not a number would become an empty one).
-            var rows = Items.Select((row, at) => at < _readings.Count && _readings[at].Item is { } item
-                ? BomItemsDraft.RowsOf(new[] { item }, _context)[0] : row.ToDraft()).ToList();
-            Show(rows);
+            Show(Items.Select((row, at) => BomItemsDraft.Renewed(row.ToDraft(), items[at], _context, _isNewRack())).ToList());
         }
 
         /// <summary>The answer of a write: confirmed, the base is what the drawing holds now. Without a confirmation the draft stays as it was.</summary>
@@ -259,11 +277,16 @@ namespace RackCad.UI.VentanaRackCad
         {
             _measured = false;
             Measure(items.Count > 0);
-            var unknown = items.Select(item => item.PieceId?.Trim()).Where(id => !string.IsNullOrEmpty(id) && BomPieces.Find(_catalogue, id) == null)
+            OfferPieces(items.Select(item => item.PieceId));
+            Show(BomItemsDraft.RowsOf(items, _context));
+        }
+
+        private void OfferPieces(IEnumerable<string> ids)
+        {
+            var unknown = ids.Select(id => id?.Trim()).Where(id => !string.IsNullOrEmpty(id) && BomPieces.Find(_catalogue, id) == null)
                 .Distinct(StringComparer.OrdinalIgnoreCase).Select(id => new BomPiece(id, "no está en el catálogo", id)).ToList();
             Pieces = unknown.Count == 0 ? _catalogue : _catalogue.Concat(unknown).ToList();
             OnPropertyChanged(nameof(Pieces));
-            Show(BomItemsDraft.RowsOf(items, _context));
         }
 
         private void Show(IReadOnlyList<BomItemDraftRow> rows)
@@ -290,11 +313,13 @@ namespace RackCad.UI.VentanaRackCad
         private void Recompute()
         {
             Measure(Items.Count > 0);
-            _readings = BomItemsDraft.Read(Items.Select(row => row.ToDraft()).ToList(), _context, _catalogue);
+            Reread();
             for (var i = 0; i < Items.Count; i++) Items[i].Show(_readings[i], i + 1);
             RaiseAll();
             Changed?.Invoke();
         }
+
+        private void Reread() => _readings = BomItemsDraft.Read(Items.Select(row => row.ToDraft()).ToList(), _context, _catalogue, _isNewRack());
 
         private void RaiseAll()
         {

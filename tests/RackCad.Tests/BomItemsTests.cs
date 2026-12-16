@@ -146,7 +146,7 @@ namespace RackCad.Tests
 
         [Theory]
         [InlineData("=Rack.Frentes - 5", "Su fórmula da un número negativo (-3).")]
-        [InlineData("=Rack.Frentes * 1000000", "Su fórmula da más de un millón de piezas (2000000).")]
+        [InlineData("=Rack.Frentes * 1000000", "Su fórmula da más de cien mil piezas (2000000).")]
         public void AFormulaWithNoCountSaysWhyAndIsKept(string text, string error)
         {
             var typed = Context().Type(text);
@@ -304,6 +304,45 @@ namespace RackCad.Tests
             Assert.Contains("Calculadas", ConsolidatedBomCsvExporter.ToCsv(Total(new[] { Item("=5") }, null)));
         }
 
+        /// <summary>El Excel del dibujo, abierto: en su hoja de detalle, «Calculadas» dice cuántas piezas de cada renglón vienen de una fórmula.</summary>
+        [Fact]
+        public void TheExcelOfTheDrawingSaysHowManyAreCalculated()
+        {
+            var sheets = BomExcelTestKit.Unzip(ConsolidatedBomXlsxExporter.ToXlsx(Total(new[] { Item("=2") }, new[] { Item("=3") })));
+            var rows = BomExcelTestKit.Rows(sheets["xl/worksheets/sheet1.xml"]);
+            var at = rows[0].FindIndex(cell => cell.Raw == "Calculadas");
+            Assert.True(at > 0);
+            var loose = rows.Skip(1).Where(row => row.Any(cell => cell.Raw == Loose.Id)).Select(row => row[at].Raw).ToList();
+            Assert.Equal(new[] { "2", "2", "3", "3" }, loose); // de una copia, como «Cantidad»: el componente y su pieza, en S0 y en S1
+            Assert.All(rows.Skip(1).Where(row => row.All(cell => cell.Raw != Loose.Id)), row => Assert.Equal("0", row[at].Raw));
+        }
+
+        /// <summary>Una cantidad que no cabe se dice; nunca sale un número negativo.</summary>
+        [Fact]
+        public void MorePiecesThanATotalCanSayAreRefused()
+        {
+            Assert.Equal("Su fórmula da más de cien mil piezas (100001).", Context().Type("=100001").Error);
+            var bom = Bom(new[] { Item("=100000") }).Bom;
+            var rack = new ConsolidatedRackBom { Name = "S", Kind = "Selectivo", Copies = 30_000, Bom = bom };
+            Assert.Equal(ConsolidatedBomBuilder.TooManyText, Assert.Throws<InvalidOperationException>(() => ConsolidatedBomBuilder.Build(new[] { rack })).Message);
+        }
+
+        /// <summary>La ventana clásica no conoce las partidas: no da un BOM corto, y avisa al abrir un diseño de la biblioteca que las trae.</summary>
+        [Fact]
+        public void TheClassicEditorDoesNotGiveAShortBom()
+        {
+            Assert.Null(BomItemsDraft.ClassicBomNotice(null));
+            Assert.Null(BomItemsDraft.ClassicLibraryNotice(Array.Empty<BomItemDocument>()));
+            Assert.StartsWith("El rack tiene 2 partidas calculadas del BOM", BomItemsDraft.ClassicBomNotice(new[] { Item("=1"), Item("=2") }));
+            Assert.StartsWith("El diseño tiene 1 partida calculada del BOM", BomItemsDraft.ClassicLibraryNotice(new[] { Item("=1") }));
+
+            var window = WorkspaceHostSource.Code("src/RackCad.UI/Systems/Selective/RackSelectiveWindow.xaml.cs");
+            var bom = window.Substring(window.IndexOf("void ShowBom_Click", StringComparison.Ordinal));
+            Assert.InRange(bom.IndexOf("if (bomItemsNotice != null)", StringComparison.Ordinal), 0, bom.IndexOf("SelectiveBomBuilder.Build(", StringComparison.Ordinal));
+            Assert.Contains("bomItemsNotice = BomItemsDraft.ClassicBomNotice(document.BomItems);", window);
+            Assert.Contains("bomItemsNotice = BomItemsDraft.ClassicLibraryNotice(document.BomItems);", window);
+        }
+
         // ------------------------------------------------------------------ las variables que usan
 
         private static SelectivePalletDesignDocument Saved(string formula, string rackId = RackA, params (string Token, string VariableId)[] links)
@@ -332,6 +371,22 @@ namespace RackCad.Tests
                     string.Join(" | ", refused.Errors.Select(error => error.Text)));
                 var other = Plan(rack, new ProjectVariableDraftRow(X, false, "Modulo", null, removal));
                 Assert.True(other.IsSuccess, string.Join(" | ", other.Errors.Select(error => error.Text)));
+            }
+        }
+
+        /// <summary>La ventana clásica de variables tampoco elimina la que usa una partida.</summary>
+        [Fact]
+        public void TheClassicWindowDoesNotDeleteItEither()
+        {
+            var rack = Saved("=Rack.Frentes * N");
+            foreach (var refused in new[]
+                     {
+                         ProjectVariableMutationPreflight.Delete(Register(), VariableId.Parse(N), new[] { View(rack) }, Plain),
+                         ProjectVariableMutationPreflight.UnlinkAllAndDelete(Register(), VariableId.Parse(N), new[] { View(rack) }, Plain),
+                     })
+            {
+                Assert.Equal(VariableMutationOutcome.BlockedByConsumers, refused.Outcome);
+                Assert.Contains("La usa la partida «" + Loose.Label + "» del BOM de «" + rack.Name + "»", refused.Error);
             }
         }
 
@@ -475,6 +530,30 @@ namespace RackCad.Tests
             Assert.EndsWith("No se insertó nada.", gone.Reason);
         }
 
+        /// <summary>
+        /// Un rack que aún no está en el dibujo no entra con una partida sin pieza o de una pieza ajena al catálogo: quedaría sin total. En uno del
+        /// dibujo, la partida que ya estaba así no detiene lo demás.
+        /// </summary>
+        [Fact]
+        public void ANewRackIsNotInsertedWithAnItemWithoutItsPiece()
+        {
+            var alien = Item("=2");
+            alien.PieceId = "PIEZA_VIEJA";
+            var none = Item("=2");
+            none.PieceId = null;
+            var refused = Insert(new[] { alien });
+            Assert.Equal((false, true), (refused.CanInsert, refused.StaleDraft));
+            Assert.Contains("la pieza «PIEZA_VIEJA» no está en el catálogo.", refused.Reason);
+            Assert.Contains("«Volver a abrir» y corrígela en «Partidas del BOM».", refused.Reason);
+            Assert.False(Insert(new[] { none }).CanInsert);
+
+            var rack = Saved("=2");
+            rack.BomItems[0].PieceId = "PIEZA_VIEJA";
+            var (read, photo, json) = Open(rack);
+            Assert.True(Write(json, photo, new RackBomItemsWrite(read.BomItems, new[] { rack.BomItems[0], Item("=3") })).CanWrite);
+            Assert.False(Write(json, photo, new RackBomItemsWrite(read.BomItems, new[] { rack.BomItems[0], alien })).CanWrite);
+        }
+
         // ------------------------------------------------------------------ la pestaña
 
         private static BomItemDraftReading Typed(string piece, string length, string formula)
@@ -498,6 +577,48 @@ namespace RackCad.Tests
             Assert.False(later.IsWrong);
             Assert.Equal("Su fórmula da un número negativo (-3).", later.Notice);
         }
+
+        /// <summary>Lo que ya estaba no se juzga en un rack del dibujo; en uno nuevo no hay nada que respetar, y cada fila se juzga entera.</summary>
+        [Fact]
+        public void ANewRackJudgesEveryRowWhole()
+        {
+            var context = Context(register: G9ContractTestSupport.Registry(G9ContractTestSupport.Literal(X, "Modulo", 5.0)));
+            var alien = Item("=2");
+            alien.PieceId = "PIEZA_VIEJA";
+            var gone = Item("=N * 2"); // su variable ya no está, y su fórmula no se puede escribir
+            var rows = BomItemsDraft.RowsOf(new[] { alien, gone }, context);
+
+            var there = BomItemsDraft.Read(rows, context, Pieces);
+            Assert.All(there, row => Assert.False(row.IsWrong));
+            Assert.Equal("Su fórmula usa una variable que ya no está en el dibujo.", there[1].Notice);
+
+            var asNew = BomItemsDraft.Read(rows, context, Pieces, isNewRack: true);
+            Assert.StartsWith("La pieza «PIEZA_VIEJA» no está en el catálogo", asNew[0].PieceError);
+            Assert.Equal((null, "Su fórmula usa una variable que ya no está en el dibujo. Escríbela de nuevo."), (asNew[1].PieceError, asNew[1].FormulaError));
+
+            // Con las variables leídas otra vez, en un rack nuevo se ve la fórmula como estaba escrita.
+            var typed = new BomItemDraftRow(gone.Id, gone.PieceId, string.Empty, "=N * 2");
+            Assert.Equal("=N * 2", BomItemsDraft.Renewed(typed, gone, context, isNewRack: true).Formula);
+            Assert.Equal(string.Empty, BomItemsDraft.Renewed(typed, gone, context, isNewRack: false).Formula);
+            Assert.Same(typed, BomItemsDraft.Renewed(typed, null, context, isNewRack: true));
+        }
+
+        /// <summary>«1,200» es mil doscientos para quien lo escribe: no se toma como 1.2. La coma decimal sigue valiendo.</summary>
+        [Theory]
+        [InlineData("48,5", 48.5)]
+        [InlineData("0,125", 0.125)]
+        [InlineData("1200", 1200.0)]
+        [InlineData("1,200", null)]
+        [InlineData("12,000.5", null)]
+        public void ALengthWithThousandsIsAsked(string typed, double? length)
+        {
+            var row = Typed(Loose.Id, typed, "=2");
+            Assert.Equal((length == null ? "Escribe la longitud sin coma de millares, en pulgadas." : null, length), (row.LengthError, row.Item?.Length));
+        }
+
+        [Fact]
+        public void AnItemThatIsBeingCorrectedSaysItAndNotThatItsVariableIsGone()
+            => Assert.Equal("Está sin corregir en «Partidas del BOM».", Context().Count((JsonElement?)null).Error);
 
         /// <summary>
         /// La pieza que la seguridad ya cuenta a mano (guía de entrada, defensa de montacargas) se suma con la partida, y la fila lo avisa: puede
@@ -548,7 +669,7 @@ namespace RackCad.Tests
         {
             var without = Context(register: G9ContractTestSupport.Registry(G9ContractTestSupport.Literal(X, "Modulo", 5.0)));
             var opened = BomItemsDraft.FromLibrary(new[] { new BomItemDocument { Id = "1", PieceId = Loose.Id, Formula = "=N * 2" } }, without, out var notice);
-            Assert.Contains("necesita revisión: corrige su fórmula en «Partidas del BOM» antes de insertar el rack.", notice);
+            Assert.Contains("necesita revisión: corrígela en «Partidas del BOM» antes de insertar el rack.", notice);
             var reading = Assert.Single(BomItemsDraft.Read(BomItemsDraft.RowsOf(opened, without), without, Pieces));
             Assert.True(reading.IsWrong);
             Assert.NotNull(reading.FormulaError);

@@ -7,6 +7,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
+using RackCad.Application.BomItems;
 using RackCad.Application.Catalogs;
 using RackCad.Application.Drawing;
 using RackCad.Application.Persistence;
@@ -165,6 +166,9 @@ namespace RackCad.UI.Systems.Selective
         /// <summary>True when the window was opened on an EXISTING rack (RACKEDITAR). The lateral view can only be
         /// inserted then — it links to that rack's frontal; inserting it on a brand-new rack would orphan it.</summary>
         private bool isEditingExisting;
+
+        /// <summary>Why this window does not give the BOM of the rack: it has calculated items (I-77), which it does not know. Null when it has none.</summary>
+        private string bomItemsNotice;
 
         /// <summary>Descriptive XAML tooltips of Actualizar/Insertar lateral/Insertar planta, captured before
         /// <see cref="UpdateInsertButtons"/> swaps them for the disabled reason, so enabling restores them.</summary>
@@ -2494,6 +2498,13 @@ namespace RackCad.UI.Systems.Selective
                 return;
             }
 
+            // I-77: this window does not know the calculated items of the rack, and a BOM without them looks complete.
+            if (bomItemsNotice != null)
+            {
+                SetStatus(bomItemsNotice, true);
+                return;
+            }
+
             var bom = SelectiveBomBuilder.Build(lastSystem, catalog);
             new RackBomWindow(bom) { Owner = this }.ShowDialog();
         }
@@ -3379,6 +3390,7 @@ namespace RackCad.UI.Systems.Selective
         private void AdoptExisting(SelectivePalletDesignDocument document)
         {
             session.Identity.Adopt(document.Id, document.Name);
+            bomItemsNotice = BomItemsDraft.ClassicBomNotice(document.BomItems);
             isEditingExisting = true; // opened on an existing rack -> "Actualizar" + linked lateral/planta become available
             UpdateInsertButtons();
             NameBox.Text = document.Name ?? string.Empty;
@@ -3395,6 +3407,8 @@ namespace RackCad.UI.Systems.Selective
             UpdateInsertButtons();
             NameBox.Text = document.Name ?? string.Empty;
             LoadDesign(document.ToDomain());
+            bomItemsNotice = BomItemsDraft.ClassicLibraryNotice(document.BomItems); // I-77
+            if (bomItemsNotice != null) SetStatus(bomItemsNotice, true);
         }
 
         /// <summary>Save this selective design to the on-disk design library (a reusable <c>.rackcad.json</c>).</summary>

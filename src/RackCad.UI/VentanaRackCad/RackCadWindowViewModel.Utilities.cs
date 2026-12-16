@@ -238,7 +238,8 @@ namespace RackCad.UI.VentanaRackCad
             var document = SelectiveLibraryExport.FromEffective(snapshot.Design, editor.RackId, name);
             document.TemplateFormulas = links.Formulas;
 
-            // I-77 (ADR-0063 §1): the calculated items of its BOM too, with the names of their variables.
+            // I-77 (ADR-0063 §1): the calculated items of its BOM too, with the names of their variables; not while one has to be corrected.
+            if (editor.ItemsTab.HasProblems) return (null, "hay partidas del BOM que corregir: revísalas en «Partidas del BOM».");
             document.BomItems = BomItemsDraft.ForLibrary(snapshot.BomItems, editor.ItemsTab.Context, out var items);
             if (items != null) return (null, items);
             _librarySources.TryGetValue(editor, out var source);

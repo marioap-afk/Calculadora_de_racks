@@ -108,15 +108,24 @@ namespace RackCad.UI.VentanaRackCad
         {
             get
             {
+                var blocked = DesignBlockedText;
+                if (blocked.Length > 0) return blocked;
+                if (ItemsBlockWrite) return ItemsTab.BlockedText; // I-77: every view carries the items with the design
+                return _isNewRack && PropertiesBlockUpdate ? PropertiesTab.BlockedText : string.Empty; // T6 pr: «Insertar en el dibujo…» writes them (VA-S9)
+            }
+        }
+
+        // The same without what is written in its tabs, which a copy takes as it is.
+        private string DesignBlockedText
+        {
+            get
+            {
                 if (LinkedPending) return LinkedPendingText; // I-74: the text of a linkable field is not confirmed (Proposal V5 §4; Lote 02, V3 §4.1)
                 if (_segmentsPending) return PendingSegmentsText;
                 if (_drawingChange?.IsChanged == true) return _drawingChange.InsertBlockedText; // T6 st: it would write the draft over the drawing
                 if (_editor.Design == null) return "No hay un borrador válido que escribir.";
                 if (!string.IsNullOrEmpty(_editor.LastError)) return _editor.LastError;
-                if (_editor.OutputBlockReason != null) return _editor.OutputBlockReason;
-                if (ItemsBlockWrite) return ItemsTab.BlockedText; // I-77: every view carries the items with the design
-                if (_isNewRack && PropertiesBlockUpdate) return PropertiesTab.BlockedText; // T6 pr: «Insertar en el dibujo…» writes them (VA-S9)
-                return string.Empty;
+                return _editor.OutputBlockReason ?? string.Empty;
             }
         }
 

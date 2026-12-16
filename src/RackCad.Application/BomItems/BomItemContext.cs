@@ -30,9 +30,10 @@ namespace RackCad.Application.BomItems
     public sealed class BomItemContext
     {
         // A quantity is a whole number of pieces and a drawing multiplies it by its copies: past this, the formula is wrong.
-        private const int MostPieces = 1_000_000;
+        private const int MostPieces = 100_000;
 
-        // What a division or a decimal leaves past the whole number (0.1 * 30 = 3.0000000000000004) is not one more piece.
+        // What a division or a decimal leaves past the whole number (0.1 * 30 = 3.0000000000000004) is not one more piece. It is of the size of
+        // the result, as that remainder is.
         private const double Noise = 1e-9;
 
         private readonly RackComputedExpressionContext _context;
@@ -99,7 +100,8 @@ namespace RackCad.Application.BomItems
 
         /// <summary>The count of a stored formula.</summary>
         public BomItemCount Count(JsonElement? stored)
-            => PersistedBoundExpressionJson.ReadBomItem(stored) is { } expression
+            => stored == null ? Without("Está sin corregir en «Partidas del BOM».") // a draft that is being written
+                : PersistedBoundExpressionJson.ReadBomItem(stored) is { } expression
                 ? Count(expression)
                 : Without("Esta versión de RackCad no puede leer su fórmula.");
 
@@ -148,7 +150,7 @@ namespace RackCad.Application.BomItems
             var result = evaluated.Value;
             var noise = Noise * Math.Max(1.0, Math.Abs(result));
             if (result < -noise) return Not("Su fórmula da un número negativo (" + Number(result) + ").");
-            if (result > MostPieces) return Not("Su fórmula da más de un millón de piezas (" + Number(result) + ").");
+            if (result > MostPieces) return Not("Su fórmula da más de cien mil piezas (" + Number(result) + ").");
             return new BomItemCount((int)Math.Ceiling(Math.Max(0.0, result - noise)), result, null, stored); // always up (P-3): never one piece short
         }
 

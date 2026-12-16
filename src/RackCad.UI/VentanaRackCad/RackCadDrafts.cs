@@ -50,6 +50,9 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>The Selectivo a copy is made of, as it was at the click, with its links (I-74 Lote 03, AR-L03-19); null for the rest.</summary>
         internal SelectiveDraftSnapshot Photo { get; init; }
 
+        /// <summary>The calculated items of the BOM a copy of a Selectivo takes (I-77); null for the rest.</summary>
+        internal BomItemsPhoto Items { get; init; }
+
         /// <summary>The rows of «Propiedades» a copy takes; null when there are none to take.</summary>
         internal IReadOnlyList<CustomPropertyDraftEntry> Rows { get; init; }
 

@@ -162,8 +162,8 @@ namespace RackCad.Application.VentanaRackCad
                 return Refused(char.ToUpperInvariant(style[0]) + style.Substring(1));
 
             // I-77 (ADR-0063): the items of the draft, and never those the design of the library had.
-            if (BomItemsDraft.Missing(write.BomItems?.Items, registry) is { } items)
-                return Refused(items + " Pulsa «Volver a abrir» para seguir con las variables de ahora.", stale: true);
+            if (BomItemsDraft.Missing(write.BomItems?.Items, registry, pieces: BomPieces.Of(context.Products)) is { } items)
+                return Refused(items + " Pulsa «Volver a abrir» y corrígela en «Partidas del BOM».", stale: true);
             reconciled.Authored.BomItems = BomItemDocument.Copy(write.BomItems?.Items);
 
             return new SelectiveNewRackPlan(true, null, null, new SelectivePalletDesignStore().Serialize(reconciled.Authored),
