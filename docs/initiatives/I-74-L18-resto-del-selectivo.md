@@ -72,7 +72,7 @@ Además, **una variable de longitud puede valer 0**.
 
 1. **Una variable no pone ni quita una familia de seguridad.** Dice el lado, el sitio o el nivel de una que ya está.
 2. **Lado de las botas.** «Automático» es una opción más de la lista y significa lo mismo que en el campo. El protector lateral y el desviador no lo admiten.
-3. **Sitio del tope.** Los huecos van numerados («Hueco 1 (entre el fondo 1 y el 2)»). Si el rack no tiene ese hueco, se rehúsa y lo dice.
+3. **Sitio del tope.** Cada hueco se dice por sus fondos («Entre fondo 1 y fondo 2»). Si el rack no tiene ese hueco, se rehúsa y lo dice.
 4. **Desviador por poste y nivel.** Cada poste del rack tiene su casilla por nivel. Si cambian los frentes, los niveles siguen a su poste, y los de un
    poste que se va se van con él.
 5. **Tipo de cabecera.** La variable elige «Formada» o «Estructural atornillada», y el rack toma el poste y el peralte propios de ese tipo. Se rehúsa si algo
