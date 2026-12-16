@@ -61,6 +61,7 @@ namespace RackCad.UI.VentanaRackCad
                 .Concat(_cabeceraDrafts.Where(p => p.Key.Session == session).Select(p => (object)p.Value.Editor))
                 .Concat(_draftEntries.Where(entry => entry.Session == session).Select(entry => entry.Editor)).ToList();
             foreach (var editor in editors) PropertiesTabOf(editor)?.TakeTexts(texts);
+            foreach (var pair in _selectiveDrafts.Where(p => p.Key.Session == session).ToList()) pair.Value.Editor.ItemsTab.TakeVariables(registry); // I-77
         }
     }
 }

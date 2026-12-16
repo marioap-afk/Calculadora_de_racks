@@ -35,12 +35,14 @@ namespace RackCad.Application.BomItems
         private const double Noise = 1e-9;
 
         private readonly RackComputedExpressionContext _context;
+        private readonly RackMetricResults _metrics;
         private readonly UsableProjectVariablesRegistry _registry;
         private readonly RegistryEvaluation _variables;
 
         private BomItemContext(RackMetricResults metrics, UsableProjectVariablesRegistry registry)
         {
             _registry = registry;
+            _metrics = metrics;
             var variables = ProjectVariablesExpressionAdapter.From(registry);
             _variables = RegistryEvaluation.Evaluate(variables);
             _context = RackComputedExpressionContext.Create(metrics, variables.Symbols.Entries);
@@ -62,6 +64,11 @@ namespace RackCad.Application.BomItems
         public IReadOnlyList<string> VariableNames => _registry.Targets()
             .Where(target => VariableTypes.IsNumeric(target.VariableType) && !string.IsNullOrWhiteSpace(target.Name))
             .Select(target => target.Name).OrderBy(name => name, StringComparer.CurrentCultureIgnoreCase).ToList();
+
+        /// <summary>The measures of the rack as a formula writes them, what each one counts and what it is worth now; null without a value.</summary>
+        public IReadOnlyList<(string Written, string Meaning, double? Value)> Measures
+            => RackItemMetrics.All.Zip(RackItemMetrics.Help, (metric, help) => (help.Written, help.Meaning,
+                _metrics[metric] is { Status: MetricStatus.Available } value ? value.Value : (double?)null)).ToList();
 
         /// <summary>The formula as it is written, with or without «=» in front.</summary>
         public BomItemCount Type(string text)

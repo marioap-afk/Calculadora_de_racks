@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
 using RackCad.Application.Bom;
+using RackCad.Application.BomItems;
 using RackCad.Application.Systems.Dynamic;
 using RackCad.Application.Systems.Selective;
 using RackCad.Application.VentanaRackCad;
@@ -233,8 +234,7 @@ namespace RackCad.UI.VentanaRackCad
             // Dinámico over the system of its snapshot for the write (also a copy).
             if (_selectiveDrafts.TryGetValue((session, rackId), out var selective) && !selective.Editor.IsNewRack && selective.Editor.IsDirty)
             {
-                var system = selective.Editor.Draft.ResolveCopy();
-                return system == null ? null : SelectiveBomBuilder.Build(system, selective.Editor.Draft.Catalog);
+                return DraftBomOf(selective.Editor)?.Bom;
             }
 
             if (_dynamicDrafts.TryGetValue((session, rackId), out var dynamic) && !dynamic.Editor.IsNewRack && dynamic.Editor.IsDirty)
@@ -245,6 +245,17 @@ namespace RackCad.UI.VentanaRackCad
 
             return CamaDraftBomOf(session, rackId) ?? CantileverDraftBom(session, rackId); // T5 cm, ct: a cama, the BOM of its handler on a copy (null otherwise)
         }
+
+        // The BOM of the draft of a Selectivo, with its calculated items (I-77, ADR-0063); null when the draft has no system to count.
+        private static BomBuildResult DraftBomOf(SelectiveEditorViewModel editor)
+        {
+            var system = editor.Draft.ResolveCopy();
+            return system == null ? null : RackBomItems.Build(editor.RackId, editor.Name, system, editor.Draft.Catalog, editor.Draft.BomItems, editor.ItemsTab.Variables);
+        }
+
+        string IRackBomPageHost.DraftBomProblem(SessionId session, string rackId)
+            => !string.IsNullOrWhiteSpace(rackId) && _selectiveDrafts.TryGetValue((session, rackId), out var selective) && DraftBomOf(selective.Editor) is { IsSuccess: false } blocked
+                ? blocked.Error : null;
 
         bool IRackBomPageHost.HasUnwrittenDraft(SessionId session, string rackId)
         {

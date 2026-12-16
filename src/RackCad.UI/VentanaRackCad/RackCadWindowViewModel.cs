@@ -517,6 +517,7 @@ namespace RackCad.UI.VentanaRackCad
                 draft.SetOpening(read.Opening); // I-74 (Proposal V5 §6.1): the observation of this opening goes with the next write
                 var editor = new SelectiveEditorViewModel(draft, request.RackId, UpdateSelective, read, read.DimensionStyles);
                 editor.LoadProperties(read.Properties); // T4 va: the tab «Propiedades» (VA-07)
+                editor.LoadItems(read.BomItems, read.Variables); // I-77: the tab «Partidas del BOM»
                 WireSelective(editor); // E2 P3 and E2 seguridad: the same wiring as the new Selectivo of «Nuevo»
                 _selectiveDrafts[key] = new SelectiveDraftEntry(request.Session, editor, RackList.ListedNameOf(request.RackId));
                 WireTemplates(request.Session, editor); // I-76
@@ -588,7 +589,7 @@ namespace RackCad.UI.VentanaRackCad
                              snapshot.System, snapshot.LinkedPropertyFinalStates,
                              insertViews == null ? null : new List<RackViewAddress>(insertViews), NewRack: editor.IsNewRack,
                              Properties: insertViews == null || editor.IsNewRack ? editor.PropertiesWrite() : null, // T4 va (VA-07); T6 pr: and a new rack's (VA-S9)
-                             Opening: snapshot.Opening, Carrier: snapshot.Carrier, Products: snapshot.Products)) // I-74 (Proposal V5 §6.1): the observation of the confirmation in force
+                             Opening: snapshot.Opening, Carrier: snapshot.Carrier, Products: snapshot.Products) { BomItems = editor.ItemsWrite() }) // I-74 (Proposal V5 §6.1): the observation of the confirmation in force; I-77: and the items of its BOM
                          ?? RackCadClassicResult.Without(RackCadClassicStatus.Failed, "sin respuesta.");
             }
             catch (Exception ex)

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Runtime.CompilerServices;
+using RackCad.Application.BomItems;
 using RackCad.Application.Catalogs;
 using RackCad.Application.Persistence;
 using RackCad.Application.ProjectVariables;
@@ -28,7 +29,11 @@ namespace RackCad.Application.VentanaRackCad
         SelectiveRackSystem System,
         IReadOnlyDictionary<PropertyId, LinkedPropertyEditState> LinkedPropertyFinalStates,
         SelectiveOpeningObservation Opening = null,
-        SelectivePalletDesignDocument Carrier = null, RackCatalog Products = null);
+        SelectivePalletDesignDocument Carrier = null, RackCatalog Products = null)
+    {
+        /// <summary>The calculated items of the BOM of the draft (I-77, ADR-0063); null when it has none.</summary>
+        public IReadOnlyList<BomItemDocument> BomItems { get; init; }
+    }
 
     /// <summary>
     /// The outcome of one write of the draft: how many cells, fronts or fondos it wrote, how many of the asked ones do not exist in a fondo
@@ -1545,6 +1550,14 @@ namespace RackCad.Application.VentanaRackCad
         /// </summary>
         public void SetOpening(SelectiveOpeningObservation opening) => _opening = opening;
 
+        /// <summary>
+        /// The calculated items of the BOM of the rack, as the tab «Partidas del BOM» leaves them (I-77, ADR-0063). Nothing of the drawing reads
+        /// them, so they are no part of the design: they go beside it, in the document of the rack.
+        /// </summary>
+        public IReadOnlyList<BomItemDocument> BomItems { get; private set; }
+
+        public void SetBomItems(IReadOnlyList<BomItemDocument> items) => BomItems = BomItemDocument.Copy(items);
+
         /// <summary>The document a new rack is written over (I-74 Lote 03): handed before <see cref="LoadFrom"/>.</summary>
         public void SetCarrier(SelectivePalletDesignDocument authored) => _carrier = authored;
 
@@ -1568,7 +1581,10 @@ namespace RackCad.Application.VentanaRackCad
             var name = Name?.Trim();
             var system = _resolver.Resolve(source, Catalog);
             system.Name = name;
-            return new SelectiveDraftSnapshot(json, name, design, system, FinalStatesFor(design), _opening, _carrier, LinkedContext.Products);
+            return new SelectiveDraftSnapshot(json, name, design, system, FinalStatesFor(design), _opening, _carrier, LinkedContext.Products)
+            {
+                BomItems = BomItemDocument.Copy(BomItems),
+            };
         }
 
         // ------------------------------------------------------------------ the load and the inputs of the classic editor

@@ -589,7 +589,7 @@ namespace RackCad.Plugin.VentanaRackCad
                 // too and the document is sealed with the name it will have; the seal never leaves this command.
                 var products = RackCad.Plugin.Drawing.LateralHeaderDrawService.LoadCatalog();
                 var context = RackCommandSupport.LinkedContext(document, products); // with the styles of the drawing (Lote 18)
-                var linked = SelectiveDoorInsertion.IsLinked(write);
+                var linked = SelectiveDoorInsertion.NeedsVariables(write); // I-77: or with calculated items of the BOM
                 var name = !linked ? write.Name : Systems.Shared.RackNewRackName.Resolve(
                     document, RackCad.Domain.Systems.Shared.RackSystemKind.SelectiveRack, write.Name);
                 var plan = SelectiveDoorInsertion.PlanNewRack(

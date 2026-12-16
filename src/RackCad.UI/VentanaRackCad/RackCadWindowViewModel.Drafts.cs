@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using RackCad.Application.BomItems;
 using RackCad.Application.Persistence;
 using RackCad.Application.ProjectVariables;
 using RackCad.Application.Systems.Dynamic;
@@ -403,16 +404,25 @@ namespace RackCad.UI.VentanaRackCad
                 return null;
             }
 
+            // I-77 (ADR-0063 §1): the calculated items of the BOM of the original, or those of the design of the library, typed in this drawing.
+            string itemsNotice = null;
+            if (seed.Photo != null) editor.TakeItems(seed.Photo.BomItems, variables?.Registry);
+            else editor.LoadItems(BomItemsDraft.FromLibrary(seed.Project?.SelectiveRack?.BomItems, ItemsContextOf(rackId, draft, seed.Variables?.Registry), out itemsNotice), seed.Variables?.Registry);
+
             WireSelective(editor);
             if (reopens) ForgetSelective((session, rackId), before);
             _selectiveDrafts[(session, rackId)] = new SelectiveDraftEntry(session, editor);
             WireTemplates(session, editor); // I-76
             NeedTemplates(session);
             if (literal != null) editor.OfferReopen();
-            if (seed.Project != null) editor.Say(OpenedText(label, seed, draft.LoadNotice, linkedNote, plan?.Notice, template?.Notice, literal), error: false);
+            if (seed.Project != null) editor.Say(OpenedText(label, seed, draft.LoadNotice, linkedNote, plan?.Notice, template?.Notice, itemsNotice, literal), error: false);
             else if (literal != null) editor.Say(editor.Message + " " + literal, error: false);
             return editor;
         }
+
+        // What the items of a design of the library are typed with; null without the variables of the drawing.
+        private static BomItemContext ItemsContextOf(string rackId, SelectiveDraftEditor draft, ProjectVariablesReadResult variables)
+            => variables == null ? null : RackBomItems.ContextOf(rackId, draft.ResolveCopy, draft.Catalog, variables, out _);
 
         private DynamicEditorViewModel CreateDynamicDraft(RackCadDraftSeed seed, SessionId session, string rackId, string label, out string failure)
         {

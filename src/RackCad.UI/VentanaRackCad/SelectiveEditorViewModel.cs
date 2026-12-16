@@ -947,6 +947,7 @@ namespace RackCad.UI.VentanaRackCad
                 // «Calculado» reads the BOM: the view is told to read it again only while it is shown (the Rack tab), and when it is shown.
                 if (!SetProperty(ref _selectedTab, value)) return;
                 if (value == 0) OnPropertyChanged(nameof(Calculated));
+                _itemsTab?.Show(value == ItemsTabIndex); // I-77: the quantities are those of the draft when it is looked at
                 if (value == SafetyTabIndex) OnSafetyTabShown(); // E2 seguridad: the same rule for what that tab reads from the BOM
             }
         }
@@ -975,7 +976,7 @@ namespace RackCad.UI.VentanaRackCad
         public bool MessageIsError => _messageIsError;
 
         // E2 P3: a new Selectivo of the window is written with «Insertar en el dibujo…», never with «Actualizar».
-        public bool CanUpdate => _update != null && !_isNewRack && _loadError == null && _dirty && !_writing && !LinkedPending && !_segmentsPending && !PropertiesBlockUpdate
+        public bool CanUpdate => _update != null && !_isNewRack && _loadError == null && _dirty && !_writing && !LinkedPending && !_segmentsPending && !PropertiesBlockUpdate && !ItemsBlockWrite
                                  && _editor.Design != null && string.IsNullOrEmpty(_editor.LastError) && _editor.OutputBlockReason == null;
 
         public string UpdateBlockedText
@@ -991,6 +992,7 @@ namespace RackCad.UI.VentanaRackCad
                 if (!_dirty) return "Sin cambios que escribir.";
                 if (!string.IsNullOrEmpty(_editor.LastError)) return _editor.LastError;
                 if (_editor.OutputBlockReason != null) return _editor.OutputBlockReason;
+                if (ItemsBlockWrite) return ItemsTab.BlockedText; // I-77
                 if (PropertiesBlockUpdate) return PropertiesTab.BlockedText; // T4 va (VA-07)
                 return string.Empty;
             }
@@ -1773,6 +1775,7 @@ namespace RackCad.UI.VentanaRackCad
 
             ResetLinked(); // I-74: the text of a linkable field that was live is dropped
             TakeBaseline();
+            _itemsTab?.Reset(); // I-77
             _propertiesTab?.Reset(); // T4 va: «Descartar» drops the properties written in the tab too (VA-07)
             _confirmingClose = false;
             Say(_isNewRack
@@ -1831,6 +1834,7 @@ namespace RackCad.UI.VentanaRackCad
             _writing = true;
             _writeTaken = false;
             SetConfirmingClose(false);
+            _itemsTab?.Lock(true); // I-77
             _propertiesTab?.Lock(true); // T4 va
             Say("Escribiendo el rack en el dibujo…", error: false);
             Rebuild();
@@ -1853,6 +1857,7 @@ namespace RackCad.UI.VentanaRackCad
             if (!_writing) return;
             _writing = false;
             _writeTaken = false;
+            _itemsTab?.Lock(false); // I-77
             _propertiesTab?.Lock(false); // T4 va
             Rebuild();
         }
@@ -2013,7 +2018,7 @@ namespace RackCad.UI.VentanaRackCad
         private void RefreshDirty()
         {
             var pending = MeasurePendingSegments();
-            var dirty = _designDirty || pending || CabeceraPending || PropertiesDirty // T4 cb: a cabecera with changes not applied (D-08); T4 va: the tab «Propiedades» (VA-07)
+            var dirty = _designDirty || pending || CabeceraPending || PropertiesDirty || ItemsDirty // T4 cb: a cabecera with changes not applied (D-08); T4 va: the tab «Propiedades» (VA-07)
                         || LinkedPending || _unconfirmed; // I-74 (Proposal V5 §§4, 6.3; Lote 02, V3 §4.1)
             if (dirty == _dirty && pending == _segmentsPending) return;
             _segmentsPending = pending;

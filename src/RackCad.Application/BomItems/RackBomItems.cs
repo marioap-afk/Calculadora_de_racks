@@ -31,6 +31,27 @@ namespace RackCad.Application.BomItems
                 : BomBuildResult.ItemNotComputable(rackId, rackName, problem);
         }
 
+        /// <summary>
+        /// What the formulas of a Selectivo of the window read: its system, resolved for this (the BOM writes on what it reads), and the BOM of
+        /// what it draws. A draft that cannot be measured as it is gives no measures, and its formulas are typed all the same.
+        /// </summary>
+        public static BomItemContext ContextOf(string rackId, Func<SelectiveRackSystem> resolve, RackCatalog catalog, ProjectVariablesReadResult variables, out string error)
+        {
+            SelectiveRackSystem system;
+            BillOfMaterials drawn;
+            try
+            {
+                system = resolve();
+                drawn = system == null ? null : SelectiveBomBuilder.Build(system, catalog);
+            }
+            catch (Exception)
+            {
+                (system, drawn) = (null, null);
+            }
+
+            return BomItemContext.For(rackId, system, catalog, drawn, variables, out error);
+        }
+
         /// <summary>The same BOM with the items added, or null with the reason of every item that has no quantity.</summary>
         internal static BillOfMaterials Add(BillOfMaterials drawn, IReadOnlyList<BomItemDocument> items, BomItemContext context, IReadOnlyList<BomPiece> pieces,
             out string problem)

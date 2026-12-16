@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using RackCad.Application.BomItems;
 using RackCad.Application.Expressions;
 using RackCad.Application.Catalogs;
 using RackCad.Application.Persistence;
@@ -372,6 +373,8 @@ namespace RackCad.Application.ProjectVariables
                 {
                     consumers = RackPropertyLinks.UsesOf(present, target.VariableId).Select(use => new VariableConsumerSummary(use.RackId, use.RackName, new string[0]) { CustomProperties = use.Properties }).ToList();
                 }
+
+                consumers = BomItemLinks.With(consumers, BomItemLinks.UsesOf(present, target.VariableId, context.Products)); // I-77: and by the items of their BOM
 
                 rows.Add(new ProjectVariableRow(
                     target.VariableId,

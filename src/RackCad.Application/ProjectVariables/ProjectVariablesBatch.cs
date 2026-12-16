@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text;
+using RackCad.Application.BomItems;
 using RackCad.Application.CustomProperties;
 using RackCad.Application.Expressions;
 using RackCad.Application.Persistence;
@@ -374,6 +375,11 @@ namespace RackCad.Application.ProjectVariables
                 {
                     errors.Add(new ProjectVariableDraftError(row.Key, ProjectVariableDraftField.Removal,
                         "La usa la fórmula de " + List(users.Select(k => "«" + Display(finalName, k) + "»")) + ": cámbiala antes de eliminar esta variable."));
+                }
+                else if (BomItemLinks.RemovalRefusal(BomItemLinks.UsesOf(entries, idOf[row.Key], context.Products)) is { } items)
+                {
+                    // I-77 (ADR-0063): of every removal, because the formula of an item has no number to keep.
+                    errors.Add(new ProjectVariableDraftError(row.Key, ProjectVariableDraftField.Removal, items));
                 }
                 else if (row.Removal == ProjectVariableDraftRemoval.Delete && row.Type == VariableType.Text)
                 {

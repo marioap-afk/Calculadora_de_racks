@@ -52,6 +52,9 @@ namespace RackCad.Application.BomItems
             return copy == null || copy.Count == 0 ? null : copy;
         }
 
+        /// <summary>The same copy, with an empty list for none.</summary>
+        public static IReadOnlyList<BomItemDocument> CopyOf(IEnumerable<BomItemDocument> items) => Copy(items) ?? new List<BomItemDocument>();
+
         /// <summary>The same items, with the same formulas, in the same order: what a write compares with what the window opened.</summary>
         public static bool Same(IEnumerable<BomItemDocument> left, IEnumerable<BomItemDocument> right)
             => string.Equals(Text(left), Text(right), StringComparison.Ordinal);

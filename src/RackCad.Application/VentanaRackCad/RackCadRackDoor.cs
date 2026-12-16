@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using RackCad.Application.BomItems;
 using RackCad.Application.Catalogs;
 using RackCad.Application.Persistence;
 using RackCad.Application.ProjectVariables;
@@ -121,6 +122,9 @@ namespace RackCad.Application.VentanaRackCad
         /// the rack is not in the drawing yet; it takes the identity the window gave it and, with a blank name, the automatic one of I-60).
         /// </summary>
         public bool Inserts => InsertViews != null && InsertViews.Count > 0;
+
+        /// <summary>The calculated items of the BOM the tab «Partidas del BOM» leaves in the rack (I-77); null when it changed none.</summary>
+        public RackBomItemsWrite BomItems { get; init; }
     }
 
     /// <summary>
@@ -153,6 +157,12 @@ namespace RackCad.Application.VentanaRackCad
     {
         /// <summary>I-76: the frente and level templates of the drawing; null when the read did not bring them.</summary>
         public IReadOnlyList<DrawingSystemTemplate> SystemTemplates { get; init; }
+
+        /// <summary>The calculated items of the BOM of the rack, as it holds them (I-77, ADR-0063); null when it has none.</summary>
+        public IReadOnlyList<BomItemDocument> BomItems { get; init; }
+
+        /// <summary>The variables of the drawing this read was made with: what the formulas of those items are typed and counted with (I-77).</summary>
+        public ProjectVariablesReadResult Variables { get; init; }
 
         /// <summary>A read that does not open the editor, with its reason.</summary>
         public static SelectiveDesignRead Refused(long requestId, string rackId, string kind, string name, string reason)
@@ -391,7 +401,7 @@ namespace RackCad.Application.VentanaRackCad
 
             var json = new SelectivePalletDesignStore().Serialize(SelectivePalletDesignDocument.From(open.Design, saved.Id, saved.Name));
             return new SelectiveDesignRead(requestId, rackId, true, kind, saved.Name, json, open.LinkedPropertyStates, names, null,
-                Opening: opening, LinkedOptions: linkedOptions);
+                Opening: opening, LinkedOptions: linkedOptions) { BomItems = BomItemDocument.Copy(saved.BomItems), Variables = registry };
         }
 
         public static SelectiveDesignRead AnswerForSelectiveOpen(long requestId, string rackId, string kind, string designJson, ProjectVariablesReadResult registry)
@@ -515,6 +525,11 @@ namespace RackCad.Application.VentanaRackCad
             // I-74 Lote 18: the style of a variable that the drawing lacks is not drawn with another one in silence.
             if (DrawingDimensionStyles.Refusal(reconciled.Authored, reconciled.Effective, context) is { } style)
                 return new SelectiveApplyPlan(false, null, char.ToUpperInvariant(style[0]) + style.Substring(1) + " No se escribió nada.");
+
+            // I-77 (ADR-0063): the items go in the document the write is made over, and every view of the rack gets them with its design.
+            if (BomItemsDraft.Refusal(saved.BomItems, write.BomItems, registry) is { } items)
+                return new SelectiveApplyPlan(false, null, items + " No se escribió nada." + ReopenText);
+            if (write.BomItems != null) saved.BomItems = BomItemDocument.Copy(write.BomItems.Items);
 
             return new SelectiveApplyPlan(true, saved, null);
         }

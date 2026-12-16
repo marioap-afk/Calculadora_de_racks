@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using RackCad.Application.BomItems;
 using RackCad.Application.Persistence;
 using RackCad.Application.Systems.Selective;
 using RackCad.Application.VentanaRackCad;
@@ -236,6 +237,10 @@ namespace RackCad.UI.VentanaRackCad
             if (SelectiveTemplateFormulas.UnnamedRefusal(links.Unnamed) is { } unnamed) return (null, unnamed);
             var document = SelectiveLibraryExport.FromEffective(snapshot.Design, editor.RackId, name);
             document.TemplateFormulas = links.Formulas;
+
+            // I-77 (ADR-0063 §1): the calculated items of its BOM too, with the names of their variables.
+            document.BomItems = BomItemsDraft.ForLibrary(snapshot.BomItems, editor.ItemsTab.Context, out var items);
+            if (items != null) return (null, items);
             _librarySources.TryGetValue(editor, out var source);
             return (RackProject.ForSelectiveRack(document).WithSourceMetadataFrom(source), null);
         }

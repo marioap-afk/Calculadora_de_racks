@@ -1323,6 +1323,13 @@
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
+            <!-- I-77 (ADR-0063): the calculated items of the BOM, a draft of the editor as the properties. -->
+            <TabItem x:Name="BomItemsTabItem" Header="{Binding ItemsTab.TabHeader}" AutomationProperties.Name="Partidas del BOM">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <vitems:RackBomItemsTabView x:Name="BomItemsView" DataContext="{Binding ItemsTab}"
+                                                xmlns:vitems="clr-namespace:RackCad.UI.VentanaRackCad" />
+                </ScrollViewer>
+            </TabItem>
             <!-- T4 va: the tab «Propiedades» at the end of the editor (VA-07): the custom properties of the rack, written by «Actualizar». -->
             <TabItem x:Name="RackPropertiesTabItem" Header="{Binding PropertiesTab.TabHeader}" AutomationProperties.Name="Propiedades">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">

@@ -644,13 +644,15 @@ namespace RackCad.UI.VentanaRackCad
                 var inFormulas = racks == 0 ? Array.Empty<VariableConsumerSummary>() : InFormulas(_selected.Key);
                 if (inFormulas.Count > 0)
                 {
-                    var fields = inFormulas.Sum(c => c.FormulaPropertyIds.Count);
+                    var fields = inFormulas.Sum(c => c.FormulaPropertyIds.Count + c.BomItems.Count);
+                    var items = inFormulas.Any(c => c.BomItems.Count > 0); // I-77: an item of the BOM has no link to drop, its formula is changed
                     return (racks == 1 ? "La usa 1 rack" : "La usan " + racks + " racks") + ", así que «Eliminar» no se ofrece. "
                            + "«Desvincular todos y eliminar…» tampoco, porque no cambia una fórmula: "
                            + ProjectVariablesBatch.List(inFormulas.Select(c => RackName(c.RackId, c.RackName) + " ("
-                               + string.Join(", ", PropertyNames(c.FormulaPropertyIds).Select(InSentence)) + ")"))
-                           + (inFormulas.Count == 1 ? " la usa" : " la usan") + " dentro de una fórmula. Desvincula antes "
-                           + (fields == 1 ? "ese campo en su rack" : "esos campos en su rack")
+                               + string.Join(", ", PropertyNames(c.FormulaPropertyIds).Select(InSentence).Concat(c.BomItems.Select(BomItemName))) + ")"))
+                           + (inFormulas.Count == 1 ? " la usa" : " la usan") + " dentro de una fórmula. "
+                           + (items ? (fields == 1 ? "Cambia antes esa fórmula en su rack" : "Cambia antes esas fórmulas en su rack")
+                               : "Desvincula antes " + (fields == 1 ? "ese campo en su rack" : "esos campos en su rack"))
                            + " y vuelve a leer esta página («Más…» › «Volver a leer del dibujo»); después podrás eliminarla.";
                 }
 
@@ -1464,10 +1466,14 @@ namespace RackCad.UI.VentanaRackCad
                 // A field that reads the variable inside a formula is named too, and says so (smoke of I-74 Lote 04, OV-06).
                 var fields = PropertyNames(consumer.PropertyIds)
                     .Concat(PropertyNames(consumer.FormulaPropertyIds).Select(field => field + " (en una fórmula)"))
-                    .Concat(consumer.CustomProperties.Select(property => "propiedad «" + property + "»")); // I-74 Lote 19
+                    .Concat(consumer.CustomProperties.Select(property => "propiedad «" + property + "»")) // I-74 Lote 19
+                    .Concat(consumer.BomItems.Select(BomItemName)); // I-77
                 Consumers.Add(new VariableConsumerItem(consumer.RackId, name + " · " + string.Join(", ", fields), "Abrir " + name + " en su página"));
             }
         }
+
+        // I-77 (ADR-0063): an item of the BOM whose formula reads the variable, among the fields of its rack.
+        private static string BomItemName(string piece) => "partida «" + piece + "» del BOM";
 
         private IEnumerable<string> AllProblemTexts()
         {

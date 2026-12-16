@@ -306,8 +306,14 @@ namespace RackCad.Application.ProjectVariables
         /// </summary>
         public IReadOnlyList<string> CustomProperties { get; init; } = Array.Empty<string>();
 
-        /// <summary>Whether the rack reads the variable inside a formula of one of its properties.</summary>
-        public bool UsesItInAFormula => FormulaPropertyIds.Count > 0;
+        /// <summary>The calculated items of the BOM of that rack whose formula reads the variable, by the name of their piece (I-77, ADR-0063).</summary>
+        public IReadOnlyList<string> BomItems { get; init; } = Array.Empty<string>();
+
+        internal VariableConsumerSummary WithBomItems(IReadOnlyList<string> pieces)
+            => new VariableConsumerSummary(RackId, RackName, PropertyIds, FormulaPropertyIds) { CustomProperties = CustomProperties, BomItems = pieces };
+
+        /// <summary>Whether the rack reads the variable inside a formula: of one of its properties, or of an item of its BOM.</summary>
+        public bool UsesItInAFormula => FormulaPropertyIds.Count > 0 || BomItems.Count > 0;
     }
 
     /// <summary>

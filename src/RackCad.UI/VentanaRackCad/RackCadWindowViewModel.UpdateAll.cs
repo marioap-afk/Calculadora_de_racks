@@ -522,7 +522,7 @@ namespace RackCad.UI.VentanaRackCad
                             new DoorRequest(id, true, session, editor.RackId, snapshot.DesignJson, snapshot.Name, IsSelective: true),
                             new UpdateAllItem(UpdateAllSystem.Selective, editor.RackId, name, Selective: new SelectiveDoorWrite(id, session, editor.RackId, snapshot.Name,
                                 snapshot.Design, snapshot.System, snapshot.LinkedPropertyFinalStates, null, NewRack: false, Properties: editor.PropertiesWrite(),
-                                Opening: snapshot.Opening)), // I-74 (Proposal V5 §6.1): each draft carries its observation
+                                Opening: snapshot.Opening) { BomItems = editor.ItemsWrite() }), // I-74 (Proposal V5 §6.1): each draft carries its observation
                             editor);
                     },
                     editor);

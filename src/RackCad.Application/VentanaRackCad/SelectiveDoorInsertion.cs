@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using RackCad.Application.BomItems;
 using RackCad.Application.Catalogs;
 using RackCad.Application.Persistence;
 using RackCad.Application.ProjectVariables;
@@ -125,7 +126,7 @@ namespace RackCad.Application.VentanaRackCad
             if (refusal != null) return SelectiveNewRackPlan.Refused(refusal);
             if (identityInDrawing) return SelectiveNewRackPlan.Refused(IdentityInDrawingText);
 
-            var plan = IsLinked(write) ? Seal(write, context, registry, name) : new SelectiveNewRackPlan(true, null, null);
+            var plan = NeedsVariables(write) ? Seal(write, context, registry, name) : new SelectiveNewRackPlan(true, null, null);
             if (!plan.CanInsert) return plan;
 
             var views = DrawableViews(write.InsertViews, write.System, context.Products);
@@ -160,12 +161,20 @@ namespace RackCad.Application.VentanaRackCad
             if (DrawingDimensionStyles.Refusal(reconciled.Authored, reconciled.Effective, context) is { } style) // I-74 Lote 18
                 return Refused(char.ToUpperInvariant(style[0]) + style.Substring(1));
 
+            // I-77 (ADR-0063): the items of the draft, and never those the design of the library had.
+            if (BomItemsDraft.Missing(write.BomItems?.Items, registry) is { } items)
+                return Refused(items + " Pulsa «Volver a abrir» para seguir con las variables de ahora.", stale: true);
+            reconciled.Authored.BomItems = BomItemDocument.Copy(write.BomItems?.Items);
+
             return new SelectiveNewRackPlan(true, null, null, new SelectivePalletDesignStore().Serialize(reconciled.Authored),
                 SelectiveOpeningObservation.Observe(SelectiveEditorOpen.Resolve(reconciled.Authored, registry, context), context));
         }
 
         /// <summary>Whether the new rack goes to the drawing with links.</summary>
         public static bool IsLinked(SelectiveDoorWrite write) => HasLinks(write?.LinkedPropertyFinalStates);
+
+        /// <summary>Whether its document is sealed with the variables of the drawing: it has links, or calculated items of the BOM (I-77).</summary>
+        public static bool NeedsVariables(SelectiveDoorWrite write) => IsLinked(write) || write?.BomItems?.Items is { Count: > 0 };
 
         /// <summary>The answer to an insertion whose links changed of value while it was placed: it says so, and which ones.</summary>
         public static RackDesignWritten WithMovedValue(RackDesignWritten answer, SelectiveNewRackPlan plan, ProjectVariablesReadResult registry,

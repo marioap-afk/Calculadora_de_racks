@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using RackCad.Application.BomItems;
 using RackCad.Application.Expressions;
 using RackCad.Application.Persistence;
 using RackCad.Application.Systems.Selective;
@@ -395,6 +396,11 @@ namespace RackCad.Application.ProjectVariables
                 return VariableMutationPreflightResult.Failed(discovery.Error);
             }
 
+            if (ItemsRefusal(entries, variableId, context) is { } items)
+            {
+                return items;
+            }
+
             if (discovery.Count > 0)
             {
                 return VariableMutationPreflightResult.Blocked(
@@ -462,6 +468,11 @@ namespace RackCad.Application.ProjectVariables
             if (ClassicLinkedRefusal(discovery) is { } linkedRefusal)
             {
                 return VariableMutationPreflightResult.Failed(linkedRefusal);
+            }
+
+            if (ItemsRefusal(entries, variableId, context) is { } items)
+            {
+                return items;
             }
 
             foreach (var consumer in discovery.Consumers)
@@ -1040,6 +1051,16 @@ namespace RackCad.Application.ProjectVariables
             => discovery.Linked.Count == 0 ? null
                 : RackReasonText.Subject(discovery.Linked[0].RackId, discovery.Linked[0].Name)
                   + " es " + discovery.Linked[0].Design.SystemName + " y usa esta variable: haz el cambio en la página «Variables» de la ventana RackCad.";
+
+        // I-77 (ADR-0063): the formula of an item of the BOM has no number to keep, so its variable is neither deleted nor unlinked.
+        private static VariableMutationPreflightResult ItemsRefusal(
+            IReadOnlyList<ProjectVariableScanEntry> entries, VariableId variableId, SelectiveLinkedContext context)
+        {
+            var uses = BomItemLinks.UsesOf(entries, variableId, context.Products);
+            return BomItemLinks.RemovalRefusal(uses) is { } refusal
+                ? VariableMutationPreflightResult.Blocked(refusal, BomItemLinks.With(Array.Empty<VariableConsumerSummary>(), uses))
+                : null;
+        }
 
         private static VariableMutationPreflightResult Missing(VariableId variableId)
             => VariableMutationPreflightResult.Failed(

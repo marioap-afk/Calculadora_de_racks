@@ -1,0 +1,98 @@
+<UserControl x:Class="RackCad.UI.VentanaRackCad.RackBomItemsTabView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:RackCad.UI.VentanaRackCad"
+             FontFamily="Segoe UI"
+             FontSize="12">
+    <!-- The tab «Partidas del BOM» of the Selectivo (I-77, ADR-0063): the pieces the rack does not draw, each one with the formula of its
+         quantity, which is the one of the draft now. The data context is a RackBomItemsTabViewModel; nothing here writes the drawing. -->
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/RackCad.UI;component/Themes/AppStyles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+            <BooleanToVisibilityConverter x:Key="FlagToVisibility" />
+            <Style x:Key="OptionalText" TargetType="TextBlock">
+                <Setter Property="TextWrapping" Value="Wrap" />
+                <Style.Triggers>
+                    <Trigger Property="Text" Value="">
+                        <Setter Property="Visibility" Value="Collapsed" />
+                    </Trigger>
+                </Style.Triggers>
+            </Style>
+        </ResourceDictionary>
+    </UserControl.Resources>
+    <StackPanel x:Name="Root" Margin="6">
+        <WrapPanel>
+            <TextBlock Text="Partidas calculadas" FontSize="14" FontWeight="SemiBold" Margin="0,4,8,6" Foreground="{DynamicResource ShellTextPrimaryBrush}" />
+            <TextBlock x:Name="CountText" Text="{Binding ItemsCount}" Margin="0,6,8,0" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
+            <Button x:Name="AddButton" Content="Nueva partida" Margin="0,2,0,4" Padding="10,3" Style="{StaticResource SecondaryButtonStyle}"
+                    IsEnabled="{Binding CanAddItem}" AutomationProperties.Name="Nueva partida del BOM" Click="OnAddClick" />
+        </WrapPanel>
+        <TextBlock x:Name="NoteText" Text="{Binding ItemsNote}" Style="{StaticResource OptionalText}" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
+        <TextBlock x:Name="ReadOnlyText" Text="{Binding ReadOnlyText}" Style="{StaticResource OptionalText}" Margin="0,6,0,0" Foreground="{DynamicResource ShellTextPrimaryBrush}" />
+        <ItemsControl x:Name="Rows" ItemsSource="{Binding Items}" Margin="0,6,0,0">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="{x:Type local:BomItemRowItem}">
+                    <Border Margin="0,0,0,6" Padding="8,6" BorderThickness="1" CornerRadius="6" BorderBrush="{DynamicResource ShellBorderBrush}" Background="{DynamicResource ShellSurfaceBrush}">
+                        <StackPanel>
+                            <TextBlock Text="Pieza" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
+                            <ComboBox ItemsSource="{Binding DataContext.Pieces, ElementName=Root}" DisplayMemberPath="Shown" SelectedValuePath="Id"
+                                      SelectedValue="{Binding PieceId, Mode=TwoWay}" IsEnabled="{Binding DataContext.CanEditItems, ElementName=Root}"
+                                      AutomationProperties.Name="{Binding PieceAutomationName}" />
+                            <TextBlock Text="{Binding PieceError}" Style="{StaticResource OptionalText}" Foreground="{DynamicResource ShellStatusErrorBrush}" />
+                            <Grid Margin="0,4,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="90" />
+                                    <ColumnDefinition Width="80" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="Cantidad (fórmula)" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
+                                    <TextBox Padding="4,3" Text="{Binding Formula, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                             IsEnabled="{Binding DataContext.CanEditItems, ElementName=Root}" AutomationProperties.Name="{Binding FormulaAutomationName}"
+                                             LostFocus="OnBoxLostFocus" KeyDown="OnBoxKeyDown" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Margin="8,0,0,0">
+                                    <TextBlock Text="Largo (in)" Foreground="{DynamicResource ShellTextSecondaryBrush}" ToolTip="El de cada pieza, si se pide por largo. Vacío si no tiene." />
+                                    <TextBox Padding="4,3" Text="{Binding Length, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                             IsEnabled="{Binding DataContext.CanEditItems, ElementName=Root}" AutomationProperties.Name="{Binding LengthAutomationName}"
+                                             LostFocus="OnBoxLostFocus" KeyDown="OnBoxKeyDown" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2" Margin="8,0,0,0">
+                                    <TextBlock Text="Ahora da" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
+                                    <TextBlock Text="{Binding Quantity}" FontWeight="SemiBold" Margin="0,4,0,0" Foreground="{DynamicResource ShellTextPrimaryBrush}" />
+                                </StackPanel>
+                            </Grid>
+                            <TextBlock Text="{Binding FormulaError}" Style="{StaticResource OptionalText}" Foreground="{DynamicResource ShellStatusErrorBrush}" />
+                            <TextBlock Text="{Binding LengthError}" Style="{StaticResource OptionalText}" Foreground="{DynamicResource ShellStatusErrorBrush}" />
+                            <TextBlock Text="{Binding Notice}" Style="{StaticResource OptionalText}" Foreground="{DynamicResource ShellStatusWarningBrush}" />
+                            <Button Content="Quitar" HorizontalAlignment="Left" Margin="0,6,0,0" Padding="8,2" Style="{StaticResource SecondaryButtonStyle}"
+                                    IsEnabled="{Binding DataContext.CanEditItems, ElementName=Root}" AutomationProperties.Name="{Binding RemoveAutomationName}" Click="OnRemoveClick" />
+                        </StackPanel>
+                    </Border>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock Text="sin partidas: el BOM cuenta solo lo que el rack dibuja" Foreground="{DynamicResource ShellTextSecondaryBrush}"
+                   Visibility="{Binding HasNoItems, Converter={StaticResource FlagToVisibility}}" />
+        <TextBlock x:Name="HelpText" Text="{Binding ItemsHelp}" Style="{StaticResource OptionalText}" Margin="0,10,0,4" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
+        <TextBlock Text="Medidas del rack, con lo que valen en el borrador" FontWeight="SemiBold" Margin="0,4,0,2" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
+        <ItemsControl x:Name="MeasureRows" ItemsSource="{Binding Measures}" AutomationProperties.Name="Medidas del rack para las fórmulas">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="{x:Type local:BomItemMeasure}">
+                    <Grid Margin="0,1">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="160" />
+                            <ColumnDefinition Width="60" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="{Binding Written}" Foreground="{DynamicResource ShellTextPrimaryBrush}" />
+                        <TextBlock Grid.Column="1" Text="{Binding Value}" FontWeight="SemiBold" Foreground="{DynamicResource ShellTextPrimaryBrush}" />
+                        <TextBlock Grid.Column="2" Text="{Binding Meaning}" TextWrapping="Wrap" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
+                    </Grid>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+    </StackPanel>
+</UserControl>
