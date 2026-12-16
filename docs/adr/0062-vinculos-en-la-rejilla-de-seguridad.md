@@ -1,6 +1,6 @@
 # ADR-0062: Los vínculos del tope y la parrilla de cada celda viven en la casilla de la rejilla de seguridad, y cada vista de «Mostrar cotas en» es un sí/no
 
-- **Estado:** propuesto (2026-12-14)
+- **Estado:** aceptado (2026-12-15, por el Owner en el chat; literal en [decisiones](../automation/decisions/I-74-L15.md) §5)
 - **Fecha:** 2026-12-14
 - **Decisores:** Owner del repositorio. Redactado por la sesión de I-74-L09 (Claude).
 - **Iniciativa relacionada:** I-74-L09 — `architecture/ampliacion-sistema-parametrico-l09`

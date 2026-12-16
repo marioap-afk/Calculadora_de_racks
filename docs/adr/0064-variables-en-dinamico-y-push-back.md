@@ -46,6 +46,8 @@ Inventario de la ventana RackCad sobre la punta del Lote 13 (`2a930997`); detall
 5. **Guardado seguro**: los vínculos se guardan en el documento de su sistema. Antes del primer vínculo de Dinámico, su documento conserva
    lo que no conoce, y el primer vínculo sube su versión de esquema, como el Selectivo, para que una versión anterior no lo pise.
 6. **Lo que no cambia**: el editor clásico (ADR-0052), el Selectivo, y Cantiléver, que no está en la ventana RackCad.
+   *Nota del 2026-12-15:* Cantiléver sí está en la ventana RackCad. El Owner puso sus variables al final, con las de las piezas sueltas
+   ([decisiones del Lote 15](../automation/decisions/I-74-L15.md) §5); este ADR sigue siendo solo de Dinámico y Push Back.
 
 ## Preguntas al Owner, contestadas
 

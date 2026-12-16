@@ -1,8 +1,8 @@
 # ADR-0061: Plantillas de dibujo: copia en cada rack, registro en el dibujo y enlace por identificador
 
-- **Estado:** propuesto
+- **Estado:** aceptado (2026-12-15, por el Owner en el chat; literal en [decisiones](../automation/decisions/I-74-L15.md) §5)
 - **Fecha:** 2026-12-14
-- **Decisores:** dueño del repo (pendiente de aceptar o rechazar); redactado por la sesión de I-75 e I-76 al integrarlas
+- **Decisores:** dueño del repo; redactado por la sesión de I-75 e I-76 al integrarlas
 - **Iniciativa relacionada:** I-76 (`feature/plantillas-cabecera`), que sustituye la «cabecera tipo» de I-75 (`feature/selectivo-mezzanine`)
 
 ## Contexto

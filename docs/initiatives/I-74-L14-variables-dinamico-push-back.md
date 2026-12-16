@@ -55,7 +55,8 @@ tienen, qué falta para vincularlos y cómo se haría, para que el Owner decida.
 ## 2. Fuera
 
 - Código: va en los lotes siguientes.
-- Cantiléver: no está en la ventana RackCad.
+- Cantiléver: también está en la ventana RackCad (una versión anterior de este documento decía que no). El Owner lo puso al final, con las piezas
+  sueltas ([decisiones del Lote 15](../automation/decisions/I-74-L15.md) §5).
 - El editor clásico (ADR-0052).
 
 ## 3. Inventario (sobre la punta del Lote 13, `2a930997`)
