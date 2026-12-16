@@ -406,8 +406,9 @@ namespace RackCad.UI.VentanaRackCad
 
             // I-77 (ADR-0063 §1): the calculated items of the BOM of the original, or those of the design of the library, typed in this drawing.
             string itemsNotice = null;
-            if (seed.Photo != null) editor.TakeItems(seed.Photo.BomItems, variables?.Registry);
-            else editor.LoadItems(BomItemsDraft.FromLibrary(seed.Project?.SelectiveRack?.BomItems, ItemsContextOf(rackId, draft, seed.Variables?.Registry), out itemsNotice), seed.Variables?.Registry);
+            if (seed.Photo != null) editor.TakeItems(seed.Items, variables?.Registry);
+            else editor.LoadItems(BomItemsDraft.FromLibrary(seed.Project?.SelectiveRack?.BomItems, ItemsContextOf(rackId, draft, seed.Variables?.Registry), out itemsNotice, BomPieces.Of(draft.Catalog)),
+                seed.Variables?.Registry);
 
             WireSelective(editor);
             if (reopens) ForgetSelective((session, rackId), before);
@@ -570,6 +571,7 @@ namespace RackCad.UI.VentanaRackCad
             return copy.Copied == null ? null : RackCadDraftSeed.CopyOf(copy.Base, copy.Copied, origin) with
             {
                 Photo = (entry.Editor as SelectiveEditorViewModel)?.Draft.SnapshotForWrite(),
+                Items = (entry.Editor as SelectiveEditorViewModel)?.ItemsTab.Photo(), // I-77
                 Rows = PropertiesTabOf(entry.Editor)?.CopiedRows(), // T6 pr
             };
         }

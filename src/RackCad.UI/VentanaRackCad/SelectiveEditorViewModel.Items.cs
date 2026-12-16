@@ -19,7 +19,8 @@ namespace RackCad.UI.VentanaRackCad
             {
                 if (_itemsTab != null) return _itemsTab;
                 _itemsTab = new RackBomItemsTabViewModel(
-                    variables => (RackBomItems.ContextOf(RackId, _editor.ResolveCopy, _editor.Catalog, variables, out var error), error), BomPieces.Of(_editor.Catalog));
+                    variables => (RackBomItems.ContextOf(RackId, _editor.ResolveCopy, _editor.Catalog, variables, out var error), error), BomPieces.Of(_editor.Catalog),
+                    () => _isNewRack);
                 _itemsTab.Changed += OnItemsTabChanged;
                 return _itemsTab;
             }
@@ -33,7 +34,7 @@ namespace RackCad.UI.VentanaRackCad
         public void LoadItems(IReadOnlyList<BomItemDocument> items, ProjectVariablesReadResult variables) => ItemsTab.Load(items, variables);
 
         /// <summary>The items of the draft this one is a copy of, as items of its own.</summary>
-        public void TakeItems(IReadOnlyList<BomItemDocument> items, ProjectVariablesReadResult variables) => ItemsTab.Take(items, variables);
+        internal void TakeItems(BomItemsPhoto items, ProjectVariablesReadResult variables) => ItemsTab.Take(items, variables);
 
         /// <summary>What a write of the editor puts in the items of the rack; null when it leaves them as they are.</summary>
         public RackBomItemsWrite ItemsWrite() => _itemsTab?.BuildWrite(_isNewRack);

@@ -332,7 +332,16 @@ namespace RackCad.Application.VentanaRackCad
             }
 
             refusals.InsertRange(0, racks.Where(r => r.BlocksTheTotal).Select(r => new RackBomNotice(r.RackId, r.Name, r.Reason)));
-            var total = refusals.Count == 0 && quoted.Count > 0 ? ConsolidatedBomBuilder.Build(quoted) : null;
+            ConsolidatedBom total = null;
+            try
+            {
+                if (refusals.Count == 0 && quoted.Count > 0) total = ConsolidatedBomBuilder.Build(quoted);
+            }
+            catch (InvalidOperationException tooMany) // I-77: more pieces than a total can say
+            {
+                refusals.Add(new RackBomNotice(null, null, tooMany.Message));
+            }
+
             return new RackBomReading(requestId, drawingPath, drawingName, null, racks, refusals, total);
         }
 

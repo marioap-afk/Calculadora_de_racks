@@ -69,7 +69,9 @@ namespace RackCad.UI.VentanaRackCad
         internal string ReopenBlockedText()
         {
             if (CabeceraPending) return "Aplica al borrador los cambios de la cabecera que tienes abierta, o ciérrala sin ellos, antes de volver a abrir.";
-            var blocked = DraftBlockedText;
+            // I-77 (M5 of its review): a wrong item is not a reason, because what is wrong may be that the variables could not be read.
+            var blocked = DesignBlockedText;
+            if (blocked.Length == 0 && _isNewRack && PropertiesBlockUpdate) blocked = PropertiesTab.BlockedText;
             return blocked.Length == 0 ? null : blocked;
         }
 

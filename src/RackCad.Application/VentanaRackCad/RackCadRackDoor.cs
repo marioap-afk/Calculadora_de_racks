@@ -527,7 +527,7 @@ namespace RackCad.Application.VentanaRackCad
                 return new SelectiveApplyPlan(false, null, char.ToUpperInvariant(style[0]) + style.Substring(1) + " No se escribió nada.");
 
             // I-77 (ADR-0063): the items go in the document the write is made over, and every view of the rack gets them with its design.
-            if (BomItemsDraft.Refusal(saved.BomItems, write.BomItems, registry) is { } items)
+            if (BomItemsDraft.Refusal(saved.BomItems, write.BomItems, registry, BomPieces.Of(context.Products)) is { } items)
                 return new SelectiveApplyPlan(false, null, items + " No se escribió nada." + ReopenText);
             if (write.BomItems != null) saved.BomItems = BomItemDocument.Copy(write.BomItems.Items);
 

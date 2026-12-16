@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using RackCad.Application.Persistence;
 using RackCad.Application.ProjectVariables;
 
@@ -41,15 +42,34 @@ namespace RackCad.Application.BomItems
                 item.Length is double length ? length.ToString("0.######", CultureInfo.InvariantCulture) : string.Empty,
                 item.Quantity == null ? item.Formula ?? string.Empty : context?.Write(item.Quantity) ?? string.Empty, item);
 
-        /// <summary>What each row gives, with the variables and the measures of the rack.</summary>
-        public static IReadOnlyList<BomItemDraftReading> Read(IReadOnlyList<BomItemDraftRow> rows, BomItemContext context, IReadOnlyList<BomPiece> pieces)
-            => (rows ?? Array.Empty<BomItemDraftRow>()).Select(row => Read(row, context, pieces)).ToList();
+        /// <summary>
+        /// The row of an item with the variables of now, which may have another name. <paramref name="typed"/> is how it was written: what a row
+        /// with something wrong keeps (no <paramref name="item"/>), and, in a rack that is not in the drawing, the formula of a variable that is
+        /// gone, so it is corrected and not written from nothing.
+        /// </summary>
+        public static BomItemDraftRow Renewed(BomItemDraftRow typed, BomItemDocument item, BomItemContext context, bool isNewRack)
+        {
+            if (item == null) return typed;
+            var row = RowOf(item, context);
+            return isNewRack && row.Formula.Length == 0 ? row with { Formula = typed.Formula } : row;
+        }
 
-        private static BomItemDraftReading Read(BomItemDraftRow row, BomItemContext context, IReadOnlyList<BomPiece> pieces)
+        /// <summary>
+        /// What each row gives, with the variables and the measures of the rack. An item of the drawing that nobody changed is left as it is,
+        /// also when it cannot be counted: it stops nothing. In a rack that is not in the drawing yet (<paramref name="isNewRack"/>) nothing is
+        /// there to be left, and every row is judged whole (the independent review of I-77, M1).
+        /// </summary>
+        public static IReadOnlyList<BomItemDraftReading> Read(
+            IReadOnlyList<BomItemDraftRow> rows, BomItemContext context, IReadOnlyList<BomPiece> pieces, bool isNewRack = false)
+            => (rows ?? Array.Empty<BomItemDraftRow>()).Select(row => Read(row, context, pieces, isNewRack)).ToList();
+
+        private static BomItemDraftReading Read(BomItemDraftRow row, BomItemContext context, IReadOnlyList<BomPiece> pieces, bool isNewRack)
         {
             var piece = BomPieces.Find(pieces, row.PieceId);
-            if (row.Kept is { Quantity: not null } kept && Says(RowOf(kept, context), row))
+            var unchanged = row.Kept is { Quantity: not null } && Says(RowOf(row.Kept, context), row);
+            if (unchanged && !isNewRack)
             {
+                var kept = row.Kept;
                 var now = context?.Count(kept.Quantity);
                 var problem = RackBomItems.PieceProblem(kept, piece) ?? now?.Error;
                 return new BomItemDraftReading(kept.Copy(), problem == null ? now?.Quantity : null, null, null, null, problem ?? ByHand(context, kept.PieceId));
@@ -57,8 +77,12 @@ namespace RackCad.Application.BomItems
 
             var pieceError = string.IsNullOrWhiteSpace(row.PieceId) ? "Elige la pieza."
                 : piece == null ? "La pieza «" + row.PieceId.Trim() + "» no está en el catálogo: elige otra." : null;
-            var lengthError = LengthOf(row.Length, out var length) ? null : "La longitud es un número mayor que cero, en pulgadas, o se deja vacía.";
-            var count = context?.Type(row.Formula);
+            var lengthError = LengthOf(row.Length, out var length) ? null
+                : IsThousands(row.Length) ? "Escribe la longitud sin coma de millares, en pulgadas."
+                : "La longitud es un número mayor que cero, en pulgadas, o se deja vacía.";
+            var count = unchanged && string.IsNullOrWhiteSpace(row.Formula) && context?.Count(row.Kept.Quantity) is { } cannotBeWritten
+                ? new BomItemCount(null, null, cannotBeWritten.Error + " Escríbela de nuevo.")
+                : context?.Type(row.Formula);
             var formulaError = count == null ? "No se pudieron leer las variables del dibujo." : count.Stored == null ? count.Error : null;
             if (pieceError != null || lengthError != null || formulaError != null)
                 return new BomItemDraftReading(null, null, pieceError, lengthError, formulaError, null);
@@ -87,11 +111,15 @@ namespace RackCad.Application.BomItems
 
         private static bool Same(string left, string right) => string.Equals((left ?? string.Empty).Trim(), (right ?? string.Empty).Trim(), StringComparison.Ordinal);
 
+        // «1,200» is twelve hundred for who writes it and 1.2 for a decimal comma: it is asked, never guessed. «48,5» and «0,125» are decimals.
+        private static bool IsThousands(string text) => Regex.IsMatch((text ?? string.Empty).Trim(), @"^[1-9]\d{0,2}(,\d{3})+(\.\d+)?$");
+
         // Empty: the piece has no length, as a screw or a plate.
         private static bool LengthOf(string text, out double? length)
         {
             length = null;
             if (string.IsNullOrWhiteSpace(text)) return true;
+            if (IsThousands(text)) return false;
             if (!double.TryParse(text.Trim().Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var value) || !(value > 0.0 && value < 1e6)) return false;
             length = value;
             return true;
@@ -101,15 +129,20 @@ namespace RackCad.Application.BomItems
         /// Why the items of a write do not go into a rack of the drawing, or null: those the drawing has now are not the ones the window opened,
         /// or a formula names a variable that is not there any more.
         /// </summary>
-        public static string Refusal(IReadOnlyList<BomItemDocument> now, RackBomItemsWrite write, ProjectVariablesReadResult variables)
+        public static string Refusal(
+            IReadOnlyList<BomItemDocument> now, RackBomItemsWrite write, ProjectVariablesReadResult variables, IReadOnlyList<BomPiece> pieces = null)
         {
             if (write == null) return null;
-            return BomItemDocument.Same(now, write.Opened) ? Missing(write.Items, variables, now)
+            return BomItemDocument.Same(now, write.Opened) ? Missing(write.Items, variables, now, pieces)
                 : "Las partidas del BOM cambiaron en el dibujo desde que se abrió el rack aquí.";
         }
 
-        /// <summary>Why the formulas cannot go into this drawing: one names a variable it does not have. The items that were already there are not judged.</summary>
-        public static string Missing(IReadOnlyList<BomItemDocument> items, ProjectVariablesReadResult variables, IReadOnlyList<BomItemDocument> there = null)
+        /// <summary>
+        /// Why the items cannot go into this drawing: one has no piece of the catalogue (<paramref name="pieces"/>; none, it is not judged), or its
+        /// formula names a variable the drawing does not have. The items that were already there are not judged.
+        /// </summary>
+        public static string Missing(IReadOnlyList<BomItemDocument> items, ProjectVariablesReadResult variables, IReadOnlyList<BomItemDocument> there = null,
+            IReadOnlyList<BomPiece> pieces = null)
         {
             var written = (items ?? Array.Empty<BomItemDocument>()).Where(item => !(there ?? Array.Empty<BomItemDocument>()).Any(same => BomItemDocument.Same(new[] { item }, new[] { same }))).ToList();
             if (written.Count == 0) return null;
@@ -117,6 +150,8 @@ namespace RackCad.Application.BomItems
             if (!accreditation.IsUsable) return "Las partidas del BOM no se pueden comprobar: " + accreditation.Error;
             foreach (var item in written)
             {
+                if (pieces is { Count: > 0 } && RackBomItems.PieceProblem(item, BomPieces.Find(pieces, item.PieceId)) is { } problem)
+                    return "Una partida del BOM no se puede contar: " + char.ToLowerInvariant(problem[0]) + problem.Substring(1);
                 if (item.Quantity == null) return "La fórmula de la partida «" + item.PieceId + "» no está escrita.";
                 var expression = PersistedBoundExpressionJson.ReadBomItem(item.Quantity);
                 if (expression == null) return "La fórmula de la partida «" + item.PieceId + "» no se puede leer.";
@@ -158,9 +193,11 @@ namespace RackCad.Application.BomItems
 
         /// <summary>
         /// The items of a design of the library in this drawing: each formula typed again with its variables. One that does not hold keeps its
-        /// text, so the tab shows it with what is wrong, and the rack is not inserted until it is corrected.
+        /// text, so the tab shows it with what is wrong, and the rack is not inserted until it is corrected; nor with a piece that the
+        /// catalogue (<paramref name="pieces"/>; null, it is not judged) does not have.
         /// </summary>
-        public static List<BomItemDocument> FromLibrary(IReadOnlyList<BomItemDocument> items, BomItemContext context, out string notice)
+        public static List<BomItemDocument> FromLibrary(
+            IReadOnlyList<BomItemDocument> items, BomItemContext context, out string notice, IReadOnlyList<BomPiece> pieces = null)
         {
             notice = null;
             if (items == null || items.Count == 0) return null;
@@ -172,21 +209,41 @@ namespace RackCad.Application.BomItems
                 copy.Id = Guid.NewGuid().ToString("D");
                 typed.Add(copy);
                 copy.Quantity = null; // identities of another drawing mean nothing here
+                var wrongPiece = pieces != null && RackBomItems.PieceProblem(item, BomPieces.Find(pieces, item.PieceId)) != null;
                 if (context?.Type(item.Formula) is { Stored: { } stored })
                 {
                     copy.Quantity = stored;
                     copy.Formula = null;
+                    if (!wrongPiece) continue;
                 }
-                else
-                {
-                    wrong.Add(item.PieceId);
-                }
+
+                wrong.Add(string.IsNullOrWhiteSpace(item.PieceId) ? "sin pieza" : item.PieceId);
             }
 
             if (wrong.Count > 0)
                 notice = (wrong.Count == 1 ? "La partida «" : "Las partidas «") + string.Join("», «", wrong)
-                         + (wrong.Count == 1 ? "» del BOM necesita" : "» del BOM necesitan") + " revisión: corrige su fórmula en «Partidas del BOM» antes de insertar el rack.";
+                         + (wrong.Count == 1 ? "» del BOM necesita revisión: corrígela" : "» del BOM necesitan revisión: corrígelas")
+                         + " en «Partidas del BOM» antes de insertar el rack.";
             return typed;
         }
+
+        // ------------------------------------------------------------------ the classic editor (ADR-0052: it gains no functions)
+
+        /// <summary>
+        /// What the classic editor says instead of a BOM that would come out short (the independent review of I-77, B1): it does not know the
+        /// calculated items of the rack. Null for a rack that has none.
+        /// </summary>
+        public static string ClassicBomNotice(IReadOnlyList<BomItemDocument> items)
+            => CountOf(items) is var count && count == 0 ? null
+                : "El rack tiene " + Many(count) + " del BOM que esta ventana no cuenta, y su BOM saldría incompleto: pídelo en la página «BOM» de la ventana RackCad o con RACKBOMTOTAL.";
+
+        /// <summary>What it says when it opens a design of the library that has them: the rack it inserts is drawn without them.</summary>
+        public static string ClassicLibraryNotice(IReadOnlyList<BomItemDocument> items)
+            => CountOf(items) is var count && count == 0 ? null
+                : "El diseño tiene " + Many(count) + " del BOM que esta ventana no conoce: el rack se insertaría sin ellas y su BOM saldría incompleto. Para conservarlas, ábrelo en la ventana RackCad.";
+
+        private static int CountOf(IReadOnlyList<BomItemDocument> items) => items?.Count(item => item != null) ?? 0;
+
+        private static string Many(int count) => count == 1 ? "1 partida calculada" : count.ToString(CultureInfo.InvariantCulture) + " partidas calculadas";
     }
 }
