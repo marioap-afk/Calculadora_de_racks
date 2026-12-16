@@ -131,4 +131,6 @@ Guía: `docs/automation/evidence/I-74-L15-ov-guide.md`, se escribe con el candid
 
 ## 8. Resultado
 
-En curso.
+- Revisión independiente: dos hallazgos mayores y cuatro menores, los seis corregidos con su prueba (decisiones §6).
+- Candidato, pruebas y DLL: en [la guía de validación](../automation/evidence/I-74-L15-ov-guide.md).
+- Sin probar en AutoCAD. Owner Validation e integración sin autorizar.

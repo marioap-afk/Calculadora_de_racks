@@ -135,7 +135,7 @@ namespace RackCad.UI.VentanaRackCad
                 var values = DynamicEffectiveDesign.Resolve(_editor.Design, registry, _editor.Catalog);
                 if (!values.IsSuccess)
                 {
-                    Say("Una variable de este rack ya no da su valor: " + values.Error + " Desvincula su campo, o elige otra variable.", error: true);
+                    Say("Una variable de este rack ya no da su valor: " + values.Error + " Escribe un número en su campo, o elige otra variable.", error: true);
                 }
                 else if (TakeValues(values))
                 {

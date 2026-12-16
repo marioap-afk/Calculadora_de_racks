@@ -44,12 +44,14 @@ namespace RackCad.Application.ProjectVariables
             IReadOnlyList<LinkedPropertyAuthoringSymbol> symbols,
             LinkedPropertyDomain domain,
             bool emptyIsAutomatic,
+            bool readsDecimalComma,
             VariableType variableType)
         {
             ExpressionContext = expressionContext ?? throw new ArgumentNullException(nameof(expressionContext));
             Symbols = symbols ?? throw new ArgumentNullException(nameof(symbols));
             Domain = domain;
             EmptyIsAutomatic = emptyIsAutomatic;
+            ReadsDecimalComma = readsDecimalComma;
             VariableType = variableType;
         }
 
@@ -69,6 +71,9 @@ namespace RackCad.Application.ProjectVariables
 
         /// <summary>The measure may be left empty, and then it is computed (I-74 Lote 04, ADR-0056).</summary>
         public bool EmptyIsAutomatic { get; }
+
+        /// <summary>A number by hand may be written with decimal comma (I-74 Lote 15: the fields of a Dinámico).</summary>
+        public bool ReadsDecimalComma { get; }
 
         internal ExpressionContext ExpressionContext { get; }
 
@@ -111,6 +116,7 @@ namespace RackCad.Application.ProjectVariables
                 new ReadOnlyCollection<LinkedPropertyAuthoringSymbol>(symbols),
                 descriptor.Domain,
                 descriptor.EmptyIsAutomatic,
+                descriptor.ReadsDecimalComma,
                 descriptor.VariableType);
         }
 

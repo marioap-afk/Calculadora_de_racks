@@ -223,6 +223,56 @@ namespace RackCad.Tests
             Assert.False(ProjectVariableMutationPreflight.Delete(Register(), id, entries).IsSuccess);
         }
 
+        /// <summary>Esa ventana enseña también los vínculos rotos de un Dinámico: al repararlos dice dónde se hace, y no que el rack no está.</summary>
+        [Fact]
+        public void TheClassicWindowOfVariablesSaysWhereABrokenDinamicoIsRepaired()
+        {
+            var register = G9ContractTestSupport.Registry(LinkedNumberTests.NumberJson(N, "N", 3.0)); // «Peralte» no está en el dibujo
+            foreach (var confirmed in new[] { false, true })
+            {
+                var refused = ProjectVariableMutationPreflight.RepairBrokenRack(register, RackA, Views(Linked()), confirmed);
+                Assert.False(refused.IsSuccess);
+                Assert.Contains("«Dinámico A» es Dinámico: haz el cambio en la página «Variables»", refused.Error);
+            }
+        }
+
+        /// <summary>
+        /// 48 in escritas en milímetros (1219.2/25.4) dan 48.00000000000001, que el rack no distingue de las que tiene. No es un cambio: si lo
+        /// fuera, lo sería siempre, y ni el rack ni ningún otro cambio de variables se podrían escribir.
+        /// </summary>
+        [Fact]
+        public void ADepthTheRackCannotTellFromItsOwnIsNotAChange()
+        {
+            var almost = 1219.2 / 25.4;
+            Assert.NotEqual(48.0, almost);
+            var draft = DynamicLinkedPropertyTests.Draft();
+            Assert.Equal(48.0, draft.PalletDepth);
+            DynamicLinkedPropertyTests.Link(draft, X, almost, Depth.Value);
+
+            var values = DynamicEffectiveDesign.ResolveDocument(draft.Design, Register(x: almost), DynamicLinkedPropertyTests.Catalog);
+            Assert.True(values.IsSuccess, values.Error);
+            Assert.False(values.Changed);
+
+            // Y cambiar la variable a ese valor se escribe: el plan es el mismo al confirmarlo.
+            var entries = Views(Linked(X, 48.0, Depth.Value));
+            var result = Plan(Register(x: 48.0), entries, null, PeralteRow("=1219.2/25.4"));
+            Assert.True(result.IsSuccess, Errors(result));
+            var commit = Commit(result.Plan, Register(x: 48.0), entries);
+            Assert.False(commit.IsBlocked, commit.Error);
+        }
+
+        [Fact]
+        public void AVariableDoesNotChangeThePostOfARackWhosePostIsNotInTheCatalog()
+        {
+            var design = Linked();
+            design.HeaderPostCatalogId = "POSTE_QUE_NO_ESTA";
+            var values = DynamicEffectiveDesign.ResolveDocument(design, Register(x: 61.0), DynamicLinkedPropertyTests.Catalog);
+            Assert.False(values.IsSuccess);
+            Assert.Equal("El poste «POSTE_QUE_NO_ESTA» del rack no está en el catálogo, y una variable no cambia el poste de un rack. "
+                         + "Elige antes un poste del catálogo en su editor.", values.Error);
+            Assert.DoesNotContain("se usa", values.Error);
+        }
+
         // ------------------------------------------------------------------ lo que se comprueba al escribir
 
         private static RegistryCommitPreparation Commit(MutationPlan plan, ProjectVariablesDocument register, IReadOnlyList<ProjectVariableScanEntry> entries)

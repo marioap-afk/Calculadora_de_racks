@@ -319,6 +319,7 @@ namespace RackCad.Application.VentanaRackCad
             // catalog does not have gives way to the default post of the catalog, and the editor says so (the classic one does it silently).
             PostCatalogId = Catalog.Defaults?.Post;
             LoadNotice = null;
+            MissingPost = null;
             if (HeaderConstruction == FrameConstruction.StructuralBolted)
             {
                 PostCatalogId = DynamicFrontGeometry.PostId(System, Catalog);
@@ -328,12 +329,19 @@ namespace RackCad.Application.VentanaRackCad
                 var posts = Catalog.PostProfiles ?? Array.Empty<ProfileCatalogEntry>();
                 var known = posts.FirstOrDefault(p => string.Equals(p?.Id, postId.Trim(), StringComparison.OrdinalIgnoreCase));
                 if (known != null || posts.Count == 0) PostCatalogId = known?.Id ?? postId;
-                else LoadNotice = "El poste «" + postId + "» no está en el catálogo: se usa «" + PostCatalogId + "», como en el editor clásico.";
+                else
+                {
+                    MissingPost = postId;
+                    LoadNotice = "El poste «" + postId + "» no está en el catálogo: se usa «" + PostCatalogId + "», como en el editor clásico.";
+                }
             }
         }
 
         /// <summary>What the last load had to change to open the design (a post that the catalog does not have); null when nothing.</summary>
         public string LoadNotice { get; private set; }
+
+        /// <summary>The post of the last design that the catalog does not have; null when it has it.</summary>
+        internal string MissingPost { get; private set; }
 
         /// <summary>
         /// Recomposes the rack from the current state, with the rules of the classic editor: the inputs are validated with its messages,

@@ -47,6 +47,9 @@ namespace RackCad.Application.Systems.Dynamic
                || !SamePallet(system.Pallet, pallet)
                || !DynamicDepthGeometry.Matches(system, depthLayout);
 
+        /// <summary>Two depths of pallet closer than this are the same one: the rack keeps the one it has.</summary>
+        internal const double SameDepth = 1e-6;
+
         private static bool SamePallet(PalletSpecification a, PalletSpecification b)
         {
             if (a == null || b == null)
@@ -55,7 +58,7 @@ namespace RackCad.Application.Systems.Dynamic
             }
 
             return Math.Abs(a.Front - b.Front) < 1e-6
-                && Math.Abs(a.Depth - b.Depth) < 1e-6
+                && Math.Abs(a.Depth - b.Depth) < SameDepth
                 && Math.Abs(a.Height - b.Height) < 1e-6
                 && Math.Abs(a.Weight - b.Weight) < 1e-6;
         }
