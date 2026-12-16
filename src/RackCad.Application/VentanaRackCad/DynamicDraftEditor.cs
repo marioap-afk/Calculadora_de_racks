@@ -305,8 +305,6 @@ namespace RackCad.Application.VentanaRackCad
             DerivedHeight = resolution.Height;
             HeaderHeight = DynamicCabeceraTemplate.HeightOverride(System.CabeceraTemplate, System.ManualHeaderHeightOverride) ?? resolution.Height.HeaderHeight;
 
-            LoadLinks(loaded, variables);
-
             var postId = loaded.HeaderPostCatalogId;
             if (string.IsNullOrWhiteSpace(postId))
             {
@@ -335,6 +333,8 @@ namespace RackCad.Application.VentanaRackCad
                     LoadNotice = "El poste «" + postId + "» no está en el catálogo: se usa «" + PostCatalogId + "», como en el editor clásico.";
                 }
             }
+
+            LoadLinks(loaded, variables); // the last one: each link keeps the number its field has now, the post among them
         }
 
         /// <summary>What the last load had to change to open the design (a post that the catalog does not have); null when nothing.</summary>

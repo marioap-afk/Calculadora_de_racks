@@ -41,7 +41,7 @@ namespace RackCad.UI.VentanaRackCad
             var dropped = item.Take(asked, elements, () => new SelectiveLinkedFieldItem(
                 elements.Count == 1 ? elements[0] : measure, field.Key, field.Unit, _editor.StateOf(elements), options,
                 (candidate, effective) => _editor.RefusalOf(elements, candidate, effective),
-                (state, effective) => CanEdit && Equals(_editor.StateOf(elements), state) ? null : Apply(() =>
+                (state, effective) => CanEdit && Equals(_editor.StateOf(elements), state) ? null : SayingTheRule(() => Apply(() =>
                 {
                     if (byHand == null || state.IsReference || state.IsExpression)
                     {
@@ -51,7 +51,7 @@ namespace RackCad.UI.VentanaRackCad
 
                     _editor.Unlink(elements);
                     byHand((int)Math.Round(effective));
-                }, null),
+                }, null)),
                 LinkChanged, field.Label, UnknownTextOf(measure), () => Apply(() => _editor.Unlink(elements), null), OptionLabelOf(measure)));
             if (dropped) Drop(written, refusal);
 

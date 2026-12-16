@@ -473,7 +473,7 @@ namespace RackCad.UI.VentanaRackCad
                 }, null);
                 if (error == null && left)
                 {
-                    Say("El protector lateral va ahora por poste: ya no se recalcula al añadir o quitar frentes. «Volver a la regla de los extremos» lo deshace.");
+                    Say(LateralByPostText);
                 }
 
                 return error;
@@ -841,6 +841,10 @@ namespace RackCad.UI.VentanaRackCad
 
         /// <summary>The key of the list that asks of which post the fields with a variable are.</summary>
         internal const string LinkPostKey = "linkPost";
+
+        /// <summary>What is said when a post written by hand, or by a variable, takes the side guards out of the rule of the ends.</summary>
+        internal const string LateralByPostText =
+            "El protector lateral va ahora por poste: ya no se recalcula al añadir o quitar frentes. «Volver a la regla de los extremos» lo deshace.";
 
         // The variable of the variant of the family, and not the one of a side.
         private static bool IsVariant(SelectiveLinkedFieldItem item) => item.IsChoice && !item.Key.EndsWith(":side", StringComparison.Ordinal);

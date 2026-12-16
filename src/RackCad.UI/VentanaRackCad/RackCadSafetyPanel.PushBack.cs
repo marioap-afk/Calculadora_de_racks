@@ -194,7 +194,7 @@ namespace RackCad.UI.VentanaRackCad
                 }, null);
                 if (error == null && left)
                 {
-                    Say("El protector lateral va ahora por poste: ya no se recalcula al añadir o quitar frentes. «Volver a la regla de los extremos» lo deshace.");
+                    Say(LateralByPostText);
                 }
 
                 return error;

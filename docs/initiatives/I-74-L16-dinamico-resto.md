@@ -97,7 +97,7 @@ un dato del rack, y las variables de un Dinámico guardado en la biblioteca. Con
 `ProjectVariables` (`DynamicLinkedProperties`, `DynamicSafetyProperties`, `DynamicLinks`, `DynamicTemplateFormulas`, los tipos de lista
 `ChoiceRoller` y `ChoiceSide`, `SelectivePlace`), `Systems/Dynamic` (`DynamicEffectiveDesign`, `DynamicBedRules`), `Persistence`
 (`RackProject`, `RackProjectStore`) y `VentanaRackCad/DynamicDraftEditor`. En `RackCad.UI`, el editor de Dinámico (`Boxes`, `Links`, `Seg`) y el
-panel de seguridad que comparten los tres sistemas. El Plugin solo cambia donde lee la biblioteca.
+panel de seguridad que comparten los tres sistemas. El Plugin no cambia.
 
 ## 5. Coordinación
 

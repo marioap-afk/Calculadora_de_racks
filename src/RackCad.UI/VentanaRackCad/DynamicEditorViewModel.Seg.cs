@@ -108,6 +108,17 @@ namespace RackCad.UI.VentanaRackCad
 
         // ------------------------------------------------------------------ the fields a variable can govern (I-74 Lote 16, ADR-0064)
 
+        // A link of the side guard of a post takes the rack out of the rule of the ends, as its box does, and that is said with the same words.
+        private string SayingTheRule(Func<string> write)
+        {
+            bool ByRule() => RackCadSafetyEdit.Selected(_editor.SafetySelections, _editor.Catalog, SelectiveSafetyDefaults.LateralType) is { } lateral
+                             && RackCadSafetyEdit.LateralFollowsRule(lateral, RackCadSafetySystem.Dynamic);
+            var rule = ByRule();
+            var error = write();
+            if (error == null && rule && !ByRule()) Say(Join(Message, RackCadSafetyPanelViewModel.LateralByPostText), error: false);
+            return error;
+        }
+
         // The key of a field: «s:» + its family, and the key of the one by hand it goes with, when there is one.
         private const string SafetyKey = "s:";
 
