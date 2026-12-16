@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using RackCad.Application.Persistence;
 using RackCad.Application.ProjectVariables;
 
@@ -76,7 +77,8 @@ namespace RackCad.Application.Bom
     /// </para>
     /// <para>
     /// A kind that is not Selective has no inner authored document here, so its first view is approved without
-    /// further questions. That is not an exception to the rule: it is the rule with nothing to compare.
+    /// further questions. That is not an exception to the rule: it is the rule with nothing to compare. A Dinámico
+    /// with fields governed by variables does have something to compare (I-74 Lote 15): its views must be one design.
     /// </para>
     /// </summary>
     public static class BomAuthoredAuthority
@@ -102,6 +104,14 @@ namespace RackCad.Application.Bom
             }
 
             var representative = siblings[0].DefinitionId;
+
+            if (siblings[0].IsDynamic && DynamicVariableRacks.Linked(siblings).Count > 0)
+            {
+                return DynamicVariableRacks.One(rackId, siblings, out var error) != null
+                    ? BomAuthorityResult.Success(null, representative)
+                    : BomAuthorityResult.NoAuthority(
+                        siblings.Any(view => view.UnreadableLinks) ? BomAuthorityOutcome.UnreadableSibling : BomAuthorityOutcome.DivergentSiblings, error);
+            }
 
             if (!siblings[0].IsSelective)
             {

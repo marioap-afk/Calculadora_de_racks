@@ -43,10 +43,12 @@ namespace RackCad.Application.ProjectVariables
         private ConsumerDiscoveryResult(
             ConsumerDiscoveryOutcome outcome,
             IReadOnlyList<ProjectVariableConsumer> consumers,
-            string error)
+            string error,
+            IReadOnlyList<DynamicVariableRack> dynamics = null)
         {
             Outcome = outcome;
             Consumers = consumers;
+            Dynamics = dynamics ?? new DynamicVariableRack[0];
             Error = error;
         }
 
@@ -59,8 +61,15 @@ namespace RackCad.Application.ProjectVariables
 
         public bool IsSuccess => Outcome == ConsumerDiscoveryOutcome.Success;
 
-        public static ConsumerDiscoveryResult Success(IReadOnlyList<ProjectVariableConsumer> consumers)
-            => new ConsumerDiscoveryResult(ConsumerDiscoveryOutcome.Success, consumers ?? None, null);
+        /// <summary>The Dinámicos that use it (I-74 Lote 15, ADR-0064), beside the racks of the Selectivo in <see cref="Consumers"/>.</summary>
+        public IReadOnlyList<DynamicVariableRack> Dynamics { get; }
+
+        /// <summary>How many racks use it, of every system.</summary>
+        public int Count => Consumers.Count + Dynamics.Count;
+
+        public static ConsumerDiscoveryResult Success(
+            IReadOnlyList<ProjectVariableConsumer> consumers, IReadOnlyList<DynamicVariableRack> dynamics = null)
+            => new ConsumerDiscoveryResult(ConsumerDiscoveryOutcome.Success, consumers ?? None, null, dynamics);
 
         public static ConsumerDiscoveryResult Abort(string error)
             => new ConsumerDiscoveryResult(ConsumerDiscoveryOutcome.Abort, None, error);
@@ -106,6 +115,11 @@ namespace RackCad.Application.ProjectVariables
         public static ConsumerDiscoveryResult DiscoverConsumers(
             IReadOnlyList<ProjectVariableScanEntry> entries,
             IReadOnlyCollection<VariableId> targets)
+            => DiscoverConsumers(entries, targets, SelectiveLinkedContext.WithoutProducts);
+
+        /// <summary>The same over the rows of <paramref name="context"/>.</summary>
+        internal static ConsumerDiscoveryResult DiscoverConsumers(
+            IReadOnlyList<ProjectVariableScanEntry> entries, IReadOnlyCollection<VariableId> targets, SelectiveLinkedContext context)
         {
             var unclassifiable = FirstUnclassifiable(entries);
 
@@ -122,7 +136,7 @@ namespace RackCad.Application.ProjectVariables
 
                 foreach (var sibling in group.Value)
                 {
-                    probes.Add(ProjectVariableConsumerProbe.Probe(sibling, targets));
+                    probes.Add(ProjectVariableConsumerProbe.Probe(sibling, targets, context));
                 }
 
                 if (probes.Contains(ConsumerProbeOutcome.Indeterminate))
@@ -157,7 +171,8 @@ namespace RackCad.Application.ProjectVariables
                 consumers.Add(new ProjectVariableConsumer(group.Key, authority.Authored, group.Value));
             }
 
-            return ConsumerDiscoveryResult.Success(consumers);
+            var dynamics = DynamicVariableRacks.Reading(entries, targets, out var dynamicError);
+            return dynamicError == null ? ConsumerDiscoveryResult.Success(consumers, dynamics) : ConsumerDiscoveryResult.Abort(dynamicError);
         }
 
         /// <summary>

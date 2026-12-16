@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using RackCad.Application.ProjectVariables;
 using RackCad.Application.Systems.Selective;
 using RackCad.Domain.RackFrames;
 
@@ -68,6 +69,13 @@ namespace RackCad.Application.VentanaRackCad
                     {
                         var cell = _state.CellAt(new SelectiveCellAddress(fondo, front, level));
                         if (cell == null) break;
+                        // I-74 Lote 07 (revisión única, hallazgo 2): a cell whose larguero its variable governs is never touched here.
+                        if (IsLinked(SelectivePlace.Cell(fondo, front, level).Of(SelectiveChoiceProperties.Beam))) continue;
+                        // I-74 Lote 13 (revisión independiente, hallazgo 3): nor one whose peralte its variable governs, when the larguero it
+                        // would take does not admit it.
+                        if (IsLinked(SelectivePlace.Cell(fondo, front, level).Of(SelectiveElementMeasures.BeamPeralte))
+                            && string.Equals(cell.BeamId?.Trim(), from, StringComparison.OrdinalIgnoreCase)
+                            && allowed.Count > 0 && !allowed.Any(p => Shown(p) == Shown(cell.BeamPeralte))) continue;
                         // I-75: a back larguero that is the old default follows it too (a blank one already follows the front).
                         var touched = false;
                         if (string.Equals(cell.BackBeamId?.Trim(), from, StringComparison.OrdinalIgnoreCase))

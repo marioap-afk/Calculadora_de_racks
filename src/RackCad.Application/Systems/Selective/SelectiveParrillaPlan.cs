@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
 using RackCad.Application.Catalogs;
 using RackCad.Domain.Systems.Selective;
 
@@ -169,6 +171,74 @@ namespace RackCad.Application.Systems.Selective
 
             return max;
         }
+
+        /// <summary>
+        /// Why <paramref name="width"/> (0 = the one of the pallet) cannot be the width of each parrilla of <paramref name="selection"/>, or
+        /// null: none fits in any cell that has parrilla, or the count asked for does not fit somewhere. It is the rule of the panel of the
+        /// window, here so a link and a change of variables follow the same one (I-74 Lote 04, ADR-0056).
+        /// </summary>
+        public static string WidthRefusal(IReadOnlyList<Cell> cells, SelectiveSafetySelection selection, double width)
+        {
+            var on = OnCells(cells, selection);
+            return on.Count > 0 && on.All(cell => CountIn(cell, width, selection.ParrillaCantidad) <= 0)
+                ? "No cabe ninguna parrilla de " + width.ToString("0.###", CultureInfo.InvariantCulture) + " in en las celdas con parrilla. Bájalo o déjalo vacío."
+                : TooMany(on, width, selection.ParrillaCantidad);
+        }
+
+        /// <summary>Why <paramref name="count"/> parrillas per level do not fit with that width, with the cells where they do not; null when they do.</summary>
+        public static string TooMany(IEnumerable<Cell> cells, double width, int count)
+        {
+            var offenders = Crowded(cells, width, count);
+            if (offenders.Count == 0) return null;
+            var names = offenders.Select(o => CellName(o.Cell) + " (caben " + o.Max.ToString(CultureInfo.InvariantCulture) + ")").ToList();
+            return "No caben " + count.ToString(CultureInfo.InvariantCulture) + " por nivel en " + string.Join(", ", names.Take(4))
+                   + (names.Count > 4 ? " y " + (names.Count - 4).ToString(CultureInfo.InvariantCulture) + " más" : string.Empty)
+                   + ". Baja la cantidad o el ancho, o quita esas celdas.";
+        }
+
+        /// <summary>How much is missing: the cells with parrilla where none fits, and the parrillas asked for that do not fit in the others.</summary>
+        internal static int Lacking(IReadOnlyList<Cell> cells, SelectiveSafetySelection selection)
+        {
+            var on = OnCells(cells, selection);
+            return on.Count(cell => CountIn(cell, selection.ParrillaFrente, selection.ParrillaCantidad) <= 0)
+                   + Crowded(on, selection.ParrillaFrente, selection.ParrillaCantidad).Sum(found => selection.ParrillaCantidad - found.Max);
+        }
+
+        /// <summary>The cells where some parrilla fits, but not as many as asked for, with how many do.</summary>
+        internal static IReadOnlyList<(Cell Cell, int Max)> Crowded(IEnumerable<Cell> cells, double width, int count)
+            => count <= 0 ? Array.Empty<(Cell, int)>()
+                : cells.Select(cell => (Cell: cell, Max: MaxCountIn(cell, width))).Where(found => found.Max > 0 && count > found.Max).ToList();
+
+        /// <summary>The cells that have parrilla.</summary>
+        public static IReadOnlyList<Cell> OnCells(IReadOnlyList<Cell> cells, SelectiveSafetySelection selection)
+        {
+            var off = SelectiveSafetyGrid.OffCellKeys(selection.ParrillaOffCells);
+            return cells.Where(cell => !off.Contains((cell.Frente, cell.Level))).ToList();
+        }
+
+        /// <summary>The cells that are on in <paramref name="selection"/> and draw no deck at all (I-74 Lote 03, Proposal V3 §8.1).</summary>
+        public static IReadOnlyList<Cell> EmptyCells(IReadOnlyList<Cell> cells, SelectiveSafetySelection selection)
+        {
+            if (cells == null || selection == null) return Array.Empty<Cell>();
+            var off = SelectiveSafetyGrid.OffCellKeys(selection.ParrillaOffCells);
+            return cells.Where(cell => !off.Contains((cell.Frente, cell.Level))
+                                       && CountIn(cell, selection.ParrillaFrente, selection.ParrillaCantidad) <= 0).ToList();
+        }
+
+        /// <summary>The note that names those cells, <paramref name="maximum"/> of them at most; null without any.</summary>
+        public static string EmptyText(IReadOnlyList<Cell> cells, int maximum = 4)
+            => cells == null || cells.Count == 0
+                ? null
+                : "No cabe ninguna parrilla en " + string.Join(", ", cells.Take(maximum).Select(CellName))
+                  + (cells.Count > maximum ? " y " + (cells.Count - maximum).ToString(CultureInfo.InvariantCulture) + " más" : string.Empty)
+                  + ": ahí no se dibuja ninguna.";
+
+        /// <summary>
+        /// The name of a cell in a note: «F1 · larguero 2». By its larguero (its grid), not by the level of the matrix: the same larguero is
+        /// N1 in a front with «Larguero a piso» and N2 in one without it.
+        /// </summary>
+        public static string CellName(Cell cell)
+            => "F" + (cell.Frente + 1).ToString(CultureInfo.InvariantCulture) + " · larguero " + (cell.Level + 1).ToString(CultureInfo.InvariantCulture);
 
         /// <summary>The (fondo, frente, level) cells that draw AT LEAST ONE deck for the given manual width/count — i.e.
         /// <see cref="CountIn"/> &gt; 0 on that fondo's cell. Resolved per fondo (so the aggregation across fondos does

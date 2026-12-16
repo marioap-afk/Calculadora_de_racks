@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using RackCad.Application.ProjectVariables;
 using RackCad.Application.Systems.Selective;
 using RackCad.Domain.Systems.Selective;
 
@@ -378,10 +379,32 @@ namespace RackCad.Application.VentanaRackCad
         // gives them too); false, with the reason, when two templates disagree on one larguero.
         private bool ImposeTemplateSafety(SelectivePalletDesign built)
         {
+            // I-74 Lote 09 (ADR-0062): a box of the grid a variable governs is not also given by a template, unless both say the same.
+            if (TemplateGovernedBox(built) is { } clash)
+            {
+                LastError = clash;
+                return false;
+            }
+
             if (SelectiveSystemTemplateSafety.Impose(built, built.SafetySelections, Catalog?.SafetyElements, out var conflict)) ReplaceSafety(built.SafetySelections);
             if (conflict == null) return true;
             LastError = conflict;
             return false;
+        }
+
+        // Why a template and a variable disagree on the tope or the parrilla of one box; null when they do not.
+        private string TemplateGovernedBox(SelectivePalletDesign built)
+        {
+            foreach (var demand in SelectiveSystemTemplateSafety.Demands(built))
+            {
+                var measure = SelectiveSafetyDefaults.IsType(demand.Type, SelectiveSafetyDefaults.TopeType)
+                    ? SelectiveElementMeasures.TopeCell : SelectiveElementMeasures.ParrillaCell;
+                var box = SelectivePlace.SafetyCell(demand.Front, demand.Grid).Of(measure);
+                if (!IsLinked(box) || EffectiveOf(box) is not double value || SelectiveYesNoProperties.Is(value) == demand.On) continue;
+                return SelectiveTemplateLinkGuard.BoxText(DescriptorOf(box), demand);
+            }
+
+            return null;
         }
 
         /// <summary>

@@ -384,6 +384,49 @@ namespace RackCad.UI.Tests
             Assert.True(vm.IsRestoreOpen);
         }
 
+        /// <summary>
+        /// I-74 Lote 02 (Proposal V3 §4.1, P-L02-10): a text still live in a linkable field («Holgura horizontal», «Holgura vertical», «Peralte
+        /// del poste»), typed and with the focus gone, stops «Restaurar lo marcado» and the opening of the panel, and the editor names the field.
+        /// </summary>
+        [Theory]
+        [InlineData(ToleranceKey, "=A")]
+        [InlineData(ToleranceKey, "2,5")]
+        [InlineData(ClearanceKey, "=A")]
+        [InlineData(ClearanceKey, "2,5")]
+        [InlineData(PeralteKey, "=A")]
+        [InlineData(PeralteKey, "2,5")]
+        public void ATextStillPendingInALinkableFieldStopsTheRestoreAndTheEditorNamesIt(string key, string text)
+        {
+            var vm = Linkable(Personalised(), Holguras());
+            vm.OpenRestore();
+            Assert.True(vm.IsRestoreOpen);
+            var item = LinkableItem(vm, key);
+            item.Type(text);
+            Assert.False(item.CommitByLostFocus()); // a lost focus does not confirm it: the text stays live
+            var before = Json(vm.Draft.Design);
+
+            vm.ConfirmRestore();
+
+            var refused = "No se puede restaurar el layout: «" + TitleOf(key) + "» tiene un valor sin confirmar: confírmalo con Enter o cancélalo con Escape.";
+            Assert.Equal(refused, vm.Message);
+            Assert.True(vm.MessageIsError);
+            Assert.True(vm.IsRestoreOpen);
+            Assert.Equal(before, Json(vm.Draft.Design));
+            Assert.Equal(100.0, vm.Draft.Cell(0, 0, 0)!.BeamLength);
+            Assert.Equal(text, item.Text);
+            Assert.True(item.IsPending);
+
+            vm.CancelRestore();
+            vm.OpenRestore();
+            Assert.False(vm.IsRestoreOpen);
+            Assert.Equal(refused, vm.Message);
+
+            // Cancelled with Escape, the panel opens.
+            item.Cancel();
+            vm.OpenRestore();
+            Assert.True(vm.IsRestoreOpen);
+        }
+
         // ------------------------------------------------------------------ the scope (provisional supuesto: the whole rack)
 
         [Fact]

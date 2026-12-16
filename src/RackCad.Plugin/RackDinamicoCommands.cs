@@ -430,7 +430,7 @@ namespace RackCad.Plugin
         }
 
         /// <summary>Wraps a dynamic system in the uniform embed envelope; reuses the project store for the design JSON.</summary>
-        private static string BuildDynamicPayload(
+        internal static string BuildDynamicPayload(
             DynamicRackDesign design,
             string id,
             string name,

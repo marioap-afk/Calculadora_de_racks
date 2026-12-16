@@ -189,7 +189,7 @@ namespace RackCad.Tests
         }
 
         [Fact]
-        public void PlanNewRack_RefusesAHolguraBoundToAVariable_BecauseTheDispatchOfNuevoWritesNoBinding()
+        public void PlanNewRack_AsksTheRegisterOnlyForALink()
         {
             var catalog = Catalog;
             var system = Selective(DimensionDetail.Standard, twoFondos: false, catalog);
@@ -201,7 +201,7 @@ namespace RackCad.Tests
 
             var refused = SelectiveDoorInsertion.PlanNewRack(NewWrite(system, views, bound), false, catalog);
             Assert.False(refused.CanInsert);
-            Assert.Equal(SelectiveDoorInsertion.LinkedNewRackText, refused.Reason);
+            Assert.Equal(UsableProjectVariablesRegistry.Accredit(null).Error + " No se insertó nada.", refused.Reason);
 
             // Literal states, or none, are what a new draft of the window carries: they pass.
             Assert.True(SelectiveDoorInsertion.PlanNewRack(NewWrite(system, views), false, catalog).CanInsert);
@@ -210,14 +210,14 @@ namespace RackCad.Tests
                 false, catalog).CanInsert);
         }
 
-        // P-32 (I-13, Proposal V5 §6.1 R0): a new rack is inserted without links, so RACKSELECTIVONUEVO refuses any state that is not
-        // literal — of the post peralte as of a holgura, a reference as a formula — with ONE neutral text that names no property.
+        // P-32 (I-13), as I-74 Lote 03 leaves it (Proposal V3 §6.3): a new rack goes with its links, so any state that is not literal — of the
+        // post peralte as of a holgura, a reference as a formula — needs a register that can be used, and the refusal is the cause of it.
         [Theory]
         [InlineData("peralte", "referencia")]
         [InlineData("peralte", "formula")]
         [InlineData("holgura", "referencia")]
         [InlineData("holgura", "formula")]
-        public void PlanNewRack_RefusesThePeralteLinkedOrAnyNonLiteralState_WithTheNeutralText(string property, string source)
+        public void PlanNewRack_RefusesThePeralteLinkedOrAnyNonLiteralState_WithTheCauseOfTheRegister(string property, string source)
         {
             var catalog = Catalog;
             var system = Selective(DimensionDetail.Standard, twoFondos: false, catalog);
@@ -231,13 +231,12 @@ namespace RackCad.Tests
                 [property == "peralte" ? ProjectPropertyIds.SelectivePostPeralte : Clearance] = state,
             };
 
-            var refused = SelectiveDoorInsertion.PlanNewRack(NewWrite(system, new[] { RackViewAddress.Fondo(0) }, finals), false, catalog);
+            var refused = SelectiveDoorInsertion.PlanNewRack(NewWrite(system, new[] { RackViewAddress.Fondo(0) }, finals), false, catalog,
+                ProjectVariablesReadResult.IncompatibleMajor("El registro es de otra versión."));
 
             Assert.False(refused.CanInsert);
             Assert.Empty(refused.Views);
-            Assert.Equal("El Selectivo nuevo tiene una propiedad vinculada a una variable del proyecto o a una fórmula, y un rack nuevo se "
-                         + "inserta sin vínculos: no se insertó nada.", refused.Reason);
-            Assert.Equal(SelectiveDoorInsertion.LinkedNewRackText, refused.Reason);
+            Assert.Equal("El registro es de otra versión. No se insertó nada.", refused.Reason);
         }
 
         // P-46 (I-05, Proposal V5 §6.1 R3) by «Insertar vista…»: the same plan as «Actualizar» (RACKSELECTIVOINSERTAR plans with
@@ -287,6 +286,61 @@ namespace RackCad.Tests
             Assert.False(plan.CanWrite);
             Assert.Null(plan.Saved);
             Assert.StartsWith("No se aplicó el peralte de 4 in: el medio frente de F1 dejaría de caber", plan.Reason, StringComparison.Ordinal);
+            Assert.EndsWith(" No se escribió nada. Cierra el editor (los cambios de la ventana se pierden) y vuelve a abrirlo con «Editar aquí».",
+                plan.Reason, StringComparison.Ordinal);
+        }
+
+        // P-L02-13 (I-74 Lote 02, Proposal V3 §6, R3) by «Insertar vista…» with the horizontal holgura: the drawing has the literal 2 in and F1
+        // split in tramos that fit at 2 in and not at 1.5 in; the draft bound the holgura to W = 1.5 with its opening: R3 refuses and names
+        // the front and the cause.
+        [Fact]
+        public void InsertView_R3RefusesALinkedToleranceThatLeavesAMedioFrenteThatFittedWithNoRoom()
+        {
+            const string W = "6b3e9d1a-2c84-4f75-a0e6-8d1f3b5c7a92";
+            var catalog = Catalog;
+            var store = new SelectivePalletDesignStore();
+            var draft = SelectiveDraftEditor.CreateNew(catalog);
+            draft.PalletTolerance = 2.0;
+            Assert.True(draft.Recompose(), draft.LastError);
+            var probe = SelectiveSegmentFit.Of(draft.System, draft.Catalog, new[] { 0 }, 0, new[] { 10.0 }, 2);
+            Assert.False(draft.SetSegments(0, new[]
+            {
+                new SelectiveSegment { Length = probe.Width - probe.PostOverhead - 0.6, Loaded = true },
+                new SelectiveSegment { Loaded = true },
+            }).Refused);
+            Assert.True(draft.Recompose(), draft.LastError);
+            Assert.Equal(2.0, draft.Design.PalletTolerance);
+            var json = store.Serialize(SelectivePalletDesignDocument.From(draft.Design, "rack-1", "Selectivo A"));
+
+            var variables = ProjectVariablesDocument.CreateNew();
+            variables.Variables = new List<ProjectVariableDocument>
+            {
+                new ProjectVariableDocument
+                {
+                    VariableId = W, Name = "Holgura horizontal", Type = VariableType.Length.ToString(),
+                    Definition = new ProjectVariableDefinitionDocument { Kind = "literal", Value = 1.5 },
+                },
+            };
+            var registry = ProjectVariablesReadResult.Readable(variables);
+            var read = RackDoorRules.AnswerForSelectiveOpen(5, "rack-1", RackEmbedDocument.KindSelective, json, registry);
+            Assert.True(read.Opens, read.Reason);
+
+            var design = read.EffectiveDesign();
+            design.PalletTolerance = 1.5;
+            var finals = read.LinkedPropertyStates.ToDictionary(pair => pair.Key, pair => pair.Value);
+            finals[ProjectPropertyIds.SelectivePalletTolerance] = LinkedPropertyEditState.Reference(2.0, VariableId.Parse(W));
+            var insert = new SelectiveDoorWrite(3, default, "rack-1", "Selectivo A", design, new SelectiveGeometryResolver().Resolve(design, catalog),
+                finals, new[] { RackViewAddress.Fondo(0) }, Opening: read.Opening);
+            Assert.True(insert.Inserts);
+            Assert.Null(SelectiveDoorInsertion.RefusalOf(insert));
+            Assert.False(SelectiveSplitFitGuard.Fit(insert.System, catalog).Entries.Single().Fits);
+
+            var plan = RackDoorRules.PlanSelectiveApply(RackEmbedDocument.KindSelective, json, registry, insert, catalog);
+
+            Assert.False(plan.CanWrite);
+            Assert.Null(plan.Saved);
+            Assert.StartsWith("No se aplicó la holgura horizontal de 1.5 in: el medio frente de F1 dejaría de caber", plan.Reason, StringComparison.Ordinal);
+            Assert.Contains("porque el largo del larguero depende de la holgura horizontal", plan.Reason, StringComparison.Ordinal);
             Assert.EndsWith(" No se escribió nada. Cierra el editor (los cambios de la ventana se pierden) y vuelve a abrirlo con «Editar aquí».",
                 plan.Reason, StringComparison.Ordinal);
         }
@@ -382,7 +436,7 @@ namespace RackCad.Tests
                 "RackCommandSupport.FindRackBlocks(document, pending.RackId).Count > 0",
                 "if (!plan.CanInsert)",
                 "RackMenuCommands.DispatchInsertion(document,",
-                "SelectiveDraftOutcome.NewRackRequest(write.RackId, write.Name, write.Design, write.System, plan.Views)",
+                "SelectiveDraftOutcome.NewRackRequest(write.RackId, name, write.Design, write.System, plan.Views, plan.SealedJson, products)",
                 "RackCommandSupport.FindRackBlocks(document, pending.RackId)",
                 "SelectiveDoorInsertion.AnswerForNewRack(");
             // The dispatch of «Nuevo» warns about the units itself; the command does not warn twice.
@@ -466,9 +520,10 @@ namespace RackCad.Tests
                 "return;",
                 "var after = RackCommandSupport.FindRackBlocks(document, pending.RackId);",
                 "SelectiveDoorInsertion.AnswerForInsert(",
-                "RackDoorRules.ConfirmSelectiveWrite(pending.RequestId, pending.RackId, report.PersistedJson, report.RedrawConfirmed, Views(after), registry)",
+                "RackDoorRules.ConfirmSelectiveWrite(pending.RequestId, pending.RackId, report.PersistedJson, report.RedrawConfirmed, Views(after), registry,",
+                "SelectiveLinkedContext.Of(catalog))",
                 "door?.AnswerWrite(answer);");
-            Assert.Matches(@"RackSelectivoCommands\.InsertSelectiveViews\([^;]*,\s*views,\s*report\);", command);
+            Assert.Matches(@"RackSelectivoCommands\.InsertSelectiveViews\([^;]*,\s*views,\s*report,\s*catalog\);", command);
             Assert.Matches(@"answer\s*=\s*answer\s+with\s*\{\s*Confirmed\s*=\s*RackDoorRules\.ConfirmSelectiveWrite\(", command);
             Assert.DoesNotContain("blocks.Count - erased", command, StringComparison.Ordinal);
             Assert.DoesNotMatch(@"\bSerialize\w*\(|\bReconcile\w*\(", command);
@@ -500,7 +555,8 @@ namespace RackCad.Tests
                 "door?.AnswerWrite(RackPropertiesDoorData.WithNewRackProperties(document, pending.RackId, write.Properties,",
                 "SelectiveDoorInsertion.AnswerForNewRack(",
                 "Confirmed = RackDoorRules.ConfirmSelectiveInsertion(pending.RequestId, pending.RackId,",
-                "Views(RackCommandSupport.FindRackBlocks(document, pending.RackId)), registry)");
+                "Views(RackCommandSupport.FindRackBlocks(document, pending.RackId)), registry, context, plan)",
+                "SelectiveDoorInsertion.WithMovedValue(answer, plan, registry, context)");
             Assert.Matches(@"\{\s*Written:\s*true\s*\}\s*\w+\s*=>\s*\w+\s+with", command);
             Assert.Equal(1, WorkspaceHostSource.Count(command, @"RackDoorRules\.ConfirmSelectiveInsertion\("));
             Assert.DoesNotContain("ConfirmSelectiveWrite", command, StringComparison.Ordinal);
@@ -528,10 +584,12 @@ namespace RackCad.Tests
         {
             var half = WorkspaceHostSource.BodyOf(WorkspaceHostSource.Code("src/RackCad.Plugin/RackSelectivoCommands.cs"), @"internal static int InsertSelectiveViews\(");
 
-            Assert.Matches(@"SelectiveReconciledSystem\.For\(\s*design,\s*system,\s*insertReconciled\.Effective,\s*LateralHeaderDrawService\.LoadCatalog\(\),\s*out\s+", half);
+            Assert.Matches(@"SelectiveReconciledSystem\.For\(\s*design,\s*system,\s*insertReconciled\.Effective,\s*catalog,\s*out\s+", half);
             Assert.Matches(@"if\s*\(\s*!insertReconciled\.IsSuccess\s*\|\|\s*drawn\s*==\s*null\s*\)\s*\{[^}]*return\s+-1;\s*\}", half);
             InOrder(half,
+                "var catalog = products ?? LateralHeaderDrawService.LoadCatalog();",
                 "LinkedPropertyReconciler.Reconcile(",
+                "SelectiveLinkedContext.Of(catalog));",
                 "SelectiveReconciledSystem.For(",
                 "system = drawn;",
                 "SerializeSelectiveAuthored(insertReconciled.Authored)",

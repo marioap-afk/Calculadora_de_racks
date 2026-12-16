@@ -17,11 +17,11 @@ namespace RackCad.UI.VentanaRackCad
         /// The draft takes <paramref name="design"/> as an edit over its base: the same load as «Descartar», without taking a new base,
         /// so the editor is «Modificado» exactly when the design differs from its base. False when it cannot be edited now.
         /// </summary>
-        internal bool TakeDesignAsEdit(DynamicRackDesign design)
+        internal bool TakeDesignAsEdit(DynamicRackDesign design, bool isCopy = true)
         {
             if (design == null || !CanEdit) return false;
             _editor.LoadFrom(design, _editor.Name);
-            _isCopy = true; // T6 ui (correction 1 of the review): only a copy of «Duplicar» takes a design as an edit
+            _isCopy = isCopy; // T6 ui (correction 1 of the review): a copy of «Duplicar»; a design of the library with links is not one (I-74 Lote 16)
             UpdateDirty();
             Rebuild();
             return true;

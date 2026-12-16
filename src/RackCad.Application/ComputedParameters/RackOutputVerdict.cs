@@ -2,6 +2,7 @@ using System;
 using RackCad.Application.Bom;
 using RackCad.Application.Catalogs;
 using RackCad.Application.Persistence;
+using RackCad.Application.ProjectVariables;
 using RackCad.Application.RackFrames;
 using RackCad.Application.Systems.Dynamic;
 using RackCad.Application.Systems.PushBack;
@@ -84,6 +85,15 @@ namespace RackCad.Application.ComputedParameters
         /// <see cref="RackOutputBlockedException"/> es un <c>Deny</c>.
         /// </summary>
         public static RackOutputDecision Evaluate(string kindToken, string designJson, RackCatalogInput catalog)
+            => Evaluate(kindToken, designJson, catalog, null);
+
+        /// <summary>
+        /// The same, with the register of the drawing (I-74 Lote 07, re-revisión, B): a Selectivo on the structural line is judged as it is
+        /// drawn, with its links resolved against <paramref name="projectVariables"/>, so a larguero its variable governs is judged by what
+        /// the variable says and not by the literal kept from before the link. Without the register, or when a link does not resolve, it is
+        /// judged by its literals, as before; the BOM of the rack says then why it cannot. A Dinámico, the same (Lote 15, ADR-0064).
+        /// </summary>
+        public static RackOutputDecision Evaluate(string kindToken, string designJson, RackCatalogInput catalog, ProjectVariablesDocument projectVariables)
         {
             if (catalog == null)
             {
@@ -107,7 +117,7 @@ namespace RackCad.Application.ComputedParameters
             var structural = StructuralRack.IsOnStructuralLine(designJson);
             if (selective || dynamic)
             {
-                return structural ? EvaluateStructural(selective, designJson, catalog) : RackOutputDecision.Allow;
+                return structural ? EvaluateStructural(selective, designJson, catalog, projectVariables) : RackOutputDecision.Allow;
             }
 
             RackProject project;
@@ -145,7 +155,7 @@ namespace RackCad.Application.ComputedParameters
         }
 
         /// <summary>A Selectivo or a Dinámico on the structural line: it is produced, and what blocks it is its reason.</summary>
-        private static RackOutputDecision EvaluateStructural(bool selective, string json, RackCatalogInput catalog)
+        private static RackOutputDecision EvaluateStructural(bool selective, string json, RackCatalogInput catalog, ProjectVariablesDocument projectVariables)
         {
             if (!catalog.IsLoaded)
             {
@@ -173,6 +183,20 @@ namespace RackCad.Application.ComputedParameters
                     return RackOutputDecision.Deny(refusal);
                 }
 
+                // I-74 Lote 07 (re-revisión, B): with the register, the design as drawn.
+                if (projectVariables != null && document.PropertyValues is { Count: > 0 })
+                {
+                    try
+                    {
+                        var resolution = new SelectiveEffectiveDesignResolver().Resolve(document, projectVariables, SelectiveLinkedContext.Of(catalog.Catalog));
+                        if (resolution.IsSuccess) design = resolution.Design;
+                    }
+                    catch (Exception)
+                    {
+                        // Judged by its literals, as without the register.
+                    }
+                }
+
                 return Produce(() => SelectiveBomBuilder.Build(
                     new SelectiveGeometryResolver().Resolve(design, catalog.Catalog), catalog.Catalog));
             }
@@ -192,8 +216,22 @@ namespace RackCad.Application.ComputedParameters
                 return RackOutputDecision.Undetermined(RackOutputUndeterminedReason.DesignUnreadable);
             }
 
+            // I-74 Lote 15: with the register, the design as drawn; a link that gives no value is judged by the stored numbers.
+            var drawn = project.DynamicDesign;
+            if (projectVariables != null)
+            {
+                try
+                {
+                    drawn = DynamicEffectiveDesign.ResolveDocument(drawn, projectVariables, catalog.Catalog).Design ?? drawn;
+                }
+                catch (Exception)
+                {
+                    // Judged as it is stored, as without the register.
+                }
+            }
+
             return Produce(() => SystemBomBuilder.Build(
-                new DynamicRackSystemResolver(catalog.Catalog).Resolve(project.DynamicDesign).System, catalog.Catalog));
+                new DynamicRackSystemResolver(catalog.Catalog).Resolve(drawn).System, catalog.Catalog));
         }
 
         /// <summary>
@@ -256,8 +294,12 @@ namespace RackCad.Application.ComputedParameters
         /// <c>Allow → null</c> y <c>Undetermined → null</c> (<i>fail-open</i>). Nunca produce <c>LoadFailed</c>.
         /// </summary>
         public static string HandlerBlockedReason(string kindToken, string designJson, RackCatalog catalog)
+            => HandlerBlockedReason(kindToken, designJson, catalog, null);
+
+        /// <summary>The same, with the register of the drawing (I-74 Lote 07, re-revisión, B): a Selectivo is judged as it is drawn.</summary>
+        public static string HandlerBlockedReason(string kindToken, string designJson, RackCatalog catalog, ProjectVariablesDocument projectVariables)
         {
-            var decision = Evaluate(kindToken, designJson, RackCatalogInput.Loaded(catalog ?? new RackCatalog()));
+            var decision = Evaluate(kindToken, designJson, RackCatalogInput.Loaded(catalog ?? new RackCatalog()), projectVariables);
             return decision.Kind == RackOutputVerdictKind.Deny ? decision.DenyReason : null;
         }
     }

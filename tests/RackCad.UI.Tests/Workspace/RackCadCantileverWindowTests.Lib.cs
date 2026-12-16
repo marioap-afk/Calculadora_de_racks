@@ -32,7 +32,7 @@ namespace RackCad.UI.Tests
                 write.Line, write.InsertViews!.ToList(), write.SourceDesignJson));
             var inner = LibraryUnknownFields.InnerDesign(RackProject.ForCantilever(write.Design), request.SourceProject);
             Assert.Equal(LibraryUnknownFields.InnerDesign(RackProject.ForCantilever(write.Design), library), inner);
-            LibraryUnknownFields.AssertCarried(inner, "Cantilever", payloadKeepsItsFields: true);
+            LibraryUnknownFields.AssertCarried(inner, "Cantilever", payloadHasVersion: true);
 
             // Inserted, it is a line of the drawing (review of 39addd8f, point 3): «Actualizar» redraws its blocks in place, each with its own
             // metadata, and sends no source.

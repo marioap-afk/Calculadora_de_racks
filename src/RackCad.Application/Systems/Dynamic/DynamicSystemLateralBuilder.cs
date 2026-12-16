@@ -245,7 +245,7 @@ namespace RackCad.Application.Systems.Dynamic
                 // of Dinámico) are part of the key. A front without them adds empty values, so a rack as before groups as it always did.
                 foreach (var front in DynamicFrontActivation.Active(bedFronts)
                              .GroupBy(front => string.Join("|", front.StartX, front.EndX, front.LoadLevels,
-                                 front.RollerId, front.RollerPitch, front.BrakeEveryRollers, front.SlopePerFoot))
+                                 front.RollerId, DynamicBedRules.OwnPitch(front, catalog), front.BrakeEveryRollers, front.SlopePerFoot))
                              .Select(group => group.First()))
                 {
                     var flowBed = flowBedBuilder.Build(

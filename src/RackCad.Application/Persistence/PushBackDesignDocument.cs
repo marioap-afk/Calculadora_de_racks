@@ -160,6 +160,12 @@ namespace RackCad.Application.Persistence
         /// </summary>
         public PushBackDesign ToDomain(bool allowStructural = false)
         {
+            // ADR-0064: a Push Back has no variables in this version. Links in its structure are of a later one, and they are not dropped in silence.
+            if (Structure?.CarriesLinks() == true)
+            {
+                throw new System.InvalidOperationException("El Push Back tiene campos gobernados por variables, y esta versión de RackCad no los conoce.");
+            }
+
             var design = new PushBackDesign
             {
                 Structure = Structure?.ToDesign(allowStructural) ?? new DynamicRackDesign(),

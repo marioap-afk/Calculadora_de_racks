@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using RackCad.Application.ProjectVariables;
 using RackCad.Application.Systems.Selective;
 using RackCad.Application.VentanaRackCad;
 using RackCad.Domain.Systems.Selective;
@@ -384,9 +385,11 @@ namespace RackCad.UI.VentanaRackCad
             => BoxLabel(SelectiveSafetyDefaults.ParrillaType, SelectiveSafetyView.ReadParrilla(_editor, SelectedPositions), ParrillaLabel, ParrillaVariesLabel, ParrillaUnchosenLabel, ParrillaOnFloorLabel);
 
         /// <summary>The box «Tope» can write: a tope is chosen, the selection has a larguero, and the draft can be edited.</summary>
-        public bool CanEditSelectionTope => CanEdit && SelectiveSafetyView.ReadTope(_editor, SelectedPositions).Count > 0;
+        public bool CanEditSelectionTope
+            => CanEdit && SelectiveSafetyView.ReadTope(_editor, SelectedPositions).Count > 0 && !SafetyCellGoverned(SelectiveElementMeasures.TopeCell);
 
-        public bool CanEditSelectionParrilla => CanEdit && SelectiveSafetyView.ReadParrilla(_editor, SelectedPositions).Count > 0;
+        public bool CanEditSelectionParrilla
+            => CanEdit && SelectiveSafetyView.ReadParrilla(_editor, SelectedPositions).Count > 0 && !SafetyCellGoverned(SelectiveElementMeasures.ParrillaCell);
 
         /// <summary>The note under the boxes (the draft's «safNote»), and what is left out when the selection has cells on the floor.</summary>
         public string SafetyNote
@@ -443,6 +446,13 @@ namespace RackCad.UI.VentanaRackCad
 
             var result = _safetyEditor(_editor);
             if (result == null) return;
+            var refusal = _editor.SafetyEditRefusal(result); // I-74 Lote 03: a link is changed in «Variante y medidas», never here
+            if (refusal != null)
+            {
+                Say(refusal, error: true);
+                return;
+            }
+
             Apply(() =>
             {
                 _editor.ReplaceSafety(result);
@@ -488,7 +498,7 @@ namespace RackCad.UI.VentanaRackCad
             SelectiveSafetyEdit outcome = null;
             var error = Apply(() => (outcome = write()).ToDraftEdit());
             if (error != null) Say(error, error: true);
-            else if (outcome?.Notice != null) Say(outcome.Notice, error: false);
+            else if (outcome?.Notice != null) SayChange(outcome.Notice);
             OnSafetyChanged();
             return error;
         }
@@ -642,6 +652,7 @@ namespace RackCad.UI.VentanaRackCad
 
         private void OnSafetyChanged()
         {
+            ReturnFamilyFields();
             OnPropertyChanged(nameof(SelectionTope));
             OnPropertyChanged(nameof(SelectionParrilla));
             OnPropertyChanged(nameof(SelectionTopeCheck));

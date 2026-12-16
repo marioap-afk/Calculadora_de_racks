@@ -50,6 +50,7 @@ namespace RackCad.Application.Systems.Shared
                 && Sequence(a.SafetySelections, b.SafetySelections, Same)
                 && Sequence(a.Fronts, b.Fronts, Same)
                 && Sequence(a.Modules, b.Modules, Same)
+                && ValueLinksJson.Same(a.PropertyValues, b.PropertyValues)
                 ;
 
         internal static bool Same(DrawingCabeceraTemplateDocument a, DrawingCabeceraTemplateDocument b)

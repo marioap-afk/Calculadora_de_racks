@@ -1,4 +1,5 @@
 using RackCad.Application.Persistence;
+using RackCad.Domain.Systems.Dynamic;
 
 namespace RackCad.Application.ProjectVariables
 {
@@ -118,6 +119,28 @@ namespace RackCad.Application.ProjectVariables
         /// block of the drawing".
         /// </summary>
         public bool RackCadDataPresent => true;
+
+        /// <summary>The envelope of a view of a Dinámico, to compare it with its siblings (I-74 Lote 15); null for any other kind.</summary>
+        internal RackEmbedDocument Envelope { get; private init; }
+
+        /// <summary>The design of a Dinámico with fields governed by variables; null when it has none, or when it could not be read.</summary>
+        public DynamicRackDesign LinkedDynamic { get; private init; }
+
+        /// <summary>A Dinámico that has links and whose design this version cannot read: nothing can be affirmed about what it uses.</summary>
+        public bool UnreadableLinks { get; private init; }
+
+        /// <summary>A view of a Dinámico (I-74 Lote 15, ADR-0064).</summary>
+        internal static ProjectVariableScanEntry Dynamic(
+            string definitionId, RackEmbedDocument envelope, DynamicRackDesign linked, bool unreadableLinks, int directReferenceCount)
+            => new ProjectVariableScanEntry(definitionId, true, envelope.Id, envelope.Kind, false, null, directReferenceCount)
+            {
+                Envelope = envelope,
+                LinkedDynamic = linked,
+                UnreadableLinks = unreadableLinks,
+            };
+
+        public bool IsDynamic
+            => OuterEnvelopeInterpretable && string.Equals(Kind, RackEmbedDocument.KindDynamic, System.StringComparison.OrdinalIgnoreCase);
 
         /// <summary>True when this entry is a selective view, readable or not.</summary>
         public bool IsSelective

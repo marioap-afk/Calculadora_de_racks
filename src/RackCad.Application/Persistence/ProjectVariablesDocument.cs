@@ -106,10 +106,10 @@ namespace RackCad.Application.Persistence
                         (entry.Type ?? "<null>") + "').");
                 }
 
-                var definition = string.Equals(
-                    entry.Definition.Kind, "literal", System.StringComparison.OrdinalIgnoreCase)
-                    ? VariableDefinition.Literal(entry.Definition.Value.Value)
-                    : VariableDefinition.Expression(entry.Definition.Expression);
+                var definition = entry.Definition.ToDefinition(type)
+                    ?? throw new InvalidOperationException(
+                        "El registro de variables de proyecto se dio por legible pero la definicion de la variable '" +
+                        (entry.VariableId ?? "<null>") + "' no se puede proyectar.");
 
                 variables.Add(ProjectVariable.Create(
                     VariableId.Parse(entry.VariableId),
@@ -152,8 +152,66 @@ namespace RackCad.Application.Persistence
         /// <summary>The persisted semantic tree for <c>Kind = expression</c>.</summary>
         public BoundExpression Expression { get; set; }
 
+        /// <summary>
+        /// The option of a variable of a list, for <c>Kind = choice</c> (I-74 Lote 07, ADR-0059 §2): the id of the catalog or the name of
+        /// the option, never its place in the list. Inside RackCad it travels by its number (<see cref="ChoiceCodes"/>), which is never
+        /// written here.
+        /// </summary>
+        public string Text { get; set; }
+
+        /// <summary>The kind of the definition of a variable of a list (ADR-0059).</summary>
+        public const string ChoiceKind = "choice";
+
         [JsonExtensionData]
         public IDictionary<string, JsonElement> ExtensionData { get; set; }
+
+        /// <summary>
+        /// The definition as the register stores it for a variable of <paramref name="type"/>: a variable of a list writes the TEXT of its
+        /// option (ADR-0059 §2); every other type, as <see cref="From(VariableDefinition)"/>.
+        /// </summary>
+        public static ProjectVariableDefinitionDocument From(VariableDefinition definition, VariableType type)
+        {
+            if (definition == null)
+            {
+                throw new System.ArgumentNullException(nameof(definition));
+            }
+
+            if (!VariableTypes.IsChoice(type))
+            {
+                return From(definition);
+            }
+
+            if (definition.Kind != VariableDefinitionKind.Literal || !ChoiceCodes.TryText(definition.LiteralValue, out var text))
+            {
+                throw new System.InvalidOperationException(
+                    "Una variable de lista solo vale una opción de su lista: su definición no es una opción (" + definition + ").");
+            }
+
+            return new ProjectVariableDefinitionDocument { Kind = ChoiceKind, Text = text };
+        }
+
+        /// <summary>
+        /// The definition this stored one is, read as a variable of <paramref name="type"/>; null when it is not one this build can read:
+        /// a variable of a list reads only its option, and any other type never one.
+        /// </summary>
+        public VariableDefinition ToDefinition(VariableType type)
+        {
+            if (VariableTypes.IsChoice(type))
+            {
+                return string.Equals(Kind, ChoiceKind, System.StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(Text)
+                    ? VariableDefinition.Literal(ChoiceCodes.Of(Text))
+                    : null;
+            }
+
+            if (string.Equals(Kind, "literal", System.StringComparison.OrdinalIgnoreCase))
+            {
+                return Value.HasValue && !double.IsNaN(Value.Value) && !double.IsInfinity(Value.Value) ? VariableDefinition.Literal(Value.Value) : null;
+            }
+
+            return string.Equals(Kind, "expression", System.StringComparison.OrdinalIgnoreCase) && Expression != null
+                ? VariableDefinition.Expression(Expression)
+                : null;
+        }
 
         public static ProjectVariableDefinitionDocument From(VariableDefinition definition)
         {
