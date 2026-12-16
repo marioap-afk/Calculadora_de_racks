@@ -324,6 +324,36 @@ namespace RackCad.UI.Tests
             Assert.True(Element(vm, "peralte").IsReadOnly);
         }
 
+        /// <summary>I-76 with variables: a template of the drawing stays when a variable changes the rack, and the links stay when a template is chosen.</summary>
+        [Fact]
+        public void ATemplateOfTheDrawingAndTheVariablesOfTheRackLiveTogether()
+        {
+            var vm = Editor();
+            Enter(Element(vm, "levels"), "=N");
+            Enter(Element(vm, "peralte"), "=X/10");
+            var catalog = UiSupport.LoadCatalogSafe();
+            vm.SetDrawingTemplates(new[]
+            {
+                new RackCad.Domain.RackFrames.DrawingCabeceraTemplate
+                {
+                    Id = "t1", Name = "Reforzada",
+                    Cabecera = new RackCad.Application.RackFrames.RackFrameConfigurationFactory(catalog).Build(
+                        RackCad.Application.RackFrames.RackFrameTemplateCatalog.FindStandardOrDefault(), vm.Draft.PostCatalogId, 480.0, 36.0),
+                },
+            });
+            var choice = vm.HeaderChoices.Single(item => item.Key == "cabeceraTemplate");
+            choice.SelectedValue = choice.Options.Single(option => option.Label == "Reforzada").Value;
+
+            Assert.Equal("t1", vm.Draft.Design.CabeceraTemplate?.Id);
+            Assert.Equal(new[] { "dynamic.front.levels@1", "dynamic.front.levels@2", "dynamic.postPeralte" }, Linked(vm));
+            Assert.Equal((3, 5.0), (vm.Draft.Matrix.Fronts[1].LoadLevels, vm.Draft.PostPeralte));
+
+            vm.TakeVariables(Register(x: 40.0, n: 4.0));
+            Assert.Equal((4, 4.0, "t1"), (vm.Draft.Matrix.Fronts[1].LoadLevels, vm.Draft.PostPeralte, vm.Draft.Design.CabeceraTemplate?.Id));
+            Assert.Equal(3, Linked(vm).Length);
+            Assert.False(vm.MessageIsError, vm.Message);
+        }
+
         /// <summary>The variables read again: the list is the one of now, and a text that was not confirmed stays.</summary>
         [Fact]
         public void TheListOfTheFieldsIsTheOneOfTheLastRead()
