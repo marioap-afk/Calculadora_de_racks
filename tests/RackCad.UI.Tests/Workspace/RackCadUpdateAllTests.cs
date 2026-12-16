@@ -725,6 +725,7 @@ namespace RackCad.UI.Tests
             rig.Open(UpdateAllSystem.PushBack); // clean
             var cantilever = rig.OpenAndChange(UpdateAllSystem.Cantilever);
             rig.Window.StartNewPushBack(); // a draft of «Nuevo», not inserted, and with changes (review of c4985a2e, minor 8)
+            rig.Door.ReadVariables(VariablesRead(rig.Door.LastId)); // I-74 Lote 17: it waits for the variables
             var fresh = Assert.IsType<PushBackEditorViewModel>(rig.Window.NewPushBackEditor);
             Write(Field(fresh.CellFields, "cFront"), "45");
             Assert.True(fresh.IsDirty);

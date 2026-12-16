@@ -245,8 +245,11 @@ namespace RackCad.UI.VentanaRackCad
             return kept.SequenceEqual(next.Where(k => current.Contains(k, StringComparer.Ordinal)), StringComparer.Ordinal);
         }
 
-        // A linkable field of the same key that its host opened again, for other elements (I-74 Lote 16): it takes the place of the one shown.
-        private static bool IsAnother(object field, object next) => next is SelectiveLinkedFieldItem && !ReferenceEquals(field, next);
+        // A linkable field of the same key that its host opened again, for other elements (I-74 Lote 16): it takes the place of the one shown. And a
+        // list with another name, which a list keeps for life: the ones of a Push Back say their side when the rack has two (I-74 Lote 17).
+        private static bool IsAnother(object field, object next)
+            => next is SelectiveLinkedFieldItem ? !ReferenceEquals(field, next)
+                : field is SelectiveChoiceItem shown && next is SelectiveChoiceItem list && !string.Equals(shown.Label, list.Label, StringComparison.Ordinal);
 
         // A linkable field is the same item in both lists, refreshed by its host: nothing to copy.
         private static void Refresh(object field, object next)
@@ -816,20 +819,7 @@ namespace RackCad.UI.VentanaRackCad
                     else fields[place] = item;
                 }
 
-                if (_host.LinksSafetyByPost(type))
-                {
-                    _linkPost = Math.Clamp(_linkPost, 0, posts - 1);
-                    fields.Add(new SelectiveChoiceItem(LinkPostKey, "Con variable, en el poste",
-                        Enumerable.Range(0, posts).Select(p => new SelectiveChoiceOption(N(p), "P" + N(p + 1))).ToList(), N(_linkPost),
-                        "Elige el poste y, debajo, la variable de lo suyo.", value =>
-                        {
-                            _linkPost = int.Parse(value, CultureInfo.InvariantCulture);
-                            RefreshInspector();
-                            return null;
-                        }));
-                    fields.AddRange(_host.SafetyPostLinkedFields(type, _linkPost));
-                }
-
+                AddPostLinks(type, posts, fields);
                 loss.AddRange(_host.SafetyLinkLosses(type)); // I-74 Lote 09: the links of its boxes leave with it too
             }
 
@@ -837,6 +827,22 @@ namespace RackCad.UI.VentanaRackCad
             Inspector.Set(type, name, Letter(type), sub, variant, selection != null, asking, "¿Quitar " + name.ToLowerInvariant() + "?",
                 "Quitar " + name.ToLowerInvariant(), loss, fields, warning, notes, pieces, actions,
                 IsDynamic || IsSelective && Is(type, SelectiveSafetyDefaults.TopeType)); // I-73 (A-1): the fields of the tope are merged by parts, and those by post (I-74 Lote 16)
+        }
+
+        // The fields with a variable by post (I-74 Lote 16): a list asks of which post, and they go under it.
+        private void AddPostLinks(string type, int posts, List<object> fields)
+        {
+            if (posts < 1 || !_host.LinksSafetyByPost(type)) return;
+            _linkPost = Math.Clamp(_linkPost, 0, posts - 1);
+            fields.Add(new SelectiveChoiceItem(LinkPostKey, "Con variable, en el poste",
+                Enumerable.Range(0, posts).Select(p => new SelectiveChoiceOption(N(p), "P" + N(p + 1))).ToList(), N(_linkPost),
+                "Elige el poste y, debajo, la variable de lo suyo.", value =>
+                {
+                    _linkPost = int.Parse(value, CultureInfo.InvariantCulture);
+                    RefreshInspector();
+                    return null;
+                }));
+            fields.AddRange(_host.SafetyPostLinkedFields(type, _linkPost));
         }
 
         /// <summary>The key of the list that asks of which post the fields with a variable are.</summary>

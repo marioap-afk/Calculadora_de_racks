@@ -40,6 +40,16 @@ namespace RackCad.Application.ProjectVariables
         private const string NoLateral = "el rack no tiene protector lateral";
         private const string NoDesviador = "el rack no tiene desviadores";
 
+        /// <summary>The safety family of a field; null for a field that is not of the safety.</summary>
+        public static string FamilyOf(PropertyId measure)
+        {
+            var field = SelectivePlace.BaseOf(measure);
+            return new[] { BotaVariant, BotaGeneral, BotaPost }.Contains(field) ? SelectiveSafetyDefaults.BotaType
+                : new[] { Defense, DefenseRear }.Contains(field) ? SelectiveSafetyDefaults.DefensaType
+                : new[] { LateralVariant, LateralPost }.Contains(field) ? SelectiveSafetyDefaults.LateralType
+                : new[] { DesviadorVariant, DesviadorLength, DesviadorFirst, DesviadorLevel }.Contains(field) ? SelectiveSafetyDefaults.DesviadorType : null;
+        }
+
         internal static IEnumerable<PushBackField> Fields(int order) => new[]
         {
             new PushBackField(BotaVariant, VariableType.ChoiceBotaVariant, LinkedPropertyDomain.Choice, SelectivePlaceKind.Side, List("Tipo de bota", "tipo de bota", order),

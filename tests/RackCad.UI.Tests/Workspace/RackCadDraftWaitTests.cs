@@ -118,8 +118,8 @@ namespace RackCad.UI.Tests
             rig.Window.StartNewSelective();
             Assert.Equal(RackCadDraftNaming.MaxPerDrawing - 1, rig.Window.Drafts.Count);
 
-            // A Push Back, which is born at once, took the last place meanwhile.
-            rig.Window.StartNewPushBack();
+            // A cama, which is born at once, took the last place meanwhile.
+            rig.Window.StartNewCama();
             rig.Door.AnswerTheRead(Holguras());
             Assert.Equal(RackCadDraftNaming.MaxPerDrawing, rig.Window.Drafts.Count);
             Assert.Equal((RackCadDraftNaming.LimitText, true), (rig.Window.ActionMessage, rig.Window.ActionFailed));
@@ -185,8 +185,8 @@ namespace RackCad.UI.Tests
         public void OtherSystemsAreBornAtOnce()
         {
             var rig = new DraftRig();
-            rig.Window.StartNewPushBack(); // a Dinámico waits since I-74 Lote 15 (DynamicLinksWindowTests)
-            Assert.Equal(new[] { "Push Back" }, rig.Window.Drafts.Select(draft => draft.SystemLabel).ToArray());
+            rig.Window.StartNewCama(); // a Dinámico waits since I-74 Lote 15 and a Push Back since Lote 17 (DynamicLinksWindowTests, PushBackLinksWindowTests)
+            Assert.Equal(new[] { "Cama" }, rig.Window.Drafts.Select(draft => draft.SystemLabel).ToArray());
             Assert.True(rig.Window.DuplicateDraft(rig.Window.Drafts[0]).Opened);
 
             Assert.Equal(2, rig.Window.Drafts.Count);

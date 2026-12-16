@@ -137,7 +137,7 @@ namespace RackCad.UI.VentanaRackCad
                 : Array.Empty<SelectiveLinkedFieldItem>();
 
         bool IRackCadSafetyPanelHost.LinksSafetyByPost(string type)
-            => _linkOptions.ContainsKey(DynamicSafetyProperties.BotaPost)
+            => _links.Offers(DynamicSafetyProperties.BotaPost)
                && RackCadSafetyEdit.FamiliesOf(RackCadSafetySystem.Dynamic).Any(family => SelectiveSafetyDefaults.IsType(family, type))
                && !SelectiveSafetyDefaults.IsType(type, SelectiveSafetyDefaults.GuiaType);
 
@@ -175,14 +175,6 @@ namespace RackCad.UI.VentanaRackCad
                 .Where(item => item?.Linked != null).Select(item => item.Linked).ToList();
 
         // A family, a post or a level that left takes its fields, also the ones the inspector does not show now.
-        private void DropGoneSafety()
-        {
-            foreach (var key in _linkItems.Keys.Where(key => key.StartsWith(SafetyKey, StringComparison.Ordinal)).ToList())
-            {
-                if (_linkItems[key] is not { } item || item.Elements.All(element => _editor.ValueOf(element).HasValue)) continue;
-                _linkItems.Remove(key);
-                if (item.Linked?.IsPending == true) Drop(item.Linked.NamedLabel, item.Error);
-            }
-        }
+        private void DropGoneSafety() => _links.DropGone(SafetyKey);
     }
 }

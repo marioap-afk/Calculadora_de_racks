@@ -136,14 +136,15 @@ namespace RackCad.UI.VentanaRackCad
                 RaiseWaiting();
                 if (wait != null) DraftRead(wait, read);
                 else if (_variablesPages.TryGetValue(request.Session, out var page)) page.Load(read, RackList.ListedNameOf);
-                if (read.Read) DynamicsTakeVariables(request.Session, read.Registry);
+                if (read.Read) EditorsTakeVariables(request.Session, read.Registry);
             });
         }
 
-        // I-74 Lote 15: the variables of the drawing were read again, so the Dinámicos open in the window offer the ones of now.
-        private void DynamicsTakeVariables(SessionId session, ProjectVariablesReadResult registry)
+        // I-74 Lotes 15 and 17: the variables of the drawing were read again, so the Dinámicos and the Push Back open in the window offer the ones of now.
+        private void EditorsTakeVariables(SessionId session, ProjectVariablesReadResult registry)
         {
             foreach (var pair in _dynamicDrafts.Where(p => p.Key.Session == session).ToList()) pair.Value.Editor.TakeVariables(registry);
+            foreach (var pair in _pushBackDrafts.Where(p => p.Key.Session == session).ToList()) pair.Value.Editor.TakeVariables(registry);
         }
 
         // «Actualizar» of the page: the whole draft, with what the page read, in ONE request of the door (VA-02).
@@ -222,7 +223,7 @@ namespace RackCad.UI.VentanaRackCad
                     foreach (var entry in _draftEntries.Where(e => e.Session == session))
                     {
                         (entry.Editor as SelectiveEditorViewModel)?.OfferReopen();
-                        (entry.Editor as DynamicEditorViewModel)?.OfferReopen(); // I-74 Lote 15: until the page reads the variables again, below
+                        (entry.Editor as IDraftLinkHost)?.OfferReopen(); // I-74 Lotes 15 and 17: until the page reads the variables again, below
                     }
 
                 if (!_variablesPages.TryGetValue(session, out var page)) return;
@@ -241,8 +242,8 @@ namespace RackCad.UI.VentanaRackCad
             });
         }
 
-        // VA-04: the racks, among the ones the page would redraw, that have an unwritten draft in the window: a Selectivo, or a Dinámico (I-74
-        // Lote 15). The page «Plantillas» asks it too.
+        // VA-04: the racks, among the ones the page would redraw, that have an unwritten draft in the window: a Selectivo, a Dinámico (I-74
+        // Lote 15) or a Push Back (Lote 17). The page «Plantillas» asks it too.
         private IReadOnlyList<(string RackId, string Name)> VariablesConflictsOf(SessionId session, IReadOnlyList<string> racks)
         {
             var conflicts = new List<(string RackId, string Name)>();
@@ -252,6 +253,8 @@ namespace RackCad.UI.VentanaRackCad
                     conflicts.Add((rack, SelectiveNameOf(entry)));
                 else if (_dynamicDrafts.TryGetValue((session, rack), out var dynamic) && (dynamic.Editor.IsDirty || dynamic.Editor.IsWriting))
                     conflicts.Add((rack, DynamicNameOf(dynamic.Editor)));
+                else if (_pushBackDrafts.TryGetValue((session, rack), out var pushBack) && (pushBack.Editor.IsDirty || pushBack.Editor.IsWriting))
+                    conflicts.Add((rack, PushBackNameOf(pushBack)));
             }
 
             return conflicts;

@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using RackCad.Application.Bom;
 using RackCad.Application.Persistence;
+using RackCad.Application.ProjectVariables;
 using RackCad.Application.Systems.Dynamic;
 using RackCad.Application.Systems.PushBack;
 using RackCad.Application.Systems.Selective;
@@ -143,7 +144,37 @@ namespace RackCad.UI.VentanaRackCad
     }
 
     /// <summary>One side of «Estructura longitudinal por lado»: the proposal, what is drawn and the manual adjustment (a field).</summary>
-    public sealed record PushBackStructureItem(string Side, string Proposed, string Effective, DynamicFieldItem Override);
+    public sealed class PushBackStructureItem : ObservableObject
+    {
+        private string _proposed;
+        private string _effective;
+        private DynamicFieldItem _override;
+
+        internal PushBackStructureItem(string side, string proposed, string effective, DynamicFieldItem manual)
+        {
+            Side = side;
+            _proposed = proposed;
+            _effective = effective;
+            _override = manual;
+        }
+
+        public string Side { get; }
+
+        public string Proposed { get => _proposed; private set => SetProperty(ref _proposed, value); }
+
+        public string Effective { get => _effective; private set => SetProperty(ref _effective, value); }
+
+        public DynamicFieldItem Override { get => _override; private set => SetProperty(ref _override, value); }
+
+        // In place, as the fields: the box under the hand of the user stays the same one (I-74 Lote 17).
+        internal void Refresh(PushBackStructureItem next)
+        {
+            Proposed = next.Proposed;
+            Effective = next.Effective;
+            if (_override.GetType() == next.Override.GetType()) _override.Refresh(next.Override);
+            else Override = next.Override;
+        }
+    }
 
     /// <summary>One box of «Restaurar layout…» (question 6): marked by default, off when it has nothing to give back.</summary>
     public sealed class PushBackRestoreBox : ObservableObject
@@ -197,6 +228,7 @@ namespace RackCad.UI.VentanaRackCad
         private (int Front, int Level) _anchor;
         private int _selectedTab = MatrixTabIndex;
         private bool _dirty;
+        private bool _designDirty;
         private bool _writing;
         private bool _writeTaken;
         private bool _confirmingClose;
@@ -242,10 +274,13 @@ namespace RackCad.UI.VentanaRackCad
         /// The JSON the draft was loaded from. When it could not be recomposed it is the base of «Modificado» and what «Descartar» loads again
         /// (review of 24adfee7, point 3); a draft that recomposed takes its own design as the base.
         /// </param>
+        /// <param name="linked">The options of its linkable fields, from the variables of the drawing (I-74 Lote 17); null = its fields take only numbers.</param>
         public PushBackEditorViewModel(PushBackDraftEditor draft, string rackId, Action<PushBackEditorViewModel> update = null, bool isNewRack = false,
-            string readDesignJson = null)
+            string readDesignJson = null, IReadOnlyDictionary<PropertyId, LinkedPropertyOptionsResult> linked = null)
         {
             _draft = draft ?? throw new ArgumentNullException(nameof(draft));
+            _links = new DraftLinkFields(this);
+            _links.SetOptions(linked);
             _readJson = draft.DesignJson() == null ? readDesignJson : null;
             RackId = rackId;
             _update = update;
@@ -311,7 +346,7 @@ namespace RackCad.UI.VentanaRackCad
 
         public bool IsNewRack => _isNewRack;
 
-        public bool CanUpdate => _update != null && !_isNewRack && _dirty && CanEdit && !PropertiesBlockUpdate && _draft.Design != null
+        public bool CanUpdate => _update != null && !_isNewRack && _dirty && CanEdit && !PropertiesBlockUpdate && !LinkPending && _draft.Design != null
                                  && string.IsNullOrEmpty(_draft.LastError) && !_draft.IsOutputBlocked;
 
         public string UpdateBlockedText
@@ -325,6 +360,7 @@ namespace RackCad.UI.VentanaRackCad
                 if (!string.IsNullOrEmpty(_draft.LastError)) return _draft.LastError;
                 if (_draft.IsOutputBlocked) return "No se puede escribir: " + _draft.OutputStatus;
                 if (PropertiesBlockUpdate) return PropertiesTab.BlockedText;
+                if (LinkPendingText is { } pending) return pending; // I-74 Lote 17: the text of a linkable field is not confirmed
                 return string.Empty;
             }
         }
@@ -395,7 +431,7 @@ namespace RackCad.UI.VentanaRackCad
             if (!IsTwoSided || _draft.Composite.ActiveSelection == selection) return;
             _draft.SetSelection(selection);
             NormalizeSelection();
-            RebuildSelection();
+            SelectionChanged();
             RaiseSides();
         }
 
@@ -430,6 +466,13 @@ namespace RackCad.UI.VentanaRackCad
             _draft.Catalog, _draft.State.HeaderConstruction, _draft.State.PostCatalogId, _draft.State.PostPeralte,
             (construction, profile) =>
             {
+                // I-74 Lote 17: a text of a linkable field that is not confirmed stops the change, as in the other editors.
+                if (LinkPendingText is { } pending)
+                {
+                    Rebuild();
+                    return pending;
+                }
+
                 RackHeaderTypeChange change = null;
                 return SayHeaderType(Apply(() =>
                 {
@@ -439,7 +482,8 @@ namespace RackCad.UI.VentanaRackCad
                     _draft.State.PostCatalogId = change.PostId;
                     _draft.State.PostPeralte = change.Peralte;
                 }, null), change);
-            }, !CanEdit, _draft.State.CabeceraTemplate).Append(TemplateChoice()).ToList();
+            }, !CanEdit, _draft.State.CabeceraTemplate)
+            .Select(list => list.Key == "post" ? _links.Governed(list, PushBackLinkedProperties.Post) : list).Append(TemplateChoice()).ToList();
 
         public IReadOnlyList<SelectiveChoiceItem> PostChoices => _postChoices;
 
@@ -696,7 +740,7 @@ namespace RackCad.UI.VentanaRackCad
                 _anchor = _primary;
             }
 
-            RebuildSelection();
+            SelectionChanged();
         }
 
         /// <summary>«F1»…: every cell of that front (a front in blank: the front alone, for its fields).</summary>
@@ -708,7 +752,7 @@ namespace RackCad.UI.VentanaRackCad
             _primary = (frontIndex, 0);
             _selected.Add(_primary);
             _anchor = _primary;
-            RebuildSelection();
+            SelectionChanged();
         }
 
         /// <summary>«N1»…: that level in every front that has it.</summary>
@@ -720,7 +764,7 @@ namespace RackCad.UI.VentanaRackCad
             foreach (var cell in cells) _selected.Add(cell);
             _primary = cells[0];
             _anchor = _primary;
-            RebuildSelection();
+            SelectionChanged();
         }
 
         /// <summary>«Todo»: every cell of the rack, of the sides shown.</summary>
@@ -733,7 +777,7 @@ namespace RackCad.UI.VentanaRackCad
             _primary = _selected.Count > 0 ? _selected.OrderBy(c => c.Front).ThenBy(c => c.Level).First() : (0, 0);
             _selected.Add(_primary);
             _anchor = _primary;
-            RebuildSelection();
+            SelectionChanged();
         }
 
         // The selection keeps only what exists in the sides shown (a reduction, another side); it is never empty.
@@ -758,17 +802,19 @@ namespace RackCad.UI.VentanaRackCad
         public string SetFrontCount(string text)
         {
             if (!UiSupport.TryInt(text, out var count) || count < 1) return "La cantidad de frentes debe ser un entero mayor o igual que 1.";
-            return Apply(() =>
-            {
-                // The template of a new front is the front selected, as the matrix of the classic editor clones it.
-                foreach (var side in _draft.Sides())
-                {
-                    var matrix = _draft.Side(side).Structure;
-                    if (_primary.Front < matrix.Count) matrix.ToggleCell(_primary.Front, 0, extendSelection: false);
-                }
+            return Apply(() => PutFrontCount(count), null);
+        }
 
-                _draft.SetSlotCount(count);
-            }, null);
+        private void PutFrontCount(int count)
+        {
+            // The template of a new front is the front selected, as the matrix of the classic editor clones it.
+            foreach (var side in _draft.Sides())
+            {
+                var matrix = _draft.Side(side).Structure;
+                if (_primary.Front < matrix.Count) matrix.ToggleCell(_primary.Front, 0, extendSelection: false);
+            }
+
+            _draft.SetSlotCount(count);
         }
 
         /// <summary>«En blanco» of the primary front in the sides the selection writes («conserva claro y estructura, sin niveles»).</summary>
@@ -813,6 +859,7 @@ namespace RackCad.UI.VentanaRackCad
 
             // Loaded again even when it does not recompose (a rack opened that way goes back to how it was read, review point 3).
             if (baseline != null && !_draft.LoadFrom(baseline, _baselineName)) _readJson = _baselineJson;
+            _links.Reset(); // I-74 Lote 17
             TakeBaseline();
             _propertiesTab?.Reset();
             _confirmingClose = false;
@@ -922,6 +969,7 @@ namespace RackCad.UI.VentanaRackCad
             }
 
             OnPropertyChanged(nameof(IsNewRack));
+            OnPropertyChanged(nameof(OffersReopen));
             OnPropertyChanged(nameof(InsertViewLabel));
             RaiseState();
         }
@@ -958,15 +1006,24 @@ namespace RackCad.UI.VentanaRackCad
             _baselineJson = CurrentJson();
             _baselineName = (_draft.Name ?? string.Empty).Trim();
             _dirty = false;
+            _designDirty = false;
             RaiseState();
         }
 
         // «Modificado» is a difference with what the drawing has (as last read or written), never a gesture.
         private void UpdateDirty()
         {
-            var dirty = !string.Equals(CurrentJson(), _baselineJson, StringComparison.Ordinal)
+            _designDirty = !string.Equals(CurrentJson(), _baselineJson, StringComparison.Ordinal);
+            RefreshDirty();
+        }
+
+        // The same with the design as it was last compared: what each letter of a linkable field asks (I-74 Lote 17).
+        private void RefreshDirty()
+        {
+            var dirty = _designDirty
                         || !string.Equals((_draft.Name ?? string.Empty).Trim(), _baselineName, StringComparison.Ordinal)
-                        || PropertiesDirty;
+                        || PropertiesDirty
+                        || LinkPending; // a text that is not confirmed
             if (dirty == _dirty) return;
             _dirty = dirty;
             if (!dirty) SetConfirmingClose(false);
@@ -992,6 +1049,7 @@ namespace RackCad.UI.VentanaRackCad
             }
 
             var copy = _draft.Capture();
+            var links = _draft.SnapshotLinks(); // I-74 Lote 17
             try
             {
                 change();
@@ -999,8 +1057,9 @@ namespace RackCad.UI.VentanaRackCad
             catch (InvalidOperationException ex) when (refusalOnThrow)
             {
                 _draft.Restore(copy);
-                Say(ex.Message, error: true);
+                _draft.RestoreLinks(links);
                 Rebuild();
+                Say(Join(ex.Message, TakeDropped()), error: true);
                 return ex.Message;
             }
 
@@ -1008,18 +1067,19 @@ namespace RackCad.UI.VentanaRackCad
             {
                 var reason = _draft.LastError;
                 _draft.Restore(copy);
+                _draft.RestoreLinks(links);
                 // The draft is back to its last valid recomposition: the refused value does not block «Actualizar» (I-09 of Dinámico).
                 _draft.InputsRestoredToLastValid();
-                Say(reason, error: true);
                 NormalizeSelection();
                 Rebuild();
+                Say(Join(reason, TakeDropped()), error: true);
                 return reason;
             }
 
-            Say(_draft.OutputStatus ?? string.Empty, error: _draft.IsOutputBlocked);
             NormalizeSelection();
             Rebuild();
             UpdateDirty();
+            Say(Join(_draft.OutputStatus, TakeDropped()), error: _draft.IsOutputBlocked);
             return null;
         }
 
@@ -1055,7 +1115,7 @@ namespace RackCad.UI.VentanaRackCad
             MergeChoices(ref _topeChoices, BuildTopeChoices(), nameof(TopeChoices));
             _calculated = BuildCalculated();
             _modules = BuildModules();
-            _structure = BuildStructure();
+            MergeStructure(BuildStructure());
             _extremes = BuildExtremes();
             RebuildSafetyPanel(); // PB-S03
             OnPropertyChanged(nameof(Calculated));
@@ -1074,6 +1134,7 @@ namespace RackCad.UI.VentanaRackCad
             OnPropertyChanged(nameof(ReferencePalletsSummary));
             OnPropertyChanged(nameof(TopeSummary));
             OnPropertyChanged(nameof(TopeNote));
+            RebuildBoxes(); // I-74 Lote 17
             RaiseSides();
             RebuildSelection();
             RefreshInsertPanel();
@@ -1082,7 +1143,8 @@ namespace RackCad.UI.VentanaRackCad
 
         private void Merge(ref IReadOnlyList<DynamicFieldItem> current, IReadOnlyList<DynamicFieldItem> next, string propertyName)
         {
-            if (current.Count == next.Count && current.Select(f => f.Key).SequenceEqual(next.Select(f => f.Key), StringComparer.Ordinal))
+            // A field that becomes linkable, or stops being it (a selection with no cells), is another item (I-74 Lote 17).
+            if (current.Select(f => (f.Key, f.GetType())).SequenceEqual(next.Select(f => (f.Key, f.GetType()))))
             {
                 for (var i = 0; i < current.Count; i++) current[i].Refresh(next[i]);
                 return;
@@ -1095,6 +1157,20 @@ namespace RackCad.UI.VentanaRackCad
         private void MergeChoices(ref IReadOnlyList<SelectiveChoiceItem> current, IReadOnlyList<SelectiveChoiceItem> next, string propertyName)
         {
             if (SelectiveChoiceItem.RefreshList(ref current, next)) OnPropertyChanged(propertyName);
+        }
+
+        private void MergeStructure(IReadOnlyList<PushBackStructureItem> next)
+        {
+            if (_structure.Count != next.Count) _structure = next;
+            else for (var i = 0; i < next.Count; i++) _structure[i].Refresh(next[i]);
+        }
+
+        // The user chose other cells, or the other side: the inspector writes those, and a text that was not confirmed in it is said (I-74 Lote 17).
+        private void SelectionChanged()
+        {
+            RebuildSelection();
+            if (TakeDropped() is { Length: > 0 } dropped) Say(dropped, error: false);
+            LinkChanged();
         }
 
         private void RebuildSelection()
@@ -1148,6 +1224,7 @@ namespace RackCad.UI.VentanaRackCad
             Merge(ref _beamFields, BuildBeamFields(), nameof(BeamFields));
             MergeChoices(ref _bedsChoices, BuildBedsChoices(), nameof(BedsChoices));
             Merge(ref _frontFields, BuildFrontFields(), nameof(FrontFields));
+            RebuildSelectionLinks(); // I-74 Lote 17
             OnPropertyChanged(nameof(SelectionTope));
             OnPropertyChanged(nameof(SelectionTopeLabel));
             OnPropertyChanged(nameof(SelectionDrawPallet));
@@ -1224,22 +1301,24 @@ namespace RackCad.UI.VentanaRackCad
             var pallet = _draft.State.Pallet;
             return new[]
             {
-                Number("depth", "Profundidad de tarima", "in", new[] { pallet.Depth }, v => v > 0.0, "Fondo inválido.",
-                    v => _draft.State.Pallet = new PalletSpecification(pallet.Front, v, pallet.Height, pallet.Weight, pallet.WeightUnit)),
-                CellNumber("front", "Ancho de tarima", "in", cells, c => c.PalletFront, (c, v) => c.PalletFront = v, v => v > 0.0, allSides: true),
-                CellNumber("height", "Alto de tarima", "in", cells, c => c.PalletHeight, (c, v) => c.PalletHeight = v, v => v > 0.0, allSides: true),
-                CellNumber("weight", "Peso de tarima", pallet.WeightUnit ?? "kg", cells, c => c.PalletWeight, (c, v) => c.PalletWeight = v, v => v >= 0.0, allSides: true),
-                new DynamicFieldItem("fronts", "Frentes", string.Empty, _draft.SlotCount.ToString(CultureInfo.InvariantCulture), string.Empty, SetFrontCount, !CanEdit),
-                FrontInt("positions", "Carriles por frente", fronts, f => f.Row.PalletCount, 1, (targets, v) => _draft.SetPositions(targets, v, allSides: true)),
-                FrontInt("levels", "Niveles", present, f => f.Row.LoadLevels, 1, (targets, v) => _draft.SetLevels(targets, v, allSides: true)),
+                Linkable(Number("depth", "Profundidad de tarima", "in", new[] { pallet.Depth }, v => v > 0.0, "Fondo inválido.",
+                    v => _draft.State.Pallet = new PalletSpecification(pallet.Front, v, pallet.Height, pallet.Weight, pallet.WeightUnit)), PushBackLinkedProperties.PalletDepth),
+                CellNumber("front", "Ancho de tarima", "in", cells, c => c.PalletFront, (c, v) => c.PalletFront = v, v => v > 0.0, PushBackLinkedProperties.PalletFront, allSides: true),
+                CellNumber("height", "Alto de tarima", "in", cells, c => c.PalletHeight, (c, v) => c.PalletHeight = v, v => v > 0.0, PushBackLinkedProperties.PalletHeight, allSides: true),
+                CellNumber("weight", "Peso de tarima", pallet.WeightUnit ?? "kg", cells, c => c.PalletWeight, (c, v) => c.PalletWeight = v, v => v >= 0.0, PushBackLinkedProperties.PalletWeight, allSides: true),
+                Linkable(new DynamicFieldItem("fronts", "Frentes", string.Empty, _draft.SlotCount.ToString(CultureInfo.InvariantCulture), string.Empty, SetFrontCount, !CanEdit),
+                    PushBackLinkedProperties.Fronts, byHand: v => PutFrontCount((int)Math.Round(v))),
+                FrontInt("positions", "Carriles por frente", fronts, f => f.Row.PalletCount, 1, (targets, v) => _draft.SetPositions(targets, v, allSides: true), PushBackLinkedProperties.Lanes),
+                FrontInt("levels", "Niveles", present, f => f.Row.LoadLevels, 1, (targets, v) => _draft.SetLevels(targets, v, allSides: true), PushBackLinkedProperties.Levels),
                 FrontInt("deep", "Posiciones de fondo", fronts, f => f.Row.PalletsDeep, 2,
-                    (targets, v) => _draft.WriteFronts(targets, (_, state, front) => state.Structure.Fronts[front].PalletsDeep = v, allSides: true)),
+                    (targets, v) => _draft.WriteFronts(targets, (_, state, front) => state.Structure.Fronts[front].PalletsDeep = v, allSides: true), PushBackLinkedProperties.PalletsDeep),
                 FrontNumber("first", "Alto del 1er nivel", "in", present, f => f.Row.FirstLevelHeight, v => v >= 0.0,
                     "El inicio del primer larguero debe ser mayor o igual que cero.",
-                    (targets, v) => _draft.WriteFronts(targets, (side, state, front) => { if (_draft.IsPresent(side, front)) state.Structure.Fronts[front].FirstLevelHeight = v; }, allSides: true)),
-                CellNumber("clear", "Claro sobre la tarima", "in", cells, c => c.ClearHeight, (c, v) => c.ClearHeight = v, v => v >= 0.0, allSides: true),
-                Number("tolerance", "Tolerancia", "in", new[] { _draft.State.PalletTolerance }, v => v > 0.0, "La tolerancia debe ser un número mayor que cero.",
-                    v => _draft.State.PalletTolerance = v),
+                    (targets, v) => _draft.WriteFronts(targets, (side, state, front) => { if (_draft.IsPresent(side, front)) state.Structure.Fronts[front].FirstLevelHeight = v; }, allSides: true),
+                    PushBackLinkedProperties.FirstLevel),
+                CellNumber("clear", "Claro sobre la tarima", "in", cells, c => c.ClearHeight, (c, v) => c.ClearHeight = v, v => v >= 0.0, PushBackLinkedProperties.Clear, allSides: true),
+                Linkable(Number("tolerance", "Tolerancia", "in", new[] { _draft.State.PalletTolerance }, v => v > 0.0, "La tolerancia debe ser un número mayor que cero.",
+                    v => _draft.State.PalletTolerance = v), PushBackLinkedProperties.Tolerance),
             };
         }
 
@@ -1248,19 +1327,19 @@ namespace RackCad.UI.VentanaRackCad
             ? Array.Empty<DynamicFieldItem>()
             : new[]
             {
-                Number("gap", "Hueco entre lados", "in", new[] { _draft.Composite.Gap }, v => v >= 0.0, "El hueco debe ser un número mayor o igual que cero.",
-                    v => _draft.Composite.SetGap(v)),
+                Linkable(Number("gap", "Hueco entre lados", "in", new[] { _draft.Composite.Gap }, v => v >= 0.0, "El hueco debe ser un número mayor o igual que cero.",
+                    v => _draft.Composite.SetGap(v)), PushBackLinkedProperties.Gap, offered: _draft.HasSideB),
             };
 
         private IReadOnlyList<DynamicFieldItem> BuildPostFields() => new[]
         {
-            _draft.State.HeaderConstruction == FrameConstruction.StructuralBolted
+            Linkable(_draft.State.HeaderConstruction == FrameConstruction.StructuralBolted
                 ? new DynamicFieldItem("peralte", "Peralte de poste", "in", Num(_draft.State.PostPeralte), "Lo da el poste seleccionado.",
                     null, isReadOnly: true)
                 : Number("peralte", "Peralte de poste (0 = el de la cabecera)", "in", new[] { _draft.State.PostPeralte }, v => v >= 0.0,
-                    "El peralte de poste debe ser un número mayor o igual que cero.", v => _draft.State.PostPeralte = v),
-            Number("scale", "Escala de texto (1 = 6\")", string.Empty, new[] { _draft.State.AnnotationScale }, v => v > 0.0,
-                "La escala de texto debe ser mayor que cero.", v => _draft.State.AnnotationScale = v),
+                    "El peralte de poste debe ser un número mayor o igual que cero.", v => _draft.State.PostPeralte = v), PushBackLinkedProperties.PostPeralte),
+            Linkable(Number("scale", "Escala de texto (1 = 6\")", string.Empty, new[] { _draft.State.AnnotationScale }, v => v > 0.0,
+                "La escala de texto debe ser mayor que cero.", v => _draft.State.AnnotationScale = v), PushBackLinkedProperties.TextScale),
         };
 
         private IReadOnlyList<SelectiveChoiceItem> BuildPostChoices()
@@ -1271,8 +1350,8 @@ namespace RackCad.UI.VentanaRackCad
             var pallet = _draft.State.Pallet;
             return new[]
             {
-                new SelectiveChoiceItem("dims", "Cotas", dims, ((int)_draft.State.Dimensions).ToString(CultureInfo.InvariantCulture), string.Empty,
-                    value => Apply(() => _draft.State.Dimensions = (DimensionDetail)int.Parse(value, CultureInfo.InvariantCulture), null), !CanEdit),
+                _links.Governed(new SelectiveChoiceItem("dims", "Cotas", dims, ((int)_draft.State.Dimensions).ToString(CultureInfo.InvariantCulture), string.Empty,
+                    value => Apply(() => _draft.State.Dimensions = (DimensionDetail)int.Parse(value, CultureInfo.InvariantCulture), null), !CanEdit), PushBackLinkedProperties.Dimensions),
                 new SelectiveChoiceItem("unit", "Unidad del peso", units, pallet.WeightUnit ?? "kg", string.Empty,
                     unit => Apply(() => _draft.State.Pallet = new PalletSpecification(pallet.Front, pallet.Depth, pallet.Height, pallet.Weight, unit), null), !CanEdit),
             };
@@ -1304,10 +1383,10 @@ namespace RackCad.UI.VentanaRackCad
             var cells = SelectedTargets().ToList();
             return new[]
             {
-                CellNumber("cFront", "Ancho de tarima", "in", cells, c => c.PalletFront, (c, v) => c.PalletFront = v, v => v > 0.0),
-                CellNumber("cHeight", "Alto de tarima", "in", cells, c => c.PalletHeight, (c, v) => c.PalletHeight = v, v => v > 0.0),
-                CellNumber("cWeight", "Peso de tarima", _draft.State.Pallet.WeightUnit ?? "kg", cells, c => c.PalletWeight, (c, v) => c.PalletWeight = v, v => v >= 0.0),
-                CellNumber("cClear", "Claro sobre la tarima", "in", cells, c => c.ClearHeight, (c, v) => c.ClearHeight = v, v => v >= 0.0),
+                CellNumber("cFront", "Ancho de tarima", "in", cells, c => c.PalletFront, (c, v) => c.PalletFront = v, v => v > 0.0, PushBackLinkedProperties.PalletFront),
+                CellNumber("cHeight", "Alto de tarima", "in", cells, c => c.PalletHeight, (c, v) => c.PalletHeight = v, v => v > 0.0, PushBackLinkedProperties.PalletHeight),
+                CellNumber("cWeight", "Peso de tarima", _draft.State.Pallet.WeightUnit ?? "kg", cells, c => c.PalletWeight, (c, v) => c.PalletWeight = v, v => v >= 0.0, PushBackLinkedProperties.PalletWeight),
+                CellNumber("cClear", "Claro sobre la tarima", "in", cells, c => c.ClearHeight, (c, v) => c.ClearHeight = v, v => v >= 0.0, PushBackLinkedProperties.Clear),
             };
         }
 
@@ -1321,15 +1400,22 @@ namespace RackCad.UI.VentanaRackCad
             var inherited = cells.Select(c => _draft.Side(c.Side).Structure.Fronts[c.Front].PalletsDeep).Distinct().ToList();
             var hint = !same ? Varies : inherited.Count == 1 ? "Vacío = las del frente (" + inherited[0].ToString(CultureInfo.InvariantCulture) + ")." : "Vacío = las de su frente.";
             var addresses = SelectedCells().ToList();
-            return new[]
-            {
-                new DynamicFieldItem("cFondo", "Posiciones de fondo de la celda", string.Empty, text, hint, input =>
+
+            // I-74 Lote 17: a run crosses the rack and its fondo is one, of the cell of the rack; the others have one in each side. A selection with
+            // both has no field of a variable: the two are written apart.
+            var running = cells.Count(c => _draft.BedsAt(c.Front, c.Level) is PushBackCellBeds.CorridaAToB or PushBackCellBeds.CorridaBToA);
+            var ofRuns = running > 0 && running == cells.Count;
+            var field = new DynamicFieldItem(ofRuns ? "cFondoRun" : "cFondo", "Posiciones de fondo de la celda", string.Empty, text, hint, input =>
                 {
                     if (string.IsNullOrWhiteSpace(input)) return Apply(() => _draft.SetCellFondo(addresses, null), null);
                     if (!UiSupport.TryInt(input, out var deep) || deep < PushBackCellDepth.MinimumPalletsDeep)
                         return "Debe ser un entero mayor o igual que " + PushBackCellDepth.MinimumPalletsDeep.ToString(CultureInfo.InvariantCulture) + ", o vacío.";
                     return Apply(() => _draft.SetCellFondo(addresses, deep), null);
-                }, !CanEdit || cells.Count == 0),
+                }, !CanEdit || cells.Count == 0);
+            return new[]
+            {
+                ofRuns ? Linkable(field, PushBackLinkedProperties.RunFondo, RackPlacesOf(addresses))
+                    : Linkable(field, PushBackLinkedProperties.CellFondo, PlacesOf(cells), offered: running == 0),
             };
         }
 
@@ -1338,27 +1424,28 @@ namespace RackCad.UI.VentanaRackCad
         {
             var cells = SelectedTargets().ToList();
             var readOnly = !CanEdit || cells.Count == 0;
+            var at = PlacesOf(cells); // I-74 Lote 17: a list is read only while a variable gives it in every cell
             var inOut = DynamicRackLevelGeometry.CompatibleInOutBeams(_draft.Catalog).Select(b => new SelectiveChoiceOption(b.Id, b.Label)).ToList();
             var inter = DynamicRackLevelGeometry.CompatibleIntermediateBeams(_draft.Catalog).Select(b => new SelectiveChoiceOption(b.Id, b.Label)).ToList();
             var rear = _draft.AllowedRearPeraltes().Select(p => new SelectiveChoiceOption(Num(p), Num(p) + " in")).ToList();
             return new[]
             {
-                Choice("cInOutBeam", "Larguero IN/OUT", inOut, cells, c => c.Cell.InOutBeamCatalogId, readOnly, id => (c =>
+                _links.Governed(Choice("cInOutBeam", "Larguero IN/OUT", inOut, cells, c => c.Cell.InOutBeamCatalogId, readOnly, id => (c =>
                 {
                     c.Cell.InOutBeamCatalogId = id;
                     c.Cell.InOutBeamDepth = KeepAllowed(id, c.Cell.InOutBeamDepth, DynamicRackDefaults.DefaultBeamDepth);
-                })),
-                PeralteChoice("cInOutPeralte", "Peralte IN/OUT", cells, c => c.Cell.InOutBeamCatalogId, DynamicRackDefaults.DefaultBeamDepth,
-                    c => c.Cell.InOutBeamDepth, (c, v) => c.Cell.InOutBeamDepth = v, readOnly),
-                Choice("cInterBeam", "Larguero intermedio", inter, cells, c => c.Cell.IntermediateBeamCatalogId, readOnly, id => (c =>
+                })), PushBackLinkedProperties.InOutBeam, at),
+                _links.Governed(PeralteChoice("cInOutPeralte", "Peralte IN/OUT", cells, c => c.Cell.InOutBeamCatalogId, DynamicRackDefaults.DefaultBeamDepth,
+                    c => c.Cell.InOutBeamDepth, (c, v) => c.Cell.InOutBeamDepth = v, readOnly), PushBackLinkedProperties.InOutPeralte, at),
+                _links.Governed(Choice("cInterBeam", "Larguero intermedio", inter, cells, c => c.Cell.IntermediateBeamCatalogId, readOnly, id => (c =>
                 {
                     c.Cell.IntermediateBeamCatalogId = id;
                     c.Cell.IntermediateBeamDepth = KeepAllowed(id, c.Cell.IntermediateBeamDepth, DynamicRackDefaults.DefaultIntermediateBeamDepth);
-                })),
-                PeralteChoice("cInterPeralte", "Peralte intermedio", cells, c => c.Cell.IntermediateBeamCatalogId, DynamicRackDefaults.DefaultIntermediateBeamDepth,
-                    c => c.Cell.IntermediateBeamDepth, (c, v) => c.Cell.IntermediateBeamDepth = v, readOnly),
-                Choice("cRearPeralte", "Peralte posterior", rear, cells, c => Num(c.Push.HighEndBeamPeralte), readOnly,
-                    value => (c => c.Push.HighEndBeamPeralte = double.Parse(value, CultureInfo.InvariantCulture))),
+                })), PushBackLinkedProperties.IntermediateBeam, at),
+                _links.Governed(PeralteChoice("cInterPeralte", "Peralte intermedio", cells, c => c.Cell.IntermediateBeamCatalogId, DynamicRackDefaults.DefaultIntermediateBeamDepth,
+                    c => c.Cell.IntermediateBeamDepth, (c, v) => c.Cell.IntermediateBeamDepth = v, readOnly), PushBackLinkedProperties.IntermediatePeralte, at),
+                _links.Governed(Choice("cRearPeralte", "Peralte posterior", rear, cells, c => Num(c.Push.HighEndBeamPeralte), readOnly,
+                    value => (c => c.Push.HighEndBeamPeralte = double.Parse(value, CultureInfo.InvariantCulture))), PushBackLinkedProperties.RearPeralte, at),
             };
         }
 
@@ -1377,15 +1464,15 @@ namespace RackCad.UI.VentanaRackCad
             var values = cells.Select(c => c.Cell.BeamLengthOverride).ToList();
             var same = values.Distinct().Count() <= 1;
             var text = same && values.Count > 0 && values[0].HasValue ? Num(values[0].Value) : string.Empty;
-            return new[]
+            return BeamLinks().Concat(new[]
             {
-                new DynamicFieldItem("cLength", "Largo manual (vacío = calculado)", "in", text, same ? string.Empty : Varies, input =>
+                Linkable(new DynamicFieldItem("cLength", "Largo manual (vacío = calculado)", "in", text, same ? string.Empty : Varies, input =>
                 {
                     if (string.IsNullOrWhiteSpace(input)) return Apply(() => WriteSelected((c, _) => c.BeamLengthOverride = null), null);
                     if (!UiSupport.TryNum(input, out var value) || value <= 0.0) return "Revisa los valores de tarima, claro y largueros de cada celda.";
                     return Apply(() => WriteSelected((c, _) => c.BeamLengthOverride = value), null);
-                }, !CanEdit || cells.Count == 0),
-            };
+                }, !CanEdit || cells.Count == 0), PushBackLinkedProperties.BeamLength, PlacesOf(cells)),
+            }).ToList();
         }
 
         // «Camas de la celda» (question 3), only in a two-way rack: one list that joins topology and direction.
@@ -1404,9 +1491,9 @@ namespace RackCad.UI.VentanaRackCad
             var values = addresses.Select(c => _draft.BedsAt(c.Front, c.Level).ToString()).Distinct().ToList();
             return new[]
             {
-                new SelectiveChoiceItem("cBeds", "Camas de la celda", options, values.Count == 1 ? values[0] : null, values.Count > 1 ? Varies : string.Empty,
+                _links.Governed(new SelectiveChoiceItem("cBeds", "Camas de la celda", options, values.Count == 1 ? values[0] : null, values.Count > 1 ? Varies : string.Empty,
                     value => Enum.TryParse<PushBackCellBeds>(value, out var beds) ? Apply(() => _draft.SetBeds(addresses, beds), null) : "Elige una de la lista.",
-                    !CanEdit || addresses.Count == 0),
+                    !CanEdit || addresses.Count == 0), PushBackLinkedProperties.Beds, RackPlacesOf(addresses)),
             };
         }
 
@@ -1421,15 +1508,16 @@ namespace RackCad.UI.VentanaRackCad
             var indices = SelectedFrontIndices().ToList();
             return new[]
             {
-                FrontInt("fPositions", "Carriles por frente", fronts, f => f.Row.PalletCount, 1, (_, v) => _draft.SetPositions(indices, v)),
-                FrontInt("fLevels", "Niveles", present, f => f.Row.LoadLevels, 1, (_, v) => _draft.SetLevels(indices, v)),
+                FrontInt("fPositions", "Carriles por frente", fronts, f => f.Row.PalletCount, 1, (_, v) => _draft.SetPositions(indices, v), PushBackLinkedProperties.Lanes),
+                FrontInt("fLevels", "Niveles", present, f => f.Row.LoadLevels, 1, (_, v) => _draft.SetLevels(indices, v), PushBackLinkedProperties.Levels),
                 FrontInt("fDeep", "Posiciones de fondo", fronts, f => f.Row.PalletsDeep, 2,
-                    (_, v) => _draft.WriteFronts(indices, (__, state, front) => state.Structure.Fronts[front].PalletsDeep = v)),
+                    (_, v) => _draft.WriteFronts(indices, (__, state, front) => state.Structure.Fronts[front].PalletsDeep = v), PushBackLinkedProperties.PalletsDeep),
                 FrontInt("fStart", "Empieza en la posición", fronts, f => f.Row.DepthStartPosition, 1,
-                    (_, v) => _draft.WriteFronts(indices, (__, state, front) => state.Structure.Fronts[front].DepthStartPosition = v)),
+                    (_, v) => _draft.WriteFronts(indices, (__, state, front) => state.Structure.Fronts[front].DepthStartPosition = v), PushBackLinkedProperties.DepthStart),
                 FrontNumber("fFirst", "Alto del 1er nivel", "in", present, f => f.Row.FirstLevelHeight, v => v >= 0.0,
                     "El inicio del primer larguero debe ser mayor o igual que cero.",
-                    (_, v) => _draft.WriteFronts(indices, (side, state, front) => { if (_draft.IsPresent(side, front)) state.Structure.Fronts[front].FirstLevelHeight = v; })),
+                    (_, v) => _draft.WriteFronts(indices, (side, state, front) => { if (_draft.IsPresent(side, front)) state.Structure.Fronts[front].FirstLevelHeight = v; }),
+                    PushBackLinkedProperties.FirstLevel),
             };
         }
 
@@ -1447,10 +1535,10 @@ namespace RackCad.UI.VentanaRackCad
             return new[]
             {
                 ManualHeightField(), // I-76: a template of fixed height gives it
-                OptionalNumber("derived", "Altura del poste derivado (vacío = la de la cabecera)", "in", a.DerivedPostHeight, "La altura del poste derivado debe ser mayor que cero, o vacía.", v => a.DerivedPostHeight = v),
-                OptionalNumber("reinforcement", "Altura del refuerzo (vacío = toda la altura)", "in", a.DerivedPostReinforcementHeight, "Altura de refuerzo del poste derivado inválida (deja vacío para altura completa).", v => a.DerivedPostReinforcementHeight = v),
-                OptionalInt("sepCount", "Separadores (cantidad; vacío = cálculo)", a.SeparatorCountOverride, "Cantidad de separadores inválida (entero >= 1, o vacío para el cálculo).", v => a.SeparatorCountOverride = v),
-                OptionalNumber("sepSpacing", "Separación de separadores (vacío = cálculo)", "in", a.SeparatorSpacingOverride, "Separación de separadores inválida (deja vacío para el cálculo).", v => a.SeparatorSpacingOverride = v),
+                Linkable(OptionalNumber("derived", "Altura del poste derivado (vacío = la de la cabecera)", "in", a.DerivedPostHeight, "La altura del poste derivado debe ser mayor que cero, o vacía.", v => a.DerivedPostHeight = v), PushBackLinkedProperties.DerivedHeight),
+                Linkable(OptionalNumber("reinforcement", "Altura del refuerzo (vacío = toda la altura)", "in", a.DerivedPostReinforcementHeight, "Altura de refuerzo del poste derivado inválida (deja vacío para altura completa).", v => a.DerivedPostReinforcementHeight = v), PushBackLinkedProperties.Reinforcement),
+                Linkable(OptionalInt("sepCount", "Separadores (cantidad; vacío = cálculo)", a.SeparatorCountOverride, "Cantidad de separadores inválida (entero >= 1, o vacío para el cálculo).", v => a.SeparatorCountOverride = v), PushBackLinkedProperties.SeparatorCount),
+                Linkable(OptionalNumber("sepSpacing", "Separación de separadores (vacío = cálculo)", "in", a.SeparatorSpacingOverride, "Separación de separadores inválida (deja vacío para el cálculo).", v => a.SeparatorSpacingOverride = v), PushBackLinkedProperties.SeparatorSpacing),
             };
         }
 
@@ -1502,7 +1590,7 @@ namespace RackCad.UI.VentanaRackCad
                 rows.Add(new PushBackStructureItem(label,
                     present ? resolved.ProposedStructure.ToString(CultureInfo.InvariantCulture) + " posiciones" : "—",
                     present ? resolved.EffectiveStructure.ToString(CultureInfo.InvariantCulture) + " posiciones" : "—",
-                    field));
+                    Linkable(field, PushBackLinkedProperties.Structure, new[] { SelectivePlace.Side((int)side) }, offered: _draft.HasSideB)));
             }
 
             return rows;
@@ -1523,18 +1611,27 @@ namespace RackCad.UI.VentanaRackCad
                 var state = _draft.Side(side);
                 var current = _draft.TopePieceIdAt(side);
                 var label = IsTwoSided ? "Tipo de tope · lado " + SideLetter(side) : "Tipo de tope";
-                return new SelectiveChoiceItem("topeType" + SideLetter(side), label, variants, current, string.Empty,
-                    id => Apply(() => state.RearTopePieceId = id, null), !CanEdit);
+                return _links.Governed(new SelectiveChoiceItem("topeType" + SideLetter(side), label, variants, current, string.Empty,
+                    id => Apply(() => state.RearTopePieceId = id, null), !CanEdit), PushBackLinkedProperties.TopeVariant, TopePlaces(side));
             }).ToList();
         }
 
-        private IReadOnlyList<DynamicFieldItem> BuildTopeFields() => _draft.Sides().Select(side =>
+        // I-74 Lote 17: the field of the variable of the type goes before its saque.
+        private IReadOnlyList<DynamicFieldItem> BuildTopeFields() => _draft.Sides().SelectMany(side =>
         {
             var state = _draft.Side(side);
-            var label = IsTwoSided ? "Saque del tope · lado " + SideLetter(side) : "Saque del tope";
-            return Number("topeSaque" + SideLetter(side), label, "in", new[] { state.RearTopeSaque }, v => v > 0.0, "El saque debe ser un número mayor que cero.",
-                v => state.RearTopeSaque = v);
-        }).ToList();
+            var (letter, ofSide) = (SideLetter(side), IsTwoSided ? " · lado " + SideLetter(side) : string.Empty);
+            return new[]
+            {
+                _links.LinkBeside("topeTypeLink" + letter, "Tipo de tope" + ofSide + ": variable de lista", PushBackLinkedProperties.TopeVariant, TopePlaces(side)),
+                Linkable(Number("topeSaque" + letter, "Saque del tope" + ofSide, "in", new[] { state.RearTopeSaque }, v => v > 0.0, "El saque debe ser un número mayor que cero.",
+                    v => state.RearTopeSaque = v), PushBackLinkedProperties.TopeSaque, TopePlaces(side)),
+            };
+        }).Where(field => field != null).ToList();
+
+        // Where the links of the tope of a side are; none in a side B that still has no fronts with load.
+        private IReadOnlyList<SelectivePlace> TopePlaces(PushBackSide side)
+            => HoldsLinks(side) ? new[] { SelectivePlace.Side((int)side) } : Array.Empty<SelectivePlace>();
 
         // «Extremos»: what each family places, counted as the BOM of the draft counts it.
         private IReadOnlyList<string> BuildExtremes()
@@ -1591,41 +1688,42 @@ namespace RackCad.UI.VentanaRackCad
             }, !CanEdit);
 
         private DynamicFieldItem CellNumber(string key, string label, string unit, IReadOnlyList<CellTarget> cells, Func<DynamicEditorCell, double> get,
-            Action<DynamicEditorCell, double> set, Func<double, bool> valid, bool allSides = false)
+            Action<DynamicEditorCell, double> set, Func<double, bool> valid, PropertyId measure, bool allSides = false)
         {
             var values = cells.Select(c => get(c.Cell)).ToList();
             var addresses = cells.Select(c => (c.Front, c.Level)).Distinct().ToList();
-            return new DynamicFieldItem(key, label, unit, Same(values), Hint(values.Cast<object>()), text =>
+            return Linkable(new DynamicFieldItem(key, label, unit, Same(values), Hint(values.Cast<object>()), text =>
             {
                 if (!UiSupport.TryNum(text, out var value) || !valid(value)) return "Revisa los valores de tarima, claro y largueros de cada celda.";
                 return Apply(() => _draft.WriteCells(addresses, (_, cell, __) => set(cell, value), allSides), null);
-            }, !CanEdit || cells.Count == 0);
+            }, !CanEdit || cells.Count == 0), measure, PlacesOf(cells));
         }
 
-        private DynamicFieldItem FrontInt(string key, string label, IReadOnlyList<FrontTarget> fronts, Func<FrontTarget, int> get, int minimum, Action<IReadOnlyList<int>, int> set)
+        private DynamicFieldItem FrontInt(string key, string label, IReadOnlyList<FrontTarget> fronts, Func<FrontTarget, int> get, int minimum, Action<IReadOnlyList<int>, int> set,
+            PropertyId measure)
         {
             var values = fronts.Select(get).ToList();
             var same = values.Distinct().Count() <= 1;
             var text0 = same && values.Count > 0 ? values[0].ToString(CultureInfo.InvariantCulture) : string.Empty;
             var indices = fronts.Select(f => f.Front).Distinct().ToList();
-            return new DynamicFieldItem(key, label, string.Empty, text0, same ? string.Empty : Varies, text =>
+            return Linkable(new DynamicFieldItem(key, label, string.Empty, text0, same ? string.Empty : Varies, text =>
             {
                 if (!UiSupport.TryInt(text, out var value) || value < minimum)
                     return "Debe ser un entero mayor o igual que " + minimum.ToString(CultureInfo.InvariantCulture) + ".";
                 return Apply(() => set(indices, value), null);
-            }, !CanEdit || fronts.Count == 0);
+            }, !CanEdit || fronts.Count == 0), measure, PlacesOf(fronts), v => set(indices, (int)Math.Round(v)));
         }
 
         private DynamicFieldItem FrontNumber(string key, string label, string unit, IReadOnlyList<FrontTarget> fronts, Func<FrontTarget, double> get,
-            Func<double, bool> valid, string invalid, Action<IReadOnlyList<int>, double> set)
+            Func<double, bool> valid, string invalid, Action<IReadOnlyList<int>, double> set, PropertyId measure)
         {
             var values = fronts.Select(get).ToList();
             var indices = fronts.Select(f => f.Front).Distinct().ToList();
-            return new DynamicFieldItem(key, label, unit, Same(values), Hint(values.Cast<object>()), text =>
+            return Linkable(new DynamicFieldItem(key, label, unit, Same(values), Hint(values.Cast<object>()), text =>
             {
                 if (!UiSupport.TryNum(text, out var value) || !valid(value)) return invalid;
                 return Apply(() => set(indices, value), null);
-            }, !CanEdit || fronts.Count == 0);
+            }, !CanEdit || fronts.Count == 0), measure, PlacesOf(fronts), v => set(indices, v));
         }
 
         // A list of the inspector over the cells of the selection: «Varía» when they differ; a choice writes every cell, in every side written.

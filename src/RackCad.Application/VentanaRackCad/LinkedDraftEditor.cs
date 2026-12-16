@@ -225,6 +225,10 @@ namespace RackCad.Application.VentanaRackCad
             return null;
         }
 
+        /// <summary>Why that element, governed by a variable, is not changed round it; null when nothing governs it.</summary>
+        private protected string LinkReasonOf(PropertyId element)
+            => _links.TryGetValue(element, out var link) && TryGetLinked(element, out var row) ? LinkReason(row, link) : null;
+
         private string LinkReason(DraftLinkedProperty row, Link link)
         {
             var feminine = row.Text.Feminine;

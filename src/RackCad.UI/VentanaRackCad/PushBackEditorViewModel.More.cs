@@ -55,6 +55,7 @@ namespace RackCad.UI.VentanaRackCad
                 if (_draft.Design == null) return "No hay un borrador válido que guardar.";
                 if (!string.IsNullOrEmpty(_draft.LastError)) return _draft.LastError;
                 if (_draft.IsOutputBlocked) return "No se puede guardar: " + _draft.OutputStatus;
+                if (LinkPendingText is { } pending) return pending; // I-74 Lote 17: a text of a linkable field that is not confirmed
                 return string.Empty;
             }
         }
@@ -139,12 +140,15 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>The base of «Modificado» and of «Descartar»: the design (its project JSON) this editor compares with.</summary>
         internal string BaselineDesignJson => _baselineJson;
 
-        /// <summary>The draft takes <paramref name="design"/> as an edit over its base («Duplicar»): «Modificado» exactly when it differs.</summary>
-        internal bool TakeDesignAsEdit(PushBackDesign design)
+        /// <summary>
+        /// The draft takes <paramref name="design"/> as an edit over its base («Duplicar», or the links of a design of the library): «Modificado»
+        /// exactly when it differs.
+        /// </summary>
+        internal bool TakeDesignAsEdit(PushBackDesign design, bool isCopy = true)
         {
             if (design == null || !CanEdit) return false;
             if (!_draft.LoadFrom(design, _draft.Name)) return false;
-            _isCopy = true; // T6 ui (correction 1 of the review): only a copy of «Duplicar» takes a design as an edit
+            _isCopy = isCopy; // T6 ui (correction 1 of the review): only a copy of «Duplicar» takes a design as an edit
             NormalizeSelection();
             UpdateDirty();
             Rebuild();

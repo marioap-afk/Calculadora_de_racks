@@ -49,7 +49,10 @@ namespace RackCad.Application.VentanaRackCad
 
         private protected override string StructuralLinkRefusal()
             => SelectiveFormedOnlyBinding.Refusal(State.HeaderConstruction, IsLinked(PushBackLinkedProperties.PostPeralte), IsLinked(PushBackLinkedProperties.Post))
-               ?? BlankRefusal();
+               ?? BlankRefusal()
+               // A side B marked by hand that holds nothing yet is no side of the design, and the design would go on saying what the variable says:
+               // its mark is of the variable too.
+               ?? (IsTwoSided && !HasSideB ? LinkReasonOf(PushBackLinkedProperties.TwoWay) : null);
 
         /// <summary>
         /// «Frente en blanco» governed by a variable keeps the rule of its field by hand: a rack holds load in one front at least. And it never

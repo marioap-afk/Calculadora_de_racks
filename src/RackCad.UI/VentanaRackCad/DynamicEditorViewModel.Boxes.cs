@@ -26,8 +26,6 @@ namespace RackCad.UI.VentanaRackCad
             (DynamicLinkedProperties.Reinforced, nameof(DerivedPostReinforced)),
         };
 
-        private readonly Dictionary<PropertyId, DynamicFieldItem> _besideLinks = new Dictionary<PropertyId, DynamicFieldItem>();
-
         public DynamicFieldItem NumberFrontsLink => Beside(DynamicLinkedProperties.NumberFronts);
 
         public DynamicFieldItem NumberLevelsLink => Beside(DynamicLinkedProperties.NumberLevels);
@@ -68,21 +66,14 @@ namespace RackCad.UI.VentanaRackCad
 
         public bool DerivedPostReinforcedEditable => ByHand(DynamicLinkedProperties.Reinforced);
 
-        private DynamicFieldItem Beside(PropertyId property) => _besideLinks.TryGetValue(property, out var item) ? item : null;
+        private DynamicFieldItem Beside(PropertyId property) => _links.Beside(property);
 
-        private bool ByHand(PropertyId property) => CanEdit && !_editor.IsLinked(property);
+        private bool ByHand(PropertyId property) => _links.ByHand(property);
 
-        // The field of the variable of a box or a list; null when there is nothing to link. «locked» says what decides it now, when it is not a
-        // variable and cannot be one.
         private DynamicFieldItem LinkBeside(string key, string label, PropertyId property, IEnumerable<SelectivePlace> places = null, string locked = null)
-            => Linkable(new DynamicFieldItem(key, label, string.Empty, string.Empty, locked ?? string.Empty, null, locked != null || !CanEdit), property, places) as SelectiveElementFieldItem;
+            => _links.LinkBeside(key, label, property, places, locked);
 
-        private void PlaceBeside(PropertyId property, DynamicFieldItem item, string name)
-        {
-            if (ReferenceEquals(Beside(property), item)) return;
-            _besideLinks[property] = item;
-            OnPropertyChanged(name);
-        }
+        private void PlaceBeside(PropertyId property, DynamicFieldItem item, string name) => _links.PlaceBeside(property, item, name);
 
         // With every rebuild: each field holds what the draft holds, and its box says whether it can be changed.
         private void RebuildBoxes()
@@ -113,33 +104,7 @@ namespace RackCad.UI.VentanaRackCad
                 : _editor.HeaderConstruction == FrameConstruction.StructuralBolted ? SelectiveEditorViewModel.StructuralPostText
                 : RackCabeceraTemplateChoice.GivesPost(_editor.CabeceraTemplate) ? "Lo da la plantilla «" + _editor.CabeceraTemplate.Name + "»." : null;
 
-        // The list of the post and of the dimensions, read only while a variable gives them.
-        private SelectiveChoiceItem Governed(SelectiveChoiceItem list, PropertyId property)
-        {
-            if (_editor.IsLinked(property)) list.SetGoverned(SelectiveEditorViewModel.GovernedListText);
-            return list;
-        }
-
-        // ------------------------------------------------------------------ the words of a Sí/No and of a list
-
-        private Func<string> UnknownTextOf(PropertyId measure)
-        {
-            var type = DynamicDraftEditor.VariableTypeOf(measure);
-            if (type != VariableType.Boolean && !VariableTypes.IsChoice(type)) return UnknownVariableText;
-            return () =>
-            {
-                if (!_isNewRack) return null;
-                OfferReopen();
-                return type == VariableType.Boolean ? SelectiveEditorViewModel.UnknownYesNoText : SelectiveEditorViewModel.UnknownChoiceText;
-            };
-        }
-
-        private Func<string, string> OptionLabelOf(PropertyId measure)
-        {
-            var type = DynamicDraftEditor.VariableTypeOf(measure);
-            if (type == VariableType.ChoiceSide) return text => SideLabel(measure, text); // the words of this system
-            return VariableTypes.IsChoice(type) ? text => SelectiveChoiceOffers.Label(type, text, _editor.Catalog) : null;
-        }
+        private SelectiveChoiceItem Governed(SelectiveChoiceItem list, PropertyId property) => _links.Governed(list, property);
 
         private static string SideLabel(PropertyId measure, string text)
             => SafetySides.Of(text) is not { } side ? SelectiveChoiceOffers.Label(VariableType.ChoiceSide, text, null)

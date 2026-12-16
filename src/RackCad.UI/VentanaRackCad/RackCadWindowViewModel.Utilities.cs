@@ -255,6 +255,7 @@ namespace RackCad.UI.VentanaRackCad
 
         private bool IsEditorAlive(object editor) =>
             _selectiveDrafts.Values.Any(e => ReferenceEquals(e.Editor, editor)) || _dynamicDrafts.Values.Any(e => ReferenceEquals(e.Editor, editor))
+            || _pushBackDrafts.Values.Any(e => ReferenceEquals(e.Editor, editor)) // I-74 Lote 17: it was missing, and the library said «se cerró»
             || IsCamaEditorAlive(editor) // T5 cm
             || IsCantileverEditorAlive(editor); // T5 ct
 

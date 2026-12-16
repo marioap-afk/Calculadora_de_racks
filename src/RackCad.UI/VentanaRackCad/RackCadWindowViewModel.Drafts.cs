@@ -133,9 +133,9 @@ namespace RackCad.UI.VentanaRackCad
             }
 
             // I-74 Lote 03 (Proposal V3 §4.2): a new Selectivo, or the copy of one, comes back here with the variables of the drawing. I-74 Lote 05
-            // (ADR-0057 §5): a design of the library too, which opens linkable and with the links of its template. I-74 Lote 15 (ADR-0064): a Dinámico
-            // as well; a design of the library has its numbers, without links. The rest are born at once.
-            if (_variablesDoor != null && seed.Variables == null && seed.Kind is RackSystemKind.SelectiveRack or RackSystemKind.PalletFlow)
+            // (ADR-0057 §5): a design of the library too, which opens linkable and with the links of its template. I-74 Lotes 15 to 17
+            // (ADR-0064): a Dinámico and a Push Back as well. The rest are born at once.
+            if (_variablesDoor != null && seed.Variables == null && seed.Kind is RackSystemKind.SelectiveRack or RackSystemKind.PalletFlow or RackSystemKind.PushBack)
                 return AskForDraft(new DraftWait(++_lastRequestId, session, seed, null));
 
             var number = RackCadDraftNaming.NextNumber(used);
@@ -210,17 +210,17 @@ namespace RackCad.UI.VentanaRackCad
         {
             var entry = LiveEntryOf(item);
             var blocked = entry == null ? NotHereText(item, "volver a abrirlo")
-                : (entry.Editor as SelectiveEditorViewModel)?.ReopenBlockedText() ?? (entry.Editor as DynamicEditorViewModel)?.ReopenBlockedText();
+                : (entry.Editor as SelectiveEditorViewModel)?.ReopenBlockedText() ?? (entry.Editor as IDraftLinkHost)?.ReopenBlockedText();
             if (blocked != null) RefuseDraft(blocked);
-            return blocked == null && entry.Editor is SelectiveEditorViewModel or DynamicEditorViewModel ? entry : null;
+            return blocked == null && entry.Editor is SelectiveEditorViewModel or IDraftLinkHost ? entry : null;
         }
 
         private void Reopen(RackCadDraftItem item, VariablesDoorRead read)
         {
             if (!(ReopenableOf(item) is DraftEntry entry)) return;
-            if (entry.Editor is DynamicEditorViewModel dynamic)
+            if (entry.Editor is IDraftLinkHost linked)
             {
-                ReopenDynamic(dynamic, read);
+                ReopenInPlace(linked, read);
                 return;
             }
 
@@ -239,8 +239,8 @@ namespace RackCad.UI.VentanaRackCad
             EchoHiddenDraft(editor, editor.Message, failed: false);
         }
 
-        // «Volver a abrir» of a Dinámico (I-74 Lote 15): the same editor takes the variables of now and the values they give.
-        private void ReopenDynamic(DynamicEditorViewModel editor, VariablesDoorRead read)
+        // «Volver a abrir» of a Dinámico or a Push Back (I-74 Lotes 15 and 17): the same editor takes the variables of now and the values they give.
+        private void ReopenInPlace(IDraftLinkHost editor, VariablesDoorRead read)
         {
             LinkedPropertyOptions.ForDynamic(read.Registry, out var unreadable);
             if (unreadable != null)
@@ -752,7 +752,7 @@ namespace RackCad.UI.VentanaRackCad
         private static void RefreshEntry(DraftEntry entry)
         {
             var state = StateOf(entry);
-            entry.Item.Refresh(state.Name, state.Dirty, state.Writing, (entry.Editor as SelectiveEditorViewModel)?.OffersReopen == true || (entry.Editor as DynamicEditorViewModel)?.OffersReopen == true);
+            entry.Item.Refresh(state.Name, state.Dirty, state.Writing, (entry.Editor as SelectiveEditorViewModel)?.OffersReopen == true || (entry.Editor as IDraftLinkHost)?.OffersReopen == true);
         }
 
         // An editor of the window changed: when it is a draft, its item follows its name and its state.

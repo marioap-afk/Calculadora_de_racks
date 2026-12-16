@@ -304,7 +304,8 @@ namespace RackCad.UI.VentanaRackCad
             RackId = rackId;
             _update = update;
             _isNewRack = isNewRack;
-            SetLinkOptions(linked);
+            _links = new DraftLinkFields(this);
+            _links.SetOptions(linked);
             _anchorFront = editor.Matrix.SelectedFrontIndex;
             _anchorLevel = editor.Matrix.SelectedLevelIndex;
             TakeBaseline();
@@ -839,7 +840,7 @@ namespace RackCad.UI.VentanaRackCad
             _headerTypes.Clear(); // what each type of cabecera had was of the draft that is discarded
 
             if (baseline != null) _editor.LoadFrom(baseline, _baselineName);
-            ResetLinks(); // I-74 Lote 15
+            _links.Reset(); // I-74 Lote 15
             TakeBaseline();
             _propertiesTab?.Reset(); // T4 va: «Descartar» drops the properties written in the tab too (VA-07)
             _confirmingClose = false;
