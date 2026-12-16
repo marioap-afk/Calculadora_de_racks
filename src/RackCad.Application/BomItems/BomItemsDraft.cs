@@ -52,7 +52,7 @@ namespace RackCad.Application.BomItems
             {
                 var now = context?.Count(kept.Quantity);
                 var problem = RackBomItems.PieceProblem(kept, piece) ?? now?.Error;
-                return new BomItemDraftReading(kept.Copy(), problem == null ? now?.Quantity : null, null, null, null, problem);
+                return new BomItemDraftReading(kept.Copy(), problem == null ? now?.Quantity : null, null, null, null, problem ?? ByHand(context, kept.PieceId));
             }
 
             var pieceError = string.IsNullOrWhiteSpace(row.PieceId) ? "Elige la pieza."
@@ -69,8 +69,14 @@ namespace RackCad.Application.BomItems
             item.Length = length;
             item.Quantity = count.Stored;
             item.Formula = null;
-            return new BomItemDraftReading(item, count.Quantity, null, null, null, count.Error);
+            return new BomItemDraftReading(item, count.Quantity, null, null, null, count.Error ?? ByHand(context, piece.Id));
         }
+
+        // The same piece counted twice, by hand and here, is right when it is meant: it is said, so it is not an accident.
+        private static string ByHand(BomItemContext context, string pieceId)
+            => context?.CountedByHand(pieceId) is int quantity && quantity > 0
+                ? "La seguridad del rack ya cuenta " + quantity.ToString(CultureInfo.InvariantCulture) + " de esta pieza, escritas a mano: se suman."
+                : null;
 
         /// <summary>A row with something wrong, as it is written, for a copy of the draft: its formula stays text, so it counts nothing.</summary>
         public static BomItemDocument Unfinished(BomItemDraftRow row)

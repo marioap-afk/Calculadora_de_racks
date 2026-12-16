@@ -499,6 +499,30 @@ namespace RackCad.Tests
             Assert.Equal("Su fórmula da un número negativo (-3).", later.Notice);
         }
 
+        /// <summary>
+        /// La pieza que la seguridad ya cuenta a mano (guía de entrada, defensa de montacargas) se suma con la partida, y la fila lo avisa: puede
+        /// ser a propósito o un descuido.
+        /// </summary>
+        [Fact]
+        public void APieceTheSafetyAlreadyCountsByHandIsAddedAndSaysSo()
+        {
+            const string guide = "GUIA_ENTRADA";
+            var design = Design();
+            design.SafetySelections.Add(new SelectiveSafetySelection { ElementId = guide, Quantity = 4 });
+            var context = Context(design);
+            Assert.Equal((4, 0), (context.CountedByHand(guide), context.CountedByHand(Loose.Id)));
+
+            var row = Assert.Single(BomItemsDraft.Read(new[] { new BomItemDraftRow("1", guide, "", "=Rack.Frentes*2") }, context, Pieces));
+            Assert.False(row.IsWrong);
+            Assert.Equal("La seguridad del rack ya cuenta 4 de esta pieza, escritas a mano: se suman.", row.Notice);
+
+            var line = Assert.Single(Bom(new[] { row.Item }, design).Bom.Lines, l => l.ProfileId == guide);
+            Assert.Equal((8, 4), (line.Quantity, line.Calculated));
+
+            // Una pieza que el rack dibuja no se escribe a mano: su cantidad sale del dibujo y no hay nada que avisar.
+            Assert.Null(Assert.Single(BomItemsDraft.Read(new[] { new BomItemDraftRow("1", Loose.Id, "", "=4") }, context, Pieces)).Notice);
+        }
+
         // ------------------------------------------------------------------ la biblioteca
 
         /// <summary>A la biblioteca va la fórmula con sus nombres, y en otro dibujo toma la variable que allí se llama igual.</summary>

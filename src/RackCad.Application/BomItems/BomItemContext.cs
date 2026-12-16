@@ -9,6 +9,7 @@ using RackCad.Application.ComputedParameters;
 using RackCad.Application.Expressions;
 using RackCad.Application.Persistence;
 using RackCad.Application.ProjectVariables;
+using RackCad.Application.Systems.Selective;
 using RackCad.Domain.Systems.Selective;
 
 namespace RackCad.Application.BomItems
@@ -38,10 +39,12 @@ namespace RackCad.Application.BomItems
         private readonly RackMetricResults _metrics;
         private readonly UsableProjectVariablesRegistry _registry;
         private readonly RegistryEvaluation _variables;
+        private readonly IReadOnlyDictionary<string, int> _byHand;
 
-        private BomItemContext(RackMetricResults metrics, UsableProjectVariablesRegistry registry)
+        private BomItemContext(RackMetricResults metrics, UsableProjectVariablesRegistry registry, IReadOnlyDictionary<string, int> byHand)
         {
             _registry = registry;
+            _byHand = byHand;
             _metrics = metrics;
             var variables = ProjectVariablesExpressionAdapter.From(registry);
             _variables = RegistryEvaluation.Evaluate(variables);
@@ -57,8 +60,19 @@ namespace RackCad.Application.BomItems
         {
             var accreditation = UsableProjectVariablesRegistry.Accredit(variables);
             error = accreditation.IsUsable ? null : accreditation.Error;
-            return accreditation.IsUsable ? new BomItemContext(RackItemMetrics.Of(rackId, system, catalog, drawn), accreditation.Registry) : null;
+            return accreditation.IsUsable ? new BomItemContext(RackItemMetrics.Of(rackId, system, catalog, drawn), accreditation.Registry, ByHand(system, catalog)) : null;
         }
+
+        // The safety elements the rack counts with a number written by hand: an item with the same piece is added to it (ADR-0063, P-5).
+        private static IReadOnlyDictionary<string, int> ByHand(SelectiveRackSystem system, RackCatalog catalog)
+            => (system?.SafetySelections ?? new List<SelectiveSafetySelection>())
+                .Where(selection => selection?.Quantity > 0 && !string.IsNullOrWhiteSpace(selection.ElementId) && SelectiveBomBuilder.IsCountedByHand(
+                    catalog?.SafetyElements?.FirstOrDefault(element => string.Equals(element?.Id, selection.ElementId, StringComparison.OrdinalIgnoreCase))))
+                .GroupBy(selection => selection.ElementId.Trim(), StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(group => group.Key, group => group.Sum(selection => selection.Quantity), StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>How many of that piece the rack already counts with a number written by hand in its safety; 0 when it counts none.</summary>
+        public int CountedByHand(string pieceId) => _byHand.TryGetValue((pieceId ?? string.Empty).Trim(), out var quantity) ? quantity : 0;
 
         /// <summary>The names a formula may use: the numeric variables of the drawing, as they are written.</summary>
         public IReadOnlyList<string> VariableNames => _registry.Targets()

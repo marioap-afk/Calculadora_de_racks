@@ -6,34 +6,34 @@ type: architecture
 status: claimed
 workflow: V2
 conceptual_initiative: I-77
-delivery_unit: I-77 (fase de propuesta; sin código hasta la decisión del Owner sobre ADR-0063)
+delivery_unit: I-77 (partidas calculadas del BOM del Selectivo: motor, BOM, exportación, ventana RackCad y biblioteca)
 archetype: NEW ARCHITECTURE
 materiality: [M-02, M-04, M-05, M-06]
 branch: architecture/bom-calculado
 base_branch: main
 priority:
 size:
-depends_on: [I-49, I-63]
-conflicts_with: []
+depends_on: [I-49, I-63, I-74, I-74-L02, I-74-L03, I-74-L04, I-74-L05, I-74-L06, I-74-L07, I-74-L08, I-74-L09, I-74-L10, I-74-L11, I-74-L12, I-74-L13, I-74-L14, I-74-L15, I-74-L16, I-74-L17, I-74-L18, I-74-L19]
+conflicts_with: [fix/push-back-dos-de-fondo]
 hot_files: [docs/ROADMAP.md, docs/adr/README.md]
-coordination_strategy: rama propia desde main 9bddb466; solo documentos en esta fase; el código, si el Owner acepta ADR-0063, en una unidad posterior
-context_packs: [documentation-governance]
+coordination_strategy: rama propia desde main 9bddb466, con el Lote 19 de I-74 apilado; se integra después de los Lotes 02 a 19; el editor clásico no gana funciones (ADR-0052)
+context_packs: [architecture-kernel, system-selective, ui-editors]
 consumes: [Expression Engine (ADR-0038), Computed Parameters & Project Summary (ADR-0049), BOM por componentes]
 extends: [Computed Parameters (ADR-0049, la vía de ID23)]
-introduces: [Partidas calculadas del BOM (propuesta)]
+introduces: [Partidas calculadas del BOM, "Métricas del rack para las partidas (fondos, niveles, postes, placas base, largueros y posiciones de tarima)"]
 discovery_ref: docs/initiatives/I-77-bom-calculado.md §3
 freeze_ref:
 freeze_delta_ref:
 amendment_refs: []
-ov_assignment_ref:
+ov_assignment_ref: docs/initiatives/I-77-bom-calculado.md §7
 decision_refs: [docs/automation/decisions/I-77.md, docs/adr/0063-partidas-calculadas-del-bom.md]
-evidence_ref:
+evidence_ref: docs/initiatives/I-77-bom-calculado.md §8
 automation_state_path:
 requires_ci: true
-requires_plugin_build: false
-requires_autocad: false
-requires_owner_decision: true
-requires_owner_validation: false
+requires_plugin_build: true
+requires_autocad: true
+requires_owner_decision: false
+requires_owner_validation: true
 automation:
   enabled: false
   auto_merge: false
@@ -42,60 +42,68 @@ automation:
 
 # I-77 — BOM calculado: partidas con cantidad por fórmula (ID23)
 
-> Contrato **manual** (`automation.enabled: false`). Esta fase solo escribe la propuesta: el
-> [ADR-0063](../adr/0063-partidas-calculadas-del-bom.md) y sus preguntas. Nada se programa hasta que el Owner decida.
+Proceso corto (CD-L03-05): **este es el único documento del bloque**, con pruebas automáticas, una sola revisión al final y la validación del
+Owner. Decisiones: [decisiones](../automation/decisions/I-77.md). La decisión de arquitectura: [ADR-0063](../adr/0063-partidas-calculadas-del-bom.md),
+aceptado el 2026-12-15.
 
-## 1. Qué pide el Owner
+## 1. Objetivo
 
-«los campos calculados de BOM» (orden en el chat del 2026-12-15, después de los Lotes de variables de I-74). Es el ID23 de la lista de
-ideas, «BOM calculado o personalizado», que ADR-0038 y ADR-0049 dejaron preparado y fuera de alcance.
+El Owner pidió «los campos calculados de BOM» (ID23). Su ejemplo: la cantidad de guías es `Rack.Frentes * 2`.
 
-## 2. Por qué solo la propuesta
+Cada Selectivo puede llevar **partidas calculadas**: una pieza del catálogo que el rack no dibuja y la fórmula de cuántas son. El BOM del rack, el total
+del dibujo y los archivos que se exportan las cuentan, siempre enteras y hacia arriba, y dicen cuáles salen de una fórmula.
 
-- ID23 cambia lo que se guarda en el rack (una lista nueva, con fórmulas que leen `Rack.*`), y ADR-0049 D9 prohíbe hoy guardar `Rack.*`.
-  Ese cambio exige un ADR antes de programar (WORKFLOW §8: el ADR nace antes de implementar su decisión).
-- Hay decisiones de producto que son del Owner (ADR-0063, P-1 a P-6): de quién es la partida, qué piezas admite, cómo se redondea y qué
-  métricas hacen falta.
+## 2. Fuera
 
-## 3. Discovery corta
+- Costos, precios y proveedores. Partidas de texto libre («Flete»): solo piezas del catálogo.
+- Condiciones en las fórmulas, como en ADR-0038. Que una variable del proyecto lea `Rack.*` (ADR-0049).
+- El editor clásico (ADR-0052). Dinámico, Push Back y Cantiléver, hasta que tengan sus métricas (ADR-0063 §7).
 
-Lo que ya hay, comprobado en el código de main 9bddb466:
+## 3. Cómo funciona
 
-| Pieza | Dónde | Lo que da a ID23 |
-|---|---|---|
-| Motor de expresiones | `RackCad.Application.Expressions` (ADR-0038 D1) | parser, enlace, evaluación y formato, sin depender de las variables del proyecto |
-| Contexto de rack | `RackComputedExpressionContext` (ADR-0049 D24) | evalúa una fórmula con `Rack.*` de UN rack; «la vía de ID23» |
-| Métricas | `RackMetricIds`: `frentes`, `frentesVacios` (Rack); `totalRacks`, `rackCount`, `totalFrentes`, `totalFrentesVacios` (Project) | solo el Selectivo las calcula; Dinámico, Push Back y Cantiléver las declaran no soportadas |
-| Persistencia | `PersistedBoundExpressionJson`; la tabla de *tokens* persistidos solo tiene `projectVariable` (ADR-0049 D9) | hoy una fórmula con `Rack.*` no se puede guardar; leer `"Namespace":"rack"` la marca ilegible |
-| Documento del rack | `SelectivePalletDesignDocument.ExtensionData` (I-11) | una versión anterior conserva un campo nuevo que no conoce |
-| BOM | `BomLine` / `BomComponent` con `Quantity` entero; `SelectiveBomBuilder` | ya usa una cantidad a mano (`SelectiveSafetySelection.Quantity`) para los elementos de seguridad sin regla de dibujo |
-| Funciones | `MIN`, `MAX`, `ABS`; `ROUND`, `CEILING`, `FLOOR` diferidas (ADR-0038 D10) | «su consumidor natural es ID23» |
+1. **Pestaña «Partidas del BOM»** del Selectivo en la ventana RackCad, antes de «Propiedades»: la pieza se elige en una lista del catálogo, la cantidad
+   se escribe como fórmula y al lado se ve lo que da con el borrador como está. El largo es opcional.
+2. **Una fórmula** usa números, `+ - * /`, paréntesis, `MIN`, `MAX`, `ABS`, las variables de longitud y de número del dibujo y las medidas del rack:
 
-## 4. Propuesta
+   | Medida | Qué cuenta |
+   |---|---|
+   | `Rack.Frentes` | frentes del rack (los del fondo 1), también los vacíos |
+   | `Rack.FrentesVacios` | frentes sin ninguna tarima |
+   | `Rack.Fondos` | fondos del rack |
+   | `Rack.Niveles` | niveles de carga del frente que más tiene, con el del piso |
+   | `Rack.Postes` | postes de todas las cabeceras, como en el BOM |
+   | `Rack.PlacasBase` | placas base, como en el BOM |
+   | `Rack.Largueros` | largueros delanteros y traseros, como en el BOM |
+   | `Rack.PosicionesTarima` | tarimas que caben en el rack, las de todos los fondos |
 
-La del [ADR-0063](../adr/0063-partidas-calculadas-del-bom.md), en resumen: cada rack lleva partidas (una pieza del catálogo y la fórmula
-de su cantidad); `rack` se hace persistible solo dentro de una partida; la cantidad se redondea hacia arriba y un error se ve, nunca es un
-cero; el BOM del rack y el total las cuentan como un componente más. Primero el Selectivo.
+3. **La cantidad no se guarda**: se calcula cada vez que se pide el BOM. Si una no se puede calcular, el rack no tiene BOM y se dice cuál y por qué.
+4. **Son parte del borrador**: «Actualizar» e «Insertar» las escriben con el rack, «Descartar» las quita, y una sin corregir no deja escribir.
+5. **Viajan con el rack**: al duplicarlo, al copiarlo y a la biblioteca, donde la fórmula va con los nombres de las variables.
+6. **Las variables que usan** no se eliminan mientras una partida las use. Cambiar su valor no vuelve a dibujar el rack.
+7. **El BOM y el Excel** dicen cuántas son calculadas. Sin partidas, los archivos son los de antes.
 
-## 5. Plan si el Owner acepta
+## 4. Puntos que toca
 
-1. **Unidad 1 — persistencia y evaluación** (Application): la lista de partidas en el documento del rack, la tabla de *tokens* persistidos
-   de las partidas con `rack`, la evaluación con `RackComputedExpressionContext` y el redondeo; pruebas de ida y vuelta y de una versión
-   anterior.
-2. **Unidad 2 — BOM**: las partidas en el BOM del rack, en el total y en el Excel, con su error visible.
-3. **Unidad 3 — ventana RackCad**: la lista «Partidas del BOM» del rack, con el editor de fórmulas.
-4. **Unidad 4 — métricas** que elija el Owner (P-4), cada una con su definición escrita y sus pruebas.
+`Application/BomItems` (nuevo: piezas, métricas, fórmula, partidas, borrador y variables que usan), `Expressions` y `PersistedBoundExpressionJson` (el
+espacio `rack`, solo dentro de una partida), `Bom` (la parte calculada y los cuatro exportadores), `SelectivePalletDesignDocument`, `ProjectVariables` (eliminar
+una variable) y la puerta de la ventana. En `RackCad.UI`, el editor del Selectivo, la página «BOM» y la página «Variables». En el Plugin, el BOM del Selectivo,
+RACKBOMTOTAL y las órdenes que abren y escriben un Selectivo.
 
-Cada unidad con su CI, sus pruebas de sensibilidad y su guía de validación.
+## 5. Coordinación
 
-## 6. Fuera de alcance
+Se integra después de los Lotes 02 a 19 de I-74, que esperan la validación del Owner.
 
-- Costos, precios y proveedores.
-- Condiciones en las fórmulas (`IF`, comparadores), como en ADR-0038.
-- Que una variable del proyecto lea `Rack.*` (ADR-0049).
-- El editor clásico (ADR-0052).
-- Dinámico, Push Back y Cantiléver, hasta que tengan sus métricas.
+## 6. Pruebas
 
-## 7. Estado
+Las medidas contra el BOM del mismo rack; la cuenta y su redondeo; los errores y su texto; el BOM, el total y los archivos con y sin partidas; las
+variables que usan; guardar, abrir, escribir, insertar, duplicar y la biblioteca; y la pestaña. Suites Core y UI, y CI en Release.
 
-**ADR-0063 aceptado por el Owner el 2026-12-15, con P-1 a P-6 contestadas.** El código empieza al terminar los sistemas de I-74.
+## 7. Validación del Owner
+
+Guía: `docs/automation/evidence/I-77-ov-guide.md`, se escribe con el candidato. No la ejecuta ni la aprueba la sesión.
+
+## 8. Resultado
+
+- Revisión independiente: en las decisiones, §6.
+- Candidato, pruebas y DLL: en la guía de validación.
+- Sin probar en AutoCAD. Owner Validation e integración sin autorizar.

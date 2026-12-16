@@ -285,7 +285,7 @@ namespace RackCad.Tests
             {
                 "LateralHeaderDrawService.LoadCatalog();",
                 "var context = RackCommandSupport.LinkedContext(document, products);", // con los estilos de cota del dibujo (Lote 18)
-                "var linked = SelectiveDoorInsertion.IsLinked(write);",
+                "var linked = SelectiveDoorInsertion.NeedsVariables(write);", // o con partidas calculadas del BOM (I-77)
                 "RackNewRackName.Resolve(",
                 "SelectiveDoorInsertion.PlanNewRack(",
                 "linked ? RackSelectivoCommands.ReadProjectVariables(document, out _) : null",
