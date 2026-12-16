@@ -382,8 +382,12 @@ namespace RackCad.Application.ProjectVariables
             var bound = authored.HasBindingEntry(descriptor.PropertyId);
             var sameSource = state.Source.Equals(bound ? SourceOf(authored.PropertyValues[descriptor.PropertyId.Value]) : LinkedPropertySource.Literal);
             var untouched = sameSource && SelectiveLinkedValues.Value(descriptor, authored, context) == state.CommittedLiteral;
+            // I-74 Lote 18 (revisión independiente, hallazgo 4): what the rack had behind a link may not go on the type of cabecera it has now (the
+            // variant of a tope); nothing uses it while its variable governs, so the option of now stays in its place, the one the design has.
+            var kept = state.Source.Kind != LinkedPropertySourceKind.Literal
+                       && SelectiveLinkedValues.Locate(descriptor, authored, context).State == SelectiveLinkedTargetState.Present;
             if (!untouched && !SelectiveLinkedValues.TryWrite(descriptor, authored, state.CommittedLiteral, context, out error)
-                && (bound || state.Source.Kind != LinkedPropertySourceKind.Literal))
+                && !kept && (bound || state.Source.Kind != LinkedPropertySourceKind.Literal))
             {
                 error += ".";
                 return false;

@@ -462,6 +462,24 @@ namespace RackCad.Application.Systems.Selective
                 fondo == 0 ? SelectivePostGeometry.PostExtensionAt(system, post, back: false) : 0.0,
                 fondo == fondoCount - 1 ? SelectivePostGeometry.PostExtensionAt(system, post, back: true) : 0.0);
 
+        /// <summary>
+        /// Why a cabecera of a structural rack cannot be produced (its celosía does not fit on a post that low); null when they all can, and always
+        /// in a formed rack. Asked over the cabeceras that are drawn and counted, so it is the reason they would give (I-74 Lote 18).
+        /// </summary>
+        internal static string CabeceraBlockReason(SelectiveRackSystem system, RackCatalog catalog)
+        {
+            if (system == null || !HeaderConstructionRules.For(system.HeaderConstruction).IsStructural) return null;
+            try
+            {
+                foreach (var _ in EnumerateCabeceras(system, catalog)) { }
+                return null;
+            }
+            catch (Shared.RackOutputBlockedException ex)
+            {
+                return ex.Message;
+            }
+        }
+
         /// <summary>Every cabecera (frame) in the system: per fondo, one per frame position (custom on fondo 0, else a
         /// standard frame at that fondo's height/depth) plus one per medio-frente tramo boundary. Mirrors the planta.</summary>
         private static IEnumerable<CabeceraPosts> EnumerateCabeceras(SelectiveRackSystem system, RackCatalog catalog)

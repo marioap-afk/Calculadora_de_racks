@@ -239,7 +239,7 @@ namespace RackCad.Application.ProjectVariables
                 catch (Exception ex)
                 {
                     _draft = null;
-                    _unread = "el diseño del rack no se puede leer (" + ex.Message.TrimEnd('.') + ")";
+                    _unread = "el diseño del rack no se puede leer (" + RackReasonText.Of(ex).TrimEnd('.') + ")";
                     return null;
                 }
             }
