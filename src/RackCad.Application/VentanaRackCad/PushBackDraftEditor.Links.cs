@@ -70,6 +70,13 @@ namespace RackCad.Application.VentanaRackCad
                 : null;
         }
 
+        // A derived post with no reinforcement has no height of it in the design. Governed by a variable it is kept, as the Dinámico keeps it: the
+        // design has to say the number of its link, and the drawing and the BOM read it only where there is a reinforcement.
+        private void KeepLinkedReinforcement()
+        {
+            if (IsLinked(PushBackLinkedProperties.Reinforcement)) Design.Structure.DerivedPostReinforcementHeight = State.Advanced.DerivedPostReinforcementHeight;
+        }
+
         // ------------------------------------------------------------------ how the structure is put
 
         /// <summary>

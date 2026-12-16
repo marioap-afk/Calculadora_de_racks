@@ -477,6 +477,23 @@ namespace RackCad.UI.Tests
             Assert.False(List(vm, "headerConstruction").IsReadOnly);
         }
 
+        /// <summary>«Desvincular» that the rack refuses leaves the field as it was: with its formula, and nothing to confirm.</summary>
+        [Fact]
+        public void AnUnlinkTheRackRefusesLeavesTheFieldWithItsFormula()
+        {
+            var vm = Editor();
+            var height = Element(vm, "manual");
+            Enter(height, "=X*12"); // 600 in, taller than the automatic one
+            Write(Plain(vm, "reinforcement"), "550");
+            var before = Json(vm.Draft);
+            var text = height.Text;
+            Assert.False(height.Unlink());
+            Assert.Contains("refuerzo", height.Error);
+            Assert.Equal((text, false), (height.Text, height.IsPending));
+            Assert.True(height.Session.Committed.IsExpression);
+            Assert.Equal(before, Json(vm.Draft));
+        }
+
         [Fact]
         public void AStructuralRackDoesNotLinkItsPostNorItsPeralte()
         {
