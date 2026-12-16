@@ -492,8 +492,8 @@ namespace RackCad.UI.VentanaRackCad
                 : PushBackTemplateFormulas.Plan(seed.Project?.PushBackDesign, seed.Project?.TemplateFormulas, seed.Variables.Registry, draft.Catalog);
             if (template?.Read != null)
             {
-                editor.TakeDesignAsEdit(template.Read.Design, isCopy: false);
-                taken = RackDoorRules.ValuesTaken(template.Read);
+                taken = editor.TakeDesignAsEdit(template.Read.Design, isCopy: false) ? RackDoorRules.ValuesTaken(template.Read)
+                    : "Se abrió con sus números, sin sus variables" + (string.IsNullOrWhiteSpace(draft.LastError) ? "." : ": " + draft.LastError);
             }
 
             WirePushBack(editor);

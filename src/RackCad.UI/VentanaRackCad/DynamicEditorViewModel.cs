@@ -23,6 +23,7 @@ namespace RackCad.UI.VentanaRackCad
     public class DynamicFieldItem : ObservableObject
     {
         private Func<string, string> _commit;
+        private string _label;
         private string _text;
         private string _shownText;
         private string _hint;
@@ -33,7 +34,7 @@ namespace RackCad.UI.VentanaRackCad
         public DynamicFieldItem(string key, string label, string unit, string text, string hint, Func<string, string> commit, bool isReadOnly = false)
         {
             Key = key;
-            Label = label;
+            _label = label;
             Unit = unit ?? string.Empty;
             _text = text ?? string.Empty;
             _shownText = _text;
@@ -44,7 +45,10 @@ namespace RackCad.UI.VentanaRackCad
 
         public string Key { get; }
 
-        public string Label { get; }
+        public string Label => _label;
+
+        /// <summary>The field is called otherwise now: «· lado A» when the rack comes to have a side B (I-74 Lote 17).</summary>
+        internal void Rename(string label) => SetProperty(ref _label, label, nameof(Label));
 
         public string Unit { get; }
 

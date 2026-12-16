@@ -20,7 +20,7 @@ coordination_strategy: rama propia desde main 9bddb466, apilada sobre la punta d
 context_packs: [architecture-kernel, system-dynamic-flowbed, ui-editors, persistence]
 consumes: [I-74-L16 (campos, resolvedor y biblioteca de Dinámico; consumidos desde su rama, punta bb5c81f9)]
 extends: [Linked Properties — extensión de I-74 a Push Back; Project Variables — consumidores Push Back]
-introduces: [Variable de lista «Camas»; vínculos por lado A y B; vínculos de un Push Back en la biblioteca]
+introduces: [Variable de lista «Camas de la celda»; vínculos por lado A y B; vínculos de un Push Back en la biblioteca]
 discovery_ref: docs/initiatives/I-74-L14-variables-dinamico-push-back.md §3
 freeze_ref:
 freeze_delta_ref:
@@ -59,7 +59,7 @@ lado cuando el rack es de dos sentidos. Son 57 campos.
 | «Avanzado» | altura manual, poste derivado (altura, refuerzo y su medida), cantidad y separación de separadores | longitud, número, Sí/No |
 | «Matriz», por frente y lado | carriles, niveles, posiciones de fondo, empieza en la posición, alto del 1er nivel, frente en blanco | número, longitud, Sí/No |
 | «Matriz», por celda y lado | tarima, peso, claro, posiciones de fondo, dibujar tarima, tope posterior, largueros y sus peraltes, peralte posterior, largo manual | longitud, número, Sí/No, listas de largueros |
-| «Matriz», por celda del rack | camas de la celda, posiciones de fondo de una cama corrida | lista «Camas», número |
+| «Matriz», por celda del rack | camas de la celda, posiciones de fondo de una cama corrida | lista «Camas de la celda», número |
 | «Extremos y seguridad», por lado | tipo y saque del tope; tipo y ubicación general de las botas | listas «Tope», «Bota» y «Lado de seguridad»; longitud |
 | «Extremos y seguridad», por poste | botas y defensa de cada lado, defensa posterior de un rack de un sentido, protector lateral, desviador de cada nivel | lista «Lado de seguridad», longitud, Sí/No |
 | «Extremos y seguridad», todo el rack | variante del protector lateral y del desviador; longitud y primer nivel del desviador | listas, longitud |
@@ -79,7 +79,7 @@ lado cuando el rack es de dos sentidos. Son 57 campos.
    campo que puede estar vacío vuelve a automático al desvincularlo.
 2. **Cada lado tiene su vínculo** (ADR-0064, Q-2). El selector de «Matriz» dice en cuál se escribe: Lado A, Lado B o «Ambos lados», que vincula
    los dos. «Lo esencial» gobierna siempre los dos. Escribir a mano en un lado solo quita los vínculos de ese lado.
-3. **«Rack de dos sentidos» con variable.** Con Sí, el lado B vuelve como estaba y, si nunca tuvo nada, nace igual que el A. Con No se quita, y sus
+3. **«Rack de dos sentidos» con variable.** Con Sí, el lado B nace igual que el A; si se quitó en la misma ventana abierta, vuelve como estaba. Con No se quita, y sus
    vínculos se van con él. A mano sigue naciendo en blanco, como hasta ahora.
 4. **Un lado B con todos sus frentes en blanco no lleva variables** hasta que tenga un frente: el rack todavía no es de dos sentidos.
 5. **Frentes y niveles nuevos** por una variable copian el último que hay en cada lado, con sus camas. A mano, un frente nuevo copia el elegido.

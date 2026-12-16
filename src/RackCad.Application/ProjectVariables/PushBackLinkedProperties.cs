@@ -85,6 +85,8 @@ namespace RackCad.Application.ProjectVariables
 
         internal override string Misfit(LinkedDraftEditor draft) => Of.Misfit?.Invoke((PushBackDraftEditor)draft, Place ?? default);
 
+        internal override bool Judges => Of.Misfit != null;
+
         internal override bool Same(double now, double value) => Of.Equal?.Invoke(now, value) ?? base.Same(now, value);
 
         /// <summary>This row in <paramref name="place"/>, with the identity and the texts of that element.</summary>
@@ -192,7 +194,9 @@ namespace RackCad.Application.ProjectVariables
                     var pallet = draft.State.Pallet;
                     draft.State.Pallet = new PalletSpecification(pallet.Front, value, pallet.Height, pallet.Weight, pallet.WeightUnit);
                 },
-                "Profundidad de tarima", "profundidad de tarima", true, 6),
+                "Profundidad de tarima", "profundidad de tarima", true, 6)
+                // A depth the assembly does not tell from the one it has is not written, so it is not another one either (revisión independiente).
+                with { Equal = (now, value) => Math.Abs(now - value) < DynamicEditorDesignAssembler.SameDepth },
             OfCell(PalletFront, LinkedPropertyDomain.Positive, cell => cell.PalletFront, (cell, value) => cell.PalletFront = value, "Ancho de tarima", "ancho de tarima", 7),
             OfCell(PalletHeight, LinkedPropertyDomain.Positive, cell => cell.PalletHeight, (cell, value) => cell.PalletHeight = value, "Alto de tarima", "alto de tarima", 8),
             // Without its unit: the weight of a Push Back is in kg or in lb, as its rack says.

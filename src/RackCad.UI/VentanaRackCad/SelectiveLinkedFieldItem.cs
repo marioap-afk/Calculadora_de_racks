@@ -47,6 +47,7 @@ namespace RackCad.UI.VentanaRackCad
         private readonly Func<string> _unknownVariable;
         private readonly Func<string> _unlinkEach;
         private readonly Func<string, string> _optionLabel;
+        private string _label;
         private LinkedPropertyEditSession _session;
         private LinkedPropertyOptionsResult _options;
         private (LinkedPropertyEditState State, double Effective)? _admitted;
@@ -75,7 +76,7 @@ namespace RackCad.UI.VentanaRackCad
         {
             _property = property;
             Key = key;
-            Label = LabelOf(property, shortLabel);
+            _label = LabelOf(property, shortLabel);
             _unknownVariable = unknownVariable;
             _unlinkEach = unlinkEach;
             _optionLabel = optionLabel;
@@ -90,7 +91,19 @@ namespace RackCad.UI.VentanaRackCad
         public string Key { get; }
 
         /// <summary>What the field is called: <see cref="LabelOf"/>.</summary>
-        public string Label { get; }
+        public string Label => _label;
+
+        /// <summary>The row calls the field otherwise now: «· lado A» when the rack comes to have a side B (I-74 Lote 17).</summary>
+        internal void Rename(string shortLabel)
+        {
+            if (SetProperty(ref _label, LabelOf(_property, shortLabel), nameof(Label))) OnPropertyChanged(nameof(NamedLabel));
+        }
+
+        /// <summary>
+        /// A number by hand the draft refuses stays written, with the reason, as one its admission refuses: the admission of a Dinámico and a Push
+        /// Back does not try it on a copy of the whole rack first, which doubled what every number took (I-74 Lote 17).
+        /// </summary>
+        internal bool KeepsRefusedText { get; init; }
 
         /// <summary>
         /// How the messages and the screen reader name the field: its <see cref="Label"/>; a yes/no, whose row only says «Variable Sí/No»
@@ -376,9 +389,10 @@ namespace RackCad.UI.VentanaRackCad
             return reason;
         }
 
-        private void Reopen(LinkedPropertyEditState committed, bool keepText)
+        private void Reopen(LinkedPropertyEditState committed, bool keepText) => Reopen(committed, keepText && _session.IsDirty ? _session.Text : null);
+
+        private void Reopen(LinkedPropertyEditState committed, string live)
         {
-            var live = keepText && _session.IsDirty ? _session.Text : null;
             _session = NewSession(committed);
             if (live != null) _session.Type(live);
             OnPropertyChanged(nameof(Session));
@@ -410,7 +424,9 @@ namespace RackCad.UI.VentanaRackCad
             var state = _session.Committed;
             var effective = _admitted.HasValue && ReferenceEquals(_admitted.Value.State, state) ? _admitted.Value.Effective : Effective();
             _admitted = null;
+            var written = KeepsRefusedText && !state.IsReference && !state.IsExpression ? _session.DisplayOf(state) : null;
             var refusal = _write(state, effective);
+            if (refusal != null && written != null && !Equals(_session.Committed, state)) Reopen(_session.Committed, written);
             SetError(refusal ?? string.Empty);
             RaiseText();
             _changed();

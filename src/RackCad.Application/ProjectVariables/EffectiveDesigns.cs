@@ -136,7 +136,23 @@ namespace RackCad.Application.ProjectVariables
 
             if (!draft.ComposeLinks(out var error)) return Failed(error);
             // What its editor does not let be written by hand, a variable does not write either.
-            return draft.ComposedBlock is { } blocked ? Failed(blocked) : EffectiveDesignResult<LinkedRackDesign>.Of(draft.ComposedDesign, names, moved, draft.ComposedReport);
+            if (draft.ComposedBlock is { } blocked) return Failed(blocked);
+            var composed = draft.ComposedDesign;
+            return LostIn(composed, values, catalog) is { } lost ? Failed(lost) : EffectiveDesignResult<LinkedRackDesign>.Of(composed, names, moved, draft.ComposedReport);
+        }
+
+        // The design is read again as whoever opens it reads it: a rack that does not give back what its variables say would be another one every
+        // time it is read, and it could never be written again (revisión independiente del Lote 17). It is refused before it is drawn.
+        private static string LostIn(LinkedRackDesign composed, IReadOnlyList<(DraftLinkedProperty Row, double Value)> values, RackCatalog catalog)
+        {
+            if (composed.ReadError(catalog) is { } unread) return unread;
+            foreach (var (row, value) in values)
+            {
+                if (composed.Links.ContainsKey(row.PropertyId.Value) && composed.Exists(row, catalog) && !row.Same(composed.NumberOf(row, catalog), value))
+                    return row.Text.Title + ": el rack no guarda el valor que le da su variable. No se cambió nada.";
+            }
+
+            return null;
         }
 
         private static EffectiveDesignResult<LinkedRackDesign> Failed(string error, BindingInspection link = null) => EffectiveDesignResult<LinkedRackDesign>.Failed(error, link);

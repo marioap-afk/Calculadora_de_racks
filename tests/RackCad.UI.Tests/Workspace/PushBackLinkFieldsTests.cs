@@ -412,6 +412,45 @@ namespace RackCad.UI.Tests
             Assert.False(Element(vm, "cBedsLink").IsLinked);
         }
 
+        /// <summary>«Saque del tope» is «· lado A» from when the rack has a side B, and stops being it when the side leaves (revisión independiente, menor 2).</summary>
+        [Fact]
+        public void AFieldSaysItsSideFromWhenTheRackHasTwo()
+        {
+            var vm = Editor();
+            var tope = vm.TopeFields.First().Key;
+            var item = Element(vm, tope);
+            var alone = item.Label;
+            Assert.DoesNotContain("lado", alone);
+            var renamed = new List<string?>();
+            item.PropertyChanged += (_, args) => renamed.Add(args.PropertyName);
+
+            vm.TwoWay = true;
+            Assert.Contains(" · lado A", Element(vm, tope).Label);
+            Assert.Equal(alone, Element(vm, tope).Label.Replace(" · lado A", string.Empty));
+            Assert.Equal(Element(vm, tope).Label, Plain(vm, tope).Label);
+            Assert.Contains(nameof(item.Label), renamed);
+            vm.TwoWay = false;
+            Assert.Equal(alone, Element(vm, tope).Label);
+        }
+
+        /// <summary>A number by hand is tried once, when it is written: one the rack refuses stays in its field with the reason, and nothing changed.</summary>
+        [Fact]
+        public void ANumberTheRackRefusesStaysWrittenWithItsReason()
+        {
+            var vm = Editor();
+            var before = vm.Draft.DesignJson();
+            var item = Element(vm, "fStart");
+            item.Type("40"); // beyond the depth of the rack
+            Assert.False(item.CommitByEnter());
+            Assert.False(string.IsNullOrWhiteSpace(item.Error));
+            Assert.Equal("40", item.Text);
+            Assert.True(item.IsPending);
+            Assert.Equal(before, vm.Draft.DesignJson());
+            item.Cancel();
+            Assert.Equal(string.Empty, item.Error);
+            Assert.False(item.IsPending);
+        }
+
         [Fact]
         public void AStructuralRackDoesNotLinkItsPostNorItsPeralte()
         {

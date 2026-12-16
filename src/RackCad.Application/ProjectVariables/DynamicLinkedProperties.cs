@@ -116,6 +116,8 @@ namespace RackCad.Application.ProjectVariables
         /// </summary>
         internal override string Misfit(LinkedDraftEditor draft) => Judge?.Invoke((DynamicDraftEditor)draft, Place ?? default);
 
+        internal override bool Judges => Judge != null;
+
         /// <summary>This row in <paramref name="place"/>, with the identity and the texts of that element.</summary>
         internal DynamicLinkedProperty In(SelectivePlace place)
             => Safety != null

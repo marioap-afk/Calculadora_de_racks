@@ -114,8 +114,13 @@ namespace RackCad.UI.VentanaRackCad
                     Draft.Unlink(elements);
                     byHand(effective);
                 }),
-                _host.LinkChanged, field.Label, UnknownTextOf(measure), () => _host.WriteLink(() => Draft.Unlink(elements)), OptionLabelOf(measure)));
+                _host.LinkChanged, field.Label, UnknownTextOf(measure), () => _host.WriteLink(() => Draft.Unlink(elements)), OptionLabelOf(measure))
+            {
+                KeepsRefusedText = true,
+            });
             if (dropped) Drop(written, refusal);
+            item.Rename(field.Label); // the same elements, called otherwise when the rack comes to have a side B or stops having it
+            item.Linked.Rename(field.Label);
 
             // That it varies with links is said by the line of its source.
             var now = Draft.StateOf(elements);

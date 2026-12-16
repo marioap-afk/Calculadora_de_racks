@@ -41,6 +41,9 @@ namespace RackCad.Application.ProjectVariables
         /// </summary>
         internal virtual string Misfit(LinkedDraftEditor draft) => null;
 
+        /// <summary>Whether <see cref="Misfit"/> may say something of this field: the draft has to be asked.</summary>
+        internal virtual bool Judges => false;
+
         /// <summary>True when the rack would not tell those two numbers apart: a whole number is written rounded, and it is compared as it is written.</summary>
         internal virtual bool Same(double now, double value) => LinkedPropertyDomains.IsWholeNumber(Domain) ? now == System.Math.Round(value) : now == value;
     }

@@ -268,6 +268,8 @@ namespace RackCad.Tests
             Assert.True(tried >= (twoWay ? 80 : 50), tried.ToString());
         }
 
+        private static SelectivePlace PlaceOf(PropertyId element) => PushBackLinkedProperties.TryGet(element, out var row) ? row.Place.Value : default;
+
         private static string Try(PushBackDraftEditor draft, PropertyId element, PushBackLinkedProperty row)
         {
             if (row.PropertyId == PushBackLinkedProperties.DepthStart) // a front may start later only when it is the shallow one
@@ -280,6 +282,8 @@ namespace RackCad.Tests
             if (row.PropertyId == PushBackLinkedProperties.RunFondo) draft.SetBeds(new[] { (1, 1) }, PushBackCellBeds.CorridaAToB);
 
             var now = draft.ValueOf(element).Value;
+            // A cell that takes the fondo of its front is empty, which no variable gives: governed, it says that number.
+            if (row.PropertyId == PushBackLinkedProperties.CellFondo) now = draft.Side(PushBackLinkedProperties.SideOf(PlaceOf(element))).Structure.Fronts[1].PalletsDeep;
             draft.SetSource(new[] { element }, To(X), now, "V");
             if (!draft.Recompose()) return "vincular: " + draft.LastError;
             if (!draft.IsLinked(element)) return "perdió el vínculo";
@@ -306,6 +310,155 @@ namespace RackCad.Tests
             else opened.State.AnnotationScale += 1.0;
             if (!opened.Recompose()) return "editar otro campo: " + opened.LastError;
             return opened.ValueOf(element) == given && opened.Design.ValueLinks.ContainsKey(element.Value) ? null : "al editar otro campo quedó en " + opened.ValueOf(element);
+        }
+
+        // ------------------------------------------------------------------ lo que el diseño guarda es lo que se vuelve a leer
+
+        private static ProjectVariablesDocument That(PushBackLinkedProperty row, double value)
+            => VariableTypes.IsChoice(row.VariableType) ? G9ContractTestSupport.Registry(LinkedChoiceTests.ChoiceJson(X, "V", row.VariableType, ChoiceCodes.TextOf(value)))
+                : row.VariableType == VariableType.Boolean ? G9ContractTestSupport.Registry(LinkedYesNoTests.YesNoJson(X, "V", value == VariableTypes.Yes))
+                : G9ContractTestSupport.Registry(row.VariableType == VariableType.Number ? LinkedNumberTests.NumberJson(X, "V", value) : G9ContractTestSupport.Literal(X, "V", value));
+
+        /// <summary>
+        /// Cada campo con el valor que ya tenía (el de su frente, el de un rack nuevo), y una longitud con el número de al lado, que un cálculo da
+        /// en lugar del redondo (1219.2/25.4): escrito y vuelto a leer no cambia otra vez, también si su frente queda en blanco y vuelve
+        /// (revisión independiente, M1 a M3).
+        /// </summary>
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void AValueTheRackAlreadyHadIsReadBackAsTheOneOfItsVariable(bool twoWay)
+        {
+            var failures = new List<string>();
+            var tried = 0;
+            foreach (var row in PushBackLinkedProperties.Catalogue)
+            {
+                foreach (var at in PlacesOf(row, twoWay))
+                {
+                    var element = at.HasValue ? at.Value.Of(row.PropertyId) : row.PropertyId;
+                    foreach (var blank in new[] { false, true })
+                    {
+                        var draft = Draft(twoWay, catalog: WiderCatalog);
+                        if (draft.ValueOf(element) is not double own) continue;
+                        if (blank && row.PropertyId == PushBackLinkedProperties.Blank) continue;
+                        var empty = row.EmptyIsAutomatic && own == row.AutomaticValue; // a variable does not give the empty field
+                        if (empty && row.PropertyId != PushBackLinkedProperties.CellFondo) continue;
+                        var same = empty ? draft.Side(PushBackSide.A).Structure.Fronts[1].PalletsDeep : own;
+                        foreach (var value in row.VariableType == VariableType.Length && same > 0.0 ? new[] { same, Math.BitIncrement(same) } : new[] { same })
+                        {
+                            if (row.Domain == LinkedPropertyDomain.EvenIntegerAbove8 && value != same) continue;
+                            if (VariableTypes.IsChoice(row.VariableType) && !(value > 0.0)) continue;
+                            tried++;
+                            if (ReadBack(Draft(twoWay, catalog: WiderCatalog), element, row, value, blank) is { } failure)
+                                failures.Add(element + (blank ? ", en blanco" : string.Empty) + " = " + value.ToString("R") + ": " + failure);
+                        }
+                    }
+                }
+            }
+
+            Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
+            Assert.True(tried >= (twoWay ? 150 : 90), tried.ToString());
+        }
+
+        private static string ReadBack(PushBackDraftEditor draft, PropertyId element, PushBackLinkedProperty row, double value, bool blank)
+        {
+            draft.SetSource(new[] { element }, To(X), value, "V");
+            if (!draft.Recompose()) return "vincular: " + draft.LastError;
+            if (blank)
+            {
+                foreach (var side in draft.Sides()) if (draft.SetBlank(side, 1, true) is { } refused) return "en blanco: " + refused;
+                if (!draft.Recompose()) return "en blanco: " + draft.LastError;
+            }
+
+            if (!draft.Design.ValueLinks.ContainsKey(element.Value)) return blank ? null : "perdió el vínculo";
+            var read = Resolve(RoundTrip(draft.Design).PushBackDesign, That(row, value), WiderCatalog);
+            if (!read.IsSuccess) return "resolver: " + read.Error;
+            if (read.Changed) return "cambia otra vez: el diseño dice " + NumberOf(draft.Design, element.Value, WiderCatalog).ToString("R");
+            var opened = new PushBackDraftEditor(WiderCatalog);
+            if (!opened.LoadFrom(read.Design, "D", read.Variables)) return "abrir: " + opened.LastError;
+            opened.State.PalletTolerance += 1.0;
+            if (row.PropertyId != PushBackLinkedProperties.Tolerance && !opened.Recompose()) return "editar otro campo: " + opened.LastError;
+            return Resolve(RoundTrip(opened.Design).PushBackDesign, That(row, value), WiderCatalog) is var after && after.IsSuccess && !after.Changed
+                ? null : "tras editar otro campo: " + (after.Error ?? "cambia otra vez");
+        }
+
+        [Fact]
+        public void ACellThatComesToHaveTheFondoOfItsFrontKeepsTheNumberOfItsVariable()
+        {
+            var draft = Draft(fronts: 2);
+            draft.Side(PushBackSide.A).Structure.Fronts[1].PalletsDeep = 4;
+            Link(draft, X, 3.0, "pushback.cell.fondo@1.2.3");
+            var register = G9ContractTestSupport.Registry(LinkedNumberTests.NumberJson(X, "V", 4.0));
+            var moved = Resolve(RoundTrip(draft.Design).PushBackDesign, register); // the variable passes to the fondo of the front
+            Assert.True(moved.IsSuccess, moved.Error);
+            Assert.Equal(4.0, NumberOf(RoundTrip(moved.Design).PushBackDesign, "pushback.cell.fondo@1.2.3"));
+            Assert.False(Resolve(RoundTrip(moved.Design).PushBackDesign, register).Changed);
+
+            var opened = new PushBackDraftEditor(Catalog);
+            Assert.True(opened.LoadFrom(RoundTrip(moved.Design).PushBackDesign, "D"), opened.LastError);
+            Assert.Equal(4.0, opened.ValueOf(PropertyId.Parse("pushback.cell.fondo@1.2.3")));
+            Assert.Equal(0.0, opened.ValueOf(PropertyId.Parse("pushback.cell.fondo@1.2.2"))); // one with no link goes on inheriting
+        }
+
+        /// <summary>El peralte posterior, el fondo y la tarima dibujada de una celda vinculada siguen siendo los de su variable mientras su frente está en blanco.</summary>
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void ACellOfAFrontInBlankKeepsWhatItsVariableGives(bool byVariable)
+        {
+            var peralte = new PushBackDraftEditor(WiderCatalog).AllowedRearPeraltes().First(one => Math.Abs(one - PushBackDefaults.HighEndBeamDefaultPeralte) > 1e-6);
+            var draft = Draft(fronts: 2, catalog: WiderCatalog);
+            Link(draft, X, peralte, "pushback.cell.rearPeralte@1.2.1");
+            if (byVariable) Link(draft, Y, VariableTypes.No, "pushback.front.blank@1.2");
+            else
+            {
+                Assert.Null(draft.SetBlank(PushBackSide.A, 1, true));
+                Assert.True(draft.Recompose(), draft.LastError);
+            }
+
+            ProjectVariablesDocument Register(double given, bool blank)
+                => G9ContractTestSupport.Registry(G9ContractTestSupport.Literal(X, "V", given), LinkedYesNoTests.YesNoJson(Y, "B", blank));
+            var read = Resolve(RoundTrip(draft.Design).PushBackDesign, Register(peralte, true), WiderCatalog);
+            Assert.True(read.IsSuccess, read.Error);
+            Assert.Equal(byVariable, read.Changed);
+            var again = Resolve(RoundTrip(read.Design).PushBackDesign, Register(peralte, true), WiderCatalog);
+            Assert.True(again.IsSuccess && !again.Changed, again.Error ?? "cambia otra vez");
+            Assert.Equal(peralte, NumberOf(read.Design, "pushback.cell.rearPeralte@1.2.1", WiderCatalog));
+        }
+
+        /// <summary>
+        /// «Empieza en la posición» del lado B no mueve nada en un rack de dos sentidos, y con todos sus frentes fuera de la 1 el rack se dibujaba
+        /// y ya no se volvía a abrir (revisión independiente, menor 1).
+        /// </summary>
+        [Fact]
+        public void ARackWhoseSideBStartsLaterIsReadBack()
+        {
+            var draft = Draft(twoWay: true, fronts: 2);
+            foreach (var front in draft.Side(PushBackSide.B).Structure.Fronts) front.DepthStartPosition = 2;
+            draft.Side(PushBackSide.B).Structure.Fronts[1].DepthStartPosition = 3;
+            Assert.True(draft.Recompose(), draft.LastError);
+            var opened = new PushBackDraftEditor(Catalog);
+            Assert.True(opened.LoadFrom(RoundTrip(draft.Design).PushBackDesign, "D"), opened.LastError);
+            Assert.Equal(new[] { 2, 3 }, opened.Side(PushBackSide.B).Structure.Fronts.Select(front => front.DepthStartPosition));
+            Assert.Equal(draft.DesignJson(), opened.DesignJson());
+
+            Link(draft, X, 2.0, "pushback.front.depthStart@2.1");
+            var read = Resolve(RoundTrip(draft.Design).PushBackDesign, G9ContractTestSupport.Registry(LinkedNumberTests.NumberJson(X, "V", 3.0)));
+            Assert.True(read.IsSuccess, read.Error);
+            Assert.Equal(3.0, NumberOf(read.Design, "pushback.front.depthStart@2.1"));
+        }
+
+        /// <summary>Un frente en blanco junto a otro de distinto fondo detenía el rack entero con «Index was out of range» (revisión independiente).</summary>
+        [Fact]
+        public void AFrontInBlankBesideOneOfAnotherFondoIsDrawnWithDesviadores()
+        {
+            var draft = Draft(fronts: 3);
+            draft.Side(PushBackSide.A).Structure.Fronts[0].PalletsDeep = 4;
+            Assert.True(draft.Recompose(), draft.LastError);
+            Assert.Null(draft.SetBlank(PushBackSide.A, 1, true));
+            Assert.True(draft.Recompose(), draft.LastError);
+            Assert.Null(draft.SetBlank(PushBackSide.A, 2, true));
+            Assert.True(draft.Recompose(), draft.LastError);
         }
 
         /// <summary>El borrador que tiene un elemento y el diseño que se vuelve a leer dicen lo mismo, también en un frente en blanco.</summary>
