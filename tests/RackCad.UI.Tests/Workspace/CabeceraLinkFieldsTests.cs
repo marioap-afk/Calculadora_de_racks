@@ -314,6 +314,28 @@ namespace RackCad.UI.Tests
             Assert.False(vm.OffersReopen);
         }
 
+        /// <summary>RACKCABECERA: the draft waits for the read the order runs inside itself, and the order says its name when it ends.</summary>
+        [Fact]
+        public void TheOrderOfAutoCadSaysTheDraftItOpened()
+        {
+            var rig = new DraftRig();
+            var ask = new RackCadShortcutAsk(RackCadShortcutTarget.NewCabecera, null!, null!);
+            rig.Door.Ask(ask);
+            Assert.Equal((true, 1, 0), (ask.Taken, rig.Door.Reads.Count, rig.Window.Drafts.Count));
+            rig.Door.AnswerTheRead(Register());
+            rig.Door.Done(ask);
+            Assert.Equal(RackCadShortcutRules.NewCabeceraText("Borrador 1"), ask.Said);
+            Assert.NotEmpty(LinkKeys(Active(rig)));
+
+            // The window is waiting for AutoCAD: the order says it, and opens nothing.
+            rig.Window.StartNewCama();
+            var busy = new RackCadShortcutAsk(RackCadShortcutTarget.NewCabecera, null!, null!);
+            rig.Door.Ask(busy);
+            rig.Door.Done(busy);
+            Assert.False(string.IsNullOrEmpty(busy.Said));
+            Assert.Single(rig.Window.Drafts);
+        }
+
         [Fact]
         public void WithoutVariablesItIsBornWithNumbersSaysWhyAndOpensAgain()
         {

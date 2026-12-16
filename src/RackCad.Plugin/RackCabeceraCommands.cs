@@ -30,7 +30,7 @@ namespace RackCad.Plugin
         /// <summary>
         /// T7 cab (I-64, séptima tanda; the Owner on 2026-11-27: «Abren la ventana»): RACKCABECERA and RCB open the RackCad window in «Nuevo» ›
         /// «Cabecera en esta ventana», a new draft with the defaults of the classic configurator, with the pattern of the shortcuts of rl
-        /// (<see cref="RackCadWindowShortcuts"/>): the command is the gesture, it reads nothing and writes nothing. The classic configurator
+        /// (<see cref="RackCadWindowShortcuts"/>): the command is the gesture; it reads the variables of the drawing and writes nothing. The classic configurator
         /// stays in the classic menu (RACKMENU, «Diseñar cabecera») and in the card «Cabecera» of «Nuevo» (RACKNUEVO Cabecera).
         /// </summary>
         [CommandMethod("RACKCABECERA", RackCadWindowShortcuts.WindowFlags)]

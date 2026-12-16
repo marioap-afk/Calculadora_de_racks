@@ -400,6 +400,7 @@ internal static class PilotCensus
         ["RackFrameConfiguration.StandardBaselineId"] = E,
         ["RackFrameConfiguration.StandardBaselineVersion"] = E,
         ["RackFrameConfiguration.Units"] = E,
+        ["RackFrameConfiguration.ValueLinks"] = E, // I-74 Lote 20: only a loose cabecera has links
 
         ["PalletSpecification.Front"] = E,
         ["PalletSpecification.Depth"] = E,

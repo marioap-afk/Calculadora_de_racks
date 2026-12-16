@@ -219,11 +219,11 @@ Mientras siga así, tampoco se puede obtener el BOM total del dibujo ni cambiar 
 ## Los demás sistemas en la ventana RackCad
 
 En la ventana `RACKCAD`, los campos de Dinámico, Push Back, Cantiléver, la cama suelta y la cabecera suelta se vinculan igual:
-debajo de cada campo hay un «Variable de…», o el propio campo admite `=VARIABLE` o una fórmula. La variable da un valor que
-tiene que ser válido en ese campo; si no lo es, se rehúsa y se dice por qué.
+en un campo de número se escribe `=VARIABLE` o una fórmula. La variable da un valor que tiene que ser válido en ese campo; si
+no lo es, se rehúsa y se dice por qué.
 
-- **Las listas** (tipo, perfil, rodillo, plantilla…) toman una variable de lista de ese tipo. Mientras la variable manda, la
-  lista se ve pero no se cambia.
+- **Las listas y las casillas** llevan al lado su propio campo, donde se escribe `=VARIABLE` con una variable de esa lista, o
+  de Sí/No. Mientras la variable manda, la lista o la casilla se ve pero no se cambia.
 - **Un campo vacío es «automático».** Para volver a automático, desvincula y vacía el campo.
 - **En una cabecera suelta, una variable no borra lo hecho a mano.** El alto ajusta la misma cabecera; otra plantilla u otro
   tipo se rehúsan mientras haya cambios a mano. Los dos postes comparten el vínculo.

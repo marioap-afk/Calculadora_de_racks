@@ -167,8 +167,17 @@ namespace RackCad.UI.Tests
     }
 
     internal sealed class DraftDoor : IRackCadSelectiveDoorPort, IRackCadVariablesDoorPort, IRackCadUpdateAllDoorPort, IRackCadPushBackDoorPort,
-        IRackCadCamaDoorPort, IRackCadCantileverDoorPort, IRackCadCabeceraDoorPort
+        IRackCadCamaDoorPort, IRackCadCantileverDoorPort, IRackCadCabeceraDoorPort, IRackCadShortcutPort
     {
+        public event Action<RackCadShortcutAsk>? ShortcutAsked;
+
+        public event Action<RackCadShortcutAsk>? ShortcutDone;
+
+        /// <summary>An order typed in AutoCAD: it asks the window, its reads are answered by the test, and it says it ended.</summary>
+        public void Ask(RackCadShortcutAsk ask) => ShortcutAsked?.Invoke(ask);
+
+        public void Done(RackCadShortcutAsk ask) => ShortcutDone?.Invoke(ask);
+
         private int _answered;
 
         public List<VariablesDoorRequest> Reads { get; } = new();

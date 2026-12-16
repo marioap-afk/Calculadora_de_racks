@@ -467,6 +467,20 @@ namespace RackCad.Tests
             }
         }
 
+        /// <summary>La copia de los editores conserva los vinculos y no comparte su lista. Dentro de un rack, o en el archivo del configurador, no se escriben.</summary>
+        [Fact]
+        public void TheCloneOfTheEditorsKeepsTheLinks()
+        {
+            var cabecera = Linked();
+            var copy = new RackFrameProjectStore().DeepCopy(cabecera);
+            Assert.Equal(cabecera.ValueLinks, copy.ValueLinks);
+            copy.ValueLinks.Clear();
+            Assert.Single(cabecera.ValueLinks);
+
+            Assert.Null(RackFrameProjectDocument.FromConfiguration(cabecera).PropertyValues);
+            Assert.Single(RackFrameProjectDocument.FromLooseConfiguration(cabecera).PropertyValues);
+        }
+
         // ------------------------------------------------------------------ la biblioteca
 
         /// <summary>Una estructural no se guarda en la biblioteca (ADR-0053): solo la formada.</summary>

@@ -355,6 +355,9 @@ namespace RackCad.Tests
                 nameof(RackFrameConfiguration.RightBasePlate),
                 nameof(RackFrameConfiguration.Horizontals),
                 nameof(RackFrameConfiguration.BracingPanels),
+                // I-74 Lote 20: the links of a loose cabecera (CabeceraLinkedPropertyTests.TheCloneOfTheEditorsKeepsTheLinks). The document of a
+                // cabecera inside a rack does not carry them.
+                nameof(RackFrameConfiguration.ValueLinks),
             };
             var derived = new HashSet<string> { nameof(RackFrameConfiguration.Members) };
             var runtimePreserved = new HashSet<string> { nameof(RackFrameConfiguration.Exceptions) };
