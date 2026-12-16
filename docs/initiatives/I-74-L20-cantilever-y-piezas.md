@@ -99,6 +99,6 @@ Guía: `docs/automation/evidence/I-74-L20-ov-guide.md`, se escribe con el candid
 
 ## 8. Resultado
 
-- Revisión independiente: en las decisiones, §4.
+- Revisión independiente, en tres pasadas: en las decisiones, §4 a §6.
 - Candidato, pruebas y DLL: en la guía de validación.
 - Sin probar en AutoCAD. Owner Validation e integración sin autorizar.
