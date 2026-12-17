@@ -83,4 +83,9 @@ En la guía única de lo pendiente, con el DLL que lo reúne todo. No la ejecuta
 
 ## 8. Resultado
 
-- Pendiente: revisión, CI y prueba de la sesión en AutoCAD.
+- **Candidato:** `bdf94c54a`, CI verde (ejecución 50185022024).
+- Revisión independiente: cinco hallazgos, todos corregidos ([decisiones](../automation/decisions/I-74-L23.md) §5). CI encontró antes dos pruebas que la sesión no
+  había corrido; corregidas.
+- Pruebas de los vínculos de la ventana, sin abrir ventanas, sobre la copia combinada de todo lo pendiente: 522 de 522.
+- Prueba de la sesión en AutoCAD: pendiente, a la espera de la computadora libre.
+- Owner Validation e integración sin autorizar.
