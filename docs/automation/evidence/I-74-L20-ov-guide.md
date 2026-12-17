@@ -1,18 +1,19 @@
 # I-74 Lote 20: guía de la Owner Validation
 
-- **Candidato:** `e8e840aa20142fe3682234736f17b5fc60dc2fc4`.
+- **Candidato:** `15c6ed49ee93b2e0e7c34d23e6335baaf3443898`.
 - **Qué se prueba:** que los campos de un **Cantiléver**, de una **cama suelta** y de una **cabecera suelta** siguen a una variable o a una fórmula, y que
   una variable no borra lo que hiciste a mano en una cabecera. Son ocho casos.
 - **Quién:** el Owner, en AutoCAD 2025, en una sola sesión y con un solo DLL. Basta un dibujo nuevo.
 - **Orden:** haz los casos en este orden. Cada uno usa lo que dejó el anterior.
 - **Si algo falla:** anota el caso y el texto exacto que sale, y sigue con el siguiente.
-- **Sin recorrer:** nadie ha abierto este lote en AutoCAD. Los textos entre «» son los del Candidato.
+- **Recorrido antes:** la sesión probó lo esencial de este lote en su propio AutoCAD, con la guía única ([decisiones](../decisions/I-74-L20.md) §7). Los textos
+  entre «» son los del Candidato.
 
 ## 1. Preparación
 
 1. Abre AutoCAD con un dibujo nuevo en pulgadas (`INSUNITS` = 1). `NETLOAD` › `D:\i74-l20-ov\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll`; si
    pregunta, «Load Once». Si ya tenías cargado otro DLL de RackCad, cierra antes AutoCAD del todo.
-   Su SHA-256 es `e9d03661b8ec7eca19d827bf2d0be4e561b240bbc4c8d971e0ccf149e853af25`; si no coincide, el DLL no es el de este Candidato.
+   Su SHA-256 es `cf1620f5a935fb5ad2e034cad7695b57735802e8fff24660f9daa506b7a73bcb`; si no coincide, el DLL no es el de este Candidato.
 2. Escribe `RACKCAD`: se abre la ventana.
 3. «Variables»: crea estas y pulsa «Actualizar».
    - «Nueva variable»: `SEP` = 96, `LARGO` = 120, `ALTO` = 132.
@@ -65,11 +66,11 @@ Está mal si: una vista cambia y la otra no.
 ### OV-05. Lo hecho a mano no se pierde
 1. **Abrir** `CAB`. En «Alzado» elige el panel `P1` y cambia su «Arreglo» a otro. **Actualizar**. **Cerrar**.
 2. **Poner** `ALTO` = 180.
-3. Ahora intenta **poner** `PLANTILLA` = «Compacta (2 paneles)». Lee el motivo y «Descartar».
-4. Intenta **poner** `ALTO` = 48. Lee el motivo y «Descartar».
+3. Ahora cambia `PLANTILLA` a «Compacta (2 paneles)». Pulsa «Comprobar», lee el motivo y «Descartar».
+4. Cambia `ALTO` a 48. Pulsa «Comprobar», lee el motivo y «Descartar».
 
-Debe verse: en el 2, la cabecera crece a 180 y `P1` conserva el arreglo que le pusiste. En el 3, «Actualizar» se rehúsa y dice que la cabecera tiene cambios
-hechos a mano y que una variable no los borra; no cambia nada. En el 4 también: dice que en 48 in se perdería lo de `P1`.
+Debe verse: en el 2, la cabecera crece a 180 y `P1` conserva el arreglo que le pusiste. En el 3, «Actualizar» se apaga con «CAB no
+admite este borrador…», y «Comprobar» dice que la cabecera tiene cambios hechos a mano y que una variable no los borra; no cambia nada. En el 4 también: dice que en 48 in se perdería lo de `P1`.
 Está mal si: `P1` vuelve a su arreglo de siempre en cualquiera de los pasos.
 
 ### OV-06. A mano sigue preguntando
@@ -104,8 +105,9 @@ Está mal si: la línea de comandos no dice nada más que el nombre de la págin
 
 ## 4. Lo que lo respalda
 
-Las pruebas automáticas de Domain y Application y de la interfaz, en el CI de este Candidato (ejecución 49865532503), y la revisión independiente: tres pasadas,
-la última con un arreglo propuesto y probado por el revisor ([decisiones](../decisions/I-74-L20.md) §4 a §6). Los casos no se han recorrido en AutoCAD. El DLL se compiló de una copia limpia del Candidato.
+Las pruebas automáticas de Domain y Application y de la interfaz, en el CI de este Candidato (ejecución 49936060108), y la revisión independiente: tres pasadas,
+la última con un arreglo propuesto y probado por el revisor ([decisiones](../decisions/I-74-L20.md) §4 a §6). El smoke de la sesión está en el
+§7 de las mismas decisiones. El DLL se compiló de una copia limpia del Candidato.
 
 ## 5. Resultado
 
