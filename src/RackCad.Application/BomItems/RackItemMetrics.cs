@@ -45,6 +45,9 @@ namespace RackCad.Application.BomItems
         public static readonly MetricId Brazos = Of("brazos");
         public static readonly MetricId Tensores = Of("tensores");
 
+        // The BOM lists the reinforcement of a cabecera in a line of its own, and the one of a derived post as one more post.
+        private const string PostesOfFlow = "los «Poste» del BOM: de las cabeceras y derivados; el refuerzo de una cabecera va aparte";
+
         // Each system with its measures, in the order its editor lists them.
         private static readonly IReadOnlyDictionary<string, IReadOnlyList<RackItemMetric>> Catalogue =
             new Dictionary<string, IReadOnlyList<RackItemMetric>>(StringComparer.OrdinalIgnoreCase)
@@ -65,7 +68,7 @@ namespace RackCad.Application.BomItems
                     new(RackMetricIds.Frentes, "Frentes", "frentes del rack, también los que están en blanco"),
                     new(RackMetricIds.FrentesVacios, "FrentesVacios", "frentes en blanco"),
                     new(Niveles, "Niveles", "niveles de carga del frente que más tiene"),
-                    new(Postes, "Postes", "postes de las cabeceras, derivados y refuerzos, como en el BOM"),
+                    new(Postes, "Postes", PostesOfFlow),
                     new(PlacasBase, "PlacasBase", "placas base, como en el BOM"),
                     new(Largueros, "Largueros", "largueros IN/OUT e intermedios, como en el BOM"),
                     new(LarguerosIntermedios, "LarguerosIntermedios", "solo los largueros intermedios, como en el BOM"),
@@ -78,7 +81,7 @@ namespace RackCad.Application.BomItems
                     new(RackMetricIds.Frentes, "Frentes", "frentes del rack, también los que no llevan camas"),
                     new(RackMetricIds.FrentesVacios, "FrentesVacios", "frentes sin ninguna cama"),
                     new(Niveles, "Niveles", "niveles de carga del frente que más tiene"),
-                    new(Postes, "Postes", "postes de las cabeceras, derivados y refuerzos, como en el BOM"),
+                    new(Postes, "Postes", PostesOfFlow),
                     new(PlacasBase, "PlacasBase", "placas base, como en el BOM"),
                     new(Largueros, "Largueros", "largueros IN/OUT, de troquel redondo e intermedios, como en el BOM"),
                     new(LarguerosIntermedios, "LarguerosIntermedios", "solo los largueros intermedios, como en el BOM"),

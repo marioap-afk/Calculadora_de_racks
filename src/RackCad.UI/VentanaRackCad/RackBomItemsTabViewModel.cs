@@ -269,9 +269,12 @@ namespace RackCad.UI.VentanaRackCad
             RaiseAll();
         }
 
-        /// <summary>What a write puts in the rack; null when it changes nothing of it. A new rack has nothing of before to compare with.</summary>
-        internal RackBomItemsWrite BuildWrite(bool isNewRack)
-            => isNewRack ? (Items.Count == 0 ? null : new RackBomItemsWrite(null, Draft())) : IsDirty ? new RackBomItemsWrite(_opened, Draft()) : null;
+        /// <summary>
+        /// What a write puts in the rack; null when it changes nothing of it. A new rack has nothing of before to compare with. Over a drawing that
+        /// changed (<paramref name="over"/>, «Escribir encima») they always go: the ones that were opened, or none, may not be there any more.
+        /// </summary>
+        internal RackBomItemsWrite BuildWrite(bool isNewRack, bool over = false)
+            => isNewRack ? (Items.Count == 0 ? null : new RackBomItemsWrite(null, Draft())) : over || IsDirty ? new RackBomItemsWrite(_opened, Draft(), over) : null;
 
         public void AddItem()
         {

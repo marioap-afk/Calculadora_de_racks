@@ -35,7 +35,7 @@ namespace RackCad.UI.VentanaRackCad
         public void LoadItems(IReadOnlyList<BomItemDocument> items, ProjectVariablesReadResult variables) => ItemsTab.Load(items, variables);
 
         /// <summary>What a write of the editor puts in the items of the rack; null when it leaves them as they are.</summary>
-        public RackBomItemsWrite ItemsWrite() => _itemsTab?.BuildWrite(_isNewRack);
+        public RackBomItemsWrite ItemsWrite() => _itemsTab?.BuildWrite(_isNewRack, over: _drawingChange?.IsChanged == true);
 
         /// <summary>The BOM of the draft with its items, as the one of the drawing will be; null when it has nothing to count.</summary>
         internal RackCad.Application.Bom.BomBuildResult DraftBom()

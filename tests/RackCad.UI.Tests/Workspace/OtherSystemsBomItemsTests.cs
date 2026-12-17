@@ -264,6 +264,40 @@ namespace RackCad.UI.Tests
             Assert.Equal((1, 0), (rig.Writes.Last()!.Opened.Count, rig.Writes.Last()!.Items.Count));
         }
 
+        /// <summary>
+        /// «Escribir encima»: a «U» took the items away from the drawing, and what was changed later is another thing. The draft replaces the drawing,
+        /// as the question says, so its items go too; without the mark they would stay out and the editor would show them as written.
+        /// </summary>
+        [Theory]
+        [MemberData(nameof(Systems))]
+        public void OverADrawingThatChangedTheItemsAreWrittenToo(string system)
+        {
+            var rig = new Rig(system);
+            var editor = rig.Open();
+            Add(editor, "=N");
+            editor.RequestWrite();
+            rig.Answer(written: true);
+            RackEditorDrawingChange change = editor.DrawingChange;
+            change.MarkChanged(() => { });
+            editor.Name = "Otro";
+            editor.RequestWrite();
+            Assert.True(change.IsConfirmingUpdate);
+            Assert.Single(rig.Writes);
+
+            change.ConfirmUpdate();
+            var write = rig.Writes.Last()!;
+            Assert.Equal((2, true, 1), (rig.Writes.Count, write.Over, write.Items.Count));
+            var undone = Rig.Project(system);
+            Assert.Null(RackDoorRules.ItemsRefusal(undone, write, rig.Register(), UiSupport.LoadCatalogSafe()));
+            Assert.True(BomItemDocument.Same(write.Items, undone.BomItems));
+            rig.Answer(written: true);
+            Assert.Equal((false, false), ((bool)editor.IsDirty, change.IsChanged));
+
+            editor.Name = "Otro más";
+            editor.RequestWrite();
+            Assert.Null(rig.Writes.Last()); // the mark is gone: what is as it was written is not written again
+        }
+
         // ------------------------------------------------------------------ a copy, the variables and the library
 
         [Theory]

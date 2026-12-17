@@ -91,10 +91,14 @@ namespace RackCad.Application.Persistence
             return this;
         }
 
-        /// <summary>The same project with the items <paramref name="written"/> was given, when it was: what a write puts in every view of the rack.</summary>
-        internal RackProject WithBomItemsWrittenBy(RackProject written)
+        /// <summary>
+        /// The same project with the items of <paramref name="initiating"/>, the project an edit starts from: those it was given, or those of the view
+        /// it was read from. So every view of a rack is written with the same ones, also by RACKEDITAR over views that had different ones. A project
+        /// that was neither read nor given items says nothing of them: each view keeps its own.
+        /// </summary>
+        internal RackProject WithBomItemsOf(RackProject initiating)
         {
-            ownBomItems = written?.ownBomItems ?? ownBomItems;
+            if (initiating?.SourceDocument != null || initiating?.ownBomItems != null) ownBomItems = initiating.BomItems;
             return this;
         }
 

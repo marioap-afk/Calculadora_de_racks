@@ -258,6 +258,12 @@ namespace RackCad.Tests
             var next = new[] { old, Item(kind, "=2") };
             Assert.All(After(Rack(kind).Project.WithBomItems(next)), items => Assert.True(BomItemDocument.Same(next, items)));
             Assert.All(After(Rack(kind).Project.WithBomItems(Array.Empty<BomItemDocument>())), Assert.Empty);
+
+            // RACKEDITAR over views that have different ones: those of the view that was picked go in all of them, as the window says it does.
+            views[1] = Json(kind, next);
+            Assert.All(After(Store.Deserialize(views[0])), items => Assert.True(BomItemDocument.Same(new[] { old }, items)));
+            Assert.All(After(Store.Deserialize(views[1])), items => Assert.True(BomItemDocument.Same(next, items)));
+            Assert.All(After(Store.Deserialize(Json(kind))), Assert.Empty);
         }
 
         /// <summary>A la biblioteca va la fórmula con sus nombres, nunca la identidad de una variable de un dibujo; y al revés en el dibujo.</summary>
@@ -282,6 +288,15 @@ namespace RackCad.Tests
                 Store.Save(Rack(kind).Project.WithBomItems(new[] { stored }), path);
                 Assert.Empty(Store.Load(path).BomItems);
                 Assert.DoesNotContain(N, File.ReadAllText(path), StringComparison.OrdinalIgnoreCase);
+
+                // A version without them keeps what it does not know, with the variables of its drawing: it opens to be written again, and is not inserted.
+                File.WriteAllText(path, Json(kind, stored));
+                var old = Store.Load(path);
+                Assert.Equal((string.Empty, false), (Assert.Single(old.BomItems).Formula, old.BomItems[0].Quantity.HasValue));
+                Assert.NotNull(BomItemsDraft.ClassicLibraryNotice(old.BomItems));
+                Assert.DoesNotContain(N, Store.Serialize(Rack(kind).Project.WithSourceMetadataFrom(old)), StringComparison.OrdinalIgnoreCase);
+                BomItemsDraft.FromLibrary(old.BomItems, Context(kind, Rack(kind).Rack), out var notice, BomPieces.Of(Catalog));
+                Assert.Contains("necesita revisión", notice);
             }
             finally
             {
@@ -316,6 +331,15 @@ namespace RackCad.Tests
             var gone = Refusal(Drawn(), write, G9ContractTestSupport.Registry(G9ContractTestSupport.Literal(X, "Peralte", 5.0)));
             Assert.Contains("No se escribió nada.", gone);
             Assert.NotEqual(other, gone);
+
+            // «Escribir encima»: whatever the drawing has now is replaced, also by none, but a formula without its variable does not go in.
+            var over = new RackBomItemsWrite(Array.Empty<BomItemDocument>(), new[] { next }, Over: true);
+            var changed = Drawn();
+            Assert.Null(Refusal(changed, over));
+            Assert.True(BomItemDocument.Same(new[] { next }, changed.BomItems));
+            Assert.Equal(gone, Refusal(Drawn(), over, G9ContractTestSupport.Registry(G9ContractTestSupport.Literal(X, "Peralte", 5.0))));
+            Assert.Null(Refusal(changed, new RackBomItemsWrite(Array.Empty<BomItemDocument>(), Array.Empty<BomItemDocument>(), Over: true)));
+            Assert.Empty(changed.BomItems);
 
             Assert.Null(RackDoorRules.NewRackItemsRefusal(null, Read(Register()), Catalog));
             Assert.Null(RackDoorRules.NewRackItemsRefusal(new RackBomItemsWrite(null, new[] { next }), Read(Register()), Catalog));

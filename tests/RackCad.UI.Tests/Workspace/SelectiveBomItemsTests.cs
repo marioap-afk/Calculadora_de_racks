@@ -102,6 +102,20 @@ namespace RackCad.UI.Tests
             Assert.Equal((1, 0), (editor.ItemsWrite()!.Opened.Count, editor.ItemsWrite()!.Items.Count));
         }
 
+        /// <summary>I-77-L02 — «Escribir encima» escribe también las partidas: el dibujo puede no tener ya las que se abrieron.</summary>
+        [Fact]
+        public void OverADrawingThatChangedTheItemsAreWrittenToo()
+        {
+            var made = Editor();
+            Add(made, "=3");
+            var editor = Editor(made.ItemsWrite()!.Items.ToArray());
+            Assert.Null(editor.ItemsWrite());
+            editor.DrawingChange.MarkChanged(() => { });
+            Assert.Equal((true, 1), (editor.ItemsWrite()!.Over, editor.ItemsWrite()!.Items.Count));
+            editor.DrawingChange.Clear();
+            Assert.Null(editor.ItemsWrite());
+        }
+
         [Fact]
         public void AWrongItemStopsTheWriteAndSaysWhere()
         {

@@ -432,7 +432,7 @@ namespace RackCad.Application.Persistence
                     return InnerSourcePreflightResult.Abort(resolution.Outcome);
                 }
 
-                resolved.Add(resolution.Project?.WithBomItemsWrittenBy(initiating)); // I-77-L02: the items of a write go in every view
+                resolved.Add(resolution.Project?.WithBomItemsOf(initiating)); // I-77-L02: the items of a write go in every view
             }
 
             return InnerSourcePreflightResult.Ok(resolved);
@@ -465,6 +465,9 @@ namespace RackCad.Application.Persistence
             project.CantileverLineDesign?.ValueLinks.Clear();
             project.FlowBed?.ValueLinks.Clear();
             project.Header?.ValueLinks.Clear();
+            // I-77-L02 (ADR-0057): an item a version without them saved holds the variables of its drawing: it opens with no formula, to write it again.
+            foreach (var item in (project.SourceDocument?.BomItems ?? new List<BomItemDocument>()).Where(item => item?.Quantity != null))
+                (item.Quantity, item.Formula) = (null, item.Formula ?? string.Empty);
             return project.WithTemplateFormulas(project.SourceDocument?.DynamicSystem?.TemplateFormulas ?? project.SourceDocument?.PushBack?.TemplateFormulas
                 ?? project.SourceDocument?.Cantilever?.TemplateFormulas ?? project.SourceDocument?.FlowBed?.TemplateFormulas
                 ?? project.SourceDocument?.Header?.TemplateFormulas);

@@ -24,8 +24,11 @@ namespace RackCad.Application.BomItems
         public bool IsWrong => PieceError != null || LengthError != null || FormulaError != null;
     }
 
-    /// <summary>What a write of the window leaves in the calculated items of the rack: those of the opening and those it puts.</summary>
-    public sealed record RackBomItemsWrite(IReadOnlyList<BomItemDocument> Opened, IReadOnlyList<BomItemDocument> Items);
+    /// <summary>
+    /// What a write of the window leaves in the calculated items of the rack: those of the opening and those it puts. <paramref name="Over"/>: the
+    /// user was told that the drawing changed and answered «Escribir encima», so they replace whatever the drawing has now.
+    /// </summary>
+    public sealed record RackBomItemsWrite(IReadOnlyList<BomItemDocument> Opened, IReadOnlyList<BomItemDocument> Items, bool Over = false);
 
     /// <summary>The rules of the tab «Partidas del BOM» and of its write (I-77, ADR-0063): no AutoCAD and no window.</summary>
     public static class BomItemsDraft
@@ -126,14 +129,14 @@ namespace RackCad.Application.BomItems
         }
 
         /// <summary>
-        /// Why the items of a write do not go into a rack of the drawing, or null: those the drawing has now are not the ones the window opened,
-        /// or a formula names a variable that is not there any more.
+        /// Why the items of a write do not go into a rack of the drawing, or null: those the drawing has now are not the ones the window opened (and
+        /// the user did not say «Escribir encima»), or a formula names a variable that is not there any more.
         /// </summary>
         public static string Refusal(
             IReadOnlyList<BomItemDocument> now, RackBomItemsWrite write, ProjectVariablesReadResult variables, IReadOnlyList<BomPiece> pieces = null)
         {
             if (write == null) return null;
-            return BomItemDocument.Same(now, write.Opened) ? Missing(write.Items, variables, now, pieces)
+            return write.Over || BomItemDocument.Same(now, write.Opened) ? Missing(write.Items, variables, now, pieces)
                 : "Las partidas del BOM cambiaron en el dibujo desde que se abrió el rack aquí.";
         }
 

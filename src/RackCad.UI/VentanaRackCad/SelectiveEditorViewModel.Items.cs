@@ -37,7 +37,7 @@ namespace RackCad.UI.VentanaRackCad
         internal void TakeItems(BomItemsPhoto items, ProjectVariablesReadResult variables) => ItemsTab.Take(items, variables);
 
         /// <summary>What a write of the editor puts in the items of the rack; null when it leaves them as they are.</summary>
-        public RackBomItemsWrite ItemsWrite() => _itemsTab?.BuildWrite(_isNewRack);
+        public RackBomItemsWrite ItemsWrite() => _itemsTab?.BuildWrite(_isNewRack, over: _drawingChange?.IsChanged == true);
 
         private void OnItemsTabChanged()
         {
