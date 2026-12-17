@@ -91,11 +91,13 @@ namespace RackCad.Tests
             Assert.True(system.CabeceraTemplate.EachPostHeight); // fitted to the calculated height: its panels are the ones of that height
         }
 
-        /// <summary>The template at a short clear of <see cref="SelectiveTemplateFixtures.ShortClear"/>: every cabecera taller than it has its celosía.</summary>
-        [Fact]
-        public void Resolver_ATemplateAtAShortClearHasItsCelosiaInATallerRack()
+        /// <summary>The templates of <see cref="SelectiveTemplateFixtures"/> at a short clear and so low that they only have closings: every taller cabecera has its celosía.</summary>
+        [Theory]
+        [InlineData(false, 40.0)]
+        [InlineData(true, 44.0)]
+        public void Resolver_ATemplateAtAShortClearOrALowOneHasItsCelosiaInATallerRack(bool low, double clear)
         {
-            var design = DynamicDesign(SelectiveTemplateFixtures.ShortClear());
+            var design = DynamicDesign(low ? SelectiveTemplateFixtures.Low() : SelectiveTemplateFixtures.ShortClear());
             design.ManualHeaderHeightOverride = 288.0;
             var system = Resolve(design);
 
@@ -104,8 +106,8 @@ namespace RackCad.Tests
             Assert.All(headers, module =>
             {
                 Assert.Equal(288.0, module.AssociatedFrameConfiguration.Height, 6);
-                SelectiveTemplateFixtures.AssertOnlyTheClosingsAreBare(module.AssociatedFrameConfiguration);
-                SelectiveTemplateFixtures.AssertOnlyTheClosingsAreBare(DynamicFrontGeometry.HeaderConfigurationAtPost(system, module, Catalog, 0));
+                SelectiveTemplateFixtures.AssertOnlyTheClosingsAreBare(module.AssociatedFrameConfiguration, clear);
+                SelectiveTemplateFixtures.AssertOnlyTheClosingsAreBare(DynamicFrontGeometry.HeaderConfigurationAtPost(system, module, Catalog, 0), clear);
             });
         }
 

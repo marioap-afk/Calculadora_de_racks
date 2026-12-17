@@ -1,27 +1,29 @@
-# Plantilla de cabecera con claro corto: paneles enteros sin celosía
+# Plantillas de cabecera que crecían sin celosía: claro corto y plantilla muy baja
 
-Rama `fix/plantilla-cabecera-claro-corto`, apilada sobre `feature/i74-l20-cantilever-y-piezas` (`db0d92e3`) porque toca el mismo archivo. Arregla lo que
-[I-74-L20](../decisions/I-74-L20.md) §6 dejó pendiente. El fallo está en `main` desde I-76. **Sin integrar y sin recorrer en AutoCAD.**
+Rama `fix/plantilla-cabecera-claro-corto`, apilada sobre `feature/i74-l20-cantilever-y-piezas` (`f16a16e5`) porque toca el mismo archivo. Arregla lo que
+[I-74-L20](../decisions/I-74-L20.md) §6 dejó pendiente (claro corto) y, por orden del Owner («Sí, arréglalo»), las plantillas tan bajas que no tienen ningún
+panel con celosía. Los dos fallos están en `main` desde I-76. **Sin integrar y sin recorrer en AutoCAD.**
 
 ## 1. Resumen para el Owner
 
-**Qué pasaba.** Una plantilla de dibujo de cabecera con sus paneles más cortos que el claro general, puesta en un poste más alto, crecía con paneles
-enteros **sin diagonales**. Faltaban en el dibujo y también en el BOM.
+**Qué pasaba.** Dos clases de plantilla de dibujo de cabecera, puestas en un poste más alto, crecían con paneles enteros **sin diagonales**. Faltaban en el dibujo
+y también en el BOM:
 
-**Ejemplo.** Plantilla estándar con sus dos paneles a 40 in en lugar de 44 (128 in de alto), puesta en un poste de 288 in:
+- **Con claro corto:** les acortaste los paneles con celosía, y los paneles de arriba sin celosía miden juntos lo mismo que uno de ellos o más.
+- **Muy bajas:** unas 50 in o menos. No cabe ningún panel entero, así que no tienen ninguna diagonal.
 
-| | Horizontales (in) | Paneles con celosía |
-|---|---|---|
-| Antes | 4, 44, 84, 104, 144, 184, 224, 264, 284 | Los 2 de abajo, de 8 |
-| Ahora | 4, 44, 84, 124, 164, 204, 244, 284 | Los 7 |
+| Ejemplo | | Horizontales (in) | Paneles con celosía |
+|---|---|---|---|
+| Estándar con sus dos paneles a 40 in (128 in de alto), en un poste de 288 | Antes | 4, 44, 84, 104, 144, 184, 224, 264, 284 | Los 2 de abajo, de 8 |
+| | Ahora | 4, 44, 84, 124, 164, 204, 244, 284 | Los 7 |
+| Estándar de 48 in, en un poste de 240 | Antes | 4, 48, 92, 136, 180, 224, 236 | Ninguno, de 6 |
+| | Ahora | Las mismas | Los 5 enteros; el remate de 12 in no lleva |
 
-**A qué plantillas les pasa.** Las tres cosas a la vez:
+Solo pasa si en «Alto de los postes» la plantilla tiene «El que calcula cada poste» (es lo que trae una plantilla nueva) y en el poste cabe al menos un panel entero
+más. Las plantillas de alto fijo, y las demás, dan lo mismo que antes.
 
-- en «Alto de los postes» tienen «El que calcula cada poste» (es lo que trae una plantilla nueva);
-- les acortaste el claro de los paneles con celosía, y los paneles de arriba sin celosía miden juntos lo mismo que uno de ellos o más;
-- el poste del rack es más alto que la plantilla, con sitio para al menos un panel más.
-
-Las plantillas de alto fijo y las que no tienen el claro cambiado dan lo mismo que antes.
+**Qué celosía lleva ahora una plantilla muy baja:** la de la estándar de la que salió, es decir, diagonal sencilla, o X en «Alta (4 paneles, X)». Con una estándar hecha por
+ti, diagonal sencilla: las tuyas viven en tu computadora, y el dibujo tiene que salir igual en todas.
 
 **Qué verás en un dibujo que ya usa una de esas plantillas:**
 
@@ -30,7 +32,7 @@ Las plantillas de alto fijo y las que no tienen el claro cambiado dan lo mismo q
    tú no has cambiado nada. La página «Plantillas de dibujo» también dice «Al día»: compara la plantilla, no el resultado.
 3. **El BOM ya cuenta las diagonales nuevas,** aunque el dibujo todavía no las tenga. Hasta que actualices el rack, el BOM y el dibujo no coinciden: tiene
    razón el BOM.
-4. **Con cualquier cambio que escribas en ese rack,** el rack se vuelve a dibujar ya corregido. También se mueven las horizontales de arriba.
+4. **Con cualquier cambio que escribas en ese rack,** el rack se vuelve a dibujar ya corregido. Con claro corto también se mueven las horizontales de arriba.
 
 **Cómo corregir de una vez todos los racks de una plantilla:** «Plantillas de dibujo» › la plantilla › «Modificar cabecera…», escribe una nota en una
 horizontal («Notas»), pulsa «Aplicar al borrador» y vuelve. El botón de la plantilla pasa a «Actualizar N racks…», y con él se redibujan todos. La nota no cambia
@@ -38,9 +40,12 @@ el dibujo ni el BOM.
 
 Esto sale del código y de las pruebas; nadie lo ha visto todavía en AutoCAD.
 
-**Si ya cotizaste o fabricaste** con una de esas plantillas, compara el BOM de antes con el de ahora: antes faltaban diagonales, y podía sobrar una horizontal.
+**Si ya cotizaste o fabricaste** con una de esas plantillas, compara el BOM de antes con el de ahora: antes faltaban diagonales, y con claro corto
+podía sobrar una horizontal.
 
 ## 2. La regla
+
+### Claro corto
 
 `CabeceraHeightFit.At` conserva la celosía de abajo y solo rehace la parte de arriba. Para saber cuántos paneles de arriba son **cierres** (los que rellenan y no llevan
 celosía), sumaba los últimos y paraba al llegar a un claro entero. Con los paneles a 40 in, los dos cierres de 20 suman 40: los tomaba por un panel entero, y
@@ -53,9 +58,19 @@ cambia plantillas que hoy salen bien. `At` lleva la suya (`GrowsFromAClosing`), 
 - no es un panel entero al que el usuario le quitó la celosía: se reconoce porque mide lo mismo que el de abajo y la regla no daría ese cierre;
 - debajo queda un panel con celosía, y en el alto nuevo cabe al menos un panel entero más.
 
-Si no, el resultado es el de siempre. El alto de una variable (`OfVariable`) no cambia.
+Si no, el resultado es el de siempre.
+
+### Plantilla muy baja
+
+Si toda la celosía de la plantilla mide menos que un claro entero, no hay ningún panel entero que copiar, y los que se añadían copiaban un cierre. Ahora siguen
+copiando de él el perfil, la cara y la dirección, y toman el tipo de celosía de la plantilla estándar que dice `StandardBaselineId`, de las que trae RackCad. Si a ese
+primer panel se le puso celosía a mano, manda la suya, como antes.
+
+El alto de una variable (`OfVariable`) no cambia en ninguno de los dos casos.
 
 ## 3. Antes y después
+
+### Claro corto
 
 Comparación de las dos versiones de la clase, fuera del repositorio: 48 124 plantillas (formadas y estructurales; 11 a 12 altos iniciales, claros generales de
 36, 44 y 52 in, 12 claros cortos en cinco repartos y 13 cambios a mano), cada una en unos 25 altos.
@@ -81,15 +96,33 @@ celosía puesta en el cierre de arriba, o el primer panel sin celosía. Dan lo m
 
 Se probó una condición más para los 1 797. Evitaba unos 200, pero dejaba 220 casos del fallo sin corregir, así que no se puso.
 
+### Plantilla muy baja
+
+Otra comparación, ya con el arreglo del claro corto puesto: 16 540 plantillas de 18 a 300 in (las cuatro estándar, claros generales de 36, 44, 52 y 60 in, y 34 cambios a
+mano), cada una en 95 altos de 20 a 396 in.
+
+| Medida | Antes | Ahora |
+|---|---|---|
+| Ajustes comparados | 1 571 300 | 1 571 300 |
+| Plantilla baja con un panel entero sin celosía | 405 105 | 0 |
+| Ajustes que cambian | | 405 105: los mismos |
+| Cambios en plantillas que no son bajas | | 0 |
+| Cambios en algo que no sea la celosía de un panel entero añadido | | 0 |
+
+Un caso que ahora cambia y quizá alguien quería: una plantilla que mide en total menos que un panel entero, con su único panel acortado **y** sin celosía a mano, también
+crece con diagonales. Para una cabecera sin celosía, la plantilla tiene que medir al menos un panel entero (52 in la formada).
+
 ## 4. Pruebas
 
 - `CabeceraHeightFitTests`: el ejemplo de arriba y el estructural de 144 in con paneles a 36; nueve combinaciones de tipo, alto y claro en todos los altos hasta
   396 in; los altos donde no cabe otro panel, que no cambian; y lo hecho a mano, que se respeta.
-- `SelectiveCabeceraTemplatesTests`: la lateral y el BOM del Selectivo dan las mismas diagonales.
+- `CabeceraHeightFitTests`, plantilla muy baja: cada estándar de 24 a 50 in, llevada a cualquier alto de 20 a 340, es idéntica a la estándar de ese alto; también la
+  estructural. Lo hecho a mano se conserva.
+- `SelectiveCabeceraTemplatesTests`: la lateral y el BOM del Selectivo dan las mismas diagonales, con las dos clases de plantilla.
 - `DynamicCabeceraTemplateTests`: lo mismo en las cabeceras del Dinámico; Push Back usa el mismo camino.
 - `DrawingTemplatesRulesTests`: un rack guardado con la plantilla está «Al día», y lo que se escribe después sale corregido.
 
-Sin el arreglo, 14 de estas pruebas fallan; con él, pasan todas.
+Sin el arreglo del claro corto fallan 14 de estas pruebas, y sin el de las plantillas bajas, 8. Con los dos, pasan todas.
 
 ## 5. Cómo validarlo en AutoCAD
 
@@ -99,8 +132,10 @@ Sin el arreglo, 14 de estas pruebas fallan; con él, pasan todas.
 
 Debe verse: todos los paneles con diagonal, y arriba sin ella como mucho un remate más corto que un panel de 40 in. El BOM cuenta una diagonal por cada panel que la lleva.
 
+3. Repítelo con otra plantilla: una estándar a la que le cambias el alto a 48 in. La vista previa de la plantilla no lleva diagonales, y es correcto.
+
+Debe verse: en el rack, todos los paneles de 44 in con diagonal.
+
 ## 6. Lo que queda fuera
 
-- **Una plantilla tan baja que no tiene ningún panel con celosía** (unas 50 in o menos) crece toda sin celosía en un poste alto. Es otra causa: no hay ningún panel
-  entero que copiar. Comprobado: la estándar de 48 in, en un poste de 240, da seis paneles sin diagonal. Pasa igual en `main`.
 - La página «Plantillas de dibujo» no avisa de que un rack dibujado con una versión anterior de RackCad saldría hoy distinto.

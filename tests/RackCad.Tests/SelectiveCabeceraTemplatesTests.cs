@@ -156,17 +156,19 @@ namespace RackCad.Tests
         }
 
         /// <summary>
-        /// A template saved with its panels at a short clear, in posts taller than it: the lateral and the BOM read the same cabecera, and the panels
-        /// that are added have their celosía.
+        /// A template saved with its panels at a short clear, or so low that it only has closings, in posts taller than it: the lateral and the BOM
+        /// read the same cabecera, and the panels that are added have their celosía.
         /// </summary>
-        [Fact]
-        public void EachPostHeight_ATemplateAtAShortClearDrawsAndQuotesItsCelosiaInATallerPost()
+        [Theory]
+        [InlineData(false, 40.0)]
+        [InlineData(true, 44.0)]
+        public void EachPostHeight_ATemplateAtAShortClearOrALowOneDrawsAndQuotesItsCelosiaInATallerPost(bool low, double clear)
         {
-            var system = Resolve(With(SelectiveTemplateFixtures.ShortClear()));
+            var system = Resolve(With(low ? SelectiveTemplateFixtures.Low() : SelectiveTemplateFixtures.ShortClear()));
 
             Assert.All(system.PostCabeceras, cabecera => Assert.True(cabecera.Height >= 168.0));
-            Assert.All(system.PostCabeceras, cabecera => SelectiveTemplateFixtures.AssertOnlyTheClosingsAreBare(cabecera));
-            Assert.All(new SelectiveLateralBuilder().Cortes(system, Catalog), corte => SelectiveTemplateFixtures.AssertOnlyTheClosingsAreBare(corte.Cabecera));
+            Assert.All(system.PostCabeceras, cabecera => SelectiveTemplateFixtures.AssertOnlyTheClosingsAreBare(cabecera, clear));
+            Assert.All(new SelectiveLateralBuilder().Cortes(system, Catalog), corte => SelectiveTemplateFixtures.AssertOnlyTheClosingsAreBare(corte.Cabecera, clear));
             var braced = system.PostCabeceras[0].BracingPanels.Count(p => p.Arrangement != BracingPattern.NoBracing);
             var quoted = SelectiveBomBuilder.Build(system, Catalog).Components.Where(c => c.Category == BomBuilder.Cabecera).ToList();
             Assert.NotEmpty(quoted);
@@ -367,6 +369,9 @@ namespace RackCad.Tests
             Assert.True(draft.SetPanelClear(new[] { 0, 1 }, 40.0).Applied);
             return new DrawingCabeceraTemplate { Id = "t1", Name = "Claro corto", EachPostHeight = true, Cabecera = draft.Snapshot() };
         }
+
+        /// <summary>A template with the height of each post, 48 in tall: so low that it only has two closings, with no celosía.</summary>
+        public static DrawingCabeceraTemplate Low() => new DrawingCabeceraTemplate { Id = "t1", Name = "Baja", EachPostHeight = true, Cabecera = Recipe(48.0) };
 
         /// <summary>The panels from the floor up are whole and have celosía; over them, less than one of them has none.</summary>
         public static void AssertOnlyTheClosingsAreBare(RackFrameConfiguration cabecera, double clear = 40.0)

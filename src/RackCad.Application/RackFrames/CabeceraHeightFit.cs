@@ -23,7 +23,8 @@ namespace RackCad.Application.RackFrames
     /// The top is matched from the top down: the top travesaño takes the values of the top one of the recipe, and each closing those of the
     /// closing that is as far from the top; a closing the recipe does not have takes those of the last one that is not a closing.</item>
     /// <item>A recipe so short that it only has closings says nothing about a whole panel: with the height of a variable, the ones that are added
-    /// take those of the standard of the new height (I-74 Lote 20: one that went down and up again left the cabecera with no diagonals).</item>
+    /// take those of the standard of the new height (I-74 Lote 20: one that went down and up again left the cabecera with no diagonals). Of a
+    /// template, they are like its first panel, with the celosía of the standard it was made from.</item>
     /// <item>A reinforcement as tall as the post stays as tall as the post; a shorter one keeps its height, up to the new post.</item>
     /// </list>
     /// Pure: the recipe is never touched, and what it answers is another instance.
@@ -138,6 +139,11 @@ namespace RackCad.Application.RackFrames
                 horizontals.Add(Horizontal(from, i, elevations[i]));
             }
 
+            // A template shorter than a whole panel: the one the added panels are like has no celosía because the rule gives none to what fills the top.
+            var fromFiller = !ofVariable && regularNow > regular && source[top].Elevation - source[0].Elevation < GeneralOf(copy) - Tolerance
+                && panels.ElementAtOrDefault(Math.Max(0, regular - 2))?.Arrangement == BracingPattern.NoBracing;
+            var celosia = fromFiller ? CelosiaOfStandard(copy, catalog) : BracingPattern.NoBracing;
+
             var braced = new List<BracingPanel>();
             for (var i = 0; i < elevations.Count - 1; i++)
             {
@@ -147,6 +153,7 @@ namespace RackCad.Application.RackFrames
                     : closings == 0 ? panels.LastOrDefault() ?? modelPanels?.LastOrDefault() : panels[panels.Count - 1 - Math.Min(elevations.Count - 2 - i, closings - 1)];
                 var panel = Panel(from, i, horizontals[i], horizontals[i + 1]);
                 if (closing && closings == 0) panel.Arrangement = BracingPattern.NoBracing; // the rule of the closings of every cabecera
+                if (!closing && fromFiller && i >= regular - 1) panel.Arrangement = celosia;
                 braced.Add(panel);
             }
 
@@ -257,6 +264,17 @@ namespace RackCad.Application.RackFrames
             }
 
             return count;
+        }
+
+        // The celosía of the whole panels of the standard a recipe says it was made from. Only of those RackCad ships: a template gives the same on
+        // every computer, and the own standards of the user are of one. With none of them, a diagonal, as almost every standard.
+        private static BracingPattern CelosiaOfStandard(RackFrameConfiguration recipe, RackCatalog catalog)
+        {
+            bool IsOf(string id) => !string.IsNullOrWhiteSpace(id) && new[] { id, "TEMPLATE-" + id }.Contains(recipe.StandardBaselineId?.Trim(), StringComparer.OrdinalIgnoreCase);
+            var celosia = recipe.Construction == FrameConstruction.StructuralBolted
+                ? catalog?.StructuralHeaderTemplates?.FirstOrDefault(t => IsOf(t?.Id))?.DefaultArrangement
+                : HeaderTemplateLibrary.Shipped().FirstOrDefault(t => IsOf(t.Id))?.DefaultArrangement;
+            return celosia ?? BracingPattern.SingleDiagonal;
         }
 
         // The panel over each travesaño but the last, in order; a recipe with a panel missing there gives null.

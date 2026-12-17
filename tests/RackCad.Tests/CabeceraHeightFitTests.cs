@@ -154,6 +154,83 @@ namespace RackCad.Tests
             }
         }
 
+        // ------------------------------------------------------------------ a recipe with no whole panel
+
+        /// <summary>A standard so low that it only has closings is the standard of every height too: with its diagonals, or its X.</summary>
+        [Theory]
+        [InlineData("STD-3P")]
+        [InlineData("COMPACT-2P")]
+        [InlineData("TALL-4P")]
+        public void ALowStandardWithOnlyClosingsIsTheStandardCabeceraOfEveryHeight(string template)
+        {
+            RackFrameConfiguration Of(double height)
+                => new RackFrameConfigurationFactory(Catalog).Build(HeaderTemplateLibrary.Shipped().Single(t => t.Id == template), PostId, height, 36.0);
+
+            foreach (var from in new[] { 24.0, 36.0, 44.0, 48.0, 50.0 })
+            {
+                Assert.All(Of(from).BracingPanels, panel => Assert.Equal(BracingPattern.NoBracing, panel.Arrangement));
+                for (var height = 20.0; height <= 340.0; height += 10.0) Assert.Equal(Json(Of(height)), Json(CabeceraHeightFit.At(Of(from), height, Catalog)));
+            }
+        }
+
+        [Fact]
+        public void ALowStructuralStandardToo()
+        {
+            foreach (var from in new[] { 36.0, 48.0, 54.0 })
+            {
+                Assert.All(Structural(from).BracingPanels, panel => Assert.Equal(BracingPattern.NoBracing, panel.Arrangement));
+                for (var height = 30.0; height <= 340.0; height += 10.0) Assert.Equal(Json(Structural(height)), Json(CabeceraHeightFit.At(Structural(from), height, Catalog)));
+            }
+        }
+
+        /// <summary>Only the celosía comes from the standard: the rest of what is added is like the first panel and the first travesaño of the recipe.</summary>
+        [Fact]
+        public void WhatALowRecipeHasByHandIsWhatItsPanelsAre()
+        {
+            var recipe = Standard(48.0);
+            recipe.StandardBaselineId = "TEMPLATE-DEL-USUARIO"; // not one of RackCad: a diagonal, as almost every one
+            recipe.Horizontals[0].MountingFace = FrameSide.Back;
+            recipe.BracingPanels[0].MountingFace = FrameSide.Back;
+            recipe.BracingPanels[0].DiagonalDirection = DiagonalDirection.UpLeft;
+
+            var taller = CabeceraHeightFit.At(recipe, 240.0, Catalog);
+
+            Assert.Equal("/////-", Celosia(taller));
+            Assert.Equal(Elevations(Standard(240.0)), Elevations(taller));
+            Assert.All(taller.Horizontals.Take(6), horizontal => Assert.Equal(FrameSide.Back, horizontal.MountingFace));
+            Assert.All(taller.BracingPanels.Take(5), panel => Assert.Equal((FrameSide.Back, DiagonalDirection.UpLeft), (panel.MountingFace, panel.DiagonalDirection)));
+        }
+
+        /// <summary>A low recipe with a panel split by hand still has no whole one: the panel that was split stays, and the added ones have their celosía.</summary>
+        [Fact]
+        public void ALowRecipeWithASplitPanelGrowsWithItsCelosia()
+        {
+            var draft = new CabeceraDraftEditor(Standard(50.0), Catalog, HeaderTemplateLibrary.Shipped(), null);
+            Assert.True(draft.SplitPanel(0).Applied);
+            var recipe = draft.Snapshot();
+            Assert.Equal(new[] { 4.0, 14.0, 24.0, 46.0 }, Elevations(recipe));
+            Assert.Equal("---", Celosia(recipe));
+
+            var taller = CabeceraHeightFit.At(recipe, 240.0, Catalog);
+
+            Assert.Equal(new[] { 4.0, 14.0, 58.0, 102.0, 146.0, 190.0, 234.0, 236.0 }, Elevations(taller));
+            Assert.Equal("-/////-", Celosia(taller));
+        }
+
+        /// <summary>The celosía the user gave the first panel, or took away from the only whole one, is the one of the panels that are added, as it always has.</summary>
+        [Fact]
+        public void TheCelosiaByHandOfALowRecipeStaysAsItWas()
+        {
+            var braced = Standard(48.0);
+            braced.BracingPanels[0].Arrangement = BracingPattern.XBracing;
+            Assert.Equal("XXXXX-", Celosia(CabeceraHeightFit.At(braced, 240.0, Catalog)));
+
+            var bare = Standard(60.0);
+            Assert.Equal("/-", Celosia(bare));
+            bare.BracingPanels[0].Arrangement = BracingPattern.NoBracing;
+            Assert.Equal("------", Celosia(CabeceraHeightFit.At(bare, 240.0, Catalog)));
+        }
+
         // ------------------------------------------------------------------ the panels at a short clear
 
         /// <summary>A cabecera whose panels with celosía the user put at another clear, in its editor.</summary>
