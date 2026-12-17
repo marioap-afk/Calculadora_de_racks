@@ -1620,7 +1620,8 @@ namespace RackCad.UI.VentanaRackCad
                 var current = _draft.TopePieceIdAt(side);
                 var label = IsTwoSided ? "Tipo de tope · lado " + SideLetter(side) : "Tipo de tope";
                 return _links.WithVariable(new SelectiveChoiceItem("topeType" + SideLetter(side), label, variants, current, string.Empty,
-                    id => Apply(() => state.RearTopePieceId = id, null), !CanEdit), "topeTypeLink" + SideLetter(side), PushBackLinkedProperties.TopeVariant, TopePlaces(side));
+                    id => Apply(() => state.RearTopePieceId = id, null), !CanEdit), "topeTypeLink" + SideLetter(side), PushBackLinkedProperties.TopeVariant, TopePlaces(side),
+                    keeps: id => id == PushBackRearTopeConfig.NonePieceId ? ListVariable.NoneWhileLinkedText : null); // a variable gives a tope: «Ninguno» asks «Desvincular»
             }).ToList();
         }
 

@@ -15,6 +15,9 @@ namespace RackCad.UI.VentanaRackCad
         internal const string Value = "::variable";
 
         /// <summary>Why a list is not changed by hand when only some of its elements follow a variable: choosing here would take it away unseen.</summary>
+        /// <summary>«Ninguno» of a list whose variable never gives it: as «Sin variante» of a family (ADR-0068 §4), «Desvincular» first.</summary>
+        internal const string NoneWhileLinkedText = "Una variable lo da: para dejarlo en «Ninguno», primero pulsa «Desvincular», debajo de la lista.";
+
         internal const string VariesText = "Algunos siguen una variable. «Desvincular» los deja con el valor que tienen, y entonces se elige aquí.";
 
         private readonly Func<string, string> _keeps;

@@ -116,6 +116,10 @@ namespace RackCad.UI.Tests
             Enter(Field(vm, "bota:typeB"), "=BOTA");
             Assert.Equal(ListVariable.Value, List(vm, "typeB").SelectedValue);
             Assert.NotEqual(ListVariable.Value, vm.SafetyPanel.Inspector.Variant.SelectedValue);
+            // «Ninguno» of the side is not given by a variable: «Desvincular» first (the review of the Lote 23).
+            List(vm, "typeB").SelectedValue = PushBackDefaults.NonePieceId;
+            Assert.Equal(ListVariable.NoneWhileLinkedText, List(vm, "typeB").Error);
+            Assert.True(Field(vm, "bota:typeB").IsLinked);
             Enter(Field(vm, "bota:generalA"), "=LADO");
             Assert.Equal(ListVariable.Value, List(vm, "generalA").SelectedValue);
             Assert.NotEqual(ListVariable.Value, List(vm, "generalB").SelectedValue);

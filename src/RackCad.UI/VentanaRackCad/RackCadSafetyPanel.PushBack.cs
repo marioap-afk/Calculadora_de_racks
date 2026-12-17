@@ -522,8 +522,8 @@ namespace RackCad.UI.VentanaRackCad
                 var key = PlaceOf(item);
                 var list = fields.FindIndex(field => field is SelectiveChoiceItem choice && choice.Key == key);
                 var literal = fields.FindIndex(field => field is DynamicFieldItem field1 && field1.Key == key);
-                if (key == variant.Key) variant.WithVariable(item, value => value == NoVariant ? NoVariantWhileLinkedText : null);
-                else if (list >= 0) ((SelectiveChoiceItem)fields[list]).WithVariable(item);
+                if (key == variant.Key) variant.WithVariable(item, NoneWhileLinked);
+                else if (list >= 0) ((SelectiveChoiceItem)fields[list]).WithVariable(item, NoneWhileLinked);
                 else if (literal >= 0) fields[literal] = item;
                 else fields.Add(item);
             }
@@ -569,6 +569,10 @@ namespace RackCad.UI.VentanaRackCad
         }
 
         private SelectiveSafetySelection FindIn(PushBackSafetyCopy copy, string type) => Find(copy.Safety, type);
+
+        // As «Sin variante» of a family, «Ninguno» of a side is not given by a variable: «Desvincular» first (ADR-0068 §4).
+        private static string NoneWhileLinked(string value)
+            => value == NoVariant ? NoVariantWhileLinkedText : PushBackDefenseSidesIsNone(value) ? ListVariable.NoneWhileLinkedText : null;
 
         private static bool PushBackDefenseSidesIsNone(string id) => string.Equals(id, PushBackDefaults.NonePieceId, StringComparison.OrdinalIgnoreCase);
 

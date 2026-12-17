@@ -15,6 +15,7 @@ namespace RackCad.UI.VentanaRackCad
         public const string OpenText = "Variable…";
 
         private bool _opened;
+        private bool _focusAsked; // asked for while its control was not made yet: the control takes the focus when it is
         private Place _place;
         private bool _listTakesItAway;
         private Action _tellTheList;
@@ -142,9 +143,18 @@ namespace RackCad.UI.VentanaRackCad
             if (IsOpen) return null;
             if (IsReadOnly) return _readOnlyReason;
             _opened = true;
+            _focusAsked = true;
             RaiseFold();
             Opened?.Invoke(this, EventArgs.Empty);
             return null;
+        }
+
+        /// <summary>The field was asked for and nobody gave it the focus yet: true once.</summary>
+        internal bool TakeFocusAsked()
+        {
+            var asked = _focusAsked && IsOpen;
+            _focusAsked = false;
+            return asked;
         }
 
         /// <summary>Takes the field away: what was written and not confirmed goes with it. One with a variable stays.</summary>
@@ -174,6 +184,7 @@ namespace RackCad.UI.VentanaRackCad
             if (!Unlink()) return _error.Length > 0 ? _error : "No se pudo quitar la variable.";
             void GiveBack()
             {
+                if (IsLinked) return; // another variable was confirmed meanwhile: it stays
                 if (_write(state, effective) == null && !Equals(_session.Committed, state)) Reopen(state, keepText: false);
             }
 

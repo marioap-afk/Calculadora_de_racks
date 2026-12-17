@@ -74,6 +74,7 @@ namespace RackCad.UI.VentanaRackCad
                 {
                     _followed.PropertyChanged += OnItemChanged;
                     _followed.Opened += OnItemOpened;
+                    if (_followed.TakeFocusAsked()) OnItemOpened(_followed, EventArgs.Empty); // «Variable…» of a list made this control just now
                 }
             }
 
@@ -116,7 +117,9 @@ namespace RackCad.UI.VentanaRackCad
         private void OnItemOpened(object sender, EventArgs args)
             => Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() => Contained(() =>
             {
-                if (ReferenceEquals(sender, _followed) && _followed.IsOpen && Editor.Box.IsVisible) Editor.Box.Focus();
+                if (!ReferenceEquals(sender, _followed)) return;
+                _followed.TakeFocusAsked();
+                if (_followed.IsOpen && Editor.Box.IsVisible) Editor.Box.Focus();
             })));
 
         private void OnOpenClick(object sender, RoutedEventArgs e) => Contained(() => Item?.Open());

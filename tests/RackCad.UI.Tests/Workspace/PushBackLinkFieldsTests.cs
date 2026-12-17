@@ -410,6 +410,10 @@ namespace RackCad.UI.Tests
             Enter(Element(vm, "topeTypeLinkB"), "=TOPE");
             Assert.NotEqual(ListVariable.Value, List(vm, "topeTypeA").SelectedValue);
             Assert.Equal(ListVariable.Value, List(vm, "topeTypeB").SelectedValue);
+            // A variable gives a tope: «Ninguno» is not chosen by hand until «Desvincular», as «Sin variante» (the review of the Lote 23).
+            List(vm, "topeTypeB").SelectedValue = PushBackRearTopeConfig.NonePieceId;
+            Assert.Equal(ListVariable.NoneWhileLinkedText, List(vm, "topeTypeB").Error);
+            Assert.True(Element(vm, "topeTypeLinkB").IsLinked);
             Enter(Element(vm, "cBedsLink"), "=CAMAS");
             Assert.Equal((PushBackCellBeds.SoloA, ListVariable.Value), (vm.Draft.BedsAt(0, 0), List(vm, "cBeds").SelectedValue));
             Assert.Equal(new[] { "pushback.dimensions", "pushback.post", "pushback.rackCell.beds@1.1", "pushback.side.topeVariante@2" }, Linked(vm));

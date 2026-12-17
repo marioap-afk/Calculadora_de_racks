@@ -66,6 +66,8 @@ namespace RackCad.UI.Tests
 
             rig.List.SelectedValue = ListVariable.Value;
             Assert.Equal((ListVariable.Value, true, 0), (rig.List.SelectedValue, rig.Field.IsOpen, rig.Writes));
+            Assert.True(rig.Field.TakeFocusAsked()); // the control made for it takes the focus, once
+            Assert.False(rig.Field.TakeFocusAsked());
             Assert.Equal("Sigue en «4 in» hasta que confirmes una variable.", rig.Field.WaitingText);
             Assert.True(rig.Field.StartsWithEquals);
 

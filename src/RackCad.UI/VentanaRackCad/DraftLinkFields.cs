@@ -160,10 +160,10 @@ namespace RackCad.UI.VentanaRackCad
         /// variable gives is only read.
         /// </summary>
         internal SelectiveChoiceItem WithVariable(SelectiveChoiceItem list, string key, PropertyId property, IReadOnlyCollection<SelectivePlace> places = null, string locked = null,
-            string unit = null)
+            string unit = null, Func<string, string> keeps = null)
         {
             var label = VariableTypes.IsChoice(LinkedDraftEditor.VariableTypeOf(property)) ? SelectiveEditorViewModel.ChoiceLinkLabel : list.Label;
-            if (LinkBeside(key, label, property, places, locked, unit: unit) is { } variable) return list.WithVariable(variable);
+            if (LinkBeside(key, label, property, places, locked, unit: unit) is { } variable) return list.WithVariable(variable, keeps);
             if (places == null ? Draft.IsLinked(property) : places.Count > 0 && places.All(place => Draft.IsLinked(place.Of(property))))
                 list.SetGoverned(SelectiveEditorViewModel.GovernedListText);
             return list;

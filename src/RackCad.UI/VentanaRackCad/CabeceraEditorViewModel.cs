@@ -539,6 +539,7 @@ namespace RackCad.UI.VentanaRackCad
             _writing = writing;
             if (!writing) _writeTaken = false;
             _propertiesTab?.Lock(writing); // T7 cab: the tab is not edited while AutoCAD writes
+            if (writing) _regenGivesBack = null; // I-74 Lote 23: what is written is what is shown, the template by hand with no variable
             if (writing) CloseInlinePanels(except: null);
             Rebuild();
         }
@@ -779,6 +780,7 @@ namespace RackCad.UI.VentanaRackCad
         public void Discard()
         {
             if (!CanDiscard) return;
+            _regenGivesBack = null; // I-74 Lote 23: the draft goes back to the drawing, with its own variables
             _editor.Discard();
             _links.Reset();
             _propertiesTab?.Reset(); // T7 cab: the rows of the tab are part of the draft
@@ -1754,7 +1756,7 @@ namespace RackCad.UI.VentanaRackCad
             IReadOnlyList<string> changes, bool keepSelection = false)
         {
             _pendingRegen = () => Attempt(apply);
-            _regenGivesBack = SelectiveLinkedFieldItem.TakeGiveBack();
+            _regenGivesBack = SelectiveLinkedFieldItem.TakeGiveBack() ?? _regenGivesBack; // asked again before an answer: «no» still gives it back
             _regenKeepsSelection = keepSelection;
             RegenTitle = title;
             RegenApplyText = applyText;

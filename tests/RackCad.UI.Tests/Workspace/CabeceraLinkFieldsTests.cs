@@ -198,6 +198,44 @@ namespace RackCad.UI.Tests
             Assert.False(Field(vm, "tpl.link").IsLinked);
         }
 
+        /// <summary>
+        /// I-74 Lote 23, the review: asked again before an answer, «no» still gives the variable back; another variable confirmed meanwhile stays;
+        /// «Descartar» goes back to the drawing; and a write started with the question open writes what is shown.
+        /// </summary>
+        [Fact]
+        public void TheQuestionOfATemplateByHandGivesTheVariableBackOnlyWhenNothingElseDecided()
+        {
+            CabeceraEditorViewModel Asked()
+            {
+                var asked = Editor();
+                Enter(Field(asked, "tpl.link"), "=PLANTILLA");
+                Assert.Null(Change(asked, editor => editor.SetPanelArrangement(new[] { 0 }, BracingPattern.XBracing)));
+                List(asked, "tpl").SelectedValue = "TALL-4P";
+                Assert.True(asked.IsRegenOpen);
+                Assert.Empty(Linked(asked));
+                return asked;
+            }
+
+            // Another template by hand before the answer: «no» gives the variable back, «sí» does not.
+            var vm = Asked();
+            List(vm, "tpl").SelectedValue = "STD-3P";
+            Assert.True(vm.IsRegenOpen);
+            vm.ConfirmRegen(false);
+            Assert.Equal(("COMPACT-2P", 1), (vm.Editor.TemplateId, Linked(vm).Length));
+
+            // «Descartar» with the question open: what the drawing has, with no variable of this session.
+            vm = Asked();
+            vm.Discard();
+            Assert.Equal((false, 0, false), (vm.IsRegenOpen, Linked(vm).Length, vm.IsDirty));
+
+            // A write started with the question open: what is shown, the template by hand with no variable.
+            vm = Asked();
+            vm.SetWriting(true);
+            Assert.Equal((false, 0), (vm.IsRegenOpen, Linked(vm).Length));
+            vm.SetWriting(false);
+            Assert.Empty(Linked(vm));
+        }
+
         private static string? Change(CabeceraEditorViewModel vm, Func<CabeceraDraftEditor, CabeceraEdit> change)
         {
             var edit = vm.Editor.Change(() => change(vm.Editor));
