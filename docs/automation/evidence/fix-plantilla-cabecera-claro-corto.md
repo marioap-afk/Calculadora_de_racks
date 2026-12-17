@@ -126,6 +126,8 @@ Sin el arreglo del claro corto fallan 14 de estas pruebas, y sin el de las plant
 
 ## 5. Cómo validarlo en AutoCAD
 
+La guía completa, con el DLL y los números de cada paso, es [fix-plantilla-cabecera-claro-corto-ov-guide.md](fix-plantilla-cabecera-claro-corto-ov-guide.md). Lo mínimo:
+
 1. «Plantillas de dibujo» › «Nueva cabecera…»: una estándar de 136 in. En «Modificar cabecera…», pon sus dos paneles con celosía a 40 in (el alto baja a 128) y
    «Aplicar al borrador». Deja «El que calcula cada poste» y pulsa «Guardar en el dibujo».
 2. Ponla en un Selectivo con postes de 240 in o más e inserta la lateral.
