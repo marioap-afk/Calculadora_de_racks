@@ -93,4 +93,11 @@ Guía: `docs/automation/evidence/I-77-L02-ov-guide.md`, se escribe con el candid
 
 ## 8. Resultado
 
-Pendiente.
+**READY FOR OWNER VALIDATION.**
+
+- Candidato: `d7fef8e09b41afd31d6e405ad2c407c46ce230e9`. CI en verde (ejecución 50036128263).
+- Pruebas locales: Domain y Application completas, 22 546 bien y ninguna mal; de la interfaz, las de las partidas, 59. La suite de interfaz entera la corre el CI.
+- Revisión independiente, en dos pasadas: en las [decisiones](../automation/decisions/I-77-L02.md), §4.
+- Smoke de la sesión en AutoCAD: en las decisiones, §5.
+- Casos y DLL: en la [guía de validación](../automation/evidence/I-77-L02-ov-guide.md).
+- Owner Validation e integración sin autorizar.
