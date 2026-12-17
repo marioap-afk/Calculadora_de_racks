@@ -314,6 +314,13 @@ namespace RackCad.UI.Tests
             drawing.Page.IsEachPostHeight = true;
             Assert.False(drawing.Page.HasLinks);
             Assert.Contains("deja de seguir su variable", drawing.Page.Message);
+
+            // And its editor says why the height takes none (smoke of this lot: it only said «un número mayor que cero»).
+            drawing.Page.Modify();
+            var alto = drawing.Page.Cabecera!.Essentials.OfType<DynamicFieldItem>().Single(f => f.Key == "alto");
+            Assert.Contains("elige en la plantilla «El mismo en todos los postes»", alto.Hint);
+            Write(alto, "=ALTO");
+            Assert.Equal(alto.Hint, alto.Error);
         }
 
         [Fact]

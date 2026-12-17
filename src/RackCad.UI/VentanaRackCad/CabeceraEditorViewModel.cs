@@ -1273,11 +1273,13 @@ namespace RackCad.UI.VentanaRackCad
             var post = new SelectiveChoiceItem("post", "Poste", posts, _editor.Side(PostSide.Left)?.PostCatalogId,
                 "Los dos postes; el refuerzo, en «Postes y placas».", value => Apply(() => _editor.SetPostProfile(value)), readOnly);
             var height = new DynamicFieldItem("alto", "Alto", "in", CabeceraDraftEditor.Num(_editor.Height),
-                structural
+                context.HeightOrigin != null ? context.HeightOrigin
+                    : structural
                     ? "Longitud del poste. Escribir otro alto regenera el arreglo de cabecera."
                     : "La altura del poste: la última horizontal (" + CabeceraDraftEditor.Inches(_editor.TopElevation) + ") + 4 in. Escribir otro alto regenera desde la plantilla.",
                 text =>
                 {
+                    if (context.HeightOrigin != null && text?.TrimStart().StartsWith("=", StringComparison.Ordinal) == true) return context.HeightOrigin;
                     if (!TryNumber(text, out var value) || !(value > 0.0)) return "El alto debe ser un número mayor que cero.";
                     return Regenerate(() => _editor.SetHeight(value), HeightChangeText(value), _editor.RegenerationLossesForHeight(value));
                 }, readOnly);

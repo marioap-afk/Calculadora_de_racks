@@ -496,7 +496,9 @@ namespace RackCad.UI.VentanaRackCad
                     HeightReview: height => HeightNoteOf(template, height),
                     Where: "«" + template.Name + "»",
                     RackConstruction: template.Cabecera.Construction,
-                    Links: property => CabeceraTemplateLinks.Takes(template, property)));
+                    Links: property => CabeceraTemplateLinks.Takes(template, property),
+                    HeightOrigin: template.EachPostHeight ? "Esta plantilla usa el alto que calcula cada poste: este solo sirve para verla. Para fijarlo, con un número o con una "
+                        + "variable, elige en la plantilla «El mismo en todos los postes»." : null));
             }
             catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException)
             {

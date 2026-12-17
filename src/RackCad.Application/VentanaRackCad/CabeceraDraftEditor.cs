@@ -55,6 +55,7 @@ namespace RackCad.Application.VentanaRackCad
     /// <para>
     /// <c>Links</c> says which of its fields a project variable may govern inside the editor of another thing: the ones a template of the drawing
     /// gives (I-74 Lote 21, ADR-0066). Null, as in the cabecera of a post, when none may; a cabecera of its own has them all.
+    /// <c>HeightOrigin</c> says who gives the height when the one written here is only to see the cabecera.
     /// </para>
     /// </summary>
     public sealed record CabeceraDraftContext(
@@ -67,7 +68,8 @@ namespace RackCad.Application.VentanaRackCad
         Func<double, CabeceraHeightNote> HeightReview = null,
         string Where = null,
         FrameConstruction RackConstruction = FrameConstruction.Formed,
-        Func<PropertyId, bool> Links = null)
+        Func<PropertyId, bool> Links = null,
+        string HeightOrigin = null)
     {
         /// <summary>A project variable or a formula may govern that field here.</summary>
         public bool TakesLink(PropertyId property) => Embedded ? Links?.Invoke(property) == true : true;
