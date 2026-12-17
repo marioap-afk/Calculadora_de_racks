@@ -293,6 +293,44 @@ namespace RackCad.UI.Tests
             Assert.False(page.CanUpdate);
         }
 
+        /// <summary>
+        /// Found in the smoke of the single guide (case 18): «se redibujó un rack sin nombre» for every system but the Selectivo, whose design is
+        /// the only one the read of the variables carries apart. And when no value is wrong and it is a rack that does not admit them, the page
+        /// said «Hay 1 valor no válido.», with no field to look at.
+        /// </summary>
+        [Fact]
+        public void TheVariablesPageNamesARackThatIsNotASelectivoAndSaysWhichOneDoesNotAdmitTheDraft()
+        {
+            const string rack = "2f0c6c1e-8a5b-4d43-9a51-3d0f5b7c9e11";
+            var view = ProjectVariableScanProjection.Project("2A", new RackEmbedDocument
+            {
+                Kind = RackEmbedDocument.KindDynamic, Id = rack, Name = "DIN 1", View = RackEmbedDocument.ViewPlanta, Section = -1, Design = Stored(("depth", "=X")),
+            }, 1);
+            var page = new VariablesPageViewModel(DraftRig.Session, products: () => UiSupport.LoadCatalogSafe());
+            Assert.True(page.Load(new VariablesDoorRead(1, true, Register(x: 50.0), new[] { view },
+                new CustomPropertiesStore().Read(CustomPropertiesPayload.Absent()), null)), page.Message);
+
+            void X(string text)
+            {
+                page.Select(page.Rows.Single(row => row.Name == "X"));
+                page.InspectorDefinition = text;
+                page.CommitInspectorDefinition();
+            }
+
+            X("0");
+            Assert.Equal("DIN 1 no admite este borrador: pulsa «Comprobar» para leer el motivo.", page.UpdateBlockedText);
+            Assert.False(page.CanUpdate);
+            page.Check();
+            Assert.Contains("DIN 1 no se podría redibujar con este borrador: ", page.Message);
+
+            X("54");
+            Assert.Equal("Se redibujan todas las vistas de DIN 1, en la misma orden y con un solo «U».", page.RedrawText);
+            Assert.True(page.CanUpdate, page.UpdateBlockedText);
+            page.EndWriting(new VariablesDoorWritten(1, true, null, new[] { rack }, 1, Notices: new[] { new VariablesRackNotice(rack, "Cambia su estructura.") }));
+            Assert.Contains("; se redibujó DIN 1. ", page.Message);
+            Assert.Contains("DIN 1: Cambia su estructura.", page.Message);
+        }
+
         // ------------------------------------------------------------------ the view
 
         [Fact]

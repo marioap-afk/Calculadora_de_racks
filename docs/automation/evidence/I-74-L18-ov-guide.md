@@ -21,7 +21,7 @@ Los gestos que se repiten son los del §1 de la [guía del Lote 15](I-74-L15-ov-
 
 | Nombre | Tipo | Valor |
 |---|---|---|
-| `LADO` | Lista › Lado de seguridad | «Automático» |
+| `LADO` | Lista › Lado de seguridad | «Ambos lados» |
 | `SITIO` | Lista › Dónde va el tope | «Entre fondo 1 y fondo 2» |
 | `CONTRA` | Lista › Contra qué fondo | «El fondo de la izquierda» |
 | `DESV` | Sí/No | Sí |
@@ -36,7 +36,8 @@ Los gestos que se repiten son los del §1 de la [guía del Lote 15](I-74-L15-ov-
 2. En «Con variable, en el poste», P2: en «Botas en P2», `=LADO` y Enter. **Insertar 2 vistas**. **Cerrar**.
 3. Cambia `LADO` a «Izquierda o salida». Mira la planta.
 
-Debe verse: en el 3 las botas cambian de lado a la vez en todo el rack y en P2. «Automático» es una opción más de la lista.
+Debe verse: en el 3 las botas cambian de lado a la vez en todo el rack y en P2. «Automático» también está en la lista, pero el lado general lo rehúsa y dice
+por qué: solo un poste puede ir en automático.
 Está mal si: P2 se queda con el lado anterior.
 
 ### OV-02. El sitio del tope
