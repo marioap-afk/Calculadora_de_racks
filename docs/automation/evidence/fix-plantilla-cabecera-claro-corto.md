@@ -2,7 +2,8 @@
 
 Rama `fix/plantilla-cabecera-claro-corto`, apilada sobre `feature/i74-l20-cantilever-y-piezas` (`f16a16e5`) porque toca el mismo archivo. Arregla lo que
 [I-74-L20](../decisions/I-74-L20.md) §6 dejó pendiente (claro corto) y, por orden del Owner («Sí, arréglalo»), las plantillas tan bajas que no tienen ningún
-panel con celosía. Los dos fallos están en `main` desde I-76. **Sin integrar y sin recorrer en AutoCAD.**
+panel con celosía. Los dos fallos están en `main` desde I-76. **Sin integrar en `main`; falta la Owner Validation.** El smoke de la
+sesión en AutoCAD salió bien (§5).
 
 ## 1. Resumen para el Owner
 
@@ -14,7 +15,7 @@ y también en el BOM:
 
 | Ejemplo | | Horizontales (in) | Paneles con celosía |
 |---|---|---|---|
-| Estándar con sus dos paneles a 40 in (128 in de alto), en un poste de 288 | Antes | 4, 44, 84, 104, 144, 184, 224, 264, 284 | Los 2 de abajo, de 8 |
+| Estándar de 136 in con sus dos paneles a 40 (queda en 128), en un poste de 288 | Antes | 4, 44, 84, 104, 144, 184, 224, 264, 284 | Los 2 de abajo, de 8 |
 | | Ahora | 4, 44, 84, 124, 164, 204, 244, 284 | Los 7 |
 | Estándar de 48 in, en un poste de 240 | Antes | 4, 48, 92, 136, 180, 224, 236 | Ninguno, de 6 |
 | | Ahora | Las mismas | Los 5 enteros; el remate de 12 in no lleva |
@@ -38,7 +39,7 @@ ti, diagonal sencilla: las tuyas viven en tu computadora, y el dibujo tiene que 
 horizontal («Notas»), pulsa «Aplicar al borrador» y vuelve. El botón de la plantilla pasa a «Actualizar N racks…», y con él se redibujan todos. La nota no cambia
 el dibujo ni el BOM.
 
-Esto sale del código y de las pruebas; nadie lo ha visto todavía en AutoCAD.
+Los puntos 1 y 3, y la corrección de todos los racks a la vez, ya se vieron en AutoCAD (§5).
 
 **Si ya cotizaste o fabricaste** con una de esas plantillas, compara el BOM de antes con el de ahora: antes faltaban diagonales, y con claro corto
 podía sobrar una horizontal.
@@ -124,19 +125,24 @@ crece con diagonales. Para una cabecera sin celosía, la plantilla tiene que med
 
 Sin el arreglo del claro corto fallan 14 de estas pruebas, y sin el de las plantillas bajas, 8. Con los dos, pasan todas.
 
-## 5. Cómo validarlo en AutoCAD
+## 5. En AutoCAD
 
-La guía completa, con el DLL y los números de cada paso, es [fix-plantilla-cabecera-claro-corto-ov-guide.md](fix-plantilla-cabecera-claro-corto-ov-guide.md). Lo mínimo:
+**Guía de la Owner Validation:** [fix-plantilla-cabecera-claro-corto-ov-guide.md](fix-plantilla-cabecera-claro-corto-ov-guide.md), tres casos. Usa el DLL Debug de
+`72e64aca` (SHA-256 `e230fbcb9fccae25be5ba538f0c7ceae645b77736f541b48d891a870b45b6996`) y un dibujo local hecho con el DLL del Lote 20, que tiene el fallo.
 
-1. «Plantillas de dibujo» › «Nueva cabecera…»: una estándar de 136 in. En «Modificar cabecera…», pon sus dos paneles con celosía a 40 in (el alto baja a 128) y
-   «Aplicar al borrador». Deja «El que calcula cada poste» y pulsa «Guardar en el dibujo».
-2. Ponla en un Selectivo con postes de 240 in o más e inserta la lateral.
+**Smoke de la sesión I-74, 2026-12-17, con ese DLL: los tres casos bien.** No es la Owner Validation. Piezas por cabecera, en el dibujo y en el BOM:
 
-Debe verse: todos los paneles con diagonal, y arriba sin ella como mucho un remate más corto que un panel de 40 in. El BOM cuenta una diagonal por cada panel que la lleva.
+| Rack | Alto | Plantilla | Antes: horizontales / diagonales | Ahora |
+|---|---|---|---|---|
+| Selectivo | 240 | Estándar de 132 in con sus dos paneles a 36 | 9 / 2 | 8 / 6 |
+| Dinámico | 204 | La misma | 8 / 2 | 7 / 5 |
+| Selectivo | 240 | Estándar de 48 in | 7 / 0 | 7 / 5 |
+| Push Back | 192 | La misma | 6 / 0 | 6 / 4 |
 
-3. Repítelo con otra plantilla: una estándar a la que le cambias el alto a 48 in. La vista previa de la plantilla no lleva diagonales, y es correcto.
+Un dibujo de antes no cambia al abrirlo. La nota en una horizontal y «Actualizar 2 racks…» corrigen los racks de la plantilla; una `U` los regresa y `REDO` los vuelve a corregir.
 
-Debe verse: en el rack, todos los paneles de 44 in con diagonal.
+**Para repetir el fallo con una plantilla nueva:** «Nueva cabecera…» con la estándar formada mide 132 in. Con sus dos paneles a 40 el fallo no aparece, porque los dos remates, de 18, suman 36 y no llegan
+a 40. Con los paneles a 36 sí, y también con la estándar llevada antes a 136 in y los paneles a 40, que es el ejemplo del §1.
 
 ## 6. Lo que queda fuera
 
