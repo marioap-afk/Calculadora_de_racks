@@ -95,6 +95,7 @@ En la guía única de lo pendiente, con el DLL que lo reúne todo. No la ejecuta
 
 ## 8. Resultado
 
+- **Candidato, con el Lote 22:** `85aa22707c`, CI verde (ejecución 50103067775).
 - Junto con el Lote 22, en la rama de este. Suite Core completa sobre la unión (`c49db5c0f`): 22 752 pruebas, 0 fallos. CI verde.
 - Revisión independiente: seis hallazgos; cinco corregidos y uno registrado como límite ([decisiones](../automation/decisions/I-74-L21.md) §4).
 - Prueba de la sesión en AutoCAD, sin terminar: una plantilla de cabecera con `=ALTO` y una de frente con niveles, larguero a piso y alto de tarima por variable y por

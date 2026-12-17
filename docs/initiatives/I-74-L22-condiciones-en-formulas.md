@@ -86,10 +86,11 @@ cabecera suelta, las partidas del BOM, la biblioteca, una variable «Y» junto a
 
 ## 7. Validación del Owner
 
-La guía se escribe con el candidato. No la ejecuta ni la aprueba la sesión.
+En la guía única de lo pendiente, con el DLL que lo reúne todo. No la ejecuta ni la aprueba la sesión.
 
 ## 8. Resultado
 
+- **Candidato, con el Lote 21:** `85aa22707c`, CI verde (ejecución 50103067775).
 - Se entrega en la rama del Lote 21, con una sola revisión para los dos ([decisiones del Lote 21](../automation/decisions/I-74-L21.md) §4). Sin hallazgos en el cálculo, la
   lectura ni lo guardado.
 - Prueba de la sesión en AutoCAD, sin terminar: condiciones en una variable de número, en una Sí/No, en tres campos de un Selectivo, en una partida del BOM y en una
