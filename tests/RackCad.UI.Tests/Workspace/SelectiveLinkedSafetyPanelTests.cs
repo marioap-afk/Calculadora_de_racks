@@ -99,7 +99,12 @@ namespace RackCad.UI.Tests
 
         /// <summary>The field of the panel with that key, linkable: its type is asserted, never cast.</summary>
         internal static SelectiveLinkedFieldItem Item(SelectiveEditorViewModel vm, string type, string key)
-            => Assert.IsType<SelectiveLinkedFieldItem>(Assert.Single(Inspect(vm, type).Fields, field => KeyOf(field) == key));
+        {
+            // I-74 Lote 23: the field of the variable of a list, or of a box, is under it.
+            var inspector = Inspect(vm, type);
+            if (ListVariables.Find(inspector.Fields.Cast<object?>().Append(inspector.Variant), key) is { } under) return under;
+            return Assert.IsType<SelectiveLinkedFieldItem>(Assert.Single(inspector.Fields, field => KeyOf(field) == key));
+        }
 
         internal static string KeyOf(object field) => field switch
         {
@@ -375,17 +380,20 @@ namespace RackCad.UI.Tests
         private static string[] Fields(RackCadSafetyPanelViewModel panel)
         {
             var lines = new List<string>();
+            static string Linked(SelectiveLinkedFieldItem linked) => "vinculable " + linked.Key + " · " + linked.Label + " · " + linked.Text + " " + linked.Unit + " · " + linked.Hint;
             foreach (var type in panel.Families)
             {
                 panel.Pick(type);
-                lines.AddRange(panel.Inspector.Fields.Select(field => type + " " + field switch
+                // I-74 Lote 23: the field of the variable of a list, or of a box, is under it; the one of the variant, under its list, first.
+                if (panel.Inspector.Variant?.Variable is { } variant) lines.Add(type + " " + Linked(variant));
+                lines.AddRange(panel.Inspector.Fields.SelectMany(field => new[] { field, ListVariables.Of(field) }).Where(field => field != null).Select(field => type + " " + field switch
                 {
                     DynamicFieldItem number => "número " + number.Key + " · " + number.Label + " · " + number.Text + " " + number.Unit + " · " + number.Hint,
                     SelectiveChoiceItem list => "lista " + list.Key + " · " + list.Label + " · " + list.SelectedValue + " · " + list.Hint,
-                    SelectiveLinkedFieldItem linked => "vinculable " + linked.Key + " · " + linked.Label + " · " + linked.Text + " " + linked.Unit + " · " + linked.Hint,
+                    SelectiveLinkedFieldItem linked => Linked(linked),
                     RackCadSafetyCheckField box => "casilla " + box.Key,
                     RackCadSafetyTextField text => "texto " + text.Key + " · " + text.Label + " · " + text.Text,
-                    _ => field.GetType().Name,
+                    _ => field!.GetType().Name,
                 }));
             }
 
@@ -411,7 +419,7 @@ namespace RackCad.UI.Tests
                 "TOPE lista donde",
                 "TOPE vinculable tope:donde · Variable de lista ·   · ", // I-74 Lote 18: where the tope goes, and the side of the desviador
                 "TOPE casilla frontal",
-                "TOPE vinculable topeFrontal · Variable Sí/No · No  · ", // I-74 Lote 06: each box of a family with its variable after it
+                "TOPE vinculable topeFrontal · Variable Sí/No · No  · ", // I-74 Lote 06: each box of a family with its variable after it (under it, Lote 23)
                 "PARRILLA vinculable parrillaVariante · Variable de lista ·   · ",
                 "PARRILLA casilla frontal",
                 "PARRILLA vinculable parrillaFrontal · Variable Sí/No · Sí  · ",

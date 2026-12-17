@@ -759,41 +759,32 @@ namespace RackCad.UI.VentanaRackCad
             => _links.Offers(Measures[field]) ? Field(field, label, unit, manual ? hint : emptyHint, readOnly)
                 : Field(field, label, unit, manual ? hint : lockedHint, readOnly || !manual);
 
-        // What follows gives each control with the field of its variable beside it: Sync puts them one after the other.
-        private object[] Choice(CantileverLineField field, string label, (string Value, string Label)[] options, string hint, bool readOnly, string selected = null)
+        // What follows gives each control with the field of its variable (I-74 Lotes 20 and 23); without it (the variables were not read), what one
+        // gives is only read.
+        private CantileverChoiceItem Choice(CantileverLineField field, string label, (string Value, string Label)[] options, string hint, bool readOnly, string selected = null)
         {
             var measure = Measures[field];
-            var governed = IsGoverned(measure);
 
             // «Automática» or «Manual» has no variable of its own: it is the one of its number, which is empty when it is automatic.
-            var mode = field is CantileverLineField.HeightMode or CantileverLineField.PanelCountMode;
-            return new object[]
-            {
-                new CantileverChoiceItem(field.ToString(), label, options, selected ?? _draft.TextOf(field), GovernedHint(governed, hint),
-                    value => Commit(() => _draft.Write(field, value)), readOnly || governed),
-                mode ? null : _links.LinkBeside(field + ".link", field == CantileverLineField.FaceMode ? "Doble cara: variable Sí/No" : label + ": variable de lista", measure,
-                    locked: readOnly && CanEdit ? hint : null),
-            };
+            var variable = field is CantileverLineField.HeightMode or CantileverLineField.PanelCountMode ? null
+                : _links.LinkBeside(field + ".link", label, measure, locked: readOnly && CanEdit ? hint : null);
+            var governed = variable == null && IsGoverned(measure);
+            return new CantileverChoiceItem(field.ToString(), label, options, selected ?? _draft.TextOf(field), GovernedHint(governed, hint),
+                value => Commit(() => _draft.Write(field, value)), readOnly || governed).WithVariable(variable);
         }
 
-        private object[] Check(CantileverLineField field, string label, bool readOnly, string hint = null) =>
-            new object[]
-            {
-                new CabeceraCheckItem(field.ToString(), label, string.Equals(_draft.TextOf(field), bool.TrueString, StringComparison.Ordinal),
-                    value => Commit(() => _draft.Write(field, value ? bool.TrueString : bool.FalseString)), readOnly || IsGoverned(Measures[field])),
-                _links.LinkBeside(field + ".link", label + ": variable Sí/No", Measures[field], hint: hint),
-            };
+        private CabeceraCheckItem Check(CantileverLineField field, string label, bool readOnly, string hint = null) =>
+            new CabeceraCheckItem(field.ToString(), label, string.Equals(_draft.TextOf(field), bool.TrueString, StringComparison.Ordinal),
+                value => Commit(() => _draft.Write(field, value ? bool.TrueString : bool.FalseString)), readOnly || IsGoverned(Measures[field]))
+                .WithVariable(_links.LinkBeside(field + ".link", label, Measures[field], hint: hint));
 
-        private object[] Picker(string key, string label, IReadOnlyList<StructuralSectionChoice> choices, CantileverLineField field, string hint, bool readOnly, bool offered = true)
+        private CantileverSectionPickerItem Picker(string key, string label, IReadOnlyList<StructuralSectionChoice> choices, CantileverLineField field, string hint, bool readOnly, bool offered = true)
         {
             var id = _draft.TextOf(field);
-            var governed = IsGoverned(Measures[field]);
-            return new object[]
-            {
-                new CantileverSectionPickerItem(key, label, choices, id, _draft.Designation(id), GovernedHint(governed, hint),
-                    value => Commit(() => _draft.Write(field, value)), readOnly || governed),
-                _links.LinkBeside(key + ".link", label + ": variable de lista", Measures[field], offered: offered),
-            };
+            var variable = _links.LinkBeside(key + ".link", label, Measures[field], offered: offered);
+            var governed = variable == null && IsGoverned(Measures[field]);
+            return new CantileverSectionPickerItem(key, label, choices, id, _draft.Designation(id), GovernedHint(governed, hint),
+                value => Commit(() => _draft.Write(field, value)), readOnly || governed).WithVariable(variable);
         }
 
         // An arm field: of the default arm (cells null) or of the arms in force in the selection.
@@ -810,32 +801,26 @@ namespace RackCad.UI.VentanaRackCad
             => _draft.ArmText(cells, CantileverArmField.EndPlate) is { Varies: false, Text: nameof(CantileverArmEndPlateMode.Stop) }
                 ? null : "Se usa cuando su variable ponga «Placa con tope».";
 
-        private object[] ArmChoice(string key, string label, IReadOnlyCollection<CantileverLineCell> cells, CantileverArmField field,
+        private CantileverChoiceItem ArmChoice(string key, string label, IReadOnlyCollection<CantileverLineCell> cells, CantileverArmField field,
             (string Value, string Label)[] options, string hint, bool readOnly)
         {
             var text = _draft.ArmText(cells, field);
             var (measure, places) = (MeasureOf(cells, field), PlacesOf(cells));
-            var governed = IsGoverned(measure, places);
-            return new object[]
-            {
-                new CantileverChoiceItem(key, label, options, text.Varies ? string.Empty : text.Text, GovernedHint(governed, text.Varies ? "Varía; elegir aquí lo iguala." : hint),
-                    value => Commit(() => _draft.WriteArm(cells, field, value)), readOnly || governed),
-                _links.LinkBeside(key + ".link", label + ": variable de lista", measure, places),
-            };
+            var variable = _links.LinkBeside(key + ".link", label, measure, places);
+            var governed = variable == null && IsGoverned(measure, places);
+            return new CantileverChoiceItem(key, label, options, text.Varies ? string.Empty : text.Text, GovernedHint(governed, text.Varies ? "Varía; elegir aquí lo iguala." : hint),
+                value => Commit(() => _draft.WriteArm(cells, field, value)), readOnly || governed).WithVariable(variable);
         }
 
-        private object[] ArmPicker(string key, string label, IReadOnlyCollection<CantileverLineCell> cells, string hint, bool readOnly)
+        private CantileverSectionPickerItem ArmPicker(string key, string label, IReadOnlyCollection<CantileverLineCell> cells, string hint, bool readOnly)
         {
             var text = _draft.ArmText(cells, CantileverArmField.Section);
             var (measure, places) = (MeasureOf(cells, CantileverArmField.Section), PlacesOf(cells));
-            var governed = IsGoverned(measure, places);
-            return new object[]
-            {
-                new CantileverSectionPickerItem(key, label, ArmChoices, text.Varies ? string.Empty : text.Text,
-                    text.Varies ? "Varía" : _draft.Designation(text.Text), GovernedHint(governed, text.Varies ? "Varía: elegir aquí la iguala." : hint),
-                    value => Commit(() => _draft.WriteArm(cells, CantileverArmField.Section, value)), readOnly || governed),
-                _links.LinkBeside(key + ".link", label + ": variable de lista", measure, places),
-            };
+            var variable = _links.LinkBeside(key + ".link", label, measure, places);
+            var governed = variable == null && IsGoverned(measure, places);
+            return new CantileverSectionPickerItem(key, label, ArmChoices, text.Varies ? string.Empty : text.Text,
+                text.Varies ? "Varía" : _draft.Designation(text.Text), GovernedHint(governed, text.Varies ? "Varía: elegir aquí la iguala." : hint),
+                value => Commit(() => _draft.WriteArm(cells, CantileverArmField.Section, value)), readOnly || governed).WithVariable(variable);
         }
 
         // The write of a field: refused (its reason stays in the field), or written and the editor rebuilt. Nothing is written while AutoCAD writes.
@@ -876,10 +861,10 @@ namespace RackCad.UI.VentanaRackCad
         // ------------------------------------------------------------------ in-place refresh of the lists
 
         // The items keep their identity by key: the one that is still there is refreshed in place, also when others come or go, so the box that is
-        // being written is never replaced. The fields of the variables come with their control, in a list of their own (I-74 Lote 20).
+        // being written is never replaced.
         private static void Sync(ObservableCollection<object> target, IEnumerable<object> items)
         {
-            var next = items.SelectMany(item => item is object[] several ? several : new[] { item }).Where(item => item != null).ToList();
+            var next = items.Where(item => item != null).ToList();
             for (var i = target.Count - 1; i >= 0; i--)
             {
                 if (!next.Any(item => IsSame(target[i], item))) target.RemoveAt(i);

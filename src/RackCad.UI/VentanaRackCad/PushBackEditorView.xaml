@@ -16,6 +16,11 @@
                 <ResourceDictionary Source="/RackCad.UI;component/Themes/AppStyles.xaml" />
             </ResourceDictionary.MergedDictionaries>
             <BooleanToVisibilityConverter x:Key="FlagToVisibility" />
+            <!-- I-74 Lote 23 (ADR-0068): the field of the variable of a list or a box, under it: «Variable…» of the list, or its button.
+                 Collapsed while nothing of it is in sight, so that no control is made for it. -->
+            <DataTemplate x:Key="VariableUnder" DataType="{x:Type local:SelectiveLinkedFieldItem}">
+                <local:SelectiveLinkedFieldControl Margin="0,4,0,0" Failed="OnLinkedFieldFailed" />
+            </DataTemplate>
             <Style x:Key="OptionalText" TargetType="TextBlock">
                 <Setter Property="TextWrapping" Value="Wrap" />
                 <Style.Triggers>
@@ -105,6 +110,8 @@
                     <ComboBox Margin="0,2,0,0" ItemsSource="{Binding Options}" DisplayMemberPath="Label" SelectedValuePath="Value"
                               SelectedValue="{Binding SelectedValue, Mode=TwoWay}" IsEnabled="{Binding IsEnabled}"
                               AutomationProperties.Name="{Binding Label}" />
+                    <ContentControl Content="{Binding Variable}" ContentTemplate="{StaticResource VariableUnder}" Focusable="False"
+                                    Visibility="{Binding Variable.InSight, Converter={StaticResource FlagToVisibility}, FallbackValue=Collapsed}" />
                     <TextBlock Text="{Binding Hint}" Style="{StaticResource OptionalText}" FontStyle="Italic"
                                Foreground="{DynamicResource ShellTextSecondaryBrush}" />
                     <TextBlock Text="{Binding Error}" Style="{StaticResource OptionalText}"
@@ -288,9 +295,6 @@
                                    Text="Escribe en todo el rack, en los dos lados. Para un frente, un nivel o una celda, usa «Matriz»." />
                         <ItemsControl ItemsSource="{Binding HeaderChoices}" ItemTemplate="{StaticResource ChoiceTemplate}"
                                       ItemsPanel="{StaticResource WrapItems}" />
-                        <!-- I-74 Lotes 18 and 17: the type of cabecera and the post by a variable of their lists. -->
-                        <ContentControl x:Name="HeaderTypeLink" Content="{Binding HeaderTypeLink}" Focusable="False" />
-                        <ContentControl x:Name="PostLink" Content="{Binding PostLink}" Focusable="False" />
                         <ItemsControl x:Name="EssentialsList" ItemsSource="{Binding Essentials}"
                                       ItemsPanel="{StaticResource WrapItems}" />
                         <TextBlock Text="Dos sentidos (lado B)" Style="{StaticResource GroupTitle}" />
@@ -337,7 +341,6 @@
                             <StackPanel Margin="0,8,0,0">
                                 <ItemsControl x:Name="PostChoiceList" ItemsSource="{Binding PostChoices}" ItemTemplate="{StaticResource ChoiceTemplate}"
                                               ItemsPanel="{StaticResource WrapItems}" />
-                                <ContentControl x:Name="DimensionsLink" Content="{Binding DimensionsLink}" Focusable="False" />
                                 <ItemsControl x:Name="PostFieldList" ItemsSource="{Binding PostFields}"
                                               ItemsPanel="{StaticResource WrapItems}" />
                                 <WrapPanel>
@@ -594,7 +597,6 @@
                                     <ItemsControl x:Name="BedsChoiceList" ItemsSource="{Binding BedsChoices}" ItemTemplate="{StaticResource ChoiceTemplate}"
                                                   ItemsPanel="{StaticResource WrapItems}" />
                                     <TextBlock Text="{Binding BedsHint}" Style="{StaticResource OptionalText}" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
-                                    <ContentControl x:Name="BedsLink" Content="{Binding BedsLink}" Margin="0,4,0,0" Focusable="False" />
                                 </StackPanel>
                                 <Expander x:Name="BeamsExpander" Header="Largueros" Margin="0,8,0,0" IsExpanded="False">
                                     <StackPanel Margin="0,6,0,0">

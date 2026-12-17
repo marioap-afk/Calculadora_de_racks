@@ -89,15 +89,17 @@ namespace RackCad.UI.VentanaRackCad
     /// <summary>One value of the editor of the cama chosen from a list («Tipo de cama», «Rodillo»): a choice goes to the draft at once.</summary>
     public sealed class CamaChoiceItem : ObservableObject
     {
-        private readonly Action<string> _commit;
+        private readonly Func<string, string> _commit;
         private IReadOnlyList<CamaChoiceOption> _options = Array.Empty<CamaChoiceOption>();
         private string _selectedValue;
         private string _error = string.Empty;
         private string _hint = string.Empty;
         private bool _isReadOnly;
         private bool _showing;
+        private bool _blank;
+        private ListVariable _variable;
 
-        internal CamaChoiceItem(string key, string label, Action<string> commit)
+        internal CamaChoiceItem(string key, string label, Func<string, string> commit)
         {
             Key = key;
             Label = label;
@@ -114,16 +116,31 @@ namespace RackCad.UI.VentanaRackCad
             private set => SetProperty(ref _options, value ?? Array.Empty<CamaChoiceOption>());
         }
 
+        /// <summary>The field of the variable of the list, which the view draws under it; null when there are no variables (I-74 Lote 23).</summary>
+        public SelectiveLinkedFieldItem Variable => _variable?.Field;
+
+        /// <summary>The option the draft has, also while the list says «Variable…».</summary>
+        internal string ValueInForce => _selectedValue;
+
         /// <summary>The value chosen; a choice of the user goes to the draft at once, the value it shows changes nothing.</summary>
         public string SelectedValue
         {
-            get => _selectedValue;
+            get => _blank ? null : _variable?.Shows == true ? ListVariable.Value : _selectedValue;
             set
             {
-                if (_showing || string.IsNullOrEmpty(value) || string.Equals(value, _selectedValue, StringComparison.Ordinal)) return;
+                if (_showing || string.IsNullOrEmpty(value) || string.Equals(value, SelectedValue, StringComparison.Ordinal)) return;
                 if (_isReadOnly)
                 {
                     OnPropertyChanged(nameof(SelectedValue));
+                    return;
+                }
+
+                if (_variable != null && (value == ListVariable.Value || _variable.Shows))
+                {
+                    var error = _variable.Choose(value, () => _selectedValue, _commit);
+                    if (error != null) Error = error;
+                    OnPropertyChanged(nameof(SelectedValue));
+                    if (!string.Equals(SelectedValue, value, StringComparison.Ordinal)) ListVariable.Later(ShowAgain);
                     return;
                 }
 
@@ -161,17 +178,35 @@ namespace RackCad.UI.VentanaRackCad
 
         public bool IsEnabled => !_isReadOnly;
 
-        internal void Show(IReadOnlyList<CamaChoiceOption> options, string value, string error, string hint, bool readOnly)
+        // A control that pushed an option the list did not keep selects the one it has: told from nothing, and once its own change has ended.
+        private void ShowAgain()
+        {
+            _showing = true;
+            _blank = true;
+            OnPropertyChanged(nameof(SelectedValue));
+            _blank = false;
+            OnPropertyChanged(nameof(SelectedValue));
+            _showing = false;
+        }
+
+        internal void Show(IReadOnlyList<CamaChoiceOption> options, string value, string error, string hint, bool readOnly, SelectiveLinkedFieldItem variable = null)
         {
             _showing = true;
             try
             {
-                if (!options.SequenceEqual(_options)) Options = options;
-                if (!string.Equals(_selectedValue, value, StringComparison.Ordinal))
+                var shown = SelectedValue;
+                var next = variable == null ? options : options.Append(new CamaChoiceOption(ListVariable.Value, SelectiveLinkedFieldItem.OpenText)).ToList();
+                var others = !next.SequenceEqual(_options);
+                if (others) Options = next;
+                _selectedValue = value;
+                if (!ReferenceEquals(Variable, variable))
                 {
-                    _selectedValue = value;
-                    OnPropertyChanged(nameof(SelectedValue));
+                    _variable = variable == null ? null : new ListVariable(variable);
+                    OnPropertyChanged(nameof(Variable));
                 }
+
+                variable?.UnderAList(() => OnPropertyChanged(nameof(SelectedValue)), !readOnly);
+                if (others || !string.Equals(shown, SelectedValue, StringComparison.Ordinal)) OnPropertyChanged(nameof(SelectedValue));
             }
             finally
             {
@@ -932,50 +967,51 @@ namespace RackCad.UI.VentanaRackCad
             }
         }
 
-        private void ChooseType(string value)
+        private string ChooseType(string value)
         {
             if (!CanEdit)
             {
                 Say(WritingText, error: true);
                 Rebuild();
-                return;
+                return WritingText;
             }
 
             var type = string.Equals(value, nameof(FlowBedType.Pushback), StringComparison.Ordinal) ? FlowBedType.Pushback : FlowBedType.Dynamic;
-            ChangeByHand(CamaDraftRules.TypeKey, () =>
+            return ChangeByHand(CamaDraftRules.TypeKey, () =>
             {
                 _draft.PutBedType(type);
                 return null;
             });
         }
 
-        private void ChooseRoller(string value)
+        private string ChooseRoller(string value)
         {
             if (!CanEdit)
             {
                 Say(WritingText, error: true);
                 Rebuild();
-                return;
+                return WritingText;
             }
 
-            ChangeByHand(CamaDraftRules.RollerKey, () => _draft.SetRoller(value));
+            return ChangeByHand(CamaDraftRules.RollerKey, () => _draft.SetRoller(value));
         }
 
         // A choice of a list: it stays as it was, marked with why, when the draft does not take it or a field of a variable does not go with it.
-        private void ChangeByHand(string key, Func<string> choose)
+        private string ChangeByHand(string key, Func<string> choose)
         {
             string error = null;
             error = _draft.Change(() => error = choose()) ?? error;
             if (error == null)
             {
                 AfterChange(_draft.Notice);
-                return;
+                return null;
             }
 
             _choiceErrors.Clear();
             _choiceErrors[key] = error;
             Rebuild();
             UpdateDirty();
+            return error;
         }
 
         // ------------------------------------------------------------------ internals
@@ -1078,17 +1114,21 @@ namespace RackCad.UI.VentanaRackCad
             var roller = _draft.Roller;
             var minimum = _draft.MinimumPitch;
 
+            // I-74 Lote 23: each list has the field of its variable; without it (the variables were not read), what one gives is only read.
+            var (typeLink, rollerLink) = (VariableOf("type.link", "Tipo de cama: variable de lista", CamaLinkedProperties.Type),
+                VariableOf("roller.link", "Rodillo: variable de lista", CamaLinkedProperties.Roller));
+            bool onlyRead(PropertyId measure, SelectiveLinkedFieldItem link) => link == null && IsGoverned(measure);
             TypeField.Show(new[] { new CamaChoiceOption(nameof(FlowBedType.Dynamic), "Dinámica"), new CamaChoiceOption(nameof(FlowBedType.Pushback), "Pushback") },
                 dynamic ? nameof(FlowBedType.Dynamic) : nameof(FlowBedType.Pushback), _choiceErrors.TryGetValue(CamaDraftRules.TypeKey, out var kept) ? kept : string.Empty,
-                IsGoverned(CamaLinkedProperties.Type) ? SelectiveEditorViewModel.GovernedListText : dynamic ? "Lleva frenos según la tarima." : "Sin frenos: la tarima no aplica.",
-                locked || IsGoverned(CamaLinkedProperties.Type));
+                onlyRead(CamaLinkedProperties.Type, typeLink) ? SelectiveEditorViewModel.GovernedListText : dynamic ? "Lleva frenos según la tarima." : "Sin frenos: la tarima no aplica.",
+                locked || onlyRead(CamaLinkedProperties.Type, typeLink), typeLink);
 
             var options = _draft.RollerOptions.Select(r => new CamaChoiceOption(r.Id, r.Label)).ToList();
             if (roller == null && !string.IsNullOrWhiteSpace(_draft.RollerId)) options.Add(new CamaChoiceOption(_draft.RollerId, _draft.RollerId + " (no está en el catálogo)"));
             var rollerError = _choiceErrors.TryGetValue(CamaDraftRules.RollerKey, out var chosen) ? chosen : ErrorOf(CamaDraftRules.RollerKey);
             RollerField.Show(options, roller?.Id ?? _draft.RollerId, rollerError,
-                IsGoverned(CamaLinkedProperties.Roller) ? SelectiveEditorViewModel.GovernedListText : roller == null ? string.Empty : "Capacidad del catálogo: " + CamaDraftRules.Num(roller.CapacityKg) + " kg. Paso automático: " + CamaDraftRules.Num(roller.AutomaticPitch) + " in.",
-                locked || IsGoverned(CamaLinkedProperties.Roller));
+                onlyRead(CamaLinkedProperties.Roller, rollerLink) ? SelectiveEditorViewModel.GovernedListText : roller == null ? string.Empty : "Capacidad del catálogo: " + CamaDraftRules.Num(roller.CapacityKg) + " kg. Paso automático: " + CamaDraftRules.Num(roller.AutomaticPitch) + " in.",
+                locked || onlyRead(CamaLinkedProperties.Roller, rollerLink), rollerLink);
 
             LaneField.Show(TextOf(CamaDraftRules.LaneKey), ErrorOf(CamaDraftRules.LaneKey), "Largo del riel («Fondo de cama» en el editor clásico).", locked);
             PalletField.Show(TextOf(CamaDraftRules.PalletKey), ErrorOf(CamaDraftRules.PalletKey),

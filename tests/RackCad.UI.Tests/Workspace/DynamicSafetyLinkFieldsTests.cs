@@ -47,8 +47,10 @@ namespace RackCad.UI.Tests
 
         private static IReadOnlyList<object> Fields(DynamicEditorViewModel vm) => vm.SafetyPanel.Inspector.Fields;
 
+        // I-74 Lote 23: the field of the variable of a list is under it; the one of the variant, under its list.
         private static SelectiveLinkedFieldItem Field(DynamicEditorViewModel vm, string key)
-            => Assert.Single(Fields(vm).OfType<SelectiveLinkedFieldItem>(), field => field.Key == "s:" + key);
+            => Assert.Single(Fields(vm).OfType<SelectiveLinkedFieldItem>().Concat(ListVariables.Under(Fields(vm).Append(vm.SafetyPanel.Inspector.Variant))),
+                field => field.Key == "s:" + key);
 
         private static void Enter(SelectiveLinkedFieldItem field, string text)
         {
@@ -90,11 +92,16 @@ namespace RackCad.UI.Tests
         [Fact]
         public void EachFamilyHasItsFieldsInThePlaceOfTheOnesByHand()
         {
-            string[] Keys(string type) => Fields(Editor(family: type)).Select(field => field switch
+            // The field of the variable of a list right after it (under it, I-74 Lote 23); the one of the variant first, under its list.
+            string[] Keys(string type)
             {
-                SelectiveLinkedFieldItem linked => linked.Key, SelectiveChoiceItem list => list.Key, DynamicFieldItem number => number.Key,
-                RackCadSafetyTextField text => text.Key, _ => "?",
-            }).ToArray();
+                var vm = Editor(family: type);
+                return ListVariables.Keys(new object?[] { vm.SafetyPanel.Inspector.Variant }).Concat(Fields(vm).SelectMany(field => new[] { field switch
+                {
+                    SelectiveLinkedFieldItem linked => linked.Key, SelectiveChoiceItem list => list.Key, DynamicFieldItem number => number.Key,
+                    RackCadSafetyTextField text => text.Key, _ => "?",
+                } }.Concat(ListVariables.Keys(new[] { field })))).ToArray();
+            }
 
             Assert.Equal(new[] { "s:bota:variante", "side", "s:bota:side", "linkPost", "s:bota:P1" }, Keys(SelectiveSafetyDefaults.BotaType));
             Assert.Equal(new[] { "s:lateral:variante", "how", "linkPost", "s:lateral:P1" }, Keys(SelectiveSafetyDefaults.LateralType));
@@ -105,24 +112,38 @@ namespace RackCad.UI.Tests
         }
 
         [Fact]
-        public void TheVariantOfItsVariableLocksItsListAndAsksNothing()
+        public void TheVariantOfItsVariableIsShownInItsListAndAsksNothing()
         {
             var vm = Editor(family: SelectiveSafetyDefaults.BotaType);
             Enter(Field(vm, "bota:variante"), "=BOTA");
             Assert.Equal(Option(VariableType.ChoiceBotaVariant, 1), Family(vm, SelectiveSafetyDefaults.BotaType).ElementId);
-            Assert.True(vm.SafetyPanel.Inspector.Variant.IsReadOnly);
+            Assert.Equal(ListVariable.Value, vm.SafetyPanel.Inspector.Variant.SelectedValue);
             Assert.Equal(new[] { "dynamic.safety.botaVariante" }, Linked(vm));
             Assert.True(vm.IsDirty);
+
+            // «Sin variante» while a variable gives it is not written, nor asked: first «Desvincular» (supuesto 11, ADR-0068).
+            vm.SafetyPanel.Inspector.Variant.SelectedValue = RackCadSafetyPanelViewModel.NoVariant;
+            Assert.False(vm.SafetyPanel.Inspector.IsAsking);
+            Assert.Equal(RackCadSafetyPanelViewModel.NoVariantWhileLinkedText, vm.SafetyPanel.Inspector.Variant.Error);
+            Assert.True(Field(vm, "bota:variante").ShowsUnlink);
+            Assert.Equal(new[] { "dynamic.safety.botaVariante" }, Linked(vm));
+
+            // Another variant by hand takes the variable away.
+            var other = Option(VariableType.ChoiceBotaVariant, 0);
+            var option = vm.SafetyPanel.Inspector.Variant.Options.First(candidate => ChoiceCodes.Same(candidate.Value, other)).Value;
+            vm.SafetyPanel.Inspector.Variant.SelectedValue = option;
+            Assert.Empty(Linked(vm));
+            Assert.True(ChoiceCodes.Same(other, Family(vm, SelectiveSafetyDefaults.BotaType).ElementId));
         }
 
         [Fact]
-        public void TheGeneralSideOfItsVariableLocksItsListAndNotTheVariant()
+        public void TheGeneralSideOfItsVariableIsShownInItsListAndNotInTheVariant()
         {
             var vm = Editor(family: SelectiveSafetyDefaults.BotaType);
             Enter(Field(vm, "bota:side"), "=LADO");
             Assert.Equal(SafetySide.Left, RackCadSafetyEdit.BootGeneral(Family(vm, SelectiveSafetyDefaults.BotaType)));
-            Assert.True(List(vm, "side").IsReadOnly);
-            Assert.Equal("Salida", List(vm, "side").Options.Single(option => option.Value == List(vm, "side").SelectedValue).Label); // the words of the Dinámico
+            Assert.Equal(ListVariable.Value, List(vm, "side").SelectedValue);
+            Assert.Equal("Salida", List(vm, "side").Options.Single(option => option.Value == List(vm, "side").ValueInForce).Label); // the words of the Dinámico
             Assert.False(vm.SafetyPanel.Inspector.Variant.IsReadOnly);
             Assert.Contains("el lado general no puede ser «Automático»", Refused(Field(vm, "bota:side"), "=AUTO"));
             Assert.Equal(SafetySide.Left, RackCadSafetyEdit.BootGeneral(Family(vm, SelectiveSafetyDefaults.BotaType)));

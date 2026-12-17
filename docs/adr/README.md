@@ -103,6 +103,7 @@ en una sesión. Esas van en comentarios de código o en el cuerpo del commit.
 | [0065](0065-variables-de-texto-y-propiedades-que-las-siguen.md) | Variables de texto, y propiedades personalizadas de racks y proyecto que las siguen | aceptado |
 | [0066](0066-variables-en-las-plantillas-de-dibujo.md) | Variables en las plantillas de dibujo: los vínculos en el registro del dibujo y solo números en cada rack | aceptado |
 | [0067](0067-condiciones-en-las-formulas.md) | Condiciones en las fórmulas: comparaciones, SI, Y, O y NO, y dos clases de resultado, número y condición | aceptado |
+| [0068](0068-variable-dentro-de-la-lista.md) | La variable de una lista o de un sí/no se pide dentro de la lista: la opción «Variable…» y un botón debajo de cada casilla | aceptado |
 
 Iniciativa `docs/adr-retroactivos` (I-07): los ADR-0006…0018 retro-documentan las trece decisiones de la
 antigua tabla de HANDOFF §7, una por ADR, y fueron **aceptados por el dueño el 2026-07-22** («Sí,
@@ -353,3 +354,8 @@ Complementa ADR-0061 y ADR-0064; no reemplaza a ninguno. Registro en [`docs/auto
 [decisiones](../automation/decisions/I-74-L15.md) §5): condiciones en las fórmulas. Extiende ADR-0040, ADR-0043, ADR-0058 y ADR-0060; no
 reemplaza a ninguno. Registro en
 [`docs/automation/decisions/I-74-L22.md`](../automation/decisions/I-74-L22.md).
+
+**ADR-0068 nació `aceptado` el 2026-12-17** con el Lote 23 de I-74, por la misma delegación, a propuesta del Owner («Listas y Sí/No»): la
+variable de una lista se pide con su opción «Variable…» y la de un sí/no con un botón debajo de su casilla. Modifica ADR-0059 §6 (una lista
+vinculada ya se cambia a mano, y eso quita su variable); no reemplaza a ninguno. Registro en
+[`docs/automation/decisions/I-74-L23.md`](../automation/decisions/I-74-L23.md).

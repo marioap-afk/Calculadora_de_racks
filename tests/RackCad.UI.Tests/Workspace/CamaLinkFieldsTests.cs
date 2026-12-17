@@ -64,8 +64,9 @@ namespace RackCad.UI.Tests
 
         private static IEnumerable<object> All(CamaEditorViewModel vm) => vm.Essentials.Concat(vm.AdvancedFields);
 
+        // I-74 Lote 23: the field of the variable of a list is under it.
         private static SelectiveLinkedFieldItem Field(CamaEditorViewModel vm, string key)
-            => Assert.Single(All(vm).OfType<SelectiveElementFieldItem>(), field => field.Key == key).Linked;
+            => Assert.Single(All(vm).OfType<SelectiveElementFieldItem>().Select(field => field.Linked).Concat(ListVariables.Under(All(vm))), field => field.Key == key);
 
         private static string[] Linked(CamaEditorViewModel vm) => vm.Draft.Snapshot().ValueLinks.Keys.OrderBy(token => token, StringComparer.Ordinal).ToArray();
 
@@ -92,7 +93,9 @@ namespace RackCad.UI.Tests
             Assert.Equal(new object[] { plain.PitchField, plain.BrakesField }, plain.AdvancedFields.ToArray());
 
             var vm = Editor();
-            Assert.Equal(new[] { CamaDraftRules.TypeKey, "type.link", CamaDraftRules.RollerKey, "roller.link", LengthKey, PalletKey }, vm.Essentials.Select(KeyOf).ToArray());
+            Assert.Equal(new[] { CamaDraftRules.TypeKey, CamaDraftRules.RollerKey, LengthKey, PalletKey }, vm.Essentials.Select(KeyOf).ToArray());
+            Assert.Equal(("type.link", "roller.link"), (vm.TypeField.Variable?.Key, vm.RollerField.Variable?.Key)); // under their list
+            Assert.Null(plain.TypeField.Variable);
             Assert.Equal(new[] { PitchKey, BrakesKey }, vm.AdvancedFields.Select(KeyOf).ToArray());
             Assert.Equal(("Limpio", "96", "48", string.Empty), (vm.StatusText, Field(vm, LengthKey).Text, Field(vm, PalletKey).Text, Field(vm, PitchKey).Text));
             Assert.Equal(0, vm.MarkedCount);
@@ -117,35 +120,37 @@ namespace RackCad.UI.Tests
             Assert.Equal((true, "5 valores cambiados"), (vm.IsDirty, vm.DiffText));
             Assert.Equal("Paso de una variable: 4 in · Freno cada 7 rodillos", vm.AdvancedSummary);
 
-            // The list keeps its control, read only while the variable gives it.
-            Assert.Equal((Big, true), (vm.RollerField.SelectedValue, vm.RollerField.IsReadOnly));
+            // The list keeps its control, and says «Variable…» while the variable gives it (I-74 Lote 23).
+            Assert.Equal((ListVariable.Value, Big, false), (vm.RollerField.SelectedValue, vm.RollerField.ValueInForce, vm.RollerField.IsReadOnly));
             Assert.Equal("Variable de proyecto «RODILLO»", Field(vm, "roller.link").SourceText);
 
             vm.RequestWrite();
             vm.Discard();
             Assert.Equal(("Limpio", "96", 0), (vm.StatusText, Field(vm, LengthKey).Text, Linked(vm).Length));
-            Assert.False(vm.RollerField.IsReadOnly);
+            Assert.NotEqual(ListVariable.Value, vm.RollerField.SelectedValue);
         }
 
         [Fact]
-        public void TheTypeOfAVariableLocksTheListAndWhatDoesNotApplyIsNotWritten()
+        public void TheTypeOfAVariableIsShownInItsListAndWhatDoesNotApplyIsNotWritten()
         {
             var vm = Editor();
             Field(vm, BrakesKey).Type("=N"); // not confirmed
             Assert.Equal((true, true), (vm.IsDirty, vm.PrimaryBlockedText.Contains("Freno cada N rodillos")));
             Enter(Field(vm, "type.link"), "=TIPO");
 
-            Assert.Equal((nameof(FlowBedType.Pushback), true, FlowBedType.Pushback), (vm.TypeField.SelectedValue, vm.TypeField.IsReadOnly, vm.Draft.BedType));
+            Assert.Equal((ListVariable.Value, nameof(FlowBedType.Pushback), FlowBedType.Pushback), (vm.TypeField.SelectedValue, vm.TypeField.ValueInForce, vm.Draft.BedType));
             Assert.Contains("Se descartó lo escrito sin confirmar en «Freno cada N rodillos»", vm.Message);
             Assert.True(Field(vm, BrakesKey).IsReadOnly);
             Assert.True(Field(vm, PalletKey).IsReadOnly);
             Assert.Equal(string.Empty, vm.PrimaryBlockedText);
 
-            vm.TypeField.SelectedValue = nameof(FlowBedType.Dynamic); // the variable gives it: nothing happens
-            Assert.Equal(FlowBedType.Pushback, vm.Draft.BedType);
-            Field(vm, "type.link").Unlink(); // it keeps what it has, and the list is of the hand again
-            Assert.Equal((false, FlowBedType.Pushback, 0), (vm.TypeField.IsReadOnly, vm.Draft.BedType, Linked(vm).Length));
+            Field(vm, "type.link").Unlink(); // it keeps what it has, and the list shows it again
+            Assert.Equal((nameof(FlowBedType.Pushback), FlowBedType.Pushback, 0), (vm.TypeField.SelectedValue, vm.Draft.BedType, Linked(vm).Length));
+
+            // Another type chosen in the list while a variable gives it: the variable goes, and the type is the one chosen (ADR-0068).
+            Enter(Field(vm, "type.link"), "=TIPO");
             vm.TypeField.SelectedValue = nameof(FlowBedType.Dynamic);
+            Assert.Equal((FlowBedType.Dynamic, 0, nameof(FlowBedType.Dynamic)), (vm.Draft.BedType, Linked(vm).Length, vm.TypeField.SelectedValue));
             Assert.False(Field(vm, BrakesKey).IsReadOnly);
         }
 
@@ -410,7 +415,7 @@ namespace RackCad.UI.Tests
                 }
 
                 Assert.Equal(0, Controls(linkable: false));
-                Assert.Equal(6, Controls(linkable: true));
+                Assert.Equal(4, Controls(linkable: true)); // I-74 Lote 23: the one of a list only after «Variable…»
             });
         }
 

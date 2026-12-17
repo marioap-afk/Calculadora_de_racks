@@ -1,12 +1,14 @@
 <UserControl x:Class="RackCad.UI.VentanaRackCad.SelectiveLinkedFieldControl"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:controls="clr-namespace:RackCad.UI.Controls">
+             xmlns:controls="clr-namespace:RackCad.UI.Controls"
+             xmlns:local="clr-namespace:RackCad.UI.VentanaRackCad">
     <!-- I-74 (Proposal V5 §4; Lote 03, V3 §4.3): a linkable field of «Lo esencial» or of «Variante y medidas». The editor works on the session
          of the item (the code behind attaches it and forwards what the control did; no element binds its DataContext): a number, «=» and a
          variable of the list, or a formula; Enter confirms, Escape cancels. Under it, what governs it and the value in force. Its width and
          its styles are the ones of the view that shows it; in a table (IsCompact) the row and the column name it. An element shows the two
-         lines of its source only when it has a link (Lote 04). -->
+         lines of its source only when it has a link (Lote 04). The field of a list or of a yes/no is in sight only where it is used (Lote 23,
+         ADR-0068): folded, it is the button «Variable…», and nothing at all under a list, which has the option. -->
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="FlagToVisibility" />
         <Style x:Key="OptionalText" TargetType="TextBlock">
@@ -25,41 +27,61 @@
             </Style.Triggers>
         </Style>
     </UserControl.Resources>
-    <StackPanel>
-        <TextBlock Text="{Binding Label}" TextWrapping="Wrap" Style="{StaticResource OutsideTheTable}" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
-        <DockPanel Margin="0,2,0,0">
-            <TextBlock DockPanel.Dock="Right" Text="{Binding Unit}" Margin="6,0,0,0" VerticalAlignment="Center" Style="{StaticResource OutsideTheTable}"
-                       Foreground="{DynamicResource ShellTextSecondaryBrush}" />
-            <controls:LinkedPropertyEditor x:Name="Editor" IsEnabled="{Binding IsEditable}"
-                                           AutomationProperties.Name="{Binding NamedLabel}"
-                                           AutomationProperties.HelpText="{Binding Hint}"
-                                           ToolTip="{Binding EditorToolTip}" />
-        </DockPanel>
-        <StackPanel Visibility="{Binding ShowsSource, Converter={StaticResource FlagToVisibility}}">
-            <TextBlock Text="{Binding SourceText}" Style="{StaticResource OptionalText}"
-                       Foreground="{DynamicResource ShellTextSecondaryBrush}" />
-            <TextBlock Text="{Binding EffectiveText, StringFormat='En vigor: {0}'}" TextWrapping="Wrap"
-                       Foreground="{DynamicResource ShellTextSecondaryBrush}">
-                <TextBlock.Style>
-                    <Style TargetType="TextBlock">
-                        <Style.Triggers>
-                            <DataTrigger Binding="{Binding EffectiveText}" Value="">
-                                <Setter Property="Visibility" Value="Collapsed" />
-                            </DataTrigger>
-                        </Style.Triggers>
-                    </Style>
-                </TextBlock.Style>
-            </TextBlock>
+    <Grid>
+        <StackPanel Visibility="{Binding OffersOpen, Converter={StaticResource FlagToVisibility}, FallbackValue=Collapsed}">
+            <TextBlock Text="{Binding FoldedLabel}" Style="{StaticResource OptionalText}" Margin="0,0,0,2" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
+            <Button x:Name="OpenButton" Content="{x:Static local:SelectiveLinkedFieldItem.OpenText}" HorizontalAlignment="Left" Padding="8,2"
+                    Style="{DynamicResource SecondaryButtonStyle}" IsEnabled="{Binding IsEditable}"
+                    AutomationProperties.Name="{Binding OpenName}"
+                    ToolTip="{Binding OpenToolTip}" ToolTipService.ShowOnDisabled="True"
+                    Click="OnOpenClick" />
         </StackPanel>
-        <Button Content="Desvincular" HorizontalAlignment="Left" Margin="0,2,0,0" Padding="8,2"
-                Style="{DynamicResource SecondaryButtonStyle}"
-                Visibility="{Binding CanUnlink, Converter={StaticResource FlagToVisibility}}"
-                AutomationProperties.Name="{Binding UnlinkName}"
-                ToolTip="{Binding UnlinkToolTip}"
-                Click="OnUnlinkClick" />
-        <TextBlock Text="{Binding Hint}" Style="{StaticResource OptionalText}" FontStyle="Italic"
-                   Foreground="{DynamicResource ShellTextSecondaryBrush}" />
-        <TextBlock Text="{Binding Error}" Style="{StaticResource OptionalText}"
-                   Foreground="{DynamicResource ShellStatusErrorBrush}" />
-    </StackPanel>
+        <StackPanel Visibility="{Binding IsOpen, Converter={StaticResource FlagToVisibility}, FallbackValue=Collapsed}">
+            <ContentControl Focusable="False" Visibility="{Binding ShowsLabel, Converter={StaticResource FlagToVisibility}, FallbackValue=Collapsed}">
+                <TextBlock Text="{Binding Label}" TextWrapping="Wrap" Style="{StaticResource OutsideTheTable}" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
+            </ContentControl>
+            <DockPanel Margin="0,2,0,0">
+                <TextBlock DockPanel.Dock="Right" Text="{Binding Unit}" Margin="6,0,0,0" VerticalAlignment="Center" Style="{StaticResource OutsideTheTable}"
+                           Foreground="{DynamicResource ShellTextSecondaryBrush}" />
+                <controls:LinkedPropertyEditor x:Name="Editor" IsEnabled="{Binding IsEditable}"
+                                               AutomationProperties.Name="{Binding NamedLabel}"
+                                               AutomationProperties.HelpText="{Binding Hint}"
+                                               ToolTip="{Binding EditorToolTip}" />
+            </DockPanel>
+            <StackPanel Visibility="{Binding ShowsSource, Converter={StaticResource FlagToVisibility}}">
+                <TextBlock Text="{Binding SourceLine}" Style="{StaticResource OptionalText}"
+                           Foreground="{DynamicResource ShellTextSecondaryBrush}" />
+                <TextBlock Text="{Binding EffectiveText, StringFormat='En vigor: {0}'}" TextWrapping="Wrap"
+                           Foreground="{DynamicResource ShellTextSecondaryBrush}">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding EffectiveText}" Value="">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </StackPanel>
+            <TextBlock Text="{Binding WaitingText}" Style="{StaticResource OptionalText}" FontStyle="Italic"
+                       Foreground="{DynamicResource ShellTextSecondaryBrush}" />
+            <Button Content="Cancelar" HorizontalAlignment="Left" Margin="0,2,0,0" Padding="8,2"
+                    Style="{DynamicResource SecondaryButtonStyle}"
+                    Visibility="{Binding ShowsCancel, Converter={StaticResource FlagToVisibility}, FallbackValue=Collapsed}"
+                    AutomationProperties.Name="{Binding CancelName}"
+                    ToolTip="Quita este campo sin cambiar nada."
+                    Click="OnCancelClick" />
+            <Button Content="Desvincular" HorizontalAlignment="Left" Margin="0,2,0,0" Padding="8,2"
+                    Style="{DynamicResource SecondaryButtonStyle}"
+                    Visibility="{Binding ShowsUnlink, Converter={StaticResource FlagToVisibility}, FallbackValue=Collapsed}"
+                    AutomationProperties.Name="{Binding UnlinkName}"
+                    ToolTip="{Binding UnlinkToolTip}"
+                    Click="OnUnlinkClick" />
+            <TextBlock Text="{Binding Hint}" Style="{StaticResource OptionalText}" FontStyle="Italic"
+                       Foreground="{DynamicResource ShellTextSecondaryBrush}" />
+            <TextBlock Text="{Binding Error}" Style="{StaticResource OptionalText}"
+                       Foreground="{DynamicResource ShellStatusErrorBrush}" />
+        </StackPanel>
+    </Grid>
 </UserControl>

@@ -63,13 +63,18 @@ namespace RackCad.UI.Tests
 
         private static IEnumerable<DynamicFieldItem> All(PushBackEditorViewModel vm) => vm.Essentials.Concat(vm.TwoWayFields).Concat(vm.CellFields).Concat(vm.DepthFields)
             .Concat(vm.BeamFields).Concat(vm.FrontFields).Concat(vm.PostFields).Concat(vm.AdvancedFields).Concat(vm.TopeFields).Concat(vm.StructureRows.Select(row => row.Override))
-            .Concat(new[] { vm.HeaderTypeLink, vm.PostLink, vm.DimensionsLink, vm.BlankLink, vm.DrawPalletLink, vm.TopeLink, vm.BedsLink, vm.TwoWayLink, vm.CentralSeparatorLink,
+            .Concat(new[] { vm.BlankLink, vm.DrawPalletLink, vm.TopeLink, vm.TwoWayLink, vm.CentralSeparatorLink,
                 vm.NumberFrontsLink, vm.NumberLevelsLink, vm.DrawRackNameLink, vm.DimensionsFrontalLink, vm.DimensionsLateralLink, vm.DimensionsPlantaLink,
                 vm.DerivedPostReinforcedLink }.Where(field => field != null));
 
         internal static DynamicFieldItem Plain(PushBackEditorViewModel vm, string key) => Assert.Single(All(vm), field => field.Key == key);
 
-        internal static SelectiveLinkedFieldItem Element(PushBackEditorViewModel vm, string key) => Assert.IsType<SelectiveElementFieldItem>(Plain(vm, key)).Linked;
+        // I-74 Lote 23: the lists have the field of their variable under them.
+        internal static IEnumerable<object> Lists(PushBackEditorViewModel vm)
+            => vm.BeamChoices.Concat(vm.BedsChoices).Concat(vm.TopeChoices).Concat(vm.PostChoices).Concat(vm.HeaderChoices);
+
+        internal static SelectiveLinkedFieldItem Element(PushBackEditorViewModel vm, string key)
+            => ListVariables.Find(Lists(vm), key) ?? Assert.IsType<SelectiveElementFieldItem>(Plain(vm, key)).Linked;
 
         internal static string[] Linked(PushBackEditorViewModel vm) => vm.Draft.Design.ValueLinks.Keys.OrderBy(token => token, StringComparer.Ordinal).ToArray();
 
@@ -100,7 +105,7 @@ namespace RackCad.UI.Tests
 
             var one = Editor();
             Assert.All(All(one), field => Assert.IsType<SelectiveElementFieldItem>(field));
-            Assert.Equal((null, null), (one.BedsLink, one.CentralSeparatorLink)); // they are of a rack of two ways
+            Assert.Equal((null, null), (ListVariables.Find(Lists(one), "cBedsLink"), one.CentralSeparatorLink)); // they are of a rack of two ways
             Assert.Equal(All(one).Count(), All(one).Select(field => field.Key).Distinct().Count());
 
             var two = Editor(twoWay: true);
@@ -397,21 +402,34 @@ namespace RackCad.UI.Tests
             var vm = Editor(twoWay: true);
             vm.ClickCell(0, 0, control: false, shift: false);
             Enter(Element(vm, "kDimensions"), "=COTAS");
-            Assert.Equal((DimensionDetail.Detailed, "3", true), (vm.Draft.State.Dimensions, List(vm, "dims").SelectedValue, List(vm, "dims").IsReadOnly));
+            // I-74 Lote 23 (ADR-0068): the list says «Variable…», and is not locked: another option takes the variable away.
+            Assert.Equal((DimensionDetail.Detailed, ListVariable.Value, "3", false),
+                (vm.Draft.State.Dimensions, List(vm, "dims").SelectedValue, List(vm, "dims").ValueInForce, List(vm, "dims").IsReadOnly));
             Enter(Element(vm, "kPost"), "=POSTE");
-            Assert.True(List(vm, "post").IsReadOnly);
+            Assert.Equal(ListVariable.Value, List(vm, "post").SelectedValue);
             Enter(Element(vm, "topeTypeLinkB"), "=TOPE");
-            Assert.Equal((false, true), (List(vm, "topeTypeA").IsReadOnly, List(vm, "topeTypeB").IsReadOnly));
+            Assert.NotEqual(ListVariable.Value, List(vm, "topeTypeA").SelectedValue);
+            Assert.Equal(ListVariable.Value, List(vm, "topeTypeB").SelectedValue);
             Enter(Element(vm, "cBedsLink"), "=CAMAS");
-            Assert.Equal((PushBackCellBeds.SoloA, true), (vm.Draft.BedsAt(0, 0), List(vm, "cBeds").IsReadOnly));
+            Assert.Equal((PushBackCellBeds.SoloA, ListVariable.Value), (vm.Draft.BedsAt(0, 0), List(vm, "cBeds").SelectedValue));
             Assert.Equal(new[] { "pushback.dimensions", "pushback.post", "pushback.rackCell.beds@1.1", "pushback.side.topeVariante@2" }, Linked(vm));
             Assert.StartsWith("Ese nombre no es de una variable de la lista", Refused(Element(vm, "kPost"), "=COTAS"));
-            Assert.Equal(SelectiveEditorViewModel.GovernedListText, List(vm, "cBeds").Hint);
 
             // Another cell has its beds by hand.
             vm.ClickCell(1, 1, control: false, shift: false);
             Assert.False(List(vm, "cBeds").IsReadOnly);
+            Assert.NotEqual(ListVariable.Value, List(vm, "cBeds").SelectedValue);
             Assert.False(Element(vm, "cBedsLink").IsLinked);
+
+            // Both cells: some follow a variable, and the list is not changed by hand until «Desvincular».
+            vm.ClickCell(0, 0, control: true, shift: false);
+            Assert.Equal((true, ListVariable.VariesText), (List(vm, "cBeds").IsReadOnly, List(vm, "cBeds").Hint));
+            Assert.True(Element(vm, "cBedsLink").ShowsUnlink);
+
+            // The cotas by hand: the variable goes.
+            Choose(vm, "dims", "1");
+            Assert.Equal(DimensionDetail.Minimal, vm.Draft.State.Dimensions);
+            Assert.DoesNotContain("pushback.dimensions", Linked(vm));
         }
 
         /// <summary>«Saque del tope» is «· lado A» from when the rack has a side B, and stops being it when the side leaves (revisión independiente, menor 2).</summary>
@@ -460,21 +478,22 @@ namespace RackCad.UI.Tests
             var vm = Editor();
             Assert.StartsWith("Ese nombre no es de una variable de la lista", Refused(Element(vm, "kHeaderType"), "=COTAS"));
             Enter(Element(vm, "kHeaderType"), "=TIPO");
-            Assert.Equal(("StructuralBolted", true, "Estructural atornillada"), (List(vm, "headerConstruction").SelectedValue, List(vm, "headerConstruction").IsReadOnly, Element(vm, "kHeaderType").EffectiveText));
+            Assert.Equal((ListVariable.Value, "StructuralBolted", "Estructural atornillada"),
+                (List(vm, "headerConstruction").SelectedValue, List(vm, "headerConstruction").ValueInForce, Element(vm, "kHeaderType").EffectiveText));
             Assert.Equal(new[] { "pushback.headerType" }, Linked(vm));
             Assert.False(List(vm, "post").IsReadOnly);
             Assert.True(Element(vm, "kPost").IsReadOnly);
 
             vm.TakeVariables(Register(type: "Formed"));
-            Assert.Equal(("Formed", false), (List(vm, "headerConstruction").SelectedValue, Element(vm, "kPost").IsReadOnly));
+            Assert.Equal(("Formed", false), (List(vm, "headerConstruction").ValueInForce, Element(vm, "kPost").IsReadOnly));
             Enter(Element(vm, "kPost"), "=POSTE");
             vm.TakeVariables(Register());
             Assert.Contains("El poste está vinculado y el rack es estructural", vm.Message);
-            Assert.Equal("Formed", List(vm, "headerConstruction").SelectedValue);
+            Assert.Equal("Formed", List(vm, "headerConstruction").ValueInForce);
 
             Assert.True(Element(vm, "kPost").Unlink());
             Assert.True(Element(vm, "kHeaderType").Unlink());
-            Assert.False(List(vm, "headerConstruction").IsReadOnly);
+            Assert.NotEqual(ListVariable.Value, List(vm, "headerConstruction").SelectedValue); // unlinked, it keeps what it has
         }
 
         /// <summary>«Desvincular» that the rack refuses leaves the field as it was: with its formula, and nothing to confirm.</summary>
@@ -531,13 +550,13 @@ namespace RackCad.UI.Tests
             foreach (var key in new[] { "lInOutPeralte", "lInterPeralte", "lRearPeralte" }) Assert.Contains("catálogo", Refused(Element(vm, key), "=X"));
             Assert.Empty(Linked(vm));
 
-            var offered = vm.BeamChoices.Single(choice => choice.Key == "cRearPeralte").Options.Select(option => option.Value).ToList();
+            var offered = vm.BeamChoices.Single(choice => choice.Key == "cRearPeralte").Options.Select(option => option.Value).Where(value => value != ListVariable.Value).ToList();
             vm.TakeVariables(Register(x: double.Parse(offered[^1], System.Globalization.CultureInfo.InvariantCulture)));
             Enter(Element(vm, "lRearPeralte"), "=X");
             Assert.Equal(new[] { "pushback.cell.rearPeralte@1.1.1" }, Linked(vm));
-            Assert.Equal((offered[^1], true), (List(vm, "cRearPeralte").SelectedValue, List(vm, "cRearPeralte").IsReadOnly));
+            Assert.Equal((ListVariable.Value, offered[^1]), (List(vm, "cRearPeralte").SelectedValue, List(vm, "cRearPeralte").ValueInForce));
             vm.SelectAll();
-            Assert.False(List(vm, "cRearPeralte").IsReadOnly); // the other cells have theirs by hand
+            Assert.Equal((true, ListVariable.VariesText), (List(vm, "cRearPeralte").IsReadOnly, List(vm, "cRearPeralte").Hint)); // the other cells have theirs by hand
         }
 
         // ------------------------------------------------------------------ fronts in blank, runs and side B
@@ -579,8 +598,8 @@ namespace RackCad.UI.Tests
             Assert.True(vm.IsTwoSided);
             Assert.False(vm.Draft.HasSideB);
             Assert.IsNotType<SelectiveElementFieldItem>(Plain(vm, "gap"));
-            Assert.Null(vm.BedsLink);
-            Assert.DoesNotContain(vm.TopeFields, field => field.Key == "topeTypeLinkB");
+            Assert.Null(ListVariables.Find(Lists(vm), "cBedsLink"));
+            Assert.Null(ListVariables.Find(Lists(vm), "topeTypeLinkB"));
             Enter(Element(vm, "deep"), "=N");
             Assert.Equal(new[] { "pushback.front.palletsDeep@1.1", "pushback.front.palletsDeep@1.2" }, Linked(vm));
         }

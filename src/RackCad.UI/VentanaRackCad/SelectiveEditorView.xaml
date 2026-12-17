@@ -110,6 +110,11 @@
                     </ContentControl.Resources>
                 </ContentControl>
             </DataTemplate>
+            <!-- I-74 Lote 23 (ADR-0068): the field of the variable of a list or a box, under it: «Variable…» of the list, or its button.
+                 Collapsed while nothing of it is in sight, so that no control is made for it. -->
+            <DataTemplate x:Key="VariableUnder" DataType="{x:Type local:SelectiveLinkedFieldItem}">
+                <local:SelectiveLinkedFieldControl Margin="0,4,0,0" Failed="OnLinkedFieldFailed" />
+            </DataTemplate>
             <!-- I-76: a list in a row of a table or of buttons: the list and its error; its label is only for a screen reader. -->
             <DataTemplate x:Key="CompactChoice" DataType="{x:Type local:SelectiveChoiceItem}">
                 <StackPanel Width="190" Margin="0,0,8,0">
@@ -120,13 +125,15 @@
                                Foreground="{DynamicResource ShellStatusErrorBrush}" />
                 </StackPanel>
             </DataTemplate>
-            <!-- One value chosen from a list of the catalog: label, list, «Varía» and the error. -->
+            <!-- One value chosen from a list of the catalog: label, list, the field of its variable (I-74 Lote 23), «Varía» and the error. -->
             <DataTemplate DataType="{x:Type local:SelectiveChoiceItem}">
                 <StackPanel Width="190" Margin="0,0,12,10">
                     <TextBlock Text="{Binding Label}" TextWrapping="Wrap" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
                     <ComboBox Margin="0,2,0,0" ItemsSource="{Binding Options}" DisplayMemberPath="Label" SelectedValuePath="Value"
                               SelectedValue="{Binding SelectedValue, Mode=TwoWay}" IsEnabled="{Binding IsEnabled}"
                               AutomationProperties.Name="{Binding Label}" />
+                    <ContentControl Content="{Binding Variable}" ContentTemplate="{StaticResource VariableUnder}" Focusable="False"
+                                    Visibility="{Binding Variable.InSight, Converter={StaticResource FlagToVisibility}, FallbackValue=Collapsed}" />
                     <TextBlock Text="{Binding Hint}" Style="{StaticResource OptionalText}" FontStyle="Italic"
                                Foreground="{DynamicResource ShellTextSecondaryBrush}" />
                     <TextBlock Text="{Binding Error}" Style="{StaticResource OptionalText}"
@@ -450,7 +457,7 @@
                             <StackPanel Margin="0,8,0,0">
                                 <ItemsControl x:Name="AnnotationList" ItemsSource="{Binding AnnotationFields}" ItemsPanel="{StaticResource WrapItems}" />
                                 <!-- I-74 Lote 06 (ADR-0058): each box, and beside it the field of its variable Sí/No when the variables were read; while a
-                                     variable governs it, the box shows what it says and is not changed by hand. -->
+                                     variable governs it, the box shows what it says and is not changed by hand. Folded in «Variable…» (Lote 23). -->
                                 <WrapPanel>
                                     <CheckBox x:Name="BasePlateCheck" Content="Dibujar placa base" Margin="0,2" MinWidth="200" VerticalAlignment="Center"
                                               IsChecked="{Binding DrawBasePlate, Mode=TwoWay}" IsEnabled="{Binding DrawBasePlateEditable}" />

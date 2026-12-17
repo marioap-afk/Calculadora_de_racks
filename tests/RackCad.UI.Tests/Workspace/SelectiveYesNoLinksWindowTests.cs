@@ -76,6 +76,14 @@ namespace RackCad.UI.Tests
                     Assert.True(check.IsEnabled);
                     Assert.True(check.IsChecked);
 
+                    // I-74 Lote 23: the box stays; its button «Variable…» opens the field, and the box has the focus to its box.
+                    var open = Assert.Single(Descendants<Button>(host), button => button.Name == "OpenButton");
+                    Assert.True(open.IsVisible);
+                    open.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+                    Pump();
+                    Assert.True(vm.DrawBasePlateLink.IsOpen);
+                    Assert.True(editor.Box.IsVisible);
+
                     editor.Box.Focus();
                     editor.Box.Text = "=PLACA";
                     Pump();

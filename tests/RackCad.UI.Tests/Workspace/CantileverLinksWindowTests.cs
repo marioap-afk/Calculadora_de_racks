@@ -371,7 +371,9 @@ namespace RackCad.UI.Tests
                 }
 
                 Assert.Equal(0, Controls(linkable: false));
-                Assert.Equal(4, Controls(linkable: true)); // the section, the body, the cut and the slope: the rest are made when their tab or group is opened
+                // The section (its button «Variable…»), the cut and the slope: the body is a choice, whose field comes with its option «Variable…»
+                // (I-74 Lote 23); the rest are made when their tab or group is opened.
+                Assert.Equal(3, Controls(linkable: true));
             });
         }
 

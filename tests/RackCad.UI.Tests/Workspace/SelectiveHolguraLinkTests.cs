@@ -838,7 +838,9 @@ namespace RackCad.UI.Tests
                 fields.Select(field => field.Key + "|" + field.Title).OrderBy(text => text, StringComparer.Ordinal));
 
             var vm = Linkable(register: Holguras());
-            var items = vm.Essentials.OfType<SelectiveLinkedFieldItem>().ToList();
+            // I-74 Lote 23: the post and the type have theirs under their list (the larguero of the rack and its peralte are of the elements).
+            var items = vm.Essentials.OfType<SelectiveLinkedFieldItem>()
+                .Concat(ListVariables.Under(vm.Essentials).Where(item => item.Key is not ("rBeamLink" or "rPeralteLink"))).ToList();
             Assert.Equal(new[] { ClearanceKey, FondosKey, "headerConstruction", PeralteKey, "post", ToleranceKey }, items.Select(item => item.Key).OrderBy(key => key, StringComparer.Ordinal).ToArray());
             // The three measures are called by their title; the post (I-74 Lote 07) and the type (Lote 18) are the field of their variable, under
             // their list.

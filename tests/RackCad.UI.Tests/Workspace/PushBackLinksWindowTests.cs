@@ -378,7 +378,8 @@ namespace RackCad.UI.Tests
                 }
 
                 Assert.Equal(0, Controls(linkable: false));
-                Assert.InRange(Controls(linkable: true), 8, 40); // the tab that shows: the rest are made when their tab is seen
+                // The tab that shows: the rest are made when their tab is seen; the field of a list, when «Variable…» is chosen in it (I-74 Lote 23).
+                Assert.InRange(Controls(linkable: true), 5, 40);
             });
         }
 

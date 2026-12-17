@@ -54,8 +54,10 @@ namespace RackCad.UI.Tests
 
         private static IReadOnlyList<object> Fields(PushBackEditorViewModel vm) => vm.SafetyPanel.Inspector.Fields;
 
+        // I-74 Lote 23: the field of the variable of a list is under it; the one of the variant, under its list.
         private static SelectiveLinkedFieldItem Field(PushBackEditorViewModel vm, string key)
-            => Assert.Single(Fields(vm).OfType<SelectiveLinkedFieldItem>(), field => field.Key == "s:" + key);
+            => Assert.Single(Fields(vm).OfType<SelectiveLinkedFieldItem>().Concat(ListVariables.Under(Fields(vm).Append(vm.SafetyPanel.Inspector.Variant))),
+                field => field.Key == "s:" + key);
 
         private static string Refused(SelectiveLinkedFieldItem field, string text)
         {
@@ -73,10 +75,14 @@ namespace RackCad.UI.Tests
 
         private static string[] Linked(PushBackEditorViewModel vm) => PushBackLinkFieldsTests.Linked(vm);
 
-        private static string[] Keys(PushBackEditorViewModel vm) => Fields(vm).Select(field => field switch
+        // The field of the variable of a list right after it (under it, I-74 Lote 23); the one of the variant first, under its list.
+        private static string[] Keys(PushBackEditorViewModel vm) => ListVariables.Keys(new object?[] { vm.SafetyPanel.Inspector.Variant }).Concat(Fields(vm).SelectMany(field => new[]
         {
-            SelectiveLinkedFieldItem linked => linked.Key, SelectiveChoiceItem list => list.Key, DynamicFieldItem number => number.Key, RackCadSafetyTextField text => text.Key, _ => "?",
-        }).ToArray();
+            field switch
+            {
+                SelectiveLinkedFieldItem linked => linked.Key, SelectiveChoiceItem list => list.Key, DynamicFieldItem number => number.Key, RackCadSafetyTextField text => text.Key, _ => "?",
+            },
+        }.Concat(ListVariables.Keys(new[] { field })))).ToArray();
 
         [Fact]
         public void WithNoVariablesReadTheFieldsAreTheOnesOfAlways()
@@ -108,10 +114,12 @@ namespace RackCad.UI.Tests
         {
             var vm = Editor(SelectiveSafetyDefaults.BotaType, twoWay: true);
             Enter(Field(vm, "bota:typeB"), "=BOTA");
-            Assert.Equal((true, false), (List(vm, "typeB").IsReadOnly, vm.SafetyPanel.Inspector.Variant.IsReadOnly));
+            Assert.Equal(ListVariable.Value, List(vm, "typeB").SelectedValue);
+            Assert.NotEqual(ListVariable.Value, vm.SafetyPanel.Inspector.Variant.SelectedValue);
             Enter(Field(vm, "bota:generalA"), "=LADO");
-            Assert.Equal((true, false), (List(vm, "generalA").IsReadOnly, List(vm, "generalB").IsReadOnly));
-            Assert.Equal("Posterior", List(vm, "generalA").Options.Single(option => option.Value == List(vm, "generalA").SelectedValue).Label); // the words of Push Back
+            Assert.Equal(ListVariable.Value, List(vm, "generalA").SelectedValue);
+            Assert.NotEqual(ListVariable.Value, List(vm, "generalB").SelectedValue);
+            Assert.Equal("Posterior", List(vm, "generalA").Options.Single(option => option.Value == List(vm, "generalA").ValueInForce).Label); // the words of Push Back
             Assert.Equal(new[] { "pushback.side.botaLado@1", "pushback.side.botaVariante@2" }, Linked(vm));
 
             var copy = vm.Draft.CopySafety();
@@ -125,7 +133,7 @@ namespace RackCad.UI.Tests
             Field(vm, "bota:generalA").Unlink();
             Field(vm, "bota:typeB").Unlink();
             Assert.Empty(Linked(vm));
-            Assert.False(List(vm, "typeB").IsReadOnly);
+            Assert.NotEqual(ListVariable.Value, List(vm, "typeB").SelectedValue);
         }
 
         /// <summary>The list of the post changes the fields under it in their place: what was being chosen from is never replaced (I-73, A-1).</summary>

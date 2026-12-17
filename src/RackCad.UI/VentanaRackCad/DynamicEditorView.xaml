@@ -15,6 +15,11 @@
                 <ResourceDictionary Source="/RackCad.UI;component/Themes/AppStyles.xaml" />
             </ResourceDictionary.MergedDictionaries>
             <BooleanToVisibilityConverter x:Key="FlagToVisibility" />
+            <!-- I-74 Lote 23 (ADR-0068): the field of the variable of a list or a box, under it: «Variable…» of the list, or its button.
+                 Collapsed while nothing of it is in sight, so that no control is made for it. -->
+            <DataTemplate x:Key="VariableUnder" DataType="{x:Type local:SelectiveLinkedFieldItem}">
+                <local:SelectiveLinkedFieldControl Margin="0,4,0,0" Failed="OnLinkedFieldFailed" />
+            </DataTemplate>
             <Style x:Key="OptionalText" TargetType="TextBlock">
                 <Setter Property="TextWrapping" Value="Wrap" />
                 <Style.Triggers>
@@ -225,6 +230,8 @@
                                         <ComboBox Margin="0,2,0,0" ItemsSource="{Binding Options}" DisplayMemberPath="Label"
                                                   SelectedValuePath="Value" SelectedValue="{Binding SelectedValue, Mode=TwoWay}" IsEnabled="{Binding IsEnabled}"
                                                   AutomationProperties.Name="{Binding Label}" />
+                                        <ContentControl Content="{Binding Variable}" ContentTemplate="{StaticResource VariableUnder}" Focusable="False"
+                                                        Visibility="{Binding Variable.InSight, Converter={StaticResource FlagToVisibility}, FallbackValue=Collapsed}" />
                                         <!-- The hint of the choice («El de todas las cabeceras del rack.»), as Selectivo and Push Back show it. -->
                                         <TextBlock Text="{Binding Hint}" Style="{StaticResource OptionalText}" FontStyle="Italic"
                                                    Foreground="{DynamicResource ShellTextSecondaryBrush}" />
@@ -233,9 +240,6 @@
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
-                        <!-- I-74 Lotes 18 and 16: the type of cabecera and the post by a variable of their lists. -->
-                        <ContentControl x:Name="HeaderTypeLink" Content="{Binding HeaderTypeLink}" Focusable="False" />
-                        <ContentControl x:Name="PostLink" Content="{Binding PostLink}" Focusable="False" />
                         <ItemsControl x:Name="EssentialsList" ItemsSource="{Binding Essentials}"
                                       ItemsPanel="{StaticResource WrapItems}" />
                         <TextBlock Text="Calculado" Style="{StaticResource GroupTitle}" />
@@ -269,12 +273,13 @@
                                         <ComboBox x:Name="DimensionsChoiceBox" Margin="0,2,0,0" ItemsSource="{Binding Options}" DisplayMemberPath="Label"
                                                   SelectedValuePath="Value" SelectedValue="{Binding SelectedValue, Mode=TwoWay}" IsEnabled="{Binding IsEnabled}"
                                                   AutomationProperties.Name="{Binding Label}" />
+                                        <ContentControl Content="{Binding Variable}" ContentTemplate="{StaticResource VariableUnder}" Focusable="False"
+                                                        Visibility="{Binding Variable.InSight, Converter={StaticResource FlagToVisibility}, FallbackValue=Collapsed}" />
                                         <TextBlock Text="{Binding Hint}" Style="{StaticResource OptionalText}" FontStyle="Italic"
                                                    Foreground="{DynamicResource ShellTextSecondaryBrush}" />
                                         <TextBlock Text="{Binding Error}" Style="{StaticResource OptionalText}"
                                                    Foreground="{DynamicResource ShellStatusErrorBrush}" />
                                     </StackPanel>
-                                    <ContentControl x:Name="DimensionsLink" Content="{Binding DimensionsLink}" Focusable="False" />
                                 </WrapPanel>
                                 <WrapPanel>
                                     <CheckBox Content="Numerar frentes" Margin="0,2" MinWidth="200" VerticalAlignment="Center"

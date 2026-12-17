@@ -60,22 +60,15 @@ namespace RackCad.UI.VentanaRackCad
         // for the first time, never with what is written in one of their fields.
         private void PlaceFields()
         {
-            var essentials = new List<object> { TypeField };
-            Add(essentials, _links.LinkBeside("type.link", "Tipo de cama: variable de lista", CamaLinkedProperties.Type));
-            essentials.Add(RollerField);
-            Add(essentials, _links.LinkBeside("roller.link", "Rodillo: variable de lista", CamaLinkedProperties.Roller));
-            essentials.Add(Placed(LaneField));
-            essentials.Add(Placed(PalletField));
+            var essentials = new List<object> { TypeField, RollerField, Placed(LaneField), Placed(PalletField) };
             if (!essentials.SequenceEqual(_essentials)) SetProperty(ref _essentials, essentials, nameof(Essentials));
 
             var advanced = new[] { Placed(PitchField), Placed(BrakesField) };
             if (!advanced.SequenceEqual(_advancedFields)) SetProperty(ref _advancedFields, advanced, nameof(AdvancedFields));
         }
 
-        private static void Add(ICollection<object> target, DynamicFieldItem item)
-        {
-            if (item != null) target.Add(item);
-        }
+        private SelectiveLinkedFieldItem VariableOf(string key, string label, PropertyId measure)
+            => (_links.LinkBeside(key, label, measure) as SelectiveElementFieldItem)?.Linked;
 
         // A problem of what was read (question 4) is said under the field: the linkable one marks only what is written in it.
         private object Placed(CamaFieldItem box)

@@ -115,6 +115,15 @@ namespace RackCad.UI.VentanaRackCad
 
         public bool IsEnabled => !_isReadOnly;
 
+        /// <summary>The field of the variable of the box, which the view draws beside it as «Variable…»; null when there is none (I-74 Lote 23).</summary>
+        public SelectiveLinkedFieldItem Variable { get; private set; }
+
+        internal CabeceraCheckItem WithVariable(DynamicFieldItem field)
+        {
+            Variable = (field as SelectiveElementFieldItem)?.Linked?.UnderItsControl();
+            return this;
+        }
+
         public string Error { get => _error; private set => SetProperty(ref _error, value ?? string.Empty); }
 
         /// <summary>null = «varía»: a click on it puts the value in both posts (the rule of S-20 / D-11, never the false WPF sends).</summary>
@@ -142,6 +151,9 @@ namespace RackCad.UI.VentanaRackCad
             if (readOnlyChanged) OnPropertyChanged(nameof(IsEnabled));
             _isChecked = next._isChecked;
             OnPropertyChanged(nameof(IsChecked));
+            if (ReferenceEquals(Variable, next.Variable)) return;
+            Variable = next.Variable;
+            OnPropertyChanged(nameof(Variable));
         }
     }
 
@@ -319,6 +331,7 @@ namespace RackCad.UI.VentanaRackCad
         private string _heightText = string.Empty;
         private bool _isRegenOpen;
         private Func<CabeceraEdit> _pendingRegen;
+        private Action _regenGivesBack; // I-74 Lote 23: a list with a variable chosen by hand; «no» gives the variable back
         private string _regenText = string.Empty;
         private bool _regenKeepsSelection;
         private IReadOnlyList<string> _regenLosses = Array.Empty<string>();
@@ -871,10 +884,13 @@ namespace RackCad.UI.VentanaRackCad
         {
             var pending = _pendingRegen;
             var keepSelection = _regenKeepsSelection;
+            var givesBack = _regenGivesBack;
             _pendingRegen = null;
+            _regenGivesBack = null;
             IsRegenOpen = false;
             if (!regenerate || pending == null)
             {
+                givesBack?.Invoke();
                 Rebuild();
                 return;
             }
@@ -882,6 +898,7 @@ namespace RackCad.UI.VentanaRackCad
             var result = pending();
             if (!result.Applied)
             {
+                givesBack?.Invoke();
                 Say(result.Error, true);
                 Rebuild();
                 return;
@@ -1737,6 +1754,7 @@ namespace RackCad.UI.VentanaRackCad
             IReadOnlyList<string> changes, bool keepSelection = false)
         {
             _pendingRegen = () => Attempt(apply);
+            _regenGivesBack = SelectiveLinkedFieldItem.TakeGiveBack();
             _regenKeepsSelection = keepSelection;
             RegenTitle = title;
             RegenApplyText = applyText;
@@ -1794,8 +1812,11 @@ namespace RackCad.UI.VentanaRackCad
             if (except != nameof(IsCopyOpen)) IsCopyOpen = false;
             if (except != nameof(IsRegenOpen) && _isRegenOpen)
             {
+                var givesBack = _regenGivesBack;
                 _pendingRegen = null;
+                _regenGivesBack = null;
                 IsRegenOpen = false;
+                givesBack?.Invoke(); // the question is left unanswered: nothing was regenerated
             }
         }
 

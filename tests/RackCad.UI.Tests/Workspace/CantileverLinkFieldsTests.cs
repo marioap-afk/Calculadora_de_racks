@@ -81,7 +81,9 @@ namespace RackCad.UI.Tests
 
         internal static DynamicFieldItem Plain(CantileverEditorViewModel vm, string key) => Assert.Single(All(vm).OfType<DynamicFieldItem>(), field => field.Key == key);
 
-        internal static SelectiveLinkedFieldItem Element(CantileverEditorViewModel vm, string key) => Assert.IsType<SelectiveElementFieldItem>(Plain(vm, key)).Linked;
+        // I-74 Lote 23: the field of the variable of a choice, a box or a profile is under it.
+        internal static SelectiveLinkedFieldItem Element(CantileverEditorViewModel vm, string key)
+            => ListVariables.Find(All(vm), key) ?? Assert.IsType<SelectiveElementFieldItem>(Plain(vm, key)).Linked;
 
         private static CantileverChoiceItem Choice(CantileverEditorViewModel vm, string key) => Assert.Single(All(vm).OfType<CantileverChoiceItem>(), item => item.Key == key);
 
@@ -104,7 +106,7 @@ namespace RackCad.UI.Tests
         // ------------------------------------------------------------------ which fields
 
         [Fact]
-        public void WithTheVariablesEveryFieldIsLinkableAndEachControlHasItsOwnBeside()
+        public void WithTheVariablesEveryFieldIsLinkableAndEachControlHasItsOwnUnderIt()
         {
             var plain = Editor(linkable: false);
             Assert.DoesNotContain(All(plain), item => item is SelectiveElementFieldItem);
@@ -115,13 +117,14 @@ namespace RackCad.UI.Tests
                 var fields = All(vm).OfType<DynamicFieldItem>().Where(field => !(field is SelectiveElementFieldItem)).Select(field => field.Key).ToArray();
                 Assert.Equal(new[] { "def.stop", "insp.stop" }, fields.OrderBy(key => key, StringComparer.Ordinal)); // they exist only with «Placa con tope»
 
-                // Each choice, box or profile keeps its control, with the field of its variable right after it.
-                foreach (var list in Lists(vm).Select(list => list.ToList()))
-                    for (var i = 0; i < list.Count; i++)
-                    {
-                        if (list[i] is DynamicFieldItem || KeyOf(list[i]) is "HeightMode" or "PanelCountMode") continue; // theirs is the one of their number
-                        Assert.Equal(KeyOf(list[i]) + ".link", Assert.IsType<SelectiveElementFieldItem>(list[i + 1]).Key);
-                    }
+                // Each choice, box or profile keeps its control, with the field of its variable under it (I-74 Lote 23).
+                foreach (var item in All(vm).Where(item => item is not DynamicFieldItem))
+                {
+                    if (KeyOf(item) is "HeightMode" or "PanelCountMode") Assert.Null(ListVariables.Of(item)); // theirs is the one of their number
+                    else Assert.Equal(KeyOf(item) + ".link", ListVariables.Of(item)?.Key);
+                }
+
+                Assert.Empty(ListVariables.Under(All(plain)));
 
                 Assert.Equal("Limpio", vm.StatusText);
                 Assert.All(All(vm).OfType<SelectiveElementFieldItem>(), field => Assert.False(field.Linked.ShowsSource));
@@ -300,9 +303,12 @@ namespace RackCad.UI.Tests
             Assert.Equal("Limpio", vm.StatusText);
         }
 
-        /// <summary>A choice, a box or a profile that a variable gives is read and is not changed by hand, until it is unlinked.</summary>
+        /// <summary>
+        /// A choice or a profile that a variable gives says «Variable…», and another value chosen in it takes the variable away (I-74 Lote 23,
+        /// ADR-0068); a box that a variable gives is read only, until it is unlinked.
+        /// </summary>
         [Fact]
-        public void AControlWithAVariableIsNotChangedByHand()
+        public void AControlWithAVariableSaysSoAndAnotherValueByHandTakesItAway()
         {
             var vm = Editor();
             Enter(Element(vm, "SingleSide.link"), "=LADO");
@@ -312,9 +318,10 @@ namespace RackCad.UI.Tests
             Enter(Element(vm, "BraceKind.link"), "=TENSOR");
 
             var (side, arms, column, end, brace) = (Choice(vm, "SingleSide"), Check(vm, "PlantaArms"), Picker(vm, "col.section"), Choice(vm, "def.end"), Choice(vm, "BraceKind"));
-            Assert.Equal((false, false, false, false, false), (side.IsEnabled, arms.IsEnabled, column.IsEnabled, end.IsEnabled, brace.IsEnabled));
-            Assert.All(new[] { side.Hint, column.Hint, end.Hint, brace.Hint }, hint => Assert.Equal(SelectiveEditorViewModel.GovernedListText, hint));
-            Assert.False(Picker(vm, "ess.col").IsEnabled); // the same profile, in «Lo esencial»
+            Assert.Equal((true, false, true, true, true), (side.IsEnabled, arms.IsEnabled, column.IsEnabled, end.IsEnabled, brace.IsEnabled));
+            Assert.All(new[] { side, end, brace }, choice => Assert.Equal(ListVariable.Value, Assert.Single(choice.Options, option => option.IsSelected).Value));
+            Assert.True(column.Variable!.IsOpen);
+            Assert.True(Picker(vm, "ess.col").Variable!.IsLinked); // the same profile, in «Lo esencial», says so too
             Assert.Equal((CantileverArmSide.NegativeY, OtherW), (vm.Draft.Design.StationTopology.SingleSide, vm.Draft.Design.StationTopology.ColumnBaseTemplate.ColumnSectionId));
             Assert.Contains("W12X26", column.ShownText);
 
@@ -327,6 +334,13 @@ namespace RackCad.UI.Tests
             Element(vm, "SingleSide.link").Unlink();
             Assert.True(Choice(vm, "SingleSide").IsEnabled);
             Assert.Equal(CantileverArmSide.NegativeY, vm.Draft.Design.StationTopology.SingleSide); // unlinked, it keeps what it had
+            Assert.NotEqual(ListVariable.Value, Assert.Single(Choice(vm, "SingleSide").Options, option => option.IsSelected).Value);
+
+            // Another end chosen by hand: its variable goes.
+            var other = Choice(vm, "def.end").Options.First(option => option.Value != ListVariable.Value && !option.IsSelected).Value;
+            Assert.Null(Choose(vm, "def.end", other));
+            Assert.DoesNotContain(Linked(vm), token => token.Contains("defaultArm.end", StringComparison.Ordinal));
+            Assert.Equal(other, Assert.Single(Choice(vm, "def.end").Options, option => option.IsSelected).Value);
         }
 
         [Fact]
@@ -337,8 +351,9 @@ namespace RackCad.UI.Tests
             Assert.Equal(CantileverStationFaceMode.Double, vm.Draft.Design.StationTopology.FaceMode);
             Assert.True(vm.ShowLadoScope);
             Assert.False(Choice(vm, "SingleSide").IsEnabled);
-            var side = Plain(vm, "SingleSide.link");
+            var side = Element(vm, "SingleSide.link");
             Assert.Equal((true, "Con doble cara se usan los dos lados."), (side.IsReadOnly, side.Hint));
+            Assert.False(side.OffersOpen);
         }
 
         /// <summary>The height and the count of panels: empty is «Automática», and a number or a variable makes it manual.</summary>
@@ -371,11 +386,13 @@ namespace RackCad.UI.Tests
             Enter(Element(vm, "insp.cut"), "=X * 0.4");
             Enter(Element(vm, "insp.section.link"), "=BRAZO");
             Assert.Equal(new[] { "cantilever.arm.cutLength@1.1.1", "cantilever.arm.cutLength@2.3.1", "cantilever.arm.section@1.1.1", "cantilever.arm.section@2.3.1" }, Linked(vm));
-            Assert.False(Picker(vm, "insp.section").IsEnabled);
+            Assert.True(Picker(vm, "insp.section").Variable!.IsOpen);
 
-            // One of them and another one that has it by hand: it varies, and the control writes the one that is by hand.
+            // One of them and another one that has it by hand: some follow a variable, and the profile is not chosen here until «Desvincular»
+            // (I-74 Lote 23): a profile chosen here would take the variable away unseen.
             vm.ClickCell(new CantileverLineCell(2, 0, CantileverArmSide.PositiveY), control: true, shift: false);
-            Assert.True(Picker(vm, "insp.section").IsEnabled);
+            Assert.False(Picker(vm, "insp.section").IsEnabled);
+            Assert.True(Element(vm, "insp.section.link").ShowsUnlink);
 
             // Another cell: the field is of that one, and a text that was not confirmed is dropped and said.
             Element(vm, "insp.cut").Type("33");
@@ -407,7 +424,7 @@ namespace RackCad.UI.Tests
         public void TheControlThatWritesStaysInItsList()
         {
             var vm = Editor();
-            var kept = new List<object> { Plain(vm, "BraceKind.link"), Plain(vm, "def.end.link"), Plain(vm, "Spacing"), Plain(vm, "insp.cut") };
+            var kept = new List<object> { Choice(vm, "BraceKind"), Choice(vm, "def.end"), Plain(vm, "Spacing"), Plain(vm, "insp.cut") };
             var removed = new List<object>();
             foreach (var list in new[] { vm.BraceItems, vm.DefaultArmEndItems, vm.StructureItems, vm.InspectorItems })
                 list.CollectionChanged += (_, args) => removed.AddRange((args.OldItems ?? Array.Empty<object>()).Cast<object>());

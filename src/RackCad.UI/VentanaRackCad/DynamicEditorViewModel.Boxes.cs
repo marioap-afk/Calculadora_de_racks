@@ -10,8 +10,8 @@ namespace RackCad.UI.VentanaRackCad
 {
     /// <summary>
     /// The boxes and the lists of a Dinámico that a variable can govern (I-74 Lote 16, ADR-0064), as the ones of the Selectivo (ADR-0058 and
-    /// ADR-0059): each one is still its box or its list, and beside it, when the variables of the drawing were read, the field of its variable.
-    /// While a variable governs it, it shows what the variable says and is not changed by hand.
+    /// ADR-0059): each box is still its box, and beside it, when the variables of the drawing were read, the field of its variable; while a
+    /// variable governs it, it shows what the variable says and is not changed by hand. A list has «Variable…» (Lote 23, ADR-0068).
     /// </summary>
     public sealed partial class DynamicEditorViewModel
     {
@@ -39,15 +39,6 @@ namespace RackCad.UI.VentanaRackCad
         public DynamicFieldItem DimensionsPlantaLink => Beside(DynamicLinkedProperties.DimensionsPlanta);
 
         public DynamicFieldItem DerivedPostReinforcedLink => Beside(DynamicLinkedProperties.Reinforced);
-
-        /// <summary>The field of the variable of the type of cabecera, under its list (I-74 Lote 18); null when the read carried no variables.</summary>
-        public DynamicFieldItem HeaderTypeLink => Beside(DynamicLinkedProperties.HeaderType);
-
-        /// <summary>The field of the variable of the post of the rack, under its list.</summary>
-        public DynamicFieldItem PostLink => Beside(DynamicLinkedProperties.Post);
-
-        /// <summary>The field of the variable of the detail of the dimensions, beside its list.</summary>
-        public DynamicFieldItem DimensionsLink => Beside(DynamicLinkedProperties.Dimensions);
 
         /// <summary>The field of the variable of «Frente en blanco» of the fronts of the selection, under its buttons.</summary>
         public DynamicFieldItem BlankLink => Beside(DynamicLinkedProperties.Blank);
@@ -83,10 +74,6 @@ namespace RackCad.UI.VentanaRackCad
         {
             foreach (var (property, name) in RackBoxes)
                 PlaceBeside(property, LinkBeside("k" + name, SelectiveEditorViewModel.YesNoLinkLabel, property), name + "Link");
-            PlaceBeside(DynamicLinkedProperties.HeaderType,
-                LinkBeside("kHeaderType", "Tipo de cabecera: variable de lista", DynamicLinkedProperties.HeaderType, locked: TypeLocked()), nameof(HeaderTypeLink));
-            PlaceBeside(DynamicLinkedProperties.Post, LinkBeside("kPost", "Poste: variable de lista", DynamicLinkedProperties.Post, locked: PostLocked()), nameof(PostLink));
-            PlaceBeside(DynamicLinkedProperties.Dimensions, LinkBeside("kDimensions", SelectiveEditorViewModel.ChoiceLinkLabel, DynamicLinkedProperties.Dimensions), nameof(DimensionsLink));
             RaiseBoxes();
         }
 
@@ -100,7 +87,7 @@ namespace RackCad.UI.VentanaRackCad
             PlaceBeside(DynamicLinkedProperties.Blank,
                 LinkBeside("fBlank", "Frente en blanco: variable Sí/No", DynamicLinkedProperties.Blank, PlacesOf(SelectedFronts())), nameof(BlankLink));
             PlaceBeside(DynamicSafetyProperties.Guide,
-                LinkBeside("cGuide", "Guía de entrada: variable Sí/No", DynamicSafetyProperties.Guide, PlacesOf(SelectedActiveCells())), nameof(GuideLink));
+                LinkBeside("cGuide", SelectiveEditorViewModel.YesNoLinkLabel, DynamicSafetyProperties.Guide, PlacesOf(SelectedActiveCells())), nameof(GuideLink));
         }
 
         // The same for the type of cabecera: the template of the rack gives it (I-74 Lote 18).
@@ -113,7 +100,10 @@ namespace RackCad.UI.VentanaRackCad
                 : _editor.HeaderConstruction == FrameConstruction.StructuralBolted ? SelectiveEditorViewModel.StructuralPostText
                 : RackCabeceraTemplateChoice.GivesPost(_editor.CabeceraTemplate) ? "Lo da la plantilla «" + _editor.CabeceraTemplate.Name + "»." : null;
 
-        private SelectiveChoiceItem Governed(SelectiveChoiceItem list, PropertyId property) => _links.Governed(list, property);
+        // «Tipo de cabecera» and «Poste», each with the field of its variable.
+        private SelectiveChoiceItem HeaderVariable(SelectiveChoiceItem list) => list.Key == "post"
+            ? _links.WithVariable(list, "kPost", DynamicLinkedProperties.Post, locked: PostLocked())
+            : _links.WithVariable(list, "kHeaderType", DynamicLinkedProperties.HeaderType, locked: TypeLocked());
 
         private static string SideLabel(PropertyId measure, string text)
             => SafetySides.Of(text) is not { } side ? SelectiveChoiceOffers.Label(VariableType.ChoiceSide, text, null)

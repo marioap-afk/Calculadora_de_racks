@@ -31,7 +31,7 @@ namespace RackCad.UI.VentanaRackCad
     /// gesture done, and a refusal the control forwards by the start of its own reason.
     /// </para>
     /// </summary>
-    public sealed class SelectiveLinkedFieldItem : ObservableObject
+    public sealed partial class SelectiveLinkedFieldItem : ObservableObject
     {
         // «=Rack.Frentes»: a reference of the rack, which this field does not take (the field only binds project variables).
         private static readonly Regex RackReference = new Regex(@"(?<![\p{L}\p{N}_])rack\s*\.", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
@@ -121,6 +121,9 @@ namespace RackCad.UI.VentanaRackCad
         private string ListName => SelectiveLinkedPropertyLabels.ListName(_property) ?? Label;
 
         /// <summary>The short label of the row, else the title of its property in <see cref="SelectiveLinkedPropertyLabels"/>, else its token.</summary>
+        /// <summary>The property, or the measure of the elements, the field links.</summary>
+        internal PropertyId Property => _property;
+
         internal static string LabelOf(PropertyId property, string shortLabel) => shortLabel ?? SelectiveLinkedPropertyLabels.Title(property) ?? property.ToString();
 
         public string Unit { get; }
@@ -181,7 +184,7 @@ namespace RackCad.UI.VentanaRackCad
         public bool IsLinked => _session.Committed.Source.Kind != LinkedPropertySourceKind.Literal;
 
         /// <summary>The lines of the source and of the value in force are shown: always for the whole rack and a family, with a link for an element.</summary>
-        public bool ShowsSource => _unlinkEach == null || IsLinked || _session.Committed.VariesLinked;
+        public bool ShowsSource => (!Folds && _unlinkEach == null) || IsLinked || _session.Committed.VariesLinked;
 
         /// <summary>«el vínculo del saque del tope a «X»», for the question of «Sin variante»; null when it is not linked.</summary>
         internal string LossText
@@ -314,6 +317,7 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>The control put the committed text back (Escape).</summary>
         public void CancelledInTheControl()
         {
+            _opened = false; // I-74 Lote 23
             SetError(string.Empty);
             RaiseText();
             _changed();
@@ -345,6 +349,7 @@ namespace RackCad.UI.VentanaRackCad
             }
 
             OnPropertyChanged(nameof(CanUnlink));
+            RaiseFold();
         }
 
         /// <summary>
@@ -354,6 +359,7 @@ namespace RackCad.UI.VentanaRackCad
         internal void Reset(LinkedPropertyEditState committed, LinkedPropertyOptionsResult options = null)
         {
             if (options != null && options.IsUsable) _options = options;
+            _opened = false;
             SetError(string.Empty);
             Reopen(committed ?? _session.Committed, keepText: false);
         }
@@ -429,6 +435,7 @@ namespace RackCad.UI.VentanaRackCad
             var refusal = _write(state, effective);
             if (refusal != null && written != null && !Equals(_session.Committed, state)) Reopen(_session.Committed, written);
             SetError(refusal ?? string.Empty);
+            if (refusal == null) _opened = false; // I-74 Lote 23: from here the field is in sight only with a variable
             RaiseText();
             _changed();
             return refusal == null;
@@ -577,6 +584,7 @@ namespace RackCad.UI.VentanaRackCad
             OnPropertyChanged(nameof(EffectiveText));
             OnPropertyChanged(nameof(UnlinkToolTip));
             OnPropertyChanged(nameof(CanUnlink));
+            RaiseFold();
         }
     }
 }

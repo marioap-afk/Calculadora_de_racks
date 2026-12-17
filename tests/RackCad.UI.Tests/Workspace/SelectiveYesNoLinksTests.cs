@@ -199,17 +199,24 @@ namespace RackCad.UI.Tests
         // ------------------------------------------------------------------ «Extremos y seguridad»
 
         [Fact]
-        public void TheFieldOfABoxOfAFamilyGoesAfterItsBoxAndItsVariableLocksIt()
+        public void TheFieldOfABoxOfAFamilyGoesUnderItsBoxAndItsVariableLocksIt()
         {
             var editor = Linkable(Carrying(Parrilla), WithPlaca(false));
             var fields = Inspect(editor, Parrilla).Fields.ToList();
 
-            var frontal = fields.FindIndex(field => field is RackCadSafetyCheckField { Key: "frontal" });
-            Assert.True(frontal >= 0);
-            var link = Assert.IsType<SelectiveLinkedFieldItem>(fields[frontal + 1]);
+            // I-74 Lote 23: the box stays, with its button «Variable…» under it.
+            var frontal = Assert.IsType<RackCadSafetyCheckField>(Assert.Single(fields, field => field is RackCadSafetyCheckField { Key: "frontal" }));
+            var link = Assert.IsType<SelectiveLinkedFieldItem>(frontal.Variable);
             Assert.Equal("parrillaFrontal", link.Key);
-            var lateral = fields.FindIndex(field => field is RackCadSafetyCheckField { Key: "lateral" });
-            Assert.Equal("parrillaLateral", Assert.IsType<SelectiveLinkedFieldItem>(fields[lateral + 1]).Key);
+            Assert.Equal((false, true), (link.IsOpen, link.OffersOpen));
+            Assert.DoesNotContain(fields, field => field is SelectiveLinkedFieldItem { Key: "parrillaFrontal" or "parrillaLateral" });
+            var lateral = Assert.IsType<RackCadSafetyCheckField>(Assert.Single(fields, field => field is RackCadSafetyCheckField { Key: "lateral" }));
+            Assert.Equal("parrillaLateral", lateral.Variable?.Key);
+            Assert.Null(link.Open());
+            Assert.True(link.IsOpen);
+            Assert.True(link.ShowsCancel); // the box does not take it away: «Cancelar» does
+            link.Close();
+            Assert.Equal((false, true), (link.IsOpen, link.OffersOpen));
 
             Enter(link, "=PLACA");
             Assert.False(Selected(editor, Parrilla)!.ParrillaFrontal);
@@ -223,7 +230,7 @@ namespace RackCad.UI.Tests
         public void TheQuestionOfRemovingAFamilyNamesTheLinkOfItsBox()
         {
             var editor = Linkable(Carrying(Parrilla), WithPlaca(false));
-            var link = Assert.IsType<SelectiveLinkedFieldItem>(Inspect(editor, Parrilla).Fields.Single(field => field is SelectiveLinkedFieldItem { Key: "parrillaFrontal" }));
+            var link = Item(editor, Parrilla, "parrillaFrontal");
             Enter(link, "=PLACA");
 
             var inspector = Inspect(editor, Parrilla);

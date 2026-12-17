@@ -487,7 +487,7 @@ namespace RackCad.UI.VentanaRackCad
                     _draft.State.PostPeralte = change.Peralte;
                 }, null), change);
             }, !CanEdit, _draft.State.CabeceraTemplate)
-            .Select(list => _links.Governed(list, list.Key == "post" ? PushBackLinkedProperties.Post : PushBackLinkedProperties.HeaderType)).Append(TemplateChoice()).ToList();
+            .Select(HeaderVariable).Append(TemplateChoice()).ToList();
 
         public IReadOnlyList<SelectiveChoiceItem> PostChoices => _postChoices;
 
@@ -1358,8 +1358,8 @@ namespace RackCad.UI.VentanaRackCad
             var pallet = _draft.State.Pallet;
             return new[]
             {
-                _links.Governed(new SelectiveChoiceItem("dims", "Cotas", dims, ((int)_draft.State.Dimensions).ToString(CultureInfo.InvariantCulture), string.Empty,
-                    value => Apply(() => _draft.State.Dimensions = (DimensionDetail)int.Parse(value, CultureInfo.InvariantCulture), null), !CanEdit), PushBackLinkedProperties.Dimensions),
+                _links.WithVariable(new SelectiveChoiceItem("dims", "Cotas", dims, ((int)_draft.State.Dimensions).ToString(CultureInfo.InvariantCulture), string.Empty,
+                    value => Apply(() => _draft.State.Dimensions = (DimensionDetail)int.Parse(value, CultureInfo.InvariantCulture), null), !CanEdit), "kDimensions", PushBackLinkedProperties.Dimensions),
                 new SelectiveChoiceItem("unit", "Unidad del peso", units, pallet.WeightUnit ?? "kg", string.Empty,
                     unit => Apply(() => _draft.State.Pallet = new PalletSpecification(pallet.Front, pallet.Depth, pallet.Height, pallet.Weight, unit), null), !CanEdit),
             };
@@ -1432,28 +1432,28 @@ namespace RackCad.UI.VentanaRackCad
         {
             var cells = SelectedTargets().ToList();
             var readOnly = !CanEdit || cells.Count == 0;
-            var at = PlacesOf(cells); // I-74 Lote 17: a list is read only while a variable gives it in every cell
+            var at = PlacesOf(cells).ToList(); // I-74 Lotes 17 and 23: a larguero by a variable of its list, its peralte by a length
             var inOut = DynamicRackLevelGeometry.CompatibleInOutBeams(_draft.Catalog).Select(b => new SelectiveChoiceOption(b.Id, b.Label)).ToList();
             var inter = DynamicRackLevelGeometry.CompatibleIntermediateBeams(_draft.Catalog).Select(b => new SelectiveChoiceOption(b.Id, b.Label)).ToList();
             var rear = _draft.AllowedRearPeraltes().Select(p => new SelectiveChoiceOption(Num(p), Num(p) + " in")).ToList();
             return new[]
             {
-                _links.Governed(Choice("cInOutBeam", "Larguero IN/OUT", inOut, cells, c => c.Cell.InOutBeamCatalogId, readOnly, id => (c =>
+                _links.WithVariable(Choice("cInOutBeam", "Larguero IN/OUT", inOut, cells, c => c.Cell.InOutBeamCatalogId, readOnly, id => (c =>
                 {
                     c.Cell.InOutBeamCatalogId = id;
                     c.Cell.InOutBeamDepth = KeepAllowed(id, c.Cell.InOutBeamDepth, DynamicRackDefaults.DefaultBeamDepth);
-                })), PushBackLinkedProperties.InOutBeam, at),
-                _links.Governed(PeralteChoice("cInOutPeralte", "Peralte IN/OUT", cells, c => c.Cell.InOutBeamCatalogId, DynamicRackDefaults.DefaultBeamDepth,
-                    c => c.Cell.InOutBeamDepth, (c, v) => c.Cell.InOutBeamDepth = v, readOnly), PushBackLinkedProperties.InOutPeralte, at),
-                _links.Governed(Choice("cInterBeam", "Larguero intermedio", inter, cells, c => c.Cell.IntermediateBeamCatalogId, readOnly, id => (c =>
+                })), "lInOutBeam", PushBackLinkedProperties.InOutBeam, at),
+                _links.WithVariable(PeralteChoice("cInOutPeralte", "Peralte IN/OUT", cells, c => c.Cell.InOutBeamCatalogId, DynamicRackDefaults.DefaultBeamDepth,
+                    c => c.Cell.InOutBeamDepth, (c, v) => c.Cell.InOutBeamDepth = v, readOnly), "lInOutPeralte", PushBackLinkedProperties.InOutPeralte, at, unit: "in"),
+                _links.WithVariable(Choice("cInterBeam", "Larguero intermedio", inter, cells, c => c.Cell.IntermediateBeamCatalogId, readOnly, id => (c =>
                 {
                     c.Cell.IntermediateBeamCatalogId = id;
                     c.Cell.IntermediateBeamDepth = KeepAllowed(id, c.Cell.IntermediateBeamDepth, DynamicRackDefaults.DefaultIntermediateBeamDepth);
-                })), PushBackLinkedProperties.IntermediateBeam, at),
-                _links.Governed(PeralteChoice("cInterPeralte", "Peralte intermedio", cells, c => c.Cell.IntermediateBeamCatalogId, DynamicRackDefaults.DefaultIntermediateBeamDepth,
-                    c => c.Cell.IntermediateBeamDepth, (c, v) => c.Cell.IntermediateBeamDepth = v, readOnly), PushBackLinkedProperties.IntermediatePeralte, at),
-                _links.Governed(Choice("cRearPeralte", "Peralte posterior", rear, cells, c => Num(c.Push.HighEndBeamPeralte), readOnly,
-                    value => (c => c.Push.HighEndBeamPeralte = double.Parse(value, CultureInfo.InvariantCulture))), PushBackLinkedProperties.RearPeralte, at),
+                })), "lInterBeam", PushBackLinkedProperties.IntermediateBeam, at),
+                _links.WithVariable(PeralteChoice("cInterPeralte", "Peralte intermedio", cells, c => c.Cell.IntermediateBeamCatalogId, DynamicRackDefaults.DefaultIntermediateBeamDepth,
+                    c => c.Cell.IntermediateBeamDepth, (c, v) => c.Cell.IntermediateBeamDepth = v, readOnly), "lInterPeralte", PushBackLinkedProperties.IntermediatePeralte, at, unit: "in"),
+                _links.WithVariable(Choice("cRearPeralte", "Peralte posterior", rear, cells, c => Num(c.Push.HighEndBeamPeralte), readOnly,
+                    value => (c => c.Push.HighEndBeamPeralte = double.Parse(value, CultureInfo.InvariantCulture))), "lRearPeralte", PushBackLinkedProperties.RearPeralte, at, unit: "in"),
             };
         }
 
@@ -1472,7 +1472,7 @@ namespace RackCad.UI.VentanaRackCad
             var values = cells.Select(c => c.Cell.BeamLengthOverride).ToList();
             var same = values.Distinct().Count() <= 1;
             var text = same && values.Count > 0 && values[0].HasValue ? Num(values[0].Value) : string.Empty;
-            return BeamLinks().Concat(new[]
+            return new[]
             {
                 Linkable(new DynamicFieldItem("cLength", "Largo manual (vacío = calculado)", "in", text, same ? string.Empty : Varies, input =>
                 {
@@ -1480,7 +1480,7 @@ namespace RackCad.UI.VentanaRackCad
                     if (!UiSupport.TryNum(input, out var value) || value <= 0.0) return "Revisa los valores de tarima, claro y largueros de cada celda.";
                     return Apply(() => WriteSelected((c, _) => c.BeamLengthOverride = value), null);
                 }, !CanEdit || cells.Count == 0), PushBackLinkedProperties.BeamLength, PlacesOf(cells)),
-            }).ToList();
+            };
         }
 
         // «Camas de la celda» (question 3), only in a two-way rack: one list that joins topology and direction.
@@ -1499,9 +1499,9 @@ namespace RackCad.UI.VentanaRackCad
             var values = addresses.Select(c => _draft.BedsAt(c.Front, c.Level).ToString()).Distinct().ToList();
             return new[]
             {
-                _links.Governed(new SelectiveChoiceItem("cBeds", "Camas de la celda", options, values.Count == 1 ? values[0] : null, values.Count > 1 ? Varies : string.Empty,
+                _links.WithVariable(new SelectiveChoiceItem("cBeds", "Camas de la celda", options, values.Count == 1 ? values[0] : null, values.Count > 1 ? Varies : string.Empty,
                     value => Enum.TryParse<PushBackCellBeds>(value, out var beds) ? Apply(() => _draft.SetBeds(addresses, beds), null) : "Elige una de la lista.",
-                    !CanEdit || addresses.Count == 0), PushBackLinkedProperties.Beds, RackPlacesOf(addresses)),
+                    !CanEdit || addresses.Count == 0), "cBedsLink", PushBackLinkedProperties.Beds, RackPlacesOf(addresses).ToList()),
             };
         }
 
@@ -1619,23 +1619,18 @@ namespace RackCad.UI.VentanaRackCad
                 var state = _draft.Side(side);
                 var current = _draft.TopePieceIdAt(side);
                 var label = IsTwoSided ? "Tipo de tope · lado " + SideLetter(side) : "Tipo de tope";
-                return _links.Governed(new SelectiveChoiceItem("topeType" + SideLetter(side), label, variants, current, string.Empty,
-                    id => Apply(() => state.RearTopePieceId = id, null), !CanEdit), PushBackLinkedProperties.TopeVariant, TopePlaces(side));
+                return _links.WithVariable(new SelectiveChoiceItem("topeType" + SideLetter(side), label, variants, current, string.Empty,
+                    id => Apply(() => state.RearTopePieceId = id, null), !CanEdit), "topeTypeLink" + SideLetter(side), PushBackLinkedProperties.TopeVariant, TopePlaces(side));
             }).ToList();
         }
 
-        // I-74 Lote 17: the field of the variable of the type goes before its saque.
-        private IReadOnlyList<DynamicFieldItem> BuildTopeFields() => _draft.Sides().SelectMany(side =>
+        private IReadOnlyList<DynamicFieldItem> BuildTopeFields() => _draft.Sides().Select(side =>
         {
             var state = _draft.Side(side);
-            var (letter, ofSide) = (SideLetter(side), IsTwoSided ? " · lado " + SideLetter(side) : string.Empty);
-            return new[]
-            {
-                _links.LinkBeside("topeTypeLink" + letter, "Tipo de tope" + ofSide + ": variable de lista", PushBackLinkedProperties.TopeVariant, TopePlaces(side)),
-                Linkable(Number("topeSaque" + letter, "Saque del tope" + ofSide, "in", new[] { state.RearTopeSaque }, v => v > 0.0, "El saque debe ser un número mayor que cero.",
-                    v => state.RearTopeSaque = v), PushBackLinkedProperties.TopeSaque, TopePlaces(side)),
-            };
-        }).Where(field => field != null).ToList();
+            var ofSide = IsTwoSided ? " · lado " + SideLetter(side) : string.Empty;
+            return Linkable(Number("topeSaque" + SideLetter(side), "Saque del tope" + ofSide, "in", new[] { state.RearTopeSaque }, v => v > 0.0,
+                "El saque debe ser un número mayor que cero.", v => state.RearTopeSaque = v), PushBackLinkedProperties.TopeSaque, TopePlaces(side));
+        }).ToList();
 
         // Where the links of the tope of a side are; none in a side B that still has no fronts with load.
         private IReadOnlyList<SelectivePlace> TopePlaces(PushBackSide side)

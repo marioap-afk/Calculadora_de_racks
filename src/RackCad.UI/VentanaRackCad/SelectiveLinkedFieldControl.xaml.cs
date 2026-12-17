@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Threading;
 
 namespace RackCad.UI.VentanaRackCad
 {
@@ -39,6 +40,19 @@ namespace RackCad.UI.VentanaRackCad
             {
                 if (args.Key == Key.Escape && IsAttached) Item.CancelledInTheControl();
             })), handledEventsToo: true);
+
+            // I-74 Lote 23 (ADR-0068): where the field was asked for, or comes back to the focus, with no variable yet, it starts with «=» and the
+            // list of the variables drops; leaving with only that asks for nothing. The editor put its own handler first.
+            Editor.Box.GotKeyboardFocus += (_, _) => Contained(() =>
+            {
+                if (!IsAttached || !Item.StartsWithEquals) return;
+                Editor.Box.Text = "=";
+                Editor.Box.CaretIndex = 1;
+            });
+            Editor.Box.LostKeyboardFocus += (_, args) => Contained(() =>
+            {
+                if (IsAttached && !Editor.OwnsFocus(args.NewFocus as DependencyObject)) Item.DropBareEquals();
+            });
         }
 
         public bool IsCompact { get => (bool)GetValue(IsCompactProperty); set => SetValue(IsCompactProperty, value); }
@@ -56,7 +70,11 @@ namespace RackCad.UI.VentanaRackCad
             {
                 Unfollow();
                 _followed = Item;
-                if (_followed != null) _followed.PropertyChanged += OnItemChanged;
+                if (_followed != null)
+                {
+                    _followed.PropertyChanged += OnItemChanged;
+                    _followed.Opened += OnItemOpened;
+                }
             }
 
             if (Item == null) return;
@@ -66,7 +84,12 @@ namespace RackCad.UI.VentanaRackCad
 
         private void Unfollow()
         {
-            if (_followed != null) _followed.PropertyChanged -= OnItemChanged;
+            if (_followed != null)
+            {
+                _followed.PropertyChanged -= OnItemChanged;
+                _followed.Opened -= OnItemOpened;
+            }
+
             _followed = null;
         }
 
@@ -83,7 +106,22 @@ namespace RackCad.UI.VentanaRackCad
             {
                 Editor.ShowCommitted();
             }
+            else if (args.PropertyName == nameof(SelectiveLinkedFieldItem.IsOpen) && ReferenceEquals(Editor.Session, session) && !((SelectiveLinkedFieldItem)sender).IsOpen)
+            {
+                Editor.ResetToCommitted(); // its list of variables goes with it
+            }
         });
+
+        // The field was asked for with a click or in its list, which keeps the focus until it ends: the box takes it afterwards.
+        private void OnItemOpened(object sender, EventArgs args)
+            => Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() => Contained(() =>
+            {
+                if (ReferenceEquals(sender, _followed) && _followed.IsOpen && Editor.Box.IsVisible) Editor.Box.Focus();
+            })));
+
+        private void OnOpenClick(object sender, RoutedEventArgs e) => Contained(() => Item?.Open());
+
+        private void OnCancelClick(object sender, RoutedEventArgs e) => Contained(() => Item?.Close());
 
         private void OnUnlinkClick(object sender, RoutedEventArgs e) => Contained(() => Item?.Unlink());
 

@@ -9,9 +9,9 @@ using RackCad.Domain.RackFrames;
 namespace RackCad.UI.VentanaRackCad
 {
     /// <summary>
-    /// The boxes and the lists of a Push Back that a variable can govern (I-74 Lote 17, ADR-0064), as the ones of the Dinámico: each one is still
-    /// its box or its list, and beside it, when the variables of the drawing were read, the field of its variable. While a variable governs it, it
-    /// shows what the variable says and is not changed by hand.
+    /// The boxes and the lists of a Push Back that a variable can govern (I-74 Lote 17, ADR-0064), as the ones of the Dinámico: each box is still
+    /// its box, and beside it, when the variables of the drawing were read, the field of its variable; while a variable governs it, it shows what
+    /// the variable says and is not changed by hand. A list has «Variable…» (Lote 23, ADR-0068).
     /// </summary>
     public sealed partial class PushBackEditorViewModel
     {
@@ -46,15 +46,6 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>The field of the variable of «Separador central», beside its box.</summary>
         public DynamicFieldItem CentralSeparatorLink => _links.Beside(PushBackLinkedProperties.CentralSeparator);
 
-        /// <summary>The field of the variable of the type of cabecera, under its list (I-74 Lote 18).</summary>
-        public DynamicFieldItem HeaderTypeLink => _links.Beside(PushBackLinkedProperties.HeaderType);
-
-        /// <summary>The field of the variable of the post of the rack, under its list.</summary>
-        public DynamicFieldItem PostLink => _links.Beside(PushBackLinkedProperties.Post);
-
-        /// <summary>The field of the variable of the detail of the dimensions, beside its list.</summary>
-        public DynamicFieldItem DimensionsLink => _links.Beside(PushBackLinkedProperties.Dimensions);
-
         /// <summary>The field of the variable of «Frente en blanco» of the front of the inspector, under its buttons.</summary>
         public DynamicFieldItem BlankLink => _links.Beside(PushBackLinkedProperties.Blank);
 
@@ -63,9 +54,6 @@ namespace RackCad.UI.VentanaRackCad
 
         /// <summary>The field of the variable of «Tope posterior» of the cells of the selection, under its box.</summary>
         public DynamicFieldItem TopeLink => _links.Beside(PushBackLinkedProperties.RearTope);
-
-        /// <summary>The field of the variable of the beds of the cells of the selection, under their list.</summary>
-        public DynamicFieldItem BedsLink => _links.Beside(PushBackLinkedProperties.Beds);
 
         public bool NumberFrontsEditable => _links.ByHand(PushBackLinkedProperties.NumberFronts);
 
@@ -102,12 +90,6 @@ namespace RackCad.UI.VentanaRackCad
                 hint: IsTwoSided && !_draft.HasSideB ? "El lado B está en blanco: todavía no es un rack de dos sentidos." : null), nameof(TwoWayLink));
             _links.PlaceBeside(PushBackLinkedProperties.CentralSeparator, _links.LinkBeside("kCentralSeparator", SelectiveEditorViewModel.YesNoLinkLabel,
                 PushBackLinkedProperties.CentralSeparator, offered: _draft.HasSideB), nameof(CentralSeparatorLink));
-            _links.PlaceBeside(PushBackLinkedProperties.HeaderType,
-                _links.LinkBeside("kHeaderType", "Tipo de cabecera: variable de lista", PushBackLinkedProperties.HeaderType, locked: TypeLocked()), nameof(HeaderTypeLink));
-            _links.PlaceBeside(PushBackLinkedProperties.Post,
-                _links.LinkBeside("kPost", "Poste: variable de lista", PushBackLinkedProperties.Post, locked: PostLocked()), nameof(PostLink));
-            _links.PlaceBeside(PushBackLinkedProperties.Dimensions,
-                _links.LinkBeside("kDimensions", "Cotas: variable de lista", PushBackLinkedProperties.Dimensions), nameof(DimensionsLink));
             foreach (var (_, name) in RackBoxes) OnPropertyChanged(name + "Editable");
             OnPropertyChanged(nameof(TwoWayEditable));
             OnPropertyChanged(nameof(CentralSeparatorEditable));
@@ -118,11 +100,9 @@ namespace RackCad.UI.VentanaRackCad
         {
             var cells = PlacesOf(SelectedTargets());
             _links.PlaceBeside(PushBackLinkedProperties.DrawPallet,
-                _links.LinkBeside("cDrawPallet", "Dibujar tarima: variable Sí/No", PushBackLinkedProperties.DrawPallet, cells), nameof(DrawPalletLink));
+                _links.LinkBeside("cDrawPallet", SelectiveEditorViewModel.YesNoLinkLabel, PushBackLinkedProperties.DrawPallet, cells), nameof(DrawPalletLink));
             _links.PlaceBeside(PushBackLinkedProperties.RearTope,
-                _links.LinkBeside("cTope", "Tope posterior: variable Sí/No", PushBackLinkedProperties.RearTope, cells), nameof(TopeLink));
-            _links.PlaceBeside(PushBackLinkedProperties.Beds,
-                _links.LinkBeside("cBedsLink", "Camas: variable de lista", PushBackLinkedProperties.Beds, RackPlacesOf(SelectedCells())), nameof(BedsLink));
+                _links.LinkBeside("cTope", SelectiveEditorViewModel.YesNoLinkLabel, PushBackLinkedProperties.RearTope, cells), nameof(TopeLink));
             _links.PlaceBeside(PushBackLinkedProperties.Blank,
                 _links.LinkBeside("fBlank", "Frente en blanco: variable Sí/No", PushBackLinkedProperties.Blank,
                     PlacesOf(FrontTargets(new[] { _primary.Front }, _draft.EditSides()))), nameof(BlankLink));
@@ -130,19 +110,10 @@ namespace RackCad.UI.VentanaRackCad
             OnPropertyChanged(nameof(SelectionTopeEditable));
         }
 
-        // The fields of the variables of the lists of «Largueros», under them: a larguero by a list, its peralte by a length of its list.
-        private IEnumerable<DynamicFieldItem> BeamLinks()
-        {
-            var at = PlacesOf(SelectedTargets());
-            return new[]
-            {
-                _links.LinkBeside("lInOutBeam", "Larguero IN/OUT: variable de lista", PushBackLinkedProperties.InOutBeam, at),
-                _links.LinkBeside("lInOutPeralte", "Peralte IN/OUT: con variable", PushBackLinkedProperties.InOutPeralte, at, unit: "in"),
-                _links.LinkBeside("lInterBeam", "Larguero intermedio: variable de lista", PushBackLinkedProperties.IntermediateBeam, at),
-                _links.LinkBeside("lInterPeralte", "Peralte intermedio: con variable", PushBackLinkedProperties.IntermediatePeralte, at, unit: "in"),
-                _links.LinkBeside("lRearPeralte", "Peralte posterior: con variable", PushBackLinkedProperties.RearPeralte, at, unit: "in"),
-            }.Where(item => item != null);
-        }
+        // «Tipo de cabecera» and «Poste», each with the field of its variable.
+        private SelectiveChoiceItem HeaderVariable(SelectiveChoiceItem list) => list.Key == "post"
+            ? _links.WithVariable(list, "kPost", PushBackLinkedProperties.Post, locked: PostLocked())
+            : _links.WithVariable(list, "kHeaderType", PushBackLinkedProperties.HeaderType, locked: TypeLocked());
 
         // The same for the type of cabecera: the template of the rack gives it (I-74 Lote 18).
         private string TypeLocked()

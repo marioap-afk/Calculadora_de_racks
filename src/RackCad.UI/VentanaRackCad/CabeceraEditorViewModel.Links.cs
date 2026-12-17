@@ -11,8 +11,8 @@ namespace RackCad.UI.VentanaRackCad
 {
     /// <summary>
     /// The fields of a cabecera of its own that a project variable or a formula can govern (I-74 Lote 20, ADR-0064). When the variables of the
-    /// drawing were read, each measure is the linkable field of the other systems (<see cref="DraftLinkFields"/>) in the place of its box, and each
-    /// list and each yes/no keeps its control with the field of its variable beside it. What is of the two posts and plates has ONE link for both:
+    /// drawing were read, each measure is the linkable field of the other systems (<see cref="DraftLinkFields"/>) in the place of its box, each
+    /// yes/no keeps its box with the field of its variable beside it, and each list has «Variable…» (Lote 23, ADR-0068). What is of the two posts and plates has ONE link for both:
     /// with the posts apart, those fields have a column of their own. Without the variables, and in the cabecera of a rack, the editor is the one
     /// of always. The cabecera of a template of the drawing has the fields the template gives (Lote 21, ADR-0066).
     /// <para>
@@ -25,6 +25,7 @@ namespace RackCad.UI.VentanaRackCad
         private const string BothKey = "both";
         private const string LinkedSidesTitle = "Los dos postes, con una variable";
         private const string GovernedSideText = "Lo da una variable en los dos postes: se cambia en «" + LinkedSidesTitle + "».";
+        private const string GovernedPostText = "Lo da una variable: se cambia en «Poste», en «Cabecera».";
         private const string StructuralPostLinkText = "En una cabecera estructural el poste se elige a mano: de él sale el peralte.";
         private const string NeedsConfirmation = "?";
 
@@ -78,9 +79,9 @@ namespace RackCad.UI.VentanaRackCad
             SelectiveChoiceItem type, SelectiveChoiceItem template, SelectiveChoiceItem post, DynamicFieldItem height, DynamicFieldItem depth, DynamicFieldItem peralte)
         {
             var fields = new List<object>();
-            if (type != null) AddList(fields, type, "tipo.link", "Tipo de cabecera: variable de lista", CabeceraLinkedProperties.Type);
-            AddList(fields, template, "tpl.link", "Plantilla: variable de lista", CabeceraLinkedProperties.Template);
-            AddList(fields, post, "post.link", "Poste: variable de lista", CabeceraLinkedProperties.Post, _editor.IsStructural ? StructuralPostLinkText : null);
+            if (type != null) fields.Add(_links.WithVariable(type, "tipo.link", CabeceraLinkedProperties.Type));
+            fields.Add(_links.WithVariable(template, "tpl.link", CabeceraLinkedProperties.Template));
+            fields.Add(_links.WithVariable(post, "post.link", CabeceraLinkedProperties.Post, locked: _editor.IsStructural ? StructuralPostLinkText : null));
             fields.Add(_links.Offers(CabeceraLinkedProperties.Height)
                 ? _links.Linkable(Hinted(height, height.Hint + " Una variable ajusta el alto sin regenerarla."), CabeceraLinkedProperties.Height, byHand: value => _heightByHand = value)
                 : height);
@@ -94,18 +95,22 @@ namespace RackCad.UI.VentanaRackCad
         private static DynamicFieldItem Hinted(DynamicFieldItem field, string hint)
             => new DynamicFieldItem(field.Key, field.Label, field.Unit, field.Text, hint, null, field.IsReadOnly);
 
-        // A list, read only while a variable gives it, and the field of its variable.
-        private void AddList(ICollection<object> target, SelectiveChoiceItem list, string key, string label, PropertyId property, string locked = null)
-        {
-            target.Add(_links.Governed(list, property));
-            if (_links.LinkBeside(key, label, property, locked: locked) is { } link) target.Add(link);
-        }
-
         // The columns of «Postes y placas»: the fields of their two posts with the links of both; with the posts apart, the links are in a column of
         // their own, and what a variable gives is read only in each post.
         private IReadOnlyList<CabeceraSideColumn> LinkColumns(IReadOnlyList<CabeceraSideColumn> columns)
             => _sidesTogether || !_links.Offers(CabeceraLinkedProperties.Plate) ? columns
-                : columns.Append(new CabeceraSideColumn(LinkedSidesTitle, SideColumn(BothSides, string.Empty, BothKey).Fields.OfType<SelectiveElementFieldItem>().ToList<object>())).ToList();
+                : columns.Append(new CabeceraSideColumn(LinkedSidesTitle,
+                    SideColumn(BothSides, string.Empty, BothKey).Fields.Select(field => field as SelectiveElementFieldItem ?? OnItsOwn(field)).Where(field => field != null).ToList<object>()))
+                    .ToList();
+
+        // The field of the variable of a list or a box of the two posts, without its control: each post has its own.
+        private DynamicFieldItem OnItsOwn(object field)
+        {
+            if (KeyOf(field) is not { } name || !SideMeasures.TryGetValue(name.Substring(BothKey.Length), out var measure)) return null;
+            var link = SideLink(measure) as SelectiveElementFieldItem;
+            link?.Linked.OnItsOwn();
+            return link;
+        }
 
         private IReadOnlyList<object> LinkSide(IReadOnlyList<object> fields, string key)
         {
@@ -122,11 +127,16 @@ namespace RackCad.UI.VentanaRackCad
 
                 switch (field)
                 {
-                    case SelectiveChoiceItem list:
-                        linked.Add(_links.Governed(list, measure));
+                    case SelectiveChoiceItem list when both && SideLink(measure) is { } variable:
+                        linked.Add(list.WithVariable(variable));
+                        break;
+                    case SelectiveChoiceItem list: // the one of «Poste» is in «Cabecera»
+                        if (_editor.IsLinked(measure)) list.SetGoverned(measure.Equals(CabeceraLinkedProperties.Post) ? GovernedPostText : GovernedSideText);
+                        linked.Add(list);
                         break;
                     case CabeceraCheckItem box:
-                        linked.Add(_editor.IsLinked(measure) ? new CabeceraCheckItem(box.Key, box.Label, box.IsChecked, null, isReadOnly: true) : box);
+                        linked.Add((_editor.IsLinked(measure) ? new CabeceraCheckItem(box.Key, box.Label, box.IsChecked, null, isReadOnly: true) : box)
+                            .WithVariable(both ? SideLink(measure) : null));
                         break;
                     case DynamicFieldItem number when both:
                         var note = measure.Equals(CabeceraLinkedProperties.ReinforcementHeight) && number.IsReadOnly && CanEdit;
@@ -140,8 +150,6 @@ namespace RackCad.UI.VentanaRackCad
                         linked.Add(field);
                         break;
                 }
-
-                if (both && SideLink(measure) is { } link) linked.Add(link);
             }
 
             return linked;

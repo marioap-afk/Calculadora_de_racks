@@ -17,6 +17,11 @@
                 <ResourceDictionary Source="/RackCad.UI;component/Themes/AppStyles.xaml" />
             </ResourceDictionary.MergedDictionaries>
             <BooleanToVisibilityConverter x:Key="FlagToVisibility" />
+            <!-- I-74 Lote 23 (ADR-0068): the field of the variable of a list or a box, under it: «Variable…» of the list, or its button.
+                 Collapsed while nothing of it is in sight, so that no control is made for it. -->
+            <DataTemplate x:Key="VariableUnder" DataType="{x:Type local:SelectiveLinkedFieldItem}">
+                <local:SelectiveLinkedFieldControl Margin="0,4,0,0" Failed="OnLinkedFieldFailed" />
+            </DataTemplate>
             <Style x:Key="OptionalText" TargetType="TextBlock">
                 <Setter Property="TextWrapping" Value="Wrap" />
                 <Style.Triggers>
@@ -136,6 +141,8 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
+                    <ContentControl Content="{Binding Variable}" ContentTemplate="{StaticResource VariableUnder}" Focusable="False"
+                                    Visibility="{Binding Variable.InSight, Converter={StaticResource FlagToVisibility}, FallbackValue=Collapsed}" />
                     <TextBlock Text="{Binding Hint}" Style="{StaticResource OptionalText}" FontStyle="Italic"
                                Foreground="{DynamicResource ShellTextSecondaryBrush}" />
                     <TextBlock Text="{Binding Error}" Style="{StaticResource OptionalText}"
@@ -146,6 +153,8 @@
                 <StackPanel Width="200" Margin="0,16,12,10">
                     <CheckBox Content="{Binding Label}" IsChecked="{Binding IsChecked, Mode=TwoWay}" IsEnabled="{Binding IsEnabled}"
                               AutomationProperties.Name="{Binding Label}" />
+                    <ContentControl Content="{Binding Variable}" ContentTemplate="{StaticResource VariableUnder}" Focusable="False"
+                                    Visibility="{Binding Variable.InSight, Converter={StaticResource FlagToVisibility}, FallbackValue=Collapsed}" />
                     <TextBlock Text="{Binding Error}" Style="{StaticResource OptionalText}"
                                Foreground="{DynamicResource ShellStatusErrorBrush}" />
                 </StackPanel>
@@ -161,6 +170,8 @@
                         <TextBlock Text="{Binding ShownText}" FontWeight="SemiBold" VerticalAlignment="Center" ToolTip="{Binding SectionId}"
                                    Foreground="{DynamicResource ShellTextPrimaryBrush}" />
                     </DockPanel>
+                    <ContentControl Content="{Binding Variable}" ContentTemplate="{StaticResource VariableUnder}" Focusable="False"
+                                    Visibility="{Binding Variable.InSight, Converter={StaticResource FlagToVisibility}, FallbackValue=Collapsed}" />
                     <TextBlock Text="{Binding Hint}" Style="{StaticResource OptionalText}" FontStyle="Italic"
                                Foreground="{DynamicResource ShellTextSecondaryBrush}" />
                     <TextBlock Text="{Binding Error}" Style="{StaticResource OptionalText}"

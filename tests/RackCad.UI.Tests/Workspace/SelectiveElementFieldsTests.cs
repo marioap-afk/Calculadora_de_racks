@@ -56,9 +56,9 @@ namespace RackCad.UI.Tests
                 Pick(plain, (1, 2));
                 Pick(vm, (1, 2));
 
-                // I-74 Lote 07: the field of the variable of the larguero is new, beside its list; the others are as always.
+                // I-74 Lote 07: the field of the variable of the larguero is new, under its list since the Lote 23; the others are as always.
                 // I-74 Lote 08: «Fondos» is linkable with variables too (ADR-0060). I-74 Lote 12: the field of the variable of the back larguero.
-                // I-74 Lote 13: the field of the variable of the peralte, beside its list.
+                // I-74 Lote 13: the field of the variable of the peralte, under its list too.
                 Assert.Equal(All(plain).Where(field => !new[] { ToleranceKey, ClearanceKey, PeralteKey, FondosKey }.Contains(field.Key)).Select(field => field.Key + "|" + field.Label + "|" + field.Unit + "|" + field.Text + "|" + field.Hint + "|" + field.IsReadOnly),
                     All(vm).Where(field => !new[] { "rBeamLink", "cBeamLink", "cBackBeamLink", "rPeralteLink", "cPeralteLink" }.Contains(field.Key)).Select(field => field.Key + "|" + field.Label + "|" + field.Unit + "|" + field.Text + "|" + field.Hint + "|" + field.IsReadOnly));
                 Assert.Empty(All(plain).OfType<SelectiveElementFieldItem>());
@@ -67,9 +67,11 @@ namespace RackCad.UI.Tests
                 // and only with their family: these racks have none. The tramos (Lote 10) have theirs under the table of the tramos, only in a
                 // split front: SelectiveSegmentLinksTests.
                 // The railing of the posts (Lote 11) is in the table of the posts, beside the peralte of each one.
+                var lists = ListVariables.Under(vm.Essentials.Concat(vm.CellFields))
+                    .Where(field => field.Key is "rBeamLink" or "cBeamLink" or "cBackBeamLink" or "rPeralteLink" or "cPeralteLink");
                 var measures = All(vm).Append(vm.FloorBeamLink).Append(vm.TopeLink).Append(vm.ParrillaLink)
                     .Concat(vm.PostRows.SelectMany(row => new[] { row.FrontRailing, row.BackRailing })).OfType<SelectiveElementFieldItem>()
-                    .Select(field => SelectivePlace.BaseOf(field.Elements[0])).Distinct();
+                    .Select(field => SelectivePlace.BaseOf(field.Elements[0])).Concat(lists.Select(field => SelectivePlace.BaseOf(field.Property))).Distinct();
                 Assert.Null(vm.TopeLink);
                 Assert.Null(vm.ParrillaLink);
                 var expected = vm.Draft.ElementMeasures.Where(measure => (design.DepthCount > 1 || measure != SelectiveElementMeasures.Separator)

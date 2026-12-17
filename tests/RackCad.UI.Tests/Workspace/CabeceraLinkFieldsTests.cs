@@ -56,12 +56,15 @@ namespace RackCad.UI.Tests
         private static IEnumerable<object> All(CabeceraEditorViewModel vm)
             => vm.Essentials.Concat(vm.SideColumns.SelectMany(column => column.Fields)).Concat(vm.CelosiaFields);
 
-        private static SelectiveLinkedFieldItem Field(CabeceraEditorViewModel vm, string key)
-            => Assert.Single(All(vm).OfType<SelectiveElementFieldItem>(), field => field.Key == key).Linked;
+        // I-74 Lote 23: the field of the variable of a list, or of a box, is under it; the numbers are their field.
+        private static IEnumerable<SelectiveLinkedFieldItem> Linkable(CabeceraEditorViewModel vm) => All(vm).SelectMany(item => item is SelectiveElementFieldItem field
+            ? new[] { field.Linked } : ListVariables.Under(new[] { item }));
+
+        private static SelectiveLinkedFieldItem Field(CabeceraEditorViewModel vm, string key) => Assert.Single(Linkable(vm), field => field.Key == key);
 
         private static SelectiveChoiceItem List(CabeceraEditorViewModel vm, string key) => Assert.Single(All(vm).OfType<SelectiveChoiceItem>(), list => list.Key == key);
 
-        private static string[] LinkKeys(CabeceraEditorViewModel vm) => All(vm).OfType<SelectiveElementFieldItem>().Select(field => field.Key).ToArray();
+        private static string[] LinkKeys(CabeceraEditorViewModel vm) => Linkable(vm).Select(field => field.Key).ToArray();
 
         private static string[] Linked(CabeceraEditorViewModel vm) => vm.Editor.Snapshot().ValueLinks.Keys.OrderBy(token => token, StringComparer.Ordinal).ToArray();
 
@@ -130,9 +133,10 @@ namespace RackCad.UI.Tests
             Assert.True(vm.IsDirty && vm.CanUpdate);
             Assert.Empty(vm.Changes); // what a variable gives is not a change by hand
 
-            // Each list keeps its control, read only while its variable gives it.
-            Assert.Equal(("COMPACT-2P", false), (List(vm, "tpl").SelectedValue, List(vm, "tpl").IsEnabled));
-            Assert.False(List(vm, "post").IsEnabled || List(vm, "bothPost").IsEnabled || List(vm, "bothPlate").IsEnabled);
+            // Each list keeps its control, and says «Variable…» while its variable gives it (I-74 Lote 23); the box stays, read only.
+            Assert.Equal((ListVariable.Value, "COMPACT-2P", true), (List(vm, "tpl").SelectedValue, List(vm, "tpl").ValueInForce, List(vm, "tpl").IsEnabled));
+            Assert.Equal((ListVariable.Value, ListVariable.Value), (List(vm, "post").SelectedValue, List(vm, "bothPlate").SelectedValue));
+            Assert.False(List(vm, "bothPost").IsEnabled); // the post of the two posts is the one of «Cabecera»
             Assert.True(List(vm, "bothRefT").IsEnabled);
             Assert.False(All(vm).OfType<CabeceraCheckItem>().Single(box => box.Key == "bothRef").IsEnabled);
             Assert.Equal("Variable de proyecto «SI»", Field(vm, "bothRef.link").SourceText);
@@ -140,6 +144,7 @@ namespace RackCad.UI.Tests
             vm.Discard();
             Assert.Equal(("Limpio", "132", 0), (vm.StatusText, Field(vm, "alto").Text, Linked(vm).Length));
             Assert.True(List(vm, "tpl").IsEnabled);
+            Assert.NotEqual(ListVariable.Value, List(vm, "tpl").SelectedValue);
         }
 
         /// <summary>A variable ajusta el alto de la misma cabecera; a mano sigue la regla de siempre, que pregunta antes de perder algo.</summary>
@@ -168,6 +173,31 @@ namespace RackCad.UI.Tests
             Assert.Equal((144.0, false), (vm.Editor.Height, vm.IsRegenOpen));
         }
 
+        /// <summary>
+        /// I-74 Lote 23: another template by hand, in place of the one of a variable, asks first like any other; answered «no», the variable is back,
+        /// and «sí» leaves the template by hand.
+        /// </summary>
+        [Fact]
+        public void AnotherTemplateByHandInPlaceOfItsVariableAsksFirstAndNoGivesTheVariableBack()
+        {
+            var vm = Editor();
+            Enter(Field(vm, "tpl.link"), "=PLANTILLA");
+            Assert.Null(Change(vm, editor => editor.SetPanelArrangement(new[] { 0 }, BracingPattern.XBracing)));
+            Assert.Equal((ListVariable.Value, 1), (List(vm, "tpl").SelectedValue, Linked(vm).Length));
+
+            List(vm, "tpl").SelectedValue = "TALL-4P";
+            Assert.True(vm.IsRegenOpen);
+            vm.ConfirmRegen(false);
+            Assert.Equal(("COMPACT-2P", BracingPattern.XBracing), (vm.Editor.TemplateId, vm.Editor.Panels[0].Arrangement));
+            Assert.Equal((ListVariable.Value, 1, true), (List(vm, "tpl").SelectedValue, Linked(vm).Length, Field(vm, "tpl.link").IsLinked));
+
+            List(vm, "tpl").SelectedValue = "TALL-4P";
+            Assert.True(vm.IsRegenOpen);
+            vm.ConfirmRegen(true);
+            Assert.Equal(("TALL-4P", "TALL-4P", 0), (vm.Editor.TemplateId, List(vm, "tpl").SelectedValue, Linked(vm).Length));
+            Assert.False(Field(vm, "tpl.link").IsLinked);
+        }
+
         private static string? Change(CabeceraEditorViewModel vm, Func<CabeceraDraftEditor, CabeceraEdit> change)
         {
             var edit = vm.Editor.Change(() => change(vm.Editor));
@@ -183,7 +213,7 @@ namespace RackCad.UI.Tests
             Enter(Field(vm, "tipo.link"), "=TIPO");
             Assert.True(vm.IsStructural, Field(vm, "tipo.link").Error);
             Assert.Same(essentials, vm.Essentials);
-            Assert.False(List(vm, "tipo").IsEnabled);
+            Assert.Equal(ListVariable.Value, List(vm, "tipo").SelectedValue);
             Assert.Contains(List(vm, "tpl").Options, option => option.Value == "EST-CPS3");
             Assert.True(Field(vm, "post.link").IsReadOnly && Field(vm, "peralte").IsReadOnly);
             Assert.Contains("de él sale el peralte", Field(vm, "post.link").Hint);
@@ -489,10 +519,11 @@ namespace RackCad.UI.Tests
         {
             StaTestRunner.Run(() =>
             {
-                int Controls(bool linkable, int tab)
+                int Controls(bool linkable, int tab, string? open = null)
                 {
                     var vm = Editor(linkable: linkable);
                     vm.SelectedTab = tab;
+                    if (open != null) List(vm, open).SelectedValue = ListVariable.Value;
                     var view = new CabeceraEditorView(vm);
                     view.Measure(new Size(1400, 1400));
                     view.Arrange(new Rect(0, 0, 1400, 1400));
@@ -500,7 +531,9 @@ namespace RackCad.UI.Tests
                     return Count<SelectiveLinkedFieldControl>(view);
                 }
 
-                foreach (var (tab, fields) in new[] { (0, 6), (2, 5), (3, 3) })
+                // I-74 Lote 23: the field of a list is drawn when «Variable…» is chosen in it; the one of a box, as its button «Variable…».
+                Assert.Equal(4, Controls(linkable: true, 0, open: "tpl"));
+                foreach (var (tab, fields) in new[] { (0, 3), (2, 4), (3, 3) }) // in «Postes» the button of the box, and the one of «Tipo de refuerzo», which has no reinforcement to choose for
                 {
                     Assert.Equal(0, Controls(linkable: false, tab));
                     Assert.Equal(fields, Controls(linkable: true, tab));

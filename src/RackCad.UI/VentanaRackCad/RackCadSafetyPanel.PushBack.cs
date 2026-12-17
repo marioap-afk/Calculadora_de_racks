@@ -512,8 +512,8 @@ namespace RackCad.UI.VentanaRackCad
                 "Quitar " + name.ToLowerInvariant(), loss, fields, string.Empty, notes, pieces, actions, byParts: true);
         }
 
-        // The variable of the type or of the variant goes first, under its list; the one of another list, after it, and the list shows what it
-        // says and is not changed by hand; a measure takes the place of its field.
+        // The variable of the type or of the variant is under its list, and the one of another list under it (I-74 Lote 23: each list has
+        // «Variable…»); a measure takes the place of its field.
         private static void PlacePushBackLinks(IReadOnlyList<SelectiveLinkedFieldItem> links, SelectiveChoiceItem variant, List<object> fields, List<string> loss)
         {
             foreach (var item in links)
@@ -522,9 +522,8 @@ namespace RackCad.UI.VentanaRackCad
                 var key = PlaceOf(item);
                 var list = fields.FindIndex(field => field is SelectiveChoiceItem choice && choice.Key == key);
                 var literal = fields.FindIndex(field => field is DynamicFieldItem field1 && field1.Key == key);
-                if (item.IsGoverned && (key == variant.Key || list >= 0)) (key == variant.Key ? variant : (SelectiveChoiceItem)fields[list]).SetGoverned(GovernedVariantText);
-                if (key == variant.Key) fields.Insert(0, item);
-                else if (list >= 0) fields.Insert(list + 1, item);
+                if (key == variant.Key) variant.WithVariable(item, value => value == NoVariant ? NoVariantWhileLinkedText : null);
+                else if (list >= 0) ((SelectiveChoiceItem)fields[list]).WithVariable(item);
                 else if (literal >= 0) fields[literal] = item;
                 else fields.Add(item);
             }
@@ -535,7 +534,7 @@ namespace RackCad.UI.VentanaRackCad
         private string SetPushBackVariant(string type, string value)
         {
             if (value == NoVariant) return SetVariant(type, value);
-            if (_host.SafetyLinkedFields(type).Any(item => IsVariant(item) && item.IsGoverned)) return GovernedVariantText; // I-74 Lote 17
+            if (_host.SafetyLinkedFields(type).Any(item => IsVariant(item) && item.IsGoverned)) return GovernedVariantText; // I-74 Lote 17; after «Variable…» it is not
             var catalog = _host.SafetyCatalog;
             var isNew = RackCadSafetyEdit.Selected(_host.CopySafetyForPanel(), catalog, type) == null;
             var label = RackCadSafetyEdit.Variants(catalog, type).FirstOrDefault(v => string.Equals(v.Id, value, StringComparison.OrdinalIgnoreCase))?.Label ?? value;

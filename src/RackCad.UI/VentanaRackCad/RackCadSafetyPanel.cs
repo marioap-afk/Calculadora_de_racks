@@ -293,8 +293,11 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>Why a box of a family is read only: its variable Sí/No governs it (I-74 Lote 06, ADR-0058).</summary>
         internal const string GovernedBoxText = "La gobierna lo escrito en su campo: cámbialo ahí, o desvincúlala.";
 
-        /// <summary>Why the list of a variant is read only: a variable of its list governs it (I-74 Lote 07, ADR-0059).</summary>
+        /// <summary>Why the list of a variant is read only: a variable of its list governs it, and its field is not there (I-74 Lote 07, ADR-0059).</summary>
         internal const string GovernedVariantText = "La gobierna su variable de lista: cámbiala en su campo, o desvincúlala.";
+
+        /// <summary>«Sin variante» while a variable gives the variant: it is never removed with a variable (I-74 Lote 07, supuesto 11; Lote 23).</summary>
+        internal const string NoVariantWhileLinkedText = "Una variable da la variante: para quitarla, primero pulsa «Desvincular», debajo de la lista.";
 
         private readonly IRackCadSafetyPanelHost _host;
         private string _family = SelectiveSafetyDefaults.BotaType;
@@ -573,12 +576,10 @@ namespace RackCad.UI.VentanaRackCad
                 .ToList();
             var shownVariant = selection == null ? NoVariant
                 : options.FirstOrDefault(o => string.Equals(o.Value, selection.ElementId, StringComparison.OrdinalIgnoreCase))?.Value ?? selection.ElementId;
-            // I-74 Lote 07 (ADR-0059): while a variable of its list governs the variant, the list shows it and is not changed by hand.
+            // I-74 Lotes 07 and 23 (ADR-0059, ADR-0068): the variant has «Variable…», and its field under it; «Sin variante» asks first that it is unlinked.
             var linkedFields = selection != null ? _host.SafetyLinkedFields(type) : Array.Empty<SelectiveLinkedFieldItem>();
-            var variantGoverned = linkedFields.Any(item => IsVariant(item) && item.IsGoverned);
-            var variant = new SelectiveChoiceItem("variant", "Variante", options, shownVariant,
-                variantGoverned ? GovernedVariantText : "Del catálogo de seguridad (seguridad.csv). Una sola variante por familia.",
-                value => SetVariant(type, value), !edit || variantGoverned);
+            var variant = WithVariantVariable(new SelectiveChoiceItem("variant", "Variante", options, shownVariant,
+                "Del catálogo de seguridad (seguridad.csv). Una sola variante por familia.", value => SetVariant(type, value), !edit), linkedFields);
 
             var fields = new List<object>();
             var notes = new List<string>();
@@ -786,31 +787,26 @@ namespace RackCad.UI.VentanaRackCad
             {
                 foreach (var item in linkedFields)
                 {
-                    // I-74 Lote 06 (ADR-0058): the field of a yes/no goes after its box («topeFrontal» after «frontal»), and while a variable
+                    // I-74 Lote 06 (ADR-0058): the field of a yes/no goes with its box («topeFrontal» with «frontal»), and while a variable
                     // governs it the box shows what it says and is not changed by hand.
                     var box = item.IsYesNo
                         ? fields.FindIndex(field => field is RackCadSafetyCheckField check && item.Key.EndsWith(check.Key, StringComparison.OrdinalIgnoreCase))
                         : -1;
                     if (item.LossText != null) loss.Add(item.LossText); // «Sin variante» takes the link with it, a yes/no's too
-                    if (IsVariant(item)) // I-74 Lote 07: the field of the variant goes first, right under its list
-                    {
-                        fields.Insert(0, item);
-                        continue;
-                    }
+                    if (IsVariant(item)) continue; // in the list of the variant
 
-                    // I-74 Lote 16: the field of a side goes after its list, which shows what the variable says.
+                    // I-74 Lotes 16 and 23: the field of a side is under its list, which has «Variable…».
                     var list = item.IsChoice ? fields.FindIndex(field => field is SelectiveChoiceItem choice && choice.Key == PlaceOf(item)) : -1;
                     if (list >= 0)
                     {
-                        if (item.IsGoverned) ((SelectiveChoiceItem)fields[list]).SetGoverned(GovernedVariantText);
-                        fields.Insert(list + 1, item);
+                        ((SelectiveChoiceItem)fields[list]).WithVariable(item);
                         continue;
                     }
 
                     if (box >= 0)
                     {
-                        if (item.IsGoverned) fields[box] = ((RackCadSafetyCheckField)fields[box]).Governed(GovernedBoxText);
-                        fields.Insert(box + 1, item);
+                        var check = ((RackCadSafetyCheckField)fields[box]).WithVariable(item);
+                        fields[box] = item.IsGoverned ? check.Governed(GovernedBoxText) : check;
                         continue;
                     }
 
@@ -851,6 +847,10 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>What is said when a post written by hand, or by a variable, takes the side guards out of the rule of the ends.</summary>
         internal const string LateralByPostText =
             "El protector lateral va ahora por poste: ya no se recalcula al añadir o quitar frentes. «Volver a la regla de los extremos» lo deshace.";
+
+        // The list of the variant with the field of its variable; «Sin variante» is not chosen while it governs.
+        private static SelectiveChoiceItem WithVariantVariable(SelectiveChoiceItem variant, IEnumerable<SelectiveLinkedFieldItem> links)
+            => links.FirstOrDefault(IsVariant) is { } link ? variant.WithVariable(link, value => value == NoVariant ? NoVariantWhileLinkedText : null) : variant;
 
         // The variable of the variant of the family («topeVariante», «bota:variante»), and not the one of a side or a place.
         private static bool IsVariant(SelectiveLinkedFieldItem item) => item.IsChoice && item.Key.EndsWith("ariante", StringComparison.Ordinal);
@@ -955,7 +955,8 @@ namespace RackCad.UI.VentanaRackCad
             var catalog = _host.SafetyCatalog;
             var current = RackCadSafetyEdit.Selected(_host.CopySafetyForPanel(), catalog, type);
             // I-74 Lote 07 (supuesto 11): a variant its variable governs is neither changed nor removed by hand; first it is unlinked.
-            if (current != null && _host.SafetyLinkedFields(type).Any(item => IsVariant(item) && item.IsGoverned)) return GovernedVariantText;
+            if (current != null && _host.SafetyLinkedFields(type).Any(item => IsVariant(item) && item.IsGoverned))
+                return value == NoVariant ? NoVariantWhileLinkedText : GovernedVariantText;
             if (value == NoVariant)
             {
                 if (current == null) return null;

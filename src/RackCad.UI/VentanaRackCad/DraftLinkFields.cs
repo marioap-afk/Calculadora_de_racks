@@ -59,9 +59,9 @@ namespace RackCad.UI.VentanaRackCad
     /// <summary>
     /// The fields of a Dinámico or a Push Back that a project variable or a formula can govern (I-74 Lotes 15 to 17, ADR-0064). Each builder of
     /// the editor gives its field as always and says which elements it writes (<see cref="Linkable"/>); when the variables of the drawing were
-    /// read, the field is the linkable one over those elements, all at once, with the same item and the same control as the Selectivo. A box or a
-    /// list stays as it is, with the field of its variable beside it (<see cref="LinkBeside"/>): while a variable governs it, it shows what the
-    /// variable says and is not changed by hand.
+    /// read, the field is the linkable one over those elements, all at once, with the same item and the same control as the Selectivo. A box stays as
+    /// it is, with the field of its variable beside it (<see cref="LinkBeside"/>): while a variable governs it, it shows what the variable says and
+    /// is not changed by hand. A list has «Variable…» as its last option, which shows the field under it (<see cref="WithVariable"/>; Lote 23).
     /// </summary>
     internal sealed class DraftLinkFields
     {
@@ -131,9 +131,9 @@ namespace RackCad.UI.VentanaRackCad
             return item;
         }
 
-        // ------------------------------------------------------------------ the field beside a box or a list
+        // ------------------------------------------------------------------ the field beside a box, or under a list
 
-        /// <summary>The field of the variable of a box or a list; null when the read carried no variables, or the rack has no such thing.</summary>
+        /// <summary>The field of the variable of a box; null when the read carried no variables, or the rack has no such thing.</summary>
         internal DynamicFieldItem Beside(PropertyId property) => _beside.TryGetValue(property, out var item) ? item : null;
 
         /// <summary>The box of the rack can be changed by hand: no variable governs it.</summary>
@@ -155,17 +155,17 @@ namespace RackCad.UI.VentanaRackCad
             _host.LinkPlaced(name);
         }
 
-        /// <summary>A list of the rack, read only while a variable gives it.</summary>
-        internal SelectiveChoiceItem Governed(SelectiveChoiceItem list, PropertyId property)
+        /// <summary>
+        /// A list with «Variable…», of the rack or of those elements (I-74 Lote 23, ADR-0068). With no field (the variables were not read) what a
+        /// variable gives is only read.
+        /// </summary>
+        internal SelectiveChoiceItem WithVariable(SelectiveChoiceItem list, string key, PropertyId property, IReadOnlyCollection<SelectivePlace> places = null, string locked = null,
+            string unit = null)
         {
-            if (Draft.IsLinked(property)) list.SetGoverned(SelectiveEditorViewModel.GovernedListText);
-            return list;
-        }
-
-        /// <summary>The same for a list over several elements: read only while a variable gives it in every one of them.</summary>
-        internal SelectiveChoiceItem Governed(SelectiveChoiceItem list, PropertyId property, IReadOnlyCollection<SelectivePlace> places)
-        {
-            if (places.Count > 0 && places.All(place => Draft.IsLinked(place.Of(property)))) list.SetGoverned(SelectiveEditorViewModel.GovernedListText);
+            var label = VariableTypes.IsChoice(LinkedDraftEditor.VariableTypeOf(property)) ? SelectiveEditorViewModel.ChoiceLinkLabel : list.Label;
+            if (LinkBeside(key, label, property, places, locked, unit: unit) is { } variable) return list.WithVariable(variable);
+            if (places == null ? Draft.IsLinked(property) : places.Count > 0 && places.All(place => Draft.IsLinked(place.Of(property))))
+                list.SetGoverned(SelectiveEditorViewModel.GovernedListText);
             return list;
         }
 

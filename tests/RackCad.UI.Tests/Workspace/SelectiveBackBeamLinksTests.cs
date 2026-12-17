@@ -25,7 +25,7 @@ namespace RackCad.UI.Tests
         /// <summary>A larguero with only a peralte of 1.9 in: as a back one it does not hold with the peralte of the sample rack.</summary>
         private const string Tube = "LARGUERO_TUBO_1_9_3_REMACHES";
 
-        private static ProjectVariableDocument ListVariable(string id, string name, string text) => new ProjectVariableDocument
+        private static ProjectVariableDocument ChoiceVariable(string id, string name, string text) => new ProjectVariableDocument
         {
             VariableId = id,
             Name = name,
@@ -33,20 +33,18 @@ namespace RackCad.UI.Tests
             Definition = new ProjectVariableDefinitionDocument { Kind = "choice", Text = text },
         };
 
-        private static ProjectVariablesReadResult Register() => Variables(Length(VarA, "A", 3.0), ListVariable(VarTra, "TRA", Back), ListVariable(VarTub, "TUBO", Tube));
+        private static ProjectVariablesReadResult Register() => Variables(Length(VarA, "A", 3.0), ChoiceVariable(VarTra, "TRA", Back), ChoiceVariable(VarTub, "TUBO", Tube));
 
+        // I-74 Lote 23: under its list.
         private static SelectiveLinkedFieldItem BackLink(SelectiveEditorViewModel editor)
         {
-            var cells = editor.CellFields.ToList();
-            var at = cells.FindIndex(item => item is SelectiveChoiceItem { Key: "cBackBeam" });
-            Assert.True(at >= 0);
-            var field = Assert.IsType<SelectiveElementFieldItem>(cells[at + 1]);
+            var field = Assert.IsType<SelectiveLinkedFieldItem>(Choice(editor.CellFields, "cBackBeam").Variable);
             Assert.Equal("cBackBeamLink", field.Key);
-            return field.Linked;
+            return field;
         }
 
         [Fact]
-        public void TheVariableOfTheBackLargueroOfACellGovernsItAndLocksItsList()
+        public void TheVariableOfTheBackLargueroOfACellGovernsItAndItsListSaysSo()
         {
             var editor = Linkable(Structure(), Register());
             editor.ClickCell(1, 1, control: false, shift: false); // F2 · N2
@@ -58,14 +56,11 @@ namespace RackCad.UI.Tests
             Assert.Null(editor.Draft.Design!.Bays[0].Levels[1].BackBeamId); // the other cells keep theirs
             Assert.Equal(BeamId, editor.Draft.Design!.Bays[1].Levels[1].BeamId); // and the front one is its own
             var list = Choice(editor.CellFields, "cBackBeam");
-            Assert.True(list.IsReadOnly);
-            Assert.Equal(SelectiveEditorViewModel.GovernedListText, list.Hint);
-            Assert.Equal(Back, list.SelectedValue);
+            Assert.Equal((false, ListVariable.Value, Back), (list.IsReadOnly, list.SelectedValue, list.ValueInForce));
             Assert.True(editor.Draft.SnapshotForWrite()!.LinkedPropertyFinalStates[SelectivePlace.Cell(0, 1, 1).Of(SelectiveChoiceProperties.BackBeam)].IsReference);
 
-            // In the group of the larguero, right after its list.
-            var keys = editor.BeamFields.Select(field => field switch { DynamicFieldItem item => item.Key, SelectiveChoiceItem choice => choice.Key, _ => null }).ToList();
-            Assert.Equal(keys.IndexOf("cBackBeam") + 1, keys.IndexOf("cBackBeamLink"));
+            // In the group of the larguero, under its list.
+            Assert.Same(link, Choice(editor.BeamFields, "cBackBeam").Variable);
         }
 
         [Fact]
@@ -86,7 +81,7 @@ namespace RackCad.UI.Tests
         {
             var editor = Linkable(Structure(), Register());
             editor.ClickCell(1, 0, control: false, shift: false); // F2 · N1, on the floor
-            Assert.DoesNotContain(editor.CellFields, item => item is DynamicFieldItem { Key: "cBackBeamLink" });
+            Assert.Null(Choice(editor.CellFields, "cBackBeam").Variable);
         }
     }
 }

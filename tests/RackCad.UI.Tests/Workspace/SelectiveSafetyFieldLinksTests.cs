@@ -45,10 +45,13 @@ namespace RackCad.UI.Tests
             return vm;
         }
 
-        private static string[] Keys(SelectiveEditorViewModel vm) => vm.SafetyPanel.Inspector.Fields.Select(KeyOf).ToArray();
+        // I-74 Lote 23: the field of the variable of a list is under it, right after it.
+        private static string[] Keys(SelectiveEditorViewModel vm) => vm.SafetyPanel.Inspector.Fields
+            .SelectMany(field => ListVariables.Of(field) is { } under ? new[] { KeyOf(field), under.Key } : new[] { KeyOf(field) }).ToArray();
 
         private static SelectiveLinkedFieldItem Link(SelectiveEditorViewModel vm, string key)
-            => Assert.Single(vm.SafetyPanel.Inspector.Fields.OfType<SelectiveLinkedFieldItem>(), field => field.Key == key);
+            => Assert.Single(vm.SafetyPanel.Inspector.Fields.OfType<SelectiveLinkedFieldItem>()
+                .Concat(ListVariables.Under(vm.SafetyPanel.Inspector.Fields.Cast<object?>().Append(vm.SafetyPanel.Inspector.Variant))), field => field.Key == key);
 
         private static SelectiveChoiceItem List(SelectiveEditorViewModel vm, string key) => Choice(vm.SafetyPanel.Inspector.Fields, key);
 
@@ -64,15 +67,18 @@ namespace RackCad.UI.Tests
             return error;
         }
 
-        private static string Shown(SelectiveChoiceItem list) => list.Options.Single(option => option.Value == list.SelectedValue).Label;
+        private static string Shown(SelectiveChoiceItem list) => list.Options.Single(option => option.Value == list.ValueInForce).Label;
 
         [Fact]
         public void EachFamilyHasItsFieldsNextToTheOnesByHand()
         {
-            Assert.Equal(new[] { "botaVariante", "side", "bota:side", "linkPost", "s:bota:P1" }, Keys(Editor(Bota)));
-            Assert.Equal(new[] { "lateralVariante", "linkPost", "s:lateral:P1" }, Keys(Editor(Lateral)).Where(key => key != "how").ToArray());
+            Assert.Equal(new[] { "side", "bota:side", "linkPost", "s:bota:P1" }, Keys(Editor(Bota)));
+            Assert.Equal(new[] { "linkPost", "s:lateral:P1" }, Keys(Editor(Lateral)).Where(key => key != "how").ToArray());
             var desviador = Keys(Editor(Desviador));
-            Assert.Equal(new[] { "desviadorVariante", "side", "desviador:side" }, desviador.Take(3));
+            Assert.Equal(new[] { "side", "desviador:side" }, desviador.Take(2));
+            // The variable of the variant is under its list (I-74 Lote 23).
+            foreach (var (type, key) in new[] { (Bota, "botaVariante"), (Lateral, "lateralVariante"), (Desviador, "desviadorVariante") })
+                Assert.Equal(key, Editor(type).SafetyPanel.Inspector.Variant.Variable?.Key);
             Assert.Equal(new[] { "linkPost", "s:desviador:P1 · N1" }, desviador.SkipWhile(key => key != "linkPost").Take(2));
             var tope = Keys(Editor(Tope, TwoFondos()));
             Assert.Equal(new[] { "donde", "tope:donde", "contra", "tope:contra" }, tope.SkipWhile(key => key != "donde").Take(4));
@@ -92,21 +98,23 @@ namespace RackCad.UI.Tests
         }
 
         [Fact]
-        public void TheGeneralSideOfItsVariableLocksItsListAndNotTheVariant()
+        public void TheGeneralSideOfItsVariableIsShownInItsListAndNotInTheVariant()
         {
             var vm = Editor(Bota);
             Enter(Link(vm, "bota:side"), "=LADO");
             Assert.Equal(SafetySide.Left, RackCadSafetyEdit.BootGeneral(Selected(vm, Bota)));
-            Assert.True(List(vm, "side").IsReadOnly);
+            Assert.Equal(ListVariable.Value, List(vm, "side").SelectedValue);
             Assert.Equal(RackCadSafetyWords.Side(RackCadSafetySystem.Selective, SafetySide.Left), Shown(List(vm, "side")));
             Assert.Equal(RackCadSafetyWords.Side(RackCadSafetySystem.Selective, SafetySide.Left), Link(vm, "bota:side").EffectiveText);
             Assert.False(vm.SafetyPanel.Inspector.Variant.IsReadOnly);
+            Assert.NotEqual(ListVariable.Value, vm.SafetyPanel.Inspector.Variant.SelectedValue);
             Assert.Contains("postes que van en automático", Refused(Link(vm, "bota:side"), "=AUTO"));
             Assert.Equal(SafetySide.Left, RackCadSafetyEdit.BootGeneral(Selected(vm, Bota)));
 
             Link(vm, "bota:side").Unlink();
             Assert.False(List(vm, "side").IsReadOnly);
             Assert.Equal(SafetySide.Left, RackCadSafetyEdit.BootGeneral(Selected(vm, Bota)));
+            Assert.NotEqual(ListVariable.Value, List(vm, "side").SelectedValue);
         }
 
         /// <summary>The panel draws the boxes of one post at a time: what is linked or half written in another one stays.</summary>
@@ -161,13 +169,12 @@ namespace RackCad.UI.Tests
         }
 
         [Fact]
-        public void TheTopeOfItsVariableLocksItsListsAndAFaceHasNoFondoToChoose()
+        public void TheTopeOfItsVariableIsShownInItsListsAndAFaceHasNoFondoToChoose()
         {
             var vm = Editor(Tope, TwoFondos());
             Enter(Link(vm, "tope:contra"), "=CONTRA");
             Enter(Link(vm, "tope:donde"), "=DONDE");
-            Assert.True(List(vm, "donde").IsReadOnly);
-            Assert.True(List(vm, "contra").IsReadOnly);
+            Assert.Equal((ListVariable.Value, ListVariable.Value), (List(vm, "donde").SelectedValue, List(vm, "contra").SelectedValue));
             Assert.Equal("Entre fondo 1 y fondo 2", Link(vm, "tope:donde").EffectiveText);
             Assert.Equal((1, SelectiveTopePosition.AgainstRight), (SelectiveTopePosition.Read(Selected(vm, Tope)!, 2).Gap, SelectiveTopePosition.Read(Selected(vm, Tope)!, 2).Against));
 

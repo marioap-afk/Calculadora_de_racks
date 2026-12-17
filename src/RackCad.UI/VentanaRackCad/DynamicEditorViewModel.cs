@@ -693,16 +693,16 @@ namespace RackCad.UI.VentanaRackCad
                     _editor.PostPeralte = change.Peralte;
                 }, null), change);
             }, !CanEdit, _editor.CabeceraTemplate)
-            .Select(list => Governed(list, list.Key == "post" ? DynamicLinkedProperties.Post : DynamicLinkedProperties.HeaderType)).Append(TemplateChoice()).ToList();
+            .Select(HeaderVariable).Append(TemplateChoice()).ToList();
 
         private SelectiveChoiceItem BuildDimensionsChoice() =>
-            Governed(new SelectiveChoiceItem("dims", "Cotas", DimensionDetails.Select(d => new SelectiveChoiceOption(d.Detail.ToString(), d.Label)).ToList(),
+            _links.WithVariable(new SelectiveChoiceItem("dims", "Cotas", DimensionDetails.Select(d => new SelectiveChoiceOption(d.Detail.ToString(), d.Label)).ToList(),
                 _editor.Annotations.Dimensions.ToString(), string.Empty, value =>
                 {
                     if (!Enum.TryParse<DimensionDetail>(value, out var detail) || !Enum.IsDefined(typeof(DimensionDetail), detail))
                         return "Elige el detalle de las cotas.";
                     return Apply(() => _editor.Annotations.Dimensions = detail, null);
-                }, !CanEdit), DynamicLinkedProperties.Dimensions);
+                }, !CanEdit), "kDimensions", DynamicLinkedProperties.Dimensions);
 
         // The labels of the Selectivo for the same detail.
         private static readonly IReadOnlyList<(DimensionDetail Detail, string Label)> DimensionDetails = new[]

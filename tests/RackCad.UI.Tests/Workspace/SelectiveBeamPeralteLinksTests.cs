@@ -21,18 +21,16 @@ namespace RackCad.UI.Tests
 
         private static ProjectVariablesReadResult Register() => Variables(Length(VarA, "A", 3.0), Length(VarFive, "P55", 5.5), Length(VarSeven, "P7", 7.0));
 
+        // I-74 Lote 23: under its list.
         private static SelectiveLinkedFieldItem PeralteLink(SelectiveEditorViewModel editor)
         {
-            var cells = editor.CellFields.ToList();
-            var at = cells.FindIndex(item => item is SelectiveChoiceItem { Key: "cPeralte" });
-            Assert.True(at >= 0);
-            var field = Assert.IsType<SelectiveElementFieldItem>(cells[at + 1]);
+            var field = Assert.IsType<SelectiveLinkedFieldItem>(Choice(editor.CellFields, "cPeralte").Variable);
             Assert.Equal("cPeralteLink", field.Key);
-            return field.Linked;
+            return field;
         }
 
         [Fact]
-        public void TheVariableOfThePeralteOfACellGovernsItAndLocksItsList()
+        public void TheVariableOfThePeralteOfACellGovernsItAndItsListSaysSo()
         {
             var editor = Linkable(Structure(), Register());
             var others = editor.Draft.Design!.Bays[0].Levels[1].BeamPeralte;
@@ -44,13 +42,18 @@ namespace RackCad.UI.Tests
             Assert.Equal(5.5, editor.Draft.Design!.Bays[1].Levels[1].BeamPeralte);
             Assert.Equal(others, editor.Draft.Design!.Bays[0].Levels[1].BeamPeralte); // the other cells keep theirs
             var list = Choice(editor.CellFields, "cPeralte");
-            Assert.True(list.IsReadOnly);
-            Assert.Equal(SelectiveEditorViewModel.GovernedPeralteText, list.Hint);
+            Assert.Equal((false, ListVariable.Value), (list.IsReadOnly, list.SelectedValue));
             Assert.True(editor.Draft.SnapshotForWrite()!.LinkedPropertyFinalStates[SelectivePlace.Cell(0, 1, 1).Of(SelectiveElementMeasures.BeamPeralte)].IsReference);
 
-            // In the group of the larguero, right after its list.
-            var keys = editor.BeamFields.Select(field => field switch { DynamicFieldItem item => item.Key, SelectiveChoiceItem choice => choice.Key, _ => null }).ToList();
-            Assert.Equal(keys.IndexOf("cPeralte") + 1, keys.IndexOf("cPeralteLink"));
+            // In the group of the larguero, under its list.
+            Assert.Same(link, Choice(editor.BeamFields, "cPeralte").Variable);
+
+            // Another peralte of the list takes the variable away (ADR-0068).
+            var other = list.Options.First(option => option.Value != ListVariable.Value && option.Value != list.ValueInForce).Value;
+            list.SelectedValue = other;
+            Assert.False(editor.Draft.SnapshotForWrite()!.LinkedPropertyFinalStates.ContainsKey(SelectivePlace.Cell(0, 1, 1).Of(SelectiveElementMeasures.BeamPeralte))
+                && editor.Draft.SnapshotForWrite()!.LinkedPropertyFinalStates[SelectivePlace.Cell(0, 1, 1).Of(SelectiveElementMeasures.BeamPeralte)].IsReference);
+            Assert.Equal(other, Choice(editor.CellFields, "cPeralte").SelectedValue);
         }
 
         [Fact]
@@ -93,7 +96,7 @@ namespace RackCad.UI.Tests
         {
             var editor = Linkable(Structure(), Register());
             editor.ClickCell(1, 0, control: false, shift: false); // F2 · N1, on the floor
-            Assert.DoesNotContain(editor.CellFields, item => item is DynamicFieldItem { Key: "cPeralteLink" });
+            Assert.Null(Choice(editor.CellFields, "cPeralte").Variable);
         }
     }
 }
