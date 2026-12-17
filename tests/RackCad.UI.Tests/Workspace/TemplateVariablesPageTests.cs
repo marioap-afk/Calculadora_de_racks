@@ -213,6 +213,57 @@ namespace RackCad.UI.Tests
             Assert.All(drawing.Systems.LevelRows, row => Assert.Equal(("CON", true), (row.Parrilla.SelectedValue, row.Parrilla.IsEnabled)));
         }
 
+        // I-74 Lote 22 (ADR-0067): the conditions are read by the fields of a template as by those of a rack.
+        [Fact]
+        public void AConditionGovernsAYesNoOfTheTemplate_AndAChoiceItsNumbers()
+        {
+            var drawing = OpenFrente();
+            Enter(Field(drawing, "parrilla"), "=ALTO > 55");
+            Enter(Field(drawing, "floorBeam"), "=NO(ALTO > 55)");
+            Enter(Field(drawing, "levels"), "=SI(ALTO > 55, 2, NIVELES)");
+            Enter(Field(drawing, "height"), "=SI(Y(ALTO > 55, NIVELES >= 3), ALTO + 5, 48)");
+
+            Assert.Equal((true, 3), (drawing.Systems.FloorBeam, drawing.Systems.LevelRows.Count));
+            Assert.All(drawing.Systems.LevelRows, row => Assert.Equal(("SIN", "48"), (row.Parrilla.SelectedValue, row.Alto)));
+            drawing.Systems.AskUpdate();
+            Assert.Equal("Al día", drawing.Systems.State);
+
+            // What the variable does to it, read by the page «Variables» and by the template that is read again.
+            var variables = drawing.VariablesPage();
+            Pick(variables, "ALTO");
+            Define(variables, "60");
+            Assert.StartsWith("La plantilla «Tres niveles» toma los valores nuevos.", variables.RedrawText);
+
+            drawing.Systems.AskRename();
+            drawing.Systems.QuestionName = "Dos niveles";
+            drawing.Systems.Confirm();
+            drawing.Variables = Register(alto: 60.0);
+            drawing.Read(); // the draft takes what the variables give now
+            Assert.Equal((false, 2), (drawing.Systems.FloorBeam, drawing.Systems.LevelRows.Count));
+            Assert.All(drawing.Systems.LevelRows, row => Assert.Equal("65", row.Alto));
+            Assert.Equal(("CON", "65"), (Row(drawing, 1).Parrilla.SelectedValue, Row(drawing, 1).Alto));
+            Assert.Equal("=ALTO > 55", Field(drawing, "parrilla").Text);
+        }
+
+        [Fact]
+        public void AConditionIsNotANumber_NorANumberACondition_AlsoInATemplate()
+        {
+            var drawing = OpenFrente();
+            Assert.Equal("«ALTO > 55» da Sí o No, y aquí va un número: usa =SI(ALTO > 55, 1, 0).", Refused("height", "=ALTO > 55"));
+            Assert.NotEmpty(Refused("parrilla", "=ALTO + 5"));
+            Assert.NotEmpty(Refused("beam", "=ALTO > 55"));
+            Assert.All(drawing.Systems.LevelRows, row => Assert.Equal(("50", "RACK"), (row.Alto, row.Parrilla.SelectedValue)));
+            Assert.False(drawing.Systems.CanUpdate);
+
+            string Refused(string key, string text)
+            {
+                var field = Field(drawing, key);
+                field.Type(text);
+                Assert.False(field.CommitByEnter());
+                return field.Error;
+            }
+        }
+
         [Fact]
         public void TheNumberOfLevelsFollowsItsVariable_AndLevelsAreNotAddedByHand()
         {

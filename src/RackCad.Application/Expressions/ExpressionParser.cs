@@ -8,7 +8,8 @@ namespace RackCad.Application.Expressions
     ///
     /// <para>
     /// The text is the part AFTER the surface mark: the <c>=</c> that tells RACKVARIABLES or the linked-property editor
-    /// "this is an expression" is not part of the grammar (P1.8), so a leading <c>=</c> here is an unexpected character.
+    /// "this is an expression" is not part of the grammar (P1.8), so a leading <c>=</c> here is a comparison without its
+    /// left side, an unexpected token (I-74 Lote 22, ADR-0067).
     /// </para>
     /// <para>
     /// Parsing decides SYNTAX only. Whether a name exists, is reserved or is ambiguous, whether a function exists and

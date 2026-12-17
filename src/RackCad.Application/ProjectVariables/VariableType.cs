@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using RackCad.Application.Expressions;
 
 namespace RackCad.Application.ProjectVariables
 {
@@ -25,7 +26,8 @@ namespace RackCad.Application.ProjectVariables
 
         /// <summary>
         /// Yes or no (I-74 Lote 06, ADR-0058): «Sí/No» in the window. Its value is stored as the number 1 or 0, where a length keeps its
-        /// own, and the type says how to read it. It has no formula, never enters the formula of a length and only governs a yes/no.
+        /// own, and the type says how to read it. Its formula is a condition, and it is one in the formulas of the others (I-74 Lote 22,
+        /// ADR-0067); it only governs a yes/no.
         /// </summary>
         Boolean = 2,
 
@@ -166,17 +168,27 @@ namespace RackCad.Application.ProjectVariables
         public static bool StoresText(VariableType type) => type == VariableType.Text || IsChoice(type);
 
         /// <summary>
-        /// True for the two types whose value is a number to compute with: a length and a number (I-74 Lote 08, ADR-0060). Only they enter
-        /// a formula, and in a formula they are combined.
+        /// True for the two types whose value is a number to compute with: a length and a number (I-74 Lote 08, ADR-0060). In a formula they
+        /// are combined.
         /// </summary>
         public static bool IsNumeric(VariableType type) => type == VariableType.Length || type == VariableType.Number;
 
         /// <summary>
+        /// What a variable of <paramref name="type"/> holds, and is worth in a formula (I-74 Lote 22, ADR-0067 §3): a number, a condition for a
+        /// Sí/No, or null for a list and a text, which have no formula and enter none.
+        /// </summary>
+        public static ExpressionResultKind? ResultKindOf(VariableType type)
+            => IsNumeric(type) ? ExpressionResultKind.Number
+                : type == VariableType.Boolean ? ExpressionResultKind.Condition
+                : (ExpressionResultKind?)null;
+
+        /// <summary>
         /// Whether a variable of <paramref name="variable"/> may enter a FORMULA of a property that asks for <paramref name="property"/>: its
-        /// own type, or, for a length or a number, the other one of the two (ADR-0060 §1). A direct reference asks for the same type.
+        /// own type, or, for a length, a number and a yes/no, any of the three (ADR-0060 §1; with conditions, ADR-0067 §5). A direct reference
+        /// asks for the same type.
         /// </summary>
         public static bool EntersFormulaOf(VariableType property, VariableType variable)
-            => property == variable || (IsNumeric(property) && IsNumeric(variable));
+            => property == variable || (ResultKindOf(property).HasValue && ResultKindOf(variable).HasValue);
 
         /// <summary>The name of the list of <paramref name="type"/> («Larguero», «Variante de tope»…); null for a type that is not a list.</summary>
         public static string ListName(VariableType type)

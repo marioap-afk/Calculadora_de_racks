@@ -313,20 +313,17 @@ namespace RackCad.Application.ProjectVariables
                     MalformedReferenceReason.UnknownKind);
             }
 
-
-            // A yes/no is governed only by a variable by its name (I-74 Lote 06, ADR-0058 §3), and a choice only by a variable of its list
-            // (Lote 07, ADR-0059 §4): a stored formula on one is not a link this version makes, and it is refused as a class of link it does
-            // not know, the rack untouched.
+            // A choice is governed only by a variable of its list by its name (Lote 07, ADR-0059 §4): a stored formula on one is not a link this
+            // version makes, and it is refused as a class of link it does not know, the rack untouched. A yes/no takes a condition since the
+            // Lote 22 (ADR-0067 §5).
             if (string.Equals(rawReference.Kind, SelectivePropertyValueDocument.ExpressionKind, StringComparison.Ordinal)
-                && LinkedPropertyDomains.InWords(descriptor.Domain))
+                && descriptor.Domain == LinkedPropertyDomain.Choice)
             {
                 return BindingInspection.MalformedReference(
                     rawPropertyToken,
                     propertyId,
                     rawReference.VariableId,
-                    "propiedad '" + propertyId + "': " + (descriptor.Domain == LinkedPropertyDomain.YesNo
-                        ? "un si/no solo se vincula a una variable Si/No, nunca a una formula."
-                        : "una eleccion solo se vincula a una variable de su lista, nunca a una formula."),
+                    "propiedad '" + propertyId + "': una eleccion solo se vincula a una variable de su lista, nunca a una formula.",
                     MalformedReferenceReason.UnknownKind);
             }
 
@@ -456,7 +453,10 @@ namespace RackCad.Application.ProjectVariables
                     "propiedad '" + propertyId + "': una variable referida tiene tipo incompatible.");
             }
 
-            var staticFailures = StaticFailures(source.Expression, evaluation.Context.Functions);
+            // A yes/no has a condition and the others a number (ADR-0067 §5): what is written is checked, so only a file edited by hand fails here.
+            var wanted = LinkedPropertyDomains.ResultKindOf(descriptor.Domain);
+            var givesIt = ExpressionResultKinds.Gives(source.Expression, evaluation.Context.Symbols, wanted);
+            var staticFailures = StaticFailures(source.Expression, evaluation.Context.Functions, givesIt);
             if (staticFailures.Count > 0)
             {
                 return BindingInspection.Semantic(
@@ -466,7 +466,8 @@ namespace RackCad.Application.ProjectVariables
                     RepairDecisionReason.Intrinsic(staticFailures),
                     reads,
                     "propiedad '" + propertyId + "': la expresion tiene un fallo propio: " +
-                    string.Join(", ", staticFailures) + ".");
+                    string.Join(", ", staticFailures) + ".",
+                    givesIt ? null : wanted == ExpressionResultKind.Condition ? "su fórmula no da Sí o No." : "su fórmula no da un número.");
             }
 
             var failedReads = new List<KeyValuePair<SymbolId, RegistrySymbolResult>>();
@@ -526,9 +527,14 @@ namespace RackCad.Application.ProjectVariables
             return BindingInspection.Healthy(token, propertyId, default, null, numeric.Value, reads);
         }
 
-        private static IReadOnlyList<IntrinsicDiagnosticSignature> StaticFailures(BoundExpression expression, FunctionRegistry functions)
+        private static IReadOnlyList<IntrinsicDiagnosticSignature> StaticFailures(BoundExpression expression, FunctionRegistry functions, bool givesItsKind)
         {
             var failures = new SortedSet<IntrinsicDiagnosticSignature>();
+            if (!givesItsKind)
+            {
+                failures.Add(IntrinsicDiagnosticSignature.ForCode(ExpressionDiagnosticCode.ResultKindMismatch));
+            }
+
             var pending = new Stack<BoundExpression>();
             pending.Push(expression);
             while (pending.Count > 0)

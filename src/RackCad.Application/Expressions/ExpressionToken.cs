@@ -35,6 +35,24 @@ namespace RackCad.Application.Expressions
 
         Dot,
 
+        /// <summary><c>&gt;</c> (I-74 Lote 22, ADR-0067): a comparison, as the five below it.</summary>
+        Greater,
+
+        /// <summary><c>&lt;</c>.</summary>
+        Less,
+
+        /// <summary><c>&gt;=</c> or <c>≥</c>.</summary>
+        GreaterOrEqual,
+
+        /// <summary><c>&lt;=</c> or <c>≤</c>.</summary>
+        LessOrEqual,
+
+        /// <summary><c>=</c>.</summary>
+        Equal,
+
+        /// <summary><c>&lt;&gt;</c> or <c>≠</c>.</summary>
+        NotEqual,
+
         /// <summary>Stands in for characters the grammar has no token for, so context checks never look past them.</summary>
         Invalid,
 

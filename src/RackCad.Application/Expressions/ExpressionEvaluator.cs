@@ -97,6 +97,9 @@ namespace RackCad.Application.Expressions
     /// <item><description>a reference to an id absent from the snapshot is <c>BrokenReference</c>, and then nothing is
     /// evaluated; a known function with a wrong arity is <c>InvalidArguments</c> before its arguments are
     /// evaluated;</description></item>
+    /// <item><description>a condition is worth 1 when it is met and 0 when it is not; of <c>SI</c> only the branch it chooses
+    /// is evaluated (<see cref="ExpressionConditions"/>, ADR-0067). Whether a tree mixes numbers and conditions is not looked at
+    /// here: that was checked when it was written or read;</description></item>
     /// <item><description>deterministic bit for bit: operands left to right, fixed operations, no culture, no clock and no
     /// recursion.</description></item>
     /// </list>
@@ -282,6 +285,22 @@ namespace RackCad.Application.Expressions
                             return Failed(ExpressionDiagnosticCode.InvalidArguments, trace);
                         }
 
+                        if (call.Function == FunctionId.If)
+                        {
+                            // I-74 Lote 22 (ADR-0067 §4): the condition first, and then ONLY the branch it chooses, so that
+                            // SI(N > 0, L / N, 0) is 0 with N = 0 and not a division by zero.
+                            if (frame.NextChild < 2)
+                            {
+                                var chosen = frame.NextChild == 0 ? 0 : ExpressionConditions.IsMet(values.Pop()) ? 1 : 2;
+                                frames.Push(new Frame(call.Arguments[chosen]));
+                                frame.NextChild++;
+                                continue;
+                            }
+
+                            result = values.Pop();
+                            break;
+                        }
+
                         if (frame.NextChild < call.Arguments.Count)
                         {
                             frames.Push(new Frame(call.Arguments[frame.NextChild]));
@@ -322,6 +341,13 @@ namespace RackCad.Application.Expressions
                 case BoundBinaryOperator.Subtract: return left - right;
                 case BoundBinaryOperator.Multiply: return left * right;
                 case BoundBinaryOperator.Divide: return left / right;
+                case BoundBinaryOperator.GreaterThan:
+                case BoundBinaryOperator.LessThan:
+                case BoundBinaryOperator.GreaterThanOrEqual:
+                case BoundBinaryOperator.LessThanOrEqual:
+                case BoundBinaryOperator.Equal:
+                case BoundBinaryOperator.NotEqual:
+                    return ExpressionConditions.Of(ExpressionConditions.Compare(binaryOperator, left, right));
                 default: throw new ArgumentOutOfRangeException(nameof(binaryOperator), binaryOperator, "Undeclared binary operator.");
             }
         }

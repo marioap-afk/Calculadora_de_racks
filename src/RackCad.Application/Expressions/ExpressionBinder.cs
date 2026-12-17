@@ -63,6 +63,11 @@ namespace RackCad.Application.Expressions
     /// (P1.9, P7.5). It is total and fail-closed: every finding is reported, in deterministic order, up to 20 (P7.4).
     /// </para>
     /// <para>
+    /// It is also where a formula that mixes numbers and conditions is refused (I-74 Lote 22, ADR-0067 §3), pointing at the
+    /// piece that does not fit: the rules are those of <see cref="ExpressionResultKinds"/>, and what each symbol is worth comes from
+    /// its entry. A symbol that enters no formula gives nothing to check here: whoever asked for the formula names it.
+    /// </para>
+    /// <para>
     /// It walks the syntax with an explicit stack, so a long left-deep chain costs no recursion, and it never builds
     /// graphs, detects cycles, evaluates, persists or adapts Project Variables: those belong to G7 and G8.
     /// </para>
@@ -91,11 +96,12 @@ namespace RackCad.Application.Expressions
 
         private readonly struct Bound
         {
-            internal Bound(BoundExpression expression, long nodes, int depth)
+            internal Bound(BoundExpression expression, long nodes, int depth, ExpressionResultKind? resultKind)
             {
                 Expression = expression;
                 Nodes = nodes;
                 Depth = depth;
+                ResultKind = resultKind;
             }
 
             /// <summary>Null when this part could not bind; its shape still counts for the normative limits.</summary>
@@ -104,6 +110,9 @@ namespace RackCad.Application.Expressions
             internal long Nodes { get; }
 
             internal int Depth { get; }
+
+            /// <summary>What this part gives; null when it cannot be known, and then nothing is said about it.</summary>
+            internal ExpressionResultKind? ResultKind { get; }
         }
 
         private sealed class Binder
@@ -212,16 +221,17 @@ namespace RackCad.Application.Expressions
                 switch (node)
                 {
                     case NumberSyntax number:
-                        return new Bound(BindNumber(number), 1, 1);
+                        return new Bound(BindNumber(number), 1, 1, ExpressionResultKind.Number);
 
                     case ReferenceSyntax reference:
-                        return new Bound(Resolve(reference), 1, 1);
+                        return Reference(Resolve(reference));
 
                     case NamespaceReferenceSyntax reserved:
-                        return new Bound(ResolveNamespaceReference(reserved), 1, 1);
+                        return Reference(ResolveNamespaceReference(reserved));
 
                     case UnaryExpressionSyntax unary:
                         var operand = children[0];
+                        Need(operand, ExpressionResultKind.Number, ExpressionDiagnosticCode.NumberNeeded, unary.Operand);
 
                         if (unary.Operator == SyntaxUnaryOperator.Plus)
                         {
@@ -231,7 +241,8 @@ namespace RackCad.Application.Expressions
                         return new Bound(
                             operand.Expression == null ? null : BoundExpression.Negate(operand.Expression),
                             operand.Nodes + 1,
-                            operand.Depth + 1);
+                            operand.Depth + 1,
+                            ExpressionResultKind.Number);
 
                     case ParenthesizedExpressionSyntax _:
                         return children[0];
@@ -239,19 +250,73 @@ namespace RackCad.Application.Expressions
                     case BinaryExpressionSyntax binary:
                         var left = children[0];
                         var right = children[1];
+                        var binaryOperator = OperatorOf(binary.Operator);
+                        var misfit = ExpressionResultKinds.IsComparison(binaryOperator)
+                            ? ExpressionDiagnosticCode.NumberNeededByComparison
+                            : ExpressionDiagnosticCode.NumberNeeded;
+                        Need(left, ExpressionResultKind.Number, misfit, binary.Left);
+                        Need(right, ExpressionResultKind.Number, misfit, binary.Right);
 
                         return new Bound(
                             left.Expression == null || right.Expression == null
                                 ? null
-                                : BoundExpression.Binary(OperatorOf(binary.Operator), left.Expression, right.Expression),
+                                : BoundExpression.Binary(binaryOperator, left.Expression, right.Expression),
                             left.Nodes + right.Nodes + 1,
-                            Math.Max(left.Depth, right.Depth) + 1);
+                            Math.Max(left.Depth, right.Depth) + 1,
+                            ExpressionResultKinds.Of(binaryOperator));
 
                     case CallExpressionSyntax call:
                         return BindCall(call, children);
 
                     default:
                         throw new InvalidOperationException("Unknown syntax node " + node.GetType().Name + ".");
+                }
+            }
+
+            /// <summary>
+            /// A part that does not give what its place takes is reported at its own position, without the parentheses around it, so a text
+            /// can quote it; one that gives nothing known is not.
+            /// </summary>
+            private void Need(Bound part, ExpressionResultKind wanted, ExpressionDiagnosticCode code, ExpressionSyntax at)
+            {
+                if (!part.ResultKind.HasValue || part.ResultKind == wanted)
+                {
+                    return;
+                }
+
+                while (at is ParenthesizedExpressionSyntax parenthesized)
+                {
+                    at = parenthesized.Expression;
+                }
+
+                Report(code, at.Span);
+            }
+
+            private static Bound Reference(SymbolEntry entry)
+                => new Bound(entry == null ? null : BoundExpression.Reference(entry.Id), 1, 1, entry?.ResultKind);
+
+            /// <summary>The places of a call with its arity: <c>SI</c> wants a condition and two values of the same kind (ADR-0067 §3).</summary>
+            private void CheckArguments(FunctionId function, CallExpressionSyntax call, Bound[] arguments)
+            {
+                for (var index = 0; index < arguments.Length; index++)
+                {
+                    var wanted = ExpressionResultKinds.WantedBy(function, index);
+
+                    if (wanted.HasValue)
+                    {
+                        Need(
+                            arguments[index],
+                            wanted.Value,
+                            wanted == ExpressionResultKind.Number ? ExpressionDiagnosticCode.NumberNeeded
+                                : function == FunctionId.If ? ExpressionDiagnosticCode.ConditionNeededByIf
+                                : ExpressionDiagnosticCode.ConditionNeeded,
+                            call.Arguments[index]);
+                    }
+                }
+
+                if (function == FunctionId.If && arguments[1].ResultKind.HasValue)
+                {
+                    Need(arguments[2], arguments[1].ResultKind.Value, ExpressionDiagnosticCode.BranchesOfDifferentKind, call.Arguments[2]);
                 }
             }
 
@@ -285,6 +350,10 @@ namespace RackCad.Application.Expressions
                 {
                     Report(ExpressionDiagnosticCode.InvalidArguments, call.Span);
                 }
+                else
+                {
+                    CheckArguments(function, call, arguments);
+                }
 
                 if (arguments.Length > _context.Limits.ArgumentCount)
                 {
@@ -309,7 +378,11 @@ namespace RackCad.Application.Expressions
                     ? BoundExpression.Call(function, arguments.Select(argument => argument.Expression))
                     : null;
 
-                return new Bound(expression, nodes, depth + 1);
+                return new Bound(
+                    expression,
+                    nodes,
+                    depth + 1,
+                    arityOk ? ExpressionResultKinds.Of(function, arguments.Select(argument => argument.ResultKind).ToList()) : null);
             }
 
             /// <summary>
@@ -318,7 +391,7 @@ namespace RackCad.Application.Expressions
             /// <c>UnknownNamespace</c>. The member is looked up exactly, ignoring case ordinally, among the <c>rack</c>
             /// entries only; then the scope rule applies.
             /// </summary>
-            private BoundExpression ResolveNamespaceReference(NamespaceReferenceSyntax reference)
+            private SymbolEntry ResolveNamespaceReference(NamespaceReferenceSyntax reference)
             {
                 var symbols = _context.Symbols;
 
@@ -351,11 +424,11 @@ namespace RackCad.Application.Expressions
                     return null;
                 }
 
-                return BoundExpression.Reference(entry.Id);
+                return entry;
             }
 
             /// <summary>The table of P7.1, row by row.</summary>
-            private BoundExpression Resolve(ReferenceSyntax reference)
+            private SymbolEntry Resolve(ReferenceSyntax reference)
             {
                 var name = reference.Name;
                 var qualifier = reference.Qualifier;
@@ -420,7 +493,7 @@ namespace RackCad.Application.Expressions
                     return null;
                 }
 
-                return BoundExpression.Reference(entry.Id);
+                return entry;
             }
 
             private static BoundBinaryOperator OperatorOf(SyntaxBinaryOperator syntaxOperator)
@@ -431,6 +504,12 @@ namespace RackCad.Application.Expressions
                     case SyntaxBinaryOperator.Subtract: return BoundBinaryOperator.Subtract;
                     case SyntaxBinaryOperator.Multiply: return BoundBinaryOperator.Multiply;
                     case SyntaxBinaryOperator.Divide: return BoundBinaryOperator.Divide;
+                    case SyntaxBinaryOperator.GreaterThan: return BoundBinaryOperator.GreaterThan;
+                    case SyntaxBinaryOperator.LessThan: return BoundBinaryOperator.LessThan;
+                    case SyntaxBinaryOperator.GreaterThanOrEqual: return BoundBinaryOperator.GreaterThanOrEqual;
+                    case SyntaxBinaryOperator.LessThanOrEqual: return BoundBinaryOperator.LessThanOrEqual;
+                    case SyntaxBinaryOperator.Equal: return BoundBinaryOperator.Equal;
+                    case SyntaxBinaryOperator.NotEqual: return BoundBinaryOperator.NotEqual;
                     default: throw new InvalidOperationException("Unknown syntax operator " + (int)syntaxOperator + ".");
                 }
             }

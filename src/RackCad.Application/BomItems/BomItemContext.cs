@@ -62,9 +62,9 @@ namespace RackCad.Application.BomItems
         /// <summary>How many of that piece the rack already counts with a number written by hand in its safety; 0 when it counts none.</summary>
         public int CountedByHand(string pieceId) => _rack.ByHand.TryGetValue((pieceId ?? string.Empty).Trim(), out var quantity) ? quantity : 0;
 
-        /// <summary>The names a formula may use: the numeric variables of the drawing, as they are written.</summary>
+        /// <summary>The names a formula may use: the variables of the drawing that are a number or a Sí/No, as they are written.</summary>
         public IReadOnlyList<string> VariableNames => _registry.Targets()
-            .Where(target => VariableTypes.IsNumeric(target.VariableType) && !string.IsNullOrWhiteSpace(target.Name))
+            .Where(target => VariableTypes.ResultKindOf(target.VariableType).HasValue && !string.IsNullOrWhiteSpace(target.Name))
             .Select(target => target.Name).OrderBy(name => name, StringComparer.CurrentCultureIgnoreCase).ToList();
 
         /// <summary>The measures of the rack as a formula writes them, what each one counts and what it is worth now; null without a value.</summary>
@@ -118,12 +118,16 @@ namespace RackCad.Application.BomItems
 
                 if (!VariableId.TryParse(symbol.Key, out var id) || !_registry.TryGetTarget(id, out var variable))
                     return Not("Su fórmula usa una variable que ya no está en el dibujo.");
-                if (!VariableTypes.IsNumeric(variable.VariableType))
+                if (VariableTypes.StoresText(variable.VariableType))
                     return Not(ProjectVariableMutationPreflight.NotInAFormulaText(variable.Name, variable.VariableType));
                 var value = _variables.Result(symbol);
                 if (!value.Succeeded) return Not("Su fórmula depende de «" + variable.Name + "», que no tiene valor.");
                 values[symbol] = value.Value;
             }
+
+            // A quantity is a number (I-74 Lote 22, ADR-0067 §5): a condition alone would count one piece or none without saying it.
+            if (!ExpressionResultKinds.Gives(expression, _context.Expressions.Symbols, ExpressionResultKind.Number))
+                return Not(ProjectVariableDiagnosticText.OtherKind(ExpressionResultKind.Number, ExpressionFormatter.Format(expression, _context.Expressions.Symbols)));
 
             var evaluated = _context.Evaluate(expression, values);
             switch (evaluated.Outcome)

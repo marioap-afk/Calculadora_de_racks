@@ -6,7 +6,8 @@ namespace RackCad.Application.ProjectVariables
 {
     /// <summary>
     /// Projects an accredited Project Variables snapshot into the neutral expression engine. It preserves identity text
-    /// exactly and performs no binding, evaluation or type-specific graph work.
+    /// exactly and performs no binding, evaluation or type-specific graph work. What each variable is worth in a formula, a number or a
+    /// condition, travels with it (I-74 Lote 22, ADR-0067 §3).
     /// </summary>
     public static class ProjectVariablesExpressionAdapter
     {
@@ -33,7 +34,8 @@ namespace RackCad.Application.ProjectVariables
                     SymbolId.ProjectVariable(variable.Id.Value),
                     SymbolScope.Project,
                     variable.Name,
-                    definition));
+                    definition,
+                    VariableTypes.ResultKindOf(variable.Type)));
             }
 
             return ExpressionContext.Create(SymbolTable.Create(entries));
@@ -56,7 +58,8 @@ namespace RackCad.Application.ProjectVariables
                     SymbolId.ProjectVariable(target.VariableId.Value),
                     SymbolScope.Project,
                     target.Name ?? string.Empty,
-                    definition));
+                    definition,
+                    VariableTypes.ResultKindOf(target.VariableType)));
             }
 
             return ExpressionContext.Create(SymbolTable.Create(entries));

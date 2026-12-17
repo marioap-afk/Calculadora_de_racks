@@ -24,6 +24,14 @@ namespace RackCad.Application.Expressions
         Subtract = 2,
         Multiply = 3,
         Divide = 4,
+
+        // I-74 Lote 22 (ADR-0067): the comparisons. They give 1 or 0, as a Sí/No.
+        GreaterThan = 5,
+        LessThan = 6,
+        GreaterThanOrEqual = 7,
+        LessThanOrEqual = 8,
+        Equal = 9,
+        NotEqual = 10,
     }
 
     /// <summary>
@@ -32,8 +40,10 @@ namespace RackCad.Application.Expressions
     ///
     /// <para>
     /// Immutable and closed: <c>Number(double, optional unit)</c>, <c>Reference(SymbolId)</c>, <c>Negate(operand)</c>,
-    /// <c>Binary(Add | Subtract | Multiply | Divide, left, right)</c> and <c>Call(FunctionId, args)</c>. No positions, no
-    /// names, no redundant parentheses, no unary plus and NO type annotations (DR-5): the engine is dimensionless. Nothing
+    /// <c>Binary(Add | Subtract | Multiply | Divide | a comparison, left, right)</c> and <c>Call(FunctionId, args)</c>. No
+    /// positions, no names, no redundant parentheses, no unary plus and NO type annotations (DR-5): the engine is
+    /// dimensionless, and whether a tree gives a number or a condition is worked out (<see cref="ExpressionResultKinds"/>),
+    /// never stored. Nothing
     /// here knows project variables, racks or persistence.
     /// </para>
     /// <para>
@@ -331,7 +341,7 @@ namespace RackCad.Application.Expressions
         private static BoundExpression RequireChild(BoundExpression child, string name) => child ?? throw new ArgumentNullException(name);
 
         private static BoundBinaryOperator RequireOperator(BoundBinaryOperator binaryOperator)
-            => binaryOperator >= BoundBinaryOperator.Add && binaryOperator <= BoundBinaryOperator.Divide
+            => binaryOperator >= BoundBinaryOperator.Add && binaryOperator <= BoundBinaryOperator.NotEqual
                 ? binaryOperator
                 : throw new ArgumentOutOfRangeException(nameof(binaryOperator), binaryOperator, "Undeclared binary operator.");
     }
@@ -364,7 +374,7 @@ namespace RackCad.Application.Expressions
         public IReadOnlyList<BoundExpression> Arguments { get; }
 
         private static FunctionId RequireFunction(FunctionId function)
-            => function >= FunctionId.Min && function <= FunctionId.Abs
+            => function >= FunctionId.Min && function <= FunctionId.Not
                 ? function
                 : throw new ArgumentOutOfRangeException(nameof(function), function, "Undeclared function.");
 
@@ -410,7 +420,7 @@ namespace RackCad.Application.Expressions
     public static class BoundExpressionTokens
     {
         private static readonly IReadOnlyList<string> DeclaredNodeTokens =
-            new ReadOnlyCollection<string>(new[] { "number", "ref", "neg", "add", "sub", "mul", "div", "call" });
+            new ReadOnlyCollection<string>(new[] { "number", "ref", "neg", "add", "sub", "mul", "div", "call", "gt", "lt", "ge", "le", "eq", "ne" });
 
         public static IReadOnlyList<string> NodeTokens => DeclaredNodeTokens;
 
@@ -427,7 +437,7 @@ namespace RackCad.Application.Expressions
             }
         }
 
-        /// <summary>The kind of a node token and, for the four binary tokens, its operator.</summary>
+        /// <summary>The kind of a node token and, for the binary tokens, its operator.</summary>
         public static bool TryParseNodeToken(string token, out BoundExpressionKind kind, out BoundBinaryOperator? binaryOperator)
         {
             binaryOperator = null;
@@ -470,6 +480,12 @@ namespace RackCad.Application.Expressions
                 case BoundBinaryOperator.Subtract: return "sub";
                 case BoundBinaryOperator.Multiply: return "mul";
                 case BoundBinaryOperator.Divide: return "div";
+                case BoundBinaryOperator.GreaterThan: return "gt";
+                case BoundBinaryOperator.LessThan: return "lt";
+                case BoundBinaryOperator.GreaterThanOrEqual: return "ge";
+                case BoundBinaryOperator.LessThanOrEqual: return "le";
+                case BoundBinaryOperator.Equal: return "eq";
+                case BoundBinaryOperator.NotEqual: return "ne";
                 default: throw new ArgumentOutOfRangeException(nameof(binaryOperator), binaryOperator, "Undeclared binary operator.");
             }
         }
@@ -492,6 +508,30 @@ namespace RackCad.Application.Expressions
 
                 case "div":
                     binaryOperator = BoundBinaryOperator.Divide;
+                    return true;
+
+                case "gt":
+                    binaryOperator = BoundBinaryOperator.GreaterThan;
+                    return true;
+
+                case "lt":
+                    binaryOperator = BoundBinaryOperator.LessThan;
+                    return true;
+
+                case "ge":
+                    binaryOperator = BoundBinaryOperator.GreaterThanOrEqual;
+                    return true;
+
+                case "le":
+                    binaryOperator = BoundBinaryOperator.LessThanOrEqual;
+                    return true;
+
+                case "eq":
+                    binaryOperator = BoundBinaryOperator.Equal;
+                    return true;
+
+                case "ne":
+                    binaryOperator = BoundBinaryOperator.NotEqual;
                     return true;
 
                 default:

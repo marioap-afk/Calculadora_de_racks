@@ -85,7 +85,8 @@ namespace RackCad.Application.Expressions
     /// the unit glued (<c>100[mm]</c>);</description></item>
     /// <item><description>one space on each side of a binary operator; <c>MIN(a, b)</c>, functions upper case;</description></item>
     /// <item><description>the minimum parentheses that keep the exact tree: a left operand of the same precedence needs
-    /// none, a right one does, because the parser associates to the left;</description></item>
+    /// none, a right one does, because the parser associates to the left; a comparison never associates, so a comparison inside
+    /// another takes them on both sides;</description></item>
     /// <item><description>each reference in its minimum unambiguous form within the snapshot: <c>Q(key)</c> alone for an
     /// absent id, <c>Name</c> for a unique safe name, <c>{Name}</c> with <c>}}</c> for any other or reserved name, and the
     /// name form plus <c>Q(key)</c> for a homonym, where <c>Q(key)</c> is <c>#</c> and the key for a key with the exact D
@@ -102,6 +103,7 @@ namespace RackCad.Application.Expressions
     /// </summary>
     public static class ExpressionFormatter
     {
+        private const int ComparisonPrecedence = 0;
         private const int AdditivePrecedence = 1;
         private const int MultiplicativePrecedence = 2;
         private const int NegatePrecedence = 3;
@@ -164,7 +166,10 @@ namespace RackCad.Application.Expressions
                         var precedence = PrecedenceOf(binary.Operator);
                         PushOperand(pending, binary.Right, PrecedenceOf(binary.Right) <= precedence);
                         pending.Push(" " + SymbolOf(binary.Operator) + " ");
-                        PushOperand(pending, binary.Left, PrecedenceOf(binary.Left) < precedence);
+                        PushOperand(
+                            pending,
+                            binary.Left,
+                            PrecedenceOf(binary.Left) < precedence || PrecedenceOf(binary.Left) == ComparisonPrecedence);
                         break;
 
                     case BoundCall call:
@@ -359,8 +364,8 @@ namespace RackCad.Application.Expressions
         }
 
         private static int PrecedenceOf(BoundBinaryOperator binaryOperator)
-            => binaryOperator == BoundBinaryOperator.Add || binaryOperator == BoundBinaryOperator.Subtract
-                ? AdditivePrecedence
+            => ExpressionResultKinds.IsComparison(binaryOperator) ? ComparisonPrecedence
+                : binaryOperator == BoundBinaryOperator.Add || binaryOperator == BoundBinaryOperator.Subtract ? AdditivePrecedence
                 : MultiplicativePrecedence;
 
         private static string SymbolOf(BoundBinaryOperator binaryOperator)
@@ -371,6 +376,12 @@ namespace RackCad.Application.Expressions
                 case BoundBinaryOperator.Subtract: return "-";
                 case BoundBinaryOperator.Multiply: return "*";
                 case BoundBinaryOperator.Divide: return "/";
+                case BoundBinaryOperator.GreaterThan: return ">";
+                case BoundBinaryOperator.LessThan: return "<";
+                case BoundBinaryOperator.GreaterThanOrEqual: return ">=";
+                case BoundBinaryOperator.LessThanOrEqual: return "<=";
+                case BoundBinaryOperator.Equal: return "=";
+                case BoundBinaryOperator.NotEqual: return "<>";
                 default: throw new ArgumentOutOfRangeException(nameof(binaryOperator), binaryOperator, "Undeclared binary operator.");
             }
         }

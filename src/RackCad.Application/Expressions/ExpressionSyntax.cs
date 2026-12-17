@@ -29,6 +29,14 @@ namespace RackCad.Application.Expressions
         Subtract = 2,
         Multiply = 3,
         Divide = 4,
+
+        // I-74 Lote 22 (ADR-0067): the comparisons, one level below the sum and never chained.
+        GreaterThan = 5,
+        LessThan = 6,
+        GreaterThanOrEqual = 7,
+        LessThanOrEqual = 8,
+        Equal = 9,
+        NotEqual = 10,
     }
 
     /// <summary>

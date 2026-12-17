@@ -1,3 +1,4 @@
+using RackCad.Application.Expressions;
 using RackCad.Application.Systems.Selective;
 using RackCad.Domain.Systems.Selective;
 
@@ -136,6 +137,15 @@ namespace RackCad.Application.ProjectVariables
 
         /// <summary>True when a value of <paramref name="domain"/> is said in words and not in inches: a yes/no or an option of a list.</summary>
         public static bool InWords(LinkedPropertyDomain? domain) => domain is LinkedPropertyDomain.YesNo or LinkedPropertyDomain.Choice;
+
+        /// <summary>
+        /// What a formula of a property of <paramref name="domain"/> has to give (I-74 Lote 22, ADR-0067 §5): a condition for a yes/no, a number for
+        /// the measures and the counts, and null for a choice, which takes no formula.
+        /// </summary>
+        internal static ExpressionResultKind? ResultKindOf(LinkedPropertyDomain domain)
+            => domain == LinkedPropertyDomain.Choice ? (ExpressionResultKind?)null
+                : domain == LinkedPropertyDomain.YesNo ? ExpressionResultKind.Condition
+                : ExpressionResultKind.Number;
 
         /// <summary>What <paramref name="domain"/> asks of a value: the fragment every text that refuses one ends with (I-74 Lote 03, Proposal V3 §4.4).</summary>
         public static string Requirement(LinkedPropertyDomain? domain)

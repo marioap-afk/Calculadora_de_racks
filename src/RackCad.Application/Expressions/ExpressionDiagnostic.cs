@@ -192,6 +192,7 @@ namespace RackCad.Application.Expressions
                 case ExpressionDiagnosticCode.UnitSyntaxNotSupported:
                 case ExpressionDiagnosticCode.InvalidQualifier:
                 case ExpressionDiagnosticCode.LimitExceeded:
+                case ExpressionDiagnosticCode.ChainedComparison:
                     return ExpressionDiagnosticClass.SyntaxAndLimits;
 
                 case ExpressionDiagnosticCode.UnknownSymbol:
@@ -203,6 +204,11 @@ namespace RackCad.Application.Expressions
                 case ExpressionDiagnosticCode.NameRequired:
                 case ExpressionDiagnosticCode.QualifiedNameMismatch:
                 case ExpressionDiagnosticCode.OperatorInName:
+                case ExpressionDiagnosticCode.ConditionNeededByIf:
+                case ExpressionDiagnosticCode.ConditionNeeded:
+                case ExpressionDiagnosticCode.NumberNeeded:
+                case ExpressionDiagnosticCode.NumberNeededByComparison:
+                case ExpressionDiagnosticCode.BranchesOfDifferentKind:
                     return ExpressionDiagnosticClass.Binding;
 
                 case ExpressionDiagnosticCode.BrokenReference:
@@ -212,6 +218,7 @@ namespace RackCad.Application.Expressions
                 case ExpressionDiagnosticCode.DivisionByZero:
                 case ExpressionDiagnosticCode.NonFiniteResult:
                 case ExpressionDiagnosticCode.NonCanonicalForm:
+                case ExpressionDiagnosticCode.ResultKindMismatch:
                     return ExpressionDiagnosticClass.Semantic;
 
                 case ExpressionDiagnosticCode.OutOfRange:

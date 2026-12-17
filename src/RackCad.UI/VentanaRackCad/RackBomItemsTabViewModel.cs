@@ -5,6 +5,7 @@ using System.Globalization;
 using System.Linq;
 using RackCad.Application.BomItems;
 using RackCad.Application.Persistence;
+using RackCad.Application.ProjectVariables;
 
 namespace RackCad.UI.VentanaRackCad
 {
@@ -168,8 +169,9 @@ namespace RackCad.UI.VentanaRackCad
             get
             {
                 var names = _context?.VariableNames ?? Array.Empty<string>();
-                return "Una fórmula usa números, + − * /, paréntesis, MIN, MAX, ABS, las medidas del rack y las variables del dibujo: «=Rack.Frentes * 2». "
-                       + (names.Count == 0 ? "El dibujo no tiene variables de longitud ni de número."
+                return "Una fórmula usa números, + − * /, paréntesis, " + ProjectVariableDiagnosticText.FunctionNames + ", comparaciones, las medidas del rack y las variables del dibujo: "
+                       + "«=Rack.Frentes * 2», «=SI(Rack.Frentes > 5, 2, 1)». "
+                       + (names.Count == 0 ? "El dibujo no tiene variables de longitud, de número ni Sí/No."
                            : "Variables: " + string.Join(", ", names.Take(30)) + (names.Count > 30 ? "…" : ".")
                              + " Una de longitud entra en pulgadas.");
             }

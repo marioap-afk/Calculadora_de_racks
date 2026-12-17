@@ -92,8 +92,12 @@ namespace RackCad.Tests
             Assert.False(VariableTypes.IsNumeric(VariableType.Boolean));
             Assert.True(VariableTypes.EntersFormulaOf(VariableType.Number, VariableType.Length));
             Assert.True(VariableTypes.EntersFormulaOf(VariableType.Length, VariableType.Number));
-            Assert.False(VariableTypes.EntersFormulaOf(VariableType.Number, VariableType.Boolean));
-            Assert.False(VariableTypes.EntersFormulaOf(VariableType.Boolean, VariableType.Number));
+
+            // With conditions a Sí/No enters them too, and they enter the one of a Sí/No (I-74 Lote 22, ADR-0067 §5); a list enters none.
+            Assert.True(VariableTypes.EntersFormulaOf(VariableType.Number, VariableType.Boolean));
+            Assert.True(VariableTypes.EntersFormulaOf(VariableType.Boolean, VariableType.Number));
+            Assert.False(VariableTypes.EntersFormulaOf(VariableType.Number, VariableType.ChoiceBeam));
+            Assert.False(VariableTypes.EntersFormulaOf(VariableType.Boolean, VariableType.Text));
         }
 
         [Fact]

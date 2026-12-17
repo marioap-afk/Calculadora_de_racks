@@ -402,7 +402,7 @@ namespace RackCad.UI.Tests
             page.Select(det);
             Assert.Equal("Lista: Cotas", page.InspectorTypeText); // ADR-0059 §1; I-74 Lote 13 (smoke of the Lote 07, OV-01): it was never shown
             Assert.True(page.InspectorIsChoice);
-            Assert.False(page.InspectorIsLength);
+            Assert.False(page.InspectorIsWritten);
             Assert.False(page.InspectorIsYesNo);
             Assert.Equal(string.Empty, page.InspectorUnit);
             Assert.Equal(new[] { "Ninguna", "Mínimo", "Estándar", "Detallado" }, page.InspectorChoiceOptions.Select(option => option.Label));

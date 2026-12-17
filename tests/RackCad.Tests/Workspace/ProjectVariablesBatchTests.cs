@@ -195,7 +195,7 @@ namespace RackCad.Tests
         [InlineData("", "Escribe un número mayor o igual que cero, o «=» y una fórmula.")]
         [InlineData("=", "Después de «=» va la fórmula.")]
         [InlineData("=Holgura Inexistente + 1", "No hay ninguna variable llamada «Holgura Inexistente».")]
-        [InlineData("=FOO(2)", "Función desconocida «FOO»: solo hay MIN, MAX y ABS.")]
+        [InlineData("=FOO(2)", "Función desconocida «FOO»: solo hay MIN, MAX, ABS, SI, Y, O y NO.")]
         [InlineData("=2 - 3", "El resultado tiene que ser mayor o igual que cero (da -1).")]
         public void AWrongDefinitionSaysWhatIsWrongInItsField(string text, string expected)
         {

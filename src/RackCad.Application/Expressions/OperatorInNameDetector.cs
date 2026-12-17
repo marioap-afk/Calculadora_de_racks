@@ -29,7 +29,15 @@ namespace RackCad.Application.Expressions
     /// </summary>
     internal static class OperatorInNameDetector
     {
-        private static readonly char[] OperatorCharacters = { '+', '-', '*', '/' };
+        /// <summary>
+        /// Every operator as it is written, the longest first; its place is its code. The signs <c>≥</c>, <c>≤</c> and <c>≠</c> are not the
+        /// <c>&gt;=</c>, <c>&lt;=</c> and <c>&lt;&gt;</c> of a name: a name matches with the characters it has (I-74 Lote 22, ADR-0067).
+        /// </summary>
+        private static readonly string[] Operators =
+        {
+            ">=", "<=", "<>", "+", "-", "*", "/", ">", "<", "=",
+            ExpressionLexer.GreaterOrEqualSign.ToString(), ExpressionLexer.LessOrEqualSign.ToString(), ExpressionLexer.NotEqualSign.ToString(),
+        };
 
         /// <summary>A display name that contains operators, as its sequence of operand texts and operator characters.</summary>
         internal sealed class NamePattern
@@ -43,7 +51,7 @@ namespace RackCad.Application.Expressions
             /// <summary>Every symbol with this name, ignoring case: all of them are what the run would mean.</summary>
             internal IReadOnlyList<SymbolEntry> Entries { get; }
 
-            /// <summary>Operand texts and one-character operator strings, in order.</summary>
+            /// <summary>Operand texts and operators as they are written, in order.</summary>
             internal IReadOnlyList<string> Pieces { get; }
         }
 
@@ -85,10 +93,7 @@ namespace RackCad.Application.Expressions
             {
                 var name = pair.Key;
 
-                if (name.Length < 3
-                    || name.IndexOfAny(OperatorCharacters) < 0
-                    || IsOperator(name[0])
-                    || IsOperator(name[name.Length - 1]))
+                if (name.Length < 3 || OperatorAt(name, 0) != null || OperatorAt(name, name.Length - 1) != null)
                 {
                     continue;
                 }
@@ -98,7 +103,9 @@ namespace RackCad.Application.Expressions
 
                 for (var index = 0; index < name.Length; index++)
                 {
-                    if (!IsOperator(name[index]))
+                    var written = OperatorAt(name, index);
+
+                    if (written == null)
                     {
                         continue;
                     }
@@ -108,8 +115,14 @@ namespace RackCad.Application.Expressions
                         pieces.Add(name.Substring(start, index - start));
                     }
 
-                    pieces.Add(name[index].ToString());
-                    start = index + 1;
+                    pieces.Add(written);
+                    start = index + written.Length;
+                    index = start - 1;
+                }
+
+                if (pieces.Count == 0)
+                {
+                    continue;
                 }
 
                 pieces.Add(name.Substring(start));
@@ -141,7 +154,7 @@ namespace RackCad.Application.Expressions
 
             for (var index = 0; index < atoms.Count; index++)
             {
-                sequence[index] = atoms[index].IsOperator ? OperatorCode(atoms[index].Text[0]) : Intern(interned, atoms[index].Text);
+                sequence[index] = atoms[index].IsOperator ? OperatorCode(atoms[index].Text) : Intern(interned, atoms[index].Text);
             }
 
             var runs = new List<(int First, int Last)>();
@@ -256,7 +269,7 @@ namespace RackCad.Application.Expressions
 
                     case BinaryExpressionSyntax binary:
                         pending.Push(binary.Right);
-                        pending.Push(new Atom(binary.OperatorSpan, SymbolOf(binary.Operator), true));
+                        pending.Push(new Atom(binary.OperatorSpan, SymbolOf(binary), true));
                         pending.Push(binary.Left);
                         break;
 
@@ -286,9 +299,9 @@ namespace RackCad.Application.Expressions
             {
                 var piece = pattern.Pieces[index];
 
-                if (piece.Length == 1 && IsOperator(piece[0]))
+                if (OperatorAt(piece, 0) != null)
                 {
-                    codes[index] = OperatorCode(piece[0]);
+                    codes[index] = OperatorCode(piece);
                 }
                 else if (interned.TryGetValue(piece, out var code))
                 {
@@ -338,29 +351,44 @@ namespace RackCad.Application.Expressions
             return code;
         }
 
-        private static bool IsOperator(char character) => character == '+' || character == '-' || character == '*' || character == '/';
-
-        private static int OperatorCode(char character)
+        /// <summary>The operator written at <paramref name="index"/>, the longest one; null when there is none.</summary>
+        private static string OperatorAt(string text, int index)
         {
-            switch (character)
+            foreach (var candidate in Operators)
             {
-                case '+': return -1;
-                case '-': return -2;
-                case '*': return -3;
-                case '/': return -4;
-                default: throw new ArgumentOutOfRangeException(nameof(character), character, "Not an operator.");
+                if (string.CompareOrdinal(text, index, candidate, 0, candidate.Length) == 0)
+                {
+                    return candidate;
+                }
             }
+
+            return null;
         }
 
-        private static string SymbolOf(SyntaxBinaryOperator syntaxOperator)
+        private static int OperatorCode(string written)
         {
-            switch (syntaxOperator)
+            var index = Array.IndexOf(Operators, written);
+            return index >= 0 ? -1 - index : throw new ArgumentOutOfRangeException(nameof(written), written, "Not an operator.");
+        }
+
+        /// <summary>The operator as it was written: one character for <c>≥</c> and two for <c>&gt;=</c>, which the parser reads the same.</summary>
+        private static string SymbolOf(BinaryExpressionSyntax binary)
+        {
+            var sign = binary.OperatorSpan.Length == 1;
+
+            switch (binary.Operator)
             {
                 case SyntaxBinaryOperator.Add: return "+";
                 case SyntaxBinaryOperator.Subtract: return "-";
                 case SyntaxBinaryOperator.Multiply: return "*";
                 case SyntaxBinaryOperator.Divide: return "/";
-                default: throw new InvalidOperationException("Unknown syntax operator " + (int)syntaxOperator + ".");
+                case SyntaxBinaryOperator.GreaterThan: return ">";
+                case SyntaxBinaryOperator.LessThan: return "<";
+                case SyntaxBinaryOperator.Equal: return "=";
+                case SyntaxBinaryOperator.GreaterThanOrEqual: return sign ? ExpressionLexer.GreaterOrEqualSign.ToString() : ">=";
+                case SyntaxBinaryOperator.LessThanOrEqual: return sign ? ExpressionLexer.LessOrEqualSign.ToString() : "<=";
+                case SyntaxBinaryOperator.NotEqual: return sign ? ExpressionLexer.NotEqualSign.ToString() : "<>";
+                default: throw new InvalidOperationException("Unknown syntax operator " + (int)binary.Operator + ".");
             }
         }
     }

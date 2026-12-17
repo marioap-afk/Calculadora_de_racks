@@ -6,7 +6,7 @@ namespace RackCad.Application.Expressions
     /// Recursive descent over a token stream that the lexer accepted, one method per production of P1.2:
     ///
     /// <code>
-    /// expression     = additive
+    /// expression     = additive [ ( ">" | "&lt;" | ">=" | "&lt;=" | "=" | "&lt;>" ) additive ]
     /// additive       = multiplicative { ("+" | "-") multiplicative }
     /// multiplicative = unary { ("*" | "/") unary }
     /// unary          = ("+" | "-") unary | primary
@@ -18,6 +18,10 @@ namespace RackCad.Application.Expressions
     /// only recursion is through parentheses, unary operators and calls, and the syntactic nesting guard is checked
     /// before each of those descents, so the stack is bounded by <see cref="ExpressionParser.MaxSyntacticNesting"/>
     /// whatever the text.
+    /// </para>
+    /// <para>
+    /// A comparison (I-74 Lote 22, ADR-0067) is at most ONE per expression: <c>A &lt; B &lt; C</c> is an error of its own, not a comparison of
+    /// the answer of the first with C. Between parentheses or inside a call there is a new expression, so it can be there again.
     /// </para>
     /// <para>
     /// It stops at the first syntax error and returns no tree: a guessed recovery would report errors the user did not
@@ -73,7 +77,41 @@ namespace RackCad.Application.Expressions
             return token;
         }
 
-        private ExpressionSyntax ParseExpression(int nesting) => ParseAdditive(nesting);
+        private ExpressionSyntax ParseExpression(int nesting)
+        {
+            var left = ParseAdditive(nesting);
+
+            if (left == null || !TryComparison(Current.Kind, out var comparison))
+            {
+                return left;
+            }
+
+            var op = Advance();
+            var right = ParseAdditive(nesting);
+
+            if (right == null)
+            {
+                return null;
+            }
+
+            return TryComparison(Current.Kind, out _)
+                ? Fail(ExpressionDiagnosticCode.ChainedComparison, Current.Span)
+                : new BinaryExpressionSyntax(comparison, op.Span, left, right);
+        }
+
+        private static bool TryComparison(ExpressionTokenKind kind, out SyntaxBinaryOperator comparison)
+        {
+            switch (kind)
+            {
+                case ExpressionTokenKind.Greater: comparison = SyntaxBinaryOperator.GreaterThan; return true;
+                case ExpressionTokenKind.Less: comparison = SyntaxBinaryOperator.LessThan; return true;
+                case ExpressionTokenKind.GreaterOrEqual: comparison = SyntaxBinaryOperator.GreaterThanOrEqual; return true;
+                case ExpressionTokenKind.LessOrEqual: comparison = SyntaxBinaryOperator.LessThanOrEqual; return true;
+                case ExpressionTokenKind.Equal: comparison = SyntaxBinaryOperator.Equal; return true;
+                case ExpressionTokenKind.NotEqual: comparison = SyntaxBinaryOperator.NotEqual; return true;
+                default: comparison = default; return false;
+            }
+        }
 
         private ExpressionSyntax ParseAdditive(int nesting)
         {

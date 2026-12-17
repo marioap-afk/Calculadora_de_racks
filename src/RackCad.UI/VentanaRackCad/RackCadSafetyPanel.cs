@@ -291,7 +291,7 @@ namespace RackCad.UI.VentanaRackCad
         internal const string NoVariant = "-";
 
         /// <summary>Why a box of a family is read only: its variable Sí/No governs it (I-74 Lote 06, ADR-0058).</summary>
-        internal const string GovernedBoxText = "La gobierna su variable Sí/No: cámbiala en su campo, o desvincúlala.";
+        internal const string GovernedBoxText = "La gobierna lo escrito en su campo: cámbialo ahí, o desvincúlala.";
 
         /// <summary>Why the list of a variant is read only: a variable of its list governs it (I-74 Lote 07, ADR-0059).</summary>
         internal const string GovernedVariantText = "La gobierna su variable de lista: cámbiala en su campo, o desvincúlala.";

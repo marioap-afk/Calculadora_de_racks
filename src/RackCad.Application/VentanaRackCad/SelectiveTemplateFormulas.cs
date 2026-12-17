@@ -171,9 +171,10 @@ namespace RackCad.Application.VentanaRackCad
 
         // «3 in: su fórmula «=CLA» nombra una variable que no existe en este dibujo.»; a yes/no keeps «Sí» or «No» (I-74 Lote 06).
         // A name the field does not know may be there with a type no formula of it reads (a text, a list): «no existe» would send to create it again.
+        // Followed by a parenthesis it is a function, not that name (ADR-0067 §2).
         private static bool NamesAnotherType(string formula, VariableType type, UsableProjectVariablesRegistry registry)
             => registry.Targets().Any(target => !string.IsNullOrWhiteSpace(target.Name) && !VariableTypes.EntersFormulaOf(type, target.VariableType)
-                && Regex.IsMatch(formula ?? string.Empty, @"(?<!\w)" + Regex.Escape(target.Name.Trim()) + @"(?!\w)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant));
+                && Regex.IsMatch(formula ?? string.Empty, @"(?<!\w)" + Regex.Escape(target.Name.Trim()) + @"(?!\w|\s*\()", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant));
 
         private static string WhyText(string formula, IReadOnlyList<LinkedPropertyEditDiagnostic> diagnostics, LinkedPropertyDomain domain, double value, bool otherType)
         {
@@ -181,9 +182,13 @@ namespace RackCad.Application.VentanaRackCad
             switch (diagnostics?.FirstOrDefault()?.Code)
             {
                 case LinkedPropertyEditDiagnosticCode.OnlyAVariable:
-                    return head + (domain == LinkedPropertyDomain.Choice
-                        ? " no es solo el nombre de una variable de su lista." // I-74 Lote 07
-                        : " no es solo el nombre de una variable Sí/No.");
+                    return head + " no es solo el nombre de una variable de su lista."; // I-74 Lote 07
+                case LinkedPropertyEditDiagnosticCode.OtherResultKind: // I-74 Lote 22 (ADR-0067 §5)
+                    return head + (domain == LinkedPropertyDomain.YesNo
+                        ? " da un número en este dibujo, y ahí va una condición."
+                        : " da Sí o No en este dibujo, y ahí va un número.");
+                case LinkedPropertyEditDiagnosticCode.Condition:
+                    return head + " mezcla en este dibujo números y condiciones, o no está bien escrita.";
                 case LinkedPropertyEditDiagnosticCode.OtherType: // I-74 Lote 08 (ADR-0060 §2)
                     return head + " nombra una variable de otro tipo en este dibujo.";
                 case LinkedPropertyEditDiagnosticCode.UnknownSymbol:

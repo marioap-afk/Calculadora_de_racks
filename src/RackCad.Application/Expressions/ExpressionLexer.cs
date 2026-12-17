@@ -43,6 +43,12 @@ namespace RackCad.Application.Expressions
     /// </summary>
     internal sealed class ExpressionLexer
     {
+        internal const char GreaterOrEqualSign = '≥';
+
+        internal const char LessOrEqualSign = '≤';
+
+        internal const char NotEqualSign = '≠';
+
         private readonly string _text;
         private readonly List<ExpressionToken> _tokens = new List<ExpressionToken>();
         private readonly List<ExpressionDiagnostic> _diagnostics = new List<ExpressionDiagnostic>();
@@ -142,6 +148,12 @@ namespace RackCad.Application.Expressions
                         case '/': Punctuation(ExpressionTokenKind.Slash); break;
                         case '(': Punctuation(ExpressionTokenKind.LeftParenthesis); break;
                         case ')': Punctuation(ExpressionTokenKind.RightParenthesis); break;
+                        case '>':
+                        case '<':
+                        case '=':
+                        case GreaterOrEqualSign:
+                        case LessOrEqualSign:
+                        case NotEqualSign: ScanComparison(character); break;
                         default: ScanUnexpectedCharacter(); break;
                     }
                 }
@@ -492,10 +504,32 @@ namespace RackCad.Application.Expressions
             Add(ExpressionTokenKind.Invalid, start, length, null, 0, false);
         }
 
-        private void Punctuation(ExpressionTokenKind kind)
+        private void Punctuation(ExpressionTokenKind kind, int length = 1)
         {
-            Add(kind, _position, 1, null, 0, true);
-            _position++;
+            Add(kind, _position, length, null, 0, true);
+            _position += length;
+        }
+
+        /// <summary>
+        /// The six comparisons of I-74 Lote 22 (ADR-0067 §1), the longest first, so <c>A&gt;=B</c> is one operator and never two. The signs
+        /// <c>≥</c>, <c>≤</c> and <c>≠</c> are read too; the formatter writes the ones of the keyboard.
+        /// </summary>
+        private void ScanComparison(char character)
+        {
+            var next = CharAt(_position + 1);
+
+            switch (character)
+            {
+                case '>' when next == '=': Punctuation(ExpressionTokenKind.GreaterOrEqual, 2); break;
+                case '<' when next == '=': Punctuation(ExpressionTokenKind.LessOrEqual, 2); break;
+                case '<' when next == '>': Punctuation(ExpressionTokenKind.NotEqual, 2); break;
+                case '>': Punctuation(ExpressionTokenKind.Greater); break;
+                case '<': Punctuation(ExpressionTokenKind.Less); break;
+                case GreaterOrEqualSign: Punctuation(ExpressionTokenKind.GreaterOrEqual); break;
+                case LessOrEqualSign: Punctuation(ExpressionTokenKind.LessOrEqual); break;
+                case NotEqualSign: Punctuation(ExpressionTokenKind.NotEqual); break;
+                default: Punctuation(ExpressionTokenKind.Equal); break;
+            }
         }
 
         // ================================================================ context checks
@@ -648,6 +682,12 @@ namespace RackCad.Application.Expressions
                 case '(':
                 case ')':
                 case ',':
+                case '>':
+                case '<':
+                case '=':
+                case GreaterOrEqualSign:
+                case LessOrEqualSign:
+                case NotEqualSign:
                     return true;
 
                 default:
