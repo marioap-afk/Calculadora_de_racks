@@ -95,10 +95,10 @@ En la guía única de lo pendiente, con el DLL que lo reúne todo. No la ejecuta
 
 ## 8. Resultado
 
-- **Candidato, con el Lote 22:** `85aa22707c`, CI verde (ejecución 50103067775).
+- **Candidato, con el Lote 22:** `78a47e26c`, CI verde (ejecución 50131327593).
 - Junto con el Lote 22, en la rama de este. Suite Core completa sobre la unión (`c49db5c0f`): 22 752 pruebas, 0 fallos. CI verde.
 - Revisión independiente: seis hallazgos; cinco corregidos y uno registrado como límite ([decisiones](../automation/decisions/I-74-L21.md) §4).
-- Prueba de la sesión en AutoCAD, sin terminar: una plantilla de cabecera con `=ALTO` y una de frente con niveles, larguero a piso y alto de tarima por variable y por
-  condición; el cambio redibuja sus racks en una orden, «U» lo deshace y un rack que no admite el valor lo rehúsa todo. Faltan las correcciones de la revisión, la
-  ventana clásica y guardar y volver a abrir.
+- Prueba de la sesión en AutoCAD, terminada: salió bien y encontró un fallo, en la cama suelta, y tres textos, ya corregidos y comprobados otra vez
+  ([decisiones](../automation/decisions/I-74-L21.md) §5). La suite Core completa sobre la copia que junta todo lo pendiente dio
+  22 799 pruebas, 0 fallos.
 - Owner Validation e integración sin autorizar.

@@ -101,4 +101,5 @@ Guía: `docs/automation/evidence/I-74-L20-ov-guide.md`, se escribe con el candid
 
 - Revisión independiente, en tres pasadas: en las decisiones, §4 a §6.
 - Candidato, pruebas y DLL: en la guía de validación.
-- Sin probar en AutoCAD. Owner Validation e integración sin autorizar.
+- Smoke de la sesión en AutoCAD: en las decisiones, §7. Una fórmula en la cama suelta se guardaba mal; está arreglado en la rama del Lote 21 (decisiones, §8).
+- Owner Validation e integración sin autorizar.

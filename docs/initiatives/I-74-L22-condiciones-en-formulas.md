@@ -90,9 +90,9 @@ En la guía única de lo pendiente, con el DLL que lo reúne todo. No la ejecuta
 
 ## 8. Resultado
 
-- **Candidato, con el Lote 21:** `85aa22707c`, CI verde (ejecución 50103067775).
+- **Candidato, con el Lote 21:** `78a47e26c`, CI verde (ejecución 50131327593).
 - Se entrega en la rama del Lote 21, con una sola revisión para los dos ([decisiones del Lote 21](../automation/decisions/I-74-L21.md) §4). Sin hallazgos en el cálculo, la
   lectura ni lo guardado.
-- Prueba de la sesión en AutoCAD, sin terminar: condiciones en una variable de número, en una Sí/No, en tres campos de un Selectivo, en una partida del BOM y en una
-  plantilla de frente; un Cantiléver las acepta en sus campos. Faltan los demás sistemas, la biblioteca y un dibujo anterior.
+- Prueba de la sesión en AutoCAD, terminada: condiciones en los seis sistemas, en el BOM, en plantillas, en la biblioteca y en un dibujo hecho con la versión anterior
+  ([decisiones del Lote 21](../automation/decisions/I-74-L21.md) §5).
 - Owner Validation e integración sin autorizar.
