@@ -101,6 +101,7 @@ en una sesión. Esas van en comentarios de código o en el cuerpo del commit.
 | [0063](0063-partidas-calculadas-del-bom.md) | Partidas calculadas del BOM: cantidades con fórmula sobre las métricas del rack | aceptado |
 | [0064](0064-variables-en-dinamico-y-push-back.md) | Variables en Dinámico y Push Back: un catálogo de campos por sistema sobre las piezas comunes | aceptado |
 | [0065](0065-variables-de-texto-y-propiedades-que-las-siguen.md) | Variables de texto, y propiedades personalizadas de racks y proyecto que las siguen | aceptado |
+| [0067](0067-condiciones-en-las-formulas.md) | Condiciones en las fórmulas: comparaciones, SI, Y, O y NO, y dos clases de resultado, número y condición | aceptado |
 
 Iniciativa `docs/adr-retroactivos` (I-07): los ADR-0006…0018 retro-documentan las trece decisiones de la
 antigua tabla de HANDOFF §7, una por ADR, y fueron **aceptados por el dueño el 2026-07-22** («Sí,
@@ -343,3 +344,8 @@ ningún ADR. El número 0063 lo usa la propuesta del BOM calculado (I-77), todav
 **ADR-0065 nació `aceptado` el 2026-12-16** con el Lote 19 de I-74, por delegación del Owner (decisión 14 de «Acepto todo»,
 [decisiones](../automation/decisions/I-74-L15.md) §5): una variable de texto y las propiedades que la siguen. Complementa ADR-0039; no
 reemplaza a ninguno. Registro en [`docs/automation/decisions/I-74-L19.md`](../automation/decisions/I-74-L19.md).
+
+**ADR-0067 nació `aceptado` el 2026-12-17** con el Lote 22 de I-74, por delegación del Owner (decisión 14 de «Acepto todo»,
+[decisiones](../automation/decisions/I-74-L15.md) §5): condiciones en las fórmulas. Extiende ADR-0040, ADR-0043, ADR-0058 y ADR-0060; no
+reemplaza a ninguno. El número 0066 lo usa el Lote 21, en otra rama. Registro en
+[`docs/automation/decisions/I-74-L22.md`](../automation/decisions/I-74-L22.md).
