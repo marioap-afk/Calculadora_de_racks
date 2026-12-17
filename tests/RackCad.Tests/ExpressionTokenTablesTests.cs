@@ -32,6 +32,14 @@ namespace RackCad.Tests
                 (Mul(Num(1), Num(2)), "mul", BoundExpressionKind.Binary, BoundBinaryOperator.Multiply),
                 (Div(Num(1), Num(2)), "div", BoundExpressionKind.Binary, BoundBinaryOperator.Divide),
                 (Call(FunctionId.Abs, Num(1)), "call", BoundExpressionKind.Call, null),
+
+                // I-74 Lote 22 (ADR-0067): las comparaciones, al final.
+                (BoundExpression.Binary(BoundBinaryOperator.GreaterThan, Num(1), Num(2)), "gt", BoundExpressionKind.Binary, BoundBinaryOperator.GreaterThan),
+                (BoundExpression.Binary(BoundBinaryOperator.LessThan, Num(1), Num(2)), "lt", BoundExpressionKind.Binary, BoundBinaryOperator.LessThan),
+                (BoundExpression.Binary(BoundBinaryOperator.GreaterThanOrEqual, Num(1), Num(2)), "ge", BoundExpressionKind.Binary, BoundBinaryOperator.GreaterThanOrEqual),
+                (BoundExpression.Binary(BoundBinaryOperator.LessThanOrEqual, Num(1), Num(2)), "le", BoundExpressionKind.Binary, BoundBinaryOperator.LessThanOrEqual),
+                (BoundExpression.Binary(BoundBinaryOperator.Equal, Num(1), Num(2)), "eq", BoundExpressionKind.Binary, BoundBinaryOperator.Equal),
+                (BoundExpression.Binary(BoundBinaryOperator.NotEqual, Num(1), Num(2)), "ne", BoundExpressionKind.Binary, BoundBinaryOperator.NotEqual),
             };
 
             foreach (var caso in casos)
@@ -42,7 +50,7 @@ namespace RackCad.Tests
                 Assert.Equal(caso.Operator, binaryOperator);
             }
 
-            Assert.Equal(new[] { "number", "ref", "neg", "add", "sub", "mul", "div", "call" }, BoundExpressionTokens.NodeTokens);
+            Assert.Equal(new[] { "number", "ref", "neg", "add", "sub", "mul", "div", "call", "gt", "lt", "ge", "le", "eq", "ne" }, BoundExpressionTokens.NodeTokens);
 
             foreach (var token in new[] { "Number", "REF", "Neg", "Add", "negate", "reference", "binary", "expression", string.Empty, "number " })
             {
@@ -60,6 +68,9 @@ namespace RackCad.Tests
                      {
                          (BoundBinaryOperator.Add, "add"), (BoundBinaryOperator.Subtract, "sub"),
                          (BoundBinaryOperator.Multiply, "mul"), (BoundBinaryOperator.Divide, "div"),
+                         (BoundBinaryOperator.GreaterThan, "gt"), (BoundBinaryOperator.LessThan, "lt"),
+                         (BoundBinaryOperator.GreaterThanOrEqual, "ge"), (BoundBinaryOperator.LessThanOrEqual, "le"),
+                         (BoundBinaryOperator.Equal, "eq"), (BoundBinaryOperator.NotEqual, "ne"),
                      })
             {
                 Assert.Equal(token, BoundExpressionTokens.OperatorToken(op));
@@ -67,14 +78,14 @@ namespace RackCad.Tests
                 Assert.Equal(op, parsed);
             }
 
-            foreach (var token in new[] { "Add", "+", "-", "subtract", "MUL", "neg", string.Empty })
+            foreach (var token in new[] { "Add", "+", "-", "subtract", "MUL", "neg", ">", "GT", "gte", "!=", string.Empty })
             {
                 Assert.False(BoundExpressionTokens.TryParseOperatorToken(token, out _), "«" + token + "» no es un operador");
             }
 
             Assert.False(BoundExpressionTokens.TryParseOperatorToken(null, out _));
-            Assert.Equal(new[] { 1, 2, 3, 4 }, Enum.GetValues<BoundBinaryOperator>().Select(value => (int)value));
-            Assert.Throws<ArgumentOutOfRangeException>(() => BoundExpressionTokens.OperatorToken((BoundBinaryOperator)5));
+            Assert.Equal(Enumerable.Range(1, 10), Enum.GetValues<BoundBinaryOperator>().Select(value => (int)value));
+            Assert.Throws<ArgumentOutOfRangeException>(() => BoundExpressionTokens.OperatorToken((BoundBinaryOperator)11));
         }
 
         /// <summary>

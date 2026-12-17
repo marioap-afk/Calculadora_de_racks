@@ -234,6 +234,12 @@ namespace RackCad.Tests
                 case SyntaxBinaryOperator.Subtract: return "-";
                 case SyntaxBinaryOperator.Multiply: return "*";
                 case SyntaxBinaryOperator.Divide: return "/";
+                case SyntaxBinaryOperator.GreaterThan: return ">";
+                case SyntaxBinaryOperator.LessThan: return "<";
+                case SyntaxBinaryOperator.GreaterThanOrEqual: return ">=";
+                case SyntaxBinaryOperator.LessThanOrEqual: return "<=";
+                case SyntaxBinaryOperator.Equal: return "=";
+                case SyntaxBinaryOperator.NotEqual: return "<>";
                 default: throw new InvalidOperationException("Operador binario no contemplado: " + op);
             }
         }

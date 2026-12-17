@@ -241,7 +241,7 @@ namespace RackCad.Tests
             var propiedades = typeof(SymbolEntry).GetProperties(BindingFlags.Public | BindingFlags.Instance);
 
             Assert.Equal(
-                new[] { "Definition", "DisplayName", "Id", "Scope" },
+                new[] { "Definition", "DisplayName", "Id", "ResultKind", "Scope" }, // ResultKind: número o condición (I-74 Lote 22, ADR-0067 §3)
                 propiedades.Select(property => property.Name).OrderBy(name => name, StringComparer.Ordinal));
 
             Assert.DoesNotContain(

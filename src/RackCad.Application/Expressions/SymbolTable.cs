@@ -98,7 +98,16 @@ namespace RackCad.Application.Expressions
     /// </summary>
     public sealed class SymbolEntry
     {
-        public SymbolEntry(SymbolId id, SymbolScope scope, string displayName, SymbolDefinition definition)
+        /// <param name="resultKind">
+        /// What the symbol is worth in a formula (I-74 Lote 22, ADR-0067 §3): a number, a condition, or null for one that never enters a formula
+        /// (a list, a text). The adapter that knows its type says it.
+        /// </param>
+        public SymbolEntry(
+            SymbolId id,
+            SymbolScope scope,
+            string displayName,
+            SymbolDefinition definition,
+            ExpressionResultKind? resultKind = ExpressionResultKind.Number)
         {
             if (scope != SymbolScope.Project && scope != SymbolScope.Rack)
             {
@@ -109,6 +118,7 @@ namespace RackCad.Application.Expressions
             Scope = scope;
             DisplayName = displayName ?? throw new ArgumentNullException(nameof(displayName));
             Definition = definition ?? throw new ArgumentNullException(nameof(definition));
+            ResultKind = resultKind;
         }
 
         public SymbolId Id { get; }
@@ -118,6 +128,9 @@ namespace RackCad.Application.Expressions
         public string DisplayName { get; }
 
         public SymbolDefinition Definition { get; }
+
+        /// <summary>A number, a condition, or null for a symbol that never enters a formula.</summary>
+        public ExpressionResultKind? ResultKind { get; }
     }
 
     /// <summary>
