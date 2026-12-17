@@ -364,6 +364,8 @@ namespace RackCad.Tests
             Assert.Equal("f1", plan.Racks[0].Selective.Design.Bays[1].FrenteTemplateId); // still on the template
             Assert.Equal(62.0, DrawingTemplatesRegister.Parse(plan.RegisterJson).Systems.Single().Levels[0].Pallet.Alto);
             Assert.Contains("«Tres niveles» tiene ya los valores nuevos", plan.DoneText);
+            Assert.Equal(new[] { "Tres niveles" }, VariablesDoorRules.AnswerForWrite(3, true, plan.RackIds, 1, false, null, templates: plan).Templates); // the page names them
+            Assert.Empty(VariablesDoorRules.AnswerForWrite(3, false, plan.RackIds, 0, true, null, templates: plan).Templates);
             var (reason, follows, ids, _) = DrawingTemplatesRules.FollowedRacks(register, racks, Lengths(50.0), Lengths(62.0), Catalog);
             Assert.Null(reason);
             Assert.True(follows);

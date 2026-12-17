@@ -929,7 +929,7 @@ namespace RackCad.UI.VentanaRackCad
                 Select(null);
                 var said = "Variables escritas en el dibujo: " + Count(count, "cambio", "cambios")
                            + (names.Count == 0 ? "; no se redibujó ningún rack" : (names.Count == 1 ? "; se redibujó " : "; se redibujaron ") + ProjectVariablesBatch.List(names))
-                           + VariablesDoorRules.PropertiesText(written.PropertyRacks) + ". Un «U» en AutoCAD lo deshace todo.";
+                           + VariablesDoorRules.PropertiesText(written.PropertyRacks) + TemplatesFollowPlan.DoneTextOf(written.Templates) + ". Un «U» en AutoCAD lo deshace todo.";
                 var notices = string.Concat((written.Notices ?? Array.Empty<VariablesRackNotice>())
                     .Select(notice => " " + (notice.RackId == null ? string.Empty : NameOfRack(notice.RackId) + ": ") + notice.Text));
                 Say((propertiesFailed
@@ -1018,7 +1018,7 @@ namespace RackCad.UI.VentanaRackCad
                 Say("Comprobado: «Actualizar» no lo escribiría. " + refusal, true);
             else if (IsDirty)
                 Say("Comprobado: sin errores. «Actualizar» escribirá " + Count(_changes.Count, "cambio", "cambios") + " y redibujará "
-                    + Count(RedrawNames.Count, "rack", "racks") + ".", false);
+                    + Count(RedrawNames.Count, "rack", "racks") + "." + (_templates.MeasuredText is { } measured ? " " + measured : string.Empty), false);
             else
                 Say("Sin cambios: la página coincide con lo último que se leyó del dibujo o se escribió en él.", false);
         }

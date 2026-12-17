@@ -72,6 +72,9 @@ namespace RackCad.Application.VentanaRackCad
     {
         /// <summary>The racks whose custom properties got the text of a variable (I-74 Lote 19, ADR-0065), by their name; they were not drawn again.</summary>
         public IReadOnlyList<string> PropertyRacks { get; init; } = Array.Empty<string>();
+
+        /// <summary>The templates of the drawing that took the new values (I-74 Lote 21, ADR-0066), by their name.</summary>
+        public IReadOnlyList<string> Templates { get; init; } = Array.Empty<string>();
     }
 
     /// <summary>
@@ -337,13 +340,14 @@ namespace RackCad.Application.VentanaRackCad
             // I-74 Lote 19 (ADR-0065): the racks whose properties follow a text, by their name: they are not drawn again.
             var followed = !variablesWritten || properties == null ? Array.Empty<string>()
                 : properties.Select(rack => string.IsNullOrWhiteSpace(rack.RackName) ? "un rack sin nombre" : rack.RackName.Trim()).ToArray();
+            var changed = variablesWritten && templates != null ? templates.Templates : Array.Empty<string>();
             var racks = redrawnRacks ?? Array.Empty<string>();
             var written = variablesWritten ? notices : null; // of what was not written there is nothing to check
             if (propertiesError != null)
             {
                 return new VariablesDoorWritten(requestId, variablesWritten, variablesWritten
                     ? "AutoCAD escribió las variables, pero no las propiedades del proyecto: " + propertiesError + " Las propiedades siguen sin escribir."
-                    : "No se escribió nada: " + propertiesError, variablesWritten ? racks : Array.Empty<string>(), viewsRedrawn, propertiesError, written, registryWritten) { PropertyRacks = followed };
+                    : "No se escribió nada: " + propertiesError, variablesWritten ? racks : Array.Empty<string>(), viewsRedrawn, propertiesError, written, registryWritten) { PropertyRacks = followed, Templates = changed };
             }
 
             return new VariablesDoorWritten(requestId, variablesWritten || propertiesWritten,
@@ -351,8 +355,8 @@ namespace RackCad.Application.VentanaRackCad
                     ? " sin redibujar ningún rack"
                     : " y redibujó " + racks.Count + (racks.Count == 1 ? " rack" : " racks") + " (" + viewsRedrawn + (viewsRedrawn == 1 ? " vista" : " vistas") + ")")
                 + PropertiesText(followed)
-                + (templates?.DoneText ?? string.Empty)
-                + ". Un «U» en AutoCAD lo deshace todo.", racks, viewsRedrawn, Notices: written, RegistryWritten: registryWritten) { PropertyRacks = followed };
+                + TemplatesFollowPlan.DoneTextOf(changed)
+                + ". Un «U» en AutoCAD lo deshace todo.", racks, viewsRedrawn, Notices: written, RegistryWritten: registryWritten) { PropertyRacks = followed, Templates = changed };
         }
     }
 }

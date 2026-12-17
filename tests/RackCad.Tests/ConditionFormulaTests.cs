@@ -258,6 +258,8 @@ namespace RackCad.Tests
 
             Assert.Equal("«ALTO» da un número, y aquí va una condición: escribe una comparación, por ejemplo =ALTO > 200.", Refused(plate, "=ALTO"));
             Assert.Equal("«REFUERZO» da Sí o No, y aquí va un número: usa =SI(REFUERZO, 1, 0).", Refused(peralte, "=REFUERZO"));
+            Assert.Equal("Usa punto decimal (6.5). La coma solo separa argumentos, con un espacio detrás: MAX(A, 5).", Refused(peralte, "=SI(ALTO > 200,3,2)")); // as «Variables» says it
+            Assert.Null(Refused(peralte, "=ALTO +")); // each field says it in its own words
             Assert.Equal("«ALTO > 2» da Sí o No, y aquí va un número: usa =SI(ALTO > 2, 1, 0).", Refused(peralte, "=ALTO > 2"));
             Assert.Equal("«REFUERZO» da Sí o No, y ahí va un número: usa SI(REFUERZO, 1, 0).", Refused(peralte, "=REFUERZO * 4"));
             Assert.Equal("SI lleva tres argumentos: SI(condición, valor si se cumple, valor si no).", Refused(peralte, "=SI(REFUERZO, 4)"));
@@ -419,6 +421,49 @@ namespace RackCad.Tests
             var opened = CabeceraTemplateFormulas.Plan(cabecera, capture.Formulas, Read(Register(alto: 150.0)), Catalog);
             Assert.Null(opened.Notice);
             Assert.Equal((false, 42.0), Of(opened.Read.Design));
+        }
+
+        /// <summary>Smoke of the Lote 22: a loose cama is kept by a store of its own, that did not know the formulas, so the drawing could not be read again.</summary>
+        [Fact]
+        public void TheFieldsOfALooseCamaFollowTheirConditionsInTheDrawing()
+        {
+            var register = Register(alto: 90.0);
+            Assert.True(CamaLinkedProperties.TryGet(CamaLinkedProperties.Length, out var row));
+            var draft = new CamaDraftEditor(Catalog, CamaLinkedPropertyTests.Bed(), "C");
+            var state = Formula(row, "=SI(ALTO > 100, 120, 144)", register, 96.0, out var value);
+            Assert.Null(draft.Change(() => draft.SetSource(new[] { CamaLinkedProperties.Length }, state, value, null)));
+            var json = new FlowBedConfigurationStore().Serialize(draft.Snapshot());
+            Assert.Contains("\"Node\"", json); // the tree every design stores, not the members of its class
+
+            var entry = ProjectVariableScanProjection.Project("1A",
+                new RackEmbedDocument { Kind = RackEmbedDocument.KindCama, Id = RackA, Name = "C", Section = -1, Design = json }, 1);
+            var moved = Plan(register, new[] { entry }, new ProjectVariableDraftRow(Alto, false, "ALTO", "110"));
+            Assert.True(moved.IsSuccess, string.Join(" | ", moved.Errors.Select(error => error.Text)));
+            var mutation = Assert.Single(moved.Plan.LinkedMutations);
+            Assert.Equal((144.0, 120.0), (mutation.Before.Cama.LaneDepth, mutation.Output.Cama.LaneDepth));
+        }
+
+        /// <summary>The store of every kind keeps a formula: what a rack is read with in the drawing, and not only what its editor shows.</summary>
+        [Fact]
+        public void TheStoreOfEveryKindKeepsAFormula()
+        {
+            var formula = ValueLinksJson.Write(SelectivePropertyValueDocument.FromExpression(
+                new LinkedPropertyExpressionAuthoring(LinkedPropertyAuthoringContext.For(Selective(PeralteToken), Usable(Register()))).Run("=SI(ALTO > 200, 4, 3)").Expression));
+            var projects = new RackProjectStore();
+            var dynamic = DynamicLinkedPropertyTests.Draft(fronts: 2, levels: 3).Design;
+            var pushBack = PushBackLinkedPropertyTests.Draft().Design;
+            var cantilever = CantileverLinkedPropertyTests.Draft().Design;
+            var cama = CamaLinkedPropertyTests.Bed();
+            var cabecera = CabeceraLinkedPropertyTests.Formed();
+            foreach (var links in new[] { dynamic.ValueLinks, pushBack.ValueLinks, cantilever.ValueLinks, cama.ValueLinks, cabecera.ValueLinks }) links["una.propiedad"] = formula;
+
+            foreach (var (kind, json) in new[]
+                     {
+                         (RackEmbedDocument.KindDynamic, projects.Serialize(RackProject.ForDynamic(dynamic))), (RackEmbedDocument.KindPushBack, projects.Serialize(RackProject.ForPushBack(pushBack))),
+                         (RackEmbedDocument.KindCantilever, projects.Serialize(RackProject.ForCantilever(cantilever))), (RackEmbedDocument.KindCama, new FlowBedConfigurationStore().Serialize(cama)),
+                         (RackEmbedDocument.KindCabecera, projects.Serialize(RackProject.ForSelective(cabecera))),
+                     })
+                Assert.Equal((kind, formula), (kind, LinkedRackDesign.Read(kind, json).Links["una.propiedad"]));
         }
 
         // ------------------------------------------------------------------ the library of the Selectivo

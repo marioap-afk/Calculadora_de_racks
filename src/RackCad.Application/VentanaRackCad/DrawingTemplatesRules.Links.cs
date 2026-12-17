@@ -55,9 +55,14 @@ namespace RackCad.Application.VentanaRackCad
         public IReadOnlyList<string> RackIds => Racks.Select(rack => rack.RackId).ToList();
 
         /// <summary>«; la plantilla «A» tiene ya los valores nuevos», for the answer of the write; empty when none changed.</summary>
-        public string DoneText => Templates.Count == 0 ? string.Empty
-            : "; " + (Templates.Count == 1 ? "la plantilla " : "las plantillas ") + UpdateAllText.List(Templates.Select(UpdateAllText.Quoted))
-              + (Templates.Count == 1 ? " tiene" : " tienen") + " ya los valores nuevos";
+        public string DoneText => DoneTextOf(Templates);
+
+        public static string DoneTextOf(IReadOnlyList<string> templates) => templates is not { Count: > 0 } ? string.Empty
+            : "; " + WordsOf(templates) + (templates.Count == 1 ? " tiene" : " tienen") + " ya los valores nuevos";
+
+        /// <summary>«la plantilla «A»», «las plantillas «A» y «B»».</summary>
+        internal static string WordsOf(IReadOnlyList<string> templates)
+            => (templates.Count == 1 ? "la plantilla " : "las plantillas ") + UpdateAllText.List(templates.Select(UpdateAllText.Quoted));
     }
 
     /// <summary>
@@ -67,6 +72,10 @@ namespace RackCad.Application.VentanaRackCad
     public sealed record TemplatesPreview(string Reason, IReadOnlyList<string> Templates, IReadOnlyList<string> RackIds, string Notice = null)
     {
         public static TemplatesPreview Nothing { get; } = new TemplatesPreview(null, Array.Empty<string>(), Array.Empty<string>());
+
+        /// <summary>The racks of a template are judged with their drawing in front, by the write: «Comprobar» says so instead of promising it. Null when there is none.</summary>
+        public string MeasuredText => Templates.Count == 0 || RackIds.Count == 0 ? null
+            : "Los racks que usan " + TemplatesFollowPlan.WordsOf(Templates) + " se miden al escribir: si alguno no admite los valores nuevos, no se escribe nada.";
     }
 
     /// <summary>

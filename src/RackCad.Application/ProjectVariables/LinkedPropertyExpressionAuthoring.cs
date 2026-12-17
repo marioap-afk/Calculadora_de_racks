@@ -246,7 +246,7 @@ namespace RackCad.Application.ProjectVariables
         }
 
         private static LinkedPropertyEditDiagnostic Map(ExpressionDiagnostic diagnostic, string source)
-            => CodeOf(diagnostic.Code) is var code && code == LinkedPropertyEditDiagnosticCode.Condition
+            => CodeOf(diagnostic.Code) is var code && (code == LinkedPropertyEditDiagnosticCode.Condition || diagnostic.Code == ExpressionDiagnosticCode.AmbiguousDecimalComma)
                 ? new LinkedPropertyEditDiagnostic(code, ProjectVariableDiagnosticText.Describe(new[] { diagnostic.Code }, source, new[] { diagnostic.Span }))
                 : new LinkedPropertyEditDiagnostic(code);
 

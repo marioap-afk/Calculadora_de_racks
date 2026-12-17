@@ -108,6 +108,7 @@ namespace RackCad.Application.Persistence
             };
 
             options.Converters.Add(new JsonStringEnumConverter());
+            PersistedBoundExpressionJson.AddConverter(options); // ADR-0064: a field of a loose cama may be governed by a formula
             return options;
         }
     }

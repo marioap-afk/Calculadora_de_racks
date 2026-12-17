@@ -95,12 +95,16 @@ namespace RackCad.UI.Tests
             variables.InspectorDefinition = "54";
             variables.CommitInspectorDefinition();
             Assert.Equal(new[] { "SEL-1" }, variables.RedrawnRackIds);
+            variables.Check(); // it has not the drawing of the racks of the template in front
+            Assert.Equal("Comprobado: sin errores. «Actualizar» escribirá 1 cambio y redibujará 1 rack. Los racks que usan la plantilla «Tres niveles» se miden al escribir: "
+                         + "si alguno no admite los valores nuevos, no se escribe nada.", variables.Message);
             variables.RequestWrite();
             door.AnswerVariablesWrite();
 
             Assert.Equal(54.0, door.Register.Systems.Single().Levels[0].Pallet.Alto);
             Assert.Equal(54.0, door.Design("SEL-1").Bays[0].Levels[0].Pallet.Alto);
-            Assert.Contains("se redibujó Selectivo A", variables.Message);
+            Assert.StartsWith("Variables escritas en el dibujo: 1 cambio; se redibujó Selectivo A; la plantilla «Tres niveles» tiene ya los valores nuevos. Un «U» en AutoCAD lo deshace todo.",
+                variables.Message);
             Assert.True(uses.DrawingChange.IsChanged);
             Assert.False(other.DrawingChange.IsChanged);
 
