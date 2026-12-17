@@ -54,7 +54,7 @@ namespace RackCad.Application.ProjectVariables
                 return registryFailure;
             }
 
-            // I-74 Lote 06 (ADR-0058): a new Sí/No has no formula, and a new length does not read a Sí/No (the classic window creates lengths).
+            // A new Sí/No has a condition and a new length a number (ADR-0058, ADR-0067 §5; the classic window creates lengths).
             if (TypeRefusal(usable, type, definition) is { } typeRefusal)
             {
                 return VariableMutationPreflightResult.Failed(typeRefusal);
@@ -195,15 +195,13 @@ namespace RackCad.Application.ProjectVariables
             IReadOnlyList<ProjectVariableScanEntry> entries, SelectiveLinkedContext context)
             => ChangeDefinition(registry, variableId, definition, entries, context);
 
-        // Why a definition does not suit a variable of that type (ADR-0058 §§1-2, ADR-0059 §3); null when it does.
+        // Why a definition does not suit a variable of that type (ADR-0058 §§1-2, ADR-0059 §3, ADR-0067 §5); null when it does.
         private static string TypeRefusal(UsableProjectVariablesRegistry usable, VariableType type, VariableDefinition definition)
         {
             if (definition == null) return null;
-            if (type == VariableType.Boolean)
+            if (type == VariableType.Boolean && definition.Kind == VariableDefinitionKind.Literal)
             {
-                return definition.Kind == VariableDefinitionKind.Literal && VariableTypes.Admits(type, definition.LiteralValue)
-                    ? null
-                    : "Una variable Sí/No solo vale Sí o No, sin fórmula.";
+                return VariableTypes.Admits(type, definition.LiteralValue) ? null : "Una variable Sí/No solo vale Sí o No, o una condición.";
             }
 
             if (type == VariableType.Text) return TextElsewhereText; // I-74 Lote 19 (ADR-0065 with ADR-0052)
@@ -216,19 +214,34 @@ namespace RackCad.Application.ProjectVariables
                 return ChoiceCodes.TextOf(definition.LiteralValue) is { } text ? SelectiveChoiceOffers.NotAnOption(type, null, text) : null;
             }
 
-            if (definition.Kind != VariableDefinitionKind.Expression) return null;
-            var other = RackCad.Application.Expressions.BoundExpressionDependencies.DirectDependencies(definition.ExpressionValue)
-                .Select(symbol => VariableId.TryParse(symbol.Key, out var id) && usable.TryGetTarget(id, out var target) ? target : null)
-                .FirstOrDefault(target => target != null && !VariableTypes.IsNumeric(target.VariableType)); // a number enters it (ADR-0060 §1)
-            return other == null ? null : NotInAFormulaText(other.Name, other.VariableType);
+            return definition.Kind == VariableDefinitionKind.Expression ? FormulaRefusal(usable, type, definition.ExpressionValue) : null;
         }
 
         /// <summary>
-        /// Why a variable that is not a length does not enter a formula: ««PLACA» es una variable Sí/No: no entra en una fórmula.» or
-        /// ««LARGUERO_A» es una variable de lista (Larguero): no entra en una fórmula.» (ADR-0058 §2, ADR-0059 §3).
+        /// Why a formula does not suit a variable of <paramref name="type"/>; null when it does: it reads a list or a text, which enter no
+        /// formula, or it gives Sí or No where a number goes, or the reverse (ADR-0067 §5). <paramref name="written"/> is the formula as it is
+        /// written; without it, the names of <paramref name="usable"/> write it.
+        /// </summary>
+        internal static string FormulaRefusal(UsableProjectVariablesRegistry usable, VariableType type, BoundExpression formula, string written = null)
+        {
+            var other = BoundExpressionDependencies.DirectDependencies(formula)
+                .Select(symbol => usable != null && VariableId.TryParse(symbol.Key, out var id) && usable.TryGetTarget(id, out var target) ? target : null)
+                .FirstOrDefault(target => target != null && VariableTypes.StoresText(target.VariableType));
+            if (other != null) return NotInAFormulaText(other.Name, other.VariableType);
+            if (VariableTypes.ResultKindOf(type) is not { } wanted) return null;
+
+            var symbols = (usable == null ? ProjectVariablesExpressionAdapter.From(Array.Empty<ProjectVariable>()) : ProjectVariablesExpressionAdapter.From(usable)).Symbols;
+            return ExpressionResultKinds.Gives(formula, symbols, wanted)
+                ? null
+                : ProjectVariableDiagnosticText.OtherKind(wanted, written ?? ExpressionFormatter.Format(formula, symbols));
+        }
+
+        /// <summary>
+        /// Why a variable of a list or of text does not enter a formula: ««LARGUERO_A» es una variable de lista (Larguero): no entra en una
+        /// fórmula.» (ADR-0059 §3, ADR-0065).
         /// </summary>
         internal static string NotInAFormulaText(string name, VariableType type)
-            => "«" + name + "» es una variable " + (type == VariableType.Boolean ? "Sí/No" : type == VariableType.Text ? "de texto" : "de lista (" + VariableTypes.ListName(type) + ")")
+            => "«" + name + "» es una variable " + (type == VariableType.Text ? "de texto" : "de lista (" + VariableTypes.ListName(type) + ")")
                + ": no entra en una fórmula.";
 
         /// <summary>
@@ -260,7 +273,7 @@ namespace RackCad.Application.ProjectVariables
                 return Missing(variableId);
             }
 
-            // I-74 Lote 06 (ADR-0058): a Sí/No only ever holds Sí or No, and never enters the formula of a length.
+            // A Sí/No only ever holds Sí or No, or a condition, and a length or a number never a condition (ADR-0058, ADR-0067 §5).
             if (TypeRefusal(usable, currentTarget.VariableType, definition) is { } typeRefusal)
             {
                 return VariableMutationPreflightResult.Failed(typeRefusal);

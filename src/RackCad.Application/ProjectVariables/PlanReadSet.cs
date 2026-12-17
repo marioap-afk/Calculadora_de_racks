@@ -70,7 +70,8 @@ namespace RackCad.Application.ProjectVariables
         {
             if (code != ExpressionDiagnosticCode.DivisionByZero &&
                 code != ExpressionDiagnosticCode.NonFiniteResult &&
-                code != ExpressionDiagnosticCode.NonCanonicalForm)
+                code != ExpressionDiagnosticCode.NonCanonicalForm &&
+                code != ExpressionDiagnosticCode.ResultKindMismatch)
             {
                 throw new ArgumentOutOfRangeException(nameof(code), code, "This intrinsic diagnostic requires structured data or is not a source-local failure.");
             }

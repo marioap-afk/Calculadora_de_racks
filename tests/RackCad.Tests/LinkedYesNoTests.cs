@@ -13,8 +13,8 @@ using static RackCad.Tests.PostPeralteCommitFixture;
 namespace RackCad.Tests
 {
     /// <summary>
-    /// I-74 Lote 06 (ADR-0058): the variables «Sí/No» and the nine yes/no of the Selectivo that they govern. A Sí/No holds 1 or 0 and has no
-    /// formula; it never enters the formula of a length, and a yes/no is governed only by one of them, by its name.
+    /// I-74 Lote 06 (ADR-0058): the variables «Sí/No» and the nine yes/no of the Selectivo that they govern. A Sí/No holds 1 or 0. Since the
+    /// Lote 22 (ADR-0067) its formula is a condition, and so is the one of a yes/no: a number goes in neither (<see cref="ConditionFormulaTests"/>).
     /// </summary>
     public class LinkedYesNoTests
     {
@@ -133,10 +133,12 @@ namespace RackCad.Tests
         }
 
         [Theory]
-        [InlineData("=Peralte", "Una variable Sí/No no tiene fórmula: elige Sí o No.")]
-        [InlineData("2", "Elige Sí o No.")]
-        [InlineData("", "Elige Sí o No.")]
-        public void ASiNoVariableTakesNoFormulaAndNoOtherNumber(string text, string says)
+        [InlineData("=Peralte", "«Peralte» da un número, y aquí va una condición: escribe una comparación, por ejemplo =ALTO > 200.")]
+        [InlineData("=1", "«1» da un número, y aquí va una condición: escribe una comparación, por ejemplo =ALTO > 200.")]
+        [InlineData("2", "Escribe Sí o No, o «=» y una condición, por ejemplo =ALTO > 200.")]
+        [InlineData("", "Escribe Sí o No, o «=» y una condición, por ejemplo =ALTO > 200.")]
+        [InlineData("=", "Después de «=» va la condición, por ejemplo =ALTO > 200.")]
+        public void ASiNoVariableTakesNoNumber(string text, string says)
         {
             var result = Batch(Register(placa: true), new ProjectVariableDraftRow("nueva", true, "PISO", text, Type: VariableType.Boolean));
             Assert.Equal(says, ErrorOf(result, "nueva"));
@@ -160,13 +162,13 @@ namespace RackCad.Tests
         }
 
         [Theory]
-        [InlineData("=PLACA")]
-        [InlineData("=PLACA*12")]
-        [InlineData("=Peralte+PLACA")]
-        public void ASiNoNeverEntersTheFormulaOfALength(string formula)
+        [InlineData("=PLACA", "«PLACA» da Sí o No, y aquí va un número: usa =SI(PLACA, 1, 0).")]
+        [InlineData("=PLACA*12", "«PLACA» da Sí o No, y ahí va un número: usa SI(PLACA, 1, 0).")]
+        [InlineData("=Peralte+PLACA", "«PLACA» da Sí o No, y ahí va un número: usa SI(PLACA, 1, 0).")]
+        public void ASiNoIsNeverANumberOfTheFormulaOfALength(string formula, string says)
         {
             var result = Batch(Register(placa: true), new ProjectVariableDraftRow("nueva", true, "ALTO", formula));
-            Assert.Equal("«PLACA» es una variable Sí/No: no entra en una fórmula.", ErrorOf(result, "nueva"));
+            Assert.Equal(says, ErrorOf(result, "nueva"));
         }
 
         [Fact]
@@ -176,34 +178,33 @@ namespace RackCad.Tests
             var noEntries = Array.Empty<ProjectVariableScanEntry>();
 
             Assert.True(ProjectVariableMutationPreflight.Create(register, "PISO", VariableType.Boolean, VariableDefinition.Literal(0.0)).IsSuccess);
-            Assert.Equal("Una variable Sí/No solo vale Sí o No, sin fórmula.",
+            Assert.Equal("Una variable Sí/No solo vale Sí o No, o una condición.",
                 ProjectVariableMutationPreflight.Create(register, "PISO", VariableType.Boolean, VariableDefinition.Literal(2.0)).Error);
-            Assert.Equal("Una variable Sí/No solo vale Sí o No, sin fórmula.",
-                ProjectVariableMutationPreflight.Create(register, "PISO", VariableType.Boolean,
-                    G9ContractTestSupport.ExpressionDefinition(BoundExpression.Reference(SymbolId.ProjectVariable(B)))).Error);
+            Assert.True(ProjectVariableMutationPreflight.Create(register, "PISO", VariableType.Boolean,
+                G9ContractTestSupport.ExpressionDefinition(BoundExpression.Reference(SymbolId.ProjectVariable(B)))).IsSuccess);
 
-            // A new length does not read a Sí/No either: the classic window creates lengths with a formula (review of the lote, finding 1).
-            Assert.Equal("«PLACA» es una variable Sí/No: no entra en una fórmula.",
+            // A new length does not add a Sí/No either: the classic window creates lengths with a formula (review of the lote, finding 1).
+            Assert.Equal("«Peralte + PLACA» da Sí o No, y aquí va un número: usa =SI(Peralte + PLACA, 1, 0).",
                 ProjectVariableMutationPreflight.Create(register, "ALTO2", VariableType.Length, G9ContractTestSupport.ExpressionDefinition(BoundExpression.Binary(
                     BoundBinaryOperator.Add, BoundExpression.Reference(SymbolId.ProjectVariable(X)), BoundExpression.Reference(SymbolId.ProjectVariable(B))))).Error);
             Assert.True(ProjectVariableMutationPreflight.Create(register, "ALTO2", VariableType.Length,
                 G9ContractTestSupport.ExpressionDefinition(BoundExpression.Reference(SymbolId.ProjectVariable(X)))).IsSuccess);
 
             Assert.True(ProjectVariableMutationPreflight.ChangeDefinition(register, VariableId.Parse(B), VariableDefinition.Literal(0.0), noEntries).IsSuccess);
-            Assert.Equal("Una variable Sí/No solo vale Sí o No, sin fórmula.",
+            Assert.Equal("Una variable Sí/No solo vale Sí o No, o una condición.",
                 ProjectVariableMutationPreflight.ChangeDefinition(register, VariableId.Parse(B), VariableDefinition.Literal(3.0), noEntries).Error);
-            Assert.Equal("Una variable Sí/No solo vale Sí o No, sin fórmula.",
+            Assert.Equal("«Peralte» da un número, y aquí va una condición: escribe una comparación, por ejemplo =ALTO > 200.",
                 ProjectVariableMutationPreflight.ChangeDefinition(
                     register, VariableId.Parse(B), G9ContractTestSupport.ExpressionDefinition(BoundExpression.Reference(SymbolId.ProjectVariable(X))), noEntries).Error);
-            Assert.Equal("«PLACA» es una variable Sí/No: no entra en una fórmula.",
+            Assert.Equal("«PLACA» da Sí o No, y aquí va un número: usa =SI(PLACA, 1, 0).",
                 ProjectVariableMutationPreflight.ChangeDefinition(
                     register, VariableId.Parse(X), G9ContractTestSupport.ExpressionDefinition(BoundExpression.Reference(SymbolId.ProjectVariable(B))), noEntries).Error);
         }
 
-        // ------------------------------------------------------------------ a yes/no takes only the name of a variable Sí/No
+        // ------------------------------------------------------------------ a yes/no takes the name of a variable Sí/No or a condition, never a number
 
         [Fact]
-        public void AYesNoIsGovernedOnlyByTheNameOfAVariableSiNo()
+        public void AYesNoIsGovernedByTheNameOfAVariableSiNoOrByACondition()
         {
             var row = Row(SelectiveYesNoProperties.DrawBasePlate.Value);
             var context = LinkedPropertyAuthoringContext.For(row, Usable(Register(placa: false)));
@@ -213,15 +214,25 @@ namespace RackCad.Tests
             Assert.True(linked.Succeeded);
             Assert.Equal(0.0, linked.Value);
 
-            foreach (var other in new[] { "=PLACA+0", "=PLACA*1", "=1", "=0" })
+            var condition = authoring.Run("=Peralte > 4");
+            Assert.True(condition.Succeeded);
+            Assert.Equal(1.0, condition.Value);
+            Assert.Equal("Peralte > 4", authoring.Format(condition.Expression));
+
+            foreach (var (other, code) in new[]
+                     {
+                         ("=PLACA+0", LinkedPropertyEditDiagnosticCode.Condition), ("=PLACA*1", LinkedPropertyEditDiagnosticCode.Condition),
+                         ("=1", LinkedPropertyEditDiagnosticCode.OtherResultKind), ("=0", LinkedPropertyEditDiagnosticCode.OtherResultKind),
+                         ("=Peralte", LinkedPropertyEditDiagnosticCode.OtherResultKind),
+                     })
             {
                 var refused = authoring.Run(other);
                 Assert.False(refused.Succeeded, other);
-                Assert.Equal(LinkedPropertyEditDiagnosticCode.OnlyAVariable, Assert.Single(refused.Diagnostics).Code);
+                Assert.Equal(code, Assert.Single(refused.Diagnostics).Code);
+                Assert.False(string.IsNullOrWhiteSpace(refused.Diagnostics[0].Words), other);
             }
 
             // A length is not offered to a yes/no, nor a Sí/No to a length.
-            Assert.Equal(LinkedPropertyEditDiagnosticCode.UnknownSymbol, authoring.Run("=Peralte").Diagnostics.First().Code);
             Assert.Equal(new[] { B }, context.DirectSelectionOptions().Select(option => option.VariableId.Value));
             var length = LinkedPropertyAuthoringContext.For(Row(ProjectPropertyIds.SelectivePostPeralteToken), Usable(Register(placa: false)));
             Assert.False(new LinkedPropertyExpressionAuthoring(length).Run("=PLACA").Succeeded);
@@ -411,7 +422,7 @@ namespace RackCad.Tests
         }
 
         [Fact]
-        public void AFormulaStoredOnAYesNoDoesNotOpen()
+        public void AFormulaStoredOnAYesNoThatGivesANumberDoesNotOpen()
         {
             var design = LinkedPropertyContractCases.Of(ProjectPropertyIds.SelectiveVerticalClearanceToken).Design(5.0);
             var authored = Rack(design, RackA, ("selective.drawBasePlate", B));
@@ -420,7 +431,7 @@ namespace RackCad.Tests
 
             var open = SelectiveEditorOpen.Resolve(authored, Read(Register(placa: true)), Context);
             Assert.False(open.IsOpen);
-            Assert.Contains("un si/no solo se vincula a una variable Si/No, nunca a una formula", open.Error);
+            Assert.Contains("ResultKindMismatch", open.Error); // in the words of the window: ConditionFormulaTests.AStoredFormulaOfTheOtherKindIsNotDrawn
         }
 
         [Fact]
@@ -455,7 +466,10 @@ namespace RackCad.Tests
         public void ATemplateWithAFormulaOnAYesNoKeepsItsWordAndSaysWhy()
         {
             var plan = Template(Register(placa: false), "=PLACA+0");
-            Assert.Contains("queda con Sí: su fórmula «=PLACA+0» no es solo el nombre de una variable Sí/No.", plan.Notice);
+            Assert.Contains("queda con Sí: su fórmula «=PLACA+0» mezcla en este dibujo números y condiciones, o no está bien escrita.", plan.Notice);
+
+            var number = Template(Register(placa: false), "=Peralte");
+            Assert.Contains("queda con Sí: su fórmula «=Peralte» da un número en este dibujo, y ahí va una condición.", number.Notice);
         }
     }
 }

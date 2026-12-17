@@ -619,8 +619,8 @@ namespace RackCad.Application.ProjectVariables
                 : _domain == LinkedPropertyDomain.Choice ? ChoiceLiteralMessage
                 : _emptyIsAutomatic && IsNumber(text, out _) ? _automatic == 0.0 ? ZeroIsNotEmptyMessage : NegativeIsNotEmptyMessage : "'" + text + "' no es un número válido.";
 
-        /// <summary>What a yes/no admits when what was written is neither (I-74 Lote 06, ADR-0058).</summary>
-        public const string YesNoLiteralMessage = "Escribe Sí, No o el nombre de una variable Sí/No con «=».";
+        /// <summary>What a yes/no admits when what was written is neither (I-74 Lote 06, ADR-0058; a condition, Lote 22, ADR-0067).</summary>
+        public const string YesNoLiteralMessage = "Escribe Sí o No, o «=» y una condición: =ALTO > 200, o el nombre de una variable Sí/No.";
 
         /// <summary>What the field of a choice admits when what was written is not a link (I-74 Lote 07, ADR-0059).</summary>
         public const string ChoiceLiteralMessage = "Elige el valor en su lista, o escribe «=» y el nombre de una variable de esa lista.";
@@ -690,7 +690,7 @@ namespace RackCad.Application.ProjectVariables
         {
             var source = (text ?? string.Empty).TrimStart();
             source = source.StartsWith("=", StringComparison.Ordinal) ? source.Substring(1) : source;
-            return source.IndexOfAny(new[] { '+', '-', '*', '/', '(', ')', ',', '[', ']', '{', '}', '#' }) >= 0;
+            return source.IndexOfAny(new[] { '+', '-', '*', '/', '(', ')', ',', '[', ']', '{', '}', '#', '<', '>', '=', '≥', '≤', '≠' }) >= 0;
         }
 
         /// <summary>

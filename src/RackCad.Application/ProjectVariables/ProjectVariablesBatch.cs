@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 using RackCad.Application.BomItems;
 using RackCad.Application.CustomProperties;
 using RackCad.Application.Expressions;
@@ -675,12 +676,13 @@ namespace RackCad.Application.ProjectVariables
             string text, VariableType type, UsableProjectVariablesRegistry names, SelectiveLinkedContext decision, out VariableDefinition definition,
             out string error)
         {
-            if (type == VariableType.Boolean) return TryBindYesNo(text, out definition, out error);
             if (VariableTypes.IsChoice(type)) return TryBindChoice(text, type, decision, out definition, out error);
 
             definition = null;
             error = null;
             var source = (text ?? string.Empty).Trim();
+            if (type == VariableType.Boolean && !source.StartsWith("=", StringComparison.Ordinal)) return TryBindYesNo(source, out definition, out error);
+
             if (source.Length == 0)
             {
                 error = "Escribe un número " + VariableTypes.Bound(type) + ", o «=» y una fórmula.";
@@ -711,7 +713,7 @@ namespace RackCad.Application.ProjectVariables
             var body = source.Substring(1);
             if (body.Trim().Length == 0)
             {
-                error = "Después de «=» va la fórmula.";
+                error = type == VariableType.Boolean ? "Después de «=» va la condición, por ejemplo =ALTO > 200." : "Después de «=» va la fórmula.";
                 return false;
             }
 
@@ -732,15 +734,10 @@ namespace RackCad.Application.ProjectVariables
                 return false;
             }
 
-            // A Sí/No or a variable of a list never enters a formula (ADR-0058 §2, ADR-0059 §3); lengths and numbers are combined (ADR-0060 §1).
-            var other = BoundExpressionDependencies.DirectDependencies(bound.Expression)
-                .Select(symbol => names != null && VariableId.TryParse(symbol.Key, out var id) && names.TryGetTarget(id, out var target) ? target : null)
-                .FirstOrDefault(target => target != null && !VariableTypes.IsNumeric(target.VariableType));
-            if (other != null)
-            {
-                error = ProjectVariableMutationPreflight.NotInAFormulaText(other.Name, other.VariableType);
-                return false;
-            }
+            // A variable of a list or a text enters no formula (ADR-0059 §3, ADR-0065); lengths, numbers and Sí/No are combined, and the whole
+            // gives what the variable holds (ADR-0060 §1, ADR-0067 §5).
+            error = ProjectVariableMutationPreflight.FormulaRefusal(names, type, bound.Expression, body);
+            if (error != null) return false;
 
             definition = VariableDefinition.Expression(bound.Expression);
             return true;
@@ -754,17 +751,10 @@ namespace RackCad.Application.ProjectVariables
             => string.IsNullOrWhiteSpace(text) ? "Escribe el texto de la variable."
                 : CustomPropertiesMutations.ValueProblem(text.Trim()) is { } problem ? problem.Replace("El valor", "El texto", StringComparison.Ordinal) : null;
 
-        // The definition of a Sí/No: «1» or «0», as the page sends it, or «Sí» or «No» written by hand.
-        private static bool TryBindYesNo(string text, out VariableDefinition definition, out string error)
+        // The definition of a Sí/No without a condition: «1» or «0», as the page sends it, or «Sí» or «No» written by hand.
+        private static bool TryBindYesNo(string source, out VariableDefinition definition, out string error)
         {
             definition = null;
-            var source = (text ?? string.Empty).Trim();
-            if (source.StartsWith("=", StringComparison.Ordinal))
-            {
-                error = "Una variable Sí/No no tiene fórmula: elige Sí o No.";
-                return false;
-            }
-
             if (VariableTypes.TryParseYesNo(source, out var value) || source == "1" || source == "0")
             {
                 definition = VariableDefinition.Literal(source == "1" ? VariableTypes.Yes : source == "0" ? VariableTypes.No : value);
@@ -772,7 +762,7 @@ namespace RackCad.Application.ProjectVariables
                 return true;
             }
 
-            error = "Elige Sí o No.";
+            error = "Escribe Sí o No, o «=» y una condición, por ejemplo =ALTO > 200.";
             return false;
         }
 
@@ -858,7 +848,8 @@ namespace RackCad.Application.ProjectVariables
 
         /// <summary>
         /// Turns the names of <paramref name="text"/> that are names of the draft into keys. Names that are no variable stay as written,
-        /// and the batch says so when it binds. A literal is returned trimmed and unchanged.
+        /// and the batch says so when it binds. A literal is returned trimmed and unchanged. A name followed by a parenthesis is a function, also
+        /// when there is a variable called like it: «Y» may be one, and «Y(» never is (I-74 Lote 22, ADR-0067 §2).
         /// </summary>
         public static string Encode(string text, IReadOnlyList<(string Key, string Name)> variables)
         {
@@ -868,9 +859,11 @@ namespace RackCad.Application.ProjectVariables
             var lexed = ExpressionLexer.Tokenize(body);
             var result = new StringBuilder("=");
             var at = 0;
-            foreach (var token in lexed.Tokens)
+            for (var index = 0; index < lexed.Tokens.Count; index++)
             {
+                var token = lexed.Tokens[index];
                 if (token.Kind != ExpressionTokenKind.Name && token.Kind != ExpressionTokenKind.BracedName) continue;
+                if (token.Kind == ExpressionTokenKind.Name && index + 1 < lexed.Tokens.Count && lexed.Tokens[index + 1].Kind == ExpressionTokenKind.LeftParenthesis) continue;
                 var name = (token.Text ?? string.Empty).Trim();
                 var match = (variables ?? Array.Empty<(string, string)>())
                     .Where(v => !string.IsNullOrWhiteSpace(v.Name) && string.Equals(v.Name.Trim(), name, StringComparison.CurrentCultureIgnoreCase))
@@ -978,6 +971,10 @@ namespace RackCad.Application.ProjectVariables
             return result.ToString();
         }
 
+        /// <summary>A piece of a formula as it is written: a name between braces that needs none goes without them.</summary>
+        internal static string WithoutBraces(string piece)
+            => Regex.Replace(piece ?? string.Empty, @"\{([^{}]+)\}", match => match.Groups[1].Value.Trim() is var name && ReadsAsBareName(name) ? name : match.Value);
+
         private static bool ReadsAsBareName(string name)
         {
             var lexed = ExpressionLexer.Tokenize(name);
@@ -999,7 +996,7 @@ namespace RackCad.Application.ProjectVariables
             var first = list.Count == 0 ? (ExpressionDiagnosticCode?)null : list[0];
             var at = spans?.FirstOrDefault(s => s.HasValue);
             var piece = source != null && at.HasValue && at.Value.Start >= 0 && at.Value.End <= source.Length
-                ? source.Substring(at.Value.Start, at.Value.Length).Trim()
+                ? ProjectVariableFormulaText.WithoutBraces(source.Substring(at.Value.Start, at.Value.Length).Trim())
                 : null;
             switch (first)
             {
@@ -1019,23 +1016,76 @@ namespace RackCad.Application.ProjectVariables
                 case ExpressionDiagnosticCode.QualifiedNameMismatch: return "La referencia a una variable no es válida.";
                 case ExpressionDiagnosticCode.LimitExceeded: return "La fórmula es demasiado larga o tiene demasiados niveles.";
                 case ExpressionDiagnosticCode.UnknownSymbol:
-                    return string.IsNullOrEmpty(piece) ? "Usa un nombre que no es de ninguna variable." : "No hay ninguna variable llamada «" + piece.Trim('{', '}', ' ') + "».";
+                    return string.IsNullOrEmpty(piece) ? "Usa un nombre que no es de ninguna variable."
+                        : "No hay ninguna variable llamada «" + Name(piece) + "»."
+                          + (VariableTypes.TryParseYesNo(piece, out _) ? " Una condición ya da Sí o No ella sola: =ALTO > 200." : string.Empty);
                 case ExpressionDiagnosticCode.AmbiguousName: return "Hay más de una variable con ese nombre.";
                 case ExpressionDiagnosticCode.UnknownNamespace:
                 case ExpressionDiagnosticCode.ScopeViolation: return "Una variable de proyecto solo puede usar otras variables de proyecto.";
                 case ExpressionDiagnosticCode.UnknownFunction:
-                    return string.IsNullOrEmpty(piece) ? "Función desconocida: solo hay MIN, MAX y ABS." : "Función desconocida «" + piece + "»: solo hay MIN, MAX y ABS.";
+                    return "Función desconocida" + (string.IsNullOrEmpty(piece) ? string.Empty : " «" + piece + "»") + ": solo hay " + FunctionNames + ".";
                 case ExpressionDiagnosticCode.ReservedName: return "Ese nombre está reservado.";
                 case ExpressionDiagnosticCode.NameRequired: return "Falta un nombre.";
                 case ExpressionDiagnosticCode.OperatorInName: return "Un nombre no puede llevar operadores; escríbelo entre llaves.";
                 case ExpressionDiagnosticCode.BrokenReference: return "Usa una variable que ya no está en el dibujo.";
                 case ExpressionDiagnosticCode.Cycle: return "La fórmula forma un ciclo.";
                 case ExpressionDiagnosticCode.DependencyFailed: return "Depende de una variable que no tiene valor.";
-                case ExpressionDiagnosticCode.InvalidArguments: return "MIN y MAX llevan dos argumentos o más, y ABS uno, separados por «, ».";
+                case ExpressionDiagnosticCode.InvalidArguments: return Arguments(piece);
                 case ExpressionDiagnosticCode.DivisionByZero: return "División entre cero.";
                 case ExpressionDiagnosticCode.NonFiniteResult: return "El resultado no es un número finito.";
                 case ExpressionDiagnosticCode.OutOfRange: return "El resultado queda fuera del rango admitido.";
+                case ExpressionDiagnosticCode.ChainedComparison: return "No se encadenan comparaciones: en vez de A < B < C, escribe Y(A < B, B < C).";
+                case ExpressionDiagnosticCode.ConditionNeededByIf:
+                    return "SI necesita una condición en su primer lugar, por ejemplo ALTO > 200" + (string.IsNullOrEmpty(piece) ? "." : ", y «" + Name(piece) + "» da un número.");
+                case ExpressionDiagnosticCode.ConditionNeeded:
+                    return string.IsNullOrEmpty(piece) ? "Y, O y NO necesitan condiciones, por ejemplo ALTO > 200."
+                        : "Y, O y NO necesitan condiciones, y «" + Name(piece) + "» da un número: compáralo, por ejemplo " + piece + " > 0.";
+                case ExpressionDiagnosticCode.NumberNeeded:
+                    return string.IsNullOrEmpty(piece) ? "Una condición no se suma ni se multiplica: usa SI(condición, 1, 0)."
+                        : "«" + Name(piece) + "» da Sí o No, y ahí va un número: usa SI(" + piece + ", 1, 0).";
+                case ExpressionDiagnosticCode.NumberNeededByComparison:
+                    return string.IsNullOrEmpty(piece) ? "Compara dos números."
+                        : "Compara dos números: «" + Name(piece) + "» ya da Sí o No. Escríbelo solo, o NO(" + piece + ").";
+                case ExpressionDiagnosticCode.BranchesOfDifferentKind: return "Los dos valores de SI tienen que ser de la misma clase: dos números o dos condiciones.";
+                case ExpressionDiagnosticCode.ResultKindMismatch: return "La fórmula no da lo que la variable guarda: Sí o No si es Sí/No, y un número si no.";
                 default: return "La fórmula no es válida.";
+            }
+        }
+
+        /// <summary>The functions of a formula, as the texts list them: the one place a new one is named (I-74 Lote 22).</summary>
+        public const string FunctionNames = "MIN, MAX, ABS, SI, Y, O y NO";
+
+        /// <summary>
+        /// Why a whole formula does not go where it was written (I-74 Lote 22, ADR-0067 §5): it gives a number where a Sí/No goes, or Sí or No
+        /// where a number goes, and what to write instead with it.
+        /// </summary>
+        internal static string OtherKind(ExpressionResultKind wanted, string formula)
+        {
+            var written = ProjectVariableFormulaText.WithoutBraces(formula).Trim();
+            if (written.StartsWith("=", StringComparison.Ordinal)) written = written.Substring(1).Trim();
+            return wanted == ExpressionResultKind.Condition
+                ? "«" + Name(written) + "» da un número, y aquí va una condición: escribe una comparación, por ejemplo =ALTO > 200."
+                : "«" + Name(written) + "» da Sí o No, y aquí va un número: usa =SI(" + written + ", 1, 0).";
+        }
+
+        // A name between braces, without them: a text says the variable as it is called. Any other piece, as it is written.
+        private static string Name(string piece)
+            => piece.Length > 2 && piece[0] == '{' && piece.IndexOf('}') == piece.Length - 1 ? piece.Trim('{', '}', ' ') : piece;
+
+        // What the function of a call takes; the call is known while it is written, not when it is read from a file.
+        private static string Arguments(string call)
+        {
+            var open = call?.IndexOf('(') ?? -1;
+            if (open < 0 || !FunctionRegistry.Productive.TryResolveName(call.Substring(0, open).Trim(), out var function))
+                return "Una función no lleva los argumentos que necesita, separados por «, »: SI tres, ABS y NO uno, y MIN, MAX, Y y O dos o más.";
+
+            switch (function)
+            {
+                case FunctionId.If: return "SI lleva tres argumentos: SI(condición, valor si se cumple, valor si no).";
+                case FunctionId.And:
+                case FunctionId.Or: return "Y y O llevan dos condiciones o más, separadas por «, ».";
+                case FunctionId.Not: return "NO lleva una sola condición.";
+                default: return "MIN y MAX llevan dos argumentos o más, y ABS uno, separados por «, ».";
             }
         }
     }

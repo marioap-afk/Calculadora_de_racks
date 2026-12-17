@@ -105,7 +105,7 @@ namespace RackCad.Application.ProjectVariables
             var authoringEntries = new List<SymbolEntry>();
             foreach (var target in registry.Targets())
             {
-                if (!VariableTypes.EntersFormulaOf(descriptor.VariableType, target.VariableType)) // a length and a number combine (ADR-0060 §1)
+                if (!VariableTypes.EntersFormulaOf(descriptor.VariableType, target.VariableType)) // numbers and conditions combine (ADR-0060 §1, ADR-0067 §5)
                 {
                     continue;
                 }
@@ -123,7 +123,8 @@ namespace RackCad.Application.ProjectVariables
                     id,
                     SymbolScope.Project,
                     target.Name ?? string.Empty,
-                    SymbolDefinition.FromLiteral(result.Succeeded ? result.Value : 0.0)));
+                    SymbolDefinition.FromLiteral(result.Succeeded ? result.Value : 0.0),
+                    VariableTypes.ResultKindOf(target.VariableType)));
             }
 
             return new LinkedPropertyAuthoringContext(
