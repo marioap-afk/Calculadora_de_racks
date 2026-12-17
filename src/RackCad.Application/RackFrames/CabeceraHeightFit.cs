@@ -17,12 +17,14 @@ namespace RackCad.Application.RackFrames
     /// cabecera of that height.
     /// <list type="bullet">
     /// <item>Closing panels: the one or two last panels that together are shorter than a whole panel. They only fill the top, so they are
-    /// redone for the new height; the panels below them keep their elevations, as many as fit.</item>
+    /// redone for the new height; the panels below them keep their elevations, as many as fit. When the user made the panels as short as a
+    /// closing, a closing is still not a whole panel: the ones that are added take their clear and their celosía from the last one that has it.</item>
     /// <item>A panel or a travesaño that stays keeps its values; one that is added above takes those of the last one that is not a closing.
     /// The top is matched from the top down: the top travesaño takes the values of the top one of the recipe, and each closing those of the
     /// closing that is as far from the top; a closing the recipe does not have takes those of the last one that is not a closing.</item>
     /// <item>A recipe so short that it only has closings says nothing about a whole panel: with the height of a variable, the ones that are added
-    /// take those of the standard of the new height (I-74 Lote 20: one that went down and up again left the cabecera with no diagonals).</item>
+    /// take those of the standard of the new height (I-74 Lote 20: one that went down and up again left the cabecera with no diagonals). Of a
+    /// template, they are like its first panel, with the celosía of the standard it was made from.</item>
     /// <item>A reinforcement as tall as the post stays as tall as the post; a shorter one keeps its height, up to the new post.</item>
     /// </list>
     /// Pure: the recipe is never touched, and what it answers is another instance.
@@ -110,13 +112,14 @@ namespace RackCad.Application.RackFrames
             var copy = store.DeepCopy(recipe);
             var source = copy.Horizontals.OrderBy(h => h.Elevation).ToList();
             var panels = PanelsOf(copy, source);
-            var clear = ClearOf(copy, source, ofVariable);
-            var closings = ofVariable ? ClosingPanelsOfVariable(copy, source, clear) : ClosingPanels(source, clear);
-            var regular = source.Count - closings; // the travesaños below the closings; at least one
-
             var structural = copy.Construction == FrameConstruction.StructuralBolted;
             var plate = structural ? LatticePlateHeight(copy, catalog) : 0.0;
             var limit = structural ? height - plate : height - RackFrameConfigurationFactory.PostTopRemate;
+
+            var clear = ClearOf(copy, source, ofVariable);
+            var closings = ofVariable ? ClosingPanelsOfVariable(copy, source, clear) : ClosingPanels(source, clear);
+            if (!ofVariable && GrowsFromAClosing(copy, source, panels, closings, limit, out var whole, out var all)) (clear, closings) = (whole, all);
+            var regular = source.Count - closings; // the travesaños below the closings; at least one
             var kept = Math.Max(1, source.Take(regular).Count(h => h.Elevation <= limit + Tolerance));
 
             var elevations = source.Take(kept - 1).Select(h => h.Elevation).ToList();
@@ -136,6 +139,11 @@ namespace RackCad.Application.RackFrames
                 horizontals.Add(Horizontal(from, i, elevations[i]));
             }
 
+            // A template shorter than a whole panel: the one the added panels are like has no celosía because the rule gives none to what fills the top.
+            var fromFiller = !ofVariable && regularNow > regular && source[top].Elevation - source[0].Elevation < GeneralOf(copy) - Tolerance
+                && panels.ElementAtOrDefault(Math.Max(0, regular - 2))?.Arrangement == BracingPattern.NoBracing;
+            var celosia = fromFiller ? CelosiaOfStandard(copy, catalog) : BracingPattern.NoBracing;
+
             var braced = new List<BracingPanel>();
             for (var i = 0; i < elevations.Count - 1; i++)
             {
@@ -145,6 +153,7 @@ namespace RackCad.Application.RackFrames
                     : closings == 0 ? panels.LastOrDefault() ?? modelPanels?.LastOrDefault() : panels[panels.Count - 1 - Math.Min(elevations.Count - 2 - i, closings - 1)];
                 var panel = Panel(from, i, horizontals[i], horizontals[i + 1]);
                 if (closing && closings == 0) panel.Arrangement = BracingPattern.NoBracing; // the rule of the closings of every cabecera
+                if (!closing && fromFiller && i >= regular - 1) panel.Arrangement = celosia;
                 braced.Add(panel);
             }
 
@@ -177,12 +186,15 @@ namespace RackCad.Application.RackFrames
         // the most (the user gave every panel another clear, and the general one stayed as it was). A recipe shorter than one panel says
         // nothing about its clear: the general one. With the height of a variable, the closings are not counted: two equal ones are no clear.
         private static double ClearOf(RackFrameConfiguration recipe, IReadOnlyList<FrameHorizontal> source, bool ofVariable)
+            => ClearOf(recipe, source, ofVariable ? ClosingPanels(source, GeneralOf(recipe)) : 0);
+
+        private static double ClearOf(RackFrameConfiguration recipe, IReadOnlyList<FrameHorizontal> source, int closings)
         {
             var general = GeneralOf(recipe);
             if (source[source.Count - 1].Elevation - source[0].Elevation < general - Tolerance) return general;
             var clears = Enumerable.Range(1, source.Count - 1).Select(i => source[i].Elevation - source[i - 1].Elevation).ToList();
             if (clears.Any(c => Math.Abs(c - general) < Tolerance)) return general;
-            if (ofVariable) clears.RemoveRange(clears.Count - ClosingPanels(source, general), ClosingPanels(source, general));
+            clears.RemoveRange(clears.Count - closings, closings);
             if (clears.Count == 0) return general;
             var repeated = clears.GroupBy(c => Math.Round(c, 2)).OrderByDescending(g => g.Count()).First();
             return repeated.Count() >= 2 && repeated.Key > 0.0 ? repeated.Key : general;
@@ -208,6 +220,37 @@ namespace RackCad.Application.RackFrames
             return count;
         }
 
+        // For a template: ClosingPanels takes a closing for a whole panel when the user made the panels as short as it, and the panels that are added
+        // would have no celosía, as it. Then «all» are the closings: also the next panel with none that is as short as the rule makes them. Only where a
+        // whole panel is added over one with celosía: where none fits, or the user took the celosía of the last one away, the top is the one the
+        // template has always given.
+        private static bool GrowsFromAClosing(RackFrameConfiguration recipe, IReadOnlyList<FrameHorizontal> source, IReadOnlyList<BracingPanel> panels, int closings,
+            double limit, out double clear, out int all)
+        {
+            bool IsBare(int panel) => panels[panel]?.Arrangement == BracingPattern.NoBracing;
+            double Size(int panel) => source[panel + 1].Elevation - source[panel].Elevation;
+
+            // The rule makes one closing, up to SingleClosingMaxGap, or two: half of what they fill down to a troquel, and the rest over it.
+            var troquel = recipe.PasoTroquel > 0.0 ? recipe.PasoTroquel : 2.0;
+            var tallest = Math.Max(RackFrameConfigurationFactory.SingleClosingMaxGap, GeneralOf(recipe) / 2.0 + troquel);
+
+            // A panel with the clear of the one with celosía under it is a whole one the user took it away from, unless the rule makes that closing:
+            // alone, up to SingleClosingMaxGap; with another over it that is as tall or less than two troqueles taller.
+            bool IsWhole(int panel)
+            {
+                if (panel == 0 || IsBare(panel - 1) || Math.Abs(Size(panel) - Size(panel - 1)) >= Tolerance) return false;
+                if (panel == panels.Count - 1) return Size(panel) > RackFrameConfigurationFactory.SingleClosingMaxGap + Tolerance;
+                var more = Size(panel + 1) - Size(panel);
+                return more < -Tolerance || more >= 2.0 * troquel - Tolerance;
+            }
+
+            all = closings;
+            while (all < Math.Min(2, panels.Count) && panels.Count - 1 - all is var next && IsBare(next) && Size(next) <= tallest + Tolerance && !IsWhole(next)) all++;
+            clear = ClearOf(recipe, source, all);
+            var last = panels.Count - 1 - all; // the last whole panel
+            return all > closings && last >= 0 && !IsBare(last) && limit - source[last + 1].Elevation >= clear - Tolerance;
+        }
+
         // How many of the last panels only fill the top: one or two that together are shorter than a whole panel.
         private static int ClosingPanels(IReadOnlyList<FrameHorizontal> source, double clear)
         {
@@ -221,6 +264,17 @@ namespace RackCad.Application.RackFrames
             }
 
             return count;
+        }
+
+        // The celosía of the whole panels of the standard a recipe says it was made from. Only of those RackCad ships: a template gives the same on
+        // every computer, and the own standards of the user are of one. With none of them, a diagonal, as almost every standard.
+        private static BracingPattern CelosiaOfStandard(RackFrameConfiguration recipe, RackCatalog catalog)
+        {
+            bool IsOf(string id) => !string.IsNullOrWhiteSpace(id) && new[] { id, "TEMPLATE-" + id }.Contains(recipe.StandardBaselineId?.Trim(), StringComparer.OrdinalIgnoreCase);
+            var celosia = recipe.Construction == FrameConstruction.StructuralBolted
+                ? catalog?.StructuralHeaderTemplates?.FirstOrDefault(t => IsOf(t?.Id))?.DefaultArrangement
+                : HeaderTemplateLibrary.Shipped().FirstOrDefault(t => IsOf(t.Id))?.DefaultArrangement;
+            return celosia ?? BracingPattern.SingleDiagonal;
         }
 
         // The panel over each travesaño but the last, in order; a recipe with a panel missing there gives null.

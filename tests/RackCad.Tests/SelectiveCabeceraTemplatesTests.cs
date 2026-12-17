@@ -9,6 +9,7 @@ using RackCad.Application.Persistence;
 using RackCad.Application.RackFrames;
 using RackCad.Application.Systems.Selective;
 using RackCad.Application.Systems.Shared;
+using RackCad.Application.VentanaRackCad;
 using RackCad.Domain.RackFrames;
 using RackCad.Domain.Systems.Selective;
 using Xunit;
@@ -152,6 +153,26 @@ namespace RackCad.Tests
             Assert.Equal(heights, templated.PostCabeceras.Select(c => c.Height));
             Assert.Equal(Cortes(calculated), Cortes(templated));
             Assert.Equal(Pieces(calculated), Pieces(templated));
+        }
+
+        /// <summary>
+        /// A template saved with its panels at a short clear, or so low that it only has closings, in posts taller than it: the lateral and the BOM
+        /// read the same cabecera, and the panels that are added have their celosía.
+        /// </summary>
+        [Theory]
+        [InlineData(false, 40.0)]
+        [InlineData(true, 44.0)]
+        public void EachPostHeight_ATemplateAtAShortClearOrALowOneDrawsAndQuotesItsCelosiaInATallerPost(bool low, double clear)
+        {
+            var system = Resolve(With(low ? SelectiveTemplateFixtures.Low() : SelectiveTemplateFixtures.ShortClear()));
+
+            Assert.All(system.PostCabeceras, cabecera => Assert.True(cabecera.Height >= 168.0));
+            Assert.All(system.PostCabeceras, cabecera => SelectiveTemplateFixtures.AssertOnlyTheClosingsAreBare(cabecera, clear));
+            Assert.All(new SelectiveLateralBuilder().Cortes(system, Catalog), corte => SelectiveTemplateFixtures.AssertOnlyTheClosingsAreBare(corte.Cabecera, clear));
+            var braced = system.PostCabeceras[0].BracingPanels.Count(p => p.Arrangement != BracingPattern.NoBracing);
+            var quoted = SelectiveBomBuilder.Build(system, Catalog).Components.Where(c => c.Category == BomBuilder.Cabecera).ToList();
+            Assert.NotEmpty(quoted);
+            Assert.All(quoted, cabecera => Assert.Equal(braced, cabecera.Pieces.Where(p => p.Category == BomBuilder.Diagonal).Sum(p => p.Quantity)));
         }
 
         private static List<string> Cortes(SelectiveRackSystem system)
@@ -340,6 +361,27 @@ namespace RackCad.Tests
 
         public static RackFrameConfiguration Recipe(double height = FixedHeight)
             => new RackFrameConfigurationFactory(Catalog).Build(RackFrameTemplateCatalog.FindStandardOrDefault(), PostId, height, 36.0);
+
+        /// <summary>A template with the height of each post and its two panels with celosía at 40 in: 128 in tall, with two closings of 20 in.</summary>
+        public static DrawingCabeceraTemplate ShortClear()
+        {
+            var draft = new CabeceraDraftEditor(Recipe(136.0), Catalog, HeaderTemplateLibrary.Shipped(), null);
+            Assert.True(draft.SetPanelClear(new[] { 0, 1 }, 40.0).Applied);
+            return new DrawingCabeceraTemplate { Id = "t1", Name = "Claro corto", EachPostHeight = true, Cabecera = draft.Snapshot() };
+        }
+
+        /// <summary>A template with the height of each post, 48 in tall: so low that it only has two closings, with no celosía.</summary>
+        public static DrawingCabeceraTemplate Low() => new DrawingCabeceraTemplate { Id = "t1", Name = "Baja", EachPostHeight = true, Cabecera = Recipe(48.0) };
+
+        /// <summary>The panels from the floor up are whole and have celosía; over them, less than one of them has none.</summary>
+        public static void AssertOnlyTheClosingsAreBare(RackFrameConfiguration cabecera, double clear = 40.0)
+        {
+            var bare = cabecera.BracingPanels.SkipWhile(p => p.Arrangement != BracingPattern.NoBracing).ToList();
+            Assert.True(cabecera.BracingPanels.Count - bare.Count > 2, "the post must be taller than the template");
+            Assert.All(bare, p => Assert.Equal(BracingPattern.NoBracing, p.Arrangement));
+            var from = cabecera.Horizontals[cabecera.BracingPanels.Count - bare.Count].Elevation;
+            Assert.True(cabecera.Horizontals[cabecera.Horizontals.Count - 1].Elevation - from < clear, "a whole panel has no celosía");
+        }
 
         public static RackFrameConfiguration Structural(double height)
         {
