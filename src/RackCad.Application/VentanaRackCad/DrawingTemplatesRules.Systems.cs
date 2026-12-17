@@ -120,6 +120,8 @@ namespace RackCad.Application.VentanaRackCad
             var others = now.Systems.Select(t => t.Template).Where(t => !SelectiveSystemTemplates.SameId(t.Id, template.Id)).ToList();
             var problem = SystemNameProblem(template.Name, template.Id, others);
             if (problem != null) return TemplatesWritePlan.Refused(problem);
+            var links = write.Links ?? register.LinksOf(template.Id); // I-74 Lote 21: its numbers are the ones its variables give now
+            if (LinksRefusal(TemplateEffectiveDesign.Resolve(template, links, variables, catalog)) is { } stale) return TemplatesWritePlan.Refused(stale);
 
             template.Name = template.Name.Trim();
             var keep = new HashSet<string>(write.KeepOwnRackIds ?? Array.Empty<string>(), StringComparer.OrdinalIgnoreCase);
@@ -136,7 +138,7 @@ namespace RackCad.Application.VentanaRackCad
             var done = "Plantilla «" + template.Name + "» guardada en el dibujo"
                        + (updated > 0 ? "; se actualiz" + (updated == 1 ? "ó " : "aron ") + DrawingTemplatesText.Racks(updated) : string.Empty)
                        + (kept > 0 ? "; " + DrawingTemplatesText.Racks(kept) + (kept == 1 ? " se quedó" : " se quedaron") + " con " + OwnWords(template.Kind) : string.Empty) + ".";
-            return new TemplatesWritePlan(null, register.WithSystems(others), items, done);
+            return new TemplatesWritePlan(null, register.With(register.Cabeceras, others, LinksOfOne(template.Id, links)), items, done);
         }
 
         private static TemplatesWritePlan PlanDeleteSystem(DrawingTemplatesRegister register, IReadOnlyList<TemplateRackSource> racks, ProjectVariablesReadResult variables,

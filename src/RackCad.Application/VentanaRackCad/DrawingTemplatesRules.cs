@@ -92,15 +92,23 @@ namespace RackCad.Application.VentanaRackCad
 
             var systemEntries = EffectiveSystems(register, systemUses)
                 .Select(t => new DrawingSystemTemplateEntry(t, systemUses.Where(u => SelectiveSystemTemplates.SameId(u.Version.Id, t.Id))
-                    .OrderBy(u => u.RackName, StringComparer.CurrentCultureIgnoreCase).ThenBy(u => u.RackId, StringComparer.OrdinalIgnoreCase).ToList()))
+                    .OrderBy(u => u.RackName, StringComparer.CurrentCultureIgnoreCase).ThenBy(u => u.RackId, StringComparer.OrdinalIgnoreCase).ToList())
+                {
+                    Links = register.LinksOf(t.Id),
+                    LinksNotice = catalog == null || register.LinksOf(t.Id).IsEmpty ? null : LinksNotice(TemplateEffectiveDesign.Resolve(t, register.LinksOf(t.Id), variables, catalog)),
+                })
                 .ToList();
             var templates = Effective(register, uses)
                 .Select(t => new DrawingTemplateEntry(t, uses.Where(u => DrawingCabeceraTemplates.SameId(u.Version.Id, t.Id))
-                    .OrderBy(u => u.RackName, StringComparer.CurrentCultureIgnoreCase).ThenBy(u => u.RackId, StringComparer.OrdinalIgnoreCase).ToList()))
+                    .OrderBy(u => u.RackName, StringComparer.CurrentCultureIgnoreCase).ThenBy(u => u.RackId, StringComparer.OrdinalIgnoreCase).ToList())
+                {
+                    Links = register.LinksOf(t.Id),
+                    LinksNotice = catalog == null || register.LinksOf(t.Id).IsEmpty ? null : LinksNotice(TemplateEffectiveDesign.Resolve(t, register.LinksOf(t.Id), variables, catalog)),
+                })
                 .ToList();
             var notice = unread.Count == 0 ? null
                 : "No se pudo leer " + UpdateAllText.List(unread.Select(UpdateAllText.Quoted)) + ": si usan una plantilla, aquí no aparecen y no se actualizan.";
-            return new DrawingTemplatesSnapshot(null, templates, notice, FingerprintOf(register, templates, systemEntries, unread)) { Systems = systemEntries };
+            return new DrawingTemplatesSnapshot(null, templates, notice, FingerprintOf(register, templates, systemEntries, unread)) { Systems = systemEntries, Variables = variables };
         }
 
         /// <summary>The templates of the drawing without where they are used (the list the editor of a rack offers); none when the register cannot be read.</summary>
@@ -362,6 +370,8 @@ namespace RackCad.Application.VentanaRackCad
             var others = now.Templates.Select(t => t.Template).Where(t => !DrawingCabeceraTemplates.SameId(t.Id, template.Id)).ToList();
             var problem = NameProblem(template.Name, template.Id, others);
             if (problem != null) return TemplatesWritePlan.Refused(problem);
+            var links = write.Links ?? register.LinksOf(template.Id); // I-74 Lote 21: its numbers are the ones its variables give now
+            if (LinksRefusal(TemplateEffectiveDesign.Resolve(template, links, variables, catalog)) is { } stale) return TemplatesWritePlan.Refused(stale);
 
             template.Name = template.Name.Trim();
             var keep = new HashSet<string>(write.KeepOwnRackIds ?? Array.Empty<string>(), StringComparer.OrdinalIgnoreCase);
@@ -378,7 +388,7 @@ namespace RackCad.Application.VentanaRackCad
             var done = "Plantilla «" + template.Name + "» guardada en el dibujo"
                        + (updated > 0 ? "; se actualiz" + (updated == 1 ? "ó " : "aron ") + DrawingTemplatesText.Racks(updated) : string.Empty)
                        + (kept > 0 ? "; " + DrawingTemplatesText.Racks(kept) + (kept == 1 ? " se quedó" : " se quedaron") + " con su cabecera como propia" : string.Empty) + ".";
-            return new TemplatesWritePlan(null, register.With(others), items, done);
+            return new TemplatesWritePlan(null, register.With(others, register.Systems, LinksOfOne(template.Id, links)), items, done);
         }
 
         private static TemplatesWritePlan PlanDelete(DrawingTemplatesRegister register, IReadOnlyList<TemplateRackSource> racks, ProjectVariablesReadResult variables,

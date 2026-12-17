@@ -49,6 +49,7 @@ namespace RackCad.UI.VentanaRackCad
             page.ReadRequested += ReadVariables;
             page.UpdateRequested += UpdateVariables;
             page.OpenRackRequested += OpenRack;
+            page.OpenTemplateRequested += id => Contained(() => ShowTemplate(session, id)); // I-74 Lote 21
             page.ClassicRequested += () => Run(RackCadClassicAction.ClassicMenu); // T6 rl: RACKVARIABLES opens this page; the classic window is in RACKMENU
             page.PropertyChanged += (_, e) =>
             {
@@ -138,6 +139,7 @@ namespace RackCad.UI.VentanaRackCad
                 if (wait != null) DraftRead(wait, read);
                 else if (_variablesPages.TryGetValue(request.Session, out var page)) page.Load(read, RackList.ListedNameOf);
                 if (read.Read) EditorsTakeVariables(request.Session, read.Registry);
+                if (read.Read) EditorsTakeTemplates(request.Session, read.TemplateRegister);
             });
         }
 

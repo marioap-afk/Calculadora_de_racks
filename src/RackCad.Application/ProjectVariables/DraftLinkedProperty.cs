@@ -48,7 +48,7 @@ namespace RackCad.Application.ProjectVariables
         internal virtual bool Same(double now, double value) => LinkedPropertyDomains.IsWholeNumber(Domain) ? now == System.Math.Round(value) : now == value;
     }
 
-    /// <summary>The linkable properties of every system whose links travel in its design.</summary>
+    /// <summary>The linkable properties of every system whose links travel in its design, and those of the frente and level templates (Lote 21).</summary>
     internal static class DraftLinkedProperties
     {
         internal static bool TryGet(PropertyId property, out DraftLinkedProperty row)
@@ -57,7 +57,8 @@ namespace RackCad.Application.ProjectVariables
                 : PushBackLinkedProperties.TryGet(property, out var pushBack) ? pushBack
                 : CantileverLinkedProperties.TryGet(property, out var cantilever) ? cantilever
                 : CamaLinkedProperties.TryGet(property, out var cama) ? cama
-                : CabeceraLinkedProperties.TryGet(property, out var cabecera) ? cabecera : null;
+                : CabeceraLinkedProperties.TryGet(property, out var cabecera) ? cabecera
+                : SystemTemplateLinkedProperties.TryGet(property, out var template) ? template : null;
             return row != null;
         }
 
@@ -68,7 +69,8 @@ namespace RackCad.Application.ProjectVariables
                 : PushBackLinkedProperties.TryGetRow(property, out var pushBack) ? pushBack
                 : CantileverLinkedProperties.TryGetRow(property, out var cantilever) ? cantilever
                 : CamaLinkedProperties.TryGet(property, out var cama) ? cama
-                : CabeceraLinkedProperties.TryGet(property, out var cabecera) ? cabecera : null;
+                : CabeceraLinkedProperties.TryGet(property, out var cabecera) ? cabecera
+                : SystemTemplateLinkedProperties.TryGetRow(property, out var template) ? template : null;
             return row != null;
         }
     }

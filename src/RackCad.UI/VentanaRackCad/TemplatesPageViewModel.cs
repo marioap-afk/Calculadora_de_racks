@@ -5,6 +5,7 @@ using System.Globalization;
 using System.Linq;
 using System.Windows.Media;
 using RackCad.Application.Catalogs;
+using RackCad.Application.ProjectVariables;
 using RackCad.Application.RackFrames;
 using RackCad.Application.Systems.Selective;
 using RackCad.Application.VentanaRackCad;
@@ -89,7 +90,7 @@ namespace RackCad.UI.VentanaRackCad
 
         private readonly Func<RackCatalog> _catalog;
         private readonly Func<IReadOnlyList<string>, IReadOnlyList<(string RackId, string Name)>> _conflictsOf;
-        private readonly Dictionary<string, DrawingCabeceraTemplate> _drafts = new(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, (DrawingCabeceraTemplate Template, TemplateLinks Links)> _drafts = new(StringComparer.OrdinalIgnoreCase);
         private DrawingTemplatesSnapshot _snapshot;
         private string _readError = string.Empty;
         private bool _needsRead = true;
@@ -215,13 +216,17 @@ namespace RackCad.UI.VentanaRackCad
 
         private IReadOnlyList<DrawingCabeceraTemplate> Templates()
             => (_snapshot?.Templates ?? Array.Empty<DrawingTemplateEntry>()).Select(e => Shown(e.Template.Id))
-                .Concat(_drafts.Values.Where(d => Entry(d.Id) == null))
+                .Concat(_drafts.Values.Select(d => d.Template).Where(d => Entry(d.Id) == null))
                 .OrderBy(t => t.Name, StringComparer.CurrentCultureIgnoreCase).ThenBy(t => t.Id, StringComparer.OrdinalIgnoreCase).ToList();
 
         private DrawingTemplateEntry Entry(string id) => _snapshot?.Find(id);
 
         // The template as the page shows it: its draft, or the one of the drawing.
-        private DrawingCabeceraTemplate Shown(string id) => id == null ? null : _drafts.TryGetValue(id, out var draft) ? draft : Entry(id)?.Template;
+        private DrawingCabeceraTemplate Shown(string id) => id == null ? null : _drafts.TryGetValue(id, out var draft) ? draft.Template : Entry(id)?.Template;
+
+        // The variables and formulas of its fields (I-74 Lote 21, ADR-0066), the ones of the draft when it has one.
+        private TemplateLinks LinksOf(string id)
+            => id == null ? TemplateLinks.None : _drafts.TryGetValue(id, out var draft) ? draft.Links : Entry(id)?.Links ?? TemplateLinks.None;
 
         private IReadOnlyList<TemplateRackUse> UsesOf(string id) => Entry(id)?.Uses ?? Array.Empty<TemplateRackUse>();
 
@@ -271,6 +276,15 @@ namespace RackCad.UI.VentanaRackCad
 
         public TemplatePreview Preview => TemplatePreview.Of(Selected?.Cabecera);
 
+        /// <summary>The fields of the template that a variable or a formula gives, each one with what gives it (I-74 Lote 21).</summary>
+        public IReadOnlyList<DrawingTemplateFact> LinkFacts => TemplateLinkFacts.Of(LinksOf(Selected?.Id), _snapshot?.Variables);
+
+        public bool HasLinks => Selected != null && !LinksOf(Selected.Id).IsEmpty;
+
+        /// <summary>What is to say of those variables: they give no value, or not the one the template has; empty when there is nothing.</summary>
+        public string LinksNotice => Selected == null ? string.Empty
+            : (_drafts.ContainsKey(Selected.Id) ? DrawingTemplatesRules.LinksNotice(Selected, LinksOf(Selected.Id), _snapshot?.Variables, _catalog()) : Entry(Selected.Id)?.LinksNotice) ?? string.Empty;
+
         /// <summary>The template puts its own height in every post; off, each post keeps the height it calculates.</summary>
         public bool IsFixedHeight
         {
@@ -299,7 +313,8 @@ namespace RackCad.UI.VentanaRackCad
                 if (Selected == null || !_drafts.ContainsKey(Selected.Id)) return string.Empty;
                 var drawn = Entry(Selected.Id)?.Template;
                 return drawn == null ? "Esta plantilla todavía no está en el dibujo."
-                    : "El dibujo todavía no cambia. Cambios: " + string.Join("; ", DrawingTemplateFacts.Changes(drawn, Selected, _catalog())) + ".";
+                    : "El dibujo todavía no cambia. Cambios: " + string.Join("; ", DrawingTemplateFacts.Changes(drawn, Selected, _catalog())
+                        .Concat(TemplateLinkFacts.Changes(Entry(Selected.Id).Links, LinksOf(Selected.Id), _snapshot?.Variables))) + ".";
             }
         }
 
@@ -431,20 +446,30 @@ namespace RackCad.UI.VentanaRackCad
         private void SetEachPostHeight(bool each)
         {
             if (!CanEdit || Selected == null || Selected.EachPostHeight == each) return;
+            var governed = LinksOf(Selected.Id).Has(CabeceraLinkedProperties.Height);
             Change(t => t.EachPostHeight = each);
+            if (each && governed) Say("El alto deja de seguir su variable: con el alto de cada poste, la plantilla no tiene uno propio.", false); // I-74 Lote 21
         }
 
         // The one write of a draft: a copy with the change; a template that is again as in the drawing has no draft.
-        private void Change(Action<DrawingCabeceraTemplate> change)
+        private void Change(Action<DrawingCabeceraTemplate> change, TemplateLinks links = null)
         {
             var next = DrawingCabeceraTemplates.CopyOf(Selected);
             change(next);
-            var drawn = Entry(next.Id)?.Template;
-            if (drawn != null && DrawingCabeceraTemplates.SameVersion(drawn, next) && string.Equals(drawn.Name, next.Name, StringComparison.Ordinal)) _drafts.Remove(next.Id);
-            else _drafts[next.Id] = next;
+            Keep(next, CabeceraTemplateLinks.For(next.EachPostHeight, links ?? LinksOf(next.Id)));
             Say(string.Empty, false); // what the last write said is not about this change
             RaiseAll();
         }
+
+        private void Keep(DrawingCabeceraTemplate template, TemplateLinks links)
+        {
+            if (IsAsDrawn(template, links)) _drafts.Remove(template.Id);
+            else _drafts[template.Id] = (template, links);
+        }
+
+        private bool IsAsDrawn(DrawingCabeceraTemplate template, TemplateLinks links)
+            => Entry(template.Id) is { } drawn && DrawingCabeceraTemplates.SameVersion(drawn.Template, template)
+               && string.Equals(drawn.Template.Name, template.Name, StringComparison.Ordinal) && drawn.Links.SameAs(links);
 
         // ------------------------------------------------------------------ «Modificar»: the editor of cabeceras over the recipe
 
@@ -459,7 +484,10 @@ namespace RackCad.UI.VentanaRackCad
             CabeceraDraftEditor draft;
             try
             {
-                draft = new CabeceraDraftEditor(template.Cabecera, _catalog(), CabeceraTemplates.Load(), new CabeceraDraftContext(
+                // I-74 Lote 21 (ADR-0066): the recipe is edited with the links of the template in it, as a cabecera of its own.
+                var recipe = DrawingCabeceraTemplates.CopyOf(template).Cabecera;
+                LinksOf(template.Id).PutIn(recipe);
+                draft = new CabeceraDraftEditor(recipe, _catalog(), CabeceraTemplates.Load(), new CabeceraDraftContext(
                     Embedded: true,
                     LockedDepth: template.Cabecera.Depth,
                     DepthOrigin: "La pone cada rack: la de su fondo. Aquí solo sirve para dibujar la plantilla.",
@@ -467,7 +495,8 @@ namespace RackCad.UI.VentanaRackCad
                     PostPeralteOrigin: "Lo pone cada rack: el de cada poste.",
                     HeightReview: height => HeightNoteOf(template, height),
                     Where: "«" + template.Name + "»",
-                    RackConstruction: template.Cabecera.Construction));
+                    RackConstruction: template.Cabecera.Construction,
+                    Links: property => CabeceraTemplateLinks.Takes(template, property)));
             }
             catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException)
             {
@@ -476,7 +505,9 @@ namespace RackCad.UI.VentanaRackCad
             }
 
             Ask(TemplateQuestion.None);
-            SetCabecera(CabeceraEditorViewModel.Embedded(draft, new TemplateHost(this, template.Name), wasCustom: false));
+            var editor = CabeceraEditorViewModel.Embedded(draft, new TemplateHost(this, template.Name), wasCustom: false);
+            editor.TakeVariables(_snapshot?.Variables);
+            SetCabecera(editor);
         }
 
         private CabeceraHeightNote HeightNoteOf(DrawingCabeceraTemplate template, double height)
@@ -505,7 +536,9 @@ namespace RackCad.UI.VentanaRackCad
             if (!CanEdit || Selected == null) return CabeceraHostAnswer.Refuse("Espera a que termine la petición a AutoCAD para aplicar los cambios.");
             if (_cabecera?.Editor.OutputBlockedReason is string blocked) return CabeceraHostAnswer.Refuse("La plantilla no se puede usar así: " + blocked);
             SetCabecera(null);
-            Change(t => t.Cabecera = cabecera);
+            var links = TemplateLinks.OfRecipe(cabecera);
+            cabecera.ValueLinks.Clear(); // the template is its numbers, and its links go beside them
+            Change(t => t.Cabecera = cabecera, links);
             Say(_drafts.ContainsKey(_selectedId) ? "Cambios aplicados a la plantilla. El dibujo cambia con «" + UpdateLabel + "»." : "La plantilla queda como está en el dibujo.", false);
             return CabeceraHostAnswer.Done(Message);
         }
@@ -668,7 +701,7 @@ namespace RackCad.UI.VentanaRackCad
             var uses = Outdated(template);
             if (uses.Count == 0)
             {
-                Send(new TemplatesDoorWrite(0, Session, _snapshot.Fingerprint, DrawingCabeceraTemplates.CopyOf(template)));
+                Send(new TemplatesDoorWrite(0, Session, _snapshot.Fingerprint, DrawingCabeceraTemplates.CopyOf(template)) { Links = LinksOf(template.Id) });
                 return;
             }
 
@@ -696,7 +729,7 @@ namespace RackCad.UI.VentanaRackCad
                 case TemplateQuestion.Delete: ConfirmDelete(); break;
                 case TemplateQuestion.Update:
                     Send(new TemplatesDoorWrite(0, Session, _snapshot.Fingerprint, DrawingCabeceraTemplates.CopyOf(Selected),
-                        _updateRows.Where(r => r.KeepsOwn).Select(r => r.RackId).ToList()));
+                        _updateRows.Where(r => r.KeepsOwn).Select(r => r.RackId).ToList()) { Links = LinksOf(_selectedId) });
                     break;
             }
         }
@@ -727,7 +760,7 @@ namespace RackCad.UI.VentanaRackCad
             template.Id = id;
             template.Name = QuestionName.Trim();
             template.Cabecera.Name = string.Empty;
-            _drafts[id] = template;
+            _drafts[id] = (template, _fromKey.StartsWith(FromTemplate, StringComparison.Ordinal) ? LinksOf(_fromKey.Substring(FromTemplate.Length)) : TemplateLinks.None);
             _selectedId = id;
             Ask(TemplateQuestion.None);
             Say("Plantilla nueva. Modifícala y guárdala en el dibujo.", false);
@@ -811,6 +844,9 @@ namespace RackCad.UI.VentanaRackCad
 
         internal void SendSystem(TemplatesDoorWrite write) => Send(write);
 
+        /// <summary>A text of a linkable field of a frente or level template changed and is not confirmed (I-74 Lote 21): work not written.</summary>
+        internal void SystemDirtyChanged() => OnPropertyChanged(nameof(IsDirty));
+
         private void Send(TemplatesDoorWrite write)
         {
             _pending = write;
@@ -858,11 +894,15 @@ namespace RackCad.UI.VentanaRackCad
             var settled = _settledId;
             if (settled != null) _drafts.Remove(settled);
             _settledId = null;
-            foreach (var entry in snapshot.Templates)
+            foreach (var (template, links) in _drafts.Values.ToList())
             {
-                if (_drafts.TryGetValue(entry.Template.Id, out var draft) && DrawingCabeceraTemplates.SameVersion(draft, entry.Template)
-                    && string.Equals(draft.Name, entry.Template.Name, StringComparison.Ordinal)) _drafts.Remove(entry.Template.Id);
+                // I-74 Lote 21: what its variables give may have changed with the drawing; one that gives no value keeps the number, and is said.
+                var values = TemplateEffectiveDesign.Resolve(template, links, snapshot.Variables, _catalog(), out var left);
+                if (values.IsSuccess && values.Changed) Keep(values.Design, left);
+                else Keep(template, links);
             }
+
+            _cabecera?.TakeVariables(snapshot.Variables);
 
             _systems.Load(snapshot, settled); // I-76: before the question of the page, which raises it all
             if (_selectedId != null && Selected == null)

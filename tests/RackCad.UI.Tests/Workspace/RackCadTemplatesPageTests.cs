@@ -32,7 +32,7 @@ namespace RackCad.UI.Tests
     public sealed partial class RackCadTemplatesPageTests
     {
         /// <summary>The door of the Plugin over a drawing in memory: its register of templates and its Selectivo racks.</summary>
-        private sealed class DrawingDoor : IRackCadSelectiveDoorPort, IRackCadTemplatesDoorPort
+        private class DrawingDoor : IRackCadSelectiveDoorPort, IRackCadTemplatesDoorPort
         {
             public DrawingTemplatesRegister Register { get; set; } = DrawingTemplatesRegister.Empty;
 
@@ -48,6 +48,8 @@ namespace RackCad.UI.Tests
 
             public List<RackDoorRequest> DynamicReads { get; } = new();
 
+            public ProjectVariablesReadResult Variables { get; set; } = ProjectVariablesReadResult.Absent();
+
             public List<long> Abandoned { get; } = new();
 
             public RackCadClassicResult Answer { get; set; } = RackCadClassicResult.Started();
@@ -57,6 +59,8 @@ namespace RackCad.UI.Tests
             public event Action<RackDesignWritten>? DesignWritten;
 
             public event Action<long>? RequestStarted;
+
+            protected void Started(long requestId) => RequestStarted?.Invoke(requestId);
 
             public event Action<SelectiveDesignRead>? SelectiveRead;
 
@@ -115,7 +119,7 @@ namespace RackCad.UI.Tests
 
             public SelectivePalletDesign Design(string rackId) => Store.Deserialize(Racks.Single(r => r.RackId == rackId).DesignJson).ToDomain();
 
-            public DrawingTemplatesSnapshot Snapshot() => DrawingTemplatesRules.Read(Register, Racks, ProjectVariablesReadResult.Absent(), UiSupport.LoadCatalogSafe());
+            public DrawingTemplatesSnapshot Snapshot() => DrawingTemplatesRules.Read(Register, Racks, Variables, UiSupport.LoadCatalogSafe());
 
             // RACKPLANTILLASLEER
             public void AnswerRead() => TemplatesRead?.Invoke(new TemplatesDoorRead(Reads.Last().RequestId, Snapshot()));
@@ -127,7 +131,7 @@ namespace RackCad.UI.Tests
             {
                 var write = Writes.Last();
                 RequestStarted?.Invoke(write.RequestId);
-                var plan = DrawingTemplatesRules.PlanWrite(Register, Racks, ProjectVariablesReadResult.Absent(), UiSupport.LoadCatalogSafe(), write);
+                var plan = DrawingTemplatesRules.PlanWrite(Register, Racks, Variables, UiSupport.LoadCatalogSafe(), write);
                 if (!plan.CanWrite)
                 {
                     TemplatesWritten?.Invoke(new TemplatesDoorWritten(write.RequestId, false, plan.Reason) { Problems = plan.Problems });
@@ -148,12 +152,12 @@ namespace RackCad.UI.Tests
             {
                 var request = SelectiveReads.Last();
                 var read = RackDoorRules.AnswerForSelectiveOpen(request.RequestId, request.RackId, RackEmbedDocument.KindSelective,
-                    Racks.Single(r => r.RackId == request.RackId).DesignJson, ProjectVariablesReadResult.Absent());
+                    Racks.Single(r => r.RackId == request.RackId).DesignJson, Variables);
                 SelectiveRead?.Invoke(read with
                 {
                     LinkedOptions = null,
-                    Templates = DrawingTemplatesRules.Offered(Register, Racks, ProjectVariablesReadResult.Absent()),
-                    SystemTemplates = DrawingTemplatesRules.OfferedSystems(Register, Racks, ProjectVariablesReadResult.Absent()),
+                    Templates = DrawingTemplatesRules.Offered(Register, Racks, Variables),
+                    SystemTemplates = DrawingTemplatesRules.OfferedSystems(Register, Racks, Variables),
                 });
             }
 
@@ -164,7 +168,7 @@ namespace RackCad.UI.Tests
                 var rack = Racks.Single(r => r.RackId == request.RackId);
                 DesignRead?.Invoke(new RackDesignRead(request.RequestId, rack.RackId, true, RackEmbedDocument.KindDynamic, rack.Name, rack.DesignJson, null)
                 {
-                    Templates = DrawingTemplatesRules.Offered(Register, Racks, ProjectVariablesReadResult.Absent()),
+                    Templates = DrawingTemplatesRules.Offered(Register, Racks, Variables),
                 });
             }
 
@@ -178,8 +182,13 @@ namespace RackCad.UI.Tests
 
         private sealed class Rig
         {
-            public Rig(params (string Id, string Name, SelectivePalletDesign Design)[] racks)
+            public Rig(params (string Id, string Name, SelectivePalletDesign Design)[] racks) : this(new DrawingDoor(), racks)
             {
+            }
+
+            public Rig(DrawingDoor door, params (string Id, string Name, SelectivePalletDesign Design)[] racks)
+            {
+                Door = door;
                 foreach (var (id, name, design) in racks) Door.Put(id, name, design);
                 Host = new WorkspacePortDouble { Snapshot = WorkspacePanelFixtures.Ready(session: 7) };
                 Summary = new WorkspaceBrowserSummaryPortDouble
@@ -191,7 +200,7 @@ namespace RackCad.UI.Tests
                 Window.Refresh();
             }
 
-            public DrawingDoor Door { get; } = new();
+            public DrawingDoor Door { get; }
 
             public WorkspacePortDouble Host { get; }
 

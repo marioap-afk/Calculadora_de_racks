@@ -101,6 +101,7 @@ en una sesión. Esas van en comentarios de código o en el cuerpo del commit.
 | [0063](0063-partidas-calculadas-del-bom.md) | Partidas calculadas del BOM: cantidades con fórmula sobre las métricas del rack | aceptado |
 | [0064](0064-variables-en-dinamico-y-push-back.md) | Variables en Dinámico y Push Back: un catálogo de campos por sistema sobre las piezas comunes | aceptado |
 | [0065](0065-variables-de-texto-y-propiedades-que-las-siguen.md) | Variables de texto, y propiedades personalizadas de racks y proyecto que las siguen | aceptado |
+| [0066](0066-variables-en-las-plantillas-de-dibujo.md) | Variables en las plantillas de dibujo: los vínculos en el registro del dibujo y solo números en cada rack | aceptado |
 
 Iniciativa `docs/adr-retroactivos` (I-07): los ADR-0006…0018 retro-documentan las trece decisiones de la
 antigua tabla de HANDOFF §7, una por ADR, y fueron **aceptados por el dueño el 2026-07-22** («Sí,
@@ -343,3 +344,6 @@ ningún ADR. El número 0063 lo usa la propuesta del BOM calculado (I-77), todav
 **ADR-0065 nació `aceptado` el 2026-12-16** con el Lote 19 de I-74, por delegación del Owner (decisión 14 de «Acepto todo»,
 [decisiones](../automation/decisions/I-74-L15.md) §5): una variable de texto y las propiedades que la siguen. Complementa ADR-0039; no
 reemplaza a ninguno. Registro en [`docs/automation/decisions/I-74-L19.md`](../automation/decisions/I-74-L19.md).
+
+**ADR-0066 nació `aceptado` el 2026-12-17** con el Lote 21 de I-74, por la misma delegación: las variables de las plantillas de dibujo.
+Complementa ADR-0061 y ADR-0064; no reemplaza a ninguno. Registro en [`docs/automation/decisions/I-74-L21.md`](../automation/decisions/I-74-L21.md).

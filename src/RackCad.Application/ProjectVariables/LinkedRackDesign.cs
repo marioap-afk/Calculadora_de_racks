@@ -15,6 +15,7 @@ using RackCad.Domain.Systems.Cantilever;
 using RackCad.Domain.Systems.Dynamic;
 using RackCad.Domain.Systems.FlowBed;
 using RackCad.Domain.Systems.PushBack;
+using RackCad.Domain.Systems.Selective;
 
 namespace RackCad.Application.ProjectVariables
 {
@@ -33,6 +34,12 @@ namespace RackCad.Application.ProjectVariables
         public static LinkedRackDesign Of(FlowBedConfiguration design) => design == null ? null : new CamaLinkedRackDesign(design);
 
         public static LinkedRackDesign Of(RackFrameConfiguration design) => design == null ? null : new CabeceraLinkedRackDesign(design);
+
+        /// <summary>
+        /// A frente or level template of the drawing with the links that go beside it (I-74 Lote 21, ADR-0066): it is of no rack, and the resolver of
+        /// its variables is the same.
+        /// </summary>
+        internal static LinkedRackDesign Of(DrawingSystemTemplate template, TemplateLinks links) => template == null ? null : new SystemTemplateLinkedDesign(template, links);
 
         /// <summary>
         /// The design a view of a rack of that kind carries, when it is of one of these systems; null for any other, or for a cama that cannot be
@@ -78,6 +85,9 @@ namespace RackCad.Application.ProjectVariables
 
         /// <summary>The design of a loose cabecera; null when it is of another system.</summary>
         public virtual RackFrameConfiguration Cabecera => null;
+
+        /// <summary>A frente or level template of the drawing; null for a rack.</summary>
+        internal virtual DrawingSystemTemplate SystemTemplate => null;
 
         /// <summary>The values of its variables are put with the catalog of products; a Cantilever has its own, the one of the structural profiles.</summary>
         internal virtual bool NeedsProducts => true;
@@ -338,6 +348,49 @@ namespace RackCad.Application.ProjectVariables
             }
 
             private static readonly RackFrameProjectStore Store = new RackFrameProjectStore();
+        }
+
+        /// <summary>A frente or level template of the drawing (I-74 Lote 21), with its links beside it.</summary>
+        private sealed class SystemTemplateLinkedDesign : LinkedRackDesign
+        {
+            internal SystemTemplateLinkedDesign(DrawingSystemTemplate template, TemplateLinks links)
+            {
+                SystemTemplate = template;
+                Links = (links ?? TemplateLinks.None).ToDictionary();
+            }
+
+            internal override DrawingSystemTemplate SystemTemplate { get; }
+
+            internal override string SystemName => "Plantilla";
+
+            internal override IDictionary<string, string> Links { get; }
+
+            internal override bool TryGet(PropertyId property, out DraftLinkedProperty row)
+            {
+                row = SystemTemplateLinkedProperties.TryGet(property, out var found) ? found : null;
+                return row != null;
+            }
+
+            internal override bool Exists(DraftLinkedProperty row, RackCatalog catalog) => SystemTemplateLinkedProperties.Has(SystemTemplate, (SystemTemplateLinkedProperty)row);
+
+            internal override string MissingText(DraftLinkedProperty row) => row.Place?.Missing ?? "una plantilla de nivel no tiene ese campo";
+
+            internal override double NumberOf(DraftLinkedProperty row, RackCatalog catalog) => ((SystemTemplateLinkedProperty)row).Read(SystemTemplate);
+
+            internal override string StructuralRefusal => null; // a template of a frente or of a level has no cabeceras
+
+            internal override LinkedRackDesign Copy() => Of(SelectiveSystemTemplates.CopyOf(SystemTemplate), TemplateLinks.Of(Links));
+
+            internal override bool SameAs(LinkedRackDesign other)
+                => other?.SystemTemplate is { } template && SelectiveSystemTemplates.SameVersion(SystemTemplate, template) && TemplateLinks.Of(Links).SameAs(TemplateLinks.Of(other.Links));
+
+            internal override string StructureNotice(LinkedRackDesign after) => null; // the page says it, field by field
+
+            internal override LinkedDraftEditor Edit(RackCatalog catalog, IReadOnlyDictionary<PropertyId, string> names, out string refused)
+            {
+                refused = null;
+                return new SystemTemplateDraftEditor(SystemTemplate, TemplateLinks.Of(Links), catalog, names);
+            }
         }
 
         /// <summary>

@@ -398,7 +398,7 @@
                                             <TextBlock Text="Valor" Margin="0,8,0,0" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
                                             <TextBlock x:Name="ValueText" Text="{Binding InspectorValueText}" FontWeight="SemiBold" Foreground="{DynamicResource ShellTextPrimaryBrush}" />
                                             <TextBlock Text="{Binding InspectorValueHint}" Style="{StaticResource HintText}" />
-                                            <TextBlock Text="Racks que la usan" Style="{StaticResource GroupTitle}" />
+                                            <TextBlock x:Name="ConsumersTitleText" Text="{Binding ConsumersTitle}" Style="{StaticResource GroupTitle}" />
                                             <ItemsControl x:Name="ConsumersList" ItemsSource="{Binding Consumers}">
                                                 <ItemsControl.ItemTemplate>
                                                     <DataTemplate DataType="{x:Type local:VariableConsumerItem}">

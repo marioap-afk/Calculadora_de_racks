@@ -28,17 +28,17 @@ namespace RackCad.Application.RackFrames
         public static DrawingCabeceraTemplate Find(IEnumerable<DrawingCabeceraTemplate> templates, string id)
             => string.IsNullOrWhiteSpace(id) ? null : templates?.FirstOrDefault(t => IsUsable(t) && SameId(t.Id, id));
 
-        /// <summary>An independent copy of a template (null for none).</summary>
+        /// <summary>
+        /// An independent copy of a template (null for none). A template is plain numbers: the variables that govern it are in the register of the
+        /// drawing, and a recipe that comes from where it was edited with them leaves them there (I-74 Lote 21, ADR-0066).
+        /// </summary>
         public static DrawingCabeceraTemplate CopyOf(DrawingCabeceraTemplate template)
-            => template == null
-                ? null
-                : new DrawingCabeceraTemplate
-                {
-                    Id = template.Id,
-                    Name = template.Name,
-                    EachPostHeight = template.EachPostHeight,
-                    Cabecera = new RackFrameProjectStore().DeepCopy(template.Cabecera),
-                };
+        {
+            if (template == null) return null;
+            var cabecera = new RackFrameProjectStore().DeepCopy(template.Cabecera);
+            cabecera?.ValueLinks.Clear();
+            return new DrawingCabeceraTemplate { Id = template.Id, Name = template.Name, EachPostHeight = template.EachPostHeight, Cabecera = cabecera };
+        }
 
         /// <summary>
         /// Whether two cabeceras are the same recipe: what is persisted of them but the name, the depth and the peralte (those two are of each

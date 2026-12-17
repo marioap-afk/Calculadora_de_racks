@@ -48,15 +48,29 @@ namespace RackCad.Plugin.VentanaRackCad
 
                 var registry = RackSelectivoCommands.ReadProjectVariables(document, out var entries);
                 var properties = CustomPropertiesExecutor.ReadProject(document).Collection;
+                var (register, linked) = DrawingTemplatesData.LinkedTemplates(document); // I-74 Lote 21: the templates that follow a variable use it too
                 door?.AnswerVariablesRead(new VariablesDoorRead(pending.RequestId, true, registry, entries, properties, null)
                 {
                     DimensionStyles = RackCommandSupport.ReadDimensionStyleNames(document), // I-74 Lote 18: the list «Estilo de cota»
+                    Templates = linked,
+                    TemplateRegister = register,
                 });
             }
             catch (System.Exception ex)
             {
                 RackLog.Exception("RackCadVariablesDoorCommands.ReadVariables", ex);
                 door?.AnswerVariablesRead(VariablesDoorRead.Refused(pending.RequestId, "No se pudieron leer las variables: " + ex.Message));
+            }
+        }
+
+        // I-74 Lote 21 (ADR-0066): a template of the drawing follows what the draft changes. The variables, the templates and the racks that use them
+        // are one operation, all or none, with the composition of «Actualizar todo» and only the page «Variables» in it.
+        private static VariablesDoorWritten WriteWithTemplates(Autodesk.AutoCAD.ApplicationServices.Document document, long requestId, VariablesDoorWrite write)
+        {
+            using (var units = new RackCadUpdateAllUnits(document, requestId, "Variables"))
+            {
+                return VariablesDoorRules.AnswerOfRun(requestId, UpdateAllRun.Execute(new UpdateAllWrite(requestId, write.Session,
+                    new[] { new UpdateAllItem(UpdateAllSystem.Variables, null, "Variables", Variables: write) }), units));
             }
         }
 
@@ -88,10 +102,19 @@ namespace RackCad.Plugin.VentanaRackCad
                 var registry = RackSelectivoCommands.ReadProjectVariables(document, out var entries);
                 var properties = CustomPropertiesExecutor.ReadProject(document).Collection;
                 var products = RackCatalogLoader.Load();
-                var plan = VariablesDoorRules.PlanWrite(registry, entries, properties, write, RackCommandSupport.LinkedContext(document, products));
+                var templates = DrawingTemplatesData.ReadDrawing(document);
+                var plan = VariablesDoorRules.PlanWrite(registry, entries, properties, write, templates.Register, templates.Racks, RackCommandSupport.LinkedContext(document, products));
                 if (!plan.CanWrite)
                 {
                     door?.AnswerVariablesWrite(new VariablesDoorWritten(pending.RequestId, false, plan.Reason));
+                    return;
+                }
+
+                if (plan.FollowsTemplates)
+                {
+                    var followed = WriteWithTemplates(document, pending.RequestId, write);
+                    document.Editor.WriteMessage("\nRackCad: " + followed.Message);
+                    door?.AnswerVariablesWrite(followed);
                     return;
                 }
 

@@ -52,6 +52,10 @@ namespace RackCad.Application.VentanaRackCad
     /// or a module inside the editor of its rack, where the rack imposes the depth (and, in Dinámico, the peralte) and the editor only
     /// writes the draft of that rack. A locked value is shown read only with where it comes from. Inside a rack the cabecera is of the
     /// type of the rack (<c>RackConstruction</c>, I-72 A-8): a rack has one cabecera type, so the type is not chosen there.
+    /// <para>
+    /// <c>Links</c> says which of its fields a project variable may govern inside the editor of another thing: the ones a template of the drawing
+    /// gives (I-74 Lote 21, ADR-0066). Null, as in the cabecera of a post, when none may; a cabecera of its own has them all.
+    /// </para>
     /// </summary>
     public sealed record CabeceraDraftContext(
         bool Embedded,
@@ -62,8 +66,15 @@ namespace RackCad.Application.VentanaRackCad
         string PostPeralteOrigin = null,
         Func<double, CabeceraHeightNote> HeightReview = null,
         string Where = null,
-        FrameConstruction RackConstruction = FrameConstruction.Formed)
+        FrameConstruction RackConstruction = FrameConstruction.Formed,
+        Func<PropertyId, bool> Links = null)
     {
+        /// <summary>A project variable or a formula may govern that field here.</summary>
+        public bool TakesLink(PropertyId property) => Embedded ? Links?.Invoke(property) == true : true;
+
+        /// <summary>Some field of this cabecera may be governed by a variable.</summary>
+        public bool TakesLinks => !Embedded || Links != null;
+
         public static readonly CabeceraDraftContext Standalone = new CabeceraDraftContext(false);
     }
 

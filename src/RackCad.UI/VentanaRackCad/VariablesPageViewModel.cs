@@ -125,8 +125,8 @@ namespace RackCad.UI.VentanaRackCad
         internal bool DefinitionChanged => !string.Equals(_keyForm.Trim(), BaseKeyForm.Trim(), StringComparison.Ordinal);
     }
 
-    /// <summary>A rack that uses the variable of the inspector, by its name and the property, with «Abrir».</summary>
-    public sealed record VariableConsumerItem(string RackId, string Text, string OpenAccessibleText);
+    /// <summary>A rack that uses the variable of the inspector, by its name and the property, with «Abrir»; or a template of the drawing (I-74 Lote 21).</summary>
+    public sealed record VariableConsumerItem(string RackId, string Text, string OpenAccessibleText, string TemplateId = null);
 
     /// <summary>A rack with broken references (by its name), what it keeps and whether its repair is in the draft.</summary>
     public sealed class BrokenRackItem : ObservableObject
@@ -311,7 +311,7 @@ namespace RackCad.UI.VentanaRackCad
     /// class only keeps the draft and says it. It never reads or writes the drawing: the window does, through its door.
     /// </para>
     /// </summary>
-    public sealed class VariablesPageViewModel : ObservableObject, ICustomPropertiesTable
+    public sealed partial class VariablesPageViewModel : ObservableObject, ICustomPropertiesTable
     {
         private const string PageNote =
             "Valores del dibujo. Un rack vinculado toma su valor de aquí. Lo que cambies va al borrador de esta página: el dibujo no cambia hasta «Actualizar».";
@@ -453,6 +453,7 @@ namespace RackCad.UI.VentanaRackCad
                 if (problems > 0 && refused.Count == problems)
                     return ProjectVariablesBatch.List(refused.Select(e => NameOfRack(e.Key)))
                            + (problems == 1 ? " no admite" : " no admiten") + " este borrador: pulsa «Comprobar» para leer el motivo.";
+                if (problems == 1 && _templates.Reason != null) return _templates.Reason; // I-74 Lote 21: no field has it either
                 if (problems > 0) return problems == 1 ? "Hay 1 valor no válido." : "Hay " + problems + " valores no válidos.";
                 if (_conflicts.Count > 0)
                     return "Antes, escribe o descarta el borrador de " + ProjectVariablesBatch.List(_conflicts.Select(c => NameOfRack(c.RackId))) + ".";
@@ -489,16 +490,17 @@ namespace RackCad.UI.VentanaRackCad
 
         public bool HasChanges => IsDirty && _changes.Count > 0;
 
-        public string RedrawText => RedrawNames.Count == 0
+        public string RedrawText => TemplatesText + (RedrawNames.Count == 0
             ? "No se redibuja ningún rack."
-            : "Se redibujan todas las vistas de " + ProjectVariablesBatch.List(RedrawNames) + ", en la misma orden y con un solo «U».";
+            : "Se redibujan todas las vistas de " + ProjectVariablesBatch.List(RedrawNames) + ", en la misma orden y con un solo «U».");
 
         public IReadOnlyList<VariablesConflictItem> Conflicts => _conflicts;
 
-        private IReadOnlyList<string> RedrawNames => (_analysis?.RedrawnRackIds ?? Array.Empty<string>()).Select(NameOfRack).ToList();
+        private IReadOnlyList<string> RedrawNames => RedrawnRackIds.Select(NameOfRack).ToList();
 
         /// <summary>The racks «Actualizar» redraws, by id: the window forgets the clean editors of these after the write.</summary>
-        public IReadOnlyList<string> RedrawnRackIds => _analysis?.RedrawnRackIds ?? Array.Empty<string>();
+        public IReadOnlyList<string> RedrawnRackIds
+            => (_analysis?.RedrawnRackIds ?? Array.Empty<string>()).Concat(_templates.RackIds).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 
         // ------------------------------------------------------------------ the inspector
 
@@ -594,7 +596,8 @@ namespace RackCad.UI.VentanaRackCad
 
         // Who uses a variable, by name: the racks and, for one of text, the project.
         private IReadOnlyList<string> UserNames(VariableRowItem row)
-            => ProjectPropertiesOf(row).Count == 0 ? ConsumerNames(row.Key) : ConsumerNames(row.Key).Append("el proyecto").ToList();
+            => ConsumerNames(row.Key).Concat(TemplatesOf(row.Key).Select(template => template.Words))
+                .Concat(ProjectPropertiesOf(row).Count == 0 ? Array.Empty<string>() : new[] { "el proyecto" }).ToList();
 
         public string NoConsumersText => _selected == null ? string.Empty
             : _selected.IsText
@@ -624,7 +627,7 @@ namespace RackCad.UI.VentanaRackCad
         // A formula cannot keep its value when its variable goes (I-64): «Desvincular todos y eliminar…» is not offered, and DeleteWhy
         // says which racks and fields to unlink first (smoke of I-74 Lote 04, OV-10).
         public bool CanUnlink => CanEditVariables && ShowUnlink && !_selected.IsRemoved && DependentsOf(_selected.Key).Count == 0
-                                 && InFormulas(_selected.Key).Count == 0;
+                                 && InFormulas(_selected.Key).Count == 0 && TemplatesInAFormula(_selected.Key).Count == 0;
 
         /// <summary>Why «Eliminar» (or «Desvincular todos y eliminar…») is not offered, said below the buttons (dolores 9 and 17).</summary>
         public string DeleteWhy
@@ -645,7 +648,8 @@ namespace RackCad.UI.VentanaRackCad
                 if (users.Count > 0)
                     return "La usa la fórmula de " + ProjectVariablesBatch.List(users.Select(k => "«" + RowOf(k)?.DisplayName + "»"))
                            + ": cámbiala antes de eliminar esta variable."
-                           + (racks == 0 ? string.Empty : racks == 1 ? " También la usa 1 rack." : " También la usan " + racks + " racks.");
+                           + (racks == 0 ? string.Empty : racks == 1 ? " También la usa 1 rack." : " También la usan " + racks + " racks.")
+                           + (TemplatesOf(_selected.Key) is { Count: > 0 } also ? (also.Count == 1 ? " También la usa " : " También la usan ") + TemplateWords(also) + "." : string.Empty);
                 var inFormulas = racks == 0 ? Array.Empty<VariableConsumerSummary>() : InFormulas(_selected.Key);
                 if (inFormulas.Count > 0)
                 {
@@ -658,9 +662,15 @@ namespace RackCad.UI.VentanaRackCad
                            + (inFormulas.Count == 1 ? " la usa" : " la usan") + " dentro de una fórmula. "
                            + (items ? (fields == 1 ? "Cambia antes esa fórmula en su rack" : "Cambia antes esas fórmulas en su rack")
                                : "Desvincula antes " + (fields == 1 ? "ese campo en su rack" : "esos campos en su rack"))
-                           + " y vuelve a leer esta página («Más…» › «Volver a leer del dibujo»); después podrás eliminarla.";
+                           + " y vuelve a leer esta página («Más…» › «Volver a leer del dibujo»); después podrás eliminarla."
+                           + (TemplatesInAFormula(_selected.Key).Count == 0 ? string.Empty : " " + InTemplateFormulasText(_selected.Key));
                 }
 
+                if (TemplatesInAFormula(_selected.Key).Count > 0) return InTemplateFormulasText(_selected.Key);
+                if (TemplatesOf(_selected.Key) is { Count: > 0 } templates)
+                    return (racks + templates.Count == 1 ? "La usa " : "La usan ") + (racks == 0 ? string.Empty : Count(racks, "rack", "racks") + " y ") + TemplateWords(templates)
+                           + ", así que «Eliminar» no se ofrece. «Desvincular todos y eliminar…» "
+                           + (racks + templates.Count == 1 ? "la desvincula" : "los desvincula") + " conservando su valor.";
                 if (racks > 0)
                     return (racks == 1 ? "La usa 1 rack" : "La usan " + racks + " racks")
                            + ", así que «Eliminar» no se ofrece. «Desvincular todos y eliminar…» los desvincula conservando su valor.";
@@ -685,6 +695,7 @@ namespace RackCad.UI.VentanaRackCad
                                .Concat(ProjectPropertiesOf(_selected) is { Count: > 0 } own ? new[] { "el proyecto (" + string.Join(", ", own.Select(name => "«" + name + "»")) + ")" } : Array.Empty<string>()))
                            + ". Después se elimina la variable. Va al borrador: el dibujo no cambia hasta «Actualizar».";
                 var names = ConsumerNames(_selected.Key);
+                if (TemplatesOf(_selected.Key) is { Count: > 0 } templates) return UnlinkWithTemplatesText(names.Count, consumers, templates);
                 return (names.Count == 1 ? "El rack que la usa deja de seguirla y conserva su valor de ahora, " : "Los " + names.Count
                            + " racks que la usan dejan de seguirla y conservan su valor de ahora, ") + KeptText(_selected.Key) + ": "
                        + string.Join(", ", consumers.Select(c => RackName(c.RackId, c.RackName) + " (" + string.Join(", ", PropertyNames(c.PropertyIds)
@@ -820,6 +831,9 @@ namespace RackCad.UI.VentanaRackCad
                 var name = new[] { entry.Authored?.Name, entry.RackName }.FirstOrDefault(n => !string.IsNullOrWhiteSpace(n)) ?? listedName?.Invoke(entry.RackId);
                 if (!string.IsNullOrWhiteSpace(name)) _rackNames[entry.RackId] = name.Trim();
             }
+
+            foreach (var (rackId, rackName) in (read.Templates ?? Array.Empty<LinkedTemplateUse>()).SelectMany(template => template.Racks)) // I-74 Lote 21
+                if (!string.IsNullOrWhiteSpace(rackName)) _rackNames.TryAdd(rackId, rackName.Trim());
 
             var keyed = _workspace.Variables.Select(v => (v.Id.Value, v.Name)).ToList();
             Rows.Clear();
@@ -1290,12 +1304,14 @@ namespace RackCad.UI.VentanaRackCad
                 Broken.Where(b => b.IsQueued).Select(b => b.RackId).ToList())
             {
                 ProjectProperties = ProjectPropertiesWritable ? PropertyDrafts() : null, // I-74 Lote 19: a variable of text they follow is not deleted
+                Templates = _read?.Templates, // Lote 21: neither is one that a template follows
             };
 
         private void Recompute()
         {
             if (_read == null)
             {
+                _templates = TemplatesPreview.Nothing;
                 RaiseAll();
                 return;
             }
@@ -1305,6 +1321,7 @@ namespace RackCad.UI.VentanaRackCad
                     ? new ProjectVariablesBatchRequest(Array.Empty<ProjectVariableDraftRow>(), Broken.Where(b => b.IsQueued).Select(b => b.RackId).ToList())
                     : BatchRequest(), _context)
                 : null;
+            _templates = _analysis is { IsSuccess: true } ? VariablesDoorRules.PreviewTemplates(_read, _analysis.Plan, _context?.Products) : TemplatesPreview.Nothing;
             // I-74 Lote 19: a property says the text its variable has in the draft.
             _propertyVariables.Describe(Properties);
             foreach (var property in Properties.Where(p => p.IsLinked))
@@ -1332,7 +1349,7 @@ namespace RackCad.UI.VentanaRackCad
             var before = BaseValue(row.Key);
             row.ValueText = row.IsRemoved ? "—"
                 : ValueOf(after, row.Type) + (!row.IsNew && after.HasValue && before.HasValue && !Same(before, after) ? " (antes " + Bare(before.Value, row.Type) + ")" : string.Empty);
-            row.RacksText = row.IsNew ? "—" : ConsumerNames(row.Key).Count.ToString(CultureInfo.InvariantCulture);
+            row.RacksText = row.IsNew ? "—" : RacksReached(row.Key).ToString(CultureInfo.InvariantCulture);
         }
 
         private void DescribeProperty(CustomPropertyRowItem row, int index)
@@ -1380,7 +1397,7 @@ namespace RackCad.UI.VentanaRackCad
 
                     if (row.Removal == ProjectVariableDraftRemoval.UnlinkAllAndDelete)
                     {
-                        var racks = ConsumerNames(row.Key);
+                        var racks = UserNames(row);
                         changes.Add("Desvincular todos y eliminar «" + row.BaseName + "»: " + ProjectVariablesBatch.List(racks)
                                     + (racks.Count == 1 ? " deja de seguirla y conserva " : " dejan de seguirla y conservan ") + KeptText(row.Key) + ".");
                         continue;
@@ -1448,14 +1465,15 @@ namespace RackCad.UI.VentanaRackCad
 
         private void ComputeConflicts()
         {
-            var redrawn = _analysis?.RedrawnRackIds ?? Array.Empty<string>();
+            var redrawn = RedrawnRackIds;
             var conflicts = redrawn.Count == 0 || _conflictsOf == null ? Array.Empty<(string RackId, string Name)>() : _conflictsOf(redrawn) ?? Array.Empty<(string, string)>();
             _conflicts = conflicts.Select(c =>
             {
                 var name = string.IsNullOrWhiteSpace(c.Name) ? NameOfRack(c.RackId) : c.Name.Trim();
                 if (!_rackNames.ContainsKey(c.RackId)) _rackNames[c.RackId] = name;
                 return new VariablesConflictItem(c.RackId, name + " tiene cambios sin escribir",
-                    "Usa una variable que cambia en este borrador. Escribe o descarta antes su borrador: si no, su «Actualizar» se negaría después, "
+                    (_analysis?.RedrawnRackIds?.Contains(c.RackId, StringComparer.OrdinalIgnoreCase) == true ? "Usa una variable que cambia en este borrador."
+                        : "Usa una plantilla que sigue una variable que cambia en este borrador.") + " Escribe o descarta antes su borrador: si no, su «Actualizar» se negaría después, "
                     + "porque el valor de la variable ya no sería el que leyó.", "Ir a " + name);
             }).ToList();
         }
@@ -1464,8 +1482,10 @@ namespace RackCad.UI.VentanaRackCad
         {
             Consumers.Clear();
             if (_selected == null || _selected.IsNew || _workspace == null) return;
+            FillTemplateConsumers();
             var row = _workspace.Variables.FirstOrDefault(v => string.Equals(v.Id.Value, _selected.Key, StringComparison.OrdinalIgnoreCase));
             if (row == null) return;
+            var at = 0; // before the templates
             foreach (var consumer in row.Consumers)
             {
                 var name = RackName(consumer.RackId, consumer.RackName);
@@ -1474,7 +1494,7 @@ namespace RackCad.UI.VentanaRackCad
                     .Concat(PropertyNames(consumer.FormulaPropertyIds).Select(field => field + " (en una fórmula)"))
                     .Concat(consumer.CustomProperties.Select(property => "propiedad «" + property + "»")) // I-74 Lote 19
                     .Concat(consumer.BomItems.Select(BomItemName)); // I-77
-                Consumers.Add(new VariableConsumerItem(consumer.RackId, name + " · " + string.Join(", ", fields), "Abrir " + name + " en su página"));
+                Consumers.Insert(at++, new VariableConsumerItem(consumer.RackId, name + " · " + string.Join(", ", fields), "Abrir " + name + " en su página"));
             }
         }
 
@@ -1490,10 +1510,11 @@ namespace RackCad.UI.VentanaRackCad
                     yield return row != null ? "«" + row.DisplayName + "»: " + error.Text : error.Text;
                 }
 
+            if (_templates.Reason != null) yield return _templates.Reason;
             foreach (var problem in _propertyProblems) yield return "Propiedad del proyecto: " + problem.Text;
         }
 
-        private int VariableProblems => _analysis?.Errors.Count ?? 0;
+        private int VariableProblems => (_analysis?.Errors.Count ?? 0) + (_templates.Reason == null ? 0 : 1);
 
         private int ProblemCount => VariableProblems + _propertyProblems.Count;
 
@@ -1610,7 +1631,7 @@ namespace RackCad.UI.VentanaRackCad
                          nameof(Selected), nameof(HasSelection), nameof(HasNoSelection), nameof(InspectorTitle), nameof(InspectorTag), nameof(InspectorTypeText),
                          nameof(InspectorReadOnly), nameof(InspectorNameError), nameof(InspectorDefinitionError), nameof(InspectorUnit),
                          nameof(InspectorValueText), nameof(InspectorValueHint), nameof(InspectorIsYesNo), nameof(InspectorIsLength), nameof(InspectorDefinitionHint), nameof(InspectorDefinitionLabel), nameof(InspectorDefinitionAccessibleText), nameof(ProjectUseText), nameof(InspectorEditable), nameof(InspectorYesNo), nameof(InspectorIsChoice), nameof(InspectorChoice), nameof(RemovedText), nameof(IsSelectedRemoved), nameof(HasConsumers), nameof(HasNoConsumers), nameof(HasDependents),
-                         nameof(NoConsumersText), nameof(DependentsText), nameof(DeleteLabel), nameof(CanDelete), nameof(ShowUnlink), nameof(CanUnlink),
+                         nameof(ConsumersTitle), nameof(NoConsumersText), nameof(DependentsText), nameof(DeleteLabel), nameof(CanDelete), nameof(ShowUnlink), nameof(CanUnlink),
                          nameof(DeleteWhy), nameof(IsAskingUnlink), nameof(UnlinkTitle), nameof(UnlinkText),
                      })
                 OnPropertyChanged(name);

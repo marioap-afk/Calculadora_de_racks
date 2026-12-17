@@ -34,8 +34,7 @@ namespace RackCad.Application.VentanaRackCad
             };
             if (!structural) facts.Add(new DrawingTemplateFact("Refuerzo", BySide(Reinforcement(template, cabecera.LeftPost), Reinforcement(template, cabecera.RightPost))));
             facts.Add(new DrawingTemplateFact("Paneles", Panels(cabecera)));
-            facts.Add(new DrawingTemplateFact("Claros", string.Join(" · ", Runs(cabecera.BracingPanels.Select(p => CabeceraDraftEditor.Num(Math.Round(p.ClearHeight, 3)))
-                .ToList()).Select(r => r.Count > 1 ? Number(r.Count) + " de " + r.Text : r.Text)) + " in"));
+            facts.Add(new DrawingTemplateFact("Claros", string.Join(" · ", Runs(Clears(cabecera)).Select(r => r.Count > 1 ? Number(r.Count) + " de " + r.Text : r.Text)) + " in"));
             var doubles = cabecera.Horizontals.Count(h => h.Quantity > 1);
             facts.Add(new DrawingTemplateFact("Horizontales", Number(cabecera.Horizontals.Count)
                 + (doubles == 0 ? string.Empty : " (" + Number(doubles) + (doubles == 1 ? " doble)" : " dobles)"))));
@@ -79,6 +78,15 @@ namespace RackCad.Application.VentanaRackCad
         {
             var runs = cabecera.BracingPanels.GroupBy(p => p.Arrangement).Select(g => Number(g.Count()) + " " + Lower(CabeceraDraftEditor.ArrangementLabel(g.Key)));
             return cabecera.BracingPanels.Count == 0 ? "—" : Number(cabecera.BracingPanels.Count) + ": " + string.Join(", ", runs);
+        }
+
+        // A panel is where its horizontals are (BracingPanelSpan): its own elevations are derived, and the recipe of a template read back from the
+        // drawing has not derived them («4 de 0 in»). One whose horizontals are not there says its own.
+        private static IReadOnlyList<string> Clears(RackFrameConfiguration cabecera)
+        {
+            var horizontals = BracingPanelSpan.HorizontalsById(cabecera);
+            return cabecera.BracingPanels.Select(panel => CabeceraDraftEditor.Num(Math.Round(
+                BracingPanelSpan.TryGet(panel, horizontals, out var bottom, out var top) ? top.Elevation - bottom.Elevation : panel.ClearHeight, 3))).ToList();
         }
 
         private static string BySide(string left, string right) => string.Equals(left, right, StringComparison.Ordinal) ? left : "Izquierdo: " + left + " · Derecho: " + right;

@@ -647,6 +647,12 @@ namespace RackCad.UI.VentanaRackCad
                 return;
             }
 
+            if (LinkPendingText is { } pending)
+            {
+                Say(pending, true); // I-74 Lote 21: the text of a linkable field of a template is not confirmed
+                return;
+            }
+
             CabeceraHostAnswer answer;
             try
             {

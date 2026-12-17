@@ -147,6 +147,14 @@ namespace RackCad.Plugin
             return DrawingTemplatesRules.OfferedSystems(read.Register, read.Racks, read.Variables);
         }
 
+        /// <summary>The templates of the drawing, and the ones that follow variables with the racks that use them (I-74 Lote 21): what the page «Variables» lists.</summary>
+        public static (DrawingTemplatesRegister Register, IReadOnlyList<LinkedTemplateUse> Linked) LinkedTemplates(Document document)
+        {
+            var read = ReadDrawing(document);
+            return (read.Register, read.Register.Links.Count == 0 ? Array.Empty<LinkedTemplateUse>()
+                : DrawingTemplatesRules.LinkedTemplates(read.Register, read.Racks, read.Variables, RackCatalogLoader.Load()));
+        }
+
         public static DrawingRead ReadDrawing(Document document)
         {
             using (document.LockDocument())

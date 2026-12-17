@@ -74,6 +74,9 @@ namespace RackCad.Application.ProjectVariables
 
         /// <summary>I-74 Lote 20: the arm of a Cantilever at a station, a level and a side (0 is +Y and 1 is −Y), as its matrix names it.</summary>
         ArmCell,
+
+        /// <summary>I-74 Lote 21 (ADR-0066): a level of a frente or level template of the drawing, from below. It is of no rack.</summary>
+        TemplateLevel,
     }
 
     /// <summary>
@@ -136,6 +139,9 @@ namespace RackCad.Application.ProjectVariables
         /// <summary>The arm of a Cantilever in that cell of its matrix (I-74 Lote 20).</summary>
         public static SelectivePlace ArmCell(int station, int level, int side) => new SelectivePlace(SelectivePlaceKind.ArmCell, station, level, side);
 
+        /// <summary>The level <paramref name="level"/> of a frente or level template of the drawing (I-74 Lote 21).</summary>
+        public static SelectivePlace TemplateLevel(int level) => new SelectivePlace(SelectivePlaceKind.TemplateLevel, level);
+
         /// <summary>True for the places that start with a side.</summary>
         internal static bool IsSided(SelectivePlaceKind kind)
             => kind is SelectivePlaceKind.Side or SelectivePlaceKind.SideFront or SelectivePlaceKind.SideCell or SelectivePlaceKind.SidePost;
@@ -194,6 +200,7 @@ namespace RackCad.Application.ProjectVariables
             SelectivePlaceKind.SideCell => "F" + N(B) + " · N" + N(C) + OfSide,
             SelectivePlaceKind.SidePost => "P" + N(B) + OfSide,
             SelectivePlaceKind.ArmCell => "E" + N(A) + " · N" + N(B) + (C == 0 ? " +Y" : " −Y"),
+            SelectivePlaceKind.TemplateLevel => "N" + N(A),
             _ => "el fondo " + N(A),
         };
 
@@ -216,6 +223,7 @@ namespace RackCad.Application.ProjectVariables
             SelectivePlaceKind.FrontPost => "en " + Name + " no hay poste de adelante que suba (solo en cabecera formada, donde llega el fondo 1)",
             SelectivePlaceKind.BackPost => "en " + Name + " no hay poste de atrás que suba (solo en cabecera formada, donde llega el último fondo)",
             SelectivePlaceKind.Side => A == 0 ? "el rack no tiene lado A" : "el rack no tiene lado B",
+            SelectivePlaceKind.TemplateLevel => "la plantilla no tiene " + Name,
             _ => "el rack no tiene " + Name,
         };
 
@@ -231,6 +239,7 @@ namespace RackCad.Application.ProjectVariables
             SelectivePlaceKind.Segment => count == 1 ? "tramo" : "tramos",
             SelectivePlaceKind.PostLevel => count == 1 ? "nivel de un poste" : "niveles de los postes",
             SelectivePlaceKind.ArmCell => count == 1 ? "brazo" : "brazos",
+            SelectivePlaceKind.TemplateLevel => count == 1 ? "nivel" : "niveles",
             _ => count == 1 ? "fondo" : "fondos",
         });
 

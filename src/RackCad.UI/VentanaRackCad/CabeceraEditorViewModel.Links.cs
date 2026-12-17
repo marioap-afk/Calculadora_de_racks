@@ -14,7 +14,7 @@ namespace RackCad.UI.VentanaRackCad
     /// drawing were read, each measure is the linkable field of the other systems (<see cref="DraftLinkFields"/>) in the place of its box, and each
     /// list and each yes/no keeps its control with the field of its variable beside it. What is of the two posts and plates has ONE link for both:
     /// with the posts apart, those fields have a column of their own. Without the variables, and in the cabecera of a rack, the editor is the one
-    /// of always.
+    /// of always. The cabecera of a template of the drawing has the fields the template gives (Lote 21, ADR-0066).
     /// <para>
     /// A variable changes the cabecera as <see cref="CabeceraDraftEditor"/> says: it never loses what was made by hand. «Alto» written by hand still
     /// generates the frame again from its template, and asks first when there is something to lose (CB-02).
@@ -233,10 +233,10 @@ namespace RackCad.UI.VentanaRackCad
         internal void TakeVariables(ProjectVariablesReadResult registry)
         {
             var options = LinkedPropertyOptions.ForCabecera(registry, out var unreadable);
-            if (unreadable != null || !CanEdit || IsEmbedded) return;
-            _links.SetOptions(options);
+            if (unreadable != null || !CanEdit || !_editor.Context.TakesLinks) return;
+            _links.SetOptions(options.Where(option => _editor.Context.TakesLink(option.Key)).ToDictionary(option => option.Key, option => option.Value));
             SetOffersReopen(false);
-            if ((_isNewRack || IsDirty) && _editor.LinkedElements.Count > 0)
+            if ((_isNewRack || IsDirty || IsTemplate) && _editor.LinkedElements.Count > 0)
             {
                 var values = CabeceraEffectiveDesign.Resolve(_editor.Snapshot(), registry, _editor.Catalog);
                 if (!values.IsSuccess)

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using Autodesk.AutoCAD.ApplicationServices;
 using Autodesk.AutoCAD.DatabaseServices;
 using Autodesk.AutoCAD.Runtime;
@@ -84,7 +85,7 @@ namespace RackCad.Plugin.VentanaRackCad
     /// </list>
     /// Variables are written first and a Selectivo is planned again over the register after them.
     /// </summary>
-    internal sealed class RackCadUpdateAllUnits : IUpdateAllUnitPort, System.IDisposable
+    internal sealed partial class RackCadUpdateAllUnits : IUpdateAllUnitPort, System.IDisposable
     {
         private readonly Document _document;
         private readonly long _requestId;
@@ -272,8 +273,10 @@ namespace RackCad.Plugin.VentanaRackCad
             var properties = CustomPropertiesExecutor.ReadProject(_document).Collection;
             _projectFingerprint = VariablesDoorRules.PropertiesFingerprint(properties); // the ones the plan is made over, as RACKVARIABLESAPLICAR
             _variablesProducts = LateralHeaderDrawService.LoadCatalog();
-            var plan = VariablesDoorRules.PlanWrite(registry, entries, properties, write, RackCommandSupport.LinkedContext(_document, _variablesProducts));
-            return plan.CanWrite ? UpdateAllCheck.Ready(plan, plan.RedrawnRackIds) : UpdateAllCheck.Refused(plan.Reason);
+            var templates = DrawingTemplatesData.ReadDrawing(_document);
+            var plan = VariablesDoorRules.PlanWrite(registry, entries, properties, write, templates.Register, templates.Racks,
+                RackCommandSupport.LinkedContext(_document, _variablesProducts));
+            return plan.CanWrite ? UpdateAllCheck.Ready(plan, plan.AllRedrawnRackIds) : UpdateAllCheck.Refused(plan.Reason);
         }
 
         // ------------------------------------------------------------------ the writes, inside the one transaction
@@ -457,9 +460,10 @@ namespace RackCad.Plugin.VentanaRackCad
         {
             var variablesWritten = false;
             var views = 0;
+            var before = plan.FollowsTemplates ? RackSelectivoCommands.ReadProjectVariables(_document) : null; // I-74 Lote 21
             if (!plan.Variables.IsEmpty)
             {
-                var execution = ProjectVariableMutationExecutor.Execute(_document, plan.Variables, _variablesProducts);
+                var execution = ProjectVariableMutationExecutor.Execute(_document, plan.Variables, _variablesProducts, plan.FollowsTemplates);
                 if (!execution.IsApplied) return UpdateAllApplied.Failed(execution.Error ?? "No había nada que aplicar.");
                 variablesWritten = true;
                 views = execution.ViewsRedrawn;
@@ -473,9 +477,15 @@ namespace RackCad.Plugin.VentanaRackCad
                                                    + (string.IsNullOrWhiteSpace(projectWrite.Error) ? "sin detalle." : projectWrite.Error));
             }
 
-            var answer = VariablesDoorRules.AnswerForWrite(_requestId, variablesWritten, variablesWritten ? plan.RedrawnRackIds : new List<string>(), views,
-                plan.ProjectProperties != null, null, registryWritten: variablesWritten && plan.ChangesRegistry, properties: plan.Variables.PropertyMutations);
-            return new UpdateAllApplied(true, null, VariablesDoorRules.WarningOf(plan.Notices), VariablesAnswer: answer);
+            var redrawn = variablesWritten ? plan.RedrawnRackIds : new List<string>();
+            var templates = before == null ? null : FollowTemplates(write, before);
+            if (templates?.Error != null) return UpdateAllApplied.Failed(templates.Error);
+            if (templates != null) (redrawn, views) = (redrawn.Union(templates.Plan.RackIds, System.StringComparer.OrdinalIgnoreCase).ToList(), views + templates.Views);
+            var answer = VariablesDoorRules.AnswerForWrite(_requestId, variablesWritten, redrawn, views,
+                plan.ProjectProperties != null, null, registryWritten: variablesWritten && plan.ChangesRegistry, properties: plan.Variables.PropertyMutations,
+                templates: templates?.Plan);
+            var applied = new UpdateAllApplied(true, null, VariablesDoorRules.WarningOf(plan.Notices), VariablesAnswer: answer);
+            return templates?.Warning == null ? applied : applied with { Warning = Joined(applied.Warning, templates.Warning) };
         }
 
         // The views of the rack for RackSiblingDesigns: each block definition by its handle, with its envelope.

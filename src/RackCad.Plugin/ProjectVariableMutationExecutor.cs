@@ -9,6 +9,7 @@ using RackCad.Application.Persistence;
 using RackCad.Application.ProjectVariables;
 using RackCad.Application.Systems.Selective;
 using RackCad.Application.Systems.Shared;
+using RackCad.Application.VentanaRackCad;
 using RackCad.Plugin.Drawing;
 using RackCad.Plugin.Systems.Selective;
 using RackCad.Plugin.Systems.Shared;
@@ -130,7 +131,13 @@ namespace RackCad.Plugin
         }
 
         /// <summary>The same with the products the plan was made with: the order loads them once (I-74 Lote 03, Proposal V3 §2.3).</summary>
-        internal static MutationExecutionResult Execute(Document document, MutationPlan plan, RackCatalog catalog)
+        internal static MutationExecutionResult Execute(Document document, MutationPlan plan, RackCatalog catalog) => Execute(document, plan, catalog, false);
+
+        /// <summary>
+        /// The same for the caller that also writes the templates of the drawing that follow these variables (<paramref name="followsTemplates"/>,
+        /// I-74 Lote 21, ADR-0066). Any other caller would leave them behind, so a plan that moves one of them writes nothing.
+        /// </summary>
+        internal static MutationExecutionResult Execute(Document document, MutationPlan plan, RackCatalog catalog, bool followsTemplates)
         {
             if (document == null)
             {
@@ -329,6 +336,13 @@ namespace RackCad.Plugin
                                 // Before the register and before the first view: leaving without confirming
                                 // unwinds the transaction, and nothing of the plan is written.
                                 return MutationExecutionResult.Aborted(commit.Error);
+                            }
+
+                            if (!followsTemplates && plan.RegistryMutation.Kind != RegistryMutationKind.None
+                                && DrawingTemplatesRules.LeftBehind(DrawingTemplatesData.Read(transaction, database), lastRead,
+                                    ProjectVariablesReadResult.Readable(commit.Changed), catalog) is { } behind)
+                            {
+                                return MutationExecutionResult.Aborted(behind);
                             }
 
                             if (plan.RegistryMutation.Kind != RegistryMutationKind.None &&

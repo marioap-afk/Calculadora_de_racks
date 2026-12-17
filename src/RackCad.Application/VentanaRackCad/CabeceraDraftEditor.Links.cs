@@ -71,12 +71,12 @@ namespace RackCad.Application.VentanaRackCad
 
         /// <summary>
         /// Runs a change of a loose cabecera, by hand or through a linkable field: one that would leave a linked field with another value is refused,
-        /// and the draft stays as it was. Inside a rack there are no links, and the change just runs.
+        /// and the draft stays as it was. Inside a rack there are no links, and the change just runs; a template of the drawing has its own.
         /// </summary>
         public CabeceraEdit Change(Func<CabeceraEdit> change)
         {
             if (change == null) throw new ArgumentNullException(nameof(change));
-            if (Context.Embedded) return change();
+            if (!Context.TakesLinks) return change();
             var (before, templateId, generatedHeight, links) = (_config, _templateId, _generatedHeight, SnapshotLinks());
             _config = Store.DeepCopy(before);
             if (IsStructural) Normalize(_config, null); // its panels get their elevations here

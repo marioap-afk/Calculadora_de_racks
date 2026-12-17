@@ -52,6 +52,12 @@ namespace RackCad.Application.ProjectVariables
         /// null when they were not read. The batch does not write them: the door does, with the texts the batch leaves.
         /// </summary>
         public IReadOnlyList<CustomPropertyDraftEntry> ProjectProperties { get; init; }
+
+        /// <summary>
+        /// The templates of the drawing that follow variables (I-74 Lote 21, ADR-0066), to know which ones a removal leaves without one. The batch
+        /// does not write them either: the door does, with the values the batch leaves.
+        /// </summary>
+        public IReadOnlyList<LinkedTemplateUse> Templates { get; init; }
     }
 
     /// <summary>The field of a row an error belongs to.</summary>
@@ -380,6 +386,16 @@ namespace RackCad.Application.ProjectVariables
                 {
                     // I-77 (ADR-0063): of every removal, because the formula of an item has no number to keep.
                     errors.Add(new ProjectVariableDraftError(row.Key, ProjectVariableDraftField.Removal, items));
+                }
+                else if (TemplatesReading(request, idOf[row.Key]) is { Count: > 0 } templates
+                    && (row.Removal == ProjectVariableDraftRemoval.Delete || templates.Any(template => template.ReadsInAFormula(idOf[row.Key]))))
+                {
+                    // I-74 Lote 21 (ADR-0066): a template that follows the variable keeps its number with «Desvincular todos y eliminar…»; a formula has none to keep.
+                    errors.Add(new ProjectVariableDraftError(row.Key, ProjectVariableDraftField.Removal, row.Removal == ProjectVariableDraftRemoval.Delete
+                        ? (templates.Count == 1 ? "La usa " : "La usan ") + List(templates.Select(template => template.Words))
+                          + ", así que no se puede eliminar sin más: usa «Desvincular todos y eliminar…», que conserva su valor."
+                        : "La usa dentro de una fórmula " + List(templates.Where(template => template.ReadsInAFormula(idOf[row.Key])).Select(template => template.Words))
+                          + ": cámbiala en la página «Plantillas» antes de eliminar esta variable."));
                 }
                 else if (row.Removal == ProjectVariableDraftRemoval.Delete && row.Type == VariableType.Text)
                 {
@@ -833,6 +849,9 @@ namespace RackCad.Application.ProjectVariables
 
         private static string Display(IReadOnlyDictionary<string, string> names, string key)
             => names.TryGetValue(key, out var name) && !string.IsNullOrWhiteSpace(name) ? name : "(sin nombre)";
+
+        private static IReadOnlyList<LinkedTemplateUse> TemplatesReading(ProjectVariablesBatchRequest request, VariableId variable)
+            => (request?.Templates ?? Array.Empty<LinkedTemplateUse>()).Where(template => template.Reads(variable)).ToList();
 
         private static string RackLabel(string name) => string.IsNullOrWhiteSpace(name) ? "Un rack sin nombre" : name.Trim();
 

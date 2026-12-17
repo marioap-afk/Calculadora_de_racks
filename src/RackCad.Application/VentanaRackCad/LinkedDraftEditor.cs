@@ -135,7 +135,7 @@ namespace RackCad.Application.VentanaRackCad
         {
             foreach (var element in (elements ?? Enumerable.Empty<PropertyId>()).ToList())
             {
-                if (!_links.Remove(element) || !TryGetLinked(element, out var row) || !row.EmptyIsAutomatic || !Has(row)) continue;
+                if (!_links.Remove(element) || !TryGetLinked(element, out var row) || !row.EmptyIsAutomatic || !row.UnlinksToAutomatic || !Has(row)) continue;
                 row.Put(this, row.AutomaticValue);
                 AfterPut(row);
             }

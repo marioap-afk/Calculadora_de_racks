@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using RackCad.Application.Persistence;
 using RackCad.Application.Systems.Selective;
 using RackCad.Application.VentanaRackCad;
 using RackCad.Application.Workspace;
@@ -265,6 +266,17 @@ namespace RackCad.UI.VentanaRackCad
             if (templates == null) return;
             _systemsOfDrawing[session] = templates;
             foreach (var pair in _selectiveDrafts.Where(p => p.Key.Session == session)) pair.Value.Editor.SetDrawingSystemTemplates(templates);
+        }
+
+        // I-74 Lote 21: a write of «Variables» gives other numbers to the templates that follow them, so the editors take the ones of the read that
+        // comes after it. The ones this window knows and the register does not have (a rack brought them) stay.
+        private void EditorsTakeTemplates(SessionId session, DrawingTemplatesRegister register)
+        {
+            if (_templatesDoor == null || register is not { IsReadable: true }) return;
+            if (_templatesOfDrawing.TryGetValue(session, out var known) && known.Any(template => DrawingCabeceraTemplates.Find(register.Cabeceras, template.Id) is { } now && !DrawingCabeceraTemplates.SameVersion(template, now)))
+                RememberTemplates(session, known.Select(template => DrawingCabeceraTemplates.Find(register.Cabeceras, template.Id) ?? template).ToList());
+            if (_systemsOfDrawing.TryGetValue(session, out var systems) && systems.Any(template => SelectiveSystemTemplates.Find(register.Systems, template.Id) is { } now && !SelectiveSystemTemplates.SameVersion(template, now)))
+                RememberSystemTemplates(session, systems.Select(template => SelectiveSystemTemplates.Find(register.Systems, template.Id) ?? template).ToList());
         }
 
         // What every Dinámico editor of the window gets: the templates known of its drawing (one for all its cabeceras).

@@ -14,6 +14,16 @@
                 <ResourceDictionary Source="/RackCad.UI;component/Themes/AppStyles.xaml" />
             </ResourceDictionary.MergedDictionaries>
             <BooleanToVisibilityConverter x:Key="FlagToVisibility" />
+            <!-- I-74 Lote 21 (ADR-0066): a field that a variable may govern, with the control of the rest of the systems. -->
+            <DataTemplate DataType="{x:Type local:SelectiveElementFieldItem}">
+                <ContentControl Content="{Binding Linked}" Focusable="False" />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type local:SelectiveLinkedFieldItem}">
+                <local:SelectiveLinkedFieldControl Width="200" Margin="0,0,12,10" Failed="OnLinkedFieldFailed" />
+            </DataTemplate>
+            <ItemsPanelTemplate x:Key="WrapItems">
+                <WrapPanel />
+            </ItemsPanelTemplate>
             <Style x:Key="OptionalText" TargetType="TextBlock">
                 <Setter Property="TextWrapping" Value="Wrap" />
                 <Setter Property="Foreground" Value="{DynamicResource ShellTextSecondaryBrush}" />
@@ -440,15 +450,16 @@
                                 <TextBlock Text="{Binding WhatText}" Style="{StaticResource QuietText}" Margin="0,0,0,8" />
                                 <StackPanel Visibility="{Binding IsFrente, Converter={StaticResource FlagToVisibility}}" Margin="0,0,0,8">
                                     <CheckBox x:Name="SystemFloorBeamBox" Content="Larguero a piso" IsChecked="{Binding FloorBeam, Mode=TwoWay}"
-                                              IsEnabled="{Binding CanEditTemplate}" Foreground="{DynamicResource ShellTextPrimaryBrush}" />
+                                              IsEnabled="{Binding CanEditFloorBeam}" Foreground="{DynamicResource ShellTextPrimaryBrush}" />
                                     <WrapPanel Margin="0,4,0,0">
                                         <TextBlock Text="Elevación del larguero a piso" Margin="0,0,8,0" VerticalAlignment="Center" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
                                         <TextBox x:Name="SystemFloorRiseBox" Width="70" Padding="4,2" AutomationProperties.Name="Elevación del larguero a piso"
-                                                 Text="{Binding FloorBeamRise, UpdateSourceTrigger=LostFocus}" IsEnabled="{Binding CanEditTemplate}"
+                                                 Text="{Binding FloorBeamRise, UpdateSourceTrigger=LostFocus}" IsEnabled="{Binding CanEditFloorBeamRise}"
                                                  KeyDown="OnSystemFieldKeyDown" />
                                         <TextBlock Text="in" Margin="4,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
                                     </WrapPanel>
                                     <TextBlock Text="{Binding FloorBeamRiseError}" Style="{StaticResource ErrorText}" />
+                                    <TextBlock x:Name="SystemGovernedText" Text="{Binding FrenteGovernedText}" Style="{StaticResource OptionalText}" FontStyle="Italic" Margin="0,4,0,0" />
                                 </StackPanel>
                                 <Grid Margin="0,0,0,2">
                                     <Grid.ColumnDefinitions>
@@ -499,11 +510,11 @@
                                                         <ColumnDefinition Width="*" />
                                                     </Grid.ColumnDefinitions>
                                                     <TextBlock Grid.Column="0" Text="{Binding Label}" Style="{StaticResource PlainText}" FontWeight="SemiBold" VerticalAlignment="Center" />
-                                                    <TextBox Grid.Column="1" Margin="0,0,6,0" Padding="3,2" Text="{Binding Frente, UpdateSourceTrigger=LostFocus}" IsEnabled="{Binding CanEdit}"
+                                                    <TextBox Grid.Column="1" Margin="0,0,6,0" Padding="3,2" Text="{Binding Frente, UpdateSourceTrigger=LostFocus}" IsEnabled="{Binding CanEditFrente}"
                                                              AutomationProperties.Name="{Binding Label, StringFormat=Frente de tarima de {0}}" KeyDown="OnSystemFieldKeyDown" />
-                                                    <TextBox Grid.Column="2" Margin="0,0,6,0" Padding="3,2" Text="{Binding Alto, UpdateSourceTrigger=LostFocus}" IsEnabled="{Binding CanEdit}"
+                                                    <TextBox Grid.Column="2" Margin="0,0,6,0" Padding="3,2" Text="{Binding Alto, UpdateSourceTrigger=LostFocus}" IsEnabled="{Binding CanEditAlto}"
                                                              AutomationProperties.Name="{Binding Label, StringFormat=Alto de tarima de {0}}" KeyDown="OnSystemFieldKeyDown" />
-                                                    <TextBox Grid.Column="3" Margin="0,0,6,0" Padding="3,2" Text="{Binding Count, UpdateSourceTrigger=LostFocus}" IsEnabled="{Binding CanEdit}"
+                                                    <TextBox Grid.Column="3" Margin="0,0,6,0" Padding="3,2" Text="{Binding Count, UpdateSourceTrigger=LostFocus}" IsEnabled="{Binding CanEditCount}"
                                                              AutomationProperties.Name="{Binding Label, StringFormat=Tarimas por nivel de {0}}" KeyDown="OnSystemFieldKeyDown" />
                                                     <ComboBox Grid.Column="4" Margin="0,0,6,0" ItemsSource="{Binding Beam.Options}" DisplayMemberPath="Label" SelectedValuePath="Value"
                                                               SelectedValue="{Binding Beam.SelectedValue, Mode=TwoWay}" IsEnabled="{Binding Beam.IsEnabled}" AutomationProperties.Name="{Binding Beam.Label}" />
@@ -511,9 +522,9 @@
                                                               SelectedValue="{Binding Back.SelectedValue, Mode=TwoWay}" IsEnabled="{Binding Back.IsEnabled}" AutomationProperties.Name="{Binding Back.Label}" />
                                                     <ComboBox Grid.Column="6" Margin="0,0,6,0" ItemsSource="{Binding Peralte.Options}" DisplayMemberPath="Label" SelectedValuePath="Value"
                                                               SelectedValue="{Binding Peralte.SelectedValue, Mode=TwoWay}" IsEnabled="{Binding Peralte.IsEnabled}" AutomationProperties.Name="{Binding Peralte.Label}" />
-                                                    <TextBox Grid.Column="7" Margin="0,0,6,0" Padding="3,2" Text="{Binding Length, UpdateSourceTrigger=LostFocus}" IsEnabled="{Binding CanEdit}"
+                                                    <TextBox Grid.Column="7" Margin="0,0,6,0" Padding="3,2" Text="{Binding Length, UpdateSourceTrigger=LostFocus}" IsEnabled="{Binding CanEditLength}"
                                                              AutomationProperties.Name="{Binding Label, StringFormat=Largo manual del larguero de {0}}" KeyDown="OnSystemFieldKeyDown" />
-                                                    <TextBox Grid.Column="8" Margin="0,0,6,0" Padding="3,2" Text="{Binding Clear, UpdateSourceTrigger=LostFocus}" IsEnabled="{Binding CanEdit}"
+                                                    <TextBox Grid.Column="8" Margin="0,0,6,0" Padding="3,2" Text="{Binding Clear, UpdateSourceTrigger=LostFocus}" IsEnabled="{Binding CanEditClear}"
                                                              AutomationProperties.Name="{Binding Label, StringFormat=Claro manual de {0}}" KeyDown="OnSystemFieldKeyDown" />
                                                     <ComboBox Grid.Column="9" Margin="0,0,6,0" ItemsSource="{Binding Parrilla.Options}" DisplayMemberPath="Label" SelectedValuePath="Value"
                                                               SelectedValue="{Binding Parrilla.SelectedValue, Mode=TwoWay}" IsEnabled="{Binding Parrilla.IsEnabled}" AutomationProperties.Name="{Binding Parrilla.Label}" />
@@ -522,6 +533,7 @@
                                                     <Button Grid.Column="11" Content="Quitar" Style="{StaticResource PageButton}" Margin="0" HorizontalAlignment="Left"
                                                             IsEnabled="{Binding CanRemove}" AutomationProperties.Name="{Binding RemoveName}" Click="OnRemoveLevelClick" />
                                                 </Grid>
+                                                <TextBlock Text="{Binding GovernedText}" Style="{StaticResource OptionalText}" FontStyle="Italic" Margin="36,0,0,4" />
                                                 <TextBlock Text="{Binding Error}" Style="{StaticResource ErrorText}" />
                                                 <TextBlock Text="{Binding Beam.Error}" Style="{StaticResource ErrorText}" />
                                                 <TextBlock Text="{Binding Back.Error}" Style="{StaticResource ErrorText}" />
@@ -535,6 +547,25 @@
                                 <Button x:Name="AddLevelButton" Content="Añadir nivel" Style="{StaticResource PageButton}" HorizontalAlignment="Left" Margin="0,6,0,0"
                                         IsEnabled="{Binding CanAddLevel}" Visibility="{Binding IsFrente, Converter={StaticResource FlagToVisibility}}" Click="OnAddLevelClick"
                                         AutomationProperties.Name="Añadir un nivel encima, copia del de arriba" />
+                            </StackPanel>
+                        </Border>
+                        <!-- I-74 Lote 21 (ADR-0066): what a variable or a formula may give to the template, for all its levels or for one. -->
+                        <Border x:Name="SystemLinksCard" Style="{StaticResource Card}" Visibility="{Binding OffersLinks, Converter={StaticResource FlagToVisibility}}">
+                            <StackPanel>
+                                <TextBlock Text="Variables y fórmulas" Style="{StaticResource CardTitle}" />
+                                <TextBlock Style="{StaticResource QuietText}" Margin="0,0,0,8"
+                                           Text="Escribe «=» y una variable del dibujo, o una fórmula. Cuando la variable cambie, cambiarán la plantilla y los racks que la usan." />
+                                <TextBlock x:Name="SystemLinksNotice" Text="{Binding LinksNotice}" Style="{StaticResource ErrorText}" Margin="0,0,0,8" />
+                                <ItemsControl x:Name="SystemFrenteLinkList" ItemsSource="{Binding FrenteLinkFields}" ItemsPanel="{StaticResource WrapItems}" Focusable="False"
+                                              AutomationProperties.Name="Variables del frente" />
+                                <StackPanel Width="200" HorizontalAlignment="Left" Margin="0,0,0,10" DataContext="{Binding LinkLevel}"
+                                            Visibility="{Binding DataContext.HasLinkLevels, ElementName=SystemDetailPanel, Converter={StaticResource FlagToVisibility}}">
+                                    <TextBlock Text="Nivel" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
+                                    <ComboBox x:Name="SystemLinkLevelBox" Margin="0,2,0,0" ItemsSource="{Binding Options}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                                              SelectedValue="{Binding SelectedValue, Mode=TwoWay}" AutomationProperties.Name="Nivel al que se aplican las variables" />
+                                </StackPanel>
+                                <ItemsControl x:Name="SystemLevelLinkList" ItemsSource="{Binding LevelLinkFields}" ItemsPanel="{StaticResource WrapItems}" Focusable="False"
+                                              AutomationProperties.Name="Variables de los niveles" />
                             </StackPanel>
                         </Border>
                         <Border Style="{StaticResource Card}">
@@ -602,6 +633,25 @@
                                     <RadioButton x:Name="EachPostHeightOption" GroupName="TemplateHeight" Margin="0,2" IsChecked="{Binding IsEachPostHeight, Mode=TwoWay}" IsEnabled="{Binding CanEdit}"
                                                  Content="El que calcula cada poste" Foreground="{DynamicResource ShellTextPrimaryBrush}" />
                                     <TextBlock Text="{Binding FactsNote}" Style="{StaticResource QuietText}" Margin="0,8,0,0" />
+                                    <!-- I-74 Lote 21 (ADR-0066): the fields that a variable gives. They are linked in «Modificar cabecera…». -->
+                                    <StackPanel x:Name="LinksPanel" Margin="0,8,0,0" Visibility="{Binding HasLinks, Converter={StaticResource FlagToVisibility}}">
+                                        <TextBlock Text="Con variable" Style="{StaticResource PlainText}" FontWeight="SemiBold" />
+                                        <ItemsControl x:Name="LinkFactList" ItemsSource="{Binding LinkFacts}" AutomationProperties.Name="Campos que da una variable" Focusable="False">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Grid>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="170" />
+                                                            <ColumnDefinition Width="*" />
+                                                        </Grid.ColumnDefinitions>
+                                                        <TextBlock Grid.Column="0" Text="{Binding Label, Mode=OneWay}" Style="{StaticResource QuietText}" VerticalAlignment="Top" />
+                                                        <TextBlock Grid.Column="1" Text="{Binding Value, Mode=OneWay}" Style="{StaticResource PlainText}" />
+                                                    </Grid>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                        <TextBlock x:Name="LinksNoticeText" Text="{Binding LinksNotice}" Style="{StaticResource ErrorText}" />
+                                    </StackPanel>
                                 </StackPanel>
                             </Border>
                             <Border Grid.Column="1" Style="{StaticResource Card}">

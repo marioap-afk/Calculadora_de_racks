@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using RackCad.Application.Catalogs;
 using RackCad.Application.CustomProperties;
 using RackCad.Application.Persistence;
 using RackCad.Application.ProjectVariables;
@@ -27,6 +28,12 @@ namespace RackCad.Application.VentanaRackCad
     {
         /// <summary>The dimension styles of the drawing, for the list «Estilo de cota» (I-74 Lote 18); null when they were not read.</summary>
         public IReadOnlyList<string> DimensionStyles { get; init; }
+
+        /// <summary>The templates of the drawing that follow variables, with the racks that use each one (I-74 Lote 21, ADR-0066).</summary>
+        public IReadOnlyList<LinkedTemplateUse> Templates { get; init; } = Array.Empty<LinkedTemplateUse>();
+
+        /// <summary>The templates themselves, as that read had them; null when they were not read.</summary>
+        public DrawingTemplatesRegister TemplateRegister { get; init; }
 
         public static VariablesDoorRead Refused(long requestId, string reason)
             => new VariablesDoorRead(requestId, false, null, Array.Empty<ProjectVariableScanEntry>(), null, reason);
@@ -103,6 +110,18 @@ namespace RackCad.Application.VentanaRackCad
 
         public PropertyTexts Texts { get; init; } = PropertyTexts.Unknown;
 
+        /// <summary>
+        /// Some template of the drawing follows what the plan changes (I-74 Lote 21, ADR-0066): after the variables, the templates are planned and
+        /// written in the same operation.
+        /// </summary>
+        public bool FollowsTemplates { get; init; }
+
+        /// <summary>The racks those templates reach, also redrawn; some may be among <see cref="RedrawnRackIds"/> too.</summary>
+        public IReadOnlyList<string> TemplateRackIds { get; init; } = Array.Empty<string>();
+
+        /// <summary>Every rack this write redraws.</summary>
+        public IReadOnlyList<string> AllRedrawnRackIds => RedrawnRackIds.Concat(TemplateRackIds).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+
         /// <summary>Whether the plan writes the register, and not only racks or properties.</summary>
         public bool ChangesRegistry => Variables.RegistryMutation.Kind != RegistryMutationKind.None;
     }
@@ -148,6 +167,15 @@ namespace RackCad.Application.VentanaRackCad
         public static VariablesWritePlan PlanWrite(
             ProjectVariablesReadResult registry, IReadOnlyList<ProjectVariableScanEntry> entries, CustomPropertiesReadResult projectProperties,
             VariablesDoorWrite write, SelectiveLinkedContext context)
+            => PlanWrite(registry, entries, projectProperties, write, DrawingTemplatesRegister.Empty, Array.Empty<TemplateRackSource>(), context);
+
+        /// <summary>
+        /// The same plan over a drawing with templates (I-74 Lote 21, ADR-0066): the ones that follow a variable stop its removal as a rack does, and
+        /// the racks their new values reach are among the ones the write redraws.
+        /// </summary>
+        public static VariablesWritePlan PlanWrite(
+            ProjectVariablesReadResult registry, IReadOnlyList<ProjectVariableScanEntry> entries, CustomPropertiesReadResult projectProperties,
+            VariablesDoorWrite write, DrawingTemplatesRegister register, IReadOnlyList<TemplateRackSource> racks, SelectiveLinkedContext context)
         {
             if (write == null) return VariablesWritePlan.Refused("No hay un borrador que escribir.");
             if (!string.Equals(RegistryFingerprint(registry), write.RegistryFingerprint, StringComparison.Ordinal))
@@ -163,7 +191,8 @@ namespace RackCad.Application.VentanaRackCad
 
             // I-74 Lote 19 (ADR-0065): the properties of the project follow the variables of text too, also when the page does not change them.
             var desired = write.ProjectProperties ?? (projectProperties?.CanWrite == true ? CustomPropertiesBatch.DraftOf(projectProperties.Document) : null);
-            var batch = ProjectVariablesBatch.Plan(registry, entries, write.Batch with { ProjectProperties = desired }, context);
+            var batch = ProjectVariablesBatch.Plan(registry, entries, write.Batch with { ProjectProperties = desired, Templates = DrawingTemplatesRules.LinkedTemplates(register, racks, registry, context.Products) },
+                context);
             if (!batch.IsSuccess)
                 return VariablesWritePlan.Refused(batch.Errors[0].Text + " No se escribió nada.");
 
@@ -188,12 +217,25 @@ namespace RackCad.Application.VentanaRackCad
             if (planned.Count != confirmed.Count || planned.Where((decision, i) => !decision.IsSameDecision(confirmed[i])).Any())
                 return VariablesWritePlan.Refused("Los vínculos por reparar" + ChangedSinceRead.Replace("cambió", "cambiaron"));
             if (batch.Plan.IsEmpty && properties == null) return VariablesWritePlan.Refused("El borrador no cambia nada del dibujo.");
+            var (refused, follows, followed) = DrawingTemplatesRules.FollowedRacks(register, racks, registry, AfterPlan(registry, batch.Plan), context.Products);
+            if (refused != null) return VariablesWritePlan.Refused(refused + " No se escribió nada.");
             return new VariablesWritePlan(true, batch.Plan, properties, batch.RedrawnRackIds, null, NoticesOf(batch.Plan, registry, context))
             {
                 ProjectEntries = properties == null ? null : desired,
                 Texts = batch.Texts,
+                FollowsTemplates = follows,
+                TemplateRackIds = followed,
             };
         }
+
+        /// <summary>What a draft of the page would do to the templates of the drawing it read (I-74 Lote 21).</summary>
+        public static TemplatesPreview PreviewTemplates(VariablesDoorRead read, MutationPlan plan, RackCatalog catalog)
+            => read?.TemplateRegister == null || plan == null ? TemplatesPreview.Nothing
+                : DrawingTemplatesRules.Preview(read.TemplateRegister, read.Templates, read.Registry, AfterPlan(read.Registry, plan), catalog);
+
+        // The register as that plan leaves it.
+        private static ProjectVariablesReadResult AfterPlan(ProjectVariablesReadResult registry, MutationPlan plan)
+            => plan.RegistryMutation.Kind == RegistryMutationKind.None ? registry : ProjectVariablesReadResult.Readable(plan.RegistryMutation.ApplyTo(registry?.Document));
 
         // The properties of the project that this version cannot write and that name a text the draft changes or deletes: as the ones of a rack
         // (RackPropertyLinks), they stop the write, because leaving them behind would be a change that looks complete and is not.
@@ -272,10 +314,23 @@ namespace RackCad.Application.VentanaRackCad
         public static string PropertiesText(IReadOnlyList<string> racks)
             => racks is not { Count: > 0 } ? string.Empty : "; las propiedades de " + ProjectVariablesBatch.List(racks) + " tienen ya el texto nuevo";
 
+        /// <summary>
+        /// The answer of the page when its write ran with the templates that follow its variables (I-74 Lote 21): the one of its own write, with what
+        /// each rack left to check, or why nothing was written.
+        /// </summary>
+        public static VariablesDoorWritten AnswerOfRun(long requestId, UpdateAllWritten run)
+        {
+            var result = run.Items.FirstOrDefault(item => item.System == UpdateAllSystem.Variables);
+            if (result is not { IsWritten: true, VariablesWritten: not null })
+                return new VariablesDoorWritten(requestId, false, NothingWritten(result?.Cause ?? run.Message));
+            return result.Cause == null ? result.VariablesWritten
+                : result.VariablesWritten with { Notices = new[] { new VariablesRackNotice(null, result.Cause) } };
+        }
+
         /// <summary>The answer to a write: the racks it redrew, by number, and that one «U» undoes it all.</summary>
         public static VariablesDoorWritten AnswerForWrite(long requestId, bool variablesWritten, IReadOnlyList<string> redrawnRacks, int viewsRedrawn,
             bool propertiesWritten, string propertiesError, IReadOnlyList<VariablesRackNotice> notices = null, bool registryWritten = false,
-            IReadOnlyList<RackPropertiesMutation> properties = null)
+            IReadOnlyList<RackPropertiesMutation> properties = null, TemplatesFollowPlan templates = null)
         {
             // I-74 Lote 19 (ADR-0065): the racks whose properties follow a text, by their name: they are not drawn again.
             var followed = !variablesWritten || properties == null ? Array.Empty<string>()
@@ -294,6 +349,7 @@ namespace RackCad.Application.VentanaRackCad
                     ? " sin redibujar ningún rack"
                     : " y redibujó " + racks.Count + (racks.Count == 1 ? " rack" : " racks") + " (" + viewsRedrawn + (viewsRedrawn == 1 ? " vista" : " vistas") + ")")
                 + PropertiesText(followed)
+                + (templates?.DoneText ?? string.Empty)
                 + ". Un «U» en AutoCAD lo deshace todo.", racks, viewsRedrawn, Notices: written, RegistryWritten: registryWritten) { PropertyRacks = followed };
         }
     }

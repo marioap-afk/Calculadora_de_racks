@@ -104,7 +104,7 @@ namespace RackCad.UI.VentanaRackCad
             => Contained(() => _viewModel.OpenRack(((sender as FrameworkElement)?.DataContext as VariablesConflictItem)?.RackId));
 
         private void OnConsumerOpenClick(object sender, RoutedEventArgs e)
-            => Contained(() => _viewModel.OpenRack(((sender as FrameworkElement)?.DataContext as VariableConsumerItem)?.RackId));
+            => Contained(() => _viewModel.OpenConsumer((sender as FrameworkElement)?.DataContext as VariableConsumerItem));
 
         private void OnUndoDeleteClick(object sender, RoutedEventArgs e) => Contained(_viewModel.UndoDelete);
 

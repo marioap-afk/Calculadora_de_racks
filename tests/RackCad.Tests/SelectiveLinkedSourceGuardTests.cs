@@ -228,7 +228,9 @@ namespace RackCad.Tests
                 Assert.True(planned.Success, path + ": las variables se planean con «" + context + "»");
                 var executions = Llamadas(code, @"\bProjectVariableMutationExecutor\.Execute").ToList();
                 Assert.NotEmpty(executions);
-                Assert.All(executions, arguments => Assert.Equal(3, arguments.Count));
+                // I-74 Lote 21 (ADR-0066): «Actualizar todo» dice además si después escribe las plantillas que siguen a esas variables.
+                Assert.All(executions, arguments => Assert.True(
+                    arguments.Count == 3 || (path == OrdenDeActualizarTodo && arguments.Count == 4 && arguments[3] == "plan.FollowsTemplates"), path));
                 Assert.All(executions, arguments => Assert.Equal(planned.Groups[1].Value, arguments[2]));
             }
         }
