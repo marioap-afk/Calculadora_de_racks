@@ -6,6 +6,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using RackCad.UI.Shell;
+using RackCad.Application.BomItems;
 using RackCad.Application.Catalogs;
 using RackCad.Application.Persistence;
 using RackCad.Application.StructuralSections;
@@ -55,6 +56,9 @@ namespace RackCad.UI.Systems.Cantilever
         private CantileverLineEditorComputation lastComputation;
         private CantileverLineCell? selectedCell;
         private RackProject sourceProject;
+
+        // I-77-L02: what this window says instead of a BOM without the calculated items of the rack; null when it has none.
+        private string bomItemsNotice;
         private bool isEditingExisting;
         private bool suppressSync;
 
@@ -205,6 +209,7 @@ namespace RackCad.UI.Systems.Cantilever
             // default, so the line opens BLOCKED and its component cards say what they are waiting for.
             design = new CantileverLineDesign();
             sourceProject = null;
+            bomItemsNotice = null;
             isEditingExisting = false;
             selectedCell = null;
             session.Identity.Adopt(null, null);
@@ -225,6 +230,8 @@ namespace RackCad.UI.Systems.Cantilever
             selectedCell = null;
             session.Identity.Adopt(null, rackName);
             LoadFromDesign(rackName);
+            bomItemsNotice = BomItemsDraft.ClassicLibraryNotice(sourceProject?.BomItems); // I-77-L02: it is inserted without them
+            if (bomItemsNotice != null) SetStatus(bomItemsNotice, true);
         }
 
         /// <summary>A line opened from the DWG (RACKEDITAR): keeps its GUID + name and enables "Actualizar".</summary>
@@ -238,6 +245,7 @@ namespace RackCad.UI.Systems.Cantilever
             design = line.DeepCopy();
             this.sourceProject = sourceProject;
             isEditingExisting = true;
+            bomItemsNotice = BomItemsDraft.ClassicBomNotice(sourceProject?.BomItems); // I-77-L02
             selectedCell = null;
             session.Identity.Adopt(rackId, rackName);
             LoadFromDesign(rackName);
@@ -1361,6 +1369,13 @@ namespace RackCad.UI.Systems.Cantilever
             if (!currentInputsAreValid || lastComputation?.Bom == null)
             {
                 SetStatus("Corrige los datos: no se puede mostrar el BOM de una línea que no se resolvió.", true);
+                return;
+            }
+
+            // I-77-L02: this window does not know the calculated items of the rack, and a BOM without them looks complete.
+            if (bomItemsNotice != null)
+            {
+                SetStatus(bomItemsNotice, true);
                 return;
             }
 

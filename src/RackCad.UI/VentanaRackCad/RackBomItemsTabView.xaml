@@ -4,7 +4,7 @@
              xmlns:local="clr-namespace:RackCad.UI.VentanaRackCad"
              FontFamily="Segoe UI"
              FontSize="12">
-    <!-- The tab «Partidas del BOM» of the Selectivo (I-77, ADR-0063): the pieces the rack does not draw, each one with the formula of its
+    <!-- The tab «Partidas del BOM» of every system that has it (I-77, I-77-L02, ADR-0063): the pieces the rack does not draw, each one with the formula of its
          quantity, which is the one of the draft now. The data context is a RackBomItemsTabViewModel; nothing here writes the drawing. -->
     <UserControl.Resources>
         <ResourceDictionary>

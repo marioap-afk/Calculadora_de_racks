@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using RackCad.Application.BomItems;
 using RackCad.Application.Persistence;
 
 namespace RackCad.Application.ProjectVariables
@@ -142,17 +144,24 @@ namespace RackCad.Application.ProjectVariables
         /// <summary>That design when it has fields governed by variables; null when it has none, or when it could not be read.</summary>
         public LinkedRackDesign LinkedDesign { get; private init; }
 
-        /// <summary>A rack that has links and whose design this version cannot read: nothing can be affirmed about what it uses.</summary>
+        /// <summary>A rack that has links, or items of its BOM, and whose design this version cannot read: nothing can be affirmed about what it uses.</summary>
         public bool UnreadableLinks { get; private init; }
+
+        private IReadOnlyList<BomItemDocument> _items;
+
+        /// <summary>The calculated items of the BOM of the rack, of any system that has them (I-77, ADR-0063); null or empty when it has none.</summary>
+        internal IReadOnlyList<BomItemDocument> BomItems => Authored?.BomItems ?? _items;
 
         /// <summary>A view of a rack whose links travel in its design (I-74 Lotes 15, 17 and 20, ADR-0064): a Dinámico, a Push Back, a Cantilever or a loose cama.</summary>
         internal static ProjectVariableScanEntry HoldingItsLinks(
-            string definitionId, RackEmbedDocument envelope, LinkedRackDesign linked, bool unreadableLinks, int directReferenceCount)
+            string definitionId, RackEmbedDocument envelope, LinkedRackDesign linked, bool unreadableLinks, int directReferenceCount,
+            IReadOnlyList<BomItemDocument> items = null)
             => new ProjectVariableScanEntry(definitionId, true, envelope.Id, envelope.Kind, false, null, directReferenceCount)
             {
                 Envelope = envelope,
                 LinkedDesign = linked,
                 UnreadableLinks = unreadableLinks,
+                _items = items,
             };
 
         /// <summary>A Dinámico, a Push Back, a Cantilever or a loose cama, with links or without them: the links of those systems travel in their design.</summary>

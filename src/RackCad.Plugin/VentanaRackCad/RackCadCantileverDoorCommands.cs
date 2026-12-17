@@ -199,7 +199,7 @@ namespace RackCad.Plugin.VentanaRackCad
                 }
 
                 var write = pending.Write;
-                if (VariablesRefusal(document, write.Design, newRack: true) is { } stale)
+                if (Refusal(document, write, null) is { } stale)
                 {
                     door?.AnswerWrite(new RackDesignWritten(pending.RequestId, pending.RackId, false, stale, StaleDraft: true)); // with «Volver a abrir»
                     return;
@@ -214,7 +214,7 @@ namespace RackCad.Plugin.VentanaRackCad
                 }
 
                 RackMenuCommands.DispatchInsertion(document, CantileverDraftOutcome.NewRackRequest(write.RackId, write.Name, write.Design, write.Line, views,
-                    write.SourceDesignJson)); // T6 lib (UT-S10): a design of the library carries its project, as the classic editor
+                    write.SourceDesignJson, write.BomItems?.Items)); // T6 lib (UT-S10): a design of the library carries its project, as the classic editor
                 var placed = RackCommandSupport.FindRackBlocks(document, pending.RackId);
                 door?.AnswerWrite(RackPropertiesDoorData.WithNewRackProperties(document, pending.RackId, write.Properties,
                     RackDoorRules.AnswerForNewRack(pending.RequestId, pending.RackId, placed.Count, placed.Count > 0 ? placed[0].Embed?.Name : null))); // T6 pr: and its properties (VA-S9)
@@ -264,7 +264,7 @@ namespace RackCad.Plugin.VentanaRackCad
                 return false;
             }
 
-            if (VariablesRefusal(document, pending.Write.Design) is { } stale)
+            if (Refusal(document, pending.Write, plan.Project) is { } stale)
             {
                 door?.AnswerWrite(new RackDesignWritten(pending.RequestId, pending.RackId, false, stale));
                 return false;
@@ -273,9 +273,15 @@ namespace RackCad.Plugin.VentanaRackCad
             return true;
         }
 
-        // I-74 Lote 20 (ADR-0064): the draft of a Cantilever is written only with the numbers its variables give now.
-        private static string VariablesRefusal(Autodesk.AutoCAD.ApplicationServices.Document document, RackCad.Domain.Systems.Cantilever.CantileverLineDesign design, bool newRack = false)
-            => RackDoorRules.CantileverWriteRefusal(design, RackSelectivoCommands.ReadProjectVariables(document), newRack);
+        // I-74 Lote 20 (ADR-0064): the draft of a Cantilever is written only with the numbers its variables give now. I-77-L02 (ADR-0063): and with the
+        // items of its BOM, which go in the project of the line (project; null in a new one).
+        private static string Refusal(Autodesk.AutoCAD.ApplicationServices.Document document, CantileverDoorWrite write, RackProject project)
+        {
+            var registry = RackSelectivoCommands.ReadProjectVariables(document);
+            var catalog = RackCad.Plugin.Drawing.LateralHeaderDrawService.LoadCatalog();
+            return RackDoorRules.CantileverWriteRefusal(write.Design, registry, newRack: project == null)
+                   ?? (project == null ? RackDoorRules.NewRackItemsRefusal(write.BomItems, registry, catalog) : RackDoorRules.ItemsRefusal(project, write.BomItems, registry, catalog));
+        }
 
         // The views of the rack for RackSiblingDesigns: each block definition by its handle, with its envelope.
         private static System.Collections.Generic.List<RackSiblingView> Views(

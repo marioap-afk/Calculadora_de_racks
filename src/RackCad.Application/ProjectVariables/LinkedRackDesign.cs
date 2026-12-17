@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using RackCad.Application.BomItems;
 using RackCad.Application.Catalogs;
 using RackCad.Application.Expressions;
 using RackCad.Application.Persistence;
@@ -38,11 +39,18 @@ namespace RackCad.Application.ProjectVariables
         /// read. A cama writes its document as it is and the others inside a project, which says why it cannot be read by throwing. A cabecera is read
         /// by the entry of the loose ones, the only one that takes a structural one (ADR-0053).
         /// </summary>
-        internal static LinkedRackDesign Read(string kind, string designJson)
-            => string.Equals(kind, RackEmbedDocument.KindCama, StringComparison.OrdinalIgnoreCase)
-                ? Of(new FlowBedConfigurationStore().Deserialize(designJson))
-                : string.Equals(kind, RackEmbedDocument.KindCabecera, StringComparison.OrdinalIgnoreCase) ? Of(LooseCabecera.Read(designJson)?.Header)
-                : Of(new RackProjectStore().Deserialize(designJson));
+        internal static LinkedRackDesign Read(string kind, string designJson) => Read(kind, designJson, out _);
+
+        /// <summary>The same, with the calculated items of the BOM of the rack (I-77-L02), that travel beside its design; null for a loose piece, which has none.</summary>
+        internal static LinkedRackDesign Read(string kind, string designJson, out IReadOnlyList<BomItemDocument> items)
+        {
+            items = null;
+            if (string.Equals(kind, RackEmbedDocument.KindCama, StringComparison.OrdinalIgnoreCase)) return Of(new FlowBedConfigurationStore().Deserialize(designJson));
+            if (string.Equals(kind, RackEmbedDocument.KindCabecera, StringComparison.OrdinalIgnoreCase)) return Of(LooseCabecera.Read(designJson)?.Header);
+            var project = new RackProjectStore().Deserialize(designJson);
+            items = project.BomItems;
+            return Of(project);
+        }
 
         /// <summary>The design of a project that was read, when it is of one of these systems; null for any other.</summary>
         internal static LinkedRackDesign Of(RackProject project) => Of(project?.DynamicDesign) ?? Of(project?.PushBackDesign) ?? Of(project?.CantileverLineDesign);

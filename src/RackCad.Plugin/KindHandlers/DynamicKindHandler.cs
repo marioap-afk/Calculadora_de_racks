@@ -1,6 +1,7 @@
 using Autodesk.AutoCAD.ApplicationServices;
 using Autodesk.AutoCAD.DatabaseServices;
 using RackCad.Application.Bom;
+using RackCad.Application.BomItems;
 using RackCad.Application.Catalogs;
 using RackCad.Application.ComputedParameters;
 using RackCad.Application.Persistence;
@@ -55,7 +56,8 @@ namespace RackCad.Plugin.KindHandlers
 
             return system == null
                 ? BomBuildResult.UnreadablePayload(embed.Id, embed.Name, "El diseno embebido no se pudo interpretar.")
-                : BomBuildResult.Success(SystemBomBuilder.Build(system, catalog));
+                : RackBomItems.Build(embed.Id, embed.Name, RackItemSource.Of(system, catalog), catalog, project.BomItems, // I-77-L02 (ADR-0063): y sus partidas calculadas
+                    projectVariables == null ? ProjectVariablesReadResult.Absent() : ProjectVariablesReadResult.Readable(projectVariables));
         }
 
         /// <summary>

@@ -9,7 +9,7 @@ namespace RackCad.UI.VentanaRackCad
     public sealed partial class DynamicEditorViewModel
     {
         /// <summary>The index of the tab «Propiedades», the last one of the editor.</summary>
-        public const int PropertiesTabIndex = 4;
+        public const int PropertiesTabIndex = 5;
 
         private RackPropertiesTabViewModel _propertiesTab;
 

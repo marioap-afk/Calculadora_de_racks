@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using RackCad.Application.BomItems;
 using RackCad.Application.Persistence;
 
 namespace RackCad.Application.ProjectVariables
@@ -77,24 +79,27 @@ namespace RackCad.Application.ProjectVariables
             return ProjectVariableScanEntry.Selective(definitionId, embed.Id, authored, directReferenceCount);
         }
 
-        // I-74 Lote 15 (ADR-0064): a Dinámico or a Push Back is read only when its design says that it has links, so a drawing without them costs the
-        // same as before, and a rack of another version that has none does not stop the variables of the rest.
+        // I-74 Lote 15 (ADR-0064): a Dinámico or a Push Back is read only when its design says that it has links, or items of its BOM (I-77-L02), so a
+        // drawing without them costs the same as before, and a rack of another version that has none does not stop the variables of the rest.
         private static ProjectVariableScanEntry HoldingItsLinks(string definitionId, RackEmbedDocument embed, int directReferenceCount)
         {
-            if (embed.Design?.Contains(nameof(DynamicRackSystemDocument.PropertyValues), StringComparison.OrdinalIgnoreCase) != true)
+            bool Says(string member) => embed.Design?.Contains(member, StringComparison.OrdinalIgnoreCase) == true;
+            if (!Says(nameof(DynamicRackSystemDocument.PropertyValues)) && !Says(nameof(RackProjectDocument.BomItems)))
                 return ProjectVariableScanEntry.HoldingItsLinks(definitionId, embed, null, false, directReferenceCount);
 
             LinkedRackDesign design;
+            IReadOnlyList<BomItemDocument> items;
             try
             {
-                design = LinkedRackDesign.Read(embed.Kind, embed.Design);
+                design = LinkedRackDesign.Read(embed.Kind, embed.Design, out items);
             }
             catch (InvalidOperationException)
             {
-                design = null;
+                (design, items) = (null, null);
             }
 
-            return ProjectVariableScanEntry.HoldingItsLinks(definitionId, embed, design is { HasLinks: true } ? design : null, design == null, directReferenceCount);
+            return ProjectVariableScanEntry.HoldingItsLinks(
+                definitionId, embed, design is { HasLinks: true } ? design : null, design == null, directReferenceCount, items);
         }
     }
 }

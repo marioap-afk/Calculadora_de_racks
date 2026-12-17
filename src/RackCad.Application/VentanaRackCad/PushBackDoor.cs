@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using RackCad.Application.BomItems;
 using RackCad.Application.Persistence;
 using RackCad.Application.Systems.PushBack;
 using RackCad.Application.Systems.Shared;
@@ -23,6 +24,9 @@ namespace RackCad.Application.VentanaRackCad
     {
         /// <summary>The write also inserts views.</summary>
         public bool Inserts => InsertViews != null && InsertViews.Count > 0;
+
+        /// <summary>The calculated items of the BOM the tab «Partidas del BOM» leaves in the rack (I-77-L02, ADR-0063); null when it changed none.</summary>
+        public RackBomItemsWrite BomItems { get; init; }
     }
 
     /// <summary>What RACKPUSHBACKAPLICAR decided before drawing: the project of the rack as the drawing has it now, or why nothing is written.</summary>

@@ -149,6 +149,11 @@ namespace RackCad.UI.VentanaRackCad
             foreach (var pair in _cantileverDrafts.Where(p => p.Key.Session == session).ToList()) pair.Value.Editor.TakeVariables(registry); // Lote 20
             foreach (var pair in _camaDrafts.Where(p => p.Key.Session == session).ToList()) pair.Value.Editor.TakeVariables(registry);
             foreach (var pair in _cabeceraDrafts.Where(p => p.Key.Session == session).ToList()) pair.Value.Editor.TakeVariables(registry);
+
+            // I-77-L02: and the items of their BOM, after the numbers of each draft, so they are counted with those. Those of a Selectivo go with its tabs.
+            foreach (var pair in _dynamicDrafts.Where(p => p.Key.Session == session).ToList()) pair.Value.Editor.ItemsTab.TakeVariables(registry);
+            foreach (var pair in _pushBackDrafts.Where(p => p.Key.Session == session).ToList()) pair.Value.Editor.ItemsTab.TakeVariables(registry);
+            foreach (var pair in _cantileverDrafts.Where(p => p.Key.Session == session).ToList()) pair.Value.Editor.ItemsTab.TakeVariables(registry);
         }
 
         // «Actualizar» of the page: the whole draft, with what the page read, in ONE request of the door (VA-02).

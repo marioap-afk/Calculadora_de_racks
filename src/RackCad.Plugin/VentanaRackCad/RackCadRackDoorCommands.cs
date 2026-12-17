@@ -80,9 +80,15 @@ namespace RackCad.Plugin.VentanaRackCad
             }
         }
 
-        // I-74 Lote 15 (ADR-0064): the draft of a Dinámico is written only with the numbers its variables give now.
-        private static string VariablesRefusal(Autodesk.AutoCAD.ApplicationServices.Document document, RackCad.Domain.Systems.Dynamic.DynamicRackDesign design, bool newRack = false)
-            => RackDoorRules.DynamicWriteRefusal(design, RackSelectivoCommands.ReadProjectVariables(document), RackCad.Plugin.Drawing.LateralHeaderDrawService.LoadCatalog(), newRack);
+        // I-74 Lote 15 (ADR-0064): the draft of a Dinámico is written only with the numbers its variables give now. I-77-L02 (ADR-0063): and with the
+        // items of its BOM, which go in the project of the rack (project; null in a new one).
+        private static string Refusal(Autodesk.AutoCAD.ApplicationServices.Document document, RackCadRackDoorPort.PendingWrite pending, RackProject project)
+        {
+            var registry = RackSelectivoCommands.ReadProjectVariables(document);
+            var catalog = RackCad.Plugin.Drawing.LateralHeaderDrawService.LoadCatalog();
+            return RackDoorRules.DynamicWriteRefusal(pending.Design, registry, catalog, newRack: project == null)
+                   ?? (project == null ? RackDoorRules.NewRackItemsRefusal(pending.BomItems, registry, catalog) : RackDoorRules.ItemsRefusal(project, pending.BomItems, registry, catalog));
+        }
 
         [CommandMethod("RACKDINAMICOAPLICAR")]
         public void WriteDesign()
@@ -131,7 +137,7 @@ namespace RackCad.Plugin.VentanaRackCad
                     return;
                 }
 
-                if (VariablesRefusal(document, pending.Design) is { } stale)
+                if (Refusal(document, pending, project) is { } stale)
                 {
                     door?.AnswerWrite(new RackDesignWritten(pending.RequestId, pending.RackId, false, stale));
                     return;
@@ -205,7 +211,7 @@ namespace RackCad.Plugin.VentanaRackCad
                     return;
                 }
 
-                if (VariablesRefusal(document, pending.Design) is { } stale)
+                if (Refusal(document, pending, project) is { } stale)
                 {
                     door?.AnswerWrite(new RackDesignWritten(pending.RequestId, pending.RackId, false, stale));
                     return;
@@ -259,7 +265,7 @@ namespace RackCad.Plugin.VentanaRackCad
                     return;
                 }
 
-                if (VariablesRefusal(document, pending.Design, newRack: true) is { } stale)
+                if (Refusal(document, pending, null) is { } stale)
                 {
                     door?.AnswerWrite(new RackDesignWritten(pending.RequestId, pending.RackId, false, stale, StaleDraft: true)); // with «Volver a abrir»
                     return;
@@ -267,7 +273,7 @@ namespace RackCad.Plugin.VentanaRackCad
 
                 RackMenuCommands.DispatchInsertion(document,
                     RackCad.UI.Systems.Dynamic.DynamicDraftOutcome.NewRackRequest(pending.RackId, pending.Name, pending.Design, pending.System, pending.Views,
-                        pending.SourceDesignJson)); // T6 lib (UT-S10): a design of the library carries its project, as the classic editor
+                        pending.SourceDesignJson, pending.BomItems?.Items)); // T6 lib (UT-S10): a design of the library carries its project, as the classic editor
                 var placed = RackCommandSupport.FindRackBlocks(document, pending.RackId);
                 door?.AnswerWrite(RackPropertiesDoorData.WithNewRackProperties(document, pending.RackId, pending.Properties,
                     RackDoorRules.AnswerForNewRack(pending.RequestId, pending.RackId, placed.Count, placed.Count > 0 ? placed[0].Embed?.Name : null))); // T6 pr: and its properties (VA-S9)

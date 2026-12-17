@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
+using RackCad.Application.BomItems;
 using RackCad.Application.ProjectVariables;
 using RackCad.Application.RackFrames;
 using RackCad.Application.Systems.Shared;
@@ -41,7 +43,13 @@ namespace RackCad.Application.Persistence
             this.registry = registry ?? throw new ArgumentNullException(nameof(registry));
         }
 
-        public string Serialize(RackProject project) => JsonSerializer.Serialize(Write(project), SerializerOptions);
+        public string Serialize(RackProject project)
+        {
+            var document = Write(project);
+            // I-77-L02: an item written with the names of its variables is of a file of the library, and a rack of a drawing never keeps it.
+            document.BomItems = BomItemDocument.Copy(project.BomItems.Where(item => item.Quantity != null || item.Formula == null));
+            return JsonSerializer.Serialize(document, SerializerOptions);
+        }
 
         private RackProjectDocument Write(RackProject project)
         {
@@ -424,7 +432,7 @@ namespace RackCad.Application.Persistence
                     return InnerSourcePreflightResult.Abort(resolution.Outcome);
                 }
 
-                resolved.Add(resolution.Project);
+                resolved.Add(resolution.Project?.WithBomItemsWrittenBy(initiating)); // I-77-L02: the items of a write go in every view
             }
 
             return InnerSourcePreflightResult.Ok(resolved);
@@ -437,6 +445,9 @@ namespace RackCad.Application.Persistence
             var document = Write(project);
             RefuseStructuralInTheLibrary(document);
             LeaveLinksInTheDrawing(document, project.SourceDocument, project.TemplateFormulas);
+            // I-77-L02 (ADR-0057): and an item goes with the names of its variables, never with the identities of a drawing.
+            document.BomItems = BomItemDocument.Copy(project.BomItems.Where(item => item.Formula != null));
+            document.BomItems?.ForEach(item => item.Quantity = null);
             AtomicFile.WriteAllText(path, JsonSerializer.Serialize(document, SerializerOptions));
         }
 

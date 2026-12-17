@@ -3,14 +3,10 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text.Json;
-using RackCad.Application.Bom;
-using RackCad.Application.Catalogs;
 using RackCad.Application.ComputedParameters;
 using RackCad.Application.Expressions;
 using RackCad.Application.Persistence;
 using RackCad.Application.ProjectVariables;
-using RackCad.Application.Systems.Selective;
-using RackCad.Domain.Systems.Selective;
 
 namespace RackCad.Application.BomItems
 {
@@ -37,15 +33,15 @@ namespace RackCad.Application.BomItems
         private const double Noise = 1e-9;
 
         private readonly RackComputedExpressionContext _context;
+        private readonly RackItemSource _rack;
         private readonly RackMetricResults _metrics;
         private readonly UsableProjectVariablesRegistry _registry;
         private readonly RegistryEvaluation _variables;
-        private readonly IReadOnlyDictionary<string, int> _byHand;
 
-        private BomItemContext(RackMetricResults metrics, UsableProjectVariablesRegistry registry, IReadOnlyDictionary<string, int> byHand)
+        private BomItemContext(RackItemSource rack, RackMetricResults metrics, UsableProjectVariablesRegistry registry)
         {
             _registry = registry;
-            _byHand = byHand;
+            _rack = rack;
             _metrics = metrics;
             var variables = ProjectVariablesExpressionAdapter.From(registry);
             _variables = RegistryEvaluation.Evaluate(variables);
@@ -53,27 +49,18 @@ namespace RackCad.Application.BomItems
         }
 
         /// <summary>
-        /// The context of a Selectivo with its resolved system and the BOM of what it draws; with no system (a rack that cannot be resolved
-        /// now), its metrics have no value and only a formula without them counts. Null, with the reason, when the variables cannot be read.
+        /// The context of a rack; one that cannot be counted as it is gives its measures no value, and only a formula without them counts. Null, with
+        /// the reason, when the variables cannot be read.
         /// </summary>
-        public static BomItemContext For(string rackId, SelectiveRackSystem system, RackCatalog catalog, BillOfMaterials drawn, ProjectVariablesReadResult variables,
-            out string error)
+        internal static BomItemContext For(string rackId, RackItemSource rack, ProjectVariablesReadResult variables, out string error)
         {
             var accreditation = UsableProjectVariablesRegistry.Accredit(variables);
             error = accreditation.IsUsable ? null : accreditation.Error;
-            return accreditation.IsUsable ? new BomItemContext(RackItemMetrics.Of(rackId, system, catalog, drawn), accreditation.Registry, ByHand(system, catalog)) : null;
+            return accreditation.IsUsable ? new BomItemContext(rack, rack.MeasuresOf(rackId), accreditation.Registry) : null;
         }
 
-        // The safety elements the rack counts with a number written by hand: an item with the same piece is added to it (ADR-0063, P-5).
-        private static IReadOnlyDictionary<string, int> ByHand(SelectiveRackSystem system, RackCatalog catalog)
-            => (system?.SafetySelections ?? new List<SelectiveSafetySelection>())
-                .Where(selection => selection?.Quantity > 0 && !string.IsNullOrWhiteSpace(selection.ElementId) && SelectiveBomBuilder.IsCountedByHand(
-                    catalog?.SafetyElements?.FirstOrDefault(element => string.Equals(element?.Id, selection.ElementId, StringComparison.OrdinalIgnoreCase))))
-                .GroupBy(selection => selection.ElementId.Trim(), StringComparer.OrdinalIgnoreCase)
-                .ToDictionary(group => group.Key, group => group.Sum(selection => selection.Quantity), StringComparer.OrdinalIgnoreCase);
-
         /// <summary>How many of that piece the rack already counts with a number written by hand in its safety; 0 when it counts none.</summary>
-        public int CountedByHand(string pieceId) => _byHand.TryGetValue((pieceId ?? string.Empty).Trim(), out var quantity) ? quantity : 0;
+        public int CountedByHand(string pieceId) => _rack.ByHand.TryGetValue((pieceId ?? string.Empty).Trim(), out var quantity) ? quantity : 0;
 
         /// <summary>The names a formula may use: the numeric variables of the drawing, as they are written.</summary>
         public IReadOnlyList<string> VariableNames => _registry.Targets()
@@ -82,8 +69,8 @@ namespace RackCad.Application.BomItems
 
         /// <summary>The measures of the rack as a formula writes them, what each one counts and what it is worth now; null without a value.</summary>
         public IReadOnlyList<(string Written, string Meaning, double? Value)> Measures
-            => RackItemMetrics.All.Zip(RackItemMetrics.Help, (metric, help) => (help.Written, help.Meaning,
-                _metrics[metric] is { Status: MetricStatus.Available } value ? value.Value : (double?)null)).ToList();
+            => RackItemMetrics.ListOf(_rack.Kind).Select(row => (row.Written, row.Meaning,
+                _metrics[row.Metric] is { Status: MetricStatus.Available } value ? value.Value : (double?)null)).ToList();
 
         /// <summary>The formula as it is written, with or without «=» in front.</summary>
         public BomItemCount Type(string text)

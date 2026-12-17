@@ -541,7 +541,7 @@ namespace RackCad.UI.VentanaRackCad
                         return snapshot == null ? null : new UpdateAllSent(
                             new DoorRequest(id, true, session, editor.RackId, snapshot.DesignJson, snapshot.Name, IsPushBack: true),
                             new UpdateAllItem(UpdateAllSystem.PushBack, editor.RackId, name, PushBack: new PushBackDoorWrite(id, session, editor.RackId, snapshot.Name,
-                                snapshot.Design, snapshot.System, null, NewRack: false, Properties: editor.PropertiesWrite())),
+                                snapshot.Design, snapshot.System, null, NewRack: false, Properties: editor.PropertiesWrite()) { BomItems = editor.ItemsWrite() }),
                             editor);
                     },
                     editor);
@@ -560,7 +560,7 @@ namespace RackCad.UI.VentanaRackCad
                         return snapshot == null ? null : new UpdateAllSent(
                             new DoorRequest(id, true, session, editor.RackId, snapshot.DesignJson, snapshot.Name),
                             new UpdateAllItem(UpdateAllSystem.Dynamic, editor.RackId, name, Dynamic: new RackDoorWrite(id, session, editor.RackId, snapshot.Name,
-                                snapshot.Design, snapshot.System, null, NewRack: false, Properties: editor.PropertiesWrite())),
+                                snapshot.Design, snapshot.System, null, NewRack: false, Properties: editor.PropertiesWrite()) { BomItems = editor.ItemsWrite() }),
                             editor);
                     },
                     editor);
@@ -579,7 +579,7 @@ namespace RackCad.UI.VentanaRackCad
                         return snapshot == null ? null : new UpdateAllSent(
                             new DoorRequest(id, true, session, editor.RackId, snapshot.DesignJson, snapshot.Name, IsCantilever: true),
                             new UpdateAllItem(UpdateAllSystem.Cantilever, editor.RackId, name, Cantilever: new CantileverDoorWrite(id, session, editor.RackId, snapshot.Name,
-                                snapshot.Design, snapshot.Line, snapshot.DesignJson, null, false, editor.PropertiesWrite())),
+                                snapshot.Design, snapshot.Line, snapshot.DesignJson, null, false, editor.PropertiesWrite()) { BomItems = editor.ItemsWrite() }),
                             editor);
                     },
                     editor);

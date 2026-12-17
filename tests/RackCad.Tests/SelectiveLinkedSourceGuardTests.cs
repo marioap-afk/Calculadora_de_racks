@@ -419,7 +419,7 @@ namespace RackCad.Tests
         {
             foreach (var door in new[] { "Rack", "PushBack", "Cantilever", "Cama", "Cabecera" })
             {
-                var refused = Regex.Matches(Src.Code(Plugin + "VentanaRackCad/RackCad" + door + "DoorCommands.cs"), @"newRack: true\) is \{ \} stale\)\s*\{\s*([^;]+);");
+                var refused = Regex.Matches(Src.Code(Plugin + "VentanaRackCad/RackCad" + door + "DoorCommands.cs"), @"(?:newRack: true|, null)\) is \{ \} stale\)\s*\{\s*([^;]+);");
                 Assert.EndsWith(", false, stale, StaleDraft: true))", Assert.Single(refused).Groups[1].Value);
             }
         }

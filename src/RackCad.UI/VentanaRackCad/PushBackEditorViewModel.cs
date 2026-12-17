@@ -217,7 +217,7 @@ namespace RackCad.UI.VentanaRackCad
         public const int MatrixTabIndex = 1;
         public const int SafetyTabIndex = 2;
         public const int AdvancedTabIndex = 3;
-        public const int PropertiesTabIndex = 4;
+        public const int PropertiesTabIndex = 5;
 
         private static readonly RackProjectStore Store = new();
 
@@ -321,11 +321,14 @@ namespace RackCad.UI.VentanaRackCad
             }
         }
 
-        /// <summary>0 = Rack, 1 = Matriz (the first one), 2 = Extremos y seguridad, 3 = Avanzado, 4 = Propiedades.</summary>
+        /// <summary>0 = Rack, 1 = Matriz (the first one), 2 = Extremos y seguridad, 3 = Avanzado, 4 = Partidas del BOM, 5 = Propiedades.</summary>
         public int SelectedTab
         {
             get => _selectedTab;
-            set => SetProperty(ref _selectedTab, value);
+            set
+            {
+                if (SetProperty(ref _selectedTab, value)) _itemsTab?.Show(value == ItemsTabIndex); // I-77-L02: the quantities are those of the draft when it is looked at
+            }
         }
 
         public bool IsDirty => _dirty;
@@ -346,7 +349,7 @@ namespace RackCad.UI.VentanaRackCad
 
         public bool IsNewRack => _isNewRack;
 
-        public bool CanUpdate => _update != null && !_isNewRack && _dirty && CanEdit && !PropertiesBlockUpdate && !LinkPending && _draft.Design != null
+        public bool CanUpdate => _update != null && !_isNewRack && _dirty && CanEdit && !PropertiesBlockUpdate && !ItemsBlockWrite && !LinkPending && _draft.Design != null
                                  && string.IsNullOrEmpty(_draft.LastError) && !_draft.IsOutputBlocked;
 
         public string UpdateBlockedText
@@ -359,6 +362,7 @@ namespace RackCad.UI.VentanaRackCad
                 if (!_dirty) return "Sin cambios que escribir.";
                 if (!string.IsNullOrEmpty(_draft.LastError)) return _draft.LastError;
                 if (_draft.IsOutputBlocked) return "No se puede escribir: " + _draft.OutputStatus;
+                if (ItemsBlockWrite) return ItemsTab.BlockedText; // I-77-L02
                 if (PropertiesBlockUpdate) return PropertiesTab.BlockedText;
                 if (LinkPendingText is { } pending) return pending; // I-74 Lote 17: the text of a linkable field is not confirmed
                 return string.Empty;
@@ -861,6 +865,7 @@ namespace RackCad.UI.VentanaRackCad
             if (baseline != null && !_draft.LoadFrom(baseline, _baselineName)) _readJson = _baselineJson;
             _links.Reset(); // I-74 Lote 17
             TakeBaseline();
+            _itemsTab?.Reset(); // I-77-L02
             _propertiesTab?.Reset();
             _confirmingClose = false;
             CloseRestore();
@@ -920,6 +925,7 @@ namespace RackCad.UI.VentanaRackCad
             _writing = true;
             _writeTaken = false;
             SetConfirmingClose(false);
+            _itemsTab?.Lock(true); // I-77-L02
             _propertiesTab?.Lock(true);
             Say("Escribiendo el rack en el dibujo…", error: false);
             Rebuild();
@@ -940,6 +946,7 @@ namespace RackCad.UI.VentanaRackCad
             if (!_writing) return;
             _writing = false;
             _writeTaken = false;
+            _itemsTab?.Lock(false); // I-77-L02
             _propertiesTab?.Lock(false);
             Rebuild();
         }
@@ -950,6 +957,7 @@ namespace RackCad.UI.VentanaRackCad
             _baselineJson = writtenJson;
             _baselineName = (writtenName ?? string.Empty).Trim();
             _drawingChange?.Clear(); // T6 st: what was written is the drawing now
+            _itemsTab?.Written(); // I-77-L02
             Say(message, error: false);
             UpdateDirty();
             RaiseState();
@@ -1022,7 +1030,7 @@ namespace RackCad.UI.VentanaRackCad
         {
             var dirty = _designDirty
                         || !string.Equals((_draft.Name ?? string.Empty).Trim(), _baselineName, StringComparison.Ordinal)
-                        || PropertiesDirty
+                        || PropertiesDirty || ItemsDirty // I-77-L02: the tab «Partidas del BOM»
                         || LinkPending; // a text that is not confirmed
             if (dirty == _dirty) return;
             _dirty = dirty;

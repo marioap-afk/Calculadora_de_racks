@@ -476,12 +476,13 @@ namespace RackCad.UI.VentanaRackCad
                     : "Se abrió con sus números, sin sus variables" + (string.IsNullOrWhiteSpace(draft.LastError) ? "." : ": " + draft.LastError);
             }
 
+            var items = LoadDraftItems(editor, seed); // I-77-L02
             Wire(editor);
             _dynamicDrafts[(session, rackId)] = new DynamicDraftEntry(session, editor);
             WireTemplates(session, editor); // I-76
             NeedTemplates(session);
             if (literal != null) editor.OfferReopen();
-            if (seed.Project != null) editor.Say(OpenedText(label, seed, changedByTheLoad, taken, template?.Notice, literal), error: false);
+            if (seed.Project != null) editor.Say(OpenedText(label, seed, changedByTheLoad, taken, template?.Notice, items, literal), error: false);
             else if ((taken ?? literal) is { } note) editor.Say(note, error: false);
             return editor;
         }
@@ -572,7 +573,7 @@ namespace RackCad.UI.VentanaRackCad
             return copy.Copied == null ? null : RackCadDraftSeed.CopyOf(copy.Base, copy.Copied, origin) with
             {
                 Photo = (entry.Editor as SelectiveEditorViewModel)?.Draft.SnapshotForWrite(),
-                Items = (entry.Editor as SelectiveEditorViewModel)?.ItemsTab.Photo(), // I-77
+                Items = ItemsTabOf(entry.Editor)?.Photo(), // I-77
                 Rows = PropertiesTabOf(entry.Editor)?.CopiedRows(), // T6 pr
             };
         }

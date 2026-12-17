@@ -107,7 +107,9 @@ namespace RackCad.Tests
             Assert.Contains("project?.PushBackDesign == null", Handler);
             // I-74 Lote 17 (ADR-0064): the design with what its variables give, and never the stored one when a link gives no value.
             Assert.Contains("PushBackEffectiveDesign.ResolveDocument(project.PushBackDesign, projectVariables, catalog)", Handler);
-            Assert.Contains("PushBackBomBuilder.Build(new PushBackResolver(catalog).Resolve(resolution.Design), catalog)", Handler);
+            // I-77-L02 (ADR-0063): what the rack draws is counted by PushBackBomBuilder in RackItemSource, and its items are added to it.
+            Assert.Contains("RackBomItems.Build(embed.Id, embed.Name, RackItemSource.Of(new PushBackResolver(catalog).Resolve(resolution.Design), catalog), catalog,", Handler);
+            Assert.Contains("PushBackBomBuilder.Build(system, catalog)", File.ReadAllText(Path.Combine(RepoRoot().FullName, "src", "RackCad.Application", "BomItems", "RackItemSource.cs")));
             Assert.Contains("BomBuildResult.BrokenProjectVariableReference(", Handler);
         }
 

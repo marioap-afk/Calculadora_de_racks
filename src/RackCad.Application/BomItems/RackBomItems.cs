@@ -5,7 +5,6 @@ using System.Linq;
 using RackCad.Application.Bom;
 using RackCad.Application.Catalogs;
 using RackCad.Application.Persistence;
-using RackCad.Application.Systems.Selective;
 using RackCad.Domain.Systems.Selective;
 
 namespace RackCad.Application.BomItems
@@ -20,36 +19,39 @@ namespace RackCad.Application.BomItems
         /// <summary>The BOM of a Selectivo, or why one of its items has no quantity. With no items it is the BOM of always.</summary>
         public static BomBuildResult Build(string rackId, string rackName, SelectiveRackSystem system, RackCatalog catalog, IReadOnlyList<BomItemDocument> items,
             ProjectVariablesReadResult variables)
-        {
-            var drawn = SelectiveBomBuilder.Build(system, catalog);
-            if (items == null || items.Count == 0) return BomBuildResult.Success(drawn);
+            => Build(rackId, rackName, RackItemSource.Of(system, catalog), catalog, items, variables);
 
-            var context = BomItemContext.For(rackId, system, catalog, drawn, variables, out var unread);
+        /// <summary>The same of a rack of any system, which can be counted as it is (I-77-L02).</summary>
+        public static BomBuildResult Build(string rackId, string rackName, RackItemSource rack, RackCatalog catalog, IReadOnlyList<BomItemDocument> items,
+            ProjectVariablesReadResult variables)
+        {
+            if (items == null || items.Count == 0) return BomBuildResult.Success(rack.Drawn);
+
+            var context = BomItemContext.For(rackId, rack, variables, out var unread);
             if (context == null) return BomBuildResult.ItemNotComputable(rackId, rackName, "Sus partidas calculadas no se pueden contar: " + unread);
-            return Add(drawn, items, context, BomPieces.Of(catalog), out var problem) is { } bom
+            return Add(rack.Drawn, items, context, BomPieces.Of(catalog), out var problem) is { } bom
                 ? BomBuildResult.Success(bom)
                 : BomBuildResult.ItemNotComputable(rackId, rackName, problem);
         }
 
-        /// <summary>
-        /// What the formulas of a Selectivo of the window read: its system, resolved for this (the BOM writes on what it reads), and the BOM of
-        /// what it draws. A draft that cannot be measured as it is gives no measures, and its formulas are typed all the same.
-        /// </summary>
+        /// <summary>What the formulas of a Selectivo of the window read: its system, resolved for this (the BOM writes on what it reads).</summary>
         public static BomItemContext ContextOf(string rackId, Func<SelectiveRackSystem> resolve, RackCatalog catalog, ProjectVariablesReadResult variables, out string error)
+            => ContextOf(rackId, RackEmbedDocument.KindSelective, () => RackItemSource.Of(resolve(), catalog), variables, out error);
+
+        /// <summary>
+        /// What the formulas of a rack of the window read, of any system. A draft that cannot be measured as it is gives no measures, and its
+        /// formulas are typed all the same.
+        /// </summary>
+        public static BomItemContext ContextOf(string rackId, string kind, Func<RackItemSource> resolve, ProjectVariablesReadResult variables, out string error)
         {
-            SelectiveRackSystem system;
-            BillOfMaterials drawn;
             try
             {
-                system = resolve();
-                drawn = system == null ? null : SelectiveBomBuilder.Build(system, catalog);
+                return BomItemContext.For(rackId, resolve() ?? RackItemSource.Without(kind), variables, out error);
             }
             catch (Exception)
             {
-                (system, drawn) = (null, null);
+                return BomItemContext.For(rackId, RackItemSource.Without(kind), variables, out error);
             }
-
-            return BomItemContext.For(rackId, system, catalog, drawn, variables, out error);
         }
 
         /// <summary>The same BOM with the items added, or null with the reason of every item that has no quantity.</summary>

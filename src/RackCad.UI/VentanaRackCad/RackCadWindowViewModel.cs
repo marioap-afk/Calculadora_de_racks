@@ -800,6 +800,7 @@ namespace RackCad.UI.VentanaRackCad
                 draft.LoadFrom(project.DynamicDesign, read.Name, values.Variables);
                 var editor = new DynamicEditorViewModel(draft, request.RackId, UpdateDynamic, linked: LinkedPropertyOptions.ForDynamic(read.Variables, out _));
                 editor.TakeValues(values); // over what the drawing has: they are written with «Actualizar»
+                editor.LoadItems(project.BomItems, read.Variables); // I-77-L02: the tab «Partidas del BOM»
                 editor.LoadProperties(read.Properties); // T4 va: the tab «Propiedades» (VA-07)
                 Wire(editor);
                 _dynamicDrafts[key] = new DynamicDraftEntry(request.Session, editor);
@@ -882,7 +883,7 @@ namespace RackCad.UI.VentanaRackCad
                 result = _door.RequestDynamicUpdate(new RackDoorWrite(id, entry.Session, editor.RackId, snapshot.Name, snapshot.Design, snapshot.System,
                         insertViews == null ? null : new List<RackViewAddress>(insertViews), NewRack: editor.IsNewRack,
                         Properties: insertViews == null || editor.IsNewRack ? editor.PropertiesWrite() : null, // T4 va (VA-07); T6 pr: and a new rack's (VA-S9)
-                        SourceDesignJson: editor.IsNewRack ? LibrarySourceDesignOf(editor) : null)) // T6 lib (UT-S10)
+                        SourceDesignJson: editor.IsNewRack ? LibrarySourceDesignOf(editor) : null) { BomItems = editor.ItemsWrite() }) // T6 lib (UT-S10); I-77-L02
                     ?? RackCadClassicResult.Without(RackCadClassicStatus.Failed, "sin respuesta.");
             }
             catch (Exception ex)

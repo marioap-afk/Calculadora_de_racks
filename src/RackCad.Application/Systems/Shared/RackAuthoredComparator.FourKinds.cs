@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text.Json;
+using RackCad.Application.BomItems;
 using RackCad.Application.Persistence;
 using RackCad.Domain.RackFrames;
 using RackCad.Domain.Systems.Dynamic;
@@ -66,7 +67,7 @@ namespace RackCad.Application.Systems.Shared
                     return RackAuthoredComparisonResult<TAuthored>.Unreadable("AUTH-13: incomplete sibling snapshot.");
 
                 var sources = new HashSet<string>(StringComparer.Ordinal);
-                var accredited = new List<(string Name, TCanonical Value)>();
+                var accredited = new List<(string Name, TCanonical Value, IReadOnlyList<BomItemDocument> Items)>();
                 string error = null;
                 foreach (var sibling in input.Siblings)
                 {
@@ -76,7 +77,8 @@ namespace RackCad.Application.Systems.Shared
                             throw AuthoredRawReader.Invalid("source", "duplicate identity");
                         var raw = AuthoredRawReader.Read(sibling, input.RackId, Kind);
                         var canonical = normalize(AuthoredRawReader.Decode<TCanonical>(raw.Payload));
-                        accredited.Add((raw.Name, canonical));
+                        accredited.Add((raw.Name, canonical, raw.Items.ValueKind == JsonValueKind.Array
+                            ? AuthoredRawReader.Decode<List<BomItemDocument>>(raw.Items) : null));
                     }
                     catch (JsonException ex) { error ??= "AUTH-13 raw: " + ex.Message; }
                 }
@@ -86,7 +88,8 @@ namespace RackCad.Application.Systems.Shared
                 var anchor = accredited[0];
                 for (int i = 1; i < accredited.Count; i++)
                     if (!string.Equals(anchor.Name, accredited[i].Name, StringComparison.Ordinal) ||
-                        !same(anchor.Value, accredited[i].Value))
+                        !same(anchor.Value, accredited[i].Value) ||
+                        !BomItemDocument.Same(anchor.Items, accredited[i].Items)) // I-77-L02: an authored value of the rack, beside its design
                         return RackAuthoredComparisonResult<TAuthored>.Divergent("AUTH-13: distinct authored values.");
 
                 // The accredited DTOs are private. Per-kind materializers construct fresh domains field by field,

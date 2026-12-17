@@ -1,4 +1,6 @@
 using System.Collections.Generic;
+using RackCad.Application.BomItems;
+using RackCad.Application.Persistence;
 using RackCad.Application.Systems.Shared;
 using RackCad.Application.VentanaRackCad;
 using RackCad.Domain.Systems.PushBack;
@@ -17,12 +19,12 @@ namespace RackCad.UI.VentanaRackCad
     public static class PushBackDoorInsertion
     {
         public static RackInsertionRequest NewRackRequest(string rackId, string rackName, PushBackDesign design, PushBackSystem system,
-            IReadOnlyList<RackViewAddress> views, string sourceDesignJson = null)
+            IReadOnlyList<RackViewAddress> views, string sourceDesignJson = null, IReadOnlyList<BomItemDocument> bomItems = null)
         {
             if (views == null || views.Count == 0) return null;
             var first = RackViewCodec.Encode(RackSystemKind.PushBack, views[0]);
             var request = new PushBackInsertionRequest(system, design, rackId, rackName, first.View, first.Section,
-                RackLibrarySourceDesign.Read(sourceDesignJson, RackSystemKind.PushBack));
+                RackLibrarySourceDesign.Read(sourceDesignJson, RackSystemKind.PushBack, bomItems, RackProject.ForPushBack(design)));
             request.SetViews(views);
             return request;
         }

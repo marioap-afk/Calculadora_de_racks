@@ -226,21 +226,11 @@ namespace RackCad.UI.VentanaRackCad
 
         BillOfMaterials IRackBomPageHost.DraftBomOf(SessionId session, string rackId)
         {
-            if (string.IsNullOrWhiteSpace(rackId)) return null;
-            if (PushBackDraftBom(session, rackId) is BillOfMaterials pushBack) return pushBack; // T5 pb
-
             // The BOM of a draft is the one of its handler, computed on copies here (SD-02 / BM-02: the BOM of the draft of the classic):
-            // a Selectivo over a system resolved from a COPY of its last valid design (ResolveCopy: the BOM imposes on what it reads), a
-            // Dinámico over the system of its snapshot for the write (also a copy).
-            if (UnwrittenSelective(session, rackId) is { } selective) return DraftBomOf(selective)?.Bom;
-
-            if (_dynamicDrafts.TryGetValue((session, rackId), out var dynamic) && !dynamic.Editor.IsNewRack && dynamic.Editor.IsDirty)
-            {
-                var snapshot = dynamic.Editor.Draft.SnapshotForWrite();
-                return snapshot?.System == null ? null : SystemBomBuilder.Build(snapshot.System, dynamic.Editor.Draft.Catalog);
-            }
-
-            return CamaDraftBomOf(session, rackId) ?? CantileverDraftBom(session, rackId); // T5 cm, ct: a cama, the BOM of its handler on a copy (null otherwise)
+            // a Selectivo over a system resolved from a COPY of its last valid design (ResolveCopy: the BOM imposes on what it reads), the
+            // others over the system of their snapshot for the write (also a copy); and with the items of the rack (I-77, I-77-L02).
+            if (string.IsNullOrWhiteSpace(rackId)) return null;
+            return UnwrittenBomOf(session, rackId) is { } draft ? draft.Bom : CamaDraftBomOf(session, rackId); // T5 cm: a cama has no items
         }
 
         // The BOM of the draft of a Selectivo, with its calculated items (I-77, ADR-0063); null when the draft has no system to count.
@@ -251,7 +241,7 @@ namespace RackCad.UI.VentanaRackCad
         }
 
         string IRackBomPageHost.DraftBomProblem(SessionId session, string rackId)
-            => !string.IsNullOrWhiteSpace(rackId) && UnwrittenSelective(session, rackId) is { } selective && DraftBomOf(selective) is { IsSuccess: false } blocked ? blocked.Error : null;
+            => UnwrittenBomOf(session, rackId) is { IsSuccess: false } blocked ? blocked.Error : null;
 
         private SelectiveEditorViewModel UnwrittenSelective(SessionId session, string rackId)
             => _selectiveDrafts.TryGetValue((session, rackId), out var entry) && !entry.Editor.IsNewRack && entry.Editor.IsDirty ? entry.Editor : null;

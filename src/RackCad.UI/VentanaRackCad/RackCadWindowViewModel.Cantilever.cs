@@ -168,7 +168,8 @@ namespace RackCad.UI.VentanaRackCad
                     return;
                 }
 
-                var design = read.Project()?.CantileverLineDesign;
+                var project = read.Project();
+                var design = project?.CantileverLineDesign;
                 var catalogue = CantileverCatalogue();
                 if (design == null || catalogue == null)
                 {
@@ -198,8 +199,9 @@ namespace RackCad.UI.VentanaRackCad
                 // the envelope; the inner name of the design is not touched (a design with no name is not given one).
                 var draft = new CantileverDraftEditor(catalogue);
                 draft.Load(design, read.Name, values.Variables);
-                var editor = new CantileverEditorViewModel(draft, request.RackId, UpdateCantilever, linked: LinkedPropertyOptions.ForCantilever(read.Variables, out _));
+                var editor = new CantileverEditorViewModel(draft, request.RackId, UpdateCantilever, linked: LinkedPropertyOptions.ForCantilever(read.Variables, out _)) { Products = _catalog() };
                 editor.TakeValues(values); // over what the drawing has: they are written with «Actualizar»
+                editor.LoadItems(project.BomItems, read.Variables); // I-77-L02: the tab «Partidas del BOM»
                 editor.LoadProperties(read.Properties); // the tab «Propiedades» (VA-07)
                 WireCantilever(editor);
                 _cantileverDrafts[key] = new CantileverDraftEntry(request.Session, editor, RackList.ListedNameOf(request.RackId));
@@ -256,7 +258,7 @@ namespace RackCad.UI.VentanaRackCad
             string literal = null, taken = null;
             var options = LinkedPropertyOptions.ForCantilever(seed.Variables?.Registry, out var unreadable);
             if (unreadable != null && seed.Variables != null) literal = RackCadDraftNaming.LiteralText(seed.Variables.Reason ?? unreadable);
-            var editor = new CantileverEditorViewModel(draft, rackId, UpdateCantilever, isNewRack: true, linked: options);
+            var editor = new CantileverEditorViewModel(draft, rackId, UpdateCantilever, isNewRack: true, linked: options) { Products = _catalog() };
             if (seed.Edit != null)
             {
                 var copy = CantileverEffectiveDesign.Resolve(seed.Edit.CantileverLineDesign, seed.Variables?.Registry);
@@ -278,10 +280,11 @@ namespace RackCad.UI.VentanaRackCad
                     : "Se abrió con sus números, sin sus variables.";
             }
 
+            var items = LoadDraftItems(editor, seed); // I-77-L02
             WireCantilever(editor);
             _cantileverDrafts[(session, rackId)] = new CantileverDraftEntry(session, editor, null);
             if (literal != null) editor.OfferReopen();
-            if (seed.Project != null) editor.Say(OpenedText(label, seed, taken, template?.Notice, literal), error: false);
+            if (seed.Project != null) editor.Say(OpenedText(label, seed, taken, template?.Notice, items, literal), error: false);
             else if ((taken ?? literal) is { } note) editor.Say(note, error: false);
             return editor;
         }
@@ -366,7 +369,7 @@ namespace RackCad.UI.VentanaRackCad
                 result = _cantileverDoor.RequestCantileverUpdate(new CantileverDoorWrite(id, entry.Session, editor.RackId, snapshot.Name, snapshot.Design,
                              snapshot.Line, snapshot.DesignJson, insertViews == null ? null : new List<RackViewAddress>(insertViews), editor.IsNewRack,
                              insertViews == null || editor.IsNewRack ? editor.PropertiesWrite() : null, // T6 pr: and a new line's (VA-S9)
-                             SourceDesignJson: editor.IsNewRack ? LibrarySourceDesignOf(editor) : null)) // T6 lib (UT-S10)
+                             SourceDesignJson: editor.IsNewRack ? LibrarySourceDesignOf(editor) : null) { BomItems = editor.ItemsWrite() }) // T6 lib (UT-S10); I-77-L02
                          ?? RackCadClassicResult.Without(RackCadClassicStatus.Failed, "sin respuesta.");
             }
             catch (Exception ex)
@@ -530,9 +533,6 @@ namespace RackCad.UI.VentanaRackCad
 
         // ------------------------------------------------------------------ the BOM of the draft (BM-02, SD-02) and the library (UT-04)
 
-        private BillOfMaterials CantileverDraftBom(SessionId session, string rackId)
-            => _cantileverDrafts.TryGetValue((session, rackId), out var entry) && !entry.Editor.IsNewRack && entry.Editor.IsDirty ? entry.Editor.Draft.BomCopy() : null;
-
         private bool HasUnwrittenCantilever(SessionId session, string rackId)
             => _cantileverDrafts.TryGetValue((session, rackId), out var entry) && !entry.Editor.IsNewRack && entry.Editor.IsDirty;
 
@@ -561,7 +561,9 @@ namespace RackCad.UI.VentanaRackCad
             var links = LinkedTemplateFormulas.Capture(editor.Draft, editor.LinkedOptionsOf);
             if (SelectiveTemplateFormulas.UnnamedRefusal(links.Unnamed) is { } unnamed) return (null, unnamed);
             _librarySources.TryGetValue(editor, out var source);
-            return (RackProject.ForCantilever(snapshot.Design).WithTemplateFormulas(links.Formulas).WithSourceMetadataFrom(source), null);
+            var (items, wrong) = LibraryItemsOf(editor.ItemsTab); // I-77-L02
+            if (wrong != null) return (null, wrong);
+            return (RackProject.ForCantilever(snapshot.Design).WithTemplateFormulas(links.Formulas).WithSourceMetadataFrom(source).WithBomItems(items), null);
         }
     }
 }

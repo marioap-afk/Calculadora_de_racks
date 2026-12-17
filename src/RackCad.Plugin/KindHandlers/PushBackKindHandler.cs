@@ -1,6 +1,7 @@
 using Autodesk.AutoCAD.ApplicationServices;
 using Autodesk.AutoCAD.DatabaseServices;
 using RackCad.Application.Bom;
+using RackCad.Application.BomItems;
 using RackCad.Application.Catalogs;
 using RackCad.Application.ComputedParameters;
 using RackCad.Application.Persistence;
@@ -51,7 +52,8 @@ namespace RackCad.Plugin.KindHandlers
 
             var resolution = PushBackEffectiveDesign.ResolveDocument(project.PushBackDesign, projectVariables, catalog);
             return resolution.IsSuccess
-                ? BomBuildResult.Success(PushBackBomBuilder.Build(new PushBackResolver(catalog).Resolve(resolution.Design), catalog))
+                ? RackBomItems.Build(embed.Id, embed.Name, RackItemSource.Of(new PushBackResolver(catalog).Resolve(resolution.Design), catalog), catalog, // I-77-L02 (ADR-0063)
+                    project.BomItems, projectVariables == null ? ProjectVariablesReadResult.Absent() : ProjectVariablesReadResult.Readable(projectVariables))
                 : BomBuildResult.BrokenProjectVariableReference(
                     embed.Id, embed.Name, resolution.FailedProperty, resolution.FailedVariable, resolution.Error);
         }

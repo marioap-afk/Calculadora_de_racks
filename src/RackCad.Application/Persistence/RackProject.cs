@@ -1,4 +1,5 @@
 ﻿using System.Collections.Generic;
+using RackCad.Application.BomItems;
 using RackCad.Domain.RackFrames;
 using RackCad.Application.Systems.Cantilever;
 using RackCad.Domain.Systems.Cantilever;
@@ -74,6 +75,29 @@ namespace RackCad.Application.Persistence
             return this;
         }
 
+        // Null: the project has the items of the document it was read from.
+        private IReadOnlyList<BomItemDocument> ownBomItems;
+
+        /// <summary>
+        /// The calculated items of the BOM of a Dinámico, a Push Back or a Cantilever (I-77-L02, ADR-0063): the ones given to it, or the ones of
+        /// the document it was read from. Never null. A Selectivo has them in <see cref="SelectiveRack"/>.
+        /// </summary>
+        public IReadOnlyList<BomItemDocument> BomItems => ownBomItems ?? BomItemDocument.CopyOf(SourceDocument?.BomItems);
+
+        /// <summary>The same project with those items in place of its own; none (null or empty) leaves it without items.</summary>
+        public RackProject WithBomItems(IReadOnlyList<BomItemDocument> items)
+        {
+            ownBomItems = BomItemDocument.CopyOf(items);
+            return this;
+        }
+
+        /// <summary>The same project with the items <paramref name="written"/> was given, when it was: what a write puts in every view of the rack.</summary>
+        internal RackProject WithBomItemsWrittenBy(RackProject written)
+        {
+            ownBomItems = written?.ownBomItems ?? ownBomItems;
+            return this;
+        }
+
         /// <summary>The source FlowBed document this project was loaded with, if any (its unknown fields + schema version),
         /// so a library→drawing insert can carry it to the new embed via <see cref="WithSourceFlowBed"/> (I-11). Null unless
         /// this is a cama project loaded from disk.</summary>
@@ -86,10 +110,12 @@ namespace RackCad.Application.Persistence
         /// <c>ExtensionData</c> and schema version) rides along. This is the seam the UI editors use: they build a fresh
         /// project from the edited model and attach the metadata of the project they opened. No-op if <paramref name="source"/>
         /// is null or was itself built in memory. Only the persistence document travels — no JSON metadata reaches the Domain.
+        /// The calculated items of the BOM ride along too (I-77-L02), unless this project was given its own.
         /// </summary>
         public RackProject WithSourceMetadataFrom(RackProject source)
         {
             SourceDocument = source?.SourceDocument;
+            ownBomItems ??= source?.ownBomItems;
             return this;
         }
 

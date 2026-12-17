@@ -93,9 +93,10 @@ namespace RackCad.UI.VentanaRackCad
     }
 
     /// <summary>
-    /// The tab «Partidas del BOM» of the Selectivo (I-77, ADR-0063): the pieces of the catalogue the rack does not draw, each one with the formula
-    /// of its quantity. Its rows are a draft of the editor, as the properties: they make it «Modificado», «Descartar» drops them and its
-    /// «Actualizar», or the insertion, writes them in the document of the rack. The quantity is the one of the draft now; it is stored nowhere.
+    /// The tab «Partidas del BOM» of the Selectivo (I-77, ADR-0063), the Dinámico, the Push Back and the Cantilever (I-77-L02): the pieces of the
+    /// catalogue the rack does not draw, each one with the formula of its quantity. Its rows are a draft of the editor, as the properties: they
+    /// make it «Modificado», «Descartar» drops them and its «Actualizar», or the insertion, writes them in the document of the rack. The
+    /// quantity is the one of the draft now; it is stored nowhere.
     /// </summary>
     public sealed class RackBomItemsTabViewModel : ObservableObject
     {
@@ -193,6 +194,22 @@ namespace RackCad.UI.VentanaRackCad
             _opened = BomItemDocument.CopyOf(items);
             Fill(_opened);
         }
+
+        /// <summary>
+        /// The items of a design of the library, each formula typed with the variables of this drawing (ADR-0057). What it returns is said when the
+        /// draft opens: the ones to correct before the insertion; null when there are none.
+        /// </summary>
+        internal string LoadFromLibrary(IReadOnlyList<BomItemDocument> items, ProjectVariablesReadResult variables)
+        {
+            _variables = variables;
+            _measured = false;
+            var typed = BomItemsDraft.FromLibrary(items, items is { Count: > 0 } ? Context : null, out var notice, _catalogue);
+            Load(typed, variables);
+            return notice;
+        }
+
+        /// <summary>What was sent is the drawing now (the systems whose answer brings no read of the rack): it is what «Descartar» goes back to.</summary>
+        internal void Written() => Load(Draft(), _variables);
 
         /// <summary>The items as they are now and as they were opened, for a copy of the draft or for «Volver a abrir».</summary>
         internal BomItemsPhoto Photo()

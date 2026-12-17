@@ -1,4 +1,6 @@
 using System.Collections.Generic;
+using RackCad.Application.BomItems;
+using RackCad.Application.Persistence;
 using RackCad.Application.Systems.Shared;
 using RackCad.Application.VentanaRackCad;
 using RackCad.Domain.Systems.Dynamic;
@@ -66,12 +68,12 @@ namespace RackCad.UI.Systems.Dynamic
         /// drawing (I-11).
         /// </summary>
         public static RackInsertionRequest NewRackRequest(string rackId, string rackName, DynamicRackDesign design, DynamicRackSystem system,
-            IReadOnlyList<RackViewAddress> views, string sourceDesignJson = null)
+            IReadOnlyList<RackViewAddress> views, string sourceDesignJson = null, IReadOnlyList<BomItemDocument> bomItems = null)
         {
             if (views == null || views.Count == 0) return null;
             var first = RackViewCodec.Encode(RackSystemKind.PalletFlow, views[0]);
             var request = new DynamicInsertionRequest(system, design, rackId, rackName, first.View, first.Section,
-                RackLibrarySourceDesign.Read(sourceDesignJson, RackSystemKind.PalletFlow));
+                RackLibrarySourceDesign.Read(sourceDesignJson, RackSystemKind.PalletFlow, bomItems, RackProject.ForDynamic(design)));
             request.SetViews(views);
             return request;
         }

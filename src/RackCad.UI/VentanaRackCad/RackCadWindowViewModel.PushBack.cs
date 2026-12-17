@@ -170,6 +170,7 @@ namespace RackCad.UI.VentanaRackCad
                 var editor = new PushBackEditorViewModel(draft, request.RackId, UpdatePushBack, readDesignJson: read.DesignJson,
                     linked: LinkedPropertyOptions.ForPushBack(read.Variables, out _));
                 editor.TakeValues(values); // over what the drawing has: they are written with «Actualizar»
+                editor.LoadItems(project.BomItems, read.Variables); // I-77-L02: the tab «Partidas del BOM»
                 editor.LoadProperties(read.Properties); // VA-07
                 WirePushBack(editor);
                 _pushBackDrafts[key] = new PushBackDraftEntry(request.Session, editor, RackList.ListedNameOf(request.RackId));
@@ -261,7 +262,7 @@ namespace RackCad.UI.VentanaRackCad
                 result = _pushBackDoor.RequestPushBackUpdate(new PushBackDoorWrite(id, entry.Session, editor.RackId, snapshot.Name, snapshot.Design, snapshot.System,
                              insertViews == null ? null : new List<RackViewAddress>(insertViews), NewRack: editor.IsNewRack,
                              Properties: insertViews == null || editor.IsNewRack ? editor.PropertiesWrite() : null, // T6 pr: and a new rack's (VA-S9)
-                             SourceDesignJson: editor.IsNewRack ? LibrarySourceDesignOf(editor) : null)) // T6 lib (UT-S10)
+                             SourceDesignJson: editor.IsNewRack ? LibrarySourceDesignOf(editor) : null) { BomItems = editor.ItemsWrite() }) // T6 lib (UT-S10); I-77-L02
                          ?? RackCadClassicResult.Without(RackCadClassicStatus.Failed, "sin respuesta.");
             }
             catch (Exception ex)
@@ -413,19 +414,9 @@ namespace RackCad.UI.VentanaRackCad
             var links = LinkedTemplateFormulas.Capture(editor.Draft, editor.LinkedOptionsOf);
             if (SelectiveTemplateFormulas.UnnamedRefusal(links.Unnamed) is { } unnamed) return (null, unnamed);
             _librarySources.TryGetValue(editor, out var source);
-            return (RackProject.ForPushBack(snapshot.Design).WithTemplateFormulas(links.Formulas).WithSourceMetadataFrom(source), null);
-        }
-
-        // The BOM of «BOM y lista de racks» for a Push Back with changes not written: the BOM of its handler over a copy (BM-02).
-        private BillOfMaterials PushBackDraftBom(SessionId session, string rackId)
-        {
-            if (!_pushBackDrafts.TryGetValue((session, rackId), out var entry) || entry.Editor.IsNewRack || !entry.Editor.IsDirty) return null;
-
-            // The gate of the output (I-42, as OutputBlockedReason of the BOM of the drawing): a blocked draft, or one that cannot be
-            // recomposed, has no BOM to count (review of 24adfee7, point 2).
-            if (entry.Editor.Draft.IsOutputBlocked || !string.IsNullOrWhiteSpace(entry.Editor.Draft.LastError)) return null;
-            var snapshot = entry.Editor.Draft.SnapshotForWrite();
-            return snapshot?.System == null ? null : PushBackBomBuilder.Build(snapshot.System, entry.Editor.Draft.Catalog);
+            var (items, wrong) = LibraryItemsOf(editor.ItemsTab); // I-77-L02
+            if (wrong != null) return (null, wrong);
+            return (RackProject.ForPushBack(snapshot.Design).WithTemplateFormulas(links.Formulas).WithSourceMetadataFrom(source).WithBomItems(items), null);
         }
 
         private bool HasUnwrittenPushBack(SessionId session, string rackId)
@@ -496,12 +487,13 @@ namespace RackCad.UI.VentanaRackCad
                     : "Se abrió con sus números, sin sus variables" + (string.IsNullOrWhiteSpace(draft.LastError) ? "." : ": " + draft.LastError);
             }
 
+            var items = LoadDraftItems(editor, seed); // I-77-L02
             WirePushBack(editor);
             _pushBackDrafts[(session, rackId)] = new PushBackDraftEntry(session, editor);
             WireTemplates(session, editor); // I-76
             NeedTemplates(session);
             if (literal != null) editor.OfferReopen();
-            if (seed.Project != null) editor.Say(OpenedText(label, seed, taken, template?.Notice, literal), error: false);
+            if (seed.Project != null) editor.Say(OpenedText(label, seed, taken, template?.Notice, items, literal), error: false);
             else if ((taken ?? literal) is { } note) editor.Say(note, error: false);
             return editor;
         }

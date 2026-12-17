@@ -291,6 +291,7 @@ namespace RackCad.Tests
                 "Envelope $.SchemaVersion fila=$.SchemaVersion dueno=Envelope",
                 "Envelope $.Section fila=$.Section dueno=Envelope",
                 "Envelope $.View fila=$.View dueno=Envelope",
+                "Project $.BomItems fila=$.BomItems dueno=Envelope", // I-77-L02 (ADR-0063): the calculated items of the BOM, outside the pilot
                 "Project $.Cantilever fila=$.Cantilever dueno=Envelope",
                 "Project $.DynamicSystem fila=$.DynamicSystem dueno=Envelope",
                 "Project $.FlowBed fila=$.FlowBed dueno=Envelope",

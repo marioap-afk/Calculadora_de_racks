@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using RackCad.Application.BomItems;
 using RackCad.Application.Persistence;
 using RackCad.Application.Systems.Selective;
 using RackCad.Application.VentanaRackCad;
@@ -239,9 +238,9 @@ namespace RackCad.UI.VentanaRackCad
             document.TemplateFormulas = links.Formulas;
 
             // I-77 (ADR-0063 §1): the calculated items of its BOM too, with the names of their variables; not while one has to be corrected.
-            if (editor.ItemsTab.HasProblems) return (null, "hay partidas del BOM que corregir: revísalas en «Partidas del BOM».");
-            document.BomItems = BomItemsDraft.ForLibrary(snapshot.BomItems, editor.ItemsTab.Context, out var items);
-            if (items != null) return (null, items);
+            var (items, wrong) = LibraryItemsOf(editor.ItemsTab);
+            if (wrong != null) return (null, wrong);
+            document.BomItems = items;
             _librarySources.TryGetValue(editor, out var source);
             return (RackProject.ForSelectiveRack(document).WithSourceMetadataFrom(source), null);
         }
@@ -256,7 +255,9 @@ namespace RackCad.UI.VentanaRackCad
             if (SelectiveTemplateFormulas.UnnamedRefusal(links.Unnamed) is { } unnamed) return (null, unnamed);
             snapshot.System.Name = name;
             _librarySources.TryGetValue(editor, out var source);
-            return (RackProject.ForDynamic(snapshot.Design, snapshot.System).WithTemplateFormulas(links.Formulas).WithSourceMetadataFrom(source), null);
+            var (items, wrong) = LibraryItemsOf(editor.ItemsTab); // I-77-L02
+            if (wrong != null) return (null, wrong);
+            return (RackProject.ForDynamic(snapshot.Design, snapshot.System).WithTemplateFormulas(links.Formulas).WithSourceMetadataFrom(source).WithBomItems(items), null);
         }
 
         private bool IsEditorAlive(object editor) =>

@@ -29,7 +29,7 @@ namespace RackCad.Application.BomItems
             IReadOnlyList<BomPiece> pieces = null;
             foreach (var entry in entries ?? Array.Empty<ProjectVariableScanEntry>())
             {
-                if (entry?.Authored?.BomItems is not { Count: > 0 } items) continue;
+                if (entry?.BomItems is not { Count: > 0 } items) continue;
                 foreach (var item in items.Where(item => Reads(item, variable)))
                 {
                     pieces ??= BomPieces.Of(catalog);
@@ -37,7 +37,7 @@ namespace RackCad.Application.BomItems
                     if (at < 0)
                     {
                         at = uses.Count;
-                        uses.Add((entry.RackId, entry.Authored.Name, new List<string>()));
+                        uses.Add((entry.RackId, entry.Authored != null ? entry.Authored.Name : entry.RackName, new List<string>()));
                     }
 
                     var name = BomPieces.Find(pieces, item.PieceId)?.Label ?? (string.IsNullOrWhiteSpace(item.PieceId) ? "sin pieza" : item.PieceId.Trim());

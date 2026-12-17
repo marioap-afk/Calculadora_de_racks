@@ -60,6 +60,7 @@ namespace RackCad.UI.VentanaRackCad
                 if (_draft.Design == null) return "No hay un borrador válido que escribir.";
                 if (!string.IsNullOrEmpty(_draft.LastError)) return _draft.LastError;
                 if (_draft.IsOutputBlocked) return "No se puede dibujar: " + _draft.OutputStatus;
+                if (ItemsBlockWrite) return ItemsTab.BlockedText; // I-77-L02: every view carries the items with the design
                 if (_isNewRack && PropertiesBlockUpdate) return PropertiesTab.BlockedText; // T6 pr: «Insertar en el dibujo…» writes them (VA-S9)
                 if (LinkPendingText is { } pending) return pending; // I-74 Lote 17
                 return string.Empty;

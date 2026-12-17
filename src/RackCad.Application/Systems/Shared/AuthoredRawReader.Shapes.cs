@@ -87,6 +87,24 @@ namespace RackCad.Application.Systems.Shared
             }
         }
 
+        // A calculated item of the BOM (I-77-L02, ADR-0063); its formula is judged when it is counted, not here.
+        private static void BomItem(JsonElement node, string path)
+        {
+            foreach (var member in Members(node, path))
+            {
+                var p = path + "." + member.Name;
+                switch (member.Name.ToUpperInvariant())
+                {
+                    case "ID": case "PIECEID": case "FORMULA": String(member.Value, p); break;
+                    case "LENGTH": Nullable(member.Value, p, Number); break;
+                    case "QUANTITY":
+                        if (member.Value.ValueKind is not (JsonValueKind.Object or JsonValueKind.Null)) throw Invalid(p, "formula required");
+                        break;
+                    default: throw Invalid(p, "unknown member");
+                }
+            }
+        }
+
         private static void DynamicHeaderLineOverrideDocument(JsonElement node, string path, StructuralCabecera construction)
         {
             foreach (var member in Members(node, path))

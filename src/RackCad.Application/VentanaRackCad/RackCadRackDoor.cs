@@ -40,6 +40,9 @@ namespace RackCad.Application.VentanaRackCad
     {
         /// <summary>The write also inserts views.</summary>
         public bool Inserts => InsertViews != null && InsertViews.Count > 0;
+
+        /// <summary>The calculated items of the BOM the tab «Partidas del BOM» leaves in the rack (I-77-L02, ADR-0063); null when it changed none.</summary>
+        public RackBomItemsWrite BomItems { get; init; }
     }
 
     /// <summary>What AutoCAD read of ONE rack for the RackCad window, for the request of that number: its persisted design, or why there is none.</summary>
@@ -347,6 +350,23 @@ namespace RackCad.Application.VentanaRackCad
         /// <summary><see cref="DynamicWriteRefusal"/> for a loose cabecera (I-74 Lote 20).</summary>
         public static string CabeceraWriteRefusal(RackFrameConfiguration design, ProjectVariablesReadResult registry, RackCatalog catalog, bool newRack = false)
             => WriteRefusal(CabeceraEffectiveDesign.Resolve(design, registry, catalog), newRack);
+
+        /// <summary>
+        /// Why the calculated items of a write do not go into a Dinámico, a Push Back or a Cantilever of the drawing, or null (I-77-L02,
+        /// ADR-0063), by the rule of a Selectivo; <paramref name="project"/>, the one the rack is written with, then has them for every view.
+        /// </summary>
+        public static string ItemsRefusal(RackProject project, RackBomItemsWrite write, ProjectVariablesReadResult registry, RackCatalog catalog)
+        {
+            if (BomItemsDraft.Refusal(project?.SourceDocument?.BomItems, write, registry, BomPieces.Of(catalog)) is { } items)
+                return items + " No se escribió nada." + ReopenText;
+            if (write != null) project?.WithBomItems(write.Items);
+            return null;
+        }
+
+        /// <summary>The same for a rack that is not in the drawing yet: its items are judged whole, and the draft is the one to correct.</summary>
+        public static string NewRackItemsRefusal(RackBomItemsWrite write, ProjectVariablesReadResult registry, RackCatalog catalog)
+            => BomItemsDraft.Missing(write?.Items, registry, pieces: BomPieces.Of(catalog)) is { } items
+                ? items + " Pulsa «Volver a abrir» y corrígela en «Partidas del BOM»." : null;
 
         private static string WriteRefusal(EffectiveDesignResult now, bool newRack)
         {

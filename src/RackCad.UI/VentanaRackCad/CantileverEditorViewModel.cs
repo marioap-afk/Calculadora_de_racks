@@ -162,7 +162,10 @@ namespace RackCad.UI.VentanaRackCad
         public int SelectedTab
         {
             get => _selectedTab;
-            set => SetProperty(ref _selectedTab, value);
+            set
+            {
+                if (SetProperty(ref _selectedTab, value)) _itemsTab?.Show(value == ItemsTabIndex); // I-77-L02: the quantities are those of the draft when it is looked at
+            }
         }
 
         public void Say(string text, bool error)
@@ -226,6 +229,7 @@ namespace RackCad.UI.VentanaRackCad
                 if (SegmentsPending) return "Aplica o descarta la secuencia antes de escribir.";
                 if (LinkPendingText is { } pending) return pending; // I-74 Lote 20: a text of a linkable field that is not confirmed
                 if (!_draft.IsResolved) return CantileverDraftEditor.Count(MissingItems.Count, "cosa falta", "cosas faltan") + " para que la línea se resuelva.";
+                if (ItemsBlockWrite) return ItemsTab.BlockedText; // I-77-L02
                 if (PropertiesBlockUpdate) return PropertiesTab.BlockedText;
                 if (_isNewRack) return _insertNew == null ? "Aquí no se puede insertar la línea nueva." : string.Empty;
                 if (_update == null) return "Aquí no se puede escribir el dibujo.";
@@ -259,7 +263,7 @@ namespace RackCad.UI.VentanaRackCad
             _update?.Invoke(this);
         }
 
-        public bool CanDiscard => !_writing && (_draft.IsDirty || PropertiesDirty || SegmentsPending || LinkPending);
+        public bool CanDiscard => !_writing && (_draft.IsDirty || PropertiesDirty || ItemsDirty || SegmentsPending || LinkPending);
 
         /// <summary>«Descartar»: back to what was read or last written (the defaults, or the library, for a new line).</summary>
         public void Discard()
@@ -267,6 +271,7 @@ namespace RackCad.UI.VentanaRackCad
             if (!CanDiscard) return;
             _draft.Discard();
             _links.Reset(); // I-74 Lote 20: the text of a linkable field that was live is dropped
+            _itemsTab?.Reset(); // I-77-L02
             _propertiesTab?.Reset();
             ResetSegmentRows();
             CloseLayoutQuestions();
@@ -321,6 +326,7 @@ namespace RackCad.UI.VentanaRackCad
             _writeTaken = false;
             SetConfirmingClose(false);
             IsMoreOpen = false;
+            _itemsTab?.Lock(true); // I-77-L02
             _propertiesTab?.Lock(true);
             Rebuild();
         }
@@ -336,6 +342,7 @@ namespace RackCad.UI.VentanaRackCad
         {
             _writing = false;
             _writeTaken = false;
+            _itemsTab?.Lock(false); // I-77-L02
             _propertiesTab?.Lock(false);
             Rebuild();
         }
@@ -345,6 +352,7 @@ namespace RackCad.UI.VentanaRackCad
         {
             _draft.MarkWritten(sentJson);
             _drawingChange?.Clear(); // T6 st: what was written is the drawing now
+            _itemsTab?.Written(); // I-77-L02
             ReadBase();
             Say(message, error: false);
             Rebuild();

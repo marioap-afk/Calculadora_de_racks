@@ -2,6 +2,7 @@ using System;
 using Autodesk.AutoCAD.ApplicationServices;
 using Autodesk.AutoCAD.DatabaseServices;
 using RackCad.Application.Bom;
+using RackCad.Application.BomItems;
 using RackCad.Application.Catalogs;
 using RackCad.Application.Persistence;
 using RackCad.Application.ProjectVariables;
@@ -62,11 +63,13 @@ namespace RackCad.Plugin.KindHandlers
                     embed.Id, embed.Name, resolution.FailedProperty, resolution.FailedVariable, resolution.Error);
             }
 
-            var bom = Build(resolution.Design);
-            return bom == null ? unreadable : BomBuildResult.Success(bom);
+            var line = Resolve(resolution.Design);
+            return line == null ? unreadable
+                : RackBomItems.Build(embed.Id, embed.Name, RackItemSource.Of(line), catalog, project.BomItems, // I-77-L02 (ADR-0063): y sus partidas calculadas
+                    projectVariables == null ? ProjectVariablesReadResult.Absent() : ProjectVariablesReadResult.Readable(projectVariables));
         }
 
-        private static BillOfMaterials Build(CantileverLineDesign design)
+        private static CantileverLineAssembly Resolve(CantileverLineDesign design)
         {
             // FAIL CLOSED through the Plugin's single owner of that policy, as a best-effort skip: quoting a line
             // whose dimensions failed validation is worse than leaving it out of the total, and the interface's
@@ -79,7 +82,7 @@ namespace RackCad.Plugin.KindHandlers
 
             var line = new CantileverLineEditorAssembler(sections).Build(design);
 
-            return line.IsValid ? line.Bom : null;
+            return line.IsValid ? line.Line : null;
         }
 
         /// <summary>

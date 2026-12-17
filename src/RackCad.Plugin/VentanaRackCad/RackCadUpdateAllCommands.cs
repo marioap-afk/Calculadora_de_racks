@@ -207,9 +207,9 @@ namespace RackCad.Plugin.VentanaRackCad
                     return PreflightVariables(item.Variables);
                 case UpdateAllSystem.Dynamic:
                     return PreflightRack(item.RackId, "El rack ya no está en el dibujo.", blocks =>
-                        new RackProjectStore().Deserialize(blocks[0].Embed.Design)?.DynamicDesign == null
+                        new RackProjectStore().Deserialize(blocks[0].Embed.Design) is not { DynamicDesign: not null } project
                             ? UpdateAllCheck.Refused("El rack del dibujo no es un Dinámico legible.")
-                            : DynamicRefusal(item.Dynamic) is { } stale ? UpdateAllCheck.Refused(stale) : Ready(blocks, null));
+                            : DynamicRefusal(item.Dynamic, project) is { } stale ? UpdateAllCheck.Refused(stale) : Ready(blocks, null));
                 case UpdateAllSystem.Selective:
                     return PreflightRack(item.RackId, "El rack ya no está en el dibujo.", blocks =>
                     {
@@ -224,14 +224,14 @@ namespace RackCad.Plugin.VentanaRackCad
                     {
                         var plan = PushBackDoorRules.PlanApply(blocks[0].Embed?.Kind, blocks[0].Embed?.Design, item.PushBack);
                         if (!plan.CanWrite) return UpdateAllCheck.Refused(plan.Reason);
-                        return PushBackRefusal(item.PushBack) is { } stale ? UpdateAllCheck.Refused(stale) : Ready(blocks, plan);
+                        return PushBackRefusal(item.PushBack, plan.Project) is { } stale ? UpdateAllCheck.Refused(stale) : Ready(blocks, plan);
                     });
                 case UpdateAllSystem.Cantilever:
                     return PreflightRack(item.RackId, "La línea ya no está en el dibujo.", blocks =>
                     {
                         var plan = CantileverDoorRules.PlanApply(blocks[0].Embed?.Kind, blocks[0].Embed?.Design, item.Cantilever);
                         if (!plan.CanWrite) return UpdateAllCheck.Refused(plan.Reason);
-                        return CantileverRefusal(item.Cantilever) is { } stale ? UpdateAllCheck.Refused(stale) : Ready(blocks, plan);
+                        return CantileverRefusal(item.Cantilever, plan.Project) is { } stale ? UpdateAllCheck.Refused(stale) : Ready(blocks, plan);
                     });
                 case UpdateAllSystem.Cama:
                     return PreflightRack(item.RackId, "La cama ya no está en el dibujo.", blocks =>
@@ -295,17 +295,27 @@ namespace RackCad.Plugin.VentanaRackCad
             return applied with { Warning = warning, PendingImports = pending.Count == 0 ? null : new List<string>(pending) };
         }
 
-        // I-74 Lote 15 (ADR-0064): the draft of a Dinámico is written only with the numbers its variables give now.
-        private string DynamicRefusal(RackDoorWrite write)
-            => RackDoorRules.DynamicWriteRefusal(write.Design, RackSelectivoCommands.ReadProjectVariables(_document), LateralHeaderDrawService.LoadCatalog());
+        // I-74 Lote 15 (ADR-0064): the draft of a Dinámico is written only with the numbers its variables give now. I-77-L02 (ADR-0063): and with
+        // the items of its BOM, which go in the project the rack is written with.
+        private string DynamicRefusal(RackDoorWrite write, RackProject project)
+        {
+            var (registry, catalog) = (RackSelectivoCommands.ReadProjectVariables(_document), LateralHeaderDrawService.LoadCatalog());
+            return RackDoorRules.DynamicWriteRefusal(write.Design, registry, catalog) ?? RackDoorRules.ItemsRefusal(project, write.BomItems, registry, catalog);
+        }
 
         // The same for a Push Back (I-74 Lote 17).
-        private string PushBackRefusal(PushBackDoorWrite write)
-            => RackDoorRules.PushBackWriteRefusal(write.Design, RackSelectivoCommands.ReadProjectVariables(_document), LateralHeaderDrawService.LoadCatalog());
+        private string PushBackRefusal(PushBackDoorWrite write, RackProject project)
+        {
+            var (registry, catalog) = (RackSelectivoCommands.ReadProjectVariables(_document), LateralHeaderDrawService.LoadCatalog());
+            return RackDoorRules.PushBackWriteRefusal(write.Design, registry, catalog) ?? RackDoorRules.ItemsRefusal(project, write.BomItems, registry, catalog);
+        }
 
         // The same for a Cantilever (I-74 Lote 20).
-        private string CantileverRefusal(CantileverDoorWrite write)
-            => RackDoorRules.CantileverWriteRefusal(write.Design, RackSelectivoCommands.ReadProjectVariables(_document));
+        private string CantileverRefusal(CantileverDoorWrite write, RackProject project)
+        {
+            var registry = RackSelectivoCommands.ReadProjectVariables(_document);
+            return RackDoorRules.CantileverWriteRefusal(write.Design, registry) ?? RackDoorRules.ItemsRefusal(project, write.BomItems, registry, LateralHeaderDrawService.LoadCatalog());
+        }
 
         // The same for a loose cama (I-74 Lote 20).
         private string CamaRefusal(CamaDoorWrite write)
@@ -331,8 +341,8 @@ namespace RackCad.Plugin.VentanaRackCad
                 case UpdateAllSystem.Dynamic:
                 {
                     var write = item.Dynamic;
-                    if (DynamicRefusal(write) is { } stale) return UpdateAllApplied.Failed(stale); // again, with the variables of now
                     var project = new RackProjectStore().Deserialize(embed.Design);
+                    if (DynamicRefusal(write, project) is { } stale) return UpdateAllApplied.Failed(stale); // again, with the variables of now
                     var (redrawn, erased) = RackDinamicoCommands.ApplyDynamicEdit(_document, blockId, embed, project,
                         new RackCad.UI.Systems.Dynamic.DynamicDraftOutcome(write.RackId, write.Name, write.Design, write.System));
                     return RackWritten(write.RackId, views, redrawn, erased, write.Properties, RackDoorRules.AnswerForApply(_requestId, write.RackId, redrawn, erased));
@@ -360,8 +370,8 @@ namespace RackCad.Plugin.VentanaRackCad
                 case UpdateAllSystem.PushBack:
                 {
                     var write = item.PushBack;
-                    if (PushBackRefusal(write) is { } stale) return UpdateAllApplied.Failed(stale); // again, with the variables of now
                     var plan = (PushBackApplyPlan)state.Plan;
+                    if (PushBackRefusal(write, plan.Project) is { } stale) return UpdateAllApplied.Failed(stale); // again, with the variables of now
                     var system = PushBackDoorRules.Named(write.System, write.Name, embed.Name);
                     var (redrawn, erased) = RackPushBackWindowDrawing.Apply(_document, blockId, embed, plan.Project, write.Design, system, write.RackId, null);
                     RackPushBackWindowDrawing.AdoptTemplates(_document, redrawn, write.Design, plan.Project); // I-76
@@ -371,8 +381,8 @@ namespace RackCad.Plugin.VentanaRackCad
                 case UpdateAllSystem.Cantilever:
                 {
                     var write = item.Cantilever;
-                    if (CantileverRefusal(write) is { } stale) return UpdateAllApplied.Failed(stale); // again, with the variables of now
                     var plan = (CantileverApplyPlan)state.Plan;
+                    if (CantileverRefusal(write, plan.Project) is { } stale) return UpdateAllApplied.Failed(stale); // again, with the variables of now
                     var (redrawn, erased) = RackCantileverCommands.ApplyCantileverEdit(_document, blockId, embed, plan.Project,
                         new CantileverDraftOutcome(write.RackId, write.Name, write.Design, write.Line));
                     return RackWritten(write.RackId, views, redrawn, erased, write.Properties, RackDoorRules.AnswerForApply(_requestId, write.RackId, redrawn, erased));

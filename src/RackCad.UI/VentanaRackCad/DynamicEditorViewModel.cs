@@ -345,11 +345,14 @@ namespace RackCad.UI.VentanaRackCad
             }
         }
 
-        /// <summary>0 = Rack, 1 = Matriz (the first tab, as the Owner decided), 2 = Extremos y seguridad, 3 = Avanzado.</summary>
+        /// <summary>0 = Rack, 1 = Matriz (the first tab, as the Owner decided), 2 = Extremos y seguridad, 3 = Avanzado, 4 = Partidas del BOM, 5 = Propiedades.</summary>
         public int SelectedTab
         {
             get => _selectedTab;
-            set => SetProperty(ref _selectedTab, value);
+            set
+            {
+                if (SetProperty(ref _selectedTab, value)) _itemsTab?.Show(value == ItemsTabIndex); // I-77-L02: the quantities are those of the draft when it is looked at
+            }
         }
 
         public bool IsDirty => _dirty;
@@ -369,7 +372,7 @@ namespace RackCad.UI.VentanaRackCad
 
         public bool MessageIsError => _messageIsError;
 
-        public bool CanUpdate => _update != null && !_isNewRack && _dirty && CanEdit && !PropertiesBlockUpdate && !LinkPending && _editor.Design != null && string.IsNullOrEmpty(_editor.LastError) && _editor.OutputBlockReason == null;
+        public bool CanUpdate => _update != null && !_isNewRack && _dirty && CanEdit && !PropertiesBlockUpdate && !ItemsBlockWrite && !LinkPending && _editor.Design != null && string.IsNullOrEmpty(_editor.LastError) && _editor.OutputBlockReason == null;
 
         /// <summary>A new rack of the window that is not in the drawing yet («Insertar en el dibujo…» places it).</summary>
         public bool IsNewRack => _isNewRack;
@@ -384,6 +387,7 @@ namespace RackCad.UI.VentanaRackCad
                 if (!_dirty) return "Sin cambios que escribir.";
                 if (!string.IsNullOrEmpty(_editor.LastError)) return _editor.LastError;
                 if (_editor.OutputBlockReason != null) return _editor.OutputBlockReason;
+                if (ItemsBlockWrite) return ItemsTab.BlockedText; // I-77-L02
                 if (PropertiesBlockUpdate) return PropertiesTab.BlockedText; // T4 va (VA-07)
                 if (LinkPendingText is { } pending) return pending; // I-74 Lote 15: the text of a linkable field is not confirmed
                 return string.Empty;
@@ -846,6 +850,7 @@ namespace RackCad.UI.VentanaRackCad
             if (baseline != null) _editor.LoadFrom(baseline, _baselineName);
             _links.Reset(); // I-74 Lote 15
             TakeBaseline();
+            _itemsTab?.Reset(); // I-77-L02
             _propertiesTab?.Reset(); // T4 va: «Descartar» drops the properties written in the tab too (VA-07)
             _confirmingClose = false;
             Say(RackId == null || _isNewRack
@@ -933,6 +938,7 @@ namespace RackCad.UI.VentanaRackCad
                 if (_editor.Design == null) return "No hay un borrador válido que escribir.";
                 if (!string.IsNullOrEmpty(_editor.LastError)) return _editor.LastError;
                 if (_editor.OutputBlockReason != null) return _editor.OutputBlockReason;
+                if (ItemsBlockWrite) return ItemsTab.BlockedText; // I-77-L02: every view carries the items with the design
                 if (_isNewRack && PropertiesBlockUpdate) return PropertiesTab.BlockedText; // T6 pr: «Insertar en el dibujo…» writes them (VA-S9)
                 if (LinkPendingText is { } pending) return pending; // I-74 Lote 15
                 return string.Empty;
@@ -1013,6 +1019,7 @@ namespace RackCad.UI.VentanaRackCad
             _writing = true;
             _writeTaken = false;
             SetConfirmingClose(false);
+            _itemsTab?.Lock(true); // I-77-L02
             _propertiesTab?.Lock(true); // T4 va
             Say("Escribiendo el rack en el dibujo…", error: false);
             Rebuild();
@@ -1039,6 +1046,7 @@ namespace RackCad.UI.VentanaRackCad
             if (!_writing) return;
             _writing = false;
             _writeTaken = false;
+            _itemsTab?.Lock(false); // I-77-L02
             _propertiesTab?.Lock(false); // T4 va
             Rebuild();
         }
@@ -1052,6 +1060,7 @@ namespace RackCad.UI.VentanaRackCad
             _baselineJson = writtenJson;
             _baselineName = (writtenName ?? string.Empty).Trim();
             _drawingChange?.Clear(); // T6 st: what was written is the drawing now
+            _itemsTab?.Written(); // I-77-L02
             Say(message, error: false);
             UpdateDirty();
             RaiseState();
@@ -1133,7 +1142,7 @@ namespace RackCad.UI.VentanaRackCad
         {
             var dirty = _designDirty
                         || !string.Equals((_editor.Name ?? string.Empty).Trim(), _baselineName, StringComparison.Ordinal)
-                        || PropertiesDirty // T4 va: the tab «Propiedades» (VA-07)
+                        || PropertiesDirty || ItemsDirty // T4 va: the tab «Propiedades» (VA-07); I-77-L02: and «Partidas del BOM»
                         || LinkPending; // I-74 Lote 15: a text that is not confirmed
             if (dirty == _dirty) return;
             _dirty = dirty;

@@ -5,76 +5,198 @@ using RackCad.Application.Bom;
 using RackCad.Application.Catalogs;
 using RackCad.Application.ComputedParameters;
 using RackCad.Application.Persistence;
+using RackCad.Application.Systems.Cantilever;
+using RackCad.Application.Systems.Dynamic;
+using RackCad.Application.Systems.PushBack;
 using RackCad.Application.Systems.Selective;
+using RackCad.Domain.Systems.Dynamic;
+using RackCad.Domain.Systems.PushBack;
 using RackCad.Domain.Systems.Selective;
 
 namespace RackCad.Application.BomItems
 {
+    /// <summary>One measure of the racks of a system: its name in a formula (<c>Rack.Nombre</c>) and what it counts there.</summary>
+    internal sealed record RackItemMetric(MetricId Metric, string Name, string Meaning)
+    {
+        internal string Written => "Rack." + Name;
+    }
+
     /// <summary>
-    /// The metrics of a rack a calculated item of the BOM may read, as <c>Rack.Nombre</c> (I-77, ADR-0063 §7 and P-4). The first two are the
+    /// The metrics of a rack a calculated item of the BOM may read, as <c>Rack.Nombre</c> (I-77, ADR-0063 §7 and P-4; the systems other than the
+    /// Selectivo, I-77-L02, decisions §2). Each system has its list: the same word may count something else in another one. The first two are the
     /// ones of I-63; the others are of the items only, and the project summary does not compute them. What is a piece of the BOM is counted in
     /// the BOM of the rack itself, never again: a formula and the line beside it cannot disagree.
     /// </summary>
     public static class RackItemMetrics
     {
-        public static readonly MetricId Fondos = new MetricId(MetricScope.Rack, "fondos");
-        public static readonly MetricId Niveles = new MetricId(MetricScope.Rack, "niveles");
-        public static readonly MetricId Postes = new MetricId(MetricScope.Rack, "postes");
-        public static readonly MetricId PlacasBase = new MetricId(MetricScope.Rack, "placasBase");
-        public static readonly MetricId Largueros = new MetricId(MetricScope.Rack, "largueros");
-        public static readonly MetricId PosicionesTarima = new MetricId(MetricScope.Rack, "posicionesTarima");
+        public static readonly MetricId Fondos = Of("fondos");
+        public static readonly MetricId Niveles = Of("niveles");
+        public static readonly MetricId Postes = Of("postes");
+        public static readonly MetricId PlacasBase = Of("placasBase");
+        public static readonly MetricId Largueros = Of("largueros");
+        public static readonly MetricId LarguerosIntermedios = Of("larguerosIntermedios");
+        public static readonly MetricId Separadores = Of("separadores");
+        public static readonly MetricId Camas = Of("camas");
+        public static readonly MetricId PosicionesTarima = Of("posicionesTarima");
+        public static readonly MetricId Columnas = Of("columnas");
+        public static readonly MetricId Claros = Of("claros");
+        public static readonly MetricId Caras = Of("caras");
+        public static readonly MetricId Bases = Of("bases");
+        public static readonly MetricId Brazos = Of("brazos");
+        public static readonly MetricId Tensores = Of("tensores");
 
-        // Each one with its name in a formula and what it counts, in the order the editor lists them.
-        private static readonly (MetricId Metric, string Name, string Meaning)[] Catalogue =
+        // Each system with its measures, in the order its editor lists them.
+        private static readonly IReadOnlyDictionary<string, IReadOnlyList<RackItemMetric>> Catalogue =
+            new Dictionary<string, IReadOnlyList<RackItemMetric>>(StringComparer.OrdinalIgnoreCase)
+            {
+                [RackEmbedDocument.KindSelective] = new RackItemMetric[]
+                {
+                    new(RackMetricIds.Frentes, "Frentes", "frentes del rack (los del fondo 1), también los vacíos"),
+                    new(RackMetricIds.FrentesVacios, "FrentesVacios", "frentes sin ninguna tarima"),
+                    new(Fondos, "Fondos", "fondos del rack"),
+                    new(Niveles, "Niveles", "niveles de carga del frente que más tiene, con el del piso"),
+                    new(Postes, "Postes", "postes de todas las cabeceras, como en el BOM"),
+                    new(PlacasBase, "PlacasBase", "placas base, como en el BOM"),
+                    new(Largueros, "Largueros", "largueros delanteros y traseros, como en el BOM"),
+                    new(PosicionesTarima, "PosicionesTarima", "tarimas que caben en el rack, las de todos los fondos"),
+                },
+                [RackEmbedDocument.KindDynamic] = new RackItemMetric[]
+                {
+                    new(RackMetricIds.Frentes, "Frentes", "frentes del rack, también los que están en blanco"),
+                    new(RackMetricIds.FrentesVacios, "FrentesVacios", "frentes en blanco"),
+                    new(Niveles, "Niveles", "niveles de carga del frente que más tiene"),
+                    new(Postes, "Postes", "postes de las cabeceras, derivados y refuerzos, como en el BOM"),
+                    new(PlacasBase, "PlacasBase", "placas base, como en el BOM"),
+                    new(Largueros, "Largueros", "largueros IN/OUT e intermedios, como en el BOM"),
+                    new(LarguerosIntermedios, "LarguerosIntermedios", "solo los largueros intermedios, como en el BOM"),
+                    new(Separadores, "Separadores", "separadores, como en el BOM"),
+                    new(Camas, "Camas", "camas de rodillos, una por carril y nivel, como en el BOM"),
+                    new(PosicionesTarima, "PosicionesTarima", "tarimas que caben en el rack: carriles por posiciones de fondo, en cada nivel"),
+                },
+                [RackEmbedDocument.KindPushBack] = new RackItemMetric[]
+                {
+                    new(RackMetricIds.Frentes, "Frentes", "frentes del rack, también los que no llevan camas"),
+                    new(RackMetricIds.FrentesVacios, "FrentesVacios", "frentes sin ninguna cama"),
+                    new(Niveles, "Niveles", "niveles de carga del frente que más tiene"),
+                    new(Postes, "Postes", "postes de las cabeceras, derivados y refuerzos, como en el BOM"),
+                    new(PlacasBase, "PlacasBase", "placas base, como en el BOM"),
+                    new(Largueros, "Largueros", "largueros IN/OUT, de troquel redondo e intermedios, como en el BOM"),
+                    new(LarguerosIntermedios, "LarguerosIntermedios", "solo los largueros intermedios, como en el BOM"),
+                    new(Separadores, "Separadores", "separadores, como en el BOM"),
+                    new(Camas, "Camas", "camas, una por carril y nivel, como en el BOM; una corrida es una"),
+                    new(PosicionesTarima, "PosicionesTarima", "tarimas que caben en el rack: las de cada cama, con su fondo"),
+                },
+                [RackEmbedDocument.KindCantilever] = new RackItemMetric[]
+                {
+                    new(Columnas, "Columnas", "columnas de la línea, como en el BOM"),
+                    new(Claros, "Claros", "claros entre columnas"),
+                    new(Caras, "Caras", "1 si lleva brazos en un lado, 2 si los lleva en los dos"),
+                    new(Niveles, "Niveles", "niveles de brazos de la columna que más tiene"),
+                    new(Bases, "Bases", "bases, como en el BOM: una por columna y cara"),
+                    new(Brazos, "Brazos", "brazos, como en el BOM"),
+                    new(Separadores, "Separadores", "separadores, como en el BOM"),
+                    new(Tensores, "Tensores", "tensores, como en el BOM"),
+                },
+            };
+
+        private static MetricId Of(string token) => new MetricId(MetricScope.Rack, token);
+
+        /// <summary>The measures of the racks of a system, in the order its editor lists them.</summary>
+        internal static IReadOnlyList<RackItemMetric> ListOf(string kind) => Catalogue[kind];
+
+        /// <summary>The name of the member in a formula (<c>Rack.Frentes</c>), or null when no system has it.</summary>
+        internal static string NameOf(MetricId metric) => Catalogue.Values.SelectMany(rows => rows).FirstOrDefault(row => row.Metric == metric)?.Name;
+
+        /// <summary>The measures of a rack that cannot be counted as it is: none has a value.</summary>
+        internal static IReadOnlyDictionary<MetricId, MetricValue> Without(string kind)
+            => ListOf(kind).ToDictionary(row => row.Metric, _ => MetricValue.Unavailable(UnavailableReason.Of(UnavailableReasonKind.ResolveFailed)));
+
+        /// <summary>The measures of a Selectivo, from its resolved system and the BOM of what it draws (<see cref="SelectiveBomBuilder.Build"/>).</summary>
+        internal static IReadOnlyDictionary<MetricId, MetricValue> Of(string rackId, SelectiveRackSystem system, RackCatalog catalog, BillOfMaterials drawn)
         {
-            (RackMetricIds.Frentes, "Frentes", "frentes del rack (los del fondo 1), también los vacíos"),
-            (RackMetricIds.FrentesVacios, "FrentesVacios", "frentes sin ninguna tarima"),
-            (Fondos, "Fondos", "fondos del rack"),
-            (Niveles, "Niveles", "niveles de carga del frente que más tiene, con el del piso"),
-            (Postes, "Postes", "postes de todas las cabeceras, como en el BOM"),
-            (PlacasBase, "PlacasBase", "placas base, como en el BOM"),
-            (Largueros, "Largueros", "largueros delanteros y traseros, como en el BOM"),
-            (PosicionesTarima, "PosicionesTarima", "tarimas que caben en el rack, las de todos los fondos"),
-        };
-
-        /// <summary>The metrics of an item, in the order the editor lists them.</summary>
-        public static IReadOnlyList<MetricId> All { get; } = Catalogue.Select(row => row.Metric).ToList();
-
-        /// <summary>The name of the member in a formula (<c>Rack.Frentes</c>), or null when it is not a metric of an item.</summary>
-        internal static string NameOf(MetricId metric) => Catalogue.FirstOrDefault(row => row.Metric == metric).Name;
-
-        /// <summary>Each metric as it is written and what it counts, for the help of the editor.</summary>
-        public static IReadOnlyList<(string Written, string Meaning)> Help { get; } = Catalogue.Select(row => ("Rack." + row.Name, row.Meaning)).ToList();
-
-        /// <summary>
-        /// The metrics of a Selectivo, from its resolved system and the BOM of what it draws (<see cref="SelectiveBomBuilder.Build"/>); with no
-        /// system, because the rack cannot be resolved as it is, none of them has a value.
-        /// </summary>
-        public static RackMetricResults Of(string rackId, SelectiveRackSystem system, RackCatalog catalog, BillOfMaterials drawn)
-        {
-            if (system == null)
-                return RackMetricResults.Create(rackId, All.ToDictionary(metric => metric,
-                    _ => MetricValue.Unavailable(UnavailableReason.Of(UnavailableReasonKind.ResolveFailed))), All);
-            if (drawn == null) throw new ArgumentNullException(nameof(drawn));
-
             var fronts = new SelectiveRackMetricProvider().Compute(
                 new RackMetricInput(rackId, RackEmbedDocument.KindSelective, RackMetricPrerequisite.Resolved(system)));
             var fondos = Enumerable.Range(0, SelectiveDepthLayout.Count(system))
                 .Select(fondo => SelectiveDepthLayout.BaysOfFondo(system, fondo) ?? new List<SelectiveBay>()).ToList();
-            int Pieces(string category) => drawn.Lines.Where(line => line.Category == category).Sum(line => line.Quantity);
 
-            return RackMetricResults.Create(rackId, new Dictionary<MetricId, MetricValue>
+            return new Dictionary<MetricId, MetricValue>
             {
                 [RackMetricIds.Frentes] = fronts[RackMetricIds.Frentes],
                 [RackMetricIds.FrentesVacios] = fronts[RackMetricIds.FrentesVacios],
                 [Fondos] = MetricValue.Available(fondos.Count),
                 [Niveles] = MetricValue.Available(fondos.SelectMany(bays => bays).Select(LevelsOf).DefaultIfEmpty(0).Max()),
-                [Postes] = MetricValue.Available(Pieces(BomBuilder.Post)),
-                [PlacasBase] = MetricValue.Available(Pieces(BomBuilder.BasePlate)),
-                [Largueros] = MetricValue.Available(drawn.Components.Where(component => component.Category == SelectiveBomBuilder.Beam).Sum(component => component.Quantity)),
+                [Postes] = Pieces(drawn, BomBuilder.Post),
+                [PlacasBase] = Pieces(drawn, BomBuilder.BasePlate),
+                [Largueros] = Components(drawn, SelectiveBomBuilder.Beam),
                 [PosicionesTarima] = MetricValue.Available(Positions(system, catalog, fondos)),
-            }, All);
+            };
         }
+
+        /// <summary>The measures of a Dinámico, from its resolved system and the BOM of what it draws (<see cref="SystemBomBuilder.Build"/>).</summary>
+        internal static IReadOnlyDictionary<MetricId, MetricValue> Of(DynamicRackSystem system, BillOfMaterials drawn)
+        {
+            var fronts = system.Fronts.Where(front => front != null).ToList();
+            return OfFlow(drawn, fronts.Count, fronts.Count(DynamicFrontActivation.IsBlank), fronts.Select(DynamicFrontActivation.EffectiveLoadLevels),
+                fronts.Sum(front => DynamicFrontActivation.EffectiveLoadLevels(front) * LanesOf(front) * front.PalletsDeep));
+        }
+
+        /// <summary>
+        /// The measures of a Push Back, from its resolved system and the BOM of what it draws (<see cref="PushBackBomBuilder.Build"/>). A composite
+        /// one is measured by its physical camas, as its BOM is: two that meet are two, and one that runs through both sides is one.
+        /// </summary>
+        internal static IReadOnlyDictionary<MetricId, MetricValue> Of(PushBackSystem system, BillOfMaterials drawn)
+        {
+            var fronts = system.Structure.Fronts.Where(front => front != null).ToList();
+            if (system.IsComposite)
+            {
+                var runs = PushBackRuns.Resolve(system).Runs.Where(run => run.Front() != null).ToList();
+                return OfFlow(drawn, fronts.Count, Enumerable.Range(0, fronts.Count).Count(slot => runs.All(run => run.Slot != slot)), runs.Select(run => run.Level),
+                    runs.Sum(run => LanesOf(run.Front()) * PushBackCellDepth.Effective(run.Source, run.Front(), run.SourceLevel)));
+            }
+
+            return OfFlow(drawn, fronts.Count, fronts.Count(DynamicFrontActivation.IsBlank), fronts.Select(DynamicFrontActivation.EffectiveLoadLevels),
+                fronts.Sum(front => Enumerable.Range(1, DynamicFrontActivation.EffectiveLoadLevels(front))
+                    .Sum(level => LanesOf(front) * PushBackCellDepth.Effective(system, front, level))));
+        }
+
+        // The lanes of a front, as both BOMs count its camas.
+        private static int LanesOf(DynamicRackFront front) => Math.Max(1, front.PalletCount);
+
+        // What a Dinámico and a Push Back share: the same structure, counted in the same BOM. The Dinámico has no beam of round punches.
+        private static IReadOnlyDictionary<MetricId, MetricValue> OfFlow(BillOfMaterials drawn, int fronts, int blank, IEnumerable<int> levels, int positions)
+            => new Dictionary<MetricId, MetricValue>
+            {
+                [RackMetricIds.Frentes] = MetricValue.Available(fronts),
+                [RackMetricIds.FrentesVacios] = MetricValue.Available(blank),
+                [Niveles] = MetricValue.Available(levels.DefaultIfEmpty(0).Max()),
+                [Postes] = Pieces(drawn, BomBuilder.Post),
+                [PlacasBase] = Pieces(drawn, BomBuilder.BasePlate),
+                [Largueros] = Components(drawn, SystemBomBuilder.InOutBeam, PushBackBomBuilder.HighEndBeam, SystemBomBuilder.IntermediateBeam),
+                [LarguerosIntermedios] = Components(drawn, SystemBomBuilder.IntermediateBeam),
+                [Separadores] = Components(drawn, SystemBomBuilder.Separator),
+                [Camas] = Components(drawn, SystemBomBuilder.Cama),
+                [PosicionesTarima] = MetricValue.Available(positions),
+            };
+
+        /// <summary>The measures of a line Cantilever, from its resolved line and the BOM of what it draws (<see cref="CantileverLineBomBuilder.Build"/>).</summary>
+        internal static IReadOnlyDictionary<MetricId, MetricValue> Of(CantileverLineAssembly line, BillOfMaterials drawn)
+            => new Dictionary<MetricId, MetricValue>
+            {
+                [Columnas] = Pieces(drawn, CantileverStationBomBuilder.ColumnCategory),
+                [Claros] = MetricValue.Available(line.IntervalCount),
+                [Caras] = MetricValue.Available(line.Stations.Select(placement => placement.Station.ActiveSides.Count).DefaultIfEmpty(0).Max()),
+                [Niveles] = MetricValue.Available(line.Stations.Select(placement => placement.Station.Levels.Count).DefaultIfEmpty(0).Max()),
+                [Bases] = Pieces(drawn, CantileverStationBomBuilder.BaseCategory),
+                [Brazos] = Components(drawn, CantileverStationBomBuilder.ArmCategory),
+                [Separadores] = Components(drawn, CantileverLineBomBuilder.SeparatorCategory),
+                [Tensores] = Components(drawn, CantileverLineBomBuilder.BraceCategory),
+            };
+
+        private static MetricValue Pieces(BillOfMaterials drawn, string category)
+            => MetricValue.Available(drawn.Lines.Where(line => line.Category == category).Sum(line => line.Quantity));
+
+        private static MetricValue Components(BillOfMaterials drawn, params string[] categories)
+            => MetricValue.Available(drawn.Components.Where(component => categories.Contains(component.Category)).Sum(component => component.Quantity));
 
         // A level of load is one with a larguero, or the floor when the bottom pallet rests on it.
         private static int LevelsOf(SelectiveBay bay) => bay.Levels.Count + (bay.FloorPalletCount > 0 ? 1 : 0);

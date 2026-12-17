@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using RackCad.Application.BomItems;
 using RackCad.Domain.Systems.Shared;
 
 namespace RackCad.Application.Persistence
@@ -63,6 +64,14 @@ namespace RackCad.Application.Persistence
         /// (ADR-0028, D2).
         /// </summary>
         public CantileverLineDocument Cantilever { get; set; }
+
+        /// <summary>
+        /// The calculated items of the BOM of a Dinámico, a Push Back or a Cantilever (I-77-L02, ADR-0063), outside the design that is drawn; a
+        /// Selectivo has them in its own document. In a drawing each one has its formula with the identities of its variables; in a file of the
+        /// library, with their names (ADR-0057). No schema moves for them, and a rack without items writes no such member.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public List<BomItemDocument> BomItems { get; set; }
 
         /// <summary>
         /// Wrapper-level JSON fields this build does not know about, preserved verbatim across a load/save (I-11, D3).

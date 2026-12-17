@@ -113,6 +113,12 @@ namespace RackCad.Application.Bom
                         siblings.Any(view => view.UnreadableLinks) ? BomAuthorityOutcome.UnreadableSibling : BomAuthorityOutcome.DivergentSiblings, error);
             }
 
+            // I-77-L02 (ADR-0063): the calculated items are as authored as the links: they are counted only when every view of the rack agrees.
+            if (siblings[0].HoldsItsLinks && siblings.Any(view => view.BomItems is { Count: > 0 }) && !LinkedVariableRacks.Agree(rackId, siblings, out var divergent))
+            {
+                return BomAuthorityResult.NoAuthority(BomAuthorityOutcome.DivergentSiblings, divergent);
+            }
+
             if (!siblings[0].IsSelective)
             {
                 // No inner authored document to compare in this slice; the historic representative stands.

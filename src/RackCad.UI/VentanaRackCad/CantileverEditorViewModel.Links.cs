@@ -113,7 +113,7 @@ namespace RackCad.UI.VentanaRackCad
             RaiseState();
         }
 
-        private void RefreshDirty() => _dirty = _draft.IsDirty || PropertiesDirty || SegmentsPending || LinkPending;
+        private void RefreshDirty() => _dirty = _draft.IsDirty || PropertiesDirty || ItemsDirty || SegmentsPending || LinkPending;
 
         // What was written in a field that is of other arms now, or that the line no longer shows.
         private void SayDropped()

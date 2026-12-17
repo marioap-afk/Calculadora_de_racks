@@ -85,10 +85,15 @@ namespace RackCad.Application.ProjectVariables
                 return null;
             }
 
-            if (RackSiblingDesigns.Compare(rackId, views.Select(view => new RackSiblingView(view.DefinitionId, view.Envelope)).ToList()).Coincide)
-                return new LinkedVariableRack(rackId, views[0].LinkedDesign, views);
-            error = Divergent(rackId);
-            return null;
+            return Agree(rackId, views, out error) ? new LinkedVariableRack(rackId, views[0].LinkedDesign, views) : null;
+        }
+
+        /// <summary>Whether every view has the same design, and the same items of the BOM; otherwise what is said, in <paramref name="error"/>.</summary>
+        internal static bool Agree(string rackId, IReadOnlyList<ProjectVariableScanEntry> views, out string error)
+        {
+            var agree = RackSiblingDesigns.Compare(rackId, views.Select(view => new RackSiblingView(view.DefinitionId, view.Envelope)).ToList()).Coincide;
+            error = agree ? null : Divergent(rackId);
+            return agree;
         }
 
         /// <summary>The rack of that identity, when its design has links and is one; null otherwise.</summary>
