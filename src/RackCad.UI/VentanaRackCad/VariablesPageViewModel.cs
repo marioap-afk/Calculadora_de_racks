@@ -492,7 +492,8 @@ namespace RackCad.UI.VentanaRackCad
 
         public string RedrawText => TemplatesText + (RedrawNames.Count == 0
             ? "No se redibuja ningún rack."
-            : "Se redibujan todas las vistas de " + ProjectVariablesBatch.List(RedrawNames) + ", en la misma orden y con un solo «U».");
+            : "Se redibujan todas las vistas de " + ProjectVariablesBatch.List(RedrawNames) + ", en la misma orden y con un solo «U».")
+            + (_templates.Notice == null ? string.Empty : " " + _templates.Notice);
 
         public IReadOnlyList<VariablesConflictItem> Conflicts => _conflicts;
 
@@ -605,7 +606,7 @@ namespace RackCad.UI.VentanaRackCad
                     ? "Una variable nueva no la usa ninguna propiedad. Escríbela con «Actualizar» y elígela en la lista «Variable» de una propiedad."
                     : "Ningún rack la usa todavía en sus propiedades."
             : _selected.IsNew
-                ? "Una variable nueva no la usa ningún rack. Escríbela con «Actualizar» y vincúlala en un rack Selectivo, con «=»."
+                ? "Una variable nueva no la usa ningún rack. Escríbela con «Actualizar» y vincúlala en un rack o en una plantilla, con «=»."
                 : "Ningún rack la usa todavía.";
 
         public string DependentsText

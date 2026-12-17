@@ -122,7 +122,7 @@ namespace RackCad.Plugin.VentanaRackCad
                 var views = 0;
                 if (!plan.Variables.IsEmpty)
                 {
-                    var execution = ProjectVariableMutationExecutor.Execute(document, plan.Variables, products);
+                    var execution = ProjectVariableMutationExecutor.Execute(document, plan.Variables, products, templatesPlanned: true);
                     if (!execution.IsApplied)
                     {
                         door?.AnswerVariablesWrite(new VariablesDoorWritten(pending.RequestId, false,

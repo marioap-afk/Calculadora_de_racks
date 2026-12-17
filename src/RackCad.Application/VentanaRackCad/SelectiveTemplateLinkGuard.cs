@@ -58,7 +58,8 @@ namespace RackCad.Application.VentanaRackCad
                 var now = place.Level is int level ? SelectiveSystemTemplates.NivelOf(after, bay, bay.Levels[level]) : SelectiveSystemTemplates.FrenteOf(after, bay);
                 if (now != null && SelectiveSystemTemplates.SameId(now.Id, place.Template.Id)) continue;
                 return Where(place, fondos.Count) + " usa la plantilla de " + (place.Level.HasValue ? "nivel" : "frente") + " «" + place.Template.Name
-                       + "», y una variable cambiaría lo que esa plantilla da." + WayOut;
+                       + "», y una variable cambiaría lo que esa plantilla da." + WayOut
+                       + " Si la plantilla sigue la misma variable, el rack la toma de la plantilla y no necesita su propio vínculo.";
             }
 
             if (SelectiveSystemTemplateSafety.Conflict(after) is { } conflict && SelectiveSystemTemplateSafety.Conflict(before) == null)

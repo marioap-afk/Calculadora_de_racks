@@ -463,7 +463,7 @@ namespace RackCad.Plugin.VentanaRackCad
             var before = plan.FollowsTemplates ? RackSelectivoCommands.ReadProjectVariables(_document) : null; // I-74 Lote 21
             if (!plan.Variables.IsEmpty)
             {
-                var execution = ProjectVariableMutationExecutor.Execute(_document, plan.Variables, _variablesProducts, plan.FollowsTemplates);
+                var execution = ProjectVariableMutationExecutor.Execute(_document, plan.Variables, _variablesProducts, templatesPlanned: true);
                 if (!execution.IsApplied) return UpdateAllApplied.Failed(execution.Error ?? "No había nada que aplicar.");
                 variablesWritten = true;
                 views = execution.ViewsRedrawn;

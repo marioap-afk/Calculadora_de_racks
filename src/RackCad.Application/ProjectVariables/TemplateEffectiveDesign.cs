@@ -50,6 +50,12 @@ namespace RackCad.Application.ProjectVariables
             var copy = SelectiveSystemTemplates.CopyOf(template);
             if (left.IsEmpty || copy == null) return EffectiveDesignResult<DrawingSystemTemplate>.Of(copy);
             var effective = EffectiveDesigns.Resolve(LinkedRackDesign.Of(copy, links), registry, catalog);
+            if (!effective.IsSuccess && SystemTemplateLinkedProperties.WithoutMissingLevels(copy, links) is var own && !own.SameAs(links))
+            {
+                // A build before this one took a level away and left the link: it governs nothing, and no field of the page shows it.
+                if (EffectiveDesigns.Resolve(LinkedRackDesign.Of(copy, own), registry, catalog) is { IsSuccess: true } rest) effective = rest;
+            }
+
             if (effective.IsSuccess) left = TemplateLinks.Of(effective.Design.Links);
             return effective.As(design => design.SystemTemplate);
         }

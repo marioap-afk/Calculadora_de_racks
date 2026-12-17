@@ -91,19 +91,25 @@ namespace RackCad.Application.VentanaRackCad
             }
 
             var systemEntries = EffectiveSystems(register, systemUses)
-                .Select(t => new DrawingSystemTemplateEntry(t, systemUses.Where(u => SelectiveSystemTemplates.SameId(u.Version.Id, t.Id))
+                .Select(t => (Template: t, Links: register.LinksOf(t.Id)))
+                .Select(entry => (entry.Template, entry.Links, Effective: catalog == null || entry.Links.IsEmpty ? null : TemplateEffectiveDesign.Resolve(entry.Template, entry.Links, variables, catalog)))
+                .Select(entry => new DrawingSystemTemplateEntry(entry.Template, systemUses.Where(u => SelectiveSystemTemplates.SameId(u.Version.Id, entry.Template.Id))
                     .OrderBy(u => u.RackName, StringComparer.CurrentCultureIgnoreCase).ThenBy(u => u.RackId, StringComparer.OrdinalIgnoreCase).ToList())
                 {
-                    Links = register.LinksOf(t.Id),
-                    LinksNotice = catalog == null || register.LinksOf(t.Id).IsEmpty ? null : LinksNotice(TemplateEffectiveDesign.Resolve(t, register.LinksOf(t.Id), variables, catalog)),
+                    Links = entry.Links,
+                    LinksNotice = entry.Effective == null ? null : LinksNotice(entry.Effective),
+                    GivesOthers = GivesOthers(entry.Effective),
                 })
                 .ToList();
             var templates = Effective(register, uses)
-                .Select(t => new DrawingTemplateEntry(t, uses.Where(u => DrawingCabeceraTemplates.SameId(u.Version.Id, t.Id))
+                .Select(t => (Template: t, Links: register.LinksOf(t.Id)))
+                .Select(entry => (entry.Template, entry.Links, Effective: catalog == null || entry.Links.IsEmpty ? null : TemplateEffectiveDesign.Resolve(entry.Template, entry.Links, variables, catalog)))
+                .Select(entry => new DrawingTemplateEntry(entry.Template, uses.Where(u => DrawingCabeceraTemplates.SameId(u.Version.Id, entry.Template.Id))
                     .OrderBy(u => u.RackName, StringComparer.CurrentCultureIgnoreCase).ThenBy(u => u.RackId, StringComparer.OrdinalIgnoreCase).ToList())
                 {
-                    Links = register.LinksOf(t.Id),
-                    LinksNotice = catalog == null || register.LinksOf(t.Id).IsEmpty ? null : LinksNotice(TemplateEffectiveDesign.Resolve(t, register.LinksOf(t.Id), variables, catalog)),
+                    Links = entry.Links,
+                    LinksNotice = entry.Effective == null ? null : LinksNotice(entry.Effective),
+                    GivesOthers = GivesOthers(entry.Effective),
                 })
                 .ToList();
             var notice = unread.Count == 0 ? null
@@ -371,7 +377,7 @@ namespace RackCad.Application.VentanaRackCad
             var problem = NameProblem(template.Name, template.Id, others);
             if (problem != null) return TemplatesWritePlan.Refused(problem);
             var links = write.Links ?? register.LinksOf(template.Id); // I-74 Lote 21: its numbers are the ones its variables give now
-            if (LinksRefusal(TemplateEffectiveDesign.Resolve(template, links, variables, catalog)) is { } stale) return TemplatesWritePlan.Refused(stale);
+            if (LinksRefusal(TemplateEffectiveDesign.Resolve(template, links, variables, catalog, out var given)) is { } stale) return TemplatesWritePlan.Refused(stale);
 
             template.Name = template.Name.Trim();
             var keep = new HashSet<string>(write.KeepOwnRackIds ?? Array.Empty<string>(), StringComparer.OrdinalIgnoreCase);
@@ -388,7 +394,7 @@ namespace RackCad.Application.VentanaRackCad
             var done = "Plantilla «" + template.Name + "» guardada en el dibujo"
                        + (updated > 0 ? "; se actualiz" + (updated == 1 ? "ó " : "aron ") + DrawingTemplatesText.Racks(updated) : string.Empty)
                        + (kept > 0 ? "; " + DrawingTemplatesText.Racks(kept) + (kept == 1 ? " se quedó" : " se quedaron") + " con su cabecera como propia" : string.Empty) + ".";
-            return new TemplatesWritePlan(null, register.With(others, register.Systems, LinksOfOne(template.Id, links)), items, done);
+            return new TemplatesWritePlan(null, register.With(others, register.Systems, LinksOfOne(template.Id, given)), items, done);
         }
 
         private static TemplatesWritePlan PlanDelete(DrawingTemplatesRegister register, IReadOnlyList<TemplateRackSource> racks, ProjectVariablesReadResult variables,

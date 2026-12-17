@@ -364,7 +364,7 @@ namespace RackCad.Tests
             Assert.Equal("f1", plan.Racks[0].Selective.Design.Bays[1].FrenteTemplateId); // still on the template
             Assert.Equal(62.0, DrawingTemplatesRegister.Parse(plan.RegisterJson).Systems.Single().Levels[0].Pallet.Alto);
             Assert.Contains("«Tres niveles» tiene ya los valores nuevos", plan.DoneText);
-            var (reason, follows, ids) = DrawingTemplatesRules.FollowedRacks(register, racks, Lengths(50.0), Lengths(62.0), Catalog);
+            var (reason, follows, ids, _) = DrawingTemplatesRules.FollowedRacks(register, racks, Lengths(50.0), Lengths(62.0), Catalog);
             Assert.Null(reason);
             Assert.True(follows);
             Assert.Equal(new[] { "A" }, ids);
@@ -425,6 +425,80 @@ namespace RackCad.Tests
 
             Assert.Contains("«Tres niveles»", Follow(register, Lengths(50.0), bad).Reason);
             Assert.Equal(TemplatesFollowPlan.Nothing, Follow(register, bad, bad));
+        }
+
+        // Review of the Lotes 21 and 22, D1: with templates nobody can read, a variable was deleted or changed and nothing was said.
+        [Fact]
+        public void Follow_WithTemplatesThatCannotBeRead_NothingIsDeletedAndAChangeSaysIt()
+        {
+            var damaged = DrawingTemplatesRegister.Parse("{ no es un registro");
+            Assert.False(damaged.IsReadable);
+
+            Assert.Contains("Una plantilla puede seguir «ALTO»", Follow(damaged, Lengths(50.0), NoVariables).Reason);
+            var (reason, follows, ids, notice) = DrawingTemplatesRules.FollowedRacks(damaged, Array.Empty<TemplateRackSource>(), Lengths(50.0), Lengths(60.0), Catalog);
+            Assert.Equal((null, false, 0), (reason, follows, ids.Count));
+            Assert.EndsWith("Si una plantilla sigue esa variable, no toma el valor nuevo.", notice);
+            Assert.Equal(notice, DrawingTemplatesRules.Preview(damaged, null, Lengths(50.0), Lengths(60.0), Catalog).Notice);
+            Assert.EndsWith("Cámbiala en la página «Variables» de la ventana RackCad. No se escribió nada.", DrawingTemplatesRules.LeftBehind(damaged, Lengths(50.0), Lengths(60.0), Catalog));
+
+            // A name, or another variable, moves none.
+            Assert.Equal(TemplatesPreview.Nothing, DrawingTemplatesRules.Preview(damaged, null, Lengths(50.0), Lengths(50.0, "ALTURA"), Catalog));
+            Assert.Null(DrawingTemplatesRules.LeftBehind(damaged, NoVariables, Lengths(50.0), Catalog));
+        }
+
+        // D2: one link that gives no value stops the whole template, and it was silent.
+        [Fact]
+        public void Follow_ATemplateWithABrokenLinkSaysItDoesNotTakeTheChange_AndLosesTheLinksOfADeletedVariable()
+        {
+            var template = Frente();
+            var draft = Draft(template);
+            Assert.Null(Link(draft, SystemTemplateLinkedProperties.At(PalletHeight, 0), X, 50.0));
+            Assert.Null(Link(draft, SystemTemplateLinkedProperties.At(PalletHeight, 1), Y, 50.0)); // a variable the drawing has not
+            var register = Register(template, draft.Links);
+
+            var (reason, follows, _, notice) = DrawingTemplatesRules.FollowedRacks(register, Array.Empty<TemplateRackSource>(), Lengths(50.0), Lengths(60.0), Catalog);
+            Assert.Equal((null, false), (reason, follows));
+            Assert.StartsWith("La plantilla «Tres niveles» no toma los valores nuevos, porque otra de sus variables no da un valor: ", notice);
+            Assert.Null(DrawingTemplatesRules.FollowedRacks(register, Array.Empty<TemplateRackSource>(), Lengths(50.0), Lengths(50.0), Catalog).Notice);
+
+            var gone = Follow(register, Lengths(50.0), NoVariables);
+            Assert.True(gone.CanWrite, gone.Reason);
+            var stored = DrawingTemplatesRegister.Parse(gone.RegisterJson);
+            Assert.Equal(new[] { "template.level.palletHeight@2" }, stored.LinksOf("f1").Properties.Select(property => property.Value));
+            Assert.Equal(50.0, stored.Systems.Single().Levels[0].Pallet.Alto);
+        }
+
+        // D5: a build before this one takes a level away and leaves its link, that no field shows.
+        [Fact]
+        public void ALinkOfALevelTheTemplateHasNotGovernsNothing_AndGoesWithTheNextWrite()
+        {
+            var three = Frente();
+            var draft = Draft(three);
+            Assert.Null(Link(draft, SystemTemplateLinkedProperties.At(PalletHeight, 0), X, 50.0));
+            Assert.Null(Link(draft, SystemTemplateLinkedProperties.At(PalletHeight, 2), X, 50.0));
+            var two = Frente(2);
+            var register = Register(two, draft.Links);
+
+            Assert.Null(Assert.Single(DrawingTemplatesRules.Read(register, null, Lengths(50.0), Catalog).Systems).LinksNotice);
+            var saved = DrawingTemplatesRules.PlanWrite(register, Array.Empty<TemplateRackSource>(), Lengths(50.0), Catalog,
+                new TemplatesDoorWrite(1, new SessionId(1), DrawingTemplatesRules.Read(register, null, Lengths(50.0), Catalog).Fingerprint, null, SystemTemplate: two) { Links = draft.Links });
+            Assert.True(saved.CanWrite, saved.Reason);
+            Assert.Equal(new[] { "template.level.palletHeight@1" }, DrawingTemplatesRegister.Parse(saved.RegisterJson).LinksOf("f1").Properties.Select(property => property.Value));
+
+            var plan = Follow(register, Lengths(50.0), Lengths(60.0));
+            Assert.True(plan.CanWrite, plan.Reason);
+            Assert.Equal(60.0, DrawingTemplatesRegister.Parse(plan.RegisterJson).Systems.Single().Levels[0].Pallet.Alto);
+        }
+
+        // D6: «No se escribió nada» was put before «no se sabe si AutoCAD lo escribió».
+        [Fact]
+        public void AnAnswerAutoCadDidNotConfirmDoesNotSayThatNothingWasWritten()
+        {
+            const string Cause = "No se sabe si AutoCAD lo escribió: falló la confirmación de la operación.";
+            UpdateAllWritten Run(UpdateAllOutcome outcome) => new UpdateAllWritten(7, false, "Resumen.", new[] { new UpdateAllItemResult(UpdateAllSystem.Variables, null, "Variables", outcome, Cause) });
+
+            Assert.Equal((false, Cause), (VariablesDoorRules.AnswerOfRun(7, Run(UpdateAllOutcome.Unknown)).Written, VariablesDoorRules.AnswerOfRun(7, Run(UpdateAllOutcome.Unknown)).Message));
+            Assert.StartsWith("No se escribió nada: ", VariablesDoorRules.AnswerOfRun(7, Run(UpdateAllOutcome.Failed)).Message);
         }
 
         [Fact]

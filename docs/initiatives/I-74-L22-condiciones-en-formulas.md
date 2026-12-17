@@ -90,5 +90,8 @@ La guía se escribe con el candidato. No la ejecuta ni la aprueba la sesión.
 
 ## 8. Resultado
 
-- Sin revisión independiente todavía, sin candidato declarado y sin probar en AutoCAD.
+- Se entrega en la rama del Lote 21, con una sola revisión para los dos ([decisiones del Lote 21](../automation/decisions/I-74-L21.md) §4). Sin hallazgos en el cálculo, la
+  lectura ni lo guardado.
+- Prueba de la sesión en AutoCAD, sin terminar: condiciones en una variable de número, en una Sí/No, en tres campos de un Selectivo, en una partida del BOM y en una
+  plantilla de frente; un Cantiléver las acepta en sus campos. Faltan los demás sistemas, la biblioteca y un dibujo anterior.
 - Owner Validation e integración sin autorizar.

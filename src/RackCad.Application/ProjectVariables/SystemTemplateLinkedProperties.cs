@@ -175,6 +175,10 @@ namespace RackCad.Application.ProjectVariables
         internal static bool Has(DrawingSystemTemplate template, SystemTemplateLinkedProperty row)
             => template != null && (row.OfLevel ? row.Place.HasValue && row.Level < template.Levels.Count : template.Kind == DrawingSystemTemplateKind.Frente);
 
+        /// <summary>The same links without the ones of a level the template has not.</summary>
+        internal static TemplateLinks WithoutMissingLevels(DrawingSystemTemplate template, TemplateLinks links)
+            => links.Without(links.Properties.Where(property => TryGet(property, out var row) && row.OfLevel && !Has(template, row)));
+
         private static SystemTemplateLinkedProperty OfLevel(PropertyId property, string title, string noun, int order, VariableType type, LinkedPropertyDomain domain,
             Func<SelectiveCell, double> read, Action<SelectiveCell, double> put, bool optional = false)
             => new SystemTemplateLinkedProperty(property, type, domain, true, Noun(title, noun, false, order),

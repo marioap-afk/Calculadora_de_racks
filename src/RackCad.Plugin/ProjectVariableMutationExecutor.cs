@@ -134,10 +134,11 @@ namespace RackCad.Plugin
         internal static MutationExecutionResult Execute(Document document, MutationPlan plan, RackCatalog catalog) => Execute(document, plan, catalog, false);
 
         /// <summary>
-        /// The same for the caller that also writes the templates of the drawing that follow these variables (<paramref name="followsTemplates"/>,
-        /// I-74 Lote 21, ADR-0066). Any other caller would leave them behind, so a plan that moves one of them writes nothing.
+        /// The same for the caller that planned the templates of the drawing with these variables, writes the ones that follow them and says the rest
+        /// (<paramref name="templatesPlanned"/>, I-74 Lote 21, ADR-0066). Any other caller would leave them behind, so a plan that moves one of them
+        /// writes nothing.
         /// </summary>
-        internal static MutationExecutionResult Execute(Document document, MutationPlan plan, RackCatalog catalog, bool followsTemplates)
+        internal static MutationExecutionResult Execute(Document document, MutationPlan plan, RackCatalog catalog, bool templatesPlanned)
         {
             if (document == null)
             {
@@ -338,7 +339,7 @@ namespace RackCad.Plugin
                                 return MutationExecutionResult.Aborted(commit.Error);
                             }
 
-                            if (!followsTemplates && plan.RegistryMutation.Kind != RegistryMutationKind.None
+                            if (!templatesPlanned && plan.RegistryMutation.Kind != RegistryMutationKind.None
                                 && DrawingTemplatesRules.LeftBehind(DrawingTemplatesData.Read(transaction, database), lastRead,
                                     ProjectVariablesReadResult.Readable(commit.Changed), catalog) is { } behind)
                             {

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json;
 using RackCad.Application.Catalogs;
 using RackCad.Application.Persistence;
 using RackCad.Application.ProjectVariables;
@@ -63,7 +64,7 @@ namespace RackCad.Application.VentanaRackCad
     /// What a draft of the variables would do to the templates, for the page «Variables» while it is written: why it could not, or the templates that
     /// take other values and the racks redrawn through them.
     /// </summary>
-    public sealed record TemplatesPreview(string Reason, IReadOnlyList<string> Templates, IReadOnlyList<string> RackIds)
+    public sealed record TemplatesPreview(string Reason, IReadOnlyList<string> Templates, IReadOnlyList<string> RackIds, string Notice = null)
     {
         public static TemplatesPreview Nothing { get; } = new TemplatesPreview(null, Array.Empty<string>(), Array.Empty<string>());
     }
@@ -105,10 +106,10 @@ namespace RackCad.Application.VentanaRackCad
         {
             var plan = FollowOf(register, before, after, catalog, out var follow);
             if (!plan.CanWrite) return TemplatesPreview.Nothing with { Reason = plan.Reason };
-            if (follow == null) return TemplatesPreview.Nothing;
+            if (follow == null) return TemplatesPreview.Nothing with { Notice = plan.Notice };
             return new TemplatesPreview(null, follow.Names, (uses ?? Array.Empty<LinkedTemplateUse>())
                 .Where(use => follow.Cabeceras.ContainsKey(use.Id) || follow.Systems.ContainsKey(use.Id))
-                .SelectMany(use => use.CurrentRackIds).Distinct(StringComparer.OrdinalIgnoreCase).ToList());
+                .SelectMany(use => use.CurrentRackIds).Distinct(StringComparer.OrdinalIgnoreCase).ToList(), plan.Notice);
         }
 
         /// <summary>
@@ -121,6 +122,9 @@ namespace RackCad.Application.VentanaRackCad
         /// <summary>The same for a frente or level template.</summary>
         public static string LinksNotice(DrawingSystemTemplate template, TemplateLinks links, ProjectVariablesReadResult variables, RackCatalog catalog)
             => links == null || links.IsEmpty ? null : LinksNotice(TemplateEffectiveDesign.Resolve(template, links, variables, catalog));
+
+        /// <summary>The variables give now other values than the ones the template has: a save puts them.</summary>
+        private static bool GivesOthers(EffectiveDesignResult effective) => effective is { IsSuccess: true, Changed: true };
 
         private static string LinksNotice(EffectiveDesignResult effective)
             => !effective.IsSuccess ? "Sus variables no dan un valor: " + effective.Error
@@ -169,7 +173,7 @@ namespace RackCad.Application.VentanaRackCad
         public static TemplatesFollowPlan PlanFollow(DrawingTemplatesRegister register, IReadOnlyList<TemplateRackSource> racks, ProjectVariablesReadResult before,
             ProjectVariablesReadResult after, RackCatalog catalog, long requestId, SessionId session)
         {
-            var plan = FollowOf(register, before, after, catalog, out var follow);
+            var plan = FollowOf(register, before, after, catalog, out var follow) with { Notice = null }; // the plan of the variables says it
             if (follow == null || follow.Cabeceras.Count + follow.Systems.Count == 0) return plan;
 
             var now = Read(register, racks, after, catalog);
@@ -192,27 +196,28 @@ namespace RackCad.Application.VentanaRackCad
 
         /// <summary>
         /// Whether that change reaches some template, and the racks it would redraw through them, read with the variables as they are now; or why it
-        /// cannot be written. The racks themselves are planned by <see cref="PlanFollow"/>, when the change of the variables is in them.
+        /// cannot be written; and what is left to say: a template that reads those variables and does not take the change. The racks themselves are
+        /// planned by <see cref="PlanFollow"/>, when the change of the variables is in them.
         /// </summary>
-        public static (string Reason, bool Follows, IReadOnlyList<string> RackIds) FollowedRacks(DrawingTemplatesRegister register, IReadOnlyList<TemplateRackSource> racks,
+        public static (string Reason, bool Follows, IReadOnlyList<string> RackIds, string Notice) FollowedRacks(DrawingTemplatesRegister register, IReadOnlyList<TemplateRackSource> racks,
             ProjectVariablesReadResult before, ProjectVariablesReadResult after, RackCatalog catalog)
         {
             var plan = FollowOf(register, before, after, catalog, out var follow);
-            if (follow == null || follow.Cabeceras.Count + follow.Systems.Count == 0) return (plan.Reason, follow != null, Array.Empty<string>());
+            if (follow == null || follow.Cabeceras.Count + follow.Systems.Count == 0) return (plan.Reason, follow != null, Array.Empty<string>(), plan.Notice);
             var now = Read(register, racks, before, catalog);
             return (now.Error, true, now.Templates.SelectMany(entry => entry.Uses).Where(follow.Reaches).Select(use => use.RackId)
-                .Concat(now.Systems.SelectMany(entry => entry.Uses).Where(follow.Reaches).Select(use => use.RackId)).Distinct(StringComparer.OrdinalIgnoreCase).ToList());
+                .Concat(now.Systems.SelectMany(entry => entry.Uses).Where(follow.Reaches).Select(use => use.RackId)).Distinct(StringComparer.OrdinalIgnoreCase).ToList(), plan.Notice);
         }
 
         /// <summary>
         /// Why a change of the variables that does not write the templates cannot be done (the classic window, which knows nothing of them): it would
-        /// leave one behind. Null when it moves none.
+        /// leave one behind, or it cannot be known. Null when it moves none.
         /// </summary>
         public static string LeftBehind(DrawingTemplatesRegister register, ProjectVariablesReadResult before, ProjectVariablesReadResult after, RackCatalog catalog)
         {
             var plan = FollowOf(register, before, after, catalog, out var follow);
             if (!plan.CanWrite) return plan.Reason + " No se escribió nada.";
-            if (follow == null) return null;
+            if (follow == null) return plan.Notice == null ? null : plan.Notice + " Cámbiala en la página «Variables» de la ventana RackCad. No se escribió nada.";
             var names = register.Cabeceras.Where(template => follow.Links.ContainsKey(template.Id)).Select(template => template.Name)
                 .Concat(register.Systems.Where(template => follow.Links.ContainsKey(template.Id)).Select(template => template.Name)).ToList();
             return (names.Count == 1 ? "La plantilla " : "Las plantillas ") + UpdateAllText.List(names.Select(UpdateAllText.Quoted)) + (names.Count == 1 ? " sigue" : " siguen")
@@ -225,15 +230,24 @@ namespace RackCad.Application.VentanaRackCad
         {
             follow = null;
             if (register == null) return TemplatesFollowPlan.Nothing;
-            if (!register.IsReadable) return TemplatesFollowPlan.Nothing with { Notice = register.Error + " Si alguna plantilla sigue una variable, no se actualizó." };
+            var gone = GoneVariables(before, after);
+            if (!register.IsReadable)
+            {
+                // Nobody knows which variables its templates follow: none is deleted, as the one a rack that cannot be read may follow, and a change says it.
+                if (gone.Count > 0)
+                    return TemplatesFollowPlan.Refused(register.Error.Trim() + " Una plantilla puede seguir " + NamesOf(gone, before) + ": no se elimina ninguna variable mientras no se puedan leer.");
+                return Moves(before, after) ? TemplatesFollowPlan.Nothing with { Notice = register.Error.Trim() + " Si una plantilla sigue esa variable, no toma el valor nuevo." } : TemplatesFollowPlan.Nothing;
+            }
+
             if (register.Links.Count == 0) return TemplatesFollowPlan.Nothing;
-            var (found, gone) = (new TemplatesFollow(), GoneVariables(before, after));
+            var (found, left) = (new TemplatesFollow(), new List<string>());
             foreach (var template in register.Cabeceras)
             {
-                var now = Follow(register.LinksOf(template.Id), gone,
-                    (some, read) => (TemplateEffectiveDesign.Resolve(template, some, read, catalog, out var left), left), before, after,
-                    DrawingCabeceraTemplates.SameVersion, out var refused, out var kept);
+                var now = Follow(template, register.LinksOf(template.Id), gone,
+                    (some, read) => (TemplateEffectiveDesign.Resolve(template, some, read, catalog, out var rest), rest), before, after,
+                    DrawingCabeceraTemplates.SameVersion, out var refused, out var kept, out var skipped);
                 if (refused != null) return FollowRefused(template.Name, refused);
+                if (skipped != null) left.Add(SkippedText(template.Name, skipped));
                 if (now == null) continue;
                 found.Links[template.Id] = kept;
                 if (DrawingCabeceraTemplates.SameVersion(template, now)) continue;
@@ -243,10 +257,11 @@ namespace RackCad.Application.VentanaRackCad
 
             foreach (var template in register.Systems)
             {
-                var now = Follow(register.LinksOf(template.Id), gone,
-                    (some, read) => (TemplateEffectiveDesign.Resolve(template, some, read, catalog, out var left), left), before, after,
-                    SelectiveSystemTemplates.SameVersion, out var refused, out var kept);
+                var now = Follow(template, register.LinksOf(template.Id), gone,
+                    (some, read) => (TemplateEffectiveDesign.Resolve(template, some, read, catalog, out var rest), rest), before, after,
+                    SelectiveSystemTemplates.SameVersion, out var refused, out var kept, out var skipped);
                 if (refused != null) return FollowRefused(template.Name, refused);
+                if (skipped != null) left.Add(SkippedText(template.Name, skipped));
                 if (now == null) continue;
                 found.Links[template.Id] = kept;
                 if (SelectiveSystemTemplates.SameVersion(template, now)) continue;
@@ -254,24 +269,29 @@ namespace RackCad.Application.VentanaRackCad
                 found.Names.Add(template.Name);
             }
 
-            if (found.Links.Count == 0) return TemplatesFollowPlan.Nothing;
+            var notice = left.Count == 0 ? null : string.Join(" ", left);
+            if (found.Links.Count == 0) return TemplatesFollowPlan.Nothing with { Notice = notice };
             follow = found;
             var json = register.With(register.Cabeceras.Select(template => found.Cabeceras.TryGetValue(template.Id, out var change) ? change.Now : template),
                 register.Systems.Select(template => found.Systems.TryGetValue(template.Id, out var change) ? change.Now : template), found.Links);
-            return new TemplatesFollowPlan(null, json, Array.Empty<UpdateAllItem>(), found.Names);
+            return new TemplatesFollowPlan(null, json, Array.Empty<UpdateAllItem>(), found.Names, notice);
         }
+
+        private static string SkippedText(string template, string reason)
+            => "La plantilla " + UpdateAllText.Quoted(template) + " no toma los valores nuevos, porque otra de sus variables no da un valor: " + reason.Trim();
 
         private static TemplatesFollowPlan FollowRefused(string template, string reason)
             => TemplatesFollowPlan.Refused("La plantilla " + UpdateAllText.Quoted(template) + " sigue esas variables. " + reason);
 
         // What one template is after the change of the variables; null when that change is not of it. «kept» are its links, without those of the
-        // variables that are gone (what they governed keeps its number) nor those of a level that a variable took away.
-        private static T Follow<T>(TemplateLinks links, IReadOnlyCollection<VariableId> gone,
+        // variables that are gone (what they governed keeps its number) nor those of a level that a variable took away. «skipped» is why the template
+        // does not take a change that is of it: another of its variables gave no value before, and gives none now.
+        private static T Follow<T>(T template, TemplateLinks links, IReadOnlyCollection<VariableId> gone,
             Func<TemplateLinks, ProjectVariablesReadResult, (EffectiveDesignResult<T> Result, TemplateLinks Left)> resolve,
-            ProjectVariablesReadResult before, ProjectVariablesReadResult after, Func<T, T, bool> same, out string refused, out TemplateLinks kept)
+            ProjectVariablesReadResult before, ProjectVariablesReadResult after, Func<T, T, bool> same, out string refused, out TemplateLinks kept, out string skipped)
             where T : class
         {
-            refused = null;
+            refused = skipped = null;
             kept = links;
             if (links.IsEmpty) return null;
             var without = links.Without(gone.SelectMany(links.PropertiesBoundTo).Distinct());
@@ -280,12 +300,37 @@ namespace RackCad.Application.VentanaRackCad
             kept = left;
             if (!now.IsSuccess)
             {
-                // It already had no value: this change is not what breaks it, and the page «Plantillas» says it.
-                if (was.IsSuccess) refused = now.Error;
-                return null;
+                if (was.IsSuccess)
+                {
+                    refused = now.Error;
+                    return null;
+                }
+
+                // It already had no value: this change is not what breaks it. It keeps its numbers, without the links of what is gone.
+                if (links.Properties.Any(property => !without.Has(property) ? false : Moved(without.Without(without.Properties.Where(other => !other.Equals(property))))))
+                    skipped = now.Error;
+                kept = without;
+                return without.SameAs(links) ? null : template;
+
+                bool Moved(TemplateLinks one)
+                    => resolve(one, before).Result is { IsSuccess: true } then && resolve(one, after).Result is { IsSuccess: true } next && !same(then.Design, next.Design);
             }
 
             return kept.SameAs(links) && was.IsSuccess && same(was.Design, now.Design) ? null : now.Design;
+        }
+
+        private static string NamesOf(IEnumerable<VariableId> variables, ProjectVariablesReadResult registry)
+            => ProjectVariablesBatch.List(variables.Select(id => "«" + registry.Document.Variables.First(variable => VariableId.TryParse(variable?.VariableId, out var own) && own.Equals(id)).Name + "»").ToList());
+
+        // Some variable that was there is written in another way: the ones its formulas reach move with it.
+        private static bool Moves(ProjectVariablesReadResult before, ProjectVariablesReadResult after)
+        {
+            Dictionary<string, string> Written(ProjectVariablesReadResult registry)
+                => (registry?.Document?.Variables ?? new List<ProjectVariableDocument>()).Where(variable => variable?.VariableId != null)
+                    .ToDictionary(variable => variable.VariableId, variable => JsonSerializer.Serialize(variable.Definition), StringComparer.OrdinalIgnoreCase);
+
+            var now = Written(after);
+            return Written(before).Any(variable => now.TryGetValue(variable.Key, out var written) && written != variable.Value);
         }
 
         private static IReadOnlyCollection<VariableId> GoneVariables(ProjectVariablesReadResult before, ProjectVariablesReadResult after)

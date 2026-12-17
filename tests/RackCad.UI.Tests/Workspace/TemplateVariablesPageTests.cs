@@ -316,6 +316,62 @@ namespace RackCad.UI.Tests
             Assert.Equal(3, drawing.Register.LinksOf(drawing.Systems.SelectedId).Properties.Count);
         }
 
+        // Review of the Lotes 21 and 22, D4: the notice said «guarda la plantilla para ponerlos» with the button off.
+        [Fact]
+        public void AFrenteWhoseVariablesGiveOtherValuesIsSavedWithThem()
+        {
+            var drawing = OpenFrente();
+            Enter(Field(drawing, "height"), "=ALTO + 5");
+            drawing.Systems.AskUpdate();
+            drawing.Variables = Register(alto: 60.0);
+            drawing.Read();
+
+            Assert.Equal("Sus variables dan otros valores", drawing.Systems.State);
+            Assert.True(drawing.Systems.CanUpdate, drawing.Systems.UpdateBlockedText);
+            Assert.False(drawing.Page.IsDirty);
+            drawing.Systems.AskUpdate();
+
+            Assert.Equal(("Al día", string.Empty), (drawing.Systems.State, drawing.Systems.LinksNotice));
+            Assert.All(drawing.Register.Systems.Single().Levels, level => Assert.Equal(65.0, level.Pallet.Alto));
+            Assert.Equal(new[] { "65", "65", "65" }, drawing.Systems.LevelRows.Select(row => row.Alto));
+            Assert.Equal("=ALTO + 5", Field(drawing, "height").Text);
+        }
+
+        [Fact]
+        public void ACabeceraWhoseVariablesGiveOtherValuesIsSavedWithThem()
+        {
+            var drawing = new Drawing(Register(alto: 200.0), Reinforced());
+            drawing.Page.Open(ReinforcedId);
+            drawing.Page.Modify();
+            Enter(drawing.Page.Cabecera!.Essentials.OfType<SelectiveElementFieldItem>().Single(f => f.Key == "alto").Linked, "=ALTO + 4");
+            drawing.Page.Cabecera.Apply();
+            drawing.Page.AskUpdate();
+            drawing.Variables = Register(alto: 240.0);
+            drawing.Read();
+
+            Assert.True(drawing.Page.CanUpdate, drawing.Page.UpdateBlockedText);
+            drawing.Page.AskUpdate();
+
+            Assert.Equal(("Al día", string.Empty), (drawing.Page.State, drawing.Page.LinksNotice));
+            Assert.Equal(244.0, drawing.Register.Cabeceras.Single(template => template.Id == ReinforcedId).Cabecera.Height);
+        }
+
+        [Fact]
+        public void Variables_WithTemplatesThatCannotBeRead_ADeletionIsRefusedAndAChangeSaysIt()
+        {
+            var drawing = new Drawing(Register(), Frente()) { Register = DrawingTemplatesRegister.Parse("{ no es un registro") };
+            var page = drawing.VariablesPage();
+            Pick(page, "ALTO");
+            Define(page, "60");
+            Assert.EndsWith("Si una plantilla sigue esa variable, no toma el valor nuevo.", page.RedrawText);
+            Assert.True(page.CanUpdate, page.UpdateBlockedText);
+            Define(page, "50");
+
+            page.Delete();
+            Assert.False(page.CanUpdate);
+            Assert.Contains("Una plantilla puede seguir «ALTO»", page.UpdateBlockedText);
+        }
+
         [Fact]
         public void WithoutTheVariablesOfTheDrawingThePageIsTheOneOfAlways()
         {

@@ -288,10 +288,24 @@ namespace RackCad.UI.VentanaRackCad
         private string StateOf(DrawingSystemTemplate template)
             => Entry(template.Id) == null ? "Nueva"
                 : _drafts.ContainsKey(template.Id) ? "Modificada"
+                : GivesOthers(template) ? "Sus variables dan otros valores"
                 : Outdated(template).Count is var old && old > 0 ? DrawingTemplatesText.Racks(old) + " con otra versión"
                 : "Al día";
 
-        private bool IsPending(DrawingSystemTemplate template) => _drafts.ContainsKey(template.Id) || Outdated(template).Count > 0;
+        private bool IsPending(DrawingSystemTemplate template) => _drafts.ContainsKey(template.Id) || Outdated(template).Count > 0 || GivesOthers(template);
+
+        // I-74 Lote 21: a build before this one changed the variables or the template, so they give other values than the ones it has.
+        private bool GivesOthers(DrawingSystemTemplate template) => !_drafts.ContainsKey(template.Id) && Entry(template.Id)?.GivesOthers == true;
+
+        // «Guardar» of such a template puts them, as the notice says: from here it is a draft with the values of now.
+        private void TakeValuesOfNow()
+        {
+            if (Selected is not { } template || !GivesOthers(template)) return;
+            var values = TemplateEffectiveDesign.Resolve(template, LinksOf(template.Id), _snapshot?.Variables, _catalog(), out var left);
+            if (!values.IsSuccess) return;
+            ForgetEditor();
+            Keep(values.Design, left);
+        }
 
         // ------------------------------------------------------------------ one template
 
@@ -731,6 +745,8 @@ namespace RackCad.UI.VentanaRackCad
         public void AskUpdate()
         {
             if (!CanUpdate) return;
+            TakeValuesOfNow();
+            if (!CanUpdate) return; // the racks it reaches now have a draft
             var uses = Outdated(Selected);
             if (uses.Count == 0)
             {

@@ -70,6 +70,9 @@ namespace RackCad.Application.VentanaRackCad
         public TemplateLinks Links { get; init; } = TemplateLinks.None;
 
         public string LinksNotice { get; init; }
+
+        /// <summary>Its variables give now other values than the ones it has: a save puts them.</summary>
+        public bool GivesOthers { get; init; }
     }
 
     /// <summary>I-76: why one rack could not take a write of the page (the page offers to leave it as it is).</summary>
@@ -85,6 +88,9 @@ namespace RackCad.Application.VentanaRackCad
         public TemplateLinks Links { get; init; } = TemplateLinks.None;
 
         public string LinksNotice { get; init; }
+
+        /// <summary>Its variables give now other values than the ones it has: a save puts them.</summary>
+        public bool GivesOthers { get; init; }
     }
 
     /// <summary>

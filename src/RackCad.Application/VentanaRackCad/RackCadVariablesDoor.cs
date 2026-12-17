@@ -217,9 +217,10 @@ namespace RackCad.Application.VentanaRackCad
             if (planned.Count != confirmed.Count || planned.Where((decision, i) => !decision.IsSameDecision(confirmed[i])).Any())
                 return VariablesWritePlan.Refused("Los vínculos por reparar" + ChangedSinceRead.Replace("cambió", "cambiaron"));
             if (batch.Plan.IsEmpty && properties == null) return VariablesWritePlan.Refused("El borrador no cambia nada del dibujo.");
-            var (refused, follows, followed) = DrawingTemplatesRules.FollowedRacks(register, racks, registry, AfterPlan(registry, batch.Plan), context.Products);
+            var (refused, follows, followed, left) = DrawingTemplatesRules.FollowedRacks(register, racks, registry, AfterPlan(registry, batch.Plan), context.Products);
             if (refused != null) return VariablesWritePlan.Refused(refused + " No se escribió nada.");
-            return new VariablesWritePlan(true, batch.Plan, properties, batch.RedrawnRackIds, null, NoticesOf(batch.Plan, registry, context))
+            var notices = NoticesOf(batch.Plan, registry, context);
+            return new VariablesWritePlan(true, batch.Plan, properties, batch.RedrawnRackIds, null, left == null ? notices : notices.Append(new VariablesRackNotice(null, left)).ToList())
             {
                 ProjectEntries = properties == null ? null : desired,
                 Texts = batch.Texts,
@@ -321,6 +322,7 @@ namespace RackCad.Application.VentanaRackCad
         public static VariablesDoorWritten AnswerOfRun(long requestId, UpdateAllWritten run)
         {
             var result = run.Items.FirstOrDefault(item => item.System == UpdateAllSystem.Variables);
+            if (result?.Outcome == UpdateAllOutcome.Unknown) return new VariablesDoorWritten(requestId, false, result.Cause); // it may be written: nobody knows
             if (result is not { IsWritten: true, VariablesWritten: not null })
                 return new VariablesDoorWritten(requestId, false, NothingWritten(result?.Cause ?? run.Message));
             return result.Cause == null ? result.VariablesWritten
