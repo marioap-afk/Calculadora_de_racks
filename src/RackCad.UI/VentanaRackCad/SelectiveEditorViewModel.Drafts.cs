@@ -54,10 +54,10 @@ namespace RackCad.UI.VentanaRackCad
             return "No está entre las variables que había al abrir este borrador. Si la acabas de crear, pulsa Esc y después «Volver a abrir». Si no, elige una de la lista.";
         }
 
-        /// <summary>What a new rack says of a name that is not of one of its variables Sí/No.</summary>
-        internal const string UnknownYesNoText = "No es una de las variables Sí/No que había al abrir este borrador. Si la acabas de crear, pulsa Esc y después «Volver a abrir». Si no, elige una de la lista.";
+        /// <summary>What a new rack says of a name of the condition of a yes/no that is not of one of its variables.</summary>
+        internal const string UnknownYesNoText = "No es una de las variables que había al abrir este borrador. Si la acabas de crear, pulsa Esc y después «Volver a abrir». Si no, elige una Sí/No de la lista.";
 
-        // The same for a yes/no (I-74 Lote 06): its list has only the variables Sí/No, so a length of the drawing is not one of them either.
+        // The same for a yes/no (I-74 Lote 06): its list has only the variables Sí/No, though its condition may name a length (Lote 22).
         private string UnknownYesNoVariableText()
         {
             if (!_isNewRack) return null;

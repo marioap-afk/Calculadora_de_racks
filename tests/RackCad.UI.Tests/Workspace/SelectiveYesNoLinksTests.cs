@@ -94,7 +94,7 @@ namespace RackCad.UI.Tests
         }
 
         [Fact]
-        public void TheFieldOfABoxTakesOnlySiNoOrTheNameOfAVariableSiNo()
+        public void TheFieldOfABoxTakesSiNoOrACondition()
         {
             var editor = Linkable(register: WithPlaca(true));
             var link = editor.DrawPalletsLink!;
@@ -103,14 +103,44 @@ namespace RackCad.UI.Tests
             Assert.False(link.CommitByEnter());
             Assert.Equal(LinkedPropertyEditSession.YesNoLiteralMessage, link.Error);
 
-            link.Type("=PLACA+0");
-            Assert.False(link.CommitByEnter());
-            Assert.Equal(SelectiveLinkedFieldItem.OnlyAVariableText, link.Error);
+            void Refused(string text, string says)
+            {
+                link.Type(text);
+                Assert.False(link.CommitByEnter());
+                Assert.Equal(says, link.Error);
+            }
 
-            link.Type("=A"); // a length is not offered to a box
-            Assert.False(link.CommitByEnter());
-            Assert.Equal(SelectiveLinkedFieldItem.NoSuchYesNoText, link.Error);
+            Refused("=PLACA+0", "«PLACA» da Sí o No, y ahí va un número: usa SI(PLACA, 1, 0).");
+            Refused("=A", "«A» da un número, y aquí va una condición: escribe una comparación, por ejemplo =ALTO > 200."); // a length is not offered to a box
+            Refused("=A > 2 > 1", "No se encadenan comparaciones: en vez de A < B < C, escribe Y(A < B, B < C).");
+            Refused("=SI(PLACA, 1, 0)", "«SI(PLACA, 1, 0)» da un número, y aquí va una condición: escribe una comparación, por ejemplo =ALTO > 200.");
+            Refused("=OTRA", SelectiveLinkedFieldItem.NoSuchYesNoText);
             Assert.False(editor.DrawPallets);
+        }
+
+        /// <summary>I-74 Lote 22 (ADR-0067): a condition governs a box as a variable does, and the peralte takes the number that SI chooses.</summary>
+        [Fact]
+        public void AConditionGovernsTheBoxAndSiTheMeasure()
+        {
+            var editor = Linkable(register: WithPlaca(false));
+            var plate = editor.DrawBasePlateLink!;
+            Enter(plate, "=Y(A>2,no(PLACA))");
+            Assert.Equal("=Y(A > 2, NO(PLACA))", plate.Text);
+            Assert.Equal(("Fórmula", "Sí"), (plate.SourceText, plate.EffectiveText));
+            Enter(plate, "=A > 200");
+            Assert.Equal((false, false), (editor.DrawBasePlate, editor.DrawBasePlateEditable));
+            editor.DrawBasePlate = true; // read only while the condition governs it
+            Assert.False(editor.Draft.Design!.DrawBasePlate);
+            Assert.True(plate.CanUnlink);
+
+            var peralte = PeralteItem(editor);
+            Enter(peralte, "=SI(A = 3, 4, 3)");
+            Assert.Equal(4.0, editor.Draft.Design!.PostPeralte);
+            Assert.Equal("=SI(A = 3, 4, 3)", peralte.ExpressionText);
+            peralte.Type("=A = 3");
+            Assert.False(peralte.CommitByEnter());
+            Assert.Equal("«A = 3» da Sí o No, y aquí va un número: usa =SI(A = 3, 1, 0).", peralte.Error);
+            Assert.Equal(4.0, editor.Draft.Design!.PostPeralte);
         }
 
         // ------------------------------------------------------------------ «Larguero a piso» of the fronts
@@ -225,7 +255,7 @@ namespace RackCad.UI.Tests
 
             page.Select(placa);
             Assert.True(page.InspectorIsYesNo);
-            Assert.False(page.InspectorIsLength);
+            Assert.True(page.InspectorIsWritten); // since the Lote 22, its condition is written
             Assert.Equal(string.Empty, page.InspectorUnit);
             Assert.True(page.InspectorYesNo);
 
@@ -249,6 +279,75 @@ namespace RackCad.UI.Tests
             page.CommitInspectorName();
             Assert.Equal("Sí", row.ValueText);
             Assert.False(row.HasProblem);
+        }
+
+        // ------------------------------------------------------------------ its condition (I-74 Lote 22, ADR-0067)
+
+        private static void Define(VariablesPageViewModel page, string text)
+        {
+            page.InspectorDefinition = text;
+            page.CommitInspectorDefinition();
+        }
+
+        [Fact]
+        public void AVariableSiNoIsWrittenAsSiNoOrAsACondition()
+        {
+            var page = Page(WithPlaca(true));
+            page.Select(page.Rows.Single(row => row.Name == "PLACA"));
+            var placa = page.Selected;
+            Assert.Equal(("Sí, No o una condición", "Sí", true), (page.InspectorDefinitionLabel, page.InspectorDefinition, page.InspectorYesNoEditable));
+
+            Define(page, "=a>200");
+            Assert.Equal(string.Empty, page.InspectorDefinitionError);
+            Assert.Equal("=A>200", page.InspectorDefinition); // the name as the drawing writes it
+            Assert.Equal(("No", "No (antes Sí)"), (page.InspectorValueText, placa.ValueText));
+            Assert.Equal(new[] { "«PLACA»: Sí → =A>200 (Sí → No)." }, page.Changes);
+            Assert.True(page.CanUpdate, page.UpdateBlockedText);
+
+            // The box shows what the condition gives and is not touched by hand.
+            Assert.Equal((false, false), (page.InspectorYesNo, page.InspectorYesNoEditable));
+            page.InspectorYesNo = true;
+            Assert.Equal("=A>200", placa.DefinitionShown);
+
+            // It follows A, its value and its name.
+            page.Select(page.Rows.Single(row => row.Name == "A"));
+            Define(page, "240");
+            page.InspectorName = "ALTO";
+            page.CommitInspectorName();
+            page.Select(placa);
+            Assert.Equal(("=ALTO>200", "Sí", true), (page.InspectorDefinition, page.InspectorValueText, page.InspectorYesNo));
+
+            // «No» written below takes the condition away and gives the box back.
+            Define(page, "no");
+            Assert.Equal(("No", "No", false, true), (page.InspectorDefinition, placa.ValueText.Split(' ')[0], page.InspectorYesNo, page.InspectorYesNoEditable));
+            page.InspectorYesNo = true;
+            Assert.Equal("Sí", page.InspectorDefinition);
+        }
+
+        [Theory]
+        [InlineData("=A", "«A» da un número, y aquí va una condición: escribe una comparación, por ejemplo =ALTO > 200.")]
+        [InlineData("=SI(A > 2, 1, 0)", "«SI(A > 2, 1, 0)» da un número, y aquí va una condición: escribe una comparación, por ejemplo =ALTO > 200.")]
+        [InlineData("=A > 2 > 1", "No se encadenan comparaciones: en vez de A < B < C, escribe Y(A < B, B < C).")]
+        [InlineData("=", "Después de «=» va la condición, por ejemplo =ALTO > 200.")]
+        [InlineData("tal vez", "Escribe Sí o No, o «=» y una condición, por ejemplo =ALTO > 200.")]
+        public void WhatIsNotAConditionIsRefusedInItsPlace(string text, string says)
+        {
+            var page = Page(WithPlaca(true));
+            page.Select(page.Rows.Single(row => row.Name == "PLACA"));
+            Define(page, text);
+            Assert.Equal(says, page.InspectorDefinitionError);
+            Assert.False(page.CanUpdate);
+        }
+
+        [Fact]
+        public void ALengthTakesSiAndTheHelpNamesTheFunctions()
+        {
+            var page = Page(WithPlaca(true));
+            page.Select(page.Rows.Single(row => row.Name == "A"));
+            Define(page, "=SI(PLACA, 4, 3)");
+            Assert.Equal((string.Empty, "4 in"), (page.InspectorDefinitionError, page.InspectorValueText));
+            Assert.Equal(new[] { "«A»: 3 → =SI(PLACA, 4, 3) (3 → 4 in)." }, page.Changes);
+            foreach (var said in new[] { "=SI(ALTO > 200, 3, 2)", "=ALTO > 200", "Y(…), O(…) y NO(…)" }) Assert.Contains(said, page.FormulaHelp);
         }
     }
 }

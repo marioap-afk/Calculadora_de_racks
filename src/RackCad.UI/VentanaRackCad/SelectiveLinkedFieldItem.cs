@@ -111,9 +111,9 @@ namespace RackCad.UI.VentanaRackCad
         /// </summary>
         public string NamedLabel => IsYesNo || IsChoice ? SelectiveLinkedPropertyLabels.Title(_property) ?? Label : Label;
 
-        /// <summary>What the field takes, as its tooltip says it (a yes/no takes no number and no formula: I-74 Lote 06; a choice, only a variable of its list: Lote 07).</summary>
+        /// <summary>What the field takes, as its tooltip says it (a yes/no takes a condition: I-74 Lote 22; a choice, only a variable of its list: Lote 07).</summary>
         public string EditorToolTip => IsYesNo
-            ? "Escribe Sí o No, o «=» y el nombre de una variable Sí/No. Enter confirma; Escape cancela."
+            ? "Escribe Sí o No, o «=» y una condición: =ALTO > 200, o el nombre de una variable Sí/No. Enter confirma; Escape cancela."
             : IsChoice ? "Escribe «=» y el nombre de una variable de la lista «" + ListName + "», o elígela en la lista. Enter confirma; Escape cancela."
             : "Escribe un número, o «=» para gobernarlo con una variable de proyecto o una fórmula. Enter confirma; Escape cancela.";
 
@@ -491,6 +491,7 @@ namespace RackCad.UI.VentanaRackCad
                     return "Las referencias «Rack.…» no se admiten: " + (SelectiveLinkedPropertyLabels.WithArticle(_property) ?? Label)
                            + " solo se vincula a variables de proyecto.";
                 var first = diagnostics[0];
+                if (first.Words != null) return first.Words; // what is wrong with a condition, as the page «Variables» says it (I-74 Lote 22)
                 switch (first.Code)
                 {
                     case LinkedPropertyEditDiagnosticCode.DependencyFailed:
@@ -507,8 +508,8 @@ namespace RackCad.UI.VentanaRackCad
                         return "Hay más de una variable con ese nombre: elígela en la lista.";
                     case LinkedPropertyEditDiagnosticCode.ResourceLimit:
                         return "La fórmula es demasiado grande.";
-                    case LinkedPropertyEditDiagnosticCode.OnlyAVariable: // I-74 Lote 06 (ADR-0058); Lote 07 (ADR-0059)
-                        return IsChoice ? OnlyAVariableChoiceText : OnlyAVariableText;
+                    case LinkedPropertyEditDiagnosticCode.OnlyAVariable: // I-74 Lote 07 (ADR-0059)
+                        return OnlyAVariableChoiceText;
                     case LinkedPropertyEditDiagnosticCode.OtherType: // I-74 Lote 08 (ADR-0060 §2)
                         return OtherTypeText;
                     case LinkedPropertyEditDiagnosticCode.Domain:
@@ -527,17 +528,14 @@ namespace RackCad.UI.VentanaRackCad
             return error;
         }
 
-        /// <summary>A yes/no with a formula or a number after «=» (I-74 Lote 06, ADR-0058 §3).</summary>
-        public const string OnlyAVariableText = "Un sí/no solo se vincula a una variable Sí/No: escribe «=» y su nombre, o elígela en la lista.";
-
         /// <summary>A choice with a formula or a number after «=» (I-74 Lote 07, ADR-0059 §3).</summary>
         public const string OnlyAVariableChoiceText = "Una elección solo se vincula a una variable de su lista: escribe «=» y su nombre, o elígela en la lista.";
 
         /// <summary>The name alone of a length where a number is asked, or the reverse (I-74 Lote 08, ADR-0060 §2).</summary>
         public const string OtherTypeText = "Esa variable es de otro tipo: este campo solo se vincula a una de la lista. En una fórmula sí se combinan números y longitudes.";
 
-        /// <summary>A yes/no names a variable that does not exist, or one that is a length (I-74 Lote 06): only the variables Sí/No are offered.</summary>
-        public const string NoSuchYesNoText = "Ese nombre no es de una variable Sí/No del dibujo: elige una de la lista.";
+        /// <summary>A yes/no names a variable that does not exist, or one of a list or a text (I-74 Lote 06; its conditions, Lote 22).</summary>
+        public const string NoSuchYesNoText = "Ese nombre no es de una variable que pueda ir en una condición: elige una Sí/No de la lista, o compara una longitud o un número, por ejemplo =ALTO > 200.";
 
         private string NameOf(VariableId variable)
         {

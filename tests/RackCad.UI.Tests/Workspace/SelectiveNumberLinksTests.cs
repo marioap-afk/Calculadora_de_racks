@@ -168,7 +168,7 @@ namespace RackCad.UI.Tests
             Assert.Equal("44 in", page.Rows.Single(row => row.Name == "A").ValueText);
 
             page.Select(n);
-            Assert.True(page.InspectorIsLength); // it is written, as a length
+            Assert.True(page.InspectorIsWritten); // it is written, as a length
             Assert.Equal(string.Empty, page.InspectorUnit);
             // Revisión única, 3: its hint says no inches; that of a length still does.
             Assert.Equal("Un número, sin unidad, o «=» y una fórmula. Lo escrito va al borrador al salir del campo o con Enter.", page.InspectorDefinitionHint);

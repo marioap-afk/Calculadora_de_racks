@@ -84,7 +84,7 @@ namespace RackCad.UI.Tests
             page.CommitInspectorName();
             Assert.Equal("Texto", page.InspectorTypeText);
             Assert.Equal("Texto", page.InspectorDefinitionLabel);
-            Assert.True(page.InspectorIsLength); // it is written in the box
+            Assert.True(page.InspectorIsWritten); // it is written in the box
             Assert.Equal(string.Empty, page.InspectorUnit);
             Assert.Equal("Escribe el texto de la variable.", page.InspectorDefinitionError);
 

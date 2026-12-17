@@ -699,8 +699,9 @@ namespace RackCad.UI.VentanaRackCad
             "Una variable de longitud es en pulgadas: su valor es un número mayor o igual que cero, o «=» y una fórmula con otras variables, + − * /, "
             + "paréntesis, MIN, MAX y ABS, y números con su unidad entre corchetes: 100" + ProjectVariableDiagnosticText.Unit(LengthUnit.Millimeter)
             + ", 2" + ProjectVariableDiagnosticText.Unit(LengthUnit.Foot) + ". Una variable de número no tiene unidad (una escala, una cantidad), es mayor que cero y se escribe igual; "
-            + "en una fórmula se combina con las de longitud. Una variable Sí/No vale Sí o No, sin fórmula, y no entra en las fórmulas. "
-            + "Una variable de texto tampoco entra en ellas: la siguen las propiedades que la eligen en su lista «Variable».";
+            + "en una fórmula se combina con las de longitud. SI elige entre dos valores: =SI(ALTO > 200, 3, 2). "
+            + "Una variable Sí/No vale Sí o No, o «=» y una condición: =ALTO > 200, con >, <, >=, <=, = o <>. Varias se juntan con Y(…), O(…) y NO(…): =Y(ALTO > 200, REFUERZO). "
+            + "Las variables de lista y de texto no entran en las fórmulas; a una de texto la siguen las propiedades que la eligen en su lista «Variable».";
 
         // ------------------------------------------------------------------ the inline repair
 
@@ -1121,32 +1122,44 @@ namespace RackCad.UI.VentanaRackCad
             Recompute();
         }
 
-        /// <summary>The variable of the inspector is a Sí/No: it is chosen, not written.</summary>
+        /// <summary>The variable of the inspector is a Sí/No: it is chosen with its box, or its condition is written (I-74 Lote 22, ADR-0067).</summary>
         public bool InspectorIsYesNo => _selected?.IsYesNo == true;
 
-        /// <summary>The variable of the inspector is a length (or there is none): its value or formula is written.</summary>
-        public bool InspectorIsLength => !InspectorIsYesNo && !InspectorIsChoice;
+        /// <summary>The definition of the variable of the inspector is written in its field: all of them but the ones of a list.</summary>
+        public bool InspectorIsWritten => !InspectorIsChoice;
+
+        // A Sí/No that follows its condition: its box shows what it gives and is not touched.
+        private bool HasCondition => _selected?.IsYesNo == true && _selected.KeyForm.TrimStart().StartsWith("=", StringComparison.Ordinal);
+
+        /// <summary>The box «Sí» can be changed: not while a condition gives the value.</summary>
+        public bool InspectorYesNoEditable => InspectorEditable && !HasCondition;
+
+        public string InspectorYesNoHint => HasCondition
+            ? "La marca su condición. Para volver a elegir, escribe Sí o No en el campo de abajo."
+            : "Marcada = Sí; sin marcar = No. Va al borrador al cambiarla. Gobierna las casillas de los racks que la nombran.";
 
         /// <summary>What is written in «Valor o fórmula»: a number of a variable of number has no unit (I-74 Lote 08, ADR-0060).</summary>
         public string InspectorDefinitionHint => _selected?.IsText == true
             ? "El texto, tal como se escribe: no es una fórmula. Va al borrador al salir del campo o con Enter. Lo dicen las propiedades de los racks y del proyecto que la eligen en su lista «Variable»."
+            : _selected?.IsYesNo == true
+            ? "Sí o No, o «=» y una condición: =ALTO > 200. Lo escrito va al borrador al salir del campo o con Enter."
             : _selected?.IsNumber == true
             ? "Un número, sin unidad, o «=» y una fórmula. Lo escrito va al borrador al salir del campo o con Enter."
             : "Un número en pulgadas, o «=» y una fórmula. Lo escrito va al borrador al salir del campo o con Enter.";
 
-        public string InspectorDefinitionLabel => _selected?.IsText == true ? "Texto" : "Valor o fórmula";
+        public string InspectorDefinitionLabel => _selected?.IsText == true ? "Texto" : _selected?.IsYesNo == true ? "Sí, No o una condición" : "Valor o fórmula";
 
         public string InspectorDefinitionAccessibleText => InspectorDefinitionLabel + " de la variable";
 
         public bool InspectorEditable => !InspectorReadOnly;
 
-        /// <summary>The value of a Sí/No in the inspector: changing it goes to the draft at once.</summary>
+        /// <summary>The value of a Sí/No in the inspector, also the one its condition gives: changing it goes to the draft at once.</summary>
         public bool InspectorYesNo
         {
-            get => _selected?.IsYesNo == true && string.Equals(_selected.KeyForm.Trim(), "1", StringComparison.Ordinal);
+            get => HasCondition ? FinalValue(_selected.Key) == VariableTypes.Yes : _selected?.IsYesNo == true && string.Equals(_selected.KeyForm.Trim(), "1", StringComparison.Ordinal);
             set
             {
-                if (_selected == null || !_selected.IsYesNo || InspectorReadOnly || value == InspectorYesNo) return;
+                if (_selected == null || !_selected.IsYesNo || !InspectorYesNoEditable || value == InspectorYesNo) return;
                 _selected.KeyForm = value ? "1" : "0";
                 InspectorDefinition = Shown(_selected);
                 if (IsLoaded) Recompute();
@@ -1166,7 +1179,7 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>The value or formula of the inspector goes to the draft; its names become identities, so a later rename keeps it.</summary>
         public void CommitInspectorDefinition()
         {
-            if (_selected == null || InspectorReadOnly || _selected.IsYesNo || _selected.IsChoice) return; // a Sí/No or a list is chosen, never written
+            if (_selected == null || InspectorReadOnly || _selected.IsChoice) return; // a list is chosen, never written
             if (_selected.IsText) // I-74 Lote 19: a text is not read as a formula, whatever it looks like
             {
                 if (string.Equals(InspectorDefinition, _selected.KeyForm, StringComparison.Ordinal)) return;
@@ -1175,10 +1188,12 @@ namespace RackCad.UI.VentanaRackCad
                 return;
             }
 
-            if (string.Equals(InspectorDefinition, Shown(_selected.KeyForm), StringComparison.Ordinal)) return;
-            _selected.KeyForm = ProjectVariableFormulaText.Encode(InspectorDefinition, Rows.Where(r => !r.IsRemoved).Select(r => (r.Key, r.Name)).ToList());
+            if (string.Equals(InspectorDefinition, Shown(_selected), StringComparison.Ordinal)) return;
+            _selected.KeyForm = _selected.IsYesNo && VariableTypes.TryParseYesNo(InspectorDefinition, out var yesNo)
+                ? yesNo == VariableTypes.Yes ? "1" : "0"
+                : ProjectVariableFormulaText.Encode(InspectorDefinition, Rows.Where(r => !r.IsRemoved).Select(r => (r.Key, r.Name)).ToList());
             Recompute();
-            InspectorDefinition = Shown(_selected.KeyForm);
+            InspectorDefinition = Shown(_selected);
         }
 
         public void Delete()
@@ -1367,7 +1382,7 @@ namespace RackCad.UI.VentanaRackCad
                         if (row.IsRemoved) continue;
                         var value = FinalValue(row.Key);
                         changes.Add(shown.StartsWith("=", StringComparison.Ordinal)
-                            ? "Nueva: «" + row.DisplayName + "», con la fórmula " + shown + (value.HasValue ? " (" + Format(value.Value) + inches + ")" : string.Empty) + "."
+                            ? "Nueva: «" + row.DisplayName + "», con la fórmula " + shown + (value.HasValue ? " (" + Bare(value.Value, row.Type) + inches + ")" : string.Empty) + "."
                             : "Nueva: «" + row.DisplayName + "» = " + (shown.Length == 0 ? "—" : shown) + unit);
                         continue;
                     }
@@ -1395,7 +1410,7 @@ namespace RackCad.UI.VentanaRackCad
                         changes.Add(!was.StartsWith("=", StringComparison.Ordinal) && !shown.StartsWith("=", StringComparison.Ordinal)
                             ? "«" + row.DisplayName + "»: " + was + " → " + shown + unit
                             : "«" + row.DisplayName + "»: " + was + " → " + shown
-                              + (before.HasValue && after.HasValue && !Same(before, after) ? " (" + Format(before.Value) + " → " + Format(after.Value) + inches + ")" : string.Empty) + ".");
+                              + (before.HasValue && after.HasValue && !Same(before, after) ? " (" + Bare(before.Value, row.Type) + " → " + Bare(after.Value, row.Type) + inches + ")" : string.Empty) + ".");
                     }
                 }
             }
@@ -1609,7 +1624,7 @@ namespace RackCad.UI.VentanaRackCad
                      {
                          nameof(Selected), nameof(HasSelection), nameof(HasNoSelection), nameof(InspectorTitle), nameof(InspectorTag), nameof(InspectorTypeText),
                          nameof(InspectorReadOnly), nameof(InspectorNameError), nameof(InspectorDefinitionError), nameof(InspectorUnit),
-                         nameof(InspectorValueText), nameof(InspectorValueHint), nameof(InspectorIsYesNo), nameof(InspectorIsLength), nameof(InspectorDefinitionHint), nameof(InspectorDefinitionLabel), nameof(InspectorDefinitionAccessibleText), nameof(ProjectUseText), nameof(InspectorEditable), nameof(InspectorYesNo), nameof(InspectorIsChoice), nameof(InspectorChoice), nameof(RemovedText), nameof(IsSelectedRemoved), nameof(HasConsumers), nameof(HasNoConsumers), nameof(HasDependents),
+                         nameof(InspectorValueText), nameof(InspectorValueHint), nameof(InspectorIsYesNo), nameof(InspectorYesNoEditable), nameof(InspectorYesNoHint), nameof(InspectorIsWritten), nameof(InspectorDefinitionHint), nameof(InspectorDefinitionLabel), nameof(InspectorDefinitionAccessibleText), nameof(ProjectUseText), nameof(InspectorEditable), nameof(InspectorYesNo), nameof(InspectorIsChoice), nameof(InspectorChoice), nameof(RemovedText), nameof(IsSelectedRemoved), nameof(HasConsumers), nameof(HasNoConsumers), nameof(HasDependents),
                          nameof(NoConsumersText), nameof(DependentsText), nameof(DeleteLabel), nameof(CanDelete), nameof(ShowUnlink), nameof(CanUnlink),
                          nameof(DeleteWhy), nameof(IsAskingUnlink), nameof(UnlinkTitle), nameof(UnlinkText),
                      })
