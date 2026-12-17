@@ -6,7 +6,7 @@ type: feature
 status: claimed
 workflow: V2
 conceptual_initiative: I-74
-delivery_unit: I-74-L23 (Lote 23; la variable de una lista se pide con la opción «Variable…» de la lista, y la de un sí/no con un botón debajo de su casilla)
+delivery_unit: I-74-L23 (Lote 23; la variable de una lista se pide con la opción «Variable…» de la lista, y la de un sí/no con un botón junto a su casilla)
 archetype: FOUNDATION EVOLUTION
 materiality: [M-04, M-08]
 branch: feature/i74-l23-variable-dentro-de-la-lista
@@ -58,7 +58,7 @@ Que las ventanas no se llenen de campos «Variable de lista» y «Variable Sí/N
 
 1. **Una lista** tiene al final la opción «Variable…». Al elegirla aparece debajo el campo, con «=», y el rack no cambia hasta que se confirma una variable.
 2. **Una lista vinculada** dice «Variable…», y debajo se ve la variable. Otro valor de la lista quita la variable y lo pone. «Desvincular» sigue debajo.
-3. **Una casilla Sí/No** se marca con un clic, como siempre. Debajo, el botón «Variable…» abre el campo, que admite una variable Sí/No o una condición.
+3. **Una casilla Sí/No** se marca con un clic, como siempre. Junto a ella, el botón «Variable…» abre el campo, que admite una variable Sí/No o una condición.
 4. **Varios elementos y solo algunos con variable:** la lista dice «Variable…», no se cambia y explica que antes hay que pulsar «Desvincular».
 5. **En los seis sistemas, en el inspector de seguridad y en «Plantillas».**
 

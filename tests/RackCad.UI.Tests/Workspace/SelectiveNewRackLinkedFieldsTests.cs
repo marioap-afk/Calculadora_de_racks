@@ -121,7 +121,7 @@ namespace RackCad.UI.Tests
                     break;
                 case "peralte":
                     var peralte = Choice(vm.Essentials, "rPeralte");
-                    peralte.SelectedValue = peralte.Options.Last().Value;
+                    peralte.SelectedValue = peralte.Options.Last(option => option.Value != ListVariable.Value).Value; // not «Variable…» (I-74 Lote 23)
                     break;
                 case "vínculo":
                     Enter(LinkableItem(vm, ClearanceKey), "=Alta");

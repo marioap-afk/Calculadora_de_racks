@@ -14,7 +14,7 @@
 - **Hoy** cada lista y cada casilla Sí/No que puede seguir a una variable tiene a su lado un campo, «Variable de lista» o «Variable Sí/No», que se ve
   siempre. Desde que los seis sistemas tienen variables, son muchos.
 - **Con esta decisión** cada lista tiene al final la opción «Variable…». Al elegirla aparece debajo el campo donde se escribe `=NOMBRE`. Cada casilla
-  conserva su clic de siempre y tiene debajo un botón pequeño, «Variable…», que abre el campo. El campo solo se ve si se pide o si ya hay una variable.
+  conserva su clic de siempre y tiene al lado o debajo un botón pequeño, «Variable…», que abre el campo. El campo solo se ve si se pide o si ya hay una variable.
 - **Lo que notará quien usa RackCad:** menos campos. Una lista que sigue a una variable dice «Variable…», y debajo se ve cuál. Elegir otro valor en esa
   lista quita la variable y pone el valor. Los dibujos no cambian.
 
@@ -38,7 +38,7 @@
    antes «Desvincular». Otra variante sí se elige, y quita la variable.
 5. **Varios elementos a la vez, y solo algunos siguen a una variable** (o siguen a variables distintas): la lista enseña «Variable…» y no se cambia. Dice:
    «Algunos siguen una variable. «Desvincular» los deja con el valor que tienen, y entonces se elige aquí.»
-6. **Las casillas Sí/No.** La casilla se queda, con un clic como siempre. Debajo, el botón «Variable…» abre el campo, que acepta una variable Sí/No o una
+6. **Las casillas Sí/No.** La casilla se queda, con un clic como siempre. Junto a ella, el botón «Variable…» abre el campo, que acepta una variable Sí/No o una
    condición. Con una variable, la casilla enseña su valor y no se cambia a mano (ADR-0058 §5); «Desvincular» la devuelve.
 7. **Una lista que ahora no se puede cambiar, pero que sí puede seguir a una variable,** tiene debajo el botón «Variable…»: es la única manera de pedir el
    campo.
