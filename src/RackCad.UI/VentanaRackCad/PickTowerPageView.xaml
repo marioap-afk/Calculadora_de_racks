@@ -1,0 +1,241 @@
+<UserControl x:Class="RackCad.UI.VentanaRackCad.PickTowerPageView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:RackCad.UI.VentanaRackCad"
+             AutomationProperties.Name="Página Torre de picking"
+             FontFamily="Segoe UI"
+             FontSize="12">
+    <!-- I-79 (Lote 1): «Nuevo › Torre de picking» of the RackCad window. Its data context is PickTowerPageViewModel: the cross-section of a
+         picking tower (the tower, the table of levels), its findings, the count of positions and the preview of the lateral schematic, which
+         the code-behind draws from the very schematic «Insertar en el dibujo…» hands to AutoCAD (RACKTORREINSERTAR). Nothing is saved. -->
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/RackCad.UI;component/VentanaRackCad/RackCadUtilityStyles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+            <Style x:Key="TowerField" TargetType="StackPanel">
+                <Setter Property="Width" Value="150" />
+                <Setter Property="Margin" Value="0,0,10,6" />
+            </Style>
+            <Style x:Key="TowerHead" TargetType="TextBlock">
+                <Setter Property="Foreground" Value="{DynamicResource ShellTextSecondaryBrush}" />
+                <Setter Property="TextWrapping" Value="Wrap" />
+                <Setter Property="VerticalAlignment" Value="Bottom" />
+                <Setter Property="Margin" Value="0,0,6,3" />
+            </Style>
+            <Style x:Key="TowerCell" TargetType="Control">
+                <Setter Property="Margin" Value="0,0,6,0" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+            </Style>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <ScrollViewer x:Name="TowerPageScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
+        <StackPanel Margin="14,10">
+            <!-- The crumb: «Nuevo › Torre de picking». -->
+            <WrapPanel Margin="0,0,0,2">
+                <Button x:Name="TowerCrumbNuevoButton" Content="Nuevo" Style="{StaticResource UtLinkButton}"
+                        AutomationProperties.Name="Volver a Nuevo desde Torre de picking" Click="OnHomeClick" />
+                <TextBlock Text=" › Torre de picking" VerticalAlignment="Center" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
+            </WrapPanel>
+
+            <TextBlock x:Name="TowerPageTitle" Text="Torre de picking" Style="{StaticResource UtPageTitle}" />
+            <TextBlock x:Name="TowerIntroText" Style="{StaticResource UtText}" Text="{x:Static local:PickTowerPageViewModel.IntroText}" />
+
+            <!-- The tower: its name, its fronts, the height of the load, the two blocks and the tunnel. -->
+            <TextBlock Text="La torre" Style="{StaticResource SectionTitle}" />
+            <WrapPanel x:Name="TowerFields">
+                <StackPanel Style="{StaticResource TowerField}" Width="220">
+                    <TextBlock Text="Nombre" Style="{StaticResource FieldLabel}" />
+                    <TextBox x:Name="TowerNameBox" Style="{StaticResource FieldBox}" Text="{Binding NameText, UpdateSourceTrigger=PropertyChanged}"
+                             AutomationProperties.Name="Nombre de la torre" />
+                </StackPanel>
+                <StackPanel Style="{StaticResource TowerField}">
+                    <TextBlock Text="Frentes" Style="{StaticResource FieldLabel}" />
+                    <TextBox x:Name="TowerFrontsBox" Style="{StaticResource FieldBox}" Text="{Binding FrontsText, UpdateSourceTrigger=PropertyChanged}"
+                             AutomationProperties.Name="Frentes de la torre" ToolTip="Cuántos frentes (carriles lado a lado) tiene la torre a lo largo." />
+                </StackPanel>
+                <StackPanel Style="{StaticResource TowerField}">
+                    <TextBlock Text="Alto de la carga (in)" Style="{StaticResource FieldLabel}" />
+                    <TextBox x:Name="TowerLoadBox" Style="{StaticResource FieldBox}" Text="{Binding LoadHeightText, UpdateSourceTrigger=PropertyChanged}"
+                             AutomationProperties.Name="Alto de la carga" ToolTip="Alto de la tarima con su carga, para dibujarla y revisar que quepa entre niveles." />
+                </StackPanel>
+                <StackPanel Style="{StaticResource TowerField}">
+                    <TextBlock Text="Fondo del bloque izquierdo (in)" Style="{StaticResource FieldLabel}" />
+                    <TextBox x:Name="TowerLeftBlockBox" Style="{StaticResource FieldBox}" Text="{Binding LeftBlockText, UpdateSourceTrigger=PropertyChanged}"
+                             AutomationProperties.Name="Fondo del bloque izquierdo" />
+                </StackPanel>
+                <StackPanel Style="{StaticResource TowerField}">
+                    <TextBlock Text="Ancho del túnel (in)" Style="{StaticResource FieldLabel}" />
+                    <TextBox x:Name="TowerTunnelWidthBox" Style="{StaticResource FieldBox}" Text="{Binding TunnelWidthText, UpdateSourceTrigger=PropertyChanged}"
+                             AutomationProperties.Name="Ancho del túnel" />
+                </StackPanel>
+                <StackPanel Style="{StaticResource TowerField}">
+                    <TextBlock Text="Alto libre del túnel (in)" Style="{StaticResource FieldLabel}" />
+                    <TextBox x:Name="TowerTunnelClearBox" Style="{StaticResource FieldBox}" Text="{Binding TunnelClearText, UpdateSourceTrigger=PropertyChanged}"
+                             AutomationProperties.Name="Alto libre del túnel" />
+                </StackPanel>
+                <StackPanel Style="{StaticResource TowerField}">
+                    <TextBlock Text="Peralte de la viga (in)" Style="{StaticResource FieldLabel}" />
+                    <TextBox x:Name="TowerTunnelBeamBox" Style="{StaticResource FieldBox}" Text="{Binding TunnelBeamText, UpdateSourceTrigger=PropertyChanged}"
+                             AutomationProperties.Name="Peralte de la viga del túnel" />
+                </StackPanel>
+                <StackPanel Style="{StaticResource TowerField}">
+                    <TextBlock Text="Fondo del bloque derecho (in)" Style="{StaticResource FieldLabel}" />
+                    <TextBox x:Name="TowerRightBlockBox" Style="{StaticResource FieldBox}" Text="{Binding RightBlockText, UpdateSourceTrigger=PropertyChanged}"
+                             AutomationProperties.Name="Fondo del bloque derecho" />
+                </StackPanel>
+            </WrapPanel>
+
+            <!-- The levels, from the floor up: elevation, depth per position and a lane per side. -->
+            <TextBlock Text="Niveles (del piso hacia arriba)" Style="{StaticResource SectionTitle}" />
+            <TextBlock Style="{StaticResource UtText}"
+                       Text="La izquierda se carga por la cara izquierda y corre hacia la derecha; la derecha, al revés. Bajo la viga del túnel un carril cabe en su bloque; arriba puede cruzar la torre." />
+            <Grid x:Name="TowerLevelsHead" Grid.IsSharedSizeScope="False">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="34" />
+                    <ColumnDefinition Width="86" />
+                    <ColumnDefinition Width="86" />
+                    <ColumnDefinition Width="136" />
+                    <ColumnDefinition Width="72" />
+                    <ColumnDefinition Width="136" />
+                    <ColumnDefinition Width="72" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Column="0" Text="Nivel" Style="{StaticResource TowerHead}" />
+                <TextBlock Grid.Column="1" Text="Elevación (in)" Style="{StaticResource TowerHead}" />
+                <TextBlock Grid.Column="2" Text="Fondo por posición (in)" Style="{StaticResource TowerHead}" />
+                <TextBlock Grid.Column="3" Text="Izquierda" Style="{StaticResource TowerHead}" />
+                <TextBlock Grid.Column="4" Text="Posiciones" Style="{StaticResource TowerHead}" />
+                <TextBlock Grid.Column="5" Text="Derecha" Style="{StaticResource TowerHead}" />
+                <TextBlock Grid.Column="6" Text="Posiciones" Style="{StaticResource TowerHead}" />
+            </Grid>
+            <ItemsControl x:Name="TowerLevelsList" ItemsSource="{Binding Levels}" Focusable="False" AutomationProperties.Name="Niveles de la torre">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="{x:Type local:PickTowerLevelRow}">
+                        <StackPanel Margin="0,0,0,4">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="34" />
+                                    <ColumnDefinition Width="86" />
+                                    <ColumnDefinition Width="86" />
+                                    <ColumnDefinition Width="136" />
+                                    <ColumnDefinition Width="72" />
+                                    <ColumnDefinition Width="136" />
+                                    <ColumnDefinition Width="72" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="{Binding NumberText}" VerticalAlignment="Center" FontWeight="SemiBold" />
+                                <TextBox Grid.Column="1" Style="{StaticResource FieldBox}" Margin="0,0,6,0"
+                                         Text="{Binding ElevationText, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Elevación del nivel" />
+                                <TextBox Grid.Column="2" Style="{StaticResource FieldBox}" Margin="0,0,6,0"
+                                         Text="{Binding PositionDepthText, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Fondo por posición del nivel" />
+                                <ComboBox Grid.Column="3" Style="{StaticResource TowerCell}" ItemsSource="{Binding LaneTypes}" DisplayMemberPath="Label"
+                                          SelectedItem="{Binding LeftType}" AutomationProperties.Name="Carril de la izquierda" />
+                                <TextBox Grid.Column="4" Style="{StaticResource FieldBox}" Margin="0,0,6,0"
+                                         Text="{Binding LeftPositionsText, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Posiciones de la izquierda" />
+                                <ComboBox Grid.Column="5" Style="{StaticResource TowerCell}" ItemsSource="{Binding LaneTypes}" DisplayMemberPath="Label"
+                                          SelectedItem="{Binding RightType}" AutomationProperties.Name="Carril de la derecha" />
+                                <TextBox Grid.Column="6" Style="{StaticResource FieldBox}" Margin="0,0,6,0"
+                                         Text="{Binding RightPositionsText, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Posiciones de la derecha" />
+                                <Button Grid.Column="7" Content="Quitar" Padding="8,2" Style="{StaticResource SecondaryButtonStyle}" VerticalAlignment="Center"
+                                        AutomationProperties.Name="Quitar el nivel" Click="OnRemoveLevelClick" />
+                            </Grid>
+                            <TextBlock Text="{Binding ErrorText}" Style="{StaticResource UtError}" Margin="34,2,0,0"
+                                       Visibility="{Binding HasError, Converter={StaticResource UtFlagToVisibility}}" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <WrapPanel Margin="0,4,0,0">
+                <Button x:Name="TowerAddLevelButton" Content="Agregar nivel" Padding="10,3" Margin="0,0,8,4" Style="{StaticResource SecondaryButtonStyle}"
+                        AutomationProperties.Name="Agregar un nivel a la torre" Click="OnAddLevelClick" />
+                <Button x:Name="TowerExampleButton" Content="Volver al ejemplo" Padding="10,3" Margin="0,0,8,4" Style="{StaticResource SecondaryButtonStyle}"
+                        ToolTip="Vuelve a la torre genérica con la que abre la página." AutomationProperties.Name="Volver al ejemplo de torre" Click="OnExampleClick" />
+            </WrapPanel>
+
+            <!-- What stops the insertion, and what is only said. -->
+            <Border x:Name="TowerErrorsPanel" Style="{StaticResource UtWarning}" BorderBrush="{DynamicResource ShellStatusErrorBrush}"
+                    Visibility="{Binding HasErrors, Converter={StaticResource UtFlagToVisibility}}" AutomationProperties.Name="Errores del corte">
+                <ItemsControl x:Name="TowerErrorsList" ItemsSource="{Binding Errors}" Focusable="False">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding}" Style="{StaticResource UtPlain}" Foreground="{DynamicResource ShellStatusErrorBrush}" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Border>
+            <Border x:Name="TowerWarningsPanel" Style="{StaticResource UtWarning}"
+                    Visibility="{Binding HasWarnings, Converter={StaticResource UtFlagToVisibility}}" AutomationProperties.Name="Avisos del corte">
+                <ItemsControl x:Name="TowerWarningsList" ItemsSource="{Binding Warnings}" Focusable="False">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding}" Style="{StaticResource UtPlain}" Foreground="{DynamicResource ShellStatusWarningBrush}" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Border>
+
+            <!-- The count of positions. -->
+            <StackPanel x:Name="TowerCountPanel" Visibility="{Binding HasCount, Converter={StaticResource UtFlagToVisibility}}">
+                <TextBlock Text="Posiciones" Style="{StaticResource SectionTitle}" />
+                <ItemsControl x:Name="TowerCountList" ItemsSource="{Binding CountLines}" Focusable="False" AutomationProperties.Name="Posiciones por nivel">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding}" Style="{StaticResource UtPlain}" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock x:Name="TowerByTypeText" Text="{Binding ByTypeText}" Style="{StaticResource UtPlain}" Margin="0,4,0,0" />
+                <TextBlock x:Name="TowerTotalText" Text="{Binding TotalText}" Style="{StaticResource UtPlain}" FontWeight="SemiBold" Margin="0,2,0,0" />
+            </StackPanel>
+
+            <!-- The preview of the lateral schematic: the very object «Insertar en el dibujo…» hands to AutoCAD. -->
+            <TextBlock Text="Vista lateral (esquema)" Style="{StaticResource SectionTitle}" />
+            <Border x:Name="TowerPreviewPanel" BorderThickness="1" CornerRadius="6" Padding="6" MaxHeight="380"
+                    BorderBrush="{DynamicResource ShellBorderBrush}" Background="{DynamicResource ShellSurfaceBrush}"
+                    Visibility="{Binding HasSchematic, Converter={StaticResource UtFlagToVisibility}}" AutomationProperties.Name="Vista previa de la torre">
+                <Viewbox Stretch="Uniform" StretchDirection="Both">
+                    <Canvas x:Name="TowerPreviewCanvas" />
+                </Viewbox>
+            </Border>
+            <TextBlock x:Name="TowerNoPreviewText" Style="{StaticResource UtText}" Text="Sin vista previa mientras el corte tenga errores."
+                       Visibility="{Binding HasErrors, Converter={StaticResource UtFlagToVisibility}}" />
+
+            <!-- «Insertar en el dibujo…»: the door of the window (RACKTORREINSERTAR); its reason when it is off. -->
+            <WrapPanel Margin="0,8,0,4">
+                <Button x:Name="TowerInsertButton" Content="Insertar en el dibujo…" Padding="14,5" Margin="0,0,10,4" VerticalAlignment="Center"
+                        Style="{StaticResource PrimaryButtonStyle}" IsEnabled="{Binding CanInsert}" ToolTipService.ShowOnDisabled="True"
+                        ToolTip="Pide el punto de inserción en AutoCAD y dibuja la vista lateral como un esquema suelto; un «U» lo deshace."
+                        AutomationProperties.Name="Insertar la torre en el dibujo" Click="OnInsertClick" />
+                <TextBlock x:Name="TowerInsertReasonText" Text="{Binding InsertReason}" TextWrapping="Wrap" MaxWidth="520" VerticalAlignment="Center"
+                           Margin="0,0,0,4" Foreground="{DynamicResource ShellTextSecondaryBrush}"
+                           Visibility="{Binding HasInsertReason, Converter={StaticResource UtFlagToVisibility}}" />
+            </WrapPanel>
+
+            <!-- The answer of AutoCAD: what was drawn (or why not), the units advisory and the line of the command line. -->
+            <Border x:Name="TowerStatusPanel"
+                    Visibility="{Binding HasStatus, Converter={StaticResource UtFlagToVisibility}}" AutomationProperties.Name="Respuesta de AutoCAD a la torre">
+                <Border.Style>
+                    <Style TargetType="Border" BasedOn="{StaticResource UtBanner}">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding StatusFailed}" Value="True">
+                                <Setter Property="BorderBrush" Value="{DynamicResource ShellStatusErrorBrush}" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <StackPanel>
+                    <TextBlock x:Name="TowerStatusText" Text="{Binding StatusText}" Style="{StaticResource UtPlain}" FontWeight="SemiBold" />
+                    <TextBlock x:Name="TowerUnitsText" Text="{Binding UnitsText}" Style="{StaticResource UtPlain}" Margin="0,6,0,0"
+                               Foreground="{DynamicResource ShellStatusWarningBrush}"
+                               Visibility="{Binding HasUnitsNotice, Converter={StaticResource UtFlagToVisibility}}" />
+                    <TextBlock x:Name="TowerReportLabel" Text="En la línea de órdenes:" Margin="0,8,0,2" Foreground="{DynamicResource ShellTextSecondaryBrush}"
+                               Visibility="{Binding HasReport, Converter={StaticResource UtFlagToVisibility}}" />
+                    <TextBlock x:Name="TowerReportText" Text="{Binding ReportText}" Style="{StaticResource UtMono}"
+                               Visibility="{Binding HasReport, Converter={StaticResource UtFlagToVisibility}}" />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

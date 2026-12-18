@@ -569,6 +569,7 @@ public class RackCadWindowListTests
     [InlineData(RackCadClassicAction.DesignLibrary, "RACKBIBLIOTECA ")]
     [InlineData(RackCadClassicAction.ClassicMenu, "RACKMENU ")]
     [InlineData(RackCadClassicAction.Help, "RACKAYUDA ")]
+    [InlineData(RackCadClassicAction.PickTower, "RACKTORRE ")] // I-79
     public void EachClassicActionRunsItsCommand(RackCadClassicAction action, string text)
     {
         Assert.Equal(text, RackCadClassicCommands.TextOf(action));

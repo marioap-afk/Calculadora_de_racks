@@ -39,6 +39,7 @@ namespace RackCad.UI.VentanaRackCad
             BomPage.Content = new RackBomPageView(viewModel.Bom); // T4 bom: the page «BOM y lista de racks»
             WarehousePage.Content = new WarehousePageView(viewModel.Warehouse); // T5 al: the page «Almacén»
             StructuralSectionPage.Content = new StructuralSectionPageView(viewModel.StructuralSection); // T7 per: «Nuevo › Perfil estructural»
+            PickTowerPage.Content = new PickTowerPageView(viewModel.PickTower); // I-79: «Nuevo › Torre de picking»
 
             _viewModel.PropertyChanged += OnViewModelPropertyChanged;
             SizeChanged += OnSizeChanged;

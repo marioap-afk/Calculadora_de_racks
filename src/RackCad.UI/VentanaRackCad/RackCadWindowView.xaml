@@ -753,6 +753,9 @@
                     <!-- T7 per: «Nuevo › Perfil estructural», the inspector of RACKSECCION (StructuralSectionPageView, placed here by the code-behind). -->
                     <ContentControl x:Name="StructuralSectionPage" Focusable="False"
                                     Visibility="{Binding IsStructuralSectionPage, Converter={StaticResource FlagToVisibility}}" />
+                    <!-- I-79: «Nuevo › Torre de picking», the cross-section of a picking tower (PickTowerPageView, placed here by the code-behind). -->
+                    <ContentControl x:Name="PickTowerPage" Focusable="False"
+                                    Visibility="{Binding IsPickTowerPage, Converter={StaticResource FlagToVisibility}}" />
                 </Grid>
             </DockPanel>
         </Grid>

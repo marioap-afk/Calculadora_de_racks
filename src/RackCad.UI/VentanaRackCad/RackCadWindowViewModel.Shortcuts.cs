@@ -62,6 +62,7 @@ namespace RackCad.UI.VentanaRackCad
                 if (ask.Target == RackCadShortcutTarget.RackProperties) ShowRackPropertiesByShortcut(ask);
                 else if (ask.Target == RackCadShortcutTarget.NewCabecera) StartNewCabeceraByShortcut(ask); // T7 cab: RACKCABECERA and RCB
                 else if (ask.Target == RackCadShortcutTarget.StructuralSection) ShowStructuralSectionByShortcut(ask); // T7 per: RACKSECCION
+                else if (ask.Target == RackCadShortcutTarget.PickTower) ShowPickTowerByShortcut(ask); // I-79: RACKTORRE
                 else ShowVariablesByShortcut(ask);
             });
         }

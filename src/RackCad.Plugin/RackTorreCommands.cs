@@ -1,0 +1,101 @@
+using Autodesk.AutoCAD.Runtime;
+using RackCad.Application.Diagnostics;
+using RackCad.Application.VentanaRackCad;
+using RackCad.Plugin.Drawing.PickTower;
+using RackCad.Plugin.VentanaRackCad;
+using AcApplication = Autodesk.AutoCAD.ApplicationServices.Application;
+
+namespace RackCad.Plugin
+{
+    /// <summary>
+    /// I-79 (Lote 1): the commands of the page «Torre de picking» of the RackCad window. <b>RACKTORRE</b> opens the page, as RACKSECCION opens
+    /// «Perfil estructural». <b>RACKTORREINSERTAR</b> takes the request that waits in the door (<see cref="RackCadRackDoorPort"/>) and draws
+    /// its schematic: the units advisory, the point asked FIRST (a cancelled point creates nothing), definition and reference in ONE
+    /// transaction, so one «U» undoes it, and one regen. The command computes no geometry: the schematic is the one the page previewed.
+    /// Without a request, or for a request of another drawing, it inserts nothing. The tower stays a loose block with no rack data.
+    /// </summary>
+    public sealed class RackTorreCommands
+    {
+        [CommandMethod("RACKTORRE", RackCadWindowShortcuts.WindowFlags)]
+        public void RackTorre()
+        {
+            try
+            {
+                var document = AcApplication.DocumentManager.MdiActiveDocument;
+                if (document == null) return;
+                RackCadWindowShortcuts.Open(document, new RackCadShortcutAsk(RackCadShortcutTarget.PickTower, null, null));
+            }
+            catch (System.Exception ex)
+            {
+                RackCommandSupport.Report(ex);
+            }
+        }
+
+        [CommandMethod("RACKTORREINSERTAR")]
+        public void RackTorreInsertar()
+        {
+            var door = RackCadRackDoorPort.Current;
+            var document = AcApplication.DocumentManager.MdiActiveDocument;
+            if (document == null) return;
+
+            var pending = RackCadRackDoorPort.TakePendingPickTowerInsert();
+            if (pending == null)
+            {
+                document.Editor.WriteMessage("\n" + PickTowerDoorRules.NoRequestText);
+                return;
+            }
+
+            // From here what runs is the insertion of the window, never a foreign change of the drawing.
+            door?.Started(pending.RequestId);
+            var request = pending.Request;
+            PickTowerInserted answer;
+            string report = null;
+            try
+            {
+                if (pending.Document != RackCadRackDoorPort.KeyOf(document))
+                {
+                    answer = PickTowerDoorRules.Refused(request.RequestId, PickTowerDoorRules.OtherDrawingText);
+                }
+                else if (PickTowerDoorRules.RefusalOf(request) is string refusal)
+                {
+                    answer = PickTowerDoorRules.Refused(request.RequestId, refusal);
+                }
+                else
+                {
+                    // I-05: warn once if the drawing is not in inches. The schematic is in inches and nothing converts it.
+                    var unitsWarned = RackUnitsGuard.WarnIfNotInches(document);
+                    var outcome = PickTowerInsertService.Insert(document, request.Schematic);
+                    report = PickTowerDoorRules.ReportOf(request.Schematic, outcome.BlockName, outcome.Placed, outcome.Success ? null : outcome.ErrorMessage);
+                    answer = AnswerOf(request, outcome, report, unitsWarned);
+                }
+            }
+            catch (System.Exception ex)
+            {
+                // What escapes here came BEFORE anything was created: the units advisory or the point.
+                RackCommandSupport.Report(ex);
+                answer = PickTowerDoorRules.Failed(request.RequestId, ex.Message, null, false);
+            }
+
+            door?.AnswerPickTowerInsert(answer);
+
+            // The line of the command line, after the answer: whatever fails now, the page already knows what happened.
+            if (report == null) return;
+            try
+            {
+                document.Editor.WriteMessage("\n" + report);
+            }
+            catch (System.Exception ex)
+            {
+                RackLog.Exception("RackTorreCommands.RackTorreInsertar (línea de órdenes)", ex);
+            }
+        }
+
+        private static PickTowerInserted AnswerOf(PickTowerInsertRequest request, PickTowerInsertOutcome outcome, string report, bool unitsWarned)
+        {
+            if (!outcome.Success && outcome.Placed) return PickTowerDoorRules.DrawnButFailed(request.RequestId, outcome.BlockName, outcome.ErrorMessage, report, unitsWarned);
+            if (!outcome.Success) return PickTowerDoorRules.Failed(request.RequestId, outcome.ErrorMessage, report, unitsWarned);
+            if (!outcome.Placed) return PickTowerDoorRules.Cancelled(request.RequestId, report, unitsWarned);
+            return PickTowerDoorRules.Inserted(request.RequestId, outcome.BlockName, report, unitsWarned);
+        }
+    }
+}

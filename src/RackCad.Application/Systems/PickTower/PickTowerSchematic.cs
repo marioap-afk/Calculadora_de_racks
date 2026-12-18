@@ -1,0 +1,275 @@
+using System;
+using System.Collections.Generic;
+using RackCad.Domain.Systems.PickTower;
+
+namespace RackCad.Application.Systems.PickTower
+{
+    /// <summary>
+    /// I-79 (Lote 1): what a curve of the lateral schematic is. The structure (floor, posts, beam, beds and pallets) goes to layer 0 «por
+    /// bloque»; the arrows of the flow and the dimension lines are annotation (decision D-08).
+    /// </summary>
+    public enum PickTowerSchematicRole
+    {
+        Floor,
+        Post,
+        Beam,
+        Bed,
+        Pallet,
+        Arrow,
+        Dimension,
+    }
+
+    /// <summary>I-79 (Lote 1): where a text of the schematic hangs from its point: its left end, its middle or its right end.</summary>
+    public enum PickTowerTextAlign
+    {
+        Left,
+        Center,
+        Right,
+    }
+
+    /// <summary>I-79 (Lote 1): a point of the schematic, in inches; X along the depth of the tower from its left face, Y up from the floor.</summary>
+    public readonly record struct PickTowerPoint(double X, double Y);
+
+    /// <summary>I-79 (Lote 1): one polyline of the schematic.</summary>
+    public sealed record PickTowerCurve(PickTowerSchematicRole Role, IReadOnlyList<PickTowerPoint> Points, bool IsClosed);
+
+    /// <summary>
+    /// I-79 (Lote 1): one text of the schematic. <see cref="Position"/> is its alignment point: the text is centered on it vertically and
+    /// hangs from it as <see cref="Align"/> says.
+    /// </summary>
+    public sealed record PickTowerText(PickTowerPoint Position, double Height, string Text, PickTowerTextAlign Align);
+
+    /// <summary>
+    /// I-79 (Lote 1): the lateral view of a tower as a schematic: the polylines and texts the preview of the page draws and AutoCAD inserts,
+    /// the very same object (as the plan of «Perfil estructural»). <see cref="Section"/> is the cross-section it was built from; the door
+    /// checks that the two travel together.
+    /// </summary>
+    public sealed record PickTowerSchematic(
+        PickTowerSection Section,
+        PickTowerCount Count,
+        string Title,
+        IReadOnlyList<PickTowerCurve> Curves,
+        IReadOnlyList<PickTowerText> Texts)
+    {
+        /// <summary>
+        /// The box that holds every curve and every text (a text's width estimated from its length), so a preview can fit it: min X, min Y,
+        /// max X, max Y.
+        /// </summary>
+        public (double MinX, double MinY, double MaxX, double MaxY) Bounds()
+        {
+            double minX = double.MaxValue, minY = double.MaxValue, maxX = double.MinValue, maxY = double.MinValue;
+            void Take(double x, double y)
+            {
+                minX = Math.Min(minX, x);
+                minY = Math.Min(minY, y);
+                maxX = Math.Max(maxX, x);
+                maxY = Math.Max(maxY, y);
+            }
+
+            foreach (var curve in Curves)
+                foreach (var point in curve.Points) Take(point.X, point.Y);
+
+            foreach (var text in Texts)
+            {
+                var width = EstimatedWidth(text);
+                var left = text.Align == PickTowerTextAlign.Left ? text.Position.X
+                    : text.Align == PickTowerTextAlign.Right ? text.Position.X - width
+                    : text.Position.X - width / 2;
+                Take(left, text.Position.Y - text.Height / 2);
+                Take(left + width, text.Position.Y + text.Height / 2);
+            }
+
+            return minX > maxX ? (0, 0, 0, 0) : (minX, minY, maxX, maxY);
+        }
+
+        /// <summary>The width a text takes, estimated as AutoCAD's standard style draws it (about 0.6 of its height per character).</summary>
+        public static double EstimatedWidth(PickTowerText text) => (text?.Text?.Length ?? 0) * (text?.Height ?? 0) * 0.6;
+    }
+
+    /// <summary>
+    /// I-79 (Lote 1): builds the lateral schematic of a valid cross-section (no error of <see cref="PickTowerRules"/>): the floor, the posts at
+    /// the two outer faces and at the two edges of the tunnel, the beam over the tunnel, and per level the bed and the pallets of each lane,
+    /// with an arrow for the flow (one head for Dinámico and the picking cell, two for Push Back), the number of the level at its left and its
+    /// count at the right; below, the depths of the blocks, the tunnel and the tower; above, the title with the total of positions.
+    /// </summary>
+    public static class PickTowerSchematicBuilder
+    {
+        /// <summary>The width of a post in the schematic (inches).</summary>
+        public const double PostWidth = 3;
+
+        /// <summary>The height of the texts (inches).</summary>
+        public const double TextHeight = 6;
+
+        /// <summary>The height of the title (inches).</summary>
+        public const double TitleHeight = 9;
+
+        /// <summary>The name of a tower with no name.</summary>
+        public const string DefaultName = "Torre de picking";
+
+        private const double ArrowHead = 6;
+
+        /// <summary>The schematic of <paramref name="section"/>; it refuses a section with errors, since its lanes would not fit.</summary>
+        public static PickTowerSchematic Build(PickTowerSection section)
+        {
+            if (section == null) throw new ArgumentNullException(nameof(section));
+            if (!PickTowerRules.IsValid(section)) throw new ArgumentException("El corte tiene errores: no se dibuja.", nameof(section));
+
+            var count = PickTowerCount.Of(section);
+            var curves = new List<PickTowerCurve>();
+            var texts = new List<PickTowerText>();
+
+            var left = section.LeftBlockDepth;
+            var tunnel = section.TunnelWidth;
+            var depth = section.TotalDepth;
+            var levels = section.LevelsOrEmpty;
+            var top = levels[levels.Count - 1];
+            var postHeight = Math.Max(section.TunnelTop, top.Elevation + section.LoadHeight);
+
+            // The floor, a little wider than the tower.
+            curves.Add(Line(PickTowerSchematicRole.Floor, -24, 0, depth + 24, 0));
+
+            // The posts: at the outer faces and at the edges of the tunnel (once when a block has no depth), inside the blocks.
+            var posts = new List<double>();
+            if (left > 0) { posts.Add(0); posts.Add(left - PostWidth); }
+            else posts.Add(0);
+            if (section.RightBlockDepth > 0) { posts.Add(left + tunnel); posts.Add(depth - PostWidth); }
+            else posts.Add(depth - PostWidth);
+            foreach (var x in Distinct(posts)) curves.Add(Box(PickTowerSchematicRole.Post, x, 0, x + PostWidth, postHeight));
+
+            // The beam over the tunnel and the tunnel itself.
+            if (section.TunnelBeamDepth > 0)
+                curves.Add(Box(PickTowerSchematicRole.Beam, left, section.TunnelClearHeight, left + tunnel, section.TunnelTop));
+            var tunnelMiddle = left + tunnel / 2;
+            texts.Add(new PickTowerText(new PickTowerPoint(tunnelMiddle, section.TunnelClearHeight / 2 + TextHeight), TextHeight, "Túnel de picking",
+                PickTowerTextAlign.Center));
+            texts.Add(new PickTowerText(new PickTowerPoint(tunnelMiddle, section.TunnelClearHeight / 2 - TextHeight), TextHeight,
+                "ancho " + PickTowerNumbers.Inches(tunnel) + " · libre " + PickTowerNumbers.Inches(section.TunnelClearHeight), PickTowerTextAlign.Center));
+
+            // The levels.
+            for (var i = 0; i < levels.Count; i++)
+            {
+                var level = levels[i];
+                AddLane(curves, section, level, level.Left, fromLeft: true);
+                AddLane(curves, section, level, level.Right, fromLeft: false);
+                var middle = level.Elevation + section.LoadHeight / 2;
+                texts.Add(new PickTowerText(new PickTowerPoint(-12, middle), TextHeight, "N" + (i + 1), PickTowerTextAlign.Right));
+                texts.Add(new PickTowerText(new PickTowerPoint(depth + 24, middle), TextHeight, count.Levels[i].ShortText(section.Fronts), PickTowerTextAlign.Left));
+            }
+
+            AddDimensions(curves, texts, section);
+
+            var name = string.IsNullOrWhiteSpace(section.Name) ? DefaultName : section.Name.Trim();
+            var title = name + " — corte esquemático · " + PickTowerNumbers.Count(count.Total) + " posiciones (" + PickTowerNumbers.Count(count.PerFront)
+                        + " por frente × " + PickTowerNumbers.Count(section.Fronts) + " " + (section.Fronts == 1 ? "frente" : "frentes") + ")";
+            texts.Add(new PickTowerText(new PickTowerPoint(depth / 2, postHeight + 18), TitleHeight, title, PickTowerTextAlign.Center));
+
+            return new PickTowerSchematic(section, count, title, curves, texts);
+        }
+
+        // One lane: its bed, a box per pallet position and the arrow of its flow. The left lane starts at the left face and runs right; the
+        // right lane starts at the right face and runs left.
+        private static void AddLane(List<PickTowerCurve> curves, PickTowerSection section, PickTowerLevel level, PickTowerLane lane, bool fromLeft)
+        {
+            var length = PickTowerRules.LaneLength(level, lane);
+            if (length <= 0) return;
+
+            var depth = section.TotalDepth;
+            var pitch = level.PositionDepth;
+            var y = level.Elevation;
+            var start = fromLeft ? 0 : depth;
+            var end = fromLeft ? length : depth - length;
+            curves.Add(Line(PickTowerSchematicRole.Bed, Math.Min(start, end), y, Math.Max(start, end), y));
+
+            var margin = Math.Min(1, pitch * 0.1);
+            for (var k = 0; k < lane.Positions; k++)
+            {
+                var cell = fromLeft ? k * pitch : depth - (k + 1) * pitch;
+                curves.Add(Box(PickTowerSchematicRole.Pallet, cell + margin, y, cell + pitch - margin, y + section.LoadHeight));
+            }
+
+            // The arrow, at the middle of the load: from the loading face into the lane; Push Back goes in and out by the same face.
+            var direction = fromLeft ? 1 : -1;
+            var inset = Math.Min(6, length * 0.2);
+            var from = start + direction * inset;
+            var to = end - direction * inset;
+            var middle = y + section.LoadHeight / 2;
+            curves.Add(Line(PickTowerSchematicRole.Arrow, from, middle, to, middle));
+            curves.Add(Head(to, middle, direction));
+            if (lane.Type == PickTowerLaneType.PushBack) curves.Add(Head(from, middle, -direction));
+        }
+
+        // Below the floor: the depths of the two blocks and of the tunnel, then the depth of the tower.
+        private static void AddDimensions(List<PickTowerCurve> curves, List<PickTowerText> texts, PickTowerSection section)
+        {
+            var left = section.LeftBlockDepth;
+            var tunnel = section.TunnelWidth;
+            var right = section.RightBlockDepth;
+            var depth = section.TotalDepth;
+
+            curves.Add(Line(PickTowerSchematicRole.Dimension, 0, -12, depth, -12));
+            foreach (var x in Distinct(new[] { 0, left, left + tunnel, depth }))
+                curves.Add(Line(PickTowerSchematicRole.Dimension, x, -16, x, -8));
+            if (left > 0) texts.Add(new PickTowerText(new PickTowerPoint(left / 2, -20), TextHeight, PickTowerNumbers.Inches(left), PickTowerTextAlign.Center));
+            texts.Add(new PickTowerText(new PickTowerPoint(left + tunnel / 2, -20), TextHeight, PickTowerNumbers.Inches(tunnel), PickTowerTextAlign.Center));
+            if (right > 0)
+                texts.Add(new PickTowerText(new PickTowerPoint(left + tunnel + right / 2, -20), TextHeight, PickTowerNumbers.Inches(right), PickTowerTextAlign.Center));
+
+            curves.Add(Line(PickTowerSchematicRole.Dimension, 0, -36, depth, -36));
+            curves.Add(Line(PickTowerSchematicRole.Dimension, 0, -40, 0, -32));
+            curves.Add(Line(PickTowerSchematicRole.Dimension, depth, -40, depth, -32));
+            texts.Add(new PickTowerText(new PickTowerPoint(depth / 2, -44), TextHeight, "Fondo total " + PickTowerNumbers.Inches(depth), PickTowerTextAlign.Center));
+        }
+
+        private static IEnumerable<double> Distinct(IEnumerable<double> values)
+        {
+            var seen = new List<double>();
+            foreach (var value in values)
+            {
+                var known = false;
+                foreach (var other in seen)
+                    if (Math.Abs(other - value) < 1e-6) known = true;
+                if (known) continue;
+                seen.Add(value);
+                yield return value;
+            }
+        }
+
+        private static PickTowerCurve Line(PickTowerSchematicRole role, double x0, double y0, double x1, double y1) =>
+            new PickTowerCurve(role, new[] { new PickTowerPoint(x0, y0), new PickTowerPoint(x1, y1) }, false);
+
+        private static PickTowerCurve Box(PickTowerSchematicRole role, double x0, double y0, double x1, double y1) =>
+            new PickTowerCurve(role, new[] { new PickTowerPoint(x0, y0), new PickTowerPoint(x1, y0), new PickTowerPoint(x1, y1), new PickTowerPoint(x0, y1) }, true);
+
+        // An open head of an arrow whose tip is at (x, y) and points along +X (direction 1) or -X (direction -1).
+        private static PickTowerCurve Head(double x, double y, int direction) =>
+            new PickTowerCurve(PickTowerSchematicRole.Arrow,
+                new[] { new PickTowerPoint(x - direction * ArrowHead, y + ArrowHead / 2), new PickTowerPoint(x, y), new PickTowerPoint(x - direction * ArrowHead, y - ArrowHead / 2) },
+                false);
+    }
+
+    /// <summary>
+    /// I-79 (Lote 1, decision D-07): the cross-section the page starts with: a generic tower, with no data of any project, that shows how the
+    /// page is filled. Two blocks of 196" beside a tunnel of 292" (87" clear, beam of 14"), 20 fronts, a load of 60" and four levels:
+    /// Dinámico 4 + 4 on the floor, Push Back 6 + 6 on the second and third, and a Dinámico of 13 that crosses the tower on the fourth.
+    /// </summary>
+    public static class PickTowerExample
+    {
+        public static PickTowerSection Create() =>
+            new PickTowerSection(
+                "Torre 1",
+                20,
+                60,
+                196,
+                292,
+                87,
+                14,
+                196,
+                new[]
+                {
+                    new PickTowerLevel(6, 49, new PickTowerLane(PickTowerLaneType.Dynamic, 4), new PickTowerLane(PickTowerLaneType.Dynamic, 4)),
+                    new PickTowerLevel(105, 49, new PickTowerLane(PickTowerLaneType.PushBack, 6), new PickTowerLane(PickTowerLaneType.PushBack, 6)),
+                    new PickTowerLevel(175, 49, new PickTowerLane(PickTowerLaneType.PushBack, 6), new PickTowerLane(PickTowerLaneType.PushBack, 6)),
+                    new PickTowerLevel(245, 49, new PickTowerLane(PickTowerLaneType.Dynamic, 13), PickTowerLane.Empty),
+                });
+    }
+}

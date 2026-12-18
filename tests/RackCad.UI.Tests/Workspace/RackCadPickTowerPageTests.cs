@@ -1,0 +1,518 @@
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Media;
+using RackCad.Application.Systems.PickTower;
+using RackCad.Application.VentanaRackCad;
+using RackCad.Application.Workspace;
+using RackCad.Domain.Systems.PickTower;
+using RackCad.UI.VentanaRackCad;
+using RackCad.UI.Workspace;
+using Xunit;
+
+namespace RackCad.UI.Tests
+{
+    /// <summary>
+    /// I-79 (Lote 1): «Nuevo › Torre de picking» of the RackCad window: the card and RACKTORRE open the page; the page reads its fields and its
+    /// table into a cross-section, says what is wrong, counts the positions and previews the schematic; «Insertar en el dibujo…» is a request
+    /// of the door with the rules of «Perfil estructural» (RACKTORREINSERTAR). Nothing is saved.
+    /// </summary>
+    public class RackCadPickTowerPageTests
+    {
+        private static readonly SessionId Session = new(7);
+
+        private sealed class TowerDoor : IRackCadPickTowerDoorPort, IRackCadShortcutPort
+        {
+            public List<PickTowerInsertRequest> Inserts { get; } = new();
+
+            public List<long> Abandoned { get; } = new();
+
+            public RackCadClassicResult Answer { get; set; } = RackCadClassicResult.Started();
+
+            public event Action<RackDesignRead>? DesignRead { add { } remove { } }
+
+            public event Action<RackDesignWritten>? DesignWritten { add { } remove { } }
+
+            public event Action<long>? RequestStarted;
+
+            public event Action<PickTowerInserted>? PickTowerInserted;
+
+            public event Action<RackCadShortcutAsk>? ShortcutAsked;
+
+            public event Action<RackCadShortcutAsk>? ShortcutDone;
+
+            public RackCadClassicResult RequestDesign(RackDoorRequest request) => RackCadClassicResult.Started();
+
+            public RackCadClassicResult RequestDynamicUpdate(RackDoorWrite write) => RackCadClassicResult.Started();
+
+            public RackCadClassicResult RequestPickTowerInsert(PickTowerInsertRequest request)
+            {
+                Inserts.Add(request);
+                return Answer;
+            }
+
+            public void Abandon(long requestId) => Abandoned.Add(requestId);
+
+            public void Start(long requestId) => RequestStarted?.Invoke(requestId);
+
+            public void Answered(PickTowerInserted answer) => PickTowerInserted?.Invoke(answer);
+
+            public RackCadShortcutAsk RackTorre()
+            {
+                var ask = new RackCadShortcutAsk(RackCadShortcutTarget.PickTower, null!, null!);
+                ShortcutAsked?.Invoke(ask);
+                if (ask.Taken) ShortcutDone?.Invoke(ask);
+                return ask;
+            }
+        }
+
+        private sealed class ClassicDouble : IRackCadClassicCommandPort
+        {
+            public List<RackCadClassicAction> Runs { get; } = new();
+
+            public RackCadClassicResult Run(RackCadClassicAction action)
+            {
+                Runs.Add(action);
+                return RackCadClassicResult.Started();
+            }
+        }
+
+        private sealed class SettingsDouble : IRackCadSettingsAccess
+        {
+            public string BlockLibraryPath => string.Empty;
+
+            public bool BlockLibraryOverridden => false;
+
+            public bool BlockLibraryExists => false;
+
+            public string DesignLibraryPath => string.Empty;
+
+            public void SetBlockLibraryPath(string? path)
+            {
+            }
+        }
+
+        private sealed class Rig
+        {
+            public Rig(bool withDoor = true)
+            {
+                Host = new WorkspacePortDouble { Snapshot = WorkspacePanelFixtures.Ready(session: 7) };
+                Summary = new WorkspaceBrowserSummaryPortDouble
+                {
+                    ListResponder = (_, _) => BrowserRackList.Ready(new[] { new BrowserRackListEntry("DIN-1", "Dinámico sur", "dynamic", new[] { "lateral" }) }),
+                };
+                Panel = new WorkspacePanelViewModel(Host, _ => { }, new WorkspaceNavigationPortDouble(), Summary, new WorkspacePilotEditPortDouble());
+                Window = new RackCadWindowViewModel(Panel, Classic, new SettingsDouble(), withDoor ? Door : null, UiSupport.LoadCatalogSafe);
+                Window.Refresh();
+            }
+
+            public WorkspacePortDouble Host { get; }
+
+            public WorkspaceBrowserSummaryPortDouble Summary { get; }
+
+            public WorkspacePanelViewModel Panel { get; }
+
+            public TowerDoor Door { get; } = new();
+
+            public ClassicDouble Classic { get; } = new();
+
+            public RackCadWindowViewModel Window { get; }
+
+            public PickTowerPageViewModel Page => Window.PickTower;
+
+            public RackCadNewSystemCard Card => Window.NewSystems.Single(c => c.Action == RackCadClassicAction.PickTower);
+
+            public void Open()
+            {
+                Window.ShowPage(RackCadWindowPage.Nuevo);
+                Window.OpenNewSystem(Card);
+            }
+        }
+
+        // ------------------------------------------------------------------ opening the page
+
+        [Fact]
+        public void TheCardOfNuevoOpensThePageUnderNuevoAndRunsNothingClassic()
+        {
+            var rig = new Rig();
+
+            Assert.Equal("Torre de picking", rig.Card.Title);
+            rig.Open();
+
+            Assert.True(rig.Window.IsPickTowerPage);
+            Assert.Equal(RackCadWindowPage.TorrePicking, rig.Window.Page);
+            Assert.Equal(new[] { RackCadWindowPage.Nuevo }, rig.Window.Sections.Where(s => s.IsActive).Select(s => s.Page).ToArray());
+            Assert.Empty(rig.Classic.Runs);
+            Assert.Empty(rig.Door.Inserts);
+            Assert.False(rig.Window.IsStructuralSectionPage);
+
+            rig.Page.GoHome();
+            Assert.True(rig.Window.IsNuevoPage);
+            Assert.False(rig.Window.IsPickTowerPage);
+        }
+
+        [Fact]
+        public void RackTorreOpensThePageAndSaysItInTheCommandLine()
+        {
+            var rig = new Rig();
+            rig.Window.ShowPage(RackCadWindowPage.Bom);
+
+            var ask = rig.Door.RackTorre();
+
+            Assert.True(ask.Taken);
+            Assert.True(rig.Window.IsPickTowerPage);
+            Assert.Equal("RackCad: «Nuevo» › «Torre de picking» en la ventana RackCad.", RackCadShortcutRules.CommandLineText(ask));
+        }
+
+        [Fact]
+        public void TheHelpGoesToThePage()
+        {
+            var rig = new Rig();
+            var row = RackCadHelpViewModel.AllRows.Single(r => r.Command == "RACKTORRE");
+
+            rig.Window.Help.GoTo(row);
+
+            Assert.True(rig.Window.IsPickTowerPage);
+        }
+
+        // ------------------------------------------------------------------ the cross-section
+
+        [Fact]
+        public void ThePageStartsWithTheExampleCountedAndDrawn()
+        {
+            var rig = new Rig();
+            var page = rig.Page;
+
+            Assert.Equal("Torre 1", page.NameText);
+            Assert.Equal("20", page.FrontsText);
+            Assert.Equal(new[] { "196", "292", "87", "14", "196", "60" },
+                new[] { page.LeftBlockText, page.TunnelWidthText, page.TunnelClearText, page.TunnelBeamText, page.RightBlockText, page.LoadHeightText });
+            Assert.Equal(4, page.Levels.Count);
+            Assert.Equal(new[] { "N1", "N2", "N3", "N4" }, page.Levels.Select(l => l.NumberText).ToArray());
+            Assert.Equal(PickTowerExample.Create() with { Levels = null! }, page.Section! with { Levels = null! });
+            Assert.False(page.HasErrors);
+            Assert.False(page.HasWarnings);
+            Assert.True(page.HasSchematic);
+            Assert.Same(page.Section, page.Schematic!.Section);
+            Assert.Equal(4, page.CountLines.Count);
+            Assert.Equal("Total de la torre: 900 posiciones (45 por frente × 20 frentes).", page.TotalText);
+            Assert.Equal("Dinámico: 420 · Push Back: 480", page.ByTypeText);
+        }
+
+        [Fact]
+        public void AFieldThatIsNotANumberStopsTheCountAndThePreview()
+        {
+            var rig = new Rig();
+
+            rig.Page.TunnelWidthText = "ancho";
+
+            Assert.True(rig.Page.HasErrors);
+            Assert.Equal(new[] { "Ancho del túnel: escribe una medida en pulgadas." }, rig.Page.Errors.ToArray());
+            Assert.Null(rig.Page.Section);
+            Assert.False(rig.Page.HasSchematic);
+            Assert.False(rig.Page.HasCount);
+            Assert.False(rig.Page.CanInsert);
+            Assert.Equal(PickTowerPageViewModel.FixFirstText, rig.Page.InsertReason);
+
+            rig.Page.TunnelWidthText = "292\"";
+            Assert.False(rig.Page.HasErrors);
+            Assert.True(rig.Page.CanInsert);
+        }
+
+        [Fact]
+        public void ARuleBrokenInALevelIsSaidUnderItsRowAndStopsTheInsertion()
+        {
+            var rig = new Rig();
+            var first = rig.Page.Levels[0];
+
+            first.LeftPositionsText = "5";
+
+            var expected = "Nivel 1, izquierda: 5 posiciones miden 245\" y el bloque izquierdo tiene 196\"; este nivel queda bajo la viga del túnel (6\" es menos que 101\") y no puede entrar al túnel.";
+            Assert.Equal(new[] { expected }, rig.Page.Errors.ToArray());
+            Assert.Equal(expected, first.ErrorText);
+            Assert.True(first.HasError);
+            Assert.False(rig.Page.Levels[1].HasError);
+            Assert.False(rig.Page.HasSchematic);
+            // The count still follows what was typed.
+            Assert.Equal("Total de la torre: 920 posiciones (46 por frente × 20 frentes).", rig.Page.TotalText);
+            Assert.False(rig.Page.CanInsert);
+
+            first.LeftPositionsText = "abc";
+            Assert.Equal("Nivel 1: las posiciones de la izquierda no son un número entero.", first.ErrorText);
+        }
+
+        [Fact]
+        public void ALaneTypeOfNoneEmptiesItsPositionsAndAChosenTypeStartsWithOne()
+        {
+            var rig = new Rig();
+            var fourth = rig.Page.Levels[3];
+
+            fourth.LeftType = PickTowerPageViewModel.OptionOf(PickTowerLaneType.None);
+            Assert.Equal("0", fourth.LeftPositionsText);
+            Assert.Contains("Nivel 4: no tiene carriles.", rig.Page.Warnings);
+            Assert.True(rig.Page.CanInsert); // a warning does not stop it
+
+            fourth.RightType = PickTowerPageViewModel.OptionOf(PickTowerLaneType.PickCell);
+            Assert.Equal("1", fourth.RightPositionsText);
+            Assert.Equal(PickTowerLaneType.PickCell, rig.Page.Section!.Levels[3].Right.Type);
+            Assert.Equal(1, rig.Page.Section.Levels[3].Right.Positions);
+            Assert.False(rig.Page.HasWarnings);
+        }
+
+        [Fact]
+        public void AddRemoveAndTheExampleAgain()
+        {
+            var rig = new Rig();
+
+            rig.Page.AddLevel();
+            Assert.Equal(5, rig.Page.Levels.Count);
+            var added = rig.Page.Levels[4];
+            Assert.Equal(("N5", "315", "49"), (added.NumberText, added.ElevationText, added.PositionDepthText));
+            Assert.Equal(PickTowerLaneType.None, added.LeftType.Type);
+            Assert.Contains("Nivel 5: no tiene carriles.", rig.Page.Warnings);
+
+            rig.Page.RemoveLevel(rig.Page.Levels[0]);
+            Assert.Equal(new[] { "N1", "N2", "N3", "N4" }, rig.Page.Levels.Select(l => l.NumberText).ToArray());
+            Assert.Equal(105, rig.Page.Section!.Levels[0].Elevation);
+
+            while (rig.Page.Levels.Count > 0) rig.Page.RemoveLevel(rig.Page.Levels[0]);
+            Assert.Contains("Agrega al menos un nivel.", rig.Page.Errors);
+            Assert.Equal(PickTowerPageViewModel.NoLevelsText, rig.Page.InsertReason);
+
+            rig.Page.ResetExample();
+            Assert.Equal(4, rig.Page.Levels.Count);
+            Assert.False(rig.Page.HasErrors);
+            Assert.True(rig.Page.HasSchematic);
+        }
+
+        // ------------------------------------------------------------------ «Insertar en el dibujo…»
+
+        [Fact]
+        public void InsertarHandsTheDoorTheSectionAndItsSchematicAndTheWindowWaits()
+        {
+            var rig = new Rig();
+            rig.Open();
+            var section = rig.Page.Section;
+            var schematic = rig.Page.Schematic;
+
+            rig.Page.Insert();
+
+            var request = Assert.Single(rig.Door.Inserts);
+            Assert.Equal(Session, request.Session);
+            Assert.Same(section, request.Section);
+            Assert.Same(schematic, request.Schematic);
+            Assert.Null(PickTowerDoorRules.RefusalOf(request));
+            Assert.True(rig.Window.IsWaitingForAutoCad);
+            Assert.True(rig.Window.CanStopWaiting);
+            Assert.Equal(PickTowerDoorRules.WaitingText, rig.Window.WaitingText);
+            Assert.True(rig.Page.IsWaiting);
+            Assert.False(rig.Page.CanInsert);
+            Assert.Equal(PickTowerDoorRules.WaitingText, rig.Page.InsertReason);
+
+            // What the user types now does not reach the request.
+            rig.Page.FrontsText = "3";
+            Assert.Equal(20, request.Section.Fronts);
+
+            rig.Door.Start(request.RequestId);
+            Assert.Equal(PickTowerDoorRules.TakenText, rig.Window.WaitingText);
+            Assert.Equal(PickTowerDoorRules.TakenText, rig.Page.InsertReason);
+            rig.Window.StopWaiting(); // AutoCAD asks the point: the window keeps waiting and says it
+            Assert.True(rig.Window.IsWaitingForAutoCad);
+            Assert.Equal(PickTowerDoorRules.TakenText, rig.Window.ActionMessage);
+            Assert.Empty(rig.Door.Abandoned);
+
+            rig.Door.Answered(PickTowerDoorRules.Inserted(request.RequestId, "RACKCAD_TORRE_Torre_1",
+                PickTowerDoorRules.ReportOf(request.Schematic, "RACKCAD_TORRE_Torre_1", true, null), unitsWarned: true));
+
+            Assert.False(rig.Window.IsWaitingForAutoCad);
+            Assert.False(rig.Page.IsWaiting);
+            Assert.StartsWith("AutoCAD insertó la torre como el bloque «RACKCAD_TORRE_Torre_1».", rig.Page.StatusText);
+            Assert.False(rig.Page.StatusFailed);
+            Assert.Equal("RackCad: torre insertada como bloque 'RACKCAD_TORRE_Torre_1' (esquema, sin datos de rack). 900 posiciones.", rig.Page.ReportText);
+            Assert.True(rig.Page.HasUnitsNotice);
+            Assert.Equal(PickTowerDoorRules.UnitsText, rig.Page.UnitsText);
+            Assert.True(rig.Page.CanInsert);
+        }
+
+        [Fact]
+        public void OnlyTheAnswerOfItsRequestCountsAndACancelledPointIsSaid()
+        {
+            var rig = new Rig();
+            rig.Open();
+            rig.Page.Insert();
+            var request = Assert.Single(rig.Door.Inserts);
+
+            rig.Door.Answered(PickTowerDoorRules.Cancelled(request.RequestId + 99, null, false));
+            Assert.True(rig.Page.IsWaiting);
+
+            rig.Door.Answered(PickTowerDoorRules.Cancelled(request.RequestId, null, false));
+            Assert.False(rig.Page.IsWaiting);
+            Assert.Equal(PickTowerDoorRules.CancelledText, rig.Page.StatusText);
+            Assert.False(rig.Page.StatusFailed);
+
+            rig.Page.Insert();
+            var second = rig.Door.Inserts[1];
+            rig.Door.Answered(PickTowerDoorRules.Failed(second.RequestId, "sin capa.", null, false));
+            Assert.True(rig.Page.StatusFailed);
+            Assert.Equal("No se pudo dibujar la torre: sin capa. El dibujo no cambió.", rig.Page.StatusText);
+        }
+
+        [Fact]
+        public void DejarDeEsperarBeforeAutoCadTakesItAbandonsTheRequest()
+        {
+            var rig = new Rig();
+            rig.Open();
+            rig.Page.Insert();
+            var request = Assert.Single(rig.Door.Inserts);
+
+            rig.Window.StopWaiting();
+
+            Assert.Equal(new[] { request.RequestId }, rig.Door.Abandoned);
+            Assert.False(rig.Window.IsWaitingForAutoCad);
+            Assert.False(rig.Page.IsWaiting);
+            Assert.Equal(PickTowerDoorRules.StoppedText, rig.Page.StatusText);
+            Assert.True(rig.Page.CanInsert);
+        }
+
+        [Fact]
+        public void ARefusalOfTheDoorIsSaidAndNothingWaits()
+        {
+            var rig = new Rig();
+            rig.Open();
+            rig.Door.Answer = RackCadClassicResult.Without(RackCadClassicStatus.Busy, "hay una orden en curso.");
+
+            rig.Page.Insert();
+
+            Assert.False(rig.Window.IsWaitingForAutoCad);
+            Assert.False(rig.Page.IsWaiting);
+            Assert.True(rig.Page.StatusFailed);
+            Assert.True(rig.Page.HasStatus);
+        }
+
+        [Fact]
+        public void WithoutADoorOrADrawingThePageCountsButDoesNotInsert()
+        {
+            var noDoor = new Rig(withDoor: false);
+            Assert.True(noDoor.Page.HasSchematic);
+            Assert.False(noDoor.Page.CanInsert);
+            Assert.Equal(PickTowerPageViewModel.NoDoorText, noDoor.Page.InsertReason);
+
+            var rig = new Rig();
+            rig.Host.Snapshot = WorkspacePanelFixtures.NoDocument();
+            rig.Window.Refresh();
+            Assert.False(rig.Page.CanInsert);
+            Assert.Equal(PickTowerPageViewModel.NoDrawingText, rig.Page.InsertReason);
+        }
+
+        // ------------------------------------------------------------------ the view (WPF in STA, no window shown)
+
+        private static IEnumerable<T> Descendants<T>(DependencyObject root)
+            where T : DependencyObject
+        {
+            var count = VisualTreeHelper.GetChildrenCount(root);
+            for (var i = 0; i < count; i++)
+            {
+                var child = VisualTreeHelper.GetChild(root, i);
+                if (child is T match) yield return match;
+                foreach (var nested in Descendants<T>(child)) yield return nested;
+            }
+        }
+
+        private static void Lay(FrameworkElement view, double width = 1100)
+        {
+            view.Measure(new Size(width, 1600));
+            view.Arrange(new Rect(0, 0, width, 1600));
+            view.UpdateLayout();
+        }
+
+        private static void Click(ButtonBase button) => button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+
+        [Fact]
+        public void TheCardOpensTheViewOfThePageWithItsRowsItsCountAndItsPreview()
+        {
+            StaTestRunner.Run(() =>
+            {
+                var rig = new Rig();
+                var view = new RackCadWindowView(rig.Window);
+                rig.Window.ShowPage(RackCadWindowPage.Nuevo);
+                Lay(view);
+
+                var card = Descendants<Button>(view.NewSystemList).Single(b => b.DataContext is RackCadNewSystemCard c && c.Action == RackCadClassicAction.PickTower);
+                Click(card);
+                Lay(view);
+
+                Assert.Empty(rig.Classic.Runs);
+                Assert.Equal(Visibility.Visible, view.PickTowerPage.Visibility);
+                var page = Assert.IsType<PickTowerPageView>(view.PickTowerPage.Content);
+                Assert.Equal("Página Torre de picking", AutomationProperties.GetName(page));
+
+                // Four rows, each with its two lists of the four types.
+                var combos = Descendants<ComboBox>(page.TowerLevelsList).ToList();
+                Assert.Equal(8, combos.Count);
+                Assert.All(combos, c => Assert.Equal(new[] { "—", "Dinámico", "Push Back", "Célula de picking" }, c.Items.Cast<PickTowerLaneTypeOption>().Select(o => o.Label).ToArray()));
+
+                // The count and the preview: every curve and text of the schematic.
+                Assert.Equal(4, page.TowerCountList.Items.Count);
+                Assert.Equal(rig.Page.Schematic!.Curves.Count + rig.Page.Schematic.Texts.Count, page.PreviewShapeCount);
+                Assert.Equal(Visibility.Visible, page.TowerPreviewPanel.Visibility);
+                Assert.True(page.TowerInsertButton.IsEnabled);
+
+                // «Agregar nivel» and «Quitar» of a row.
+                Click(page.TowerAddLevelButton);
+                Lay(view);
+                Assert.Equal(5, rig.Page.Levels.Count);
+                var remove = Descendants<Button>(page.TowerLevelsList).Where(b => (string)b.Content == "Quitar").ToList();
+                Assert.Equal(5, remove.Count);
+                Click(remove[4]);
+                Lay(view);
+                Assert.Equal(4, rig.Page.Levels.Count);
+
+                // An error hides the preview and switches the button off.
+                rig.Page.LoadHeightText = "x";
+                Lay(view);
+                Assert.Equal(0, page.PreviewShapeCount);
+                Assert.Equal(Visibility.Collapsed, page.TowerPreviewPanel.Visibility);
+                Assert.Equal(Visibility.Visible, page.TowerErrorsPanel.Visibility);
+                Assert.False(page.TowerInsertButton.IsEnabled);
+
+                Click(page.TowerExampleButton);
+                Lay(view);
+                Assert.True(page.TowerInsertButton.IsEnabled);
+
+                Click(page.TowerInsertButton);
+                Assert.Single(rig.Door.Inserts);
+
+                Click(page.TowerCrumbNuevoButton);
+                Assert.True(rig.Window.IsNuevoPage);
+                Assert.Equal(Visibility.Collapsed, view.PickTowerPage.Visibility);
+            });
+        }
+
+        [Fact]
+        public void TheNamesOfThePageDoNotRepeatTheOnesOfTheWindow()
+        {
+            StaTestRunner.Run(() =>
+            {
+                var rig = new Rig();
+                var view = new RackCadWindowView(rig.Window);
+                rig.Window.ShowPage(RackCadWindowPage.Nuevo);
+                Lay(view);
+                rig.Window.OpenPickTowerPage();
+                Lay(view);
+                var page = (PickTowerPageView)view.PickTowerPage.Content;
+
+                var pageElements = new[] { (FrameworkElement)page }.Concat(Descendants<FrameworkElement>(page)).ToList();
+                var named = pageElements.Select(AutomationProperties.GetName).Where(n => !string.IsNullOrEmpty(n)).Distinct(StringComparer.Ordinal).ToList();
+                var outside = Descendants<FrameworkElement>(view).Except(pageElements)
+                    .Select(AutomationProperties.GetName).Where(n => !string.IsNullOrEmpty(n)).ToHashSet(StringComparer.Ordinal);
+                Assert.Contains("Torre de picking", outside); // the card of «Nuevo»
+                Assert.DoesNotContain(named, outside.Contains);
+            });
+        }
+    }
+}
