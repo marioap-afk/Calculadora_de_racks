@@ -2612,7 +2612,21 @@ Lo que dejó la tabla de las plantillas con variables ([decisiones](automation/d
 - **«Añadir nivel» copia los números, no las variables.** Si la columna sigue a una variable, «Todos» dice «varía» hasta que se escribe en él.
 - **Lector de pantalla.** El campo de «Variable…» de una lista de «Todos» se llama como su columna, sin «todos los niveles».
 
+## I-78 — después del cierre (2026-12-18)
+
+Lo que dejó el larguero de un solo lado ([decisiones](automation/decisions/I-78.md) §4). Nada de esto se hace sin orden del Owner.
+- **Las plantillas de frente y de nivel no guardan los lados.** Hoy se rehúsa hacer una plantilla de un nivel con un solo lado. El Lote 24 de I-74, que se
+  esperaba, ya está en `main`.
+- **`RACKMIRROR` (I-52)** debe llamar a `SelectiveBeamSidesRules.Mirror` cuando se integre, y cambiar la frontal izquierda por la derecha.
+- **Detalles de la frontal derecha** ([decisiones](automation/decisions/I-78.md) §7): el tope de una sola cara sale en las dos frontales; con postes
+  distintos adelante y atrás, la derecha usa el troquel (estructural) o el perfil (formado) general.
+- **La matriz no se separa por lado:** el Owner lo decidió («Con las frontales basta»). No volver a proponerlo.
+
 ## I-78 — hacia un módulo de mezzanine (2026-12-18, propuesta sin código)
+
+> **Aclarado por el Owner el 2026-12-18:** el mezzanine es **modulado**, hecho con cabeceras y largueros de rack, con HSS o IPR solo en ciertas zonas. Los
+> Lotes 2, 3 y 4, que hicieron una plataforma suelta, se rechazaron.
+
 
 - **Fuente:** el análisis de la parte A de I-78 ([contrato](initiatives/I-78-mezzanines-larguero-de-un-lado.md)), hecho con planos y propuestas de
   varios proyectos de entrepiso sobre racks. El informe completo, con nombres y precios, está fuera del repositorio. Nada de esto se hace sin

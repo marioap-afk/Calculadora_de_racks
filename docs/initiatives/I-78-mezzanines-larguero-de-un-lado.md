@@ -27,7 +27,7 @@ freeze_delta_ref:
 amendment_refs: []
 ov_assignment_ref: docs/initiatives/I-78-mezzanines-larguero-de-un-lado.md §7
 decision_refs: [docs/automation/decisions/I-78.md, docs/adr/0071-larguero-de-un-solo-lado-por-celda.md]
-evidence_ref: docs/initiatives/I-78-mezzanines-larguero-de-un-lado.md §8
+evidence_ref: docs/automation/evidence/I-78-evidence.md
 automation_state_path:
 requires_ci: true
 requires_plugin_build: true
@@ -105,7 +105,8 @@ Guía corta en [decisiones](../automation/decisions/I-78.md) §6, con el DLL Deb
 
 ## 8. Resultado
 
-Estado: **READY FOR OWNER VALIDATION** (2026-12-18). La Owner Validation y la integración a `main` quedan para el Owner.
+Estado: **OWNER VALIDATION APROBADA** (2026-12-18, «Quedó bien lo de los largueros») e **INTEGRADA** ese día por orden del Owner
+([decisiones](../automation/decisions/I-78.md) §7, [evidencia](../automation/evidence/I-78-evidence.md)). Lo de abajo describe la entrega que validó.
 
 - **Candidato `699fa4b7d`**: CI verde en los cuatro trabajos (ejecución 50329224543). Commits de la rama: `e878a333c` (reclamo),
   `f8cd9ac15` (el campo), `1814ce057` (ideas del módulo de mezzanine y dos pruebas de ventana), `29c4807e4` (correcciones de la revisión; el

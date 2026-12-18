@@ -12,6 +12,15 @@ RackCad es un plugin de AutoCAD 2025 (.NET 8, C#/WPF) para diseñar y dibujar ra
 con BOM. El trunk único es `main`; Domain y Application son puros, UI usa WPF sin AutoCAD y Plugin
 es el único adaptador de la API de AutoCAD.
 
+**I-78 — larguero de un solo lado en el Selectivo — INTEGRADA** el **2026-12-18**, por orden del Owner («quisiera que eso se integrara a main y apartir
+de ahí ya trabajamos con el mezzanine»). En la matriz del Selectivo ([ADR-0071](adr/0071-larguero-de-un-solo-lado-por-celda.md)):
+- las listas «Larguero» y «Larguero trasero» tienen «Ninguno»: ese lado de la celda va sin larguero. La matriz dice «solo izq.» o «solo der.»;
+- un nivel con un solo lado no lleva tarima, parrilla ni tope, y el BOM y las posiciones de tarima no lo cuentan como si los llevara;
+- «Insertar vista…» ofrece dos frontales por fondo: «izquierdo» (adelante, la de siempre) y «derecho» (atrás, vista guardada `frontal-derecha`).
+
+Un RackCad anterior pierde el lado al guardar y dibuja la frontal derecha como la izquierda. [Contrato](initiatives/I-78-mezzanines-larguero-de-un-lado.md),
+[decisiones](automation/decisions/I-78.md) y [evidencia](automation/evidence/I-78-evidence.md).
+
 **I-74, Lote 24 — las variables de una plantilla, dentro de su tabla — INTEGRADO** el **2026-12-18**, por orden del Owner («Sí, intégralo»). En la
 página «Plantillas de dibujo», una plantilla de frente o de nivel tiene un solo formulario ([ADR-0070](adr/0070-variables-en-la-tabla-de-las-plantillas.md)):
 - los números de la tabla aceptan «=» y las listas traen «Variable…»; lo que da cada variable se lee debajo de su renglón;
@@ -1680,6 +1689,11 @@ parámetro sin default**: los tres heredados siguen siendo entradas obligatorias
 
 ## 2. Última validación real
 
+**I-78 (2026-12-18) — OWNER VALIDATION APROBADA.** El Owner, en el chat: «Quedó bien lo de los largueros». Vale para el DLL `699fa4b7d` (SHA-256
+`354CDC9E…40B6DB`). No detalló los diez casos de la [guía](automation/decisions/I-78.md) §6. El Candidato integrado, `207ec33cf`, es ese código más el
+`main` con el Lote 24 de I-74, que el Owner validó aparte, y un arreglo del nombre en las copias; no tuvo otra validación suya
+([evidencia](automation/evidence/I-78-evidence.md) §4).
+
 **I-74, Lote 24 (2026-12-18) — OWNER VALIDATION APROBADA.** El Owner, en el chat: «Listo, funciona bien». Vale para el Candidato `b0ac955da` y su DLL
 (SHA-256 `956B9815…ABC3D`). No detalló los seis casos de la [guía](automation/evidence/I-74-L24-ov-guide.md) ni señaló ningún fallo. La sesión los hizo
 antes en su AutoCAD, 6 de 6 ([decisiones](automation/decisions/I-74-L24.md) §7).
@@ -2315,10 +2329,16 @@ veredicto.
 
 ## 4. Siguiente acción
 
+### I-78: sigue el mezzanine modulado
+
+El larguero de un solo lado está en `main`. Lo siguiente, por orden del Owner, es el mezzanine **modulado**: filas hechas con cabeceras y largueros de
+rack, con HSS o IPR solo en ciertas zonas. Va en un lote propio desde `main`. Los Lotes 2, 3 y 4 de I-78 (ramas `feature/i78-l02-mezzanine`,
+`feature/i78-l03-mezzanine-guardado` y `feature/i78-l04-mezzanine-sistema`) **no se integran**: el Owner los rechazó el 2026-12-18, porque no eran eso.
+
 ### Sin trabajo activo de I-74 (Lotes 02 a 24) ni de I-77 (integrados el 2026-12-17 y el 2026-12-18)
 
-Todo está en `main`. Lo que el Lote 24 dejó fuera está en [ideas-futuras](ideas-futuras.md), «I-74 Lote 24 — después del cierre». Las ramas de I-78
-(mezzanines) y de I-79 (torres de picking) salieron de un `main` anterior a este lote: antes de integrarse toman el `main` de ese momento.
+Todo está en `main`. Lo que el Lote 24 dejó fuera está en [ideas-futuras](ideas-futuras.md), «I-74 Lote 24 — después del cierre». Las ramas de I-79
+(torres de picking) salieron de un `main` anterior a este lote: antes de integrarse toman el `main` de ese momento.
 
 ### Sin trabajo activo de I-75 ni de I-76 (integradas el 2026-12-14)
 
