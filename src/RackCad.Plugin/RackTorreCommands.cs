@@ -10,9 +10,10 @@ namespace RackCad.Plugin
     /// <summary>
     /// I-79 (Lote 1): the commands of the page «Torre de picking» of the RackCad window. <b>RACKTORRE</b> opens the page, as RACKSECCION opens
     /// «Perfil estructural». <b>RACKTORREINSERTAR</b> takes the request that waits in the door (<see cref="RackCadRackDoorPort"/>) and draws
-    /// its schematic: the units advisory, the point asked FIRST (a cancelled point creates nothing), definition and reference in ONE
-    /// transaction, so one «U» undoes it, and one regen. The command computes no geometry: the schematic is the one the page previewed.
-    /// Without a request, or for a request of another drawing, it inserts nothing. The tower stays a loose block with no rack data.
+    /// the views of its sheet (Lote 2): the units advisory, the point asked FIRST (a cancelled point creates nothing), every definition and
+    /// reference in ONE transaction, so one «U» undoes them all, and one regen. The command computes no geometry: the views are the ones the
+    /// page previewed. Without a request, or for a request of another drawing, it inserts nothing. The tower stays loose blocks with no rack
+    /// data.
     /// </summary>
     public sealed class RackTorreCommands
     {
@@ -66,7 +67,7 @@ namespace RackCad.Plugin
                 {
                     // I-05: warn once if the drawing is not in inches. The schematic is in inches and nothing converts it.
                     unitsWarned = RackUnitsGuard.WarnIfNotInches(document);
-                    outcome = PickTowerInsertService.Insert(document, request.Schematic);
+                    outcome = PickTowerInsertService.Insert(document, request.Sheet);
                     answer = null; // worded below, out of this try: what the insertion did is already decided
                 }
             }
@@ -107,7 +108,7 @@ namespace RackCad.Plugin
         {
             try
             {
-                return PickTowerDoorRules.ReportOf(request.Schematic, outcome.BlockName, outcome.Placed, outcome.Success ? null : outcome.ErrorMessage);
+                return PickTowerDoorRules.ReportOf(request.Sheet, outcome.BlockNames, outcome.Placed, outcome.Success ? null : outcome.ErrorMessage);
             }
             catch (System.Exception ex)
             {
@@ -118,10 +119,10 @@ namespace RackCad.Plugin
 
         private static PickTowerInserted AnswerOf(PickTowerInsertRequest request, PickTowerInsertOutcome outcome, string report, bool unitsWarned)
         {
-            if (!outcome.Success && outcome.Placed) return PickTowerDoorRules.DrawnButFailed(request.RequestId, outcome.BlockName, outcome.ErrorMessage, report, unitsWarned);
+            if (!outcome.Success && outcome.Placed) return PickTowerDoorRules.DrawnButFailed(request.RequestId, outcome.BlockNames, outcome.ErrorMessage, report, unitsWarned);
             if (!outcome.Success) return PickTowerDoorRules.Failed(request.RequestId, outcome.ErrorMessage, report, unitsWarned);
             if (!outcome.Placed) return PickTowerDoorRules.Cancelled(request.RequestId, report, unitsWarned);
-            return PickTowerDoorRules.Inserted(request.RequestId, outcome.BlockName, report, unitsWarned);
+            return PickTowerDoorRules.Inserted(request.RequestId, outcome.BlockNames, report, unitsWarned);
         }
     }
 }

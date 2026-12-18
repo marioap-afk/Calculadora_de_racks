@@ -20,11 +20,24 @@ namespace RackCad.UI.VentanaRackCad
 
         bool OtherRequestWaiting { get; }
 
-        string RequestInsert(PickTowerSection section, PickTowerSchematic schematic);
+        string RequestInsert(PickTowerSection section, PickTowerSheet sheet);
 
         void GoHome();
 
         void ShowError(Exception exception);
+    }
+
+    /// <summary>
+    /// I-79 (Lote 2): one choice of the list of the preview: a view of the tower by its kind and level, compared by value, so the list built
+    /// again after a change of the page still holds the choice.
+    /// </summary>
+    public sealed record PickTowerViewOption(PickTowerViewKind View, int Level, string Caption)
+    {
+        public static PickTowerViewOption Lateral { get; } = new PickTowerViewOption(PickTowerViewKind.Lateral, 0, PickTowerSchematicBuilder.LateralCaption);
+
+        public static PickTowerViewOption Of(PickTowerSchematic view) => new PickTowerViewOption(view.View, view.Level, view.Caption);
+
+        public override string ToString() => Caption;
     }
 
     /// <summary>I-79 (Lote 1): one choice of the lists «Izquierda» and «Derecha» of a level: a type of lane and its name.</summary>
@@ -189,16 +202,18 @@ namespace RackCad.UI.VentanaRackCad
     /// <summary>
     /// I-79 (Lote 1): «Nuevo › Torre de picking», the page of the window that describes the cross-section of a picking tower: its fields and
     /// its table of levels as texts, read on every change into a <see cref="PickTowerSection"/>; the findings of <see cref="PickTowerRules"/>;
-    /// the count of positions per level, per type and in total; and, when the section has no error, its lateral schematic, which the preview
-    /// draws and «Insertar en el dibujo…» hands to AutoCAD (RACKTORREINSERTAR) as a loose block. Nothing is saved (contract §9).
+    /// the count of positions per level, per type and in total; and, when the section has no error, its views (Lote 2: the lateral, the two
+    /// faces, the plan of each level and the table of positions), one of which the preview draws; «Insertar en el dibujo…» hands the views
+    /// chosen in «Vistas a insertar» to AutoCAD (RACKTORREINSERTAR), each as a loose block. Nothing is saved (contract §9).
     /// </summary>
     public sealed class PickTowerPageViewModel : ObservableObject
     {
         public const string IntroText =
             "Describe el corte de una torre de picking: un bloque de carriles a cada lado y el túnel en medio, con la viga encima. Cada nivel lleva "
             + "un carril por lado (Dinámico, Push Back o Célula de picking) con sus posiciones de fondo; la página cuenta las posiciones por nivel y "
-            + "en total. «Insertar en el dibujo…» pide el punto en AutoCAD y dibuja la vista lateral como un esquema suelto, sin datos de rack; un «U» "
-            + "lo deshace. Las medidas van en pulgadas.";
+            + "en total. «Insertar en el dibujo…» pide el punto en AutoCAD y dibuja, de izquierda a derecha, las vistas que elijas (la lateral, las "
+            + "caras, la planta de cada nivel y la tabla de posiciones), cada una como un esquema suelto, sin datos de rack; un «U» las deshace. Las "
+            + "medidas van en pulgadas.";
 
         public const string NoDoorText = "Aquí no se puede escribir el dibujo.";
 
@@ -223,6 +238,7 @@ namespace RackCad.UI.VentanaRackCad
         private readonly IPickTowerPageHost _host;
         private string _nameText;
         private string _frontsText;
+        private string _frontWidthText;
         private string _loadHeightText;
         private string _leftBlockText;
         private string _tunnelWidthText;
@@ -233,6 +249,13 @@ namespace RackCad.UI.VentanaRackCad
 
         private PickTowerSection _section;
         private PickTowerSchematic _schematic;
+        private IReadOnlyList<PickTowerSchematic> _views = Array.Empty<PickTowerSchematic>();
+        private IReadOnlyList<PickTowerViewOption> _previewViews = Array.Empty<PickTowerViewOption>();
+        private PickTowerViewOption _previewView = PickTowerViewOption.Lateral;
+        private bool _includeLateral = true;
+        private bool _includeFaces = true;
+        private bool _includePlans = true;
+        private bool _includeTable = true;
         private IReadOnlyList<string> _errors = Array.Empty<string>();
         private IReadOnlyList<string> _warnings = Array.Empty<string>();
         private IReadOnlyList<string> _countLines = Array.Empty<string>();
@@ -268,6 +291,13 @@ namespace RackCad.UI.VentanaRackCad
         {
             get => _frontsText;
             set => SetField(ref _frontsText, value);
+        }
+
+        /// <summary>Lote 2: the width of one front along the tower (inches).</summary>
+        public string FrontWidthText
+        {
+            get => _frontWidthText;
+            set => SetField(ref _frontWidthText, value);
         }
 
         public string LoadHeightText
@@ -334,10 +364,113 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>The cross-section the fields describe; null while a field is not a number.</summary>
         public PickTowerSection Section => _section;
 
-        /// <summary>The lateral schematic of the section; null while it has an error.</summary>
+        /// <summary>The view the preview draws (the one chosen in its list; the lateral by default); null while the section has an error.</summary>
         public PickTowerSchematic Schematic => _schematic;
 
         public bool HasSchematic => _schematic != null;
+
+        /// <summary>Lote 2: every view of the section, in the order of the sheet; empty while it has an error.</summary>
+        public IReadOnlyList<PickTowerSchematic> Views => _views;
+
+        /// <summary>The list of the preview: one choice per view. Built again only when the views change, so a choice stays chosen.</summary>
+        public IReadOnlyList<PickTowerViewOption> PreviewViews => _previewViews;
+
+        /// <summary>The view the preview draws. A choice that is not in the list (or null, from a list that changed) is ignored.</summary>
+        public PickTowerViewOption PreviewView
+        {
+            get => _previewView;
+            set
+            {
+                if (value == null || Equals(value, _previewView) || !_previewViews.Contains(value)) return;
+                _previewView = value;
+                OnPropertyChanged();
+                _schematic = ViewOf(_previewView);
+                OnPropertyChanged(nameof(Schematic));
+                OnPropertyChanged(nameof(HasSchematic));
+            }
+        }
+
+        // ------------------------------------------------------------------ «Vistas a insertar»
+
+        public bool IncludeLateral
+        {
+            get => _includeLateral;
+            set => SetInclude(ref _includeLateral, value);
+        }
+
+        public bool IncludeFaces
+        {
+            get => _includeFaces;
+            set => SetInclude(ref _includeFaces, value);
+        }
+
+        public bool IncludePlans
+        {
+            get => _includePlans;
+            set => SetInclude(ref _includePlans, value);
+        }
+
+        public bool IncludeTable
+        {
+            get => _includeTable;
+            set => SetInclude(ref _includeTable, value);
+        }
+
+        /// <summary>The groups of views «Insertar en el dibujo…» draws.</summary>
+        public PickTowerViewSet IncludedViews =>
+            (_includeLateral ? PickTowerViewSet.Lateral : PickTowerViewSet.None) | (_includeFaces ? PickTowerViewSet.Faces : PickTowerViewSet.None)
+            | (_includePlans ? PickTowerViewSet.Plans : PickTowerViewSet.None) | (_includeTable ? PickTowerViewSet.Table : PickTowerViewSet.None);
+
+        /// <summary>The sheet «Insertar en el dibujo…» hands to AutoCAD: the views chosen, the very objects of <see cref="Views"/>; null while the section has an error.</summary>
+        public PickTowerSheet SheetToInsert
+        {
+            get
+            {
+                if (_section == null || _views.Count == 0) return null;
+                var set = IncludedViews;
+                return PickTowerSheetBuilder.Arrange(_section, _views.Where(v => (set & PickTowerSheetBuilder.SetOf(v.View)) != 0));
+            }
+        }
+
+        private void SetInclude(ref bool field, bool value, [System.Runtime.CompilerServices.CallerMemberName] string name = null)
+        {
+            if (field == value) return;
+            field = value;
+            OnPropertyChanged(name);
+            OnPropertyChanged(nameof(IncludedViews));
+            RaiseInsert();
+        }
+
+        private PickTowerSchematic ViewOf(PickTowerViewOption option)
+        {
+            foreach (var view in _views)
+                if (option != null && view.View == option.View && view.Level == option.Level) return view;
+            return _views.Count > 0 ? _views[0] : null;
+        }
+
+        // The list of the preview follows the views; the choice stays if its view is still there, else it goes back to the lateral.
+        private void UpdatePreview()
+        {
+            if (_views.Count > 0)
+            {
+                var options = _views.Select(PickTowerViewOption.Of).ToArray();
+                if (!options.SequenceEqual(_previewViews))
+                {
+                    _previewViews = options;
+                    OnPropertyChanged(nameof(PreviewViews));
+                }
+
+                if (!_previewViews.Contains(_previewView))
+                {
+                    _previewView = _previewViews[0];
+                }
+
+                // Raised every time: a list built again may have dropped the choice of the combo, and this gives it back.
+                OnPropertyChanged(nameof(PreviewView));
+            }
+
+            _schematic = _views.Count == 0 ? null : ViewOf(_previewView);
+        }
 
         /// <summary>What stops the insertion: the fields that are not numbers and the errors of the rules.</summary>
         public IReadOnlyList<string> Errors => _errors;
@@ -370,6 +503,7 @@ namespace RackCad.UI.VentanaRackCad
             var name = (_nameText ?? string.Empty).Trim();
             var fronts = 0;
             if (!PickTowerNumbers.TryParseCount(_frontsText, out fronts)) tower.Add("Frentes: escribe un número entero.");
+            var frontWidth = Length(_frontWidthText, "Ancho de frente", tower);
             var load = Length(_loadHeightText, "Alto de la carga", tower);
             var leftBlock = Length(_leftBlockText, "Fondo del bloque izquierdo", tower);
             var tunnelWidth = Length(_tunnelWidthText, "Ancho del túnel", tower);
@@ -394,7 +528,7 @@ namespace RackCad.UI.VentanaRackCad
             PickTowerSection section = null;
             if (errors.Count == 0)
             {
-                section = new PickTowerSection(name, fronts, load, leftBlock, tunnelWidth, tunnelClear, tunnelBeam, rightBlock, levels);
+                section = new PickTowerSection(name, fronts, load, leftBlock, tunnelWidth, tunnelClear, tunnelBeam, rightBlock, levels) { FrontWidth = frontWidth };
                 foreach (var issue in PickTowerRules.Check(section))
                 {
                     (issue.IsError ? errors : warnings).Add(issue.Text);
@@ -410,7 +544,8 @@ namespace RackCad.UI.VentanaRackCad
             _section = section;
             _errors = errors;
             _warnings = warnings;
-            _schematic = section != null && errors.Count == 0 ? PickTowerSchematicBuilder.Build(section) : null;
+            _views = section != null && errors.Count == 0 ? PickTowerSheetBuilder.Views(section) : Array.Empty<PickTowerSchematic>();
+            UpdatePreview();
 
             var count = section == null ? null : PickTowerCount.Of(section);
             _countLines = count == null ? Array.Empty<string>() : count.Levels.Select(l => l.Text(count.Fronts)).ToArray();
@@ -418,8 +553,10 @@ namespace RackCad.UI.VentanaRackCad
             _byTypeText = count == null ? string.Empty : count.ByTypeText;
 
             OnPropertyChanged(nameof(Section));
+            OnPropertyChanged(nameof(Views));
             OnPropertyChanged(nameof(Schematic));
             OnPropertyChanged(nameof(HasSchematic));
+            OnPropertyChanged(nameof(SheetToInsert));
             OnPropertyChanged(nameof(Errors));
             OnPropertyChanged(nameof(HasErrors));
             OnPropertyChanged(nameof(Warnings));
@@ -438,6 +575,7 @@ namespace RackCad.UI.VentanaRackCad
             {
                 SetText(ref _nameText, section.Name, nameof(NameText));
                 SetText(ref _frontsText, section.Fronts.ToString(System.Globalization.CultureInfo.InvariantCulture), nameof(FrontsText));
+                SetText(ref _frontWidthText, PickTowerNumbers.Plain(section.FrontWidth), nameof(FrontWidthText));
                 SetText(ref _loadHeightText, PickTowerNumbers.Plain(section.LoadHeight), nameof(LoadHeightText));
                 SetText(ref _leftBlockText, PickTowerNumbers.Plain(section.LeftBlockDepth), nameof(LeftBlockText));
                 SetText(ref _tunnelWidthText, PickTowerNumbers.Plain(section.TunnelWidth), nameof(TunnelWidthText));
@@ -492,7 +630,8 @@ namespace RackCad.UI.VentanaRackCad
                 if (!_host.HasInsertDoor) return NoDoorText;
                 if (_request.HasValue) return _taken ? PickTowerDoorRules.TakenText : PickTowerDoorRules.WaitingText;
                 if (Levels.Count == 0) return NoLevelsText;
-                if (_schematic == null) return FixFirstText;
+                if (_views.Count == 0) return FixFirstText;
+                if (IncludedViews == PickTowerViewSet.None) return PickTowerDoorRules.NoViewsText;
                 if (_host.OtherRequestWaiting) return OtherRequestText;
                 if (!_host.HasDrawing) return NoDrawingText;
                 return null;
@@ -501,11 +640,11 @@ namespace RackCad.UI.VentanaRackCad
 
         public bool IsWaiting => _request.HasValue;
 
-        /// <summary>«Insertar en el dibujo…»: the section and its schematic, the ones the preview shows, go to the door.</summary>
+        /// <summary>«Insertar en el dibujo…»: the section and the sheet of the views chosen, the very views the preview shows, go to the door.</summary>
         public void Insert()
         {
             if (!CanInsert) return;
-            var refusal = _host.RequestInsert(_section, _schematic);
+            var refusal = _host.RequestInsert(_section, SheetToInsert);
             if (refusal != null) SetStatus(refusal, failed: true, report: string.Empty, unitsWarned: false);
             RaiseInsert();
         }

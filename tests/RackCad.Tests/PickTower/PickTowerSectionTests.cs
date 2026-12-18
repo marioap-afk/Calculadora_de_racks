@@ -55,7 +55,7 @@ namespace RackCad.Tests
             return new TheoryData<string, PickTowerSection, string>
             {
                 { "sin frentes", good with { Fronts = 0 }, "Frentes: pon al menos 1 frente." },
-                { "demasiados frentes", good with { Fronts = PickTowerRules.MaxFronts + 1 }, "Frentes: como máximo 10,000." },
+                { "demasiados frentes", good with { Fronts = PickTowerRules.MaxFronts + 1 }, "Frentes: como máximo 500." },
                 { "sin alto de carga", good with { LoadHeight = 0 }, "Alto de la carga: debe ser mayor que 0." },
                 { "alto de carga no numérico", good with { LoadHeight = double.NaN }, "Alto de la carga: debe ser mayor que 0." },
                 { "bloque izquierdo negativo", good with { LeftBlockDepth = -1 }, "Fondo del bloque izquierdo: no puede ser negativo." },
@@ -481,29 +481,42 @@ namespace RackCad.Tests
         public void TheDoorRefusesNothingAMismatchAndASectionWithErrors()
         {
             var section = PickTowerExample.Create();
-            var schematic = PickTowerSchematicBuilder.Build(section);
-            var other = PickTowerSchematicBuilder.Build(PickTowerExample.Create());
+            var sheet = PickTowerSheetBuilder.Build(section, PickTowerViewSet.All);
+            var other = PickTowerSheetBuilder.Build(PickTowerExample.Create(), PickTowerViewSet.All);
 
             Assert.Equal(PickTowerDoorRules.NothingToInsertText, PickTowerDoorRules.RefusalOf(null));
             Assert.Equal(PickTowerDoorRules.NothingToInsertText, PickTowerDoorRules.RefusalOf(new PickTowerInsertRequest(1, Session, section, null)));
-            Assert.Equal(PickTowerDoorRules.NothingToInsertText, PickTowerDoorRules.RefusalOf(new PickTowerInsertRequest(1, Session, null, schematic)));
+            Assert.Equal(PickTowerDoorRules.NothingToInsertText, PickTowerDoorRules.RefusalOf(new PickTowerInsertRequest(1, Session, null, sheet)));
             Assert.Equal(PickTowerDoorRules.MismatchText, PickTowerDoorRules.RefusalOf(new PickTowerInsertRequest(1, Session, section, other)));
-            Assert.Null(PickTowerDoorRules.RefusalOf(new PickTowerInsertRequest(1, Session, section, schematic)));
+            Assert.Null(PickTowerDoorRules.RefusalOf(new PickTowerInsertRequest(1, Session, section, sheet)));
+
+            // Lote 2: a sheet with no view, and a sheet of this section that carries a view of another one.
+            Assert.Equal(PickTowerDoorRules.NoViewsText,
+                PickTowerDoorRules.RefusalOf(new PickTowerInsertRequest(1, Session, section, PickTowerSheetBuilder.Build(section, PickTowerViewSet.None))));
+            var mixed = sheet with { Views = new[] { sheet.Views[0], other.Views[1] } };
+            Assert.Equal(PickTowerDoorRules.MismatchText, PickTowerDoorRules.RefusalOf(new PickTowerInsertRequest(1, Session, section, mixed)));
 
             var broken = section with { Fronts = 0 };
-            Assert.Equal(PickTowerDoorRules.ErrorsText, PickTowerDoorRules.RefusalOf(new PickTowerInsertRequest(1, Session, broken, schematic with { Section = broken })));
+            var brokenSheet = new PickTowerSheet(broken, sheet.Count, new[] { new PickTowerPlacedView(sheet.Views[0].Schematic with { Section = broken }, 0) });
+            Assert.Equal(PickTowerDoorRules.ErrorsText, PickTowerDoorRules.RefusalOf(new PickTowerInsertRequest(1, Session, broken, brokenSheet)));
         }
 
         [Fact]
         public void TheAnswersOfTheDoorSayWhatHappened()
         {
-            var inserted = PickTowerDoorRules.Inserted(3, "RACKCAD_TORRE_Torre_1", "linea", unitsWarned: true);
+            var inserted = PickTowerDoorRules.Inserted(3, new[] { "RACKCAD_TORRE_Torre_1" }, "linea", unitsWarned: true);
             Assert.True(inserted.Inserted);
             Assert.False(inserted.Failed);
             Assert.Equal(3, inserted.RequestId);
             Assert.Contains("«RACKCAD_TORRE_Torre_1»", inserted.Message, StringComparison.Ordinal);
             Assert.Contains("Un «U» lo deshace.", inserted.Message, StringComparison.Ordinal);
             Assert.True(inserted.UnitsWarned);
+            Assert.Equal(new[] { "RACKCAD_TORRE_Torre_1" }, inserted.BlockNames);
+
+            // Lote 2: several views, several blocks, one «U».
+            var several = PickTowerDoorRules.Inserted(3, new[] { "A", "B_CARA_IZQUIERDA" }, "linea", unitsWarned: false);
+            Assert.Equal("AutoCAD insertó la torre en 2 bloques: «A», «B_CARA_IZQUIERDA». Son esquemas sueltos, sin datos de rack: no salen en la lista "
+                         + "de la ventana ni se reabren. Un «U» los deshace todos.", several.Message);
 
             var cancelled = PickTowerDoorRules.Cancelled(3, null, false);
             Assert.False(cancelled.Inserted);
@@ -514,10 +527,12 @@ namespace RackCad.Tests
             Assert.True(failed.Failed);
             Assert.Equal("No se pudo dibujar la torre: sin capa. El dibujo no cambió.", failed.Message);
 
-            var late = PickTowerDoorRules.DrawnButFailed(3, "B", "regen.", null, false);
+            var late = PickTowerDoorRules.DrawnButFailed(3, new[] { "B" }, "regen.", null, false);
             Assert.True(late.Inserted);
             Assert.True(late.Failed);
             Assert.DoesNotContain("no cambió", late.Message, StringComparison.Ordinal);
+            Assert.Equal("AutoCAD insertó la torre en 2 bloques: «B», «C», pero después falló: regen. Revisa el dibujo: un «U» deshace la inserción.",
+                PickTowerDoorRules.DrawnButFailed(3, new[] { "B", "C" }, "regen.", null, false).Message);
 
             Assert.Equal(PickTowerDoorRules.OtherDrawingText, PickTowerDoorRules.Refused(3, PickTowerDoorRules.OtherDrawingText).Message);
             Assert.Equal(PickTowerDoorRules.NothingToInsertText, PickTowerDoorRules.Refused(3, " ").Message);
@@ -526,11 +541,13 @@ namespace RackCad.Tests
         [Fact]
         public void TheLineOfTheCommandLineSaysTheBlockAndThePositions()
         {
-            var schematic = PickTowerSchematicBuilder.Build(PickTowerExample.Create());
+            var sheet = PickTowerSheetBuilder.Build(PickTowerExample.Create(), PickTowerViewSet.All);
 
-            Assert.Equal("RackCad: torre insertada como bloque 'B' (esquema, sin datos de rack). 900 posiciones.", PickTowerDoorRules.ReportOf(schematic, "B", true, null));
-            Assert.Equal("RackCad: insercion cancelada; no se dejo nada en el dibujo.", PickTowerDoorRules.ReportOf(schematic, null, false, null));
-            Assert.Equal("RackCad: no se pudo dibujar la torre. x", PickTowerDoorRules.ReportOf(schematic, null, false, " x "));
+            Assert.Equal("RackCad: torre insertada como bloque 'B' (esquema, sin datos de rack). 900 posiciones.", PickTowerDoorRules.ReportOf(sheet, new[] { "B" }, true, null));
+            Assert.Equal("RackCad: torre insertada en 2 bloques ('B', 'C'; esquemas, sin datos de rack). 900 posiciones.",
+                PickTowerDoorRules.ReportOf(sheet, new[] { "B", "C" }, true, null));
+            Assert.Equal("RackCad: insercion cancelada; no se dejo nada en el dibujo.", PickTowerDoorRules.ReportOf(sheet, null, false, null));
+            Assert.Equal("RackCad: no se pudo dibujar la torre. x", PickTowerDoorRules.ReportOf(sheet, null, false, " x "));
         }
 
         [Fact]

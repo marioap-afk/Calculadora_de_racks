@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using RackCad.Application.Systems.PickTower;
 using RackCad.Application.Workspace;
 using RackCad.Domain.Systems.PickTower;
@@ -6,25 +8,27 @@ using RackCad.Domain.Systems.PickTower;
 namespace RackCad.Application.VentanaRackCad
 {
     /// <summary>
-    /// I-79 (Lote 1): the page «Torre de picking» of the RackCad window asks AutoCAD to insert the lateral schematic of the cross-section it
-    /// shows (RACKTORREINSERTAR). The request carries the section and its schematic, the very objects the page built and previewed; both are
-    /// immutable, so nothing the user does afterwards reaches what AutoCAD inserts.
+    /// I-79 (Lote 1): the page «Torre de picking» of the RackCad window asks AutoCAD to insert the views of the cross-section it shows
+    /// (RACKTORREINSERTAR). The request carries the section and its sheet (Lote 2: the views chosen, laid out from left to right), whose
+    /// schematics are the very objects the page built and previewed; all are immutable, so nothing the user does afterwards reaches what
+    /// AutoCAD inserts.
     /// </summary>
-    public sealed record PickTowerInsertRequest(long RequestId, SessionId Session, PickTowerSection Section, PickTowerSchematic Schematic);
+    public sealed record PickTowerInsertRequest(long RequestId, SessionId Session, PickTowerSection Section, PickTowerSheet Sheet);
 
     /// <summary>
     /// I-79 (Lote 1): what AutoCAD answered to the request of that number. <see cref="Message"/> is what the page says; <see cref="Report"/>
     /// is the line the command line received; <see cref="UnitsWarned"/> is whether the advisory of the units (I-05) fired before the point.
+    /// <see cref="BlockNames"/> (Lote 2) are the blocks drawn, one per view, in the order of the sheet.
     /// </summary>
-    public sealed record PickTowerInserted(long RequestId, bool Inserted, bool Failed, string Message, string BlockName = null, string Report = null,
-        bool UnitsWarned = false);
+    public sealed record PickTowerInserted(long RequestId, bool Inserted, bool Failed, string Message, IReadOnlyList<string> BlockNames = null,
+        string Report = null, bool UnitsWarned = false);
 
     /// <summary>
     /// I-79 (Lote 1): the door of the page «Torre de picking», with the rules of the other doors of the window (the door of «Perfil
     /// estructural» is its model): ONE numbered request that waits BEFORE its command is handed over, only in the drawing that was active,
     /// «Dejar de esperar» (<see cref="IRackCadRackDoorPort.Abandon"/>) and <see cref="IRackCadRackDoorPort.RequestStarted"/> when the command
-    /// takes it. The command asks the insertion point and draws the schematic as a loose block (one transaction, one regen), so one «U» undoes
-    /// it; its answer comes with <see cref="PickTowerInserted"/>.
+    /// takes it. The command asks the insertion point and draws each view of the sheet as a loose block (one transaction, one regen), so one
+    /// «U» undoes them all; its answer comes with <see cref="PickTowerInserted"/>.
     /// </summary>
     public interface IRackCadPickTowerDoorPort : IRackCadRackDoorPort
     {
@@ -50,9 +54,12 @@ namespace RackCad.Application.VentanaRackCad
 
         public const string NothingToInsertText = "No hay una torre que insertar: describe el corte en la página.";
 
+        /// <summary>Lote 2: the sheet carries no view.</summary>
+        public const string NoViewsText = "Elige al menos una vista para insertar.";
+
         public const string ErrorsText = "El corte tiene errores: corrígelos en la página y vuelve a pulsar «Insertar en el dibujo…».";
 
-        public const string MismatchText = "El esquema no es el del corte de la página: no se insertó nada. Vuelve a pulsar «Insertar en el dibujo…».";
+        public const string MismatchText = "Las vistas no son las del corte de la página: no se insertó nada. Vuelve a pulsar «Insertar en el dibujo…».";
 
         public const string CancelledText = "No se insertó nada: se canceló el punto de inserción. El dibujo no cambió.";
 
@@ -75,20 +82,29 @@ namespace RackCad.Application.VentanaRackCad
         /// <summary>Why the request cannot be inserted; null when it can.</summary>
         public static string RefusalOf(PickTowerInsertRequest request)
         {
-            if (request?.Section == null || request.Schematic == null) return NothingToInsertText;
-            if (!ReferenceEquals(request.Schematic.Section, request.Section)) return MismatchText;
+            if (request?.Section == null || request.Sheet == null) return NothingToInsertText;
+            if (!ReferenceEquals(request.Sheet.Section, request.Section)) return MismatchText;
+            var views = request.Sheet.ViewsOrEmpty;
+            if (views.Count == 0) return NoViewsText;
+            foreach (var view in views)
+                if (view?.Schematic == null || !ReferenceEquals(view.Schematic.Section, request.Section)) return MismatchText;
             return PickTowerRules.IsValid(request.Section) ? null : ErrorsText;
         }
 
         /// <summary>
-        /// The answer when the schematic was drawn: its block, that it is a loose schematic (no rack: not in the list and never reopened) and
-        /// that one «U» undoes it.
+        /// The answer when the views were drawn: their blocks, that they are loose schematics (no rack: not in the list and never reopened) and
+        /// that one «U» undoes them. One block keeps the words of Lote 1.
         /// </summary>
-        public static PickTowerInserted Inserted(long requestId, string blockName, string report, bool unitsWarned) =>
-            new PickTowerInserted(requestId, true, false,
-                "AutoCAD insertó la torre como el bloque «" + (blockName ?? string.Empty) + "». Es un esquema suelto, sin datos de rack: no sale en "
-                + "la lista de la ventana ni se reabre. Un «U» lo deshace.",
-                blockName, report, unitsWarned);
+        public static PickTowerInserted Inserted(long requestId, IReadOnlyList<string> blockNames, string report, bool unitsWarned)
+        {
+            var names = NamesOf(blockNames);
+            var message = names.Count == 1
+                ? "AutoCAD insertó la torre como el bloque «" + names[0] + "». Es un esquema suelto, sin datos de rack: no sale en la lista de la "
+                  + "ventana ni se reabre. Un «U» lo deshace."
+                : "AutoCAD insertó la torre en " + names.Count + " bloques: " + Quoted(names) + ". Son esquemas sueltos, sin datos de rack: no "
+                  + "salen en la lista de la ventana ni se reabren. Un «U» los deshace todos.";
+            return new PickTowerInserted(requestId, true, false, message, names, report, unitsWarned);
+        }
 
         /// <summary>The answer when the user cancelled the point: nothing was created.</summary>
         public static PickTowerInserted Cancelled(long requestId, string report, bool unitsWarned) =>
@@ -100,24 +116,40 @@ namespace RackCad.Application.VentanaRackCad
                 "No se pudo dibujar la torre: " + (string.IsNullOrWhiteSpace(error) ? "sin detalle." : error.Trim()) + " El dibujo no cambió.",
                 null, report, unitsWarned);
 
-        /// <summary>The schematic WAS committed and what failed came after it (the regen): the answer says it is in the drawing.</summary>
-        public static PickTowerInserted DrawnButFailed(long requestId, string blockName, string error, string report, bool unitsWarned) =>
-            new PickTowerInserted(requestId, true, true,
-                "AutoCAD insertó la torre como el bloque «" + (blockName ?? string.Empty) + "», pero después falló: "
-                + (string.IsNullOrWhiteSpace(error) ? "sin detalle" : error.Trim().TrimEnd('.')) + ". Revisa el dibujo: un «U» deshace la inserción.",
-                blockName, report, unitsWarned);
+        /// <summary>The views WERE committed and what failed came after them (the regen): the answer says they are in the drawing.</summary>
+        public static PickTowerInserted DrawnButFailed(long requestId, IReadOnlyList<string> blockNames, string error, string report, bool unitsWarned)
+        {
+            var names = NamesOf(blockNames);
+            var drawn = names.Count == 1 ? "como el bloque «" + names[0] + "»" : "en " + names.Count + " bloques: " + Quoted(names);
+            return new PickTowerInserted(requestId, true, true,
+                "AutoCAD insertó la torre " + drawn + ", pero después falló: " + (string.IsNullOrWhiteSpace(error) ? "sin detalle" : error.Trim().TrimEnd('.'))
+                + ". Revisa el dibujo: un «U» deshace la inserción.",
+                names, report, unitsWarned);
+        }
 
         /// <summary>The answer when the command refused the request before asking anything (another drawing, nothing to insert).</summary>
         public static PickTowerInserted Refused(long requestId, string text) =>
             new PickTowerInserted(requestId, false, true, string.IsNullOrWhiteSpace(text) ? NothingToInsertText : text.Trim());
 
-        /// <summary>The line of the command line after the insertion (without accents, as the lines of the Plugin).</summary>
-        public static string ReportOf(PickTowerSchematic schematic, string blockName, bool placed, string error)
+        /// <summary>The line of the command line after the insertion (without accents, as the lines of the Plugin). One block keeps the words of Lote 1.</summary>
+        public static string ReportOf(PickTowerSheet sheet, IReadOnlyList<string> blockNames, bool placed, string error)
         {
             if (!string.IsNullOrWhiteSpace(error)) return "RackCad: no se pudo dibujar la torre. " + error.Trim();
             if (!placed) return "RackCad: insercion cancelada; no se dejo nada en el dibujo.";
-            var total = schematic?.Count == null ? "0" : PickTowerNumbers.Count(schematic.Count.Total);
-            return "RackCad: torre insertada como bloque '" + (blockName ?? string.Empty) + "' (esquema, sin datos de rack). " + total + " posiciones.";
+            var total = sheet?.Count == null ? "0" : PickTowerNumbers.Count(sheet.Count.Total);
+            var names = NamesOf(blockNames);
+            if (names.Count == 1)
+                return "RackCad: torre insertada como bloque '" + names[0] + "' (esquema, sin datos de rack). " + total + " posiciones.";
+            return "RackCad: torre insertada en " + names.Count + " bloques (" + string.Join(", ", names.Select(n => "'" + n + "'")) + "; esquemas, sin datos de rack). "
+                   + total + " posiciones.";
         }
+
+        private static IReadOnlyList<string> NamesOf(IReadOnlyList<string> blockNames)
+        {
+            var names = (blockNames ?? Array.Empty<string>()).Select(n => n ?? string.Empty).ToArray();
+            return names.Length == 0 ? new[] { string.Empty } : names;
+        }
+
+        private static string Quoted(IReadOnlyList<string> names) => string.Join(", ", names.Select(n => "«" + n + "»"));
     }
 }

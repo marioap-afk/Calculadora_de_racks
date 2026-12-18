@@ -41,7 +41,10 @@ namespace RackCad.Domain.Systems.PickTower
     /// picking tunnel in the middle, with a beam over the tunnel. Every length is in inches, as the rest of RackCad. <see cref="Fronts"/> is how
     /// many fronts (lanes side by side) the tower has along its length; the positions of a level are counted once per front.
     ///
-    /// A plain value: nothing of it is persisted in Lote 1. The tower becomes a saved rack in Lote 2, with its own ADR.
+    /// A plain value: nothing of it is persisted. The tower becomes a saved rack in a later lot, with its own ADR (decision D-10).
+    ///
+    /// Lote 2: <see cref="FrontWidth"/> is the width of one front along the tower, the same in every front (decision D-12), so the tower is
+    /// <see cref="Length"/> = fronts × front width long; the front views and the plans of the levels are drawn with it.
     /// </summary>
     public sealed record PickTowerSection(
         string Name,
@@ -54,6 +57,15 @@ namespace RackCad.Domain.Systems.PickTower
         double RightBlockDepth,
         IReadOnlyList<PickTowerLevel> Levels)
     {
+        /// <summary>The width of a front when nothing says otherwise (inches), the one of the drawings reviewed (decision D-12).</summary>
+        public const double DefaultFrontWidth = 45;
+
+        /// <summary>The width of one front along the tower (inches); the same in every front (decision D-04).</summary>
+        public double FrontWidth { get; init; } = DefaultFrontWidth;
+
+        /// <summary>The length of the tower along its fronts: fronts × front width.</summary>
+        public double Length => Fronts * FrontWidth;
+
         /// <summary>The depth of the whole tower, outer face to outer face.</summary>
         public double TotalDepth => LeftBlockDepth + TunnelWidth + RightBlockDepth;
 

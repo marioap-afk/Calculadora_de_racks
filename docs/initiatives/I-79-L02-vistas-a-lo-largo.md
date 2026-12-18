@@ -62,6 +62,7 @@ Proceso corto (CD-L03-05), por la orden nocturna del Owner ([decisiones](../auto
 **Reglas nuevas:**
 - el ancho de frente es mayor que 0 y como máximo 20000";
 - como máximo **500 frentes** (antes 10,000): la frontal y la planta dibujan una pieza por frente;
+- el largo de la torre (frentes × ancho de frente) es como máximo 20000", el tope de todas las medidas;
 - hay que elegir al menos una vista.
 
 ## 2. Fuera

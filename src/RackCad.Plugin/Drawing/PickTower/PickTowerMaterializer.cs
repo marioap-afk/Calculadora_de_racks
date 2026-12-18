@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 using Autodesk.AutoCAD.ApplicationServices;
@@ -12,10 +13,11 @@ using RackCad.Plugin.Systems.Shared;
 namespace RackCad.Plugin.Drawing.PickTower
 {
     /// <summary>
-    /// I-79 (Lote 1): turns the lateral schematic of a tower into ONE block definition: a polyline per curve and a text per text of the
-    /// schematic, the very object the page previewed; it computes no geometry. Structure (floor, posts, beam, beds, pallets) on layer 0
-    /// «por bloque», as the section of «Perfil estructural», so the reference decides colour, linetype and lineweight; the arrows, the
-    /// dimension lines and the texts on <c>RACKCAD_ANOTACIONES</c> (decision D-08). No rack data: it is a loose block.
+    /// I-79 (Lote 1): turns one view of a tower into ONE block definition: a polyline per curve and a text per text of the schematic, the
+    /// very object the page previewed; it computes no geometry. Structure (floor, posts, beam, beds, pallets, outlines) on layer 0 «por
+    /// bloque», as the section of «Perfil estructural», so the reference decides colour, linetype and lineweight; the arrows, the dimension
+    /// lines, the lines of the table (Lote 2) and the texts on <c>RACKCAD_ANOTACIONES</c> (decision D-08). No rack data: it is a loose block.
+    /// The name of the block is the one of the tower plus the suffix of its view (<see cref="PickTowerSchematic.BlockSuffix"/>).
     /// </summary>
     internal static class PickTowerMaterializer
     {
@@ -39,7 +41,7 @@ namespace RackCad.Plugin.Drawing.PickTower
                 for (var i = 0; i < curve.Points.Count; i++)
                     polyline.AddVertexAt(i, new Point2d(curve.Points[i].X, curve.Points[i].Y), 0.0, 0.0, 0.0);
                 polyline.Closed = curve.IsClosed;
-                if (curve.Role == PickTowerSchematicRole.Arrow || curve.Role == PickTowerSchematicRole.Dimension)
+                if (IsAnnotation(curve.Role))
                 {
                     // The annotation layer decides how they look, whatever the current color or linetype of the drawing.
                     polyline.LayerId = annotationLayerId;
@@ -94,11 +96,18 @@ namespace RackCad.Plugin.Drawing.PickTower
             return reference.ObjectId;
         }
 
+        /// <summary>The arrows, the dimension lines and the lines of the table are annotation; the rest is structure.</summary>
+        internal static bool IsAnnotation(PickTowerSchematicRole role) =>
+            role == PickTowerSchematicRole.Arrow || role == PickTowerSchematicRole.Dimension || role == PickTowerSchematicRole.Table;
+
+        // The name of the tower, cut so the suffix of the view always fits, then the suffix: the lateral keeps the name of Lote 1.
         private static string SuggestName(PickTowerSchematic schematic)
         {
             var name = schematic.Section?.Name;
             if (string.IsNullOrWhiteSpace(name)) name = "TORRE";
-            return Sanitize(BlockNamePrefix + name.Trim());
+            var head = Sanitize(BlockNamePrefix + name.Trim());
+            if (head.Length > 180) head = head.Substring(0, 180);
+            return head + Sanitize(schematic.BlockSuffix ?? string.Empty);
         }
 
         // Letters (accents folded), digits, «_» and «-»; anything else becomes «_».
@@ -129,14 +138,14 @@ namespace RackCad.Plugin.Drawing.PickTower
         }
     }
 
-    /// <summary>I-79 (Lote 1): what an insertion did: placed or not, its block, its failure, whether the failure came after the commit.</summary>
+    /// <summary>I-79 (Lote 1): what an insertion did: placed or not, its blocks (one per view), its failure, whether the failure came after the commit.</summary>
     internal sealed class PickTowerInsertOutcome
     {
-        private PickTowerInsertOutcome(bool success, bool placed, string blockName, string errorMessage)
+        private PickTowerInsertOutcome(bool success, bool placed, IReadOnlyList<string> blockNames, string errorMessage)
         {
             Success = success;
             Placed = placed;
-            BlockName = blockName;
+            BlockNames = blockNames ?? Array.Empty<string>();
             ErrorMessage = errorMessage;
         }
 
@@ -145,32 +154,33 @@ namespace RackCad.Plugin.Drawing.PickTower
 
         public bool Placed { get; }
 
-        public string BlockName { get; }
+        public IReadOnlyList<string> BlockNames { get; }
 
         public string ErrorMessage { get; }
 
-        internal static PickTowerInsertOutcome Inserted(string blockName) => new PickTowerInsertOutcome(true, true, blockName, null);
+        internal static PickTowerInsertOutcome Inserted(IReadOnlyList<string> blockNames) => new PickTowerInsertOutcome(true, true, blockNames, null);
 
         internal static PickTowerInsertOutcome Cancelled() => new PickTowerInsertOutcome(true, false, null, null);
 
         internal static PickTowerInsertOutcome Failure(string message) => new PickTowerInsertOutcome(false, false, null, message);
 
         /// <summary>The block WAS committed and what failed came after (the regen): placed, but not a success.</summary>
-        internal static PickTowerInsertOutcome FailedAfterCommit(string blockName, string message) => new PickTowerInsertOutcome(false, true, blockName, message);
+        internal static PickTowerInsertOutcome FailedAfterCommit(IReadOnlyList<string> blockNames, string message) => new PickTowerInsertOutcome(false, true, blockNames, message);
     }
 
     /// <summary>
-    /// I-79 (Lote 1): asks the insertion point FIRST (a cancelled point creates nothing) and then draws the schematic there: definition and
-    /// reference in ONE transaction, so one «U» undoes it, and one regen; the model is the insertion of «Perfil estructural».
+    /// I-79 (Lote 1): asks the insertion point FIRST (a cancelled point creates nothing) and then draws there every view of the sheet (Lote 2),
+    /// each one its definition and its reference, the first at the point and the next ones to its right as the sheet says: all in ONE
+    /// transaction, so one «U» undoes them all, and one regen; the model is the insertion of «Perfil estructural».
     /// </summary>
     internal static class PickTowerInsertService
     {
-        internal static PickTowerInsertOutcome Insert(Document document, PickTowerSchematic schematic)
+        internal static PickTowerInsertOutcome Insert(Document document, PickTowerSheet sheet)
         {
             var point = document.Editor.GetPoint(new PromptPointOptions("\nPunto de insercion de la torre (esquina izquierda, al nivel de piso): ") { AllowNone = false });
             if (point.Status != PromptStatus.OK) return PickTowerInsertOutcome.Cancelled();
 
-            string blockName = null;
+            var blockNames = new List<string>();
             var committed = false;
             try
             {
@@ -178,8 +188,13 @@ namespace RackCad.Plugin.Drawing.PickTower
                 {
                     using (var transaction = document.Database.TransactionManager.StartTransaction())
                     {
-                        var definitionId = PickTowerMaterializer.CreateBlockDefinition(document.Database, transaction, schematic, out blockName);
-                        PickTowerMaterializer.InsertReference(document.Database, transaction, definitionId, point.Value);
+                        foreach (var view in sheet.ViewsOrEmpty)
+                        {
+                            var definitionId = PickTowerMaterializer.CreateBlockDefinition(document.Database, transaction, view.Schematic, out var blockName);
+                            PickTowerMaterializer.InsertReference(document.Database, transaction, definitionId, point.Value + new Vector3d(view.OffsetX, 0.0, 0.0));
+                            blockNames.Add(blockName);
+                        }
+
                         transaction.Commit();
                         committed = true;
                     }
@@ -187,12 +202,12 @@ namespace RackCad.Plugin.Drawing.PickTower
                     SystemBlockWriter.ApplyRegen(document, regen: true);
                 }
 
-                return PickTowerInsertOutcome.Inserted(blockName);
+                return PickTowerInsertOutcome.Inserted(blockNames);
             }
             catch (System.Exception ex)
             {
                 // Before the commit nothing reached the drawing; after it (the regen failed) the tower IS in the drawing.
-                return committed ? PickTowerInsertOutcome.FailedAfterCommit(blockName, ex.Message) : PickTowerInsertOutcome.Failure(ex.Message);
+                return committed ? PickTowerInsertOutcome.FailedAfterCommit(blockNames, ex.Message) : PickTowerInsertOutcome.Failure(ex.Message);
             }
         }
     }

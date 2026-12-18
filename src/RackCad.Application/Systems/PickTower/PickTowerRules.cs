@@ -33,8 +33,11 @@ namespace RackCad.Application.Systems.PickTower
     /// </summary>
     public static class PickTowerRules
     {
-        /// <summary>The most fronts a tower takes (a bound for the count, far above the towers of the projects).</summary>
-        public const int MaxFronts = 10000;
+        /// <summary>
+        /// The most fronts a tower takes (Lote 2, decision D-13; 10,000 in Lote 1): the front views and the plans draw a piece per front, and 500
+        /// fronts of 45" are some 570 m, far above the towers of the projects.
+        /// </summary>
+        public const int MaxFronts = 500;
 
         /// <summary>
         /// The longest length of a tower, in inches (about 500 m): far above any tower, it keeps an absurd number (a typo of many digits) out
@@ -89,6 +92,12 @@ namespace RackCad.Application.Systems.PickTower
         {
             if (section.Fronts < 1) issues.Add(Error(null, "Frentes: pon al menos 1 frente."));
             else if (section.Fronts > MaxFronts) issues.Add(Error(null, "Frentes: como máximo " + Count(MaxFronts) + "."));
+
+            // Lote 2: the width of a front, and the length of the tower (fronts × width), which the front views and the plans draw.
+            if (Positive(section.FrontWidth, "Ancho de frente", issues) && section.Fronts >= 1 && section.Fronts <= MaxFronts
+                && section.Length > MaxLength + Tolerance)
+                issues.Add(Error(null, "Largo de la torre: " + Count(section.Fronts) + " frentes de " + PickTowerNumbers.Inches(section.FrontWidth) + " miden "
+                                       + PickTowerNumbers.Inches(section.Length) + "; como máximo " + PickTowerNumbers.Inches(MaxLength) + "."));
 
             Positive(section.LoadHeight, "Alto de la carga", issues);
 

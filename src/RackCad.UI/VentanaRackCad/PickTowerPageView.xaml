@@ -6,8 +6,9 @@
              FontFamily="Segoe UI"
              FontSize="12">
     <!-- I-79 (Lote 1): «Nuevo › Torre de picking» of the RackCad window. Its data context is PickTowerPageViewModel: the cross-section of a
-         picking tower (the tower, the table of levels), its findings, the count of positions and the preview of the lateral schematic, which
-         the code-behind draws from the very schematic «Insertar en el dibujo…» hands to AutoCAD (RACKTORREINSERTAR). Nothing is saved. -->
+         picking tower (the tower, the table of levels), its findings, the count of positions and the preview of one of its views (Lote 2: the
+         lateral, the faces, the plans of the levels, the table of positions), which the code-behind draws from the very schematic «Insertar en
+         el dibujo…» hands to AutoCAD (RACKTORREINSERTAR). Nothing is saved. -->
     <UserControl.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
@@ -56,6 +57,11 @@
                     <TextBlock Text="Frentes" Style="{StaticResource FieldLabel}" />
                     <TextBox x:Name="TowerFrontsBox" Style="{StaticResource FieldBox}" Text="{Binding FrontsText, UpdateSourceTrigger=PropertyChanged}"
                              AutomationProperties.Name="Frentes de la torre" ToolTip="Cuántos frentes (carriles lado a lado) tiene la torre a lo largo." />
+                </StackPanel>
+                <StackPanel Style="{StaticResource TowerField}">
+                    <TextBlock Text="Ancho de frente (in)" Style="{StaticResource FieldLabel}" />
+                    <TextBox x:Name="TowerFrontWidthBox" Style="{StaticResource FieldBox}" Text="{Binding FrontWidthText, UpdateSourceTrigger=PropertyChanged}"
+                             AutomationProperties.Name="Ancho de frente" ToolTip="Ancho de un frente a lo largo de la torre; todos los frentes miden lo mismo." />
                 </StackPanel>
                 <StackPanel Style="{StaticResource TowerField}">
                     <TextBlock Text="Alto de la carga (in)" Style="{StaticResource FieldLabel}" />
@@ -197,8 +203,24 @@
                 <TextBlock x:Name="TowerTotalText" Text="{Binding TotalText}" Style="{StaticResource UtPlain}" FontWeight="SemiBold" Margin="0,2,0,0" />
             </StackPanel>
 
-            <!-- The preview of the lateral schematic: the very object «Insertar en el dibujo…» hands to AutoCAD. -->
-            <TextBlock Text="Vista lateral (esquema)" Style="{StaticResource SectionTitle}" />
+            <!-- Lote 2: the views «Insertar en el dibujo…» draws, from left to right, each a loose block. -->
+            <TextBlock Text="Vistas a insertar" Style="{StaticResource SectionTitle}" />
+            <WrapPanel x:Name="TowerViewsPanel" AutomationProperties.Name="Vistas a insertar">
+                <CheckBox x:Name="TowerIncludeLateral" Content="Lateral (corte)" IsChecked="{Binding IncludeLateral}" Margin="0,0,16,4"
+                          AutomationProperties.Name="Insertar la vista lateral" />
+                <CheckBox x:Name="TowerIncludeFaces" Content="Cara izquierda y cara derecha" IsChecked="{Binding IncludeFaces}" Margin="0,0,16,4"
+                          AutomationProperties.Name="Insertar las caras de la torre" />
+                <CheckBox x:Name="TowerIncludePlans" Content="Planta de cada nivel" IsChecked="{Binding IncludePlans}" Margin="0,0,16,4"
+                          AutomationProperties.Name="Insertar la planta de cada nivel" />
+                <CheckBox x:Name="TowerIncludeTable" Content="Tabla de posiciones" IsChecked="{Binding IncludeTable}" Margin="0,0,16,4"
+                          AutomationProperties.Name="Insertar la tabla de posiciones" />
+            </WrapPanel>
+
+            <!-- The preview of one view: the very object «Insertar en el dibujo…» hands to AutoCAD. -->
+            <TextBlock Text="Vista previa" Style="{StaticResource SectionTitle}" />
+            <ComboBox x:Name="TowerPreviewViewBox" ItemsSource="{Binding PreviewViews}" SelectedItem="{Binding PreviewView}" DisplayMemberPath="Caption"
+                      Width="240" HorizontalAlignment="Left" Margin="0,0,0,6" AutomationProperties.Name="Vista de la vista previa"
+                      Visibility="{Binding HasSchematic, Converter={StaticResource UtFlagToVisibility}}" />
             <Border x:Name="TowerPreviewPanel" BorderThickness="1" CornerRadius="6" Padding="6" MaxHeight="380"
                     BorderBrush="{DynamicResource ShellBorderBrush}" Background="{DynamicResource ShellSurfaceBrush}"
                     Visibility="{Binding HasSchematic, Converter={StaticResource UtFlagToVisibility}}" AutomationProperties.Name="Vista previa de la torre">
@@ -213,7 +235,7 @@
             <WrapPanel Margin="0,8,0,4">
                 <Button x:Name="TowerInsertButton" Content="Insertar en el dibujo…" Padding="14,5" Margin="0,0,10,4" VerticalAlignment="Center"
                         Style="{StaticResource PrimaryButtonStyle}" IsEnabled="{Binding CanInsert}" ToolTipService.ShowOnDisabled="True"
-                        ToolTip="Pide el punto de inserción en AutoCAD y dibuja la vista lateral como un esquema suelto; un «U» lo deshace."
+                        ToolTip="Pide el punto de inserción en AutoCAD y dibuja las vistas elegidas, cada una como un esquema suelto; un «U» las deshace."
                         AutomationProperties.Name="Insertar la torre en el dibujo" Click="OnInsertClick" />
                 <TextBlock x:Name="TowerInsertReasonText" Text="{Binding InsertReason}" TextWrapping="Wrap" MaxWidth="520" VerticalAlignment="Center"
                            Margin="0,0,0,4" Foreground="{DynamicResource ShellTextSecondaryBrush}"

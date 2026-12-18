@@ -81,13 +81,13 @@ namespace RackCad.UI.VentanaRackCad
 
         void IPickTowerPageHost.ShowError(Exception exception) => ShowError(exception);
 
-        string IPickTowerPageHost.RequestInsert(PickTowerSection section, PickTowerSchematic schematic)
+        string IPickTowerPageHost.RequestInsert(PickTowerSection section, PickTowerSheet sheet)
         {
             if (_towerDoor == null) return PickTowerPageViewModel.NoDoorText;
             var session = Panel.PresentedSession;
             if (!session.HasValue) return PickTowerPageViewModel.NoDrawingText;
             if (_inFlight != null) return DoorBusyText;
-            var refusal = PickTowerDoorRules.RefusalOf(new PickTowerInsertRequest(0, session.Value, section, schematic));
+            var refusal = PickTowerDoorRules.RefusalOf(new PickTowerInsertRequest(0, session.Value, section, sheet));
             if (refusal != null) return refusal;
 
             // The request waits BEFORE it is handed over: AutoCAD may run the command, and answer, during the call (M-22). No rack in it.
@@ -99,7 +99,7 @@ namespace RackCad.UI.VentanaRackCad
             RackCadClassicResult result;
             try
             {
-                result = _towerDoor.RequestPickTowerInsert(new PickTowerInsertRequest(id, session.Value, section, schematic))
+                result = _towerDoor.RequestPickTowerInsert(new PickTowerInsertRequest(id, session.Value, section, sheet))
                          ?? RackCadClassicResult.Without(RackCadClassicStatus.Failed, "sin respuesta.");
             }
             catch (Exception ex)

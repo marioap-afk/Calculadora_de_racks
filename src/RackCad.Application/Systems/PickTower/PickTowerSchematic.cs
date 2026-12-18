@@ -5,8 +5,9 @@ using RackCad.Domain.Systems.PickTower;
 namespace RackCad.Application.Systems.PickTower
 {
     /// <summary>
-    /// I-79 (Lote 1): what a curve of the lateral schematic is. The structure (floor, posts, beam, beds and pallets) goes to layer 0 «por
-    /// bloque»; the arrows of the flow and the dimension lines are annotation (decision D-08).
+    /// I-79 (Lote 1): what a curve of a schematic is. The structure (floor, posts, beam, beds and pallets) goes to layer 0 «por bloque»; the
+    /// arrows of the flow and the dimension lines are annotation (decision D-08). Lote 2 appends <see cref="Outline"/> (the edges of the tower
+    /// and of its blocks in a plan: structure) and <see cref="Table"/> (the lines of the table of positions: annotation).
     /// </summary>
     public enum PickTowerSchematicRole
     {
@@ -17,6 +18,21 @@ namespace RackCad.Application.Systems.PickTower
         Pallet,
         Arrow,
         Dimension,
+        Outline,
+        Table,
+    }
+
+    /// <summary>
+    /// I-79 (Lote 2): which view of the tower a schematic is: the lateral (the cross-section, Lote 1), the face of the left or right block seen
+    /// from outside, the plan of one level, or the table of positions. Appended values only: the order is the one of the sheet.
+    /// </summary>
+    public enum PickTowerViewKind
+    {
+        Lateral,
+        LeftFace,
+        RightFace,
+        Plan,
+        Table,
     }
 
     /// <summary>I-79 (Lote 1): where a text of the schematic hangs from its point: its left end, its middle or its right end.</summary>
@@ -40,9 +56,12 @@ namespace RackCad.Application.Systems.PickTower
     public sealed record PickTowerText(PickTowerPoint Position, double Height, string Text, PickTowerTextAlign Align);
 
     /// <summary>
-    /// I-79 (Lote 1): the lateral view of a tower as a schematic: the polylines and texts the preview of the page draws and AutoCAD inserts,
-    /// the very same object (as the plan of «Perfil estructural»). <see cref="Section"/> is the cross-section it was built from; the door
-    /// checks that the two travel together.
+    /// I-79 (Lote 1): one view of a tower as a schematic: the polylines and texts the preview of the page draws and AutoCAD inserts, the very
+    /// same object (as the plan of «Perfil estructural»). <see cref="Section"/> is the cross-section it was built from; the door checks that
+    /// the two travel together.
+    ///
+    /// Lote 2: <see cref="View"/> says which view it is, <see cref="Level"/> the number of the level of a plan (0 otherwise) and
+    /// <see cref="Caption"/> its name in the list of the preview. Each view has its own coordinates, Y up; the floor of the elevations is Y = 0.
     /// </summary>
     public sealed record PickTowerSchematic(
         PickTowerSection Section,
@@ -51,6 +70,28 @@ namespace RackCad.Application.Systems.PickTower
         IReadOnlyList<PickTowerCurve> Curves,
         IReadOnlyList<PickTowerText> Texts)
     {
+        /// <summary>Which view of the tower this is (Lote 2); the lateral by default.</summary>
+        public PickTowerViewKind View { get; init; } = PickTowerViewKind.Lateral;
+
+        /// <summary>The number of the level of a plan, 1 at the floor; 0 for the other views.</summary>
+        public int Level { get; init; }
+
+        /// <summary>The name of the view in the list of the preview: «Lateral (corte)», «Cara izquierda», «Planta del nivel 1»…</summary>
+        public string Caption { get; init; } = PickTowerSchematicBuilder.LateralCaption;
+
+        /// <summary>
+        /// What the name of the block of this view adds to the name of the tower (<c>RACKCAD_TORRE_&lt;nombre&gt;</c>): nothing for the lateral,
+        /// so its block keeps the name of Lote 1; «_CARA_IZQUIERDA», «_CARA_DERECHA», «_PLANTA_N1»… and «_POSICIONES» for the others.
+        /// </summary>
+        public string BlockSuffix => View switch
+        {
+            PickTowerViewKind.LeftFace => "_CARA_IZQUIERDA",
+            PickTowerViewKind.RightFace => "_CARA_DERECHA",
+            PickTowerViewKind.Plan => "_PLANTA_N" + Level.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            PickTowerViewKind.Table => "_POSICIONES",
+            _ => string.Empty,
+        };
+
         /// <summary>
         /// The box that holds every curve and every text (a text's width estimated from its length), so a preview can fit it: min X, min Y,
         /// max X, max Y.
@@ -109,7 +150,20 @@ namespace RackCad.Application.Systems.PickTower
         /// <summary>The name of a tower with no name.</summary>
         public const string DefaultName = "Torre de picking";
 
-        private const double ArrowHead = 6;
+        /// <summary>The name of the lateral in the list of the preview.</summary>
+        public const string LateralCaption = "Lateral (corte)";
+
+        /// <summary>The name of the tower as the titles say it: its name, or <see cref="DefaultName"/>.</summary>
+        public static string NameOf(PickTowerSection section) =>
+            string.IsNullOrWhiteSpace(section?.Name) ? DefaultName : section.Name.Trim();
+
+        /// <summary>The height of the posts of the elevations: up to the beam of the tunnel or to the top of the load of the last level.</summary>
+        public static double PostHeight(PickTowerSection section)
+        {
+            var levels = section.LevelsOrEmpty;
+            var top = levels.Count == 0 ? null : levels[levels.Count - 1];
+            return Math.Max(section.TunnelTop, top == null ? 0 : top.Elevation + section.LoadHeight);
+        }
 
         /// <summary>The schematic of <paramref name="section"/>; it refuses a section with errors, since its lanes would not fit.</summary>
         public static PickTowerSchematic Build(PickTowerSection section)
@@ -125,8 +179,7 @@ namespace RackCad.Application.Systems.PickTower
             var tunnel = section.TunnelWidth;
             var depth = section.TotalDepth;
             var levels = section.LevelsOrEmpty;
-            var top = levels[levels.Count - 1];
-            var postHeight = Math.Max(section.TunnelTop, top.Elevation + section.LoadHeight);
+            var postHeight = PostHeight(section);
 
             // The floor, a little wider than the tower.
             curves.Add(Line(PickTowerSchematicRole.Floor, -24, 0, depth + 24, 0));
@@ -169,8 +222,7 @@ namespace RackCad.Application.Systems.PickTower
 
             AddDimensions(curves, texts, section);
 
-            var name = string.IsNullOrWhiteSpace(section.Name) ? DefaultName : section.Name.Trim();
-            var title = name + ": corte esquemático · " + PickTowerNumbers.Count(count.Total) + " posiciones (" + PickTowerNumbers.Count(count.PerFront)
+            var title = NameOf(section) + ": corte esquemático · " + PickTowerNumbers.Count(count.Total) + " posiciones (" + PickTowerNumbers.Count(count.PerFront)
                         + " por frente × " + PickTowerNumbers.Count(section.Fronts) + " " + (section.Fronts == 1 ? "frente" : "frentes") + ")";
             texts.Add(new PickTowerText(new PickTowerPoint(depth / 2, postHeight + 18), TitleHeight, title, PickTowerTextAlign.Center));
 
@@ -209,8 +261,8 @@ namespace RackCad.Application.Systems.PickTower
             if (lane.Type == PickTowerLaneType.PushBack) curves.Add(Head(from, middle, -direction));
         }
 
-        // Below the floor: the depths of the two blocks and of the tunnel, then the depth of the tower.
-        private static void AddDimensions(List<PickTowerCurve> curves, List<PickTowerText> texts, PickTowerSection section)
+        // Below the floor: the depths of the two blocks and of the tunnel, then the depth of the tower. The plans of the levels share it.
+        internal static void AddDimensions(List<PickTowerCurve> curves, List<PickTowerText> texts, PickTowerSection section)
         {
             var left = section.LeftBlockDepth;
             var tunnel = section.TunnelWidth;
@@ -231,31 +283,13 @@ namespace RackCad.Application.Systems.PickTower
             texts.Add(new PickTowerText(new PickTowerPoint(depth / 2, -44), TextHeight, "Fondo total " + PickTowerNumbers.Inches(depth), PickTowerTextAlign.Center));
         }
 
-        private static IEnumerable<double> Distinct(IEnumerable<double> values)
-        {
-            var seen = new List<double>();
-            foreach (var value in values)
-            {
-                var known = false;
-                foreach (var other in seen)
-                    if (Math.Abs(other - value) < 1e-6) known = true;
-                if (known) continue;
-                seen.Add(value);
-                yield return value;
-            }
-        }
+        private static IEnumerable<double> Distinct(IEnumerable<double> values) => PickTowerShapes.Distinct(values);
 
-        private static PickTowerCurve Line(PickTowerSchematicRole role, double x0, double y0, double x1, double y1) =>
-            new PickTowerCurve(role, new[] { new PickTowerPoint(x0, y0), new PickTowerPoint(x1, y1) }, false);
+        private static PickTowerCurve Line(PickTowerSchematicRole role, double x0, double y0, double x1, double y1) => PickTowerShapes.Line(role, x0, y0, x1, y1);
 
-        private static PickTowerCurve Box(PickTowerSchematicRole role, double x0, double y0, double x1, double y1) =>
-            new PickTowerCurve(role, new[] { new PickTowerPoint(x0, y0), new PickTowerPoint(x1, y0), new PickTowerPoint(x1, y1), new PickTowerPoint(x0, y1) }, true);
+        private static PickTowerCurve Box(PickTowerSchematicRole role, double x0, double y0, double x1, double y1) => PickTowerShapes.Box(role, x0, y0, x1, y1);
 
-        // An open head of an arrow whose tip is at (x, y) and points along +X (direction 1) or -X (direction -1).
-        private static PickTowerCurve Head(double x, double y, int direction) =>
-            new PickTowerCurve(PickTowerSchematicRole.Arrow,
-                new[] { new PickTowerPoint(x - direction * ArrowHead, y + ArrowHead / 2), new PickTowerPoint(x, y), new PickTowerPoint(x - direction * ArrowHead, y - ArrowHead / 2) },
-                false);
+        private static PickTowerCurve Head(double x, double y, int direction) => PickTowerShapes.Head(x, y, direction);
     }
 
     /// <summary>

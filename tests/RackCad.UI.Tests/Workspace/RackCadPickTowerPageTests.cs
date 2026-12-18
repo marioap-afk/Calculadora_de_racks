@@ -206,6 +206,7 @@ namespace RackCad.UI.Tests
 
             Assert.Equal("Torre 1", page.NameText);
             Assert.Equal("20", page.FrontsText);
+            Assert.Equal("45", page.FrontWidthText);
             Assert.Equal(new[] { "196", "292", "87", "14", "196", "60" },
                 new[] { page.LeftBlockText, page.TunnelWidthText, page.TunnelClearText, page.TunnelBeamText, page.RightBlockText, page.LoadHeightText });
             Assert.Equal(4, page.Levels.Count);
@@ -341,10 +342,102 @@ namespace RackCad.UI.Tests
             Assert.True(rig.Page.HasSchematic);
         }
 
+        // ------------------------------------------------------------------ Lote 2: the width of a front, the views and the preview
+
+        [Fact]
+        public void TheWidthOfAFrontIsReadAndCheckedAndLengthensThePlans()
+        {
+            var rig = new Rig();
+
+            rig.Page.FrontWidthText = "ancho";
+            Assert.Equal(new[] { "Ancho de frente: escribe una medida en pulgadas." }, rig.Page.Errors.ToArray());
+            Assert.Empty(rig.Page.Views);
+
+            rig.Page.FrontWidthText = "0";
+            Assert.Equal(new[] { "Ancho de frente: debe ser mayor que 0." }, rig.Page.Errors.ToArray());
+            Assert.False(rig.Page.CanInsert);
+
+            rig.Page.FrontWidthText = "50";
+            Assert.False(rig.Page.HasErrors);
+            Assert.Equal(50, rig.Page.Section!.FrontWidth);
+            var plan = rig.Page.Views.Single(v => v.View == PickTowerViewKind.Plan && v.Level == 1);
+            Assert.Equal(1000, plan.Curves.Where(c => c.Role == PickTowerSchematicRole.Outline).SelectMany(c => c.Points).Max(p => p.Y));
+
+            rig.Page.FrontsText = "500";
+            Assert.Equal(new[] { "Largo de la torre: 500 frentes de 50\" miden 25000\"; como máximo 20000\"." }, rig.Page.Errors.ToArray());
+        }
+
+        [Fact]
+        public void OnlyTheViewsChosenGoToTheDoorAndNoneSwitchesInsertarOff()
+        {
+            var rig = new Rig();
+            rig.Open();
+            Assert.Equal(PickTowerViewSet.All, rig.Page.IncludedViews);
+
+            rig.Page.IncludeFaces = false;
+            rig.Page.IncludePlans = false;
+            Assert.Equal(PickTowerViewSet.Lateral | PickTowerViewSet.Table, rig.Page.IncludedViews);
+            rig.Page.Insert();
+
+            var request = Assert.Single(rig.Door.Inserts);
+            Assert.Equal(new[] { PickTowerViewKind.Lateral, PickTowerViewKind.Table }, request.Sheet.Views.Select(v => v.Schematic.View).ToArray());
+            Assert.All(request.Sheet.Views, v => Assert.Contains(v.Schematic, rig.Page.Views));
+            rig.Window.StopWaiting();
+
+            rig.Page.IncludeLateral = false;
+            rig.Page.IncludeTable = false;
+            Assert.Equal(PickTowerViewSet.None, rig.Page.IncludedViews);
+            Assert.False(rig.Page.CanInsert);
+            Assert.Equal(PickTowerDoorRules.NoViewsText, rig.Page.InsertReason);
+            rig.Page.Insert();
+            Assert.Single(rig.Door.Inserts);
+
+            rig.Page.IncludeTable = true;
+            Assert.True(rig.Page.CanInsert);
+        }
+
+        [Fact]
+        public void ThePreviewShowsTheViewChosenAndKeepsItWhileTheTowerChanges()
+        {
+            var rig = new Rig();
+            var page = rig.Page;
+            Assert.Equal(new[] { "Lateral (corte)", "Cara izquierda", "Cara derecha", "Planta del nivel 1", "Planta del nivel 2", "Planta del nivel 3",
+                "Planta del nivel 4", "Tabla de posiciones" }, page.PreviewViews.Select(o => o.Caption).ToArray());
+            Assert.Equal(PickTowerViewKind.Lateral, page.Schematic!.View);
+
+            var options = page.PreviewViews;
+            page.PreviewView = page.PreviewViews.Single(o => o.Caption == "Planta del nivel 2");
+            Assert.Equal((PickTowerViewKind.Plan, 2), (page.Schematic!.View, page.Schematic.Level));
+
+            // A change of the tower draws the same view again, and the list is the same object: nothing to choose again.
+            page.FrontsText = "10";
+            Assert.Same(options, page.PreviewViews);
+            Assert.Equal((PickTowerViewKind.Plan, 2), (page.Schematic!.View, page.Schematic.Level));
+            Assert.Equal(10, page.Schematic.Section.Fronts);
+
+            // An error hides the preview and keeps the choice; fixing it brings the view back.
+            page.FrontsText = "x";
+            Assert.Null(page.Schematic);
+            page.FrontsText = "20";
+            Assert.Equal((PickTowerViewKind.Plan, 2), (page.Schematic!.View, page.Schematic.Level));
+
+            // A choice that is not in the list, or none, is ignored.
+            page.PreviewView = null!;
+            page.PreviewView = new PickTowerViewOption(PickTowerViewKind.Plan, 9, "Planta del nivel 9");
+            Assert.Equal(2, page.PreviewView.Level);
+
+            // The plan of a level that goes away falls back to the lateral.
+            page.PreviewView = page.PreviewViews.Single(o => o.Caption == "Planta del nivel 4");
+            page.RemoveLevel(page.Levels[3]);
+            Assert.Equal(7, page.PreviewViews.Count);
+            Assert.Equal(PickTowerViewOption.Lateral, page.PreviewView);
+            Assert.Equal(PickTowerViewKind.Lateral, page.Schematic!.View);
+        }
+
         // ------------------------------------------------------------------ «Insertar en el dibujo…»
 
         [Fact]
-        public void InsertarHandsTheDoorTheSectionAndItsSchematicAndTheWindowWaits()
+        public void InsertarHandsTheDoorTheSectionAndItsViewsAndTheWindowWaits()
         {
             var rig = new Rig();
             rig.Open();
@@ -356,7 +449,11 @@ namespace RackCad.UI.Tests
             var request = Assert.Single(rig.Door.Inserts);
             Assert.Equal(Session, request.Session);
             Assert.Same(section, request.Section);
-            Assert.Same(schematic, request.Schematic);
+            // Lote 2: every view, the very objects of the page; the lateral, the one of the preview, first and at the point.
+            Assert.Equal(8, request.Sheet.Views.Count);
+            Assert.Same(schematic, request.Sheet.Views[0].Schematic);
+            Assert.Equal(0, request.Sheet.Views[0].OffsetX);
+            Assert.Equal(rig.Page.Views, request.Sheet.Views.Select(v => v.Schematic));
             Assert.Null(PickTowerDoorRules.RefusalOf(request));
             Assert.True(rig.Window.IsWaitingForAutoCad);
             Assert.True(rig.Window.CanStopWaiting);
@@ -377,8 +474,8 @@ namespace RackCad.UI.Tests
             Assert.Equal(PickTowerDoorRules.TakenText, rig.Window.ActionMessage);
             Assert.Empty(rig.Door.Abandoned);
 
-            rig.Door.Answered(PickTowerDoorRules.Inserted(request.RequestId, "RACKCAD_TORRE_Torre_1",
-                PickTowerDoorRules.ReportOf(request.Schematic, "RACKCAD_TORRE_Torre_1", true, null), unitsWarned: true));
+            rig.Door.Answered(PickTowerDoorRules.Inserted(request.RequestId, new[] { "RACKCAD_TORRE_Torre_1" },
+                PickTowerDoorRules.ReportOf(request.Sheet, new[] { "RACKCAD_TORRE_Torre_1" }, true, null), unitsWarned: true));
 
             Assert.False(rig.Window.IsWaitingForAutoCad);
             Assert.False(rig.Page.IsWaiting);
@@ -456,7 +553,7 @@ namespace RackCad.UI.Tests
             rig.Door.DuringTheCall = request =>
             {
                 rig.Door.Start(request.RequestId);
-                rig.Door.Answered(PickTowerDoorRules.Inserted(request.RequestId, "RACKCAD_TORRE_Torre_1", "RackCad: torre insertada", false));
+                rig.Door.Answered(PickTowerDoorRules.Inserted(request.RequestId, new[] { "RACKCAD_TORRE_Torre_1" }, "RackCad: torre insertada", false));
             };
 
             rig.Page.Insert();
@@ -619,6 +716,46 @@ namespace RackCad.UI.Tests
                 // The table of levels, which cannot shrink, scrolls sideways on its own.
                 Assert.True(page.TowerLevelsScroll.ExtentWidth > page.TowerLevelsScroll.ViewportWidth,
                     page.TowerLevelsScroll.ExtentWidth + " <= " + page.TowerLevelsScroll.ViewportWidth);
+            });
+        }
+
+        [Fact]
+        public void TheListOfThePreviewDrawsTheViewChosenAndTheBoxesChooseTheViews()
+        {
+            StaTestRunner.Run(() =>
+            {
+                var rig = new Rig();
+                var view = new RackCadWindowView(rig.Window);
+                rig.Window.OpenPickTowerPage();
+                Lay(view);
+                var page = (PickTowerPageView)view.PickTowerPage.Content;
+
+                Assert.Equal(8, page.TowerPreviewViewBox.Items.Count);
+                Assert.Equal(PickTowerViewOption.Lateral, page.TowerPreviewViewBox.SelectedItem);
+                page.TowerPreviewViewBox.SelectedItem = page.TowerPreviewViewBox.Items.Cast<PickTowerViewOption>().Single(o => o.Caption == "Tabla de posiciones");
+                Lay(view);
+                Assert.Equal(PickTowerViewKind.Table, rig.Page.Schematic!.View);
+                Assert.Equal(rig.Page.Schematic.Curves.Count + rig.Page.Schematic.Texts.Count, page.PreviewShapeCount);
+
+                // A level added: the list grows and keeps the choice; a lane type chosen in a row keeps it too.
+                Click(page.TowerAddLevelButton);
+                Lay(view);
+                Assert.Equal(9, page.TowerPreviewViewBox.Items.Count);
+                Assert.Equal("Tabla de posiciones", ((PickTowerViewOption)page.TowerPreviewViewBox.SelectedItem).Caption);
+                var lane = Descendants<ComboBox>(page.TowerLevelsList).Last();
+                lane.SelectedItem = lane.Items.Cast<PickTowerLaneTypeOption>().Single(o => o.Type == PickTowerLaneType.Dynamic);
+                Lay(view);
+                Assert.Equal("Tabla de posiciones", ((PickTowerViewOption)page.TowerPreviewViewBox.SelectedItem).Caption);
+                Assert.Equal(rig.Page.Schematic!.Curves.Count + rig.Page.Schematic.Texts.Count, page.PreviewShapeCount);
+
+                // The boxes of «Vistas a insertar».
+                Assert.True(page.TowerIncludePlans.IsChecked);
+                page.TowerIncludePlans.IsChecked = false;
+                Assert.False(rig.Page.IncludePlans);
+                foreach (var box in new[] { page.TowerIncludeLateral, page.TowerIncludeFaces, page.TowerIncludeTable }) box.IsChecked = false;
+                Lay(view);
+                Assert.False(page.TowerInsertButton.IsEnabled);
+                Assert.Equal(PickTowerDoorRules.NoViewsText, page.TowerInsertReasonText.Text);
             });
         }
 

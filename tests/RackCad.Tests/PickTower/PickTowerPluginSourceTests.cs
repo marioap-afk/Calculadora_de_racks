@@ -39,7 +39,7 @@ namespace RackCad.Tests
             InOrder(body, "RackCadRackDoorPort.TakePendingPickTowerInsert()", "if (pending == null)", "PickTowerDoorRules.NoRequestText",
                 "door?.Started(pending.RequestId);", "pending.Document != RackCadRackDoorPort.KeyOf(document)", "PickTowerDoorRules.OtherDrawingText",
                 "PickTowerDoorRules.RefusalOf(request)", "unitsWarned = RackUnitsGuard.WarnIfNotInches(document);",
-                "outcome = PickTowerInsertService.Insert(document, request.Schematic);",
+                "outcome = PickTowerInsertService.Insert(document, request.Sheet);",
                 "catch (System.Exception ex)", "RackCommandSupport.Report(ex);", "answer = PickTowerDoorRules.Failed(request.RequestId, ex.Message, null, false);",
                 "if (outcome != null)", "report = ReportOf(request, outcome);", "answer = AnswerOf(request, outcome, report, unitsWarned);",
                 "door?.AnswerPickTowerInsert(answer);", "document.Editor.WriteMessage(\"\\n\" + report);");
@@ -50,7 +50,7 @@ namespace RackCad.Tests
             var tryBlock = body.Substring(body.IndexOf("try", StringComparison.Ordinal), body.IndexOf("catch (System.Exception ex)", StringComparison.Ordinal) - body.IndexOf("try", StringComparison.Ordinal));
             Assert.DoesNotContain("ReportOf", tryBlock);
             var report = WorkspaceHostSource.BodyOf(command, @"private static string ReportOf\(");
-            InOrder(report, "try", "return PickTowerDoorRules.ReportOf(request.Schematic, outcome.BlockName, outcome.Placed,", "catch (System.Exception ex)",
+            InOrder(report, "try", "return PickTowerDoorRules.ReportOf(request.Sheet, outcome.BlockNames, outcome.Placed,", "catch (System.Exception ex)",
                 "RackCommandSupport.Report(ex);", "return null;");
 
             // Its answer: drawn but failed after the commit, failed before it, cancelled at the point, or drawn.
@@ -68,16 +68,21 @@ namespace RackCad.Tests
             var code = WorkspaceHostSource.Code(Materializer);
             var insert = WorkspaceHostSource.BodyOf(code, @"internal static PickTowerInsertOutcome Insert\(");
 
+            // Lote 2: every view of the sheet, its definition and its reference at its offset, inside the ONE transaction.
             InOrder(insert, "GetPoint(", "if (point.Status != PromptStatus.OK) return PickTowerInsertOutcome.Cancelled();", "var committed = false;",
-                "document.LockDocument()", "StartTransaction()", "PickTowerMaterializer.CreateBlockDefinition(", "PickTowerMaterializer.InsertReference(",
-                "transaction.Commit();", "committed = true;", "SystemBlockWriter.ApplyRegen(document, regen: true);", "return PickTowerInsertOutcome.Inserted(blockName);",
-                "catch (System.Exception ex)", "committed ? PickTowerInsertOutcome.FailedAfterCommit(blockName, ex.Message) : PickTowerInsertOutcome.Failure(ex.Message);");
+                "document.LockDocument()", "StartTransaction()", "foreach (var view in sheet.ViewsOrEmpty)",
+                "PickTowerMaterializer.CreateBlockDefinition(document.Database, transaction, view.Schematic, out var blockName);",
+                "PickTowerMaterializer.InsertReference(document.Database, transaction, definitionId, point.Value + new Vector3d(view.OffsetX, 0.0, 0.0));",
+                "blockNames.Add(blockName);", "transaction.Commit();", "committed = true;", "SystemBlockWriter.ApplyRegen(document, regen: true);",
+                "return PickTowerInsertOutcome.Inserted(blockNames);",
+                "catch (System.Exception ex)", "committed ? PickTowerInsertOutcome.FailedAfterCommit(blockNames, ex.Message) : PickTowerInsertOutcome.Failure(ex.Message);");
             Assert.Equal(1, WorkspaceHostSource.Count(insert, @"StartTransaction\("));
             Assert.Equal(1, WorkspaceHostSource.Count(insert, @"GetPoint\("));
+            Assert.Equal(1, WorkspaceHostSource.Count(insert, @"\.Commit\("));
 
             // The structure takes the layer and the look of the block; the annotations, the ones of their layer, whatever is current.
             var create = WorkspaceHostSource.BodyOf(code, @"internal static ObjectId CreateBlockDefinition\(");
-            InOrder(create, "polyline.LayerId = annotationLayerId;", "polyline.ColorIndex = 256;", "polyline.Linetype = \"ByLayer\";",
+            InOrder(create, "if (IsAnnotation(curve.Role))", "polyline.LayerId = annotationLayerId;", "polyline.ColorIndex = 256;", "polyline.Linetype = \"ByLayer\";",
                 "polyline.Layer = \"0\";", "polyline.ColorIndex = 0;", "polyline.Linetype = \"ByBlock\";", "LayerId = annotationLayerId,", "ColorIndex = 256,",
                 "label.AdjustAlignment(database);");
         }
