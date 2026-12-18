@@ -298,6 +298,7 @@ namespace RackCad.Tests
                 "Project $.Header fila=$.Header dueno=Envelope",
                 "Project $.Kind fila=$.Kind dueno=Envelope",
                 "Project $.Larguero fila=$.Larguero dueno=Envelope",
+                "Project $.PickTower fila=$.PickTower dueno=Envelope", // I-79 Lote 4 (ADR-0073): the slot of the picking tower, inactive here
                 "Project $.PushBack fila=$.PushBack dueno=Container",
                 "Project $.SchemaVersion fila=$.SchemaVersion dueno=Envelope",
                 "Project $.SelectiveRack fila=$.SelectiveRack dueno=Envelope",

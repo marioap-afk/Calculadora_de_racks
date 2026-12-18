@@ -140,7 +140,7 @@ namespace RackCad.UI.Tests
 
         private sealed class Rig
         {
-            public Rig(bool withDoor = true, WarehouseLayoutValues? saved = null)
+            public Rig(bool withDoor = true, WarehouseLayoutValues? saved = null, BrowserRackListEntry? extra = null)
             {
                 Settings.WarehouseValues = saved;
                 Host = new WorkspacePortDouble { Snapshot = WorkspacePanelFixtures.Ready(session: 7) };
@@ -152,7 +152,7 @@ namespace RackCad.UI.Tests
                         new BrowserRackListEntry("SEL-2", "Selectivo B", "selective", new[] { "planta" }),
                         new BrowserRackListEntry("PB-1", "Push Back 1", "pushback", new[] { "lateral", "planta" }),
                         new BrowserRackListEntry("CAN-1", "Cantilever 1", "cantilever", new[] { "frontal", "lateral" }),
-                    }),
+                    }.Concat(extra == null ? Array.Empty<BrowserRackListEntry>() : new[] { extra }).ToArray()),
                 };
                 Panel = new WorkspacePanelViewModel(Host, _ => { }, new WorkspaceNavigationPortDouble(), Summary, new WorkspacePilotEditPortDouble());
                 Window = new RackCadWindowViewModel(Panel, null, Settings, withDoor ? Door : null, UiSupport.LoadCatalogSafe);
@@ -655,6 +655,18 @@ namespace RackCad.UI.Tests
         }
 
         // ------------------------------------------------------------------ «Llevar al almacén…» (question 1)
+
+        [Fact]
+        public void LlevarAlAlmacenSaysATowerHasNoPlantaOfRack()
+        {
+            // I-79 Lote 4 (review): its planta of a level is not the planta of a rack, and RACKEDITAR cannot draw one.
+            var rig = new Rig(extra: new BrowserRackListEntry("TOR-1", "Torre 1", "picktower", new[] { "cara", "cara", "corte", "planta-nivel" }));
+            rig.Window.OpenRack("TOR-1");
+            Assert.True(rig.Window.ShowTakeToWarehouse);
+            Assert.False(rig.Window.CanTakeToWarehouse);
+            Assert.Equal("La torre de picking todavía no se acomoda en el almacén (RACKLAYOUT): no tiene una planta de rack, solo la de cada nivel.",
+                rig.Window.TakeToWarehouseReason);
+        }
 
         [Fact]
         public void LlevarAlAlmacenOpensTheSectionWithTheRackAsTheSeedAndReadsIt()

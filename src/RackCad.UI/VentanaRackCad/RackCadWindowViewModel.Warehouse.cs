@@ -50,6 +50,8 @@ namespace RackCad.UI.VentanaRackCad
             get
             {
                 if (!ShowTakeToWarehouse) return string.Empty;
+                if (string.Equals(RackList.KindOf(Panel.Browser.ActiveRackId), RackEmbedDocument.KindPickTower, StringComparison.OrdinalIgnoreCase))
+                    return char.ToUpperInvariant(PickTowerDoorRules.NoWarehouseText[0]) + PickTowerDoorRules.NoWarehouseText.Substring(1); // I-79 Lote 4
                 if (!ActiveRackHasPlanta) return "Sin vista en planta: insértala con «Insertar vista…» (o RACKEDITAR) para usar este rack como semilla.";
                 return Warehouse?.HasRequestInFlight == true
                     ? "«Almacén» espera a AutoCAD (lee la planta o coloca): espera a que termine."

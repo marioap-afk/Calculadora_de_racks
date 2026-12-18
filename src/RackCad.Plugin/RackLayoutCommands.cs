@@ -67,6 +67,14 @@ namespace RackCad.Plugin
                     return;
                 }
 
+                // I-79 Lote 4 (review): a picking tower has no planta of rack, and the planta of one of its levels is not one: said, not
+                // «draw its planta first», which a tower cannot.
+                if (string.Equals(embed.Kind, RackEmbedDocument.KindPickTower, StringComparison.OrdinalIgnoreCase))
+                {
+                    editor.WriteMessage("\nRackCad: " + RackCad.Application.VentanaRackCad.PickTowerDoorRules.NoWarehouseText);
+                    return;
+                }
+
                 // The warehouse layout is a top-down arrangement, so it works on the rack's PLANTA view (found by GUID —
                 // the user may have clicked any view of the rack).
                 var plantaBlocks = RackCommandSupport.FindRackBlocks(document, embed.Id).Where(IsPlantaViewBlock).ToList();

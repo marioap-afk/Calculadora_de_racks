@@ -89,6 +89,12 @@ namespace RackCad.Application.Persistence
                 return true;
             }
 
+            // I-79 Lote 4 (review): the name the page of the tower starts with stands for the automatic one, like the name of a template.
+            if (kind == RackSystemKind.PickTower)
+            {
+                return string.Equals(requestedName.Trim(), RackCad.Application.Systems.PickTower.PickTowerExample.Name, StringComparison.OrdinalIgnoreCase);
+            }
+
             return kind == RackSystemKind.Selective
                 && RackFrameTemplateCatalog.All.Any(template => template.Name != null && string.Equals(
                     template.Name.Trim(), requestedName.Trim(), StringComparison.OrdinalIgnoreCase));

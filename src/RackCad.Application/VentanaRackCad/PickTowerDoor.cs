@@ -118,6 +118,13 @@ namespace RackCad.Application.VentanaRackCad
             + " todavia no se reabre para editarla en esta version. Para cambiarla, describe el corte en la pagina 'Torre de picking' (RACKTORRE), "
             + "inserta la nueva y borra la anterior.";
 
+        /// <summary>
+        /// Lote 4 (review): «Llevar al almacén» and RACKLAYOUT replicate a rack by its planta, its footprint; a tower has none, and its
+        /// planta of a level is not one. Said instead of «draw its planta first», which a tower cannot.
+        /// </summary>
+        public const string NoWarehouseText =
+            "la torre de picking todavía no se acomoda en el almacén (RACKLAYOUT): no tiene una planta de rack, solo la de cada nivel.";
+
         /// <summary>Lote 4: what a saved tower is, after the blocks of an insertion.</summary>
         public const string SavedText =
             "Ya es un rack del dibujo: sale en la lista de la ventana y en el BOM, y RACKDUPLICAR la copia; esta versión todavía no la reabre para "
