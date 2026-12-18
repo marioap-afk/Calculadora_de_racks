@@ -50,8 +50,8 @@
                     Visibility="{Binding IsEditingTower, Converter={StaticResource UtFlagToVisibility}}">
                 <DockPanel>
                     <Button x:Name="TowerStopEditingButton" DockPanel.Dock="Right" Content="Dejar de editarla" Padding="10,3" Margin="8,0,0,0"
-                            VerticalAlignment="Center" Style="{StaticResource SecondaryButtonStyle}"
-                            ToolTip="La página suelta la torre y se queda con el corte, como una torre nueva. El dibujo no cambia."
+                            VerticalAlignment="Center" Style="{StaticResource SecondaryButtonStyle}" IsEnabled="{Binding CanLetGo}"
+                            ToolTip="La página suelta la torre y se queda con el corte, como una torre nueva, sin escribir. El dibujo no cambia."
                             AutomationProperties.Name="Dejar de editar la torre del dibujo" Click="OnStopEditingClick" />
                     <TextBlock x:Name="TowerEditingText" Text="{Binding EditingText}" Style="{StaticResource UtPlain}" FontWeight="SemiBold" VerticalAlignment="Center" />
                 </DockPanel>
@@ -188,7 +188,8 @@
                 <Button x:Name="TowerAddLevelButton" Content="Agregar nivel" Padding="10,3" Margin="0,0,8,4" Style="{StaticResource SecondaryButtonStyle}"
                         AutomationProperties.Name="Agregar un nivel a la torre" Click="OnAddLevelClick" />
                 <Button x:Name="TowerExampleButton" Content="Volver al ejemplo" Padding="10,3" Margin="0,0,8,4" Style="{StaticResource SecondaryButtonStyle}"
-                        ToolTip="Vuelve a la torre genérica con la que abre la página." AutomationProperties.Name="Volver al ejemplo de torre" Click="OnExampleClick" />
+                        IsEnabled="{Binding CanLetGo}"
+                        ToolTip="Vuelve a la torre genérica con la que abre la página y descarta lo que tenía; si había una torre del dibujo abierta, la suelta." AutomationProperties.Name="Volver al ejemplo de torre" Click="OnExampleClick" />
             </WrapPanel>
 
             <!-- What stops the insertion, and what is only said. -->

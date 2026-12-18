@@ -157,6 +157,11 @@ namespace RackCad.UI.VentanaRackCad
             else if (ShowCantileverOffer) EditCantileverHere();
             else if (ShowCamaOffer) EditCamaHere();
             else if (ShowCabeceraOffer) EditCabeceraHere(); // T7 cab: its read runs inside the command too
+            else if (ShowPickTowerOffer) // I-79 Lote 5 (review): a tower has no tab «Propiedades» (D-41); it says where it is edited
+            {
+                _propertiesAsked = null;
+                ask.Said = PickTowerEditRules.NoPropertiesText;
+            }
             else
             {
                 _propertiesAsked = null;

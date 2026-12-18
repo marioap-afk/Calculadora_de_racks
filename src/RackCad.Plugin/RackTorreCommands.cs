@@ -188,9 +188,13 @@ namespace RackCad.Plugin
             }
             catch (System.Exception ex)
             {
-                // Before the commit: nothing of the tower changed.
-                RackCommandSupport.Report(ex);
-                answer = PickTowerEditRules.AnswerForUpdate(request.RequestId, request.RackId, null, false, ex.Message);
+                // Before the commit: nothing of the tower changed. The answer says it once on the command line (review of Lote 5): only the log
+                // keeps the exception. A view on a locked layer is said in Spanish.
+                RackLog.Exception("RackTorreCommands.UpdatePickTower", ex);
+                var why = ex is Autodesk.AutoCAD.Runtime.Exception autocad && autocad.ErrorStatus == ErrorStatus.OnLockedLayer
+                    ? PickTowerEditRules.LockedLayerText
+                    : ex.Message;
+                answer = PickTowerEditRules.AnswerForUpdate(request.RequestId, request.RackId, null, false, why);
             }
 
             door?.AnswerPickTowerUpdate(answer);

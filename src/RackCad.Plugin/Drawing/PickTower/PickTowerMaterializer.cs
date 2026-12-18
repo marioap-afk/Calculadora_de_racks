@@ -68,6 +68,9 @@ namespace RackCad.Plugin.Drawing.PickTower
             foreach (ObjectId referenceId in definition.GetBlockReferenceIds(directOnly: true, forceValidity: true))
             {
                 var reference = (BlockReference)transaction.GetObject(referenceId, OpenMode.ForWrite);
+                // Opening for write records no undo; this no-op assignment does, so U and REDO repaint every reference of the redefined
+                // block (F4-S2-03, review of Lote 5).
+                reference.Position = reference.Position;
                 reference.RecordGraphicsModified(true);
             }
         }

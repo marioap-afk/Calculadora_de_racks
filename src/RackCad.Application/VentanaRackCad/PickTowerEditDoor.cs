@@ -75,6 +75,15 @@ namespace RackCad.Application.VentanaRackCad
 
         public const string NoSurvivorText = "Con este corte no quedaría ninguna vista de la torre en el dibujo: no se escribió nada.";
 
+        /// <summary>Review of Lote 5: a view of the tower (or a layer it draws on) is locked; nothing was written.</summary>
+        public const string LockedLayerText = "una vista de la torre, o una capa que usa, está bloqueada: desbloquéala y vuelve a intentarlo.";
+
+        /// <summary>Review of Lote 5: RACKPROPIEDADES on a tower (the tower has no tab «Propiedades», D-41).</summary>
+        public const string NoPropertiesText = "la torre de picking no tiene pestaña «Propiedades»: «Editar aquí» de la lista, o RACKEDITAR, la abre en su página.";
+
+        /// <summary>Review of Lote 5: the page changed while AutoCAD read a tower; the tower is not loaded over those changes.</summary>
+        public const string ChangedWhileReadingText = "La página cambió mientras AutoCAD leía la torre: no se abrió, para no perder tus cambios.";
+
         public const string ReadingText = "Leyendo la torre en AutoCAD…";
 
         public const string UpdateWaitingText = "Esperando a que AutoCAD vuelva a dibujar la torre.";
@@ -89,9 +98,13 @@ namespace RackCad.Application.VentanaRackCad
         public static string EditingText(string name) =>
             "Editando " + TowerOf(name) + " del dibujo. «Actualizar en el dibujo» la vuelve a dibujar en su lugar; «Insertar en el dibujo…» inserta otra torre.";
 
-        /// <summary>The page has changes not written of another opened tower: it does not open one over them (D-37).</summary>
+        /// <summary>The page has changes not written of the tower opened: it does not open another one over them (D-37).</summary>
         public static string UnwrittenText(string name) =>
-            "La página tiene cambios sin escribir de " + TowerOf(name) + ": pulsa «Actualizar en el dibujo» o «Dejar de editarla» antes de abrir otra.";
+            "La página tiene cambios sin escribir de " + TowerOf(name) + ": escríbelos con «Actualizar en el dibujo» o descártalos con «Volver al ejemplo» antes de abrir otra.";
+
+        /// <summary>Review of Lote 5: «Editar aquí» or RACKEDITAR of the very tower opened, with changes: the page is shown, nothing is read.</summary>
+        public static string AlreadyOpenText(string name) =>
+            TowerOf(name, capital: true) + " ya está abierta en la página, con cambios sin escribir.";
 
         /// <summary>The tower opened is of a drawing that is not the one presented.</summary>
         public static string OtherDrawingOfText(string name) =>

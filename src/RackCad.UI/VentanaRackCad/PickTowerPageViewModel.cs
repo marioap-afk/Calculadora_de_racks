@@ -300,7 +300,8 @@ namespace RackCad.UI.VentanaRackCad
         private string _openedName;
         private bool _dirty;
         private long _edits;
-        private long _editsAtUpdate;
+        private long _editsAtRequest;
+        private PickTowerDesignRead _lastRead;
         private string _status = string.Empty;
         private bool _statusFailed;
         private string _report = string.Empty;
@@ -407,11 +408,16 @@ namespace RackCad.UI.VentanaRackCad
             Changed();
         }
 
-        /// <summary>«Volver al ejemplo»: the generic tower the page starts with; a tower opened is let go (Lote 5), as «Dejar de editarla».</summary>
+        /// <summary>
+        /// «Volver al ejemplo»: the generic tower the page starts with, and what the page had is discarded; a tower opened is let go (Lote 5).
+        /// Not while a request waits (review of Lote 5): its answer is about the page as it was sent.
+        /// </summary>
         public void ResetExample()
         {
+            if (_request.HasValue) return;
             Load(PickTowerExample.Create());
-            if (IsEditingTower) StopEditing();
+            if (IsEditingTower) LetGo();
+            RaiseInsert();
         }
 
         // ------------------------------------------------------------------ what the page reads
@@ -805,23 +811,35 @@ namespace RackCad.UI.VentanaRackCad
         public void UpdateTower()
         {
             if (!CanUpdate) return;
-            _editsAtUpdate = _edits;
             var refusal = _host.RequestTowerUpdate(_openedSession.Value, _openedRackId, _section);
             if (refusal != null) SetStatus(refusal, failed: true, report: string.Empty, unitsWarned: false);
             RaiseInsert();
         }
 
-        /// <summary>«Dejar de editarla»: the page lets the tower go and keeps the section, as a new tower; the drawing does not change.</summary>
+        /// <summary>
+        /// «Dejar de editarla»: the page lets the tower go and keeps the section, as a new tower; the drawing does not change. Its changes stay
+        /// not written (review of Lote 5): another tower still does not open over them until they are inserted or «Volver al ejemplo».
+        /// </summary>
         public void StopEditing()
         {
             if (!IsEditingTower || _request.HasValue) return;
+            LetGo();
+            SetStatus(string.Empty, failed: false, report: string.Empty, unitsWarned: false);
+            RaiseInsert();
+        }
+
+        /// <summary>«Dejar de editarla» and «Volver al ejemplo» are off while a request waits (review of Lote 5).</summary>
+        public bool CanLetGo => !_request.HasValue;
+
+        /// <summary>The answer of the last read of a tower (for RACKEDITAR, which says what the read did); null while a read waits.</summary>
+        internal PickTowerDesignRead LastRead => _lastRead;
+
+        private void LetGo()
+        {
             _openedRackId = null;
             _openedSession = null;
             _openedName = null;
-            _dirty = false;
-            SetStatus(string.Empty, failed: false, report: string.Empty, unitsWarned: false);
             RaiseEditing();
-            RaiseInsert();
         }
 
         /// <summary>What the page and the window say while the one request of the page waits.</summary>
@@ -842,9 +860,7 @@ namespace RackCad.UI.VentanaRackCad
         internal void OpenedDrawingClosed()
         {
             if (!IsEditingTower) return;
-            _openedRackId = null;
-            _openedSession = null;
-            _openedName = null;
+            LetGo();
             SetStatus("Se cerró el dibujo de la torre que estaba abierta: la página sigue con su corte, como una torre nueva.", failed: false,
                 report: string.Empty, unitsWarned: false);
             RaiseEditing();
@@ -881,6 +897,8 @@ namespace RackCad.UI.VentanaRackCad
             _request = requestId;
             _operation = operation;
             _taken = false;
+            _editsAtRequest = _edits; // review of Lote 5: what is typed while it waits is not what was sent
+            if (operation == PickTowerOperation.Read) _lastRead = null;
             SetStatus(string.Empty, failed: false, report: string.Empty, unitsWarned: false);
             RaiseInsert();
         }
@@ -897,8 +915,9 @@ namespace RackCad.UI.VentanaRackCad
             if (answer == null || _request != answer.RequestId || _operation != PickTowerOperation.Insert) return;
             _request = null;
             _taken = false;
-            // Lote 5: a section inserted is written; with a tower opened, what is not written is still its own change.
-            if (answer.Inserted && !IsEditingTower && _dirty)
+            // Lote 5: a section inserted is written; with a tower opened, what is not written is still its own change; and what was typed
+            // while AutoCAD inserted is not written either (review of Lote 5).
+            if (answer.Inserted && !IsEditingTower && _dirty && _edits == _editsAtRequest)
             {
                 _dirty = false;
                 OnPropertyChanged(nameof(IsDirty));
@@ -914,7 +933,14 @@ namespace RackCad.UI.VentanaRackCad
             if (read == null || _request != read.RequestId || _operation != PickTowerOperation.Read) return;
             _request = null;
             _taken = false;
-            if (read.Opens && read.Section != null)
+            _lastRead = read;
+            if (read.Opens && read.Section != null && _edits != _editsAtRequest)
+            {
+                // Review of Lote 5: the page changed while AutoCAD read: the tower is not loaded over those changes.
+                _lastRead = PickTowerDesignRead.Refused(read.RequestId, read.RackId, read.Name, PickTowerEditRules.ChangedWhileReadingText);
+                SetStatus(PickTowerEditRules.ChangedWhileReadingText, failed: true, report: string.Empty, unitsWarned: false);
+            }
+            else if (read.Opens && read.Section != null)
             {
                 _openedRackId = read.RackId;
                 _openedSession = session;
@@ -924,6 +950,10 @@ namespace RackCad.UI.VentanaRackCad
             }
             else
             {
+                // Review of Lote 5: the tower opened is no longer a tower of the drawing: the page lets it go (its section stays, not written).
+                if (IsEditingTower && string.Equals(read.RackId, _openedRackId, StringComparison.OrdinalIgnoreCase) && session == _openedSession
+                    && (read.Reason == PickTowerEditRules.GoneText || read.Reason == PickTowerEditRules.NotATowerText))
+                    LetGo();
                 SetStatus(read.Reason ?? string.Empty, failed: true, report: string.Empty, unitsWarned: false);
             }
 
@@ -943,7 +973,7 @@ namespace RackCad.UI.VentanaRackCad
             if (answer.Written)
             {
                 if (!string.IsNullOrWhiteSpace(answer.RackName)) _openedName = answer.RackName.Trim();
-                if (_edits == _editsAtUpdate)
+                if (_edits == _editsAtRequest)
                 {
                     if (!string.Equals(_nameText, _openedName, StringComparison.Ordinal))
                     {
@@ -1010,6 +1040,7 @@ namespace RackCad.UI.VentanaRackCad
             OnPropertyChanged(nameof(CanUpdate));
             OnPropertyChanged(nameof(UpdateReason));
             OnPropertyChanged(nameof(HasUpdateReason));
+            OnPropertyChanged(nameof(CanLetGo));
         }
 
         private void RaiseEditing()

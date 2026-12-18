@@ -275,8 +275,9 @@ namespace RackCad.Tests
         {
             Assert.Equal("Editando la torre «Torre 3» del dibujo. «Actualizar en el dibujo» la vuelve a dibujar en su lugar; «Insertar en el dibujo…» inserta otra torre.",
                 PickTowerEditRules.EditingText(" Torre 3 "));
-            Assert.Equal("La página tiene cambios sin escribir de la torre «Torre 3»: pulsa «Actualizar en el dibujo» o «Dejar de editarla» antes de abrir otra.",
+            Assert.Equal("La página tiene cambios sin escribir de la torre «Torre 3»: escríbelos con «Actualizar en el dibujo» o descártalos con «Volver al ejemplo» antes de abrir otra.",
                 PickTowerEditRules.UnwrittenText("Torre 3"));
+            Assert.Equal("La torre «Torre 3» ya está abierta en la página, con cambios sin escribir.", PickTowerEditRules.AlreadyOpenText("Torre 3"));
             Assert.Equal("La torre es de otro dibujo: vuelve a ese dibujo para actualizarla.", PickTowerEditRules.OtherDrawingOfText(null));
             Assert.Equal(("RACKTORREABRIR", "RACKTORREAPLICAR"), (PickTowerEditRules.ReadCommand, PickTowerEditRules.UpdateCommand));
         }

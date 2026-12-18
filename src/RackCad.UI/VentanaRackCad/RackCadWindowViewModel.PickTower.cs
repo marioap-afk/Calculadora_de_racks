@@ -86,9 +86,25 @@ namespace RackCad.UI.VentanaRackCad
         {
             Contained(() =>
             {
-                var refusal = RequestPickTowerRead(Panel.Browser.ActiveRackId);
+                var rack = Panel.Browser.ActiveRackId;
+                if (ShowsOpenTowerWithChanges(rack) is string open)
+                {
+                    Say(open, failed: false);
+                    return;
+                }
+
+                var refusal = RequestPickTowerRead(rack);
                 if (refusal != null) Say(refusal, failed: true);
             });
+        }
+
+        // Review of Lote 5: the very tower opened, with changes not written: the page is shown and nothing is read (a read would refuse).
+        private string ShowsOpenTowerWithChanges(string rack)
+        {
+            if (rack == null || !PickTower.IsEditingTower || !PickTower.IsDirty || PickTower.IsWaiting) return null;
+            if (!string.Equals(PickTower.OpenedRackId, rack, StringComparison.OrdinalIgnoreCase) || PickTower.OpenedSession != Panel.PresentedSession) return null;
+            ShowPage(RackCadWindowPage.TorrePicking);
+            return PickTowerEditRules.AlreadyOpenText(PickTower.OpenedName);
         }
 
         // RACKEDITAR on a tower, inside the command: the page, and the read of the tower, which runs inside the command too.
@@ -101,17 +117,25 @@ namespace RackCad.UI.VentanaRackCad
             }
 
             ShowPage(RackCadWindowPage.TorrePicking);
+            if (ShowsOpenTowerWithChanges(ask.RackId) is string open)
+            {
+                ask.Said = open;
+                return;
+            }
+
             var refusal = RequestPickTowerRead(ask.RackId);
             if (refusal != null) ask.Said = refusal;
         }
 
-        // RACKEDITAR ended: what the page did with the tower, for the command line.
+        // RACKEDITAR ended: what the read of THIS command did with the tower, for the command line (review of Lote 5).
         private void SayPickTowerByShortcut(RackCadShortcutAsk ask)
         {
             if (ask.Said != null) return;
-            if (PickTower.IsEditingTower && string.Equals(PickTower.OpenedRackId, ask.RackId, StringComparison.OrdinalIgnoreCase))
-                ask.Said = "se abrió la torre «" + PickTower.OpenedName + "».";
-            else ask.Said = PickTower.HasStatus ? PickTower.StatusText : PickTower.IsWaiting ? PickTower.WaitingText : RackCadShortcutRules.NotOpenedText;
+            var read = PickTower.LastRead;
+            if (read == null || !string.Equals(read.RackId, ask.RackId, StringComparison.OrdinalIgnoreCase))
+                ask.Said = PickTower.IsWaiting ? PickTower.WaitingText : RackCadShortcutRules.NotOpenedText;
+            else if (read.Opens) ask.Said = "se abrió la torre «" + read.Name + "».";
+            else ask.Said = read.Reason;
         }
 
         // The read of a tower: a refusal, or null when the request waits (or already answered, during the call).

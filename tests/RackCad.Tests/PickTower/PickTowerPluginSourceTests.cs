@@ -177,8 +177,10 @@ namespace RackCad.Tests
                 "if (!plan.CanWrite)", "new PickTowerUpdated(request.RequestId, request.RackId, false, plan.Reason);",
                 "RackUnitsGuard.WarnIfNotInches(document);", "var warning = PickTowerUpdateService.Apply(document, request.RackId, plan, views);",
                 "answer = PickTowerEditRules.AnswerForUpdate(request.RequestId, request.RackId, plan, true, warning);",
-                "catch (System.Exception ex)", "RackCommandSupport.Report(ex);",
-                "answer = PickTowerEditRules.AnswerForUpdate(request.RequestId, request.RackId, null, false, ex.Message);",
+                // Review of Lote 5: the failure is said once (the answer); the log keeps the exception; a locked layer in Spanish.
+                "catch (System.Exception ex)", "RackLog.Exception(\"RackTorreCommands.UpdatePickTower\", ex);",
+                "autocad.ErrorStatus == ErrorStatus.OnLockedLayer", "PickTowerEditRules.LockedLayerText",
+                "answer = PickTowerEditRules.AnswerForUpdate(request.RequestId, request.RackId, null, false, why);",
                 "door?.AnswerPickTowerUpdate(answer);", "document.Editor.WriteMessage(\"\\nRackCad: \" + answer.Message);");
             Assert.Equal(1, WorkspaceHostSource.Count(command, @"PickTowerUpdateService\.Apply\("));
 
@@ -208,8 +210,10 @@ namespace RackCad.Tests
             var redefine = WorkspaceHostSource.BodyOf(code, @"internal static void RedefineBlock\(");
             InOrder(redefine, "var definition = (BlockTableRecord)transaction.GetObject(blockId, OpenMode.ForWrite);", "foreach (ObjectId entityId in definition)",
                 "entity.Erase();", "DrawInto(database, transaction, blockTable, definition, schematic);",
-                "definition.GetBlockReferenceIds(directOnly: true, forceValidity: true)", "reference.RecordGraphicsModified(true);");
-            Assert.DoesNotMatch(new Regex(@"\.Name\s*=|blockTable\.Add|Position\s*="), redefine);
+                "definition.GetBlockReferenceIds(directOnly: true, forceValidity: true)",
+                // Review of Lote 5 (F4-S2-03): opening for write records no undo; the no-op assignment does, so «U» repaints the old tower.
+                "reference.Position = reference.Position;", "reference.RecordGraphicsModified(true);");
+            Assert.DoesNotMatch(new Regex(@"\.Name\s*=|blockTable\.Add"), redefine);
 
             // A view gone: its references and its definition (the views of a rack are found by the data of their definitions).
             var erase = WorkspaceHostSource.BodyOf(code, @"internal static void EraseView\(");

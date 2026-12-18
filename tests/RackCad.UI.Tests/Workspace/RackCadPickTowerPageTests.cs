@@ -75,9 +75,11 @@ namespace RackCad.UI.Tests
 
             public void UpdatedTower(PickTowerUpdated answer) => PickTowerUpdated?.Invoke(answer);
 
-            public RackCadShortcutAsk RackEditar(string rackId)
+            public RackCadShortcutAsk RackEditar(string rackId) => Ask(RackCadShortcutTarget.PickTowerRack, rackId);
+
+            public RackCadShortcutAsk Ask(RackCadShortcutTarget target, string rackId)
             {
-                var ask = new RackCadShortcutAsk(RackCadShortcutTarget.PickTowerRack, rackId, null!);
+                var ask = new RackCadShortcutAsk(target, rackId, null!);
                 ShortcutAsked?.Invoke(ask);
                 if (ask.Taken) ShortcutDone?.Invoke(ask);
                 return ask;
@@ -154,6 +156,7 @@ namespace RackCad.UI.Tests
                     {
                         new BrowserRackListEntry("DIN-1", "Dinámico sur", "dynamic", new[] { "lateral" }),
                         new BrowserRackListEntry("TOR-1", "Torre 3", "picktower", new[] { "corte", "posiciones" }), // Lote 5
+                        new BrowserRackListEntry("TOR-2", "Torre 4", "picktower", new[] { "corte" }), // Lote 5 (review): another tower
                     }),
                 };
                 Panel = new WorkspacePanelViewModel(Host, _ => { }, new WorkspaceNavigationPortDouble(), Summary, new WorkspacePilotEditPortDouble());
@@ -1061,11 +1064,13 @@ namespace RackCad.UI.Tests
             OpenTower(rig);
             rig.Page.FrontsText = "12";
 
-            rig.Window.OpenRack("TOR-1");
+            rig.Window.OpenRack("TOR-2");
             rig.Window.EditPickTowerHere();
 
             Assert.Single(rig.Door.TowerReads);
             Assert.Equal((PickTowerEditRules.UnwrittenText("Torre 3"), true), (rig.Window.ActionMessage, rig.Window.ActionFailed));
+            Assert.Equal("La página tiene cambios sin escribir de la torre «Torre 3»: escríbelos con «Actualizar en el dibujo» o descártalos con «Volver al ejemplo» antes de abrir otra.",
+                rig.Window.ActionMessage);
             Assert.True(rig.Window.IsPickTowerPage);
             Assert.Equal("12", rig.Page.FrontsText);
 
@@ -1117,7 +1122,123 @@ namespace RackCad.UI.Tests
             Assert.False(rig.Page.CanUpdate);
             Assert.Equal(string.Empty, rig.Page.UpdateReason);
             Assert.Equal("12", rig.Page.FrontsText);
+
+            // Review of Lote 5: its changes are still not written: another tower does not open over them.
+            Assert.True(rig.Page.IsDirty);
+            rig.Window.OpenRack("TOR-2");
+            rig.Window.EditPickTowerHere();
+            Assert.Single(rig.Door.TowerReads);
+            Assert.Equal(PickTowerPageViewModel.UnsavedNewText, rig.Window.ActionMessage);
+        }
+
+        [Fact]
+        public void WhatIsTypedWhileAReadWaitsIsNotLostAndTheTowerDoesNotOpenOverIt()
+        {
+            var rig = new Rig();
+            rig.Window.OpenRack("TOR-1");
+            rig.Window.EditPickTowerHere();
+            var read = rig.Door.TowerReads.Single();
+            rig.Page.FrontsText = "7";
+
+            rig.Door.ReadTower(new PickTowerDesignRead(read.RequestId, "TOR-1", true, "Torre 3", Tower3, null));
+
+            Assert.False(rig.Page.IsEditingTower);
+            Assert.Equal(("7", true), (rig.Page.FrontsText, rig.Page.IsDirty));
+            Assert.Equal((PickTowerEditRules.ChangedWhileReadingText, true), (rig.Page.StatusText, rig.Page.StatusFailed));
+        }
+
+        [Fact]
+        public void WhatIsTypedWhileAnInsertionWaitsStaysNotWritten()
+        {
+            var rig = new Rig();
+            rig.Window.OpenPickTowerPage();
+            rig.Page.FrontsText = "9";
+            rig.Page.Insert();
+            var insert = rig.Door.Inserts.Single();
+            rig.Page.FrontsText = "10";
+
+            rig.Door.Answered(PickTowerDoorRules.Inserted(insert.RequestId, new[] { "X" }, null, false, "Torre 5"));
+
+            Assert.True(rig.Page.IsDirty);
+
+            // Without a change while it waited, the section inserted is written.
+            rig.Page.Insert();
+            rig.Door.Answered(PickTowerDoorRules.Inserted(rig.Door.Inserts.Last().RequestId, new[] { "X" }, null, false, "Torre 6"));
             Assert.False(rig.Page.IsDirty);
+        }
+
+        [Fact]
+        public void TheExampleAndLettingGoAreOffWhileARequestWaits()
+        {
+            var rig = new Rig();
+            OpenTower(rig);
+            rig.Page.FrontsText = "12";
+            Assert.True(rig.Page.CanLetGo);
+            rig.Page.UpdateTower();
+            Assert.False(rig.Page.CanLetGo);
+
+            rig.Page.ResetExample();
+            rig.Page.StopEditing();
+
+            Assert.Equal("12", rig.Page.FrontsText);
+            Assert.True(rig.Page.IsEditingTower);
+            rig.Door.UpdatedTower(new PickTowerUpdated(rig.Door.Updates.Single().RequestId, "TOR-1", true, "ok", "Torre 3", 9, 0));
+            Assert.True(rig.Page.CanLetGo);
+            Assert.False(rig.Page.IsDirty);
+        }
+
+        [Fact]
+        public void ARefusedReadOfTheTowerOpenedAsGoneLetsItGoAndRackEditarSaysWhatThisReadDid()
+        {
+            var rig = new Rig();
+            OpenTower(rig);
+            rig.Door.DuringTheRead = read => rig.Door.ReadTower(PickTowerDesignRead.Refused(read.RequestId, "TOR-1", "Torre 3", PickTowerEditRules.GoneText));
+
+            var ask = rig.Door.RackEditar("TOR-1");
+
+            Assert.False(rig.Page.IsEditingTower);
+            Assert.False(rig.Page.CanUpdate);
+            Assert.Equal("RackCad: la torre en «Torre de picking» de la ventana RackCad: " + PickTowerEditRules.GoneText, RackCadShortcutRules.CommandLineText(ask));
+
+            // A refusal that is not «gone» (the views do not coincide) keeps it opened: «Actualizar» says why itself.
+            var other = new Rig();
+            OpenTower(other);
+            other.Door.DuringTheRead = read => other.Door.ReadTower(PickTowerDesignRead.Refused(read.RequestId, "TOR-1", "Torre 3", PickTowerEditRules.DivergentText("Torre 3")));
+            var divergent = other.Door.RackEditar("TOR-1");
+            Assert.True(other.Page.IsEditingTower);
+            Assert.EndsWith(PickTowerEditRules.DivergentText("Torre 3"), RackCadShortcutRules.CommandLineText(divergent), StringComparison.Ordinal);
+        }
+
+        [Fact]
+        public void TheTowerOpenedWithChangesIsShownAndNotReadAgain()
+        {
+            var rig = new Rig();
+            OpenTower(rig);
+            rig.Page.FrontsText = "12";
+            rig.Window.ShowPage(RackCadWindowPage.Bom);
+
+            var ask = rig.Door.RackEditar("TOR-1");
+
+            Assert.Single(rig.Door.TowerReads);
+            Assert.True(rig.Window.IsPickTowerPage);
+            Assert.Equal("RackCad: la torre en «Torre de picking» de la ventana RackCad: " + PickTowerEditRules.AlreadyOpenText("Torre 3"), RackCadShortcutRules.CommandLineText(ask));
+            Assert.Equal("12", rig.Page.FrontsText);
+
+            rig.Window.OpenRack("TOR-1");
+            rig.Window.EditPickTowerHere();
+            Assert.Single(rig.Door.TowerReads);
+            Assert.Equal((PickTowerEditRules.AlreadyOpenText("Torre 3"), false), (rig.Window.ActionMessage, rig.Window.ActionFailed));
+        }
+
+        [Fact]
+        public void RackPropiedadesOnATowerSaysWhereItIsEdited()
+        {
+            var rig = new Rig();
+
+            var ask = rig.Door.Ask(RackCadShortcutTarget.RackProperties, "TOR-1");
+
+            Assert.Equal(PickTowerEditRules.NoPropertiesText, ask.Said);
+            Assert.Empty(rig.Door.TowerReads);
         }
 
         [Fact]
