@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -12,7 +14,8 @@ namespace RackCad.UI.VentanaRackCad
     /// <summary>
     /// I-79 (Lote 1): the view of the page «Torre de picking». The fields, the table and the answer are bindings of
     /// <see cref="PickTowerPageViewModel"/>; this file only routes the buttons and draws the preview: every curve and text of the schematic of
-    /// the page, the very object «Insertar en el dibujo…» hands to AutoCAD, on a canvas the view box fits to the page.
+    /// the page, the very object «Insertar en el dibujo…» hands to AutoCAD, on a canvas the view box fits to the page. The curves go in one
+    /// path per look of line (review of Lote 2): a face of 500 fronts has some ten thousand curves, and a shape each would slow the page.
     /// </summary>
     public partial class PickTowerPageView : UserControl
     {
@@ -30,8 +33,21 @@ namespace RackCad.UI.VentanaRackCad
             DrawPreview();
         }
 
-        /// <summary>How many shapes the preview draws (curves and texts): what the tests read.</summary>
+        private int _previewCurves;
+
+        private int _previewTexts;
+
+        /// <summary>How many elements the canvas holds: a path per look of line and a text block per text. What the tests read.</summary>
         internal int PreviewShapeCount => TowerPreviewCanvas.Children.Count;
+
+        /// <summary>How many curves of the schematic the paths of the preview draw.</summary>
+        internal int PreviewCurveCount => _previewCurves;
+
+        /// <summary>How many texts of the schematic the preview writes.</summary>
+        internal int PreviewTextCount => _previewTexts;
+
+        /// <summary>How many paths hold the curves: one per look of line, never one per curve.</summary>
+        internal int PreviewPathCount => TowerPreviewCanvas.Children.OfType<Path>().Count();
 
         private void OnViewModelChanged(object sender, PropertyChangedEventArgs e)
         {
@@ -42,6 +58,8 @@ namespace RackCad.UI.VentanaRackCad
         private void DrawPreview()
         {
             TowerPreviewCanvas.Children.Clear();
+            _previewCurves = 0;
+            _previewTexts = 0;
             var schematic = _viewModel.Schematic;
             if (schematic == null)
             {
@@ -59,17 +77,39 @@ namespace RackCad.UI.VentanaRackCad
             var secondary = Brush("ShellTextSecondaryBrush", Brushes.Gray);
             var accent = Brush("ShellStatusWarningBrush", Brushes.DarkOrange);
 
+            // One geometry per look of line, in the order the looks first appear.
+            var looks = new List<(Brush Stroke, double Thickness, StreamGeometry Geometry, StreamGeometryContext Context)>();
+            StreamGeometryContext ContextOf(Brush stroke, double thickness)
+            {
+                foreach (var look in looks)
+                    if (ReferenceEquals(look.Stroke, stroke) && look.Thickness == thickness) return look.Context;
+                var geometry = new StreamGeometry();
+                var context = geometry.Open();
+                looks.Add((stroke, thickness, geometry, context));
+                return context;
+            }
+
             foreach (var curve in schematic.Curves)
             {
-                var points = new PointCollection();
-                foreach (var point in curve.Points) points.Add(At(point.X, point.Y));
-                Shape shape = curve.IsClosed ? new Polygon { Points = points } : new Polyline { Points = points };
-                shape.Stroke = curve.Role == PickTowerSchematicRole.Pallet || curve.Role == PickTowerSchematicRole.Dimension ? secondary
+                if (curve.Points.Count == 0) continue;
+                var stroke = curve.Role == PickTowerSchematicRole.Pallet || curve.Role == PickTowerSchematicRole.Dimension ? secondary
                     : curve.Role == PickTowerSchematicRole.Arrow ? accent
                     : primary;
-                shape.StrokeThickness = curve.Role == PickTowerSchematicRole.Post || curve.Role == PickTowerSchematicRole.Beam
-                                        || curve.Role == PickTowerSchematicRole.Floor || curve.Role == PickTowerSchematicRole.Bed ? 2 : 1;
-                TowerPreviewCanvas.Children.Add(shape);
+                var thickness = curve.Role == PickTowerSchematicRole.Post || curve.Role == PickTowerSchematicRole.Beam
+                                || curve.Role == PickTowerSchematicRole.Floor || curve.Role == PickTowerSchematicRole.Bed ? 2.0 : 1.0;
+                var context = ContextOf(stroke, thickness);
+                context.BeginFigure(At(curve.Points[0].X, curve.Points[0].Y), false, curve.IsClosed);
+                var rest = new List<Point>(curve.Points.Count - 1);
+                for (var i = 1; i < curve.Points.Count; i++) rest.Add(At(curve.Points[i].X, curve.Points[i].Y));
+                if (rest.Count > 0) context.PolyLineTo(rest, true, false);
+                _previewCurves++;
+            }
+
+            foreach (var look in looks)
+            {
+                look.Context.Close();
+                look.Geometry.Freeze();
+                TowerPreviewCanvas.Children.Add(new Path { Data = look.Geometry, Stroke = look.Stroke, StrokeThickness = look.Thickness });
             }
 
             foreach (var text in schematic.Texts)
@@ -83,6 +123,7 @@ namespace RackCad.UI.VentanaRackCad
                 Canvas.SetLeft(block, left);
                 Canvas.SetTop(block, at.Y - size.Height / 2);
                 TowerPreviewCanvas.Children.Add(block);
+                _previewTexts++;
             }
         }
 

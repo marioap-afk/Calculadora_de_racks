@@ -79,6 +79,22 @@ namespace RackCad.Application.VentanaRackCad
 
         public const string DrawingClosedText = "Se cerró el dibujo de la inserción: no se insertó nada.";
 
+        /// <summary>
+        /// The prompt of the insertion point (without accents, as the lines of the Plugin): the point is the origin of the FIRST view of the
+        /// sheet, and the prompt says what that is in it (review of Lote 2). The lateral keeps the words of Lote 1.
+        /// </summary>
+        public static string PointPromptOf(PickTowerSheet sheet)
+        {
+            var first = sheet?.ViewsOrEmpty.FirstOrDefault()?.Schematic?.View ?? PickTowerViewKind.Lateral;
+            var where = first switch
+            {
+                PickTowerViewKind.Plan => "esquina inferior izquierda de la planta",
+                PickTowerViewKind.Table => "esquina inferior izquierda de la tabla",
+                _ => "esquina izquierda, al nivel de piso",
+            };
+            return "\nPunto de insercion de la torre (" + where + "): ";
+        }
+
         /// <summary>Why the request cannot be inserted; null when it can.</summary>
         public static string RefusalOf(PickTowerInsertRequest request)
         {
@@ -131,18 +147,28 @@ namespace RackCad.Application.VentanaRackCad
         public static PickTowerInserted Refused(long requestId, string text) =>
             new PickTowerInserted(requestId, false, true, string.IsNullOrWhiteSpace(text) ? NothingToInsertText : text.Trim());
 
-        /// <summary>The line of the command line after the insertion (without accents, as the lines of the Plugin). One block keeps the words of Lote 1.</summary>
+        /// <summary>
+        /// The line of the command line after the insertion (without accents, as the lines of the Plugin). One block keeps the words of Lote 1.
+        /// A failure AFTER the blocks reached the drawing (placed and an error) says they are there, as the page does.
+        /// </summary>
         public static string ReportOf(PickTowerSheet sheet, IReadOnlyList<string> blockNames, bool placed, string error)
         {
-            if (!string.IsNullOrWhiteSpace(error)) return "RackCad: no se pudo dibujar la torre. " + error.Trim();
+            var failed = !string.IsNullOrWhiteSpace(error);
+            if (failed && !placed) return "RackCad: no se pudo dibujar la torre. " + error.Trim();
             if (!placed) return "RackCad: insercion cancelada; no se dejo nada en el dibujo.";
-            var total = sheet?.Count == null ? "0" : PickTowerNumbers.Count(sheet.Count.Total);
             var names = NamesOf(blockNames);
+            var where = names.Count == 1 ? "como bloque '" + names[0] + "'" : "en " + names.Count + " bloques (" + Listed(names, "'", "'", "mas") + ")";
+            if (failed)
+                return "RackCad: torre insertada " + where + ", pero despues fallo: " + error.Trim().TrimEnd('.') + ". Revisa el dibujo: un 'U' deshace la insercion.";
+            var total = sheet?.Count == null ? "0" : PickTowerNumbers.Count(sheet.Count.Total);
             if (names.Count == 1)
-                return "RackCad: torre insertada como bloque '" + names[0] + "' (esquema, sin datos de rack). " + total + " posiciones.";
-            return "RackCad: torre insertada en " + names.Count + " bloques (" + string.Join(", ", names.Select(n => "'" + n + "'")) + "; esquemas, sin datos de rack). "
+                return "RackCad: torre insertada " + where + " (esquema, sin datos de rack). " + total + " posiciones.";
+            return "RackCad: torre insertada en " + names.Count + " bloques (" + Listed(names, "'", "'", "mas") + "; esquemas, sin datos de rack). "
                    + total + " posiciones.";
         }
+
+        /// <summary>How many names an answer lists in full; with more, the first ones and «y N más» (the page has the whole list in BlockNames).</summary>
+        public const int NamesListed = 4;
 
         private static IReadOnlyList<string> NamesOf(IReadOnlyList<string> blockNames)
         {
@@ -150,6 +176,14 @@ namespace RackCad.Application.VentanaRackCad
             return names.Length == 0 ? new[] { string.Empty } : names;
         }
 
-        private static string Quoted(IReadOnlyList<string> names) => string.Join(", ", names.Select(n => "«" + n + "»"));
+        private static string Quoted(IReadOnlyList<string> names) => Listed(names, "«", "»", "más");
+
+        // Up to NamesListed names in full; with more, the first NamesListed - 1 and «y N más».
+        private static string Listed(IReadOnlyList<string> names, string open, string close, string more)
+        {
+            if (names.Count <= NamesListed) return string.Join(", ", names.Select(n => open + n + close));
+            var shown = NamesListed - 1;
+            return string.Join(", ", names.Take(shown).Select(n => open + n + close)) + " y " + (names.Count - shown) + " " + more;
+        }
     }
 }

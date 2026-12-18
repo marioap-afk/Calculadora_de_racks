@@ -548,6 +548,45 @@ namespace RackCad.Tests
                 PickTowerDoorRules.ReportOf(sheet, new[] { "B", "C" }, true, null));
             Assert.Equal("RackCad: insercion cancelada; no se dejo nada en el dibujo.", PickTowerDoorRules.ReportOf(sheet, null, false, null));
             Assert.Equal("RackCad: no se pudo dibujar la torre. x", PickTowerDoorRules.ReportOf(sheet, null, false, " x "));
+
+            // Review of Lote 2 (finding 1): a failure AFTER the blocks reached the drawing says they are there, as the page does.
+            Assert.Equal("RackCad: torre insertada en 2 bloques ('B', 'C'), pero despues fallo: regen. Revisa el dibujo: un 'U' deshace la insercion.",
+                PickTowerDoorRules.ReportOf(sheet, new[] { "B", "C" }, true, "regen."));
+            Assert.Equal("RackCad: torre insertada como bloque 'B', pero despues fallo: regen. Revisa el dibujo: un 'U' deshace la insercion.",
+                PickTowerDoorRules.ReportOf(sheet, new[] { "B" }, true, " regen "));
+        }
+
+        [Fact]
+        public void ManyBlocksAreSummedUpAndThePageKeepsThemAll()
+        {
+            // Review of Lote 2: with more than four blocks the answers name the first three and «y N más»; BlockNames keeps every one.
+            var sheet = PickTowerSheetBuilder.Build(PickTowerExample.Create(), PickTowerViewSet.All);
+            var names = new[] { "A", "B", "C", "D", "E", "F" };
+
+            var inserted = PickTowerDoorRules.Inserted(3, names, null, false);
+            Assert.StartsWith("AutoCAD insertó la torre en 6 bloques: «A», «B», «C» y 3 más. ", inserted.Message, StringComparison.Ordinal);
+            Assert.Equal(names, inserted.BlockNames);
+            Assert.StartsWith("AutoCAD insertó la torre en 6 bloques: «A», «B», «C» y 3 más, pero después falló: x.",
+                PickTowerDoorRules.DrawnButFailed(3, names, "x", null, false).Message, StringComparison.Ordinal);
+            Assert.Equal("RackCad: torre insertada en 6 bloques ('A', 'B', 'C' y 3 mas; esquemas, sin datos de rack). 900 posiciones.",
+                PickTowerDoorRules.ReportOf(sheet, names, true, null));
+            Assert.Equal("RackCad: torre insertada en 4 bloques ('A', 'B', 'C', 'D'; esquemas, sin datos de rack). 900 posiciones.",
+                PickTowerDoorRules.ReportOf(sheet, names.Take(4).ToArray(), true, null));
+        }
+
+        [Fact]
+        public void ThePointAskedIsTheOriginOfTheFirstViewOfTheSheet()
+        {
+            // Review of Lote 2: the prompt says what the point is in the first view inserted.
+            var example = PickTowerExample.Create();
+            Assert.Equal("\nPunto de insercion de la torre (esquina izquierda, al nivel de piso): ",
+                PickTowerDoorRules.PointPromptOf(PickTowerSheetBuilder.Build(example, PickTowerViewSet.All)));
+            Assert.Equal("\nPunto de insercion de la torre (esquina izquierda, al nivel de piso): ",
+                PickTowerDoorRules.PointPromptOf(PickTowerSheetBuilder.Build(example, PickTowerViewSet.Faces)));
+            Assert.Equal("\nPunto de insercion de la torre (esquina inferior izquierda de la planta): ",
+                PickTowerDoorRules.PointPromptOf(PickTowerSheetBuilder.Build(example, PickTowerViewSet.Plans | PickTowerViewSet.Table)));
+            Assert.Equal("\nPunto de insercion de la torre (esquina inferior izquierda de la tabla): ",
+                PickTowerDoorRules.PointPromptOf(PickTowerSheetBuilder.Build(example, PickTowerViewSet.Table)));
         }
 
         [Fact]

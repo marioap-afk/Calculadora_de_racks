@@ -69,16 +69,20 @@ namespace RackCad.Tests
             var insert = WorkspaceHostSource.BodyOf(code, @"internal static PickTowerInsertOutcome Insert\(");
 
             // Lote 2: every view of the sheet, its definition and its reference at its offset, inside the ONE transaction.
-            InOrder(insert, "GetPoint(", "if (point.Status != PromptStatus.OK) return PickTowerInsertOutcome.Cancelled();", "var committed = false;",
-                "document.LockDocument()", "StartTransaction()", "foreach (var view in sheet.ViewsOrEmpty)",
-                "PickTowerMaterializer.CreateBlockDefinition(document.Database, transaction, view.Schematic, out var blockName);",
-                "PickTowerMaterializer.InsertReference(document.Database, transaction, definitionId, point.Value + new Vector3d(view.OffsetX, 0.0, 0.0));",
-                "blockNames.Add(blockName);", "transaction.Commit();", "committed = true;", "SystemBlockWriter.ApplyRegen(document, regen: true);",
+            InOrder(insert, "GetPoint(new PromptPointOptions(PickTowerDoorRules.PointPromptOf(sheet))", "if (point.Status != PromptStatus.OK) return PickTowerInsertOutcome.Cancelled();", "var committed = false;",
+                "document.LockDocument()", "StartTransaction()", "var views = sheet.ViewsOrEmpty;",
+                // Review of Lote 2: the names of every view reserved together, inside the transaction, sharing one number.
+                "var names = PickTowerMaterializer.ReserveNames(document.Database, transaction, sheet);", "for (var i = 0; i < views.Count; i++)",
+                "PickTowerMaterializer.CreateBlockDefinition(document.Database, transaction, views[i].Schematic, names[i]);",
+                "PickTowerMaterializer.InsertReference(document.Database, transaction, definitionId, point.Value + new Vector3d(views[i].OffsetX, 0.0, 0.0));",
+                "blockNames.Add(names[i]);", "transaction.Commit();", "committed = true;", "SystemBlockWriter.ApplyRegen(document, regen: true);",
                 "return PickTowerInsertOutcome.Inserted(blockNames);",
                 "catch (System.Exception ex)", "committed ? PickTowerInsertOutcome.FailedAfterCommit(blockNames, ex.Message) : PickTowerInsertOutcome.Failure(ex.Message);");
             Assert.Equal(1, WorkspaceHostSource.Count(insert, @"StartTransaction\("));
             Assert.Equal(1, WorkspaceHostSource.Count(insert, @"GetPoint\("));
             Assert.Equal(1, WorkspaceHostSource.Count(insert, @"\.Commit\("));
+            var reserve = WorkspaceHostSource.BodyOf(code, @"internal static IReadOnlyList<string> ReserveNames\(");
+            InOrder(reserve, "PickTowerBlockNames.Suggest(view.Schematic)", "return PickTowerBlockNames.Reserve(suggested, blockTable.Has);");
 
             // The structure takes the layer and the look of the block; the annotations, the ones of their layer, whatever is current.
             var create = WorkspaceHostSource.BodyOf(code, @"internal static ObjectId CreateBlockDefinition\(");

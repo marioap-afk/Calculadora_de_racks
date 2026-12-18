@@ -22,6 +22,16 @@ namespace RackCad.Application.Systems.PickTower
         /// <summary>The room at each side of the text of a cell (inches).</summary>
         public const double CellPadding = 6;
 
+        /// <summary>
+        /// The width of a character in a cell, in text heights (review of Lote 2): a whole height, the width of the capitals of txt.shx, the font
+        /// of the style «Standard», and wider than the 0.8 the other views estimate; the texts of the table take the current style of the
+        /// drawing, so their cells are sized for the widest usual font.
+        /// </summary>
+        public const double CharWidth = 1.0;
+
+        /// <summary>The width the text of a cell may take: its characters at <see cref="CharWidth"/>.</summary>
+        public static double TextWidth(string text, double height) => (text?.Length ?? 0) * height * CharWidth;
+
         /// <summary>The rows of the table under its heads: per level and side, then per type and the total of the tower.</summary>
         public static IReadOnlyList<IReadOnlyList<string>> Rows(PickTowerSection section)
         {
@@ -63,8 +73,7 @@ namespace RackCad.Application.Systems.PickTower
             foreach (var row in all)
                 for (var c = 0; c < widths.Length; c++)
                 {
-                    var probe = new PickTowerText(new PickTowerPoint(0, 0), textHeight, row[c], PickTowerTextAlign.Center);
-                    widths[c] = Math.Max(widths[c], PickTowerSchematic.EstimatedWidth(probe) + 2 * CellPadding);
+                    widths[c] = Math.Max(widths[c], TextWidth(row[c], textHeight) + 2 * CellPadding);
                 }
 
             var edges = new double[widths.Length + 1];

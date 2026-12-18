@@ -636,6 +636,16 @@ namespace RackCad.UI.Tests
 
         private static void Click(ButtonBase button) => button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
 
+        // The preview draws every curve and every text of the schematic; the curves go in a path per look of line (four at most), so the
+        // elements of the canvas do not grow with the curves (review of Lote 2).
+        private static void PreviewDraws(PickTowerPageView page, PickTowerSchematic schematic)
+        {
+            Assert.Equal(schematic.Curves.Count, page.PreviewCurveCount);
+            Assert.Equal(schematic.Texts.Count, page.PreviewTextCount);
+            Assert.InRange(page.PreviewPathCount, 1, 4);
+            Assert.Equal(page.PreviewPathCount + schematic.Texts.Count, page.PreviewShapeCount);
+        }
+
         [Fact]
         public void TheCardOpensTheViewOfThePageWithItsRowsItsCountAndItsPreview()
         {
@@ -660,9 +670,9 @@ namespace RackCad.UI.Tests
                 Assert.Equal(8, combos.Count);
                 Assert.All(combos, c => Assert.Equal(new[] { "—", "Dinámico", "Push Back", "Célula de picking" }, c.Items.Cast<PickTowerLaneTypeOption>().Select(o => o.Label).ToArray()));
 
-                // The count and the preview: every curve and text of the schematic.
+                // The count and the preview: every curve and text of the schematic, the curves in a path per look of line.
                 Assert.Equal(4, page.TowerCountList.Items.Count);
-                Assert.Equal(rig.Page.Schematic!.Curves.Count + rig.Page.Schematic.Texts.Count, page.PreviewShapeCount);
+                PreviewDraws(page, rig.Page.Schematic!);
                 Assert.Equal(Visibility.Visible, page.TowerPreviewPanel.Visibility);
                 Assert.True(page.TowerInsertButton.IsEnabled);
 
@@ -735,7 +745,7 @@ namespace RackCad.UI.Tests
                 page.TowerPreviewViewBox.SelectedItem = page.TowerPreviewViewBox.Items.Cast<PickTowerViewOption>().Single(o => o.Caption == "Tabla de posiciones");
                 Lay(view);
                 Assert.Equal(PickTowerViewKind.Table, rig.Page.Schematic!.View);
-                Assert.Equal(rig.Page.Schematic.Curves.Count + rig.Page.Schematic.Texts.Count, page.PreviewShapeCount);
+                PreviewDraws(page, rig.Page.Schematic);
 
                 // A level added: the list grows and keeps the choice; a lane type chosen in a row keeps it too.
                 Click(page.TowerAddLevelButton);
@@ -746,7 +756,29 @@ namespace RackCad.UI.Tests
                 lane.SelectedItem = lane.Items.Cast<PickTowerLaneTypeOption>().Single(o => o.Type == PickTowerLaneType.Dynamic);
                 Lay(view);
                 Assert.Equal("Tabla de posiciones", ((PickTowerViewOption)page.TowerPreviewViewBox.SelectedItem).Caption);
-                Assert.Equal(rig.Page.Schematic!.Curves.Count + rig.Page.Schematic.Texts.Count, page.PreviewShapeCount);
+                PreviewDraws(page, rig.Page.Schematic!);
+
+                // Review of Lote 2: the plan of the last level shown, then that level removed with its «Quitar»: the list loses it and the
+                // preview falls back to the lateral, in the real list too.
+                page.TowerPreviewViewBox.SelectedItem = page.TowerPreviewViewBox.Items.Cast<PickTowerViewOption>().Single(o => o.Caption == "Planta del nivel 5");
+                Lay(view);
+                Assert.Equal(PickTowerViewKind.Plan, rig.Page.Schematic!.View);
+                Click(Descendants<Button>(page.TowerLevelsList).Where(b => (string)b.Content == "Quitar").Last());
+                Lay(view);
+                Assert.Equal(8, page.TowerPreviewViewBox.Items.Count);
+                Assert.Equal(PickTowerViewOption.Lateral, page.TowerPreviewViewBox.SelectedItem);
+                Assert.Equal(PickTowerViewKind.Lateral, rig.Page.Schematic!.View);
+                PreviewDraws(page, rig.Page.Schematic);
+
+                // A long tower: a face of many fronts still takes a few paths, not a shape per curve.
+                rig.Page.FrontsText = "400";
+                Lay(view);
+                page.TowerPreviewViewBox.SelectedItem = page.TowerPreviewViewBox.Items.Cast<PickTowerViewOption>().Single(o => o.View == PickTowerViewKind.LeftFace);
+                Lay(view);
+                Assert.True(rig.Page.Schematic!.Curves.Count > 1000, rig.Page.Schematic.Curves.Count.ToString());
+                PreviewDraws(page, rig.Page.Schematic);
+                rig.Page.FrontsText = "20";
+                Lay(view);
 
                 // The boxes of «Vistas a insertar».
                 Assert.True(page.TowerIncludePlans.IsChecked);

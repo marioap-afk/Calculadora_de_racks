@@ -1,12 +1,12 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
-using System.Text;
+using System.Linq;
 using Autodesk.AutoCAD.ApplicationServices;
 using Autodesk.AutoCAD.DatabaseServices;
 using Autodesk.AutoCAD.EditorInput;
 using Autodesk.AutoCAD.Geometry;
 using RackCad.Application.Systems.PickTower;
+using RackCad.Application.VentanaRackCad;
 using RackCad.Plugin.Drawing.StructuralSections;
 using RackCad.Plugin.Systems.Shared;
 
@@ -17,18 +17,25 @@ namespace RackCad.Plugin.Drawing.PickTower
     /// very object the page previewed; it computes no geometry. Structure (floor, posts, beam, beds, pallets, outlines) on layer 0 «por
     /// bloque», as the section of «Perfil estructural», so the reference decides colour, linetype and lineweight; the arrows, the dimension
     /// lines, the lines of the table (Lote 2) and the texts on <c>RACKCAD_ANOTACIONES</c> (decision D-08). No rack data: it is a loose block.
-    /// The name of the block is the one of the tower plus the suffix of its view (<see cref="PickTowerSchematic.BlockSuffix"/>).
+    /// The name of the block comes from <see cref="PickTowerBlockNames"/>: the one of the tower plus the suffix of its view, and one number
+    /// shared by every view of the insertion when a name is taken.
     /// </summary>
     internal static class PickTowerMaterializer
     {
-        public const string BlockNamePrefix = "RACKCAD_TORRE_";
+        /// <summary>The names of the blocks of every view of the sheet, free in the drawing and sharing one number (review of Lote 2).</summary>
+        internal static IReadOnlyList<string> ReserveNames(Database database, Transaction transaction, PickTowerSheet sheet)
+        {
+            var blockTable = (BlockTable)transaction.GetObject(database.BlockTableId, OpenMode.ForRead);
+            var suggested = sheet.ViewsOrEmpty.Select(view => PickTowerBlockNames.Suggest(view.Schematic)).ToArray();
+            return PickTowerBlockNames.Reserve(suggested, blockTable.Has);
+        }
 
-        internal static ObjectId CreateBlockDefinition(Database database, Transaction transaction, PickTowerSchematic schematic, out string blockName)
+        internal static ObjectId CreateBlockDefinition(Database database, Transaction transaction, PickTowerSchematic schematic, string blockName)
         {
             if (schematic == null) throw new ArgumentNullException(nameof(schematic));
+            if (string.IsNullOrWhiteSpace(blockName)) throw new ArgumentException("Falta el nombre del bloque.", nameof(blockName));
 
             var blockTable = (BlockTable)transaction.GetObject(database.BlockTableId, OpenMode.ForWrite);
-            blockName = UniqueBlockName(blockTable, SuggestName(schematic));
             var annotationLayerId = LayerHelper.EnsureLayer(database, transaction, StructuralSectionMaterializer.AnnotationLayer, 2); // yellow
 
             var definition = new BlockTableRecord { Name = blockName, Origin = Point3d.Origin };
@@ -99,43 +106,6 @@ namespace RackCad.Plugin.Drawing.PickTower
         /// <summary>The arrows, the dimension lines and the lines of the table are annotation; the rest is structure.</summary>
         internal static bool IsAnnotation(PickTowerSchematicRole role) =>
             role == PickTowerSchematicRole.Arrow || role == PickTowerSchematicRole.Dimension || role == PickTowerSchematicRole.Table;
-
-        // The name of the tower, cut so the suffix of the view always fits, then the suffix: the lateral keeps the name of Lote 1.
-        private static string SuggestName(PickTowerSchematic schematic)
-        {
-            var name = schematic.Section?.Name;
-            if (string.IsNullOrWhiteSpace(name)) name = "TORRE";
-            var head = Sanitize(BlockNamePrefix + name.Trim());
-            if (head.Length > 180) head = head.Substring(0, 180);
-            return head + Sanitize(schematic.BlockSuffix ?? string.Empty);
-        }
-
-        // Letters (accents folded), digits, «_» and «-»; anything else becomes «_».
-        private static string Sanitize(string name)
-        {
-            var folded = name.Normalize(NormalizationForm.FormD);
-            var builder = new StringBuilder(folded.Length);
-            foreach (var ch in folded)
-            {
-                if (CharUnicodeInfo.GetUnicodeCategory(ch) == UnicodeCategory.NonSpacingMark) continue;
-                builder.Append((ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9') || ch == '_' || ch == '-' ? ch : '_');
-            }
-
-            var result = builder.ToString();
-            return result.Length > 200 ? result.Substring(0, 200) : result;
-        }
-
-        private static string UniqueBlockName(BlockTable blockTable, string baseName)
-        {
-            if (!blockTable.Has(baseName)) return baseName;
-            for (var suffix = 2; suffix < int.MaxValue; suffix++)
-            {
-                var candidate = baseName + "_" + suffix.ToString(CultureInfo.InvariantCulture);
-                if (!blockTable.Has(candidate)) return candidate;
-            }
-
-            throw new InvalidOperationException("No hay un nombre de bloque libre para la torre.");
-        }
     }
 
     /// <summary>I-79 (Lote 1): what an insertion did: placed or not, its blocks (one per view), its failure, whether the failure came after the commit.</summary>
@@ -177,7 +147,7 @@ namespace RackCad.Plugin.Drawing.PickTower
     {
         internal static PickTowerInsertOutcome Insert(Document document, PickTowerSheet sheet)
         {
-            var point = document.Editor.GetPoint(new PromptPointOptions("\nPunto de insercion de la torre (esquina izquierda, al nivel de piso): ") { AllowNone = false });
+            var point = document.Editor.GetPoint(new PromptPointOptions(PickTowerDoorRules.PointPromptOf(sheet)) { AllowNone = false });
             if (point.Status != PromptStatus.OK) return PickTowerInsertOutcome.Cancelled();
 
             var blockNames = new List<string>();
@@ -188,11 +158,13 @@ namespace RackCad.Plugin.Drawing.PickTower
                 {
                     using (var transaction = document.Database.TransactionManager.StartTransaction())
                     {
-                        foreach (var view in sheet.ViewsOrEmpty)
+                        var views = sheet.ViewsOrEmpty;
+                        var names = PickTowerMaterializer.ReserveNames(document.Database, transaction, sheet);
+                        for (var i = 0; i < views.Count; i++)
                         {
-                            var definitionId = PickTowerMaterializer.CreateBlockDefinition(document.Database, transaction, view.Schematic, out var blockName);
-                            PickTowerMaterializer.InsertReference(document.Database, transaction, definitionId, point.Value + new Vector3d(view.OffsetX, 0.0, 0.0));
-                            blockNames.Add(blockName);
+                            var definitionId = PickTowerMaterializer.CreateBlockDefinition(document.Database, transaction, views[i].Schematic, names[i]);
+                            PickTowerMaterializer.InsertReference(document.Database, transaction, definitionId, point.Value + new Vector3d(views[i].OffsetX, 0.0, 0.0));
+                            blockNames.Add(names[i]);
                         }
 
                         transaction.Commit();

@@ -34,8 +34,8 @@ namespace RackCad.Application.Systems.PickTower
     public static class PickTowerRules
     {
         /// <summary>
-        /// The most fronts a tower takes (Lote 2, decision D-13; 10,000 in Lote 1): the front views and the plans draw a piece per front, and 500
-        /// fronts of 45" are some 570 m, far above the towers of the projects.
+        /// The most fronts a tower takes (Lote 2, decision D-13; 10,000 in Lote 1): the front views and the plans draw a piece per front. The
+        /// length limit comes first: with fronts of 45" a tower takes at most 444 fronts; the 500 are reached with fronts of 40" or less.
         /// </summary>
         public const int MaxFronts = 500;
 

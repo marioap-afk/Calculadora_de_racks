@@ -300,12 +300,14 @@ namespace RackCad.Tests
             Assert.Equal(height, rows.Max(r => r.MaxY), 6);
             Assert.Equal(0, rows.Min(r => r.MinY), 6);
 
+            // Review of Lote 2: each text fits its cell even when every character is a whole text height wide (txt.shx), with room on each
+            // side; the 0.8 of the other views would not catch a cell sized too tight.
             var edges = columns.Select(c => c.MinX).OrderBy(x => x).ToList();
             foreach (var text in table.Texts.Where(t => t.Text != table.Title))
             {
-                var width = PickTowerSchematic.EstimatedWidth(text);
+                var width = text.Text.Length * text.Height * 1.0;
                 var cell = edges.Zip(edges.Skip(1), (a, b) => (a, b)).Single(c => c.a < text.Position.X && text.Position.X < c.b);
-                Assert.True(text.Position.X - width / 2 >= cell.a - Tolerance && text.Position.X + width / 2 <= cell.b + Tolerance, text.Text);
+                Assert.True(text.Position.X - width / 2 >= cell.a + 5.9 && text.Position.X + width / 2 <= cell.b - 5.9, text.Text);
                 Assert.InRange(text.Position.Y, 0, height);
             }
 
@@ -367,6 +369,77 @@ namespace RackCad.Tests
 
             Assert.Throws<ArgumentException>(() => PickTowerSheetBuilder.Arrange(example, new[] { foreign }));
             Assert.Throws<ArgumentException>(() => PickTowerSheetBuilder.Views(example with { Fronts = 0 }));
+        }
+
+        // ================================================================ review of Lote 2
+
+        [Fact]
+        public void TheBlockNamesKeepTheSuffixOfTheViewWhenTheNameOfTheTowerIsCut()
+        {
+            var longName = PickTowerExample.Create() with { Name = new string('x', 300) };
+            var sheet = PickTowerSheetBuilder.Build(longName, PickTowerViewSet.All);
+            var names = sheet.Views.Select(v => PickTowerBlockNames.Suggest(v.Schematic)).ToList();
+
+            foreach (var (view, name) in sheet.Views.Zip(names, (v, n) => (v, n)))
+            {
+                Assert.EndsWith(view.Schematic.BlockSuffix, name, StringComparison.Ordinal);
+                Assert.Equal(PickTowerBlockNames.HeadLength + view.Schematic.BlockSuffix.Length, name.Length);
+                Assert.StartsWith(PickTowerBlockNames.Prefix + "xxx", name, StringComparison.Ordinal);
+                Assert.True(name.Length + "_999".Length <= 255, name);
+            }
+
+            Assert.Equal(names.Count, names.Distinct(StringComparer.OrdinalIgnoreCase).Count());
+            Assert.Equal("RACKCAD_TORRE_Torre_1", PickTowerBlockNames.Suggest(PickTowerSchematicBuilder.Build(PickTowerExample.Create())));
+            Assert.Equal("RACKCAD_TORRE_Torre_N_1_CARA_IZQUIERDA",
+                PickTowerBlockNames.Suggest(PickTowerFaceBuilder.Build(PickTowerExample.Create() with { Name = "Torre Ñ 1" }, PickTowerViewKind.LeftFace)));
+        }
+
+        [Fact]
+        public void TheViewsOfOneInsertionShareOneNumberWhenANameIsTaken()
+        {
+            var wanted = new[] { "T", "T_CARA_IZQUIERDA", "T_POSICIONES" };
+
+            Assert.Equal(wanted, PickTowerBlockNames.Reserve(wanted, _ => false));
+
+            // Only the lateral of an earlier insertion is there: every view takes «_2», not just the lateral.
+            var drawing = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "t" };
+            Assert.Equal(new[] { "T_2", "T_CARA_IZQUIERDA_2", "T_POSICIONES_2" }, PickTowerBlockNames.Reserve(wanted, drawing.Contains));
+
+            // «_2» is taken for one view only: all of them go to «_3».
+            drawing.Add("T_POSICIONES_2");
+            Assert.Equal(new[] { "T_3", "T_CARA_IZQUIERDA_3", "T_POSICIONES_3" }, PickTowerBlockNames.Reserve(wanted, drawing.Contains));
+
+            Assert.Throws<ArgumentException>(() => PickTowerBlockNames.Reserve(new[] { "T", "t" }, _ => false));
+        }
+
+        [Fact]
+        public void TheLargestTowerTheRulesAllowDrawsFiniteViewsInPlace()
+        {
+            // 444 fronts of 45" (19,980" long), 20 levels: the floor one in the blocks, the rest over the beam, as deep as the tower allows.
+            var levels = new List<PickTowerLevel> { Level(6, Lane(PickTowerLaneType.Dynamic, 4), Lane(PickTowerLaneType.Dynamic, 4)) };
+            for (var i = 1; i < PickTowerRules.MaxLevels; i++)
+                levels.Add(i % 2 == 0
+                    ? Level(105 + (i - 1) * 70, Lane(PickTowerLaneType.Dynamic, 13), PickTowerLane.Empty)
+                    : Level(105 + (i - 1) * 70, Lane(PickTowerLaneType.PushBack, 6), Lane(PickTowerLaneType.PushBack, 6)));
+            var section = Tower(levels.ToArray()) with { Fronts = 444 };
+            Assert.Empty(Errors(section));
+
+            var sheet = PickTowerSheetBuilder.Build(section, PickTowerViewSet.All);
+            Assert.Equal(1 + 2 + PickTowerRules.MaxLevels + 1, sheet.Views.Count);
+            foreach (var view in sheet.Views)
+            {
+                var (minX, minY, maxX, maxY) = view.Schematic.Bounds();
+                foreach (var value in new[] { minX, minY, maxX, maxY, view.OffsetX }) Assert.True(double.IsFinite(value), view.Schematic.Caption);
+                Assert.InRange(maxY - minY, 0, section.Length + 200);
+                Assert.True(view.Schematic.Curves.All(c => c.Points.All(p => double.IsFinite(p.X) && double.IsFinite(p.Y))), view.Schematic.Caption);
+                Assert.True(view.Schematic.Texts.All(t => double.IsFinite(t.Position.X) && double.IsFinite(t.Position.Y) && t.Height > 0), view.Schematic.Caption);
+            }
+
+            // The plan of a level over the beam is as long as the tower: its outline from 0 to the length.
+            var plan = sheet.Views.Single(v => v.Schematic.View == PickTowerViewKind.Plan && v.Schematic.Level == 2).Schematic;
+            Assert.Equal(section.Length, Of(plan, PickTowerSchematicRole.Outline).Max(c => BoxOf(c).MaxY), 6);
+            var names = sheet.Views.Select(v => PickTowerBlockNames.Suggest(v.Schematic)).ToList();
+            Assert.Equal(names.Count, names.Distinct(StringComparer.OrdinalIgnoreCase).Count());
         }
     }
 }
