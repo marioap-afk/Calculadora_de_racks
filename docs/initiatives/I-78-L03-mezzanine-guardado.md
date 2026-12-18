@@ -75,4 +75,14 @@ Validation y la integración a `main` son solo del Owner.
 
 ## 7. Resultado
 
-Se llena al entregar.
+**READY FOR OWNER VALIDATION** (2026-12-18).
+
+- **Candidato:** `df31841a7`.
+  - CI 50265818591: las cuatro tareas en verde.
+  - Suite completa del núcleo: 22 901 correctas, 0 con error.
+- **Revisión independiente:** sin hallazgos que dañen dibujos. Lo corregido está en las
+  [decisiones](../automation/decisions/I-78-L03.md) §3.
+- **Smoke en el motor de AutoCAD sin pantalla:** ALL PASS.
+- **DLL:** `D:\i78-l03-ov\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll`.
+  - SHA-256 `33D1D32B1F73B5C3340C37703B18C9719CA088AC97E0E2169F3EE7520EEBE15A`.
+  - Guía: [decisiones](../automation/decisions/I-78-L03.md) §6.
