@@ -207,4 +207,21 @@ poste de I-75 son el punto de partida.
 
 ## 12. Resultado
 
-Pendiente.
+**READY FOR OWNER VALIDATION** (2026-12-18).
+
+- **Candidato:** `0e382412dd4b2096e0b452637ad9a697f7f3525f`.
+- **DLL Debug:** `D:\i79-ov\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll`, compilado en una copia aparte del repositorio
+  en ese commit. SHA-256 `580A2175D8706F10C27886BEADB12A46F44C5E9B44E1FD13573E92C843F868B7`.
+- **Guía:** [I-79-L01-ov-guide.md](../automation/evidence/I-79-L01-ov-guide.md), siete casos.
+- **Pruebas:**
+
+  | Comprobación sobre el Candidato | Resultado |
+  |---|---|
+  | Núcleo completo (sin Legacy), en local | 22902 correctas, 0 fallos, 403 omitidas |
+  | Página y censos de la ventana, en local | 21 de la página y los censos de la ayuda y de «Nuevo», correctas |
+  | CI del Candidato (incluye la ventana completa) | ejecución 50244115118, correcta en los 4 trabajos |
+
+- **Revisión independiente:** sin bloqueantes. Lo que encontró se corrigió o se aceptó con su motivo ([decisiones](../automation/decisions/I-79.md) §5).
+- **Sin smoke en AutoCAD:** el Owner tenía su AutoCAD abierto. La Owner Validation es la primera vez que el esquema se dibuja en AutoCAD.
+
+La Owner Validation y la integración en `main` son del Owner.
