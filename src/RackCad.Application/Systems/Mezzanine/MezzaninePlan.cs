@@ -77,8 +77,7 @@ namespace RackCad.Application.Systems.Mezzanine
                         outside[access.Side] = Math.Max(outside[access.Side], 24.0);
                         break;
                     case MezzanineAccessType.Stair when placed.Stair != null:
-                        AddStair(curves, texts, placed, h);
-                        outside[access.Side] = Math.Max(outside[access.Side], placed.Stair.TotalRun);
+                        outside[access.Side] = Math.Max(outside[access.Side], AddStair(curves, texts, placed, h));
                         break;
                     case MezzanineAccessType.Opening:
                         texts.Add(new AccessText(placed.Edge.At(access.Offset + access.Width / 2, h * 1.5), h * 0.8, "HUECO", AccessTextAlign.Center));
@@ -123,8 +122,9 @@ namespace RackCad.Application.Systems.Mezzanine
         }
 
         // The stair outside the edge: from the edge out, the top flight, a landing, the next flight down... Each flight is a box with a line
-        // between two treads; the arrow runs up the middle to the edge, with «SUBE» at its foot.
-        private static void AddStair(List<AccessCurve> curves, List<AccessText> texts, MezzaninePlacedAccess placed, double h)
+        // between two treads; the arrow runs up the middle to the edge, with «SUBE» and the steps beyond its foot. Returns how far out the
+        // stair and its notes reach, so the overall dimensions stand beyond them.
+        private static double AddStair(List<AccessCurve> curves, List<AccessText> texts, MezzaninePlacedAccess placed, double h)
         {
             var stair = placed.Stair;
             var edge = placed.Edge;
@@ -155,10 +155,28 @@ namespace RackCad.Application.Systems.Mezzanine
             var foot = At(middle, Math.Max(0, d - stair.Spec.Tread / 2));
             curves.Add(AccessCurve.Line(AccessSketchRole.Arrow, foot, tip));
             curves.Add(new AccessCurve(AccessSketchRole.Arrow, new[] { At(middle - head, Math.Min(stair.Spec.Tread / 2, d) + head), tip, At(middle + head, Math.Min(stair.Spec.Tread / 2, d) + head) }, false));
-            texts.Add(new AccessText(At(middle, d + h), h * 0.8, "SUBE", AccessTextAlign.Center));
-            texts.Add(new AccessText(At(middle, d + h * 2.4), h * 0.7,
-                stair.Risers + " P x " + AccessNumbers.Inches(stair.Riser) + ", H " + AccessNumbers.Inches(stair.Spec.Tread), AccessTextAlign.Center));
+            var up = new AccessText(default, h * 0.8, "SUBE", AccessTextAlign.Center);
+            var steps = new AccessText(default, h * 0.7,
+                stair.Risers + " P x " + AccessNumbers.Inches(stair.Riser) + ", H " + AccessNumbers.Inches(stair.Spec.Tread), AccessTextAlign.Center);
+            var side = placed.Access.Side;
+            if (side == MezzanineSide.Front || side == MezzanineSide.Back)
+            {
+                // Beyond the foot, one under the other, centered on the stair.
+                texts.Add(up with { Position = At(middle, d + h) });
+                texts.Add(steps with { Position = At(middle, d + h * 2.4) });
+                return d + h * 2.4 + steps.Height / 2;
+            }
+
+            // On the left and the right the notes run across the stair: beside its foot, side by side along the edge, starting at the foot
+            // and reading away from the floor, so they never cross the stair nor the dimension of the width.
+            var away = side == MezzanineSide.Left ? AccessTextAlign.Right : AccessTextAlign.Left;
+            texts.Add(up with { Position = At(middle + h * 0.6, d + h / 2), Align = away });
+            texts.Add(steps with { Position = At(middle - h * 0.6, d + h / 2), Align = away });
+            return d + h / 2 + Math.Max(Width(up), Width(steps));
         }
+
+        // The width of a text as the sketch estimates it (AccessSketch.Bounds).
+        private static double Width(AccessText text) => text.Height * 0.8 * (text.Text?.Length ?? 0);
 
         // A dimension line with a tick at each end and its length (inches and metres) beside it.
         private static void AddDimension(List<AccessCurve> curves, List<AccessText> texts, AccessPoint from, AccessPoint to, double h, double rotation)

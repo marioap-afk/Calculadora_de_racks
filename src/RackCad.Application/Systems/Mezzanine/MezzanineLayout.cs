@@ -89,12 +89,14 @@ namespace RackCad.Application.Systems.Mezzanine
                 guardrails.Add(new MezzanineGuardrailSide(side, line, GuardrailLayout.Lay(line.Length, gaps, floor.PostSpacing)));
             }
 
+            // A post at a corner of two sides is one post: the same point, to the hundredth of an inch.
             var posts = new List<AccessPoint>();
+            var seen = new HashSet<(long, long)>();
             foreach (var guardrail in guardrails)
                 foreach (var post in guardrail.Run.Posts)
                 {
                     var at = guardrail.Line.At(post);
-                    if (!posts.Any(p => Math.Abs(p.X - at.X) < AccessStandards.Tolerance && Math.Abs(p.Y - at.Y) < AccessStandards.Tolerance)) posts.Add(at);
+                    if (seen.Add(((long)Math.Round(at.X * 100), (long)Math.Round(at.Y * 100)))) posts.Add(at);
                 }
 
             var accesses = new List<MezzaninePlacedAccess>();
@@ -134,15 +136,18 @@ namespace RackCad.Application.Systems.Mezzanine
             return edge with { Start = start, Length = Math.Max(0, edge.Length - 2 * inset) };
         }
 
-        private static MezzanineStructure StructureOf(MezzanineFloor floor)
+        /// <summary>
+        /// The lines of columns (or of secondary beams) along <paramref name="total"/>: one at each end and as many between as keep every
+        /// span at most <paramref name="span"/>, evenly spaced. The rules keep the count under <see cref="MezzanineRules.MaxPieces"/>.
+        /// </summary>
+        public static IReadOnlyList<double> ColumnLines(double total, double span)
         {
-            static IReadOnlyList<double> Even(double total, double span)
-            {
-                var count = Math.Max(1, (int)Math.Ceiling(total / span - 1e-9));
-                return Enumerable.Range(0, count + 1).Select(i => total * i / count).ToList();
-            }
-
-            return new MezzanineStructure(Even(floor.Length, floor.ColumnSpanX), Even(floor.Width, floor.ColumnSpanY), Even(floor.Length, floor.JoistSpacing));
+            var count = Math.Max(1, (int)Math.Ceiling(total / span - 1e-9));
+            return Enumerable.Range(0, count + 1).Select(i => total * i / count).ToList();
         }
+
+        private static MezzanineStructure StructureOf(MezzanineFloor floor) =>
+            new MezzanineStructure(ColumnLines(floor.Length, floor.ColumnSpanX), ColumnLines(floor.Width, floor.ColumnSpanY),
+                ColumnLines(floor.Length, floor.JoistSpacing));
     }
 }

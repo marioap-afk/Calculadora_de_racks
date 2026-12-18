@@ -121,6 +121,64 @@ namespace RackCad.Tests
             Assert.Contains(MezzanineRules.Check(long_), i => !i.IsError && i.Text.Contains("no dimensiona"));
         }
 
+        [Fact]
+        public void Rules_AMeasureOrACountPastTheLimitIsAnError_SoATypoNeverHangsAutoCad()
+        {
+            Assert.Contains(MezzanineRules.Check(Example() with { Length = 4800000 }), i => i.IsError && i.Text.Contains("no acepta más de 20000\""));
+            Assert.Contains(MezzanineRules.Check(Example() with { PostSpacing = 0.01 }), i => i.IsError && i.Text.Contains("postes de barandal"));
+            Assert.Contains(MezzanineRules.Check(Example() with { PanelLength = 1, PanelWidth = 1 }), i => i.IsError && i.Text.Contains("paneles"));
+            Assert.Contains(MezzanineRules.Check(Example() with { ColumnSpanX = 1, ColumnSpanY = 1 }), i => i.IsError && i.Text.Contains("columnas"));
+            Assert.Contains(MezzanineRules.Check(Example() with { JoistSpacing = 0.05 }), i => i.IsError && i.Text.Contains("vigas secundarias"));
+            Assert.Contains(MezzanineRules.Check(Example() with { StairMaxRiser = 0.01 }), i => i.IsError && i.Text.Contains("peraltes"));
+
+            // The largest floor the page takes still lays out at once.
+            var big = Example() with { Length = 20000, Width = 20000, PanelLength = 400, PanelWidth = 400, ColumnSpanX = 400, ColumnSpanY = 400, JoistSpacing = 400, PostSpacing = 72 };
+            Assert.True(MezzanineRules.IsValid(big));
+            Assert.Equal(51 * 51, MezzanineLayoutBuilder.Build(big).Structure.Columns);
+        }
+
+        [Fact]
+        public void Rules_APositionThatIsNotANumberIsAnError()
+        {
+            var floor = With(new MezzanineAccess(MezzanineAccessType.Stair, MezzanineSide.Front, double.NaN, 36));
+            Assert.Contains(MezzanineRules.Check(floor), i => i.IsError && i.Row == 1);
+        }
+
+        [Fact]
+        public void Rules_AColumnInsideAnOpeningIsSaid_OnRacksThereIsNone()
+        {
+            var floor = With(new MezzanineAccess(MezzanineAccessType.Stair, MezzanineSide.Front, 24, 36),
+                             new MezzanineAccess(MezzanineAccessType.PalletGate, MezzanineSide.Front, 210, 60));
+            var issue = Assert.Single(MezzanineRules.Check(floor), i => i.Text.Contains("columna"));
+            Assert.False(issue.IsError);
+            Assert.Equal(2, issue.Row);
+            Assert.Contains("la columna a 240\" desde la izquierda", issue.Text);
+
+            Assert.DoesNotContain(MezzanineRules.Check(floor with { Support = MezzanineSupport.OnRacks }), i => i.Text.Contains("columna"));
+        }
+
+        [Fact]
+        public void Rules_TwoGatesThatMeetInACornerAreAnError()
+        {
+            var corner = With(new MezzanineAccess(MezzanineAccessType.Stair, MezzanineSide.Back, 24, 36),
+                              new MezzanineAccess(MezzanineAccessType.PalletGate, MezzanineSide.Front, 420, 60),
+                              new MezzanineAccess(MezzanineAccessType.PalletGate, MezzanineSide.Right, 0, 60));
+            var issue = Assert.Single(MezzanineRules.Check(corner), i => i.IsError);
+            Assert.Equal(3, issue.Row);
+            Assert.Contains("se encima con Puerta de tarima 2", issue.Text);
+
+            var apart = corner with { Accesses = new[] { corner.Accesses[0], corner.Accesses[1], corner.Accesses[2] with { Offset = 60 } } };
+            Assert.True(MezzanineRules.IsValid(apart));
+        }
+
+        [Fact]
+        public void Rules_TheOpeningOfALadderInTheBarandalIsSaid()
+        {
+            var floor = With(new MezzanineAccess(MezzanineAccessType.Ladder, MezzanineSide.Left, 100, 18));
+            Assert.Contains(MezzanineRules.Check(floor), i => !i.IsError && i.Row == 1 && i.Text.Contains("1910.29(b)(13)"));
+            Assert.DoesNotContain(MezzanineRules.Check(floor with { GuardrailLeft = false }), i => i.Text.Contains("1910.29(b)(13)"));
+        }
+
         // ------------------------------------------------------------------ acomodo
 
         [Fact]
@@ -286,6 +344,43 @@ namespace RackCad.Tests
 
             // The overall length is dimensioned beyond the stair.
             Assert.True(drawing.Plan.Bounds().MinY < -stair.TotalRun - MezzaninePlan.DimensionGap + 1);
+        }
+
+        [Fact]
+        public void Plan_AStairGoesOutsideItsEdgeOnEverySide_AndItsNotesStayClearOfTheDimensions()
+        {
+            foreach (var side in MezzanineText.Sides)
+            {
+                var floor = With(new MezzanineAccess(MezzanineAccessType.Stair, side, 24, 36));
+                var drawing = MezzanineDrawing.Of(floor);
+                var stair = drawing.Layout.Accesses.Single().Stair;
+                var points = drawing.Plan.Curves.Where(c => c.Role == AccessSketchRole.Access).SelectMany(c => c.Points).ToList();
+
+                // Outward from its edge, as far as its run, and within its opening along the edge.
+                double Out(AccessPoint p) => side switch
+                {
+                    MezzanineSide.Front => -p.Y,
+                    MezzanineSide.Back => p.Y - 240,
+                    MezzanineSide.Left => -p.X,
+                    _ => p.X - 480,
+                };
+                double Along(AccessPoint p) => side == MezzanineSide.Front || side == MezzanineSide.Back ? p.X : p.Y;
+                Assert.All(points, p => Assert.True(Out(p) >= -1e-9 && Along(p) >= 24 - 1e-9 && Along(p) <= 60 + 1e-9, side + ": " + p));
+                Assert.Equal(stair.TotalRun, points.Max(Out), 6);
+
+                // The notes of the stair lie beyond its foot and short of the overall dimensions.
+                var dimensions = drawing.Plan.Curves.Where(c => c.Role == AccessSketchRole.Dimension).SelectMany(c => c.Points).ToList();
+                var lengthLine = dimensions.Min(p => p.Y);
+                var widthLine = dimensions.Min(p => p.X);
+                foreach (var note in drawing.Plan.Texts.Where(t => t.Text == "SUBE" || t.Text.Contains(" P x ")))
+                {
+                    var width = note.Height * 0.8 * note.Text.Length;
+                    var left = note.Align == AccessTextAlign.Left ? note.Position.X : note.Align == AccessTextAlign.Right ? note.Position.X - width : note.Position.X - width / 2;
+                    Assert.True(note.Position.Y - note.Height / 2 > lengthLine, side + ": " + note.Text + " crosses the length");
+                    Assert.True(left > widthLine, side + ": " + note.Text + " crosses the width");
+                    Assert.True(Out(note.Position) > stair.TotalRun - 1e-9, side + ": " + note.Text + " is not beyond the foot of the stair");
+                }
+            }
         }
 
         [Fact]

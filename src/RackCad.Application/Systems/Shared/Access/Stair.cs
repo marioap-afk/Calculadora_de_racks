@@ -64,7 +64,10 @@ namespace RackCad.Application.Systems.Shared.Access
             var risers = Math.Max(1, (int)Math.Ceiling(spec.Rise / spec.MaxRiser - 1e-9));
             var riser = spec.Rise / risers;
             var flightRise = spec.MaxFlightRise > 0 ? spec.MaxFlightRise : AccessStandards.StairMaxFlightRise;
-            var flights = Math.Min(risers, Math.Max(1, (int)Math.Ceiling(spec.Rise / flightRise - 1e-9)));
+            // As many risers as fit under the highest rise of a flight, and as many flights as that needs: no flight climbs more than
+            // 144" even when it takes an extra riser (review of I-78 L02: 287" in 2 flights put 147" in the first one).
+            var perFlight = Math.Max(1, (int)Math.Floor(flightRise / riser + 1e-9));
+            var flights = Math.Max(1, (risers + perFlight - 1) / perFlight);
 
             // The risers split as evenly as they can; the first flights take the extra ones.
             var list = new List<StairFlight>();
@@ -99,6 +102,9 @@ namespace RackCad.Application.Systems.Shared.Access
             else if (tread < AccessStandards.StairTreadLimit)
                 yield return AccessIssue.Error("Huella de " + AccessNumbers.Inches(tread) + ": la norma pide al menos "
                                                + AccessNumbers.Inches(AccessStandards.StairTreadLimit) + " (OSHA 1910.25).", row);
+            else if (tread < AccessStandards.StairTread)
+                yield return AccessIssue.Warning("Huella de " + AccessNumbers.Inches(tread) + ": el IBC pide "
+                                                 + AccessNumbers.Inches(AccessStandards.StairTread) + " si el piso lo usa gente que no es del almacén.", row);
         }
 
         /// <summary>The rules of the width of a stair.</summary>

@@ -52,13 +52,13 @@ namespace RackCad.Application.Systems.Shared.Access
         /// <summary>Default clear width of a stair: 36" (IBC §1011.2, the narrowest it allows).</summary>
         public const double StairWidth = 36.0;
 
-        /// <summary>No stair may be narrower than 22" (OSHA 1910.25(c)(1); NOM-001-STPS §7.5: 56 cm).</summary>
+        /// <summary>No stair may be narrower than 22" (OSHA 1910.25(c)(4); NOM-001-STPS §7.5: 56 cm).</summary>
         public const double StairWidthLimit = 22.0;
 
         /// <summary>The highest rise of one flight: 144" (12 ft) between landings (IBC §1011.8).</summary>
         public const double StairMaxFlightRise = 144.0;
 
-        /// <summary>The flattest and the steepest angle of a stair (OSHA 1910.25(c)(2): 30° to 50°).</summary>
+        /// <summary>The flattest and the steepest angle of a stair (OSHA 1910.25(c)(1): 30° to 50°).</summary>
         public const double StairMinAngle = 30.0;
 
         public const double StairMaxAngle = 50.0;

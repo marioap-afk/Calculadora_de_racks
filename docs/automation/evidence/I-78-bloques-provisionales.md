@@ -1,11 +1,14 @@
 # I-78 — bloques provisionales
 
 Bloques que RackCad inserta y que todavía nadie ha dibujado. Cada uno tiene el nombre que le daría el catálogo (`pieza_VISTA`) y una
-geometría provisional, dibujada por código, que solo se usa **cuando el dibujo no tiene un bloque con ese nombre**.
+geometría provisional, dibujada por código, que solo se usa **cuando ni el dibujo ni la biblioteca de bloques tienen un bloque con ese
+nombre**.
 
-**Cómo reemplazarlos sin tocar código:** dibuja el bloque con el mismo nombre en el dibujo (o en la plantilla con la que empiezas los
-dibujos). Las inserciones nuevas toman el tuyo, y las que ya estaban se actualizan solas porque apuntan al bloque por su nombre. Respeta el
-punto base y los ejes que dice la tabla: la X corre a lo largo de la orilla y la +Y apunta hacia dentro del piso.
+**Cómo reemplazarlos sin tocar código:** dibuja el bloque con el mismo nombre en la biblioteca de bloques de RackCad (el DWG de la
+biblioteca, como los demás bloques del catálogo); los dibujos nuevos lo toman de ahí. En un dibujo donde ya se insertó la geometría
+provisional, el bloque ya existe con ese nombre: redefínelo ahí (o bórralo y purga antes de insertar), y las inserciones que ya estaban
+se actualizan solas porque apuntan al bloque por su nombre. Respeta el punto base y los ejes que dice la tabla: la X corre a lo largo de
+la orilla y la +Y apunta hacia dentro del piso.
 
 | Bloque | Qué es | Medidas provisionales | Punto base y ejes | Dónde se usa |
 |---|---|---|---|---|

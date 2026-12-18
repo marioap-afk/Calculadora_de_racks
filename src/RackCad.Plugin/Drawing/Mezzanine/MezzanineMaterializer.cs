@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Text;
 using Autodesk.AutoCAD.ApplicationServices;
 using Autodesk.AutoCAD.DatabaseServices;
@@ -18,9 +19,9 @@ namespace RackCad.Plugin.Drawing.Mezzanine
     /// reference per block of the plan, the very object the page previewed; it computes no geometry. Edge, joints, structure, barandal and
     /// accesses on layer 0 «por bloque», as the section of «Perfil estructural», so the reference decides colour, linetype and lineweight; the
     /// arrows, the dimension lines and the texts on <c>RACKCAD_ANOTACIONES</c> (decision D-08). The blocks of the plan (posts, gates, ladders,
-    /// columns) keep the name the catalog would give them: when the drawing already has a block of that name it is used as it is, and only a
-    /// missing one is defined from its provisional geometry (ADR-0072), so the Owner draws it once and no code changes. No rack data: it is a
-    /// loose block.
+    /// columns) keep the name the catalog would give them: the insertion first brings the ones the drawing lacks from the block library, as
+    /// every system does; a block the drawing has (its own or the library's) is used as it is, and only one that neither has is defined from
+    /// its provisional geometry (ADR-0072), so the Owner draws it once and no code changes. No rack data: it is a loose block.
     /// </summary>
     internal static class MezzanineMaterializer
     {
@@ -105,10 +106,16 @@ namespace RackCad.Plugin.Drawing.Mezzanine
             return outerId;
         }
 
-        internal static ObjectId InsertReference(Database database, Transaction transaction, ObjectId definitionId, Point3d insertion)
+        /// <summary>
+        /// The reference of the plan at the point the user gave: <paramref name="insertion"/> is in the current UCS, as the editor returns it,
+        /// and the plan lies on the UCS, its X along the X of the UCS (in the WCS, the usual case, the matrix is the identity).
+        /// </summary>
+        internal static ObjectId InsertReference(Database database, Transaction transaction, ObjectId definitionId, Point3d insertion, Matrix3d ucs)
         {
             var modelSpace = (BlockTableRecord)transaction.GetObject(SymbolUtilityServices.GetBlockModelSpaceId(database), OpenMode.ForWrite);
-            var reference = new BlockReference(insertion, definitionId);
+            var reference = new BlockReference(Point3d.Origin, definitionId);
+            reference.TransformBy(ucs);
+            reference.Position = insertion.TransformBy(ucs);
             modelSpace.AppendEntity(reference);
             transaction.AddNewlyCreatedDBObject(reference, true);
             return reference.ObjectId;
@@ -222,6 +229,7 @@ namespace RackCad.Plugin.Drawing.Mezzanine
         {
             var point = document.Editor.GetPoint(new PromptPointOptions("\nPunto de insercion del mezzanine (esquina del frente a la izquierda): ") { AllowNone = false });
             if (point.Status != PromptStatus.OK) return MezzanineInsertOutcome.Cancelled();
+            var ucs = document.Editor.CurrentUserCoordinateSystem;
 
             string blockName = null;
             var provisional = 0;
@@ -230,10 +238,14 @@ namespace RackCad.Plugin.Drawing.Mezzanine
             {
                 using (document.LockDocument())
                 {
+                    // The blocks of the plan the drawing lacks come from the block library first, as the blocks of every system do (review
+                    // of I-78 L02): a provisional one is defined only for what neither has, so a block of the library is never shadowed.
+                    BlockLibraryImporter.EnsureBlocks(document.Database, plan.Definitions.Select(d => d.Name));
+
                     using (var transaction = document.Database.TransactionManager.StartTransaction())
                     {
                         var definitionId = MezzanineMaterializer.CreateBlockDefinition(document.Database, transaction, plan, out blockName, out provisional);
-                        MezzanineMaterializer.InsertReference(document.Database, transaction, definitionId, point.Value);
+                        MezzanineMaterializer.InsertReference(document.Database, transaction, definitionId, point.Value, ucs);
                         transaction.Commit();
                         committed = true;
                     }

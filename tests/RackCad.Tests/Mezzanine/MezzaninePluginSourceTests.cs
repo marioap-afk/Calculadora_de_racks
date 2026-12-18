@@ -66,12 +66,20 @@ namespace RackCad.Tests
             var code = WorkspaceHostSource.Code(Materializer);
             var insert = WorkspaceHostSource.BodyOf(code, @"internal static MezzanineInsertOutcome Insert\(");
 
-            InOrder(insert, "GetPoint(", "if (point.Status != PromptStatus.OK) return MezzanineInsertOutcome.Cancelled();", "var committed = false;",
-                "document.LockDocument()", "StartTransaction()", "MezzanineMaterializer.CreateBlockDefinition(", "MezzanineMaterializer.InsertReference(",
+            InOrder(insert, "GetPoint(", "if (point.Status != PromptStatus.OK) return MezzanineInsertOutcome.Cancelled();",
+                "var ucs = document.Editor.CurrentUserCoordinateSystem;", "var committed = false;", "document.LockDocument()",
+                // The library first (review of I-78 L02): a provisional block never shadows one of the library.
+                "BlockLibraryImporter.EnsureBlocks(document.Database, plan.Definitions.Select(d => d.Name));",
+                "StartTransaction()", "MezzanineMaterializer.CreateBlockDefinition(", "MezzanineMaterializer.InsertReference(document.Database, transaction, definitionId, point.Value, ucs);",
                 "transaction.Commit();", "committed = true;", "SystemBlockWriter.ApplyRegen(document, regen: true);", "return MezzanineInsertOutcome.Inserted(blockName, provisional);",
                 "catch (System.Exception ex)", "committed ? MezzanineInsertOutcome.FailedAfterCommit(blockName, ex.Message) : MezzanineInsertOutcome.Failure(ex.Message);");
             Assert.Equal(1, WorkspaceHostSource.Count(insert, @"StartTransaction\("));
             Assert.Equal(1, WorkspaceHostSource.Count(insert, @"GetPoint\("));
+
+            // The point the editor gives is in the UCS: the plan lands on it and lies on the UCS.
+            var reference = WorkspaceHostSource.BodyOf(code, @"internal static ObjectId InsertReference\(");
+            InOrder(reference, "new BlockReference(Point3d.Origin, definitionId);", "reference.TransformBy(ucs);", "reference.Position = insertion.TransformBy(ucs);",
+                "modelSpace.AppendEntity(reference);");
         }
 
         [Fact]
@@ -85,8 +93,8 @@ namespace RackCad.Tests
                 "blockName = UniqueBlockName(blockTable, SuggestName(plan));", "foreach (var placement in plan.Blocks)",
                 "if (!nested.TryGetValue(placement.BlockName, out var id)) continue;", "reference.Layer = \"0\";", "reference.ColorIndex = 0;",
                 "LayerId = annotationLayerId,", "ColorIndex = 256,", "label.AdjustAlignment(database);");
-            // A block of the drawing is never redefined, emptied or erased.
-            Assert.DoesNotMatch(new Regex(@"\.Erase\(|UpgradeOpen|ForWrite\)\s*;\s*//\s*redefine|GetObject\([^)]*blockTable\[definition"), create);
+            // A block of the drawing is never opened, redefined, emptied or erased: only its id is taken.
+            Assert.DoesNotMatch(new Regex(@"\.Erase\(|UpgradeOpen|GetObject\(\s*blockTable\[|GetObject\(\s*nested\["), create);
 
             // The structure takes the layer and the look of the block; the annotations, the ones of their layer, whatever is current.
             var append = WorkspaceHostSource.BodyOf(code, @"private static void Append\(");

@@ -87,6 +87,31 @@ namespace RackCad.Tests
         }
 
         [Fact]
+        public void Stair_NoFlightClimbsMoreThan12Feet_EvenWithTheExtraRiser()
+        {
+            // Review of I-78 L02: 287" at 7" is 41 risers; in two flights the first one climbed 147".
+            foreach (var rise in new[] { 144.0, 145, 200, 285, 287, 288, 289, 430, 600 })
+            {
+                var stair = StairDesign.Lay(StairSpec.Default(rise));
+                Assert.All(stair.Flights, f => Assert.True(f.Rise <= AccessStandards.StairMaxFlightRise + 1e-9, rise + ": " + f.Rise));
+                Assert.Equal(stair.Risers, stair.Flights.Sum(f => f.Risers));
+                Assert.True(stair.Flights.Max(f => f.Risers) - stair.Flights.Min(f => f.Risers) <= 1, rise.ToString());
+            }
+
+            Assert.Equal(new[] { 14, 14, 13 }, StairDesign.Lay(StairSpec.Default(287)).Flights.Select(f => f.Risers));
+        }
+
+        [Fact]
+        public void Stair_ATreadUnder11InchesIsSaid_Under9AndAHalfStopsIt()
+        {
+            Assert.Empty(StairDesign.CheckSteps(7, 11));
+            var ibc = Assert.Single(StairDesign.CheckSteps(7, 10));
+            Assert.False(ibc.IsError);
+            Assert.Contains("IBC", ibc.Text);
+            Assert.True(Assert.Single(StairDesign.CheckSteps(7, 9)).IsError);
+        }
+
+        [Fact]
         public void Stair_TheLandingIsAsDeepAsTheStairIsWide_Between36And48()
         {
             Assert.Equal(44, StairDesign.Lay(StairSpec.Default(160, 44)).LandingDepth);
