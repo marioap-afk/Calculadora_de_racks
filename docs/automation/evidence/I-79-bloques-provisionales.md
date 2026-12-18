@@ -49,5 +49,6 @@ dibujo que no le corresponde. Una pieza de menos de una centésima no se dibuja.
 La vista «Piezas de la estructura» cuenta estas mismas piezas: cuántas van en una línea de cabeceras, cuántas líneas tiene la torre (una más
 que frentes) y el total.
 
-Cuando la torre sea un sistema guardado (Lote 4), estas piezas tendrán su fila en el catálogo de bloques, con estos mismos nombres. Ahí
-también llegará la viga del túnel como perfil del catálogo (D-19).
+Desde el Lote 4 la torre es un rack guardado, y su BOM lleva estos mismos nombres en la columna de perfil (D-28): cada medida es una fila.
+Los nombres **no** entran al catálogo de bloques (`blocks.csv`), porque llevan la medida y no hay una lista fija (D-36). RackCad ya los busca
+por nombre en el dibujo y en la biblioteca. La viga del túnel como perfil del catálogo llega con la cotización, en el Lote 10 (D-30).

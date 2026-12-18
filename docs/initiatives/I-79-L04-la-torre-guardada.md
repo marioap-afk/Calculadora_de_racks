@@ -91,4 +91,32 @@ conflicto es de una línea por registro.
 
 ## 5. Resultado
 
-Pendiente.
+**READY FOR OWNER VALIDATION.** La Owner Validation y la integración en main son del Owner.
+
+- **Candidato:** `9940d08cb931fe9a72db5d36f1ffc1a672199754`, el código tras la revisión independiente y la prueba de sensibilidad.
+- **DLL Debug:** `D:\i79-l04-ov\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll`, con SHA-256
+  `766DE00D68B2F2C181E3F1D231034A27543A92ABBD41D8A7B08CD6D04093F065`. Está en un worktree separado, detached en el Candidato, y ya trae los
+  Lotes 1, 2 y 3. No trae la rama de mezzanines.
+- **Guía:** [I-79-L04-ov-guide.md](../automation/evidence/I-79-L04-ov-guide.md), ocho casos: siete en un dibujo nuevo y uno en una copia de un
+  dibujo del Owner.
+- **Decisiones:** D-24 a D-30 ([decisiones](../automation/decisions/I-79.md) §8), D-31 a D-35 (la revisión, §8.1) y D-36 (los nombres de las
+  piezas no entran a `blocks.csv`). Arquitectura: [ADR-0073](../adr/0073-la-torre-de-picking-como-rack-guardado.md), aceptado por delegación.
+
+| Prueba | Resultado |
+|---|---|
+| Core de la torre (`PickTower`) | 160 correctas: las 140 de los Lotes 1 a 3, ajustadas a los textos nuevos, y 20 de `PickTowerSavedTests` |
+| Página de la torre (`RackCadPickTowerPageTests`), en local | 26 correctas |
+| Core completa (`Category!=Legacy`) sobre el Candidato, en local | 22976 correctas, 0 fallos, 403 omitidas |
+| CI del Candidato (ejecución 50274039144) | Correcta en los 4 trabajos |
+| Sensibilidad | 14 de 14 errores puestos a propósito detectados. El primer recorrido detectó 13; el que faltaba (quitar la guarda del tipo de carril) se rechazaba más adelante, y la prueba ahora fija su aviso |
+| Revisión independiente | Sin bloqueantes: 1 mayor (el nombre del ejemplo), menores y detalles; corregidos o aceptados con motivo (§8.1) |
+
+La suite completa y la CI del primer código encontraron cuatro censos que un tipo nuevo de rack tiene que agregar: la composición de su
+envoltura (T-GRD-02 y T-ENV-12) y su ranura en el mapa de dueños de Push Back. Se agregaron con la revisión.
+
+**Limitaciones que quedan** (D-34 y D-35): RACKPROYECTAR no dibuja nada con una torre, pero su aviso es el general; los títulos de una copia de
+RACKDUPLICAR siguen diciendo el nombre de la original; el BOM toma el diseño de la primera vista sin comparar las demás. Las dos últimas son del
+Lote 5, que reabre y vuelve a dibujar la torre.
+
+**Sin prueba de humo en AutoCAD.** La torre se inserta desde la ventana, y no hay un kit para insertarla sin la pantalla. La pantalla se comparte
+con otras dos sesiones. La Owner Validation es la primera vez que la torre guardada se ve en AutoCAD.

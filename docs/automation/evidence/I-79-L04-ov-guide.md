@@ -1,6 +1,6 @@
 # I-79 Lote 4: guía de la Owner Validation
 
-- **Candidato:** `@@CANDIDATO@@` (rama `feature/i79-l04-la-torre-guardada`).
+- **Candidato:** `9940d08cb931fe9a72db5d36f1ffc1a672199754` (rama `feature/i79-l04-la-torre-guardada`).
 - **Qué se prueba:** la torre insertada ya es un **rack del dibujo**. Tiene su nombre («Torre N» si lo dejas en blanco o como abre la página),
   sale en la lista de la ventana y en el BOM, y RACKDUPLICAR la copia. Todavía **no se reabre** para editarla: eso es el Lote 5. Son ocho
   casos.
@@ -9,7 +9,7 @@
 - **Si algo falla:** anota el caso y el texto exacto, y sigue con el siguiente.
 - **Este DLL ya incluye los Lotes 1, 2 y 3.** Sus guías se pueden hacer con este mismo DLL. Lo único distinto: el mensaje de la página después
   de insertar ya no dice «esquema suelto, sin datos de rack», y los títulos llevan el nombre del rack.
-- **Recorrido antes:** @@RECORRIDO@@ **No se hizo prueba de humo en AutoCAD**: la torre se inserta desde la ventana, y esta sesión no manejó
+- **Recorrido antes:** las pruebas automáticas (160 de la torre, 26 de la página y la suite Core completa, 22976 correctas) y la CI pasan. **No se hizo prueba de humo en AutoCAD**: la torre se inserta desde la ventana, y esta sesión no manejó
   la pantalla. Esta guía es la primera vez que la torre guardada se ve en AutoCAD.
 - **Las torres que insertaste con los DLL de los Lotes 1 a 3 no cambian**: siguen siendo bloques sueltos, sin datos de rack, y no salen en
   la lista.
@@ -17,7 +17,7 @@
 ## 1. Preparación
 
 1. Cierra del todo cualquier AutoCAD que tenga cargado otro DLL de RackCad. Abre AutoCAD con un dibujo nuevo en pulgadas (`INSUNITS` = 1).
-2. `NETLOAD` › `@@DLL@@`. Si pregunta, «Load Once». Su SHA-256 es `@@SHA@@`. Si no coincide, el DLL no es el de este Candidato.
+2. `NETLOAD` › `D:\i79-l04-ov\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll`. Si pregunta, «Load Once». Su SHA-256 es `766DE00D68B2F2C181E3F1D231034A27543A92ABBD41D8A7B08CD6D04093F065`. Si no coincide, el DLL no es el de este Candidato.
 3. Escribe `RACKCAD`. En la ventana, «Nuevo» › tarjeta «Torre de picking».
 
 ## 2. Casos
