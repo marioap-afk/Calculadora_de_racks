@@ -29,7 +29,7 @@ namespace RackCad.UI.VentanaRackCad
         /// A request of the door: «Insertar en el dibujo…», «Traer del dibujo…» (no drawing) or «Actualizar en el dibujo» (the drawing and
         /// the block the page is tied to). It answers a refusal, or null when the request waits.
         /// </summary>
-        string Request(MezzanineDoorAction action, MezzanineDrawing drawing, string targetBlock);
+        string Request(MezzanineDoorAction action, MezzanineDrawing drawing, string targetBlock, Guid targetDesign);
 
         void GoHome();
 
@@ -62,8 +62,8 @@ namespace RackCad.UI.VentanaRackCad
             access ??= MezzanineExample.NewAccess(MezzanineAccessType.Stair);
             _type = MezzaninePageViewModel.OptionOf(access.Type);
             _side = MezzaninePageViewModel.OptionOf(access.Side);
-            _offsetText = AccessNumbers.Plain(access.Offset);
-            _widthText = AccessNumbers.Plain(access.Width);
+            _offsetText = AccessNumbers.Field(access.Offset);
+            _widthText = AccessNumbers.Field(access.Width);
         }
 
         /// <summary>The number of the row, 1 for the first; the findings of the rules carry it.</summary>
@@ -194,6 +194,15 @@ namespace RackCad.UI.VentanaRackCad
 
         public const string NotLinkedText = "Para actualizar, trae un mezzanine con «Traer del dibujo…» o inserta uno.";
 
+        public const string FixFirstUpdateText = "Corrige lo marcado en rojo para poder actualizar el mezzanine.";
+
+        public const string OtherRequestUpdateText =
+            "La ventana espera otra respuesta de AutoCAD: cuando termine, vuelve a pulsar «Actualizar en el dibujo».";
+
+        /// <summary>«Volver al ejemplo» while AutoCAD answered: the answer is said, but the page keeps the example and is tied to nothing.</summary>
+        public const string ResetDuringRequestText =
+            "Volviste al ejemplo mientras AutoCAD respondía: la página sigue con el ejemplo y no quedó ligada a ningún bloque.";
+
         public const string OtherDrawingLinkText = "La página está ligada a un mezzanine de otro dibujo: vuelve a ese dibujo, o trae uno de este.";
 
         public static IReadOnlyList<MezzanineOption<MezzanineAccessType>> AccessTypes { get; } =
@@ -249,7 +258,9 @@ namespace RackCad.UI.VentanaRackCad
         private MezzanineDoorAction _requestAction;
         private bool _taken;
         private string _linkedBlock;
+        private Guid _linkedDesign;
         private SessionId? _linkedSession;
+        private bool _unlinkedDuringRequest;
         private string _status = string.Empty;
         private bool _statusFailed;
         private string _report = string.Empty;
@@ -510,19 +521,19 @@ namespace RackCad.UI.VentanaRackCad
             try
             {
                 SetText(ref _nameText, floor.Name, nameof(NameText));
-                SetText(ref _lengthText, AccessNumbers.Plain(floor.Length), nameof(LengthText));
-                SetText(ref _widthText, AccessNumbers.Plain(floor.Width), nameof(WidthText));
-                SetText(ref _elevationText, AccessNumbers.Plain(floor.Elevation), nameof(ElevationText));
+                SetText(ref _lengthText, AccessNumbers.Field(floor.Length), nameof(LengthText));
+                SetText(ref _widthText, AccessNumbers.Field(floor.Width), nameof(WidthText));
+                SetText(ref _elevationText, AccessNumbers.Field(floor.Elevation), nameof(ElevationText));
                 _deck = OptionOf(floor.Deck);
                 OnPropertyChanged(nameof(Deck));
-                SetText(ref _panelLengthText, AccessNumbers.Plain(floor.PanelLength), nameof(PanelLengthText));
-                SetText(ref _panelWidthText, AccessNumbers.Plain(floor.PanelWidth), nameof(PanelWidthText));
+                SetText(ref _panelLengthText, AccessNumbers.Field(floor.PanelLength), nameof(PanelLengthText));
+                SetText(ref _panelWidthText, AccessNumbers.Field(floor.PanelWidth), nameof(PanelWidthText));
                 _support = OptionOf(floor.Support);
                 OnPropertyChanged(nameof(Support));
                 OnPropertyChanged(nameof(IsStructural));
-                SetText(ref _columnSpanXText, AccessNumbers.Plain(floor.ColumnSpanX), nameof(ColumnSpanXText));
-                SetText(ref _columnSpanYText, AccessNumbers.Plain(floor.ColumnSpanY), nameof(ColumnSpanYText));
-                SetText(ref _joistSpacingText, AccessNumbers.Plain(floor.JoistSpacing), nameof(JoistSpacingText));
+                SetText(ref _columnSpanXText, AccessNumbers.Field(floor.ColumnSpanX), nameof(ColumnSpanXText));
+                SetText(ref _columnSpanYText, AccessNumbers.Field(floor.ColumnSpanY), nameof(ColumnSpanYText));
+                SetText(ref _joistSpacingText, AccessNumbers.Field(floor.JoistSpacing), nameof(JoistSpacingText));
                 _guardrailFront = floor.GuardrailFront;
                 _guardrailRight = floor.GuardrailRight;
                 _guardrailBack = floor.GuardrailBack;
@@ -531,9 +542,9 @@ namespace RackCad.UI.VentanaRackCad
                 OnPropertyChanged(nameof(GuardrailRight));
                 OnPropertyChanged(nameof(GuardrailBack));
                 OnPropertyChanged(nameof(GuardrailLeft));
-                SetText(ref _postSpacingText, AccessNumbers.Plain(floor.PostSpacing), nameof(PostSpacingText));
-                SetText(ref _maxRiserText, AccessNumbers.Plain(floor.StairMaxRiser), nameof(MaxRiserText));
-                SetText(ref _treadText, AccessNumbers.Plain(floor.StairTread), nameof(TreadText));
+                SetText(ref _postSpacingText, AccessNumbers.Field(floor.PostSpacing), nameof(PostSpacingText));
+                SetText(ref _maxRiserText, AccessNumbers.Field(floor.StairMaxRiser), nameof(MaxRiserText));
+                SetText(ref _treadText, AccessNumbers.Field(floor.StairTread), nameof(TreadText));
                 Accesses.Clear();
                 foreach (var access in floor.AccessesOrEmpty) Accesses.Add(new MezzanineAccessRow(access, Recompute));
             }
@@ -647,41 +658,50 @@ namespace RackCad.UI.VentanaRackCad
                 if (!_host.HasInsertDoor) return NoDoorText;
                 if (!IsLinked) return NotLinkedText;
                 if (_request.HasValue) return MezzanineDoorRules.WaitingTextOf(_requestAction, _taken);
-                if (_drawing == null) return FixFirstText;
-                if (_host.OtherRequestWaiting) return OtherRequestText;
-                if (!_host.HasDrawing) return NoDrawingText;
-                if (!Equals(_host.PresentedSession, _linkedSession)) return OtherDrawingLinkText;
+                if (_drawing == null) return FixFirstUpdateText;
+                if (_host.OtherRequestWaiting) return OtherRequestUpdateText;
+                if (!Equals(_host.PresentedSession, _linkedSession)) return OtherDrawingLinkText; // no drawing presented included
                 return null;
             }
         }
 
         /// <summary>«Actualizar en el dibujo»: the floor of the page redraws, in place, the block the page is tied to.</summary>
-        public void Update()
+        public void UpdateInDrawing()
         {
             if (!CanUpdate) return;
-            Ask(MezzanineDoorAction.Update, _drawing, _linkedBlock);
+            Ask(MezzanineDoorAction.Update, _drawing, _linkedBlock, _linkedDesign);
         }
 
-        private void Ask(MezzanineDoorAction action, MezzanineDrawing drawing, string target)
+        private void Ask(MezzanineDoorAction action, MezzanineDrawing drawing, string target, Guid design = default)
         {
-            var refusal = _host.Request(action, drawing, target);
+            var refusal = _host.Request(action, drawing, target, design);
             if (refusal != null) SetStatus(refusal, failed: true, report: string.Empty, unitsWarned: false);
             RaiseInsert();
         }
 
-        private void Link(string blockName, SessionId? session)
+        // Ties the page to a block that keeps a design; an answer without its block, its design or its drawing ties nothing.
+        private void Link(string blockName, Guid design, SessionId? session)
         {
-            if (string.IsNullOrWhiteSpace(blockName) || !session.HasValue) return;
+            if (string.IsNullOrWhiteSpace(blockName) || design == Guid.Empty || !session.HasValue) return;
             _linkedBlock = blockName;
+            _linkedDesign = design;
             _linkedSession = session;
         }
 
         private void Unlink()
         {
+            if (_request.HasValue) _unlinkedDuringRequest = true; // the answer that comes must not tie the page again
             _linkedBlock = null;
+            _linkedDesign = Guid.Empty;
             _linkedSession = null;
             RaiseInsert();
         }
+
+        /// <summary>The drawing the page's block belongs to; null when the page is tied to nothing.</summary>
+        internal SessionId? LinkedSession => _linkedSession;
+
+        /// <summary>The drawing of the page's block was closed: the page is tied to nothing (that block cannot come back in this window).</summary>
+        internal void LinkedDrawingClosed() => Unlink();
 
         public void GoHome() => _host.GoHome();
 
@@ -710,6 +730,7 @@ namespace RackCad.UI.VentanaRackCad
             _request = requestId;
             _requestAction = action;
             _taken = false;
+            _unlinkedDuringRequest = false;
             SetStatus(string.Empty, failed: false, report: string.Empty, unitsWarned: false);
             RaiseInsert();
         }
@@ -730,17 +751,24 @@ namespace RackCad.UI.VentanaRackCad
             if (answer == null || _request != answer.RequestId) return;
             _request = null;
             _taken = false;
-            if (answer.Action == MezzanineDoorAction.Open && answer.Floor != null)
+            var message = answer.Message ?? string.Empty;
+            if (_unlinkedDuringRequest)
+            {
+                // «Volver al ejemplo» came after the request: the user left that block; the answer is said and nothing more.
+                if (answer.Action == MezzanineDoorAction.Open ? answer.Floor != null : answer.Inserted) message += " " + ResetDuringRequestText;
+            }
+            else if (answer.Action == MezzanineDoorAction.Open && answer.Floor != null)
             {
                 Load(answer.Floor);
-                Link(answer.BlockName, session);
+                Link(answer.BlockName, answer.Design, session);
             }
             else if (answer.Inserted && answer.Action != MezzanineDoorAction.Open)
             {
-                Link(answer.BlockName, session);
+                Link(answer.BlockName, answer.Design, session);
             }
 
-            SetStatus(answer.Message ?? string.Empty, answer.Failed, answer.Report ?? string.Empty, answer.UnitsWarned);
+            _unlinkedDuringRequest = false;
+            SetStatus(message, answer.Failed, answer.Report ?? string.Empty, answer.UnitsWarned);
             RaiseInsert();
         }
 
@@ -748,6 +776,7 @@ namespace RackCad.UI.VentanaRackCad
         {
             _request = null;
             _taken = false;
+            _unlinkedDuringRequest = false;
             if (!string.IsNullOrEmpty(text)) SetStatus(text, failed: false, report: string.Empty, unitsWarned: false);
             RaiseInsert();
         }

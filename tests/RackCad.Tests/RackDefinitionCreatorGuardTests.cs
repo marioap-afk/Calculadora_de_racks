@@ -242,6 +242,8 @@ namespace RackCad.Tests
             {
                 "public static void Write(",
                 "public static string Read(",
+                "public static void WriteUnder(", // I-78 Lote 3: the same writer under another key (the mezzanine's)
+                "public static string ReadUnder(",
             }),
         };
 

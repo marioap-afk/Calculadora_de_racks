@@ -733,7 +733,7 @@ namespace RackCad.UI.VentanaRackCad
             else if (request.IsTemplates) StopWaitingTemplates(request); // I-76
             else if (request.IsPushBack) StopPushBackWrite(request, StoppedWrite); // T5 pb
             else if (request.IsSection) StructuralSectionStopped(StructuralSectionDoorRules.StoppedText); // T7 per: the page «Perfil estructural» says it
-            else if (request.IsMezzanine) MezzanineStopped(MezzanineDoorRules.StoppedText); // I-78 L02: the page «Mezzanine» says it
+            else if (request.IsMezzanine) MezzanineStopped(drawingClosed: false); // I-78 L02: the page «Mezzanine» says it
             else if (request.IsWrite && !request.IsSelective && _dynamicDrafts.TryGetValue((request.Session, request.RackId), out var entry))
             {
                 entry.Editor.EndWriting();
@@ -1054,11 +1054,12 @@ namespace RackCad.UI.VentanaRackCad
                 if (orphan.IsBom) BomStopped(); // T4 bom
                 else if (orphan.IsWarehouse) WarehouseStopped(orphan); // T5 al
                 else if (orphan.IsSection) StructuralSectionStopped(StructuralSectionDoorRules.DrawingClosedText); // T7 per
-                else if (orphan.IsMezzanine) MezzanineStopped(MezzanineDoorRules.DrawingClosedText); // I-78 L02
+                else if (orphan.IsMezzanine) MezzanineStopped(drawingClosed: true); // I-78 L02
                 else if (!orphan.IsWrite) Say("Se cerró el dibujo del rack que se estaba leyendo: no se abrió nada.", failed: true);
             }
 
             ForgetDimensionStylesOfDeadSessions(session => IsAlive(port, session));
+            PruneMezzanineLink(port); // I-78 L03: the page «Mezzanine» is no longer tied to a block of a closed drawing
             PruneCabeceraDrafts(port); // T4 cb
             PruneCamaDrafts(port); // T5 cm
             PruneCantileverDrafts(port); // T5 ct

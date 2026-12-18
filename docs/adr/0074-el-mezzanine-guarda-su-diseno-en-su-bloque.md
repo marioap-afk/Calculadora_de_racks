@@ -22,22 +22,31 @@ quien después le dé al mezzanine su BOM.
    - La clave es propia y no la de los racks (`RACKCAD_SELECTIVE`). Así ningún lector de racks lo toma por un rack, y nada de la lista de
      racks, del BOM ni de RACKEDITAR cambia.
    - Se escribe con la misma primitiva de los racks (`RackBlockData`, en trozos de 255), con la clave como parámetro.
-2. **El formato es propio y versionado.** `MezzanineFloorCodec` escribe `{"Schema":"rackcad-mezzanine/v1","Floor":{…}}`.
+2. **El formato es propio y versionado.** `MezzanineFloorCodec` escribe `{"Schema":"rackcad-mezzanine/v1","Id":"<GUID>","Floor":{…}}`.
    - Los nombres van en PascalCase y las opciones por nombre, nunca por número.
-   - Un texto sin ese esquema, de otra versión o con una opción desconocida no se lee: se dice, no se adivina.
+   - El `Id` identifica el diseño: se da al insertar y se conserva al actualizar.
+   - No se lee, y se dice en vez de adivinar, un texto que:
+     - no tiene ese esquema o es de otra versión;
+     - no trae su `Id`;
+     - trae una opción o un campo que esta versión no conoce.
+   - **Un campo nuevo es una versión nueva del esquema.** Así un RackCad anterior nunca actualiza un bloque perdiendo lo que no supo leer.
    - Un número que falta se lee como 0, y la página lo marca como error.
 3. **«Traer del dibujo…»** (`RACKMEZZANINEABRIR`) pide elegir un bloque y solo lee: abre la lectura sin bloquear el dibujo ni escribir
    nada. Si el bloque guarda un mezzanine, su diseño pasa a la página. Si no, la página no cambia.
 4. **«Actualizar en el dibujo»** (`RACKMEZZANINEACTUALIZAR`) redibuja en su lugar el bloque al que está ligada la página.
-   - **Antes de importar o escribir nada**, comprueba que el bloque sigue en el dibujo y que guarda un mezzanine. Un bloque que no lo
-     guarda nunca se toca.
+   - **Antes de importar o escribir nada**, comprueba que el bloque sigue en el dibujo y que guarda **el mismo diseño** (el mismo `Id`) que
+     la página trajo o insertó. Nunca se toca un bloque que no guarda un mezzanine, que guarda uno que esta versión no lee, o que guarda otro
+     piso que tomó su nombre (por ejemplo, uno pegado de otro dibujo).
    - Borra solo las entidades de esa definición y vuelve a dibujar la planta. Los bloques anidados (postes, puertas, columnas: los del
      usuario y los provisionales) nunca se abren.
    - Reasigna la posición de cada referencia (medida de I-64 F4) y marca sus gráficos, para que «U» y «REDO» refresquen la pantalla.
+     Esto incluye las copias en una capa bloqueada.
    - Todo va en una transacción, así que un «U» lo deshace.
-5. **La página queda ligada a un bloque y a su dibujo.** Es el bloque que insertó, trajo o actualizó la última vez.
+5. **La página queda ligada a un bloque, a su diseño y a su dibujo.** Es el bloque que insertó, trajo o actualizó la última vez.
    - En otro dibujo, «Actualizar» se apaga y dice por qué.
-   - «Volver al ejemplo» la desliga.
+   - Si ese dibujo se cierra, la página se desliga.
+   - «Volver al ejemplo» la desliga, aunque AutoCAD esté por responder: esa respuesta ya no la vuelve a ligar.
+   - Los números vuelven exactos al traer (por ejemplo «240 1/16»), así que actualizar sin tocar nada redibuja el mismo piso.
    - El nombre del bloque no cambia al actualizar, aunque cambie el nombre del piso.
 6. **Las tres acciones usan una sola puerta**, con las reglas de las demás puertas de la ventana: una petición a la vez, numerada,
    «Dejar de esperar» y la respuesta solo para su número. Cada orden solo toma una petición de su propia acción: una orden escrita a mano
@@ -59,6 +68,8 @@ quien después le dé al mezzanine su BOM.
 - **Negativas / costos aceptados:**
   - un RackCad anterior a este lote ve el bloque como un bloque cualquiera, y su diseño se queda guardado sin uso;
   - si el usuario explota el bloque o lo copia con otro nombre, la copia ya no guarda el diseño;
+  - «Actualizar» redibuja todo lo que hay dentro del bloque: lo que el usuario le agregó a mano (BEDIT o REFEDIT) se borra. El botón lo
+    dice, y un «U» lo deshace;
   - el mezzanine todavía no entra al BOM de RackCad.
 
 ## Referencias

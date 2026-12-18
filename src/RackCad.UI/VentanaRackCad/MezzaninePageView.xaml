@@ -273,7 +273,7 @@
             <WrapPanel Margin="0,0,0,4">
                 <Button x:Name="MezzanineUpdateButton" Content="Actualizar en el dibujo" Padding="14,5" Margin="0,0,10,4" VerticalAlignment="Center"
                         IsEnabled="{Binding CanUpdate}" ToolTipService.ShowOnDisabled="True"
-                        ToolTip="Redibuja en su lugar el mezzanine al que está ligada la página, con lo que muestra aquí; cambian todas sus copias. Un «U» lo deshace."
+                        ToolTip="Redibuja en su lugar el mezzanine al que está ligada la página, con lo que muestra aquí; cambian todas sus copias. Lo que se haya agregado a mano dentro del bloque se borra. Un «U» lo deshace."
                         AutomationProperties.Name="Actualizar el mezzanine en el dibujo" Click="OnUpdateClick" />
                 <Button x:Name="MezzanineBringButton" Content="Traer del dibujo…" Padding="14,5" Margin="0,0,10,4" VerticalAlignment="Center"
                         IsEnabled="{Binding CanBring}" ToolTipService.ShowOnDisabled="True"

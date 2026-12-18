@@ -13,6 +13,12 @@ namespace RackCad.Application.Systems.Mezzanine
     /// number, so a reordered enum never changes what a drawing says. The format is its own and not the domain record: the record may grow
     /// and the text stays readable. Pure.
     /// </summary>
+    /// <remarks>
+    /// The document carries the <c>Id</c> of the design (a GUID given when the block is inserted, kept when it is updated): «Actualizar en
+    /// el dibujo» only redraws the block whose design is the one the page brought or inserted, never another floor with the same name. A
+    /// field this version does not know makes the text unreadable: a new field is a new version of <see cref="Schema"/>, so an older RackCad
+    /// never updates a block and drops what it did not read.
+    /// </remarks>
     public static class MezzanineFloorCodec
     {
         /// <summary>The name and version of the document; a text without it, or with another, is not read.</summary>
@@ -25,16 +31,19 @@ namespace RackCad.Application.Systems.Mezzanine
             WriteIndented = false,
             PropertyNameCaseInsensitive = false,
             NumberHandling = JsonNumberHandling.Strict,
+            UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
             Converters = { new JsonStringEnumConverter(namingPolicy: null, allowIntegerValues: false) },
         };
 
-        /// <summary>The text of <paramref name="floor"/>.</summary>
-        public static string Write(MezzanineFloor floor)
+        /// <summary>The text of <paramref name="floor"/>, the design <paramref name="id"/> (never empty).</summary>
+        public static string Write(MezzanineFloor floor, Guid id)
         {
             if (floor == null) throw new ArgumentNullException(nameof(floor));
+            if (id == Guid.Empty) throw new ArgumentException("A design needs its id.", nameof(id));
             var document = new MezzanineDocument
             {
                 Schema = Schema,
+                Id = id.ToString("D"),
                 Floor = new FloorText
                 {
                     Name = floor.Name ?? string.Empty,
@@ -63,11 +72,13 @@ namespace RackCad.Application.Systems.Mezzanine
         }
 
         /// <summary>
-        /// The floor the text keeps; null, with <paramref name="problem"/> saying why, when it is empty, not JSON, of another document or
-        /// version, or names a choice this version does not know. A number that is missing reads as 0: the page then says it, as if typed.
+        /// The floor the text keeps, and its design <paramref name="id"/>; null (and an empty id), with <paramref name="problem"/> saying why,
+        /// when it is empty, not JSON, of another document or version, without its id, with a field or a choice this version does not know.
+        /// A number that is missing reads as 0: the page then says it, as if typed.
         /// </summary>
-        public static MezzanineFloor Read(string text, out string problem)
+        public static MezzanineFloor Read(string text, out Guid id, out string problem)
         {
+            id = Guid.Empty;
             problem = null;
             if (string.IsNullOrWhiteSpace(text))
             {
@@ -87,7 +98,8 @@ namespace RackCad.Application.Systems.Mezzanine
             }
 
             var floor = document?.Floor;
-            if (document == null || !string.Equals(document.Schema, Schema, StringComparison.Ordinal) || floor == null)
+            if (document == null || !string.Equals(document.Schema, Schema, StringComparison.Ordinal) || floor == null
+                || !Guid.TryParseExact(document.Id ?? string.Empty, "D", out var design) || design == Guid.Empty)
             {
                 problem = NotADesignText;
                 return null;
@@ -101,6 +113,7 @@ namespace RackCad.Application.Systems.Mezzanine
                 return null;
             }
 
+            id = design;
             return new MezzanineFloor(floor.Name ?? string.Empty, floor.Length, floor.Width, floor.Elevation, floor.Deck, floor.PanelLength,
                 floor.PanelWidth, floor.Support, floor.ColumnSpanX, floor.ColumnSpanY, floor.JoistSpacing, floor.GuardrailFront,
                 floor.GuardrailRight, floor.GuardrailBack, floor.GuardrailLeft, floor.PostSpacing, floor.StairMaxRiser, floor.StairTread,
@@ -114,6 +127,8 @@ namespace RackCad.Application.Systems.Mezzanine
         private sealed class MezzanineDocument
         {
             public string Schema { get; set; }
+
+            public string Id { get; set; }
 
             public FloorText Floor { get; set; }
         }

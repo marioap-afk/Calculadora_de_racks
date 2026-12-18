@@ -25,6 +25,33 @@ namespace RackCad.Application.Systems.Shared.Access
             return rounded.ToString("0.##", CultureInfo.InvariantCulture);
         }
 
+        /// <summary>
+        /// I-78 Lote 3: a length as a field of a page writes it so it reads back EXACTLY (<see cref="TryParseLength"/>): as
+        /// <see cref="Plain"/> when that is exact («196.5»), else as a fraction of up to 1/64 («240 1/16»), else with every digit it needs.
+        /// A design brought from the drawing and updated untouched keeps its numbers.
+        /// </summary>
+        public static string Field(double value)
+        {
+            if (double.IsNaN(value) || double.IsInfinity(value)) return "?";
+            var plain = Plain(value);
+            if (TryParseLength(plain, out var back) && back.Equals(value + 0.0)) return plain;
+
+            var sign = value < 0 ? "-" : string.Empty;
+            var magnitude = Math.Abs(value);
+            var whole = Math.Floor(magnitude);
+            for (var denominator = 2; denominator <= 64; denominator *= 2)
+            {
+                var numerator = (magnitude - whole) * denominator;
+                if (numerator != Math.Floor(numerator)) continue;
+                var text = sign + (whole > 0 ? whole.ToString("0", CultureInfo.InvariantCulture) + " " : string.Empty)
+                           + ((long)numerator).ToString(CultureInfo.InvariantCulture) + "/" + denominator.ToString(CultureInfo.InvariantCulture);
+                if (TryParseLength(text, out back) && back == value) return text;
+            }
+
+            var digits = value.ToString("R", CultureInfo.InvariantCulture);
+            return TryParseLength(digits, out back) && back == value ? digits : plain;
+        }
+
         /// <summary>A length in inches said in metres with two decimals: «5.00 m».</summary>
         public static string Metres(double inches) =>
             (Math.Round(inches / InchesPerMetre, 2, MidpointRounding.AwayFromZero) + 0.0).ToString("0.00", CultureInfo.InvariantCulture) + " m";

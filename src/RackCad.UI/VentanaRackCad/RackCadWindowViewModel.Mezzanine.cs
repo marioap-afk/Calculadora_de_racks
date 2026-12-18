@@ -87,13 +87,13 @@ namespace RackCad.UI.VentanaRackCad
 
         void IMezzaninePageHost.ShowError(Exception exception) => ShowError(exception);
 
-        string IMezzaninePageHost.Request(MezzanineDoorAction action, MezzanineDrawing drawing, string targetBlock)
+        string IMezzaninePageHost.Request(MezzanineDoorAction action, MezzanineDrawing drawing, string targetBlock, Guid targetDesign)
         {
             if (_mezzanineDoor == null) return MezzaninePageViewModel.NoDoorText;
             var session = Panel.PresentedSession;
             if (!session.HasValue) return MezzaninePageViewModel.NoDrawingText;
             if (_inFlight != null) return DoorBusyText;
-            var refusal = MezzanineDoorRules.RefusalOf(new MezzanineInsertRequest(0, session.Value, drawing, action, targetBlock));
+            var refusal = MezzanineDoorRules.RefusalOf(new MezzanineInsertRequest(0, session.Value, drawing, action, targetBlock, targetDesign));
             if (refusal != null) return refusal;
 
             // The request waits BEFORE it is handed over: AutoCAD may run the command, and answer, during the call (M-22). No rack in it.
@@ -107,7 +107,7 @@ namespace RackCad.UI.VentanaRackCad
             RackCadClassicResult result;
             try
             {
-                result = _mezzanineDoor.RequestMezzanineInsert(new MezzanineInsertRequest(id, session.Value, drawing, action, targetBlock))
+                result = _mezzanineDoor.RequestMezzanineInsert(new MezzanineInsertRequest(id, session.Value, drawing, action, targetBlock, targetDesign))
                          ?? RackCadClassicResult.Without(RackCadClassicStatus.Failed, "sin respuesta.");
             }
             catch (Exception ex)
@@ -149,11 +149,20 @@ namespace RackCad.UI.VentanaRackCad
             });
         }
 
-        // «Dejar de esperar» of the request of the page (from StopWaiting), or its drawing was closed (from PruneDeadSessions).
-        private void MezzanineStopped(string text)
+        // «Dejar de esperar» of the request of the page (from StopWaiting), or its drawing was closed (from PruneDeadSessions): the words of
+        // its action (I-78 Lote 3: bringing and updating say their own).
+        private void MezzanineStopped(bool drawingClosed)
         {
+            var text = drawingClosed ? MezzanineDoorRules.DrawingClosedTextOf(_mezzanineAction) : MezzanineDoorRules.StoppedTextOf(_mezzanineAction);
             Mezzanine.InsertStopped(text);
             if (!IsMezzaninePage) Say(text, failed: false);
+        }
+
+        // From PruneDeadSessions: the page tied to a block of a drawing that was closed is tied to nothing (I-78 Lote 3).
+        private void PruneMezzanineLink(IWorkspaceBrowserSummaryPort port)
+        {
+            var linked = Mezzanine?.LinkedSession;
+            if (linked.HasValue && !IsAlive(port, linked.Value)) Mezzanine.LinkedDrawingClosed();
         }
     }
 }

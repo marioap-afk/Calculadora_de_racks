@@ -51,7 +51,7 @@ namespace RackCad.Plugin.Drawing.Mezzanine
             transaction.AddNewlyCreatedDBObject(outer, true);
 
             Fill(database, transaction, outer, plan, annotationLayerId, nested);
-            if (!string.IsNullOrEmpty(payload)) RackBlockData.Write(transaction, outerId, payload, MezzanineDoorRules.PayloadKey);
+            if (!string.IsNullOrEmpty(payload)) RackBlockData.WriteUnder(transaction, outerId, payload, MezzanineDoorRules.PayloadKey);
             return outerId;
         }
 
@@ -59,7 +59,7 @@ namespace RackCad.Plugin.Drawing.Mezzanine
         /// I-78 Lote 3: the design a definition keeps; null when it keeps none (it is not a mezzanine of RackCad and is never touched).
         /// </summary>
         internal static string PayloadOf(Transaction transaction, ObjectId definitionId) =>
-            RackBlockData.Read(transaction, definitionId, MezzanineDoorRules.PayloadKey);
+            RackBlockData.ReadUnder(transaction, definitionId, MezzanineDoorRules.PayloadKey);
 
         /// <summary>
         /// I-78 Lote 3: redraws, in place, a definition that keeps a mezzanine: its own entities (lines, nested references and texts) go and
@@ -86,12 +86,14 @@ namespace RackCad.Plugin.Drawing.Mezzanine
             }
 
             Fill(database, transaction, outer, plan, annotationLayerId, nested);
-            RackBlockData.Write(transaction, definitionId, payload, MezzanineDoorRules.PayloadKey);
+            RackBlockData.WriteUnder(transaction, definitionId, payload, MezzanineDoorRules.PayloadKey);
 
             var references = 0;
             foreach (ObjectId id in outer.GetBlockReferenceIds(true, false))
             {
-                var reference = (BlockReference)transaction.GetObject(id, OpenMode.ForWrite);
+                if (id.IsErased) continue;
+                // A copy on a layer the user locked is refreshed too (only its graphics: nothing of it changes).
+                var reference = (BlockReference)transaction.GetObject(id, OpenMode.ForWrite, false, true);
                 reference.Position = reference.Position; // leaves an Undo record of the reference, so «U» refreshes it
                 reference.RecordGraphicsModified(true);
                 references++;
@@ -426,7 +428,7 @@ namespace RackCad.Plugin.Drawing.Mezzanine
     /// </summary>
     internal static class MezzanineUpdateService
     {
-        internal static MezzanineUpdateOutcome Update(Document document, AccessSketch plan, string payload, string blockName)
+        internal static MezzanineUpdateOutcome Update(Document document, AccessSketch plan, string payload, string blockName, Guid design)
         {
             var committed = false;
             var references = 0;
@@ -439,8 +441,13 @@ namespace RackCad.Plugin.Drawing.Mezzanine
                         var blockTable = (BlockTable)check.GetObject(document.Database.BlockTableId, OpenMode.ForRead);
                         if (string.IsNullOrWhiteSpace(blockName) || !blockTable.Has(blockName) || blockTable[blockName].IsErased)
                             return MezzanineUpdateOutcome.Failure(MezzanineDoorRules.TargetGoneText(blockName));
-                        if (MezzanineMaterializer.PayloadOf(check, blockTable[blockName]) == null)
-                            return MezzanineUpdateOutcome.Failure(MezzanineDoorRules.TargetNotMezzanineText(blockName));
+                        var kept = MezzanineMaterializer.PayloadOf(check, blockTable[blockName]);
+                        if (kept == null) return MezzanineUpdateOutcome.Failure(MezzanineDoorRules.TargetNotMezzanineText(blockName));
+                        if (MezzanineFloorCodec.Read(kept, out var keptDesign, out _) == null)
+                            return MezzanineUpdateOutcome.Failure(MezzanineDoorRules.TargetUnreadableText(blockName));
+                        // Only the block of the design the page brought or inserted: another floor that took its name is never touched.
+                        if (design == Guid.Empty || keptDesign != design)
+                            return MezzanineUpdateOutcome.Failure(MezzanineDoorRules.TargetIsAnotherText(blockName));
                         check.Commit();
                     }
 

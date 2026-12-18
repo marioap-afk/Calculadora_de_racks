@@ -41,9 +41,9 @@ namespace RackCad.Tests
             InOrder(body, "RackCadRackDoorPort.TakePendingMezzanine(MezzanineDoorAction.Insert)", "if (pending == null)", "MezzanineDoorRules.NoRequestText",
                 "door?.Started(pending.RequestId);", "pending.Document != RackCadRackDoorPort.KeyOf(document)", "MezzanineDoorRules.OtherDrawingText",
                 "MezzanineDoorRules.RefusalOf(request)", "unitsWarned = RackUnitsGuard.WarnIfNotInches(document);",
-                "outcome = MezzanineInsertService.Insert(document, request.Drawing.Plan, MezzanineFloorCodec.Write(request.Drawing.Floor));",
+                "outcome = MezzanineInsertService.Insert(document, request.Drawing.Plan, MezzanineFloorCodec.Write(request.Drawing.Floor, design));",
                 "catch (System.Exception ex)", "RackCommandSupport.Report(ex);", "answer = MezzanineDoorRules.Failed(request.RequestId, ex.Message, null, false);",
-                "if (outcome != null)", "report = ReportOf(request, outcome);", "answer = AnswerOf(request, outcome, report, unitsWarned);",
+                "if (outcome != null)", "report = ReportOf(request, outcome);", "answer = AnswerOf(request, outcome, report, unitsWarned, design);",
                 "door?.AnswerMezzanineInsert(answer);", "document.Editor.WriteMessage(\"\\n\" + report);");
             Assert.Equal(1, WorkspaceHostSource.Count(command, @"MezzanineInsertService\.Insert\("));
             Assert.Equal(1, WorkspaceHostSource.Count(body, @"RackUnitsGuard\.WarnIfNotInches\("));
@@ -94,7 +94,7 @@ namespace RackCad.Tests
 
             InOrder(create, "NestedBlocks(blockTable, transaction, plan, annotationLayerId, out provisionalBlocks);",
                 "blockName = UniqueBlockName(blockTable, SuggestName(plan));", "Fill(database, transaction, outer, plan, annotationLayerId, nested);",
-                "if (!string.IsNullOrEmpty(payload)) RackBlockData.Write(transaction, outerId, payload, MezzanineDoorRules.PayloadKey);");
+                "if (!string.IsNullOrEmpty(payload)) RackBlockData.WriteUnder(transaction, outerId, payload, MezzanineDoorRules.PayloadKey);");
             InOrder(nestedBlocks, "foreach (var definition in plan.Definitions)", "if (blockTable.Has(definition.Name))", "nested[definition.Name] = blockTable[definition.Name];",
                 "continue;", "new BlockTableRecord { Name = definition.Name", "definition.ProvisionalCurves", "provisionalBlocks++;");
             InOrder(fill, "foreach (var placement in plan.Blocks)",
@@ -137,9 +137,10 @@ namespace RackCad.Tests
             Assert.Contains("[CommandMethod(\"RACKMEZZANINEABRIR\")]", command);
             var body = WorkspaceHostSource.BodyOf(command, @"public void RackMezzanineAbrir\(\)");
             InOrder(body, "RackCadRackDoorPort.TakePendingMezzanine(MezzanineDoorAction.Open)", "MezzanineDoorRules.NoOpenRequestText",
-                "door?.Started(pending.RequestId);", "pending.Document != RackCadRackDoorPort.KeyOf(document)", "MezzanineDoorRules.OtherDrawingText",
-                "MezzanineOpenService.Open(document);", "if (!outcome.Picked)", "MezzanineDoorRules.OpenCancelledText", "outcome.Payload == null",
-                "MezzanineDoorRules.NotAMezzanineText", "MezzanineFloorCodec.Read(outcome.Payload, out var problem);", "MezzanineDoorRules.Opened(id, outcome.BlockName, floor)",
+                "door?.Started(pending.RequestId);", "pending.Document != RackCadRackDoorPort.KeyOf(document)",
+                "MezzanineDoorRules.OtherDrawingTextOf(MezzanineDoorAction.Open)", "MezzanineOpenService.Open(document);", "if (!outcome.Picked)", "MezzanineDoorRules.OpenCancelledText", "outcome.Payload == null",
+                "MezzanineDoorRules.NotAMezzanineText", "MezzanineFloorCodec.Read(outcome.Payload, out var design, out var problem);",
+                "MezzanineDoorRules.Opened(id, outcome.BlockName, floor, design)",
                 "catch (System.Exception ex)", "door?.AnswerMezzanineInsert(answer);");
 
             var code = WorkspaceHostSource.Code(Materializer);
@@ -157,19 +158,24 @@ namespace RackCad.Tests
             Assert.Contains("[CommandMethod(\"RACKMEZZANINEACTUALIZAR\")]", command);
             var body = WorkspaceHostSource.BodyOf(command, @"public void RackMezzanineActualizar\(\)");
             InOrder(body, "RackCadRackDoorPort.TakePendingMezzanine(MezzanineDoorAction.Update)", "MezzanineDoorRules.NoUpdateRequestText",
-                "door?.Started(pending.RequestId);", "pending.Document != RackCadRackDoorPort.KeyOf(document)", "MezzanineDoorRules.RefusalOf(request)",
+                "door?.Started(pending.RequestId);", "pending.Document != RackCadRackDoorPort.KeyOf(document)",
+                "MezzanineDoorRules.OtherDrawingTextOf(MezzanineDoorAction.Update)", "MezzanineDoorRules.RefusalOf(request)",
                 "unitsWarned = RackUnitsGuard.WarnIfNotInches(document);",
-                "MezzanineUpdateService.Update(document, request.Drawing.Plan, MezzanineFloorCodec.Write(request.Drawing.Floor), request.TargetBlock);",
+                "MezzanineUpdateService.Update(document, request.Drawing.Plan,",
+                "MezzanineFloorCodec.Write(request.Drawing.Floor, request.TargetDesign), request.TargetBlock, request.TargetDesign);",
                 "catch (System.Exception ex)", "if (outcome != null)", "MezzanineDoorRules.UpdateReportOf(", "MezzanineDoorRules.Updated(",
                 "MezzanineDoorRules.UpdatedButFailed(", "MezzanineDoorRules.NotUpdated(", "door?.AnswerMezzanineInsert(answer);",
                 "document.Editor.WriteMessage(\"\\n\" + report);");
 
             var code = WorkspaceHostSource.Code(Materializer);
             var update = WorkspaceHostSource.BodyOf(code, @"internal static MezzanineUpdateOutcome Update\(");
-            // The block must still be there and keep a mezzanine BEFORE anything is imported or written.
+            // The block must still be there and keep THE design of the page BEFORE anything is imported or written.
             InOrder(update, "var committed = false;", "document.LockDocument()", "StartOpenCloseTransaction()", "!blockTable.Has(blockName)",
-                "MezzanineDoorRules.TargetGoneText(blockName)", "MezzanineMaterializer.PayloadOf(check, blockTable[blockName]) == null",
-                "MezzanineDoorRules.TargetNotMezzanineText(blockName)", "BlockLibraryImporter.EnsureBlocks(", "StartTransaction()",
+                "MezzanineDoorRules.TargetGoneText(blockName)", "var kept = MezzanineMaterializer.PayloadOf(check, blockTable[blockName]);",
+                "if (kept == null) return MezzanineUpdateOutcome.Failure(MezzanineDoorRules.TargetNotMezzanineText(blockName));",
+                "MezzanineFloorCodec.Read(kept, out var keptDesign, out _) == null", "MezzanineDoorRules.TargetUnreadableText(blockName)",
+                "if (design == Guid.Empty || keptDesign != design)", "MezzanineDoorRules.TargetIsAnotherText(blockName)",
+                "BlockLibraryImporter.EnsureBlocks(", "StartTransaction()",
                 "MezzanineMaterializer.Redefine(", "transaction.Commit();", "committed = true;", "SystemBlockWriter.ApplyRegen(document, regen: true);",
                 "catch (System.Exception ex)", "committed ? MezzanineUpdateOutcome.FailedAfterCommit(ex.Message, references) : MezzanineUpdateOutcome.Failure(ex.Message);");
             Assert.Equal(1, WorkspaceHostSource.Count(update, @"\.StartTransaction\("));
@@ -179,7 +185,8 @@ namespace RackCad.Tests
             var redefine = WorkspaceHostSource.BodyOf(code, @"internal static int Redefine\(");
             InOrder(redefine, "if (PayloadOf(transaction, definitionId) == null) throw", "NestedBlocks(", "GetObject(definitionId, OpenMode.ForWrite)",
                 "foreach (ObjectId id in outer)", "entity.Erase();", "Fill(database, transaction, outer, plan, annotationLayerId, nested);",
-                "RackBlockData.Write(transaction, definitionId, payload, MezzanineDoorRules.PayloadKey);", "GetBlockReferenceIds(true, false)",
+                "RackBlockData.WriteUnder(transaction, definitionId, payload, MezzanineDoorRules.PayloadKey);", "GetBlockReferenceIds(true, false)",
+                "if (id.IsErased) continue;", "(BlockReference)transaction.GetObject(id, OpenMode.ForWrite, false, true);",
                 "reference.Position = reference.Position;", "reference.RecordGraphicsModified(true);");
             Assert.Equal(1, WorkspaceHostSource.Count(redefine, @"\.Erase\("));
             Assert.DoesNotMatch(new Regex(@"GetObject\(\s*blockTable\[|GetObject\(\s*nested\["), redefine);

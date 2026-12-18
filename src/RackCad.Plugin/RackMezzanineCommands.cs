@@ -56,6 +56,7 @@ namespace RackCad.Plugin
             string report = null;
             var unitsWarned = false;
             MezzanineInsertOutcome outcome = null;
+            var design = System.Guid.NewGuid(); // I-78 L03: the id of the design the new block keeps
             try
             {
                 if (pending.Document != RackCadRackDoorPort.KeyOf(document))
@@ -70,7 +71,7 @@ namespace RackCad.Plugin
                 {
                     // I-05: warn once if the drawing is not in inches. The plan is in inches and nothing converts it.
                     unitsWarned = RackUnitsGuard.WarnIfNotInches(document);
-                    outcome = MezzanineInsertService.Insert(document, request.Drawing.Plan, MezzanineFloorCodec.Write(request.Drawing.Floor));
+                    outcome = MezzanineInsertService.Insert(document, request.Drawing.Plan, MezzanineFloorCodec.Write(request.Drawing.Floor, design));
                     answer = null; // worded below, out of this try: what the insertion did is already decided
                 }
             }
@@ -88,7 +89,7 @@ namespace RackCad.Plugin
             if (outcome != null)
             {
                 report = ReportOf(request, outcome);
-                answer = AnswerOf(request, outcome, report, unitsWarned);
+                answer = AnswerOf(request, outcome, report, unitsWarned, design);
             }
 
             answer ??= MezzanineDoorRules.Failed(request.RequestId, "la inserción no dio respuesta.", null, unitsWarned);
@@ -128,7 +129,7 @@ namespace RackCad.Plugin
             {
                 if (pending.Document != RackCadRackDoorPort.KeyOf(document))
                 {
-                    answer = MezzanineDoorRules.NotOpened(id, MezzanineDoorRules.OtherDrawingText, failed: true);
+                    answer = MezzanineDoorRules.NotOpened(id, MezzanineDoorRules.OtherDrawingTextOf(MezzanineDoorAction.Open), failed: true);
                 }
                 else
                 {
@@ -139,10 +140,10 @@ namespace RackCad.Plugin
                     else if (outcome.Payload == null) answer = MezzanineDoorRules.NotOpened(id, MezzanineDoorRules.NotAMezzanineText, failed: true);
                     else
                     {
-                        var floor = MezzanineFloorCodec.Read(outcome.Payload, out var problem);
+                        var floor = MezzanineFloorCodec.Read(outcome.Payload, out var design, out var problem);
                         answer = floor == null
                             ? MezzanineDoorRules.NotOpened(id, problem, failed: true)
-                            : MezzanineDoorRules.Opened(id, outcome.BlockName, floor);
+                            : MezzanineDoorRules.Opened(id, outcome.BlockName, floor, design);
                     }
                 }
             }
@@ -179,7 +180,7 @@ namespace RackCad.Plugin
             {
                 if (pending.Document != RackCadRackDoorPort.KeyOf(document))
                 {
-                    answer = MezzanineDoorRules.NotUpdated(request.RequestId, MezzanineDoorRules.OtherDrawingText, null, false);
+                    answer = MezzanineDoorRules.NotUpdated(request.RequestId, MezzanineDoorRules.OtherDrawingTextOf(MezzanineDoorAction.Update), null, false);
                 }
                 else if (MezzanineDoorRules.RefusalOf(request) is string refusal)
                 {
@@ -188,7 +189,8 @@ namespace RackCad.Plugin
                 else
                 {
                     unitsWarned = RackUnitsGuard.WarnIfNotInches(document);
-                    outcome = MezzanineUpdateService.Update(document, request.Drawing.Plan, MezzanineFloorCodec.Write(request.Drawing.Floor), request.TargetBlock);
+                    outcome = MezzanineUpdateService.Update(document, request.Drawing.Plan,
+                        MezzanineFloorCodec.Write(request.Drawing.Floor, request.TargetDesign), request.TargetBlock, request.TargetDesign);
                     answer = null;
                 }
             }
@@ -211,9 +213,11 @@ namespace RackCad.Plugin
                 }
 
                 answer = outcome.Success
-                    ? MezzanineDoorRules.Updated(request.RequestId, request.TargetBlock, outcome.References, report, unitsWarned, outcome.ProvisionalBlocks)
+                    ? MezzanineDoorRules.Updated(request.RequestId, request.TargetBlock, outcome.References, report, unitsWarned, outcome.ProvisionalBlocks,
+                        request.TargetDesign)
                     : outcome.Updated
-                        ? MezzanineDoorRules.UpdatedButFailed(request.RequestId, request.TargetBlock, outcome.ErrorMessage, report, unitsWarned)
+                        ? MezzanineDoorRules.UpdatedButFailed(request.RequestId, request.TargetBlock, outcome.ErrorMessage, report, unitsWarned,
+                            request.TargetDesign)
                         : MezzanineDoorRules.NotUpdated(request.RequestId, outcome.ErrorMessage, report, unitsWarned);
             }
 
@@ -244,12 +248,13 @@ namespace RackCad.Plugin
             }
         }
 
-        private static MezzanineInserted AnswerOf(MezzanineInsertRequest request, MezzanineInsertOutcome outcome, string report, bool unitsWarned)
+        private static MezzanineInserted AnswerOf(MezzanineInsertRequest request, MezzanineInsertOutcome outcome, string report, bool unitsWarned,
+            System.Guid design)
         {
-            if (!outcome.Success && outcome.Placed) return MezzanineDoorRules.DrawnButFailed(request.RequestId, outcome.BlockName, outcome.ErrorMessage, report, unitsWarned);
+            if (!outcome.Success && outcome.Placed) return MezzanineDoorRules.DrawnButFailed(request.RequestId, outcome.BlockName, outcome.ErrorMessage, report, unitsWarned, design);
             if (!outcome.Success) return MezzanineDoorRules.Failed(request.RequestId, outcome.ErrorMessage, report, unitsWarned);
             if (!outcome.Placed) return MezzanineDoorRules.Cancelled(request.RequestId, report, unitsWarned);
-            return MezzanineDoorRules.Inserted(request.RequestId, outcome.BlockName, report, unitsWarned, outcome.ProvisionalBlocks);
+            return MezzanineDoorRules.Inserted(request.RequestId, outcome.BlockName, report, unitsWarned, outcome.ProvisionalBlocks, design);
         }
     }
 }

@@ -17,13 +17,13 @@ namespace RackCad.Plugin.Systems.Shared
 
         private const int ChunkSize = 255;
 
-        public static void Write(Transaction transaction, ObjectId entityId, string json) => Write(transaction, entityId, json, DictKey);
+        public static void Write(Transaction transaction, ObjectId entityId, string json) => WriteUnder(transaction, entityId, json, DictKey);
 
         /// <summary>
         /// I-78 Lote 3: the same Xrecord under another key of the extension dictionary, so a design that is not a rack (the mezzanine keeps
         /// its own under <c>RACKCAD_MEZZANINE</c>) is never read as a rack.
         /// </summary>
-        public static void Write(Transaction transaction, ObjectId entityId, string json, string key)
+        public static void WriteUnder(Transaction transaction, ObjectId entityId, string json, string key)
         {
             if (transaction == null || entityId.IsNull || string.IsNullOrEmpty(json) || string.IsNullOrEmpty(key))
             {
@@ -57,10 +57,10 @@ namespace RackCad.Plugin.Systems.Shared
             }
         }
 
-        public static string Read(Transaction transaction, ObjectId entityId) => Read(transaction, entityId, DictKey);
+        public static string Read(Transaction transaction, ObjectId entityId) => ReadUnder(transaction, entityId, DictKey);
 
-        /// <summary>I-78 Lote 3: the text under <paramref name="key"/>; null when there is none, or the entry is not an Xrecord.</summary>
-        public static string Read(Transaction transaction, ObjectId entityId, string key)
+        /// <summary>I-78 Lote 3: the text under <paramref name="key"/>; null when there is none.</summary>
+        public static string ReadUnder(Transaction transaction, ObjectId entityId, string key)
         {
             if (transaction == null || entityId.IsNull || string.IsNullOrEmpty(key))
             {
@@ -79,7 +79,7 @@ namespace RackCad.Plugin.Systems.Shared
                 return null;
             }
 
-            var xrecord = transaction.GetObject(dictionary.GetAt(key), OpenMode.ForRead) as Xrecord;
+            var xrecord = (Xrecord)transaction.GetObject(dictionary.GetAt(key), OpenMode.ForRead);
             if (xrecord?.Data == null)
             {
                 return null;

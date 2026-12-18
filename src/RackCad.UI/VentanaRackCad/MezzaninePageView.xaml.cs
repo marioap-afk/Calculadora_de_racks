@@ -113,7 +113,7 @@ namespace RackCad.UI.VentanaRackCad
 
         private void OnInsertClick(object sender, RoutedEventArgs e) => _viewModel.Contained(_viewModel.Insert);
 
-        private void OnUpdateClick(object sender, RoutedEventArgs e) => _viewModel.Contained(_viewModel.Update);
+        private void OnUpdateClick(object sender, RoutedEventArgs e) => _viewModel.Contained(_viewModel.UpdateInDrawing);
 
         private void OnBringClick(object sender, RoutedEventArgs e) => _viewModel.Contained(_viewModel.Bring);
     }

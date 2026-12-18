@@ -432,11 +432,13 @@ namespace RackCad.UI.Tests
 
         // ------------------------------------------------------------------ I-78 Lote 3: «Traer del dibujo…» y «Actualizar en el dibujo»
 
+        private static readonly Guid Design = new Guid("0f8fad5b-d9cb-469f-a165-70867728950e");
+
         private static long InsertAndAnswer(Rig rig, string block = "RACKCAD_MEZZANINE_MEZZANINE_1")
         {
             rig.Page.Insert();
             var request = rig.Door.Inserts.Last();
-            rig.Door.Answered(MezzanineDoorRules.Inserted(request.RequestId, block, "r", false));
+            rig.Door.Answered(MezzanineDoorRules.Inserted(request.RequestId, block, "r", false, 0, Design));
             return request.RequestId;
         }
 
@@ -457,11 +459,12 @@ namespace RackCad.UI.Tests
             Assert.True(rig.Page.CanUpdate);
 
             rig.Page.LengthText = "300";
-            rig.Page.Update();
+            rig.Page.UpdateInDrawing();
 
             var update = rig.Door.Inserts[1];
             Assert.Equal(MezzanineDoorAction.Update, update.Action);
             Assert.Equal("RACKCAD_MEZZANINE_MEZZANINE_1", update.TargetBlock);
+            Assert.Equal(Design, update.TargetDesign);
             Assert.Equal(300, update.Drawing.Floor.Length);
             Assert.Equal(Session, update.Session);
             Assert.Equal(MezzanineDoorRules.UpdateWaitingText, rig.Window.WaitingText);
@@ -474,7 +477,7 @@ namespace RackCad.UI.Tests
             Assert.Equal(MezzanineDoorRules.UpdateTakenText, rig.Window.WaitingText);
 
             rig.Door.Answered(MezzanineDoorRules.Updated(update.RequestId, "RACKCAD_MEZZANINE_MEZZANINE_1", 2,
-                MezzanineDoorRules.UpdateReportOf(update.Drawing, "RACKCAD_MEZZANINE_MEZZANINE_1", 2, null), false));
+                MezzanineDoorRules.UpdateReportOf(update.Drawing, "RACKCAD_MEZZANINE_MEZZANINE_1", 2, null), false, 0, Design));
 
             Assert.False(rig.Window.IsWaitingForAutoCad);
             Assert.StartsWith("AutoCAD actualizó el mezzanine «RACKCAD_MEZZANINE_MEZZANINE_1» (2 inserciones) en su lugar.", rig.Page.StatusText);
@@ -500,24 +503,28 @@ namespace RackCad.UI.Tests
             Assert.Equal(MezzanineDoorRules.OpenTakenText, rig.Window.WaitingText);
             Assert.Equal(MezzanineDoorRules.OpenTakenText, rig.Page.InsertReason);
 
+            // Numbers that are not two decimals (1/16", 1/3") come back EXACTLY: updating untouched redraws the same floor.
             var floor = MezzanineExample.Create() with
             {
                 Name = "NORTE",
-                Length = 600,
+                Length = 600.0625,
+                Width = 2000.0 / 3.0,
                 GuardrailLeft = false,
-                Accesses = new[] { new MezzanineAccess(MezzanineAccessType.Ladder, MezzanineSide.Left, 100, 18) },
+                Accesses = new[] { new MezzanineAccess(MezzanineAccessType.Ladder, MezzanineSide.Left, 100.125, 18) },
             };
-            rig.Door.Answered(MezzanineDoorRules.Opened(bring.RequestId, "RACKCAD_MEZZANINE_NORTE", floor));
+            rig.Door.Answered(MezzanineDoorRules.Opened(bring.RequestId, "RACKCAD_MEZZANINE_NORTE", floor, Design));
 
             Assert.False(rig.Window.IsWaitingForAutoCad);
             Assert.Equal("NORTE", rig.Page.NameText);
-            Assert.Equal("600", rig.Page.LengthText);
+            Assert.Equal("600 1/16", rig.Page.LengthText);
             Assert.False(rig.Page.GuardrailLeft);
             var row = Assert.Single(rig.Page.Accesses);
             Assert.Equal("Escala marina", row.Type.Label);
             Assert.Equal("Izquierda", row.Side.Label);
-            Assert.Equal("100", row.OffsetText);
+            Assert.Equal("100 1/8", row.OffsetText);
             Assert.Equal(floor, rig.Page.Floor with { Accesses = floor.Accesses });
+            Assert.Equal(floor.Accesses, rig.Page.Floor.Accesses);
+            Assert.Equal(2000.0 / 3.0, rig.Page.Floor.Width);
             Assert.StartsWith("Se trajo el mezzanine «RACKCAD_MEZZANINE_NORTE» del dibujo.", rig.Page.StatusText);
             Assert.False(rig.Page.StatusFailed);
             Assert.Equal("Ligada al bloque «RACKCAD_MEZZANINE_NORTE» del dibujo.", rig.Page.LinkText);
@@ -557,7 +564,7 @@ namespace RackCad.UI.Tests
             rig.Present(session: 8);
             Assert.False(rig.Page.CanUpdate);
             Assert.Equal(MezzaninePageViewModel.OtherDrawingLinkText, rig.Page.UpdateReason);
-            rig.Page.Update();
+            rig.Page.UpdateInDrawing();
             Assert.Single(rig.Door.Inserts);
             Assert.True(rig.Page.CanBring); // a mezzanine of this drawing can come
 
@@ -577,7 +584,7 @@ namespace RackCad.UI.Tests
             rig.Open();
             InsertAndAnswer(rig);
 
-            rig.Page.Update();
+            rig.Page.UpdateInDrawing();
             var update = rig.Door.Inserts.Last();
             rig.Door.Answered(MezzanineDoorRules.NotUpdated(update.RequestId, MezzanineDoorRules.TargetGoneText("RACKCAD_MEZZANINE_MEZZANINE_1"), null, false));
             Assert.True(rig.Page.StatusFailed);
@@ -586,8 +593,72 @@ namespace RackCad.UI.Tests
 
             rig.Page.ElevationText = "x";
             Assert.False(rig.Page.CanUpdate);
-            Assert.Equal(MezzaninePageViewModel.FixFirstText, rig.Page.UpdateReason);
+            Assert.Equal(MezzaninePageViewModel.FixFirstUpdateText, rig.Page.UpdateReason);
             Assert.True(rig.Page.CanBring); // bringing replaces the fields: an error in them does not stop it
+        }
+
+        [Fact]
+        public void AnAnswerWithoutTheIdOfItsDesignTiesNothing()
+        {
+            var rig = new Rig();
+            rig.Open();
+            rig.Page.Insert();
+            rig.Door.Answered(MezzanineDoorRules.Inserted(rig.Door.Inserts[0].RequestId, "RACKCAD_MEZZANINE_MEZZANINE_1", "r", false));
+
+            Assert.False(rig.Page.IsLinked);
+            Assert.False(rig.Page.CanUpdate);
+        }
+
+        [Fact]
+        public void VolverAlEjemploWhileAutoCadAnswersKeepsTheExample_AndTheAnswerTiesNothing()
+        {
+            var rig = new Rig();
+            rig.Open();
+            InsertAndAnswer(rig);
+
+            rig.Page.UpdateInDrawing();
+            var update = rig.Door.Inserts.Last();
+            rig.Page.ResetExample();
+            Assert.False(rig.Page.IsLinked);
+            rig.Door.Answered(MezzanineDoorRules.Updated(update.RequestId, "RACKCAD_MEZZANINE_MEZZANINE_1", 1, "r", false, 0, Design));
+
+            Assert.False(rig.Page.IsLinked);
+            Assert.EndsWith(MezzaninePageViewModel.ResetDuringRequestText, rig.Page.StatusText);
+
+            rig.Page.Bring();
+            var bring = rig.Door.Inserts.Last();
+            rig.Page.ResetExample();
+            rig.Door.Answered(MezzanineDoorRules.Opened(bring.RequestId, "RACKCAD_MEZZANINE_NORTE", MezzanineExample.Create() with { Name = "NORTE" }, Design));
+
+            Assert.Equal("MEZZANINE 1", rig.Page.NameText); // the example, not what came
+            Assert.False(rig.Page.IsLinked);
+            Assert.EndsWith(MezzaninePageViewModel.ResetDuringRequestText, rig.Page.StatusText);
+
+            // The next request ties again.
+            InsertAndAnswer(rig);
+            Assert.True(rig.Page.IsLinked);
+        }
+
+        [Fact]
+        public void ClosingTheDrawingOfTheBlockUntiesThePage_AndStoppingSaysTheAction()
+        {
+            var rig = new Rig();
+            rig.Open();
+            InsertAndAnswer(rig);
+
+            rig.Page.UpdateInDrawing();
+            rig.Window.StopWaiting();
+            Assert.Equal(MezzanineDoorRules.StoppedTextOf(MezzanineDoorAction.Update), rig.Page.StatusText);
+            Assert.True(rig.Page.IsLinked);
+
+            rig.Page.Bring();
+            rig.Summary.Dead.Add(Session);
+            rig.Present(session: 8);
+
+            Assert.Equal(MezzanineDoorRules.DrawingClosedTextOf(MezzanineDoorAction.Open), rig.Page.StatusText);
+            Assert.False(rig.Page.IsLinked);
+            Assert.False(rig.Page.CanUpdate);
+            Assert.Equal(string.Empty, rig.Page.UpdateReason);
         }
 
         [Fact]
@@ -724,14 +795,14 @@ namespace RackCad.UI.Tests
                 // I-78 Lote 3: tied to the block AutoCAD answered, «Actualizar en el dibujo» and «Traer del dibujo…» go to the door.
                 Assert.False(page.MezzanineUpdateButton.IsEnabled);
                 Assert.Equal(Visibility.Collapsed, page.MezzanineLinkText.Visibility);
-                rig.Door.Answered(MezzanineDoorRules.Inserted(rig.Door.Inserts[0].RequestId, "RACKCAD_MEZZANINE_MEZZANINE_1", "r", false));
+                rig.Door.Answered(MezzanineDoorRules.Inserted(rig.Door.Inserts[0].RequestId, "RACKCAD_MEZZANINE_MEZZANINE_1", "r", false, 0, Design));
                 Lay(view);
                 Assert.Equal(Visibility.Visible, page.MezzanineLinkText.Visibility);
                 Assert.Equal("Ligada al bloque «RACKCAD_MEZZANINE_MEZZANINE_1» del dibujo.", page.MezzanineLinkText.Text);
                 Assert.True(page.MezzanineUpdateButton.IsEnabled);
                 Click(page.MezzanineUpdateButton);
                 Assert.Equal(MezzanineDoorAction.Update, rig.Door.Inserts[1].Action);
-                rig.Door.Answered(MezzanineDoorRules.Updated(rig.Door.Inserts[1].RequestId, "RACKCAD_MEZZANINE_MEZZANINE_1", 1, "r", false));
+                rig.Door.Answered(MezzanineDoorRules.Updated(rig.Door.Inserts[1].RequestId, "RACKCAD_MEZZANINE_MEZZANINE_1", 1, "r", false, 0, Design));
                 Lay(view);
                 Assert.True(page.MezzanineBringButton.IsEnabled);
                 Click(page.MezzanineBringButton);
