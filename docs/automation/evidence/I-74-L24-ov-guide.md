@@ -19,7 +19,8 @@ D:\i74-l24-ov\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll
 SHA-256  956B98156DA063D4C3C8E83001C6A277D07FEEEFF1C88B8F7B6E80A572AABC3D
 ```
 
-3. Escribe `RACKCAD`: se abre la ventana.
+3. Escribe `RACKCAD`: se abre la ventana. Si la ventana es angosta, la tabla se corta a la derecha (Parrilla y Tope): agrándala, como con la tabla de
+   antes.
 4. «Variables»: crea estas y pulsa «Actualizar».
    - «Nueva variable»: `ALTO` = 50.
    - «Nueva variable de número»: `NIVELES` = 4.
@@ -32,8 +33,8 @@ SHA-256  956B98156DA063D4C3C8E83001C6A277D07FEEEFF1C88B8F7B6E80A572AABC3D
 
 Mira la plantilla `PRUEBA`.
 
-**Debe verse:** arriba «Niveles», «Larguero a piso» con su botón «Variable…» y «Elevación del larguero a piso». Debajo, la tabla: el primer renglón es
-«Todos» y luego N3, N2 y N1, con los valores de los niveles en gris. Cada lista termina en «Variable…». **No** hay sección «Variables y fórmulas».
+**Debe verse:** arriba «Niveles», «Larguero a piso» (sin marcar) con su botón «Variable…» y «Elevación del larguero a piso». Debajo, la tabla: el primer
+renglón es «Todos» y luego N3, N2 y N1, con los valores de los niveles en gris. Cada lista termina en «Variable…». **No** hay sección «Variables y fórmulas».
 **Está mal si:** falta «Todos», sigue la sección aparte, o algún nivel no está en gris cuando todos los niveles tienen lo mismo.
 
 ### OV-02. Una variable para todos los niveles
@@ -42,8 +43,8 @@ Mira la plantilla `PRUEBA`.
 2. «Guardar en el dibujo».
 3. «Variables»: pon `ALTO` = 60 y «Actualizar». Vuelve a «Plantillas de dibujo» › `PRUEBA`.
 
-**Debe verse:** en el paso 1, los tres niveles dicen 55 en gris, y debajo de «Todos» se lee «Alto: =ALTO + 5  En vigor: 55 in» con «Desvincular». Tras el
-paso 3, los niveles dicen 65.
+**Debe verse:** en el paso 1, la casilla «Alto» de los tres niveles dice «=ALTO + 5» en gris, y debajo de «Todos» se lee «Alto: =ALTO + 5  En vigor:
+55 in» con «Desvincular». Tras el paso 3, esa línea dice «En vigor: 65 in».
 **Está mal si:** algún nivel no cambia, o «Guardar» no se deja pulsar.
 
 ### OV-03. Un nivel con lo suyo
@@ -52,13 +53,13 @@ paso 3, los niveles dicen 65.
 2. En N1, casilla «Alto», escribe `48` y pulsa Enter.
 3. En N2, debajo de su renglón, pulsa «Desvincular».
 
-**Debe verse:** tras el paso 1, la casilla «Alto» de «Todos» dice «varía», N2 dice 69 y su línea de debajo dice «=ALTO + 9» y «En vigor: 69 in»; los
-otros dos niveles ya no van en gris en esa columna. Tras el paso 2, N1 dice 48. Tras el paso 3, N2 se queda en 69 sin variable.
+**Debe verse:** tras el paso 1, la casilla «Alto» de «Todos» dice «varía», la de N2 dice «=ALTO + 9» y su línea de debajo «En vigor: 69 in»; los otros
+dos niveles ya no van en gris en esa columna. Tras el paso 2, N1 dice 48. Tras el paso 3, N2 se queda en 69 sin variable.
 **Está mal si:** cambiar un nivel cambia otro, o «Todos» no dice «varía».
 
 ### OV-04. Una lista con «Variable…»
 
-1. En «Todos», lista «Parrilla», elige «Variable…». Debajo del renglón aparece un campo: escribe `SI` después del «=» y pulsa Enter.
+1. En «Todos», lista «Parrilla», elige «Variable…». Debajo del renglón aparece un campo: escribe `=SI` (si ya trae el «=», solo `SI`) y pulsa Enter.
 2. Ahora, en la misma lista de «Todos», elige «Sin».
 
 **Debe verse:** tras el paso 1, las listas «Parrilla» de los niveles dicen «Variable…» en gris y, debajo de «Todos», el campo dice `=SI` y «En vigor: Sí».
@@ -69,11 +70,11 @@ Tras el paso 2, la variable se va y todos los niveles dicen «Sin».
 
 1. En «Niveles», escribe `=NIVELES` y pulsa Enter.
 2. En «Elevación del larguero a piso», escribe `=ALTO / 10` y pulsa Enter.
-3. Pulsa el botón «Variable…» de «Larguero a piso» y escribe `SI` después del «=»; Enter.
+3. Pulsa el botón «Variable…» de «Larguero a piso»: aparece un campo con «=». Escribe `SI` después del «=» y pulsa Enter.
 4. «Guardar en el dibujo».
 
-**Debe verse:** la tabla pasa a 4 niveles (N4 a N1) y «Añadir nivel» queda apagado; la elevación dice «En vigor: 6 in»; la casilla «Larguero a piso» queda
-marcada y no se cambia a mano. Al guardar, el estado vuelve a «Al día».
+**Debe verse:** la tabla pasa a 4 niveles (N4 a N1) y «Añadir nivel» queda apagado; el N4 nuevo copia los números del de abajo, sin variables. La
+elevación dice «En vigor: 6 in»; la casilla «Larguero a piso» queda marcada y no se cambia a mano. Al guardar, el estado vuelve a «Al día».
 **Está mal si:** el número de niveles no sigue a `NIVELES`, o algo de lo anterior se pierde al guardar.
 
 ### OV-06. Una plantilla de nivel

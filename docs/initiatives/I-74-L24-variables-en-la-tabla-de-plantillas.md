@@ -98,5 +98,6 @@ Con el DLL Debug del Candidato y una [guía corta](../automation/evidence/I-74-L
 - **Pruebas:** suite Core completa en local, 22 849 correctas y 0 fallos (403 omitidas, las de siempre). Pruebas de la página sin ventana: 57 de 57. La
   suite UI completa, con la ventana y la lista abierta con el ratón, en el CI.
 - **Revisión independiente:** sin bloqueos; tres hallazgos corregidos y dos que quedan como límites ([decisiones](../automation/decisions/I-74-L24.md) §6).
-- La sesión no probó en su propio AutoCAD: la vista se dibuja con WPF en las pruebas, y la lista abierta con el ratón está en el CI.
+- **Smoke de la sesión** en su propio AutoCAD con ese DLL: los seis casos de la guía, PASS, manejando la ventana por UI Automation. La lista abierta con
+  el ratón la cubre el CI ([decisiones](../automation/decisions/I-74-L24.md) §7).
 - Owner Validation e integración en `main` sin autorizar: las decide el Owner.
